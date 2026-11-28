@@ -389,7 +389,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                     // The song menu with Remove from Playlist: More, a long press or a right-click.
                     val menu = {
                         actions.showFor(
-                            TrackTarget(row.track, row.title, subtitle, favorite = row.favorite, artist = row.artist, downloaded = row.downloaded),
+                            TrackTarget.ofRow(row, subtitle),
                             extra = listOf(
                                 SheetAction(removeLabel, R.drawable.ic_close, destructive = true) {
                                     graph.send(Command.RemoveFromPlaylist(id, listOf(entry.entryId)))

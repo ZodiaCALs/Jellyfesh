@@ -260,6 +260,8 @@ object FfiMapping {
                 durationMs = track.track.durationMs?.toULong(),
                 artworkUrl = track.track.artworkUrl,
                 isrc = track.track.isrc,
+                artistId = track.track.artistId,
+                albumId = track.track.albumId,
             ),
         )
     }
@@ -467,7 +469,7 @@ object FfiMapping {
     }
 
     fun FSourceTrack.toLogic(): SourceTrack =
-        SourceTrack(plugin, id, title, artist, album, durationMs?.toLong(), artworkUrl, isrc)
+        SourceTrack(plugin, id, title, artist, album, durationMs?.toLong(), artworkUrl, isrc, artistId, albumId)
 
     fun FQueueItem.toLogic(): QueueItem = QueueItem(uid.toLong(), track.toLogic())
 
@@ -905,6 +907,9 @@ object FfiMapping {
         favorite = favorite,
         missing = missing,
         downloaded = downloaded,
+        artistId = artistId,
+        albumId = albumId,
+        link = link,
     )
 
     fun FPlaylistSummary.toLogic(): PlaylistSummary =

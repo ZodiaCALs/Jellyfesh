@@ -28,6 +28,9 @@ data class SourceTrack(
     val durationMs: Long? = null,
     val artworkUrl: String? = null,
     val isrc: String? = null,
+    /** The source's ids of its artist and album, for Go to Artist and Go to Album (v0.0.9, ADR-0027); none in entries stored before. */
+    val artistId: String? = null,
+    val albumId: String? = null,
 )
 
 /** One queue entry; `uid` is unique for the entry's whole life (rows are keyed by it). */
@@ -371,6 +374,14 @@ data class TrackRow(
     val missing: Boolean,
     /** A source track with a finished download: the Downloaded mark. */
     val downloaded: Boolean = false,
+    /**
+     * A source track's ids of its artist and album and its link (Open in {Service}), so its menu
+     * offers Go to Artist, Go to Album and Open in {Service} wherever it shows (v0.0.9, ADR-0027).
+     * None for library rows and files.
+     */
+    val artistId: String? = null,
+    val albumId: String? = null,
+    val link: String? = null,
 )
 
 data class PlaylistSummary(

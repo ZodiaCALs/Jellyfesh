@@ -26,6 +26,7 @@ import org.jellyfesh.logic.core.TrackQuery
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.core.TrackRow
 import org.jellyfesh.logic.core.TrackSort
+import org.jellyfesh.logic.sources.Links
 import org.jellyfesh.logic.state.FakeCoreClient
 
 class LibraryModelTest {
@@ -258,6 +259,32 @@ class LibraryModelTest {
         assertNull(GoToPlaces.artist(song, "Morning", artist = "Ada", sourceArtistId = null))
         // A library song never goes to a source's page.
         assertNull(GoToPlaces.artist(TrackRef.Library(7), "Morning", artist = null, sourceArtistId = "ar-4"))
+    }
+
+    @Test
+    fun aSourcesRowOffersItsAlbumArtistAndLinkOnHomeFavouritesAndPlaylists() {
+        // The row keeps its song's ids and link (ADR-0027): Go to Album, Go to Artist and Open in {Service}.
+        val song = TrackRef.Source(SourceTrack(jellyfin, "t-1", "Morning", artist = "Ada", album = "Harbour Lights"))
+        val row = TrackRow(song, "Morning", "Ada", "Harbour Lights", null, null, null, favorite = false, missing = false, artistId = "ar-4", albumId = "al-9", link = "https://example.com/track/t-1")
+        val album = GoToPlaces.album(row.track, row.title, albumId = null, albumTitle = row.album, sourceAlbumId = GoToPlaces.sourceAlbumId(row), artist = row.artist)
+        val artist = GoToPlaces.artist(row.track, row.title, row.artist, GoToPlaces.sourceArtistId(row))
+        assertEquals(GoTo.SourcePage(jellyfin, "al-9", ItemKind.Album, "Harbour Lights", subtitle = "Ada"), album)
+        assertEquals(GoTo.SourcePage(jellyfin, "ar-4", ItemKind.Artist, "Ada"), artist)
+        val hasLink = Links.openable(row.link) != null
+        val menu = TrackMenu.items(row.track, favourite = false, hasAlbum = album != null, hasArtist = artist != null, hasLink = hasLink)
+        val places = setOf(TrackMenuItem.GoToAlbum, TrackMenuItem.GoToArtist, TrackMenuItem.OpenLink)
+        assertEquals(listOf(TrackMenuItem.GoToAlbum, TrackMenuItem.GoToArtist, TrackMenuItem.OpenLink), menu.filter { it in places })
+        // Without ids of its own, the row uses those its source track keeps (a song queued since v0.0.9).
+        val queued = TrackRow(TrackRef.Source(SourceTrack(jellyfin, "t-1", "Morning", artistId = "ar-4", albumId = "al-9")), "Morning", null, null, null, null, null, favorite = false, missing = false)
+        assertEquals("al-9", GoToPlaces.sourceAlbumId(queued))
+        assertEquals("ar-4", GoToPlaces.sourceArtistId(queued))
+        // A row kept before v0.0.9 has none: neither Go to is offered.
+        val before = row.copy(artistId = null, albumId = null, link = null)
+        assertNull(GoToPlaces.album(before.track, before.title, albumId = null, albumTitle = before.album, sourceAlbumId = GoToPlaces.sourceAlbumId(before), artist = before.artist))
+        assertNull(GoToPlaces.artist(before.track, before.title, before.artist, GoToPlaces.sourceArtistId(before)))
+        assertNull(Links.openable(before.link))
+        // A library row never has a source's ids.
+        assertNull(GoToPlaces.sourceAlbumId(TrackRow(TrackRef.Library(7), "Morning", "Ada", null, null, null, null, favorite = false, missing = false)))
     }
 
     @Test

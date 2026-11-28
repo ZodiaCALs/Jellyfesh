@@ -555,7 +555,10 @@ internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp) 
             )
             local != null -> actions.showFor(
                 TrackTarget(
-                    local.track, track.title, track.subtitle, artist = track.artist, link = track.link, source = track.source,
+                    local.track, track.title, track.subtitle, albumTitle = track.album, artist = track.artist, link = track.link, source = track.source,
+                    // A source's song keeps its album's and artist's pages in its source (ADR-0027).
+                    sourceAlbumId = (local.track as? TrackRef.Source)?.track?.albumId,
+                    sourceArtistId = (local.track as? TrackRef.Source)?.track?.artistId,
                     downloaded = DownloadsModel.downloaded(state.downloads, local.track),
                 ),
                 // Lyrics AI Lyrics made: Make Again, and Delete Made Lyrics (which asks first).

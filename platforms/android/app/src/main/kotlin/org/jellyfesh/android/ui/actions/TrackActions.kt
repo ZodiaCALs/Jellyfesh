@@ -39,6 +39,7 @@ import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.SongRef
 import org.jellyfesh.logic.core.TrackRef
+import org.jellyfesh.logic.core.TrackRow
 import org.jellyfesh.logic.library.ArtistMatch
 import org.jellyfesh.logic.library.CollectionMenu
 import org.jellyfesh.android.ui.library.LocalDownloadGate
@@ -87,8 +88,31 @@ data class TrackTarget(
                 albumTitle = source?.album,
                 artist = source?.artist,
                 source = source?.plugin,
+                sourceAlbumId = source?.albumId,
+                sourceArtistId = source?.artistId,
                 durationMs = source?.durationMs,
                 downloaded = downloaded,
+            )
+        }
+
+        /**
+         * A song of a list (Home, Favourites, a playlist): what its row carries, a source's song
+         * with its album, artist and link (ADR-0027), so its menu offers Go to Album, Go to Artist
+         * and Open in {Service} wherever it shows. A library song's album is read when the menu opens.
+         */
+        fun ofRow(row: TrackRow, subtitle: String?, favorite: Boolean? = row.favorite): TrackTarget {
+            val source = (row.track as? TrackRef.Source)?.track
+            return TrackTarget(
+                row.track, row.title, subtitle,
+                albumTitle = row.album,
+                favorite = favorite,
+                artist = row.artist,
+                link = row.link,
+                source = source?.plugin,
+                sourceAlbumId = GoToPlaces.sourceAlbumId(row),
+                sourceArtistId = GoToPlaces.sourceArtistId(row),
+                durationMs = row.durationMs,
+                downloaded = row.downloaded,
             )
         }
     }

@@ -11,6 +11,7 @@ import org.jellyfesh.logic.core.LibraryStats
 import org.jellyfesh.logic.core.SourcesSnapshot
 import org.jellyfesh.logic.core.TrackQuery
 import org.jellyfesh.logic.core.TrackRef
+import org.jellyfesh.logic.core.TrackRow
 import org.jellyfesh.logic.core.TrackSort
 
 /** A list's order: what it is sorted by, and whether the order runs backwards (the menu's Descending). */
@@ -222,6 +223,15 @@ object GoToPlaces {
             GoTo.SourcePage(track.track.plugin, sourceAlbumId, ItemKind.Album, albumTitle ?: title, subtitle = artist)
         else -> null
     }
+
+    /**
+     * A list row's (Home, Favourites, a playlist) source ids for [album] and [artist]: the row's
+     * own, else those its source track keeps (ADR-0027). None for library rows and files, nor for
+     * rows kept before v0.0.9 until their song is played or saved again.
+     */
+    fun sourceAlbumId(row: TrackRow): String? = row.albumId ?: (row.track as? TrackRef.Source)?.track?.albumId
+
+    fun sourceArtistId(row: TrackRow): String? = row.artistId ?: (row.track as? TrackRef.Source)?.track?.artistId
 
     /** A song's artist: the library's artist of a library song, by name, else a source's song's artist page in the source ([sourceArtistId]). */
     fun artist(track: TrackRef, title: String, artist: String?, sourceArtistId: String?): GoTo? = when {

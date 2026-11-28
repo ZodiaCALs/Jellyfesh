@@ -308,6 +308,41 @@ class UniffiCoreClientTest {
     }
 
     @Test
+    fun theV009SourceSongsKeepTheirAlbumArtistAndLink() {
+        // A source song's album and artist ids go both ways (ADR-0027): queued, played or added, the core keeps them.
+        val song = org.jellyfesh.logic.core.SourceTrack("p", "t-1", "Morning Harbour", "Glass Harbour", "Tides", artistId = "ar-1", albumId = "al-1")
+        val sent = (FfiMapping.ffi(TrackRef.Source(song)) as org.jellyfesh.ffi.TrackRef.Source).track
+        assertEquals("ar-1", sent.artistId)
+        assertEquals("al-1", sent.albumId)
+        assertEquals(song, with(FfiMapping) { sent.toLogic() })
+        // A row carries them with its link, wherever it shows (Home, Favourites, playlists).
+        val row = org.jellyfesh.ffi.TrackRow(
+            track = org.jellyfesh.ffi.TrackRef.Source(sent),
+            title = "Morning Harbour",
+            artist = "Glass Harbour",
+            album = "Tides",
+            durationMs = null,
+            artwork = null,
+            artworkHash = null,
+            favorite = false,
+            missing = false,
+            downloaded = false,
+            artistId = "ar-1",
+            albumId = "al-1",
+            link = "https://example.com/track/t-1",
+        )
+        val shown = with(FfiMapping) { row.toLogic() }
+        assertEquals("ar-1", shown.artistId)
+        assertEquals("al-1", shown.albumId)
+        assertEquals("https://example.com/track/t-1", shown.link)
+        assertEquals(TrackRef.Source(song), shown.track)
+        // Rows stored before have none.
+        val before = with(FfiMapping) { row.copy(artistId = null, albumId = null, link = null).toLogic() }
+        assertNull(before.artistId)
+        assertNull(before.link)
+    }
+
+    @Test
     fun theFreeFunctionsReachTheShell() {
         library()
         val dir = Files.createTempDirectory("jf-android-ffi").toFile()

@@ -640,7 +640,7 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
                     missing = row.missing,
                     downloaded = row.downloaded,
                     onClick = { graph.send(Command.PlayCollection(CollectionRef.Favorites, i, false)) },
-                    onMore = { actions.showFor(TrackTarget(row.track, row.title, subtitle, favorite = true, artist = row.artist, downloaded = row.downloaded)) },
+                    onMore = { actions.showFor(TrackTarget.ofRow(row, subtitle, favorite = true)) },
                 )
             }
         }
