@@ -152,11 +152,13 @@ volumebar {
   color: {{ink.ink-90}};
 }
 
+/* Keyboard focus shows as the line thickening with its thumb (the widgets
+ * draw it), never as a focus ring (docs/ui.md, v0.0.9). */
+seekbar,
 seekbar:focus-visible,
+volumebar,
 volumebar:focus-visible {
-  outline: 2px solid {{accent.accent-text}};
-  outline-offset: 2px;
-  border-radius: {{radius.r-md}};
+  outline: none;
 }
 
 /* Luminous: every Now Playing control in one floating Veil dock, 80 px

@@ -1,10 +1,12 @@
 //! The line sliders (design-controls.md, "Seek bar and sliders: a straight
 //! line"): the seek bar and the volume slider. A straight line with round
 //! caps, played part `ink-90`, the rest `ink-30`; no thumb at rest; hovering
-//! or focusing thickens the line to 6 px and shows a 14 px ringed thumb,
-//! dragging thickens it to 8 px (12 px and no thumb on touch screens). The
-//! changes of thickness and the thumb's appearance take `dur-1` Fluid; the
-//! fill itself never animates.
+//! or keyboard focus thickens the line to 6 px and shows a 14 px ringed
+//! thumb, dragging thickens it to 8 px (12 px and no thumb on touch
+//! screens). Keyboard focus shows only that way, never as a focus ring, and
+//! focus that comes with a click shows nothing more (docs/ui.md, v0.0.9).
+//! The changes of thickness and the thumb's appearance take `dur-1` Fluid;
+//! the fill itself never animates.
 //!
 //! The seek bar draws its times under the line's ends (Now Playing) or
 //! beside them (the player bar). It redraws only when its fill moves by a
@@ -130,6 +132,29 @@ fn slider_key(key: gdk::Key, vertical_too: bool) -> Option<SliderKey> {
     })
 }
 
+/// Whether the window shows keyboard focus (it has been used from the
+/// keyboard).
+fn focus_is_visible(widget: &impl IsA<gtk::Widget>) -> bool {
+    widget
+        .root()
+        .and_downcast::<gtk::Window>()
+        .is_some_and(|w| w.gets_focus_visible())
+}
+
+/// A pointer took the slider: its focus no longer shows until a key is
+/// pressed on it.
+fn pointer_took<W: HasLine>(widget: &W) {
+    widget.line_state().focus.set(false);
+}
+
+/// A key was pressed on the focused slider: its focus shows.
+fn key_pressed<W: HasLine>(widget: &W) {
+    let s = widget.line_state();
+    if widget.has_focus() && !s.focus.replace(true) {
+        retarget(widget);
+    }
+}
+
 /// Hover and focus controllers that keep the line state and its look.
 fn track_hover_and_focus<W: HasLine>(widget: &W) {
     let motion_ctl = gtk::EventControllerMotion::new();
@@ -158,7 +183,9 @@ fn track_hover_and_focus<W: HasLine>(widget: &W) {
     focus.connect_enter(move |_| {
         if let Some(w) = weak.upgrade() {
             let s = w.line_state();
-            s.focus.set(true);
+            // Keyboard focus shows as the line thickening with its thumb;
+            // focus that comes with a click adds nothing (v0.0.9).
+            s.focus.set(focus_is_visible(&w));
             s.input.set(Input::Pointer);
             retarget(&w);
         }
@@ -528,6 +555,7 @@ impl SeekBar {
                 imp.drag_x.set(x);
                 bar.add_css_class("dragging");
                 bar.grab_focus();
+                pointer_took(&bar);
                 retarget(&bar);
                 bar.update_accessible();
             }
@@ -582,6 +610,7 @@ impl SeekBar {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| {
+                key_pressed(&bar);
                 let dur = bar.duration_ms();
                 if dur == 0 || !modifiers.is_empty() {
                     return glib::Propagation::Proceed;
@@ -823,6 +852,7 @@ impl VolumeBar {
                 imp.drag_start.set(x);
                 imp.drag_x.set(x);
                 bar.grab_focus();
+                pointer_took(&bar);
                 retarget(&bar);
                 bar.change(bar.line().fraction_at(x));
             }
@@ -862,6 +892,7 @@ impl VolumeBar {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| {
+                key_pressed(&bar);
                 if !bar.is_sensitive() || !modifiers.is_empty() {
                     return glib::Propagation::Proceed;
                 }
