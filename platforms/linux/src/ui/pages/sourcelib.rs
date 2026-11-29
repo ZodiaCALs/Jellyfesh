@@ -2,10 +2,11 @@
 //! §2–3; docs/ui.md, "Favourites" and "Playlists"): after the library's
 //! own, a section per signed-in source with its name and credit ("Content
 //! from Spotify"), its lists, why a list could not load, and how old a
-//! cached list is ("Updated 5 minutes ago"). Songs play from their rows,
-//! albums are cards, artists and playlists open their pages. The pages ask
-//! for fresh lists when they show, and again when returned to after ten
-//! minutes.
+//! cached list is ("Updated 5 minutes ago"). On Favourites a source whose
+//! likes came back empty says "Nothing liked in {Service} yet.". Songs play
+//! from their rows, albums are cards, artists and playlists open their
+//! pages. The pages ask for fresh lists when they show, and again when
+//! returned to after ten minutes.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -14,8 +15,8 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{Command, ItemKind, SearchGroup, SourceLibraryPart};
 
-use crate::logic::sourcelib::{self, Age, Section};
-use crate::ui::i18n::{trf, trn};
+use crate::logic::sourcelib::{self, Age, Section, Shown};
+use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::pages::heading;
 use crate::ui::state::app;
 
@@ -68,13 +69,24 @@ fn line(text: &str, class: &str) -> gtk::Label {
     l
 }
 
+/// A spinner for a list whose first answer is on the way.
+fn loading() -> gtk::Spinner {
+    let spinner = gtk::Spinner::builder()
+        .spinning(true)
+        .halign(gtk::Align::Start)
+        .build();
+    spinner.add_css_class("source-loading");
+    spinner.update_property(&[gtk::accessible::Property::Label(&tr("Loading"))]);
+    spinner
+}
+
 /// Fills `into` with the sources' sections; hidden when there are none.
 pub fn fill(into: &gtk::Box, sections: &[Section<'_>]) {
     while let Some(c) = into.first_child() {
         into.remove(&c);
     }
     let now = now_ms();
-    for (source, lists) in sections {
+    for Section { source, shown } in sections {
         let h = heading(&source.name);
         h.add_css_class("source-heading");
         into.append(&h);
@@ -84,19 +96,38 @@ pub fn fill(into: &gtk::Box, sections: &[Section<'_>]) {
                 "dim-label",
             ));
         }
-        for list in lists {
-            let group = SearchGroup {
-                kind: kind_of(list.part),
-                items: list.entries.iter().map(|e| e.item.clone()).collect(),
-                next: None,
-                total: list.total,
-            };
-            crate::ui::pages::search::render_group(into, &group, None);
-            if let Some(error) = &list.error {
-                into.append(&line(error, "error-text"));
+        match shown {
+            Shown::Lists(lists) => {
+                // One spinner for the lists whose first answer is on the way.
+                let mut waiting = false;
+                for list in lists {
+                    let group = SearchGroup {
+                        kind: kind_of(list.part),
+                        items: list.entries.iter().map(|e| e.item.clone()).collect(),
+                        next: None,
+                        total: list.total,
+                    };
+                    crate::ui::pages::search::render_group(into, &group, None);
+                    if list.entries.is_empty() && list.loading && list.error.is_none() && !waiting {
+                        waiting = true;
+                        into.append(&loading());
+                    }
+                    if let Some(error) = &list.error {
+                        into.append(&line(error, "error-text"));
+                    }
+                    if let Some(age) = sourcelib::age(list, now) {
+                        into.append(&line(&updated(age), "dim-label"));
+                    }
+                }
             }
-            if let Some(age) = sourcelib::age(list, now) {
-                into.append(&line(&updated(age), "dim-label"));
+            Shown::NothingLiked(newest) => {
+                into.append(&line(
+                    &trf("Nothing liked in {service} yet.", &[("service", &source.name)]),
+                    "source-nothing",
+                ));
+                if let Some(age) = sourcelib::age(newest, now) {
+                    into.append(&line(&updated(age), "dim-label"));
+                }
             }
         }
     }

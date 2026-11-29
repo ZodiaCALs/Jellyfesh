@@ -2,9 +2,10 @@
 //! with Play and Shuffle, then the sources' likes, one section per
 //! signed-in source (ADR-0024; `pages::sourcelib`). The sources' sections
 //! are read-only: the heart marks a song in Jellyfesh only. "No Favourites
-//! Yet" shows only when the sources have nothing either.
+//! Yet" shows only when the sources have nothing either, or like nothing
+//! yet: then above their "Nothing liked in {Service} yet." (v0.0.9).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -35,6 +36,10 @@ struct Favourites {
     actions: gtk::Box,
     list: gtk::ListBox,
     sources: gtk::Box,
+    /// "No Favourites Yet" above sources that like nothing yet.
+    nothing: adw::StatusPage,
+    /// Some source shows likes, their refresh or why they failed.
+    any_liked: Cell<bool>,
     stack: gtk::Stack,
     error: adw::StatusPage,
 }
@@ -53,24 +58,21 @@ pub fn page() -> adw::NavigationPage {
     let sources = gtk::Box::new(gtk::Orientation::Vertical, 12);
     sources.add_css_class("source-sections");
     sources.set_visible(false);
+    let nothing = empty_status();
+    nothing.set_vexpand(false);
+    nothing.set_visible(false);
     let column = gtk::Box::new(gtk::Orientation::Vertical, 8);
     column.add_css_class("titled-list");
     column.append(&title);
     column.append(&actions_row);
     column.append(&list);
+    column.append(&nothing);
     column.append(&sources);
     let holder = MaxWidth::new(&column, LIST_WIDTH);
     let scroll = scroller(&holder);
     let stack = gtk::Stack::new();
     stack.add_named(&scroll, Some("list"));
-    stack.add_named(
-        &status(
-            "starred-symbolic",
-            &tr("No Favourites Yet"),
-            &tr("Songs you mark with the heart appear here."),
-        ),
-        Some("empty"),
-    );
+    stack.add_named(&empty_status(), Some("empty"));
     let error = status(
         "dialog-information-symbolic",
         &tr("Could Not Load Favourites"),
@@ -87,6 +89,8 @@ pub fn page() -> adw::NavigationPage {
         actions: actions_row,
         list,
         sources,
+        nothing,
+        any_liked: Cell::new(false),
         stack,
         error,
     });
@@ -145,10 +149,21 @@ fn refresh(f: &Rc<Favourites>) {
     });
 }
 
+/// "No Favourites Yet".
+fn empty_status() -> adw::StatusPage {
+    status(
+        "starred-symbolic",
+        &tr("No Favourites Yet"),
+        &tr("Songs you mark with the heart appear here."),
+    )
+}
+
 /// The sources' likes, after the library's.
 fn show_sources(f: &Favourites) {
     let library = app().source_library.borrow().clone();
-    crate::ui::pages::sourcelib::fill(&f.sources, &sourcelib::likes(&library));
+    let sections = sourcelib::likes(&library);
+    f.any_liked.set(sourcelib::any_liked(&sections));
+    crate::ui::pages::sourcelib::fill(&f.sources, &sections);
     show(f);
 }
 
@@ -157,6 +172,10 @@ fn show(f: &Favourites) {
     f.actions.set_visible(has_rows);
     f.list.set_visible(has_rows);
     let has_sources = f.sources.is_visible();
+    // No favourites here and no source likes anything yet: say so above
+    // the sources' "Nothing liked in {Service} yet." (as the web does).
+    f.nothing
+        .set_visible(!has_rows && has_sources && !f.any_liked.get());
     if let Some(e) = f.failed.borrow().as_deref()
         && !has_sources
     {

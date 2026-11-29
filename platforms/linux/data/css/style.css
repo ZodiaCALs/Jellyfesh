@@ -429,6 +429,13 @@ window.jf-window.wide .large-title {
   color: {{semantic.danger}};
 }
 
+/* Favourites: a source whose likes came back empty ("Nothing liked in
+ * {Service} yet."). */
+.source-nothing {
+  font-size: 14px;
+  color: {{ink.ink-70}};
+}
+
 .numeric {
   font-feature-settings: "tnum";
 }

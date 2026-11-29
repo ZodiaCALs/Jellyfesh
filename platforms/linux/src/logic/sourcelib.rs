@@ -4,6 +4,10 @@
 //! name and credit: Favourites shows its liked songs, albums and artists,
 //! Playlists its playlists. The pages ask for fresh lists when they open,
 //! and again when returned to after ten minutes; the core never polls.
+//!
+//! On Favourites a source whose likes came back empty still shows its
+//! name, with "Nothing liked in {Service} yet."; one whose likes failed
+//! shows the reason (v0.0.9).
 
 use jf_core::{SourceLibrary, SourceLibraryList, SourceLibraryPart, SourceLibrarySnapshot};
 
@@ -16,36 +20,84 @@ pub fn should_refresh(last_ms: Option<i64>, now_ms: i64) -> bool {
     last_ms.is_none_or(|last| now_ms - last >= REFRESH_AFTER_MS)
 }
 
-/// A list worth showing: it has entries, or says why it has none.
+/// A list worth showing: it has entries, or something to say (it is
+/// loading, or why it failed).
 fn shows(list: &SourceLibraryList) -> bool {
-    !list.entries.is_empty() || list.error.is_some()
+    !list.entries.is_empty() || list.loading || list.error.is_some()
 }
 
-/// One source's section: the source and the lists the page shows.
-pub type Section<'a> = (&'a SourceLibrary, Vec<&'a SourceLibraryList>);
+/// What a page shows of one source under its name.
+#[derive(Debug, PartialEq)]
+pub enum Shown<'a> {
+    /// Its lists that have entries, are loading or say why they failed, in
+    /// the core's order.
+    Lists(Vec<&'a SourceLibraryList>),
+    /// Every liked list came back empty: "Nothing liked in {Service} yet."
+    /// With the list loaded last, for "Updated {time} ago".
+    NothingLiked(&'a SourceLibraryList),
+}
 
-fn sections(s: &SourceLibrarySnapshot, wanted: impl Fn(SourceLibraryPart) -> bool) -> Vec<Section<'_>> {
+/// One source's section: the source and what shows under its name.
+#[derive(Debug, PartialEq)]
+pub struct Section<'a> {
+    pub source: &'a SourceLibrary,
+    pub shown: Shown<'a>,
+}
+
+/// Favourites: each source with its liked songs, albums and artists that
+/// have entries, are loading or failed. A source whose liked lists all came
+/// back empty is still listed (`Shown::NothingLiked`); one whose lists have
+/// not come back yet, or that keeps no likes at all, is left out: nothing
+/// is known of its likes.
+pub fn likes(s: &SourceLibrarySnapshot) -> Vec<Section<'_>> {
+    s.sources
+        .iter()
+        .filter_map(|source| {
+            let liked: Vec<&SourceLibraryList> = source
+                .lists
+                .iter()
+                .filter(|l| l.part != SourceLibraryPart::Playlists)
+                .collect();
+            let lists: Vec<&SourceLibraryList> = liked.iter().copied().filter(|l| shows(l)).collect();
+            let shown = if !lists.is_empty() {
+                Shown::Lists(lists)
+            } else {
+                // Empty only once every liked list has come back at least once.
+                let newest = liked.iter().copied().max_by_key(|l| l.refreshed_at_ms)?;
+                if liked.iter().any(|l| l.refreshed_at_ms.is_none()) {
+                    return None;
+                }
+                Shown::NothingLiked(newest)
+            };
+            Some(Section { source, shown })
+        })
+        .collect()
+}
+
+/// Whether Favourites shows some source's likes (or their refresh, or why
+/// they failed), not only sources that like nothing yet. Without favourites
+/// of its own the page says "No Favourites Yet" above those.
+pub fn any_liked(sections: &[Section<'_>]) -> bool {
+    sections.iter().any(|s| matches!(s.shown, Shown::Lists(_)))
+}
+
+/// Playlists: each source with its playlists that have entries, are
+/// loading or failed.
+pub fn playlists(s: &SourceLibrarySnapshot) -> Vec<Section<'_>> {
     s.sources
         .iter()
         .filter_map(|source| {
             let lists: Vec<&SourceLibraryList> = source
                 .lists
                 .iter()
-                .filter(|l| wanted(l.part) && shows(l))
+                .filter(|l| l.part == SourceLibraryPart::Playlists && shows(l))
                 .collect();
-            (!lists.is_empty()).then_some((source, lists))
+            (!lists.is_empty()).then_some(Section {
+                source,
+                shown: Shown::Lists(lists),
+            })
         })
         .collect()
-}
-
-/// Favourites: each source with its liked songs, albums and artists.
-pub fn likes(s: &SourceLibrarySnapshot) -> Vec<Section<'_>> {
-    sections(s, |part| part != SourceLibraryPart::Playlists)
-}
-
-/// Playlists: each source with its playlists.
-pub fn playlists(s: &SourceLibrarySnapshot) -> Vec<Section<'_>> {
-    sections(s, |part| part == SourceLibraryPart::Playlists)
 }
 
 /// What the person's lists say of a source's playlist: whether it is
@@ -163,15 +215,93 @@ mod tests {
             ],
         };
         let likes = likes(&s);
+        // "b" keeps no likes, only playlists: it is not on Favourites.
         assert_eq!(likes.len(), 1);
-        let parts: Vec<SourceLibraryPart> = likes[0].1.iter().map(|l| l.part).collect();
+        let Shown::Lists(lists) = &likes[0].shown else {
+            panic!("a's lists: {:?}", likes[0].shown);
+        };
+        let parts: Vec<SourceLibraryPart> = lists.iter().map(|l| l.part).collect();
         assert_eq!(
             parts,
             [SourceLibraryPart::LikedSongs, SourceLibraryPart::LikedArtists]
         );
         let playlists = playlists(&s);
-        let plugins: Vec<&str> = playlists.iter().map(|(s, _)| s.plugin.as_str()).collect();
+        let plugins: Vec<&str> = playlists.iter().map(|s| s.source.plugin.as_str()).collect();
         assert_eq!(plugins, ["a"]);
+    }
+
+    #[test]
+    fn a_source_whose_likes_came_back_empty_still_shows_its_name() {
+        let mut songs = list(SourceLibraryPart::LikedSongs, vec![]);
+        songs.refreshed_at_ms = Some(5);
+        let albums = list(SourceLibraryPart::LikedAlbums, vec![]);
+        let s = SourceLibrarySnapshot {
+            version: 1,
+            sources: vec![source(
+                "jelly",
+                vec![
+                    songs,
+                    albums,
+                    list(SourceLibraryPart::Playlists, vec![entry("p")]),
+                ],
+            )],
+        };
+        let likes = likes(&s);
+        assert_eq!(likes.len(), 1);
+        assert_eq!(likes[0].source.plugin, "jelly");
+        // "Nothing liked in Jelly yet.", updated when the newest list came back.
+        let Shown::NothingLiked(newest) = likes[0].shown else {
+            panic!("jelly: {:?}", likes[0].shown);
+        };
+        assert_eq!(newest.part, SourceLibraryPart::LikedSongs);
+        assert_eq!(newest.refreshed_at_ms, Some(5));
+        // Nothing liked anywhere: "No Favourites Yet" shows above it.
+        assert!(!any_liked(&likes));
+    }
+
+    #[test]
+    fn a_source_whose_likes_failed_shows_why_and_one_loading_says_so() {
+        let mut failed = list(SourceLibraryPart::LikedSongs, vec![]);
+        failed.error = Some("Sign in to Jelly again.".into());
+        let mut loading = list(SourceLibraryPart::LikedSongs, vec![]);
+        loading.refreshed_at_ms = None;
+        loading.loading = true;
+        // Never asked yet: nothing is known of its likes.
+        let mut unasked = list(SourceLibraryPart::LikedSongs, vec![]);
+        unasked.refreshed_at_ms = None;
+        let s = SourceLibrarySnapshot {
+            version: 1,
+            sources: vec![
+                source(
+                    "failed",
+                    vec![failed, list(SourceLibraryPart::LikedAlbums, vec![])],
+                ),
+                source(
+                    "loading",
+                    vec![loading, list(SourceLibraryPart::LikedAlbums, vec![])],
+                ),
+                source(
+                    "unasked",
+                    vec![unasked, list(SourceLibraryPart::LikedAlbums, vec![])],
+                ),
+            ],
+        };
+        let likes = likes(&s);
+        let plugins: Vec<&str> = likes.iter().map(|s| s.source.plugin.as_str()).collect();
+        assert_eq!(plugins, ["failed", "loading"]);
+        let parts = |shown: &Shown<'_>| match shown {
+            Shown::Lists(lists) => lists.iter().map(|l| l.part).collect::<Vec<_>>(),
+            Shown::NothingLiked(_) => panic!("not empty: {shown:?}"),
+        };
+        // The failed list says why; the empty one beside it is left out.
+        assert_eq!(parts(&likes[0].shown), [SourceLibraryPart::LikedSongs]);
+        let Shown::Lists(lists) = &likes[0].shown else {
+            unreachable!()
+        };
+        assert_eq!(lists[0].error.as_deref(), Some("Sign in to Jelly again."));
+        // The loading list shows (with a spinner) until it comes back.
+        assert_eq!(parts(&likes[1].shown), [SourceLibraryPart::LikedSongs]);
+        assert!(any_liked(&likes));
     }
 
     #[test]
