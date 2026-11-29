@@ -1,19 +1,22 @@
 {
   "_comment": "Invented data for the mock QQ Music service in tests/mock. Nothing here comes from QQ Music, WeChat or any account; the mids, numbers, ISRCs and names are made up. Host names in URLs are the real ones only so that the plugin's checks on picture hosts run. `stream` and `result` describe what the mock's stream service answers for a song and are not part of QQ Music's answers.",
-  "account": { "musicid": 7000001, "nick": "Mock QQ Listener" },
+  "account": { "musicid": 7000001, "nick": "Mock QQ Listener", "encrypt_uin": "mock-encrypted-uin" },
+  "saved_albums": ["0000MockAlbum2", "0000MockAlbum1"],
+  "saved_playlists": [8000003],
+  "followed_singers": ["0000MockGuest1", "0000MockSinger"],
   "singers": [
     { "singerID": 9101, "singerMID": "0000MockSinger", "singerName": "Mock Singer", "albumNum": 2 },
     { "singerID": 9102, "singerMID": "0000MockGuest1", "singerName": "Guest Singer", "albumNum": 0 }
   ],
   "albums": [
     {
-      "albumID": 9201, "albumMID": "0000MockAlbum1", "albumName": "Mock Album", "publicTime": "2020-05-01",
+      "albumID": 9201, "albumMID": "0000MockAlbum1", "albumName": "Mock Album", "publicTime": "2020-05-01", "pubtime": 1588262400,
       "singer_list": [{ "id": 9101, "mid": "0000MockSinger", "name": "Mock Singer" }],
       "songs": ["0000MockSong01", "0000MockSong02", "0000MockSong06"],
       "detail": { "desc": "Invented album notes.", "genre": "Pop", "language": "国语", "albumType": "录音室专辑", "company": "Mock Records" }
     },
     {
-      "albumID": 9202, "albumMID": "0000MockAlbum2", "albumName": "Mock Members Album", "publicTime": "2021-01-01",
+      "albumID": 9202, "albumMID": "0000MockAlbum2", "albumName": "Mock Members Album", "publicTime": "2021-01-01", "pubtime": 1609430400,
       "singer_list": [{ "id": 9101, "mid": "0000MockSinger", "name": "Mock Singer" }],
       "songs": ["0000MockSong03", "0000MockSong04"]
     }

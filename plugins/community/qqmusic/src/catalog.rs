@@ -6,6 +6,12 @@
 //!   playlists), paged by the service;
 //! * the account's playlists, its liked songs among them (folder 201):
 //!   `music.musicasset.PlaylistBaseRead` `GetPlaylistByUin`;
+//! * the saved albums and playlists: the web profile's
+//!   `c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg` (`reqtype` 2
+//!   and 3, by the account's number; the web player's own
+//!   `AlbumFavRead` is known to answer nothing useful);
+//! * the followed singers: `music.concern.RelationList`
+//!   `GetFollowSingerList`, by the account's encrypted number;
 //! * a playlist's songs: `music.srfDissInfo.aiDissInfo` `uniform_get_Dissinfo`;
 //! * an album's songs: `music.musichallAlbum.AlbumSongList` `GetAlbumSongList`;
 //! * a singer's albums: `music.musichallAlbum.AlbumListServer` `GetAlbumList`;
@@ -32,6 +38,11 @@ const KINDS: [(ItemKind, u32, &str); 4] = [
 const TRACKS: usize = 3;
 /// The folder number of the liked songs among the account's playlists.
 const LIKED_FOLDER: u64 = 201;
+/// The web profile's list of saved albums (`reqtype` 2) and playlists (3).
+const PROFILE_ASSETS: &str = "/fav/fcgi-bin/fcg_get_profile_order_asset.fcg";
+/// What a session made before 0.1.4 cannot list yet.
+const NO_ENCRYPTED_UIN: &str = "QQ Music lists the singers you follow once you sign in again (or once the \
+     sign-in renews itself).";
 
 /// Where a search continues: per kind, the next page and its size (the
 /// service pages by number, so a kind keeps the size it started with), or
@@ -212,6 +223,9 @@ fn root() -> ItemPage {
     ItemPage::new(vec![
         items::folder("liked", "Liked Songs"),
         items::folder("playlists", "My Playlists"),
+        items::folder("saved", "Saved Playlists"),
+        items::folder("albums", "Saved Albums"),
+        items::folder("singers", "Followed Singers"),
     ])
 }
 
@@ -240,6 +254,14 @@ pub fn browse(node: Option<&Item>, page: &PageRequest) -> Result<ItemPage> {
                 .collect();
             paging::slice(lists, page)
         }
+        Some(Id::Folder("saved")) => {
+            let offset = paging::offset(page)?;
+            let limit = paging::limit(page);
+            let (lists, total) = saved_playlists(offset, limit)?;
+            Ok(paging::served(lists, offset, limit, total))
+        }
+        Some(Id::Folder("albums")) => saved_albums(page),
+        Some(Id::Folder("singers")) => followed_singers(page),
         Some(Id::Folder(name)) => {
             crate::discover::browse_folder(name, page).unwrap_or(Err(PluginError::NotFound))
         }
@@ -252,37 +274,132 @@ pub fn browse(node: Option<&Item>, page: &PageRequest) -> Result<ItemPage> {
 }
 
 /// `library.likes`: the liked songs (the playlist in folder 201, paged by
-/// the service). Liked albums and followed singers are not offered yet.
+/// the service), the saved albums and the followed singers.
 pub fn library_likes(kind: ItemKind, page: &PageRequest) -> Result<ItemPage> {
-    if kind != ItemKind::Track {
-        return Err(PluginError::Unsupported);
-    }
-    match own_playlists()?.into_iter().find(|p| p.liked) {
-        Some(liked) => playlist_page(&liked.id, page),
-        None => Ok(ItemPage::new(Vec::new())),
+    match kind {
+        ItemKind::Track => match own_playlists()?.into_iter().find(|p| p.liked) {
+            Some(liked) => playlist_page(&liked.id, page),
+            None => Ok(ItemPage::new(Vec::new())),
+        },
+        ItemKind::Album => saved_albums(page),
+        ItemKind::Artist => followed_singers(page),
+        _ => Err(PluginError::Unsupported),
     }
 }
 
 /// `library.playlists`: the account's own playlists (without the liked
-/// songs, which have their own section), in pages.
+/// songs, which have their own section), then the ones it saved, in pages.
+/// When the saved ones cannot be read, the own ones still come.
 pub fn library_playlists(page: &PageRequest) -> Result<PlaylistPage> {
-    let entries: Vec<PlaylistEntry> = own_playlists()?
+    let own: Vec<PlaylistEntry> = own_playlists()?
         .iter()
         .filter(|p| !p.liked)
         .map(|p| PlaylistEntry::owned(items::own_playlist(p)))
         .collect();
     let start = paging::offset(page)?;
-    let total = entries.len();
-    let end = start.saturating_add(paging::limit(page)).min(total);
+    let limit = paging::limit(page);
+    let own_count = own.len();
+    let mut entries: Vec<PlaylistEntry> = own.into_iter().skip(start).take(limit).collect();
+    let room = limit - entries.len();
+    let saved_from = start.saturating_sub(own_count);
+    let mut total = Some(own_count);
+    match saved_playlists(saved_from, room.max(1)) {
+        Ok((lists, saved_total)) => {
+            let got = lists.len();
+            entries.extend(lists.into_iter().take(room).map(PlaylistEntry::followed));
+            total = match saved_total {
+                Some(saved) => Some(own_count + saved),
+                // Unknown: more may follow while pages come full.
+                None if got >= room.max(1) => None,
+                None => Some(own_count + saved_from + got),
+            };
+        }
+        Err(error @ (PluginError::AuthRequired | PluginError::RateLimited | PluginError::Network(_))) => {
+            return Err(error);
+        }
+        Err(error) => jf_plugin_sdk::warn!("no saved playlists: {}", crate::error_text(&error)),
+    }
+    let end = start + entries.len();
+    let more = match total {
+        Some(total) => end < total,
+        None => !entries.is_empty(),
+    };
     Ok(PlaylistPage {
-        entries: entries
-            .into_iter()
-            .skip(start)
-            .take(end.saturating_sub(start))
-            .collect(),
-        next: (end < total).then(|| end.to_string()),
-        total: u32::try_from(total).ok(),
+        entries,
+        next: more.then(|| end.to_string()),
+        total: total.and_then(|t| u32::try_from(t).ok()),
     })
+}
+
+/// One page of the web profile's saved albums (`reqtype` 2) or playlists
+/// (3), from `offset`: the entries and how many there are, if said.
+fn profile_assets(reqtype: &str, offset: usize, count: usize) -> Result<(Vec<Value>, Option<usize>)> {
+    let session = api::require_session()?;
+    let uin = session.musicid.to_string();
+    let sin = offset.to_string();
+    let ein = (offset + count.max(1) - 1).to_string();
+    let data = api::profile_get(
+        PROFILE_ASSETS,
+        &[
+            ("ct", "20"),
+            ("cid", "205360956"),
+            ("userid", &uin),
+            ("reqtype", reqtype),
+            ("sin", &sin),
+            ("ein", &ein),
+        ],
+    )?;
+    let (list, total) = if reqtype == "2" {
+        ("albumlist", "totalalbum")
+    } else {
+        ("cdlist", "totaldiss")
+    };
+    let entries = model::list(&data, list).iter().take(count).cloned().collect();
+    Ok((entries, number(&data, &[total]).map(|t| t as usize)))
+}
+
+/// The playlists the account saved, from `offset`.
+fn saved_playlists(offset: usize, count: usize) -> Result<(Vec<Item>, Option<usize>)> {
+    let (entries, total) = profile_assets("3", offset, count)?;
+    Ok((entries.iter().filter_map(items::playlist).collect(), total))
+}
+
+/// A page of the albums the account saved.
+fn saved_albums(page: &PageRequest) -> Result<ItemPage> {
+    let offset = paging::offset(page)?;
+    let limit = paging::limit(page);
+    let (entries, total) = profile_assets("2", offset, limit)?;
+    let albums = entries.iter().filter_map(items::album).collect();
+    Ok(paging::served(albums, offset, limit, total))
+}
+
+/// A page of the singers the account follows (the service pages them).
+fn followed_singers(page: &PageRequest) -> Result<ItemPage> {
+    let session = api::require_session()?;
+    if session.encrypt_uin.is_empty() {
+        return Err(PluginError::service(NO_ENCRYPTED_UIN));
+    }
+    let offset = paging::offset(page)?;
+    let limit = paging::limit(page);
+    let data = api::call_signed_in(
+        "music.concern.RelationList",
+        "GetFollowSingerList",
+        json!({ "HostUin": session.encrypt_uin, "From": offset, "Size": limit }),
+    )?;
+    let singers: Vec<Item> = model::list(&data, "List")
+        .iter()
+        .filter_map(items::artist)
+        .collect();
+    let total = number(&data, &["Total", "total"]).map(|t| t as usize);
+    let more = data
+        .get("HasMore")
+        .map(|m| m.as_bool().unwrap_or(m.as_u64() == Some(1)));
+    let got = singers.len();
+    let mut served = paging::served(singers, offset, limit, total);
+    if total.is_none() {
+        served.next = (more == Some(true) && got > 0).then(|| (offset + got).to_string());
+    }
+    Ok(served)
 }
 
 /// The account's own playlists, its liked songs (folder 201) among them.

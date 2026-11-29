@@ -19,9 +19,19 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
   confirm the sign-in to QQ Music there. Your WeChat account must already be
   linked to QQ Music.
 * **Search** songs, singers, albums and playlists.
-* **Library**: Liked Songs and My Playlists; a playlist's and an album's
-  tracks, a singer's albums. With plugin API 1.3 the same lists fill
-  Jellyfesh's Favourites and Playlists pages.
+* **Library**: Liked Songs, My Playlists, and from 0.1.4 Saved Playlists,
+  Saved Albums and Followed Singers; a playlist's and an album's tracks, a
+  singer's albums. With plugin API 1.3 the same lists fill Jellyfesh's
+  Favourites (songs, albums, singers) and Playlists (yours, then the saved
+  ones) pages. The saved albums and playlists come from the web profile's
+  older interface on `c.y.qq.com`
+  (`fcg_get_profile_order_asset.fcg`, `reqtype` 2 and 3, by the account's
+  number): the web player's own `AlbumFavRead` call is reported to answer
+  nothing useful. The followed singers come from
+  `music.concern.RelationList` `GetFollowSingerList`, which wants the
+  account's encrypted number (`encryptUin`) from the sign-in: a session kept
+  by 0.1.3 or earlier gets it when the key next renews, or by signing in
+  again, and until then the list says so.
 * **Play** at the streaming quality chosen in Jellyfesh or below: the plugin asks for FLAC, 320
   and 128 kbit/s MP3 and 96 kbit/s AAC, best first down from the chosen
   quality (Lossless, High, Normal, Low), and plays the first file QQ Music
@@ -67,7 +77,8 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
 * Use anything from QQ Music's apps: no QIMEI device keys, no app sign-in,
   and no QRC word-timed lyrics (encrypted with an app key; an encrypted
   answer means no lyrics).
-* Reach any host but the six in its manifest: `u.y.qq.com` (the API),
+* Reach any host but the seven in its manifest: `u.y.qq.com` (the API),
+  `c.y.qq.com` (the saved albums and playlists),
   `open.weixin.qq.com` and `lp.open.weixin.qq.com` (WeChat sign-in),
   `*.stream.qqmusic.qq.com` (streams), `y.gtimg.cn` and `qpic.y.qq.com`
   (pictures). A stream host outside that list is never used.
@@ -109,7 +120,7 @@ signed in, `uin` (the account's `musicid`), `authst` (its `musickey`) and
 
 | What | Where |
 | --- | --- |
-| Your `musicid`, `musickey`, what renews the key, and your name | your system's keystore |
+| Your `musicid`, its encrypted form, `musickey`, what renews the key, and your name | your system's keystore |
 | A random 10-digit player id (`guid`) for the stream service | the plugin's small private storage |
 | Cookies QQ Music or WeChat set | the host's cookie jar for this plugin, encrypted on disk |
 | The translation setting | the plugin's settings |
@@ -146,7 +157,11 @@ if possible, a VIP one), before anyone relies on the plugin:
    (`src/items.rs` tries several).
 6. **The library calls**: `GetPlaylistByUin` (folder 201 for the liked
    songs, field names), `uniform_get_Dissinfo` paging, `GetAlbumSongList`,
-   `GetAlbumList`, `get_song_detail_yqq`.
+   `GetAlbumList`, `get_song_detail_yqq`; `fcg_get_profile_order_asset.fcg`
+   on `c.y.qq.com` (whether `ein` is inclusive, the fields of `albumlist`
+   and `cdlist`, the "not signed in" code); `GetFollowSingerList`
+   (`HostUin` as `encryptUin`, `List`, `Total`, `HasMore`) and whether
+   `Login` still answers `encryptUin`.
 7. **Lyrics**: `GetPlayLyricInfo` answers base64 `lyric` and `trans` with
    `crypt` 0 when `qrc` is 0.
 8. **Pictures**: the `T002`/`T001` sizes, and `qpic.y.qq.com` covers over

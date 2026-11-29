@@ -46,9 +46,14 @@ but unusable until you allow them again.
 ## What it does
 
 * **Search** songs, singers, albums and playlists.
-* **Your library**: Liked Songs and My Playlists; the tracks of a playlist
-  or album, a singer's albums. From version 0.1.3 (Jellyfesh v0.0.8)
-  Favourites shows the liked songs and Playlists shows your playlists.
+* **Your library**: Liked Songs, My Playlists, and from version 0.1.4 Saved
+  Playlists, Saved Albums and Followed Singers; the tracks of a playlist or
+  album, a singer's albums. From version 0.1.3 (Jellyfesh v0.0.8)
+  Favourites shows the liked songs and Playlists shows your playlists; from
+  0.1.4 Favourites also shows your saved albums and followed singers, and
+  Playlists your saved playlists. If you signed in before 0.1.4, the
+  followed singers appear once the sign-in renews itself, or after you sign
+  in again.
 * **Plays** whole tracks at the streaming quality chosen in Jellyfesh: it asks QQ Music for
   that file and the ones below it, best first, and plays the first one QQ
   Music grants your account.
@@ -128,7 +133,7 @@ downloaded, and Jellyfesh says why.
 
 | What | Where |
 | --- | --- |
-| Your account number, its session key, what renews the key, and your name | your system's keystore |
+| Your account number and its encrypted form, its session key, what renews the key, and your name | your system's keystore |
 | A random 10-digit player id for the stream service | the plugin's small private storage |
 | Cookies QQ Music or WeChat set | the plugin's cookie jar, encrypted on disk |
 | The translation setting | the plugin's settings |

@@ -10,11 +10,13 @@ playback_mode = "stream"
 auth = ["qr"]
 
 [network]
-# The web player's API (u.y.qq.com), WeChat's web sign-in (open.weixin.qq.com
-# and its long poll, lp.open.weixin.qq.com), the stream hosts
-# (ws.stream.qqmusic.qq.com, …) and the picture hosts. Nothing else.
+# The web player's API (u.y.qq.com), the web profile's older interface for
+# the saved albums and playlists (c.y.qq.com), WeChat's web sign-in
+# (open.weixin.qq.com and its long poll, lp.open.weixin.qq.com), the stream
+# hosts (ws.stream.qqmusic.qq.com, …) and the picture hosts. Nothing else.
 allow = [
     "u.y.qq.com",
+    "c.y.qq.com",
     "open.weixin.qq.com",
     "lp.open.weixin.qq.com",
     "*.stream.qqmusic.qq.com",

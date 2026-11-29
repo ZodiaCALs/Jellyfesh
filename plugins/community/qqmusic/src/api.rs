@@ -29,6 +29,9 @@ pub const PICTURE_HOST: &str = "y.gtimg.cn";
 pub const COVER_HOST: &str = "qpic.y.qq.com";
 /// Streams come from subdomains of this domain (`ws.stream.qqmusic.qq.com`, …).
 pub const STREAM_DOMAIN: &str = "stream.qqmusic.qq.com";
+/// The web profile's older interface, which lists the saved albums and
+/// playlists by the account's number.
+pub const PROFILE_HOST: &str = "c.y.qq.com";
 /// The web endpoints are made for browsers, so the plugin sends a desktop
 /// browser's User-Agent, as the web player would.
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
@@ -65,6 +68,11 @@ pub struct Session {
     pub expires_in_s: u64,
     /// `tmeLoginType`: 1 for WeChat, the only sign-in this plugin offers.
     pub login_type: u32,
+    /// The account's encrypted number (`encryptUin`), which some calls want
+    /// instead of `musicid`; empty for sessions made before 0.1.4 until the
+    /// key is next renewed.
+    #[serde(default)]
+    pub encrypt_uin: String,
 }
 
 impl Session {
@@ -94,6 +102,7 @@ impl Session {
             created_ms: now_ms,
             expires_in_s: data.get("keyExpiresIn").and_then(Value::as_u64).unwrap_or(0),
             login_type,
+            encrypt_uin: text("encryptUin"),
         })
     }
 
@@ -233,6 +242,11 @@ fn refresh(session: &Session) -> Option<Session> {
         } else {
             renewed.refresh_token
         },
+        encrypt_uin: if renewed.encrypt_uin.is_empty() {
+            session.encrypt_uin.clone()
+        } else {
+            renewed.encrypt_uin
+        },
         ..renewed
     };
     save_session(&renewed).ok()?;
@@ -309,6 +323,49 @@ pub fn call(module: &str, method: &str, param: Value) -> Result<Value> {
 pub fn call_signed_in(module: &str, method: &str, param: Value) -> Result<Value> {
     require_session()?;
     call(module, method, param)
+}
+
+/// Asks the web profile's older interface (`https://c.y.qq.com<path>`, a
+/// GET with the session's cookies and `g_tk`, as the web profile page does)
+/// and returns the answer's `data`.
+pub fn profile_get(path: &str, params: &[(&str, &str)]) -> Result<Value> {
+    let session = require_session()?;
+    let uin = session.musicid.to_string();
+    let g_tk = sign::g_tk(&session.musickey).to_string();
+    let mut query: Vec<(&str, &str)> = vec![
+        ("format", "json"),
+        ("inCharset", "utf-8"),
+        ("outCharset", "utf-8"),
+        ("notice", "0"),
+        ("platform", "yqq.json"),
+        ("needNewCode", "1"),
+        ("uin", &uin),
+        ("g_tk", &g_tk),
+        ("g_tk_new_20200303", &g_tk),
+    ];
+    query.extend_from_slice(params);
+    let request = http::Request::get(physical(&format!("https://{PROFILE_HOST}{path}")))
+        .query(&query)
+        .header("referer", "https://y.qq.com/")
+        .header("origin", WEB_ORIGIN)
+        .header("user-agent", USER_AGENT)
+        .header("accept", "application/json")
+        .header(
+            "cookie",
+            &format!(
+                "uin={uin}; qqmusic_key={key}; qm_keyst={key}; tmeLoginType={kind}",
+                key = session.musickey,
+                kind = session.login_type
+            ),
+        )
+        .timeout_ms(TIMEOUT_MS);
+    let response = request.send()?;
+    let answer = match serde_json::from_slice::<Value>(&response.body) {
+        Ok(answer) if answer.is_object() => answer,
+        _ => return Err(status_error(response.status)),
+    };
+    check(&answer, PROFILE_HOST, path)?;
+    Ok(answer.get("data").cloned().unwrap_or(Value::Null))
 }
 
 /// Posts a signed body and returns the whole answer.
@@ -529,6 +586,7 @@ mod tests {
             created_ms: 1_000_000,
             expires_in_s,
             login_type: 1,
+            encrypt_uin: String::new(),
         }
     }
 
@@ -539,6 +597,14 @@ mod tests {
             "keyExpiresIn": 259200, "encryptUin": "x"
         });
         let s = Session::from_login(&data, "Mock", 1, 5).unwrap();
+        assert_eq!(s.encrypt_uin, "x");
+        // A session kept by an earlier version has no encrypted number.
+        let old: Session = serde_json::from_value(json!({
+            "musicid": 1, "musickey": "k", "nickname": "n", "created_ms": 0, "expires_in_s": 0,
+            "login_type": 1
+        }))
+        .unwrap();
+        assert!(old.encrypt_uin.is_empty());
         assert_eq!(
             (s.musicid, s.musickey.as_str(), s.expires_in_s),
             (7_000_001, "W_X_mock", 259_200)

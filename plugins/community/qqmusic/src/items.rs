@@ -163,10 +163,24 @@ pub fn album(entry: &Value) -> Option<Item> {
             "publictime",
         ],
     )
-    .and_then(|date| year_from_text(&date));
+    .and_then(|date| year_from_text(&date))
+    // The saved albums' list gives the release as seconds since the epoch.
+    .or_else(|| {
+        number(entry, &["pubtime"])
+            .filter(|s| *s > 0)
+            .and_then(|s| i64::try_from(s.saturating_mul(1000)).ok())
+            .and_then(|ms| jf_community_common::year_from_epoch_ms(ms, 8))
+    });
     item.child_count = number(
         entry,
-        &["song_count", "songNum", "song_num", "totalNum", "total_song_num"],
+        &[
+            "song_count",
+            "songNum",
+            "song_num",
+            "songnum",
+            "totalNum",
+            "total_song_num",
+        ],
     )
     .and_then(|n| u32::try_from(n).ok())
     .filter(|n| *n > 0);
@@ -178,14 +192,14 @@ pub fn album(entry: &Value) -> Option<Item> {
 pub fn artist(entry: &Value) -> Option<Item> {
     let mid = text(
         entry,
-        &["singerMID", "singerMid", "singermid", "singer_mid", "mid"],
+        &["singerMID", "singerMid", "singermid", "singer_mid", "mid", "MID"],
     )?;
     if !mid.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return None;
     }
     let title = text(
         entry,
-        &["singerName", "singername", "singer_name", "name", "title"],
+        &["singerName", "singername", "singer_name", "name", "title", "Name"],
     )
     .map(|t| jf_community_common::entities::decode(&t))
     .unwrap_or_else(|| format!("Singer {mid}"));
@@ -210,6 +224,8 @@ pub fn playlist(entry: &Value) -> Option<Item> {
     item.artist = entry
         .get("creator")
         .and_then(|c| text(c, &["name", "nick", "nickname"]))
+        // The saved playlists' list names the maker at the top level.
+        .or_else(|| text(entry, &["nickname", "nick"]))
         .map(|a| jf_community_common::entities::decode(&a));
     item.child_count =
         number(entry, &["song_count", "songnum", "songNum", "song_num"]).and_then(|n| u32::try_from(n).ok());

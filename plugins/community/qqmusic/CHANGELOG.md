@@ -9,6 +9,12 @@
   VIP-only songs without VIP and songs without audio are refused in words.
   Nothing is decrypted: the apps' encrypted files are never asked for. The
   manifest declares `download` with `library_storage = "full"`.
+* **Library**: Saved Playlists (in Playlists, after your own), Saved Albums
+  and Followed Singers (in Favourites), also as browse folders. The saved
+  albums and playlists come from the web profile on `c.y.qq.com`, a
+  seventh host in the allowlist; the followed singers need the account's
+  encrypted number, which the sign-in now keeps (older sessions get it when
+  the key renews).
 
 ## 0.1.3 — unreleased
 

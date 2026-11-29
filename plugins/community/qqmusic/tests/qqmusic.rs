@@ -25,7 +25,18 @@ use serde_json::json;
 
 const ID: &str = "community.unofficial.qqmusic";
 const PACKAGE: &str = "jf-community-qqmusic";
-const SECRET: &str = "jellyfesh/community.unofficial.qqmusic/session";
+
+/// The session the plugin keeps in the keystore, under whichever key the
+/// host gives it: `jellyfesh/<id>/session`, or per account
+/// `jellyfesh/<id>/<account>/session`.
+fn stored_session(env: &Env) -> Option<String> {
+    let prefix = format!("jellyfesh/{ID}/");
+    env.secrets
+        .keys()
+        .into_iter()
+        .filter(|key| key.starts_with(&prefix) && key.ends_with("/session"))
+        .find_map(|key| env.secrets.get(&key).unwrap())
+}
 
 fn dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -130,9 +141,9 @@ fn installs_only_as_a_community_plugin() {
 }
 
 #[test]
-fn the_published_allowlist_is_six_hosts() {
+fn the_published_allowlist_is_seven_hosts() {
     let manifest = jf_plugin_host::manifest::parse(&production_files(dir()).manifest).unwrap();
-    assert_eq!(manifest.allow.len(), 6);
+    assert_eq!(manifest.allow.len(), 7);
     for (host, allowed) in [
         ("u.y.qq.com", true),
         ("open.weixin.qq.com", true),
@@ -141,8 +152,9 @@ fn the_published_allowlist_is_six_hosts() {
         ("isure.stream.qqmusic.qq.com", true),
         ("y.gtimg.cn", true),
         ("qpic.y.qq.com", true),
+        ("c.y.qq.com", true),
         ("y.qq.com", false),
-        ("c.y.qq.com", false),
+        ("c6.y.qq.com", false),
         ("stream.qqmusic.qq.com", false),
         ("aqqmusic.tc.qq.com", false),
         ("ssl.ptlogin2.qq.com", false),
@@ -191,11 +203,7 @@ fn wechat_sign_in() {
             account: "Mock QQ Listener".into()
         }
     );
-    let stored = env
-        .secrets
-        .get(SECRET)
-        .unwrap()
-        .expect("the session is in the keystore");
+    let stored = stored_session(&env).expect("the session is in the keystore");
     assert!(stored.contains("W_X_mock_key_0001") && stored.contains("7000001"));
     assert!(
         env.files_containing("W_X_mock_key_0001").is_empty(),
@@ -222,7 +230,7 @@ fn wechat_sign_in_cancelled_or_expired() {
             panic!("expected a failure");
         };
         assert!(message.contains(words), "{message}");
-        assert!(env.secrets.get(SECRET).unwrap().is_none());
+        assert!(stored_session(&env).is_none());
     }
 }
 
@@ -333,7 +341,16 @@ fn the_library_needs_a_sign_in() {
     );
     sign_in(&env);
     let root = recv(env.host.browse(ID, None, page(10))).unwrap();
-    assert_eq!(ids(&root), ["qqm:f:liked", "qqm:f:playlists"]);
+    assert_eq!(
+        ids(&root),
+        [
+            "qqm:f:liked",
+            "qqm:f:playlists",
+            "qqm:f:saved",
+            "qqm:f:albums",
+            "qqm:f:singers"
+        ]
+    );
     let liked = recv(env.host.browse(ID, Some(root.items[0].clone()), page(10))).unwrap();
     assert_eq!(
         ids(&liked),
@@ -699,12 +716,45 @@ fn likes_and_playlists_for_the_library() {
     )
     .unwrap();
     assert_eq!(ids(&rest), ["qqm:tr:0000MockSong06"]);
-    for kind in [ItemKind::Album, ItemKind::Artist] {
-        assert_eq!(
-            plugin_error(recv(env.host.library_likes(ID, kind, page(10)))),
-            PluginError::Unsupported
-        );
-    }
+
+    // Saved albums (the web profile's list, by the account's number).
+    let albums = recv(env.host.library_likes(ID, ItemKind::Album, page(1))).unwrap();
+    assert_eq!(ids(&albums), ["qqm:al:0000MockAlbum2"]);
+    assert_eq!((albums.next.as_deref(), albums.total), (Some("1"), Some(2)));
+    assert_eq!(
+        (albums.items[0].artist.as_deref(), albums.items[0].year),
+        (Some("Mock Singer"), Some(2021))
+    );
+    let more = recv(
+        env.host
+            .library_likes(ID, ItemKind::Album, next_page(albums.next, 1)),
+    )
+    .unwrap();
+    assert_eq!(ids(&more), ["qqm:al:0000MockAlbum1"]);
+    assert_eq!(more.next, None);
+    let asked: Vec<(String, String)> = mock
+        .calls()
+        .iter()
+        .filter(|c| c.module == "c.y.qq.com")
+        .map(|c| {
+            (
+                c.param["sin"].as_str().unwrap().to_string(),
+                c.param["ein"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(asked, [("0".into(), "0".into()), ("1".into(), "1".into())]);
+    // Followed singers, by the encrypted number the sign-in gave.
+    let singers = recv(env.host.library_likes(ID, ItemKind::Artist, page(10))).unwrap();
+    assert_eq!(ids(&singers), ["qqm:ar:0000MockGuest1", "qqm:ar:0000MockSinger"]);
+    assert_eq!((singers.total, singers.next), (Some(2), None));
+    assert_eq!(singers.items[1].title, "Mock Singer");
+    assert_eq!(
+        plugin_error(recv(env.host.library_likes(ID, ItemKind::Playlist, page(10)))),
+        PluginError::Unsupported
+    );
+
+    // Own playlists, then saved ones; the liked songs are not among them.
     let lists = recv(env.host.library_playlists(ID, page(10))).unwrap();
     let flags: Vec<(&str, bool, bool)> = lists
         .entries
@@ -713,10 +763,36 @@ fn likes_and_playlists_for_the_library() {
         .collect();
     assert_eq!(
         flags,
-        [("qqm:pl:8000002", true, true)],
+        [("qqm:pl:8000002", true, true), ("qqm:pl:8000003", false, true)],
         "the liked songs are not among the playlists"
     );
-    assert_eq!((lists.total, lists.next), (Some(1), None));
+    assert_eq!(
+        lists.entries[1].item.artist.as_deref(),
+        Some("Someone Else (mock)")
+    );
+    assert_eq!((lists.total, lists.next), (Some(2), None));
+    let one = recv(env.host.library_playlists(ID, page(1))).unwrap();
+    assert_eq!((one.entries.len(), one.next.as_deref()), (1, Some("1")));
+    let two = recv(env.host.library_playlists(ID, next_page(one.next, 1))).unwrap();
+    assert_eq!(two.entries[0].item.id, "qqm:pl:8000003");
+    assert_eq!(two.next, None);
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+/// A session kept by an earlier version has no encrypted account number:
+/// the followed singers say how to get them; everything else works.
+#[test]
+fn followed_singers_need_a_newer_sign_in() {
+    let mock = Mock::with(|state| {
+        state.wechat_script = vec![405];
+        state.omit_encrypt_uin = true;
+    });
+    let env = env_for(&mock);
+    sign_in(&env);
+    let text = service_text(recv(env.host.library_likes(ID, ItemKind::Artist, page(10))));
+    assert!(text.contains("sign in again"), "{text}");
+    assert_eq!(mock.count("music.concern.RelationList", "GetFollowSingerList"), 0);
+    assert!(recv(env.host.library_likes(ID, ItemKind::Album, page(10))).is_ok());
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
 }
 
@@ -870,7 +946,7 @@ fn a_session_key_is_renewed_before_it_runs_out() {
         .collect();
     assert_eq!(renewals.len(), 1);
     assert_eq!(renewals[0].param["refresh_key"], "mock_refresh_0001");
-    let stored = env.secrets.get(SECRET).unwrap().unwrap();
+    let stored = stored_session(&env).unwrap();
     assert!(stored.contains("W_X_mock_key_0002"), "the renewed key is kept");
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
 }
@@ -900,7 +976,7 @@ fn signing_out_forgets_the_session() {
     let env = env_for(&mock);
     sign_in(&env);
     recv(env.host.logout(ID)).unwrap();
-    assert!(env.secrets.get(SECRET).unwrap().is_none());
+    assert!(stored_session(&env).is_none());
     assert_eq!(env.host.plugin(ID).unwrap().account, None);
     assert_eq!(
         plugin_error(recv(env.host.browse(ID, None, page(10)))),
@@ -981,6 +1057,9 @@ fn signed_in_lists_carry_covers() {
     for (id, title) in [
         ("qqm:f:liked", "Liked Songs"),
         ("qqm:f:playlists", "My Playlists"),
+        ("qqm:f:saved", "Saved Playlists"),
+        ("qqm:f:albums", "Saved Albums"),
+        ("qqm:f:singers", "Followed Singers"),
     ] {
         let listed = recv(
             env.host

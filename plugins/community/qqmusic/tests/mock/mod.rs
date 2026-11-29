@@ -50,6 +50,9 @@ pub struct State {
     pub key_lifetime_s: u64,
     /// Whether renewing a key works.
     pub refresh_works: bool,
+    /// Sign-in answers without the account's encrypted number, as for a
+    /// session an earlier version kept.
+    pub omit_encrypt_uin: bool,
     polls: HashMap<String, usize>,
     pages: u32,
     codes: Vec<String>,
@@ -177,6 +180,7 @@ fn handle(library: &Value, state: &Mutex<State>, request: &Request) -> Response 
         "u.y.qq.com" => api(library, state, request, path),
         "open.weixin.qq.com" => wechat_page(state, request, path),
         "lp.open.weixin.qq.com" => wechat_poll(state, request, path),
+        "c.y.qq.com" => profile(library, state, request, path),
         "y.gtimg.cn" | "qpic.y.qq.com" => media(state, request, host, path, PICTURE, "image/jpeg"),
         _ if host.ends_with(".stream.qqmusic.qq.com") => {
             media(state, request, host, path, AUDIO, "audio/mpeg")
@@ -204,6 +208,103 @@ fn media(
     }
     state.served.push(format!("{host}{path}"));
     Response::new(200, body.to_vec()).header("content-type", kind)
+}
+
+/// The web profile's older interface on c.y.qq.com: the saved albums
+/// (`reqtype` 2) and playlists (3), a GET with the session's cookies.
+fn profile(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -> Response {
+    let mut state = state.lock().unwrap();
+    if request.method != "GET" || path != "/fav/fcgi-bin/fcg_get_profile_order_asset.fcg" {
+        state.violations.push(format!(
+            "{} c.y.qq.com{path}: not the saved-assets list",
+            request.method
+        ));
+        return Response::text(404, "not found");
+    }
+    let musicid = library["account"]["musicid"].to_string();
+    let cookies = request.header("cookie").unwrap_or_default().to_string();
+    let key = cookies
+        .split(';')
+        .find_map(|c| c.trim().strip_prefix("qm_keyst="))
+        .unwrap_or_default()
+        .to_string();
+    let query = |name: &str| request.query(name).unwrap_or_default().to_string();
+    if request.header("referer") != Some("https://y.qq.com/") {
+        state
+            .violations
+            .push(format!("profile: referer {:?}", request.header("referer")));
+    }
+    if query("g_tk") != g_tk(&key).to_string() || query("userid") != musicid || query("format") != "json" {
+        state.violations.push(format!(
+            "profile asked with g_tk {}, userid {}, format {}",
+            query("g_tk"),
+            query("userid"),
+            query("format")
+        ));
+    }
+    let reqtype = query("reqtype");
+    state.calls.push(Call {
+        module: "c.y.qq.com".into(),
+        method: "fcg_get_profile_order_asset".into(),
+        param: json!({ "reqtype": reqtype, "sin": query("sin"), "ein": query("ein") }),
+        comm: Value::Null,
+        cookies: cookies.clone(),
+    });
+    let signed_in = state.keys.contains(&key) && cookies.contains(&format!("uin={musicid}"));
+    if !signed_in {
+        return Response::json(&json!({ "code": 1000, "subcode": 1000, "msg": "mock: not signed in" }));
+    }
+    let sin: usize = query("sin").parse().unwrap_or(0);
+    let ein: usize = query("ein").parse().unwrap_or(sin);
+    let count = ein.saturating_sub(sin) + 1;
+    let (list, total, entries): (&str, &str, Vec<Value>) = match reqtype.as_str() {
+        "2" => (
+            "albumlist",
+            "totalalbum",
+            mids(&library["saved_albums"])
+                .iter()
+                .filter_map(|mid| {
+                    let album = library["albums"]
+                        .as_array()?
+                        .iter()
+                        .find(|a| a["albumMID"] == mid.as_str())?;
+                    Some(json!({
+                        "albumid": album["albumID"], "albummid": album["albumMID"],
+                        "albumname": album["albumName"], "singername": album["singer_list"][0]["name"],
+                        "pubtime": album["pubtime"], "songnum": album["songs"].as_array().map_or(0, Vec::len)
+                    }))
+                })
+                .collect(),
+        ),
+        "3" => (
+            "cdlist",
+            "totaldiss",
+            library["saved_playlists"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|tid| {
+                    let list = library["playlists"]
+                        .as_array()?
+                        .iter()
+                        .find(|l| &l["tid"] == tid)?;
+                    Some(json!({
+                        "dissid": list["tid"], "dissname": list["dirName"], "logo": list["picUrl"],
+                        "nickname": list["owner"], "listennum": list["listennum"],
+                        "songnum": list["songs"].as_array().map_or(0, Vec::len)
+                    }))
+                })
+                .collect(),
+        ),
+        other => {
+            state.violations.push(format!("profile reqtype {other:?}"));
+            return Response::json(&json!({ "code": -1 }));
+        }
+    };
+    let mut body = json!({ "code": 0, "subcode": 0, "data": {} });
+    body["data"][total] = json!(entries.len());
+    body["data"][list] = Value::Array(window(&entries, sin, count));
+    Response::json(&body)
 }
 
 fn wechat_page(state: &Mutex<State>, request: &Request, path: &str) -> Response {
@@ -423,11 +524,15 @@ fn call(
                 return json!({ "code": 1000 });
             }
             let (key, refresh) = new_key(state);
-            data(json!({
+            let mut answer = json!({
                 "musicid": account["musicid"], "str_musicid": account["musicid"].to_string(),
                 "musickey": key, "refresh_key": refresh, "refresh_token": "mock_refresh_token",
-                "keyExpiresIn": state.key_lifetime_s, "encryptUin": "mock-encrypted-uin", "loginType": 1
-            }))
+                "keyExpiresIn": state.key_lifetime_s, "encryptUin": account["encrypt_uin"], "loginType": 1
+            });
+            if state.omit_encrypt_uin {
+                answer.as_object_mut().unwrap().remove("encryptUin");
+            }
+            data(answer)
         }
         ("music.UserInfo.userInfoServer", "GetLoginUserInfo") if signed_in => {
             data(json!({ "info": { "nick": account["nick"], "uin": account["musicid"] } }))
@@ -501,6 +606,32 @@ fn call(
             data(
                 json!({ "singerMid": param["singerMid"], "total": all.len(), "albumList": window(&all, begin, num) }),
             )
+        }
+        ("music.concern.RelationList", "GetFollowSingerList") if !signed_in => needs_session(),
+        ("music.concern.RelationList", "GetFollowSingerList") => {
+            if param["HostUin"] != account["encrypt_uin"] {
+                state
+                    .violations
+                    .push(format!("followed singers of HostUin {}", param["HostUin"]));
+            }
+            let all: Vec<Value> = mids(&library["followed_singers"])
+                .iter()
+                .filter_map(|mid| {
+                    let singer = library["singers"]
+                        .as_array()?
+                        .iter()
+                        .find(|s| s["singerMID"] == mid.as_str())?;
+                    Some(json!({
+                        "MID": singer["singerMID"], "Name": singer["singerName"], "FanNum": 1234,
+                        "AvatarUrl": format!("https://y.gtimg.cn/music/photo_new/T001R150x150M000{mid}.jpg")
+                    }))
+                })
+                .collect();
+            let from = param["From"].as_u64().unwrap_or(0) as usize;
+            let size = param["Size"].as_u64().unwrap_or(10) as usize;
+            data(json!({
+                "Total": all.len(), "List": window(&all, from, size), "HasMore": from + size < all.len()
+            }))
         }
         ("music.musicasset.PlaylistBaseRead", "GetPlaylistByUin") if !signed_in => needs_session(),
         ("music.musicasset.PlaylistBaseRead", "GetPlaylistByUin") => {
