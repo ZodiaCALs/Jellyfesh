@@ -2099,6 +2099,9 @@
   <data name="SourcePreset_Spotify" xml:space="preserve">
     <value>你的 Spotify 裝置</value>
   </data>
+  <data name="SourcePreset_NetEase" xml:space="preserve">
+    <value>你的網易雲音樂帳號</value>
+  </data>
   <data name="Source_Community" xml:space="preserve">
     <value>社群 · 非官方</value>
   </data>

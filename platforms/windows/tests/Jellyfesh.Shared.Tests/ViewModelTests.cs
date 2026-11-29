@@ -424,6 +424,7 @@ public class ViewModelTests
         Assert.Equal(("Your Jellyfin server", "Your Jellyfin server", "Connect to Jellyfin"), (jellyfin.Description, jellyfin.Subtitle, jellyfin.ConnectTitle));
         Assert.False(jellyfin.HasIcon); // its plugin has no icon
         Assert.Equal("Signed in as ana", new SourcePresetViewModel(Navidrome() with { Id = "jellyfin", Account = "ana" }, null, l).Subtitle);
+        Assert.Equal("Your NetEase Cloud Music account", new SourcePresetViewModel(Navidrome() with { Id = "netease", Name = "NetEase Cloud Music" }, null, English.Instance).Description);
 
         // A slice without presets empties the list, which hides the section.
         h.Emit(new CoreEvent.Sources(new SourcesState(2, [subsonic], [], false)));

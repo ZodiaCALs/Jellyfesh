@@ -2099,6 +2099,9 @@
   <data name="SourcePreset_Spotify" xml:space="preserve">
     <value>Your Spotify devices</value>
   </data>
+  <data name="SourcePreset_NetEase" xml:space="preserve">
+    <value>Your NetEase Cloud Music account</value>
+  </data>
   <data name="Source_Community" xml:space="preserve">
     <value>Community · unofficial</value>
   </data>

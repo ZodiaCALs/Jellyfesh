@@ -129,6 +129,7 @@ public sealed class SourcePresetViewModel
         "subsonic" => "SourcePreset_Subsonic",
         "qqmusic" => "SourcePreset_QqMusic",
         "spotify" => "SourcePreset_Spotify",
+        "netease" => "SourcePreset_NetEase",
         _ => null,
     };
 }
