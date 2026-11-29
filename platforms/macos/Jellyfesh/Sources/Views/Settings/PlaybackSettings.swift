@@ -8,6 +8,7 @@ import SwiftUI
 struct PlaybackSettings: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(PlaybackStore.self) private var playback
+    @Environment(SourcesStore.self) private var sources
     @State private var crossfadeDraft: Double?
     @State private var preampDraft: Double?
 
@@ -118,6 +119,11 @@ struct PlaybackSettings: View {
         }
     }
 
+    /// The levels the enabled sources offer (Master and Hi-Res show only where one does).
+    private var offeredLevels: Set<StreamingQualityOption> {
+        Set(sources.plugins.filter(\.enabled).flatMap(\.qualities))
+    }
+
     /// Streaming Quality (ADR-0026 §1), the same setting as the bar's quality menu.
     private var streamingCard: some View {
         SettingsCard(title: "Streaming") {
@@ -126,7 +132,9 @@ struct PlaybackSettings: View {
                     get: { settings.current.streamingQuality },
                     set: { value in settings.update { $0.streamingQuality = value } }
                 )) {
-                    ForEach(StreamingQualityOption.allCases, id: \.self) { level in
+                    ForEach(StreamingQualityOption.settingsLevels(offered: offeredLevels,
+                                                                  chosen: settings.current.streamingQuality),
+                            id: \.self) { level in
                         Text(level.title).tag(level)
                     }
                 }

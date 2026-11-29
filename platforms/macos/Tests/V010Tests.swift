@@ -113,3 +113,25 @@ final class ReturnFocusTests: XCTestCase {
         XCTAssertNil(router.returnTarget)
     }
 }
+
+final class MasterAndHiResTests: XCTestCase {
+    func testTheLevelsAreInTheirOrder() {
+        XCTAssertEqual(StreamingQualityOption.allCases, [.auto, .master, .hiRes, .lossless, .high, .normal, .low])
+    }
+
+    func testSettingsListsMasterAndHiResOnlyWhereASourceOffersThem() {
+        XCTAssertEqual(StreamingQualityOption.settingsLevels(offered: [.lossless, .high], chosen: .auto),
+                       [.auto, .lossless, .high, .normal, .low])
+        XCTAssertEqual(StreamingQualityOption.settingsLevels(offered: [.hiRes, .lossless], chosen: .auto),
+                       [.auto, .hiRes, .lossless, .high, .normal, .low])
+        XCTAssertEqual(StreamingQualityOption.settingsLevels(offered: [], chosen: .master),
+                       [.auto, .master, .lossless, .high, .normal, .low], "the chosen level stays listed")
+    }
+
+    func testTheMenuListsWhatTheCoreOffers() {
+        let menu = QualityMenuContent(playing: nil, offered: [.master, .hiRes, .lossless, .high], chosen: .master,
+                                      note: nil)
+        XCTAssertEqual(menu.levels, [.auto, .master, .hiRes, .lossless, .high])
+        XCTAssertEqual(menu.badge, "Master")
+    }
+}

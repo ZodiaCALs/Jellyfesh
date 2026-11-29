@@ -4527,6 +4527,28 @@
         }
       }
     },
+    "Hi-Res": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ハイレゾ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高解析度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高解析度"
+          }
+        }
+      }
+    },
     "Hi-Res Lossless": {
       "localizations": {
         "ja": {
@@ -6019,6 +6041,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "建立播放清單，把歌曲放在一起。"
+          }
+        }
+      }
+    },
+    "Master": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスター"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "母带"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "母帶"
           }
         }
       }

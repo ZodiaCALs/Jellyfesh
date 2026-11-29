@@ -332,6 +332,8 @@ extension StreamingQualityOption {
     init(_ q: StreamingQuality) {
         switch q {
         case .auto: self = .auto
+        case .master: self = .master
+        case .hiRes: self = .hiRes
         case .lossless: self = .lossless
         case .high: self = .high
         case .normal: self = .normal
@@ -342,6 +344,8 @@ extension StreamingQualityOption {
     var ffi: StreamingQuality {
         switch self {
         case .auto: return .auto
+        case .master: return .master
+        case .hiRes: return .hiRes
         case .lossless: return .lossless
         case .high: return .high
         case .normal: return .normal

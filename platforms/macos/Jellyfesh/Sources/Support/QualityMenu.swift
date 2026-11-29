@@ -8,17 +8,33 @@
 import Foundation
 
 /// Streaming Quality (ADR-0026 §1): the level asked of sources. Auto is Lossless, or High on a
-/// metered connection (the core decides).
+/// metered connection (the core decides). Master and Hi-Res are offered where a source has them
+/// (plugin API 1.4, ADR-0029 §2).
 enum StreamingQualityOption: Hashable, Sendable, CaseIterable {
-    case auto, lossless, high, normal, low
+    case auto, master, hiRes, lossless, high, normal, low
 
     var title: String {
         switch self {
         case .auto: return String(localized: "Auto")
+        case .master: return String(localized: "Master")
+        case .hiRes: return String(localized: "Hi-Res")
         case .lossless: return String(localized: "Lossless")
         case .high: return String(localized: "High")
         case .normal: return String(localized: "Normal")
         case .low: return String(localized: "Low")
+        }
+    }
+
+    /// Settings › Playback › Streaming Quality's levels, in order: Auto, then Master and Hi-Res
+    /// where an enabled source offers them (or while one is chosen), then Lossless, High, Normal
+    /// and Low.
+    static func settingsLevels(offered: Set<StreamingQualityOption>,
+                               chosen: StreamingQualityOption) -> [StreamingQualityOption] {
+        allCases.filter { level in
+            switch level {
+            case .master, .hiRes: return offered.contains(level) || level == chosen
+            case .auto, .lossless, .high, .normal, .low: return true
+            }
         }
     }
 }
