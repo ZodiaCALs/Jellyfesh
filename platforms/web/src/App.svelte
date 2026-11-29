@@ -5,9 +5,9 @@
   // player floating over every page, Settings included (the capsule under 900 px, the player bar
   // from 900 px on; only the one shown exists, so only its clock runs), Now Playing over
   // everything, the sheets the library's menus open, files dropped anywhere, and the shared
-  // keyboard shortcuts. Luminous (v0.0.6): the sidebar is a floating panel of Clear glass, the
-  // player and the phone tabs are Veil capsules floating over the content, which fades out just
-  // above them.
+  // keyboard shortcuts. Luminous (v0.0.6) with Misty 1.2's grades (v0.0.10): the sidebar is a
+  // floating panel of Mist glass, the player and the phone tabs are Veil capsules floating over
+  // the content, which fades out just above them.
   import { MediaQuery } from 'svelte/reactivity';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import ConsentSheet from './components/ConsentSheet.svelte';
@@ -269,7 +269,7 @@
 <a class="skip" href="#main">{t('Skip to content')}</a>
 
 <div class="shell" class:with-player={player.current !== null} inert={nav.nowPlaying}>
-  <nav class="sidebar glass-clear" aria-label={t('Library sections')}>
+  <nav class="sidebar glass-mist" aria-label={t('Library sections')}>
     <div class="brand">
       <img src="./icons/icon.svg" alt="" width="32" height="32" />
       <span>Jellyfesh</span>
@@ -481,7 +481,7 @@
     /* The player bar, 16 px above the bottom. */
     --floor: calc(var(--jf-player-bar-height) + var(--jf-space-s4) + max(0px, env(safe-area-inset-bottom)));
   }
-  /* A floating panel of Clear glass (Luminous), r-2xl, 12 px from the window's edges. */
+  /* A floating panel of Mist glass (Misty 1.2: it carries text), r-2xl, 12 px from the window's edges. */
   .sidebar {
     display: flex;
     flex-direction: column;

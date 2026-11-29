@@ -22,6 +22,7 @@ import { Search } from './state/search.svelte';
 import { Settings } from './state/settings.svelte';
 import { SourceLibraries } from './state/sourceLibrary.svelte';
 import { Sources } from './state/sources.svelte';
+import { Surfaces } from './state/surfaces.svelte';
 import { Theme } from './state/theme.svelte';
 
 export interface App {
@@ -47,6 +48,8 @@ export interface App {
   pro: Pro;
   look: Look;
   aiLyrics: AiLyrics;
+  /** The Panel Material and the Blurred Cover backdrop, kept in this browser until the core has them. */
+  surfaces: Surfaces;
 }
 
 const KEY = Symbol('jellyfesh');
@@ -79,6 +82,7 @@ export async function createApp(): Promise<App> {
   const settings = new Settings(core);
   const [store, libraryStore] = await Promise.all([openStore(), openLibraryStore(), setLanguage(settings.value.language)]);
   const theme = new Theme(jf, settings.value);
+  const surfaces = new Surfaces(settings);
   const host = new PluginHost(jf, store);
   const sources = new Sources(jf, host);
   const files = new Files(jf, core);
@@ -134,6 +138,7 @@ export async function createApp(): Promise<App> {
     pro,
     look,
     aiLyrics,
+    surfaces,
   };
   desktopLyrics.attach(app);
   miniPlayer.attach(app);

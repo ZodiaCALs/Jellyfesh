@@ -140,7 +140,7 @@
     font: inherit;
     font-weight: 600;
     box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge-soft),
+      inset 0 0 0 1px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
     cursor: pointer;
   }

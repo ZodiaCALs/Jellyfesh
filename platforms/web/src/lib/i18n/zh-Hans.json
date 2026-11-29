@@ -13,7 +13,6 @@
   "Appearance": "外观",
   "Artist": "艺人",
   "Artwork": "封面",
-  "Artwork blurs the album cover behind Now Playing; Misty uses the Misty field in its colour.": "“封面”会在正在播放画面后模糊显示专辑封面；“Misty”则使用同一色调的 Misty 背景。",
   "Artwork of {title}": "《{title}》的封面",
   "Back": "返回",
   "Back to Library": "返回资料库",
@@ -493,5 +492,13 @@
   "Imported “{name}”: {n} of its songs is in your library.": "已导入“{name}”：其中 {n} 首歌曲在你的资料库中。",
   "This playlist has no songs from your library to export.": "此歌单中没有可导出的资料库歌曲。",
   "{n} song from a server was left out: it has no file.": "有 {n} 首来自服务器的歌曲未包含在内：它们没有文件。",
-  "Your {service} server doesn’t allow downloads for this account.": "你的 {service} 服务器不允许此账户下载。"
+  "Your {service} server doesn’t allow downloads for this account.": "你的 {service} 服务器不允许此账户下载。",
+  "Add {title} to Favourites": "收藏 {title}",
+  "Remove {title} from Favourites": "取消收藏 {title}",
+  "Panel Material": "面板材质",
+  "Frosted": "磨砂",
+  "Menus and popovers stay solid while transparency is reduced.": "减少透明度时，菜单和弹出面板保持不透明。",
+  "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.": "菜单和弹出面板以不透明的表面打开。选择“磨砂”时，下方的页面会隐约透出。",
+  "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.": "“封面”在正在播放画面后铺上封面的色调；“模糊封面”显示模糊后的封面本身；“Misty”则使用同一色调的 Misty 背景。",
+  "Blurred Cover": "模糊封面"
 }

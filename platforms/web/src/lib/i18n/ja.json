@@ -13,7 +13,6 @@
   "Appearance": "外観",
   "Artist": "アーティスト",
   "Artwork": "アートワーク",
-  "Artwork blurs the album cover behind Now Playing; Misty uses the Misty field in its colour.": "「アートワーク」は再生画面の背後にジャケットをぼかして表示し、「Misty」は同じ色合いの Misty の背景を使います。",
   "Artwork of {title}": "「{title}」のアートワーク",
   "Back": "戻る",
   "Back to Library": "ライブラリに戻る",
@@ -493,5 +492,13 @@
   "Imported “{name}”: {n} of its songs is in your library.": "「{name}」を読み込みました：ライブラリにある曲は {n} 曲です。",
   "This playlist has no songs from your library to export.": "このプレイリストには書き出せるライブラリの曲がありません。",
   "{n} song from a server was left out: it has no file.": "サーバーの曲 {n} 曲はファイルがないため含まれていません。",
-  "Your {service} server doesn’t allow downloads for this account.": "{service} サーバーでは、このアカウントのダウンロードが許可されていません。"
+  "Your {service} server doesn’t allow downloads for this account.": "{service} サーバーでは、このアカウントのダウンロードが許可されていません。",
+  "Add {title} to Favourites": "{title} をお気に入りに追加",
+  "Remove {title} from Favourites": "{title} をお気に入りから外す",
+  "Panel Material": "パネルの素材",
+  "Frosted": "すりガラス",
+  "Menus and popovers stay solid while transparency is reduced.": "透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。",
+  "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.": "メニューとポップオーバーは不透明な面で開きます。「すりガラス」にすると、下のページがかすかに透けて見えます。",
+  "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.": "「アートワーク」は再生画面の背後にジャケットの色合いを敷き、「ぼかしジャケット」はジャケットそのものをぼかして表示し、「Misty」は同じ色合いの Misty の背景を使います。",
+  "Blurred Cover": "ぼかしジャケット"
 }

@@ -47,7 +47,7 @@
     padding: var(--jf-space-s3) var(--jf-space-s4);
     border-radius: var(--jf-radius-r-lg);
     background: var(--jf-tint-mist);
-    box-shadow: inset 0 0 0 1px var(--jf-glass-edge-soft);
+    box-shadow: inset 0 0 0 1px var(--jf-glass-edge);
     font-size: calc(14px * var(--jf-text-scale, 1));
   }
   .notice span {

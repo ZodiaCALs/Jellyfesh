@@ -117,10 +117,10 @@ function liveBlurLayers(target: Page): Promise<string[]> {
 }
 
 test('follows Luminous: type, covers and the glass budget', async () => {
-  // Page titles 48 px (type.text-h1); the sidebar is Clear glass.
+  // Page titles 48 px (type.text-h1); the sidebar is Mist glass (Misty 1.2: it carries text).
   await nav(page, 'Home').click();
   expect(await style(page.locator('.page-title').first(), 'font-size')).toBe('48px');
-  expect(await style(page.locator('nav.sidebar'), 'backdrop-filter')).toContain('blur(24px)');
+  expect(await style(page.locator('nav.sidebar'), 'backdrop-filter')).toContain('blur(26px)');
   // Grid covers: radius 16 with shadow-2.
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   // The artist's page shows its albums in a grid.

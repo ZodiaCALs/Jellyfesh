@@ -152,7 +152,7 @@
   <Icon name={icon} />
 </button>
 <div
-  class="menu"
+  class="menu panel-surface"
   role="menu"
   tabindex="-1"
   popover="auto"
@@ -200,11 +200,8 @@
     padding: 6px;
     border: 0;
     border-radius: var(--jf-radius-r-lg);
-    background: var(--jf-cloud);
+    /* The Panel Material (app.css .panel-surface) draws its fill, edge and shadow. */
     color: var(--jf-ink-90);
-    box-shadow:
-      inset 0 0 0 1px var(--jf-line-soft),
-      var(--jf-elevation-shadow-3);
   }
   /* Popovers scale from 96 % and fade in (dur-2 Fluid); with reduced motion they only fade. */
   .menu:popover-open {

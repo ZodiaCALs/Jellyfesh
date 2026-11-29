@@ -102,7 +102,7 @@
   {label}
 </button>
 <div
-  class="menu"
+  class="menu panel-surface"
   role="menu"
   aria-label={t('Streaming Quality')}
   tabindex="-1"
@@ -161,11 +161,8 @@
     padding: 6px;
     border: 0;
     border-radius: var(--jf-radius-r-lg);
-    background: var(--jf-cloud);
+    /* The Panel Material (app.css .panel-surface) draws its fill, edge and shadow. */
     color: var(--jf-ink-90);
-    box-shadow:
-      inset 0 0 0 1px var(--jf-line-soft),
-      var(--jf-elevation-shadow-3);
   }
   .menu:popover-open {
     animation: jf-pop-in var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);

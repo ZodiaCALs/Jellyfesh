@@ -127,7 +127,7 @@
     border-radius: var(--jf-radius-r-2xl);
     background: var(--jf-tint-mist);
     box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge-soft),
+      inset 0 0 0 1px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
   }
   .row {

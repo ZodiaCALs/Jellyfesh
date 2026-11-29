@@ -278,7 +278,7 @@
     background: var(--jf-tint-mist);
     color: var(--jf-accent-text);
     box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge-soft),
+      inset 0 0 0 1px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
   }
   .secondary:hover {

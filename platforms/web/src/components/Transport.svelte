@@ -112,7 +112,7 @@
     border-radius: var(--jf-radius-r-full);
     background: var(--jf-tint-veil);
     box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge-soft),
+      inset 0 0 0 1px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
   }
   :global([data-effects='reduced']) .capsule {

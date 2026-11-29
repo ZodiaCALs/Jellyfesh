@@ -98,7 +98,7 @@ body::before {
   font-weight: 600;
   cursor: pointer;
   box-shadow:
-    inset 0 0 0 1px var(--jf-glass-edge-soft),
+    inset 0 0 0 1px var(--jf-glass-edge),
     var(--jf-elevation-shadow-1);
 }
 .pill.primary {
@@ -257,14 +257,23 @@ select {
   }
 }
 
-/* Glass (Misty's grades, Luminous v0.0.6). Live blur only where the glass budget allows it
- * (glass.budget-live-layers: three on desktops, two on phones): the sidebar (Clear), the player
- * bar or mini-player and the phone tab bar (Veil capsules), Now Playing's dock and its top
- * controls. Grouped surfaces take the Mist tint without blur, with shadow-1. Reduce Motion and
- * Transparency makes every one of them solid Cloud. */
+/* Glass (Misty 1.2's grades; docs/ui.md, v0.0.10). Live blur only where the glass budget allows it
+ * (glass.budget-live-layers: three on desktops, two on phones): the sidebar (Mist: it carries text,
+ * Misty 11.4), the player bar or mini-player and the phone tab bar (Veil capsules), Now Playing's
+ * dock and its top controls. Grouped surfaces take the Mist tint without blur, with shadow-1. Each
+ * grade has one edge and one shadow and nothing else (PRI-02): Clear the soft edge, Mist and Veil
+ * the full glass edge. Reduce Motion and Transparency makes every one of them solid Cloud. */
 .glass-clear {
   background: var(--jf-tint-clear);
   backdrop-filter: blur(var(--jf-glass-clear-blur)) saturate(var(--jf-glass-sat));
+  box-shadow:
+    inset 0 0 0 1px var(--jf-glass-edge-soft),
+    var(--jf-elevation-shadow-1);
+}
+
+.glass-mist {
+  background: var(--jf-tint-mist);
+  backdrop-filter: blur(var(--jf-glass-mist-blur)) saturate(var(--jf-glass-sat));
   box-shadow:
     inset 0 0 0 1px var(--jf-glass-edge),
     var(--jf-elevation-shadow-1);
@@ -274,7 +283,7 @@ select {
   background: var(--jf-tint-veil);
   backdrop-filter: blur(var(--jf-glass-veil-blur)) saturate(var(--jf-glass-sat));
   box-shadow:
-    inset 0 0 0 1px var(--jf-glass-edge-soft),
+    inset 0 0 0 1px var(--jf-glass-edge),
     var(--jf-elevation-shadow-2);
 }
 
@@ -282,20 +291,46 @@ select {
 .glass-veil-flat {
   background: var(--jf-tint-veil);
   box-shadow:
-    inset 0 0 0 1px var(--jf-glass-edge-soft),
+    inset 0 0 0 1px var(--jf-glass-edge),
     var(--jf-elevation-shadow-1);
 }
 
 .surface-mist {
   background: var(--jf-tint-mist);
   box-shadow:
-    inset 0 0 0 1px var(--jf-glass-edge-soft),
+    inset 0 0 0 1px var(--jf-glass-edge),
     var(--jf-elevation-shadow-1);
 }
 
-:root[data-effects='reduced'] :is(.glass-clear, .glass-veil, .glass-veil-flat) {
+:root[data-effects='reduced'] :is(.glass-clear, .glass-mist, .glass-veil, .glass-veil-flat) {
   background: var(--jf-cloud);
   backdrop-filter: none;
+}
+
+/* Menus and popovers open on the Panel Material (docs/ui.md, v0.0.10; Misty 1.2 MAT-05): solid
+ * Cloud, or with Frosted a 90 % Cloud fill over Veil's blur. Either way they are more opaque than
+ * the Veil bar they open over (MAT-06), so a list behind them never shows through.
+ * src/lib/state/surfaces.svelte.ts sets data-panel-material="frosted" only while Frosted is chosen
+ * and glass may be translucent; browsers without backdrop-filter and forced colours stay solid. */
+.panel-surface {
+  background: var(--jf-cloud);
+  box-shadow:
+    inset 0 0 0 1px var(--jf-line-soft),
+    var(--jf-elevation-shadow-3);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  :root[data-panel-material='frosted'] .panel-surface {
+    background: color-mix(in srgb, var(--jf-cloud) 90%, transparent);
+    backdrop-filter: blur(var(--jf-glass-veil-blur)) saturate(var(--jf-glass-sat));
+  }
+}
+
+@media (forced-colors: active) {
+  .panel-surface {
+    background: Canvas;
+    backdrop-filter: none;
+  }
 }
 
 /* Read by screen readers, not shown (a label the heading above already shows). */

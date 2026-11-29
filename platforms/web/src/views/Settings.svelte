@@ -13,6 +13,7 @@
   import type { EqSettings, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
   import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
   import { cssColour, type Rgba } from '../lib/state/glass';
+  import { BACKDROPS, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { SettingsSection } from '../lib/state/nav.svelte';
 
   let { installPrompt, oninstall }: { installPrompt: boolean; oninstall: () => void } = $props();
@@ -83,6 +84,15 @@
     return choice === 'dark' ? ['dark'] : choice === 'light' ? ['light'] : ['light', 'dark'];
   }
 
+  const PANEL_MATERIALS = $derived<[PanelMaterial, string][]>([
+    ['solid', t('Solid')],
+    ['frosted', t('Frosted')],
+  ]);
+  const BACKDROP_NAMES = $derived<Record<Backdrop, string>>({
+    artwork: t('Artwork'),
+    'blurred-cover': t('Blurred Cover'),
+    misty: t('Misty'),
+  });
   function set(change: (draft: WebSettings) => void) {
     settings.update(change);
   }
@@ -279,6 +289,31 @@
           </div>
         </div>
       </div>
+      <div class="row" class:off={app.surfaces.solidOnly}>
+        <span class="text">
+          <span class="label" id="seg-panel">{t('Panel Material')}</span>
+          <span class="help">
+            {app.surfaces.solidOnly
+              ? t('Menus and popovers stay solid while transparency is reduced.')
+              : t('Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.')}
+          </span>
+        </span>
+        <div class="segmented" role="radiogroup" aria-labelledby="seg-panel">
+          {#each PANEL_MATERIALS as [id, text] (id)}
+            <label class:on={app.surfaces.panelMaterial === id}>
+              <input
+                type="radio"
+                name="seg-panel"
+                value={id}
+                checked={app.surfaces.panelMaterial === id}
+                disabled={app.surfaces.solidOnly}
+                onchange={() => app.surfaces.setPanelMaterial(id)}
+              />
+              <span>{text}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
       {@render toggle(t('Reduce Motion and Transparency'), t('Solid surfaces instead of glass, and shorter motion.'), s.reduce_effects, (on) =>
         set((d) => (d.reduce_effects = on)),
       )}
@@ -291,23 +326,26 @@
       <div class="row stacked">
         <span class="text">
           <span class="sr-only" id="background-label">{t('Now Playing Backdrop')}</span>
-          <span class="help">{t('Artwork blurs the album cover behind Now Playing; Misty uses the Misty field in its colour.')}</span>
+          <span class="help">
+            {t('Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.')}
+          </span>
         </span>
         <div class="tiles" role="radiogroup" aria-labelledby="background-label">
-          {#each [['artwork', t('Artwork')], ['misty', t('Misty')]] as [id, name] (id)}
-            <label class="tile" class:on={s.style === id}>
+          {#each BACKDROPS as id (id)}
+            <label class="tile" class:on={app.surfaces.backdrop === id}>
               <input
                 type="radio"
                 name="background"
                 value={id}
-                checked={s.style === id}
-                onchange={() => set((d) => (d.style = id as WebSettings['style']))}
+                checked={app.surfaces.backdrop === id}
+                onchange={() => app.surfaces.chooseBackdrop(id)}
               />
               <span class="preview backdrop {id}" aria-hidden="true" style={previewStyle(app.theme.appearance)}>
                 {#if id === 'artwork' && app.theme.backdrop}<img src={app.theme.backdrop} alt="" />{/if}
+                {#if id === 'blurred-cover' && app.theme.artwork}<img class="blurred" src={app.theme.artwork} alt="" />{/if}
                 <span class="pv-cover"></span>
               </span>
-              <span class="name">{name}</span>
+              <span class="name">{BACKDROP_NAMES[id]}</span>
             </label>
           {/each}
         </div>
@@ -671,7 +709,7 @@
     border-radius: var(--jf-radius-r-2xl);
     background: var(--jf-tint-mist);
     box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge-soft),
+      inset 0 0 0 1px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
   }
   .group > :global(.section) {
@@ -867,6 +905,14 @@
     height: 100%;
     object-fit: cover;
   }
+  /* Blurred Cover: the cover itself, blurred and saturated (a stand-in gradient without one). */
+  .backdrop.blurred-cover {
+    background: radial-gradient(60% 70% at 30% 40%, var(--pv-accent), var(--pv-aurora-2));
+  }
+  .backdrop img.blurred {
+    scale: 1.3;
+    filter: blur(8px) saturate(1.5);
+  }
   .pv-cover {
     position: absolute;
     left: 12px;
@@ -985,7 +1031,7 @@
     border-radius: var(--jf-radius-r-md);
     background: var(--jf-tint-veil);
     backdrop-filter: blur(6px) saturate(var(--jf-glass-sat));
-    box-shadow: inset 0 0 0 1px var(--jf-glass-edge-soft);
+    box-shadow: inset 0 0 0 1px var(--jf-glass-edge);
   }
   /* Phones: the tab bar and the mini-player take the two live blur layers there. */
   @media (max-width: 760px) {
