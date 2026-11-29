@@ -1,0 +1,20 @@
+[package]
+name = "jf-text"
+description = "On-device text understanding for AI Sorting: a multilingual sentence-embedding model run in safe Rust (tokenizer and encoder), its file format and its conversion (ADR-0030 §5)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+# NFKC, as SentencePiece normalises text before tokenizing it.
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

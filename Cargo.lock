@@ -3004,6 +3004,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jf-text"
+version = "0.0.9"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "jf-tokens"
 version = "0.0.9"
 
