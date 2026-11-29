@@ -1710,6 +1710,10 @@ pub struct Snapshot {
 /// What the core tells subscribers. Slices arrive whole whenever their
 /// version changes.
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "the Queue slice stays inline, as the Linux app keeps it; an event is a few hundred bytes"
+)]
 pub enum Event {
     Playback(PlaybackSnapshot),
     Queue(QueueSnapshot),
