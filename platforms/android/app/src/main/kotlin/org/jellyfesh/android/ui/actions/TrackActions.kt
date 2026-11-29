@@ -88,12 +88,13 @@ data class TrackTarget(
          * A song known by its reference alone (a queue entry, Now Playing, a download): what the
          * reference carries. A library song's album, artist and heart are read when the menu opens.
          */
-        fun of(track: TrackRef, title: String, subtitle: String?, downloaded: Boolean = false): TrackTarget {
+        fun of(track: TrackRef, title: String, subtitle: String?, downloaded: Boolean = false, link: String? = null): TrackTarget {
             val source = (track as? TrackRef.Source)?.track
             return TrackTarget(
                 track, title, subtitle,
                 albumTitle = source?.album,
                 artist = source?.artist,
+                link = link,
                 source = source?.plugin,
                 sourceAlbumId = source?.albumId,
                 sourceArtistId = source?.artistId,

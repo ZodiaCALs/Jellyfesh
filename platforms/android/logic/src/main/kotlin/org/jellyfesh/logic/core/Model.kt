@@ -33,8 +33,12 @@ data class SourceTrack(
     val albumId: String? = null,
 )
 
-/** One queue entry; `uid` is unique for the entry's whole life (rows are keyed by it). */
-data class QueueItem(val uid: Long, val track: TrackRef)
+/**
+ * One queue entry; `uid` is unique for the entry's whole life (rows are keyed by it). A source's
+ * song has its [link] (Open in {Service}) when its plugin has a song link; library songs and files
+ * have none.
+ */
+data class QueueItem(val uid: Long, val track: TrackRef, val link: String? = null)
 
 enum class RepeatMode { Off, All, One }
 

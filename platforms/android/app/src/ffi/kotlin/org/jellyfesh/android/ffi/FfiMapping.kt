@@ -472,7 +472,7 @@ object FfiMapping {
     fun FSourceTrack.toLogic(): SourceTrack =
         SourceTrack(plugin, id, title, artist, album, durationMs?.toLong(), artworkUrl, isrc, artistId, albumId)
 
-    fun FQueueItem.toLogic(): QueueItem = QueueItem(uid.toLong(), track.toLogic())
+    fun FQueueItem.toLogic(): QueueItem = QueueItem(uid.toLong(), track.toLogic(), link)
 
     fun FPlaybackAnchor.toLogic(): PlaybackAnchor =
         PlaybackAnchor(trackGeneration.toLong(), positionUs, anchorMonoNs.toLong(), rate, durationUs)

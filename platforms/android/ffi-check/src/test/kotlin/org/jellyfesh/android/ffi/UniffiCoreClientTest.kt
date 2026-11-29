@@ -341,6 +341,10 @@ class UniffiCoreClientTest {
         val before = with(FfiMapping) { row.copy(artistId = null, albumId = null, link = null).toLogic() }
         assertNull(before.artistId)
         assertNull(before.link)
+        // A queue entry carries its link too (Open in {Service} on queue rows); a library song has none.
+        val entry = with(FfiMapping) { org.jellyfesh.ffi.QueueItem(uid = 3uL, track = org.jellyfesh.ffi.TrackRef.Source(sent), link = "https://example.com/track/t-1").toLogic() }
+        assertEquals(org.jellyfesh.logic.core.QueueItem(3, TrackRef.Source(song), "https://example.com/track/t-1"), entry)
+        assertNull(with(FfiMapping) { org.jellyfesh.ffi.QueueItem(uid = 4uL, track = org.jellyfesh.ffi.TrackRef.Library(id = 1)).toLogic() }.link)
     }
 
     @Test

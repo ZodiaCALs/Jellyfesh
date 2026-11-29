@@ -2,14 +2,32 @@ package org.jellyfesh.logic.queue
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.QueueItem
 import org.jellyfesh.logic.core.QueueSnapshot
+import org.jellyfesh.logic.core.SourceTrack
 import org.jellyfesh.logic.core.TrackRef
+import org.jellyfesh.logic.library.TrackMenu
+import org.jellyfesh.logic.library.TrackMenuItem
+import org.jellyfesh.logic.sources.Links
 
 class QueueModelTest {
+    @Test
+    fun aQueueRowsMenuOpensItsSongInItsServiceWhenItHasALink() {
+        // The core gives a source's entry its link (Open in {Service} on the row's song menu).
+        val song = QueueItem(9, TrackRef.Source(SourceTrack("org.jellyfesh.jellyfin", "t-1", "Morning")), link = "https://example.com/track/t-1")
+        val menu = TrackMenu.items(song.track, favourite = null, hasAlbum = false, hasArtist = false, hasLink = Links.openable(song.link) != null)
+        assertEquals(TrackMenuItem.OpenLink, menu.last())
+        // A library song, a file or a plugin without a song link: none.
+        for (entry in listOf(QueueItem(10, TrackRef.Library(1)), QueueItem(11, TrackRef.File("/m/a.mp3")), song.copy(link = null))) {
+            val items = TrackMenu.items(entry.track, favourite = null, hasAlbum = false, hasArtist = false, hasLink = Links.openable(entry.link) != null)
+            assertFalse(TrackMenuItem.OpenLink in items)
+        }
+    }
+
     private val items = (1L..5L).map { QueueItem(it * 10, TrackRef.Library(it)) }
     private fun queue(version: Long, upNext: List<QueueItem> = items, position: Int? = 2) =
         QueueSnapshot.Empty.copy(version = version, len = 8, position = position, upNext = upNext)

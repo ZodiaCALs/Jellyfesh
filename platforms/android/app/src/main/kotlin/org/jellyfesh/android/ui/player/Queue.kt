@@ -155,7 +155,8 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier) {
                 onClick = { graph.send(Command.JumpTo(item.uid)) },
                 onMenu = { title, subtitle ->
                     actions.showFor(
-                        TrackTarget.of(item.track, title, subtitle, downloaded = DownloadsModel.downloaded(graph.store.state.value.downloads, item.track)),
+                        // Open in {Service} when the core gave the entry its link.
+                        TrackTarget.of(item.track, title, subtitle, downloaded = DownloadsModel.downloaded(graph.store.state.value.downloads, item.track), link = item.link),
                         extra = listOf(SheetAction(removeLabel, R.drawable.ic_close, destructive = true) { graph.send(Command.RemoveFromQueue(item.uid)) }),
                     )
                 },
