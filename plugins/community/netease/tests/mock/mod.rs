@@ -488,6 +488,10 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
                     if let Some(translation) = found.get("tlyric") {
                         body["tlyric"] = json!({ "version": 1, "lyric": translation });
                     }
+                    // The romanisation when asked for (`rv`).
+                    if let Some(roman) = found.get("romalrc").filter(|_| params.get("rv").is_some()) {
+                        body["romalrc"] = json!({ "version": 1, "lyric": roman });
+                    }
                     // Word timing only from the newer endpoint, when asked for
                     // (`yv`; `ytv` for its translation).
                     if endpoint == "/song/lyric/v1" {

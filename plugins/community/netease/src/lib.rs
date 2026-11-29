@@ -18,9 +18,9 @@
 //!   only for a song this account may play; never a preview, nothing
 //!   decrypted ([`stream`]).
 //! * Lyrics: word by word when NetEase has word timing (its YRC, converted
-//!   to enhanced LRC in [`yrc`]), else synced LRC, with NetEase's
-//!   translation merged in as bilingual lines ([`lyrics`]). Artwork at the
-//!   size asked for.
+//!   to enhanced LRC in [`yrc`]), else synced lines; with NetEase's
+//!   translation or romanisation they come as TTML with tracks of their own
+//!   ([`ttml`], [`lyrics`]). Artwork at the size asked for.
 //! * Discover (daily picks, recommended playlists, charts), details of
 //!   songs, albums, artists and playlists, and their comments, read-only
 //!   ([`discover`]).
@@ -38,6 +38,7 @@ mod model;
 mod rsa_raw;
 mod settings;
 mod stream;
+mod ttml;
 mod weapi;
 mod yrc;
 #[cfg(test)]

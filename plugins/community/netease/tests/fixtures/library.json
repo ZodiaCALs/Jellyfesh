@@ -142,6 +142,7 @@
       "ytlrc": "[00:05.00]绳上的灯笼\n[00:07.50]在风中摇摆\n"
     },
     "1007": { "lrc": "Words without times\nA second line without times\n" },
+    "1004": { "lrc": "[00:02.00]夜空に星ひとつ\n[00:06.00]雨の音\n", "tlyric": "[00:02.00]夜空中的一颗星\n[00:06.00]雨声\n", "romalrc": "[00:02.00]yozora ni hoshi hitotsu\n[00:06.00]ame no oto\n" },
     "1006": { "lrc": "[99:00.00]纯音乐，请欣赏\n" }
   }
 }

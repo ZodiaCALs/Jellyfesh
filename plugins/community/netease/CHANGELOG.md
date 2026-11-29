@@ -11,6 +11,11 @@
   `library_storage = "full"`.
 * **Library**: Saved Albums and Followed Artists, for Favourites and as
   browse folders, paged by NetEase.
+* **Lyrics**: NetEase's romanisation (`romalrc`), and the translation, now
+  come as TTML tracks of their own, so Show Translations and Show
+  Romanization work whatever the scripts (a Japanese song's Chinese
+  translation no longer shows as a second line). Without either, LRC as
+  before; word-timed lyrics stay enhanced LRC.
 
 ## 0.1.3 — unreleased
 

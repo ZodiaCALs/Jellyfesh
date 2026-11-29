@@ -326,6 +326,8 @@ pub struct Lyrics {
     pub lrc: Option<LyricText>,
     /// The translation, when there is one.
     pub tlyric: Option<LyricText>,
+    /// The romanisation (romaji, jyutping, …), when there is one.
+    pub romalrc: Option<LyricText>,
     /// Word-timed lyrics (NetEase's YRC), when there are some.
     pub yrc: Option<LyricText>,
     /// The translation timed for `yrc`.

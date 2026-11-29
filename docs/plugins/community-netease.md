@@ -56,8 +56,11 @@ but unusable until you allow them again.
   stream would play, for the download quality chosen in Settings ›
   Downloads (Original asks for lossless). Only songs your account may play
   in full; nothing is decrypted.
-* **Lyrics**: synced lyrics, with NetEase's translation under each line when
-  it has one; instrumentals have none. **Word by word** (version 0.1.2, with
+* **Lyrics**: synced lyrics, with NetEase's translation when it has one;
+  instrumentals have none. From version 0.1.4 the translation and NetEase's
+  romanisation (for example romaji) come as tracks of their own, which
+  **Show Translations** and **Show Romanization** in Settings › Appearance
+  show or hide. **Word by word** (version 0.1.2, with
   Jellyfesh v0.0.7) when NetEase's answer has its word timing (YRC): the
   plugin turns it into enhanced LRC, so the lyrics bar and Desktop Lyrics
   follow each word. Whether the web interface sends word timing is not

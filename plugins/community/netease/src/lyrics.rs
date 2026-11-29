@@ -1,12 +1,16 @@
 //! NetEase lyrics to a payload.
 //!
 //! The lyric answer has the lyrics as LRC (`lrc.lyric`) and, when someone
-//! translated them, the translation as LRC with the same time stamps
-//! (`tlyric.lyric`). Credits at the top may come as JSON lines
+//! translated or romanised them, the translation and the romanisation as LRC
+//! with the same time stamps (`tlyric.lyric`, `romalrc.lyric`, asked for
+//! with `tv` and `rv`). Credits at the top may come as JSON lines
 //! (`{"t":0,"c":[{"tx":"Lyrics: "},{"tx":"Someone"}]}`), which become plain
-//! timed lines here. When the answer also has word-timed lyrics (`yrc`,
-//! with its own translation `ytlrc`), they win: [`crate::yrc`] turns them
-//! into enhanced LRC, which the apps show word by word.
+//! timed lines here. Synced lyrics with a translation (when the setting
+//! wants it) or a romanisation come as TTML, each in a track of its own
+//! ([`crate::ttml`]); without either, as LRC. When the answer also has
+//! word-timed lyrics (`yrc`, with its own translation `ytlrc`), they win:
+//! [`crate::yrc`] turns them into enhanced LRC, which the apps show word by
+//! word (without the romanisation, which enhanced LRC cannot carry).
 
 use jf_community_common::lrc;
 use jf_plugin_sdk::prelude::*;
@@ -60,7 +64,7 @@ pub fn credits_to_lrc(text: &str) -> String {
 pub fn fetch(id: u64) -> Result<Lyrics> {
     let newer = api::call_as::<Lyrics>(
         "/song/lyric/v1",
-        serde_json::json!({ "id": id, "cp": false, "lv": -1, "tv": -1, "yv": -1, "ytv": -1 }),
+        serde_json::json!({ "id": id, "cp": false, "lv": -1, "tv": -1, "rv": -1, "yv": -1, "ytv": -1 }),
     );
     match newer {
         Ok(answer) => Ok(answer),
@@ -69,7 +73,10 @@ pub fn fetch(id: u64) -> Result<Lyrics> {
         }
         Err(error) => {
             jf_plugin_sdk::info!("song/lyric/v1 did not answer ({error:?}); asking song/lyric");
-            api::call_as("/song/lyric", serde_json::json!({ "id": id, "lv": -1, "tv": -1 }))
+            api::call_as(
+                "/song/lyric",
+                serde_json::json!({ "id": id, "lv": -1, "tv": -1, "rv": -1 }),
+            )
         }
     }
 }
@@ -114,16 +121,22 @@ pub fn payload(answer: &Lyrics, translations: bool) -> Option<LyricPayload> {
     if original.trim().is_empty() {
         return None;
     }
-    let mut parsed = lrc::parse(&credits_to_lrc(original));
+    let parsed = lrc::parse(&credits_to_lrc(original));
     if parsed.is_empty() || instrumental(&parsed) {
         return None;
     }
-    if translations
-        && parsed.is_synced()
-        && let Some(text) = answer.tlyric.as_ref().and_then(|l| l.lyric.as_deref())
-        && !text.trim().is_empty()
+    let translation = translations
+        .then(|| text(answer.tlyric.as_ref()))
+        .flatten()
+        .map(|t| lrc::parse(&credits_to_lrc(t)));
+    let roman = text(answer.romalrc.as_ref()).map(lrc::parse);
+    if parsed.is_synced()
+        && (translation.is_some() || roman.is_some())
+        && let Some(document) = crate::ttml::from_lrc(&parsed, translation.as_ref(), roman.as_ref())
     {
-        parsed = lrc::with_translation(&parsed, &lrc::parse(&credits_to_lrc(text)));
+        let mut payload = LyricPayload::new(LyricFormat::Ttml, document);
+        payload.attribution = Some(ATTRIBUTION.into());
+        return Some(payload);
     }
     let format = if parsed.is_synced() {
         LyricFormat::Lrc
@@ -157,30 +170,44 @@ mod tests {
     }
 
     #[test]
-    fn makes_a_bilingual_lrc() {
-        let got = payload(
-            &answer(json!({
-                "lrc": { "lyric": "[by:mock]\n[00:01.00]第一行\n[00:03.00]第二行\n" },
-                "tlyric": { "lyric": "[00:01.00]First line\n[00:03.00]Second line\n" }
-            })),
-            true,
-        )
-        .unwrap();
-        assert_eq!(got.format, LyricFormat::Lrc);
-        assert_eq!(
-            got.text,
-            "[by:mock]\n[00:01.00]第一行\n[00:01.00]First line\n[00:03.00]第二行\n[00:03.00]Second line\n"
-        );
+    fn a_translation_or_romanisation_comes_as_ttml() {
+        let both = json!({
+            "lrc": { "lyric": "[by:mock]\n[00:01.00]第一行\n[00:03.00]第二行\n" },
+            "tlyric": { "lyric": "[00:01.00]First line\n[00:03.00]Second line\n" }
+        });
+        let got = payload(&answer(both.clone()), true).unwrap();
+        assert_eq!(got.format, LyricFormat::Ttml);
+        assert!(got.text.contains(
+            "<p begin=\"00:00:01.000\" end=\"00:00:03.000\">第一行<span ttm:role=\"x-translation\">First \
+             line</span></p>"
+        ));
         assert_eq!(got.attribution.as_deref(), Some(ATTRIBUTION));
-        let without = payload(
+        // Without the translation wanted, and no romanisation: plain LRC.
+        let without = payload(&answer(both), false).unwrap();
+        assert_eq!(
+            (without.format, without.text.as_str()),
+            (
+                LyricFormat::Lrc,
+                "[by:mock]\n[00:01.00]第一行\n[00:03.00]第二行\n"
+            )
+        );
+        // A romanisation comes whatever the setting.
+        let roman = payload(
             &answer(json!({
-                "lrc": { "lyric": "[00:01.00]第一行\n" },
-                "tlyric": { "lyric": "[00:01.00]First line\n" }
+                "lrc": { "lyric": "[00:01.00]夜空に星\n" },
+                "tlyric": { "lyric": "[00:01.00]夜空中的星\n" },
+                "romalrc": { "lyric": "[00:01.00]yozora ni hoshi\n" }
             })),
             false,
         )
         .unwrap();
-        assert_eq!(without.text, "[00:01.00]第一行\n");
+        assert_eq!(roman.format, LyricFormat::Ttml);
+        assert!(
+            roman
+                .text
+                .contains("夜空に星<span ttm:role=\"x-roman\">yozora ni hoshi</span></p>")
+        );
+        assert!(!roman.text.contains("x-translation"));
     }
 
     #[test]

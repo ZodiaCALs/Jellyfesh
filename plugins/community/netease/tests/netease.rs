@@ -759,9 +759,10 @@ fn falls_back_to_the_older_stream_endpoint() {
 fn lyrics() {
     let mock = quick_mock();
     let env = env_for(&mock);
+    // With a translation, TTML: the translation is a track of its own.
     let synced = recv(env.host.lyrics(ID, track(1001))).unwrap().expect("lyrics");
-    assert_eq!(synced.format, LyricFormat::Lrc);
-    assert_eq!(synced.text, include_str!("golden/1001-translated.lrc"));
+    assert_eq!(synced.format, LyricFormat::Ttml);
+    assert_eq!(synced.text, include_str!("golden/1001-translated.ttml"));
     assert_eq!(
         synced.attribution.as_deref(),
         Some("Lyrics from NetEase Cloud Music")
@@ -788,7 +789,7 @@ fn lyrics() {
     let found = recv(env.host.lyrics(ID, foreign.clone()))
         .unwrap()
         .expect("lyrics");
-    assert_eq!(found.text, include_str!("golden/1001-translated.lrc"));
+    assert_eq!(found.text, include_str!("golden/1001-translated.ttml"));
     foreign.duration_ms = Some(260_000);
     assert_eq!(
         recv(env.host.lyrics(ID, foreign)).unwrap(),
@@ -831,14 +832,20 @@ fn lyrics_fall_back_to_the_older_endpoint() {
     });
     let env = env_for(&mock);
     let lyrics = recv(env.host.lyrics(ID, track(1003))).unwrap().expect("lyrics");
-    assert_eq!(
-        lyrics.format,
-        LyricFormat::Lrc,
-        "no word timing from the older endpoint"
+    // No word timing from the older endpoint: lines, with the translation.
+    assert_eq!(lyrics.format, LyricFormat::Ttml);
+    assert!(
+        lyrics.text.contains(
+            "<p begin=\"00:00:05.000\" end=\"00:00:07.500\">Lanterns on strings<span \
+             ttm:role=\"x-translation\">绳上的灯笼</span></p>"
+        ),
+        "{}",
+        lyrics.text
     );
-    assert_eq!(
-        lyrics.text,
-        "[00:05.00]Lanterns on strings\n[00:05.00]绳上的灯笼\n[00:07.50]Swaying in the wind\n[00:07.50]在风中摇摆\n"
+    assert!(
+        lyrics
+            .text
+            .contains(">Swaying in the wind<span ttm:role=\"x-translation\">在风中摇摆</span>")
     );
     assert_eq!(mock.calls("/song/lyric/v1"), 1);
     assert_eq!(mock.calls("/song/lyric"), 1);
@@ -849,7 +856,34 @@ fn lyrics_without_translations() {
     let mock = quick_mock();
     let (env, info) = with_mock(dir(), PACKAGE, &mock.server, json!({ "translations": false }));
     let lyrics = recv(env.host.lyrics(&info.id, track(1001))).unwrap().unwrap();
+    assert_eq!(lyrics.format, LyricFormat::Lrc);
     assert_eq!(lyrics.text, include_str!("golden/1001.lrc"));
+    // A romanisation still comes, as TTML, without the translation.
+    let roman = recv(env.host.lyrics(&info.id, track(1004))).unwrap().unwrap();
+    assert_eq!(roman.format, LyricFormat::Ttml);
+    assert!(
+        roman
+            .text
+            .contains("<span ttm:role=\"x-roman\">ame no oto</span>")
+    );
+    assert!(!roman.text.contains("x-translation"));
+}
+
+/// NetEase's romanisation (`romalrc`, asked for with `rv`) comes with the
+/// translation as TTML, each a track the apps show or hide.
+#[test]
+fn romanised_lyrics_come_as_ttml() {
+    let mock = quick_mock();
+    let env = env_for(&mock);
+    let lyrics = recv(env.host.lyrics(ID, track(1004))).unwrap().expect("lyrics");
+    assert_eq!(lyrics.format, LyricFormat::Ttml);
+    assert_eq!(lyrics.text, include_str!("golden/1004-romanised.ttml"));
+    let asked = mock
+        .decoded()
+        .into_iter()
+        .find(|d| d.endpoint == "/song/lyric/v1")
+        .unwrap();
+    assert_eq!(asked.params["rv"], -1);
 }
 
 #[test]

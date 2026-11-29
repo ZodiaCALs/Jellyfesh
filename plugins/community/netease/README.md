@@ -34,13 +34,19 @@ it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-net
   `m4a`) and its `size`. Only songs your account may play in full; anything
   else is refused in words, as for streams, and a file of another type
   (such as the app's encrypted `.ncm`) is never taken.
-* **Lyrics**: plain synced LRC, with NetEase's translation shown under each
-  line when it has one (setting **Translated Lyrics**); credits at the top
-  become timed lines; instrumentals give no lyrics. **Word-timed lyrics**
+* **Lyrics**: synced lines; credits at the top become timed lines;
+  instrumentals give no lyrics. From 0.1.4, lyrics with NetEase's
+  translation (setting **Translated Lyrics**) or its romanisation
+  (`romalrc`, asked for with `rv`) come as TTML (`src/ttml.rs`): each line a
+  `<p>`, the translation in an `x-translation` span and the romanisation in
+  an `x-roman` one, which Jellyfesh reads as tracks of their own (Show
+  Translations, Show Romanization), whatever the scripts; a Japanese song
+  with a Chinese translation was two same-time lines in bilingual LRC.
+  Without either, plain LRC. **Word-timed lyrics**
   (NetEase's YRC, asked for with `yv`/`ytv` on `/song/lyric/v1`; the older
   `/song/lyric` when that fails) become enhanced LRC in `src/yrc.rs`, with
-  the YRC translation (`ytlrc`) under each line; golden tests in
-  `tests/golden/yrc/`.
+  the YRC translation (`ytlrc`) under each line (no romanisation: enhanced
+  LRC cannot carry it); golden tests in `tests/golden/yrc/`.
 * **Discover** (plugin API 1.2): Daily Picks (`/v3/discovery/recommend/songs`,
   signed in), Recommended Playlists (`/v1/discovery/recommend/resource`
   signed in, `/personalized/playlist` otherwise) and Charts (`/toplist`),
@@ -148,12 +154,13 @@ if possible, a VIP one), before anyone relies on the plugin:
    carry `privilege`; if not, the plugin asks `/v3/song/detail`),
    `/artist/albums/<id>`, `/v1/artist/<id>`, `/album/sublist` and
    `/artist/sublist` (`data`, `count`, `hasMore`).
-7. **Lyrics**: `/song/lyric/v1` with `lv`/`tv`/`yv`/`ytv` (whether weapi
+7. **Lyrics**: `/song/lyric/v1` with `lv`/`tv`/`rv`/`yv`/`ytv` (whether weapi
    answers it, and with `yrc` and `ytlrc`; the plugin falls back to
    `/song/lyric`), the YRC line and word stamps (absolute milliseconds; the
    converter reads stamps more than a second before their line as
    relative), the JSON credit lines, the instrumental marker
-   (`纯音乐，请欣赏` at 99:00).
+   (`纯音乐，请欣赏` at 99:00), and `romalrc` (LRC with the original's
+   stamps, as the plugin assumes).
 8. **Discover, details and comments**: `/v3/discovery/recommend/songs`
    (`data.dailySongs`, with or without `privilege`),
    `/v1/discovery/recommend/resource` (`recommend`, `picUrl`),
