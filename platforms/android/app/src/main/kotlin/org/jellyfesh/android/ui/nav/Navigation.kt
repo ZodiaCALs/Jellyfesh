@@ -506,10 +506,10 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
 }
 
 /**
- * The full bar's three columns as Jellyfesh Web's grid lays them out (`minmax(112px, 1fr)
- * minmax(232px, 340px) auto`): the tools as wide as they need, the transport as much of 232 to
- * 340 dp as leaves the title 112 dp ([PlayerBarLayout.middleWidth]), the title the rest. Each slot
- * is one layout node; right to left, the columns mirror.
+ * The full bar's three columns as Jellyfesh Web lays them out (v0.0.9): the tools as wide as they
+ * need, then the artwork and lines and the transport sharing the rest title-first
+ * ([PlayerBarLayout.columns]: the title to 280 dp, then the transport to 340, then the title). Each
+ * slot is one layout node; right to left, the columns mirror.
  */
 @Composable
 private fun BarColumns(
@@ -533,7 +533,9 @@ private fun BarColumns(
         val gapPx = gap.roundToPx()
         val tools = endPart.measure(Constraints(maxWidth = width, maxHeight = height))
         val free = (width - tools.width - 2 * gapPx).coerceAtLeast(0)
-        val middleWidth = PlayerBarLayout.middleWidth(free.toDp().value).dp.roundToPx().coerceAtMost(free)
+        // Title-first: the artwork and lines to 280 dp, then the transport to 340, then the title.
+        val split = PlayerBarLayout.columns(free.toDp().value)
+        val middleWidth = split.middle.dp.roundToPx().coerceIn(0, free)
         val transport = middlePart.measure(Constraints(minWidth = middleWidth, maxWidth = middleWidth, maxHeight = height))
         val startWidth = (free - middleWidth).coerceAtLeast(0)
         val title = startPart.measure(Constraints(minWidth = startWidth, maxWidth = startWidth, maxHeight = height))
