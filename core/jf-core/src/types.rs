@@ -364,6 +364,17 @@ pub enum Command {
         id: i64,
         tracks: Vec<TrackRef>,
     },
+    /// Add to Playlist… on an album, artist or playlist card (ADR-0028 §1):
+    /// appends the collection's songs to playlist `id`, in its natural order.
+    /// A library collection adds the songs `AddToPlaylist` would get from
+    /// the app. A source's collection is fetched through its plugin, every
+    /// page, and adds its playable songs; a remote source's (ADR-0018) is
+    /// refused. The library's revision shows the change; a failure is the
+    /// command's error.
+    AddCollectionToPlaylist {
+        id: i64,
+        collection: Collection,
+    },
     RemoveFromPlaylist {
         id: i64,
         entries: Vec<i64>,
@@ -1065,6 +1076,10 @@ pub struct PluginSummary {
     /// network by Android's definition ([`crate::address_is_local`]): Android
     /// apps targeting SDK 37 ask for `ACCESS_LOCAL_NETWORK` before using it.
     pub local_network: bool,
+    /// A search of everything asks it (ADR-0028 §2): it is switched on,
+    /// allowed, has `search`, and is signed in when it needs a sign-in. The
+    /// apps show a "Searching…" section for each of these.
+    pub searchable: bool,
 }
 
 /// Where Settings lists a plugin (ADR-0020 §5).

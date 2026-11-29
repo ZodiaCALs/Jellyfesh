@@ -368,6 +368,20 @@ pub(crate) fn presets(plugins: &[PluginSummary]) -> Vec<SourcePreset> {
         .collect()
 }
 
+/// Whether a source is ready to be asked (ADR-0027 §3): switched on, allowed (official, or
+/// community while community plugins are allowed) and signed in when it needs a sign-in.
+pub(crate) fn ready(info: &PluginInfo, allow_community: bool) -> bool {
+    info.enabled
+        && (info.official || allow_community)
+        && (info.account.is_some() || !info.capabilities.contains(&Capability::Auth))
+}
+
+/// Whether a search of everything asks the source (ADR-0028 §2): it is ready and has `search`.
+/// `PluginSummary::searchable` and the search itself both ask this.
+pub(crate) fn searchable(info: &PluginInfo, allow_community: bool) -> bool {
+    ready(info, allow_community) && info.capabilities.contains(&Capability::Search)
+}
+
 pub(crate) fn summary(
     info: &PluginInfo,
     allow_community: bool,
@@ -437,6 +451,7 @@ pub(crate) fn summary(
             .map(|q| streaming_quality(*q))
             .collect(),
         local_network: server_is_local(info),
+        searchable: searchable(info, allow_community),
     }
 }
 

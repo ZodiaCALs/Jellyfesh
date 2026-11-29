@@ -220,6 +220,10 @@ pub(crate) enum Then {
     },
     /// Download its songs (ADR-0025).
     Download,
+    /// Add its playable songs to a playlist (ADR-0028 §1).
+    AddToPlaylist {
+        playlist: i64,
+    },
 }
 
 enum Job {
@@ -1202,7 +1206,8 @@ impl Sources {
 
     // ---- search and browse ------------------------------------------------
 
-    /// Plugins a search of everything asks: on, callable, searchable and
+    /// Plugins a search of everything asks ([`convert::searchable`], which
+    /// `PluginSummary::searchable` shows): on, callable, searchable and
     /// ready, that is signed in when they need a sign-in (ADR-0027 §3, the
     /// rule `library_sources` uses: a source that isn't set up yet is left
     /// out instead of answering with an error). Each comes with whether its
@@ -1216,12 +1221,7 @@ impl Sources {
         ctx.host
             .plugins()
             .into_iter()
-            .filter(|p| {
-                p.enabled
-                    && (p.official || community)
-                    && p.capabilities.contains(&Capability::Search)
-                    && (p.account.is_some() || !p.capabilities.contains(&Capability::Auth))
-            })
+            .filter(|p| convert::searchable(p, community))
             .map(|p| (p.id, p.content_policy.unified_search))
             .collect()
     }
@@ -1279,12 +1279,7 @@ impl Sources {
         ctx.host
             .plugins()
             .into_iter()
-            .filter(|p| {
-                p.enabled
-                    && (p.official || community)
-                    && p.capabilities.contains(&Capability::Library)
-                    && (p.account.is_some() || !p.capabilities.contains(&Capability::Auth))
-            })
+            .filter(|p| convert::ready(p, community) && p.capabilities.contains(&Capability::Library))
             .map(|p| (p.id, p.name, p.content_policy.attribution))
             .collect()
     }
@@ -1554,7 +1549,7 @@ impl Sources {
             .spawn(move || match then {
                 // Playing starts with the first page (the one with `start`); the rest follows.
                 Then::Play { start, .. } => stream_collection(&ctx, id, &plugin, &item, start, then),
-                Then::Enqueue { .. } | Then::Download => {
+                Then::Enqueue { .. } | Then::Download | Then::AddToPlaylist { .. } => {
                     let result = collection_items(&ctx, &plugin, &item);
                     ctx.send(SourcesMsg::Collection {
                         id,
@@ -2234,6 +2229,24 @@ pub(crate) fn collection_more(plugin: &str, items: &[Item]) -> Vec<TrackRef> {
         .filter(|i| i.kind == HostKind::Track && i.playable)
         .map(|i| TrackRef::Source(source_track(plugin, i)))
         .collect()
+}
+
+/// The songs of a fetched collection that Add to Playlist… adds (ADR-0028
+/// §1): its playable tracks, in order. Fails, with the service's reason when
+/// it gave one, when none can play here.
+pub(crate) fn collection_songs(plugin: &str, items: &[Item]) -> Result<Vec<TrackRef>, CoreError> {
+    let songs = collection_more(plugin, items);
+    if songs.is_empty() {
+        let reason = items
+            .iter()
+            .filter(|i| i.kind == HostKind::Track)
+            .find_map(unplayable_reason);
+        return Err(CoreError::Other(match reason {
+            Some(reason) => format!("nothing to add: {reason}"),
+            None => "nothing to add".into(),
+        }));
+    }
+    Ok(songs)
 }
 
 /// The queue entries for a fetched collection: its playable tracks, and the

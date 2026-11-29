@@ -294,6 +294,7 @@ mirror_enum!(CoreCommand => Command {
     RenamePlaylist { id, name },
     DeletePlaylist { id },
     AddToPlaylist { id, tracks },
+    AddCollectionToPlaylist { id, collection },
     RemoveFromPlaylist { id, entries },
     MovePlaylistEntry { id, entry, to },
     ImportPlaylist { path },
@@ -536,6 +537,7 @@ mirror_struct!(jf::PluginSummary => PluginSummary {
     download,
     qualities,
     local_network,
+    searchable,
 });
 
 use jf::PluginKind as CorePluginKind;

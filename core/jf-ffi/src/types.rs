@@ -224,6 +224,14 @@ pub enum Command {
         id: i64,
         tracks: Vec<TrackRef>,
     },
+    /// Add to Playlist… on an album, artist or playlist card: appends the collection's songs to
+    /// playlist `id`, in its natural order. A source's collection is fetched through its plugin,
+    /// every page, and adds its playable songs; a remote source's is refused. The library's
+    /// revision shows the change; a failure is the command's error.
+    AddCollectionToPlaylist {
+        id: i64,
+        collection: Collection,
+    },
     RemoveFromPlaylist {
         id: i64,
         entries: Vec<i64>,
@@ -912,6 +920,11 @@ pub struct PluginSummary {
     /// Android apps targeting SDK 37 ask for ACCESS_LOCAL_NETWORK before using it.
     #[serde(default)]
     pub local_network: bool,
+    /// A search of everything asks it: it is on, allowed, has `search`, and is signed in when it
+    /// needs a sign-in. Show a "Searching…" section for each of these.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub searchable: bool,
 }
 
 /// Where Settings lists a plugin.

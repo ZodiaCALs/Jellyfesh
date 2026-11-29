@@ -248,6 +248,18 @@ pub fn commands() -> Vec<jf::Command> {
             id: 5,
             tracks: vec![jf::TrackRef::Library(1)],
         },
+        AddCollectionToPlaylist {
+            id: 5,
+            collection: jf::Collection::Album { id: 3 },
+        },
+        AddCollectionToPlaylist {
+            id: 5,
+            collection: jf::Collection::Source {
+                plugin: "org.jellyfesh.jellyfin".into(),
+                id: "playlist-9".into(),
+                item_kind: jf::ItemKind::Playlist,
+            },
+        },
         RemoveFromPlaylist {
             id: 5,
             entries: vec![11, 12],
@@ -1227,6 +1239,7 @@ pub fn sources() -> jf::SourcesSnapshot {
             download: true,
             qualities: vec![jf::StreamingQuality::Lossless, jf::StreamingQuality::Low],
             local_network: true,
+            searchable: true,
         }],
         presets: vec![jf::SourcePreset {
             id: "navidrome".into(),

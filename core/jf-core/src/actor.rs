@@ -1038,6 +1038,40 @@ impl Actor {
                 self.library.add_to_playlist(playlist, &items, None)?;
                 self.library_changed();
             }
+            Command::AddCollectionToPlaylist {
+                id: playlist,
+                collection:
+                    Collection::Source {
+                        plugin,
+                        id: node,
+                        item_kind,
+                    },
+            } => {
+                if self.is_remote(&plugin) {
+                    return Err(self.remote_playlist_refusal(&plugin));
+                }
+                self.require_playlist(playlist)?;
+                self.sources.fetch_collection(
+                    id,
+                    plugin,
+                    node,
+                    item_kind,
+                    Then::AddToPlaylist { playlist },
+                )?;
+            }
+            Command::AddCollectionToPlaylist {
+                id: playlist,
+                collection,
+            } => {
+                self.require_playlist(playlist)?;
+                let tracks = self.collection_tracks(&collection)?;
+                if tracks.is_empty() {
+                    return Err(CoreError::Other("nothing to add".into()));
+                }
+                let items: Vec<_> = tracks.iter().map(items::item_for).collect();
+                self.library.add_to_playlist(playlist, &items, None)?;
+                self.library_changed();
+            }
             Command::RemoveFromPlaylist {
                 id: playlist,
                 entries,
@@ -1290,13 +1324,35 @@ impl Actor {
     }
 
     fn remote_queue_refusal(&self, plugin: &str) -> CoreError {
-        let name = match self.external(plugin) {
+        CoreError::Other(format!(
+            "{} plays on your own devices; its songs cannot join the queue",
+            self.remote_name(plugin)
+        ))
+    }
+
+    /// Add to Playlist… on a remote source's collection (ADR-0028 §1): its
+    /// songs play only on the person's own devices, as for the queue.
+    fn remote_playlist_refusal(&self, plugin: &str) -> CoreError {
+        CoreError::Other(format!(
+            "{} plays on your own devices; its albums and playlists cannot be added to a playlist",
+            self.remote_name(plugin)
+        ))
+    }
+
+    /// A remote source's name: the app's player's, or the plugin's.
+    fn remote_name(&self, plugin: &str) -> String {
+        match self.external(plugin) {
             Some((name, _)) => name,
             None => self.sources.display_name(plugin),
-        };
-        CoreError::Other(format!(
-            "{name} plays on your own devices; its songs cannot join the queue"
-        ))
+        }
+    }
+
+    /// Fails unless playlist `id` exists, as adding to it would.
+    fn require_playlist(&self, id: i64) -> Result<(), CoreError> {
+        match self.library.playlist(id)? {
+            Some(_) => Ok(()),
+            None => Err(jf_library::LibraryError::PlaylistNotFound(id).into()),
+        }
     }
 
     /// Plays the tracks of one remote source (others in the list are left
@@ -2588,6 +2644,14 @@ impl Actor {
                 self.downloads.add(tracks);
                 self.pump_downloads();
                 self.publish_downloads();
+            }
+            Then::AddToPlaylist { playlist } => {
+                let entries: Vec<_> = sources::collection_songs(plugin, &items)?
+                    .iter()
+                    .map(items::item_for)
+                    .collect();
+                self.library.add_to_playlist(playlist, &entries, None)?;
+                self.library_changed();
             }
             Then::Enqueue { play_next } => {
                 let (tracks, _) = sources::collection_queue(plugin, &items, 0)?;

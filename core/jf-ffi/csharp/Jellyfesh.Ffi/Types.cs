@@ -127,6 +127,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.RenamePlaylist), "RenamePlaylist")]
 [JsonDerivedType(typeof(Command.DeletePlaylist), "DeletePlaylist")]
 [JsonDerivedType(typeof(Command.AddToPlaylist), "AddToPlaylist")]
+[JsonDerivedType(typeof(Command.AddCollectionToPlaylist), "AddCollectionToPlaylist")]
 [JsonDerivedType(typeof(Command.RemoveFromPlaylist), "RemoveFromPlaylist")]
 [JsonDerivedType(typeof(Command.MovePlaylistEntry), "MovePlaylistEntry")]
 [JsonDerivedType(typeof(Command.ImportPlaylist), "ImportPlaylist")]
@@ -249,6 +250,12 @@ public abstract record Command
     public sealed record DeletePlaylist(long Id) : Command;
 
     public sealed record AddToPlaylist(long Id, IReadOnlyList<TrackRef> Tracks) : Command;
+
+    /// <summary>Add to Playlist… on an album, artist or playlist card: appends the collection's
+    /// songs to playlist Id, in its natural order. A source's collection is fetched through its
+    /// plugin, every page, and adds its playable songs; a remote source's is refused. The
+    /// library's revision shows the change; a failure is Event.CommandFailed.</summary>
+    public sealed record AddCollectionToPlaylist(long Id, Collection Collection) : Command;
 
     public sealed record RemoveFromPlaylist(long Id, IReadOnlyList<long> Entries) : Command;
 
@@ -729,6 +736,8 @@ public enum PluginBadge
 /// <param name="RemotePlayback">Remote playback: the service plays on the person's own devices
 /// and Jellyfesh is its remote control; its tracks start a remote session and never join the
 /// queue.</param>
+/// <param name="Searchable">A search of everything asks it: on, allowed, has search, and signed in
+/// when it needs a sign-in. Show a "Searching…" section for each of these.</param>
 public sealed record PluginSummary(
     string Id,
     string Name,
@@ -758,7 +767,8 @@ public sealed record PluginSummary(
     bool Library = false,
     bool Download = false,
     IReadOnlyList<StreamingQuality>? Qualities = null,
-    bool LocalNetwork = false);
+    bool LocalNetwork = false,
+    bool Searchable = false);
 
 /// <summary>Where Settings lists a plugin: Sources, or Extensions (AI Lyrics, Customize).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PluginKind>))]
