@@ -6045,6 +6045,50 @@
         }
       }
     },
+    "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メニューとポップオーバーは不透明な面で開きます。「すりガラス」にすると、下のページがかすかに透けて見えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单和弹出面板以不透明的表面打开。选择“磨砂”时，下方的页面会隐约透出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選單和彈出面板以不透明的表面開啟。選擇「磨砂」時，下方的頁面會隱約透出。"
+          }
+        }
+      }
+    },
+    "Menus and popovers stay solid while transparency is reduced.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "减少透明度时，菜单和弹出面板保持不透明。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "減少透明度時，選單和彈出面板保持不透明。"
+          }
+        }
+      }
+    },
     "Mini Player": {
       "localizations": {
         "ja": {
@@ -7427,6 +7471,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸出裝置"
+          }
+        }
+      }
+    },
+    "Panel Material": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パネルの素材"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面板材质"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面板材質"
           }
         }
       }

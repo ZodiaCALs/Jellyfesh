@@ -16,8 +16,11 @@ struct AppearanceSettings: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(ThemeStore.self) private var theme
     @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
     @State private var hueDraft: Double?
     @State private var transparencyDraft: Double?
+    /// Panel Material, kept on this Mac until the core's settings carry it (docs/ui.md v0.0.10).
+    @AppStorage(PanelMaterial.defaultsKey) private var panelMaterial: PanelMaterial = .solid
 
     var body: some View {
         SettingsCardsColumn {
@@ -104,9 +107,31 @@ struct AppearanceSettings: View {
             }
             .padding(.vertical, Tokens.Space.s3)
             SettingsDivider()
+            panelMaterialRow
+            SettingsDivider()
             SettingsToggleRow("Reduce Motion and Transparency",
                               help: "Solid surfaces instead of glass, and short fades instead of movement.",
                               isOn: Binding(get: { current.reduceEffects }, set: { settings.setReduceEffects($0) }))
+        }
+    }
+
+    /// What menus and popovers open on: Solid or Frosted; solid, and not to be changed, while
+    /// glass is (Reduce Transparency, Increase Contrast, Low Power Mode, Reduce Motion and
+    /// Transparency, or a Transparency of 0 %).
+    private var panelMaterialRow: some View {
+        let help: LocalizedStringKey = effects.solidGlass
+            ? "Menus and popovers stay solid while transparency is reduced."
+            : "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them."
+        return SettingsRow("Panel Material", help: help) {
+            Picker("Panel Material", selection: $panelMaterial) {
+                ForEach(PanelMaterial.allCases, id: \.self) { material in
+                    Text(material.title).tag(material)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .disabled(effects.solidGlass)
         }
     }
 
