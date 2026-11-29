@@ -33,8 +33,13 @@ use crate::ui::window;
 /// bars (under 760 px), so their columns fit down to the 900 px window's.
 const COLUMN_GAP: i32 = 16;
 const COLUMN_GAP_NARROW: i32 = 8;
-/// The volume line's natural width in the bar.
-const VOLUME_WIDTH: i32 = 96;
+/// The volume line's natural width in the bar: with the mute button and
+/// the row's 8 px, the web's 132 px volume.
+const VOLUME_WIDTH: i32 = 80;
+/// Between the transport's buttons: five 44 px targets 2 px apart in the
+/// capsule's 2 px of padding make the transport's least width, 232 px
+/// (docs/ui.md, v0.0.9; controls-d.css).
+const TRANSPORT_SPACING: i32 = 2;
 
 /// The bar, and what changes with the window's width.
 pub struct PlayerBar {
@@ -106,7 +111,7 @@ pub fn build() -> PlayerBar {
     next.add_css_class("bar-skip");
     let repeat = transport::repeat_button(18);
     repeat.add_css_class("bar-toggle");
-    let capsule = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    let capsule = gtk::Box::new(gtk::Orientation::Horizontal, TRANSPORT_SPACING);
     capsule.add_css_class("bar-transport");
     capsule.set_halign(gtk::Align::Center);
     for b in [&shuffle, &previous, &play, &next, &repeat] {

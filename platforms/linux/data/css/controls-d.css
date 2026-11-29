@@ -75,6 +75,13 @@ menubutton.bar-icon > button {
   color: {{ink.ink-70}};
 }
 
+/* In the bar, the web's 40 px menu buttons (More; the device button), so
+ * its tools are as wide as the web's and leave the title its room. */
+menubutton.bar-icon > button {
+  min-width: 40px;
+  min-height: 40px;
+}
+
 menubutton.np-dock-button > button:hover,
 menubutton.bar-icon > button:hover,
 menubutton.np-dock-button > button:checked,
@@ -376,7 +383,9 @@ button.bar-open:hover {
 }
 
 /* The transport capsule in the bar: a quiet fill on the bar's glass (two
- * glass layers at most, MAT-06). */
+ * glass layers at most, MAT-06). Its five 44 px targets (ACC-12), 2 px
+ * apart (`playerbar.rs`) inside 2 px of padding, make 232 px: the
+ * transport's least width (docs/ui.md, the player bar, v0.0.9). */
 .bar-transport {
   padding: 2px;
   border-radius: {{radius.r-full}};
@@ -418,7 +427,6 @@ button.bar-toggle {
 button.bar-play {
   min-width: 44px;
   min-height: 44px;
-  margin: 0 4px;
   padding: 0;
   border-radius: {{radius.r-full}};
   background-color: {{accent.accent}};

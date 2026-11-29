@@ -252,8 +252,31 @@ mod tests {
     }
 
     #[test]
+    fn linuxs_bar_leaves_the_title_its_room() {
+        // The transport's controls (controls-d.css, `playerbar.rs`): five
+        // 44 px targets 2 px apart inside 2 px of padding, its least width.
+        let transport = 2 + 5 * 44 + 4 * 2 + 2;
+        assert_eq!(transport, BAR_TRANSPORT_MIN);
+        // A 761 px bar (24 px of padding) playing Hi-Res Lossless: the badge
+        // (117 px), Lyrics, Queue, mute and the mini player (44 px) and
+        // More (40 px), as the web's, 2 px apart; 16 px between columns.
+        let tools = 117 + 4 * 44 + 40 + 5 * 2;
+        let bar = bar_columns(761 - 24, tools, 16, transport);
+        assert_eq!((bar.lines, bar.transport), (130, 232));
+        // A 1000 px window's bar (690 px): Lyrics and Queue give way and the
+        // columns are 8 px apart. The artwork (48 px) and the 26 px around
+        // it leave the title 93 px, where the 248 px transport and 44 px
+        // More left 73.
+        let tools = 117 + 2 * 44 + 40 + 3 * 2;
+        let bar = bar_columns(690 - 24, tools, 8, transport);
+        assert_eq!((bar.lines, bar.transport), (167, 232));
+        assert_eq!(bar.lines - 48 - 26, 93);
+    }
+
+    #[test]
     fn the_bars_transport_keeps_its_controls_width() {
-        // Controls wider than 232 px: the transport is never narrower.
+        // Controls wider than 232 px (larger type, say): the transport is
+        // never narrower.
         let c = bar_columns(761 - 24, 300, 16, 247);
         assert_eq!((c.lines, c.transport), (761 - 24 - 300 - 32 - 247, 247));
         // Too narrow for both minimums: the lines give way.
