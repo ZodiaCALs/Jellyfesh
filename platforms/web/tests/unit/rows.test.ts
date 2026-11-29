@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { App } from '../../src/lib/app';
 import type { Capability, Item, Row, SourceLibrary, SourceLibraryList } from '../../src/lib/core/types';
-import { cardMenu, itemMenu, rowLinks } from '../../src/lib/items';
+import { cardMenu, goToAlbum, goToArtist, heartOf, itemMenu, rowLinks } from '../../src/lib/items';
 import { pluginErrorText } from '../../src/lib/plugins/convert';
 import { LIBRARY } from '../../src/lib/state/library.svelte';
 import { shownOn } from '../../src/lib/state/sourceLibrary.svelte';
@@ -204,5 +204,70 @@ describe('menus', () => {
       'Rename…',
     ]);
     expect(cardMenu(app(), LIBRARY, item('Artist', 'ar1'), () => {}).map((e) => e.label)).not.toContain('Play');
+  });
+});
+
+describe('song rows (v0.0.10)', () => {
+  const PLUGIN = 'org.example.music';
+  const song = item('Track', 't9', { artist: 'Someone', artist_id: 'ar9', album: 'Somewhere', album_id: 'al9' });
+
+  function app(favourite: boolean, refuse = false) {
+    const calls: { favourite: [unknown, boolean][]; opened: unknown[] } = { favourite: [], opened: [] };
+    const fake = {
+      collections: {
+        isFavorite: () => favourite,
+        setFavorite: (song: unknown, on: boolean) => {
+          if (refuse) throw new Error('invalid input: the library is read-only');
+          calls.favourite.push([song, on]);
+        },
+      },
+      nav: { open: (route: unknown) => calls.opened.push(route) },
+      sources: { get: () => undefined },
+    } as unknown as App;
+    return { fake, calls };
+  }
+
+  it('gives every song a heart that names it, outline until it is a favourite', () => {
+    const off = heartOf(app(false).fake, PLUGIN, song, () => {});
+    expect(off.on).toBe(false);
+    expect(off.label).toBe(`Add ${song.title} to Favourites`);
+    expect(off.hint).toBe('Add to Favourites');
+    const on = heartOf(app(true).fake, PLUGIN, song, () => {});
+    expect(on.on).toBe(true);
+    expect(on.label).toBe(`Remove ${song.title} from Favourites`);
+    expect(on.hint).toBe('Remove from Favourites');
+  });
+
+  it('toggles the song in Jellyfesh’s favourites, as the song menu does', () => {
+    const { fake, calls } = app(false);
+    heartOf(fake, PLUGIN, song, () => {}).toggle();
+    expect(calls.favourite).toEqual([[{ plugin: PLUGIN, item: song }, true]]);
+    const menu = itemMenu(fake, PLUGIN, song, () => {});
+    menu.find((entry) => entry.label === 'Add to Favourites')!.action();
+    expect(calls.favourite).toHaveLength(2);
+  });
+
+  it('says why when the heart cannot be set', () => {
+    const shown: string[] = [];
+    heartOf(app(false, true).fake, PLUGIN, song, (text) => shown.push(text)).toggle();
+    expect(shown).toHaveLength(1);
+  });
+
+  it('opens the album and the artist from their names, in the song’s own source', () => {
+    const { fake, calls } = app(false);
+    goToAlbum(fake, PLUGIN, song)!();
+    goToArtist(fake, PLUGIN, song)!();
+    expect(calls.opened).toEqual([
+      { view: 'browse', plugin: PLUGIN, item: expect.objectContaining({ kind: 'Album', id: 'al9', title: 'Somewhere' }) },
+      { view: 'browse', plugin: PLUGIN, item: expect.objectContaining({ kind: 'Artist', id: 'ar9', title: 'Someone' }) },
+    ]);
+  });
+
+  it('leaves a name without a page as text', () => {
+    const bare = item('Track', 't10', { artist: 'Someone', album: 'Somewhere' });
+    expect(goToAlbum(app(false).fake, PLUGIN, bare)).toBeNull();
+    expect(goToArtist(app(false).fake, PLUGIN, bare)).toBeNull();
+    // An artist's own row has no artist to go to.
+    expect(goToArtist(app(false).fake, PLUGIN, item('Artist', 'ar9', { artist_id: 'ar9' }))).toBeNull();
   });
 });

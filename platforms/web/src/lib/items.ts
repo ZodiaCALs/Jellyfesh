@@ -62,11 +62,24 @@ export function savedEntries(rows: Saved[], index?: number): { entries: NewEntry
 }
 
 /** Add to Favourites or Remove from Favourites, for a song. */
-export function heartEntry(app: App, plugin: string, item: Item, toast: (text: string) => void): MenuEntry {
+/** A song's heart: the song menu's Add to Favourites or Remove from Favourites, and the heart every
+ *  song row shows (docs/ui.md, v0.0.10). It marks the song in Jellyfesh's favourites. */
+export interface Heart {
+  on: boolean;
+  /** What the song menu and the row's tooltip say. */
+  hint: string;
+  /** What the row's button says, naming the song. */
+  label: string;
+  toggle: () => void;
+}
+
+export function heartOf(app: App, plugin: string, item: Item, toast: (text: string) => void): Heart {
   const on = app.collections.isFavorite(plugin, item.id);
   return {
-    label: on ? t('Remove from Favourites') : t('Add to Favourites'),
-    action: () => {
+    on,
+    hint: on ? t('Remove from Favourites') : t('Add to Favourites'),
+    label: on ? t('Remove {title} from Favourites', { title: item.title }) : t('Add {title} to Favourites', { title: item.title }),
+    toggle: () => {
       try {
         app.collections.setFavorite(savedOf(plugin, item), !on);
       } catch (error) {
@@ -74,6 +87,11 @@ export function heartEntry(app: App, plugin: string, item: Item, toast: (text: s
       }
     },
   };
+}
+
+export function heartEntry(app: App, plugin: string, item: Item, toast: (text: string) => void): MenuEntry {
+  const heart = heartOf(app, plugin, item, toast);
+  return { label: heart.hint, action: heart.toggle };
 }
 
 /** Add to Playlist…: picks a playlist for `songs`. */
@@ -152,16 +170,28 @@ export function artistOf(item: Item): Item | null {
   return item.artist_id ? stub('Artist', item.artist_id, item.artist ?? t('Unknown Artist'), null) : null;
 }
 
+/** Opens the song's album page, in the library or its source; `null` when it knows no album. */
+export function goToAlbum(app: App, plugin: string, item: Item): (() => void) | null {
+  const album = albumOf(item);
+  return album ? () => app.nav.open({ view: 'browse', plugin, item: album }) : null;
+}
+
+/** Opens the item's artist page, in the library or its source; `null` when it knows no artist. */
+export function goToArtist(app: App, plugin: string, item: Item): (() => void) | null {
+  const artist = item.kind !== 'Artist' ? artistOf(item) : null;
+  return artist ? () => app.nav.open({ view: 'browse', plugin, item: artist }) : null;
+}
+
 /** Go to Album, when the song knows its album. */
 function albumEntry(app: App, plugin: string, item: Item): MenuEntry[] {
-  const album = albumOf(item);
-  return album ? [{ label: t('Go to Album'), action: () => app.nav.open({ view: 'browse', plugin, item: album }) }] : [];
+  const go = goToAlbum(app, plugin, item);
+  return go ? [{ label: t('Go to Album'), action: go }] : [];
 }
 
 /** Go to Artist, when the item knows its artist. */
 function artistEntry(app: App, plugin: string, item: Item): MenuEntry[] {
-  const artist = item.kind !== 'Artist' ? artistOf(item) : null;
-  return artist ? [{ label: t('Go to Artist'), action: () => app.nav.open({ view: 'browse', plugin, item: artist }) }] : [];
+  const go = goToArtist(app, plugin, item);
+  return go ? [{ label: t('Go to Artist'), action: go }] : [];
 }
 
 /** Go to Album, Go to Artist and Open in {Service} for a song, those it has. */

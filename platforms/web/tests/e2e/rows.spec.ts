@@ -198,9 +198,13 @@ test('a song row shows a play button over its artwork and More on hover or keybo
   await page.mouse.move(1, 1);
   const rope = rowOf('Rope and Mast');
   await rope.getByRole('button', { name: 'Play Rope and Mast' }).focus();
+  // The heart comes next, then More: the artist and album names take no Tab stop (v0.0.10).
+  await page.keyboard.press('Tab');
+  await expect(rope.getByRole('button', { name: 'Add Rope and Mast to Favourites' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(rope.getByRole('button', { name: 'More for Rope and Mast' })).toBeFocused();
   await expect(rope.locator('span.more')).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(rope.getByRole('button', { name: 'Play Rope and Mast' })).toBeFocused();
   await expect(rope.locator('.art-play')).toHaveCSS('opacity', '1');

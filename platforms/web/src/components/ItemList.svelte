@@ -24,6 +24,7 @@
   }: {
     plugin: string;
     items: Item[];
+    /** An album's songs: numbered, without the album in each row. */
     numbered?: boolean;
     /** One row of cards that scrolls sideways (a Discover row shelf), tracks included. */
     row?: boolean;
@@ -100,6 +101,7 @@
         {item}
         enter={index < STAGGERED ? index : null}
         number={numbered ? (item.track_number ?? index + 1) : null}
+        showAlbum={!numbered}
         alsoIn={alsoIn?.(item) ?? []}
         onactivate={() => activate(item)}
       />
@@ -150,7 +152,7 @@
     text-align: start;
     cursor: pointer;
     box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge-soft),
+      inset 0 0 0 1px var(--jf-glass-edge),
       var(--jf-elevation-shadow-1);
   }
   .folder span {
