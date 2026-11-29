@@ -13,9 +13,10 @@
 
     Every part keeps to its own column at any width (v0.0.9, Drawing.PlayerBarLayout): the tools'
     column is as wide as what it holds, and a narrower bar drops the volume line, then Lyrics and
-    Queue, then the mute button; the middle column grows to 340 epx once the title has 112; the title,
-    the artist and the translation end with "…" and the sung line is cut at the column's edge; the
-    times stay beside the scrubber.
+    Queue, then the mute button; the title's column and the transport share the rest title first
+    (the title 112 epx and the transport 232 at least; then the title to 280, the transport to 340,
+    and the title the rest); the title, the artist and the translation end with "…" and the sung
+    line is cut at the column's edge; the times stay beside the scrubber.
 -->
 <UserControl
     x:Class="Jellyfesh.App.Views.PlayerBar"
@@ -70,7 +71,8 @@
 
             <!-- The transport above the seek bar. -->
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                <!-- The transport: 232 epx at its least (PlayerBarLayout.MiddleMin), the web's. -->
+                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="2">
                     <ToggleButton
                         VerticalAlignment="Center"
                         AutomationProperties.Name="{x:Bind Player.ShuffleLabel, Mode=OneWay}"

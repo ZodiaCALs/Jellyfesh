@@ -8,9 +8,12 @@ namespace Jellyfesh.Drawing;
 /// <item>the tools' column is as wide as what it holds, and a narrower bar holds less: no volume
 /// line below 900 epx (Ctrl+Up and Ctrl+Down still change the volume), no Lyrics and Queue below
 /// 760 (Now Playing has both), no mute button below 640;</item>
-/// <item>the middle column grows to 340 epx once the title's column has 112, and never shrinks
-/// below the transport's 244;</item>
-/// <item>the title's column takes the rest, and its lines end with "…" or fade out within it.</item>
+/// <item>the title's and the middle columns share the rest in this order (v0.0.9, <see cref="Columns"/>):
+/// the title's column (the artwork and lines) gets at least 112 epx and the transport at least 232;
+/// more room goes first to the title's column, up to 280, then to the transport, up to 340, then to
+/// the title's column again. So a bar around 1000 epx wide still shows a title of about 14
+/// characters (the web's old grid gave the transport its 340 first and left the title 112);</item>
+/// <item>the title's lines end with "…" or fade out within their column.</item>
 /// </list>
 /// Pure: the bar gives it its width and the tools' width, and sizes its columns as it says.
 /// </summary>
@@ -25,13 +28,19 @@ public sealed record PlayerBarLayout(bool VolumeLine, bool Panes, bool Mute)
     /// <summary>space.s4 between the columns.</summary>
     public const double Gap = 16;
 
-    /// <summary>The title's column keeps this much while the bar has room for it (the web's 112 px).</summary>
+    /// <summary>The title's column keeps this much while the bar has room for it beside the transport's least (112 px).</summary>
     public const double TitleMin = 112;
 
-    /// <summary>The transport: shuffle and repeat (44 epx each), previous, play and next (44 each) and their gaps.</summary>
-    public const double MiddleMin = 244;
+    /// <summary>The title's column grows to this before the transport widens (280 px).</summary>
+    public const double TitleFirst = 280;
 
-    /// <summary>The middle column's widest (the web's 340 px).</summary>
+    /// <summary>
+    /// The transport's least (232 px): shuffle and repeat (44 epx each) 2 beside previous, play and
+    /// next (44 each, 4 apart). Never narrower: its controls would reach into the next column.
+    /// </summary>
+    public const double MiddleMin = 232;
+
+    /// <summary>The middle column's widest (340 px).</summary>
     public const double MiddleMax = 340;
 
     /// <summary>The volume line shows in bars at least this wide (the web's container query, 900 px).</summary>
@@ -48,19 +57,25 @@ public sealed record PlayerBarLayout(bool VolumeLine, bool Panes, bool Mute)
         new(width >= VolumeLineMinWidth, width >= PanesMinWidth, width >= MuteMinWidth);
 
     /// <summary>
-    /// The middle column's width in a bar <paramref name="width"/> epx wide whose tools' column is
-    /// <paramref name="tools"/> epx wide: up to <see cref="MiddleMax"/> once the title's column has
-    /// <see cref="TitleMin"/>, never below the transport's <see cref="MiddleMin"/>.
+    /// The title's and the middle columns' widths in a bar <paramref name="width"/> epx wide whose
+    /// tools' column is <paramref name="tools"/> epx wide (docs/ui.md, v0.0.9): the transport its
+    /// <see cref="MiddleMin"/> and the title's column the rest up to <see cref="TitleFirst"/>; past
+    /// that the transport widens to <see cref="MiddleMax"/>, and then the title's column takes the
+    /// rest. In a bar too narrow for both least widths the title's column gives way below
+    /// <see cref="TitleMin"/>, never the transport, so nothing overlaps.
     /// </summary>
-    public static double MiddleWidth(double width, double tools)
+    public static (double Title, double Middle) Columns(double width, double tools)
     {
         var free = Free(width, tools);
-        return Math.Clamp(free - TitleMin, MiddleMin, MiddleMax);
+        var middle = Math.Clamp(free - TitleFirst, MiddleMin, MiddleMax);
+        return (Math.Max(0, free - middle), middle);
     }
 
-    /// <summary>The title's column: what the padding, the gaps, the middle column and the tools leave.</summary>
-    public static double TitleWidth(double width, double tools) =>
-        Math.Max(0, Free(width, tools) - MiddleWidth(width, tools));
+    /// <summary>The middle column's width (<see cref="Columns"/>).</summary>
+    public static double MiddleWidth(double width, double tools) => Columns(width, tools).Middle;
+
+    /// <summary>The title's column: what the padding, the gaps, the middle column and the tools leave (<see cref="Columns"/>).</summary>
+    public static double TitleWidth(double width, double tools) => Columns(width, tools).Title;
 
     /// <summary>The room the title's and the middle columns share.</summary>
     private static double Free(double width, double tools) =>

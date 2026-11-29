@@ -46,20 +46,26 @@ public class LayoutTests
         Assert.Equal(new PlayerBarLayout(VolumeLine: false, Panes: false, Mute: true), PlayerBarLayout.For(759));
         Assert.Equal(new PlayerBarLayout(VolumeLine: false, Panes: false, Mute: false), PlayerBarLayout.For(639));
 
-        // A 1280 epx window's bar (968 beside the sidebar) with every tool: the middle at its widest.
-        Assert.Equal(340, PlayerBarLayout.MiddleWidth(968, 452));
-        Assert.Equal(120, PlayerBarLayout.TitleWidth(968, 452));
+        // The title's column and the transport share the rest title first (v0.0.9): a 761 epx bar
+        // with 300 of tools gives the transport its 232 and the artwork and lines the rest.
+        Assert.Equal((173.0, 232.0), PlayerBarLayout.Columns(761, 300));
 
-        // Narrower, the title keeps its 112 and the middle gives way.
-        Assert.Equal(271, PlayerBarLayout.MiddleWidth(760, 321));
-        Assert.Equal(112, PlayerBarLayout.TitleWidth(760, 321));
+        // A 1280 epx window's bar (968 beside the sidebar) with every tool: the title grows before
+        // the transport does (the old grid gave the transport its 340 and left the title 120).
+        Assert.Equal((228.0, 232.0), PlayerBarLayout.Columns(968, 452));
 
-        // The narrowest bar (a 900 epx window) with a long quality badge: the transport keeps its 244.
-        Assert.Equal(244, PlayerBarLayout.MiddleWidth(588, 212));
-        Assert.Equal(76, PlayerBarLayout.TitleWidth(588, 212));
+        // Once the title has its 280, the transport widens to 340, and then the title takes the rest.
+        Assert.Equal((280.0, 280.0), PlayerBarLayout.Columns(1068, 452));
+        Assert.Equal((280.0, 340.0), PlayerBarLayout.Columns(1128, 452));
+        Assert.Equal((432.0, 340.0), PlayerBarLayout.Columns(1280, 452));
+        Assert.Equal((340.0, 432.0), (PlayerBarLayout.MiddleWidth(1280, 452), PlayerBarLayout.TitleWidth(1280, 452)));
+
+        // The narrowest bar (a 900 epx window) with a long quality badge: the transport keeps its 232
+        // and the title's column gives way below its 112, so nothing overlaps.
+        Assert.Equal((88.0, 232.0), PlayerBarLayout.Columns(588, 212));
 
         // The columns add up to the bar: none reaches into another.
-        foreach (var (width, tools) in new[] { (1280.0, 452.0), (968.0, 452.0), (760.0, 321.0), (588.0, 170.0), (588.0, 212.0) })
+        foreach (var (width, tools) in new[] { (1280.0, 452.0), (1128.0, 452.0), (968.0, 452.0), (761.0, 300.0), (760.0, 321.0), (588.0, 170.0), (588.0, 212.0) })
         {
             var used = PlayerBarLayout.Padding + (2 * PlayerBarLayout.Gap) + PlayerBarLayout.TitleWidth(width, tools) + PlayerBarLayout.MiddleWidth(width, tools) + tools;
             Assert.Equal(width, used, 6);

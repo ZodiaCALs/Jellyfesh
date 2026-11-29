@@ -129,8 +129,9 @@ public sealed partial class PlayerBar : UserControl
 
     /// <summary>
     /// Every part keeps to its own column (v0.0.9): what a bar this wide holds, and the middle
-    /// column's width beside the tools; the title's column takes the rest. Settles in one more
-    /// layout pass when the tools change width.
+    /// column's width beside the tools as PlayerBarLayout.Columns shares the room, title first; the
+    /// title's column (star-sized) takes the rest. Settles in one more layout pass when the tools
+    /// change width.
     /// </summary>
     private void Fit()
     {
@@ -144,7 +145,7 @@ public sealed partial class PlayerBar : UserControl
         FitsVolumeLine = ShowsVolumeLine && parts.VolumeLine;
         FitsPanes = parts.Panes;
         FitsMute = parts.Mute;
-        var middle = PlayerBarLayout.MiddleWidth(width, Tools.ActualWidth);
+        var middle = PlayerBarLayout.Columns(width, Tools.ActualWidth).Middle;
         if (Math.Abs(MiddleColumn.Width.Value - middle) >= 0.5)
         {
             MiddleColumn.Width = new GridLength(middle);
