@@ -32,6 +32,7 @@ use wasmtime::component::{Component, HasSelf, InstancePre, Linker};
 use wasmtime::{Config, Engine, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder, UpdateDeadline};
 use zeroize::Zeroizing;
 
+use crate::accounts::{Owner, Space};
 use crate::bindings::appearance::{AppearancePart, AppearancePartIndices};
 use crate::bindings::comments::{CommentsPart, CommentsPartIndices};
 use crate::bindings::details::{DetailsPart, DetailsPartIndices};
@@ -300,6 +301,9 @@ impl ResourceLimiter for Limiter {
 #[derive(Debug)]
 pub(crate) struct HostState {
     pub services: Arc<Services>,
+    /// The kv values and cookie jar of the account this instance belongs to
+    /// (ADR-0029 §1); its secrets follow `space.owner`.
+    pub space: Arc<Space>,
     pub limiter: Limiter,
     pub call: CallState,
     pub clock_base: Instant,
@@ -425,8 +429,9 @@ impl Runtime {
         &self,
         prepared: &Prepared,
         services: &Arc<Services>,
+        owner: &Owner,
     ) -> Result<Instance, CallError> {
-        self.instantiate_with(prepared, services, self.limits.memory)
+        self.instantiate_with(prepared, services, owner, self.limits.memory)
     }
 
     /// Instantiates a plugin with `memory` bytes of linear memory at most
@@ -435,11 +440,13 @@ impl Runtime {
         &self,
         prepared: &Prepared,
         services: &Arc<Services>,
+        owner: &Owner,
         memory: usize,
     ) -> Result<Instance, CallError> {
         let mut store = Store::new(
             &self.engine,
             HostState {
+                space: services.space(owner),
                 services: services.clone(),
                 global: services.global.clone(),
                 limiter: Limiter {
@@ -578,6 +585,11 @@ impl Instance {
     /// The instance's exports.
     pub(crate) fn exports(&self) -> Option<&Exports> {
         self.exports.as_ref()
+    }
+
+    /// The account the instance belongs to (`None`: the plugin's own space).
+    pub(crate) fn owner(&self) -> &Owner {
+        &self.store.data().space.owner
     }
 
     /// Runs one export under `budget`. On a trap the caller must drop the

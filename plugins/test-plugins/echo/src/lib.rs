@@ -125,6 +125,21 @@ fn command(command: &str) -> Result<ItemPage> {
             vec![response.status.to_string(), response.text()]
         }
         "seen" => vec![SEEN.with(|s| s.borrow().clone())],
+        // What one account keeps (ADR-0029): a kv value, and memory.
+        "kv-read" => vec![
+            kv::get("mark")?
+                .map(|v| String::from_utf8_lossy(&v).into_owned())
+                .unwrap_or_else(|| "none".into()),
+        ],
+        "memo" => vec![SEEN.with(|s| s.borrow().clone())],
+        other if other.starts_with("kv-put:") => {
+            kv::set("mark", other["kv-put:".len()..].as_bytes())?;
+            vec!["stored".into()]
+        }
+        other if other.starts_with("memo:") => {
+            SEEN.with(|s| *s.borrow_mut() = other["memo:".len()..].to_owned());
+            vec!["kept".into()]
+        }
         // `rsa-sign:<secret>`: signs "jellyfesh" with the key in that secret.
         other if other.starts_with("rsa-sign:") => {
             let secret = &other["rsa-sign:".len()..];

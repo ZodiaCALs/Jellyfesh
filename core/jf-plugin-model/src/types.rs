@@ -915,6 +915,18 @@ pub enum SignatureStatus {
     },
 }
 
+/// One signed-in account of a plugin (ADR-0029 §1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountInfo {
+    /// The host's id for it (`a1`, `a2`, …), stable while the plugin stays
+    /// installed.
+    pub id: String,
+    /// The display name the login gave.
+    pub name: String,
+    /// It is the account the plugin's calls use.
+    pub active: bool,
+}
+
 /// An installed plugin as the UI shows it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PluginInfo {
@@ -946,8 +958,11 @@ pub struct PluginInfo {
     /// Why the host turned the plugin off (after repeated limit violations),
     /// if it did.
     pub disabled_reason: Option<String>,
-    /// Display name of the logged-in account, if any.
+    /// Display name of the active account, if any.
     pub account: Option<String>,
+    /// The signed-in accounts in the order they were added (ADR-0029 §1).
+    #[serde(default)]
+    pub accounts: Vec<AccountInfo>,
     /// The settings schema (JSON Schema subset, see [`crate::schema`]); `{}`
     /// when the package has none.
     pub settings_schema: serde_json::Value,

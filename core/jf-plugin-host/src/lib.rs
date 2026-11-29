@@ -128,12 +128,15 @@
 //! # Files
 //!
 //! `<dir>/packages/<id>.jfpkg` (re-verified at every start),
-//! `<dir>/data/<id>/{state,settings,kv}.json` and `cookies.jar`.
+//! `<dir>/data/<id>/{state,settings,kv}.json` and `cookies.jar`, and each
+//! signed-in account's own `kv.json` and `cookies.jar` in
+//! `<dir>/data/<id>/accounts/<account>/` (ADR-0029 §1).
 //! Components are compiled when installed and, after a restart, on first
 //! use: loading a precompiled artifact (`Component::deserialize`) is `unsafe`
 //! and the workspace denies `unsafe_code`, so `cache_dir` is reserved for
 //! that cache and unused in v0.0.3.
 
+mod accounts;
 mod auth;
 pub mod bindings;
 mod convert;

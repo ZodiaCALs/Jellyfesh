@@ -7,6 +7,7 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use wasmtime::Store;
 
+use crate::accounts::Owner;
 use crate::bindings::Source;
 use crate::bindings::remote::RemoteControl;
 use crate::error::{CallError, HostError};
@@ -142,6 +143,10 @@ pub(crate) struct JobContext<'a> {
     pub runtime: &'a Runtime,
     pub plugin: &'a Arc<Plugin>,
     pub instance: &'a mut Option<Instance>,
+    /// The account the job's calls run in: the active one when the job
+    /// starts; a login sets the account it signs in to (ADR-0029 §1). An
+    /// instance of another account is dropped before the next call.
+    pub owner: Owner,
 }
 
 impl JobContext<'_> {
@@ -192,14 +197,18 @@ impl JobContext<'_> {
     }
 
     fn ensure_instance(&mut self) -> Result<(), CallError> {
-        if self.instance.is_some() {
-            return Ok(());
+        match self.instance.as_ref() {
+            Some(instance) if *instance.owner() == self.owner => return Ok(()),
+            // Plugins keep what they read in memory: never reuse an
+            // instance for another account.
+            Some(_) => *self.instance = None,
+            None => {}
         }
         let pre = self
             .plugin
             .prepared(self.runtime)
             .map_err(|e| CallError::Load(e.to_string()))?;
-        match self.runtime.instantiate(&pre, &self.plugin.services) {
+        match self.runtime.instantiate(&pre, &self.plugin.services, &self.owner) {
             Ok(instance) => {
                 *self.instance = Some(instance);
                 Ok(())
@@ -236,8 +245,10 @@ impl JobContext<'_> {
         *self.instance = None;
     }
 
-    /// Whether an instance is live.
+    /// Whether an instance of the job's account is live.
     pub(crate) fn is_live(&self) -> bool {
-        self.instance.is_some()
+        self.instance
+            .as_ref()
+            .is_some_and(|instance| *instance.owner() == self.owner)
     }
 }

@@ -387,10 +387,11 @@ fn oauth_login_with_pkce_and_loopback() {
         param("code_challenge")
     );
     assert_eq!(token.form("redirect_uri").unwrap(), redirect_uri);
+    // The login made the plugin's first account (ADR-0029 §1).
     assert!(
         env.secrets
             .keys()
-            .contains(&format!("jellyfesh/{ECHO}/access-token"))
+            .contains(&format!("jellyfesh/{ECHO}/a1/access-token"))
     );
 }
 

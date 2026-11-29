@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use parking_lot::RwLock;
 
+use crate::accounts;
 use crate::bindings::exports::jellyfesh::plugin::{catalog, playback};
 use crate::bindings::jellyfesh::plugin::types as wit;
 use crate::error::{CallError, HostError};
@@ -167,11 +168,24 @@ impl PluginHost {
                         )));
                     }
                     let paths = PluginPaths::new(&self.inner.config.dir, &package.manifest.id);
-                    let state: PluginState = read_json(&paths.state()).unwrap_or_default();
+                    let mut state: PluginState = read_json(&paths.state()).unwrap_or_default();
+                    if accounts::migrate(&mut state, &paths)
+                        && let Err(error) = write_json(&paths.state(), &state)
+                    {
+                        tracing::warn!(%error, "could not save the plugin's first account");
+                    }
                     Ok(self.make_plugin(package, state, None))
                 });
             match loaded {
                 Ok(plugin) => {
+                    if plugin.services.state().accounts.iter().any(|a| a.pending) {
+                        // A login the app quit during: delete what it stored,
+                        // away from the start (the keystore may be slow).
+                        let services = plugin.services.clone();
+                        let _ = std::thread::Builder::new()
+                            .name("jf-plugin-leftovers".into())
+                            .spawn(move || services.forget_leftovers());
+                    }
                     self.inner
                         .plugins
                         .write()
@@ -237,7 +251,12 @@ impl PluginHost {
         let signer = install::signer(&package.signature);
         let paths = PluginPaths::new(&self.inner.config.dir, &id);
         let installed = self.inner.plugins.read().contains_key(&id);
-        let remembered = read_json::<PluginState>(&paths.state()).filter(|_| installed);
+        let remembered = read_json::<PluginState>(&paths.state())
+            .filter(|_| installed)
+            .map(|mut state| {
+                accounts::migrate(&mut state, &paths);
+                state
+            });
         install::check(
             &id,
             &package.signature,
@@ -260,7 +279,7 @@ impl PluginHost {
         let mut instance = self
             .inner
             .runtime
-            .instantiate(&prepared, &plugin.services)
+            .instantiate(&prepared, &plugin.services, &plugin.services.active())
             .map_err(|e| HostError::Start(e.to_string()))?;
         let reported = instance
             .call(
@@ -291,7 +310,7 @@ impl PluginHost {
     }
 
     /// Removes a plugin with its package, settings, kv values, cookies and
-    /// secrets. Pending calls are dropped.
+    /// secrets, every account's. Pending calls are dropped.
     pub fn uninstall(&self, id: &str) -> Result<(), HostError> {
         let plugin = self
             .inner
@@ -300,8 +319,7 @@ impl PluginHost {
             .remove(id)
             .ok_or_else(|| HostError::NotInstalled(id.to_string()))?;
         close(&plugin);
-        plugin.services.forget_credentials();
-        plugin.services.kv.lock().clear();
+        plugin.services.forget_all();
         let _ = std::fs::remove_dir_all(&plugin.services.paths.data);
         std::fs::remove_file(self.package_path(id))?;
         tracing::info!(plugin = %id, "uninstalled plugin");
@@ -342,7 +360,15 @@ impl PluginHost {
             auth_kinds: manifest.auth.clone(),
             enabled: state.enabled,
             disabled_reason: state.disabled_reason,
-            account: state.account,
+            account: match &state.active {
+                Some(active) => state
+                    .accounts
+                    .iter()
+                    .find(|a| &a.id == active)
+                    .map(|a| a.name.clone()),
+                None => state.account,
+            },
+            accounts: plugin.services.accounts(),
             settings_schema: plugin.schema.json().clone(),
             settings_schema_text: plugin.schema.text().to_owned(),
             settings: plugin.services.settings(),
@@ -1061,13 +1087,36 @@ impl PluginHost {
         })
     }
 
-    /// Logs out: calls the plugin's `auth.logout` (so it can revoke tokens),
-    /// then deletes its secrets, cookie jar and account name whatever the
-    /// plugin answered (ADR-0015). The reply carries the plugin's own error,
-    /// if any, after the credentials are gone. A plugin that cannot be called
-    /// now (turned off, or community plugins are off) is not asked; its
-    /// credentials are deleted all the same and the reply is `Ok`.
+    /// Logs out of the active account (ADR-0029 §1; a plugin without
+    /// accounts: its own sign-in). See [`PluginHost::logout_account`].
     pub fn logout(&self, id: &str) -> Reply<()> {
+        let owner = self.get(id).ok().and_then(|plugin| plugin.services.active());
+        self.logout_owner(id, owner)
+    }
+
+    /// Logs out of one account: calls the plugin's `auth.logout` in that
+    /// account (so it can revoke tokens), then deletes the account's
+    /// secrets, cookie jar and kv values whatever the plugin answered
+    /// (ADR-0015, ADR-0029 §1); when it was active, the first account left
+    /// becomes active. The reply carries the plugin's own error, if any,
+    /// after the credentials are gone. A plugin that cannot be called now
+    /// (turned off, or community plugins are off) is not asked; the
+    /// credentials are deleted all the same and the reply is `Ok`.
+    pub fn logout_account(&self, id: &str, account: &str) -> Reply<()> {
+        let known = self
+            .get(id)
+            .is_ok_and(|plugin| plugin.services.accounts().iter().any(|a| a.id == account));
+        if !known {
+            let (tx, rx) = crossbeam_channel::bounded(1);
+            let _ = tx.send(Err(CallError::Plugin(crate::types::PluginError::InvalidInput(
+                format!("there is no account {account}"),
+            ))));
+            return rx;
+        }
+        self.logout_owner(id, Some(account.to_owned()))
+    }
+
+    fn logout_owner(&self, id: &str, owner: crate::accounts::Owner) -> Reply<()> {
         if let Ok(plugin) = self.get(id)
             && plugin.manifest.capabilities.contains(&Capability::Auth)
             && matches!(
@@ -1075,19 +1124,35 @@ impl PluginHost {
                 Err(CallError::Disabled(_) | CallError::CommunityDisabled)
             )
         {
-            plugin.services.forget_credentials();
+            plugin.services.forget(&owner);
             let (tx, rx) = crossbeam_channel::bounded(1);
             let _ = tx.send(Ok(()));
             return rx;
         }
-        self.call(id, Some(Capability::Auth), |ctx| {
+        self.call(id, Some(Capability::Auth), move |ctx| {
+            ctx.owner = owner;
             let budget = Budget::auth_step(&ctx.runtime.limits);
             let result = ctx.call(budget, Protected::default(), |source, store| {
                 source.jellyfesh_plugin_auth().call_logout(store)
             });
-            ctx.plugin.services.forget_credentials();
+            ctx.restart();
+            ctx.plugin.services.forget(&ctx.owner);
             result?.map_err(|e| CallError::Plugin(e.into()))
         })
+    }
+
+    /// Makes `account` the plugin's active account (ADR-0029 §1). The next
+    /// call starts a fresh instance in it.
+    pub fn switch_account(&self, id: &str, account: &str) -> Result<(), HostError> {
+        let plugin = self.get(id)?;
+        if plugin.services.switch_to(account) {
+            Ok(())
+        } else {
+            Err(HostError::Other(format!(
+                "{} has no account {account}",
+                plugin.manifest.name
+            )))
+        }
     }
 }
 
@@ -1097,7 +1162,12 @@ fn make(runtime: &Runtime, plugin: &Arc<Plugin>, job: MakeJob) -> Result<Made, C
         .prepared(runtime)
         .map_err(|e| CallError::Load(e.to_string()))?;
     let mut instance: Instance = runtime
-        .instantiate_with(&prepared, &plugin.services, runtime.limits.make_memory)
+        .instantiate_with(
+            &prepared,
+            &plugin.services,
+            &plugin.services.active(),
+            runtime.limits.make_memory,
+        )
         .inspect_err(|error| plugin.record_violation(error, runtime))?;
     let track = NEXT_TRACK.fetch_add(1, Ordering::Relaxed);
     let allowed: Vec<String> = job

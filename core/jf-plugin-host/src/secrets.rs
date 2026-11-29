@@ -2,10 +2,12 @@
 //!
 //! The core plugs in the operating system's keystore (ADR-0015: `keyring` on
 //! desktop, Android Keystore); tests use [`MemorySecretStore`]. Keys are
-//! `jellyfesh/<plugin-id>/<name>`. A plugin names its secrets with 1–64
-//! characters of `a-z 0-9 . _ -`, so it can never reach outside its own
-//! namespace; the host's own entries for a plugin start with `~` (for example
-//! the key of the plugin's cookie jar), which plugin names cannot.
+//! `jellyfesh/<plugin-id>/<account>/<name>` for a signed-in account
+//! (ADR-0029 §1) and `jellyfesh/<plugin-id>/<name>` for a plugin without
+//! accounts. A plugin names its secrets with 1–64 characters of
+//! `a-z 0-9 . _ -`, so it can never reach outside its own namespace, nor one
+//! account another's; the host's own entries start with `~` (for example the
+//! key of a cookie jar), which plugin names cannot.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -67,9 +69,16 @@ impl SecretStore for MemorySecretStore {
     }
 }
 
-/// The keystore key of a plugin's secret.
+/// The keystore key of a plugin-wide secret (a plugin without accounts).
 pub fn secret_key(plugin_id: &str, name: &str) -> String {
     format!("jellyfesh/{plugin_id}/{name}")
+}
+
+/// The keystore key of an account's secret (ADR-0029 §1). Account ids are
+/// the host's own (`a1`, `a2`, …) and secret names hold no `/`, so these
+/// keys never meet a plugin-wide key or another account's.
+pub fn account_key(plugin_id: &str, account: &str, name: &str) -> String {
+    format!("jellyfesh/{plugin_id}/{account}/{name}")
 }
 
 /// Whether a plugin may use `name` for a secret: 1–64 characters of
@@ -115,6 +124,10 @@ mod tests {
         assert_eq!(
             secret_key("org.example.a", "token"),
             "jellyfesh/org.example.a/token"
+        );
+        assert_eq!(
+            account_key("org.example.a", "a2", "token"),
+            "jellyfesh/org.example.a/a2/token"
         );
     }
 }

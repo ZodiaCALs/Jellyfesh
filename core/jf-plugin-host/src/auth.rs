@@ -33,6 +33,13 @@
 //! and shown in [`crate::PluginInfo::account`]) or [`AuthStep::Failed`],
 //! after which the channel closes. A flow lives at most 15 minutes; dropping
 //! the [`AuthFlow`] cancels it.
+//!
+//! **Accounts** (ADR-0029 §1). [`PluginHost::begin_auth`] signs in to the
+//! active account again; [`PluginHost::begin_auth_adding`] adds an account.
+//! A login adding one (and the first login of a plugin without accounts)
+//! runs every step in a new, empty account while the plugin's other calls
+//! keep using the active one; `Done` lists it and makes it active, `Failed`
+//! deletes it with whatever it stored.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -46,6 +53,7 @@ use jf_plugin_model::auth::{AuthHost, FLOW_LIFETIME, INPUT_TIMEOUT, Machine, Nex
 use url::Url;
 use zeroize::{Zeroize, Zeroizing};
 
+use crate::accounts::Owner;
 use crate::bindings::exports::jellyfesh::plugin::auth as wit;
 use crate::error::CallError;
 use crate::host::PluginHost;
@@ -107,18 +115,37 @@ impl Drop for AuthFlow {
 }
 
 impl PluginHost {
-    /// Starts a login of `kind`, which the plugin's manifest must list.
+    /// Starts a login of `kind`, which the plugin's manifest must list, to
+    /// the active account (it signs in again), or the first account of a
+    /// plugin without one.
     pub fn begin_auth(&self, id: &str, kind: AuthKind) -> Result<AuthFlow, CallError> {
+        self.begin(id, kind, false)
+    }
+
+    /// Starts a login of `kind` that adds an account (ADR-0029 §1). The
+    /// active account stays usable meanwhile; on `Done` the new one becomes
+    /// active.
+    pub fn begin_auth_adding(&self, id: &str, kind: AuthKind) -> Result<AuthFlow, CallError> {
+        self.begin(id, kind, true)
+    }
+
+    fn begin(&self, id: &str, kind: AuthKind, adding: bool) -> Result<AuthFlow, CallError> {
         let plugin = self.callable(id, Some(Capability::Auth))?;
         if !plugin.manifest.auth.contains(&kind) {
             return Err(CallError::NotDeclared(format!("auth kind {kind}")));
         }
+        let (owner, pending) = match plugin.services.active() {
+            Some(active) if !adding => (Some(active), false),
+            _ => (Some(plugin.services.add_pending()), true),
+        };
         let (steps_tx, steps_rx) = crossbeam_channel::unbounded();
         let (commands_tx, commands_rx) = crossbeam_channel::unbounded();
         let driver = Driver {
             scheduler: self.inner.scheduler.clone(),
             plugin,
             kind,
+            owner,
+            pending,
             steps: steps_tx,
             commands: commands_rx,
             started: Instant::now(),
@@ -146,6 +173,10 @@ struct Driver {
     scheduler: Scheduler,
     plugin: Arc<Plugin>,
     kind: AuthKind,
+    /// The account every step runs in.
+    owner: Owner,
+    /// The login is adding `owner`: it joins the list only on `Done`.
+    pending: bool,
     steps: Sender<AuthStep>,
     commands: Receiver<Command>,
     started: Instant,
@@ -203,7 +234,7 @@ impl AuthHost for Driver {
                 rules.names.join(", ")
             ));
         }
-        services.cookies.import(&url, &pairs);
+        services.space(&self.owner).cookies.import(&url, &pairs);
         Ok(pairs
             .into_iter()
             .map(|(name, mut value)| {
@@ -225,9 +256,10 @@ impl Driver {
         let id = self.plugin.manifest.id.clone();
         let last = self.drive();
         if let AuthStep::Done { account } = &last {
-            let account = account.clone();
-            self.plugin.services.update_state(|s| s.account = Some(account));
+            self.plugin.services.signed_in(&self.owner, account);
             tracing::info!(plugin = %id, "logged in");
+        } else if self.pending {
+            self.plugin.services.forget(&self.owner);
         }
         let _ = self.steps.send(last);
     }
@@ -258,7 +290,9 @@ impl Driver {
     fn call(&self, flow: &Flow, request: Request) -> Result<Result<FlowStep, String>, AuthStep> {
         let (tx, rx) = crossbeam_channel::bounded(1);
         let flow = wit::Flow::from(flow.clone());
+        let owner = self.owner.clone();
         let job: Job = Box::new(move |ctx: &mut JobContext<'_>| {
+            ctx.owner = owner;
             let limits = &ctx.runtime.limits;
             let result = match request {
                 Request::Begin => ctx.call(

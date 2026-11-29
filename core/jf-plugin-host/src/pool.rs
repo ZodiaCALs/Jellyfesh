@@ -127,6 +127,7 @@ fn work(shared: &Arc<Shared>) {
                 runtime: &shared.runtime,
                 plugin: &plugin,
                 instance: &mut instance,
+                owner: plugin.services.active(),
             };
             if catch_unwind(AssertUnwindSafe(|| job(&mut context))).is_err() {
                 // A bug in the host, not the plugin: start the plugin afresh.

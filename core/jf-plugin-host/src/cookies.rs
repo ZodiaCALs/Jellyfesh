@@ -1,9 +1,13 @@
-//! One cookie jar per plugin, persisted encrypted (ADR-0015).
+//! One cookie jar per account (ADR-0029 §1), and one for a plugin without
+//! accounts, persisted encrypted (ADR-0015).
 //!
 //! The jar file holds the jar's persistent cookies as JSON, encrypted with
 //! AES-256-GCM under a random key kept in the secret store
-//! (`jellyfesh/<plugin-id>/~cookie-key`), with the plugin id as associated
-//! data so a file cannot be swapped between plugins. The jar is loaded on
+//! (`jellyfesh/<plugin-id>/<account>/~cookie-key`, or
+//! `jellyfesh/<plugin-id>/~cookie-key` without accounts), with the plugin id
+//! as associated data so a file cannot be swapped between plugins. The jar
+//! of the account moved from an earlier version finds its key under the
+//! plugin-wide name the first time and moves it. The jar is loaded on
 //! first use, so starting the app never touches the keystore. If the key or
 //! the file cannot be read, the jar starts empty (a fresh login fixes it)
 //! rather than failing requests.
@@ -19,7 +23,7 @@ use cookie_store::CookieStore;
 use parking_lot::Mutex;
 use url::Url;
 
-use crate::secrets::{COOKIE_KEY_NAME, SecretStore, secret_key};
+use crate::secrets::SecretStore;
 use crate::storage::write_atomic;
 
 const MAGIC: &[u8] = b"JFCJ\x01";
@@ -29,21 +33,33 @@ const MAX_JAR_FILE: u64 = 4 * 1024 * 1024;
 /// Imported cookies have no expiry of their own; keep them this long.
 const IMPORTED_MAX_AGE_SECS: u64 = 365 * 24 * 3600;
 
-/// A plugin's cookie jar.
+/// A plugin's (or one account's) cookie jar.
 #[derive(Debug)]
 pub(crate) struct CookieJar {
     plugin_id: String,
     file: PathBuf,
     secrets: Arc<dyn SecretStore>,
+    /// The keystore key that holds the jar's key.
+    key_name: String,
+    /// Where an earlier version kept that key, if it may still be there.
+    legacy_key: Option<String>,
     store: Mutex<Option<CookieStore>>,
 }
 
 impl CookieJar {
-    pub(crate) fn new(plugin_id: &str, file: PathBuf, secrets: Arc<dyn SecretStore>) -> CookieJar {
+    pub(crate) fn new(
+        plugin_id: &str,
+        file: PathBuf,
+        secrets: Arc<dyn SecretStore>,
+        key_name: String,
+        legacy_key: Option<String>,
+    ) -> CookieJar {
         CookieJar {
             plugin_id: plugin_id.to_string(),
             file,
             secrets,
+            key_name,
+            legacy_key,
             store: Mutex::new(None),
         }
     }
@@ -98,7 +114,10 @@ impl CookieJar {
     pub(crate) fn clear(&self) {
         *self.store.lock() = Some(CookieStore::new());
         let _ = std::fs::remove_file(&self.file);
-        let _ = self.secrets.delete(&secret_key(&self.plugin_id, COOKIE_KEY_NAME));
+        let _ = self.secrets.delete(&self.key_name);
+        if let Some(legacy) = &self.legacy_key {
+            let _ = self.secrets.delete(legacy);
+        }
     }
 
     fn load(&self) -> CookieStore {
@@ -137,10 +156,22 @@ impl CookieJar {
         })
     }
 
-    /// The jar's key; with `create`, makes one when there is none.
+    /// The jar's key, moved from where an earlier version kept it if it is
+    /// still there (the old entry is deleted once the new one is written);
+    /// with `create`, makes one when there is none.
     fn key(&self, create: bool) -> Result<Option<[u8; 32]>, String> {
-        let name = secret_key(&self.plugin_id, COOKIE_KEY_NAME);
-        match self.secrets.get(&name).map_err(|e| e.to_string())? {
+        let name = &self.key_name;
+        let mut stored = self.secrets.get(name).map_err(|e| e.to_string())?;
+        if stored.is_none()
+            && let Some(legacy) = &self.legacy_key
+            && let Some(text) = self.secrets.get(legacy).map_err(|e| e.to_string())?
+        {
+            if self.secrets.set(name, &text).is_ok() {
+                let _ = self.secrets.delete(legacy);
+            }
+            stored = Some(text);
+        }
+        match stored {
             Some(text) => {
                 let bytes = BASE64.decode(text.as_bytes()).map_err(|e| e.to_string())?;
                 let key: [u8; 32] = bytes
@@ -152,7 +183,7 @@ impl CookieJar {
                 let mut key = [0u8; 32];
                 getrandom::fill(&mut key).map_err(|e| e.to_string())?;
                 self.secrets
-                    .set(&name, &BASE64.encode(key))
+                    .set(name, &BASE64.encode(key))
                     .map_err(|e| e.to_string())?;
                 Ok(Some(key))
             }
@@ -199,7 +230,12 @@ impl CookieJar {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::secrets::MemorySecretStore;
+    use crate::secrets::{COOKIE_KEY_NAME, MemorySecretStore, account_key, secret_key};
+
+    /// A plugin-wide jar.
+    fn plugin_jar(plugin: &str, file: PathBuf, secrets: Arc<dyn SecretStore>) -> CookieJar {
+        CookieJar::new(plugin, file, secrets, secret_key(plugin, COOKIE_KEY_NAME), None)
+    }
 
     /// The cookies of a header in name order (the jar's order is unspecified).
     fn sorted(header: Option<String>) -> String {
@@ -216,7 +252,7 @@ mod tests {
         let file = dir.path().join("cookies.jar");
         let url = Url::parse("https://music.example.com/api").unwrap();
 
-        let jar = CookieJar::new("org.example.a", file.clone(), secrets.clone());
+        let jar = plugin_jar("org.example.a", file.clone(), secrets.clone());
         jar.store_response(&url, &["sid=abc123; Max-Age=3600; Path=/".to_string()]);
         jar.import(&url, &[("csrf".to_string(), "tok".to_string())]);
         assert_eq!(sorted(jar.header_for(&url)), "csrf=tok; sid=abc123");
@@ -229,11 +265,18 @@ mod tests {
             "jar is not encrypted"
         );
 
-        let reloaded = CookieJar::new("org.example.a", file.clone(), secrets.clone());
+        let reloaded = plugin_jar("org.example.a", file.clone(), secrets.clone());
         assert_eq!(sorted(reloaded.header_for(&url)), "csrf=tok; sid=abc123");
 
-        // Another plugin's id (the associated data) cannot open the same file.
-        let other = CookieJar::new("org.example.b", file.clone(), secrets.clone());
+        // Another plugin's id (the associated data) cannot open the same file,
+        // even with the right key.
+        let other = CookieJar::new(
+            "org.example.b",
+            file.clone(),
+            secrets.clone(),
+            secret_key("org.example.a", COOKIE_KEY_NAME),
+            None,
+        );
         assert_eq!(other.header_for(&url), None);
 
         reloaded.clear();
@@ -249,7 +292,7 @@ mod tests {
     #[test]
     fn cookies_stay_with_their_site() {
         let dir = tempfile::tempdir().unwrap();
-        let jar = CookieJar::new(
+        let jar = plugin_jar(
             "org.example.a",
             dir.path().join("cookies.jar"),
             Arc::new(MemorySecretStore::new()),
@@ -259,5 +302,24 @@ mod tests {
         jar.store_response(&a, &["k=v; Max-Age=60".to_string()]);
         assert!(jar.header_for(&a).is_some());
         assert!(jar.header_for(&b).is_none());
+    }
+
+    #[test]
+    fn the_first_accounts_jar_moves_its_key_from_the_plugin_wide_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(MemorySecretStore::new());
+        let secrets: Arc<dyn SecretStore> = store.clone();
+        let file = dir.path().join("cookies.jar");
+        let url = Url::parse("https://music.example.com/").unwrap();
+        plugin_jar("org.example.a", file.clone(), secrets.clone())
+            .store_response(&url, &["sid=abc123; Max-Age=3600".to_string()]);
+
+        let old = secret_key("org.example.a", COOKIE_KEY_NAME);
+        let new = account_key("org.example.a", "a1", COOKIE_KEY_NAME);
+        let moved = CookieJar::new("org.example.a", file, secrets, new.clone(), Some(old.clone()));
+        assert_eq!(moved.header_for(&url).as_deref(), Some("sid=abc123"));
+        assert_eq!(store.keys(), vec![new]);
+        moved.clear();
+        assert!(store.keys().is_empty());
     }
 }

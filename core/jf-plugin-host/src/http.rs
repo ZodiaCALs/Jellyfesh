@@ -67,7 +67,6 @@ pub(crate) struct HttpClient {
     agent: ureq::Agent,
     allowlist: Arc<RwLock<Allowlist>>,
     limiter: Mutex<TokenBucket>,
-    cookies: Arc<CookieJar>,
 }
 
 impl HttpClient {
@@ -75,7 +74,6 @@ impl HttpClient {
         plugin_id: &str,
         allowlist: Arc<RwLock<Allowlist>>,
         max_rps: u32,
-        cookies: Arc<CookieJar>,
         resolve: Arc<dyn Resolve>,
     ) -> HttpClient {
         let tls = ureq::tls::TlsConfig::builder()
@@ -102,7 +100,6 @@ impl HttpClient {
             agent: ureq::Agent::with_parts(config, DefaultConnector::new(), resolver),
             allowlist,
             limiter: Mutex::new(TokenBucket::new(max_rps)),
-            cookies,
         }
     }
 
@@ -112,8 +109,14 @@ impl HttpClient {
         self.allowlist.read().check(url).is_ok()
     }
 
-    /// Sends a request, following redirects if asked.
-    pub(crate) fn send(&self, request: Request, budget: &mut NetBudget) -> Result<Response, HttpError> {
+    /// Sends a request with `cookies` (the calling account's jar),
+    /// following redirects if asked.
+    pub(crate) fn send(
+        &self,
+        request: Request,
+        budget: &mut NetBudget,
+        cookies: &CookieJar,
+    ) -> Result<Response, HttpError> {
         let started = Instant::now();
         let timeout = request.timeout_ms.map_or(MAX_TIMEOUT, |ms| {
             Duration::from_millis(u64::from(ms)).min(MAX_TIMEOUT)
@@ -170,7 +173,7 @@ impl HttpClient {
             let mut builder = http::Request::builder()
                 .method(http_method(method))
                 .uri(url.as_str());
-            let mut cookie_header = self.cookies.header_for(&url);
+            let mut cookie_header = cookies.header_for(&url);
             for (name, value) in &headers {
                 if name == http::header::COOKIE {
                     let merged = match cookie_header.take() {
@@ -202,7 +205,7 @@ impl HttpClient {
                 .iter()
                 .filter_map(|v| v.to_str().ok().map(str::to_string))
                 .collect();
-            self.cookies.store_response(&url, &set_cookie);
+            cookies.store_response(&url, &set_cookie);
 
             let location = response
                 .headers()

@@ -1,21 +1,23 @@
 //! What one plugin's host imports need, shared by all of its instances:
-//! HTTP client, cookie jar, kv store, secret namespace, log limiter,
-//! allowlist, settings and persisted state.
+//! HTTP client, the accounts' spaces (kv store and cookie jar,
+//! [`crate::accounts`]), secret namespace, log limiter, allowlist, settings
+//! and persisted state.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use parking_lot::{Mutex, RwLock};
 use serde_json::Value;
 
+use crate::accounts::{Owner, Space};
 use crate::allow::Allowlist;
-use crate::cookies::CookieJar;
 use crate::http::HttpClient;
 use crate::manifest::{AllowRule, CookieImport, CookieUrl};
 use crate::net::Resolve;
 use crate::plugin_log::LogLimiter;
 use crate::schema::SettingsSchema;
-use crate::secrets::{COOKIE_KEY_NAME, SecretStore, secret_key};
-use crate::storage::{KvStore, PluginPaths, PluginState, write_json};
+use crate::secrets::SecretStore;
+use crate::storage::{PluginPaths, PluginState, write_json};
 use crate::types::Permission;
 
 /// Per-plugin services.
@@ -24,8 +26,8 @@ pub(crate) struct Services {
     pub id: String,
     pub paths: PluginPaths,
     pub http: HttpClient,
-    pub cookies: Arc<CookieJar>,
-    pub kv: Mutex<KvStore>,
+    /// Each owner's kv values and cookie jar ([`Services::space`]).
+    pub(crate) spaces: Mutex<HashMap<Owner, Arc<Space>>>,
     pub secrets: Arc<dyn SecretStore>,
     pub log: Mutex<LogLimiter>,
     allowlist: Arc<RwLock<Allowlist>>,
@@ -55,12 +57,10 @@ impl Services {
         global: Arc<crate::host::Global>,
     ) -> Services {
         let allowlist = Arc::new(RwLock::new(Allowlist::new(&rules, &settings)));
-        let cookies = Arc::new(CookieJar::new(id, paths.cookies(), secrets.clone()));
         Services {
             id: id.to_string(),
-            http: HttpClient::new(id, allowlist.clone(), max_rps, cookies.clone(), resolve),
-            cookies,
-            kv: Mutex::new(KvStore::new(paths.kv())),
+            http: HttpClient::new(id, allowlist.clone(), max_rps, resolve),
+            spaces: Mutex::new(HashMap::new()),
             secrets,
             log: Mutex::new(LogLimiter::default()),
             allowlist,
@@ -132,22 +132,6 @@ impl Services {
                 url::Url::parse(&text).ok()
             }
         }
-    }
-
-    /// Deletes every secret the plugin stored, the cookie jar and its key
-    /// (logout and uninstall).
-    pub(crate) fn forget_credentials(&self) {
-        let names = self.update_state(|state| {
-            state.account = None;
-            std::mem::take(&mut state.secret_names)
-        });
-        for name in names {
-            if let Err(error) = self.secrets.delete(&secret_key(&self.id, &name)) {
-                tracing::warn!(plugin = %self.id, %error, "could not delete a secret");
-            }
-        }
-        self.cookies.clear();
-        let _ = self.secrets.delete(&secret_key(&self.id, COOKIE_KEY_NAME));
     }
 
     /// Whether the plugin's allowlist covers `url`.

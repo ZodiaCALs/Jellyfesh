@@ -18,7 +18,7 @@ use crate::bindings::maker::jellyfesh::plugin::{audio, speech};
 use crate::maker::MakeStage;
 use crate::plugin_log::{emit, sanitize};
 use crate::runtime::HostState;
-use crate::secrets::{secret_key, valid_secret_name};
+use crate::secrets::valid_secret_name;
 use crate::storage::KvFailure;
 use crate::types::{Permission, SpeechOptions};
 
@@ -73,7 +73,8 @@ impl http::Host for HostState {
                 state.report(MakeStage::Sending { origin });
             }
             let services = state.services.clone();
-            let result = services.http.send(req, &mut state.call.net);
+            let space = state.space.clone();
+            let result = services.http.send(req, &mut state.call.net, &space.cookies);
             if let Err(error) = &result {
                 tracing::debug!(plugin = %services.id, ?error, "plugin request refused or failed");
             } else if holding {
@@ -106,7 +107,7 @@ fn holding_audio() -> KvError {
 
 impl kv::Host for HostState {
     fn get(&mut self, key: String) -> Result<Option<Vec<u8>>, KvError> {
-        self.host(|state| state.services.kv.lock().get(&key).map_err(kv_error))
+        self.host(|state| state.space.kv.lock().get(&key).map_err(kv_error))
     }
 
     fn set(&mut self, key: String, value: Vec<u8>) -> Result<(), KvError> {
@@ -118,7 +119,7 @@ impl kv::Host for HostState {
                 tracing::warn!(plugin = %state.services.id, "refused to store a submitted password in kv");
                 return Err(forbidden());
             }
-            state.services.kv.lock().set(&key, &value).map_err(kv_error)
+            state.space.kv.lock().set(&key, &value).map_err(kv_error)
         })
     }
 
@@ -127,7 +128,7 @@ impl kv::Host for HostState {
             if state.holds_audio() {
                 return Err(holding_audio());
             }
-            state.services.kv.lock().delete(&key).map_err(kv_error)
+            state.space.kv.lock().delete(&key).map_err(kv_error)
         })
     }
 
@@ -146,15 +147,10 @@ impl kv::Host for HostState {
                 tracing::warn!(plugin = %state.services.id, "refused to store a submitted password as a secret");
                 return Err(forbidden());
             }
-            let services = state.services.clone();
-            services
-                .secrets
-                .set(&secret_key(&services.id, &name), &value)
-                .map_err(|e| KvError::Unavailable(e.to_string()))?;
-            if !services.state().secret_names.contains(&name) {
-                services.update_state(|s| s.secret_names.insert(name));
-            }
-            Ok(())
+            state
+                .services
+                .set_secret(&state.space.owner, &name, &value)
+                .map_err(|e| KvError::Unavailable(e.to_string()))
         })
     }
 
@@ -163,10 +159,9 @@ impl kv::Host for HostState {
             if !valid_secret_name(&name) {
                 return Err(bad_secret_name());
             }
-            let services = &state.services;
-            services
-                .secrets
-                .get(&secret_key(&services.id, &name))
+            state
+                .services
+                .get_secret(&state.space.owner, &name)
                 .map_err(|e| KvError::Unavailable(e.to_string()))
         })
     }
@@ -179,15 +174,10 @@ impl kv::Host for HostState {
             if !valid_secret_name(&name) {
                 return Err(bad_secret_name());
             }
-            let services = state.services.clone();
-            services
-                .secrets
-                .delete(&secret_key(&services.id, &name))
-                .map_err(|e| KvError::Unavailable(e.to_string()))?;
-            if services.state().secret_names.contains(&name) {
-                services.update_state(|s| s.secret_names.remove(&name));
-            }
-            Ok(())
+            state
+                .services
+                .delete_secret(&state.space.owner, &name)
+                .map_err(|e| KvError::Unavailable(e.to_string()))
         })
     }
 }
@@ -253,10 +243,9 @@ impl crypto::Host for HostState {
             if data.len() > host_crypto::MAX_INPUT {
                 return Err(CryptoError::TooLarge);
             }
-            let services = &state.services;
-            let key = services
-                .secrets
-                .get(&secret_key(&services.id, &secret))
+            let key = state
+                .services
+                .get_secret(&state.space.owner, &secret)
                 .map_err(|e| CryptoError::InvalidKey(format!("the keystore is unavailable: {e}")))?
                 .map(zeroize::Zeroizing::new)
                 .ok_or_else(|| CryptoError::InvalidKey(format!("there is no secret named {secret:?}")))?;

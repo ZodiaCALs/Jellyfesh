@@ -2,11 +2,14 @@
 //!
 //! | File | Contents |
 //! | --- | --- |
-//! | `state.json` | enabled, account name, strikes, disabled reason, secret names, signer |
+//! | `state.json` | enabled, accounts, strikes, disabled reason, secret names, signer |
 //! | `settings.json` | the person's settings |
 //! | `kv.json` | the plugin's plain values (base64), at most 1 MiB |
 //! | `cookies.jar` | the encrypted cookie jar ([`crate::cookies`]) |
+//! | `accounts/<account>/` | an account's own `kv.json` and `cookies.jar` (ADR-0029 §1) |
 //!
+//! The plugin-wide `kv.json` and `cookies.jar` serve a plugin without
+//! accounts (never signed in, or without `auth`).
 //! Every write goes to a temporary file first and is renamed into place, so
 //! a crash never leaves half a file.
 
@@ -17,6 +20,8 @@ use std::path::{Path, PathBuf};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
+
+use crate::accounts::AccountState;
 
 /// The kv quota per plugin: keys and values together.
 pub const KV_QUOTA: usize = 1024 * 1024;
@@ -44,14 +49,23 @@ pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
 #[serde(default)]
 pub(crate) struct PluginState {
     pub enabled: bool,
+    /// The one account's name before ADR-0029; read only to move it into
+    /// [`PluginState::accounts`] ([`crate::accounts::migrate`]).
     pub account: Option<String>,
     pub strikes: u32,
     pub disabled_reason: Option<String>,
-    /// Names of secrets the plugin stored, so logout and uninstall can delete
-    /// them (keystores cannot list entries).
+    /// Names of the plugin-wide secrets (a plugin without accounts), so
+    /// logout and uninstall can delete them (keystores cannot list entries).
     pub secret_names: BTreeSet<String>,
     /// The signing key id remembered at first install (`None`: unsigned).
     pub signer: Option<String>,
+    /// The signed-in accounts in the order they were added, and the one a
+    /// login is adding (`pending`).
+    pub accounts: Vec<AccountState>,
+    /// The active account's id.
+    pub active: Option<String>,
+    /// Accounts made so far: the next one is `a<next_account + 1>`.
+    pub next_account: u32,
 }
 
 /// Paths of one plugin's files.
@@ -77,6 +91,10 @@ impl PluginPaths {
     }
     pub(crate) fn cookies(&self) -> PathBuf {
         self.data.join("cookies.jar")
+    }
+    /// An account's folder (ADR-0029 §1).
+    pub(crate) fn account(&self, account: &str) -> PathBuf {
+        self.data.join("accounts").join(account)
     }
 }
 
