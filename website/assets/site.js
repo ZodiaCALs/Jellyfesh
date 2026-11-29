@@ -48,6 +48,24 @@ const STRINGS = {
     "privacy.p6": "AI Lyrics makes lyrics on your device by default, and nothing leaves it. Its speech models are downloaded from Hugging Face only when you ask. In its online mode, a song’s audio goes to the provider you choose (such as OpenAI or Groq), with your own key, and only after you agree; that provider’s terms and privacy policy apply.",
     "privacy.p7": "Jellyfesh downloaded from this website checks GitHub once a day for a newer version while Check for Updates Automatically is on. Store versions are updated by their store, and purchases there are handled by Apple, Microsoft or Google.",
     "privacy.p8": "Your sources’ likes and playlists come from your own accounts and are kept on your device so they show offline; they are deleted when you sign out of that source or uninstall it. Downloads are saved as files in the folder you choose and stay on your device. Jellyfesh checks whether your connection is metered only to choose a streaming quality and to pause downloads, and tells no one.",
+    "alt.hero": "Jellyfesh Web’s Now Playing, dark, with the lyrics following the song", "alt.heroPhone": "Lyrics on a phone, each line with its translation",
+    "ly.eyebrow": "Lyrics", "ly.sample": "Sample lyrics from an invented song.", "ly.lead": "The line being sung fills in word by word, within about 10 ms of what you hear, with its translation and romanization when the lyrics have them.", "ly.formats.t": "From the lyrics you have", "ly.formats.d": "Word-timed or line by line: LRC, enhanced LRC, TTML and WebVTT, from your files and from sources that have lyrics.", "ly.bar.t": "The lyrics bar", "ly.bar.d": "The line being sung, with its translation, in the player bar on every page.", "ly.desk.t": "Desktop Lyrics", "ly.desk.d": "A floating window above your other apps, with the current and next line. Lock it, and clicks pass through. On macOS, Windows, Linux (X11) and in Chromium browsers.", "ly.ai.t": "AI Lyrics", "ly.ai.d": "Synced lyrics for songs that have none, and timing for plain lyrics: on your device with an open Whisper model, or online with your own OpenAI, Groq or self-hosted key, only after you agree to send the song. Made lyrics are always labelled.", "ly.ai.web": "Jellyfesh Web makes lyrics online only.",
+    "alt.bar": "The player bar, with the line being sung, its translation and the Lossless badge",
+    "pro.badge": "Pro",
+    "tour.eyebrow": "Library", "tour.title": "Your music and your services, together", "tour.lead": "Your own folders, your servers and the services you use, side by side in one library.", "tour.lib.t": "Your music, beautifully", "tour.lib.d": "Albums, artists, songs, playlists, favourites and play history from your own folders, which stay up to date by themselves. Search is fast, even for short Chinese and Japanese queries.", "tour.src.t": "Servers and services in one place", "tour.src.d": "Jellyfin, Navidrome and other Subsonic servers, and QQ Music, Spotify and NetEase Cloud Music through official plugins, in beta. Every source is a plugin in a strict sandbox.", "tour.disc.t": "Discover, in every source", "tour.disc.d": "Each source opens on its own Discover page: daily picks, charts, new and recent albums and your playlists, whatever the service offers. Your library’s Discover page is Home.", "tour.search.t": "Search by source", "tour.search.d": "One search asks your library and every source you have set up: All, Library and a tab for each source, with Songs, Albums, Artists and Playlists and Show More. Services whose terms forbid mixing results keep a tab of their own.", "tour.likes.t": "Likes and playlists from your sources", "tour.likes.d": "Favourites and Playlists show each signed-in source’s liked songs, albums and artists and its playlists, kept on your device to view offline. Save as Playlist… makes a Jellyfesh copy.",
+    "alt.home": "Home: recently added albums and recently played songs", "alt.sources": "Sources, with two signed-in servers", "alt.discover": "A server’s Discover page: Recently Added and Most Played", "alt.search": "Search results from one source, in its own tab", "alt.favs": "Favourites, with a server’s liked songs under your own",
+    "snd.eyebrow": "Sound", "snd.title": "See the quality. Choose it.", "snd.lead": "A badge in the player bar shows the quality of what’s playing: Hi-Res Lossless, Lossless, High or Standard. Its menu shows the format and offers Auto, Lossless, High, Normal or Low for sources that can convert. Auto plays lossless, or High on a metered connection.", "snd.info.t": "Get Info", "snd.info.d": "About This Song, then Audio: the quality, the format being decoded, the bitrate, size and ReplayGain, for your files and your sources’ songs alike.", "snd.mini.t": "The mini player", "snd.mini.d": "The cover, the controls and the line being sung, in a small window above your other windows. Ctrl+M opens it (⌥⌘M on a Mac). On Android it is picture-in-picture, and in Chromium browsers a picture-in-picture window.",
+    "alt.quality": "The Streaming Quality menu, open from the player bar: Auto, Lossless, High, Normal and Low", "alt.info": "Now Playing’s Info pane: About This Song, and Audio with the quality Lossless",
+    "off.eyebrow": "Offline", "off.title": "Take your server with you", "off.lead": "Download songs, albums and playlists from your own Jellyfin or Navidrome server, when it allows downloads, and play them offline.", "off.files.t": "Your folder, your names", "off.files.d": "Choose the folder, how files are named and whether cover, lyrics and tags are added. Original keeps the file byte for byte; High, Normal and Low are your server’s conversion.", "off.queue.t": "Downloads that keep going", "off.queue.d": "They resume where they stopped, retry after network errors, wait while you’re offline and can pause on metered connections. A downloaded song plays its file and carries the Downloaded mark.", "off.note": "Spotify, QQ Music and NetEase Cloud Music offer no downloads. Jellyfesh Web saves a song’s file through your browser instead.",
+    "des.eyebrow": "Design", "des.lead": "An aurora at the artwork’s hue fills the room, with glass where it helps and large lyrics on the Now Playing stage. Light and dark, with Reduce Motion and Transparency honoured everywhere.", "des.art": "Artwork backdrop, light", "des.misty": "Misty backdrop, dark",
+    "alt.art": "Now Playing with the Artwork backdrop, in light", "alt.misty": "Now Playing with the Misty backdrop, in dark",
+    "des.cz.t": "Customize", "des.cz.d": "Corners, glass, aurora, typeface, text size and density; the lyrics’ weight, glow and colour; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.",
+    "pro.t": "Jellyfesh Pro", "pro.d": "Jellyfesh is free. Pro adds AI Lyrics and Customize, and is free for everyone during the public beta.",
+    "ev.eyebrow": "Everywhere", "ev.title": "One Jellyfesh, five apps", "ev.lead": "The same places, words and layout on macOS, Windows, Linux, Android and the web, each drawn natively over one small Rust core, with the system’s own menus, media keys and accessibility.", "ev.rows.t": "Play and More on every row", "ev.rows.d": "Every song, album and playlist has a play button and More. Right-click, or long-press on a touch screen, for Play Next, Play Last, Add to Playlist…, Go to Album and Go to Artist.", "ev.comments.t": "Comments", "ev.comments.d": "Sources that have comments get a Comments pane in Now Playing, popular ones first. Today that is the community NetEase Cloud Music plugin.", "ev.lang.t": "Four languages", "ev.lang.d": "English, Simplified Chinese, Traditional Chinese and Japanese, in every app.",
+    "alt.album": "An album, with a play button on the row under the pointer", "alt.homePhone": "Home on a phone, with the tabs at the bottom",
+    "pv.eyebrow": "Privacy", "pv.lead": "No account, no analytics and no tracking. Your library, playlists and history stay on your device.", "pv.sandbox.d": "Every online source is a WebAssembly plugin that can reach only the servers its manifest names, within strict CPU, memory and time limits.", "pv.keys.t": "Sign-ins in your keychain", "pv.keys.d": "Sign-in tokens are kept in your system’s keychain; passwords are never stored.", "pv.community.t": "Community plugins stay off", "pv.community.d": "Unofficial plugins are a separate download, and stay off until you allow them after Jellyfesh explains what they are.", "pv.more": "Read the privacy notes",
+    "get.title": "Get Jellyfesh", "get.lead": "Free for macOS, Windows, Linux and Android, and in your browser.", "get.version": "Version {version} · Public beta", "get.all": "All downloads, install notes and checksums", "get.beta": "A public beta: ready for daily listening, and still changing quickly.",
+    "fx.note": "Screens show Jellyfesh Web with sample music from test servers. Some features vary by platform and device.",
   },
   "zh-Hans": {
     "nav.home": "首页", "nav.download": "下载", "nav.privacy": "隐私",
@@ -94,6 +112,24 @@ const STRINGS = {
     "privacy.p6": "AI 歌词默认在你的设备上生成，不会发送任何内容。语音模型仅在你要求时从 Hugging Face 下载。在线模式下，歌曲的音频会在你同意之后，使用你自己的密钥发送给你选择的服务商（例如 OpenAI 或 Groq），并适用该服务商的条款和隐私政策。",
     "privacy.p7": "从本网站下载的 Jellyfesh 在开启“自动检查更新”时，每天向 GitHub 检查一次是否有新版本。应用商店版本由商店负责更新，在商店中的购买由 Apple、Microsoft 或 Google 处理。",
     "privacy.p8": "来源中的喜欢和播放列表来自你自己的账号，并保存在你的设备上，以便离线查看；当你退出该来源或卸载它时会被删除。下载的歌曲以文件形式保存在你选择的文件夹中，只留在你的设备上。Jellyfesh 只在选择串流音质和暂停下载时查看你的网络是否按流量计费，并且不会告诉任何人。",
+    "alt.hero": "Jellyfesh Web 的“正在播放”，深色，歌词跟随歌曲", "alt.heroPhone": "手机上的歌词，每行附有翻译",
+    "ly.eyebrow": "歌词", "ly.sample": "虚构歌曲的示例歌词。", "ly.lead": "正在演唱的那一行逐字填满，与你听到的声音相差约 10 毫秒以内；歌词附有翻译和罗马字时一并显示。", "ly.formats.t": "用你已有的歌词", "ly.formats.d": "逐字或逐行：LRC、增强 LRC、TTML 和 WebVTT，来自你的文件和提供歌词的来源。", "ly.bar.t": "歌词栏", "ly.bar.d": "正在演唱的那一行连同翻译，显示在每个页面的播放栏中。", "ly.desk.t": "桌面歌词", "ly.desk.d": "浮在其他应用之上的窗口，显示当前行和下一行。锁定后，点击会穿透到下方。支持 macOS、Windows、Linux（X11）和 Chromium 内核浏览器。", "ly.ai.t": "AI 歌词", "ly.ai.d": "为没有歌词的歌曲生成同步歌词，为纯文本歌词加上时间轴：可在你的设备上用开源 Whisper 模型完成，也可在线使用你自己的 OpenAI、Groq 或自托管服务的密钥，且只在你同意发送歌曲之后。生成的歌词始终带有标注。", "ly.ai.web": "Jellyfesh Web 仅支持在线生成歌词。",
+    "alt.bar": "播放栏：正在演唱的那一行、它的翻译和“无损”标记",
+    "pro.badge": "Pro",
+    "tour.eyebrow": "资料库", "tour.title": "你的音乐与你的服务，汇聚一处", "tour.lead": "你自己的文件夹、你的服务器和你使用的服务，并排出现在同一个资料库中。", "tour.lib.t": "你的音乐，赏心悦目", "tour.lib.d": "来自你自己文件夹的专辑、艺人、歌曲、歌单、收藏和播放记录，文件夹会自动保持最新。搜索很快，简短的中文和日文关键词也能搜到。", "tour.src.t": "服务器与服务，尽在一处", "tour.src.d": "Jellyfin、Navidrome 及其他 Subsonic 服务器，以及通过官方插件接入的 QQ 音乐、Spotify 和网易云音乐（测试版）。每个来源都是运行在严格沙盒中的插件。", "tour.disc.t": "每个来源都有发现页", "tour.disc.d": "每个来源都会打开它自己的发现页：每日推荐、排行榜、新专辑与最近的专辑、你的歌单，服务提供什么就显示什么。资料库的发现页就是首页。", "tour.search.t": "按来源搜索", "tour.search.d": "一次搜索同时查询你的资料库和你设置好的每个来源：全部、资料库，以及每个来源各自的标签页，包含歌曲、专辑、艺人和歌单，并可“显示更多”。条款禁止混合结果的服务保留自己的标签页。", "tour.likes.t": "来自各个来源的喜欢与歌单", "tour.likes.d": "“收藏”和“歌单”会显示每个已登录来源中你喜欢的歌曲、专辑和艺人以及它的歌单，并保存在你的设备上，离线也能查看。“存储为歌单…”可以复制一份到 Jellyfesh。",
+    "alt.home": "首页：最近添加的专辑和最近播放的歌曲", "alt.sources": "来源页面，两个服务器已登录", "alt.discover": "服务器的发现页：最近添加与最常播放", "alt.search": "来自单个来源的搜索结果，位于它自己的标签页中", "alt.favs": "收藏：你自己的收藏下方是服务器中喜欢的歌曲",
+    "snd.eyebrow": "声音", "snd.title": "音质看得见，也由你选择。", "snd.lead": "播放栏中的标记显示正在播放的音质：高解析度无损、无损、高或标准。它的菜单显示音频格式，并为可以转码的来源提供自动、无损、高、标准和低几档。“自动”播放无损，在按流量计费的网络上则播放“高”。", "snd.info.t": "显示简介", "snd.info.d": "“关于这首歌”，然后是“音频”：音质、正在解码的格式、比特率、文件大小和 ReplayGain，你的文件和来源中的歌曲都一样。", "snd.mini.t": "迷你播放器", "snd.mini.d": "封面、控制按钮和正在演唱的那一行，显示在浮于其他窗口之上的小窗口中。按 Ctrl+M 打开（Mac 上为 ⌥⌘M）。在 Android 上是画中画，在 Chromium 内核浏览器中是画中画窗口。",
+    "alt.quality": "从播放栏打开的“串流音质”菜单：自动、无损、高、标准和低", "alt.info": "“正在播放”的信息面板：“关于这首歌”，以及音质为“无损”的“音频”",
+    "off.eyebrow": "离线", "off.title": "把你的服务器带在身边", "off.lead": "在你自己的 Jellyfin 或 Navidrome 服务器允许下载时，下载歌曲、专辑和歌单，离线播放。", "off.files.t": "你的文件夹，你的命名", "off.files.d": "选择文件夹、文件的命名方式，以及是否添加封面、歌词和标签。“原始”逐字节保留原文件；“高”“标准”“低”由你的服务器转码。", "off.queue.t": "不会中断的下载", "off.queue.d": "从中断处继续，网络出错后自动重试，离线时等待，也可以在按流量计费的网络上暂停。已下载的歌曲播放本地文件，并带有“已下载”标记。", "off.note": "Spotify、QQ 音乐和网易云音乐不提供下载。Jellyfesh Web 则通过浏览器保存歌曲文件。",
+    "des.eyebrow": "设计", "des.lead": "封面色调的极光洒满整个空间，玻璃只用在恰当之处，“正在播放”的舞台上是大字歌词。浅色与深色皆可，并处处遵循“减少动态效果和透明度”。", "des.art": "封面背景，浅色", "des.misty": "Misty 背景，深色",
+    "alt.art": "使用封面背景的“正在播放”，浅色", "alt.misty": "使用 Misty 背景的“正在播放”，深色",
+    "des.cz.t": "自定义", "des.cz.d": "圆角、玻璃、极光、字体、文字大小和密度；歌词的字重、光晕和颜色；侧边栏与首页的顺序；三种“正在播放”布局和三种播放栏样式。每项更改即时生效。",
+    "pro.t": "Jellyfesh Pro", "pro.d": "Jellyfesh 免费。Pro 增加 AI 歌词和自定义，在公开测试期间对所有人免费。",
+    "ev.eyebrow": "无处不在", "ev.title": "一个 Jellyfesh，五个应用", "ev.lead": "在 macOS、Windows、Linux、Android 和网页上，同样的位置、用词和布局，都基于同一个小巧的 Rust 内核原生绘制，并使用系统自己的菜单、媒体键和辅助功能。", "ev.rows.t": "每一行都有播放和“更多”", "ev.rows.d": "每首歌曲、每张专辑和每个歌单都有播放按钮和“更多”。右键点按（触屏上长按）即可选择下一首播放、最后播放、添加到歌单…、前往专辑和前往艺人。", "ev.comments.t": "评论", "ev.comments.d": "提供评论的来源会在“正在播放”中多出一个评论面板，热门评论在前。目前提供评论的是社区版网易云音乐插件。", "ev.lang.t": "四种语言", "ev.lang.d": "英语、简体中文、繁体中文和日语，每个应用都支持。",
+    "alt.album": "一张专辑，指针下方那一行显示播放按钮", "alt.homePhone": "手机上的首页，标签栏位于底部",
+    "pv.eyebrow": "隐私", "pv.lead": "无需账号，没有统计分析，也没有追踪。你的音乐库、歌单和播放记录都留在你的设备上。", "pv.sandbox.d": "每个在线来源都是一个 WebAssembly 插件，只能连接其清单中列出的服务器，并受严格的 CPU、内存和时间限制。", "pv.keys.t": "登录信息存于钥匙串", "pv.keys.d": "登录令牌保存在系统钥匙串中，密码从不保存。", "pv.community.t": "社区插件默认关闭", "pv.community.d": "非官方插件需要单独下载，并且在 Jellyfesh 说明其性质、你同意启用之前，始终保持关闭。", "pv.more": "阅读隐私说明",
+    "get.title": "获取 Jellyfesh", "get.lead": "免费提供 macOS、Windows、Linux 和 Android 版，也可以在浏览器中使用。", "get.version": "版本 {version} · 公开测试版", "get.all": "全部下载、安装说明和校验值", "get.beta": "公开测试版：可以日常使用，仍在快速变化。",
+    "fx.note": "画面为 Jellyfesh Web 播放测试服务器中的示例音乐。部分功能因平台和设备而异。",
   },
   "zh-Hant": {
     "nav.home": "首頁", "nav.download": "下載", "nav.privacy": "隱私",
@@ -140,6 +176,24 @@ const STRINGS = {
     "privacy.p6": "AI 歌詞預設在你的裝置上產生，不會傳送任何內容。語音模型只在你要求時從 Hugging Face 下載。線上模式下，歌曲的音訊會在你同意之後，使用你自己的金鑰傳送給你選擇的服務商（例如 OpenAI 或 Groq），並適用該服務商的條款與隱私權政策。",
     "privacy.p7": "從本網站下載的 Jellyfesh 在開啟「自動檢查更新」時，每天向 GitHub 檢查一次是否有新版本。應用程式商店版本由商店負責更新，在商店中的購買由 Apple、Microsoft 或 Google 處理。",
     "privacy.p8": "來源中的喜歡與播放清單來自你自己的帳號，並儲存在你的裝置上，以便離線查看；當你登出該來源或解除安裝時會被刪除。下載的歌曲以檔案形式儲存在你選擇的資料夾中，只留在你的裝置上。Jellyfesh 只在選擇串流音質與暫停下載時查看你的網路是否按流量計費，並且不會告訴任何人。",
+    "alt.hero": "Jellyfesh Web 的「正在播放」，深色，歌詞跟隨歌曲", "alt.heroPhone": "手機上的歌詞，每行附有翻譯",
+    "ly.eyebrow": "歌詞", "ly.sample": "虛構歌曲的範例歌詞。", "ly.lead": "正在演唱的那一行逐字填滿，與你聽到的聲音相差約 10 毫秒以內；歌詞附有翻譯與羅馬拼音時一併顯示。", "ly.formats.t": "用你已有的歌詞", "ly.formats.d": "逐字或逐行：LRC、增強型 LRC、TTML 與 WebVTT，來自你的檔案和提供歌詞的來源。", "ly.bar.t": "歌詞列", "ly.bar.d": "正在演唱的那一行連同翻譯，顯示在每個頁面的播放列中。", "ly.desk.t": "桌面歌詞", "ly.desk.d": "浮在其他應用程式之上的視窗，顯示目前這一行與下一行。鎖定後，點按會穿透到下方。支援 macOS、Windows、Linux（X11）與 Chromium 核心瀏覽器。", "ly.ai.t": "AI 歌詞", "ly.ai.d": "為沒有歌詞的歌曲產生同步歌詞，為純文字歌詞加上時間軸：可在你的裝置上用開源 Whisper 模型完成，也可在線上使用你自己的 OpenAI、Groq 或自架服務的金鑰，且只在你同意傳送歌曲之後。產生的歌詞一律附有標示。", "ly.ai.web": "Jellyfesh Web 僅支援線上產生歌詞。",
+    "alt.bar": "播放列：正在演唱的那一行、它的翻譯與「無損」標記",
+    "pro.badge": "Pro",
+    "tour.eyebrow": "資料庫", "tour.title": "你的音樂與你的服務，匯聚一處", "tour.lead": "你自己的檔案夾、你的伺服器和你使用的服務，並列在同一個資料庫中。", "tour.lib.t": "你的音樂，賞心悅目", "tour.lib.d": "來自你自己檔案夾的專輯、藝人、歌曲、播放清單、最愛與播放紀錄，檔案夾會自動保持最新。搜尋很快，簡短的中文和日文關鍵字也找得到。", "tour.src.t": "伺服器與服務，盡在一處", "tour.src.d": "Jellyfin、Navidrome 與其他 Subsonic 伺服器，以及透過官方外掛接入的 QQ 音樂、Spotify 和網易雲音樂（測試版）。每個來源都是在嚴格沙盒中執行的外掛。", "tour.disc.t": "每個來源都有探索頁", "tour.disc.d": "每個來源都會開啟它自己的探索頁：每日推薦、排行榜、新專輯與近期專輯、你的播放清單，服務提供什麼就顯示什麼。資料庫的探索頁就是首頁。", "tour.search.t": "依來源搜尋", "tour.search.d": "一次搜尋同時查詢你的資料庫和你設定好的每個來源：全部、資料庫，以及每個來源各自的分頁，包含歌曲、專輯、藝人與播放清單，並可「顯示更多」。條款禁止混合結果的服務保有自己的分頁。", "tour.likes.t": "來自各個來源的喜歡與播放清單", "tour.likes.d": "「最愛」與「播放清單」會顯示每個已登入來源中你喜歡的歌曲、專輯和藝人以及它的播放清單，並儲存在你的裝置上，離線也能查看。「儲存為播放清單…」可以複製一份到 Jellyfesh。",
+    "alt.home": "首頁：最近加入的專輯和最近播放的歌曲", "alt.sources": "來源頁面，兩個伺服器已登入", "alt.discover": "伺服器的探索頁：最近加入與最常播放", "alt.search": "來自單一來源的搜尋結果，位於它自己的分頁中", "alt.favs": "最愛：你自己的最愛下方是伺服器中喜歡的歌曲",
+    "snd.eyebrow": "聲音", "snd.title": "音質看得見，也由你選擇。", "snd.lead": "播放列中的標記顯示正在播放的音質：高解析度無損、無損、高或標準。它的選單顯示音訊格式，並為可以轉碼的來源提供自動、無損、高、標準與低幾檔。「自動」播放無損，在按流量計費的網路上則播放「高」。", "snd.info.t": "顯示簡介", "snd.info.d": "「關於這首歌」，接著是「音訊」：音質、正在解碼的格式、位元率、檔案大小和 ReplayGain，你的檔案與來源中的歌曲都一樣。", "snd.mini.t": "迷你播放器", "snd.mini.d": "封面、控制按鈕和正在演唱的那一行，顯示在浮於其他視窗之上的小視窗中。按 Ctrl+M 開啟（Mac 上為 ⌥⌘M）。在 Android 上是子母畫面，在 Chromium 核心瀏覽器中是子母畫面視窗。",
+    "alt.quality": "從播放列開啟的「串流音質」選單：自動、無損、高、標準與低", "alt.info": "「正在播放」的資訊面板：「關於這首歌」，以及音質為「無損」的「音訊」",
+    "off.eyebrow": "離線", "off.title": "把你的伺服器帶在身邊", "off.lead": "在你自己的 Jellyfin 或 Navidrome 伺服器允許下載時，下載歌曲、專輯與播放清單，離線播放。", "off.files.t": "你的檔案夾，你的命名", "off.files.d": "選擇檔案夾、檔案的命名方式，以及是否加入封面、歌詞與標籤。「原始」逐位元組保留原檔；「高」「標準」「低」由你的伺服器轉碼。", "off.queue.t": "不會中斷的下載", "off.queue.d": "從中斷處繼續，網路出錯後自動重試，離線時等待，也可以在按流量計費的網路上暫停。已下載的歌曲播放本機檔案，並帶有「已下載」標記。", "off.note": "Spotify、QQ 音樂和網易雲音樂不提供下載。Jellyfesh Web 則透過瀏覽器儲存歌曲檔案。",
+    "des.eyebrow": "設計", "des.lead": "封面色調的極光灑滿整個空間，玻璃只用在恰當之處，「正在播放」的舞台上是大字歌詞。淺色與深色皆可，並處處遵循「減少動態效果和透明度」。", "des.art": "封面背景，淺色", "des.misty": "Misty 背景，深色",
+    "alt.art": "使用封面背景的「正在播放」，淺色", "alt.misty": "使用 Misty 背景的「正在播放」，深色",
+    "des.cz.t": "自訂", "des.cz.d": "圓角、玻璃、極光、字體、文字大小與密度；歌詞的字重、光暈與顏色；側邊欄與首頁的順序；三種「正在播放」版面與三種播放列樣式。每項變更即時呈現。",
+    "pro.t": "Jellyfesh Pro", "pro.d": "Jellyfesh 免費。Pro 增加 AI 歌詞與自訂，在公開測試期間對所有人免費。",
+    "ev.eyebrow": "無所不在", "ev.title": "一個 Jellyfesh，五個應用程式", "ev.lead": "在 macOS、Windows、Linux、Android 與網頁上，同樣的位置、用詞與版面，都以同一個小巧的 Rust 核心原生繪製，並使用系統本身的選單、媒體鍵與輔助使用功能。", "ev.rows.t": "每一列都有播放和「更多」", "ev.rows.d": "每首歌曲、每張專輯與每個播放清單都有播放按鈕和「更多」。按右鍵（觸控螢幕上長按）即可選擇接著播放、最後播放、加入播放清單…、前往專輯與前往藝人。", "ev.comments.t": "評論", "ev.comments.d": "提供評論的來源會在「正在播放」中多出一個評論面板，熱門評論在前。目前提供評論的是社群版網易雲音樂外掛。", "ev.lang.t": "四種語言", "ev.lang.d": "英文、簡體中文、繁體中文與日文，每個應用程式都支援。",
+    "alt.album": "一張專輯，指標下方那一列顯示播放按鈕", "alt.homePhone": "手機上的首頁，分頁列位於底部",
+    "pv.eyebrow": "隱私", "pv.lead": "無需帳號，沒有統計分析，也沒有追蹤。你的音樂庫、播放清單與播放紀錄都留在你的裝置上。", "pv.sandbox.d": "每個線上來源都是一個 WebAssembly 外掛，只能連線至其資訊清單中列出的伺服器，並受嚴格的 CPU、記憶體與時間限制。", "pv.keys.t": "登入資訊存於鑰匙圈", "pv.keys.d": "登入權杖儲存在系統鑰匙圈中，密碼從不儲存。", "pv.community.t": "社群外掛預設關閉", "pv.community.d": "非官方外掛需要另外下載，並且在 Jellyfesh 說明其性質、你同意啟用之前，一律保持關閉。", "pv.more": "閱讀隱私說明",
+    "get.title": "取得 Jellyfesh", "get.lead": "免費提供 macOS、Windows、Linux 與 Android 版，也可以在瀏覽器中使用。", "get.version": "版本 {version} · 公開測試版", "get.all": "全部下載、安裝說明與檢查碼", "get.beta": "公開測試版：可以日常使用，仍在快速變化。",
+    "fx.note": "畫面為 Jellyfesh Web 播放測試伺服器中的範例音樂。部分功能因平台和裝置而異。",
   },
   ja: {
     "nav.home": "ホーム", "nav.download": "ダウンロード", "nav.privacy": "プライバシー",
@@ -186,6 +240,24 @@ const STRINGS = {
     "privacy.p6": "AI 歌詞は標準ではデバイス上で歌詞を作り、何も外部に送りません。音声モデルは、あなたが求めたときだけ Hugging Face からダウンロードされます。オンラインモードでは、あなたが同意した後にだけ、曲の音声があなた自身のキーで、あなたが選んだプロバイダー（OpenAI や Groq など）に送られます。そのプロバイダーの規約とプライバシーポリシーが適用されます。",
     "privacy.p7": "このウェブサイトからダウンロードした Jellyfesh は、「アップデートを自動的に確認」がオンのとき、1 日に 1 回 GitHub で新しいバージョンを確認します。ストア版はストアが更新し、ストアでの購入は Apple、Microsoft、Google が処理します。",
     "privacy.p8": "ソースの「いいね」とプレイリストはあなた自身のアカウントから取得し、オフラインでも表示できるようデバイスに保存します。そのソースからサインアウトするか、アンインストールすると削除されます。ダウンロードした曲は、あなたが選んだフォルダーにファイルとして保存され、デバイスの外には出ません。Jellyfesh は、ストリーミングの音質を選ぶときとダウンロードを一時停止するときだけ、接続が従量制かどうかを確認し、その情報を誰にも送りません。",
+    "alt.hero": "Jellyfesh Web の再生中画面（ダーク）。歌詞が曲に合わせて進みます", "alt.heroPhone": "スマートフォンの歌詞。各行に訳が付いています",
+    "ly.eyebrow": "歌詞", "ly.sample": "架空の曲のサンプル歌詞です。", "ly.lead": "歌っている行が一語ずつ満ちていきます。聴こえる音とのずれは約 10 ミリ秒以内。歌詞に訳やローマ字があれば一緒に表示します。", "ly.formats.t": "手持ちの歌詞をそのまま", "ly.formats.d": "語ごとのタイミングでも行ごとでも。LRC、拡張 LRC、TTML、WebVTT に対応し、ファイルからも、歌詞を提供するソースからも読み込みます。", "ly.bar.t": "歌詞バー", "ly.bar.d": "歌っている行を訳と一緒に、どのページでもプレーヤーバーに表示します。", "ly.desk.t": "デスクトップ歌詞", "ly.desk.d": "ほかのアプリの上に浮かぶウインドウに、今の行と次の行を表示します。ロックすると、クリックは下のアプリに届きます。macOS、Windows、Linux（X11）、Chromium 系ブラウザに対応。", "ly.ai.t": "AI 歌詞", "ly.ai.d": "歌詞のない曲には同期歌詞を、テキストだけの歌詞にはタイミングを付けます。オープンな Whisper モデルを使ってデバイス上で、またはあなた自身の OpenAI・Groq・セルフホストのキーを使ってオンラインで。曲を送るのは、あなたが同意したときだけです。作成した歌詞には必ずその旨が表示されます。", "ly.ai.web": "Jellyfesh Web ではオンラインでのみ作成できます。",
+    "alt.bar": "プレーヤーバー。歌っている行とその訳、「ロスレス」のバッジ",
+    "pro.badge": "Pro",
+    "tour.eyebrow": "ライブラリ", "tour.title": "あなたの音楽と、あなたのサービスを、ひとつに", "tour.lead": "自分のフォルダも、自分のサーバーも、使っているサービスも、ひとつのライブラリに並びます。", "tour.lib.t": "あなたの音楽を、美しく", "tour.lib.d": "自分のフォルダのアルバム、アーティスト、曲、プレイリスト、お気に入り、再生履歴。フォルダは自動で最新に保たれます。検索は速く、短い日本語や中国語でも見つかります。", "tour.src.t": "サーバーもサービスも、ひとつの場所に", "tour.src.d": "Jellyfin、Navidrome などの Subsonic サーバー、そして公式プラグインで QQ Music、Spotify、NetEase Cloud Music（ベータ）。どのソースも厳格なサンドボックス内のプラグインです。", "tour.disc.t": "どのソースにも「見つける」", "tour.disc.d": "ソースを選ぶと、そのソースの「見つける」ページが開きます。デイリーのおすすめ、チャート、新着や最近のアルバム、あなたのプレイリストなど、サービスが提供するものを。ライブラリの「見つける」はホームです。", "tour.search.t": "ソースごとに検索", "tour.search.d": "一度の検索で、ライブラリと設定済みのすべてのソースに問い合わせます。「すべて」「ライブラリ」とソースごとのタブに、曲・アルバム・アーティスト・プレイリストと「さらに表示」。結果を混ぜることを規約で禁じているサービスは、専用のタブに分かれます。", "tour.likes.t": "ソースの「いいね」とプレイリストも", "tour.likes.d": "「お気に入り」と「プレイリスト」に、サインイン中のソースで「いいね」した曲・アルバム・アーティストと、そのプレイリストを表示します。デバイスに保存されるのでオフラインでも見られます。「プレイリストとして保存…」で Jellyfesh にコピーできます。",
+    "alt.home": "ホーム。最近追加したアルバムと最近再生した曲", "alt.sources": "ソース画面。2 つのサーバーにサインイン済み", "alt.discover": "サーバーの「見つける」ページ。最近追加したものとよく再生されるもの", "alt.search": "ひとつのソースの検索結果を、そのソースのタブに表示", "alt.favs": "お気に入り。自分のお気に入りの下に、サーバーで「いいね」した曲",
+    "snd.eyebrow": "サウンド", "snd.title": "音質が見える。選べる。", "snd.lead": "プレーヤーバーのバッジが、再生中の音質を表示します：ハイレゾロスレス、ロスレス、高、標準。メニューにはフォーマットが表示され、変換できるソースでは自動・ロスレス・高・標準・低から選べます。「自動」はロスレスで、従量制の接続では「高」で再生します。", "snd.info.t": "情報を見る", "snd.info.d": "「この曲について」と「オーディオ」：音質、デコード中のフォーマット、ビットレート、サイズ、ReplayGain。手持ちのファイルでも、ソースの曲でも。", "snd.mini.t": "ミニプレーヤー", "snd.mini.d": "ジャケット、操作ボタン、歌っている行を、ほかのウインドウの上の小さなウインドウに。Ctrl+M で開きます（Mac では ⌥⌘M）。Android ではピクチャー・イン・ピクチャー、Chromium 系ブラウザではピクチャー・イン・ピクチャーのウインドウになります。",
+    "alt.quality": "プレーヤーバーから開いた「ストリーミング品質」メニュー：自動、ロスレス、高、標準、低", "alt.info": "再生中画面の情報パネル。「この曲について」と、音質がロスレスの「オーディオ」",
+    "off.eyebrow": "オフライン", "off.title": "サーバーを持ち歩こう", "off.lead": "自分の Jellyfin や Navidrome サーバーがダウンロードを許可していれば、曲・アルバム・プレイリストをダウンロードしてオフラインで再生できます。", "off.files.t": "フォルダも名前も、思いのままに", "off.files.d": "保存先のフォルダ、ファイル名の付け方、ジャケット・歌詞・タグを加えるかどうかを選べます。「オリジナル」はファイルを 1 バイトも変えずに保存し、「高」「標準」「低」はサーバーで変換します。", "off.queue.t": "止まらないダウンロード", "off.queue.d": "中断したところから再開し、ネットワークのエラー後は再試行し、オフラインの間は待機します。従量制の接続では一時停止もできます。ダウンロードした曲はそのファイルを再生し、「ダウンロード済み」の印が付きます。", "off.note": "Spotify、QQ Music、NetEase Cloud Music はダウンロードに対応していません。Jellyfesh Web では、ブラウザを通じて曲のファイルを保存します。",
+    "des.eyebrow": "デザイン", "des.lead": "アートワークの色相のオーロラが部屋を満たし、ガラスは必要なところだけに。再生中の画面には大きな歌詞。ライトとダークに対応し、「動きと透明度を減らす」をどこでも尊重します。", "des.art": "アートワーク背景、ライト", "des.misty": "Misty 背景、ダーク",
+    "alt.art": "アートワーク背景の再生中画面（ライト）", "alt.misty": "Misty 背景の再生中画面（ダーク）",
+    "des.cz.t": "カスタマイズ", "des.cz.d": "角の丸み、ガラス、オーロラ、書体、文字サイズ、密度。歌詞の太さ、光彩、色。サイドバーとホームの並び順。3 つの再生中レイアウトと 3 つのプレーヤーバーのスタイル。変更はその場で反映されます。",
+    "pro.t": "Jellyfesh Pro", "pro.d": "Jellyfesh は無料です。Pro は AI 歌詞とカスタマイズを加えるもので、パブリックベータの間は誰でも無料で使えます。",
+    "ev.eyebrow": "どこでも", "ev.title": "ひとつの Jellyfesh、5 つのアプリ", "ev.lead": "macOS、Windows、Linux、Android、Web で、同じ場所、同じ言葉、同じレイアウト。どれもひとつの小さな Rust コアの上にネイティブで描かれ、システムのメニュー、メディアキー、アクセシビリティをそのまま使います。", "ev.rows.t": "どの行にも再生と「その他」", "ev.rows.d": "すべての曲、アルバム、プレイリストに再生ボタンと「その他」。右クリック（タッチスクリーンでは長押し）で、次に再生、最後に再生、プレイリストに追加…、アルバムへ移動、アーティストへ移動。", "ev.comments.t": "コメント", "ev.comments.d": "コメントがあるソースでは、再生中画面にコメントのパネルが加わり、人気のコメントから表示します。現在はコミュニティ製の NetEase Cloud Music プラグインが対応しています。", "ev.lang.t": "4 つの言語", "ev.lang.d": "英語、簡体字中国語、繁体字中国語、日本語に、すべてのアプリで対応しています。",
+    "alt.album": "アルバム。ポインタの下の行に再生ボタン", "alt.homePhone": "スマートフォンのホーム。下部にタブ",
+    "pv.eyebrow": "プライバシー", "pv.lead": "アカウント不要、解析なし、トラッキングなし。ライブラリ、プレイリスト、再生履歴はあなたのデバイスに残ります。", "pv.sandbox.d": "オンラインのソースはどれも WebAssembly プラグインで、マニフェストに記載されたサーバーにしか接続できず、CPU・メモリ・時間にも厳しい制限があります。", "pv.keys.t": "サインインはキーチェーンに", "pv.keys.d": "サインインのトークンはシステムのキーチェーンに保管され、パスワードは保存されません。", "pv.community.t": "コミュニティ製プラグインはオフのまま", "pv.community.d": "非公式のプラグインは別にダウンロードするもので、Jellyfesh がその性質を説明し、あなたが許可するまでオフのままです。", "pv.more": "プライバシーについて読む",
+    "get.title": "Jellyfesh を入手", "get.lead": "macOS、Windows、Linux、Android 向けに無料。ブラウザでも使えます。", "get.version": "バージョン {version} · パブリックベータ", "get.all": "すべてのダウンロード、インストール方法、チェックサム", "get.beta": "パブリックベータ：毎日の音楽再生に使えますが、まだ速いペースで変わっています。",
+    "fx.note": "画面はテスト用サーバーのサンプル音楽を再生する Jellyfesh Web です。一部の機能はプラットフォームやデバイスによって異なります。",
   },
 };
 
@@ -216,6 +288,7 @@ function applyLanguage() {
   for (const el of document.querySelectorAll("[data-i18n]")) {
     el.textContent = t(el.dataset.i18n, window.__vars || {});
   }
+  for (const el of document.querySelectorAll("[data-i18n-alt]")) el.alt = t(el.dataset.i18nAlt);
   // The hero's Download names the visitor's system when it is one Jellyfesh is made for.
   const os = detectOs();
   for (const el of document.querySelectorAll("[data-download-for]")) {
@@ -357,16 +430,78 @@ async function setupDownloads() {
   window.__renderDownloads();
 }
 
+// The download list, fetched once for the home page's links and tiles; null when it can't be
+// read (a copy of website/ opened as files).
+let manifestRequest = null;
+function releases() {
+  manifestRequest ??= fetch("releases.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  return manifestRequest;
+}
+
+// The deployed site always has Jellyfesh Web (web.yml builds it in), so the hero shows its link
+// from the start, with no jump; it goes only when the download list has no web app.
 async function setupWebLink() {
   const link = document.querySelector("[data-web-app]");
   if (!link) return;
-  try {
-    const manifest = await (await fetch("releases.json", { cache: "no-cache" })).json();
-    if (manifest.web_app) {
-      link.href = manifest.web_app;
-      link.hidden = false;
+  const manifest = await releases();
+  if (manifest && manifest.web_app) link.href = manifest.web_app;
+  else link.hidden = true;
+}
+
+// The home page's download tiles: each links to the download page until the list says more; then
+// to its file (with its size) or Jellyfesh Web, or says "Coming soon". The visitor's own system
+// is ringed and marked.
+async function setupGetTiles() {
+  const host = document.getElementById("get-tiles");
+  if (!host) return;
+  const mine = detectOs();
+  const mark = (tile) => {
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.dataset.i18n = "dl.forYou";
+    tile.classList.add("mine");
+    tile.querySelector("h3").append(badge);
+  };
+  for (const tile of host.querySelectorAll("[data-platform]")) if (tile.dataset.platform === mine) mark(tile);
+  const manifest = await releases();
+  if (!manifest || !Array.isArray(manifest.files)) {
+    applyLanguage();
+    return;
+  }
+  window.__vars = { version: manifest.version };
+  const version = document.querySelector("[data-get-version]");
+  if (version && manifest.version) version.hidden = false;
+  for (const tile of host.querySelectorAll("[data-platform]")) {
+    const platform = tile.dataset.platform;
+    const act = tile.querySelector(".act");
+    const file = manifest.files.find((f) => f.platform === platform);
+    act.textContent = "";
+    if (platform === "web" && manifest.web_app) {
+      const open = document.createElement("a");
+      open.className = "button solid";
+      open.href = manifest.web_app;
+      open.dataset.i18n = "hero.web";
+      act.append(open);
+    } else if (file) {
+      const a = document.createElement("a");
+      a.className = "button solid";
+      a.href = file.url;
+      a.download = "";
+      a.dataset.i18n = "hero.download";
+      const size = document.createElement("span");
+      size.className = "size";
+      size.textContent = formatSize(file.size);
+      act.append(a, size);
+    } else {
+      const soon = document.createElement("span");
+      soon.className = "badge soon";
+      soon.dataset.i18n = "dl.soon";
+      act.append(soon);
     }
-  } catch (_) { /* opened from a file: no link */ }
+  }
+  applyLanguage();
 }
 
 // The picture of the app is copied in when the site is built (tools/release/build_site.py); a
@@ -384,4 +519,5 @@ setupLanguagePicker();
 applyLanguage();
 setupDownloads();
 setupWebLink();
+setupGetTiles();
 setupAppShot();

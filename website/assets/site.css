@@ -25,6 +25,18 @@
   --radius-m: 14px;
   --radius-s: 10px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Misty 1.2 motion (clause 16): the durations and the Fluid curve. */
+  --dur-2: 240ms;
+  --dur-3: 380ms;
+  --dur-4: 600ms;
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Glows behind pictures: an aurora at the picture's own hues (effects.js sets --h1/--s1 and
+     --h2/--s2), at the field's lightness. glass.cloud is the solid fallback for glass. */
+  --glow-l: 76%;
+  --glow-a: 0.6;
+  --cloud: #f8fafd;
+  --shadow-2: 0 2px 6px rgba(10, 20, 40, 0.07), 0 22px 48px -24px rgba(10, 30, 80, 0.3);
+  --top-h: 61px;
   color-scheme: light;
 }
 
@@ -46,6 +58,10 @@
     --glass-edge: rgba(255, 255, 255, 0.1);
     --line: rgba(247, 248, 252, 0.1);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px rgba(0, 0, 0, 0.35);
+    --glow-l: 34%;
+    --glow-a: 0.62;
+    --cloud: #161b26;
+    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 52px -22px rgba(0, 0, 0, 0.6);
     color-scheme: dark;
   }
 }
@@ -128,24 +144,17 @@ img { max-width: 100%; display: block; }
 .button.ghost { background: transparent; color: rgba(247, 248, 252, 0.92); }
 .button.ghost:hover { background: rgba(255, 255, 255, 0.09); }
 .button.solid { background: var(--accent); color: var(--on-accent); }
+.button.solid:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
 .button[hidden] { display: none; }
 .hero :focus-visible { outline-color: #8db7ff; }
-/* The app, glowing in the accent under its own light. */
-.hero .app { position: relative; width: min(860px, 100% - 32px); margin: 56px auto 0; }
-.hero .app[hidden] { display: none; }
-.hero .app .pool {
-  position: absolute; left: 4%; right: 4%; top: 4%; height: 92%; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(141, 183, 255, 0.55), transparent);
-  filter: blur(10px); opacity: 0.75;
-}
-.hero .app img {
-  position: relative; width: 100%; height: auto; border-radius: 18px 18px 0 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.35), 0 44px 84px -28px rgba(0, 0, 0, 0.78);
-}
-.hero .app figcaption {
-  position: absolute; right: 14px; bottom: 12px; padding: 4px 10px; border-radius: 999px;
-  background: rgba(20, 26, 35, 0.68); color: rgba(247, 248, 252, 0.8); font-size: 12px; font-weight: 600;
-}
+/* The app in a frame, glowing in its artwork's colours; the phone stands in front of it. */
+.hero .stage { position: relative; display: grid; grid-template-columns: 100%; width: min(980px, 100% - 48px); margin: 52px auto 0; perspective: 1600px; }
+.hero .stage[hidden] { display: none; }
+.hero .stage .desk { grid-area: 1 / 1; width: 88%; transform-origin: 50% 100%; }
+.hero .stage .phone { grid-area: 1 / 1; justify-self: end; align-self: end; width: 21%; margin-bottom: -7%; z-index: 2; }
+.hero .stage .glow { inset: -12% -8% -6%; --glow-l: 42%; --glow-a: 0.75; }
+.hero .stage .tag { grid-area: 2 / 1; position: relative; z-index: 2; max-width: none; margin: calc(7% + 20px) 0 0; font-size: 13px; color: rgba(247, 248, 252, 0.62); }
+.hero { padding-bottom: 64px; }
 
 section { padding: 72px 0; }
 section h2 { font-size: clamp(22px, 3vw, 30px); margin: 0 0 8px; letter-spacing: -0.01em; font-weight: 600; }
@@ -168,7 +177,9 @@ section .lead { color: var(--ink-70); margin: 0 0 32px; max-width: 60ch; }
 .shots figure { margin: 0; }
 .shots img { width: 100%; height: auto; border-radius: var(--radius-m); box-shadow: var(--shadow); border: 1px solid var(--line); }
 .shots img:not([width]) { aspect-ratio: 16 / 10; }
-.shots img[width][height] { max-height: 560px; width: auto; max-width: 100%; margin-inline: auto; }
+/* A known size holds its place before the picture loads: as wide as the column, no taller than 560 px
+   (--ar is its width over its height, from shots.js). */
+.shots img[width][height] { width: min(100%, 560px * var(--ar, 1.6)); height: auto; margin-inline: auto; }
 .shots figcaption { color: var(--ink-50); font-size: 14px; margin-top: 8px; }
 
 /* The v0.0.7 film: 16:9, the cards' corners and shadow, its label under it. */
@@ -218,4 +229,205 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
   .top nav a { padding: 6px 8px; font-size: 14px; white-space: nowrap; }
   .top nav a[href$="privacy.html"] { display: none; } /* also in the footer */
   .lang { padding: 4px 6px; font-size: 13px; max-width: 92px; }
+}
+
+/* ===== The home page (v0.0.10 site): frames, glows, the lyrics stage, the tour, the download
+   tiles. Motion follows Misty 1.2 clause 16: reveals rise 14 px over 600 ms with Fluid, once, 55 ms
+   apart and never more than 275 ms late; scrubbed parts follow the scroll (effects.js) and only
+   ever move transform and opacity; glass is never animated (clause 11). With Reduce Motion every
+   part is at rest and every word of the lyrics is lit. */
+
+/* Glows reach past the page's sides; clip (unlike hidden) keeps sticky parts working. */
+.home main { overflow-x: clip; }
+
+/* Devices: a plain dark frame around a screenshot; a phone is rounder. */
+.device {
+  position: relative; z-index: 1; padding: 8px; border-radius: 20px; background: #0a0d14;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.16), 0 34px 70px -30px rgba(8, 18, 48, 0.55);
+}
+.device img { width: 100%; height: auto; border-radius: 13px; }
+.device.phone { padding: 6px; border-radius: 30px; }
+.device.phone img { border-radius: 25px; }
+
+/* Glows: two soft lights at a picture's hues, faded in once effects.js has read them. */
+.glow {
+  --h1: 262; --s1: 70%; --h2: 317; --s2: 55%;
+  position: absolute; inset: -14% -8%; z-index: 0; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(46% 54% at 30% 42%, hsl(var(--h1) var(--s1) var(--glow-l) / var(--glow-a)), transparent 72%),
+    radial-gradient(42% 50% at 72% 62%, hsl(var(--h2) var(--s2) var(--glow-l) / calc(var(--glow-a) * 0.8)), transparent 72%);
+  transition: opacity var(--dur-4) var(--ease-fluid);
+}
+.glow.tinted { opacity: 1; }
+
+/* Words of the home page. */
+.home section h2.title { font-size: clamp(32px, 5vw, 56px); line-height: 1.06; letter-spacing: -0.028em; font-weight: 700; margin: 0 0 14px; text-wrap: balance; }
+.home .subtitle { font-size: clamp(24px, 3vw, 34px); line-height: 1.12; letter-spacing: -0.02em; font-weight: 700; margin: 0 0 12px; }
+.eyebrow { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--accent-text); }
+.home section .lead { font-size: clamp(17px, 1.6vw, 20px); }
+.home section .lead.big { font-size: clamp(21px, 2.6vw, 30px); line-height: 1.3; font-weight: 600; letter-spacing: -0.012em; color: var(--ink-90); max-width: 34ch; }
+.sample { color: var(--ink-50); font-size: 13px; margin: 20px 0 0; }
+.card p.fine { margin-top: 10px; font-size: 14px; color: var(--ink-50); }
+.pro { display: inline-block; vertical-align: 2px; margin-left: 4px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+.grid.cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.home .note, .home .more, .feature > .wrap, .get > .wrap { position: relative; z-index: 1; }
+.home .more { margin: 24px 0 0; font-weight: 600; }
+
+/* The lyrics stage: dark in both appearances, like Now Playing. It is held while the page scrolls
+   past it and its words fill in; it grows to the window's width as it arrives. */
+.lyrics { padding: 0 0 72px; }
+.lyrics .scroll { position: relative; }
+.lyrics .pin {
+  position: relative; overflow: hidden; display: grid; align-items: center; padding: 72px 0;
+  border-radius: 28px; color: rgba(247, 248, 252, 0.92);
+  background: radial-gradient(70% 80% at 0% 0%, rgba(48, 78, 134, 0.7), transparent 70%), #0c0f16;
+}
+.lyrics .pin .wrap { position: relative; z-index: 1; }
+.lyrics .pin .glow { inset: -10% -10%; --glow-l: 30%; --glow-a: 0.85; }
+.lyrics .pin .eyebrow { color: #a3cbff; }
+.lyrics .pin .sample { color: rgba(247, 248, 252, 0.55); }
+.lyric { --q: 1; --lit: rgba(247, 248, 252, 0.96); --dim: rgba(247, 248, 252, 0.26); margin: 26px 0 8px; }
+.lyric p { margin: 0 0 0.5em; font-size: clamp(24px, min(4.4vw, 6vh), 54px); line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; }
+.lyric .tr { display: block; margin-top: 6px; font-size: clamp(14px, 1.5vw, 20px); font-weight: 500; letter-spacing: 0; color: rgba(247, 248, 252, 0.62); }
+.fx .lyric { --q: clamp(0, calc((var(--p, 0) - 0.06) / 0.84), 1); }
+.fx .lyric .w {
+  --f: clamp(0, calc(var(--q) * var(--n) - var(--i)), 1);
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, var(--lit) calc(var(--f) * (100% + 0.5em) - 0.5em), var(--dim) calc(var(--f) * (100% + 0.5em)));
+}
+.fx .lyric .tr { opacity: calc(0.45 + 0.55 * clamp(0, calc(var(--q) * var(--n) - var(--b) + 1), 1)); }
+.lyrics .after { padding-top: 64px; }
+.strip { margin: 32px 0 36px; }
+.strip img { width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.strip figcaption, .home figure figcaption { color: var(--ink-50); font-size: 13px; margin-top: 10px; }
+
+/* The tour: steps on the left, the held screen on the right (wide windows only). */
+.tour { padding: 104px 0 72px; }
+.tour .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 64px); }
+.tour .step { min-height: 78vh; min-height: 78svh; display: flex; flex-direction: column; justify-content: center; padding: 24px 0; }
+.tour .step h3 { font-size: clamp(22px, 2.3vw, 30px); line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 10px; }
+.tour .step p { margin: 0; color: var(--ink-70); font-size: 17px; max-width: 44ch; }
+.tour .step .inline { display: none; }
+.tour .frame { position: sticky; top: var(--top-h); height: calc(100vh - var(--top-h)); height: calc(100svh - var(--top-h)); display: flex; align-items: center; }
+.tour .stack { position: relative; width: 100%; }
+.tour .screen { position: relative; aspect-ratio: 1280 / 800; overflow: hidden; border-radius: 13px; }
+.tour .screen picture { position: absolute; inset: 0; opacity: 0; }
+.tour .screen picture.on, html:not(.fx) .tour .screen picture:first-child { opacity: 1; }
+.tour .screen img { height: 100%; object-fit: cover; border-radius: 0; }
+.tour .glow.tinted:not(.on) { opacity: 0; }
+.fx .tour .step { opacity: 0.7; transition: opacity var(--dur-3) var(--ease-fluid); }
+.fx .tour .step.on { opacity: 1; }
+
+/* Feature rows: words on one side, a framed screen on the other. */
+.feature { position: relative; padding: 96px 0; }
+.feature .head { max-width: 760px; }
+.feature .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin-bottom: 80px; }
+.feature .row.flip .text { order: 2; }
+.feature .row .lead { margin-bottom: 0; }
+.art { position: relative; margin: 0; }
+.offline { overflow: hidden; }
+.offline .glow { opacity: 1; inset: -20% -30% 0 30%; --h1: 190; --h2: 262; }
+.offline .note { max-width: 70ch; }
+.design .pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 3vw, 40px); align-items: start; margin: 8px 0 48px; }
+.design .pair figure { position: relative; margin: 0; }
+.design .pair figure:nth-child(2) { margin-top: 72px; }
+.design .pair figcaption { position: relative; z-index: 1; text-align: center; }
+.every .platforms { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 44px; }
+.every .platforms li { padding: 8px 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); font-weight: 600; font-size: 15px; }
+.every .platforms small { margin-left: 4px; color: var(--ink-50); font-size: 13px; font-weight: 500; }
+.every .duo { position: relative; display: grid; grid-template-columns: 100%; margin: 0 0 72px; }
+.every .duo .desk { grid-area: 1 / 1; width: 86%; }
+.every .duo .phone { grid-area: 1 / 1; justify-self: end; align-self: end; width: 22%; margin-bottom: -6%; z-index: 2; }
+
+/* Download: a tile per platform; the visitor's own is ringed in the accent. */
+.get { position: relative; overflow: hidden; padding: 112px 0 96px; text-align: center; }
+.get .glow { opacity: 1; inset: 0 -10% -30%; }
+.get .head { position: relative; z-index: 1; }
+.get .icon { width: 88px; height: 88px; margin: 0 auto 20px; border-radius: 22px; box-shadow: var(--shadow-2); }
+.get .lead { margin-inline: auto; margin-bottom: 12px; }
+.get .version { margin: 0; color: var(--ink-50); font-size: 14px; }
+.tiles { position: relative; z-index: 1; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin: 40px 0 8px; text-align: left; }
+.tile { display: flex; flex-direction: column; padding: 20px; border-radius: 22px; background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); }
+.tile h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 19px; }
+.tile .req { flex: 1; margin: 0 0 16px; color: var(--ink-50); font-size: 14px; }
+.tile .act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 44px; }
+.tile .act .button { min-height: 44px; padding: 0 18px; }
+.tile .size { color: var(--ink-50); font-size: 13px; }
+.tile.mine { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* Reveals and scrubbing, only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .fx .reveal { opacity: 0; translate: 0 14px; transition: opacity var(--dur-4) var(--ease-fluid) var(--d, 0ms), translate var(--dur-4) var(--ease-fluid) var(--d, 0ms); }
+  .fx .reveal.in { opacity: 1; translate: none; }
+  .cards > .reveal:nth-child(2), .tiles > .reveal:nth-child(2), .pair > .reveal:nth-child(2) { --d: 55ms; }
+  .cards > .reveal:nth-child(3), .tiles > .reveal:nth-child(3) { --d: 110ms; }
+  .cards > .reveal:nth-child(4), .tiles > .reveal:nth-child(4) { --d: 165ms; }
+  .cards > .reveal:nth-child(n+5), .tiles > .reveal:nth-child(n+5) { --d: 220ms; }
+
+  /* The hero: the frame settles flat as the page starts to move, the phone rises faster than it
+     (it is nearer), and the words drift up and fade as they leave. */
+  .fx .hero .stage { animation: stage-in var(--dur-4) var(--ease-fluid) both; }
+  .fx .hero .copy, .fx .hero .lettering { transform: translate3d(0, calc(var(--p, 0) * -56px), 0); opacity: calc(1 - var(--p, 0) * 1.1); }
+  .fx .hero .stage .desk { transform: rotateX(calc((0.3 - min(var(--p, 0), 0.3)) * 24deg)) translate3d(0, calc(var(--p, 0) * -24px), 0); }
+  .fx .hero .stage .phone { transform: translate3d(0, calc(var(--p, 0) * -120px), 0); }
+
+  /* The lyrics are held for three windows' worth of scrolling. */
+  .fx .lyrics .scroll { height: 300vh; height: 300svh; }
+  .fx .lyrics .pin { position: sticky; top: var(--top-h); height: calc(100vh - var(--top-h)); height: calc(100svh - var(--top-h)); padding: 0; transform: scale(calc(0.92 + 0.08 * min(1, var(--e, 1) / 0.9))); }
+
+  /* The tour's screens cross-fade; framed screens drift a little slower than the page. */
+  .fx .tour .screen picture { transform: scale(1.015); transition: opacity var(--dur-3) var(--ease-fluid), transform var(--dur-4) var(--ease-fluid); }
+  .fx .tour .screen picture.on { transform: none; }
+  .fx .drift { transform: translate3d(0, calc((0.5 - var(--p, 0.5)) * 40px), 0); }
+  .fx .drift.deep { transform: translate3d(0, calc((0.5 - var(--p, 0.5)) * 96px), 0); }
+}
+@keyframes stage-in { from { translate: 0 28px; } }
+
+/* A window too short to hold the lyrics shows them whole. */
+@media (max-height: 520px) {
+  .fx .lyrics .scroll { height: auto; }
+  .fx .lyrics .pin { position: relative; top: 0; height: auto; padding: 56px 0; transform: none; }
+  .fx .lyric { --q: 1; }
+}
+
+@media (max-width: 899px) {
+  .tour .cols, .feature .row { display: block; }
+  .tour .hold { display: none; }
+  .tour .step { min-height: 0; padding: 28px 0; }
+  .fx .tour .step { opacity: 1; }
+  .tour .step .inline { display: block; margin-top: 18px; }
+  .feature .row .art { margin-top: 32px; }
+  .feature .row { margin-bottom: 64px; }
+}
+@media (max-width: 640px) {
+  /* The gallery becomes a row to swipe through, so it doesn't run for screens and screens. */
+  .shots { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 82%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+  .shots figure { scroll-snap-align: start; }
+  .design .pair { grid-template-columns: 1fr; }
+  .design .pair figure:nth-child(2) { margin-top: 0; }
+  .lyrics .pin { border-radius: 20px; }
+  .feature, .tour { padding: 72px 0; }
+  .device { padding: 5px; border-radius: 14px; }
+  .device img { border-radius: 10px; }
+  .device.phone { padding: 4px; border-radius: 18px; }
+  .device.phone img { border-radius: 15px; }
+}
+
+/* Glass becomes solid Cloud without backdrop blur, with Reduce Transparency and with more
+   contrast (Misty MAT-08); glows go in forced colours, and the lyrics keep the system's text. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .top { background: var(--field); }
+  .cta { background: #141a23; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .top { background: var(--field); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cta { background: #141a23; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .card, .tile, .every .platforms li { background: var(--cloud); }
+}
+@media (prefers-contrast: more) {
+  .card, .tile, .every .platforms li { background: var(--cloud); border-color: var(--ink-50); }
+}
+@media (forced-colors: active) {
+  .glow { display: none; }
+  .fx .lyric .w { background: none; color: CanvasText; }
 }

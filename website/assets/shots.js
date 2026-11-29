@@ -17,6 +17,7 @@ fetch("shots.json", { cache: "no-cache" })
       if (s.width > 0 && s.height > 0) {
         img.width = s.width;
         img.height = s.height;
+        img.style.setProperty("--ar", (s.width / s.height).toFixed(4));
       } else {
         img.addEventListener("load", () => {
           img.width = img.naturalWidth;

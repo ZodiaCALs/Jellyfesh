@@ -346,9 +346,6 @@ def main():
     with open(os.path.join(site, "releases.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2)
 
-    hero_shot = os.path.join(ROOT, "docs", "screenshots", "web", "now-playing-artwork-dark-desktop-mock-server.png")
-    if os.path.exists(hero_shot):
-        shutil.copy2(hero_shot, os.path.join(site, "assets", "app-now-playing.png"))
     for name, _, _ in PAGE_SHOTS:
         if not os.path.exists(os.path.join(site, "assets", "shots", f"{name}-mock-server.webp")):
             print(f"warning: the home page's picture {name} is missing; run build_site.py --page-shots")

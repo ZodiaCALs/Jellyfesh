@@ -8,11 +8,13 @@
   <meta name="theme-color" content="#020a1f">
   <link rel="icon" href="assets/icon-ice.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
+  <!-- Motion is on once effects.js runs (it reveals and scrubs); without it everything shows at rest. -->
+  <script>document.documentElement.classList.add("fx");setTimeout(function(){if(!window.__fx)document.documentElement.classList.remove("fx")},2500);</script>
 </head>
-<body>
+<body class="home">
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="index.html"><img src="assets/icon-ice.svg" alt=""><span>Jellyfesh</span></a>
+      <a class="brand" href="index.html"><img src="assets/icon-ice.svg" alt="" width="30" height="30"><span>Jellyfesh</span></a>
       <nav aria-label="Site">
         <a href="index.html" aria-current="page" data-i18n="nav.home">Home</a>
         <a href="download.html" data-i18n="nav.download">Download</a>
@@ -24,23 +26,248 @@
 
   <main>
     <!-- Luminous (v0.0.6): a dark aurora at the brand hue, the site's own lettering as glass, a
-         glass Download capsule, and the app glowing under it. -->
-    <section class="hero" aria-labelledby="hero-title">
+         glass Download capsule, and the app in a frame, glowing in its artwork's colours. Every
+         picture on this page is Jellyfesh Web against the test servers' invented library. -->
+    <section class="hero" aria-labelledby="hero-title" data-scrub="leave">
       <img class="lettering" src="assets/lettering.svg" alt="Jellyfesh" width="890" height="290">
       <div class="wrap copy">
         <h1 id="hero-title" data-i18n="hero.title">An elegant, very light music player</h1>
         <p data-i18n="hero.sub">Your music, local and online, with lyrics that follow every word. For macOS, Windows, Linux, Android and the web.</p>
         <div class="cta">
           <a class="button" href="download.html" data-i18n="hero.download" data-download-for>Download</a>
-          <a class="button ghost" href="app/" data-web-app data-i18n="hero.web" hidden>Open Jellyfesh Web</a>
+          <a class="button ghost" href="app/" data-web-app data-i18n="hero.web">Open Jellyfesh Web</a>
           <a class="button ghost" href="releases/latest.html" data-i18n="hero.notes">What’s new</a>
         </div>
       </div>
-      <figure class="app" data-app-shot>
-        <span class="pool" aria-hidden="true"></span>
-        <img src="assets/app-now-playing.png" alt="Jellyfesh Web’s Now Playing, dark, with the lyrics following the song" width="1280" height="800" loading="lazy" decoding="async">
-        <figcaption data-i18n="hero.sample">Jellyfesh Web with sample music.</figcaption>
-      </figure>
+      <div class="stage" data-app-shot>
+        <span class="glow" id="g-hero" aria-hidden="true"></span>
+        <div class="device desk">
+          <img src="assets/shots/now-playing-artwork-dark-desktop-mock-server.webp" data-tint="g-hero g-lyrics" data-i18n-alt="alt.hero" alt="Jellyfesh Web’s Now Playing, dark, with the lyrics following the song" width="1280" height="800" fetchpriority="high" decoding="async">
+        </div>
+        <div class="device phone">
+          <img src="assets/shots/now-playing-lyrics-artwork-dark-phone-mock-server.webp" data-i18n-alt="alt.heroPhone" alt="Lyrics on a phone, each line with its translation" width="390" height="844" decoding="async">
+        </div>
+        <p class="tag" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
+      </div>
+    </section>
+
+    <!-- Lyrics: the screenshots' invented song, filled word by word as the page scrolls (with Reduce
+         Motion, every word is lit at once), then what the lyrics do in the apps. -->
+    <section class="lyrics" id="lyrics" aria-labelledby="lyrics-title">
+      <div class="scroll" data-scrub="pin">
+        <div class="pin">
+          <span class="glow" id="g-lyrics" aria-hidden="true"></span>
+          <div class="wrap">
+            <p class="eyebrow" data-i18n="ly.eyebrow">Lyrics</p>
+            <h2 class="title" id="lyrics-title" data-i18n="f1.t">Every word, on time</h2>
+            <div class="lyric" data-lyric lang="en">
+              <p><span class="sung">Morning folds the harbour into light</span> <span class="tr" lang="zh-Hans">清晨把港湾折进光里</span></p>
+              <p><span class="sung">Every rope and mast remembers night</span> <span class="tr" lang="zh-Hans">每根绳索与桅杆都还记得夜</span></p>
+              <p><span class="sung">Slow tide, carry what I couldn’t say</span> <span class="tr" lang="zh-Hans">慢潮啊，带走我说不出口的话</span></p>
+              <p><span class="sung">Lanterns drifting out across the bay</span> <span class="tr" lang="zh-Hans">灯笼漂向海湾的另一边</span></p>
+            </div>
+            <p class="sample" data-i18n="ly.sample">Sample lyrics from an invented song.</p>
+          </div>
+        </div>
+      </div>
+      <div class="wrap after">
+        <p class="lead big reveal" data-i18n="ly.lead">The line being sung fills in word by word, within about 10 ms of what you hear, with its translation and romanization when the lyrics have them.</p>
+        <figure class="strip reveal">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/shots/lyrics-bar-dark-desktop-mock-server.webp">
+            <img src="assets/shots/lyrics-bar-light-desktop-mock-server.webp" data-i18n-alt="alt.bar" alt="The player bar, with the line being sung, its translation and the Lossless badge" width="1016" height="112" loading="lazy" decoding="async">
+          </picture>
+          <figcaption data-i18n="hero.sample">Jellyfesh Web with sample music.</figcaption>
+        </figure>
+        <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="ly.formats.t">From the lyrics you have</h3><p data-i18n="ly.formats.d">Word-timed or line by line: LRC, enhanced LRC, TTML and WebVTT, from your files and from sources that have lyrics.</p></article>
+          <article class="card reveal"><h3 data-i18n="ly.bar.t">The lyrics bar</h3><p data-i18n="ly.bar.d">The line being sung, with its translation, in the player bar on every page.</p></article>
+          <article class="card reveal"><h3 data-i18n="ly.desk.t">Desktop Lyrics</h3><p data-i18n="ly.desk.d">A floating window above your other apps, with the current and next line. Lock it, and clicks pass through. On macOS, Windows, Linux (X11) and in Chromium browsers.</p></article>
+          <article class="card reveal"><h3><span data-i18n="ly.ai.t">AI Lyrics</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="ly.ai.d">Synced lyrics for songs that have none, and timing for plain lyrics: on your device with an open Whisper model, or online with your own OpenAI, Groq or self-hosted key, only after you agree to send the song. Made lyrics are always labelled.</p><p class="fine" data-i18n="ly.ai.web">Jellyfesh Web makes lyrics online only.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- The library tour: the screen beside the steps is held in place and changes as each step
+         reaches the middle of the window. On phones each step shows its own screen. -->
+    <section class="tour" id="library" aria-labelledby="tour-title" data-tour>
+      <div class="wrap">
+        <header class="head reveal">
+          <p class="eyebrow" data-i18n="tour.eyebrow">Library</p>
+          <h2 class="title" id="tour-title" data-i18n="tour.title">Your music and your services, together</h2>
+          <p class="lead" data-i18n="tour.lead">Your own folders, your servers and the services you use, side by side in one library.</p>
+        </header>
+        <div class="cols">
+          <div class="steps">
+            <article class="step" data-step="home">
+              <h3 data-i18n="tour.lib.t">Your music, beautifully</h3>
+              <p data-i18n="tour.lib.d">Albums, artists, songs, playlists, favourites and play history from your own folders, which stay up to date by themselves. Search is fast, even for short Chinese and Japanese queries.</p>
+              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark-desktop-mock-server.webp"><img src="assets/shots/home-light-desktop-mock-server.webp" data-i18n-alt="alt.home" alt="Home: recently added albums and recently played songs" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+            </article>
+            <article class="step" data-step="sources">
+              <h3 data-i18n="tour.src.t">Servers and services in one place</h3>
+              <p data-i18n="tour.src.d">Jellyfin, Navidrome and other Subsonic servers, and QQ Music, Spotify and NetEase Cloud Music through official plugins, in beta. Every source is a plugin in a strict sandbox.</p>
+              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/sources-dark-desktop-mock-server.webp"><img src="assets/shots/sources-light-desktop-mock-server.webp" data-i18n-alt="alt.sources" alt="Sources, with two signed-in servers" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+            </article>
+            <article class="step" data-step="discover">
+              <h3 data-i18n="tour.disc.t">Discover, in every source</h3>
+              <p data-i18n="tour.disc.d">Each source opens on its own Discover page: daily picks, charts, new and recent albums and your playlists, whatever the service offers. Your library’s Discover page is Home.</p>
+              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/discover-dark-desktop-mock-server.webp"><img src="assets/shots/discover-light-desktop-mock-server.webp" data-i18n-alt="alt.discover" alt="A server’s Discover page: Recently Added and Most Played" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+            </article>
+            <article class="step" data-step="search">
+              <h3 data-i18n="tour.search.t">Search by source</h3>
+              <p data-i18n="tour.search.d">One search asks your library and every source you have set up: All, Library and a tab for each source, with Songs, Albums, Artists and Playlists and Show More. Services whose terms forbid mixing results keep a tab of their own.</p>
+              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/search-source-dark-desktop-mock-server.webp"><img src="assets/shots/search-source-light-desktop-mock-server.webp" data-i18n-alt="alt.search" alt="Search results from one source, in its own tab" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+            </article>
+            <article class="step" data-step="likes">
+              <h3 data-i18n="tour.likes.t">Likes and playlists from your sources</h3>
+              <p data-i18n="tour.likes.d">Favourites and Playlists show each signed-in source’s liked songs, albums and artists and its playlists, kept on your device to view offline. Save as Playlist… makes a Jellyfesh copy.</p>
+              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/favourites-dark-desktop-mock-server.webp"><img src="assets/shots/favourites-light-desktop-mock-server.webp" data-i18n-alt="alt.favs" alt="Favourites, with a server’s liked songs under your own" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+            </article>
+          </div>
+          <div class="hold">
+            <div class="frame"><div class="stack">
+              <span class="glow" id="g-home" data-slide="home" aria-hidden="true"></span>
+              <span class="glow" id="g-sources" data-slide="sources" aria-hidden="true"></span>
+              <span class="glow" id="g-discover" data-slide="discover" aria-hidden="true"></span>
+              <span class="glow" id="g-search" data-slide="search" aria-hidden="true"></span>
+              <span class="glow" id="g-likes" data-slide="likes" aria-hidden="true"></span>
+              <div class="device desk">
+                <div class="screen">
+                  <picture data-slide="home"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark-desktop-mock-server.webp"><img src="assets/shots/home-light-desktop-mock-server.webp" data-tint="g-home" data-i18n-alt="alt.home" alt="Home: recently added albums and recently played songs" width="1280" height="800" loading="lazy" decoding="async"></picture>
+                  <picture data-slide="sources"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/sources-dark-desktop-mock-server.webp"><img src="assets/shots/sources-light-desktop-mock-server.webp" data-tint="g-sources" data-i18n-alt="alt.sources" alt="Sources, with two signed-in servers" width="1280" height="800" loading="lazy" decoding="async"></picture>
+                  <picture data-slide="discover"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/discover-dark-desktop-mock-server.webp"><img src="assets/shots/discover-light-desktop-mock-server.webp" data-tint="g-discover" data-i18n-alt="alt.discover" alt="A server’s Discover page: Recently Added and Most Played" width="1280" height="800" loading="lazy" decoding="async"></picture>
+                  <picture data-slide="search"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/search-source-dark-desktop-mock-server.webp"><img src="assets/shots/search-source-light-desktop-mock-server.webp" data-tint="g-search" data-i18n-alt="alt.search" alt="Search results from one source, in its own tab" width="1280" height="800" loading="lazy" decoding="async"></picture>
+                  <picture data-slide="likes"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/favourites-dark-desktop-mock-server.webp"><img src="assets/shots/favourites-light-desktop-mock-server.webp" data-tint="g-likes" data-i18n-alt="alt.favs" alt="Favourites, with a server’s liked songs under your own" width="1280" height="800" loading="lazy" decoding="async"></picture>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
+      </div>
+    </section>
+
+    <section class="feature sound" id="sound" aria-labelledby="sound-title">
+      <div class="wrap">
+        <div class="row">
+          <div class="text reveal">
+            <p class="eyebrow" data-i18n="snd.eyebrow">Sound</p>
+            <h2 class="title" id="sound-title" data-i18n="snd.title">See the quality. Choose it.</h2>
+            <p class="lead" data-i18n="snd.lead">A badge in the player bar shows the quality of what’s playing: Hi-Res Lossless, Lossless, High or Standard. Its menu shows the format and offers Auto, Lossless, High, Normal or Low for sources that can convert. Auto plays lossless, or High on a metered connection.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-quality" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/quality-menu-dark-desktop-mock-server.webp"><img src="assets/shots/quality-menu-light-desktop-mock-server.webp" data-tint="g-quality" data-i18n-alt="alt.quality" alt="The Streaming Quality menu, open from the player bar: Auto, Lossless, High, Normal and Low" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+          </figure>
+        </div>
+        <div class="row flip">
+          <div class="text reveal">
+            <h3 class="subtitle" data-i18n="snd.info.t">Get Info</h3>
+            <p class="lead" data-i18n="snd.info.d">About This Song, then Audio: the quality, the format being decoded, the bitrate, size and ReplayGain, for your files and your sources’ songs alike.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-info" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/now-playing-info-dark-desktop-mock-server.webp"><img src="assets/shots/now-playing-info-light-desktop-mock-server.webp" data-tint="g-info" data-i18n-alt="alt.info" alt="Now Playing’s Info pane: About This Song, and Audio with the quality Lossless" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+          </figure>
+        </div>
+        <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="f2.t">Albums as one piece</h3><p data-i18n="f2.d">Gapless playback, crossfade, ReplayGain, a 10-band equaliser and a limiter that only steps in when needed.</p></article>
+          <article class="card reveal"><h3 data-i18n="snd.mini.t">The mini player</h3><p data-i18n="snd.mini.d">The cover, the controls and the line being sung, in a small window above your other windows. Ctrl+M opens it (⌥⌘M on a Mac). On Android it is picture-in-picture, and in Chromium browsers a picture-in-picture window.</p></article>
+        </div>
+        <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
+      </div>
+    </section>
+
+    <section class="feature offline" id="offline" aria-labelledby="offline-title">
+      <span class="glow" aria-hidden="true"></span>
+      <div class="wrap">
+        <header class="head reveal">
+          <p class="eyebrow" data-i18n="off.eyebrow">Offline</p>
+          <h2 class="title" id="offline-title" data-i18n="off.title">Take your server with you</h2>
+          <p class="lead" data-i18n="off.lead">Download songs, albums and playlists from your own Jellyfin or Navidrome server, when it allows downloads, and play them offline.</p>
+        </header>
+        <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="off.files.t">Your folder, your names</h3><p data-i18n="off.files.d">Choose the folder, how files are named and whether cover, lyrics and tags are added. Original keeps the file byte for byte; High, Normal and Low are your server’s conversion.</p></article>
+          <article class="card reveal"><h3 data-i18n="off.queue.t">Downloads that keep going</h3><p data-i18n="off.queue.d">They resume where they stopped, retry after network errors, wait while you’re offline and can pause on metered connections. A downloaded song plays its file and carries the Downloaded mark.</p></article>
+        </div>
+        <p class="note reveal" data-i18n="off.note">Spotify, QQ Music and NetEase Cloud Music offer no downloads. Jellyfesh Web saves a song’s file through your browser instead.</p>
+      </div>
+    </section>
+
+    <section class="feature design" id="design" aria-labelledby="design-title">
+      <div class="wrap">
+        <header class="head reveal">
+          <p class="eyebrow" data-i18n="des.eyebrow">Design</p>
+          <h2 class="title" id="design-title" data-i18n="f5.t">Colour from the cover</h2>
+          <p class="lead" data-i18n="des.lead">An aurora at the artwork’s hue fills the room, with glass where it helps and large lyrics on the Now Playing stage. Light and dark, with Reduce Motion and Transparency honoured everywhere.</p>
+        </header>
+        <div class="pair" data-scrub>
+          <figure class="reveal">
+            <span class="glow" id="g-art" aria-hidden="true"></span>
+            <div class="device desk drift"><img src="assets/shots/now-playing-artwork-light-desktop-mock-server.webp" data-tint="g-art" data-i18n-alt="alt.art" alt="Now Playing with the Artwork backdrop, in light" width="1280" height="800" loading="lazy" decoding="async"></div>
+            <figcaption data-i18n="des.art">Artwork backdrop, light</figcaption>
+          </figure>
+          <figure class="reveal">
+            <span class="glow" id="g-misty" aria-hidden="true"></span>
+            <div class="device desk drift deep"><img src="assets/shots/now-playing-misty-dark-desktop-mock-server.webp" data-tint="g-misty" data-i18n-alt="alt.misty" alt="Now Playing with the Misty backdrop, in dark" width="1280" height="800" loading="lazy" decoding="async"></div>
+            <figcaption data-i18n="des.misty">Misty backdrop, dark</figcaption>
+          </figure>
+        </div>
+        <div class="grid cards">
+          <article class="card reveal"><h3><span data-i18n="des.cz.t">Customize</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.cz.d">Corners, glass, aurora, typeface, text size and density; the lyrics’ weight, glow and colour; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.</p></article>
+          <article class="card reveal"><h3 data-i18n="pro.t">Jellyfesh Pro</h3><p data-i18n="pro.d">Jellyfesh is free. Pro adds AI Lyrics and Customize, and is free for everyone during the public beta.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature every" id="everywhere" aria-labelledby="every-title">
+      <div class="wrap">
+        <header class="head reveal">
+          <p class="eyebrow" data-i18n="ev.eyebrow">Everywhere</p>
+          <h2 class="title" id="every-title" data-i18n="ev.title">One Jellyfesh, five apps</h2>
+          <p class="lead" data-i18n="ev.lead">The same places, words and layout on macOS, Windows, Linux, Android and the web, each drawn natively over one small Rust core, with the system’s own menus, media keys and accessibility.</p>
+        </header>
+        <ul class="platforms reveal">
+          <li><span data-i18n="os.macos">macOS</span> <small>SwiftUI</small></li>
+          <li><span data-i18n="os.windows">Windows</span> <small>WinUI 3</small></li>
+          <li><span data-i18n="os.linux">Linux</span> <small>GTK 4</small></li>
+          <li><span data-i18n="os.android">Android</span> <small>Jetpack Compose</small></li>
+          <li><span data-i18n="dl.web">Web</span> <small>Svelte · WebAssembly</small></li>
+        </ul>
+        <figure class="duo reveal" data-scrub>
+          <span class="glow" id="g-album" aria-hidden="true"></span>
+          <div class="device desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/album-dark-desktop-mock-server.webp"><img src="assets/shots/album-light-desktop-mock-server.webp" data-tint="g-album" data-i18n-alt="alt.album" alt="An album, with a play button on the row under the pointer" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+          <div class="device phone drift deep"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark-phone-mock-server.webp"><img src="assets/shots/home-light-phone-mock-server.webp" data-i18n-alt="alt.homePhone" alt="Home on a phone, with the tabs at the bottom" width="390" height="844" loading="lazy" decoding="async"></picture></div>
+        </figure>
+        <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="ev.rows.t">Play and More on every row</h3><p data-i18n="ev.rows.d">Every song, album and playlist has a play button and More. Right-click, or long-press on a touch screen, for Play Next, Play Last, Add to Playlist…, Go to Album and Go to Artist.</p></article>
+          <article class="card reveal"><h3 data-i18n="ev.comments.t">Comments</h3><p data-i18n="ev.comments.d">Sources that have comments get a Comments pane in Now Playing, popular ones first. Today that is the community NetEase Cloud Music plugin.</p></article>
+          <article class="card reveal"><h3 data-i18n="ev.lang.t">Four languages</h3><p data-i18n="ev.lang.d">English, Simplified Chinese, Traditional Chinese and Japanese, in every app.</p></article>
+          <article class="card reveal"><h3 data-i18n="f4.t">Light on your machine</h3><p data-i18n="f4.d">Native apps over one Rust core. When nothing moves on screen, nothing is drawn.</p></article>
+        </div>
+        <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
+      </div>
+    </section>
+
+    <section class="feature privacy" id="privacy" aria-labelledby="privacy-title">
+      <div class="wrap">
+        <header class="head reveal">
+          <p class="eyebrow" data-i18n="pv.eyebrow">Privacy</p>
+          <h2 class="title" id="privacy-title" data-i18n="f6.t">Private by design</h2>
+          <p class="lead" data-i18n="pv.lead">No account, no analytics and no tracking. Your library, playlists and history stay on your device.</p>
+        </header>
+        <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="f3.t">Your servers, sandboxed</h3><p data-i18n="pv.sandbox.d">Every online source is a WebAssembly plugin that can reach only the servers its manifest names, within strict CPU, memory and time limits.</p></article>
+          <article class="card reveal"><h3 data-i18n="pv.keys.t">Sign-ins in your keychain</h3><p data-i18n="pv.keys.d">Sign-in tokens are kept in your system’s keychain; passwords are never stored.</p></article>
+          <article class="card reveal"><h3 data-i18n="pv.community.t">Community plugins stay off</h3><p data-i18n="pv.community.d">Unofficial plugins are a separate download, and stay off until you allow them after Jellyfesh explains what they are.</p></article>
+        </div>
+        <p class="more reveal"><a href="privacy.html" data-i18n="pv.more">Read the privacy notes</a></p>
+      </div>
     </section>
 
     <!-- The v0.0.7 film (marketing/promo): simulated screens with invented songs and covers,
@@ -59,21 +286,6 @@
       </div>
     </section>
 
-    <section aria-labelledby="features-title">
-      <div class="wrap">
-        <h2 id="features-title" data-i18n="features.title">Made to be listened to</h2>
-        <p class="lead" data-i18n="features.lead">One small Rust core does the work; each system gets a native app on top.</p>
-        <div class="grid">
-          <article class="card"><div class="mark" aria-hidden="true">♪</div><h3 data-i18n="f1.t">Every word, on time</h3><p data-i18n="f1.d"></p></article>
-          <article class="card"><div class="mark" aria-hidden="true">◎</div><h3 data-i18n="f2.t">Albums as one piece</h3><p data-i18n="f2.d"></p></article>
-          <article class="card"><div class="mark" aria-hidden="true">⬡</div><h3 data-i18n="f3.t">Your servers, sandboxed</h3><p data-i18n="f3.d"></p></article>
-          <article class="card"><div class="mark" aria-hidden="true">◌</div><h3 data-i18n="f4.t">Light on your machine</h3><p data-i18n="f4.d"></p></article>
-          <article class="card"><div class="mark" aria-hidden="true">◐</div><h3 data-i18n="f5.t">Colour from the cover</h3><p data-i18n="f5.d"></p></article>
-          <article class="card"><div class="mark" aria-hidden="true">◇</div><h3 data-i18n="f6.t">Private by design</h3><p data-i18n="f6.d"></p></article>
-        </div>
-      </div>
-    </section>
-
     <section class="band" id="shots" aria-labelledby="shots-title" hidden>
       <div class="wrap">
         <h2 id="shots-title" data-i18n="shots.title">A first look</h2>
@@ -81,12 +293,36 @@
         <div class="shots"></div>
       </div>
     </section>
+
+    <!-- Download: one tile per platform. Without the download list (a copy opened as files) each
+         tile links to the download page; with it, straight to the file or "Coming soon". -->
+    <section class="get" id="get" aria-labelledby="get-title">
+      <span class="glow" aria-hidden="true"></span>
+      <div class="wrap">
+        <header class="head reveal">
+          <img class="icon" src="assets/icon-ice.svg" alt="" width="88" height="88" loading="lazy">
+          <h2 class="title" id="get-title" data-i18n="get.title">Get Jellyfesh</h2>
+          <p class="lead" data-i18n="get.lead">Free for macOS, Windows, Linux and Android, and in your browser.</p>
+          <p class="version" data-i18n="get.version" data-get-version hidden>Version {version} · Public beta</p>
+        </header>
+        <div class="tiles" id="get-tiles">
+          <article class="tile reveal" data-platform="macos"><h3><span data-i18n="os.macos">macOS</span></h3><p class="req" data-i18n="os.macos.req">macOS 14.2 or later · Apple silicon and Intel</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
+          <article class="tile reveal" data-platform="windows"><h3><span data-i18n="os.windows">Windows</span></h3><p class="req" data-i18n="os.windows.req">Windows 10 (1809) or later · x64 and Arm64</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
+          <article class="tile reveal" data-platform="linux"><h3><span data-i18n="os.linux">Linux</span></h3><p class="req" data-i18n="os.linux.req">Any distribution with Flatpak · x86_64</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
+          <article class="tile reveal" data-platform="android"><h3><span data-i18n="os.android">Android</span></h3><p class="req" data-i18n="os.android.req">Android 8.0 or later</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
+          <article class="tile reveal" data-platform="web"><h3><span data-i18n="dl.web">Web</span></h3><p class="req" data-i18n="dl.web.req">In your browser: a current Chrome, Edge, Firefox or Safari · for your Subsonic, Navidrome or Jellyfin server</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
+        </div>
+        <p class="more reveal"><a href="download.html" data-i18n="get.all">All downloads, install notes and checksums</a> · <a href="releases/latest.html" data-i18n="hero.notes">What’s new</a></p>
+        <p class="note" data-i18n="get.beta">A public beta: ready for daily listening, and still changing quickly.</p>
+        <p class="note" data-i18n="fx.note">Screens show Jellyfesh Web with sample music from test servers. Some features vary by platform and device.</p>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="wrap">
-      <img class="wm-light" src="assets/wordmark-ink.svg" alt="JELLYFESH">
-      <img class="wm-dark" src="assets/wordmark-white.svg" alt="JELLYFESH">
+      <img class="wm-light" src="assets/wordmark-ink.svg" alt="JELLYFESH" width="80" height="12">
+      <img class="wm-dark" src="assets/wordmark-white.svg" alt="JELLYFESH" width="80" height="12">
       <span data-i18n="footer.rights">© 2026 Jellyfesh. All rights reserved.</span>
       <nav aria-label="Legal">
         <a href="privacy.html" data-i18n="nav.privacy">Privacy</a>
@@ -97,5 +333,6 @@
   </footer>
   <script src="assets/site.js"></script>
   <script src="assets/shots.js"></script>
+  <script src="assets/effects.js"></script>
 </body>
 </html>
