@@ -4,9 +4,11 @@
 //! * Discover: the daily picks when signed in
 //!   (`weapi/v3/discovery/recommend/songs`), recommended playlists
 //!   (`weapi/v1/discovery/recommend/resource` signed in,
-//!   `weapi/personalized/playlist` otherwise) and the charts
+//!   `weapi/personalized/playlist` otherwise), new songs
+//!   (`weapi/personalized/newsong`, whose song ids are then read with their
+//!   privileges through `weapi/v3/song/detail`) and the charts
 //!   (`weapi/toplist`, which are playlists). Each has See All
-//!   (`ncm:f:daily`, `ncm:f:recommended`, `ncm:f:charts`).
+//!   (`ncm:f:daily`, `ncm:f:recommended`, `ncm:f:new_songs`, `ncm:f:charts`).
 //! * Details: a song's release date and album picture
 //!   (`weapi/v3/song/detail`), an album's notes, release date, label and kind
 //!   (`weapi/v1/album/<id>`), an artist's short biography, other names and
@@ -88,6 +90,31 @@ fn recommended() -> Result<Vec<Item>> {
         .collect())
 }
 
+/// Recommended new songs, as tracks with what this account may play: the
+/// answer's entries carry the songs in an older shape, so only their ids
+/// are read, and the songs come from `v3/song/detail`.
+fn new_songs() -> Result<Vec<Item>> {
+    let body = api::call(
+        "/personalized/newsong",
+        json!({ "type": "recommend", "limit": SHELF, "areaId": 0 }),
+    )?;
+    let ids: Vec<u64> = body
+        .get("result")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|entry| {
+            let id = entry.get("id").or_else(|| entry.get("song")?.get("id"))?;
+            id.as_u64().or_else(|| id.as_str()?.parse().ok())
+        })
+        .filter(|id| *id > 0)
+        .take(SHELF)
+        .collect();
+    let (songs, privileges) = catalog::songs(&ids)?;
+    Ok(items::tracks(&songs, &privileges))
+}
+
 /// The charts, as playlists.
 fn charts() -> Result<Vec<Item>> {
     let body = api::call("/toplist", json!({}))?;
@@ -104,6 +131,7 @@ pub fn browse_folder(name: &str, page: &PageRequest) -> Option<Result<ItemPage>>
     let items = match name {
         "daily" => daily(),
         "recommended" => recommended(),
+        "new_songs" => new_songs(),
         "charts" => charts(),
         _ => return None,
     };
@@ -115,7 +143,7 @@ pub fn browse_folder(name: &str, page: &PageRequest) -> Option<Result<ItemPage>>
 pub fn discover() -> Result<Vec<Shelf>> {
     type Fetch = fn() -> Result<Vec<Item>>;
     let signed_in = api::session()?.is_some();
-    let lists: [(&str, &str, ShelfStyle, Fetch, bool); 3] = [
+    let lists: [(&str, &str, ShelfStyle, Fetch, bool); 4] = [
         ("daily", "Daily Picks", ShelfStyle::Row, daily, signed_in),
         (
             "recommended",
@@ -124,6 +152,7 @@ pub fn discover() -> Result<Vec<Shelf>> {
             recommended,
             true,
         ),
+        ("new_songs", "New Songs", ShelfStyle::Row, new_songs, true),
         ("charts", "Charts", ShelfStyle::Grid, charts, true),
     ];
     let mut shelves = Vec::new();

@@ -49,8 +49,10 @@ it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-net
   LRC cannot carry it); golden tests in `tests/golden/yrc/`.
 * **Discover** (plugin API 1.2): Daily Picks (`/v3/discovery/recommend/songs`,
   signed in), Recommended Playlists (`/v1/discovery/recommend/resource`
-  signed in, `/personalized/playlist` otherwise) and Charts (`/toplist`),
-  with See All (`ncm:f:daily`, `ncm:f:recommended`, `ncm:f:charts`).
+  signed in, `/personalized/playlist` otherwise), from 0.1.4 New Songs
+  (`/personalized/newsong`, whose song ids are read with their privileges
+  through `/v3/song/detail`), and Charts (`/toplist`), with See All
+  (`ncm:f:daily`, `ncm:f:recommended`, `ncm:f:new_songs`, `ncm:f:charts`).
 * **Details** of songs, albums, artists and playlists (the detail answers the
   plugin already reads: release dates, notes, label, kind, biography, other
   names, plays, tags, comment counts) and **comments** on songs, albums and

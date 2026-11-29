@@ -11,6 +11,7 @@
   `library_storage = "full"`.
 * **Library**: Saved Albums and Followed Artists, for Favourites and as
   browse folders, paged by NetEase.
+* **Discover**: a New Songs shelf (`personalized/newsong`), with See All.
 * **Lyrics**: NetEase's romanisation (`romalrc`), and the translation, now
   come as TTML tracks of their own, so Show Translations and Show
   Romanization work whatever the scripts (a Japanese song's Chinese

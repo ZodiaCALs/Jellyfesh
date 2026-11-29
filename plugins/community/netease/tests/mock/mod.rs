@@ -408,6 +408,26 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
                 .collect();
             ok(json!({ "hasTaste": false, "category": 0, "result": lists }))
         }
+        "/personalized/newsong" => {
+            if params["type"] != "recommend" {
+                state
+                    .violations
+                    .push(format!("new songs of type {}", params["type"]));
+            }
+            // Entries carry the song in NetEase's older shape.
+            let result: Vec<Value> = ids_of(&library["new_songs"])
+                .into_iter()
+                .filter_map(|id| find(library, "songs", Some(id)))
+                .map(|song| {
+                    json!({
+                        "id": song["id"], "name": song["name"], "picUrl": song["al"]["picUrl"],
+                        "song": { "id": song["id"], "name": song["name"], "artists": song["ar"],
+                                  "album": song["al"], "duration": song["dt"] }
+                    })
+                })
+                .collect();
+            ok(json!({ "category": 2, "result": result }))
+        }
         "/toplist" => {
             let lists: Vec<Value> = library["charts"]
                 .as_array()

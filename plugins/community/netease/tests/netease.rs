@@ -1020,9 +1020,9 @@ fn discover_signed_out_then_in() {
     let titles = |shelves: &[jf_plugin_host::Shelf]| -> Vec<String> {
         shelves.iter().map(|s| s.title.clone()).collect()
     };
-    // Signed out: everyone's recommended playlists, and the charts.
+    // Signed out: everyone's recommended playlists, new songs, the charts.
     let shelves = recv(env.host.discover(ID)).unwrap();
-    assert_eq!(titles(&shelves), ["Recommended Playlists", "Charts"]);
+    assert_eq!(titles(&shelves), ["Recommended Playlists", "New Songs", "Charts"]);
     assert_eq!(shelves[0].items[0].id, "ncm:pl:5101");
     assert_eq!(
         mock.calls("/v3/discovery/recommend/songs"),
@@ -1034,7 +1034,7 @@ fn discover_signed_out_then_in() {
     let shelves = recv(env.host.discover(ID)).unwrap();
     assert_eq!(
         titles(&shelves),
-        ["Daily Picks", "Recommended Playlists", "Charts"]
+        ["Daily Picks", "Recommended Playlists", "New Songs", "Charts"]
     );
     let daily = &shelves[0];
     let ids: Vec<&str> = daily.items.iter().map(|i| i.id.as_str()).collect();
@@ -1043,15 +1043,22 @@ fn discover_signed_out_then_in() {
     assert!(!daily.items[1].playable, "a VIP song stays unplayable");
     assert_eq!(
         mock.calls("/v3/song/detail"),
-        1,
-        "privileges for the songs that came without"
+        3,
+        "privileges for the daily songs that came without, and the new songs (signed out, then in)"
     );
     assert_eq!(daily.more.as_deref(), Some("ncm:f:daily"));
     let recommended = &shelves[1];
     assert_eq!(recommended.items[0].id, "ncm:pl:5001");
     assert_eq!(recommended.items[0].artist.as_deref(), Some("Mock Curator"));
     assert_eq!(recommended.style, jf_plugin_host::ShelfStyle::Grid);
-    let charts = &shelves[2];
+    // New songs: their ids, then the songs with what this account may play.
+    let new_songs = &shelves[2];
+    let ids: Vec<&str> = new_songs.items.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(ids, ["ncm:tr:1002", "ncm:tr:1004"]);
+    assert!(new_songs.items[0].playable);
+    assert!(!new_songs.items[1].playable, "a song to buy stays unplayable");
+    assert_eq!(new_songs.more.as_deref(), Some("ncm:f:new_songs"));
+    let charts = &shelves[3];
     let ids: Vec<&str> = charts.items.iter().map(|i| i.id.as_str()).collect();
     assert_eq!(ids, ["ncm:pl:4001", "ncm:pl:4002"]);
     assert_eq!(charts.items[0].child_count, Some(3));

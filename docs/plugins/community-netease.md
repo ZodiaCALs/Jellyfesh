@@ -66,8 +66,8 @@ but unusable until you allow them again.
   follow each word. Whether the web interface sends word timing is not
   confirmed; without it you get synced lines as before.
 * **Discover** (0.1.2): your Daily Picks when signed in, Recommended
-  Playlists (yours when signed in, everyone's otherwise) and the Charts,
-  each with See All.
+  Playlists (yours when signed in, everyone's otherwise), from 0.1.4 New
+  Songs, and the Charts, each with See All.
 * **Get Info** (0.1.2) on a song (release date, cover), an album (notes,
   release date, label, kind, comment count), an artist (short biography,
   other names, photo) or a playlist or chart (description, plays, tags,
