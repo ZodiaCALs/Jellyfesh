@@ -338,6 +338,10 @@ fn render(search: &Rc<Search>) {
 /// All: the library, From Your Sources, then a link to each source whose
 /// terms keep its results apart.
 fn render_all(search: &Rc<Search>, state: &SearchState, library_extra: Option<&ExtraMap>) {
+    // Nothing found, but a failure to show: No Results, then why.
+    if state.found_nothing() {
+        search.results.append(&quiet_line(&tr("No Results")));
+    }
     if let Some(library) = state.section(LIBRARY) {
         error_line(&search.results, library.error.as_deref());
         for kind in library.kinds() {
@@ -459,7 +463,7 @@ fn quiet_line(text: &str) -> gtk::Label {
 }
 
 fn error_line(into: &gtk::Box, error: Option<&str>) {
-    if let Some(e) = error {
+    if let Some(e) = error.filter(|e| !e.trim().is_empty()) {
         let l = gtk::Label::new(Some(e));
         l.set_xalign(0.0);
         l.set_wrap(true);

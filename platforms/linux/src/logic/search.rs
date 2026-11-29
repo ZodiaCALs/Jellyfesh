@@ -42,6 +42,11 @@ pub struct Section {
 }
 
 impl Section {
+    /// It failed, with a reason to show (the core's plain words).
+    pub fn failed(&self) -> bool {
+        self.error.as_deref().is_some_and(|e| !e.trim().is_empty())
+    }
+
     /// Kinds present, in display order (songs first).
     pub fn kinds(&self) -> Vec<ItemKind> {
         [
@@ -185,12 +190,13 @@ impl SearchState {
     }
 
     /// From Your Sources on the All tab: the sources whose terms allow
-    /// merging and that found something or failed, in the order they
-    /// answered.
+    /// merging and that found something or failed (with a reason to show),
+    /// in the order they answered. The heading shows only above these, so
+    /// it is never empty.
     pub fn merged_sources(&self) -> Vec<&Section> {
         self.sections
             .iter()
-            .filter(|s| s.source != LIBRARY && s.merged && (!s.items.is_empty() || s.error.is_some()))
+            .filter(|s| s.source != LIBRARY && s.merged && (!s.items.is_empty() || s.failed()))
             .collect()
     }
 
@@ -214,12 +220,23 @@ impl SearchState {
     }
 
     /// True when every source answered and none found anything.
-    pub fn is_empty_result(&self) -> bool {
+    pub fn found_nothing(&self) -> bool {
         self.done
             && self
                 .sections
                 .iter()
                 .all(|s| s.items.is_empty() && s.tab_groups().is_empty())
+    }
+
+    /// True when only "No Results" shows: nothing was found, and All has no
+    /// failure to show (the library's, or a merging source's, with its
+    /// reason in plain words; v0.0.9).
+    pub fn is_empty_result(&self) -> bool {
+        self.found_nothing()
+            && !self
+                .sections
+                .iter()
+                .any(|s| s.failed() && (s.source == LIBRARY || s.merged))
     }
 
     // ---- Show More ---------------------------------------------------------------------------
@@ -522,6 +539,53 @@ mod tests {
             .collect();
         assert_eq!(kinds, [ItemKind::Track]);
         assert!(!s.is_empty_result());
+    }
+
+    #[test]
+    fn from_your_sources_shows_only_above_a_source_with_something_to_show() {
+        let mut s = SearchState::new();
+        s.start("tide", CommandId(4));
+        s.apply(&update(
+            4,
+            LIBRARY,
+            vec![item(LIBRARY, ItemKind::Track, "a")],
+            false,
+        ));
+        // A source that found nothing, and one that sent a blank reason.
+        s.apply(&update(4, "nav", vec![], false));
+        let mut blank = (*update(4, "jelly", vec![], false)).clone();
+        blank.error = Some("  ".into());
+        s.apply(&Arc::new(blank));
+        assert!(s.merged_sources().is_empty(), "no heading over nothing");
+        // A source that failed says why, in the core's plain words.
+        let mut failed = (*update(4, "sub", vec![], true)).clone();
+        failed.error = Some("The server didn't answer.".into());
+        s.apply(&Arc::new(failed));
+        let merged: Vec<(&str, Option<&str>)> = s
+            .merged_sources()
+            .iter()
+            .map(|x| (x.source.as_str(), x.error.as_deref()))
+            .collect();
+        assert_eq!(merged, [("sub", Some("The server didn't answer."))]);
+    }
+
+    #[test]
+    fn a_failure_shows_its_reason_when_nothing_was_found() {
+        let mut s = SearchState::new();
+        s.start("tide", CommandId(6));
+        s.apply(&update(6, LIBRARY, vec![], false));
+        let mut failed = (*update(6, "jelly", vec![], true)).clone();
+        failed.error = Some("Enter your server's address.".into());
+        s.apply(&Arc::new(failed));
+        assert!(s.found_nothing());
+        assert!(!s.is_empty_result(), "All says why, under No Results");
+        // A source kept apart by its terms has no place on All: No Results.
+        s.start("tide", CommandId(8));
+        s.apply(&update(8, LIBRARY, vec![], false));
+        let mut apart = (*answer(8, "spotify", vec![], false, vec![], true)).clone();
+        apart.error = Some("Spotify didn't answer.".into());
+        s.apply(&Arc::new(apart));
+        assert!(s.is_empty_result());
     }
 
     #[test]
