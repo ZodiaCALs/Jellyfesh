@@ -10,7 +10,7 @@
 //! search row's, so it offers Go to Album, Go to Artist and Open in
 //! {Service} whenever the source has them.
 
-use jf_core::{ItemKind, SourceItem, SourceTrack, TrackRef, TrackRow};
+use jf_core::{Collection, ItemKind, SourceItem, SourceTrack, TrackRef, TrackRow};
 
 use crate::logic::links::{self, MainAction};
 
@@ -84,6 +84,24 @@ pub fn menu_plays(kind: ItemKind) -> bool {
     matches!(kind, ItemKind::Album | ItemKind::Artist | ItemKind::Playlist)
 }
 
+/// Whether Add to Playlist… is offered for what an item's menu would add
+/// (where Play Next and Play Last are): songs, the library's albums,
+/// artists and playlists, and a source's albums and playlists (ADR-0028
+/// §1; docs/ui.md, "Rows and cards").
+pub fn offers_add_to_playlist(collection: &Collection) -> bool {
+    match collection {
+        Collection::Source { item_kind, .. } => matches!(item_kind, ItemKind::Album | ItemKind::Playlist),
+        _ => true,
+    }
+}
+
+/// Whether the core adds a collection to a playlist whole
+/// (`AddCollectionToPlaylist`): a source's, whose songs the app cannot
+/// gather; the core fetches them through the plugin.
+pub fn added_whole(collection: &Collection) -> bool {
+    matches!(collection, Collection::Source { .. })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,6 +167,31 @@ mod tests {
         assert!(!card_plays(ItemKind::Artist, true));
         assert!(!card_plays(ItemKind::Track, true));
         assert!(!card_plays(ItemKind::Folder, true));
+    }
+
+    #[test]
+    fn a_sources_albums_and_playlists_go_to_a_playlist_whole() {
+        let source = |item_kind| Collection::Source {
+            plugin: "org.example.music".into(),
+            id: "al1".into(),
+            item_kind,
+        };
+        for kind in [ItemKind::Album, ItemKind::Playlist] {
+            assert!(offers_add_to_playlist(&source(kind)), "{kind:?}");
+            assert!(added_whole(&source(kind)), "the core fetches its songs");
+        }
+        assert!(!offers_add_to_playlist(&source(ItemKind::Artist)));
+        assert!(!offers_add_to_playlist(&source(ItemKind::Folder)));
+        // The library's collections and songs: the app gathers the songs.
+        for library in [
+            Collection::Album { id: 3 },
+            Collection::Artist { id: 4 },
+            Collection::Playlist { id: 5 },
+            Collection::Tracks { tracks: Vec::new() },
+        ] {
+            assert!(offers_add_to_playlist(&library));
+            assert!(!added_whole(&library));
+        }
     }
 
     #[test]

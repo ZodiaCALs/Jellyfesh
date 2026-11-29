@@ -200,7 +200,7 @@ fn build_menu(data: &ItemData, own_page: bool) -> gio::Menu {
             entry(&playing, &tr("Play Next"), "win.play-next", json_target(&c));
             entry(&playing, &tr("Play Last"), "win.play-last", json_target(&c));
         }
-        if (data.kind != Kind::Source || data.track.is_some()) && queueing {
+        if crate::logic::rows::offers_add_to_playlist(&c) && queueing {
             entry(
                 &playing,
                 &tr("Add to Playlist…"),
@@ -747,14 +747,18 @@ async fn tracks_of(collection: Collection) -> Result<Vec<TrackRef>, String> {
                     })
                     .map(refs)
                     .map_err(|e| e.to_string()),
-                Collection::Source { .. } => Err(tr("Add the songs from the source's own page.")),
+                // Added whole by the core instead (`add_to_playlist`).
+                Collection::Source { .. } => Ok(Vec::new()),
             }
         })
         .await;
     result.unwrap_or_else(|| Err(String::new()))
 }
 
-/// Asks which playlist to add a collection to (or names a new one).
+/// Asks which playlist to add a collection to (or names a new one). A
+/// source's album or playlist goes whole: the core fetches its songs and
+/// adds them (ADR-0028 §1); the library's revision shows them, and a
+/// failure is the command's error.
 pub fn add_to_playlist(collection: Collection) {
     spawn(async move {
         let a = app();
@@ -805,6 +809,31 @@ pub fn add_to_playlist(collection: Collection) {
         if response != "add" {
             return;
         }
+        let new_name = new_row.text().trim().to_owned();
+        let existing = list
+            .selected_row()
+            .and_then(|r| r.widget_name().parse::<i64>().ok())
+            .filter(|_| new_name.is_empty());
+        let name = if new_name.is_empty() {
+            tr("New Playlist")
+        } else {
+            new_name
+        };
+        if crate::logic::rows::added_whole(&collection) {
+            match existing {
+                Some(id) => {
+                    a.send(Command::AddCollectionToPlaylist { id, collection });
+                }
+                None => {
+                    let request = a.send(Command::CreatePlaylist {
+                        name,
+                        tracks: Vec::new(),
+                    });
+                    crate::ui::pages::playlists::fill_when_created(request, collection);
+                }
+            }
+            return;
+        }
         let tracks = match tracks_of(collection).await {
             Ok(t) => t,
             Err(e) => {
@@ -814,18 +843,11 @@ pub fn add_to_playlist(collection: Collection) {
                 return;
             }
         };
-        let selected = list.selected_row();
-        let new_name = new_row.text().trim().to_owned();
-        match selected.and_then(|r| r.widget_name().parse::<i64>().ok()) {
-            Some(id) if new_name.is_empty() => {
+        match existing {
+            Some(id) => {
                 a.send(Command::AddToPlaylist { id, tracks });
             }
-            _ => {
-                let name = if new_name.is_empty() {
-                    tr("New Playlist")
-                } else {
-                    new_name
-                };
+            None => {
                 let request = a.send(Command::CreatePlaylist { name, tracks });
                 crate::ui::pages::playlists::open_when_created(request);
             }

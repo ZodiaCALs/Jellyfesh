@@ -468,8 +468,9 @@ fn container_header(item: &SourceItem, facts: browse::PageFacts) -> Header {
     header
         .shuffle
         .connect_clicked(move |_| actions::play(collection.clone(), 0, true));
-    // More: Play Next and Play Last (not for a remote source), Open in
-    // {Service}.
+    // More: Play Next, Play Last and, on an album or a playlist, Add to
+    // Playlist… (not for a remote source), then Save as Playlist… and Open in
+    // {Service} where they apply.
     let menu = actions::more_menu_for(&convert::source_item(item));
     let has_items = (0..menu.n_items()).any(|i| {
         menu.item_link(i, gtk::gio::MENU_LINK_SECTION.as_str())

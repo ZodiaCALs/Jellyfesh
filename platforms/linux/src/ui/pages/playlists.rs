@@ -181,13 +181,32 @@ fn new_playlist() {
 
 /// Opens the playlist the command `request` makes, when the core reports it.
 pub fn open_when_created(request: jf_core::CommandId) {
+    when_created(request, |playlist| window::show_playlist(playlist, None));
+}
+
+/// New Playlist… for a source's album or playlist: once the core reports
+/// the playlist `request` makes (empty), asks it to add the collection's
+/// songs, which it fetches (ADR-0028 §1), and opens the playlist.
+pub fn fill_when_created(request: jf_core::CommandId, collection: Collection) {
+    when_created(request, move |id| {
+        app().send(Command::AddCollectionToPlaylist { id, collection });
+        window::show_playlist(id, None);
+    });
+}
+
+/// Runs `then` with the playlist the command `request` makes, once the core
+/// reports it (not at all if the command fails).
+fn when_created(request: jf_core::CommandId, then: impl FnOnce(i64) + 'static) {
     let a = app();
+    let then = std::cell::Cell::new(Some(then));
     let id = std::rc::Rc::new(std::cell::Cell::new(0u64));
     let listener = id.clone();
     id.set(a.listen(move |change| {
         let done = match change {
             Change::PlaylistCreated(r, playlist) if *r == request => {
-                window::show_playlist(*playlist, None);
+                if let Some(then) = then.take() {
+                    then(*playlist);
+                }
                 true
             }
             Change::Failed(r, _) => *r == request,
