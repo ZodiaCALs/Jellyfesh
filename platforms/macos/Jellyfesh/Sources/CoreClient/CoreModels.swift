@@ -1560,6 +1560,9 @@ enum CoreCommand: Equatable, Sendable {
     case renamePlaylist(id: Int64, name: String)
     case deletePlaylist(id: Int64)
     case addToPlaylist(id: Int64, tracks: [TrackReference])
+    /// Add to Playlist… for a whole collection: the core reads its songs (a source's album or
+    /// playlist through its plugin, every page) and appends the playable ones.
+    case addCollectionToPlaylist(id: Int64, collection: CollectionReference)
     case removeFromPlaylist(id: Int64, entries: [Int64])
     case movePlaylistEntry(id: Int64, entry: Int64, to: UInt32)
     case importPlaylist(path: String)

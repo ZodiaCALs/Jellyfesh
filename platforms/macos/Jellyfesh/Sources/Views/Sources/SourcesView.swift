@@ -396,11 +396,13 @@ struct BrowseView: View {
         // Download for an album or playlist of a source that offers downloads (ADR-0025).
         let download = SourcePage.downloadRequest(plugin: plugin, item: item,
                                                   offered: sources.offersDownloads(plugin))
+        let addsCollection = SourcePage.addsToPlaylist(kind: item.kind, playable: playable,
+                                                       remote: sources.isRemote(plugin), songsListed: songsListed)
         if SourcePageMoreMenu.hasItems(remote: sources.isRemote(plugin), playable: playable, link: link)
             || info != nil || savesCopy || download != nil {
             SourcePageMoreMenu(plugin: plugin, collection: playable ? collection : nil, tracks: tracks, link: link,
-                               info: info, saveCopy: saveCopyAction(for: item, offered: savesCopy),
-                               download: download)
+                               addsCollection: addsCollection, info: info,
+                               saveCopy: saveCopyAction(for: item, offered: savesCopy), download: download)
         }
     }
 
@@ -510,6 +512,14 @@ enum SourcePage {
         return .source(plugin: item.source, id: item.itemID, kind: item.kind)
     }
 
+    /// Add to Playlist… on a source's album or playlist that plays here (its card, its row and its
+    /// page's More): the core reads its songs through the source. Not for a remote source's, whose
+    /// songs never join a playlist, nor for a playlist whose songs its service lists only in its
+    /// own app.
+    static func addsToPlaylist(kind: ResultKind, playable: Bool, remote: Bool, songsListed: Bool = true) -> Bool {
+        playable && !remote && songsListed && (kind == .album || kind == .playlist)
+    }
+
     /// Go to Artist on a source's album (or other container) card or row: its artist's page, when
     /// the source names the artist.
     static func artist(of item: SourceResult) -> SourceResult? {
@@ -533,8 +543,9 @@ enum SourcePage {
 }
 
 /// More on a source's page: Play Next and Play Last for a container whose songs may join the queue
-/// (not a remote source's), Add to Playlist… once every page of its songs is in, Save as Playlist…
-/// and Download where offered, and Open in {Service}.
+/// (not a remote source's), Add to Playlist… (an album or playlist at once, the core reading its
+/// songs; another container once every page of its songs is in), Save as Playlist… and Download
+/// where offered, and Open in {Service}.
 private struct SourcePageMoreMenu: View {
     var plugin: String
     /// The container to queue; nil when it cannot play here.
@@ -542,6 +553,8 @@ private struct SourcePageMoreMenu: View {
     /// Its playable songs, when every page is in.
     var tracks: [TrackReference]
     var link: String?
+    /// Add to Playlist… adds the whole container (`SourcePage.addsToPlaylist`), not `tracks`.
+    var addsCollection = false
     /// Get Info, for an album or an artist of a source that describes its items.
     var info: InfoRequest? = nil
     /// Save as Playlist…, for a source playlist.
@@ -564,7 +577,9 @@ private struct SourcePageMoreMenu: View {
             if let collection, !sources.isRemote(plugin) {
                 Button("Play Next") { playback.enqueue(collection, next: true) }
                 Button("Play Last") { playback.enqueue(collection, next: false) }
-                if !tracks.isEmpty {
+                if addsCollection {
+                    AddToPlaylistMenu(collection: collection)
+                } else if !tracks.isEmpty {
                     AddToPlaylistMenu(collection: .tracks(tracks))
                 }
                 if ServiceLink.url(link) != nil {

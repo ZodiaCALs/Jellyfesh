@@ -306,6 +306,31 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(client.sent.last, .addToPlaylist(id: 5, tracks: [.library(id: 3)]))
     }
 
+    func testASourcesAlbumGoesIntoAPlaylistThroughTheCore() {
+        let client = FakeCoreClient()
+        let store = LibraryStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        let album = CollectionReference.source(plugin: "org.example.subsonic", id: "al-1", kind: .album)
+        store.add(album, toPlaylist: 5)
+        XCTAssertEqual(client.sent, [.addCollectionToPlaylist(id: 5, collection: album)], "the core reads its songs")
+    }
+
+    func testANewPlaylistFromASourcesPlaylistGetsItsSongsOnceTheCoreNamesIt() {
+        let client = FakeCoreClient()
+        let store = LibraryStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        let playlist = CollectionReference.source(plugin: "org.example.subsonic", id: "pl-1", kind: .playlist)
+        store.askForNewPlaylist(with: playlist)
+        store.createNewPlaylist(named: "Mix")
+        XCTAssertEqual(client.sent, [.createPlaylist(name: "Mix", tracks: [])])
+        let request = client.lastCommandID
+        store.createPlaylist(name: "Road")
+        store.playlistCreated(request: client.lastCommandID, id: 41)
+        XCTAssertEqual(client.sent.count, 2, "nothing goes into another playlist")
+        store.playlistCreated(request: request, id: 42)
+        XCTAssertEqual(client.sent.last, .addCollectionToPlaylist(id: 42, collection: playlist))
+        store.playlistCreated(request: request, id: 42)
+        XCTAssertEqual(client.sent.count, 3, "added once")
+    }
+
     func testANewPlaylistFromAPageStartsWithItsSongs() async {
         let client = FakeCoreClient()
         client.songsResult = [Fixture.song(1, album: 7), Fixture.song(2, album: 7)]

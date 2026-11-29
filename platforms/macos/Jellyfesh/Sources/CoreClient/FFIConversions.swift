@@ -1364,6 +1364,8 @@ extension CoreCommand {
         case .renamePlaylist(let id, let name): return .renamePlaylist(id: id, name: name)
         case .deletePlaylist(let id): return .deletePlaylist(id: id)
         case .addToPlaylist(let id, let tracks): return .addToPlaylist(id: id, tracks: tracks.map(\.ffi))
+        case .addCollectionToPlaylist(let id, let collection):
+            return .addCollectionToPlaylist(id: id, collection: collection.ffi)
         case .removeFromPlaylist(let id, let entries): return .removeFromPlaylist(id: id, entries: entries)
         case .movePlaylistEntry(let id, let entry, let to): return .movePlaylistEntry(id: id, entry: entry, to: to)
         case .importPlaylist(let path): return .importPlaylist(path: path)

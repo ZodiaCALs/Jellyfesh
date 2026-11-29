@@ -40,6 +40,9 @@ final class LibraryStore {
     private(set) var newPlaylist: NewPlaylistRequest?
 
     @ObservationIgnored private var pendingCreate: CommandID?
+    /// What goes into a playlist being made once the core names it, by the command making it: a
+    /// source's album or playlist (New Playlist… on its card or page), whose songs the core reads.
+    @ObservationIgnored private var contentsToAdd: [CommandID: CollectionReference] = [:]
     @ObservationIgnored private var loadedRevision: UInt64?
 
     init(client: CoreClient, tracker: CommandTracker, toasts: ToastCenter) {
@@ -71,6 +74,9 @@ final class LibraryStore {
     }
 
     func playlistCreated(request: CommandID, id: Int64) {
+        if let contents = contentsToAdd.removeValue(forKey: request) {
+            add(contents, toPlaylist: id)
+        }
         guard request == pendingCreate else { return }
         pendingCreate = nil
         createdPlaylist = id
@@ -125,8 +131,11 @@ final class LibraryStore {
 
     // MARK: Playlists
 
-    func createPlaylist(name: String, tracks: [TrackReference] = []) {
-        pendingCreate = send(.createPlaylist(name: name, tracks: tracks))
+    @discardableResult
+    func createPlaylist(name: String, tracks: [TrackReference] = []) -> CommandID {
+        let request = send(.createPlaylist(name: name, tracks: tracks))
+        pendingCreate = request
+        return request
     }
 
     /// New Playlist…: asks for the name first (the window shows the question), then makes the
@@ -141,9 +150,17 @@ final class LibraryStore {
         newPlaylist = nil
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = trimmed.isEmpty ? String(localized: "New Playlist") : trimmed
-        if case .tracks(let tracks) = request.contents {
+        switch request.contents {
+        case .tracks(let tracks):
             createPlaylist(name: title, tracks: tracks)
             return
+        case .source:
+            // The core reads a source's songs: the playlist is made, then they are added to it.
+            let making = createPlaylist(name: title)
+            contentsToAdd[making] = request.contents
+            return
+        default:
+            break
         }
         Task { [weak self] in
             guard let self else { return }
@@ -176,12 +193,19 @@ final class LibraryStore {
         send(.addToPlaylist(id: id, tracks: tracks))
     }
 
-    /// Add to Playlist… for songs, or for a whole album, artist or playlist: the core adds tracks,
-    /// so a collection's are read first, in its order.
+    /// Add to Playlist… for songs, or for a whole album, artist or playlist: a library collection's
+    /// songs are read first, in its order; a source's album or playlist goes to the core, which
+    /// reads its songs through the source (`addCollectionToPlaylist`).
     func add(_ collection: CollectionReference, toPlaylist id: Int64) {
-        if case .tracks(let tracks) = collection {
+        switch collection {
+        case .tracks(let tracks):
             add(tracks, toPlaylist: id)
             return
+        case .source:
+            send(.addCollectionToPlaylist(id: id, collection: collection))
+            return
+        default:
+            break
         }
         Task { [weak self] in
             guard let self else { return }
@@ -195,7 +219,7 @@ final class LibraryStore {
     }
 
     /// A library collection's tracks in its order (the core's queries page them). A source's
-    /// containers have none here: the core plays them, but cannot list them for a playlist.
+    /// containers have none here: the core plays them and adds them to playlists itself.
     func tracks(of collection: CollectionReference) async throws -> [TrackReference] {
         let client = self.client
         switch collection {

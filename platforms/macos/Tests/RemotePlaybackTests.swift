@@ -259,6 +259,9 @@ final class RemoteConversionTests: XCTestCase {
                        Command.download(target: .collection(plugin: "p", id: "a1", itemKind: .playlist)))
         XCTAssertEqual(CollectionReference.source(plugin: "p", id: "pl", kind: .playlist).ffi,
                        JellyfeshFFI.Collection.source(plugin: "p", id: "pl", itemKind: .playlist))
+        let album = CollectionReference.source(plugin: "p", id: "al", kind: .album)
+        XCTAssertEqual(CoreCommand.addCollectionToPlaylist(id: 5, collection: album).ffi,
+                       Command.addCollectionToPlaylist(id: 5, collection: album.ffi))
     }
 
     func testRemoteCommandsConvert() {

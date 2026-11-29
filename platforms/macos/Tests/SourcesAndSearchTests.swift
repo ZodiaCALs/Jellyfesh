@@ -565,6 +565,17 @@ final class SourcePageTests: XCTestCase {
         XCTAssertFalse(SourcePage.canPlay(item: locked, songs: [song("a")], complete: false))
     }
 
+    func testASourcesAlbumOrPlaylistThatPlaysHereGoesIntoAPlaylist() {
+        XCTAssertTrue(SourcePage.addsToPlaylist(kind: .album, playable: true, remote: false))
+        XCTAssertTrue(SourcePage.addsToPlaylist(kind: .playlist, playable: true, remote: false))
+        XCTAssertFalse(SourcePage.addsToPlaylist(kind: .album, playable: true, remote: true), "a remote source's")
+        XCTAssertFalse(SourcePage.addsToPlaylist(kind: .album, playable: false, remote: false), "plays elsewhere")
+        XCTAssertFalse(SourcePage.addsToPlaylist(kind: .playlist, playable: true, remote: false, songsListed: false),
+                       "its songs are listed only in its service")
+        XCTAssertFalse(SourcePage.addsToPlaylist(kind: .artist, playable: true, remote: false))
+        XCTAssertFalse(SourcePage.addsToPlaylist(kind: .track, playable: true, remote: false))
+    }
+
     func testOnlyASourceThatAsksIsCredited() {
         let sources = SourcesStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
         var asks = Fixture.plugin("org.example.spotify")

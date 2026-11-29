@@ -391,10 +391,13 @@ struct SourceCard: View {
 
 /// A source container's menu, its card's More and right-click alike (docs/ui.md, "Rows and
 /// cards"): Play, Shuffle, Play Next and Play Last (not for a remote source, whose songs never join
-/// the queue), Go to Artist (an album whose source names its artist), Download (an album or
-/// playlist of a source that offers downloads), then Open in {Service}.
+/// the queue), Add to Playlist… (an album or playlist, `SourcePage.addsToPlaylist`), Go to Artist
+/// (an album whose source names its artist), Download (an album or playlist of a source that
+/// offers downloads), then Open in {Service}.
 struct SourceContainerActions: View {
     var item: SourceResult
+    /// False for a source playlist whose songs its service lists only in its own app.
+    var songsListed = true
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(SourcesStore.self) private var sources
@@ -410,6 +413,10 @@ struct SourceContainerActions: View {
                 Divider()
                 Button("Play Next") { playback.enqueue(collection, next: true) }
                 Button("Play Last") { playback.enqueue(collection, next: false) }
+            }
+            if SourcePage.addsToPlaylist(kind: item.kind, playable: item.playable,
+                                         remote: sources.isRemote(item.source), songsListed: songsListed) {
+                AddToPlaylistMenu(collection: collection)
             }
         }
         if let artist = SourcePage.artist(of: item) {
@@ -466,7 +473,7 @@ struct ResultRow: View {
         .buttonStyle(.plain)
         .contextMenu {
             if item.source != SearchStore.library {
-                SourceContainerActions(item: item)
+                SourceContainerActions(item: item, songsListed: songsListed)
             }
         }
         .accessibilityLabel(Text([item.title, secondLine].compactMap { $0 }.joined(separator: ", ")))
