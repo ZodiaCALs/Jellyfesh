@@ -14,6 +14,12 @@
 //! anything but the file it asked for: the answer's `testfile2g` and
 //! `testfilewifi` (previews) are never read, and a path for another file
 //! than the one named is refused as a preview.
+//!
+//! Downloads (ADR-0025, allowed for this plugin by the owner for Jellyfesh
+//! v0.0.10) take the very same file: only a whole song this account may
+//! play, as the plain FLAC, MP3 or AAC file the service serves it. The
+//! plugin never asks for the encrypted files of QQ Music's apps and never
+//! decrypts anything.
 
 use jf_plugin_sdk::prelude::*;
 use serde_json::{Value, json};
@@ -72,13 +78,18 @@ impl FileKind {
         format!("{}{media}.{}", self.prefix, self.ext)
     }
 
-    fn exists(&self, files: &Files) -> bool {
+    /// The file's size in bytes, as the song lists it (0: no such file).
+    pub fn size(&self, files: &Files) -> u64 {
         match self.prefix {
-            "F000" => files.size_flac > 0,
-            "M800" => files.size_320mp3 > 0,
-            "M500" => files.size_128mp3 > 0,
-            _ => files.size_96aac > 0,
+            "F000" => files.size_flac,
+            "M800" => files.size_320mp3,
+            "M500" => files.size_128mp3,
+            _ => files.size_96aac,
         }
+    }
+
+    fn exists(&self, files: &Files) -> bool {
+        self.size(files) > 0
     }
 }
 
@@ -179,13 +190,36 @@ pub fn stream_base(data: &Value) -> String {
         .unwrap_or_else(|| DEFAULT_STREAM_BASE.to_string())
 }
 
-/// `playback.resolve-stream`.
-pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
+/// A whole file QQ Music grants this account.
+#[derive(Debug, Clone)]
+pub struct Granted {
+    /// The song's details.
+    pub song: Track,
+    /// Which of its files.
+    pub kind: FileKind,
+    /// Where it is fetched (the stream host and the signed path).
+    pub url: String,
+}
+
+/// What the file is for: the refusal for a preview says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Stream,
+    Download,
+}
+
+/// The message for a preview when downloading.
+pub const DOWNLOAD_PREVIEW: &str = "QQ Music offers your account only a preview of this track (it needs VIP or a \
+     purchase). Jellyfesh downloads whole tracks only.";
+
+/// Asks QQ Music for the best file of `quality` and below that it grants
+/// this account. Refuses, with the reason in words, when it grants none
+/// (remembering why, so later listings say so).
+pub fn grant_for(item: &Item, quality: Quality, purpose: Purpose) -> Result<Granted> {
     let Some(Id::Track(mid)) = Id::parse(&item.id) else {
         return Err(PluginError::invalid_input("not a QQ Music track"));
     };
     let session = api::require_session()?;
-    // The level Jellyfesh asks for (ADR-0026): no quality setting any more.
     let song = catalog::song(mid)?;
     if !song.file.any() && song.file.media_mid.is_empty() {
         api::remember_refusal(
@@ -224,22 +258,62 @@ pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
         }),
     )?;
     match grant(&data, &asked) {
-        Grant::File(kind, purl) => {
-            let mut stream = StreamInfo::new(api::physical(&format!("{}{purl}", stream_base(&data))));
-            stream.codec = Some(kind.codec.to_string());
-            stream.bitrate_kbps = kind.kbps;
-            stream.expires_at_ms = Some(clock::now_utc_ms() + STREAM_LIFETIME_MS);
-            // Streamed for this account only; never kept.
-            stream.cacheable = false;
-            Ok(stream)
-        }
+        Grant::File(kind, purl) => Ok(Granted {
+            url: api::physical(&format!("{}{purl}", stream_base(&data))),
+            song,
+            kind,
+        }),
         refused => {
             let why = refusal(&song, &refused);
-            let message = why.message.clone().unwrap_or_default();
+            let message = match (purpose, &refused) {
+                (Purpose::Download, Grant::Preview) => DOWNLOAD_PREVIEW.to_string(),
+                _ => why.message.clone().unwrap_or_default(),
+            };
             api::remember_refusal(mid, why);
             Err(PluginError::service(message))
         }
     }
+}
+
+/// `playback.resolve-stream`, at the level Jellyfesh asks for (ADR-0026; no
+/// quality setting any more).
+pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
+    let granted = grant_for(item, quality, Purpose::Stream)?;
+    let mut stream = StreamInfo::new(granted.url);
+    stream.codec = Some(granted.kind.codec.to_string());
+    stream.bitrate_kbps = granted.kind.kbps;
+    stream.expires_at_ms = Some(clock::now_utc_ms() + STREAM_LIFETIME_MS);
+    // Streamed for this account only; never kept.
+    stream.cacheable = false;
+    Ok(stream)
+}
+
+/// The streaming level whose files a download quality takes: Original is
+/// the best file the account gets (FLAC when it may have it).
+pub fn download_level(quality: DownloadQuality) -> Quality {
+    match quality {
+        DownloadQuality::Original => Quality::Lossless,
+        DownloadQuality::High => Quality::High,
+        DownloadQuality::Normal => Quality::Normal,
+        DownloadQuality::Low => Quality::Low,
+    }
+}
+
+/// `download.download`: the same whole, plain file a stream would play, with
+/// its container and size. Never a preview, never a song the account may
+/// not play: the refusal says why in words.
+pub fn download(item: &Item, quality: DownloadQuality) -> Result<DownloadInfo> {
+    let granted = grant_for(item, download_level(quality), Purpose::Download)?;
+    Ok(DownloadInfo {
+        url: granted.url,
+        headers: Vec::new(),
+        container: granted.kind.ext.to_string(),
+        size: Some(granted.kind.size(&granted.song.file)).filter(|size| *size > 0),
+        // QQ Music's own encoding, not a file of the person's: Jellyfesh tags
+        // it with the song's details and cover.
+        original: false,
+        file_name: None,
+    })
 }
 
 #[cfg(test)]
@@ -306,6 +380,26 @@ mod tests {
             refusal(&song, &Grant::Nothing(None)).reason,
             UnplayableReason::Paywall
         );
+    }
+
+    #[test]
+    fn downloads_take_plain_files_only() {
+        let all = files(json!({ "size_96aac": 1, "size_128mp3": 1, "size_320mp3": 1, "size_flac": 1 }));
+        for quality in [
+            DownloadQuality::Original,
+            DownloadQuality::High,
+            DownloadQuality::Normal,
+            DownloadQuality::Low,
+        ] {
+            for kind in candidates(download_level(quality), &all) {
+                // Never the apps' encrypted kinds (mflac, mgg): nothing to decrypt.
+                assert!(["flac", "mp3", "m4a"].contains(&kind.ext), "{kind:?}");
+            }
+        }
+        assert_eq!(download_level(DownloadQuality::Original), Quality::Lossless);
+        assert_eq!(download_level(DownloadQuality::Low), Quality::Low);
+        let sized = files(json!({ "size_320mp3": 8_000_000, "size_flac": 0 }));
+        assert_eq!((MP3_320.size(&sized), FLAC.size(&sized)), (8_000_000, 0));
     }
 
     #[test]

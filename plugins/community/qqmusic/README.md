@@ -26,6 +26,14 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
   and 128 kbit/s MP3 and 96 kbit/s AAC, best first down from the chosen
   quality (Lossless, High, Normal, Low), and plays the first file QQ Music
   grants your account; without VIP that may be a lower quality, or nothing.
+* **Download** (plugin API 1.3, from 0.1.4 with Jellyfesh v0.0.10, which
+  first warns that this may break QQ Music's terms): the very file a stream
+  would play, by the same rules, for Jellyfesh's download quality (Original
+  takes the best file granted, FLAC when the account may have it; High,
+  Normal and Low take the streaming levels of the same names), with its
+  container (`flac`, `mp3`, `m4a`) and size from the song's `file.size_*`.
+  Only songs your account may play in full; anything else is refused in
+  words, as for streams.
 * **Lyrics**: plain synced LRC, with QQ Music's translation shown under each
   line when it has one (setting **Translated Lyrics**).
 * **Artwork** from QQ Music's picture service at the nearest size (90 to
@@ -45,7 +53,10 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
 
 ### What it never does
 
-* Play a preview in place of the song. It takes only the file it asked for
+* Decrypt anything. It asks only for the plain FLAC, MP3 and AAC files
+  (`F000`, `M800`, `M500`, `C400`), never the encrypted ones of QQ Music's
+  apps, for streams and downloads alike.
+* Play or download a preview in place of the song. It takes only the file it asked for
   by name: the stream answer's preview files (`testfile2g`, `testfilewifi`)
   are never read, and a path for another file than the one named is refused
   as a preview.

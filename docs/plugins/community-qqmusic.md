@@ -52,6 +52,11 @@ but unusable until you allow them again.
 * **Plays** whole tracks at the streaming quality chosen in Jellyfesh: it asks QQ Music for
   that file and the ones below it, best first, and plays the first one QQ
   Music grants your account.
+* **Downloads** (version 0.1.4, with Jellyfesh v0.0.10, which first warns
+  that downloading from QQ Music may break its terms): the same whole file
+  a stream would play, for the download quality chosen in Settings ›
+  Downloads (Original is the best file QQ Music grants your account). Only
+  songs your account may play in full; nothing is decrypted.
 * **Lyrics**: synced lyrics, with QQ Music's translation under each line
   when it has one. No word-by-word lyrics (QQ Music encrypts them with an
   app key, which this plugin does not use).
@@ -99,6 +104,9 @@ song.
 | Needs VIP or a purchase (when QQ Music says so) | not playable, "needs a purchase" |
 | QQ Music grants no file for your account | unavailable, possibly regional, with QQ Music's code |
 | Only a preview file | not played: Jellyfesh does not play previews |
+
+Downloads follow the same table: a song that does not play is not
+downloaded, and Jellyfesh says why.
 
 ## What is not verified
 
