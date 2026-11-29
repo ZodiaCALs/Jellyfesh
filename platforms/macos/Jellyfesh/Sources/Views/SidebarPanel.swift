@@ -1,10 +1,11 @@
 // The floating sidebar panel (ADR-0023, Jellyfesh Web's), in windows wider than 760 pt: the
 // wordmark, then Home, Albums, Artists, Songs, Playlists, Favourites and Downloads, a line, Search
 // and Sources, and at its foot Open Files… and Settings; while the core scans, the scan's progress
-// above them. A panel of Clear glass with `r-2xl` corners and `shadow-1`, 12 pt from the window's
-// edges (Luminous; Liquid Glass on macOS 26, solid Cloud when transparency is reduced). The places
-// are the web's rows: 42 pt high, the chosen one in accent text on `accent-soft`. A customized look
-// lists the places it shows in its order (ADR-0020).
+// above them. A panel of Mist glass (it carries text; Misty 1.2 clause 11.4, docs/ui.md v0.0.10)
+// with `r-2xl` corners and `shadow-1`, 12 pt from the window's edges; solid Cloud when transparency
+// is reduced. The places are the web's rows: 42 pt high, the chosen one in accent text on
+// `accent-soft`, the artwork's accent or the person's own colour and never the system's blue
+// (PRI-05). A customized look lists the places it shows in its order (ADR-0020).
 
 import AppKit
 import SwiftUI
@@ -140,42 +141,18 @@ private struct PanelItem: View {
     }
 }
 
-/// The panel's glass: Clear with `shadow-1` (Luminous), Liquid Glass on macOS 26 (ADR-0007), solid
-/// Cloud when transparency is reduced.
+/// The panel's glass: Mist with its live blur, the full glass edge and `shadow-1` (docs/ui.md
+/// v0.0.10); solid Cloud when transparency is reduced. Not Liquid Glass on macOS 26 either: the
+/// places carry text, and the chosen one must show the accent as it is (PRI-05).
 private struct PanelGlass: ViewModifier {
-    @Environment(\.effects) private var effects
     @Environment(\.look) private var look
 
-    @ViewBuilder func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.r2xl), style: .continuous)
-        if effects.solidGlass {
-            content
-                .glass(.clear, in: shape)
-                .elevation(Tokens.Elevation.shadow1)
-        } else {
-            liquidOrClear(content, shape: shape)
-        }
-    }
-
-    #if compiler(>=6.2)
-    @ViewBuilder private func liquidOrClear(_ content: Content, shape: RoundedRectangle) -> some View {
-        if #available(macOS 26.0, *) {
-            GlassEffectContainer {
-                content.glassEffect(.regular, in: shape)
-            }
-        } else {
-            content
-                .glass(.clear, in: shape)
-                .elevation(Tokens.Elevation.shadow1)
-        }
-    }
-    #else
-    private func liquidOrClear(_ content: Content, shape: RoundedRectangle) -> some View {
         content
-            .glass(.clear, in: shape)
+            .glass(.mist, in: shape)
             .elevation(Tokens.Elevation.shadow1)
     }
-    #endif
 }
 
 /// Scan progress above the panel's foot while the core scans.
