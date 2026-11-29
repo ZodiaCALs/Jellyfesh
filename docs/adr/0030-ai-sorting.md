@@ -1,6 +1,6 @@
 # ADR-0030: AI Sorting: groups by language, singer, style and mood, with a text model on the device
 
-* Status: **Proposed**
+* Status: **Accepted** (2026-11-29, with the decisions at the end)
 * Date: 2026-11-29
 * Amends: ADR-0004 (a `text` permission), ADR-0019 §5 (the model store is
   shared), ADR-0021 §1 (a third Pro capability), ADR-0029 §2 (API 1.4 gains
@@ -125,20 +125,26 @@ use.
 
 ### 1. What the person gets
 
-* **Sort…** groups a playlist's songs (`docs/ui.md`):
+* **Sort…** groups the songs of a Jellyfesh playlist or a source's
+  playlist (`docs/ui.md`):
   * **Language**: a language tag, or the source's word for it; else the
-    lyrics; else the title, album and artist name.
+    lyrics; else the title, album and artist name. Cantonese is a group of
+    its own.
   * **Singer**: the primary artist, from the metadata.
   * **Style**: genre tags or the source's genre; else, with the model, a
     guess from the lyrics and title, marked as a guess.
-  * **Mood**: Calm, Upbeat, Sad, Romantic or Energetic, from the lyrics,
-    with the model.
+  * **Mood**: Calm, Upbeat, Sad or Romantic, from the lyrics, with the
+    model.
+* **What follows.** On a Jellyfesh playlist: **Sort Playlist** and **Make
+  a Playlist for Each Group**. On a source's playlist only **Make a
+  Playlist for Each Group**: Jellyfesh never changes a service's
+  playlists.
 * **Songs that can't be placed** get groups of their own: Unknown Language,
   Instrumental, Unknown Singer, Unknown Style, No Lyrics, and Unclear
   (lyrics without one clear mood).
-* **On the device.** Every classification runs on the device. The plugin
-  cannot reach the network at all. The only new download is the model, and
-  only when the person asks for it.
+* **On the device.** Every classification runs on the device. There is no
+  online mode. The plugin cannot reach the network at all. The only new
+  download is the model, and only when the person asks for it.
 
 ### 2. The pieces
 
@@ -156,8 +162,9 @@ artists elsewhere.
 
 ### 3. Plugin API 1.4: `text` and `sorter`
 
-* **Where.** In `jellyfesh:plugin@1.4.0`, beside ADR-0029's `streaming`, or
-  in 1.5 if 1.4 is frozen first. WIT changes go through the coordinator.
+* **Where.** In `jellyfesh:plugin@1.4.0`, beside ADR-0029's `streaming`.
+  The interfaces go in WIT files of their own where possible, to keep
+  merges small. WIT changes go through the coordinator.
 * **The manifest.**
   * Capability `sort_songs` (export `sorter`), a Pro capability.
   * Permission `text` (import `text`).
@@ -251,7 +258,7 @@ interface sorter {
         /// Language: a BCP 47 primary tag ("ja", "zh", "yue"), "zxx" for no
         /// vocals, "und" when unknown. Style: a style key ("pop", "rock", …),
         /// "tag:" and a tag as written, or "und". Mood: "calm", "upbeat",
-        /// "sad", "romantic", "energetic", "unclear", "zxx" or "no-lyrics".
+        /// "sad", "romantic", "unclear", "zxx" or "no-lyrics".
         group: string,
         basis: basis,
         /// 0–1.
@@ -329,12 +336,11 @@ interface sorter {
      * The top mood wins if it scores at least θ and leads the next by δ;
        else unclear.
      * A tagged style can shift energy by ε: Metal, Electronic, Hip-Hop and
-       Rock towards Energetic and Upbeat; Classical and Easy Listening
-       towards Calm.
+       Rock towards Upbeat; Classical and Easy Listening towards Calm.
      * τ, θ, δ and ε come from the evaluation passages (Tests) and are
        written down in the plugin's README.
 * **Settings** (schema profile 1.2):
-  * **Moods**: an ordered checklist of the five, all on;
+  * **Moods**: an ordered checklist of the four, all on;
   * **Use Lyrics**: on;
   * **Guess Missing Styles**: on;
   * **Cantonese** ("Group Cantonese apart from Mandarin when the lyrics are
@@ -359,16 +365,19 @@ interface sorter {
   * The tokenizer's pieces and scores travel in the same file.
   * If the 4-bit rows miss the quality bar (Tests), the rows go to 8 bits
     (about 120 MB).
-* **How the file is made and published.**
-  * `tools/jf-text-model` makes the file from the pinned official
-    `model.safetensors` and `tokenizer.json`. It checks their SHA-256
-    first, and its output is byte-identical on every run.
-  * The owner publishes the file once, as an asset of a `text-models-1`
-    release on Jellyfesh's GitHub repository.
-  * CI checks the published file's SHA-256 against the catalogue.
+* **How the file is made and published: by CI, never by hand.**
+  * `tools/jf-text-model` makes the file from the official
+    `model.safetensors`, `tokenizer.json` and configuration at a pinned
+    revision. It checks their SHA-256 first, and its output is
+    byte-identical on every run.
+  * A workflow that `release.yml` calls runs it where huggingface.co is
+    reachable. It checks the output's SHA-256 against a committed checksum
+    file and attaches the file to the release.
+  * Its first run prints the revision and the checksums, to be committed.
+  * The app downloads from the release URL and verifies the SHA-256.
 * **Downloads.**
-  * jf-speech's `ModelStore` is shared, not copied: it moves to a small
-    internal crate (`core/jf-models`), or gains a catalogue parameter.
+  * jf-speech's download code is shared, not copied: it moves to a small
+    internal crate, `core/jf-models`, which both use.
   * Files go to `<data>/text-models/`, only on request.
   * Downloads resume, are verified by SHA-256 before use, and can be
     cancelled and deleted.
@@ -403,10 +412,10 @@ interface sorter {
   * `GroupSongs { collection, by }` (Language, Singer, Style, Mood). It
     takes any `Collection`. A new grouping cancels the running one.
   * `CancelGrouping`.
-  * `SortPlaylistByGroups { id }` is **Sort Playlist**: the playlist's
-    entries in group order, in one transaction. It is refused when the
-    playlist's entries changed since it was grouped: "The playlist changed
-    after it was grouped."
+  * `SortPlaylistByGroups { id }` is **Sort Playlist**, for Jellyfesh
+    playlists only: the playlist's entries in group order, in one
+    transaction. It is refused when the playlist's entries changed since it
+    was grouped: "The playlist changed after it was grouped."
   * `MakeGroupPlaylists { names }` is **Make a Playlist for Each Group**.
     The app words each group's playlist name ("{name} – {group}"). One
     playlist per group, in group order, songs in the collection's order,
@@ -523,8 +532,9 @@ interface sorter {
 * **Mood comes from words, not sound.**
   * Songs without lyrics land in No Lyrics, and instrumentals in
     Instrumental.
-  * Lyrics show sad or romantic better than calm or energetic, so those
-    groups will be rougher.
+  * Lyrics show sad or romantic better than calm or upbeat, so those
+    groups will be rougher. That is why Upbeat and Energetic are one
+    mood.
   * Grouping again after changes is cheap (cached).
 * **Style guesses from lyrics are weak.** They appear only above a
   threshold, marked as guesses. Tags and Jellyfin or Subsonic genres carry
@@ -608,36 +618,24 @@ interface sorter {
   * Make a Playlist for Each Group, with a remote source refused;
   * FFI contract vectors for the new types.
 
-## Open questions for the owner
+## Decisions on the open questions (2026-11-29)
 
-1. **Model.** Granite 107M multilingual (recommended: verified facts, the
-   simplest encoder, 6 layers) or Granite R2 97M? R2 is newer and better on
-   IBM's benchmarks, but it has 12 ModernBERT layers and a BPE tokenizer:
-   more engine work and about 2.7 times the compute.
-2. **The file.** Our converted file of about 70 MB as a release asset
-   (recommended; you publish it once), or the official 215–430 MB files from
-   Hugging Face, converted on the device?
-3. **A new dependency.** `whatlang` 0.18.0 in the plugin? It adds a third
-   `hashbrown` version. No other new crate: the encoder, the tokenizer and
-   the safetensors reader are written here (§5). Would you rather have
-   `tract` or `candle`?
-4. **An online mode.** `docs/ui.md` asks for consent "before it first sends
-   song titles and artists to an online provider". Your answers say on the
-   device only, so this record has no online mode, and that bullet should
-   go. Or do you want one, with your own key?
-5. **Source playlists.** The brief says library or source; `docs/ui.md`
-   says Jellyfesh playlists. The command takes either. On a source
-   playlist there would be no Sort Playlist, because Jellyfesh never
-   changes a service's playlists.
-6. **The moods.** Lyrics separate Calm, Upbeat and Energetic poorly. Keep
-   the five, or merge Upbeat and Energetic?
-7. **Cantonese.** Its own group when written Cantonese shows (on by
-   default)?
-8. **Network.** huggingface.co is refused in this session. The conversion
-   needs it allowed, or you run `tools/jf-text-model` where it is
-   reachable.
-9. **The API version.** Add `text` and `sorter` to 1.4 with `streaming`, or
-   make them 1.5?
+1. **Model:** Granite 107M multilingual (6 layers).
+2. **The file:** our reproducible conversion (about 70 MB), made and
+   attached to the release by CI (§5).
+3. **Dependencies:** `whatlang` 0.18.0 in the plugin. Our own safe-Rust
+   encoder and tokenizer in `core/jf-text`, not tract or candle: the apps
+   stay light. jf-speech's download code is shared.
+4. **No online mode.** `docs/ui.md` loses its consent bullet for online
+   providers.
+5. **Playlists:** both Jellyfesh and source playlists. A source's playlist
+   gets grouping and Make a Playlist for Each Group, but no Sort Playlist.
+6. **Moods:** Calm, Upbeat (Upbeat and Energetic in one), Sad and Romantic,
+   plus Unclear, No Lyrics and Instrumental.
+7. **Cantonese** is a group of its own, on by default.
+8. **Network:** the conversion runs only in CI.
+9. **API 1.4:** `text`, `sorter`, `sort_songs` and the `text` permission
+   join ADR-0029's changes.
 
 ## Revisit when
 

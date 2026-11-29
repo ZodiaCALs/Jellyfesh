@@ -37,7 +37,7 @@ holds the pinned versions.
 | [0027](0027-source-rows-ready-search-one-keychain-item.md) | Source songs keep their album, artist and link; search asks ready sources; one Keychain item on macOS | Your v0.0.8 screenshots | Accepted |
 | [0028](0028-add-collections-searchable-netease-preset.md) | Whole collections join playlists, the core says which sources a search asks, NetEase in Add a Source | The v0.0.9 round's gaps | Accepted |
 | [0029](0029-accounts-quality-levels-community-downloads.md) | Several accounts per source, Hi-Res and Master (API 1.4), downloads from community plugins, what a source offers, the Blurred Cover, Misty 1.2 | Your v0.0.10 list | Accepted |
-| [0030](0030-ai-sorting.md) | AI Sorting: groups by language, singer, style and mood, with a text model on the device | Your AI Sorting answers (v0.0.10) | Proposed |
+| [0030](0030-ai-sorting.md) | AI Sorting: groups by language, singer, style and mood, with a text model on the device | Your AI Sorting answers (v0.0.10) | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).
