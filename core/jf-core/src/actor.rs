@@ -2754,16 +2754,22 @@ impl Actor {
 
     fn publish_queue(&mut self) {
         self.queue_version += 1;
+        // Source songs show their links (ADR-0028 §3), each plugin looked up once.
+        let mut links = items::RowLinks::new(self.shared.host());
         let snap = {
             let q = self.shared.read_queue();
             QueueSnapshot {
                 version: self.queue_version,
                 len: q.len(),
                 position: q.position(),
-                current: q.current(),
+                current: q.current().map(|e| items::queue_item(e, &mut links)),
                 shuffle: q.is_shuffled(),
                 repeat: q.repeat(),
-                up_next: q.up_next(UP_NEXT_WINDOW),
+                up_next: q
+                    .up_next(UP_NEXT_WINDOW)
+                    .into_iter()
+                    .map(|e| items::queue_item(e, &mut links))
+                    .collect(),
             }
         };
         self.shared.update(|s| s.queue = snap.clone());

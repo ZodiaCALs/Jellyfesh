@@ -11,7 +11,7 @@ use jf_library::{ScanProgress, ScanReport};
 use jf_lyrics::{LyricDoc, LyricTimeline};
 use jf_palette::Theme;
 use jf_plugin_host::{HostOptions, SecretStore};
-use jf_session::{QueueItem, RepeatMode, TrackRef};
+use jf_session::{RepeatMode, TrackRef};
 use serde::{Deserialize, Serialize};
 
 /// How the core is set up.
@@ -1441,6 +1441,19 @@ pub struct PlaybackSnapshot {
 /// Number of upcoming entries carried in a [`QueueSnapshot`]. Longer views
 /// page through [`crate::Core::queue_window`].
 pub const UP_NEXT_WINDOW: usize = 50;
+
+/// One entry of the `Queue` slice (and of [`crate::Core::queue_window`]).
+/// `uid` is unique within the queue for the entry's whole life, so the same
+/// track can be queued twice and UIs can key rows (and animate moves) by it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueItem {
+    pub uid: u64,
+    pub track: TrackRef,
+    /// Open in {Service} (ADR-0028 §3): a source song's page, from its
+    /// plugin's link templates as for [`TrackRow::link`]. `None` for library
+    /// songs and files, and when the plugin is gone or has no template.
+    pub link: Option<String>,
+}
 
 /// The `Queue` slice.
 #[derive(Debug, Clone, PartialEq)]

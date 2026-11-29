@@ -1079,15 +1079,22 @@ pub fn playback() -> jf::PlaybackSnapshot {
 }
 
 pub fn queue() -> jf::QueueSnapshot {
-    let item = |uid, track| jf::QueueItem { uid, track };
     jf::QueueSnapshot {
         version: 5,
         len: 3,
         position: Some(1),
-        current: Some(item(2, jf::TrackRef::Library(42))),
+        current: Some(jf::QueueItem {
+            uid: 2,
+            track: jf::TrackRef::Library(42),
+            link: None,
+        }),
         shuffle: true,
         repeat: jf::RepeatMode::All,
-        up_next: vec![item(3, jf::TrackRef::Source(source_track()))],
+        up_next: vec![jf::QueueItem {
+            uid: 3,
+            track: jf::TrackRef::Source(source_track()),
+            link: Some("https://music.example.com/song/tr-7".into()),
+        }],
     }
 }
 

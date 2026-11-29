@@ -1450,6 +1450,11 @@ pub struct PlaybackSnapshot {
 pub struct QueueItem {
     pub uid: u64,
     pub track: TrackRef,
+    /// Open in {Service}: a source song's page, from its plugin's link templates as for
+    /// `TrackRow.link`. `None` for library songs and files, and when the plugin has no template.
+    #[serde(default)]
+    #[uniffi(default = None)]
+    pub link: Option<String>,
 }
 
 /// The `Queue` slice.

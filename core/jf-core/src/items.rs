@@ -129,6 +129,20 @@ impl RowLinks {
     }
 }
 
+/// A queue entry as the `Queue` slice shows it: a source song's with its link
+/// (ADR-0028 §3).
+pub(crate) fn queue_item(entry: jf_session::QueueItem, links: &mut RowLinks) -> crate::types::QueueItem {
+    let link = match &entry.track {
+        TrackRef::Source(t) => links.track(t),
+        TrackRef::Library(_) | TrackRef::File(_) => None,
+    };
+    crate::types::QueueItem {
+        uid: entry.uid,
+        track: entry.track,
+        link,
+    }
+}
+
 /// A row for a track list. A source track's row keeps where Go to Artist and
 /// Go to Album lead and its link (ADR-0027 §2), as its search row had them.
 pub(crate) fn row(
@@ -263,6 +277,32 @@ mod tests {
             },
         );
         links
+    }
+
+    #[test]
+    fn queue_entries_of_source_songs_carry_their_link() {
+        let entry = |uid, track| jf_session::QueueItem { uid, track };
+        let mut links = links();
+        let song = queue_item(entry(1, TrackRef::Source(source("7"))), &mut links);
+        assert_eq!(song.uid, 1);
+        assert_eq!(song.link.as_deref(), Some("https://music.example.com/song/7"));
+        assert_eq!(song.track, TrackRef::Source(source("7")));
+        for track in [TrackRef::Library(3), TrackRef::File(PathBuf::from("/m/a.flac"))] {
+            assert_eq!(queue_item(entry(2, track), &mut links).link, None);
+        }
+        // Without its plugin (or a template for songs) there is no link.
+        let other = SourceTrack {
+            plugin: "org.example.other".into(),
+            ..source("8")
+        };
+        assert_eq!(
+            queue_item(entry(3, TrackRef::Source(other)), &mut links).link,
+            None
+        );
+        assert_eq!(
+            queue_item(entry(4, TrackRef::Source(source("7"))), &mut no_links()).link,
+            None
+        );
     }
 
     #[test]

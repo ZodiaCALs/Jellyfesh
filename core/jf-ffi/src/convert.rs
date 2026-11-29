@@ -778,7 +778,7 @@ mirror_struct!(jf::PlaybackSnapshot => PlaybackSnapshot {
     replaygain_mode,
     preamp_db,
 });
-mirror_struct!(jf::QueueItem => QueueItem { uid, track });
+mirror_struct!(jf::QueueItem => QueueItem { uid, track, link });
 mirror_struct!(jf::QueueSnapshot => QueueSnapshot {
     version,
     len,

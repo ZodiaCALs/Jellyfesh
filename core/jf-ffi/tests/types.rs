@@ -322,6 +322,7 @@ fn contract() -> String {
         &QueueItem::from(jf::QueueItem {
             uid: 2,
             track: jf::TrackRef::Source(common::source_track()),
+            link: Some("https://music.example.com/song/tr-7".into()),
         }),
     );
     add(

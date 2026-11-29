@@ -63,7 +63,7 @@ pub use jf_palette::{Appearance, Theme};
 pub use jf_plugin_host::{
     HostOptions, Limits, MemorySecretStore, SecretError, SecretStore, trust::TrustList,
 };
-pub use jf_session::{HistoryEntry, QueueItem, RepeatMode, SourceTrack, TrackRef};
+pub use jf_session::{HistoryEntry, RepeatMode, SourceTrack, TrackRef};
 pub use network::address_is_local;
 pub use timing::{DisplayClock, LyricsBar, lyrics_bar};
 pub use types::*;
@@ -223,7 +223,12 @@ impl Core {
 
     /// A page of the queue in playback order.
     pub fn queue_window(&self, offset: usize, limit: usize) -> Vec<QueueItem> {
-        self.shared.read_queue().window(offset, limit)
+        let window = self.shared.read_queue().window(offset, limit);
+        let mut links = self.row_links();
+        window
+            .into_iter()
+            .map(|e| items::queue_item(e, &mut links))
+            .collect()
     }
 
     /// Recently played tracks, oldest first.

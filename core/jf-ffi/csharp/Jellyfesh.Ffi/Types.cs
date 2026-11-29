@@ -1125,7 +1125,10 @@ public sealed record PlaybackSnapshot(
     ReplayGainMode ReplaygainMode,
     float PreampDb);
 
-public sealed record QueueItem(ulong Uid, TrackRef Track);
+/// <summary>One entry in the queue; Uid is unique for the queue's whole life.</summary>
+/// <param name="Link">Open in {Service}: a source song's page, from its plugin's link templates as
+/// for TrackRow.Link; null for library songs and files.</param>
+public sealed record QueueItem(ulong Uid, TrackRef Track, string? Link = null);
 
 /// <summary>The Queue slice; UpNext holds at most 50 entries (QueueWindow pages the rest).</summary>
 public sealed record QueueSnapshot(
