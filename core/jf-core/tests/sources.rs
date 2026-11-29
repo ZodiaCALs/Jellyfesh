@@ -776,6 +776,122 @@ fn plays_and_queues_whole_source_collections() {
     assert_eq!(error, "nothing to play: Needs a subscription or a purchase");
 }
 
+#[test]
+fn adds_whole_source_collections_to_a_playlist() {
+    let env = Env::new();
+    let locked = |id: &str| json!({ "id": id, "kind": "track", "title": format!("Locked {id}"), "playable": false, "reason": "paywall" });
+    let server = catalog_server(Service {
+        // Three pages of two: every page is fetched; the locked song and the folder are left out.
+        nodes: HashMap::from([
+            (
+                "al1".to_string(),
+                vec![
+                    hit("t1", "One", "A", 400),
+                    locked("t2"),
+                    hit("t3", "Three", "A", 400),
+                    json!({ "id": "sub", "kind": "folder", "title": "Extras" }),
+                    hit("t4", "Four", "A", 400),
+                ],
+            ),
+            ("al2".to_string(), vec![locked("t9")]),
+        ]),
+        ..Service::default()
+    });
+    // With a link template for songs (API 1.1).
+    let manifest = catalog_manifest().replacen("api_version = \"1.0\"", "api_version = \"1.1\"", 1)
+        + "\n[links]\ntrack = \"https://music.example.com/song/{id}\"\n";
+    let summary = env.plugin("catalog", &manifest, CATALOG, &server.url());
+    assert!(summary.searchable, "on, with search and no sign-in to wait for");
+    let events = env.run(
+        Command::CreatePlaylist {
+            name: "Mix".into(),
+            tracks: Vec::new(),
+        },
+        |e| matches!(e, Event::PlaylistCreated { .. }),
+    );
+    let Some(Event::PlaylistCreated { id: playlist, .. }) = events.last() else {
+        unreachable!()
+    };
+    let playlist = *playlist;
+    let album = |id: &str| Collection::Source {
+        plugin: CATALOG.into(),
+        id: id.into(),
+        item_kind: ItemKind::Album,
+    };
+    let rows = || -> Vec<(String, Option<String>)> {
+        env.core
+            .playlist_entries(playlist, 0, 10)
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.row.title, e.row.link))
+            .collect()
+    };
+    let link = |id: &str| Some(format!("https://music.example.com/song/{id}"));
+
+    let before = env.core.snapshot().library_revision;
+    env.run(
+        Command::AddCollectionToPlaylist {
+            id: playlist,
+            collection: album("al1"),
+        },
+        |e| matches!(e, Event::LibraryChanged { revision } if *revision > before),
+    );
+    let added = vec![
+        ("One".to_string(), link("t1")),
+        ("Three".to_string(), link("t3")),
+        ("Four".to_string(), link("t4")),
+    ];
+    assert_eq!(rows(), added);
+    assert_eq!(server.count("/browse"), 3, "three pages");
+    assert!(
+        server
+            .with_path("/browse")
+            .iter()
+            .all(|r| r.query("kind").as_deref() == Some("album"))
+    );
+
+    // Failures are the command's error, in words, and add nothing.
+    assert_eq!(
+        env.fails(Command::AddCollectionToPlaylist {
+            id: playlist,
+            collection: album("al2"),
+        }),
+        "nothing to add: Needs a subscription or a purchase"
+    );
+    assert_eq!(
+        env.fails(Command::AddCollectionToPlaylist {
+            id: 999,
+            collection: album("al1"),
+        }),
+        "library: no playlist with id 999"
+    );
+    assert_eq!(
+        server.count("/browse"),
+        4,
+        "a playlist that isn't there asks nothing"
+    );
+    let error = env.fails(Command::AddCollectionToPlaylist {
+        id: playlist,
+        collection: album("gone"),
+    });
+    assert_eq!(error, "not found", "the service's reason");
+    assert_eq!(rows(), added);
+
+    // Queued, the songs keep their links (ADR-0028 §3).
+    env.run(
+        Command::EnqueueCollection {
+            collection: album("al1"),
+            play_next: false,
+        },
+        |e| matches!(e, Event::Queue(q) if q.len == 3),
+    );
+    let links: Vec<_> = env.core.queue_window(0, 10).into_iter().map(|i| i.link).collect();
+    assert_eq!(links, [link("t1"), link("t3"), link("t4")]);
+    let queue = env.core.snapshot().queue;
+    let links: Vec<_> = queue.up_next.iter().map(|i| i.link.clone()).collect();
+    assert_eq!(links, [link("t1"), link("t3"), link("t4")]);
+}
+
 /// The lengths the queue had, in order (each once, leaving out an empty queue).
 fn queue_lengths(events: &[Event]) -> Vec<u32> {
     let mut lengths: Vec<u32> = events
@@ -1057,7 +1173,8 @@ fn a_sources_likes_and_playlists_are_listed_paged_kept_and_saved_as_a_playlist()
     use jf_core::{SourceLibraryPart, SourceLibrarySnapshot};
     let env = Env::new();
     let server = TestServer::start(|_| Response::new(404, "nothing here"));
-    env.plugin("library", &library_manifest(), LIBRARY, &server.url());
+    let summary = env.plugin("library", &library_manifest(), LIBRARY, &server.url());
+    assert!(!summary.searchable, "it has no search");
 
     // Refreshed: the lists load; liked artists are left out (the source keeps none).
     let loaded = |s: &SourceLibrarySnapshot| {
@@ -1617,6 +1734,7 @@ fn community_plugins_wait_for_the_disclosure() {
     };
     assert_eq!(echo.badge, PluginBadge::Community);
     assert!(!echo.enabled && echo.needs_disclosure);
+    assert!(!echo.searchable, "off");
     let error = env.fails(Command::SetPluginEnabled {
         id: ECHO.into(),
         enabled: true,
@@ -1635,6 +1753,7 @@ fn community_plugins_wait_for_the_disclosure() {
     });
     // It needs a sign-in, so a search of everything leaves it out until it
     // has one (ADR-0027 §3), instead of showing its error.
+    assert!(!env.summary(ECHO).searchable, "not signed in");
     let asked = server.count("/search");
     assert_eq!(
         searched(&env, "x", SearchScope::All).len(),
@@ -1643,6 +1762,7 @@ fn community_plugins_wait_for_the_disclosure() {
     );
     assert_eq!(server.count("/search"), asked, "nor asked");
     qr_sign_in(&env, ECHO);
+    assert!(env.summary(ECHO).searchable, "signed in");
     let updates = searched(&env, "x", SearchScope::All);
     assert_eq!(updates.last().unwrap().source, ECHO);
 
@@ -1659,6 +1779,7 @@ fn community_plugins_wait_for_the_disclosure() {
         echo.disabled_reason.as_deref(),
         Some("Community plugins are turned off")
     );
+    assert!(!echo.searchable, "community plugins are off");
     assert_eq!(searched(&env, "x", SearchScope::All).len(), 1);
     let error = env.fails(Command::Search {
         query: "x".into(),

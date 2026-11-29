@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use common::*;
 use jf_core::{
-    Command, Event, RemoteAction, RemoteSnapshot, RepeatMode, SearchScope, SourceItem, Status, TrackRef,
+    Collection, Command, Event, ItemKind, RemoteAction, RemoteSnapshot, RepeatMode, SearchScope, SourceItem,
+    Status, TrackRef,
 };
 
 const REMOTE: &str = "org.jellyfesh.test.remote";
@@ -130,6 +131,19 @@ fn a_remote_source_plays_on_its_own_devices() {
     });
     assert!(error.contains("plays on your own devices"), "{error}");
     assert_eq!(env.core.snapshot().queue.len, 0);
+    // Nor do its albums and playlists join a playlist (ADR-0028 §1).
+    let error = env.fails(Command::AddCollectionToPlaylist {
+        id: 1,
+        collection: Collection::Source {
+            plugin: REMOTE.into(),
+            id: "album-1".into(),
+            item_kind: ItemKind::Album,
+        },
+    });
+    assert_eq!(
+        error,
+        "Test Remote plays on your own devices; its albums and playlists cannot be added to a playlist"
+    );
 
     // End leaves the service playing and clears the slice.
     let slice = remote_until(

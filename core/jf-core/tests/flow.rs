@@ -557,6 +557,95 @@ fn playlists_are_edited_exported_imported_and_played() {
 }
 
 #[test]
+fn whole_collections_are_added_to_playlists() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, rx, _) = library_core(
+        dir.path(),
+        &[("a.wav", 440.0), ("b.wav", 550.0), ("c.wav", 660.0)],
+        0.2,
+        false,
+    );
+    let ids: Vec<i64> = library_ids(&core).into_iter().map(|(_, id)| id).collect();
+    let create = |name: &str, tracks: Vec<TrackRef>| -> i64 {
+        let request = core.send(Command::CreatePlaylist {
+            name: name.into(),
+            tracks,
+        });
+        let events = wait_for(
+            &rx,
+            Duration::from_secs(10),
+            |e| matches!(e, Event::PlaylistCreated { request: r, .. } if *r == request),
+        );
+        match events.last() {
+            Some(Event::PlaylistCreated { id, .. }) => *id,
+            _ => unreachable!(),
+        }
+    };
+    let fails = |command: Command| -> String {
+        let id = core.send(command);
+        let events = wait_for(
+            &rx,
+            Duration::from_secs(10),
+            |e| matches!(e, Event::CommandFailed { id: failed, .. } if *failed == id),
+        );
+        match events.last() {
+            Some(Event::CommandFailed { error, .. }) => error.clone(),
+            _ => unreachable!(),
+        }
+    };
+    let titles = |id: i64| -> Vec<String> {
+        core.playlist_entries(id, 0, 100)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.row.title)
+            .collect()
+    };
+    let mix = create("Mix", vec![TrackRef::Library(ids[2]), TrackRef::Library(ids[0])]);
+    let target = create("Target", vec![TrackRef::Library(ids[1])]);
+
+    // A playlist's songs join the end, in its order; then every song, by title.
+    edit(
+        &core,
+        &rx,
+        Command::AddCollectionToPlaylist {
+            id: target,
+            collection: Collection::Playlist { id: mix },
+        },
+    );
+    assert_eq!(titles(target), ["b", "c", "a"]);
+    edit(
+        &core,
+        &rx,
+        Command::AddCollectionToPlaylist {
+            id: mix,
+            collection: Collection::Songs {
+                sort: TrackSort::Title,
+                descending: false,
+            },
+        },
+    );
+    assert_eq!(titles(mix), ["c", "a", "a", "b", "c"]);
+
+    // Failures are the command's error, in words, and change nothing.
+    let empty = create("Empty", Vec::new());
+    assert_eq!(
+        fails(Command::AddCollectionToPlaylist {
+            id: target,
+            collection: Collection::Playlist { id: empty },
+        }),
+        "nothing to add"
+    );
+    assert_eq!(
+        fails(Command::AddCollectionToPlaylist {
+            id: 999,
+            collection: Collection::Playlist { id: mix },
+        }),
+        "library: no playlist with id 999"
+    );
+    assert_eq!(titles(target), ["b", "c", "a"]);
+}
+
+#[test]
 fn favourites_play_and_finished_plays_count() {
     let dir = tempfile::tempdir().unwrap();
     let (core, rx, _) = library_core(dir.path(), &[("a.wav", 440.0), ("b.wav", 550.0)], 0.2, false);
