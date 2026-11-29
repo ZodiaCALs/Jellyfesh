@@ -36,6 +36,25 @@ interface HistoryState {
   nowPlaying: boolean;
 }
 
+/** What a card or row that opens pages is known by (its data-return), the same for its page. */
+export function itemKey(plugin: string, id: string): string {
+  return `${plugin}\u001f${id}`;
+}
+
+/**
+ * The card or row a page was opened from, to focus again when the page closes (Misty 1.2 PRI-06;
+ * docs/ui.md, "Back to a gallery"): an item's, or a Jellyfesh playlist's card. `null` for pages no
+ * card opens.
+ */
+export function returnKey(route: Route): string | null {
+  if (route.view === 'browse') return itemKey(route.plugin, route.item.id);
+  if (route.view === 'playlist') return itemKey('jellyfesh', `jellyfesh-playlist:${route.id}`);
+  return null;
+}
+
+/** How long a page may take to show the card to focus (its rows can arrive after it opens). */
+const REFOCUS_MS = 600;
+
 function tabFromHash(): Tab {
   const hash = location.hash.replace(/^#\/?/, '').split('/')[0];
   return (TABS as string[]).includes(hash) ? (hash as Tab) : 'home';
@@ -54,6 +73,8 @@ export class Nav {
   settingsSection = $state<SettingsSection>('appearance');
   /** Get Info's item, while its sheet is open. */
   info = $state.raw<{ plugin: string; item: Item } | null>(null);
+  /** For each page, the card that opened the page above it, and the one after that card. */
+  private returns = new WeakMap<Route, { key: string; nth: number; next: string | null }>();
 
   constructor() {
     this.stack = [{ view: tabFromHash() }];
@@ -69,6 +90,7 @@ export class Nav {
       if (state.depth < this.stack.length - 1) {
         this.motion = 'back';
         this.stack = this.stack.slice(0, state.depth + 1);
+        void this.refocus(this.returns.get(this.route));
       }
       this.nowPlaying = state.nowPlaying;
     });
@@ -110,6 +132,7 @@ export class Nav {
    * transitions, the cover grows into the new page's artwork while the rest crossfades.
    */
   open(route: Route, origin: HTMLElement | null = null) {
+    this.remember(route);
     const go = () => {
       this.motion = 'forward';
       this.stack = [...this.stack, route];
@@ -137,6 +160,57 @@ export class Nav {
 
   back() {
     if (this.nowPlaying || this.stack.length > 1) history.back();
+  }
+
+  /**
+   * Notes, on the page shown now, the card or row that opens `route` (the one in use, else the
+   * card the page belongs to) and the one after it.
+   */
+  private remember(route: Route) {
+    if (typeof document === 'undefined') return;
+    const cards = [...document.querySelectorAll<HTMLElement>('.route [data-return]')];
+    const active = document.activeElement?.closest<HTMLElement>('[data-return]') ?? null;
+    const opener = active && cards.includes(active) ? active : null;
+    const key = opener?.dataset.return ?? returnKey(route);
+    if (!key) return;
+    const same = cards.filter((card) => card.dataset.return === key);
+    const nth = opener ? same.indexOf(opener) : 0;
+    const at = cards.indexOf(same[nth] ?? same[0]);
+    const next = at >= 0 ? (cards.slice(at + 1).find((card) => card.dataset.return !== key)?.dataset.return ?? null) : null;
+    this.returns.set(this.route, { key, nth: Math.max(0, nth), next });
+  }
+
+  /**
+   * Back on a page: focuses the card that opened the page just closed, else the one after it, else
+   * the page's title, and brings it into view. Its rows may come a moment after the page.
+   */
+  private async refocus(target: { key: string; nth: number; next: string | null } | undefined) {
+    if (!target) return;
+    await tick();
+    const started = performance.now();
+    const find = (): HTMLElement | null => {
+      for (const [key, nth] of [[target.key, target.nth], [target.next, 0]] as const) {
+        if (!key) continue;
+        const cards = document.querySelectorAll<HTMLElement>(`.route [data-return="${CSS.escape(key)}"]`);
+        const card = cards[nth] ?? cards[0];
+        const button = card?.querySelector<HTMLElement>('button:not([tabindex="-1"]):not(:disabled)');
+        if (button) return button;
+      }
+      return null;
+    };
+    const attempt = () => {
+      const found = find();
+      if (found || performance.now() - started > REFOCUS_MS) {
+        const element = found ?? document.querySelector<HTMLElement>('.route h1');
+        if (!element) return;
+        if (!found) element.tabIndex = -1;
+        element.focus({ preventScroll: true });
+        element.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
   }
 
   /** Opens Now Playing; where browsers allow, its artwork grows out of the player's. */

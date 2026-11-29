@@ -14,6 +14,7 @@
   import { t } from '../lib/i18n/index.svelte';
   import { cardMenu, type MenuEntry, playContainer, secondary } from '../lib/items';
   import type { NewEntry } from '../lib/core/types';
+  import { itemKey } from '../lib/state/nav.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import Art from './Art.svelte';
   import Icon from './Icon.svelte';
@@ -61,6 +62,7 @@
 
 <div
   class="card"
+  data-return={itemKey(plugin, item.id)}
   class:enter={index !== null}
   style:--i={index}
   use:contextMenu={(place) => moreMenu?.openAt(place, opener ?? null)}
