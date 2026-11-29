@@ -22,18 +22,22 @@ public sealed partial class QueueEntryItem : ArtworkItem
     {
         Uid = item.Uid;
         Ref = item.Track;
+        Link = item.Link;
         Song = new TrackItem(0) { Localizer = l };
-        Song.Load(SongRow(item.Track, null));
+        Song.Load(SongRow(item.Track, null, item.Link));
     }
 
     public ulong Uid { get; }
 
     public TrackRef Ref { get; }
 
+    /// <summary>A source song's page in its service (Open in {Service}), as the core sent it with the entry.</summary>
+    public string? Link { get; }
+
     /// <summary>
     /// The entry's song, as the song menu reads it (docs/ui.md, "Song menu", "Rows and cards"): a
-    /// source's song keeps the album and artist it was queued with (SourceTrack's ids, ADR-0027 §2);
-    /// a library song finds its album, artist and file through the core.
+    /// source's song keeps the album and artist it was queued with (SourceTrack's ids, ADR-0027 §2)
+    /// and its link; a library song finds its album, artist and file through the core.
     /// </summary>
     public TrackItem Song { get; }
 
@@ -58,12 +62,12 @@ public sealed partial class QueueEntryItem : ArtworkItem
 
     public override string ToString() => AccessibleName;
 
-    /// <summary>The song of a queue entry: what its track carries, with a library track's facts once they are read.</summary>
-    internal static TrackRow SongRow(TrackRef track, Track? library) => track switch
+    /// <summary>The song of a queue entry: what its track carries and its link, with a library track's facts once they are read.</summary>
+    internal static TrackRow SongRow(TrackRef track, Track? library, string? link) => track switch
     {
-        TrackRef.Source s => new TrackRow(track, s.Track.Title, s.Track.Artist, s.Track.Album, s.Track.DurationMs, null, null, false, false),
-        TrackRef.File f => new TrackRow(track, Path.GetFileNameWithoutExtension(f.Path), null, null, null, null, null, false, false),
-        _ => new TrackRow(track, library?.Title ?? string.Empty, library?.Artist, library?.Album, library?.DurationMs, null, library?.ArtworkHash, false, false),
+        TrackRef.Source s => new TrackRow(track, s.Track.Title, s.Track.Artist, s.Track.Album, s.Track.DurationMs, null, null, false, false, Link: link),
+        TrackRef.File f => new TrackRow(track, Path.GetFileNameWithoutExtension(f.Path), null, null, null, null, null, false, false, Link: link),
+        _ => new TrackRow(track, library?.Title ?? string.Empty, library?.Artist, library?.Album, library?.DurationMs, null, library?.ArtworkHash, false, false, Link: link),
     };
 }
 
@@ -277,7 +281,7 @@ public sealed partial class QueueViewModel : ObservableObject
             {
                 case TrackRef.Library l when _tracks.GetValueOrDefault(l.Id) is { } t:
                     item.Show(t.Title, t.Artist ?? _s.L.Get("Library_UnknownArtist"), t.DurationMs, t.ArtworkHash, null);
-                    item.Song.Load(QueueEntryItem.SongRow(item.Ref, t));
+                    item.Song.Load(QueueEntryItem.SongRow(item.Ref, t, item.Link));
                     break;
                 case TrackRef.Library:
                     item.Show(_s.L.Get("Library_MissingTrack"), null, null, null, null);

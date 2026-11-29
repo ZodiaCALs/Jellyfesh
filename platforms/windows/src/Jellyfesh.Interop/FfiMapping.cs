@@ -87,7 +87,7 @@ public static class FfiMapping
         q.Version, q.Len, q.Position, q.Current is null ? null : ToModel(q.Current), q.Shuffle, ToModel(q.Repeat),
         List(q.UpNext, ToModel));
 
-    public static M.QueueItem ToModel(F.QueueItem i) => new(i.Uid, ToModel(i.Track));
+    public static M.QueueItem ToModel(F.QueueItem i) => new(i.Uid, ToModel(i.Track), i.Link);
 
     public static M.HistoryEntry ToModel(F.HistoryEntry h) => new(ToModel(h.Track), h.PlayedAtMs);
 

@@ -61,7 +61,13 @@ public class SongMenuTests
         var menu = SongMenuState.For(entry.Song, Sources(), SongMenuOptions.Queue, lyricsOffered: true);
         Assert.True(menu.GoToAlbum && menu.GoToArtist && menu.GetInfo && menu.AddToPlaylist && menu.CanRemove);
         Assert.False(menu.QueueActions || menu.Favourite || menu.Download || menu.ShowInExplorer || menu.CreateSyncedLyrics);
-        Assert.False(menu.OpenInService); // a queue entry carries no link
+        Assert.False(menu.OpenInService); // its plugin has no song link template
+
+        // With the link the core sends with the entry: Open in {Service}.
+        var linked = new QueueEntryItem(new QueueItem(13, new TrackRef.Source(track), "https://music.example.com/song/s1"), English.Instance);
+        Assert.Equal("https://music.example.com/song/s1", linked.Song.Link);
+        Assert.True(SongMenuState.For(linked.Song, Sources(), SongMenuOptions.Queue, lyricsOffered: true).OpenInService);
+        Assert.Null(new QueueEntryItem(new QueueItem(14, new TrackRef.Source(track), "javascript:alert(1)")).Song.Link); // web addresses only
 
         // A song queued before v0.0.9 has no ids: nowhere to go.
         var older = new QueueEntryItem(new QueueItem(12, new TrackRef.Source(track with { ArtistId = null, AlbumId = null })), English.Instance);
@@ -79,12 +85,13 @@ public class SongMenuTests
         h.Emit(new CoreEvent.Queue(QueueState.Initial with
         {
             Version = 1,
-            Length = 3,
+            Length = 4,
             Position = 0,
             Current = new QueueItem(10, new TrackRef.File("/music/First Song.mp3")),
-            UpNext = [new QueueItem(11, new TrackRef.Library(4)), new QueueItem(12, new TrackRef.File("/music/Third Song.mp3"))],
+            UpNext = [new QueueItem(11, new TrackRef.Library(4)), new QueueItem(12, new TrackRef.File("/music/Third Song.mp3")), new QueueItem(13, new TrackRef.Source(new SourceTrack("org.jellyfin", "s1", "Lantern", "Band", null, 180_000, null, null)), "https://music.example.com/song/s1")],
         }));
         await Poll(() => queue.UpNext.All(i => i.Title.Length > 0));
+        Assert.True(SongMenuState.For(queue.UpNext[2].Song, h.Core.State.Sources, SongMenuOptions.Queue, lyricsOffered: true).OpenInService); // the slice's link
 
         var library = queue.UpNext[0].Song;
         Assert.Equal((new TrackRef.Library(4), "Second"), (library.Ref, library.Title)); // what Get Info opens with

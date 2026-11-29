@@ -32,7 +32,9 @@ public sealed record SourceTrack(
     string? AlbumId = null);
 
 /// <summary>One queue entry; <see cref="Uid"/> is stable while the entry stays queued.</summary>
-public sealed record QueueItem(ulong Uid, TrackRef Track);
+/// <param name="Link">Opens a source song in its service, for Open in {Service} (the core fills it from
+/// the plugin's link templates, as TrackRow.Link); null for library songs and files.</param>
+public sealed record QueueItem(ulong Uid, TrackRef Track, string? Link = null);
 
 public enum RepeatMode
 {
