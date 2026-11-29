@@ -14,9 +14,9 @@
 //! row or it has keyboard focus, a play button shows over its artwork (or
 //! its number) and More at its end; the play button plays from that row, as
 //! activating it does. Album and playlist cards show a glass play button on
-//! the cover and More. Right-click (or a long press) opens the same menu as
-//! More, on every row and card. The phone layout, which has no hover, shows
-//! More on every row and card.
+//! the cover and More. Right-click (or a finger's long press on a row) opens
+//! the same menu as More, on every row and card. The phone layout, which has
+//! no hover, shows More on every row and card.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -372,20 +372,11 @@ impl ListRow {
             row.append(&remove);
             *imp.remove.borrow_mut() = Some(remove);
         }
-        // Right click or long press: the item's menu.
-        let click = gtk::GestureClick::builder().button(3).build();
-        click.connect_pressed(glib::clone!(
-            #[weak]
-            row,
-            move |g, _, x, y| {
-                if let Some(data) = row.data() {
-                    g.set_state(gtk::EventSequenceState::Claimed);
-                    actions::popup_menu_at(&row, &data, x, y);
-                }
-            }
-        ));
-        row.add_controller(click);
-        let press = gtk::GestureLongPress::new();
+        // Right click, or a finger's long press: the item's menu. A mouse
+        // has the right click; a long press of its button would open the
+        // menu while the button is down (see `add_menu_click`).
+        add_menu_click(&row, ListRow::data);
+        let press = gtk::GestureLongPress::builder().touch_only(true).build();
         press.connect_pressed(glib::clone!(
             #[weak]
             row,
@@ -576,6 +567,32 @@ impl ListRow {
     }
 }
 
+/// Right click: the item's menu at the pointer, once the button is up (as
+/// GTK's menu buttons open theirs). The press is claimed so the widget's
+/// other gestures leave it. A menu shown while the button is down takes
+/// over the press's grab, and GTK 4.14 then warns "Broken accounting of
+/// active state" for the menu when the button comes up.
+fn add_menu_click<W: IsA<gtk::Widget>>(widget: &W, data: fn(&W) -> Option<ItemData>) {
+    let click = gtk::GestureClick::builder()
+        .button(gtk::gdk::BUTTON_SECONDARY)
+        .build();
+    let pressed = widget.downgrade();
+    click.connect_pressed(move |g, _, _, _| {
+        if pressed.upgrade().is_some_and(|w| data(&w).is_some()) {
+            g.set_state(gtk::EventSequenceState::Claimed);
+        }
+    });
+    let released = widget.downgrade();
+    click.connect_released(move |_, _, x, y| {
+        if let Some(w) = released.upgrade()
+            && let Some(item) = data(&w)
+        {
+            actions::popup_menu_at(&w, &item, x, y);
+        }
+    });
+    widget.add_controller(click);
+}
+
 /// Whether a row's track is the one playing.
 fn is_current(track: Option<&TrackRef>, now: Option<&TrackRef>) -> bool {
     matches!((track, now), (Some(a), Some(b)) if a == b)
@@ -696,18 +713,7 @@ impl Card {
             label.add_css_class(class);
             card.append(label);
         }
-        let click = gtk::GestureClick::builder().button(3).build();
-        click.connect_pressed(glib::clone!(
-            #[weak]
-            card,
-            move |g, _, x, y| {
-                if let Some(data) = card.data() {
-                    g.set_state(gtk::EventSequenceState::Claimed);
-                    actions::popup_menu_at(&card, &data, x, y);
-                }
-            }
-        ));
-        card.add_controller(click);
+        add_menu_click(&card, Card::data);
         card
     }
 
