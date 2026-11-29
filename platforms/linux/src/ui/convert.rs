@@ -127,6 +127,9 @@ pub fn track_row(r: &TrackRow) -> ItemData {
         favorite: r.favorite,
         playable: !r.missing,
         downloaded: r.downloaded,
+        // A source's song keeps its album, artist and link (ADR-0027 §2):
+        // its menu offers Go to Album, Go to Artist and Open in {Service}.
+        source: crate::logic::rows::row_source(r).map(Box::new),
         ..ItemData::default()
     }
 }
@@ -216,6 +219,12 @@ pub fn queue_entry(uid: u64, track: &TrackRef) -> ItemData {
             format::dot_join([s.artist.as_deref(), s.album.as_deref()]),
         ),
     };
+    // A source's song keeps the ids it was queued with, for Go to Album
+    // and Go to Artist (ADR-0027 §2).
+    let source = match track {
+        TrackRef::Source(s) => Some(Box::new(crate::logic::rows::source_song(s, None))),
+        _ => None,
+    };
     ItemData {
         kind: Kind::QueueEntry,
         title,
@@ -223,6 +232,7 @@ pub fn queue_entry(uid: u64, track: &TrackRef) -> ItemData {
         track: Some(track.clone()),
         uid,
         playable: true,
+        source,
         ..ItemData::default()
     }
 }

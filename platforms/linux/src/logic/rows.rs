@@ -4,8 +4,13 @@
 //! it has keyboard focus; album and playlist cards show a play button on
 //! the cover and More. The play button plays from the row, as activating
 //! it does. Right-click opens the same menu as More.
+//!
+//! A source's song keeps its album, artist and link wherever it shows
+//! (ADR-0027 §2): its row's menu works from the same source item as a
+//! search row's, so it offers Go to Album, Go to Artist and Open in
+//! {Service} whenever the source has them.
 
-use jf_core::{ItemKind, SourceItem};
+use jf_core::{ItemKind, SourceItem, SourceTrack, TrackRef, TrackRow};
 
 use crate::logic::links::{self, MainAction};
 
@@ -17,6 +22,53 @@ pub fn row_plays(track: bool, playable: bool, source: Option<&SourceItem>) -> bo
         Some(item) => item.kind == ItemKind::Track && links::main_action(item) == MainAction::Play,
         None => track && playable,
     }
+}
+
+/// A source's song as the source item its menu works from, as a search
+/// row's (Go to Album and Go to Artist in its source, Download where the
+/// source allows it, Open in {Service} with `link`): the queue's and Now
+/// Playing's songs, with the ids they were queued with.
+pub fn source_song(song: &SourceTrack, link: Option<String>) -> SourceItem {
+    SourceItem {
+        source: song.plugin.clone(),
+        kind: ItemKind::Track,
+        id: song.id.clone(),
+        title: song.title.clone(),
+        subtitle: song.artist.clone(),
+        album: song.album.clone(),
+        duration_ms: song.duration_ms,
+        artwork: None,
+        playable: true,
+        unplayable_reason: None,
+        track: Some(TrackRef::Source(song.clone())),
+        also_in: Vec::new(),
+        link,
+        artist_id: song.artist_id.clone(),
+        album_id: song.album_id.clone(),
+        downloaded: false,
+    }
+}
+
+/// A track row's source item (Home, Favourites, playlists, history): a
+/// source's song with the row's ids, else those it was queued with, and
+/// the row's link. `None` for library songs and files.
+pub fn row_source(row: &TrackRow) -> Option<SourceItem> {
+    let TrackRef::Source(song) = &row.track else {
+        return None;
+    };
+    let item = source_song(song, row.link.clone());
+    Some(SourceItem {
+        title: row.title.clone(),
+        subtitle: row.artist.clone().or(item.subtitle),
+        album: row.album.clone().or(item.album),
+        duration_ms: row.duration_ms.or(item.duration_ms),
+        artwork: row.artwork.clone(),
+        playable: !row.missing,
+        artist_id: row.artist_id.clone().or(item.artist_id),
+        album_id: row.album_id.clone().or(item.album_id),
+        downloaded: row.downloaded,
+        ..item
+    })
 }
 
 /// Whether a card shows the play button on its cover: an album or a
@@ -34,9 +86,8 @@ pub fn menu_plays(kind: ItemKind) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use jf_core::{SourceTrack, TrackRef};
-
     use super::*;
+    use crate::logic::browse;
 
     fn item(kind: ItemKind, playable: bool, link: bool) -> SourceItem {
         let track = (kind == ItemKind::Track && playable).then(|| {
@@ -107,5 +158,89 @@ mod tests {
         assert!(menu_plays(ItemKind::Playlist));
         assert!(!menu_plays(ItemKind::Track));
         assert!(!menu_plays(ItemKind::Folder));
+    }
+
+    fn queued(artist_id: Option<&str>, album_id: Option<&str>) -> SourceTrack {
+        SourceTrack {
+            plugin: "org.example.music".into(),
+            id: "7".into(),
+            title: "Sample".into(),
+            artist: Some("Example Artist".into()),
+            album: Some("Example Album".into()),
+            duration_ms: Some(200_000),
+            artwork_url: None,
+            isrc: None,
+            artist_id: artist_id.map(String::from),
+            album_id: album_id.map(String::from),
+        }
+    }
+
+    fn row(track: TrackRef) -> TrackRow {
+        TrackRow {
+            track,
+            title: "Sample".into(),
+            artist: Some("Example Artist".into()),
+            album: Some("Example Album".into()),
+            duration_ms: Some(200_000),
+            artwork: None,
+            artwork_hash: None,
+            favorite: false,
+            missing: false,
+            downloaded: false,
+            artist_id: None,
+            album_id: None,
+            link: None,
+        }
+    }
+
+    #[test]
+    fn a_source_songs_row_keeps_its_album_artist_and_link() {
+        let mut r = row(TrackRef::Source(queued(None, None)));
+        r.artist_id = Some("ar1".into());
+        r.album_id = Some("al1".into());
+        r.link = Some("https://music.example.com/song/7".into());
+        let item = row_source(&r).expect("a source song");
+        assert_eq!(item.source, "org.example.music");
+        assert_eq!(item.kind, ItemKind::Track);
+        assert_eq!(item.link.as_deref(), Some("https://music.example.com/song/7"));
+        // Go to Album and Go to Artist lead to them in the same source.
+        let album = browse::album_of(&item).expect("its album");
+        assert_eq!(
+            (album.plugin.as_str(), album.id.as_str()),
+            ("org.example.music", "al1")
+        );
+        let artist = browse::artist_of(&item).expect("its artist");
+        assert_eq!(
+            (artist.plugin.as_str(), artist.id.as_str()),
+            ("org.example.music", "ar1")
+        );
+        // It plays from its row.
+        assert!(row_plays(true, true, Some(&item)));
+    }
+
+    #[test]
+    fn a_row_without_ids_uses_those_its_song_was_queued_with() {
+        let item =
+            row_source(&row(TrackRef::Source(queued(Some("ar2"), Some("al2"))))).expect("a source song");
+        assert_eq!(item.artist_id.as_deref(), Some("ar2"));
+        assert_eq!(item.album_id.as_deref(), Some("al2"));
+        // Stored before v0.0.9: no ids, no Go to Album or Go to Artist.
+        let old = row_source(&row(TrackRef::Source(queued(None, None)))).expect("a source song");
+        assert!(browse::album_of(&old).is_none());
+        assert!(browse::artist_of(&old).is_none());
+    }
+
+    #[test]
+    fn library_songs_and_files_have_no_source_item() {
+        assert!(row_source(&row(TrackRef::Library(3))).is_none());
+        assert!(row_source(&row(TrackRef::File("/music/a.flac".into()))).is_none());
+    }
+
+    #[test]
+    fn a_queued_source_song_keeps_its_ids() {
+        let item = source_song(&queued(Some("ar3"), Some("al3")), None);
+        assert_eq!(item.link, None);
+        assert_eq!(browse::album_of(&item).map(|c| c.id), Some("al3".into()));
+        assert_eq!(browse::artist_of(&item).map(|c| c.id), Some("ar3".into()));
     }
 }

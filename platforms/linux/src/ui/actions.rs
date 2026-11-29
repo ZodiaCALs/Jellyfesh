@@ -416,6 +416,27 @@ pub fn now_playing_menu(np: &jf_core::NowPlaying, album_id: Option<i64>) -> gio:
             name.to_variant(),
         );
     }
+    // A source's song: its album and artist in its source, with the ids it
+    // was queued with (ADR-0027 §2).
+    if let TrackRef::Source(s) = &np.track {
+        let item = crate::logic::rows::source_song(s, None);
+        if let Some(album) = crate::logic::browse::album_of(&item) {
+            entry(
+                &more,
+                &tr("Go to Album"),
+                "win.show-container",
+                json_target(&album),
+            );
+        }
+        if let Some(artist) = crate::logic::browse::artist_of(&item) {
+            entry(
+                &more,
+                &tr("Go to Artist"),
+                "win.show-container",
+                json_target(&artist),
+            );
+        }
+    }
     if let (TrackRef::Source(s), Some(link)) = (&np.track, np.link.as_ref().filter(|l| links::openable(l))) {
         let service = app().source_name(&s.plugin);
         entry(
