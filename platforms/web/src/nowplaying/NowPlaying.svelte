@@ -289,7 +289,7 @@
     filter: blur(8vmin) saturate(1.5) brightness(0.5);
   }
   :global(:root[data-appearance='light']) .layer.blurred {
-    filter: blur(8vmin) saturate(1.4) contrast(0.72) brightness(1.18);
+    filter: blur(8vmin) saturate(1.5) contrast(0.72) brightness(1.18);
   }
   .tone {
     position: absolute;
