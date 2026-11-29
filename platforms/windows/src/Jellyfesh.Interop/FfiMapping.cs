@@ -780,6 +780,7 @@ public static class FfiMapping
         M.CoreCommand.RenamePlaylist r => new F.Command.RenamePlaylist(r.Id, r.Name),
         M.CoreCommand.DeletePlaylist d => new F.Command.DeletePlaylist(d.Id),
         M.CoreCommand.AddToPlaylist a => new F.Command.AddToPlaylist(a.Id, List(a.Tracks, ToFfi)),
+        M.CoreCommand.AddCollectionToPlaylist a => new F.Command.AddCollectionToPlaylist(a.Id, ToFfi(a.Collection)),
         M.CoreCommand.RemoveFromPlaylist r => new F.Command.RemoveFromPlaylist(r.Id, r.Entries.ToArray()),
         M.CoreCommand.MovePlaylistEntry m => new F.Command.MovePlaylistEntry(m.Id, m.Entry, m.To),
         M.CoreCommand.ImportPlaylist i => new F.Command.ImportPlaylist(i.Path),

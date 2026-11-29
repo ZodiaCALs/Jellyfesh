@@ -106,7 +106,8 @@ internal sealed class EntryMenu
         _open.Visibility = Shown(item is { HasLink: true });
         _open.Text = ItemLinks.OpenInLabel(_s.L, ItemLinks.ServiceName(sources, item?.Item.Source));
 
-        // Add to Playlist…: the songs are read only when a playlist is chosen.
+        // Add to Playlist…: when a playlist is chosen, the core reads the songs, every page, and adds
+        // what plays here (AddCollectionToPlaylist).
         var collection = CardActions.CanAddToPlaylist(sources, item) ? CardActions.CollectionOf(item) : null;
         _addTo.IsEnabled = collection is not null;
         if (collection is null)
@@ -116,7 +117,7 @@ internal sealed class EntryMenu
 
         try
         {
-            await PlaylistMenu.FillAsync(_addTo, _s, () => PlaylistActions.TracksOfAsync(_s, collection));
+            await PlaylistMenu.FillAsync(_addTo, _s, collection);
         }
         catch (Exception ex)
         {

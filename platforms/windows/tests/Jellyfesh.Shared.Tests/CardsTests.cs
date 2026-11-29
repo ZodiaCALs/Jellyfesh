@@ -60,34 +60,53 @@ public class CardsTests
     }
 
     [Fact]
-    public async Task Add_to_Playlist_reads_a_source_albums_songs_page_by_page()
+    public async Task Add_to_Playlist_on_a_source_album_is_one_command_and_its_failure_is_shown()
     {
         using var h = new AppHarness().Started();
-        var reading = PlaylistActions.TracksOfAsync(h.S, new Collection.Source("org.jelly", "a1", ItemKind.Album));
-        Assert.Equal(new CoreCommand.Browse("org.jelly", "a1", 0), h.Core.Sent[^1]);
-        var sent = h.Core.Sent.Count;
-        h.Emit(new CoreEvent.BrowsePage(new BrowseUpdate((ulong)sent, "org.jelly", "a1", [Song("s1"), Song("s2", playable: false)], 1, null)));
+        var album = new Collection.Source("org.jelly", "a1", ItemKind.Album);
+        PlaylistActions.AddCollectionTo(h.S, 5, album);
+        Assert.Equal(new CoreCommand.AddCollectionToPlaylist(5, album), h.Core.Sent[^1]); // the core reads every page
 
-        await Poll(() => h.Core.Sent.Count > sent);
-        Assert.Equal(new CoreCommand.Browse("org.jelly", "a1", 1), h.Core.Sent[^1]);
-        h.Emit(new CoreEvent.BrowsePage(new BrowseUpdate((ulong)h.Core.Sent.Count, "org.jelly", "a1", [Song("s3")], null, null)));
+        // A failure is shown as other commands' are.
+        h.Emit(new CoreEvent.CommandFailed((ulong)h.Core.Sent.Count, "The service did not answer."));
+        var notice = Assert.Single(h.App.Notifications.Items);
+        Assert.Equal((NotificationSeverity.Error, "Error_Command", "The service did not answer."), (notice.Severity, notice.Title, notice.Message));
 
-        var tracks = await reading;
-        Assert.Equal(["s1", "s3"], tracks.Select(t => Assert.IsType<TrackRef.Source>(t).Track.Id)); // what plays here
+        // The app no longer reads a source's pages itself.
+        Assert.Empty(await PlaylistActions.TracksOfAsync(h.S, album));
+        Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.Browse);
     }
 
     [Fact]
-    public async Task Add_to_Playlist_keeps_the_songs_read_before_a_page_fails()
+    public async Task New_Playlist_on_a_source_playlist_makes_the_playlist_then_adds_it()
     {
         using var h = new AppHarness().Started();
-        var reading = PlaylistActions.TracksOfAsync(h.S, new Collection.Source("org.jelly", "p1", ItemKind.Playlist));
-        var sent = h.Core.Sent.Count;
-        h.Emit(new CoreEvent.BrowsePage(new BrowseUpdate((ulong)sent, "org.jelly", "p1", [Song("s1")], 1, null)));
+        var playlist = new Collection.Source("org.jelly", "p1", ItemKind.Playlist);
+        var making = PlaylistActions.CreateWithCollectionAsync(h.S, playlist);
+        await Poll(() => h.Core.Sent.Count > 0);
+        var create = Assert.IsType<CoreCommand.CreatePlaylist>(h.Core.Sent[^1]);
+        Assert.Equal(("Road trip", 0), (create.Name, create.Tracks.Count));
 
-        await Poll(() => h.Core.Sent.Count > sent);
-        h.Emit(new CoreEvent.CommandFailed((ulong)h.Core.Sent.Count, "The service did not answer."));
+        h.Emit(new CoreEvent.PlaylistCreated((ulong)h.Core.Sent.Count, 9));
+        await making;
+        Assert.Equal(new CoreCommand.AddCollectionToPlaylist(9, playlist), h.Core.Sent[^1]);
 
-        Assert.Equal(["s1"], (await reading).Select(t => Assert.IsType<TrackRef.Source>(t).Track.Id));
+        // Cancelled: nothing is made.
+        h.Platform.Prompt = null;
+        await PlaylistActions.CreateWithCollectionAsync(h.S, playlist);
+        Assert.Equal(2, h.Core.Sent.Count);
+    }
+
+    [Fact]
+    public async Task New_Playlist_that_the_core_cannot_make_adds_nothing()
+    {
+        using var h = new AppHarness().Started();
+        var making = PlaylistActions.CreateWithCollectionAsync(h.S, new Collection.Source("org.jelly", "a1", ItemKind.Album));
+        await Poll(() => h.Core.Sent.Count > 0);
+        h.Emit(new CoreEvent.CommandFailed((ulong)h.Core.Sent.Count, "The disk is full."));
+        await making;
+        Assert.IsType<CoreCommand.CreatePlaylist>(Assert.Single(h.Core.Sent));
+        Assert.Equal("The disk is full.", Assert.Single(h.App.Notifications.Items).Message); // shown as other commands' failures are
     }
 
     private static async Task Poll(Func<bool> done)
@@ -105,8 +124,4 @@ public class CardsTests
 
     private static SourceEntryItem Entry(string source, ItemKind kind, string id, bool playable = true, string? artistId = null) =>
         new(new SourceItem(source, kind, id, "Title " + id, "Band", null, null, null, playable, null, null, [], ArtistId: artistId), KeyLocalizer.Instance);
-
-    private static SourceItem Song(string id, bool playable = true) =>
-        new("org.jelly", ItemKind.Track, id, "Song " + id, "Band", null, 180_000, null, playable, null,
-            new TrackRef.Source(new SourceTrack("org.jelly", id, "Song " + id, "Band", null, 180_000, null, null)), []);
 }

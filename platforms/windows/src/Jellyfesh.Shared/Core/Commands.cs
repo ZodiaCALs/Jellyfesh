@@ -83,6 +83,13 @@ public abstract record CoreCommand
 
     public sealed record AddToPlaylist(long Id, IReadOnlyList<TrackRef> Tracks) : CoreCommand;
 
+    /// <summary>
+    /// Add to Playlist… on an album, artist or playlist: the core appends the collection's songs to
+    /// playlist <paramref name="Id"/> in its order, fetching a source's every page and adding what
+    /// plays here; the library's revision shows it, and a failure is the command's error.
+    /// </summary>
+    public sealed record AddCollectionToPlaylist(long Id, Collection Collection) : CoreCommand;
+
     public sealed record RemoveFromPlaylist(long Id, IReadOnlyList<long> Entries) : CoreCommand;
 
     public sealed record MovePlaylistEntry(long Id, long Entry, uint To) : CoreCommand;

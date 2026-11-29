@@ -333,6 +333,7 @@ public class FfiMappingTests
         F.Command.RenamePlaylist r => new M.CoreCommand.RenamePlaylist(r.Id, r.Name),
         F.Command.DeletePlaylist d => new M.CoreCommand.DeletePlaylist(d.Id),
         F.Command.AddToPlaylist a => new M.CoreCommand.AddToPlaylist(a.Id, a.Tracks.Select(FfiMapping.ToModel).ToArray()),
+        F.Command.AddCollectionToPlaylist a => new M.CoreCommand.AddCollectionToPlaylist(a.Id, ToModel(a.Collection)),
         F.Command.RemoveFromPlaylist r => new M.CoreCommand.RemoveFromPlaylist(r.Id, r.Entries.ToArray()),
         F.Command.MovePlaylistEntry m => new M.CoreCommand.MovePlaylistEntry(m.Id, m.Entry, m.To),
         F.Command.ImportPlaylist i => new M.CoreCommand.ImportPlaylist(i.Path),
