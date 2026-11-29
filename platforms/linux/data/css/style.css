@@ -600,19 +600,53 @@ glyph.row-link {
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
-/* A track number turns into a play glyph while its row is hovered. */
-.row-play {
+/* v0.0.9: while a song row is hovered or has keyboard focus, a play button
+ * shows over its artwork (on a scrim) or in place of its number, and More
+ * at its end. The phone layout, which has no hover, shows More on every
+ * row. */
+button.row-play-button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: {{radius.r-full}};
+  background: transparent;
+  box-shadow: none;
   color: {{ink.ink-90}};
+  opacity: 0;
+  transition: opacity {{motion.dur-1}} {{motion.ease-fluid}}, transform {{motion.dur-0}} {{motion.ease-spring}};
+}
+
+button.row-play-button.over-art {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: {{artwork.radius-list}};
+  background-color: alpha(black, 0.4);
+  color: white;
+}
+
+button.row-play-button:active {
+  transform: scale(0.92);
+}
+
+.list-row .row-more {
   opacity: 0;
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
-.list-row:hover .row-number {
-  opacity: 0;
+.list-row:hover button.row-play-button,
+.list-row:focus-within button.row-play-button,
+row:focus-visible .list-row button.row-play-button,
+.list-row:hover .row-more,
+.list-row:focus-within .row-more,
+row:focus-visible .list-row .row-more,
+window.phone .list-row .row-more {
+  opacity: 1;
 }
 
-.list-row:hover .row-play {
-  opacity: 1;
+.list-row.plays:hover .row-number,
+.list-row.plays:focus-within .row-number,
+row:focus-visible .list-row.plays .row-number {
+  opacity: 0;
 }
 
 /* The playing row: accent-soft with accent text, and the level glyph in
@@ -626,8 +660,7 @@ glyph.row-link {
   color: {{accent.accent-text}};
 }
 
-.list-row.playing .row-number,
-.list-row.playing .row-play {
+.list-row.playing .row-number {
   opacity: 0;
 }
 

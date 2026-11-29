@@ -5,11 +5,17 @@
 //! and trailing detail and buttons. Rows are recycled by the views; binding
 //! connects to the item so a placeholder fills in when its page arrives.
 //!
-//! After Apple Music and Media Player (design-controls.md, "Library"): a
-//! track number turns into a play glyph while its row is hovered; the row
-//! of the song that is playing is tinted (`accent-soft`, accent text) and
-//! shows a level glyph that moves only while playing; an album card lifts
-//! on hover and shows a glass play button that plays the album.
+//! After Apple Music and Media Player (design-controls.md, "Library"): the
+//! row of the song that is playing is tinted (`accent-soft`, accent text)
+//! and shows a level glyph that moves only while playing; an album card
+//! lifts on hover and shows a glass play button that plays the album.
+//!
+//! v0.0.9 (docs/ui.md, "Rows and cards"): while the pointer is over a song
+//! row or it has keyboard focus, a play button shows over its artwork (or
+//! its number) and More at its end; the play button plays from that row, as
+//! activating it does. Right-click (or a long press) opens the same menu as
+//! More, on every row. The phone layout, which has no hover, shows More on
+//! every row.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -21,6 +27,7 @@ use jf_core::TrackRef;
 
 use crate::logic::format;
 use crate::logic::links::{self, MainAction};
+use crate::logic::rows::row_plays;
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::models::{Item, ItemData, Kind};
@@ -89,7 +96,7 @@ impl RowStyle {
     pub const QUEUE: RowStyle = RowStyle {
         leading: Leading::Art,
         heart: false,
-        more: false,
+        more: true,
         remove: Removal::Queue,
         drag: true,
     };
@@ -111,9 +118,14 @@ mod imp {
     pub struct ListRow {
         pub art: RefCell<Option<Art>>,
         pub number: RefCell<Option<gtk::Label>>,
-        /// Over the number or the artwork: the play glyph on hover, the
-        /// level glyph on the playing row.
+        /// Over the number or the artwork: the level glyph on the playing
+        /// row.
         pub level: RefCell<Option<Level>>,
+        /// Over the number or the artwork, on hover or keyboard focus: plays
+        /// from this row (not on the playing row, which shows its level).
+        pub play: RefCell<Option<gtk::Button>>,
+        /// The song plays here: the play button is offered.
+        pub plays: Cell<bool>,
         pub playing: Cell<bool>,
         pub avatar: RefCell<Option<gtk::Label>>,
         pub title: gtk::Label,
@@ -125,9 +137,13 @@ mod imp {
         /// The Downloaded mark (ADR-0025).
         pub downloaded: RefCell<Option<Glyph>>,
         pub heart: RefCell<Option<gtk::Button>>,
+        pub more: RefCell<Option<gtk::Button>>,
         pub remove: RefCell<Option<gtk::Button>>,
         pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
         pub on_remove: RefCell<Option<Handler>>,
+        /// In a list view: the list item it shows, whose position the play
+        /// button activates.
+        pub list_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
     }
 
     impl std::fmt::Debug for ListRow {
@@ -197,17 +213,35 @@ impl ListRow {
         let level = Level::new(14);
         level.add_css_class("row-level");
         level.set_visible(false);
+        // The play button over the artwork or the number, shown on hover or
+        // keyboard focus (CSS): plays from this row, as activating it does.
+        // Return on the row does the same, so it takes no keyboard stop.
+        let play = gtk::Button::builder()
+            .focusable(false)
+            .focus_on_click(false)
+            .visible(false)
+            .build();
+        play.add_css_class("row-play-button");
+        play.connect_clicked(glib::clone!(
+            #[weak]
+            row,
+            move |_| row.activate_row()
+        ));
         match style.leading {
             Leading::Art => {
                 let art = Art::new(40, jf_tokens::artwork::RADIUS_LIST);
                 art.set_size_request(40, 40);
                 art.set_valign(gtk::Align::Center);
                 art.set_hexpand(false);
-                // The playing row's level glyph sits on a scrim over the art.
+                // The playing row's level glyph and the play button sit on a
+                // scrim over the art.
                 level.add_css_class("over-art");
+                play.set_child(Some(&Glyph::new("play", 18)));
+                play.add_css_class("over-art");
                 let stack = gtk::Overlay::new();
                 stack.set_child(Some(&art));
                 stack.add_overlay(&level);
+                stack.add_overlay(&play);
                 stack.set_valign(gtk::Align::Center);
                 row.append(&stack);
                 *imp.art.borrow_mut() = Some(art);
@@ -216,16 +250,16 @@ impl ListRow {
                 let n = gtk::Label::builder().width_chars(3).xalign(1.0).build();
                 n.add_css_class("row-number");
                 n.add_css_class("numeric");
-                // Hovered, the number turns into a play glyph.
-                let hover = Glyph::new("play", 14);
-                hover.add_css_class("row-play");
-                hover.set_halign(gtk::Align::End);
-                hover.set_margin_end(4);
+                // Hovered or focused, the number gives way to the play
+                // button.
+                play.set_child(Some(&Glyph::new("play", 14)));
+                play.set_halign(gtk::Align::End);
+                play.set_valign(gtk::Align::Center);
                 level.set_halign(gtk::Align::End);
                 level.set_margin_end(4);
                 let stack = gtk::Overlay::new();
                 stack.set_child(Some(&n));
-                stack.add_overlay(&hover);
+                stack.add_overlay(&play);
                 stack.add_overlay(&level);
                 stack.add_css_class("row-lead");
                 row.append(&stack);
@@ -242,6 +276,7 @@ impl ListRow {
         }
         if style.leading != Leading::Avatar {
             *imp.level.borrow_mut() = Some(level);
+            *imp.play.borrow_mut() = Some(play);
         }
         register(&row);
         let texts = gtk::Box::new(gtk::Orientation::Vertical, 2);
@@ -279,6 +314,7 @@ impl ListRow {
             let heart = glyph::button("heart", 18, &tr("Add to Favourites"));
             heart.add_css_class("row-button");
             heart.set_valign(gtk::Align::Center);
+            heart.set_focus_on_click(false);
             heart.connect_clicked(glib::clone!(
                 #[weak]
                 row,
@@ -292,9 +328,13 @@ impl ListRow {
             *imp.heart.borrow_mut() = Some(heart);
         }
         if style.more {
+            // More at the row's end, shown on hover or keyboard focus (CSS):
+            // the same menu as a right click.
             let more = glyph::button("more", 18, &tr("More"));
             more.add_css_class("row-button");
+            more.add_css_class("row-more");
             more.set_valign(gtk::Align::Center);
+            more.set_focus_on_click(false);
             more.connect_clicked(glib::clone!(
                 #[weak]
                 row,
@@ -305,6 +345,7 @@ impl ListRow {
                 }
             ));
             row.append(&more);
+            *imp.more.borrow_mut() = Some(more);
         }
         let remove_label = match style.remove {
             Removal::None => None,
@@ -315,6 +356,7 @@ impl ListRow {
             let remove = glyph::button("close", 16, &label);
             remove.add_css_class("row-button");
             remove.set_valign(gtk::Align::Center);
+            remove.set_focus_on_click(false);
             remove.connect_clicked(glib::clone!(
                 #[weak]
                 row,
@@ -359,6 +401,30 @@ impl ListRow {
     /// remove from the playlist).
     pub fn set_on_remove(&self, handler: Handler) {
         *self.imp().on_remove.borrow_mut() = Some(handler);
+    }
+
+    /// The list item a list view shows the row in (its play button then
+    /// activates that position).
+    pub fn set_list_item(&self, item: &gtk::ListItem) {
+        *self.imp().list_item.borrow_mut() = Some(item.downgrade());
+    }
+
+    /// Does what activating the row does (a double-click, Return, a tap):
+    /// plays from it, opens it, or jumps to it in the queue. Its list
+    /// decides, as for any activation.
+    fn activate_row(&self) {
+        if let Some(row) = self.parent().and_downcast::<gtk::ListBoxRow>() {
+            row.activate();
+            return;
+        }
+        let item = self.imp().list_item.borrow().as_ref().and_then(|w| w.upgrade());
+        if let Some(position) = item
+            .map(|i| i.position())
+            .filter(|p| *p != gtk::INVALID_LIST_POSITION)
+            && let Err(e) = self.activate_action("list.activate-item", Some(&position.to_variant()))
+        {
+            tracing::warn!("cannot activate the row: {e}");
+        }
     }
 
     pub fn data(&self) -> Option<ItemData> {
@@ -451,6 +517,18 @@ impl ListRow {
         if let Some(m) = imp.downloaded.borrow().as_ref() {
             m.set_visible(d.is_some_and(|d| d.downloaded));
         }
+        imp.plays
+            .set(d.is_some_and(|d| row_plays(d.track.is_some(), d.playable, d.source.as_deref())));
+        let title = d.map_or("", |d| d.title.as_str());
+        if let Some(play) = imp.play.borrow().as_ref() {
+            let label = trf("Play {title}", &[("title", title)]);
+            play.set_tooltip_text(Some(&tr("Play")));
+            play.update_property(&[gtk::accessible::Property::Label(&label)]);
+        }
+        if let Some(more) = imp.more.borrow().as_ref() {
+            let label = trf("More for {title}", &[("title", title)]);
+            more.update_property(&[gtk::accessible::Property::Label(&label)]);
+        }
         self.set_tooltip_text(service.map(|s| actions::open_in_label(&s)).as_deref());
         // One accessible name for the row: title and subtitle (and why it
         // cannot play).
@@ -482,6 +560,16 @@ impl ListRow {
         if let Some(level) = imp.level.borrow().as_ref() {
             level.set_visible(current);
             level.set_playing(playing);
+        }
+        // The playing row shows its level glyph instead of the play button.
+        let offers_play = imp.plays.get() && !current;
+        if let Some(play) = imp.play.borrow().as_ref() {
+            play.set_visible(offers_play);
+        }
+        if offers_play {
+            self.add_css_class("plays");
+        } else {
+            self.remove_css_class("plays");
         }
     }
 }
@@ -684,6 +772,7 @@ pub fn row_factory(style: RowStyle, on_remove: Option<Handler>) -> gtk::SignalLi
         if let Some(h) = &on_remove {
             row.set_on_remove(h.clone());
         }
+        row.set_list_item(li);
         li.set_child(Some(&row));
     });
     factory.connect_bind(|_, obj| {

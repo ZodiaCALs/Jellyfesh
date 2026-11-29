@@ -39,6 +39,7 @@ pub mod pro;
 pub mod quality;
 pub mod queue;
 pub mod remote;
+pub mod rows;
 pub mod schedule;
 pub mod schema;
 pub mod search;
