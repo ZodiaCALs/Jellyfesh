@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Checks the website's sources (website/), without building it:
+
+    python3 tools/release/test_site.py      # exits 1 and names each problem
+
+* every string a page uses (data-i18n, data-i18n-alt) is in all four of
+  site.js's languages, with the same {placeholders} as the English;
+* every file a page links under assets/ exists, and the home page's
+  pictures are the ones build_site.py's PAGE_SHOTS makes;
+* every screenshot on the home page is sample content (Jellyfesh Web against
+  the mock servers: its name ends in -mock-server), and the page says so;
+* every picture states its size, so nothing moves when it loads, and every
+  one below the hero loads lazily.
+"""
+import json
+import os
+import re
+import sys
+from html.parser import HTMLParser
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+WEBSITE = os.path.join(ROOT, "website")
+LANGS = ["en", "zh-Hans", "zh-Hant", "ja"]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_site import PAGE_SHOTS  # noqa: E402
+
+
+def strings():
+    """site.js's STRINGS as {language: {key: text}}."""
+    source = open(os.path.join(WEBSITE, "assets", "site.js"), encoding="utf-8").read()
+    tables = {}
+    for match in re.finditer(r'^  "?([\w-]+)"?: \{\n(.*?)^  \},$', source, re.S | re.M):
+        tables[match.group(1)] = {k: json.loads(v) for k, v in
+                                  re.findall(r'"([\w.]+)": ("(?:[^"\\]|\\.)*")', match.group(2))}
+    return tables
+
+
+class Page(HTMLParser):
+    """The keys, links and pictures of one page."""
+
+    def __init__(self):
+        super().__init__()
+        self.keys, self.links, self.images = set(), [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        for name in ("data-i18n", "data-i18n-alt"):
+            if a.get(name):
+                self.keys.add(a[name])
+        for name in ("src", "href", "poster"):
+            if a.get(name):
+                self.links.append(a[name])
+        if a.get("srcset"):
+            self.links += [part.split()[0] for part in a["srcset"].split(",")]
+        if tag == "img":
+            self.images.append(a)
+
+
+def pages():
+    out = {}
+    for name in sorted(os.listdir(WEBSITE)):
+        if name.endswith(".html"):
+            page = Page()
+            page.feed(open(os.path.join(WEBSITE, name), encoding="utf-8").read())
+            out[name] = page
+    return out
+
+
+def test_every_string_in_every_language(problems):
+    tables = strings()
+    if sorted(tables) != sorted(LANGS):
+        problems.append(f"site.js has languages {sorted(tables)}, expected {LANGS}")
+        return
+    for name, page in pages().items():
+        for key in sorted(page.keys):
+            for lang in LANGS:
+                if not tables[lang].get(key, "").strip():
+                    problems.append(f"{name}: {key} has no {lang} text")
+    for key, text in tables["en"].items():
+        want = sorted(re.findall(r"\{(\w+)\}", text))
+        for lang in LANGS[1:]:
+            if key in tables[lang] and sorted(re.findall(r"\{(\w+)\}", tables[lang][key])) != want:
+                problems.append(f"{key}: {lang} has other placeholders than the English")
+
+
+def test_links_and_pictures(problems):
+    made = {f"assets/shots/{name}-mock-server.webp" for name, _, _ in PAGE_SHOTS}
+    for name, page in pages().items():
+        for link in page.links:
+            if not link.startswith("assets/"):
+                continue  # pages, the app and files the build writes (releases/, downloads)
+            if not os.path.exists(os.path.join(WEBSITE, link)):
+                problems.append(f"{name}: {link} does not exist")
+            if link.startswith("assets/shots/") and link not in made:
+                problems.append(f"{name}: {link} is not one of build_site.py's PAGE_SHOTS")
+    home = pages()["index.html"]
+    used = {link for link in home.links if link.startswith("assets/shots/")}
+    for link in sorted(made - used):
+        problems.append(f"index.html: PAGE_SHOTS makes {link}, which the page doesn't use")
+
+
+def test_screenshots_are_labelled_samples(problems):
+    home = pages()["index.html"]
+    for link in home.links:
+        if link.startswith("assets/shots/") and not link.endswith("-mock-server.webp"):
+            problems.append(f"index.html: {link} is not named as sample content (-mock-server)")
+    if "hero.sample" not in home.keys or "fx.note" not in home.keys:
+        problems.append("index.html: the sample-music captions (hero.sample, fx.note) are missing")
+
+
+def test_pictures_keep_their_place(problems):
+    for name, page in pages().items():
+        for img in page.images:
+            src = img.get("src", "")
+            if not (img.get("width") and img.get("height")):
+                problems.append(f"{name}: <img src={src}> has no width and height")
+            shot = src.startswith("assets/shots/")
+            hero = img.get("fetchpriority") == "high" or "now-playing-lyrics-artwork-dark-phone" in src
+            if name == "index.html" and shot and not hero and img.get("loading") != "lazy":
+                problems.append(f"{name}: <img src={src}> below the hero should load lazily")
+
+
+def main():
+    problems = []
+    for test in (test_every_string_in_every_language, test_links_and_pictures,
+                 test_screenshots_are_labelled_samples, test_pictures_keep_their_place):
+        test(problems)
+    for problem in problems:
+        print(problem)
+    print(f"{len(problems)} problem(s)" if problems else "website: all checks passed")
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main()
