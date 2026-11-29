@@ -466,6 +466,21 @@ core change.
   The length and the links are left out; More holds Go to Album and Go to
   Artist. Touch screens of any width don't make the names links.
 
+**The player bar** takes the rows' heart and links:
+* **The heart.**
+  * It follows the two lines in the bar's first column, shown all the time
+    while a song is loaded. It acts and reads as a row's heart.
+  * It keeps its 32 px at every width, outside the lines' 112–280 px.
+  * The capsule shows it between the title and play. Now Playing keeps the
+    one beside its title.
+* **The links.** In the second line, the artist and the album are links
+  to their pages, as in rows. Choosing one opens the page and leaves Now
+  Playing closed.
+  * The rest of the artwork and lines still opens Now Playing.
+  * A remote source's song links to its pages in that source.
+  * While the lyrics bar's line replaces the second line, the links are in
+    More (Go to Album, Go to Artist).
+
 **Glass** (Misty 1.2, clause 11.4). Each surface has one edge and one
 shadow, and nothing else (PRI-02):
 * the sidebar is **Mist** with its live blur (26 px), no longer Clear,
