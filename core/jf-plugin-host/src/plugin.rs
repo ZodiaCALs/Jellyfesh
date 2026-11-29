@@ -106,7 +106,11 @@ impl Plugin {
             return Ok(pre.clone());
         }
         let started = std::time::Instant::now();
-        let pre = runtime.prepare(&self.wasm, &self.manifest.capabilities)?;
+        let pre = runtime.prepare(
+            &self.wasm,
+            &self.manifest.capabilities,
+            self.manifest.streams_beyond_lossless(),
+        )?;
         tracing::debug!(plugin = %self.id(), elapsed = ?started.elapsed(), "compiled plugin");
         *prepared = Some(pre.clone());
         Ok(pre)

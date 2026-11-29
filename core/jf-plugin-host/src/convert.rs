@@ -20,6 +20,7 @@ use crate::bindings::library::exports::jellyfesh::plugin::library;
 use crate::bindings::maker::exports::jellyfesh::plugin::maker;
 use crate::bindings::maker::jellyfesh::plugin::{audio, lyrics as maker_lyrics, speech};
 use crate::bindings::remote::exports::jellyfesh::plugin::remote;
+use crate::bindings::streaming::exports::jellyfesh::plugin::streaming;
 
 /// `From` both ways between two enums whose variants carry no data.
 macro_rules! same_enum {
@@ -80,7 +81,23 @@ same_enum!(
     [Text, Email, Url, Number, CookieHeader]
 );
 same_enum!(auth::RedirectCapture, model::RedirectCapture, [None, Loopback]);
-same_enum!(playback::Quality, model::Quality, [Low, Normal, High, Lossless]);
+/// A plugin's `playback.resolve-stream` knows four levels: Hi-Res and Master
+/// become Lossless, the nearest it knows (ADR-0029 §2).
+impl From<model::Quality> for playback::Quality {
+    fn from(value: model::Quality) -> Self {
+        match value.known_before_1_4() {
+            model::Quality::Low => Self::Low,
+            model::Quality::Normal => Self::Normal,
+            model::Quality::High => Self::High,
+            model::Quality::Lossless | model::Quality::HiRes | model::Quality::Master => Self::Lossless,
+        }
+    }
+}
+same_enum!(
+    streaming::Quality,
+    model::Quality,
+    [Low, Normal, High, Lossless, HiRes, Master]
+);
 same_enum!(
     lyrics::LyricFormat,
     model::LyricFormat,

@@ -133,7 +133,7 @@ fn command(command: &str) -> Result<ItemPage> {
         ],
         "memo" => vec![SEEN.with(|s| s.borrow().clone())],
         other if other.starts_with("kv-put:") => {
-            kv::set("mark", other["kv-put:".len()..].as_bytes())?;
+            kv::set("mark", &other.as_bytes()["kv-put:".len()..])?;
             vec!["stored".into()]
         }
         other if other.starts_with("memo:") => {
@@ -211,6 +211,21 @@ impl Plugin for Echo {
             }
             Some(_) => Err(PluginError::NotFound),
         }
+    }
+
+    /// API 1.4 (ADR-0029): the level asked for, in the URL's query.
+    fn resolve_stream_at(item: Item, level: StreamLevel) -> Result<StreamInfo> {
+        let mut info = Self::resolve_stream(item, level.nearest_quality())?;
+        let level = match level {
+            StreamLevel::Low => "low",
+            StreamLevel::Normal => "normal",
+            StreamLevel::High => "high",
+            StreamLevel::Lossless => "lossless",
+            StreamLevel::HiRes => "hi-res",
+            StreamLevel::Master => "master",
+        };
+        info.url = format!("{}?level={level}", info.url);
+        Ok(info)
     }
 
     fn resolve_stream(item: Item, quality: Quality) -> Result<StreamInfo> {

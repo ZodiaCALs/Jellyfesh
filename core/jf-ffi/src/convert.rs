@@ -469,7 +469,7 @@ mirror_struct!(jf::Settings => Settings {
 });
 
 use jf::StreamingQuality as CoreStreamingQuality;
-mirror_enum!(CoreStreamingQuality => StreamingQuality { Auto, Lossless, High, Normal, Low });
+mirror_enum!(CoreStreamingQuality => StreamingQuality { Auto, Master, HiRes, Lossless, High, Normal, Low });
 
 use jf::DownloadQuality as CoreDownloadQuality;
 mirror_enum!(CoreDownloadQuality => DownloadQuality { Original, High, Normal, Low });

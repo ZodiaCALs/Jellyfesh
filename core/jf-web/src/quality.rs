@@ -1,7 +1,8 @@
 //! Streaming quality (ADR-0026), as the core decides it:
 //!
-//! * the setting is [`StreamingQuality`]: Auto, Lossless, High, Normal or
-//!   Low, `Auto` by default (`jf_core::StreamingQuality`, the same JSON);
+//! * the setting is [`StreamingQuality`]: Auto, Master, Hi-Res, Lossless,
+//!   High, Normal or Low, `Auto` by default (`jf_core::StreamingQuality`, the
+//!   same JSON; Master and Hi-Res from API 1.4, ADR-0029 §2);
 //! * [`level`]: Auto asks for Lossless, or for High on a connection the
 //!   platform reports as metered; the others ask for themselves. The page
 //!   then steps down while the browser cannot play a format
@@ -21,6 +22,8 @@ pub enum StreamingQuality {
     /// Lossless, or High on a metered connection.
     #[default]
     Auto,
+    Master,
+    HiRes,
     Lossless,
     High,
     Normal,
@@ -31,6 +34,8 @@ impl StreamingQuality {
     /// The level a source's own quality is in the menu.
     pub fn of(quality: Quality) -> StreamingQuality {
         match quality {
+            Quality::Master => StreamingQuality::Master,
+            Quality::HiRes => StreamingQuality::HiRes,
             Quality::Lossless => StreamingQuality::Lossless,
             Quality::High => StreamingQuality::High,
             Quality::Normal => StreamingQuality::Normal,
@@ -44,6 +49,8 @@ pub fn level(setting: StreamingQuality, metered: bool) -> Quality {
     match setting {
         StreamingQuality::Auto if metered => Quality::High,
         StreamingQuality::Auto | StreamingQuality::Lossless => Quality::Lossless,
+        StreamingQuality::Master => Quality::Master,
+        StreamingQuality::HiRes => Quality::HiRes,
         StreamingQuality::High => Quality::High,
         StreamingQuality::Normal => Quality::Normal,
         StreamingQuality::Low => Quality::Low,
@@ -101,10 +108,12 @@ pub fn menu(source: Option<(&str, &ContentPolicy)>) -> Menu {
 
 fn rank(quality: Quality) -> u8 {
     match quality {
-        Quality::Lossless => 0,
-        Quality::High => 1,
-        Quality::Normal => 2,
-        Quality::Low => 3,
+        Quality::Master => 0,
+        Quality::HiRes => 1,
+        Quality::Lossless => 2,
+        Quality::High => 3,
+        Quality::Normal => 4,
+        Quality::Low => 5,
     }
 }
 

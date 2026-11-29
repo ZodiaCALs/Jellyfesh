@@ -34,6 +34,7 @@ pub const PLUGINS: &[&str] = &[
     "compat-1-0",
     "compat-1-1",
     "compat-1-2",
+    "compat-1-3",
     "maker",
     "appearance",
     "discover",

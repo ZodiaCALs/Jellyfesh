@@ -156,7 +156,8 @@ check a day; on by default), show_lyrics_bar (Show Lyrics Bar in Settings ›
 Appearance › Lyrics: the one-line lyrics bar, on by default) and
 desktop_lyrics (Desktop Lyrics: the current line in a window of its own
 above other apps, off by default), and from v0.0.8 streaming_quality (`Auto`,
-`Lossless`, `High`, `Normal`, `Low`; see "Streaming quality"), downloads
+from v0.0.10 `Master` and `HiRes`, then `Lossless`, `High`, `Normal`, `Low`;
+see "Streaming quality"), downloads
 (`DownloadSettings`: `folder` (`None`: the default, which the `Downloads`
 slice names), `quality` (`Original` by default, `High`, `Normal`, `Low`),
 `name_template` (default `{album_artist}/{album}/{track} {title}`),
@@ -617,7 +618,8 @@ downloaded or installed, and the request carries nothing about the person.
 ## Streaming quality (ADR-0026)
 
 `Settings::streaming_quality` is the level asked of sources: `Auto` (Lossless,
-or High while the network is metered), `Lossless`, `High`, `Normal`, `Low`.
+or High while the network is metered), `Master` and `HiRes` (v0.0.10, plugin
+API 1.4; ADR-0029 §2), `Lossless`, `High`, `Normal`, `Low`.
 Apps report the network with `SetNetworkState { online, metered }` at start
 and on every change (Android always; Windows when it says a connection is
 metered; the others may send `online` alone); until then the core takes the
@@ -625,7 +627,9 @@ network as online and not metered.
 
 The core passes the level to the plugin's `resolve-stream`, fitted to the
 levels the plugin offers (`content_policy.qualities`: the level itself, else
-the best one below it, else the lowest offered). Changing the setting
+the best one below it, else the lowest offered). A plugin built before API
+1.4 knows four levels: the host asks it for Lossless instead of Hi-Res or
+Master. Changing the setting
 reopens the playing source song where it is, at the new level (the listen
 goes on: no new play or history entry), and the next song is resolved again;
 a network change under `Auto` applies from the next song. A URL refreshed
@@ -641,7 +645,8 @@ them: when every plugin that set a fixed level agrees, that level becomes
 
 * `qualities`: the levels to offer for what plays, in the menu's order:
   `Auto`, then the source's levels best first (the plugin's
-  `content_policy.qualities`). Check `Settings::streaming_quality`.
+  `content_policy.qualities`: `Master`, `HiRes`, `Lossless`, `High`,
+  `Normal`, `Low`). Check `Settings::streaming_quality`.
 * `quality_note` when `qualities` is empty: `FilesPlayAsTheyAre` ("Files play
   as they are.": library songs, files, downloads) or `SetInService { service
   }` ("Quality is set in {service}.": a source that offers no levels).

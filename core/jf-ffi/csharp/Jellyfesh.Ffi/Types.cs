@@ -663,6 +663,10 @@ public enum StreamingQuality
 {
     /// <summary>Lossless, or High on a connection the platform reports as metered.</summary>
     Auto,
+    /// <summary>The service's best master (API 1.4, ADR-0029).</summary>
+    Master,
+    /// <summary>Lossless above CD quality (API 1.4).</summary>
+    HiRes,
     Lossless,
     High,
     Normal,

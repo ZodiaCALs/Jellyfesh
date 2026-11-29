@@ -868,6 +868,11 @@ pub enum StreamingQuality {
     /// Lossless, or High on a connection the platform reports as metered.
     #[default]
     Auto,
+    /// The service's best master, for example 24-bit studio masters (API
+    /// 1.4, ADR-0029 §2).
+    Master,
+    /// Lossless above CD quality: more than 16-bit or 48 kHz (API 1.4).
+    HiRes,
     /// The original file or lossless.
     Lossless,
     /// About 320 kbit/s.

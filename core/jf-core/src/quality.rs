@@ -27,9 +27,11 @@ pub(crate) fn streaming_level(setting: StreamingQuality, metered: bool) -> Strea
     }
 }
 
-/// How good a level is (Lossless best).
+/// How good a level is (Master best).
 fn rank(level: StreamingQuality) -> u8 {
     match level {
+        StreamingQuality::Master => 6,
+        StreamingQuality::HiRes => 5,
         StreamingQuality::Auto | StreamingQuality::Lossless => 4,
         StreamingQuality::High => 3,
         StreamingQuality::Normal => 2,
@@ -62,9 +64,12 @@ pub(crate) fn fit(level: StreamingQuality, offered: &[StreamingQuality]) -> Stre
         .unwrap_or(level)
 }
 
-/// The plugin API's level for a streaming level.
+/// The plugin API's level for a streaming level. The host asks a plugin
+/// built before API 1.4 for Lossless instead of Hi-Res or Master.
 pub(crate) fn host_quality(level: StreamingQuality) -> jf_plugin_host::Quality {
     match level {
+        StreamingQuality::Master => jf_plugin_host::Quality::Master,
+        StreamingQuality::HiRes => jf_plugin_host::Quality::HiRes,
         StreamingQuality::Auto | StreamingQuality::Lossless => jf_plugin_host::Quality::Lossless,
         StreamingQuality::High => jf_plugin_host::Quality::High,
         StreamingQuality::Normal => jf_plugin_host::Quality::Normal,
@@ -106,7 +111,7 @@ pub(crate) fn carried_over(plugins_dir: &Path) -> Option<StreamingQuality> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use StreamingQuality::{Auto, High, Lossless, Low, Normal};
+    use StreamingQuality::{Auto, HiRes, High, Lossless, Low, Master, Normal};
 
     #[test]
     fn auto_is_lossless_except_on_a_metered_network() {
@@ -130,6 +135,21 @@ mod tests {
         );
         assert_eq!(fit(Normal, &[]), Normal, "no levels listed: as asked");
         assert_eq!(fit(Auto, &[]), Lossless);
+    }
+
+    #[test]
+    fn hi_res_and_master_fit_too() {
+        let top = [Master, HiRes, Lossless, High];
+        assert_eq!(fit(Master, &top), Master);
+        assert_eq!(fit(HiRes, &top), HiRes);
+        assert_eq!(fit(Auto, &top), Lossless, "Auto stays Lossless");
+        assert_eq!(fit(Master, &[HiRes, Lossless]), HiRes, "the best below");
+        assert_eq!(fit(Master, &[Lossless, High]), Lossless);
+        assert_eq!(fit(HiRes, &[Master, Lossless]), Lossless);
+        assert_eq!(fit(Low, &[Master]), Master, "nothing below: the lowest offered");
+        assert_eq!(streaming_level(Master, true), Master, "a fixed level stays");
+        assert_eq!(host_quality(Master), jf_plugin_host::Quality::Master);
+        assert_eq!(host_quality(HiRes), jf_plugin_host::Quality::HiRes);
     }
 
     fn stored(dir: &Path, id: &str, json: &str) {

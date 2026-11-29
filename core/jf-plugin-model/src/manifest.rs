@@ -47,6 +47,10 @@
 //! `content_policy.qualities`, the streaming levels `resolve-stream` honours
 //! (`["lossless", "high", "normal", "low"]`, any of them; ADR-0026).
 //!
+//! API 1.4 adds the levels `"hi-res"` and `"master"` to
+//! `content_policy.qualities` (ADR-0029 §2); a plugin that lists either
+//! exports `streaming`, which the host asks for every level.
+//!
 //! API 1.2 adds the capabilities `make_lyrics` and `appearance` (Jellyfesh
 //! Pro, ADR-0019, ADR-0020), `discover`, `details` and `comments`, and the
 //! top-level `permissions` (`audio`, `speech`): an import the manifest does
@@ -244,6 +248,9 @@ enum RawCapability {
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum RawQuality {
+    Master,
+    #[serde(rename = "hi-res")]
+    HiRes,
     Lossless,
     High,
     Normal,
@@ -406,6 +413,12 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
         }
         Ok(())
     };
+    let needs_1_4 = |what: &str| -> Result<(), HostError> {
+        if api_version.major == 1 && api_version.minor < 4 {
+            return Err(bad(format!("{what} needs api_version 1.4")));
+        }
+        Ok(())
+    };
     for capability in &capabilities {
         if matches!(
             capability,
@@ -526,6 +539,12 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
                 qualities: match raw.qualities {
                     Some(levels) => {
                         needs_1_3("content_policy.qualities")?;
+                        if levels
+                            .iter()
+                            .any(|l| matches!(l, RawQuality::HiRes | RawQuality::Master))
+                        {
+                            needs_1_4("the levels hi-res and master")?;
+                        }
                         qualities(&levels)?
                     }
                     None => Vec::new(),
@@ -657,6 +676,16 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
 }
 
 impl Manifest {
+    /// Whether `content_policy.qualities` lists a level above lossless
+    /// (`hi-res`, `master`): such a plugin exports `streaming`, which the
+    /// host asks for every level (API 1.4, ADR-0029 §2).
+    pub fn streams_beyond_lossless(&self) -> bool {
+        self.content_policy
+            .qualities
+            .iter()
+            .any(|q| q.is_beyond_lossless())
+    }
+
     /// Checks `api_version` against the host: same major, minor not newer.
     pub fn check_api_version(&self) -> Result<(), HostError> {
         let v = self.api_version;
@@ -729,6 +758,8 @@ fn qualities(levels: &[RawQuality]) -> Result<Vec<Quality>, HostError> {
         found.push(*level);
     }
     Ok([
+        (RawQuality::Master, Quality::Master),
+        (RawQuality::HiRes, Quality::HiRes),
         (RawQuality::Lossless, Quality::Lossless),
         (RawQuality::High, Quality::High),
         (RawQuality::Normal, Quality::Normal),
@@ -1079,7 +1110,8 @@ attribution = "spotify"
             ("1.1", true),
             ("1.2", true),
             ("1.3", true),
-            ("1.4", false),
+            ("1.4", true),
+            ("1.5", false),
             ("2.0", false),
             ("0.9", false),
         ] {
@@ -1223,6 +1255,27 @@ attribution = "spotify"
             parse(&levels.replace("\"high\"]", "\"ultra\"]")).is_err(),
             "unknown"
         );
+        // Hi-Res and Master come with API 1.4 (ADR-0029 §2).
+        let top = levels.replace("\"high\"]", "\"high\", \"master\", \"hi-res\"]");
+        assert!(
+            parse(&top)
+                .unwrap_err()
+                .to_string()
+                .contains("hi-res and master needs api_version 1.4")
+        );
+        let on_1_4 = top.replace("api_version = \"1.3\"", "api_version = \"1.4\"");
+        assert_eq!(
+            parse(&on_1_4).unwrap().content_policy.qualities,
+            vec![
+                Quality::Master,
+                Quality::HiRes,
+                Quality::Lossless,
+                Quality::High,
+                Quality::Low
+            ],
+            "best first"
+        );
+        assert!(parse(&on_1_4.replace("\"hi-res\"", "\"hi_res\"")).is_err());
         // Downloads keep audio: only from sources whose terms let the library keep everything.
         let download = v13.replace("[\"search\"]", "[\"search\", \"download\"]");
         assert!(parse(&download).is_ok());

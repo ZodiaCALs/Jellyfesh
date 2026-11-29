@@ -1,4 +1,4 @@
-package jellyfesh:plugin@1.3.0;
+package jellyfesh:plugin@1.4.0;
 
 /// Plugin metadata and settings.
 ///
@@ -249,9 +249,12 @@ interface catalog {
 
 /// Turning a track into something the engine can play.
 interface playback {
-    use types.{header, item, plugin-error};
+    use types.{item, plugin-error, stream-info};
 
-    /// The quality the person chose for this network.
+    /// The quality the person chose for this network. It cannot grow: an
+    /// enum must match case for case, so 1.4's levels above lossless come
+    /// through `streaming` instead, and the host asks this function for the
+    /// nearest level here (hi-res and master: lossless).
     enum quality {
         /// Data saver, about 96 kbit/s.
         low,
@@ -263,27 +266,39 @@ interface playback {
         lossless,
     }
 
-    /// Where and how the engine fetches the audio.
-    record stream-info {
-        /// The `http` or `https` URL of the audio; it must be covered by the
-        /// network allowlist. The engine fetches it with range requests.
-        url: string,
-        /// Headers for every request to `url` (for example authorisation).
-        headers: list<header>,
-        /// When `url` stops working; the host resolves again after that.
-        expires-at-ms: option<u64>,
-        /// Codec or container hint ("flac", "mp3", "aac", "opus", "vorbis").
-        codec: option<string>,
-        /// Nominal bitrate in kbit/s, if known.
-        bitrate-kbps: option<u32>,
-        /// Whether the host may keep the audio in its cache (subject to the
-        /// manifest's content policy).
-        cacheable: bool,
-    }
-
     /// Resolves a playable track. Fails with `service` (or returns an item
     /// that is not playable from search) rather than working around a
     /// paywall or region lock.
+    resolve-stream: func(item: item, quality: quality) -> result<stream-info, plugin-error>;
+}
+
+/// Streaming at every level, Hi-Res and Master included (API 1.4;
+/// ADR-0029 §2). A host asks this export instead of `playback.resolve-stream`
+/// for plugins whose manifest lists `hi-res` or `master` in
+/// `content_policy.qualities`; it never asks for a level the plugin does not
+/// list (the core fits the person's choice to the listed levels).
+interface streaming {
+    use types.{item, plugin-error, stream-info};
+
+    /// The level asked for, best last.
+    enum quality {
+        /// Data saver, about 96 kbit/s.
+        low,
+        /// About 160–192 kbit/s.
+        normal,
+        /// About 320 kbit/s.
+        high,
+        /// The original file or lossless, CD quality.
+        lossless,
+        /// Lossless above CD quality (more than 16-bit or 48 kHz).
+        hi-res,
+        /// The service's best master (for example 24-bit studio masters).
+        master,
+    }
+
+    /// Resolves a playable track at `quality`, as `playback.resolve-stream`
+    /// does: never working around a paywall or region lock, and never a
+    /// file that needs decrypting.
     resolve-stream: func(item: item, quality: quality) -> result<stream-info, plugin-error>;
 }
 
@@ -749,11 +764,14 @@ interface library {
     playlists: func(page: page-request) -> result<playlist-page, plugin-error>;
 }
 
-/// Downloading a song from the person's own server (capability `download`,
-/// API 1.3; ADR-0025), when the server lets the account download it. Never
-/// a stream URL that skips the server's download policy, never DRM
-/// circumvention or a paywall bypass. The host fetches the file, resumes it
-/// with range requests, tags it and adds it to the library.
+/// Downloading a song (capability `download`, API 1.3; ADR-0025): from the
+/// person's own server when it lets the account download it, or, from a
+/// community plugin once the person accepted its warning (ADR-0029 §3),
+/// only a song the account may already play. Never a stream URL that skips a
+/// server's download policy, never DRM circumvention, decryption or a
+/// paywall bypass. The host fetches the file, resumes it with range
+/// requests, tags it and adds it to the library; the plugin never touches
+/// the audio.
 interface download {
     use types.{header, item, plugin-error};
 

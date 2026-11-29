@@ -6,7 +6,8 @@
 //! for plugins whose manifest declares them, as ADR-0018 did for `remote`:
 //! `remote-control` (1.1), `maker-part`, `appearance-part`, `discover-part`,
 //! `details-part` and `comments-part` (1.2), `library-part` and
-//! `download-part` (1.3). `maker-part` also imports
+//! `download-part` (1.3), `streaming-part` (1.4, looked up for plugins
+//! whose manifest lists `hi-res` or `master`). `maker-part` also imports
 //! `audio` and `speech`, the imports 1.2 added; the runtime links them for
 //! every plugin.
 //!
@@ -106,6 +107,18 @@ pub mod library {
 pub mod download {
     wasmtime::component::bindgen!({
         world: "download-part",
+        path: "../../plugins/wit",
+        with: {
+            "jellyfesh:plugin/types": super::jellyfesh::plugin::types,
+        },
+    });
+}
+
+/// The `streaming` export of 1.4 plugins (world `streaming-part`,
+/// ADR-0029 §2): every level, Hi-Res and Master included.
+pub mod streaming {
+    wasmtime::component::bindgen!({
+        world: "streaming-part",
         path: "../../plugins/wit",
         with: {
             "jellyfesh:plugin/types": super::jellyfesh::plugin::types,

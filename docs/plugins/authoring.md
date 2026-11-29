@@ -333,6 +333,43 @@ service sets quality itself (remote playback) or you stream one level only.
 Don't add a quality setting of your own: the app's choice is the one that
 plays.
 
+### API 1.4: Hi-Res and Master
+
+Two levels above `lossless` need `api_version = "1.4"` (ADR-0029 §2):
+`"hi-res"` (lossless above CD quality, more than 16-bit or 48 kHz) and
+`"master"` (the service's best master). `playback.quality` cannot grow
+without breaking older plugins, so 1.4 adds the export `streaming`, which
+the SDK always exports. Implement `resolve_stream_at(item, level)` with a
+`StreamLevel` (`Low`, `Normal`, `High`, `Lossless`, `HiRes`, `Master`):
+
+```toml
+api_version = "1.4"
+
+[content_policy]
+qualities = ["master", "hi-res", "lossless", "high", "normal", "low"]
+```
+
+```rust
+fn resolve_stream_at(item: Item, level: StreamLevel) -> Result<StreamInfo> {
+    let format = match level {
+        StreamLevel::Master => "master",
+        StreamLevel::HiRes => "hires",
+        other => return Self::resolve_stream(item, other.nearest_quality()),
+    };
+    // …ask the service for `format`…
+}
+```
+
+* The host asks `resolve_stream_at` instead of `resolve_stream` only when the
+  manifest lists `hi-res` or `master`. It never asks for a level you don't
+  list: the core fits the person's choice to your levels.
+* By default `resolve_stream_at` calls `resolve_stream` at
+  `level.nearest_quality()`: Hi-Res and Master become Lossless.
+* Plugins that stay on 1.3 keep working. Asked for Hi-Res or Master, they
+  get Lossless, the nearest level they know.
+* Never return a file that needs decrypting: the level must be one the
+  account may play.
+
 ## 3. Build
 
 ```sh

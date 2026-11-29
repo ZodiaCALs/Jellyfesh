@@ -337,6 +337,26 @@ pub enum Quality {
     Normal,
     High,
     Lossless,
+    /// Lossless above CD quality (API 1.4, ADR-0029 §2).
+    HiRes,
+    /// The service's best master (API 1.4).
+    Master,
+}
+
+impl Quality {
+    /// The nearest level a plugin built before API 1.4 knows: Hi-Res and
+    /// Master become Lossless (ADR-0029 §2).
+    pub fn known_before_1_4(self) -> Quality {
+        match self {
+            Quality::HiRes | Quality::Master => Quality::Lossless,
+            other => other,
+        }
+    }
+
+    /// Whether only API 1.4 has the level.
+    pub fn is_beyond_lossless(self) -> bool {
+        matches!(self, Quality::HiRes | Quality::Master)
+    }
 }
 
 /// Where and how the engine fetches the audio.

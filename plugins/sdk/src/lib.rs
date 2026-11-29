@@ -1,10 +1,10 @@
 //! Write Jellyfesh plugins in Rust.
 //!
-//! A plugin is a WebAssembly component for the `jellyfesh:plugin@1.3`
+//! A plugin is a WebAssembly component for the `jellyfesh:plugin@1.4`
 //! world `plugin` (`plugins/wit`): the `source` world of API 1.0, the
 //! `remote` interface of 1.1, the 1.2 imports (`audio`, `speech`) and
-//! exports (`maker`, `appearance`, `discover`, `details`, `comments`), and
-//! the 1.3 exports (`library`, `download`). This
+//! exports (`maker`, `appearance`, `discover`, `details`, `comments`), the
+//! 1.3 exports (`library`, `download`) and the 1.4 export `streaming`. This
 //! crate generates the bindings, turns a [`Plugin`] implementation into the
 //! world's exports, and wraps the host imports in small helpers. Plugins
 //! build for `wasm32-unknown-unknown` and end up with **no WASI imports at
@@ -17,8 +17,11 @@
 //! capability and `[links]` (ADR-0018), and `"1.2"` for the capabilities
 //! `make_lyrics`, `appearance`, `discover`, `details` and `comments`, the
 //! permissions `audio` and `speech`, and settings schema profile 1.2
-//! (ADR-0019, ADR-0020); and `"1.3"` for the capabilities `library` and
-//! `download` and `content_policy.qualities` (ADR-0024 to ADR-0026).
+//! (ADR-0019, ADR-0020); `"1.3"` for the capabilities `library` and
+//! `download` and `content_policy.qualities` (ADR-0024 to ADR-0026); and
+//! `"1.4"` for the levels `"hi-res"` and `"master"` in
+//! `content_policy.qualities`, which the host asks for through
+//! [`Plugin::resolve_stream_at`] (ADR-0029).
 //!
 //! # A plugin
 //!
@@ -149,6 +152,7 @@ pub use bindings::exports::jellyfesh::plugin::remote::{
     Device as RemoteDevice, DeviceKind as RemoteDeviceKind, PlaybackState as RemoteState,
     Repeat as RemoteRepeat,
 };
+pub use bindings::exports::jellyfesh::plugin::streaming::Quality as StreamLevel;
 pub use bindings::jellyfesh::plugin::audio::TrackHandle;
 pub use bindings::jellyfesh::plugin::types::{
     Header, ImageRef, Item, ItemKind, ItemPage, PageRequest, PluginError, Unplayable, UnplayableReason,
@@ -166,8 +170,8 @@ pub mod prelude {
         MakerMode, MakerNeed, MakerPlan, MiniPlayerStyle, NowPlayingLayout, OauthRequest, OpenUrl,
         PageRequest, Place, PlaylistEntry, PlaylistPage, Plugin, PluginError, QrCode, Quality,
         RedirectCapture, RemoteDevice, RemoteDeviceKind, RemoteRepeat, RemoteState, Result, SearchFilters,
-        Shelf, ShelfStyle, Song, Step, StreamInfo, TrackHandle, Typeface, Unplayable, UnplayableReason,
-        audio, clock, crypto, http, kv, speech,
+        Shelf, ShelfStyle, Song, Step, StreamInfo, StreamLevel, TrackHandle, Typeface, Unplayable,
+        UnplayableReason, audio, clock, crypto, http, kv, speech,
     };
 }
 
@@ -252,6 +256,16 @@ macro_rules! export_plugin {
                 ) -> Result<jf::playback::StreamInfo, PluginError> {
                     $crate::__private::enter();
                     <$plugin as $crate::Plugin>::resolve_stream(item, quality)
+                }
+            }
+
+            impl jf::streaming::Guest for $plugin {
+                fn resolve_stream(
+                    item: $crate::Item,
+                    quality: $crate::StreamLevel,
+                ) -> Result<$crate::StreamInfo, PluginError> {
+                    $crate::__private::enter();
+                    <$plugin as $crate::Plugin>::resolve_stream_at(item, quality)
                 }
             }
 

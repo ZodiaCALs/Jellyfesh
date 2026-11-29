@@ -269,10 +269,11 @@ impl PluginHost {
             ..PluginState::default()
         });
 
-        let prepared = self
-            .inner
-            .runtime
-            .prepare(&package.wasm, &package.manifest.capabilities)?;
+        let prepared = self.inner.runtime.prepare(
+            &package.wasm,
+            &package.manifest.capabilities,
+            package.manifest.streams_beyond_lossless(),
+        )?;
         let plugin = Arc::new(self.make_plugin(package, state, Some(prepared.clone())));
 
         // Start it once: instantiation, settings, and its capabilities.
@@ -630,12 +631,31 @@ impl PluginHost {
     pub fn resolve_stream(&self, id: &str, item: Item, quality: Quality) -> Reply<StreamInfo> {
         self.call(id, Some(Capability::ResolveStream), move |ctx| {
             let budget = Budget::call(&ctx.runtime.limits);
-            let (item, quality) = (wit::Item::from(item), playback::Quality::from(quality));
-            let result = ctx.call(budget, Protected::default(), |source, store| {
-                source
-                    .jellyfesh_plugin_playback()
-                    .call_resolve_stream(store, &item, quality)
-            })?;
+            let item = wit::Item::from(item);
+            // API 1.4 plugins that list levels above lossless are asked
+            // through `streaming`; the others at the nearest level they know
+            // (ADR-0029 §2).
+            let result = if ctx.plugin.manifest.streams_beyond_lossless() {
+                let level =
+                    crate::bindings::streaming::exports::jellyfesh::plugin::streaming::Quality::from(quality);
+                ctx.call_part(
+                    budget,
+                    "streaming",
+                    |exports| exports.streaming.as_ref(),
+                    |streaming, store| {
+                        streaming
+                            .jellyfesh_plugin_streaming()
+                            .call_resolve_stream(store, &item, level)
+                    },
+                )?
+            } else {
+                let quality = playback::Quality::from(quality);
+                ctx.call(budget, Protected::default(), |source, store| {
+                    source
+                        .jellyfesh_plugin_playback()
+                        .call_resolve_stream(store, &item, quality)
+                })?
+            };
             let info = result.map_err(|e| CallError::Plugin(e.into()))?;
             let services = &ctx.plugin.services;
             let allows = |url: &url::Url| services.allows(url);

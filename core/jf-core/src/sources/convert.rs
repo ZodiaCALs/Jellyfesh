@@ -468,6 +468,8 @@ pub(crate) fn summary(
 pub(crate) fn streaming_quality(quality: jf_plugin_host::Quality) -> crate::types::StreamingQuality {
     use crate::types::StreamingQuality;
     match quality {
+        jf_plugin_host::Quality::Master => StreamingQuality::Master,
+        jf_plugin_host::Quality::HiRes => StreamingQuality::HiRes,
         jf_plugin_host::Quality::Lossless => StreamingQuality::Lossless,
         jf_plugin_host::Quality::High => StreamingQuality::High,
         jf_plugin_host::Quality::Normal => StreamingQuality::Normal,

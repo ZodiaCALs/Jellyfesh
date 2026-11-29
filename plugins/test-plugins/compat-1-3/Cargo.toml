@@ -1,0 +1,17 @@
+[package]
+name = "jf-test-compat-1-3"
+description = "Test plugin: built against the released WIT 1.3 (a frozen copy), to prove 1.3 plugins load in a 1.4 host and get the levels they know."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+wit-bindgen.workspace = true

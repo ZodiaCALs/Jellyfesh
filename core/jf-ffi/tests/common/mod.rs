@@ -1256,7 +1256,12 @@ pub fn sources() -> jf::SourcesSnapshot {
             comments: true,
             library: true,
             download: true,
-            qualities: vec![jf::StreamingQuality::Lossless, jf::StreamingQuality::Low],
+            qualities: vec![
+                jf::StreamingQuality::Master,
+                jf::StreamingQuality::HiRes,
+                jf::StreamingQuality::Lossless,
+                jf::StreamingQuality::Low,
+            ],
             local_network: true,
             searchable: true,
             accounts: vec![

@@ -814,23 +814,24 @@ fn components_import_audio_and_speech_only_when_they_use_them() {
         "comments",
         "library",
         "download",
+        "streaming",
         "remote",
         "meta",
     ] {
         assert!(
             exports
                 .iter()
-                .any(|e| e.starts_with(&format!("jellyfesh:plugin/{export}@1.3"))),
-            "SDK 1.3 exports {export}: {exports:?}"
+                .any(|e| e.starts_with(&format!("jellyfesh:plugin/{export}@1.4"))),
+            "SDK 1.4 exports {export}: {exports:?}"
         );
     }
     let (imports, _) = interfaces("maker");
     assert!(
-        imports.iter().any(|i| i == "jellyfesh:plugin/audio@1.3.0"),
+        imports.iter().any(|i| i == "jellyfesh:plugin/audio@1.4.0"),
         "{imports:?}"
     );
     assert!(
-        imports.iter().any(|i| i == "jellyfesh:plugin/speech@1.3.0"),
+        imports.iter().any(|i| i == "jellyfesh:plugin/speech@1.4.0"),
         "{imports:?}"
     );
 }

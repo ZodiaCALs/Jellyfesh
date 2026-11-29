@@ -41,6 +41,7 @@ use crate::bindings::download::{DownloadPart, DownloadPartIndices};
 use crate::bindings::library::{LibraryPart, LibraryPartIndices};
 use crate::bindings::maker::{MakerPart, MakerPartIndices};
 use crate::bindings::remote::{RemoteControl, RemoteControlIndices};
+use crate::bindings::streaming::{StreamingPart, StreamingPartIndices};
 use crate::bindings::{Source, SourceIndices};
 use crate::error::{CallError, HostError};
 use crate::http::NetBudget;
@@ -381,8 +382,14 @@ impl Runtime {
     /// The exports added after 1.0 are looked up only for the capabilities
     /// the manifest declares (`remote`, API 1.1; `make_lyrics`, `appearance`,
     /// `discover`, `details` and `comments`, API 1.2; `library` and
-    /// `download`, API 1.3); others never are.
-    pub(crate) fn prepare(&self, wasm: &[u8], capabilities: &[Capability]) -> Result<Prepared, HostError> {
+    /// `download`, API 1.3), and `streaming` (API 1.4) only when it lists
+    /// levels above lossless (`streaming`); others never are.
+    pub(crate) fn prepare(
+        &self,
+        wasm: &[u8],
+        capabilities: &[Capability],
+        streaming: bool,
+    ) -> Result<Prepared, HostError> {
         let component =
             Component::new(&self.engine, wasm).map_err(|e| HostError::InvalidComponent(format!("{e:#}")))?;
         let pre = self
@@ -419,6 +426,15 @@ impl Runtime {
                 .transpose()?,
             download: declares(Capability::Download)
                 .then(|| DownloadPartIndices::new(&pre).map_err(|e| missing("download", e)))
+                .transpose()?,
+            streaming: streaming
+                .then(|| {
+                    StreamingPartIndices::new(&pre).map_err(|e| {
+                        HostError::Incompatible(format!(
+                            "the manifest lists hi-res or master, but the component: {e:#}"
+                        ))
+                    })
+                })
                 .transpose()?,
             pre,
         })
@@ -517,6 +533,7 @@ pub(crate) struct Prepared {
     comments: Option<CommentsPartIndices>,
     library: Option<LibraryPartIndices>,
     download: Option<DownloadPartIndices>,
+    streaming: Option<StreamingPartIndices>,
 }
 
 impl Prepared {
@@ -541,6 +558,7 @@ impl Prepared {
             comments: part!(comments),
             library: part!(library),
             download: part!(download),
+            streaming: part!(streaming),
         })
     }
 }
@@ -559,6 +577,9 @@ pub(crate) struct Exports {
     /// API 1.3's exports, for plugins that declare their capability.
     pub library: Option<LibraryPart>,
     pub download: Option<DownloadPart>,
+    /// API 1.4's `streaming`, for plugins whose manifest lists hi-res or
+    /// master.
+    pub streaming: Option<StreamingPart>,
 }
 
 /// A live plugin instance.

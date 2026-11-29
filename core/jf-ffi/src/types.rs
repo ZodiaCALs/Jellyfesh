@@ -725,6 +725,10 @@ pub enum StreamingQuality {
     /// Lossless, or High on a connection the platform reports as metered.
     #[default]
     Auto,
+    /// The service's best master (API 1.4, ADR-0029).
+    Master,
+    /// Lossless above CD quality (API 1.4).
+    HiRes,
     Lossless,
     High,
     Normal,

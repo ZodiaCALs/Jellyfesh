@@ -2,7 +2,8 @@
 
 use crate::{
     DownloadInfo, FieldKind, FieldSpec, FlowStep, Header, ImageRef, Item, ItemKind, ItemPage, LyricFormat,
-    LyricPayload, PlaylistEntry, PlaylistPage, Step, StreamInfo, Unplayable, UnplayableReason,
+    LyricPayload, PlaylistEntry, PlaylistPage, Quality, Step, StreamInfo, StreamLevel, Unplayable,
+    UnplayableReason,
 };
 
 impl Item {
@@ -152,6 +153,19 @@ impl FieldSpec {
         FieldSpec {
             secret: true,
             ..FieldSpec::text(name, label)
+        }
+    }
+}
+
+impl StreamLevel {
+    /// The nearest [`Quality`] at or below this level: Hi-Res and Master
+    /// become Lossless.
+    pub fn nearest_quality(self) -> Quality {
+        match self {
+            StreamLevel::Low => Quality::Low,
+            StreamLevel::Normal => Quality::Normal,
+            StreamLevel::High => Quality::High,
+            StreamLevel::Lossless | StreamLevel::HiRes | StreamLevel::Master => Quality::Lossless,
         }
     }
 }

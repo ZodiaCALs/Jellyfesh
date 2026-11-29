@@ -346,6 +346,8 @@ pub fn limiter_needed(replaygain_scales: &[f32], eq: &EqSettings, crossfading: b
 /// conversion format), so a file the browser cannot decode gets converted.
 pub fn next_quality(failed: Quality) -> Option<Quality> {
     match failed {
+        Quality::Master => Some(Quality::HiRes),
+        Quality::HiRes => Some(Quality::Lossless),
         Quality::Lossless => Some(Quality::High),
         Quality::High => Some(Quality::Low),
         Quality::Normal => Some(Quality::Low),

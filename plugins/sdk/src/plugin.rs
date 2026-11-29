@@ -4,7 +4,7 @@ use crate::{
     Capability, CommentPage, DownloadInfo, DownloadQuality, FieldValue, Flow, FlowStep, ImageRef, Item,
     ItemDetails, ItemKind, ItemPage, Look, LyricPayload, Made, MakerPlan, PageRequest, PlaylistPage,
     PluginError, Quality, RemoteDevice, RemoteRepeat, RemoteState, Result, SearchFilters, Shelf, Song,
-    StreamInfo,
+    StreamInfo, StreamLevel,
 };
 
 /// A plugin: implement what the manifest declares, leave the rest.
@@ -70,6 +70,18 @@ pub trait Plugin {
     fn resolve_stream(item: Item, quality: Quality) -> Result<StreamInfo> {
         let _ = (item, quality);
         Err(PluginError::Unsupported)
+    }
+
+    /// Where the engine fetches a track's audio at `level`, one of API 1.4's
+    /// levels (Hi-Res and Master included; ADR-0029). The host asks this
+    /// instead of [`Plugin::resolve_stream`] when the manifest lists
+    /// `"hi-res"` or `"master"` in `content_policy.qualities`, and never for
+    /// a level the manifest does not list. By default it answers with
+    /// `resolve_stream` at the nearest level that knows
+    /// ([`StreamLevel::nearest_quality`]); a plugin that lists Hi-Res or
+    /// Master implements it. Never a file that needs decrypting.
+    fn resolve_stream_at(item: Item, level: StreamLevel) -> Result<StreamInfo> {
+        Self::resolve_stream(item, level.nearest_quality())
     }
 
     /// Lyrics for a track (which may come from another source).
