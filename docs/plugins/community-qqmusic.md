@@ -69,12 +69,15 @@ but unusable until you allow them again.
   matched by title, artist and length, for songs and albums from your other
   sources (the same matching finds lyrics for them).
 * **Discover** (version 0.1.2, with Jellyfesh v0.0.7): Recommended Playlists
-  and the Charts, each with See All; a chart opens to its current songs.
+  and the Charts, and from 0.1.4 New Songs and New Albums, each with See
+  All; a chart opens to its current songs.
 * **Get Info** (0.1.2) on a song (language, genre, release date, lyricist,
   composer, notes), an album (notes, release date, genre, language, kind,
-  company), a playlist (description, listens, tags) or a chart
-  (introduction, listens, last update). Not for singers, and **no comments**:
-  QQ Music's interfaces for those could not be checked.
+  company), a playlist (description, listens, tags), a chart
+  (introduction, listens, last update), and from 0.1.4 a singer
+  (biography, genre, other name, birthday, region).
+* **Comments** (0.1.4) on songs, albums and charts: the popular ones first,
+  then the latest, read-only. Not on playlists or singers.
 
 ## Settings
 

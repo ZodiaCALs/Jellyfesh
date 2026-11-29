@@ -15,6 +15,10 @@
   seventh host in the allowlist; the followed singers need the account's
   encrypted number, which the sign-in now keeps (older sessions get it when
   the key renews).
+* **Discover**: New Songs and New Albums shelves, with See All.
+  **Details** of singers (biography, genre, other name, birthday, region).
+  **Comments** on songs, albums and charts: the hot ones first, then the
+  latest, page by page (capability `comments`).
 
 ## 0.1.3 — unreleased
 

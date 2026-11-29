@@ -4,8 +4,25 @@
   "saved_albums": ["0000MockAlbum2", "0000MockAlbum1"],
   "saved_playlists": [8000003],
   "followed_singers": ["0000MockGuest1", "0000MockSinger"],
+  "new_songs": ["0000MockSong06", "0000MockSong02"],
+  "new_albums": ["0000MockAlbum2", "0000MockAlbum1"],
+  "comments": {
+    "1:9301": {
+      "hot": [
+        { "CmId": "mock-hot-1", "SeqNo": "h1", "Nick": "Mock Fan", "Content": "Invented praise[em]e400846[/em]", "PraiseNum": 321, "PubTime": 1700000000, "Avatar": "https://y.gtimg.cn/music/photo_new/mock-avatar.jpg" }
+      ],
+      "latest": [
+        { "CmId": "mock-new-1", "SeqNo": "n1", "Nick": "Mock Listener A", "Content": "First invented comment", "PraiseNum": 3, "PubTime": 1700000300 },
+        { "CmId": "mock-new-2", "SeqNo": "n2", "Nick": "Mock Listener B", "Content": "Second\\nline", "PraiseNum": 0, "PubTime": 1700000200 },
+        { "CmId": "mock-new-3", "SeqNo": "n3", "Nick": "Mock Listener C", "Content": "Third invented comment", "PubTime": 1700000100 }
+      ]
+    },
+    "2:9201": { "hot": [], "latest": [ { "CmId": "mock-album-1", "SeqNo": "a1", "Nick": "Mock Collector", "Content": "Invented album comment", "PubTime": 1700000000 } ] }
+  },
   "singers": [
-    { "singerID": 9101, "singerMID": "0000MockSinger", "singerName": "Mock Singer", "albumNum": 2 },
+    { "singerID": 9101, "singerMID": "0000MockSinger", "singerName": "Mock Singer", "albumNum": 2,
+      "detail": { "desc": "An invented singer &amp; songwriter.", "genre": "Pop", "foreign_name": "Mock Singer (EN)", "birthday": "1990-01-01", "area": "内地" },
+      "wiki": "" },
     { "singerID": 9102, "singerMID": "0000MockGuest1", "singerName": "Guest Singer", "albumNum": 0 }
   ],
   "albums": [

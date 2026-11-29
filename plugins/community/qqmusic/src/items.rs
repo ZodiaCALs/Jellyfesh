@@ -164,6 +164,13 @@ pub fn album(entry: &Value) -> Option<Item> {
         ],
     )
     .and_then(|date| year_from_text(&date))
+    // New albums give the release as `20261016` (or text like it).
+    .or_else(|| {
+        text(entry, &["release_time"])
+            .filter(|t| t.len() >= 4 && t.bytes().take(4).all(|b| b.is_ascii_digit()))
+            .and_then(|t| t[..4].parse().ok())
+            .filter(|y: &u32| *y > 0)
+    })
     // The saved albums' list gives the release as seconds since the epoch.
     .or_else(|| {
         number(entry, &["pubtime"])

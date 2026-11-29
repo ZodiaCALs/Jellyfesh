@@ -50,16 +50,27 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
   800 px), for its own items and, matched by title, artist and length, for
   tracks and albums from other sources (the same matching finds lyrics).
 * **Discover** (plugin API 1.2): Recommended Playlists
-  (`playlist.HotRecommendServer` `get_hot_recommend`) and Charts
-  (`musicToplist.ToplistInfoServer` `GetAll`; a chart, `qqm:top:<id>`,
-  lists its songs through `GetDetail` for the period `GetAll` names), with
-  See All (`qqm:f:recommended`, `qqm:f:charts`).
+  (`playlist.HotRecommendServer` `get_hot_recommend`), from 0.1.4 New Songs
+  (`newsong.NewSongServer` `get_new_song_info`, the latest of every region)
+  and New Albums (`newalbum.NewAlbumServer` `get_new_album_info`, mainland
+  releases), and Charts (`musicToplist.ToplistInfoServer` `GetAll`; a
+  chart, `qqm:top:<id>`, lists its songs through `GetDetail` for the period
+  `GetAll` names), each with See All (`qqm:f:recommended`,
+  `qqm:f:new_songs`, `qqm:f:new_albums`, `qqm:f:charts`).
 * **Details** of songs (the `info` of `get_song_detail_yqq` by `type`:
   `lan`, `genre`, `pub_time`, `lyric`, `composer`, `company`, `intro`),
   albums (`music.musichallAlbum.AlbumInfoServer` `GetAlbumDetail`),
-  playlists (`uniform_get_Dissinfo` with `tag`) and charts. No singer
-  details and no comments: those calls could not be checked. No word-timed
-  lyrics: QQ Music sends them only as the app's encrypted QRC.
+  playlists (`uniform_get_Dissinfo` with `tag`), charts, and from 0.1.4
+  singers (`music.musichallSinger.SingerInfoInter` `GetSingerDetail`, as
+  the web singer page asks: biography, genre, other name, birthday,
+  region). No word-timed lyrics: QQ Music sends them only as the app's
+  encrypted QRC.
+* **Comments** (from 0.1.4) on songs, albums and charts, read-only:
+  `music.globalComment.CommentRead` `GetHotCommentList` with the first page,
+  then `GetNewCommentList` page by page (`BizType` 1, 2 and 4 with the
+  item's numeric id), as the web player asks. QQ Music's emoji codes are
+  left out. Not for playlists or singers, whose threads could not be
+  checked.
 
 ### What it never does
 
@@ -175,6 +186,15 @@ if possible, a VIP one), before anyone relies on the plugin:
     `songInfoList`, `data.totalNum`), the `info` list of song details,
     `GetAlbumDetail` (`basicInfo`, `company.name`) and `dirinfo`'s `desc`,
     `listennum` and `tag`.
+11. **From 0.1.4**: `get_new_song_info` (`type` 5; `songlist`),
+    `get_new_album_info` (`area` 1; `albums[]` with `mid`, `name`,
+    `singers`, `release_time`), `GetSingerDetail` (`singer_list[0].ex_info`:
+    `desc`, `genre`, `foreign_name`, `birthday`, `area`), and the comments:
+    `CommentRead` `GetNewCommentList` and `GetHotCommentList` (`BizType` 1
+    songs, 2 albums, 4 charts, with the numeric id as text;
+    `CommentList.Comments[]` with `CmId`, `SeqNo`, `Nick`, `Content`,
+    `PraiseNum`, `PubTime` in seconds, `HasMore`; `TotalCmNum`), and
+    whether the next page wants `LastCommentSeqNo`, `PageNum` or both.
 
 ## Tests
 

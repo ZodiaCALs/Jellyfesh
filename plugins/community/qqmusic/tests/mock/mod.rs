@@ -730,6 +730,87 @@ fn call(
                 None => json!({ "code": 2000, "msg": "mock: no such chart" }),
             }
         }
+        ("newsong.NewSongServer", "get_new_song_info") => {
+            if param["type"] != 5 {
+                state
+                    .violations
+                    .push(format!("new songs of type {}", param["type"]));
+            }
+            let songs: Vec<Value> = mids(&library["new_songs"])
+                .iter()
+                .filter_map(|mid| song(library, mid))
+                .collect();
+            data(json!({ "songlist": songs, "lanlist": [{ "type": 5, "lan": "最新" }] }))
+        }
+        ("newalbum.NewAlbumServer", "get_new_album_info") => {
+            let albums: Vec<Value> = mids(&library["new_albums"])
+                .iter()
+                .filter_map(|mid| {
+                    let album = library["albums"]
+                        .as_array()?
+                        .iter()
+                        .find(|a| a["albumMID"] == mid.as_str())?;
+                    Some(json!({
+                        "id": album["albumID"], "mid": album["albumMID"], "name": album["albumName"],
+                        "singers": album["singer_list"],
+                        "release_time": album["publicTime"].as_str().unwrap_or_default().replace('-', "")
+                    }))
+                })
+                .collect();
+            let num = param["num"].as_u64().unwrap_or(10) as usize;
+            data(json!({ "total": albums.len(), "albums": window(&albums, 0, num) }))
+        }
+        ("music.musichallSinger.SingerInfoInter", "GetSingerDetail") => {
+            let mid = param["singer_mids"][0].as_str().unwrap_or_default();
+            let singer = library["singers"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["singerMID"] == mid);
+            match singer {
+                Some(singer) => data(json!({ "singer_list": [{
+                    "basic_info": { "name": singer["singerName"], "singer_mid": mid, "singer_id": singer["singerID"] },
+                    "ex_info": singer["detail"].clone(),
+                    "wiki": singer["wiki"].clone()
+                }] })),
+                None => data(json!({ "singer_list": [] })),
+            }
+        }
+        ("music.globalComment.CommentRead", method @ ("GetNewCommentList" | "GetHotCommentList")) => {
+            let key = format!(
+                "{}:{}",
+                param["BizType"],
+                param["BizId"].as_str().unwrap_or_default()
+            );
+            if !param["BizId"].is_string() {
+                state
+                    .violations
+                    .push(format!("comments asked with BizId {}", param["BizId"]));
+            }
+            let thread = &library["comments"][key.as_str()];
+            let all = thread[if method == "GetHotCommentList" {
+                "hot"
+            } else {
+                "latest"
+            }]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+            let size = param["PageSize"].as_u64().unwrap_or(25) as usize;
+            // Pages continue after the last sequence number given.
+            let start = match param["LastCommentSeqNo"].as_str().unwrap_or_default() {
+                "" => 0,
+                seq => all
+                    .iter()
+                    .position(|c| c["SeqNo"] == seq)
+                    .map_or(all.len(), |i| i + 1),
+            };
+            let page = window(&all, start, size);
+            data(json!({
+                "TotalCmNum": thread["latest"].as_array().map_or(0, Vec::len),
+                "CommentList": { "Comments": page, "HasMore": u8::from(start + size < all.len()) }
+            }))
+        }
         ("music.musichallAlbum.AlbumInfoServer", "GetAlbumDetail") => {
             let album = library["albums"]
                 .as_array()
@@ -741,7 +822,8 @@ fn call(
                     let detail = &album["detail"];
                     data(json!({
                         "basicInfo": {
-                            "albumMid": album["albumMID"], "albumName": album["albumName"], "publishDate": album["publicTime"],
+                            "albumID": album["albumID"], "albumMid": album["albumMID"], "albumName": album["albumName"],
+                            "publishDate": album["publicTime"],
                             "desc": detail["desc"], "genre": detail["genre"], "language": detail["language"],
                             "albumType": detail["albumType"]
                         },

@@ -20,8 +20,9 @@
 //! * Lyrics: plain synced LRC, with QQ Music's translation merged in as
 //!   bilingual lines ([`lyrics`]); never the app-encrypted QRC. Artwork from
 //!   the picture service at the size asked for.
-//! * Discover (recommended playlists, charts) and details of songs, albums,
-//!   playlists and charts ([`discover`]).
+//! * Discover (recommended playlists, new songs, new albums, charts),
+//!   details of songs, albums, singers, playlists and charts, and comments
+//!   on songs, albums and charts ([`discover`]).
 //! * Requests: signed ([`sign`]), sent only to u.y.qq.com and, for the QR
 //!   sign-in, WeChat's open.weixin.qq.com; streams only from
 //!   stream.qqmusic.qq.com subdomains, pictures from y.gtimg.cn and
@@ -144,6 +145,10 @@ impl Plugin for QqMusic {
 
     fn details(item: Item) -> Result<ItemDetails> {
         discover::details(&item)
+    }
+
+    fn comments(item: Item, page: PageRequest) -> Result<CommentPage> {
+        discover::comments(&item, &page)
     }
 
     fn library_likes(kind: ItemKind, page: PageRequest) -> Result<ItemPage> {

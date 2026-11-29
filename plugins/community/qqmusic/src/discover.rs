@@ -3,19 +3,26 @@
 //!
 //! * Discover: recommended playlists (`playlist.HotRecommendServer`
 //!   `get_hot_recommend`, the home page's playlists; the account's own
-//!   picks when signed in) and the charts (`musicToplist.ToplistInfoServer`
-//!   `GetAll`). A chart (`qqm:top:<id>`) lists its songs through `GetDetail`
-//!   for its current period, which `GetAll` names.
+//!   picks when signed in), new songs (`newsong.NewSongServer`
+//!   `get_new_song_info`, the latest of every region), new albums
+//!   (`newalbum.NewAlbumServer` `get_new_album_info`, mainland releases) and
+//!   the charts (`musicToplist.ToplistInfoServer` `GetAll`). A chart
+//!   (`qqm:top:<id>`) lists its songs through `GetDetail` for its current
+//!   period, which `GetAll` names.
 //! * Details: a song's language, genre, release date, lyricist, composer
 //!   and notes (the `info` of `music.pf_song_detail_svr`
 //!   `get_song_detail_yqq`), an album's notes, release date, genre,
 //!   language and company (`music.musichallAlbum.AlbumInfoServer`
 //!   `GetAlbumDetail`), a playlist's description, tags and listens
-//!   (`music.srfDissInfo.aiDissInfo` `uniform_get_Dissinfo`), and a chart's
-//!   introduction, listens and last update.
-//! * No comments: QQ Music's comment calls could not be checked from where
-//!   the plugin was written. No word timing: QQ Music sends it only as the
-//!   app's encrypted QRC, which the plugin does not decrypt.
+//!   (`music.srfDissInfo.aiDissInfo` `uniform_get_Dissinfo`), a singer's
+//!   biography, genre, other name, birthday and region
+//!   (`music.musichallSinger.SingerInfoInter` `GetSingerDetail`, as the web
+//!   singer page asks), and a chart's introduction, listens and last update.
+//! * Comments on songs, albums and charts, read-only
+//!   (`music.globalComment.CommentRead`: `GetHotCommentList` with the first
+//!   page, then `GetNewCommentList` page by page, by the item's numeric id).
+//! * No word timing: QQ Music sends it only as the app's encrypted QRC,
+//!   which the plugin does not decrypt.
 
 use std::cell::RefCell;
 
@@ -135,6 +142,24 @@ fn recommended() -> Result<Vec<Item>> {
         .collect())
 }
 
+/// The latest songs of every region (`type` 5, the web page's first tab).
+fn new_songs() -> Result<Vec<Item>> {
+    let data = api::call("newsong.NewSongServer", "get_new_song_info", json!({ "type": 5 }))?;
+    Ok(items::tracks(&model::tracks(
+        data.get("songlist").unwrap_or(&Value::Null),
+    )))
+}
+
+/// The newest albums of mainland China (`area` 1, the web page's first tab).
+fn new_albums() -> Result<Vec<Item>> {
+    let data = api::call(
+        "newalbum.NewAlbumServer",
+        "get_new_album_info",
+        json!({ "area": 1, "sin": 0, "num": SHELF }),
+    )?;
+    Ok(list(&data, "albums").iter().filter_map(items::album).collect())
+}
+
 /// A page of a chart's songs, for its current period.
 pub fn chart_page(id: &str, page: &PageRequest) -> Result<ItemPage> {
     let chart = charts()?
@@ -160,6 +185,8 @@ pub fn chart_page(id: &str, page: &PageRequest) -> Result<ItemPage> {
 pub fn browse_folder(name: &str, page: &PageRequest) -> Option<Result<ItemPage>> {
     let items = match name {
         "recommended" => recommended(),
+        "new_songs" => new_songs(),
+        "new_albums" => new_albums(),
         "charts" => charts().map(|charts| charts.iter().map(chart_item).collect()),
         _ => return None,
     };
@@ -170,13 +197,15 @@ pub fn browse_folder(name: &str, page: &PageRequest) -> Option<Result<ItemPage>>
 /// the rate limit and the network fail the page.
 pub fn discover() -> Result<Vec<Shelf>> {
     type Fetch = fn() -> Result<Vec<Item>>;
-    let lists: [(&str, &str, ShelfStyle, Fetch); 2] = [
+    let lists: [(&str, &str, ShelfStyle, Fetch); 4] = [
         (
             "recommended",
             "Recommended Playlists",
             ShelfStyle::Grid,
             recommended,
         ),
+        ("new_songs", "New Songs", ShelfStyle::Row, new_songs),
+        ("new_albums", "New Albums", ShelfStyle::Grid, new_albums),
         ("charts", "Charts", ShelfStyle::Grid, || {
             charts().map(|charts| charts.iter().map(chart_item).collect())
         }),
@@ -342,6 +371,39 @@ fn playlist_details(id: &str) -> Result<ItemDetails> {
     })
 }
 
+/// A singer's details from `GetSingerDetail`: the biography (or the wiki
+/// text), genre, other name, birthday and region.
+fn singer_details(mid: &str) -> Result<ItemDetails> {
+    let data = api::call(
+        "music.musichallSinger.SingerInfoInter",
+        "GetSingerDetail",
+        json!({
+            "singer_mids": [mid], "ex_singer": 1, "wiki_singer": 1, "group_singer": 0, "pic": 1,
+            "photos": 0,
+        }),
+    )?;
+    let singer = list(&data, "singer_list").first().ok_or(PluginError::NotFound)?;
+    let extra = singer.get("ex_info").unwrap_or(&Value::Null);
+    let description = clean(text(extra, &["desc"])).or_else(|| clean(text(singer, &["wiki"])));
+    Ok(ItemDetails {
+        description,
+        image: api::singer_picture(mid, LARGE),
+        facts: [
+            fact(FactKey::Genre, text(extra, &["genre"])),
+            fact(
+                FactKey::Other("Also Known As".into()),
+                text(extra, &["foreign_name"]),
+            ),
+            fact(FactKey::Other("Born".into()), text(extra, &["birthday"])),
+            fact(FactKey::Other("Region".into()), text(extra, &["area"])),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        comment_count: None,
+    })
+}
+
 fn chart_details(id: &str) -> Result<ItemDetails> {
     let chart = charts()?
         .into_iter()
@@ -370,10 +432,164 @@ pub fn details(item: &Item) -> Result<ItemDetails> {
         Some(Id::Track(mid)) => song_details(mid),
         Some(Id::Album(mid)) => album_details(mid),
         Some(Id::Playlist(id)) => playlist_details(id),
-        // Singers' pages could not be checked; folders have nothing to say.
-        Some(Id::Artist(_) | Id::Folder(_)) => Err(PluginError::Unsupported),
+        Some(Id::Artist(mid)) => singer_details(mid),
+        // Folders have nothing to say.
+        Some(Id::Folder(_)) => Err(PluginError::Unsupported),
         None => Err(PluginError::NotFound),
     }
+}
+
+/// Avatars next to comments.
+const AVATAR: u32 = 100;
+/// Most comments asked for at once (the web player asks for 25).
+const COMMENTS_MAX: usize = 25;
+
+/// Where an item's comments are: QQ Music's kind of thread and the item's
+/// numeric id (songs 1, albums 2, charts 4).
+fn thread(item: &Item) -> Result<(u32, u64)> {
+    if let Some(chart) = chart_of(&item.id) {
+        return Ok((4, chart.parse().map_err(|_| PluginError::NotFound)?));
+    }
+    match Id::parse(&item.id) {
+        Some(Id::Track(mid)) => match crate::catalog::song(mid)?.id {
+            0 => Err(PluginError::NotFound),
+            id => Ok((1, id)),
+        },
+        Some(Id::Album(mid)) => {
+            let data = api::call(
+                "music.musichallAlbum.AlbumInfoServer",
+                "GetAlbumDetail",
+                json!({ "albumMid": mid }),
+            )?;
+            let id = data
+                .get("basicInfo")
+                .and_then(|b| number(b, &["albumID", "albumId", "id"]))
+                .filter(|id| *id > 0)
+                .ok_or(PluginError::NotFound)?;
+            Ok((2, id))
+        }
+        // Playlists' and singers' threads could not be checked.
+        Some(Id::Playlist(_) | Id::Artist(_) | Id::Folder(_)) => Err(PluginError::Unsupported),
+        None => Err(PluginError::NotFound),
+    }
+}
+
+/// A comment's text: QQ Music's emoji codes (`[em]e400846[/em]`) left out,
+/// written line breaks (`\n`) made real ones.
+pub fn comment_text(content: &str) -> String {
+    let mut out = String::with_capacity(content.len());
+    let mut rest = content;
+    while let Some(start) = rest.find("[em]") {
+        out.push_str(&rest[..start]);
+        match rest[start..].find("[/em]") {
+            Some(end) => rest = &rest[start + end + "[/em]".len()..],
+            None => {
+                rest = &rest[start..];
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    entities::decode(&out.replace("\\n", "\n")).trim().to_string()
+}
+
+fn comment(entry: &Value) -> Option<Comment> {
+    let id = text(entry, &["CmId", "cmid"])?;
+    let words = comment_text(&text(entry, &["Content", "content"])?);
+    if words.is_empty() {
+        return None;
+    }
+    Some(Comment {
+        id,
+        author: clean(text(entry, &["Nick", "nick"])).unwrap_or_else(|| "QQ Music user".into()),
+        avatar: text(entry, &["Avatar", "avatarurl"])
+            .as_deref()
+            .and_then(api::picture)
+            .map(|mut image| {
+                image.width = Some(AVATAR);
+                image.height = Some(AVATAR);
+                image
+            }),
+        text: words,
+        likes: number(entry, &["PraiseNum", "praisenum"]),
+        time_ms: number(entry, &["PubTime", "time"]).map(|s| s.saturating_mul(1000)),
+        replies: number(entry, &["SubCommentCnt", "ReplyCnt", "ReplyNum"]),
+    })
+}
+
+/// The comments of one `CommentRead` answer, whether it has more, and the
+/// last one's sequence number (where the next page starts).
+fn comment_list(data: &Value) -> (Vec<Comment>, bool, Option<String>) {
+    let list = data.get("CommentList").unwrap_or(&Value::Null);
+    let entries = model::list(list, "Comments");
+    let last = entries.last().and_then(|c| text(c, &["SeqNo"]));
+    let more = list
+        .get("HasMore")
+        .is_some_and(|m| m.as_bool().unwrap_or(m.as_u64().is_some_and(|n| n > 0)));
+    (entries.iter().filter_map(comment).collect(), more, last)
+}
+
+/// A page of comments on a song, album or chart: the hot ones with the first
+/// page, then the latest. The cursor is `<page>:<last sequence number>`.
+pub fn comments(item: &Item, page: &PageRequest) -> Result<CommentPage> {
+    let (kind, id) = thread(item)?;
+    let (page_number, last) = match page.cursor.as_deref().filter(|c| !c.is_empty()) {
+        None => (0u32, String::new()),
+        Some(cursor) => {
+            let (n, seq) = cursor
+                .split_once(':')
+                .ok_or_else(|| PluginError::invalid_input(format!("bad cursor {cursor:?}")))?;
+            let n = n
+                .parse::<u32>()
+                .map_err(|_| PluginError::invalid_input(format!("bad cursor {cursor:?}")))?;
+            (n, seq.to_string())
+        }
+    };
+    let size = paging::limit(page).min(COMMENTS_MAX);
+    let biz_id = id.to_string();
+    let data = api::call(
+        "music.globalComment.CommentRead",
+        "GetNewCommentList",
+        json!({
+            "BizType": kind, "BizId": biz_id, "LastCommentSeqNo": last, "PageSize": size,
+            "PageNum": page_number, "FromCommentId": "", "WithHot": 1, "PicEnable": 1, "LastTotal": 0,
+            "LastTotalVer": "0",
+        }),
+    )?;
+    let (latest, more, last) = comment_list(&data);
+    let hot = if page_number == 0 {
+        let hot_type = if kind == 1 { 1 } else { 2 };
+        match api::call(
+            "music.globalComment.CommentRead",
+            "GetHotCommentList",
+            json!({
+                "BizType": kind, "BizId": biz_id, "LastCommentSeqNo": "", "PageSize": 15,
+                "PageNum": 0, "HotType": hot_type, "WithAirborne": 0, "PicEnable": 1,
+            }),
+        ) {
+            Ok(hot) => comment_list(&hot).0,
+            Err(error @ (PluginError::AuthRequired | PluginError::RateLimited | PluginError::Network(_))) => {
+                return Err(error);
+            }
+            Err(error) => {
+                jf_plugin_sdk::warn!("no hot comments: {}", crate::error_text(&error));
+                Vec::new()
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    let total = number(&data, &["TotalCmNum", "Total"])
+        .or_else(|| data.get("CommentList").and_then(|l| number(l, &["Total"])));
+    Ok(CommentPage {
+        hot,
+        next: match (more, last) {
+            (true, Some(seq)) if !latest.is_empty() => Some(format!("{}:{seq}", page_number + 1)),
+            _ => None,
+        },
+        comments: latest,
+        total,
+    })
 }
 
 /// Whether `id` is one of the plugin's charts; browse lists its songs.
@@ -406,6 +622,32 @@ mod tests {
         );
         assert_eq!(chart_of("qqm:top:62"), Some("62"));
         assert_eq!(chart_of("qqm:top:../x"), None);
+    }
+
+    #[test]
+    fn comments_read_leniently() {
+        assert_eq!(
+            comment_text("Nice[em]e400846[/em] song\\nline two"),
+            "Nice song\nline two"
+        );
+        assert_eq!(comment_text("[em]e1[/em]"), "");
+        assert_eq!(comment_text("open [em]tag"), "open [em]tag");
+        let data = json!({ "TotalCmNum": 7, "CommentList": { "HasMore": 1, "Comments": [
+            { "CmId": "c1", "SeqNo": "s1", "Nick": "Mock &amp; Listener", "Content": "Lovely", "PraiseNum": 12,
+              "PubTime": 1_700_000_000, "Avatar": "https://y.gtimg.cn/music/a.jpg" },
+            { "CmId": "c2", "SeqNo": "s2", "Content": "[em]e1[/em]" },
+            { "SeqNo": "s3", "Content": "no id" }
+        ] } });
+        let (list, more, last) = comment_list(&data);
+        assert!(more);
+        assert_eq!(last.as_deref(), Some("s3"));
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].author, "Mock & Listener");
+        assert_eq!(
+            (list[0].likes, list[0].time_ms),
+            (Some(12), Some(1_700_000_000_000))
+        );
+        assert!(list[0].avatar.is_some());
     }
 
     #[test]

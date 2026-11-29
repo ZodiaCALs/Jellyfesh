@@ -103,16 +103,16 @@ fn installs_only_as_a_community_plugin() {
     assert_eq!(info.signature, SignatureStatus::Unsigned);
     assert!(!info.enabled, "community plugins start turned off");
     assert_eq!(info.auth_kinds, vec![AuthKind::Qr]);
-    assert_eq!(info.capabilities.len(), 10);
+    assert_eq!(info.capabilities.len(), 11);
     for capability in [
         Capability::Discover,
         Capability::Details,
+        Capability::Comments,
         Capability::Library,
         Capability::Download,
     ] {
         assert!(info.capabilities.contains(&capability), "{capability:?}");
     }
-    assert!(!info.capabilities.contains(&Capability::Comments));
     // Downloads keep audio, which the manifest must say (ADR-0025).
     assert_eq!(info.content_policy.library_storage, LibraryStorage::Full);
     // No quality setting: the app's level decides (ADR-0026).
@@ -1006,23 +1006,35 @@ fn discover_recommended_playlists_and_charts() {
     let env = env_for(&mock);
     let shelves = recv(env.host.discover(ID)).unwrap();
     let titles: Vec<&str> = shelves.iter().map(|s| s.title.as_str()).collect();
-    assert_eq!(titles, ["Recommended Playlists", "Charts"]);
+    assert_eq!(
+        titles,
+        ["Recommended Playlists", "New Songs", "New Albums", "Charts"]
+    );
     let recommended: Vec<&str> = shelves[0].items.iter().map(|i| i.id.as_str()).collect();
     assert_eq!(recommended, ["qqm:pl:8100001", "qqm:pl:8100002"]);
     assert_eq!(shelves[0].items[0].artist.as_deref(), Some("Mock Curator"));
-    let charts: Vec<&str> = shelves[1].items.iter().map(|i| i.id.as_str()).collect();
+    let new_songs: Vec<&str> = shelves[1].items.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(new_songs, ["qqm:tr:0000MockSong06", "qqm:tr:0000MockSong02"]);
+    let new_albums: Vec<&str> = shelves[2].items.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(new_albums, ["qqm:al:0000MockAlbum2", "qqm:al:0000MockAlbum1"]);
+    assert_eq!(
+        (shelves[2].items[0].artist.as_deref(), shelves[2].items[0].year),
+        (Some("Mock Singer"), Some(2021))
+    );
+    assert_eq!(shelves[2].more.as_deref(), Some("qqm:f:new_albums"));
+    let charts: Vec<&str> = shelves[3].items.iter().map(|i| i.id.as_str()).collect();
     assert_eq!(charts, ["qqm:top:62", "qqm:top:26"]);
-    assert_eq!(shelves[1].more.as_deref(), Some("qqm:f:charts"));
+    assert_eq!(shelves[3].more.as_deref(), Some("qqm:f:charts"));
     for shelf in &shelves {
         assert_covers(&shelf.items, &shelf.title);
     }
     // A chart's songs, for the period the chart list names.
-    let songs = recv(env.host.browse(ID, Some(shelves[1].items[0].clone()), page(2))).unwrap();
+    let songs = recv(env.host.browse(ID, Some(shelves[3].items[0].clone()), page(2))).unwrap();
     assert_eq!(ids(&songs), ["qqm:tr:0000MockSong06", "qqm:tr:0000MockSong01"]);
     assert_eq!(songs.total, Some(3));
     let rest = recv(
         env.host
-            .browse(ID, Some(shelves[1].items[0].clone()), next_page(songs.next, 2)),
+            .browse(ID, Some(shelves[3].items[0].clone()), next_page(songs.next, 2)),
     )
     .unwrap();
     assert_eq!(ids(&rest), ["qqm:tr:0000MockSong02"]);
@@ -1044,6 +1056,12 @@ fn discover_recommended_playlists_and_charts() {
         Some(item(ItemKind::Folder, "qqm:f:recommended", "x")),
         page(50),
     ))
+    .unwrap();
+    assert_eq!(all.items.len(), 2);
+    let all = recv(
+        env.host
+            .browse(ID, Some(item(ItemKind::Folder, "qqm:f:new_songs", "x")), page(50)),
+    )
     .unwrap();
     assert_eq!(all.items.len(), 2);
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
@@ -1161,19 +1179,87 @@ fn details_of_songs_albums_playlists_and_charts() {
             (FactKey::Other("Updated".into()), "2026-11-19".into())
         ]
     );
+    let singer = recv(
+        env.host
+            .details(ID, item(ItemKind::Artist, "qqm:ar:0000MockSinger", "x")),
+    )
+    .unwrap();
     assert_eq!(
-        plugin_error(recv(
-            env.host
-                .details(ID, item(ItemKind::Artist, "qqm:ar:0000MockSinger", "x"))
-        )),
-        PluginError::Unsupported
+        singer.description.as_deref(),
+        Some("An invented singer & songwriter.")
+    );
+    assert_eq!(
+        facts(&singer),
+        [
+            (FactKey::Genre, "Pop".to_string()),
+            (FactKey::Other("Also Known As".into()), "Mock Singer (EN)".into()),
+            (FactKey::Other("Born".into()), "1990-01-01".into()),
+            (FactKey::Other("Region".into()), "内地".into()),
+        ]
     );
     assert!(
-        matches!(
-            recv(env.host.comments(ID, track("0000MockSong01"), page(10))),
-            Err(CallError::NotDeclared(_))
-        ),
-        "no comments"
+        singer
+            .image
+            .unwrap()
+            .url
+            .contains("T001R800x800M0000000MockSinger")
     );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+/// Comments on songs, albums and charts (API 1.2): the hot ones with the
+/// first page, then the latest page by page, by the item's numeric id.
+#[test]
+fn comments_hot_first_then_the_latest_page_by_page() {
+    let mock = quick_mock();
+    let env = env_for(&mock);
+    let first = recv(env.host.comments(ID, track("0000MockSong01"), page(2))).unwrap();
+    let texts =
+        |list: &[jf_plugin_host::Comment]| -> Vec<String> { list.iter().map(|c| c.text.clone()).collect() };
+    assert_eq!(texts(&first.hot), ["Invented praise"]);
+    assert_eq!(first.hot[0].likes, Some(321));
+    assert_eq!(first.hot[0].time_ms, Some(1_700_000_000_000));
+    assert!(first.hot[0].avatar.is_some());
+    assert_eq!(texts(&first.comments), ["First invented comment", "Second\nline"]);
+    assert_eq!(first.comments[0].author, "Mock Listener A");
+    assert_eq!((first.total, first.next.as_deref()), (Some(3), Some("1:n2")));
+    let asked = mock
+        .calls()
+        .into_iter()
+        .find(|c| c.method == "GetNewCommentList")
+        .unwrap();
+    assert_eq!(
+        (&asked.param["BizType"], &asked.param["BizId"]),
+        (&json!(1), &json!("9301"))
+    );
+    let rest = recv(
+        env.host
+            .comments(ID, track("0000MockSong01"), next_page(first.next, 2)),
+    )
+    .unwrap();
+    assert!(rest.hot.is_empty());
+    assert_eq!(texts(&rest.comments), ["Third invented comment"]);
+    assert_eq!(rest.next, None);
+    let album = recv(
+        env.host
+            .comments(ID, item(ItemKind::Album, "qqm:al:0000MockAlbum1", "x"), page(10)),
+    )
+    .unwrap();
+    assert_eq!(texts(&album.comments), ["Invented album comment"]);
+    let chart = recv(
+        env.host
+            .comments(ID, item(ItemKind::Playlist, "qqm:top:62", "x"), page(10)),
+    )
+    .unwrap();
+    assert!(chart.comments.is_empty() && chart.next.is_none());
+    for unsupported in [
+        item(ItemKind::Playlist, "qqm:pl:8000003", "x"),
+        item(ItemKind::Artist, "qqm:ar:0000MockSinger", "x"),
+    ] {
+        assert_eq!(
+            plugin_error(recv(env.host.comments(ID, unsupported, page(10)))),
+            PluginError::Unsupported
+        );
+    }
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
 }
