@@ -1,6 +1,7 @@
 package org.jellyfesh.android.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.SharedFlow
@@ -13,6 +14,12 @@ val LocalAuthRedirects = staticCompositionLocalOf<SharedFlow<String>?> { null }
  * so their last rows can scroll above it.
  */
 val LocalChromePadding = staticCompositionLocalOf { PaddingValues(0.dp) }
+
+/**
+ * Whether a mouse, touchpad or trackball is connected (PointerDevices): without one nothing can
+ * hover, so album and playlist cards show More at all times (docs/ui.md, "Rows and cards").
+ */
+val LocalPointerCanHover = compositionLocalOf { false }
 
 /** The window's width in dp, for sizes that follow it (Luminous page titles, Now Playing). */
 val LocalWindowWidthDp = staticCompositionLocalOf { 400f }

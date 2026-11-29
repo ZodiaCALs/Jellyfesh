@@ -5,6 +5,7 @@ import android.app.UiModeManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.input.InputManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -13,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.InputDevice
 import android.view.WindowManager
 import org.jellyfesh.logic.settings.AppIcon
 import org.jellyfesh.logic.settings.AppIcons
@@ -84,6 +86,36 @@ enum class GlassTier {
      * devices, battery saver, Reduce Motion and Transparency, and the system's own equivalents.
      */
     Solid,
+}
+
+/**
+ * Whether a connected input device can hover: a mouse, a touchpad or a trackball, as a browser's
+ * `(hover: hover)` on Android. Without one (phones and tablets used by touch) cards show More at
+ * all times (docs/ui.md, "Rows and cards"). [watch] follows devices as they come and go.
+ */
+object PointerDevices {
+    fun canHover(context: Context): Boolean {
+        val input = context.getSystemService(InputManager::class.java) ?: return false
+        return input.inputDeviceIds.any { id -> input.getInputDevice(id)?.let(::hovers) == true }
+    }
+
+    /** Calls [onChange] whenever an input device connects, disconnects or changes; returns what stops it. */
+    fun watch(context: Context, onChange: () -> Unit): () -> Unit {
+        val input = context.getSystemService(InputManager::class.java) ?: return {}
+        val listener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = onChange()
+
+            override fun onInputDeviceRemoved(deviceId: Int) = onChange()
+
+            override fun onInputDeviceChanged(deviceId: Int) = onChange()
+        }
+        input.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
+        return { input.unregisterInputDeviceListener(listener) }
+    }
+
+    private val HOVERING = intArrayOf(InputDevice.SOURCE_MOUSE, InputDevice.SOURCE_TOUCHPAD, InputDevice.SOURCE_TRACKBALL)
+
+    private fun hovers(device: InputDevice): Boolean = !device.isVirtual && HOVERING.any { device.supportsSource(it) }
 }
 
 /** The device-side inputs of motion and glass decisions. */

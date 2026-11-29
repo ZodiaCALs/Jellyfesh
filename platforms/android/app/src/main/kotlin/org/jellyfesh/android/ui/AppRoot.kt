@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +62,7 @@ import org.jellyfesh.android.AppGraph
 import org.jellyfesh.android.CoreStartup
 import org.jellyfesh.android.R
 import org.jellyfesh.android.system.DeviceEffects
+import org.jellyfesh.android.system.PointerDevices
 import org.jellyfesh.android.ui.components.EmptyState
 import org.jellyfesh.android.billing.StoreNotice
 import org.jellyfesh.android.ui.components.LocalOverlays
@@ -142,11 +144,18 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
         )
     }
     SystemBars(dark)
+    // A mouse, touchpad or trackball connected: cards show More on hover or focus, else always.
+    var pointerCanHover by remember { mutableStateOf(PointerDevices.canHover(context)) }
+    DisposableEffect(context) {
+        val stop = PointerDevices.watch(context) { pointerCanHover = PointerDevices.canHover(context) }
+        onDispose { stop() }
+    }
     val overlays = remember { Overlays() }
     CompositionLocalProvider(
         LocalGraph provides graph,
         LocalOverlays provides overlays,
         LocalAuthRedirects provides authRedirects,
+        LocalPointerCanHover provides pointerCanHover,
     ) {
         JfTheme(theme = state.theme, dark = dark, effects = effects, look = look) {
             val time = rememberPlaybackTime(graph)

@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -53,6 +54,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.images.rememberArtwork
+import org.jellyfesh.android.ui.LocalPointerCanHover
 import org.jellyfesh.android.ui.LocalWindowWidthDp
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.theme.ButtonStyle
@@ -77,10 +80,13 @@ import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.LevelGlyph
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
+import org.jellyfesh.android.ui.theme.TouchTarget
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.android.ui.theme.focusRing
 import org.jellyfesh.android.ui.theme.jfShadow
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.format.TimeFormat
+import org.jellyfesh.logic.library.CardControls
 import org.jellyfesh.logic.theme.Luminous
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
@@ -304,9 +310,10 @@ fun InitialTile(text: String, size: Dp = 44.dp, icon: Int? = null) {
  * and shadow-2, title and artist. Hovering with a mouse (desktop mode) or keyboard focus on the
  * card or a button in it lifts the cover 4 dp and shows a 36 dp glass play button in its bottom
  * start corner ([onPlay]) and More in its top end corner; a press scales it to 97 % (after Apple
- * Music). A tap opens it; More, a long press or a right-click opens its menu ([onMenu]: Play,
- * Shuffle, Play Next, Play Last, Add to Playlist…, Go to Artist, Download and Open in {Service},
- * as the item allows; docs/ui.md, "Rows and cards").
+ * Music). Where nothing can hover (no mouse, touchpad or trackball), More shows at all times
+ * ([CardControls]). A tap opens it; More, a long press or a right-click opens its menu ([onMenu]:
+ * Play, Shuffle, Play Next, Play Last, Add to Playlist…, Go to Artist, Download and Open in
+ * {Service}, as the item allows; docs/ui.md, "Rows and cards").
  */
 @Composable
 fun AlbumCard(
@@ -330,7 +337,10 @@ fun AlbumCard(
     val raised = hovered || focusWithin
     val lift by animateDpAsState(if (raised) 4.dp else 0.dp, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "lift")
     val press by animateFloatAsState(if (pressed) 0.97f else 1f, JfMotion.spring(Tokens.Motion.dur0Ms, reduce), label = "press")
-    val controls by animateFloatAsState(if (raised && (onPlay != null || onMenu != null)) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "controls")
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val showsMore = onMenu != null && CardControls.showsMore(raised, LocalPointerCanHover.current, keyboard)
+    val playAlpha by animateFloatAsState(if (onPlay != null && CardControls.showsPlay(raised)) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "play")
+    val moreAlpha by animateFloatAsState(if (showsMore) 1f else 0f, JfMotion.fluid(Tokens.Motion.dur1Ms, reduce), label = "more")
     val coverShape = rounded(Tokens.Artwork.radiusGrid.dp)
     Column(
         modifier
@@ -360,14 +370,14 @@ fun AlbumCard(
                 .jfShadow(if (raised) 3 else 2, coverShape),
         ) {
             ArtworkFill(art, title, coverShape, sizePx)
-            if (onPlay != null && controls > 0f) {
+            if (onPlay != null && playAlpha > 0f) {
                 val playLabel = stringResource(R.string.card_play, title)
                 GlassSurface(
                     Modifier
                         .align(Alignment.BottomStart)
                         .padding(8.dp)
                         .size(36.dp)
-                        .graphicsLayer { alpha = controls }
+                        .graphicsLayer { alpha = playAlpha }
                         .clickable(role = Role.Button, onClick = onPlay)
                         .semantics { contentDescription = playLabel },
                     grade = GlassGrade.Mist,
@@ -378,21 +388,24 @@ fun AlbumCard(
                     JfIcon(R.drawable.ic_play, colors.ink90, Modifier.align(Alignment.Center), size = 16.dp)
                 }
             }
-            if (onMenu != null && controls > 0f) {
+            if (onMenu != null && moreAlpha > 0f) {
                 val moreLabel = stringResource(R.string.card_more, title)
-                GlassSurface(
+                // A 36 dp glass circle in a 48 dp target: on touch screens it is always there to tap.
+                val moreInteraction = remember { MutableInteractionSource() }
+                Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(36.dp)
-                        .graphicsLayer { alpha = controls }
-                        .clickable(role = Role.Button, onClick = onMenu)
+                        .padding(2.dp)
+                        .size(TouchTarget)
+                        .graphicsLayer { alpha = moreAlpha }
+                        .focusRing(moreInteraction)
+                        .clickable(moreInteraction, indication = null, role = Role.Button, onClick = onMenu)
                         .semantics { contentDescription = moreLabel },
-                    grade = GlassGrade.Mist,
-                    shape = CircleShape,
-                    blur = false,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    JfIcon(R.drawable.ic_more, colors.ink90, Modifier.align(Alignment.Center), size = 18.dp)
+                    GlassSurface(Modifier.size(36.dp), grade = GlassGrade.Mist, shape = CircleShape, blur = false) {
+                        JfIcon(R.drawable.ic_more, colors.ink90, Modifier.align(Alignment.Center), size = 18.dp)
+                    }
                 }
             }
         }
