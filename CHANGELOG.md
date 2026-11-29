@@ -12,6 +12,30 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+Fixes for the gaps left in v0.0.9 (ADR-0028).
+
+### Added
+
+- **Add to Playlist… on a source's albums and playlists** in every app
+  (macOS, Linux and Android gain it; Windows now asks the core instead of
+  paging through the source itself). One core command adds a whole
+  collection; a remote source's (Spotify) is refused.
+- **Open in {Service} on queue rows**, from links the core now gives queue
+  entries.
+- **Queue and Downloads rows open the full song menu** on Windows.
+- **NetEase Cloud Music in Add a Source** ("Your NetEase Cloud Music
+  account").
+
+### Changed
+
+- **Which sources a search asks** is now one rule in the core
+  (`PluginSummary.searchable`), which Windows reads instead of keeping its
+  own copy.
+- macOS shows why a source with a tab of its own failed, on Search's All
+  tab.
+- Linux: the player bar's buttons take the web's sizes, so the title keeps
+  its room; right-click no longer prints a GTK warning.
+
 ## [0.0.9] - 2026-11-29
 
 A short public beta that fixes what v0.0.8's first days showed: the player
