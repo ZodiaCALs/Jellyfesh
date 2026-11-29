@@ -49,6 +49,11 @@ but unusable until you allow them again.
   your playlists, then the saved ones.
 * **Plays** whole tracks at the streaming quality chosen in Jellyfesh, as
   far as your account allows.
+* **Downloads** (version 0.1.4, with Jellyfesh v0.0.10, which first warns
+  that downloading from NetEase may break its terms): the same whole file a
+  stream would play, for the download quality chosen in Settings ›
+  Downloads (Original asks for lossless). Only songs your account may play
+  in full; nothing is decrypted.
 * **Lyrics**: synced lyrics, with NetEase's translation under each line when
   it has one; instrumentals have none. **Word by word** (version 0.1.2, with
   Jellyfesh v0.0.7) when NetEase's answer has its word timing (YRC): the
@@ -100,6 +105,9 @@ song.
 | Free, or yours to play | plays |
 | Needs VIP or an album purchase | not playable, "needs a purchase", with NetEase's reason |
 | NetEase offers only a preview | not played: Jellyfesh does not play previews |
+
+Downloads follow the same table: a song that does not play is not
+downloaded, and Jellyfesh says why.
 | No rights, or possibly limited to some regions | unavailable |
 
 ## What is not verified

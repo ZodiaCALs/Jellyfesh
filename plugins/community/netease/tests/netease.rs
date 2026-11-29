@@ -15,8 +15,8 @@ use jf_community_testsupport::{
     production_files, recv, with_mock,
 };
 use jf_plugin_host::{
-    AuthKind, AuthStep, CallError, Capability, HostError, Item, ItemKind, LibraryStorage, LyricFormat,
-    PluginError, Quality, SecretStore, SignatureStatus, UnplayableReason,
+    AuthKind, AuthStep, CallError, Capability, DownloadQuality, HostError, Item, ItemKind, LibraryStorage,
+    LyricFormat, PluginError, Quality, SecretStore, SignatureStatus, UnplayableReason,
 };
 use mock::{AUDIO, Mock, PICTURE};
 use serde_json::json;
@@ -94,16 +94,18 @@ fn installs_only_as_a_community_plugin() {
     assert_eq!(info.signature, SignatureStatus::Unsigned);
     assert!(!info.enabled, "community plugins start turned off");
     assert_eq!(info.auth_kinds, vec![AuthKind::Qr]);
-    assert_eq!(info.capabilities.len(), 10);
+    assert_eq!(info.capabilities.len(), 11);
     for capability in [
         Capability::Discover,
         Capability::Details,
         Capability::Comments,
         Capability::Library,
+        Capability::Download,
     ] {
         assert!(info.capabilities.contains(&capability), "{capability:?}");
     }
-    assert_eq!(info.content_policy.library_storage, LibraryStorage::Metadata);
+    // Downloads keep audio, which the manifest must say (ADR-0025).
+    assert_eq!(info.content_policy.library_storage, LibraryStorage::Full);
     // No quality setting: the app's level decides (ADR-0026).
     assert!(info.settings.get("quality").is_none());
     assert_eq!(
@@ -120,8 +122,8 @@ fn installs_only_as_a_community_plugin() {
     assert!(capabilities.contains(&Capability::ResolveStream));
     assert_eq!(
         capabilities.len(),
-        10,
-        "six it reports, and discover, details, comments and library"
+        11,
+        "six it reports, and discover, details, comments, library and download"
     );
     // The published package has no way to point it anywhere else.
     assert!(matches!(
@@ -516,6 +518,88 @@ fn streams_whole_tracks_only() {
             ID,
             item(ItemKind::Track, "tr:1001", "x"),
             Quality::High
+        ))),
+        PluginError::InvalidInput(_)
+    ));
+    let served = mock.state.lock().unwrap().served.clone();
+    assert!(
+        served
+            .iter()
+            .all(|path| !path.contains("preview") && !path.contains("clip")),
+        "{served:?}"
+    );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+/// Downloads (ADR-0025, allowed for this plugin in v0.0.10): the whole,
+/// plain file a stream would play, with its container and size, only for a
+/// song the account may play; previews, clips, songs to buy and files on
+/// other hosts are refused in words.
+#[test]
+fn downloads_whole_plain_files_only() {
+    let mock = quick_mock();
+    let env = env_for(&mock);
+    let download = |id: u64, quality| recv(env.host.download(ID, track(id), quality));
+    assert_eq!(
+        plugin_error(download(1001, DownloadQuality::Original)),
+        PluginError::AuthRequired
+    );
+    sign_in(&env);
+    let base = mock.server.url();
+
+    // Original asks for lossless; the account gets 320 kbit/s here.
+    let best = download(1001, DownloadQuality::Original).unwrap();
+    assert_eq!(
+        best.url,
+        format!("{base}/m701.music.126.net/mock/1001-320000.mp3?vuutv=mock")
+    );
+    assert_eq!(
+        (best.container.as_str(), best.size, best.original),
+        ("mp3", Some(320_000 * 200 / 8), false)
+    );
+    assert!(best.headers.is_empty());
+    let fetched = fetch(&best.url, &[]).unwrap();
+    assert_eq!((fetched.status, fetched.body.as_slice()), (200, AUDIO));
+    let flac = download(1007, DownloadQuality::Original).unwrap();
+    assert!(
+        flac.url.ends_with("/mock/1007-999000.flac?vuutv=mock"),
+        "{}",
+        flac.url
+    );
+    assert_eq!(
+        (flac.container.as_str(), flac.size),
+        ("flac", Some(999_000 * 230 / 8))
+    );
+    for (quality, level) in [
+        (DownloadQuality::High, 320_000),
+        (DownloadQuality::Normal, 192_000),
+        (DownloadQuality::Low, 128_000),
+    ] {
+        let info = download(1007, quality).unwrap();
+        assert!(
+            info.url.contains(&format!("/1007-{level}.mp3")),
+            "{quality:?}: {}",
+            info.url
+        );
+        assert_eq!(info.container, "mp3");
+    }
+
+    // Only a marked preview, or a clip far shorter than the song: refused.
+    for id in [1003, 1006] {
+        let text = service_text(download(id, DownloadQuality::Original));
+        assert!(
+            text.contains("preview") && text.contains("downloads whole tracks only"),
+            "{id}: {text}"
+        );
+    }
+    assert!(service_text(download(1004, DownloadQuality::Original)).contains("bought"));
+    assert!(service_text(download(1005, DownloadQuality::Original)).contains("no stream"));
+    assert!(service_text(download(1008, DownloadQuality::Original)).contains("does not trust"));
+    assert!(matches!(
+        plugin_error(recv(env.host.download(
+            ID,
+            item(ItemKind::Track, "tr:1001", "x"),
+            DownloadQuality::Original
         ))),
         PluginError::InvalidInput(_)
     ));

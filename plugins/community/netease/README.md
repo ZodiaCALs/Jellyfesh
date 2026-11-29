@@ -24,6 +24,14 @@ it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-net
 * **Play** at the streaming quality chosen in Jellyfesh: Low → `standard` (128 kbit/s MP3),
   Normal → `higher` (192), High → `exhigh` (320), Lossless → `lossless`
   (FLAC). Your account decides what you get; NetEase may give less.
+* **Download** (plugin API 1.3, from 0.1.4 with Jellyfesh v0.0.10, which
+  first warns that this may break NetEase's terms): the very file a stream
+  would play, by the same rules, for Jellyfesh's download quality (Original
+  asks for `lossless`; High, Normal and Low for the streaming levels of the
+  same names), with its container from the answer's `type` (`mp3`, `flac`,
+  `m4a`) and its `size`. Only songs your account may play in full; anything
+  else is refused in words, as for streams, and a file of another type
+  (such as the app's encrypted `.ncm`) is never taken.
 * **Lyrics**: plain synced LRC, with NetEase's translation shown under each
   line when it has one (setting **Translated Lyrics**); credits at the top
   become timed lines; instrumentals give no lyrics. **Word-timed lyrics**
@@ -46,7 +54,9 @@ it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-net
 
 ### What it never does
 
-* Play a preview in place of the song. NetEase offers non-subscribers clips
+* Decrypt anything: it takes only the plain files NetEase serves the web
+  player, for streams and downloads alike.
+* Play or download a preview in place of the song. NetEase offers non-subscribers clips
   of VIP songs; a stream marked as a preview (`freeTrialInfo`) or much
   shorter than the song is refused: "NetEase Cloud Music offers your account
   only a preview of this track…".

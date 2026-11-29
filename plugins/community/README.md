@@ -154,7 +154,12 @@ follow them:
   the owner's.
 * **No paywall or region bypass, no DRM circumvention**, as above.
 * **Only the hosts each plugin needs** (see each manifest), at most five
-  requests a second, streams never cached (`library_storage = "metadata"`).
+  requests a second, streams never cached.
+* **Downloads** (from 0.1.4, Jellyfesh v0.0.10, as the owner decided; the
+  app warns first that they may break the services' terms): only whole songs
+  the account may play, as the plain files the service serves it, never a
+  preview and never decrypted (`library_storage = "full"`, which the
+  `download` capability needs).
 
 The official NetEase Cloud Music and QQ Music plugins (`plugins/netease`,
 `plugins/qqmusic`) use the services' official interfaces with the person's

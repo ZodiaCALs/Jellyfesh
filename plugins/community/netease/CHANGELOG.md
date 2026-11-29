@@ -1,5 +1,15 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
+## 0.1.4 — unreleased
+
+* With Jellyfesh v0.0.10. **Downloads** (the owner allowed them for the
+  community plugins; Jellyfesh first warns that they may break NetEase's
+  terms): the same whole, plain file a stream would play (MP3, FLAC or AAC,
+  with its size), only for songs the account may play in full. Previews,
+  clips, songs to buy and files on other hosts are refused in words; nothing
+  is decrypted. The manifest declares `download` with
+  `library_storage = "full"`.
+
 ## 0.1.3 — unreleased
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh

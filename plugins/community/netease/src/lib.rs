@@ -14,6 +14,9 @@
 //!   asks for; never a preview in place of the song ([`stream`]).
 //! * Library (API 1.3): the liked songs and the own and saved playlists for
 //!   the app's Favourites and Playlists pages ([`catalog`]).
+//! * Downloads (API 1.3): the same whole, plain file a stream would play,
+//!   only for a song this account may play; never a preview, nothing
+//!   decrypted ([`stream`]).
 //! * Lyrics: word by word when NetEase has word timing (its YRC, converted
 //!   to enhanced LRC in [`yrc`]), else synced LRC, with NetEase's
 //!   translation merged in as bilingual lines ([`lyrics`]). Artwork at the
@@ -142,6 +145,10 @@ impl Plugin for NetEase {
 
     fn resolve_stream(item: Item, quality: Quality) -> Result<StreamInfo> {
         stream::resolve(&item, quality)
+    }
+
+    fn download(item: Item, quality: DownloadQuality) -> Result<DownloadInfo> {
+        stream::download(&item, quality)
     }
 
     fn lyrics(item: Item) -> Result<Option<LyricPayload>> {

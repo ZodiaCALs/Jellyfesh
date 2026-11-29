@@ -740,7 +740,9 @@ fn urls(library: &Value, params: &Value, asked: u64) -> Value {
                 "full" => json!({
                     "id": id, "code": 200, "br": bit_rate, "type": kind, "expi": 1200, "fee": fee,
                     "url": format!("http://m701.music.126.net/mock/{id}-{bit_rate}.{kind}?vuutv=mock"),
-                    "time": song["dt"], "freeTrialInfo": null
+                    "time": song["dt"], "freeTrialInfo": null,
+                    // An invented size: the bit rate times the length.
+                    "size": bit_rate * song["dt"].as_u64().unwrap_or(0) / 8000
                 }),
                 "trial" => json!({
                     "id": id, "code": 200, "br": 128_000, "type": "mp3", "expi": 1200, "fee": fee,

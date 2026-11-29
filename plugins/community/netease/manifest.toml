@@ -1,11 +1,11 @@
 id = "community.unofficial.netease"
 name = "NetEase Cloud Music (Unofficial)"
-version = "0.1.3"
+version = "0.1.4"
 api_version = "1.3"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by NetEase or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false
-capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "artwork", "discover", "details", "comments", "library"]
+capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "artwork", "discover", "details", "comments", "library", "download"]
 playback_mode = "stream"
 auth = ["qr"]
 
@@ -20,9 +20,11 @@ max_rps = 5
 schema = "settings.schema.json"
 
 [content_policy]
-# Streams are for this account only: Jellyfesh may keep track details in its
-# library, but never the audio.
-library_storage = "metadata"
+# Downloads keep audio (ADR-0025; the owner allowed them for this plugin in
+# Jellyfesh v0.0.10, behind the app's warning about NetEase's terms): only
+# whole songs this account may play, as the plain files NetEase serves the
+# web player, never decrypted. Streams themselves are still never cached.
+library_storage = "full"
 # The levels the player bar's quality menu offers (ADR-0026): standard,
 # higher, exhigh and lossless in NetEase's words. The account decides what
 # comes: without VIP, NetEase may send less or nothing.

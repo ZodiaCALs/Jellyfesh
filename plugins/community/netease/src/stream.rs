@@ -15,6 +15,12 @@
 //! * a URL marked as a preview (`freeTrialInfo`), or a file much shorter than
 //!   the song: NetEase offers non-subscribers a clip of VIP songs, and
 //!   Jellyfesh never plays a clip in place of the song.
+//!
+//! Downloads (ADR-0025, allowed for this plugin by the owner for Jellyfesh
+//! v0.0.10) take the very same file by the same rules: only a whole song
+//! this account may play, as the plain MP3, FLAC or AAC file NetEase serves
+//! the web player. Nothing is decrypted (the app's `.ncm` files are never
+//! asked for), and a file of any other type is refused.
 
 use jf_plugin_sdk::prelude::*;
 use serde::Deserialize;
@@ -124,13 +130,34 @@ fn codec(info: &UrlInfo) -> Option<String> {
     )
 }
 
-/// `playback.resolve-stream`.
-pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
+/// A whole file NetEase gives this account for a song.
+#[derive(Debug, Clone)]
+pub struct Granted {
+    /// The answer for the file.
+    pub info: UrlInfo,
+    /// Its address, https on a music.126.net host.
+    pub url: String,
+}
+
+/// What the file is for: the refusal for a preview says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Stream,
+    Download,
+}
+
+/// The message for a preview when downloading.
+pub const DOWNLOAD_PREVIEW: &str = "NetEase Cloud Music offers your account only a preview of this track (it \
+     needs VIP or a purchase). Jellyfesh downloads whole tracks only.";
+
+/// Asks NetEase for the song's file at `quality`, and takes it only when it
+/// is the whole song for this account, on a host the plugin trusts.
+/// Refuses with the reason in words otherwise.
+pub fn grant_for(item: &Item, quality: Quality, purpose: Purpose) -> Result<Granted> {
     let Some(Id::Track(id)) = Id::parse(&item.id) else {
         return Err(PluginError::invalid_input("not a NetEase Cloud Music track"));
     };
     api::require_session()?;
-    // The level Jellyfesh asks for (ADR-0026): no quality setting any more.
     let info = url_info(id, quality)?;
     let Some(url) = info.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) else {
         return Err(PluginError::service(refusal(&info)));
@@ -140,7 +167,10 @@ pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
         song_ms = catalog::song(id)?.dt.and_then(|d| u64::try_from(d).ok());
     }
     if is_preview(&info, song_ms) {
-        return Err(PluginError::service(PREVIEW));
+        return Err(PluginError::service(match purpose {
+            Purpose::Stream => PREVIEW,
+            Purpose::Download => DOWNLOAD_PREVIEW,
+        }));
     }
     let Some(https) = api::media_url(url) else {
         jf_plugin_sdk::warn!("stream URL on an unexpected host; refusing it");
@@ -148,7 +178,17 @@ pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
             "NetEase Cloud Music gave a stream address this plugin does not trust.",
         ));
     };
-    let mut stream = StreamInfo::new(api::physical(&https));
+    Ok(Granted {
+        url: api::physical(&https),
+        info,
+    })
+}
+
+/// `playback.resolve-stream`, at the level Jellyfesh asks for (ADR-0026; no
+/// quality setting any more).
+pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
+    let Granted { info, url } = grant_for(item, quality, Purpose::Stream)?;
+    let mut stream = StreamInfo::new(url);
     stream.codec = codec(&info);
     stream.bitrate_kbps = info
         .br
@@ -162,6 +202,61 @@ pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
     // Streamed for this account only; never kept.
     stream.cacheable = false;
     Ok(stream)
+}
+
+/// The streaming level a download quality asks NetEase for: Original is the
+/// best file the account gets (lossless when it may have it).
+pub fn download_level(quality: DownloadQuality) -> Quality {
+    match quality {
+        DownloadQuality::Original => Quality::Lossless,
+        DownloadQuality::High => Quality::High,
+        DownloadQuality::Normal => Quality::Normal,
+        DownloadQuality::Low => Quality::Low,
+    }
+}
+
+/// The file's container for a download, from its type (else the address's
+/// extension): plain audio only, never the app's encrypted `.ncm`.
+pub fn container(info: &UrlInfo, url: &str) -> Option<&'static str> {
+    let named = info
+        .kind
+        .as_deref()
+        .or(info.encode_type.as_deref())
+        .map(str::to_ascii_lowercase)
+        .or_else(|| {
+            let path = url.split(['?', '#']).next().unwrap_or_default();
+            let file = path.rsplit('/').next().unwrap_or_default();
+            file.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase())
+        })?;
+    Some(match named.as_str() {
+        "mp3" => "mp3",
+        "flac" => "flac",
+        "m4a" | "aac" | "mp4" => "m4a",
+        "ogg" => "ogg",
+        _ => return None,
+    })
+}
+
+/// `download.download`: the same whole, plain file a stream would play, with
+/// its container and size. Never a preview, never a song the account may
+/// not play: the refusal says why in words.
+pub fn download(item: &Item, quality: DownloadQuality) -> Result<DownloadInfo> {
+    let Granted { info, url } = grant_for(item, download_level(quality), Purpose::Download)?;
+    let Some(container) = container(&info, &url) else {
+        return Err(PluginError::service(
+            "NetEase Cloud Music gave a file this plugin cannot save as plain audio.",
+        ));
+    };
+    Ok(DownloadInfo {
+        url,
+        headers: Vec::new(),
+        container: container.to_string(),
+        size: info.size.and_then(|s| u64::try_from(s).ok()).filter(|s| *s > 0),
+        // NetEase's own encoding, not a file of the person's: Jellyfesh tags
+        // it with the song's details and cover.
+        original: false,
+        file_name: None,
+    })
 }
 
 #[cfg(test)]
@@ -197,6 +292,32 @@ mod tests {
         assert!(refusal(&info(json!({ "fee": 4 }))).contains("bought"));
         assert!(refusal(&info(json!({ "code": 404 }))).contains("no stream"));
         assert!(refusal(&info(json!({ "code": -110 }))).contains("-110"));
+    }
+
+    #[test]
+    fn downloads_take_plain_files_only() {
+        assert_eq!(download_level(DownloadQuality::Original), Quality::Lossless);
+        assert_eq!(level(download_level(DownloadQuality::Normal)).0, "higher");
+        let named = |kind: &str| info(json!({ "type": kind }));
+        assert_eq!(
+            container(&named("MP3"), "https://m701.music.126.net/a.mp3"),
+            Some("mp3")
+        );
+        assert_eq!(
+            container(&named("flac"), "https://m701.music.126.net/a"),
+            Some("flac")
+        );
+        assert_eq!(
+            container(&named("m4a"), "https://m701.music.126.net/a"),
+            Some("m4a")
+        );
+        assert_eq!(
+            container(&info(json!({})), "https://m801.music.126.net/x/a.flac?v=1"),
+            Some("flac")
+        );
+        // Never the app's encrypted files, nor anything unknown.
+        assert_eq!(container(&named("ncm"), "https://m701.music.126.net/a.ncm"), None);
+        assert_eq!(container(&info(json!({})), "https://m701.music.126.net/a"), None);
     }
 
     #[test]

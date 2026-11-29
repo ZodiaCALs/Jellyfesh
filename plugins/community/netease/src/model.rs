@@ -307,6 +307,9 @@ pub struct UrlInfo {
     /// Length of the file behind `url`, in ms.
     #[serde(deserialize_with = "lenient_opt_i64")]
     pub time: Option<i64>,
+    /// Size of the file behind `url`, in bytes.
+    #[serde(deserialize_with = "lenient_opt_i64")]
+    pub size: Option<i64>,
 }
 
 /// The text of one kind of lyrics.
