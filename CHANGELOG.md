@@ -12,6 +12,44 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+Fixes from the owner's v0.0.8 screenshots (ADR-0027, docs/ui.md v0.0.9).
+
+### Added
+
+- **Search in NetEase Cloud Music** (the official plugin): songs, albums,
+  artists and playlists, using the open platform paths that public
+  clients use. Albums and artists open to their songs. Not yet tested
+  against the live service.
+- **A play button and More on every song row**, on hover or keyboard focus
+  (always on phones), and on album and playlist cards.
+- **Right-click menus** on rows and cards in every app and the web. Long
+  press opens them on touch screens.
+- A source's songs offer **Go to Album, Go to Artist and Open in
+  {Service}** wherever they show: Home, Favourites, playlists and the
+  queue, not only in search and browse.
+
+### Changed
+
+- **The player bar never overlaps itself.** Every line keeps to its column:
+  the title and translation end with "…", and the sung line fades at its
+  column's edge. The title gets room before the scrubber grows, so a
+  window around 1000 px wide still shows a readable title. The scrubber
+  shows keyboard focus by thickening, never with the system's focus ring.
+- **Favourites** names a signed-in source whose likes came back empty
+  ("Nothing liked in {Service} yet.") and says why one failed.
+- **Search asks only sources that are ready**, so a source you haven't set
+  up no longer shows an error in the results. A source's own words show
+  without a code's prefix ("invalid input: …").
+- **macOS keeps every sign-in in one Keychain item**, read once per run.
+  After an update, macOS asks at most once, instead of once per saved
+  sign-in and again on later requests. A Developer ID signature would
+  remove the prompt entirely.
+
+### Fixed
+
+- NetEase Cloud Music: a liked-songs answer the plugin cannot read is now
+  an error with its reason, not an empty Favourites.
+
 ## [0.0.8] - 2026-11-27
 
 The third public beta: one layout in every app (Jellyfesh Web's), sound
