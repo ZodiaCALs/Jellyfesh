@@ -186,6 +186,7 @@ test('a song row shows a play button over its artwork and More on hover or keybo
   await still.hover();
   await expect(still.locator('.art-play')).toHaveCSS('opacity', '1');
   await expect(still.locator('span.more')).toHaveCSS('opacity', '1');
+  if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/row-hover.png`, animations: 'disabled' });
   // The play button plays from that row, as activating the row does: the list from it on.
   await still.locator('.art-play').click();
   await waitPlaying(page, 'Still Water');
