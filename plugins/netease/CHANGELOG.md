@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music plugin
 
-## Unreleased
+## 0.0.9 (Jellyfesh v0.0.9, 2026-11-29)
 
 * **Search** (ADR-0027 §5): songs, albums, artists and playlists, each kind
   on the path that independent public clients of the open platform call

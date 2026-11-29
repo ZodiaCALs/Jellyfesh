@@ -53,6 +53,16 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.0.9" date="2026-11-29">
+      <description>
+        <p>Public Beta. Nothing in the player bar overlaps any more, and the
+        title gets room first. Every song row has a play button and More on
+        hover, and right-click opens its menu everywhere. Songs from your
+        sources offer Go to Album and Go to Artist wherever they show.
+        Favourites says when a source likes nothing yet or why it failed, and
+        search asks only the sources you have set up.</p>
+      </description>
+    </release>
     <release version="0.0.8" date="2026-11-27">
       <description>
         <p>Public Beta. Jellyfesh looks and works the same in every app, with
