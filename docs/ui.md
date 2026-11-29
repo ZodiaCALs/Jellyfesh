@@ -196,7 +196,8 @@ tabs **All**, **Library**, and one per source that answered.
 **Sources.** "Sources bring music from servers and services into
 Jellyfesh." Then **Add a Source** (the services from the core's presets,
 each "Your Jellyfin server", "Your Navidrome server", "Airsonic, Gonic and
-other Subsonic servers", "Your QQ Music account" or "Your Spotify devices",
+other Subsonic servers", "Your QQ Music account", "Your NetEase Cloud Music
+account" or "Your Spotify devices",
 or "Signed in as …"), then **Your Sources** (each
 installed source with its status; choosing one browses it), then
 **Sources Settings…**, which opens Settings › Sources.

@@ -23,6 +23,8 @@
         return t('Airsonic, Gonic and other Subsonic servers');
       case 'qqmusic':
         return t('Your QQ Music account');
+      case 'netease':
+        return t('Your NetEase Cloud Music account');
       case 'spotify':
         return t('Your Spotify devices');
       default:
