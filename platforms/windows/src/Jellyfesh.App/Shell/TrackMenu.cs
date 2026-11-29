@@ -9,10 +9,12 @@ namespace Jellyfesh.App.Shell;
 /// <summary>
 /// The song menu (docs/ui.md): Play Next, Play Last, Add to Playlist…, Add to Favourites or Remove
 /// from Favourites, Go to Album, Go to Artist, Open in {Service} (songs with a link) and Show in
-/// Explorer, and an optional removal (from a playlist, from favourites). A remote source's songs
-/// are never queued, so they have no Play Next, Play Last or Add to Playlist… (ADR-0018). It only
-/// sends commands and opens pages. One menu serves every row of a list; it reads its row when it
-/// opens.
+/// Explorer, and an optional removal (from a playlist, from favourites, from the queue, a download).
+/// A remote source's songs are never queued, so they have no Play Next, Play Last or Add to
+/// Playlist… (ADR-0018). What it shows for a row is SongMenuState's, with the list's
+/// SongMenuOptions; it only sends commands and opens pages. One menu serves every row of a list; it
+/// reads its row when it opens (the row's song, for rows that are not songs themselves: the queue's
+/// entries, the downloads).
 /// </summary>
 internal sealed class TrackMenu
 {
@@ -29,11 +31,20 @@ internal sealed class TrackMenu
     private readonly MenuFlyoutItem _showFile;
     private readonly MenuFlyoutItem _getInfo;
     private readonly MenuFlyoutItem? _remove;
+    private readonly SongMenuOptions _options;
+    private readonly Func<object?, TrackItem?>? _songOf;
     private TrackItem? _item;
 
-    public TrackMenu(ShellServices services, string? removeKey = null, Action<TrackItem>? onRemove = null)
+    /// <param name="services">The app's services.</param>
+    /// <param name="removeKey">The removal's words, with <paramref name="onRemove"/>.</param>
+    /// <param name="onRemove">Takes the row's song out of the list.</param>
+    /// <param name="options">The entries the list offers (SongMenuOptions.Default when null).</param>
+    /// <param name="songOf">The song of a row that is not a TrackItem itself (a queue entry, a download).</param>
+    public TrackMenu(ShellServices services, string? removeKey = null, Action<TrackItem>? onRemove = null, SongMenuOptions? options = null, Func<object?, TrackItem?>? songOf = null)
     {
         _s = services;
+        _options = options ?? SongMenuOptions.Default;
+        _songOf = songOf;
         var l = services.L;
         Flyout = new MenuFlyout();
         _playNext = Item(l.Get("Menu_PlayNext"), () => TrackActions.PlayNext(_s, Items()));
@@ -153,39 +164,38 @@ internal sealed class TrackMenu
         }
     }
 
+    private static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+
     private async void OnOpening(object? sender, object e)
     {
-        _item = Lists.ItemOf<TrackItem>(Flyout);
-        var loaded = _item is { IsLoaded: true };
-        var playable = _item is { IsLoaded: true, IsPlayable: true };
-        var queues = _item is null || TrackActions.CanQueue(_s, _item);
-        var queueVisibility = queues ? Visibility.Visible : Visibility.Collapsed;
-        _playNext.Visibility = queueVisibility;
-        _playLast.Visibility = queueVisibility;
-        _playlists.Visibility = queueVisibility;
-        _playNext.IsEnabled = playable;
-        _playLast.IsEnabled = playable;
-        _openLink.Visibility = _item?.Link is null ? Visibility.Collapsed : Visibility.Visible;
+        _item = _songOf is null ? Lists.ItemOf<TrackItem>(Flyout) : _songOf(Lists.ItemOf<object>(Flyout));
+        var menu = SongMenuState.For(_item, _s.Hub.State.Sources, _options, AppHost.App.AiLyrics.OffersForSongs);
+        _playNext.Visibility = Shown(menu.QueueActions);
+        _playLast.Visibility = Shown(menu.QueueActions);
+        _playNext.IsEnabled = menu.CanPlay;
+        _playLast.IsEnabled = menu.CanPlay;
+        _playlists.Visibility = Shown(menu.AddToPlaylist);
+        _openLink.Visibility = Shown(menu.OpenInService);
         _openLink.Text = ItemLinks.OpenInLabel(_s.L, ItemLinks.ServiceName(_s.Hub.State.Sources, _item?.SourceId));
-        _favorite.Text = _s.L.Get(_item?.IsFavorite == true ? "Menu_Unfavorite" : "Menu_Favorite");
-        _favorite.IsEnabled = loaded && _item?.Ref is TrackRef.Library or TrackRef.Source;
+        _favorite.Visibility = Shown(menu.Favourite);
+        _favorite.Text = _s.L.Get(menu.IsFavourite ? "Menu_Unfavorite" : "Menu_Favorite");
+        _favorite.IsEnabled = menu.CanFavourite;
         // A source's song not yet on this device, when its source allows downloads (ADR-0025).
-        _download.Visibility = loaded && DownloadActions.For(_s.Hub.State.Sources, _item) is not null ? Visibility.Visible : Visibility.Collapsed;
-        var library = _item?.Ref is TrackRef.Library;
-        _goToAlbum.IsEnabled = loaded && (library || TrackPlaces.SourceAlbum(_item!) is not null);
-        _goToArtist.IsEnabled = loaded && (library || TrackPlaces.SourceArtist(_item!) is not null);
+        _download.Visibility = Shown(menu.Download);
+        _goToAlbum.IsEnabled = menu.GoToAlbum;
+        _goToArtist.IsEnabled = menu.GoToArtist;
 
         // Library songs, while AI Lyrics is offered (docs/ui.md, "Song menu").
-        _makeLyrics.Visibility = _item?.Ref is TrackRef.Library && AppHost.App.AiLyrics.OffersForSongs ? Visibility.Visible : Visibility.Collapsed;
-        _showFile.IsEnabled = loaded && TrackPlaces.HasFile(_item!);
-        _getInfo.IsEnabled = loaded && _item?.Ref is not null;
+        _makeLyrics.Visibility = Shown(menu.CreateSyncedLyrics);
+        _showFile.IsEnabled = menu.ShowInExplorer;
+        _getInfo.IsEnabled = menu.GetInfo;
         if (_remove is not null)
         {
-            _remove.IsEnabled = loaded;
+            _remove.IsEnabled = menu.CanRemove;
         }
 
         var item = _item;
-        _playlists.IsEnabled = item is { IsLoaded: true, Ref: not null };
+        _playlists.IsEnabled = menu.CanAddToPlaylist;
         await PlaylistMenu.FillAsync(_playlists, _s, () => Task.FromResult<IReadOnlyList<TrackRef>>(item?.Ref is { } r ? [r] : []));
     }
 }

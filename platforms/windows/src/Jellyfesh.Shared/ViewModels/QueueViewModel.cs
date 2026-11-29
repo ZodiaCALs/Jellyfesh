@@ -18,15 +18,24 @@ public sealed partial class QueueEntryItem : ArtworkItem
     [ObservableProperty]
     private string _duration = string.Empty;
 
-    public QueueEntryItem(QueueItem item)
+    public QueueEntryItem(QueueItem item, ILocalizer? l = null)
     {
         Uid = item.Uid;
         Ref = item.Track;
+        Song = new TrackItem(0) { Localizer = l };
+        Song.Load(SongRow(item.Track, null));
     }
 
     public ulong Uid { get; }
 
     public TrackRef Ref { get; }
+
+    /// <summary>
+    /// The entry's song, as the song menu reads it (docs/ui.md, "Song menu", "Rows and cards"): a
+    /// source's song keeps the album and artist it was queued with (SourceTrack's ids, ADR-0027 §2);
+    /// a library song finds its album, artist and file through the core.
+    /// </summary>
+    public TrackItem Song { get; }
 
     internal bool Resolved { get; private set; }
 
@@ -48,6 +57,14 @@ public sealed partial class QueueEntryItem : ArtworkItem
     public string AccessibleName => AlbumItem.Join(Title, Subtitle, Duration);
 
     public override string ToString() => AccessibleName;
+
+    /// <summary>The song of a queue entry: what its track carries, with a library track's facts once they are read.</summary>
+    internal static TrackRow SongRow(TrackRef track, Track? library) => track switch
+    {
+        TrackRef.Source s => new TrackRow(track, s.Track.Title, s.Track.Artist, s.Track.Album, s.Track.DurationMs, null, null, false, false),
+        TrackRef.File f => new TrackRow(track, Path.GetFileNameWithoutExtension(f.Path), null, null, null, null, null, false, false),
+        _ => new TrackRow(track, library?.Title ?? string.Empty, library?.Artist, library?.Album, library?.DurationMs, null, library?.ArtworkHash, false, false),
+    };
 }
 
 /// <summary>
@@ -125,7 +142,7 @@ public sealed partial class QueueViewModel : ObservableObject
             {
                 if (UpNext.All(u => u.Uid != item.Uid))
                 {
-                    var entry = new QueueEntryItem(item);
+                    var entry = new QueueEntryItem(item, _s.L);
                     UpNext.Add(entry);
                     added.Add(entry);
                 }
@@ -198,8 +215,8 @@ public sealed partial class QueueViewModel : ObservableObject
         }
     }
 
-    private static QueueEntryItem Reuse(Dictionary<ulong, QueueEntryItem> known, QueueItem item) =>
-        known.TryGetValue(item.Uid, out var existing) ? existing : new QueueEntryItem(item);
+    private QueueEntryItem Reuse(Dictionary<ulong, QueueEntryItem> known, QueueItem item) =>
+        known.TryGetValue(item.Uid, out var existing) ? existing : new QueueEntryItem(item, _s.L);
 
     /// <summary>
     /// Updates the list in place so a reorder or a skip moves rows instead of rebuilding them.
@@ -260,6 +277,7 @@ public sealed partial class QueueViewModel : ObservableObject
             {
                 case TrackRef.Library l when _tracks.GetValueOrDefault(l.Id) is { } t:
                     item.Show(t.Title, t.Artist ?? _s.L.Get("Library_UnknownArtist"), t.DurationMs, t.ArtworkHash, null);
+                    item.Song.Load(QueueEntryItem.SongRow(item.Ref, t));
                     break;
                 case TrackRef.Library:
                     item.Show(_s.L.Get("Library_MissingTrack"), null, null, null, null);

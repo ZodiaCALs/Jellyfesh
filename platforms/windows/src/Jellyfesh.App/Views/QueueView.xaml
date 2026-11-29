@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The queue in playback order: "Up Next", Clear Queue (it asks first), "Nothing Up Next" when empty.
-    Drag a row to reorder it (or Alt+Up and Alt+Down), Delete removes it, selecting it jumps there. The
-    core's next Queue slice is always the truth. In a remote session the service keeps its own queue:
+    Drag a row to reorder it (or Alt+Up and Alt+Down), Delete removes it, selecting it jumps there. A
+    row's More and right-click open its song's menu, with Play Next (moves it up) and Remove from Queue.
+    The core's next Queue slice is always the truth. In a remote session the service keeps its own queue:
     "Up Next is in {Service}."
 -->
 <UserControl

@@ -9,7 +9,6 @@ namespace Jellyfesh.App.Views;
 
 public sealed partial class QueueView : UserControl
 {
-    private readonly MenuFlyout _menu = new();
     private QueueEntryItem? _menuItem;
 
     public QueueView()
@@ -17,15 +16,17 @@ public sealed partial class QueueView : UserControl
         Queue = AppHost.App.Queue;
         Player = AppHost.App.Player;
         InitializeComponent();
-        var l = AppHost.L;
-        var playNext = new MenuFlyoutItem { Text = l.Get("Menu_PlayNext") };
+
+        // An entry's menu is its song's (docs/ui.md, "Song menu"): Go to Album, Go to Artist and Open
+        // in {Service} for a source's song, Show in Explorer and Get Info for a library song. The song
+        // is queued already, so Play Next moves it to the top of Up Next instead of queueing it again,
+        // and Remove from Queue ends the menu (SongMenuOptions.Queue).
+        var menu = new TrackMenu(AppHost.Services, "Menu_RemoveFromQueue", _ => Queue.RemoveCommand.Execute(_menuItem), SongMenuOptions.Queue, row => (row as QueueEntryItem)?.Song);
+        var playNext = new MenuFlyoutItem { Text = AppHost.L.Get("Menu_PlayNext") };
         playNext.Click += (_, _) => Queue.PlayNextCommand.Execute(_menuItem);
-        var remove = new MenuFlyoutItem { Text = l.Get("Menu_RemoveFromQueue") };
-        remove.Click += (_, _) => Queue.RemoveCommand.Execute(_menuItem);
-        _menu.Items.Add(playNext);
-        _menu.Items.Add(remove);
-        _menu.Opening += (_, _) => _menuItem = Lists.ItemOf<QueueEntryItem>(_menu);
-        Lists.Attach(List, 40, realize: Queue.LoadMoreIfNeeded, menu: _menu);
+        menu.Flyout.Items.Insert(0, playNext);
+        menu.Flyout.Opening += (_, _) => _menuItem = Lists.ItemOf<QueueEntryItem>(menu.Flyout);
+        Lists.Attach(List, 40, realize: Queue.LoadMoreIfNeeded, menu: menu.Flyout);
     }
 
     public QueueViewModel Queue { get; }
