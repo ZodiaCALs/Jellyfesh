@@ -74,6 +74,13 @@ class StringsTest {
         assertEquals("Reset to Flat", names.getValue("eq_reset").single())
         assertEquals("Server Address", names.getValue("sources_connect_address").single())
         assertEquals("Sources Settings…", names.getValue("sources_settings").single())
+        // Add a Source: each service in docs/ui.md's words ("Sources").
+        assertEquals("Your Jellyfin server", names.getValue("sources_add_jellyfin").single())
+        assertEquals("Your Navidrome server", names.getValue("sources_add_navidrome").single())
+        assertEquals("Airsonic, Gonic and other Subsonic servers", names.getValue("sources_add_subsonic").single())
+        assertEquals("Your QQ Music account", names.getValue("sources_add_qqmusic").single())
+        assertEquals("Your Spotify devices", names.getValue("sources_add_spotify").single())
+        assertEquals("Your NetEase Cloud Music account", names.getValue("sources_add_netease").single())
         assertEquals("Uninstall…", names.getValue("action_uninstall_ask").single())
         assertEquals("Violet", names.getValue("accent_violet").single())
         assertEquals("Open in %1\$s", names.getValue("action_open_in").single())

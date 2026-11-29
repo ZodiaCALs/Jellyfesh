@@ -209,6 +209,7 @@ private fun presetAbout(id: String): Int? = when (id) {
     "subsonic" -> R.string.sources_add_subsonic
     "qqmusic" -> R.string.sources_add_qqmusic
     "spotify" -> R.string.sources_add_spotify
+    "netease" -> R.string.sources_add_netease
     else -> null
 }
 
