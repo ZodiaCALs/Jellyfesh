@@ -4,6 +4,7 @@
 //! Appearance's swatches and previews, and QR codes.
 
 pub mod art;
+pub mod barcolumns;
 pub mod fade;
 pub mod glyph;
 pub mod level;

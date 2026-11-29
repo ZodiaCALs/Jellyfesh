@@ -15,6 +15,40 @@ use crate::logic::seek::Line;
 /// the web's does (`playerbar.rs`).
 pub const PLAYER_BAR_MIN_WIDTH: u32 = 900;
 
+/// The player bar's artwork and lines grow this wide before the transport
+/// grows (docs/ui.md, the player bar, v0.0.9).
+pub const BAR_LINES_COMFORTABLE: i32 = 280;
+/// The player bar's transport (the capsule above the scrubber): from this
+/// wide (or its controls' own width, if wider) up to this.
+pub const BAR_TRANSPORT_MIN: i32 = 232;
+pub const BAR_TRANSPORT_MAX: i32 = 340;
+
+/// The widths of the player bar's artwork-and-lines and transport columns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BarColumns {
+    pub lines: i32,
+    pub transport: i32,
+}
+
+/// How the player bar shares `width` (docs/ui.md, v0.0.9): the tools keep
+/// their own width (`tools`), with `gap` between the columns; the artwork
+/// and lines get at least 112 px and the transport at least 232 (or
+/// `transport_min`, its controls' width, if wider). More room goes first
+/// to the artwork and lines, up to 280 px, then to the transport, up to
+/// 340, then to the artwork and lines again. Too narrow for both minimums,
+/// the transport keeps its own and the lines take what is left.
+pub fn bar_columns(width: i32, tools: i32, gap: i32, transport_min: i32) -> BarColumns {
+    let least = transport_min.max(BAR_TRANSPORT_MIN);
+    let free = (width - tools - 2 * gap).max(0);
+    let transport = (free - BAR_LINES_COMFORTABLE)
+        .clamp(least, BAR_TRANSPORT_MAX.max(least))
+        .min(free);
+    BarColumns {
+        lines: free - transport,
+        transport,
+    }
+}
+
 /// The floating player along the bottom of the library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Chrome {
@@ -198,6 +232,43 @@ pub fn cover_side(width: i32, height: i32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bars_lines_grow_to_280_before_the_transport_grows() {
+        // A 761 px bar (24 px of padding) with Lyrics and Queue shown: the
+        // transport waits at 232 px and the lines get the rest.
+        let owners = bar_columns(761 - 24, 300, 16, 0);
+        assert_eq!(owners.transport, BAR_TRANSPORT_MIN);
+        assert_eq!(owners.lines, 761 - 24 - 300 - 32 - 232);
+        assert!(owners.lines >= 112, "at least 112 px");
+        // The lines reach 280 px, then the transport grows...
+        let middle = bar_columns(900, 300, 16, 0);
+        assert_eq!(middle.lines, BAR_LINES_COMFORTABLE);
+        assert_eq!(middle.transport, 900 - 300 - 32 - BAR_LINES_COMFORTABLE);
+        // ...up to 340 px, and the lines take the rest.
+        let wide = bar_columns(1256, 400, 16, 0);
+        assert_eq!(wide.transport, BAR_TRANSPORT_MAX);
+        assert_eq!(wide.lines, 1256 - 400 - 32 - 340);
+    }
+
+    #[test]
+    fn the_bars_transport_keeps_its_controls_width() {
+        // Controls wider than 232 px: the transport is never narrower.
+        let c = bar_columns(761 - 24, 300, 16, 247);
+        assert_eq!((c.lines, c.transport), (761 - 24 - 300 - 32 - 247, 247));
+        // Too narrow for both minimums: the lines give way.
+        let narrow = bar_columns(590 - 24, 210, 8, 247);
+        assert_eq!(narrow.transport, 247);
+        assert_eq!(narrow.lines, 590 - 24 - 210 - 16 - 247);
+        // Nothing left: nothing negative.
+        assert_eq!(
+            bar_columns(100, 300, 16, 0),
+            BarColumns {
+                lines: 0,
+                transport: 0
+            }
+        );
+    }
 
     #[test]
     fn the_player_for_the_looks_style() {

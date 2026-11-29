@@ -284,8 +284,6 @@ mod imp {
     pub struct SeekBar {
         pub line: LineState,
         pub times: Cell<Option<Times>>,
-        /// The width it asks for when it has room (0: 300 px).
-        pub natural: Cell<i32>,
         pub position_us: Cell<i64>,
         pub duration_us: Cell<Option<i64>>,
         pub playing: Cell<bool>,
@@ -344,11 +342,7 @@ mod imp {
                         0.0
                     };
                     let min = (80.0 + label) as i32;
-                    let natural = match self.natural.get() {
-                        0 => 300,
-                        n => n,
-                    };
-                    (min, natural.max(min), -1, -1)
+                    (min, min.max(300), -1, -1)
                 }
                 _ => {
                     let h = seek::seek_height(obj.times(), obj.text_height()).ceil() as i32;
@@ -392,14 +386,6 @@ impl SeekBar {
 
     fn times(&self) -> Times {
         self.imp().times.get().unwrap_or(Times::Below)
-    }
-
-    /// The width the bar asks for when it has room (300 px by default); it
-    /// takes less when its column has less.
-    pub fn set_natural_width(&self, width: i32) {
-        if self.imp().natural.replace(width) != width {
-            self.queue_resize();
-        }
     }
 
     /// Moves the times under the line or beside it (Now Playing's dock in

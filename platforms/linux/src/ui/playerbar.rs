@@ -24,14 +24,11 @@ use crate::ui::quality::QualityButton;
 use crate::ui::state::{Change, app};
 use crate::ui::transport::{self, Volume};
 use crate::ui::widgets::art::Art;
+use crate::ui::widgets::barcolumns::BarColumns;
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::seekbar::SeekBar;
 use crate::ui::window;
 
-/// The middle's width: the transport capsule above the seek bar, as wide
-/// as this when the bar has room; narrow bars ask for the web's 232 px.
-const MIDDLE_WIDTH: i32 = 360;
-const MIDDLE_WIDTH_NARROW: i32 = 232;
 /// Between the columns (the web's `space-s4`), and `space-s2` on narrow
 /// bars (under 760 px), so their columns fit down to the 900 px window's.
 const COLUMN_GAP: i32 = 16;
@@ -116,7 +113,6 @@ pub fn build() -> PlayerBar {
         capsule.append(b);
     }
     let seek = SeekBar::new(Times::Beside);
-    seek.set_natural_width(MIDDLE_WIDTH);
     seek.add_css_class("bar-seek");
     seek.update_property(&[gtk::accessible::Property::Label(&tr("Position"))]);
     seek.connect_seek(|ms| {
@@ -125,7 +121,6 @@ pub fn build() -> PlayerBar {
     let middle = gtk::Box::new(gtk::Orientation::Vertical, 0);
     middle.add_css_class("bar-middle");
     middle.set_valign(gtk::Align::Center);
-    middle.set_size_request(MIDDLE_WIDTH_NARROW, -1);
     middle.append(&capsule);
     middle.append(&seek);
 
@@ -192,21 +187,17 @@ pub fn build() -> PlayerBar {
     end.append(&mini);
     end.append(&more);
 
-    // Three columns, as the web's grid (v0.0.9: nothing overlaps): the
-    // tools' is as wide as what it holds, the middle's asks for 360 px and
-    // gives way down to the transport's width, sharing what is left with
-    // the title's, which takes the rest. Each keeps to its own; the title,
-    // the artist and the translation end with "…", the sung line fades.
+    // Three columns (docs/ui.md, v0.0.9: nothing overlaps): the tools keep
+    // their own width; the artwork and lines get at least 112 px and the
+    // transport at least 232, then the lines grow to 280 px, the transport
+    // to 340, and the lines take the rest (`layout::bar_columns`). Each
+    // keeps to its own; the title, the artist and the translation end with
+    // "…", the sung line fades.
     open.set_halign(gtk::Align::Start);
     let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    start.set_hexpand(true);
     start.append(&open);
-    end.set_hexpand(false);
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, COLUMN_GAP);
+    let row = BarColumns::new(&start, &middle, &end, COLUMN_GAP);
     row.add_css_class("bar-row");
-    row.append(&start);
-    row.append(&middle);
-    row.append(&end);
     let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);
     bar.add_css_class("player-bar");
     bar.add_css_class("veil");
@@ -239,7 +230,6 @@ pub fn build() -> PlayerBar {
         lyrics.downgrade(),
         queue.downgrade(),
         volume_holder.downgrade(),
-        seek.downgrade(),
         row.downgrade(),
     );
     fit.connect_current_breakpoint_notify(move |fit| {
@@ -256,16 +246,8 @@ pub fn build() -> PlayerBar {
         if let Some(volume) = shown.3.upgrade() {
             volume.set_visible(level < 3);
         }
-        if let Some(seek) = shown.4.upgrade() {
-            let width = if level < 2 {
-                MIDDLE_WIDTH
-            } else {
-                MIDDLE_WIDTH_NARROW
-            };
-            seek.set_natural_width(width);
-        }
-        if let Some(row) = shown.5.upgrade() {
-            row.set_spacing(if level < 2 { COLUMN_GAP } else { COLUMN_GAP_NARROW });
+        if let Some(row) = shown.4.upgrade() {
+            row.set_gap(if level < 2 { COLUMN_GAP } else { COLUMN_GAP_NARROW });
         }
     });
     let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
