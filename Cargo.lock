@@ -2669,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "jf-netease"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "base64",
  "getrandom 0.4.3",
@@ -3011,6 +3011,18 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "unicode-normalization",
+]
+
+[[package]]
+name = "jf-text-model"
+version = "0.0.9"
+dependencies = [
+ "anyhow",
+ "clap",
+ "jf-text",
+ "sha2 0.11.1",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
