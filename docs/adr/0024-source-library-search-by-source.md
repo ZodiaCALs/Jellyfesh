@@ -4,6 +4,8 @@
 * Date: 2026-11-22
 * Amends: ADR-0022 (API 1.2), [`../ui.md`](../ui.md) (Favourites, Playlists,
   Search)
+* Amended by: ADR-0028 (§2: `AddCollectionToPlaylist`; §4: the sources a
+  search asks are `PluginSummary::searchable`)
 
 ## Context
 

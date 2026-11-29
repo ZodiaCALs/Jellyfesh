@@ -39,7 +39,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | Slice | Event | Holds |
 | --- | --- | --- |
 | `playback: PlaybackSnapshot` | `Playback` | status, **anchor**, volume, eq, ReplayGain |
-| `queue: QueueSnapshot` | `Queue` | length, position, current, shuffle, repeat, next 50 entries (`queue_window` pages the rest) |
+| `queue: QueueSnapshot` | `Queue` | length, position, current, shuffle, repeat, next 50 entries (`queue_window` pages the rest); each entry's `link` opens a source song in its service (ADR-0028) |
 | `now_playing` | `NowPlaying` | uid, track, title, artist, album, duration, artwork (`ArtworkRef::File` or `Url`), stream format, `link` (opens a source track in its service) |
 | `lyrics` | `Lyrics` | `LyricDoc` + `LyricTimeline` for the current track, or none |
 | `theme` | `Theme` | hue, light and dark Misty themes, baked backdrops (light, dark) |
@@ -82,14 +82,16 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
   `RefreshDevices` (send on OS device notifications; the core never polls).
 * **Library:** `AddRoot` (adds and scans the folder), `RemoveRoot`, `Rescan`
   (checks every folder); playlists (`CreatePlaylist`, `RenamePlaylist`,
-  `DeletePlaylist`, `AddToPlaylist`, `RemoveFromPlaylist`, `MovePlaylistEntry`,
-  `ImportPlaylist`); `SetFavorite`. While `Settings::watch_folders` is on (and
+  `DeletePlaylist`, `AddToPlaylist`, `AddCollectionToPlaylist` (a whole
+  album, artist or playlist, a source's too: ADR-0028), `RemoveFromPlaylist`,
+  `MovePlaylistEntry`, `ImportPlaylist`); `SetFavorite`. While `Settings::watch_folders` is on (and
   `Config::watch_folders`), changed folders are scanned by themselves.
 * **Sources:** `InstallPlugin`, `UninstallPlugin`, `SetPluginEnabled`,
   `SetPluginSettings`, `AcknowledgeUnofficial` (community disclosure),
   `BeginLogin`, `ConnectSource` (a service from `presets`), `SubmitLogin`,
   `CancelLogin`, `Logout`, `Search` (library and
-  sources, merged and de-duplicated), `Browse`; `PlayCollection` and
+  sources, merged and de-duplicated; a search of everything asks the sources
+  whose `PluginSummary::searchable` is true), `Browse`; `PlayCollection` and
   `EnqueueCollection` with `Collection::Source`; `Remote { action }`
   (`Refresh`, `Transfer { device }`, `SetVolume { percent }`, `End`);
   `ResetPluginSettings { plugin }` (Reset to Defaults: the schema's

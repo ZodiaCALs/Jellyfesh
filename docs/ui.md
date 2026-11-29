@@ -173,6 +173,10 @@ Artist, and on desktops Show in Finder / Show in Explorer / Show in Files.
   hover or focus. Right-click opens the card's menu: Play, Shuffle, Play
   Next, Play Last, Add to Playlist…, Go to Artist, Download (where the
   source allows it) and Open in {Service}.
+  * Add to Playlist… adds the whole album or playlist
+    (`AddCollectionToPlaylist`, ADR-0028): the core fetches a source's
+    songs itself. Remote sources' cards (Spotify) leave it out: the core
+    refuses their collections, as it does for the queue.
 * A source's song keeps its album, artist and link wherever it shows (Home,
   Favourites, playlists, the queue). So its menu offers Go to Album, Go to
   Artist and Open in {Service} whenever the source has them, not only in
@@ -187,8 +191,9 @@ tabs **All**, **Library**, and one per source that answered.
 * **A source's tab:** its Songs, Albums, Artists and Playlists, each with
   **Show More**.
 * Only sources that are ready are asked: switched on, and signed in when
-  they need a sign-in. A source that isn't set up yet is left out of search;
-  Settings › Sources says what it needs.
+  they need a sign-in (`PluginSummary.searchable`, ADR-0028). A source that
+  isn't set up yet is left out of search; Settings › Sources says what it
+  needs.
 * A source that fails shows its reason in plain words, never a code's
   prefix ("invalid input: …").
 * Nothing found: "No Results".
