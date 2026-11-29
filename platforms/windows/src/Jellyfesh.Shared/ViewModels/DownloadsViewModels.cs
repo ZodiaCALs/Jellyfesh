@@ -59,10 +59,19 @@ public sealed partial class DownloadRow : ObservableObject
     }
 }
 
-/// <summary>A downloaded song: it plays from the file, and Remove Download… deletes it (asks first).</summary>
+/// <summary>
+/// A downloaded song: it plays from the file, its More and right-click open the song menu, and Remove
+/// Download… deletes it (asks first).
+/// </summary>
 public sealed class DownloadedSong(DownloadItem item, ILocalizer l)
 {
     public ulong Id { get; } = item.Id;
+
+    /// <summary>
+    /// The song as the song menu reads it (docs/ui.md, "Song menu"): its source's song, downloaded,
+    /// with the album and artist it was downloaded with (SourceTrack's ids, ADR-0027 §2).
+    /// </summary>
+    public TrackItem Song { get; } = SongOf(item.Track, l);
 
     public string Title { get; } = item.Track.Title;
 
@@ -74,6 +83,13 @@ public sealed class DownloadedSong(DownloadItem item, ILocalizer l)
     public long? LibraryId { get; } = item.LibraryId;
 
     public override string ToString() => Title;
+
+    private static TrackItem SongOf(SourceTrack track, ILocalizer l)
+    {
+        var song = new TrackItem(0) { Localizer = l };
+        song.Load(new TrackRow(new TrackRef.Source(track), track.Title, track.Artist, track.Album, track.DurationMs, null, null, false, false, Downloaded: true));
+        return song;
+    }
 }
 
 /// <summary>The downloaded songs of one album, with Remove Download… for all of them.</summary>

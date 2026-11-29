@@ -4,7 +4,8 @@
     In Progress, each download with "Waiting", its percentage, or, after a failure, the reason and
     Try Again, with Cancel on each; while the core pauses downloads, why ("Downloads resume when
     you're back online.", "Downloads resume when you're off a metered connection."); then the downloaded songs by album, with
-    Remove Download… on each song and on a whole album (asks first). Empty: "No Downloads Yet".
+    Remove Download… on each song and on a whole album (asks first). A song's More and right-click open
+    the song menu, with Remove Download… at its end. Empty: "No Downloads Yet".
 -->
 <shell:JfPage
     x:Class="Jellyfesh.App.Views.DownloadsPage"
@@ -82,6 +83,7 @@
                             </Grid>
                             <ListView
                                 AutomationProperties.Name="{x:Bind Title}"
+                                ContainerContentChanging="OnSongContainerChanging"
                                 IsItemClickEnabled="True"
                                 ItemClick="OnSongClick"
                                 ItemContainerStyle="{StaticResource JfTrackRowStyle}"
@@ -96,6 +98,7 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                                 <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
@@ -105,6 +108,7 @@
                                             <Button x:Uid="Downloads_RemoveSong" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Remove Download…" Click="OnRemoveSongClick" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Remove Download…">
                                                 <controls:StrokeIcon Data="{StaticResource IconClose}" Size="16" />
                                             </Button>
+                                            <controls:RowMoreButton Grid.Column="3" />
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>

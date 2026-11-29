@@ -7,10 +7,18 @@ namespace Jellyfesh.App.Views;
 
 public sealed partial class DownloadsPage : JfPage
 {
+    private readonly TrackMenu _songMenu;
+    private DownloadedSong? _menuSong;
+
     public DownloadsPage()
     {
         ViewModel = AppHost.App.CreateDownloads();
         PageModel = ViewModel;
+
+        // A downloaded song's menu is the song menu (docs/ui.md, "Song menu"), with Remove Download…
+        // (it asks first) at its end; the page does not know the songs' hearts (SongMenuOptions.Downloaded).
+        _songMenu = new TrackMenu(AppHost.Services, "Menu_RemoveDownload", _ => ViewModel.RemoveSongCommand.Execute(_menuSong), SongMenuOptions.Downloaded, row => (row as DownloadedSong)?.Song);
+        _songMenu.Flyout.Opening += (_, _) => _menuSong = Lists.ItemOf<DownloadedSong>(_songMenu.Flyout);
         InitializeComponent();
     }
 
@@ -28,4 +36,13 @@ public sealed partial class DownloadsPage : JfPage
     private void OnRemoveSongClick(object sender, RoutedEventArgs e) => ViewModel.RemoveSongCommand.Execute(ItemOf<DownloadedSong>(sender));
 
     private void OnSongClick(object sender, ItemClickEventArgs e) => ViewModel.PlaySongCommand.Execute(e.ClickedItem as DownloadedSong);
+
+    /// <summary>Each song row of each album's list gets the song menu, which its More button opens too.</summary>
+    private void OnSongContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue && !ReferenceEquals(args.ItemContainer.ContextFlyout, _songMenu.Flyout))
+        {
+            args.ItemContainer.ContextFlyout = _songMenu.Flyout;
+        }
+    }
 }

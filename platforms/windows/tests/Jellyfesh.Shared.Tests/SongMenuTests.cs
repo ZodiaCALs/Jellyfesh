@@ -99,6 +99,32 @@ public class SongMenuTests
         Assert.False(menu.GoToAlbum || menu.GoToArtist || menu.CreateSyncedLyrics);
     }
 
+    [Fact]
+    public void A_downloaded_song_offers_the_song_menu()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var page = h.App.CreateDownloads();
+        page.Activate();
+        h.Ui.RunAll();
+        var track = new SourceTrack("org.jellyfin", "t1", "One", "Sample Artist", "Night Swim", 200_000, null, null, ArtistId: "ar1", AlbumId: "al1");
+        h.Emit(new CoreEvent.Downloads(new DownloadsState(1, @"C:\Users\ana\Music\Jellyfesh",
+            [new DownloadItem(1, track, new DownloadState.Done(), 40_000, 40_000, @"C:\Users\ana\Music\Jellyfesh\One.flac", 11, true)], 40_000, null)));
+
+        // Its source's song, downloaded, going to the album and artist it was downloaded with.
+        var song = Assert.Single(Assert.Single(page.Albums).Songs).Song;
+        Assert.Equal((new TrackRef.Source(track), true, "One"), (song.Ref, song.IsDownloaded, song.Title));
+        Assert.Equal(new SourceTarget("org.jellyfin", "al1", "Night Swim", ItemKind.Album), TrackPlaces.SourceAlbum(song));
+        var menu = SongMenuState.For(song, Sources(), SongMenuOptions.Downloaded, lyricsOffered: true);
+        Assert.True(menu.QueueActions && menu.CanPlay && menu.AddToPlaylist && menu.GoToAlbum && menu.GoToArtist && menu.GetInfo && menu.CanRemove);
+        Assert.False(menu.Download || menu.Favourite); // on this device already; the page does not know its heart
+
+        // Play Next queues the song, which plays its file (ADR-0025).
+        TrackActions.PlayNext(h.S, [song]);
+        var next = Assert.IsType<CoreCommand.Enqueue>(h.Core.Sent[^1]);
+        Assert.Equal((new TrackRef.Source(track), true), (Assert.Single(next.Tracks), next.PlayNext));
+        page.Deactivate();
+    }
+
     internal static SourcesState Sources()
     {
         static PluginInfo Plugin(string id, string name, bool download, bool remote = false) =>
