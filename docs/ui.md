@@ -80,7 +80,7 @@ acting.
 | Accounts · Add Account… · Sign Out | Switch User, Log Out |
 | What {Service} Gives Jellyfesh | Features, Capabilities |
 | For You · Because You Played {artist} | Recommended, Made for You (as our own title) |
-| Sort… · Group By · Sort Playlist · Make a Playlist for Each Group (AI Sorting) | Smart Sort, AI Sort |
+| Sort… · Group By · Sort Playlist · Make a Playlist for Each Group · Clear Sorting Results (AI Sorting) | Smart Sort, AI Sort |
 | {n} of {m} songs found (after Import Playlist…) | Matched, Imported {n} |
 
 ## Navigation
@@ -311,10 +311,12 @@ and it may charge your account.", Cancel, **Allow**.
 songs while AI Lyrics is available.
 
 **The Pro sheet** opens from any Pro action while Pro is inactive: "Jellyfesh
-Pro", "AI Lyrics makes synced lyrics for any song. Customize makes
-Jellyfesh yours: corners, glass, type, lyrics and layout.", **Buy Jellyfesh
-Pro – {price}** and **Restore Purchases** (store builds), **Enter Licence
-Key…**, **Not Now**, and the links Licence Agreement and Privacy Policy.
+Pro", "AI Lyrics makes synced lyrics for any song. AI Sorting groups a
+playlist by language, singer, style and mood. Customize makes Jellyfesh
+yours: corners, glass, type, lyrics and layout." (AI Sorting from
+v0.0.10), **Buy Jellyfesh Pro – {price}** and **Restore Purchases** (store
+builds), **Enter Licence Key…**, **Not Now**, and the links Licence
+Agreement and Privacy Policy.
 **Enter Licence Key** asks for the key ("JFP1-…"; Cancel, **Activate**).
 Its errors: "That doesn't look like a Jellyfesh licence key." (malformed),
 "This licence key isn't valid." (unknown key or bad signature), "This key is
@@ -479,7 +481,7 @@ open on the **Panel Material**, solid Cloud unless the person chooses
 Frosted.
 * A list behind them never shows through. They open over the Veil bar, so
   they are more opaque than Veil (MAT-05, MAT-06).
-* One hairline edge (`line-soft`), `shadow-3`, radius 16.
+* One hairline edge (`line-soft`), `shadow-3`, radius 12 (`r-lg`).
 * Menus the system draws (the macOS menu bar, native context menus) stay
   native.
 
@@ -495,10 +497,10 @@ Frosted lets the page show faintly through them."
 * *(core)* for the setting; Jellyfesh Web keeps it in the browser until
   then.
 
-**The accent** (PRI-05) colours every selection: the current place in the
-sidebar and the phone tabs, Settings' sections, segmented controls and the
-playing row. Each is `accent-soft` behind `accent-text`, never the system's
-blue.
+**The accent** (PRI-05) colours the current place in the sidebar and the
+phone tabs, and the playing row: `accent-soft` behind `accent-text`, never
+the system's blue. Segmented controls and Settings' sections show their
+choice as a raised Cloud chip, never blue either.
 * Follow the Artwork takes the cover's hue.
 * A swatch or a Custom hue holds across songs.
 * A song without a cover, or with a cover that has no usable hue, gets the
@@ -595,18 +597,30 @@ as M3U8. *(core)*
 * After an import: "{n} of {m} songs found", the songs not found listed by
   title and artist, and **Done**.
 
-**AI Sorting** (Pro, the AI Sorting plugin). *(core)*
-* **Sort…** is in a Jellyfesh playlist's More menu. While Pro is inactive
-  it opens the Pro sheet.
+**AI Sorting** (Pro, the AI Sorting plugin, ADR-0030). It works on the
+device only. *(core)*
+* **Sort…** is in the More menu of a Jellyfesh playlist and of a source
+  playlist. While Pro is inactive it opens the Pro sheet.
 * Its sheet, "Sort “{name}”":
   * **Group By**: Language, Singer, Style or Mood;
+  * the first time a grouping needs the text model: "Download the {Model}
+    text model ({size}) to sort on this device." and **Download** (about
+    70 MB, once); then "Downloading {Model}… 35%" and **Cancel**. The file
+    is verified before it is used;
   * while the plugin works, "Sorting… 42%" and **Cancel**;
   * then the groups, each with its name and number of songs.
-* **Sort Playlist** puts the songs in group order. **Make a Playlist for
-  Each Group** makes one playlist per group, "{name} – {group}", and leaves
-  the playlist as it was.
-* Before it first sends song titles and artists to an online provider, it
-  asks once per origin, as AI Lyrics does.
+* The groups:
+  * Language: one per language, Cantonese apart from Mandarin;
+  * Mood: Calm, Upbeat, Sad, Romantic;
+  * songs a grouping can't place get groups of their own: Unknown Language,
+    Unknown Singer, Unknown Style, and for Mood Unclear, No Lyrics and
+    Instrumental.
+* **Sort Playlist** puts a Jellyfesh playlist's songs in group order.
+  **Make a Playlist for Each Group** makes one Jellyfesh playlist per group,
+  "{name} – {group}", and leaves the playlist as it was. A source playlist
+  offers the grouping and Make a Playlist for Each Group, not Sort Playlist.
+* Results stay on the device. Settings › Extensions › AI Sorting has
+  **Clear Sorting Results**.
 
 ## Settings
 
@@ -700,18 +714,22 @@ Groups and rows in this order:
 1. **Jellyfesh Pro**: with Pro Preview, "Pro features are free during the
    public beta."; with Pro, "Jellyfesh Pro · Purchased" or "Jellyfesh Pro ·
    Licence …ABCD" and **Remove Licence…** (asks first); without Pro, "AI
-   Lyrics and Customize are part of Jellyfesh Pro.", **Buy Jellyfesh Pro –
-   {price}** and **Restore Purchases** (store builds only), and **Enter
-   Licence Key…**. Then the links Licence Agreement, Privacy Policy and
-   Terms of Sale.
+   Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.", **Buy
+   Jellyfesh Pro – {price}** and **Restore Purchases** (store builds only),
+   and **Enter Licence Key…**. Then the links Licence Agreement, Privacy
+   Policy and Terms of Sale.
 2. **AI Lyrics**: Enabled; its settings (the localised schema, by group);
    **Sign In** or Sign Out for the online mode's API key ("API Key Added");
    **On-Device Models**, each "Name · Size" with **Download**, "Downloading…
    35%" with **Cancel**, or "Ready" with **Delete…**; **Sending Audio**,
    each allowed origin with **Stop Allowing**; "Version 1.2.0 · Author".
-3. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout);
+3. **AI Sorting** (v0.0.10, ADR-0030): Enabled; its settings (Cantonese:
+   "Group Cantonese apart from Mandarin when the lyrics are written in
+   Cantonese", on); the text model as AI Lyrics shows its models;
+   **Clear Sorting Results**; "Version 1.2.0 · Author".
+4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout);
    **Reset to Defaults**.
-4. Any other extension the same way, and **Install from File…** in the
+5. Any other extension the same way, and **Install from File…** in the
    section heading. Every extension ends with "Version · Author" and
    **Uninstall…**, which asks as sources do ("Uninstall Name?", "Its
    settings and sign-in are removed."); a bundled extension the person
