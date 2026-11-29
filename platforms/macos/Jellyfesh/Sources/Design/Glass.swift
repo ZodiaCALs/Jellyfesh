@@ -24,6 +24,12 @@ enum GlassLevel {
         }
     }
 
+    /// The grade's one edge (Misty 1.2, PRI-02): Clear, which only frames artwork, the soft glass
+    /// edge; Mist and Veil the full one.
+    var edgeColor: ThemeColorKey {
+        self == .clear ? Tokens.Glass.glassEdgeSoft : Tokens.Glass.glassEdge
+    }
+
     /// The grade's usual material, as a thickness the transparency setting can move.
     var baseThickness: GlassLook.Thickness {
         switch self {
@@ -74,7 +80,7 @@ private struct GlassBackground<S: InsettableShape>: ViewModifier {
             }
             .overlay {
                 if edge {
-                    shape.strokeBorder(palette[effects.solidGlass ? Tokens.Line.lineSoft : Tokens.Glass.glassEdge],
+                    shape.strokeBorder(palette[effects.solidGlass ? Tokens.Line.lineSoft : grade.edgeColor],
                                        lineWidth: 1)
                 }
             }
