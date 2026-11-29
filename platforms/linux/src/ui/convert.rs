@@ -205,7 +205,8 @@ pub fn source_item(s: &SourceItem) -> ItemData {
 }
 
 /// A queue entry before its track is looked up.
-pub fn queue_entry(uid: u64, track: &TrackRef) -> ItemData {
+pub fn queue_entry(entry: &jf_core::QueueItem) -> ItemData {
+    let track = &entry.track;
     let (title, subtitle) = match track {
         TrackRef::Library(_) => (String::new(), String::new()),
         TrackRef::File(path) => (
@@ -220,17 +221,14 @@ pub fn queue_entry(uid: u64, track: &TrackRef) -> ItemData {
         ),
     };
     // A source's song keeps the ids it was queued with, for Go to Album
-    // and Go to Artist (ADR-0027 §2).
-    let source = match track {
-        TrackRef::Source(s) => Some(Box::new(crate::logic::rows::source_song(s, None))),
-        _ => None,
-    };
+    // and Go to Artist (ADR-0027 §2), and its link, for Open in {Service}.
+    let source = crate::logic::rows::queue_source(entry).map(Box::new);
     ItemData {
         kind: Kind::QueueEntry,
         title,
         subtitle,
         track: Some(track.clone()),
-        uid,
+        uid: entry.uid,
         playable: true,
         source,
         ..ItemData::default()

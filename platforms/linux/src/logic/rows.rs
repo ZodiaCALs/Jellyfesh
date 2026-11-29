@@ -10,7 +10,7 @@
 //! search row's, so it offers Go to Album, Go to Artist and Open in
 //! {Service} whenever the source has them.
 
-use jf_core::{Collection, ItemKind, SourceItem, SourceTrack, TrackRef, TrackRow};
+use jf_core::{Collection, ItemKind, QueueItem, SourceItem, SourceTrack, TrackRef, TrackRow};
 
 use crate::logic::links::{self, MainAction};
 
@@ -69,6 +69,17 @@ pub fn row_source(row: &TrackRow) -> Option<SourceItem> {
         downloaded: row.downloaded,
         ..item
     })
+}
+
+/// A queue entry's source item: a source's song with the ids it was queued
+/// with and the entry's link, so its menu offers Open in {Service} when the
+/// plugin has a page for it (ADR-0028 §3). `None` for library songs and
+/// files.
+pub fn queue_source(entry: &QueueItem) -> Option<SourceItem> {
+    match &entry.track {
+        TrackRef::Source(song) => Some(source_song(song, entry.link.clone())),
+        _ => None,
+    }
 }
 
 /// Whether a card shows the play button on its cover: an album or a
@@ -259,6 +270,26 @@ mod tests {
         );
         // It plays from its row.
         assert!(row_plays(true, true, Some(&item)));
+    }
+
+    #[test]
+    fn a_queued_source_song_keeps_its_link() {
+        let mut entry = QueueItem {
+            uid: 9,
+            track: TrackRef::Source(queued(Some("ar1"), Some("al1"))),
+            link: Some("https://music.example.com/song/7".into()),
+        };
+        let item = queue_source(&entry).expect("a source song");
+        assert_eq!(item.link.as_deref(), Some("https://music.example.com/song/7"));
+        assert!(links::openable(item.link.as_deref().unwrap_or_default()));
+        assert_eq!(browse::album_of(&item).map(|c| c.id), Some("al1".into()));
+        assert_eq!(browse::artist_of(&item).map(|c| c.id), Some("ar1".into()));
+        // A plugin without a song template: no Open in {Service}.
+        entry.link = None;
+        assert_eq!(queue_source(&entry).and_then(|i| i.link), None);
+        // Library songs and files have no source item.
+        entry.track = TrackRef::Library(3);
+        assert!(queue_source(&entry).is_none());
     }
 
     #[test]

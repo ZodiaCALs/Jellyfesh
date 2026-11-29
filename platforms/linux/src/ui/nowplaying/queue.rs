@@ -2,8 +2,9 @@
 //! drag and drop, remove with their × button, and play when clicked.
 //!
 //! The queue slice carries the next 50 entries; longer queues are paged
-//! with `Core::queue_window`. Entries carry only a track reference, so rows
-//! are looked up on the query thread and kept by entry uid.
+//! with `Core::queue_window`. Entries carry a track reference and a source
+//! song's link (Open in {Service} in its menu), so library songs' rows are
+//! looked up on the query thread and kept by entry uid.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -72,11 +73,7 @@ async fn rows_for(items: Vec<QueueItem>, cache: Rc<RefCell<HashMap<u64, ItemData
     let c = cache.borrow();
     items
         .iter()
-        .map(|i| {
-            c.get(&i.uid)
-                .cloned()
-                .unwrap_or_else(|| convert::queue_entry(i.uid, &i.track))
-        })
+        .map(|i| c.get(&i.uid).cloned().unwrap_or_else(|| convert::queue_entry(i)))
         .collect()
 }
 
