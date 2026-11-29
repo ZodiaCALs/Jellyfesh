@@ -527,8 +527,8 @@ public class ViewModelTests
     {
         using var h = new AppHarness();
         h.Core.TrackRows.Add(Samples.Track(1, "Harbour Lights"));
-        var sub = Plugin("org.sub", PluginBadge.Official, false) with { Enabled = true };
-        var jelly = Plugin("org.jelly", PluginBadge.Official, false) with { Name = "Jelly", Enabled = true };
+        var sub = Plugin("org.sub", PluginBadge.Official, false) with { Enabled = true, Searchable = true };
+        var jelly = Plugin("org.jelly", PluginBadge.Official, false) with { Name = "Jelly", Enabled = true, Searchable = true };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [sub, jelly], [], false) };
         h.Started();
         var search = h.App.CreateSearch();

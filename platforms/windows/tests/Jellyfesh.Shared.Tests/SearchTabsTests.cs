@@ -148,7 +148,7 @@ public class SearchTabsTests
     {
         var h = new AppHarness(English.Instance);
         var sub = new PluginInfo("org.sub", "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"],
-            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null);
+            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null, Searchable: true);
         var jelly = sub with { Id = "org.jelly", Name = "Jelly" };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [sub, jelly], [], false) };
         return h.Started();
@@ -157,14 +157,15 @@ public class SearchTabsTests
     [Fact]
     public async Task Only_sources_ready_to_search_are_asked_and_with_none_From_Your_Sources_stays_away()
     {
-        // ADR-0027 §3: on, allowed, declaring search, and signed in when it needs a sign-in.
+        // ADR-0027 §3: on, allowed, declaring search, and signed in when it needs a sign-in. The core
+        // decides it (PluginSummary.searchable); the app only reads it.
         var ready = new PluginInfo("org.sub", "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["auth", "search", "browse"],
-            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null);
-        var signedOut = ready with { Id = "org.jelly", Name = "Jelly", Account = null };
-        var open = signedOut with { Id = "org.open", Name = "Open", Capabilities = ["search"] }; // needs no sign-in
-        var browseOnly = ready with { Id = "org.radio", Name = "Radio", Capabilities = ["browse"] };
-        var community = ready with { Id = "org.extra", Name = "Extra", Badge = PluginBadge.Community };
-        var off = ready with { Id = "org.off", Name = "Off", Enabled = false };
+            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null, Searchable: true);
+        var signedOut = ready with { Id = "org.jelly", Name = "Jelly", Account = null, Searchable = false };
+        var open = signedOut with { Id = "org.open", Name = "Open", Capabilities = ["search"], Searchable = true }; // needs no sign-in
+        var browseOnly = ready with { Id = "org.radio", Name = "Radio", Capabilities = ["browse"], Searchable = false };
+        var community = ready with { Id = "org.extra", Name = "Extra", Badge = PluginBadge.Community, Searchable = false };
+        var off = ready with { Id = "org.off", Name = "Off", Enabled = false, Searchable = false };
         using (var h = new AppHarness(English.Instance))
         {
             h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [ready, signedOut, open, browseOnly, community, off], [], false) };

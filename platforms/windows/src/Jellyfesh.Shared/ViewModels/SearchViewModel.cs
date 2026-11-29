@@ -550,9 +550,9 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
             }
         }
 
-        // The sources ready to search (ADR-0027 §3): one that isn't set up yet is left out, as the
+        // The sources the search asks (ADR-0027 §3): one that isn't set up yet is left out, as the
         // core leaves it out, so nothing waits for an answer that never comes.
-        var ready = S.Hub.State.Sources.Ready("search").ToList();
+        var ready = S.Hub.State.Sources.Searchable.ToList();
         if (sources && !SourcesNotAvailable)
         {
             ClearOnline();

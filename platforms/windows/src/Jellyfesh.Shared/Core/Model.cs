@@ -313,6 +313,8 @@ public enum PluginKind
 /// <param name="Details">It answers Details for its items.</param>
 /// <param name="Comments">It has comments: Now Playing shows the Comments pane for its songs.</param>
 /// <param name="Description">One line from the manifest.</param>
+/// <param name="Searchable">A search of everything asks it (the core decides, ADR-0027 §3): on, allowed,
+/// declaring search, and signed in when it needs a sign-in.</param>
 public sealed record PluginInfo(
     string Id,
     string Name,
@@ -340,7 +342,8 @@ public sealed record PluginInfo(
     bool Library = false,
     bool Download = false,
     IReadOnlyList<StreamingQuality>? Qualities = null,
-    bool LocalNetwork = false);
+    bool LocalNetwork = false,
+    bool Searchable = false);
 
 /// <summary>
 /// A music service offered in Settings → Sources → Add a Source, listed while its official plugin

@@ -192,7 +192,7 @@ public class SourceBrowseTests
         var h = new AppHarness(new TableLocalizer(English));
         plugin = new PluginInfo(
             remote ? "org.spotify" : "org.sub", remote ? "Spotify" : "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"],
-            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null, remote, attribution);
+            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null, remote, attribution, Searchable: true);
         var jelly = plugin with { Id = "org.jelly", Name = "Jelly", Attribution = null, RemotePlayback = false };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [plugin, jelly], [], false) };
         return h.Started();

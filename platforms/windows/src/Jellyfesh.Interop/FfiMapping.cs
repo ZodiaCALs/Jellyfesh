@@ -271,7 +271,8 @@ public static class FfiMapping
         p.Library,
         p.Download,
         p.Qualities is null ? null : List(p.Qualities, ToModel),
-        p.LocalNetwork);
+        p.LocalNetwork,
+        p.Searchable);
 
     public static M.AuthMethod ToModel(F.AuthMethod a) => a switch
     {

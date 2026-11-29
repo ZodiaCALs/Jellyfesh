@@ -84,6 +84,8 @@ public class FfiMappingTests
         Assert.Equal(M.RemoteState.Initial, FfiMapping.ToModel(snapshot.Deserialize(F.JellyfeshJsonContext.Default.Snapshot)! with { Remote = null }).Remote);
         var plugin = FfiMapping.ToModel(new F.PluginSummary("org.spotify", "Spotify", "1.0.0", "Someone", null, F.PluginBadge.Community, null, false, [], [], true, null, null, false, null, "{}", "{}", null, RemotePlayback: true));
         Assert.True(plugin.RemotePlayback);
+        Assert.False(plugin.Searchable);
+        Assert.True(FfiMapping.ToModel(new F.PluginSummary("org.sub", "Sub", "1.0.0", "Someone", null, F.PluginBadge.Official, null, false, ["search"], [], true, null, null, false, null, "{}", "{}", null, Searchable: true)).Searchable); // the core decides who a search asks
         var np = FfiMapping.ToModel(new F.NowPlaying(1, new F.TrackRef.Library(2), null, "T", null, null, null, null, null, "https://music.example.com/song/2"));
         Assert.Equal("https://music.example.com/song/2", np.Link);
     }
