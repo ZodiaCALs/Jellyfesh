@@ -38,13 +38,14 @@ could read, and may differ.
   does not play previews). Free full listens play in full.
 
 Not yet: recommendations, comments and lyrics, whose paths were not found,
-and details of albums and artists. NetEase Cloud Music is not yet offered in
-Add a Source, whose list of services is Jellyfesh's own: sign in from the
-installed plugins in the Sources settings. There is no Open in NetEase Cloud
+and details of albums and artists. There is no Open in NetEase Cloud
 Music either: a song has an encrypted id for the API and a numeric one for
 links, and Jellyfesh's links take one id.
 
 ## What you need
+
+* Sources › **Add a Source** offers NetEase Cloud Music ("Your NetEase
+  Cloud Music account"); signing in asks for the App ID and key below.
 
 * A NetEase Cloud Music account (VIP for VIP songs).
 * **Your own developer registration**: register as an individual developer

@@ -26,9 +26,10 @@ what independent public clients of the open platform send.
 * **Not yet**: recommendations such as the daily picks, comments and
   lyrics: their paths were not in what could be read (the official client
   gets them from a list of commands on NetEase's server). Get Info on an
-  album or an artist is not there either. NetEase Cloud Music is **not
-  offered in Add a Source** yet (that list is Jellyfesh's own); set it up
-  from the installed plugins in Sources.
+  album or an artist is not there either.
+* **Add a Source** offers NetEase Cloud Music ("Your NetEase Cloud Music
+  account"; ADR-0028). Signing in still needs your own developer App ID and
+  private key.
 * **No Open in NetEase Cloud Music**: a song has an encrypted id for the API
   and a numeric one for NetEase's links, and Jellyfesh's link templates take
   one id.
