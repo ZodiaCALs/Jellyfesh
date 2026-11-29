@@ -403,6 +403,13 @@ final class SourcesStoreTests: XCTestCase {
         XCTAssertEqual(store.name(of: "org.example.subsonic"), "Example")
         XCTAssertEqual(store.name(of: "org.example.unknown"), "org.example.unknown")
     }
+
+    func testAddASourceDescribesNetEaseCloudMusic() {
+        let netease = Fixture.preset("netease", name: "NetEase Cloud Music", plugin: "org.jellyfesh.netease",
+                                     methods: [], needsAddress: false)
+        XCTAssertEqual(SourceText.detail(netease), String(localized: "Your NetEase Cloud Music account"))
+        XCTAssertNil(SourceText.detail(Fixture.preset("example", needsAddress: false)), "no line for others")
+    }
 }
 
 @MainActor
