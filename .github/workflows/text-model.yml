@@ -1,0 +1,128 @@
+# AI Sorting's text model (ADR-0030 §5). Converts IBM's published Granite Embedding 107M
+# multilingual files, at the revision pinned in tools/jf-text-model/models/granite-107m-multilingual.toml,
+# into Jellyfesh's model file; checks every checksum; and attaches the file, with its licence, to
+# the release the app downloads it from (a fixed tag, not a version of Jellyfesh).
+#
+# * Until the pin file holds the revision and the checksums, a run converts the repository's
+#   current revision, prints the values to commit in the pin file, and attaches nothing.
+# * Once they are committed, a run converts exactly that revision and attaches the file only when
+#   every checksum matches. The conversion gives the same bytes every time.
+#
+# release.yml calls this for every published release. It also runs on its own (Actions -> Text
+# model -> Run workflow), which is how the first, unpinned run is made.
+name: Text model
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: text-model
+  cancel-in-progress: false
+
+jobs:
+  convert:
+    name: Convert, check and attach
+    runs-on: ubuntu-24.04
+    env:
+      PIN: tools/jf-text-model/models/granite-107m-multilingual.toml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Read the pin file
+        id: pin
+        shell: bash
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import os, tomllib
+          pin = tomllib.load(open(os.environ["PIN"], "rb"))
+          for key in ("repository", "revision", "output", "release"):
+              print(f"{key}={pin[key]}")
+          print("files=" + " ".join(pin["files"]))
+          EOF
+      - name: The revision to convert
+        id: revision
+        env:
+          REPOSITORY: ${{ steps.pin.outputs.repository }}
+          PINNED: ${{ steps.pin.outputs.revision }}
+        shell: bash
+        run: |
+          if [ -n "$PINNED" ]; then
+            revision="$PINNED"
+          else
+            revision=$(curl -fsSL "https://huggingface.co/api/models/$REPOSITORY" \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha"])')
+            echo "::notice title=Not pinned yet::$REPOSITORY is at $revision. Nothing is attached until the pin file holds it."
+          fi
+          if ! [[ "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::'$revision' is not a commit"
+            exit 1
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - name: Download the published files
+        env:
+          REPOSITORY: ${{ steps.pin.outputs.repository }}
+          REVISION: ${{ steps.revision.outputs.revision }}
+          FILES: ${{ steps.pin.outputs.files }}
+        shell: bash
+        run: |
+          for file in $FILES; do
+            mkdir -p "published/$(dirname "$file")"
+            curl -fL --retry 3 --retry-all-errors -o "published/$file" \
+              "https://huggingface.co/$REPOSITORY/resolve/$REVISION/$file"
+          done
+          ls -lR published
+      - name: Build the tool
+        run: cargo build --release --locked -p jf-text-model
+      - name: Convert and check the checksums
+        id: convert
+        env:
+          REVISION: ${{ steps.revision.outputs.revision }}
+          OUTPUT: ${{ steps.pin.outputs.output }}
+        shell: bash
+        run: |
+          set +e
+          target/release/jf-text-model convert --pin "$PIN" --input published --revision "$REVISION" --out "dist/$OUTPUT"
+          status=$?
+          set -e
+          case $status in
+            0) echo "pinned=true" >> "$GITHUB_OUTPUT" ;;
+            3)
+              echo "pinned=false" >> "$GITHUB_OUTPUT"
+              echo "::warning title=Pin the model::Commit the values printed above in $PIN. This run attaches nothing."
+              ;;
+            *) exit "$status" ;;
+          esac
+      - name: Check what the model understands
+        env:
+          OUTPUT: ${{ steps.pin.outputs.output }}
+        run: target/release/jf-text-model check "dist/$OUTPUT"
+      - name: Attach the model and its licence to the release
+        if: steps.convert.outputs.pinned == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.pin.outputs.release }}
+          OUTPUT: ${{ steps.pin.outputs.output }}
+          REPOSITORY: ${{ steps.pin.outputs.repository }}
+          REVISION: ${{ steps.revision.outputs.revision }}
+        shell: bash
+        run: |
+          licence="dist/${OUTPUT%.safetensors}-LICENSE.txt"
+          {
+            echo "$OUTPUT is IBM's $REPOSITORY (revision $REVISION),"
+            echo "licensed under the Apache License, Version 2.0, below."
+            echo "Jellyfesh changed it: the layers are quantised to 8 bits and the embedding rows to 4 bits,"
+            echo "and the tokenizer's vocabulary is stored in the same file (tools/jf-text-model, ADR-0030)."
+            echo
+            cat LICENSES/Apache-2.0.txt
+          } > "$licence"
+          if ! gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$RELEASE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+              --title "Text models ($RELEASE)" \
+              --notes "The text models AI Sorting downloads when asked (ADR-0030). Made by CI from the published files; not a version of Jellyfesh."
+          fi
+          gh release upload "$RELEASE" "dist/$OUTPUT" "$licence" --repo "$GITHUB_REPOSITORY" --clobber

@@ -1,0 +1,22 @@
+# The text model AI Sorting downloads (ADR-0030 §5), made from IBM's published
+# files by .github/workflows/text-model.yml and attached to the release below.
+#
+# Until `revision`, [inputs] and [result] are filled in, the workflow converts
+# the repository's current revision, prints the values to commit here and
+# attaches nothing. Once they are, it converts exactly that revision and
+# attaches the file only when every checksum matches.
+id = "granite-107m-multilingual"
+repository = "ibm-granite/granite-embedding-107m-multilingual"
+# A commit of the repository (40 hex characters).
+revision = ""
+files = ["config.json", "model.safetensors", "tokenizer.json", "1_Pooling/config.json"]
+output = "granite-embedding-107m-multilingual-jf1.safetensors"
+max_tokens = 256
+# The release the app downloads from (a fixed tag, not a version).
+release = "text-models-1"
+
+# The SHA-256 of each published file at `revision`.
+[inputs]
+
+# The SHA-256 and size of the converted file.
+[result]

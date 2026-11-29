@@ -15,6 +15,8 @@ members = [
     "tools/jf-licence",
     # Jellyfesh Web's relay for services that refuse browsers (ADR-0022, docs/web-relay.md).
     "tools/jf-relay",
+    # AI Sorting's text model: made from the published files in CI (ADR-0030 §5).
+    "tools/jf-text-model",
     "plugins/sdk",
     "plugins/testkit",
     "plugins/subsonic",
@@ -49,6 +51,7 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 jf-lyrics = { path = "core/jf-lyrics" }
+jf-text = { path = "core/jf-text" }
 jf-palette = { path = "core/jf-palette" }
 jf-tokens = { path = "core/jf-tokens" }
 jf-library = { path = "core/jf-library" }

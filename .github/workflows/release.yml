@@ -202,6 +202,16 @@ jobs:
           name: release-community
           path: upload/*
 
+  # AI Sorting's text model, converted from the pinned published files and attached to its own
+  # release, which the apps download it from (ADR-0030 §5).
+  text-model:
+    name: Text model
+    if: github.event_name == 'push' || inputs.publish
+    needs: check
+    uses: ./.github/workflows/text-model.yml
+    permissions:
+      contents: write
+
   macos-app:
     name: macOS app (DMG)
     needs: [check, plugins]
