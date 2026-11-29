@@ -121,9 +121,14 @@
     pointer-events: auto;
     container: bar / inline-size;
   }
+  /* The columns share the width in docs/ui.md's order (v0.0.9): the tools keep their own width;
+     the title and lines grow to 280 px first (the transport, with nearly all the shrink weight,
+     gives way down to its 232 px before they shrink; the title's own weight stays 1, as a sum of
+     weights under 1 would leave part of the shortfall unshrunk), then the transport to 340 px,
+     then the title takes the rest. A grid gave the transport its 340 px first, leaving the title
+     112 px. */
   .inner {
-    display: grid;
-    grid-template-columns: minmax(112px, 1fr) minmax(232px, 340px) auto;
+    display: flex;
     align-items: center;
     gap: var(--jf-space-s4);
     height: var(--jf-player-bar-height);
@@ -131,7 +136,8 @@
     border-radius: var(--jf-radius-r-2xl);
   }
   .open {
-    min-width: 0;
+    flex: 1 1 280px;
+    min-width: 112px;
     display: flex;
     align-items: center;
     gap: var(--jf-space-s3);
@@ -220,7 +226,8 @@
     color: var(--jf-ink-70);
   }
   .middle {
-    min-width: 0;
+    flex: 0 1000 340px;
+    min-width: 232px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -229,6 +236,7 @@
   /* Never narrower than its controls: a narrower track would push them into the scrubber's
      column (v0.0.9: nothing in the bar overlaps). The title's column gives way instead. */
   .end {
+    flex: none;
     min-width: max-content;
     display: flex;
     align-items: center;

@@ -128,6 +128,13 @@ test('keeps every part of the player bar in its own column, at every width', asy
     expect(layout.track!.right, where).toBeLessThanOrEqual(layout.stop!.left);
     const centre = (b: Box) => (b.top + b.bottom) / 2;
     expect(Math.abs(centre(layout.start!) - centre(layout.track!)), where).toBeLessThan(4);
+    // The title's column grows first (v0.0.9): it reaches 280 px, or as close as the transport's
+    // narrowest (232 px) allows, before the transport widens; so a window around 1000 px still
+    // shows a readable title.
+    const openWidth = open!.right - open!.left;
+    const middleWidth = middle!.right - middle!.left;
+    if (middleWidth > 232.5) expect(openWidth, `${where}: the title before the transport`).toBeGreaterThanOrEqual(279.5);
+    if (width >= 1024) expect(openWidth, `${where}: a readable title`).toBeGreaterThanOrEqual(160);
     // The title and the translation end with "…"; the sung line fades out.
     expect(layout.title, where).toEqual({ overflowing: true, ellipsis: 'ellipsis' });
     expect(layout.translation, where).toEqual({ overflowing: true, ellipsis: 'ellipsis' });

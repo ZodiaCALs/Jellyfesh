@@ -378,6 +378,12 @@ The capsule holds the artwork, the title, play and next.
 
 Every part of the bar keeps to its own column at any width; nothing in it
 overlaps (v0.0.9):
+* The columns share the width in this order. The tools keep their own width.
+  The artwork and lines get at least 112 px and the transport at least 232
+  px (220 pt on macOS). More room goes first to the artwork and lines, up to
+  280 px, then to the transport, up to 340 px, then to the artwork and lines
+  again. So a window around 1000 px wide still shows a title of about 14
+  characters.
 * The title, the artist and the translation end with "…" when too long.
 * The sung line fades out at its column's edge.
 * The times stay beside the scrubber.
