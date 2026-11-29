@@ -4,9 +4,12 @@
 //! and Playlists show the last lists at once, offline too, with their age.
 //!
 //! Each list keeps its first page (at most [`FIRST_PAGE`] entries) as the
-//! plugin gave it, in `<data_dir>/source-library/<plugin>.json`; more pages
-//! (`SourceLibraryMore`) go to the app only. A list the source says it does
-//! not keep (`unsupported`: liked artists, say) is left out from then on.
+//! plugin gave it, per account (ADR-0029 §1), in
+//! `<data_dir>/source-library/<plugin>/<account>.json` (a source without
+//! accounts: `<plugin>.json`, which the first account, `a1`, adopts); more
+//! pages (`SourceLibraryMore`) go to the app only. A list the source says it
+//! does not keep (`unsupported`: liked artists, say) is left out from then
+//! on.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -108,25 +111,68 @@ impl Source {
 pub(crate) struct Lists {
     /// `<data_dir>/source-library`.
     dir: PathBuf,
-    /// Read from disk on first use.
+    /// The account whose lists each source shows (none: no accounts).
+    accounts: HashMap<String, Option<String>>,
+    /// Read from disk on first use: the shown account's lists.
     sources: HashMap<String, Source>,
 }
+
+/// The account that adopts the lists kept before accounts (ADR-0029 §1).
+const FIRST_ACCOUNT: &str = "a1";
 
 impl Lists {
     pub(crate) fn new(dir: PathBuf) -> Lists {
         Lists {
             dir,
+            accounts: HashMap::new(),
             sources: HashMap::new(),
         }
     }
 
-    fn path(&self, plugin: &str) -> PathBuf {
-        self.dir.join(format!("{plugin}.json"))
+    fn file(&self, plugin: &str, account: Option<&str>) -> PathBuf {
+        match account {
+            Some(account) => self.dir.join(plugin).join(format!("{account}.json")),
+            None => self.dir.join(format!("{plugin}.json")),
+        }
     }
 
-    /// A source's lists, read from disk the first time.
+    fn path(&self, plugin: &str) -> PathBuf {
+        self.file(plugin, self.account(plugin))
+    }
+
+    /// The account whose lists `plugin` shows.
+    pub(crate) fn account(&self, plugin: &str) -> Option<&str> {
+        self.accounts.get(plugin).and_then(Option::as_deref)
+    }
+
+    /// Shows `account`'s lists for `plugin` (its active account); `true`
+    /// when that is another account than before (its kept lists are read
+    /// on first use).
+    pub(crate) fn set_account(&mut self, plugin: &str, account: Option<&str>) -> bool {
+        if self.accounts.contains_key(plugin) && self.account(plugin) == account {
+            return false;
+        }
+        let known = self.accounts.contains_key(plugin);
+        self.accounts
+            .insert(plugin.to_owned(), account.map(str::to_owned));
+        self.sources.remove(plugin);
+        known
+    }
+
+    /// A source's lists, read from disk the first time. The first account
+    /// adopts the lists kept before accounts.
     fn source(&mut self, plugin: &str) -> &mut Source {
         let path = self.path(plugin);
+        if self.account(plugin) == Some(FIRST_ACCOUNT) && !path.exists() {
+            let before = self.file(plugin, None);
+            if before.is_file()
+                && let Some(dir) = path.parent()
+                && std::fs::create_dir_all(dir).is_ok()
+                && let Err(e) = std::fs::rename(&before, &path)
+            {
+                tracing::warn!(%plugin, "could not move the kept likes and playlists to the first account: {e}");
+            }
+        }
         self.sources
             .entry(plugin.to_owned())
             .or_insert_with(|| read(&path).unwrap_or_default())
@@ -222,29 +268,48 @@ impl Lists {
             .collect()
     }
 
-    /// Forgets a source's lists, on disk too (it signed out).
-    pub(crate) fn forget(&mut self, plugin: &str) {
-        self.sources.remove(plugin);
-        let path = self.path(plugin);
+    /// Forgets an account's lists (`None`: those kept without accounts), on
+    /// disk too (it signed out, or the source went).
+    pub(crate) fn forget(&mut self, plugin: &str, account: Option<&str>) {
+        if self.account(plugin) == account {
+            self.sources.remove(plugin);
+        }
+        let path = self.file(plugin, account);
         if let Err(e) = std::fs::remove_file(&path)
             && e.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(%plugin, "could not delete the source's kept likes and playlists: {e}");
         }
+        if account.is_some() {
+            // Gone once its last account's lists are.
+            let _ = std::fs::remove_dir(self.dir.join(plugin));
+        }
     }
 
-    /// The sources whose lists are kept on disk.
-    pub(crate) fn kept(&self) -> Vec<String> {
+    /// The lists kept on disk: (source, account).
+    pub(crate) fn kept(&self) -> Vec<(String, Option<String>)> {
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
             return Vec::new();
         };
-        entries
-            .flatten()
-            .filter_map(|e| {
-                let name = e.file_name().into_string().ok()?;
-                name.strip_suffix(".json").map(str::to_owned)
-            })
-            .collect()
+        let mut kept = Vec::new();
+        for entry in entries.flatten() {
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            if let Some(plugin) = name.strip_suffix(".json") {
+                kept.push((plugin.to_owned(), None));
+            } else if entry.path().is_dir()
+                && let Ok(accounts) = std::fs::read_dir(entry.path())
+            {
+                for account in accounts.flatten() {
+                    if let Some(account) = account.file_name().to_str().and_then(|n| n.strip_suffix(".json"))
+                    {
+                        kept.push((name.clone(), Some(account.to_owned())));
+                    }
+                }
+            }
+        }
+        kept
     }
 }
 
@@ -350,10 +415,61 @@ mod tests {
         assert_eq!(shown[0].entries.len(), 2);
         assert_eq!(shown[0].refreshed_at_ms, Some(1_000));
         assert!(shown.iter().all(|l| !l.loading && l.error.is_none()));
-        assert_eq!(again.kept(), [plugin]);
+        assert_eq!(again.kept(), [(plugin.to_owned(), None)]);
 
-        again.forget(plugin);
+        again.forget(plugin, None);
         assert!(again.kept().is_empty());
         assert!(again.lists(plugin, row).iter().all(|l| l.entries.is_empty()));
+    }
+
+    #[test]
+    fn each_account_keeps_its_own_lists() {
+        let dir = tempfile::tempdir().unwrap();
+        let plugin = "org.example.likes";
+        // Lists kept before accounts: the first account adopts them.
+        let mut before = Lists::new(dir.path().to_path_buf());
+        before.loaded(
+            plugin,
+            SourceLibraryPart::LikedSongs,
+            Ok(page(vec![entry("old", ItemKind::Track)], None)),
+            1,
+        );
+
+        let mut lists = Lists::new(dir.path().to_path_buf());
+        assert!(
+            !lists.set_account(plugin, Some("a1")),
+            "the first choice is no switch"
+        );
+        assert_eq!(lists.lists(plugin, row)[0].entries[0].item.id, "old");
+        assert_eq!(lists.kept(), [(plugin.to_owned(), Some("a1".to_owned()))]);
+        lists.loaded(
+            plugin,
+            SourceLibraryPart::LikedArtists,
+            Err(Failure::Unsupported),
+            2,
+        );
+        assert_eq!(lists.lists(plugin, row).len(), 3, "liked artists left out");
+
+        // Another account starts empty, with every list, and keeps its own.
+        assert!(lists.set_account(plugin, Some("a2")));
+        assert!(!lists.set_account(plugin, Some("a2")));
+        let shown = lists.lists(plugin, row);
+        assert_eq!(shown.len(), 4);
+        assert!(shown.iter().all(|l| l.entries.is_empty()));
+        lists.loaded(
+            plugin,
+            SourceLibraryPart::LikedSongs,
+            Ok(page(vec![entry("new", ItemKind::Track)], None)),
+            3,
+        );
+        assert!(lists.set_account(plugin, Some("a1")));
+        assert_eq!(lists.lists(plugin, row)[0].entries[0].item.id, "old");
+
+        // Signing out of one account deletes its lists only.
+        lists.forget(plugin, Some("a1"));
+        assert_eq!(lists.kept(), [(plugin.to_owned(), Some("a2".to_owned()))]);
+        lists.forget(plugin, Some("a2"));
+        assert!(lists.kept().is_empty());
+        assert!(!dir.path().join(plugin).exists());
     }
 }

@@ -309,6 +309,9 @@ mirror_enum!(CoreCommand => Command {
     SubmitLogin { plugin, flow, fields },
     CancelLogin { plugin, flow },
     Logout { plugin },
+    AddAccount { plugin, method },
+    SwitchAccount { plugin, account },
+    SignOutAccount { plugin, account },
     Search { query, scope },
     Browse { plugin, node, page },
     Remote { action },
@@ -538,7 +541,10 @@ mirror_struct!(jf::PluginSummary => PluginSummary {
     qualities,
     local_network,
     searchable,
+    accounts,
 });
+
+mirror_struct!(jf::SourceAccount => SourceAccount { id, name, active });
 
 use jf::PluginKind as CorePluginKind;
 mirror_enum!(CorePluginKind => PluginKind { Source, Extension });

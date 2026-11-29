@@ -17,6 +17,10 @@
 //! With `hostile` on, every answer breaks the host's limits (pages larger
 //! than asked, items of other kinds, overlong texts, a download URL off the
 //! allowlist) so the tests can see them checked.
+//!
+//! An `api-key` sign-in (for manifests that declare `auth`) takes any key
+//! as the account's name and keeps it as a secret; liked songs then carry
+//! that name ("ann Song 1"), so tests can tell accounts apart (ADR-0029).
 
 use std::cell::RefCell;
 
@@ -43,6 +47,11 @@ fn refuse() -> bool {
 }
 
 const LIKED_SONGS: usize = 5;
+
+/// The signed-in account's name, if any.
+fn user() -> Option<String> {
+    kv::secret::get("user").ok().flatten()
+}
 
 fn song(n: usize) -> Item {
     let mut item = Item::new(ItemKind::Track, format!("tr:{n}"), format!("Invented Song {n}"))
@@ -128,7 +137,15 @@ impl Plugin for Library {
             return Ok(ItemPage::with_next(items, "c".repeat(5000)));
         }
         match kind {
-            ItemKind::Track => Ok(paged((1..=LIKED_SONGS).map(song).collect(), &page)),
+            ItemKind::Track => {
+                let mut songs: Vec<Item> = (1..=LIKED_SONGS).map(song).collect();
+                if let Some(user) = user() {
+                    for (n, song) in songs.iter_mut().enumerate() {
+                        song.title = format!("{user} Song {}", n + 1);
+                    }
+                }
+                Ok(paged(songs, &page))
+            }
             ItemKind::Album => Ok(paged((1..=2).map(album).collect(), &page)),
             _ => Err(PluginError::Unsupported),
         }
@@ -161,6 +178,26 @@ impl Plugin for Library {
         };
         answer.total = Some(3);
         Ok(answer)
+    }
+
+    fn auth_begin(_flow: Flow) -> Result<FlowStep> {
+        Ok(FlowStep::new(Step::AskFields(vec![FieldSpec::secret(
+            "api-key", "Name",
+        )])))
+    }
+
+    fn auth_submit(_flow: Flow, fields: Vec<FieldValue>) -> Result<FlowStep> {
+        let name = fields
+            .iter()
+            .find(|f| f.name == "api-key")
+            .map(|f| f.value.clone())
+            .unwrap_or_default();
+        kv::secret::set("user", &name)?;
+        Ok(FlowStep::done(name))
+    }
+
+    fn logout() -> Result<()> {
+        Ok(())
     }
 
     fn download(item: Item, quality: DownloadQuality) -> Result<DownloadInfo> {

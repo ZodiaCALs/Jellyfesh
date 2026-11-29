@@ -200,7 +200,9 @@ of every `Event` record. The JSON keeps the Rust names. In the C# tokens,
   `with_secret_store` (C#: `new JellyfeshCore(config, secrets)`): Keychain on
   macOS, Android Keystore on Android, Credential Manager on Windows. The core
   keeps the sign-in tokens, API keys and cookie-jar keys of online sources
-  there under keys `jellyfesh/<plugin-id>/<name>`; passwords never reach it.
+  there under keys `jellyfesh/<plugin-id>/<account>/<name>` (ADR-0029; a
+  plugin without accounts: `jellyfesh/<plugin-id>/<name>`); passwords never
+  reach it.
   It calls the store from its own threads, possibly several at once, and
   reads one entry no plugin can name at start: if that call throws, sign-ins
   stay in memory for this run and `SourcesSnapshot.secret_storage` is

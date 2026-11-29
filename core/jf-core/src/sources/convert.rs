@@ -422,6 +422,15 @@ pub(crate) fn summary(
         enabled: info.enabled && !blocked,
         disabled_reason,
         account: info.account.clone(),
+        accounts: info
+            .accounts
+            .iter()
+            .map(|a| crate::types::SourceAccount {
+                id: a.id.clone(),
+                name: a.name.clone(),
+                active: a.active,
+            })
+            .collect(),
         needs_disclosure: !info.official && !acknowledged,
         attribution: info.content_policy.attribution.clone(),
         // The text keeps the plugin's order of settings; the parsed value sorts them by key.

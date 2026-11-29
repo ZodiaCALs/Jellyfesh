@@ -45,7 +45,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `theme` | `Theme` | hue, light and dark Misty themes, baked backdrops (light, dark) |
 | `settings: Settings` | `Settings` | all preferences (below) |
 | `devices: DevicesSnapshot` | `Devices` | output devices and the selected one (`None` = system default) |
-| `sources: SourcesSnapshot` | `Sources` | installed plugins (badge, signing key, capabilities, sign-in methods, account, settings schema and values, icon, why one is off, vendor or remote playback), the services offered in Add a Source (`presets`), community allowed, where sign-ins are kept, why sources are unavailable |
+| `sources: SourcesSnapshot` | `Sources` | installed plugins (badge, signing key, capabilities, sign-in methods, accounts and the active one's name, settings schema and values, icon, why one is off, vendor or remote playback), the services offered in Add a Source (`presets`), community allowed, where sign-ins are kept, why sources are unavailable |
 | `remote: RemoteSnapshot` | `Remote` | the remote session (ADR-0018): source and its name, status, the track and its album or playlist (as `SourceItem`s), **anchor**, shuffle, repeat, the playing device, every device, the last error; `source` is `None` without a session |
 | `muted`, `scanning`, `library_revision` | `LibraryChanged`, `Scan` | `LibraryChanged` after any catalogue, playlist, favourite or play-count change: lists query again |
 | `ai_lyrics: AiLyricsSnapshot` | `AiLyrics` | AI Lyrics (ADR-0019): whether to offer it, the plugin, its plan, what is needed first, the jobs, the speech models, the consents; see "AI Lyrics" |
@@ -89,7 +89,8 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
 * **Sources:** `InstallPlugin`, `UninstallPlugin`, `SetPluginEnabled`,
   `SetPluginSettings`, `AcknowledgeUnofficial` (community disclosure),
   `BeginLogin`, `ConnectSource` (a service from `presets`), `SubmitLogin`,
-  `CancelLogin`, `Logout`, `Search` (library and
+  `CancelLogin`, `Logout`, from v0.0.10 `AddAccount`, `SwitchAccount` and
+  `SignOutAccount` (see "Accounts"), `Search` (library and
   sources, merged and de-duplicated; a search of everything asks the sources
   whose `PluginSummary::searchable` is true), `Browse`; `PlayCollection` and
   `EnqueueCollection` with `Collection::Source`; `Remote { action }`
@@ -265,10 +266,24 @@ or hanging plugin never holds up a command or a snapshot.
   `required`, `placeholder`, `help` per field; answer with `SubmitLogin`),
   `Waiting { message }`, then `Done { account }` or `Failed { message }`.
   The core polls the plugin meanwhile; a new login to the same source
-  cancels the one in progress. `Logout` deletes the source's secrets,
-  cookies and account even when the plugin is off.
+  cancels the one in progress. `Logout` signs out of the active account,
+  deleting its secrets, cookies and storage even when the plugin is off.
+* **Accounts** (ADR-0029 §1). A source keeps several signed-in accounts,
+  one active: `PluginSummary::accounts` lists `SourceAccount { id, name,
+  active }` in the order they were added, and `account` is the active one's
+  name. `AddAccount { plugin, method }` starts a login (the same `Auth`
+  steps) that adds an account; the active one stays usable meanwhile, and on
+  `Done` the new one becomes active (signing in to an account already listed
+  replaces it). `BeginLogin` signs in to the active account again, or adds
+  the first. `SwitchAccount { plugin, account }` makes another account active
+  (its likes and playlists show at once and refresh), and
+  `SignOutAccount { plugin, account }` signs out of one; the first account
+  left becomes active. A plugin sees only the active account's secrets and
+  storage. The single account of earlier versions is the first account,
+  `a1`.
 * **Secrets** (ADR-0015). Tokens, API keys and cookie-jar keys go to a
-  `SecretStore`: the one the app passes in `SourcesConfig::secrets` (the FFI
+  `SecretStore`, under `jellyfesh/<plugin>/<account>/<name>` (ADR-0029;
+  `jellyfesh/<plugin>/<name>` for a plugin without accounts): the one the app passes in `SourcesConfig::secrets` (the FFI
   shells pass Keychain, Credential Manager or Android Keystore
   implementations), otherwise the system keystore through `keyring` (Keychain
   on macOS, Credential Manager on Windows, the Secret Service on Linux). The
@@ -680,9 +695,11 @@ plays as a whole.
   The lists come from a cache on disk at once, with `refreshed_at_ms` ("Updated
   5 minutes ago"), and show `loading` until each list's first page (up to
   100) is in; a list that fails keeps the cached entries with its `error`.
-  The cache (`<data_dir>/source-library/`) holds each list's first page as
-  the plugin gave it; a source's lists go when it signs out or is
-  uninstalled.
+  The cache (`<data_dir>/source-library/<plugin>/<account>.json`) holds each
+  list's first page as the plugin gave it, per account; a source's lists go
+  when it signs out or is uninstalled, an account's when it signs out.
+  Switching accounts shows that account's kept lists at once and refreshes
+  them.
 * `SourceLibraryMore { plugin, part, cursor: next }` answers with
   `Event::SourceLibraryPage { request, plugin, part, entries, next, error }`.
 * `SavePlaylistCopy { plugin, id, name }` makes a Jellyfesh playlist of the

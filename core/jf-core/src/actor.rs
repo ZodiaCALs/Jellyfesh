@@ -1137,7 +1137,13 @@ impl Actor {
                 self.publish_sources(true);
                 result?;
             }
-            Command::BeginLogin { plugin, method } => self.sources.begin_login(&plugin, method)?,
+            Command::BeginLogin { plugin, method } => self.sources.begin_login(&plugin, method, false)?,
+            Command::AddAccount { plugin, method } => self.sources.begin_login(&plugin, method, true)?,
+            Command::SwitchAccount { plugin, account } => {
+                self.sources.switch_account(&plugin, &account)?;
+                self.publish_sources(true);
+            }
+            Command::SignOutAccount { plugin, account } => self.sources.logout(id, plugin, Some(account))?,
             Command::ConnectSource {
                 preset,
                 address,
@@ -1151,7 +1157,7 @@ impl Actor {
                 self.sources.submit_login(&plugin, flow, fields)?
             }
             Command::CancelLogin { plugin, flow } => self.sources.cancel_login(&plugin, flow)?,
-            Command::Logout { plugin } => self.sources.logout(id, plugin)?,
+            Command::Logout { plugin } => self.sources.logout(id, plugin, None)?,
             Command::Browse { plugin, node, page } => self.sources.browse(id, plugin, node, page)?,
             Command::Remote { action } => self.remote_action(action)?,
             Command::ResetPluginSettings { plugin } => {
@@ -2515,9 +2521,17 @@ impl Actor {
                 done,
                 error,
             } => self.collection_more(id, &plugin, &items, done, error),
-            SourcesMsg::LibraryList { plugin, part, result } => {
-                self.source_lists.loaded(&plugin, part, result, unix_ms());
-                self.publish_source_library();
+            SourcesMsg::LibraryList {
+                plugin,
+                account,
+                part,
+                result,
+            } => {
+                // Lists asked for before a switch belong to the other account.
+                if self.source_lists.account(&plugin) == account.as_deref() {
+                    self.source_lists.loaded(&plugin, part, result, unix_ms());
+                    self.publish_source_library();
+                }
             }
             SourcesMsg::PlaylistCopy {
                 request,
@@ -3159,8 +3173,10 @@ impl Actor {
     }
 
     /// After the `Sources` slice: the `SourceLibrary` slice follows when the
-    /// sources it covers changed, and the kept lists of a source that signed
-    /// out or was uninstalled are deleted.
+    /// sources it covers changed; the kept lists of a source that signed out
+    /// or was uninstalled are deleted, and so are an account's when it
+    /// signed out (ADR-0029 §1). A source whose active account changed shows
+    /// that account's kept lists and refreshes them.
     fn sync_source_library(&mut self) {
         let covered: Vec<String> = self
             .sources
@@ -3168,12 +3184,27 @@ impl Actor {
             .into_iter()
             .map(|(id, ..)| id)
             .collect();
-        for kept in self.source_lists.kept() {
-            if !covered.contains(&kept) && self.sources.library_gone(&kept) {
-                self.source_lists.forget(&kept);
+        for (plugin, account) in self.source_lists.kept() {
+            let gone = if account.is_none() && !covered.contains(&plugin) {
+                self.sources.library_gone(&plugin)
+            } else {
+                self.sources.account_gone(&plugin, account.as_deref())
+            };
+            if gone {
+                self.source_lists.forget(&plugin, account.as_deref());
             }
         }
-        if covered != self.library_sources || self.source_library_version == 0 {
+        let mut switched = false;
+        for plugin in &covered {
+            let account = self.sources.active_account(plugin);
+            if self.source_lists.set_account(plugin, account.as_deref()) {
+                switched = true;
+                if self.sources.fetch_library(plugin).is_ok() {
+                    self.source_lists.loading(plugin);
+                }
+            }
+        }
+        if switched || covered != self.library_sources || self.source_library_version == 0 {
             self.publish_source_library();
         }
     }

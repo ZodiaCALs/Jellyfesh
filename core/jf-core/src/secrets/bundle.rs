@@ -362,6 +362,33 @@ mod tests {
     }
 
     #[test]
+    fn each_accounts_secrets_live_in_the_one_entry_keyed_by_account() {
+        // The first account's secret moves from the plugin-wide key (ADR-0029
+        // §1): written under its account's key, deleted under the old one.
+        let raw = Raw::with(&[(BUNDLE_KEY, &bundle(&[(TOKEN, "t")], &[]))]);
+        let store = Bundled::new(raw.clone());
+        assert_eq!(store.get(PROBE_KEY).unwrap(), None);
+        let first = jf_plugin_host::secrets::account_key("org.example.music", "a1", "token");
+        let second = jf_plugin_host::secrets::account_key("org.example.music", "a2", "token");
+        let moved = store.get(TOKEN).unwrap().unwrap();
+        store.set(&first, &moved).unwrap();
+        store.delete(TOKEN).unwrap();
+        store.set(&second, "u").unwrap();
+        let stored = raw.stored();
+        assert_eq!(
+            stored["secrets"],
+            serde_json::json!({ first.clone(): "t", second.clone(): "u" })
+        );
+        assert_eq!(stored["retired"], serde_json::json!([TOKEN]));
+        assert_eq!(raw.keys(), [BUNDLE_KEY], "still one keychain item");
+        // A new run reads both with the one read.
+        let again = Bundled::new(raw.clone());
+        assert_eq!(again.get(&first).unwrap().as_deref(), Some("t"));
+        assert_eq!(again.get(&second).unwrap().as_deref(), Some("u"));
+        assert_eq!(again.get(TOKEN).unwrap(), None, "the old key stays retired");
+    }
+
+    #[test]
     fn one_read_serves_every_secret_in_a_run() {
         let raw = Raw::with(&[(BUNDLE_KEY, &bundle(&[(TOKEN, "t"), (COOKIE_KEY, "k")], &[]))]);
         let selection = Selection::new(Some(Arc::new(Bundled::new(raw.clone()))));

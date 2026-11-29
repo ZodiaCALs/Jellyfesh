@@ -315,6 +315,18 @@ pub fn commands() -> Vec<jf::Command> {
         Logout {
             plugin: "org.x".into(),
         },
+        AddAccount {
+            plugin: "org.x".into(),
+            method: jf::AuthMethod::Qr,
+        },
+        SwitchAccount {
+            plugin: "org.x".into(),
+            account: "a2".into(),
+        },
+        SignOutAccount {
+            plugin: "org.x".into(),
+            account: "a1".into(),
+        },
         Search {
             query: "harbor".into(),
             scope: jf::SearchScope::All,
@@ -1247,6 +1259,18 @@ pub fn sources() -> jf::SourcesSnapshot {
             qualities: vec![jf::StreamingQuality::Lossless, jf::StreamingQuality::Low],
             local_network: true,
             searchable: true,
+            accounts: vec![
+                jf::SourceAccount {
+                    id: "a1".into(),
+                    name: "listener".into(),
+                    active: true,
+                },
+                jf::SourceAccount {
+                    id: "a2".into(),
+                    name: "guest".into(),
+                    active: false,
+                },
+            ],
         }],
         presets: vec![jf::SourcePreset {
             id: "navidrome".into(),

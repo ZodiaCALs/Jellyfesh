@@ -144,6 +144,8 @@ pub(crate) enum SourcesMsg {
     /// there is none.
     LibraryList {
         plugin: String,
+        /// The account active when the lists were asked for.
+        account: Option<String>,
         part: crate::types::SourceLibraryPart,
         result: Result<crate::source_library::Page, crate::source_library::Failure>,
     },
@@ -235,9 +237,11 @@ enum Job {
         id: CommandId,
         plugin: String,
     },
+    /// Signs out of `account`, or of the active account when `None`.
     Logout {
         id: CommandId,
         plugin: String,
+        account: Option<String>,
     },
     /// Installs the packages the app ships that are missing or older than
     /// the bundled ones, except those in `declined`.
@@ -908,7 +912,13 @@ impl Sources {
         self.job(Job::Uninstall { id, plugin })
     }
 
-    pub(crate) fn logout(&mut self, id: CommandId, plugin: String) -> Result<(), CoreError> {
+    /// Signs out of `account` (ADR-0029 §1), or of the active account.
+    pub(crate) fn logout(
+        &mut self,
+        id: CommandId,
+        plugin: String,
+        account: Option<String>,
+    ) -> Result<(), CoreError> {
         let ctx = self.require()?;
         let info = ctx
             .host
@@ -917,7 +927,35 @@ impl Sources {
         if !info.capabilities.contains(&Capability::Auth) {
             return Err(CoreError::Other(format!("{} has no sign-in", info.name)));
         }
-        self.job(Job::Logout { id, plugin })
+        if let Some(account) = &account
+            && !info.accounts.iter().any(|a| &a.id == account)
+        {
+            return Err(CoreError::Other(format!(
+                "{} has no account {account}",
+                info.name
+            )));
+        }
+        self.job(Job::Logout { id, plugin, account })
+    }
+
+    /// Makes `account` the source's active account (ADR-0029 §1).
+    pub(crate) fn switch_account(&self, plugin: &str, account: &str) -> Result<(), CoreError> {
+        self.require()?
+            .host
+            .switch_account(plugin, account)
+            .map_err(host_error)
+    }
+
+    /// The source's active account, if it is signed in.
+    pub(crate) fn active_account(&self, plugin: &str) -> Option<String> {
+        self.ctx
+            .as_ref()?
+            .host
+            .plugin(plugin)?
+            .accounts
+            .into_iter()
+            .find(|a| a.active)
+            .map(|a| a.id)
     }
 
     fn job(&mut self, job: Job) -> Result<(), CoreError> {
@@ -1096,15 +1134,25 @@ impl Sources {
 
     // ---- logins ---------------------------------------------------------
 
-    pub(crate) fn begin_login(&mut self, plugin: &str, method: AuthMethod) -> Result<(), CoreError> {
+    /// Starts a login: to the active account (or a source's first), or,
+    /// `adding`, one that adds an account (ADR-0029 §1).
+    pub(crate) fn begin_login(
+        &mut self,
+        plugin: &str,
+        method: AuthMethod,
+        adding: bool,
+    ) -> Result<(), CoreError> {
         let ctx = self.require()?.clone();
         // One login per source: a new one replaces the one in progress
         // (dropping its flow cancels it).
         self.logins.retain(|_, l| l.plugin != plugin);
-        let flow = ctx
-            .host
-            .begin_auth(plugin, convert::auth_kind(method))
-            .map_err(|e| CoreError::Other(e.to_string()))?;
+        let kind = convert::auth_kind(method);
+        let flow = if adding {
+            ctx.host.begin_auth_adding(plugin, kind)
+        } else {
+            ctx.host.begin_auth(plugin, kind)
+        }
+        .map_err(|e| CoreError::Other(e.to_string()))?;
         let number = self.next_flow;
         self.next_flow += 1;
         let steps = flow.steps().clone();
@@ -1169,7 +1217,7 @@ impl Sources {
         if !info.enabled {
             ctx.host.set_enabled(preset.plugin, true).map_err(host_error)?;
         }
-        self.begin_login(preset.plugin, method)
+        self.begin_login(preset.plugin, method, false)
     }
 
     fn login(&self, plugin: &str, flow: u64) -> Result<&Login, CoreError> {
@@ -1308,12 +1356,27 @@ impl Sources {
         }
     }
 
+    /// Whether `account`'s kept lists belong to no account of `plugin` any
+    /// more (it signed out); `None` is the lists kept before accounts, which
+    /// only the first account (`a1`) adopts.
+    pub(crate) fn account_gone(&self, plugin: &str, account: Option<&str>) -> bool {
+        let Some(info) = self.ctx.as_ref().and_then(|ctx| ctx.host.plugin(plugin)) else {
+            return true;
+        };
+        if !info.capabilities.contains(&Capability::Auth) {
+            return account.is_some();
+        }
+        let id = account.unwrap_or("a1");
+        !info.accounts.iter().any(|a| a.id == id)
+    }
+
     /// Loads the first page of each of a source's lists (liked songs, albums
     /// and artists, playlists) on a thread of its own; each answers as
     /// `SourcesMsg::LibraryList`.
     pub(crate) fn fetch_library(&self, plugin: &str) -> Result<(), CoreError> {
         self.usable(plugin, Capability::Library)?;
         let ctx = self.require()?.clone();
+        let account = self.active_account(plugin);
         let plugin = plugin.to_owned();
         std::thread::Builder::new()
             .name("jf-source-library".into())
@@ -1322,6 +1385,7 @@ impl Sources {
                     let result = library_page(&ctx, &plugin, part, None);
                     ctx.send(SourcesMsg::LibraryList {
                         plugin: plugin.clone(),
+                        account: account.clone(),
                         part,
                         result,
                     });
@@ -1770,8 +1834,12 @@ fn spawn_jobs(ctx: Arc<Ctx>, trust: TrustList) -> std::io::Result<Sender<Job>> {
                         }
                         continue;
                     }
-                    Job::Logout { id, plugin } => {
-                        let result = match wait(&ctx.host.logout(&plugin), LOGOUT_WAIT) {
+                    Job::Logout { id, plugin, account } => {
+                        let reply = match &account {
+                            Some(account) => ctx.host.logout_account(&plugin, account),
+                            None => ctx.host.logout(&plugin),
+                        };
+                        let result = match wait(&reply, LOGOUT_WAIT) {
                             Ok(()) => Ok(Done::LoggedOut { note: None }),
                             // Signed out here; the plugin could not tell the service.
                             Err(CallError::Plugin(error)) => Ok(Done::LoggedOut {

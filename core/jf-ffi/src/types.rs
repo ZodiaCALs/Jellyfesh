@@ -294,8 +294,26 @@ pub enum Command {
         plugin: String,
         flow: u64,
     },
+    /// Sign out of the source's active account; the first account left becomes active.
     Logout {
         plugin: String,
+    },
+    /// Start a login that adds an account to a source (ADR-0029): `Event::Auth` steps as for
+    /// `BeginLogin`; on `Done` the new account becomes active.
+    AddAccount {
+        plugin: String,
+        method: AuthMethod,
+    },
+    /// Make another of a source's accounts (`PluginSummary::accounts`) the active one; its likes
+    /// and playlists are refreshed.
+    SwitchAccount {
+        plugin: String,
+        account: String,
+    },
+    /// Sign out of one of a source's accounts.
+    SignOutAccount {
+        plugin: String,
+        account: String,
     },
     /// Search the library and every enabled source; results arrive as `Event::SearchResults`.
     Search {
@@ -925,6 +943,22 @@ pub struct PluginSummary {
     #[uniffi(default = false)]
     #[serde(default)]
     pub searchable: bool,
+    /// Every signed-in account, in the order they were added; one is active (ADR-0029). `account`
+    /// is the active one's name.
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub accounts: Vec<SourceAccount>,
+}
+
+/// One of a source's signed-in accounts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct SourceAccount {
+    /// The core's id for it (`a1`, `a2`, …), for `SwitchAccount` and `SignOutAccount`.
+    pub id: String,
+    /// The name the service gave at sign-in.
+    pub name: String,
+    /// The source's calls use this account.
+    pub active: bool,
 }
 
 /// Where Settings lists a plugin.

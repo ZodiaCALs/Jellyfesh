@@ -450,10 +450,31 @@ pub enum Command {
         plugin: String,
         flow: u64,
     },
-    /// Sign out: the source's secrets, cookies and account are deleted
-    /// (even when the plugin is off), and the plugin may revoke its tokens.
+    /// Sign out of the source's active account: its secrets, cookies and
+    /// storage are deleted (even when the plugin is off), and the plugin may
+    /// revoke its tokens. The first account left becomes active (ADR-0029).
     Logout {
         plugin: String,
+    },
+    /// Start a login that adds an account to a source (ADR-0029 §1). Steps
+    /// arrive as `Event::Auth`, as for `BeginLogin`; the source's active
+    /// account stays usable meanwhile, and on `Done` the new account becomes
+    /// active. Signing in to an account already listed replaces it.
+    AddAccount {
+        plugin: String,
+        method: AuthMethod,
+    },
+    /// Make another of a source's accounts ([`PluginSummary::accounts`])
+    /// the active one. Its likes and playlists are refreshed.
+    SwitchAccount {
+        plugin: String,
+        account: String,
+    },
+    /// Sign out of one of a source's accounts, as `Logout` does for the
+    /// active one.
+    SignOutAccount {
+        plugin: String,
+        account: String,
     },
     /// Search the library and every enabled source; results arrive as
     /// `Event::SearchResults` (see [`SearchUpdate`]): the library at once,
@@ -1038,8 +1059,11 @@ pub struct PluginSummary {
     /// its limits three times in a row) or community plugins are turned
     /// off.
     pub disabled_reason: Option<String>,
-    /// The signed-in account's display name.
+    /// The active account's display name.
     pub account: Option<String>,
+    /// Every signed-in account, in the order they were added; one is
+    /// active (ADR-0029 §1).
+    pub accounts: Vec<SourceAccount>,
     /// The community disclosure has not been accepted yet.
     pub needs_disclosure: bool,
     /// Attribution its views must show (`[content_policy]`), if any.
@@ -1080,6 +1104,18 @@ pub struct PluginSummary {
     /// allowed, has `search`, and is signed in when it needs a sign-in. The
     /// apps show a "Searching…" section for each of these.
     pub searchable: bool,
+}
+
+/// One of a source's signed-in accounts (ADR-0029 §1).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SourceAccount {
+    /// The core's id for it (`a1`, `a2`, …), for `SwitchAccount` and
+    /// `SignOutAccount`; stable while the plugin stays installed.
+    pub id: String,
+    /// The name the service gave at sign-in.
+    pub name: String,
+    /// The source's calls use this account.
+    pub active: bool,
 }
 
 /// Where Settings lists a plugin (ADR-0020 §5).

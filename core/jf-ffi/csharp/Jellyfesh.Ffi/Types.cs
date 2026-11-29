@@ -142,6 +142,9 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.SubmitLogin), "SubmitLogin")]
 [JsonDerivedType(typeof(Command.CancelLogin), "CancelLogin")]
 [JsonDerivedType(typeof(Command.Logout), "Logout")]
+[JsonDerivedType(typeof(Command.AddAccount), "AddAccount")]
+[JsonDerivedType(typeof(Command.SwitchAccount), "SwitchAccount")]
+[JsonDerivedType(typeof(Command.SignOutAccount), "SignOutAccount")]
 [JsonDerivedType(typeof(Command.Search), "Search")]
 [JsonDerivedType(typeof(Command.Browse), "Browse")]
 [JsonDerivedType(typeof(Command.Remote), "Remote")]
@@ -287,7 +290,17 @@ public abstract record Command
 
     public sealed record CancelLogin(string Plugin, ulong Flow) : Command;
 
+    /// <summary>Sign out of the source's active account; the first account left becomes active.</summary>
     public sealed record Logout(string Plugin) : Command;
+
+    /// <summary>Start a login that adds an account (ADR-0029): Event.Auth steps as for BeginLogin.</summary>
+    public sealed record AddAccount(string Plugin, AuthMethod Method) : Command;
+
+    /// <summary>Make another of a source's accounts (PluginSummary.Accounts) the active one.</summary>
+    public sealed record SwitchAccount(string Plugin, string Account) : Command;
+
+    /// <summary>Sign out of one of a source's accounts.</summary>
+    public sealed record SignOutAccount(string Plugin, string Account) : Command;
 
     /// <summary>Search the library and sources; results arrive as Event.SearchResults.</summary>
     public sealed record Search(string Query, SearchScope Scope) : Command;
@@ -768,7 +781,11 @@ public sealed record PluginSummary(
     bool Download = false,
     IReadOnlyList<StreamingQuality>? Qualities = null,
     bool LocalNetwork = false,
-    bool Searchable = false);
+    bool Searchable = false,
+    IReadOnlyList<SourceAccount>? Accounts = null);
+
+/// <summary>One of a source's signed-in accounts (ADR-0029): Id for SwitchAccount and SignOutAccount.</summary>
+public sealed record SourceAccount(string Id, string Name, bool Active);
 
 /// <summary>Where Settings lists a plugin: Sources, or Extensions (AI Lyrics, Customize).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PluginKind>))]

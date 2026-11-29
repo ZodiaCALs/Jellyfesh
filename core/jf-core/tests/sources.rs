@@ -1415,6 +1415,118 @@ fn songs_download_from_a_source_that_offers_it_and_play_offline() {
     assert!(!path.exists());
 }
 
+/// A library plugin with sign-in: each account's liked songs carry its name.
+const ACCOUNTS: &str = "org.jellyfesh.test.library-accounts";
+
+fn accounts_manifest() -> String {
+    library_manifest()
+        .replace(LIBRARY, ACCOUNTS)
+        .replace("[\"browse\", ", "[\"auth\", \"browse\", ")
+        .replace(
+            "playback_mode = \"stream\"\n",
+            "playback_mode = \"stream\"\nauth = [\"api-key\"]\n",
+        )
+}
+
+/// Signs in to `ACCOUNTS` as `name`, adding an account when `adding`.
+fn sign_in_as(env: &Env, name: &str, adding: bool) {
+    let method = AuthMethod::ApiKey;
+    env.core.send(if adding {
+        Command::AddAccount {
+            plugin: ACCOUNTS.into(),
+            method,
+        }
+    } else {
+        Command::BeginLogin {
+            plugin: ACCOUNTS.into(),
+            method,
+        }
+    });
+    let steps = auth_steps(env, ACCOUNTS, |s| matches!(s, AuthStep::AskFields { .. }));
+    env.core.send(Command::SubmitLogin {
+        plugin: ACCOUNTS.into(),
+        flow: steps.last().unwrap().0,
+        fields: vec![("api-key".into(), name.into())],
+    });
+    wait_for(&env.events, Duration::from_secs(10), |e| {
+        plugin_in(e, ACCOUNTS).is_some_and(|p| p.account.as_deref() == Some(name))
+    });
+}
+
+/// The first liked song's title in the slice, once it has loaded.
+fn first_liked(snapshot: &jf_core::SourceLibrarySnapshot) -> Option<String> {
+    let source = snapshot.sources.iter().find(|s| s.plugin == ACCOUNTS)?;
+    let songs = source.lists.first()?;
+    (!songs.loading).then(|| songs.entries.first().map(|e| e.item.title.clone()))?
+}
+
+#[test]
+fn each_account_has_its_own_likes_and_switching_refreshes_them() {
+    let env = Env::new();
+    let server = TestServer::start(|_| Response::new(404, "nothing here"));
+    env.plugin("library", &accounts_manifest(), ACCOUNTS, &server.url());
+    sign_in_as(&env, "ann", false);
+    env.run(
+        Command::RefreshSourceLibrary { plugin: None },
+        |e| matches!(e, Event::SourceLibrary(s) if first_liked(s).as_deref() == Some("ann Song 1")),
+    );
+
+    // A second account becomes active; its lists load by themselves.
+    sign_in_as(&env, "bob", true);
+    wait_for(
+        &env.events,
+        Duration::from_secs(10),
+        |e| matches!(e, Event::SourceLibrary(s) if first_liked(s).as_deref() == Some("bob Song 1")),
+    );
+    let summary = env.summary(ACCOUNTS);
+    let accounts: Vec<(&str, &str, bool)> = summary
+        .accounts
+        .iter()
+        .map(|a| (a.id.as_str(), a.name.as_str(), a.active))
+        .collect();
+    assert_eq!(accounts, [("a1", "ann", false), ("a2", "bob", true)]);
+    assert_eq!(summary.account.as_deref(), Some("bob"));
+
+    // Switching back shows Ann's kept lists at once, and refreshes them.
+    let events = env.run(
+        Command::SwitchAccount {
+            plugin: ACCOUNTS.into(),
+            account: "a1".into(),
+        },
+        |e| matches!(e, Event::SourceLibrary(s) if first_liked(s).as_deref() == Some("ann Song 1")),
+    );
+    assert!(
+        events.iter().any(|e| matches!(e, Event::SourceLibrary(s)
+            if s.sources.iter().any(|x| x.plugin == ACCOUNTS && x.lists[0].loading
+                && x.lists[0].entries.first().is_some_and(|e| e.item.title == "ann Song 1")))),
+        "Ann's kept lists, loading"
+    );
+    assert!(
+        !env.fails(Command::SwitchAccount {
+            plugin: ACCOUNTS.into(),
+            account: "a7".into(),
+        })
+        .is_empty()
+    );
+
+    // Signing out of Bob deletes his kept lists, not Ann's.
+    let kept = env.dir.path().join("data/source-library").join(ACCOUNTS);
+    assert!(kept.join("a2.json").is_file() && kept.join("a1.json").is_file());
+    env.run(
+        Command::SignOutAccount {
+            plugin: ACCOUNTS.into(),
+            account: "a2".into(),
+        },
+        |e| plugin_in(e, ACCOUNTS).is_some_and(|p| p.accounts.len() == 1),
+    );
+    // The slice goes out just before the lists are tidied.
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    while kept.join("a2.json").exists() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!kept.join("a2.json").exists() && kept.join("a1.json").is_file());
+}
+
 fn echo_server() -> TestServer {
     TestServer::start(|request| match request.path() {
         "/login"
@@ -1505,7 +1617,8 @@ fn signs_in_and_out_with_auth_events_and_never_keeps_a_password() {
     wait_for(&env.events, Duration::from_secs(10), |e| {
         plugin_in(e, ECHO).is_some_and(|p| p.account.as_deref() == Some("QR User"))
     });
-    let token_key = format!("jellyfesh/{ECHO}/token");
+    // The login made the source's first account (ADR-0029 §1).
+    let token_key = format!("jellyfesh/{ECHO}/a1/token");
     assert!(
         env.secrets.keys().contains(&token_key),
         "{:?}",
