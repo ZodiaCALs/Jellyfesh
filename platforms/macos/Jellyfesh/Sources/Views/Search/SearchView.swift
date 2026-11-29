@@ -2,10 +2,11 @@
 // per source that answered. All: the library's results first, then From Your Sources, one group per
 // source that allows merging, each appearing as it arrives, grouped by kind; Apple Music, when on,
 // in its own group (ADR-0010: never merged with other sources); then a link to the tab of each
-// source whose terms forbid merging ("Results from Spotify"). A source's tab: its Songs, Albums,
-// Artists and Playlists, each with Show More. Library albums, artists and playlists open their
-// pages; a source's containers open in Browse; an item that cannot play here but has a link opens
-// it in its service.
+// source whose terms forbid merging ("Results from Spotify"). A source that failed, merging or
+// not, shows why in From Your Sources, after the answers (as on the web). A source's tab: its
+// Songs, Albums, Artists and Playlists, each with Show More. Library albums, artists and playlists
+// open their pages; a source's containers open in Browse; an item that cannot play here but has a
+// link opens it in its service.
 
 import SwiftUI
 
@@ -176,7 +177,8 @@ private struct SearchSectionView: View {
                         .typography(Tokens.TypeRoles.section)
                         .foregroundStyle(palette[Tokens.Ink.ink90])
                         .accessibilityAddTraits(.isHeader)
-                    if let credit = sources.attribution(of: section.source) {
+                    // The credit goes with its content; a source that failed has none.
+                    if !section.items.isEmpty, let credit = sources.attribution(of: section.source) {
                         Text(credit)
                             .typography(Tokens.TypeRoles.listSecondary)
                             .foregroundStyle(palette[Tokens.Ink.ink70])

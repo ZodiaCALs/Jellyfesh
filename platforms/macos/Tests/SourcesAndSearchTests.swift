@@ -64,6 +64,30 @@ final class SearchStoreTests: XCTestCase {
         XCTAssertEqual(store.tab, .all, "a new search starts on All")
     }
 
+    func testASeparateSourceThatFailsShowsWhyOnAll() {
+        let client = FakeCoreClient()
+        let store = SearchStore(client: client, tracker: CommandTracker())
+        store.search("tide")
+        let request = client.lastCommandID
+        let song = Fixture.result("s1", source: "org.example.subsonic")
+        let spotify = Fixture.result("sp1", source: "org.example.spotify")
+        store.apply(SearchBatch(request: request, query: "tide", source: "org.example.qqmusic", items: [],
+                                error: "QQ Music did not answer in time.", done: false, merged: false))
+        store.apply(SearchBatch(request: request, query: "tide", source: "org.example.subsonic", items: [song],
+                                error: nil, done: false, merged: true,
+                                groups: [SearchKindGroup(kind: .track, items: [song], next: nil, total: 1)]))
+        store.apply(SearchBatch(request: request, query: "tide", source: "org.example.spotify", items: [spotify],
+                                error: nil, done: true, merged: false,
+                                groups: [SearchKindGroup(kind: .track, items: [spotify], next: nil, total: 1)]))
+        XCTAssertEqual(store.tabs, [.all, .library, .source("org.example.subsonic"), .source("org.example.spotify")],
+                       "no tab for a source that found nothing")
+        XCTAssertEqual(store.separateSections.map(\.source), ["org.example.spotify"], "no link either")
+        // From Your Sources: the answers first, then the failure, with the reason the core sent.
+        XCTAssertEqual(store.sourceSections.map(\.source), ["org.example.subsonic", "org.example.qqmusic"])
+        XCTAssertEqual(store.sourceSections.last?.error, "QQ Music did not answer in time.")
+        XCTAssertFalse(store.foundNothing)
+    }
+
     func testARepeatedSourceReplacesItsSection() {
         let client = FakeCoreClient()
         let store = SearchStore(client: client, tracker: CommandTracker())

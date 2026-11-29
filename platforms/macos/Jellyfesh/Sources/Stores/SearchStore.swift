@@ -5,6 +5,7 @@
 // library query alone fills the page. Search by source (ADR-0024 §4): the tabs All, Library and one
 // per source that answered; a source whose terms forbid merging keeps its results apart (linked
 // from All); a source's tab shows its results kind by kind, each with Show More (`searchMore`).
+// A source that fails, merging or not, shows its reason on All, after the answers.
 
 import Foundation
 import Observation
@@ -171,10 +172,17 @@ final class SearchStore {
         sections.first { $0.source == Self.library && (!$0.items.isEmpty || $0.error != nil) }
     }
 
-    /// The sources' results (From Your Sources), one group per source that allows merging and found
-    /// something or failed, in the order they answered.
+    /// The sources' results (From Your Sources): one group per source that allows merging and found
+    /// something, in the order they answered, then each source that failed, with its reason. A
+    /// source that keeps its results apart and fails has no tab or link, so its failure shows here
+    /// too (as on the web); its results, when it has any, never do.
     var sourceSections: [SearchSection] {
-        sections.filter { $0.source != Self.library && $0.merged && (!$0.items.isEmpty || $0.error != nil) }
+        let shown = sections.filter { section in
+            guard section.source != Self.library else { return false }
+            if section.merged { return !section.items.isEmpty || section.error != nil }
+            return section.error != nil && section.items.isEmpty && section.tabGroups.isEmpty
+        }
+        return shown.filter { !$0.items.isEmpty } + shown.filter { $0.items.isEmpty }
     }
 
     /// The sources whose terms forbid merging and that found something: the All tab links to their
