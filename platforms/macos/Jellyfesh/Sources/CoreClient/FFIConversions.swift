@@ -305,7 +305,7 @@ extension RepeatOption {
 
 extension QueueEntry {
     init(_ q: QueueItem) {
-        self.init(uid: q.uid, track: TrackReference(q.track))
+        self.init(uid: q.uid, track: TrackReference(q.track), link: q.link)
     }
 }
 

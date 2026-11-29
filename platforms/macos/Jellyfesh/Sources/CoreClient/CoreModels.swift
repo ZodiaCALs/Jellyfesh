@@ -296,6 +296,9 @@ enum RepeatOption: Hashable, Sendable, CaseIterable {
 struct QueueEntry: Identifiable, Hashable, Sendable {
     var uid: UInt64
     var track: TrackReference
+    /// Open in {Service}: a source song's page, from its plugin's link templates; nil for library
+    /// songs and files, and when the plugin has no template.
+    var link: String? = nil
 
     var id: UInt64 { uid }
 }

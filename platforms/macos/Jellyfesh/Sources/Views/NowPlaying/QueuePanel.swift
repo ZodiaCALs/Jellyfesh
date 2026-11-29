@@ -180,10 +180,12 @@ private struct QueueRowMenu: View {
 }
 
 extension QueueRow {
-    /// The entry as a song's row shows it, and as its menu acts on it.
+    /// The entry as a song's row shows it, and as its menu acts on it (a source song's offers Open
+    /// in {Service} by its link).
     var trackItem: TrackItem {
         var item = TrackItem(id: "q\(id)", track: entry.track, title: resolved ? title : String(localized: "Loading…"),
-                             artist: subtitle, album: nil, durationMs: durationMs, artwork: artwork)
+                             artist: subtitle, album: nil, durationMs: durationMs, artwork: artwork,
+                             link: entry.link)
         item.keepSource(of: entry.track)
         return item
     }

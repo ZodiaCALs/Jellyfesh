@@ -264,6 +264,20 @@ final class RemoteConversionTests: XCTestCase {
                        Command.addCollectionToPlaylist(id: 5, collection: album.ffi))
     }
 
+    func testAQueuedSourceSongKeepsItsLinkForItsMenu() {
+        let song = SourceSong(plugin: "org.example.subsonic", id: "s1", title: "Tide", artist: nil, album: nil,
+                              durationMs: nil, artworkURL: nil, isrc: nil)
+        let link = "https://music.example.com/song/s1"
+        let entry = QueueEntry(QueueItem(uid: 7, track: TrackReference.source(song).ffi, link: link))
+        XCTAssertEqual(entry, QueueEntry(uid: 7, track: .source(song), link: link))
+        XCTAssertNil(QueueEntry(QueueItem(uid: 8, track: .library(id: 3), link: nil)).link, "a library song has none")
+        // Its row's menu offers Open in {Service}.
+        let item = QueueRow(entry: entry, title: "Tide", subtitle: nil, durationMs: nil, artwork: nil, resolved: true)
+            .trackItem
+        XCTAssertEqual(item.link, link)
+        XCTAssertEqual(item.source, "org.example.subsonic")
+    }
+
     func testRemoteCommandsConvert() {
         XCTAssertEqual(CoreCommand.remote(.refresh).ffi, Command.remote(action: .refresh))
         XCTAssertEqual(CoreCommand.remote(.transfer(device: "k")).ffi, Command.remote(action: .transfer(device: "k")))
