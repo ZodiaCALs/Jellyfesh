@@ -12,7 +12,13 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
-Fixes from the owner's v0.0.8 screenshots (ADR-0027, docs/ui.md v0.0.9).
+## [0.0.9] - 2026-11-29
+
+A short public beta that fixes what v0.0.8's first days showed: the player
+bar, play buttons and right-click menus on rows and cards, a source's songs
+everywhere, NetEase Cloud Music search, Favourites and search for sources
+not set up, and macOS Keychain prompts
+([release notes](docs/releases/v0.0.9.md); ADR-0027, docs/ui.md v0.0.9).
 
 ### Added
 
@@ -450,7 +456,8 @@ First code release: the Rust core and `jf`, a command-line player
   online sources report, risk register, milestone plan, repository layout,
   lyrics model, proposed design tokens on Misty 1.1 and five icon concepts.
 
-[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.0.8...HEAD
+[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.0.9...HEAD
+[0.0.9]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.9
 [0.0.8]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.8
 [0.0.7]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.7
 [0.0.6]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.6

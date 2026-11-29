@@ -14,11 +14,13 @@
   <a href="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml"><img src="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml/badge.svg?branch=main" alt="Jellyfesh Web status"></a>
 </p>
 
-> **Public Beta: v0.0.8 "Chorus".** One layout in every app, sound
-> quality in the player bar, a mini player, search by source, your
-> sources' likes and playlists, and downloads from your own servers.
+> **Public Beta: v0.0.9 "Bridge".** A player bar that never overlaps,
+> play buttons and right-click menus on every row and card, Go to Album
+> and Go to Artist for your sources' songs everywhere, and search in
+> NetEase Cloud Music, on top of v0.0.8's one layout, sound quality in the
+> bar, mini player, search by source, likes and playlists, and downloads.
 > Jellyfesh is ready for daily listening and still changing quickly: read
-> the [release notes](docs/releases/v0.0.8.md) for what is new, what has
+> the [release notes](docs/releases/v0.0.9.md) for what is new, what has
 > been tested and what is known not to work yet.
 
 ## Highlights
@@ -65,7 +67,7 @@
 
 ## Platforms
 
-| App | Requirements | Status in v0.0.8 |
+| App | Requirements | Status in v0.0.9 |
 | --- | --- | --- |
 | **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Beta. Built and tested by CI; not yet signed or notarized. |
 | **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Beta. One installer; built, tested and started by CI on every change; not yet signed. |
