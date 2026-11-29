@@ -17,9 +17,10 @@
 //! * Downloads (API 1.3): the same whole, plain file a stream would play,
 //!   only for a song this account may play; never a preview, never an
 //!   encrypted file, nothing decrypted ([`stream`]).
-//! * Lyrics: plain synced LRC, with QQ Music's translation merged in as
-//!   bilingual lines ([`lyrics`]); never the app-encrypted QRC. Artwork from
-//!   the picture service at the size asked for.
+//! * Lyrics: synced lines; with QQ Music's translation, TTML with the
+//!   translation as a track of its own ([`ttml`], [`lyrics`]); never the
+//!   app-encrypted QRC. Artwork from the picture service at the size asked
+//!   for.
 //! * Discover (recommended playlists, new songs, new albums, charts),
 //!   details of songs, albums, singers, playlists and charts, and comments
 //!   on songs, albums and charts ([`discover`]).
@@ -38,6 +39,7 @@ mod model;
 mod settings;
 mod sign;
 mod stream;
+mod ttml;
 
 use jf_plugin_sdk::prelude::*;
 use serde_json::json;

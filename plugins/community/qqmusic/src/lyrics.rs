@@ -1,4 +1,6 @@
-//! QQ Music lyrics to an LRC payload.
+//! QQ Music lyrics to a payload: LRC, or TTML with the translation as a
+//! track of its own ([`crate::ttml`]) when there is one and the setting
+//! wants it.
 //!
 //! `music.musichallSong.PlayLyricInfo` `GetPlayLyricInfo` answers the
 //! lyrics as LRC (`lyric`) and, when someone translated them, the
@@ -51,14 +53,18 @@ pub fn payload(data: &Value, translations: bool) -> Option<LyricPayload> {
     if data.get("crypt").and_then(Value::as_i64).unwrap_or(0) != 0 {
         return None;
     }
-    let mut parsed = lrc::parse(&field_text(data.get("lyric")));
+    let parsed = lrc::parse(&field_text(data.get("lyric")));
     if parsed.is_empty() || instrumental(&parsed) {
         return None;
     }
     if translations && parsed.is_synced() {
         let translation = field_text(data.get("trans"));
-        if !translation.trim().is_empty() {
-            parsed = lrc::with_translation(&parsed, &lrc::parse(&translation));
+        if !translation.trim().is_empty()
+            && let Some(document) = crate::ttml::from_lrc(&parsed, Some(&lrc::parse(&translation)), None)
+        {
+            let mut payload = LyricPayload::new(LyricFormat::Ttml, document);
+            payload.attribution = Some(ATTRIBUTION.into());
+            return Some(payload);
         }
     }
     let format = if parsed.is_synced() {
@@ -89,21 +95,26 @@ mod tests {
     }
 
     #[test]
-    fn merges_the_translation() {
+    fn a_translation_comes_as_a_ttml_track() {
         let data = json!({
             "lyric": b64("[ti:Mock]\n[00:01.00]第一行\n[00:02.00]第二行\n"),
             "trans": b64("[00:01.00]Line one\n[00:02.00]//\n"),
             "crypt": 0
         });
         let got = payload(&data, true).unwrap();
-        assert_eq!(got.format, LyricFormat::Lrc);
+        assert_eq!(got.format, LyricFormat::Ttml);
+        assert!(got.text.contains(
+            "<p begin=\"00:00:01.000\" end=\"00:00:02.000\">第一行<span ttm:role=\"x-translation\">Line \
+             one</span></p>\n<p begin=\"00:00:02.000\" end=\"00:00:07.000\">第二行</p>"
+        ));
+        assert_eq!(got.attribution.as_deref(), Some(ATTRIBUTION));
+        let without = payload(&data, false).unwrap();
         assert_eq!(
-            got.text,
-            "[ti:Mock]\n[00:01.00]第一行\n[00:01.00]Line one\n[00:02.00]第二行\n"
-        );
-        assert_eq!(
-            payload(&data, false).unwrap().text,
-            "[ti:Mock]\n[00:01.00]第一行\n[00:02.00]第二行\n"
+            (without.format, without.text.as_str()),
+            (
+                LyricFormat::Lrc,
+                "[ti:Mock]\n[00:01.00]第一行\n[00:02.00]第二行\n"
+            )
         );
     }
 

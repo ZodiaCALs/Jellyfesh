@@ -44,8 +44,14 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
   container (`flac`, `mp3`, `m4a`) and size from the song's `file.size_*`.
   Only songs your account may play in full; anything else is refused in
   words, as for streams.
-* **Lyrics**: plain synced LRC, with QQ Music's translation shown under each
-  line when it has one (setting **Translated Lyrics**).
+* **Lyrics**: synced lines; from 0.1.4, with QQ Music's translation
+  (setting **Translated Lyrics**) as TTML (`src/ttml.rs`, the NetEase
+  plugin's module): each line a `<p>` with the translation in an
+  `x-translation` span, which Jellyfesh reads as a track of its own (Show
+  Translations), whatever the scripts; a Japanese song with a Chinese
+  translation was two same-time lines in bilingual LRC. Without a
+  translation, plain LRC. No romanisation: QQ Music sends it (`roma`) only
+  in its word-timed QRC form, which the plugin does not ask for.
 * **Artwork** from QQ Music's picture service at the nearest size (90 to
   800 px), for its own items and, matched by title, artist and length, for
   tracks and albums from other sources (the same matching finds lyrics).

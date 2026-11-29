@@ -62,8 +62,10 @@ but unusable until you allow them again.
   a stream would play, for the download quality chosen in Settings ›
   Downloads (Original is the best file QQ Music grants your account). Only
   songs your account may play in full; nothing is decrypted.
-* **Lyrics**: synced lyrics, with QQ Music's translation under each line
-  when it has one. No word-by-word lyrics (QQ Music encrypts them with an
+* **Lyrics**: synced lyrics, with QQ Music's translation when it has one;
+  from version 0.1.4 the translation is a track of its own, which **Show
+  Translations** in Settings › Appearance shows or hides. No romanisation,
+  and no word-by-word lyrics (QQ Music encrypts them with an
   app key, which this plugin does not use).
 * **Artwork** from QQ Music's picture service, for its own items and,
   matched by title, artist and length, for songs and albums from your other

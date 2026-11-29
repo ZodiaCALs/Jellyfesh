@@ -19,6 +19,10 @@
   **Details** of singers (biography, genre, other name, birthday, region).
   **Comments** on songs, albums and charts: the hot ones first, then the
   latest, page by page (capability `comments`).
+* **Lyrics**: the translation now comes as a TTML track of its own, so
+  Show Translations works whatever the scripts (a Japanese song's Chinese
+  translation no longer shows as a second line). Without a translation,
+  LRC as before.
 
 ## 0.1.3 — unreleased
 

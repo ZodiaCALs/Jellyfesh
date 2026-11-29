@@ -803,8 +803,9 @@ fn lyrics() {
     let synced = recv(env.host.lyrics(ID, track("0000MockSong01")))
         .unwrap()
         .expect("lyrics");
-    assert_eq!(synced.format, LyricFormat::Lrc);
-    assert_eq!(synced.text, include_str!("golden/song01-translated.lrc"));
+    // With a translation, TTML: the translation is a track of its own.
+    assert_eq!(synced.format, LyricFormat::Ttml);
+    assert_eq!(synced.text, include_str!("golden/song01-translated.ttml"));
     assert_eq!(synced.attribution.as_deref(), Some("Lyrics from QQ Music"));
     assert_eq!(
         recv(env.host.lyrics(ID, track("0000MockSong02"))).unwrap(),
@@ -827,7 +828,7 @@ fn lyrics() {
     let found = recv(env.host.lyrics(ID, foreign.clone()))
         .unwrap()
         .expect("lyrics");
-    assert_eq!(found.text, include_str!("golden/song01-translated.lrc"));
+    assert_eq!(found.text, include_str!("golden/song01-translated.ttml"));
     foreign.artist = Some("Somebody Else".into());
     assert_eq!(
         recv(env.host.lyrics(ID, foreign)).unwrap(),
