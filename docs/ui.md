@@ -74,16 +74,25 @@ acting.
 | Auto · Lossless · High · Normal · Low (Streaming Quality) | Hi-Fi, Standard Quality |
 | Open Mini Player · Keep on Top | Compact Mode, Floating Window |
 | Updated {time} ago (a source's cached likes or playlists) | Last synced |
+| Master · Hi-Res (Streaming Quality, where a source offers them) | Studio, Max, Hi-Fi |
+| Blurred Cover (Now Playing Backdrop) | Blur, Gaussian |
+| Panel Material · Solid · Frosted | Popover Style, Translucent |
+| Accounts · Add Account… · Sign Out | Switch User, Log Out |
+| What {Service} Gives Jellyfesh | Features, Capabilities |
+| For You · Because You Played {artist} | Recommended, Made for You (as our own title) |
+| Sort… · Group By · Sort Playlist · Make a Playlist for Each Group (AI Sorting) | Smart Sort, AI Sort |
+| {n} of {m} songs found (after Import Playlist…) | Matched, Imported {n} |
 
 ## Navigation
 
-In this order everywhere: **Home · Albums · Artists · Songs · Playlists ·
-Favourites · Downloads**, then **Search · Sources**, then **Open Files… ·
-Settings**. One layout in every app (ADR-0023):
+In this order everywhere: **Home · For You · Albums · Artists · Songs ·
+Playlists · Favourites · Downloads**, then **Search · Sources**, then **Open
+Files… · Settings**. For You is new in v0.0.10; on phones it is a section of
+Home. One layout in every app (ADR-0023):
 
 | Width | Layout |
 |---|---|
-| 761 px (or dp) and wider | The floating sidebar panel: the wordmark, the seven library places, a separator, Search and Sources; Open Files… and Settings at its foot. Every app, and Android tablets. |
+| 761 px (or dp) and wider | The floating sidebar panel: the wordmark, the library places, a separator, Search and Sources; Open Files… and Settings at its foot. Every app, and Android tablets. |
 | Up to 760 px | Tabs **Home · Library · Search · Sources · Settings**. Library switches between Albums, Artists, Songs, Playlists, Favourites and Downloads. Android phones, and narrow windows. |
 
 Settings is a page in the main window everywhere. On macOS, ⌘, and the app
@@ -248,8 +257,9 @@ every screen; Now Playing becomes a stage.
 * **Field.** The aurora at about 75 % (`field.aurora-strength`, was about
   45 %) with four larger glows at the artwork's hue, on every screen, light
   and dark; colours crossfade on every song change (`dur-4`, Fluid).
-* **Glass.** The sidebar is Clear glass; grouped surfaces (Settings groups,
-  lists, cards) take the Mist tint **without live blur** plus `shadow-1`, so
+* **Glass.** The sidebar is Clear glass (Mist from v0.0.10); grouped
+  surfaces (Settings groups, lists, cards) take the Mist tint **without live
+  blur** plus `shadow-1`, so
   a screen stays within the glass budget (three live blur layers on
   desktops, two on phones); the player bar, its capsule and the phone
   tab bar are Veil capsules floating above the content, which fades out
@@ -417,6 +427,187 @@ It closes from its own button. It is a window on macOS, Windows, Linux and
 in the web (Document Picture-in-Picture), and picture-in-picture on Android
 when the setting is on.
 
+## Rows, glass and Misty 1.2 (v0.0.10)
+
+Jellyfesh follows **Misty 1.2**. In this section and the next, *(core)*
+marks what waits for the core's v0.0.10 contract. Everything else needs no
+core change.
+
+**Song rows** (the v0.0.9 hover rules stay):
+* Columns, in this order:
+  1. the artwork (or the number) with its play button;
+  2. the title over the artist;
+  3. the album;
+  4. the **heart**;
+  5. the length;
+  6. More.
+* The heart shows on every song row all the time, the playing row
+  included.
+  * It is an outline until the song is a favourite, then filled in
+    `accent-text`.
+  * It does what Add to Favourites and Remove from Favourites do, in
+    Jellyfesh's favourites; a source's likes stay read-only.
+  * Its label names the song: "Add {title} to Favourites", "Remove {title}
+    from Favourites".
+* From 720 px of row width the album has a column of its own (the title
+  1.4 parts, the album 1). Narrower, the line under the title reads
+  "Artist · Album".
+* The heart (32 px), the length (48 px, tabular figures, end-aligned) and
+  More keep fixed widths 4 px apart, so they line up down the list.
+* The artist and the album are links to their pages, in the library or the
+  song's source, as Go to Artist and Go to Album open them.
+  * They are underlined while the pointer is over them.
+  * A name without a page is plain text.
+  * They take no Tab stop: the song menu has Go to Album and Go to Artist.
+* An album's own page leaves the album out of its rows.
+* Phones (up to 760 px) show the artwork, the two lines, the heart and More.
+  The length and the links are left out; More holds Go to Album and Go to
+  Artist. Touch screens of any width don't make the names links.
+
+**Glass** (Misty 1.2, clause 11.4). Each surface has one edge and one
+shadow, and nothing else (PRI-02):
+* the sidebar is **Mist** with its live blur (26 px), no longer Clear,
+  because it carries text;
+* the player bar, the capsule, the phone tab bar and Now Playing's dock are
+  Veil (32 px), with the full glass edge and `shadow-2`;
+* grouped surfaces (lists, Settings groups, shelves, cards) take the Mist
+  tint without live blur, with the full glass edge and `shadow-1`;
+* Clear only frames artwork, with the soft edge.
+
+**Menus and popovers** (the song menu, More, the quality menu, Devices)
+open on the **Panel Material**, solid Cloud unless the person chooses
+Frosted.
+* A list behind them never shows through. They open over the Veil bar, so
+  they are more opaque than Veil (MAT-05, MAT-06).
+* One hairline edge (`line-soft`), `shadow-3`, radius 16.
+* Menus the system draws (the macOS menu bar, native context menus) stay
+  native.
+
+**Panel Material** (Settings › Appearance › Transparency): **Solid**
+(default) or **Frosted**. "Menus and popovers open on a solid surface.
+Frosted lets the page show faintly through them."
+* Frosted is a 90 % Cloud fill over Veil's blur (32 px, saturation 175 %).
+* Solid stays in place under Reduce Motion and Transparency, the system's
+  reduce-transparency and high-contrast settings, and on platforms without
+  live blur.
+* An open frosted menu is the one extra live blur layer the glass budget
+  allows.
+* *(core)* for the setting; Jellyfesh Web keeps it in the browser until
+  then.
+
+**The accent** (PRI-05) colours every selection: the current place in the
+sidebar and the phone tabs, Settings' sections, segmented controls and the
+playing row. Each is `accent-soft` behind `accent-text`, never the system's
+blue.
+* Follow the Artwork takes the cover's hue.
+* A swatch or a Custom hue holds across songs.
+* A song without a cover, or with a cover that has no usable hue, gets the
+  default hue (250).
+
+**State across sizes** (PRI-04). These keep their state:
+* resizing the window, or crossing 760 or 900 px;
+* opening and closing Now Playing, Lyrics or the Queue.
+
+The state kept: the place and its stack of pages, each page's scroll
+position, the search text, a name being typed, the selection, and playback
+(position and play state).
+
+**Back to a gallery** (PRI-06). Going back from an album, artist or
+playlist page (Back, Esc or the browser's back) focuses the card or row that
+opened it and scrolls it into view. If it is gone, the next one gets the
+focus, else the page's title. The focus ring shows as it does for any
+keyboard use.
+
+**Now Playing Backdrop** adds **Blurred Cover**: Artwork (default),
+Blurred Cover, Misty.
+* Blurred Cover is the cover itself, filling the window: blurred (8 % of the
+  window's shorter side) and saturated (150 %).
+* A layer of the field's `sky` over it keeps text at AA on any cover: the
+  cover is darkened in dark appearance and lightened in light.
+* It crossfades between songs like Artwork (dur-4 Fluid). Without a cover it
+  shows the Misty field.
+* It is drawn once per song, never blurred per frame.
+* *(core)* for the setting; Jellyfesh Web keeps it in the browser until
+  then.
+
+## Sources, accounts and For You (v0.0.10)
+
+**The quality menu** adds **Master** and **Hi-Res** above Lossless, where
+a source offers them (plugin API 1.4). Settings › Playback › Streaming
+Quality lists the same levels. *(core)*
+
+**Accounts.** A source can keep several accounts. *(core)*
+* A source's page shows the active account under its name ("Signed in as
+  …") and an **Accounts** button. It lists:
+  * every account, the active one checked (choosing another switches to
+    it);
+  * **Add Account…**, the source's sign-in steps, after which the new
+    account is the active one;
+  * **Sign Out**, for the active account; the next account becomes active.
+* Switching changes what Jellyfesh shows from that source: Favourites,
+  Playlists, Albums, Artists, For You and search. The queue keeps playing.
+* Settings › Sources lists the same accounts under each source, with the
+  same actions.
+
+**What {Service} Gives Jellyfesh.** Each source's page ends with this list.
+*(core)*
+* Its lines are the core's, in its words: "Songs, albums, artists and
+  playlists in Search", "Lossless and Hi-Res streaming", "Synced lyrics",
+  "Your liked songs, albums and artists", "Your playlists",
+  "Recommendations in For You", "Comments", "Downloads".
+* Only what the source gives is listed.
+
+**Update notice.** A community plugin made for an older plugin API shows a
+notice on its page and on its card in Settings › Sources: "{Name} was made
+for an older Jellyfesh. Some features may not work until its author updates
+it." *(core)*
+
+**Downloads from community plugins.** *(core)*
+* The first Download from a community plugin that allows downloads asks once
+  per plugin (see Steps that ask first).
+* After that, the same Downloads flow. In Jellyfesh Web, one file through
+  the browser.
+
+**Albums and Artists** add the sources' liked albums and followed artists
+after the library's, as Favourites does:
+* one section per signed-in source, in the source's own words;
+* "Updated {time} ago" when cached;
+* read-only.
+
+**For You.** The sources' recommendations and the person's own listening on
+one page. *(core)*
+* Shelves as on Discover: each signed-in source's recommendations under its
+  own titles ("Daily Mix"), then **Because You Played {artist}** shelves
+  from recent plays.
+* Desktops: in the sidebar after Home. Phones: a For You section on Home,
+  after the library size.
+* While loading, placeholders the shape of the shelves; a source that fails
+  shows its reason and **Try Again**.
+* Empty: "Nothing for You Yet", "Play some music or sign in to a source to
+  see recommendations here."
+
+**CSV playlists.** Import Playlist… and Export Playlist… take CSV as well
+as M3U8. *(core)*
+* The columns, after a header row: Title, Artist, Album, Duration, ISRC,
+  Source, Link.
+* Export picks the format through the save dialog's file type (the web
+  asks first: M3U8 or CSV).
+* After an import: "{n} of {m} songs found", the songs not found listed by
+  title and artist, and **Done**.
+
+**AI Sorting** (Pro, the AI Sorting plugin). *(core)*
+* **Sort…** is in a Jellyfesh playlist's More menu. While Pro is inactive
+  it opens the Pro sheet.
+* Its sheet, "Sort “{name}”":
+  * **Group By**: Language, Singer, Style or Mood;
+  * while the plugin works, "Sorting… 42%" and **Cancel**;
+  * then the groups, each with its name and number of songs.
+* **Sort Playlist** puts the songs in group order. **Make a Playlist for
+  Each Group** makes one playlist per group, "{name} – {group}", and leaves
+  the playlist as it was.
+* Before it first sends song titles and artists to an online provider, it
+  asks once per origin, as AI Lyrics does.
+
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·
@@ -428,8 +619,9 @@ Groups and rows in this order:
    as <system>."
 2. **Accent Colour**: Follow the Artwork; the ten swatches; Custom with a hue
    slider.
-3. **Transparency**: Solid … Clear; Reduce Motion and Transparency.
-4. **Now Playing Backdrop**: Artwork, Misty.
+3. **Transparency**: Solid … Clear; **Panel Material** (Solid, Frosted;
+   v0.0.10); Reduce Motion and Transparency.
+4. **Now Playing Backdrop**: Artwork, Blurred Cover (v0.0.10), Misty.
 5. **Lyrics**: Lyrics Size (Small, Medium, Large), Lyrics Alignment (Start,
    Centre), Show Translations, Show Romanization. Lyrics settings live only
    here: no separate Lyrics section.
@@ -453,9 +645,10 @@ Groups and rows in this order:
 4. **Equalizer**: Equalizer (on/off), Preset (Flat, Bass Boost, Vocal,
    Treble from the core's `eq_presets()`; Custom once a band moves), Preamp,
    the ten bands, **Reset to Flat**.
-5. **Streaming**: **Streaming Quality**: Auto, Lossless, High, Normal, Low.
-   "Auto plays lossless, or High on a metered connection." The same setting
-   as the bar's quality menu.
+5. **Streaming**: **Streaming Quality**: Auto, Master and Hi-Res (where a
+   source offers them, v0.0.10), Lossless, High, Normal, Low. "Auto plays
+   lossless, or High on a metered connection." The same setting as the bar's
+   quality menu.
 6. **Startup**: Resume Playback, "Start playing where you left off when
    Jellyfesh opens."
 
@@ -497,6 +690,8 @@ Groups and rows in this order:
    **Uninstall…**, which asks "Uninstall Name?" ("Its settings and sign-in
    are removed.", Cancel, Uninstall). With none: "No Sources Installed",
    "Install a source plugin from a .jfpkg file."
+   From v0.0.10 a source also lists its accounts, as on its page, and shows
+   the update notice when its plugin is made for an older plugin API.
 3. **Community Plugins**: "Official sources are signed by Jellyfesh.
    Community plugins are made by others and are off unless you allow them."
    and **Allow Community Plugins**, which shows the disclosure first.
@@ -546,6 +741,7 @@ confirmation in every app, with these words (Cancel, then the action):
 | Delete… (a speech model) | Delete the {Model} Model? | You can download it again. | Delete |
 | Remove Download… | Remove the Download of “Name”? | The file is deleted from this device. You can download it again. | Remove Download |
 | Remove All Downloads… | Remove All Downloads? | Every downloaded file is deleted from this device. | Remove All |
+| Download (the first from a community plugin; once per plugin) | Download from {Service}? | Downloading from {Service} breaks its terms. Only songs your account can play are saved. | Download |
  Turning on a community plugin, or Allow
 Community Plugins, shows the disclosure (ADR-0012). New Playlist… asks for
 the name before it creates anything.
