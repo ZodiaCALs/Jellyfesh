@@ -2,18 +2,27 @@
 //! colour; the active word-timed line is drawn twice, the second time in the
 //! sung colour clipped to the swept region, so the sweep moves smoothly
 //! through each word instead of jumping a letter at a time.
+//!
+//! On one row a line too long for its column ends with "…" (Desktop
+//! Lyrics, Now Playing's cover), or with its edge fade: clipped at the
+//! column's edge and fading out over the last 28 px (the player bar and the
+//! mini player, docs/ui.md v0.0.9).
 
 use std::cell::{Cell, RefCell};
 
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, pango, prelude::*};
 
+use crate::logic::lyricsbar::{EdgeFade, edge_fade};
 use crate::logic::sweep::{LineText, Span, sung_spans};
 
 /// Line heights from the lyrics tokens: `lyrics.line` (1.18 in Luminous),
 /// and `lyrics.line-cjk-line-height` for Han, Kana and Hangul (TYP-08).
 const LINE_HEIGHT: f32 = jf_tokens::lyrics::LINE.line_height;
 const LINE_HEIGHT_CJK: f32 = jf_tokens::lyrics::LINE_CJK_LINE_HEIGHT;
+/// Room the edge fade's clip leaves above and below the row, for the
+/// look's glow.
+const GLOW_ROOM: f32 = 48.0;
 
 mod imp {
     use super::*;
@@ -36,6 +45,9 @@ mod imp {
         pub centred: Cell<bool>,
         /// One row, cut with an ellipsis (the lyrics bar, Desktop Lyrics).
         pub single: Cell<bool>,
+        /// On one row: clipped at the column's edge with a fade instead of
+        /// an ellipsis (the player bar, the mini player).
+        pub fade: Cell<bool>,
     }
 
     impl std::fmt::Debug for LyricLine {
@@ -88,6 +100,35 @@ mod imp {
         }
 
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            let obj = self.obj();
+            let Some((from, to)) = obj.edge().band else {
+                self.draw_with_shadows(snapshot);
+                return;
+            };
+            // Nothing past the column's edges (room above and below for the
+            // glow), and the last stretch fades out.
+            let (w, h) = (obj.width() as f32, obj.height() as f32);
+            let bounds = graphene::Rect::new(0.0, -GLOW_ROOM, w, h + 2.0 * GLOW_ROOM);
+            snapshot.push_clip(&bounds);
+            snapshot.push_mask(gtk::gsk::MaskMode::Alpha);
+            snapshot.append_linear_gradient(
+                &bounds,
+                &graphene::Point::new(from as f32, 0.0),
+                &graphene::Point::new(to as f32, 0.0),
+                &[
+                    gtk::gsk::ColorStop::new(0.0, gdk::RGBA::BLACK),
+                    gtk::gsk::ColorStop::new(1.0, gdk::RGBA::new(0.0, 0.0, 0.0, 0.0)),
+                ],
+            );
+            snapshot.pop();
+            self.draw_with_shadows(snapshot);
+            snapshot.pop();
+            snapshot.pop();
+        }
+    }
+
+    impl LyricLine {
+        fn draw_with_shadows(&self, snapshot: &gtk::Snapshot) {
             let mut shadows = Vec::new();
             if let Some((color, radius)) = self.glow.get() {
                 shadows.push(gtk::gsk::Shadow::new(color, 0.0, 0.0, radius));
@@ -146,6 +187,32 @@ impl LyricLine {
         }
     }
 
+    /// On one row, clips the line at its column's edge with a fade instead
+    /// of an ellipsis (the player bar and the mini player).
+    pub fn set_edge_fade(&self, fade: bool) {
+        let imp = self.imp();
+        if imp.fade.replace(fade) != fade {
+            imp.layout.borrow_mut().take();
+            self.queue_resize();
+        }
+    }
+
+    /// Whether the line runs past its column's edge, fading out there.
+    fn fades(&self) -> bool {
+        let imp = self.imp();
+        imp.single.get() && imp.fade.get()
+    }
+
+    /// Where the line sits in its column, and its fade when it is too long
+    /// (only with the edge fade on).
+    fn edge(&self) -> EdgeFade {
+        if !self.fades() {
+            return EdgeFade { x: 0.0, band: None };
+        }
+        let width = f64::from(self.layout().pixel_size().0);
+        edge_fade(width, f64::from(self.width()), self.imp().rtl.get())
+    }
+
     /// Centres the line (the Lyrics alignment setting) instead of starting
     /// it at the start edge.
     /// The look's glow around the words: its colour and blur radius.
@@ -185,10 +252,12 @@ impl LyricLine {
         let text = text.as_ref().map_or("", |t| t.text.as_str());
         let layout = self.create_pango_layout(Some(text));
         layout.set_wrap(pango::WrapMode::WordChar);
-        if self.imp().single.get() {
+        // The edge fade keeps the whole line on one unbroken row.
+        let fades = self.fades();
+        if self.imp().single.get() && !fades {
             layout.set_ellipsize(pango::EllipsizeMode::End);
         }
-        if width > 0 {
+        if width > 0 && !fades {
             layout.set_width(width * pango::SCALE);
         }
         if self.imp().centred.get() {
@@ -263,6 +332,18 @@ impl LyricLine {
     }
 
     fn draw(&self, snapshot: &gtk::Snapshot) {
+        let x = self.edge().x as f32;
+        if x != 0.0 {
+            snapshot.save();
+            snapshot.translate(&graphene::Point::new(x, 0.0));
+            self.draw_text(snapshot);
+            snapshot.restore();
+        } else {
+            self.draw_text(snapshot);
+        }
+    }
+
+    fn draw_text(&self, snapshot: &gtk::Snapshot) {
         let layout = self.layout();
         let base = self.color();
         snapshot.append_layout(&layout, &base);

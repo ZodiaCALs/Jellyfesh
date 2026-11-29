@@ -31,6 +31,33 @@ pub fn sweeping(bar: &LyricsBar) -> bool {
     bar.words.iter().any(|w| *w > 0.0 && *w < 1.0)
 }
 
+/// How far a sung line too long for its column fades out at the column's
+/// edge, in px (the player bar and the mini player; docs/ui.md, v0.0.9).
+pub const EDGE_FADE: f64 = 28.0;
+
+/// Where a one-row line `text_width` wide sits in a column `width` wide,
+/// and how it fades when it is too long.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EdgeFade {
+    /// The line's x: a left-to-right line starts at the column's left
+    /// edge, a right-to-left one at its right edge.
+    pub x: f64,
+    /// For a line too long for the column, the fade's band at the edge it
+    /// runs past: from this x (opaque) to that x (clear).
+    pub band: Option<(f64, f64)>,
+}
+
+/// The line's place and fade in its column; the band is at most half the
+/// column, so a narrow column still shows the line's start.
+pub fn edge_fade(text_width: f64, width: f64, rtl: bool) -> EdgeFade {
+    let x = if rtl { width - text_width } else { 0.0 };
+    let band = (text_width > width + 0.5 && width > 0.0).then(|| {
+        let fade = EDGE_FADE.min(width / 2.0);
+        if rtl { (fade, 0.0) } else { (width - fade, width) }
+    });
+    EdgeFade { x, band }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,5 +90,32 @@ mod tests {
         assert!(sweeping(&bar(vec![1.0, 0.5, 0.0])));
         assert!(!sweeping(&bar(vec![1.0, 0.0])));
         assert!(!sweeping(&bar(vec![])));
+    }
+
+    #[test]
+    fn a_line_too_long_for_its_column_fades_at_the_edge_it_runs_past() {
+        // It fits: drawn whole from its start edge.
+        assert_eq!(edge_fade(120.0, 200.0, false), EdgeFade { x: 0.0, band: None });
+        assert_eq!(edge_fade(120.0, 200.0, true), EdgeFade { x: 80.0, band: None });
+        // Too long: it fades out over the last 28 px of the column.
+        assert_eq!(
+            edge_fade(500.0, 200.0, false),
+            EdgeFade {
+                x: 0.0,
+                band: Some((172.0, 200.0))
+            }
+        );
+        // Right to left: it keeps to the right edge and fades at the left.
+        assert_eq!(
+            edge_fade(500.0, 200.0, true),
+            EdgeFade {
+                x: -300.0,
+                band: Some((28.0, 0.0))
+            }
+        );
+        // A narrow column fades over half its width at most.
+        assert_eq!(edge_fade(500.0, 40.0, false).band, Some((20.0, 40.0)));
+        // Nothing to draw in: no fade.
+        assert_eq!(edge_fade(500.0, 0.0, false).band, None);
     }
 }

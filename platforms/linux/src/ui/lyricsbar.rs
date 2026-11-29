@@ -2,7 +2,9 @@
 //! Show Lyrics Bar on and timed lyrics, the line being sung fills word by
 //! word in the highlight colour, with its translation when Show
 //! Translations is on. The player bar shows it under the title, instead of
-//! the artist; Desktop Lyrics shows it with the next line.
+//! the artist; Desktop Lyrics shows it with the next line. In the player bar
+//! and the mini player a line too long for its column fades out at the
+//! column's edge, and its translation ends with "…" (v0.0.9).
 //!
 //! What shows when comes from the core's timing helper
 //! (`jf_core::lyrics_bar`): the view wakes when a line or a word changes
@@ -191,6 +193,9 @@ impl LyricsBarView {
         if !same {
             let widget = LyricLine::new(line_text(line));
             widget.set_single_line(true);
+            // In the player bar and the mini player a long line fades out
+            // at its column's edge (docs/ui.md, v0.0.9).
+            widget.set_edge_fade(matches!(self.mode, Mode::Line | Mode::Mini));
             widget.set_centred(!matches!(self.mode, Mode::Line | Mode::Mini));
             widget.set_shadow(self.mode == Mode::WithNext);
             widget.add_css_class("lyrics-bar-text");

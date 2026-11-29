@@ -28,10 +28,14 @@ use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::seekbar::SeekBar;
 use crate::ui::window;
 
-/// The middle's width: the transport capsule above the seek bar; narrow
-/// bars give it less, down to the web's 232 px.
+/// The middle's width: the transport capsule above the seek bar, as wide
+/// as this when the bar has room; narrow bars ask for the web's 232 px.
 const MIDDLE_WIDTH: i32 = 360;
 const MIDDLE_WIDTH_NARROW: i32 = 232;
+/// Between the columns (the web's `space-s4`), and `space-s2` on narrow
+/// bars (under 760 px), so their columns fit down to the 900 px window's.
+const COLUMN_GAP: i32 = 16;
+const COLUMN_GAP_NARROW: i32 = 8;
 /// The volume line's natural width in the bar.
 const VOLUME_WIDTH: i32 = 96;
 
@@ -112,6 +116,7 @@ pub fn build() -> PlayerBar {
         capsule.append(b);
     }
     let seek = SeekBar::new(Times::Beside);
+    seek.set_natural_width(MIDDLE_WIDTH);
     seek.add_css_class("bar-seek");
     seek.update_property(&[gtk::accessible::Property::Label(&tr("Position"))]);
     seek.connect_seek(|ms| {
@@ -120,7 +125,7 @@ pub fn build() -> PlayerBar {
     let middle = gtk::Box::new(gtk::Orientation::Vertical, 0);
     middle.add_css_class("bar-middle");
     middle.set_valign(gtk::Align::Center);
-    middle.set_size_request(MIDDLE_WIDTH, -1);
+    middle.set_size_request(MIDDLE_WIDTH_NARROW, -1);
     middle.append(&capsule);
     middle.append(&seek);
 
@@ -147,7 +152,7 @@ pub fn build() -> PlayerBar {
     devices.button.add_css_class("bar-icon");
     devices.button.set_valign(gtk::Align::Center);
     devices.button.set_visible(false);
-    let end = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    let end = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     end.add_css_class("bar-end");
     end.set_halign(gtk::Align::End);
     // More: Now Playing's menu for what plays, as it stands when it opens.
@@ -187,13 +192,21 @@ pub fn build() -> PlayerBar {
     end.append(&mini);
     end.append(&more);
 
-    // The middle stays centred; the start and end share the rest.
+    // Three columns, as the web's grid (v0.0.9: nothing overlaps): the
+    // tools' is as wide as what it holds, the middle's asks for 360 px and
+    // gives way down to the transport's width, sharing what is left with
+    // the title's, which takes the rest. Each keeps to its own; the title,
+    // the artist and the translation end with "…", the sung line fades.
     open.set_halign(gtk::Align::Start);
-    let row = gtk::CenterBox::new();
+    let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    start.set_hexpand(true);
+    start.append(&open);
+    end.set_hexpand(false);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, COLUMN_GAP);
     row.add_css_class("bar-row");
-    row.set_start_widget(Some(&open));
-    row.set_center_widget(Some(&middle));
-    row.set_end_widget(Some(&end));
+    row.append(&start);
+    row.append(&middle);
+    row.append(&end);
     let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);
     bar.add_css_class("player-bar");
     bar.add_css_class("veil");
@@ -226,7 +239,8 @@ pub fn build() -> PlayerBar {
         lyrics.downgrade(),
         queue.downgrade(),
         volume_holder.downgrade(),
-        middle.downgrade(),
+        seek.downgrade(),
+        row.downgrade(),
     );
     fit.connect_current_breakpoint_notify(move |fit| {
         let level = fit
@@ -242,13 +256,16 @@ pub fn build() -> PlayerBar {
         if let Some(volume) = shown.3.upgrade() {
             volume.set_visible(level < 3);
         }
-        if let Some(middle) = shown.4.upgrade() {
+        if let Some(seek) = shown.4.upgrade() {
             let width = if level < 2 {
                 MIDDLE_WIDTH
             } else {
                 MIDDLE_WIDTH_NARROW
             };
-            middle.set_size_request(width, -1);
+            seek.set_natural_width(width);
+        }
+        if let Some(row) = shown.5.upgrade() {
+            row.set_spacing(if level < 2 { COLUMN_GAP } else { COLUMN_GAP_NARROW });
         }
     });
     let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
