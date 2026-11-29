@@ -16,9 +16,11 @@
 //! plugin cannot read is an error in plain words, never an empty page, and
 //! its shape (keys and types, never values) goes to the log.
 //!
-//! Recommendations, comments and lyrics wait for NetEase's API
-//! documentation: their paths were not in what the research could read (the
-//! official client gets them from a server-side list of commands).
+//! Lyrics (from 0.0.10): a song's LRC from `song/lyric/get/v2` (`songId`),
+//! the path and parameter several independent clients of the open platform
+//! use. Recommendations and comments wait for NetEase's API documentation:
+//! their paths were not in what the research could read (the official
+//! client gets them from a server-side list of commands).
 //! Tested only against a mock server written from the research, not yet
 //! against the live service.
 
@@ -68,6 +70,11 @@ const ALBUM_SONGS: &str = "/openapi/music/basic/album/song/list/get/v2";
 /// parameter; `artistId` is the one they send to the artist's details
 /// (`artist/detail/get/v2`).
 const ARTIST_SONGS: &str = "/openapi/music/basic/artists/hotsong/list/get/v2";
+/// A song's lyrics, with `songId` (the encrypted id), as independent clients
+/// of the open platform call it.
+const LYRIC: &str = "/openapi/music/basic/song/lyric/get/v2";
+/// What Jellyfesh shows as the lyrics' source.
+const LYRICS_FROM: &str = "Lyrics from NetEase Cloud Music";
 /// Items on a Discover shelf.
 const SHELF: u32 = 20;
 
@@ -120,6 +127,34 @@ fn offset(page: &PageRequest) -> Result<u32> {
         c.parse()
             .map_err(|_| PluginError::invalid_input("not a page cursor"))
     })
+}
+
+/// Lyrics from the answer of `song/lyric/get/v2`: its `lyric` text (LRC,
+/// else plain lines), or nothing for no lyrics or an instrumental (NetEase
+/// marks those with a single line, "纯音乐，请欣赏"). Its translation's field
+/// is not known, so none is read.
+pub fn lyric_payload(data: &Value) -> Option<LyricPayload> {
+    let text = data
+        .get("lyric")
+        .and_then(|l| l.as_str().or_else(|| l.get("lyric")?.as_str()))
+        .map(str::trim)
+        .filter(|t| !t.is_empty())?;
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    if lines.len() == 1 && lines[0].contains("纯音乐") {
+        return None;
+    }
+    let synced = lines.iter().any(|line| {
+        line.strip_prefix('[')
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    let format = if synced {
+        LyricFormat::Lrc
+    } else {
+        LyricFormat::Plain
+    };
+    let mut payload = LyricPayload::new(format, format!("{text}\n"));
+    payload.attribution = Some(LYRICS_FROM.into());
+    Some(payload)
 }
 
 /// The error for an answer with `what` that Jellyfesh cannot read, in plain
@@ -457,6 +492,15 @@ impl Plugin for NetEase {
 
     fn library_playlists(page: PageRequest) -> Result<PlaylistPage> {
         library_playlists(&page)
+    }
+
+    fn lyrics(item: Item) -> Result<Option<LyricPayload>> {
+        // The host asks for the lyrics of this plugin's own songs only.
+        if item.kind != ItemKind::Track || item.id.is_empty() {
+            return Ok(None);
+        }
+        let data = api::call(LYRIC, &json!({ "songId": item.id }))?;
+        Ok(lyric_payload(&data))
     }
 
     fn details(item: Item) -> Result<ItemDetails> {

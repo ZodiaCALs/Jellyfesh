@@ -1,5 +1,14 @@
 # Changelog: NetEase Cloud Music plugin
 
+## 0.0.10 — unreleased
+
+* **Lyrics**: a song's LRC from the open platform's `song/lyric/get/v2`
+  (`songId`), the path independent clients use; synced where it has time
+  stamps, nothing for instrumentals, no translation (its field is not
+  known). Not yet tested against the live service.
+* The tests find secrets under whichever keystore key the host gives them,
+  so they hold with per-account keys (ADR-0029).
+
 ## 0.0.9 (Jellyfesh v0.0.9, 2026-11-29)
 
 * **Search** (ADR-0027 §5): songs, albums, artists and playlists, each kind

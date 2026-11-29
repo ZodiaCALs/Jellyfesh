@@ -32,13 +32,18 @@ could read, and may differ.
   your account may play them.
 * **Library** (plugin API 1.3): your liked songs on Favourites, and your
   created and collected playlists on Playlists.
+* **Lyrics** (from 0.0.10): a song's LRC from `song/lyric/get/v2` with
+  `songId`, the path and parameter several independent clients of the open
+  platform use (not documented anywhere we could read). Synced where the
+  text has time stamps; instrumentals ("纯音乐，请欣赏") give none. The field
+  of a translation is not known, so none is shown.
 * **Respects NetEase's rules**: VIP songs and songs from digital albums show
   as needing a purchase, songs NetEase may not play here as unavailable, and
   songs of which only a preview is free are not played at all (Jellyfesh
   does not play previews). Free full listens play in full.
 
-Not yet: recommendations, comments and lyrics, whose paths were not found,
-and details of albums and artists. There is no Open in NetEase Cloud
+Not yet: recommendations and comments, whose paths were not found, and
+details of albums and artists. There is no Open in NetEase Cloud
 Music either: a song has an encrypted id for the API and a numeric one for
 links, and Jellyfesh's links take one id.
 

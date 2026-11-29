@@ -372,6 +372,16 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
             }
             data(json!(playlist_songs()))
         }
+        // Invented lyrics: LRC for one song, an instrumental's marker for
+        // another, nothing for the rest.
+        "/song/lyric/get/v2" => match biz["songId"].as_str().unwrap_or_default() {
+            FULL => data(json!({
+                "songId": FULL,
+                "lyric": "[00:01.00]Invented first line\n[00:04.50]Invented second line\n"
+            })),
+            VIP => data(json!({ "songId": VIP, "lyric": "[99:00.00]纯音乐，请欣赏\n" })),
+            id => data(json!({ "songId": id, "lyric": "" })),
+        },
         "/song/detail/get/v2" => {
             let id = biz["songId"].as_str().unwrap_or_default();
             if biz["withUrl"] != true {

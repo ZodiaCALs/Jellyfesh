@@ -9,7 +9,7 @@ mod mock;
 use std::path::Path;
 
 use jf_plugin_host::{
-    AuthKind, AuthStep, CallError, ItemKind, PluginError, Quality, SecretStore, UnplayableReason,
+    AuthKind, AuthStep, CallError, ItemKind, LyricFormat, PluginError, Quality, SecretStore, UnplayableReason,
 };
 use jf_plugin_testkit::*;
 use mock::Mock;
@@ -29,8 +29,21 @@ fn install(mock: &Mock) -> Env {
     env
 }
 
+/// The keystore key of the plugin's secret `name`, whichever the host gives
+/// it: `jellyfesh/<id>/<name>`, or per account
+/// `jellyfesh/<id>/<account>/<name>`.
+fn secret_key(env: &Env, name: &str) -> Option<String> {
+    let prefix = format!("jellyfesh/{ID}/");
+    let suffix = format!("/{name}");
+    env.secrets.keys().into_iter().find(|key| {
+        key.strip_prefix(&prefix)
+            .is_some_and(|rest| rest == name || (rest.ends_with(&suffix) && rest.matches('/').count() == 1))
+    })
+}
+
+/// The plugin's secret `name`, under whichever key the host gives it.
 fn secret(env: &Env, name: &str) -> Option<String> {
-    env.secrets.get(&format!("jellyfesh/{ID}/{name}")).unwrap()
+    secret_key(env, name).and_then(|key| env.secrets.get(&key).unwrap())
 }
 
 /// Signs in through the form and the QR code; returns the last step.
@@ -326,7 +339,7 @@ fn an_expired_token_is_renewed_once_then_sign_in_is_needed() {
     let session = |access: &str, refresh: &str| {
         env.secrets
             .set(
-                &format!("jellyfesh/{ID}/session"),
+                &secret_key(&env, "session").unwrap_or_else(|| format!("jellyfesh/{ID}/session")),
                 &json!({ "access_token": access, "refresh_token": refresh }).to_string(),
             )
             .unwrap();
@@ -847,5 +860,40 @@ fn details_of_a_playlist() {
                 .details(ID, item(ItemKind::Track, mock::FULL, "Tidal Clock"))
         ),
         Err(CallError::Plugin(PluginError::Unsupported))
+    );
+}
+
+/// Lyrics (0.0.10): a song's LRC from `song/lyric/get/v2`, by its encrypted
+/// id; nothing for an instrumental or a song without lyrics.
+#[test]
+fn lyrics_of_own_songs() {
+    let mock = mock::start(&[803]);
+    let env = signed_in(&mock);
+    let song = |id: &str| item(ItemKind::Track, id, "a song");
+    let lyrics = recv(env.host.lyrics(ID, song(mock::FULL)))
+        .unwrap()
+        .expect("lyrics");
+    assert_eq!(lyrics.format, LyricFormat::Lrc);
+    assert_eq!(
+        lyrics.text,
+        "[00:01.00]Invented first line\n[00:04.50]Invented second line\n"
+    );
+    assert_eq!(
+        lyrics.attribution.as_deref(),
+        Some("Lyrics from NetEase Cloud Music")
+    );
+    assert_eq!(
+        recv(env.host.lyrics(ID, song(mock::VIP))).unwrap(),
+        None,
+        "an instrumental"
+    );
+    assert_eq!(
+        recv(env.host.lyrics(ID, song(mock::PREVIEW))).unwrap(),
+        None,
+        "no lyrics"
+    );
+    assert_eq!(
+        recv(env.host.lyrics(ID, item(ItemKind::Album, "a1", "an album"))).unwrap(),
+        None
     );
 }

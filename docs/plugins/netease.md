@@ -22,11 +22,13 @@ what independent public clients of the open platform send.
   Songs, Created Playlists, Collected Playlists, with covers) and **Get
   Info** on a playlist (its description, picture, plays, tags and creation
   date). From Jellyfesh v0.0.9: **search** of songs, albums, artists and
-  playlists.
-* **Not yet**: recommendations such as the daily picks, comments and
-  lyrics: their paths were not in what could be read (the official client
-  gets them from a list of commands on NetEase's server). Get Info on an
-  album or an artist is not there either.
+  playlists. From Jellyfesh v0.0.10: **lyrics** (synced where NetEase has
+  timings, without a translation), on the path independent clients of the
+  open platform use (`song/lyric/get/v2`; not yet tested live).
+* **Not yet**: recommendations such as the daily picks, and comments: their
+  paths were not in what could be read (the official client gets them from
+  a list of commands on NetEase's server). Get Info on an album or an
+  artist is not there either.
 * **Add a Source** offers NetEase Cloud Music ("Your NetEase Cloud Music
   account"; ADR-0028). Signing in still needs your own developer App ID and
   private key.
