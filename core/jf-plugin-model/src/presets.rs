@@ -59,7 +59,14 @@ pub const PRESETS: &[Preset] = &[
         address_setting: None,
         address_example: None,
     },
-    // NetEase Cloud Music (org.jellyfesh.netease) is not listed until it can search.
+    // NetEase Cloud Music's open platform: streams, searches and lists the person's likes.
+    Preset {
+        id: "netease",
+        name: "NetEase Cloud Music",
+        plugin: "org.jellyfesh.netease",
+        address_setting: None,
+        address_example: None,
+    },
 ];
 
 /// The service named `id`.
@@ -92,13 +99,9 @@ mod tests {
         );
         assert!(preset("nothing").is_none());
         // Online services ask for no address.
-        for id in ["qqmusic", "spotify"] {
+        for id in ["qqmusic", "spotify", "netease"] {
             let p = preset(id).unwrap();
             assert_eq!((p.address_setting, p.address_example), (None, None), "{id}");
         }
-        assert!(
-            PRESETS.iter().all(|p| p.plugin != "org.jellyfesh.netease"),
-            "NetEase cannot search yet"
-        );
     }
 }
