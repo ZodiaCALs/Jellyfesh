@@ -23,11 +23,17 @@
   download page, shots.json (the Linux app's screenshots from
   docs/screenshots/linux/ and a few of Jellyfesh Web's from
   docs/screenshots/web/, captioned as sample music, each with its size), the
-  release notes as releases/latest.html and THIRD_PARTY_NOTICES.html;
-* copies the picture of the app under the home page's hero
-  (assets/app-now-playing.png) from Jellyfesh Web's screenshots, taken
-  against the test servers' invented library: the page labels it as sample
-  music.
+  release notes as releases/latest.html and THIRD_PARTY_NOTICES.html.
+
+The home page's pictures are in website/assets/shots/ (WebP, PAGE_SHOTS),
+made from Jellyfesh Web's screenshots, taken against the test servers'
+invented library (the page labels them as sample music). After the
+screenshots change, make them again (needs Pillow):
+
+    python3 tools/release/build_site.py --page-shots [DIR]
+
+DIR holds screenshots that are not in docs/screenshots/web/ yet (taken the
+same way); without it they are kept as they are.
 
 Only files that exist are listed: platforms without a build show "coming
 soon" on the page instead of a link.
@@ -65,6 +71,24 @@ WEB_SHOTS = [
     ("quality-menu-dark-desktop", "Sound quality in the player bar"),
     ("now-playing-misty-light-desktop", "Now Playing with the Misty backdrop"),
     ("now-playing-lyrics-artwork-dark-phone", "Lyrics on a phone"),
+]
+
+# The home page's pictures, as (name in website/assets/shots/, Jellyfesh Web screenshot, crop box or
+# None). Each becomes <name>-mock-server.webp. discover-* and now-playing-info-* are not reference
+# screenshots yet: they were taken the same way, against the mock servers.
+PAGE_SHOTS = [
+    ("now-playing-artwork-dark-desktop", "now-playing-artwork-dark-desktop", None),
+    ("now-playing-lyrics-artwork-dark-phone", "now-playing-lyrics-artwork-dark-phone", None),
+    ("lyrics-bar-light-desktop", "player-bar-light-desktop", (262, 688, 1278, 800)),
+    ("lyrics-bar-dark-desktop", "player-bar-dark-desktop", (262, 688, 1278, 800)),
+    *[(f"{page}-{look}-desktop", f"{page}-{look}-desktop", None)
+      for page in ("home", "sources", "discover", "search-source", "favourites", "quality-menu",
+                   "now-playing-info", "album")
+      for look in ("light", "dark")],
+    ("now-playing-artwork-light-desktop", "now-playing-artwork-light-desktop", None),
+    ("now-playing-misty-dark-desktop", "now-playing-misty-dark-desktop", None),
+    ("home-light-phone", "home-light-phone", None),
+    ("home-dark-phone", "home-dark-phone", None),
 ]
 
 # Words for the parts of the Linux screenshots' file names.
@@ -111,6 +135,25 @@ def add_shot(shots, site, path, alt, caption):
     if size:
         shot["width"], shot["height"] = size
     shots.append(shot)
+
+
+def page_shots(extra):
+    """Makes the home page's pictures (PAGE_SHOTS) from the screenshots; needs Pillow."""
+    from PIL import Image  # only here: the site's build itself needs nothing beyond Python
+    out = os.path.join(ROOT, "website", "assets", "shots")
+    os.makedirs(out, exist_ok=True)
+    for name, stem, box in PAGE_SHOTS:
+        found = [p for p in (os.path.join(ROOT, "docs", "screenshots", "web", f"{stem}-mock-server.png"),
+                             extra and os.path.join(extra, f"{stem}-mock-server.png")) if p and os.path.exists(p)]
+        if not found:
+            print(f"kept {name}: no {stem}-mock-server.png")
+            continue
+        with Image.open(found[0]) as picture:
+            picture = picture.convert("RGB")
+            if box:
+                picture = picture.crop(box)
+            picture.save(os.path.join(out, f"{name}-mock-server.webp"), "WEBP", quality=82, method=6)
+        print(f"{name}-mock-server.webp from {os.path.relpath(found[0], ROOT)}")
 
 
 def option(name):
@@ -256,6 +299,9 @@ def page(title, body):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    if sys.argv[1] == "--page-shots":
+        page_shots(sys.argv[2] if len(sys.argv) > 2 else None)
+        return
     version = sys.argv[1].lstrip("v")
     base_url = option("--base-url")
     if base_url:
@@ -303,6 +349,9 @@ def main():
     hero_shot = os.path.join(ROOT, "docs", "screenshots", "web", "now-playing-artwork-dark-desktop-mock-server.png")
     if os.path.exists(hero_shot):
         shutil.copy2(hero_shot, os.path.join(site, "assets", "app-now-playing.png"))
+    for name, _, _ in PAGE_SHOTS:
+        if not os.path.exists(os.path.join(site, "assets", "shots", f"{name}-mock-server.webp")):
+            print(f"warning: the home page's picture {name} is missing; run build_site.py --page-shots")
 
     shots = []
     os.makedirs(os.path.join(site, "assets", "shots"), exist_ok=True)
