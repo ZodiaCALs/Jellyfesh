@@ -93,13 +93,21 @@ final class ShellLayoutTests: XCTestCase {
         }
     }
 
-    func testTheTransportGrowsToItsWidestOnceTheLinesHaveTheirLeast() {
+    func testTheLinesGrowToTheirComfortableWidthBeforeTheTransportGrows() {
         let wide = PlayerBarLayout.columns(width: 1256, tools: 400)
         XCTAssertEqual(wide.transport, 340, "the web's widest")
         XCTAssertEqual(wide.lines, 1256 - 400 - 32 - 340, "the lines take the rest")
+        let middle = PlayerBarLayout.columns(width: 900, tools: 300)
+        XCTAssertEqual(middle.lines, PlayerBarLayout.linesComfortableWidth, "the lines first")
+        XCTAssertEqual(middle.transport, 900 - 300 - 32 - PlayerBarLayout.linesComfortableWidth)
+        // The owner's window (about 1000 pt with the sidebar): a 761 pt bar, Lyrics and Queue shown.
+        let owners = PlayerBarLayout.columns(width: 761 - PlayerBarLayout.leadingInset - PlayerBarLayout.trailingInset,
+                                             tools: 300)
+        XCTAssertEqual(owners.transport, 220, "the transport waits at its narrowest")
+        XCTAssertGreaterThanOrEqual(owners.lines - (6 + 56 + 12 + 8), 100, "room for about 14 characters")
         let narrow = PlayerBarLayout.columns(width: 700, tools: 300)
-        XCTAssertEqual(narrow.lines, PlayerBarLayout.linesMinWidth)
-        XCTAssertEqual(narrow.transport, 700 - 300 - 32 - PlayerBarLayout.linesMinWidth)
+        XCTAssertEqual(narrow.transport, 220)
+        XCTAssertEqual(narrow.lines, 700 - 300 - 32 - 220)
         let cramped = PlayerBarLayout.columns(width: 600, tools: 300)
         XCTAssertEqual(cramped.transport, 220, "never narrower than its buttons while they fit")
         XCTAssertEqual(cramped.lines, 600 - 300 - 32 - 220)

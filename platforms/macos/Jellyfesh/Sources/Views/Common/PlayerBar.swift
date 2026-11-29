@@ -34,6 +34,9 @@ enum PlayerBarLayout {
     static let columnSpacing: CGFloat = Tokens.Space.s4
     /// The artwork and lines' least width (the web's `minmax(112px, 1fr)`).
     static let linesMinWidth: CGFloat = 112
+    /// The width the artwork and lines grow to before the transport grows past its narrowest, so a
+    /// window around 1000 pt still shows a title of about 14 characters (docs/ui.md, v0.0.9).
+    static let linesComfortableWidth: CGFloat = 280
     /// The transport's narrowest (its five buttons) and widest, with the scrubber under it (the
     /// web's `minmax(232px, 340px)`; the buttons here are 220 pt).
     static let transportWidths: ClosedRange<CGFloat> = 220...340
@@ -43,19 +46,21 @@ enum PlayerBarLayout {
     static func showsMuteButton(barWidth: CGFloat) -> Bool { barWidth >= muteButtonMinWidth }
 
     /// The widths of the artwork-and-lines column and the transport column in a row `width` wide
-    /// whose tools take `tools`: the transport grows to its widest while the lines keep their least,
-    /// then the lines take the rest. The three columns and the two gaps never add up to more than
-    /// `width` while it holds the tools and the narrowest transport.
+    /// whose tools take `tools`: the lines grow to their comfortable width first, then the
+    /// transport to its widest, then the lines take the rest (docs/ui.md, v0.0.9). The three
+    /// columns and the two gaps never add up to more than `width` while it holds the tools and the
+    /// narrowest transport.
     static func columns(width: CGFloat, tools: CGFloat) -> (lines: CGFloat, transport: CGFloat) {
         let free = max(0, width - tools - 2 * columnSpacing)
-        let transport = min(max(free - linesMinWidth, transportWidths.lowerBound), transportWidths.upperBound, free)
+        let transport = min(max(free - linesComfortableWidth, transportWidths.lowerBound),
+                            transportWidths.upperBound, free)
         return (lines: free - transport, transport: transport)
     }
 }
 
-/// The bar's three columns as the web's grid lays them out (`minmax(112px, 1fr) minmax(232px,
-/// 340px) auto`): the tools at their own width at the end, then the transport and the artwork and
-/// lines as `PlayerBarLayout.columns` shares the rest. Each column is offered its width and no
+/// The bar's three columns as the web lays them out: the tools at their own width at the end, then
+/// the artwork and lines and the transport as `PlayerBarLayout.columns` shares the rest (the lines
+/// up to 280 pt first, then the transport up to 340 pt, then the lines again). Each column is offered its width and no
 /// more, so none runs into the next.
 struct PlayerBarColumns: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
