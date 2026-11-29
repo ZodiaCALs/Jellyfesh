@@ -1,0 +1,303 @@
+// Rows, glass and Misty 1.2 (docs/ui.md, v0.0.10), against the mock Subsonic server: every song row
+// shows the heart, which toggles the favourite; the artist and the album open their pages, the
+// album has a column of its own on wide rows and is left out on its own page; phones keep the
+// heart and More. The sidebar is Mist; menus open on solid Cloud, or on a 90 % frosted fill with
+// Panel Material › Frosted, and stay solid under Reduce Motion and Transparency. Blurred Cover
+// shows the cover itself behind Now Playing. Going back focuses the card that opened the page
+// (PRI-06), and a resize keeps the page, the search text and playback (PRI-04).
+//
+// With JF_SHOTS=<folder>, it saves screenshots of each there.
+
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { nav, openAlbum, openApp, signInSubsonic, snapshot, waitPlaying } from './helpers';
+
+test.describe.configure({ mode: 'serial' });
+
+const SHOTS = process.env.JF_SHOTS;
+const DESKTOP = { width: 1280, height: 800 };
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage({ viewport: DESKTOP });
+  await openApp(page);
+  await signInSubsonic(page);
+});
+
+test.afterAll(async () => {
+  await page.close();
+});
+
+async function shot(name: string) {
+  if (!SHOTS) return;
+  const size = page.viewportSize()!;
+  await page.mouse.move(size.width - 2, size.height / 2);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, animations: 'disabled' });
+}
+
+async function setAppearance(appearance: 'light' | 'dark') {
+  await page.evaluate((appearance) => (globalThis as any).jellyfesh.settings.update((d: any) => (d.appearance = appearance)), appearance);
+  await page.waitForTimeout(700);
+}
+
+/** The alpha of a computed colour: rgb() and rgba(), or color(srgb … / a) as color-mix() gives. */
+function alphaOf(colour: string): number {
+  const slash = colour.match(/\/\s*([\d.]+)\s*\)$/);
+  if (slash) return Number(slash[1]);
+  const rgba = colour.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/);
+  return rgba ? Number(rgba[1]) : 1;
+}
+
+async function css(locator: Locator, property: string): Promise<string> {
+  return locator.evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), property);
+}
+
+/** A song row by its title, within `scope`. */
+function rowOf(scope: Page | Locator, title: string): Locator {
+  return scope.locator('.row', { has: page.getByRole('button', { name: `Play ${title}`, exact: true }) });
+}
+
+test('every song row shows the heart, the playing row too; it toggles the favourite', async () => {
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  for (const title of ['Morning Harbour', 'Rope and Mast', 'Lanterns', 'Still Water']) {
+    await expect(rowOf(page, title).getByRole('button', { name: `Add ${title} to Favourites` })).toBeVisible();
+  }
+  // On its own page an album is left out of its rows.
+  await expect(page.locator('.row.song .album, .row.song .album-inline')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Play Lanterns' }).click();
+  await waitPlaying(page, 'Lanterns');
+  await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
+  const lanterns = rowOf(page, 'Lanterns');
+  await expect(lanterns).toHaveClass(/playing/);
+  await expect(lanterns.getByRole('button', { name: 'Add Lanterns to Favourites' })).toBeVisible();
+  await lanterns.getByRole('button', { name: 'Add Lanterns to Favourites' }).click();
+  const liked = lanterns.getByRole('button', { name: 'Remove Lanterns from Favourites' });
+  await expect(liked).toBeVisible();
+  await expect(liked).toHaveClass(/on/);
+  // The fixed columns line up: every heart and every length starts at the same x.
+  const hearts = await page.locator('.row.song .heart').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().left)));
+  expect(new Set(hearts).size).toBe(1);
+  const lengths = await page.locator('.row.song .length').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().right)));
+  expect(new Set(lengths).size).toBe(1);
+  await shot('rows-album-light');
+  await setAppearance('dark');
+  await shot('rows-album-dark');
+  await setAppearance('light');
+  // The song menu agrees with the heart.
+  await lanterns.getByRole('button', { name: 'More for Lanterns' }).click();
+  await expect(page.getByRole('menu').getByRole('menuitem', { name: 'Remove from Favourites' })).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
+test('the artist and the album open their pages; wide rows give the album its own column', async () => {
+  await nav(page, 'Favourites').click();
+  const songs = page.getByRole('region', { name: 'Subsonic' }).getByRole('group', { name: 'Songs' });
+  const still = rowOf(songs, 'Still Water');
+  await expect(still).toBeVisible();
+  await expect(still.locator('.album')).toBeVisible();
+  await expect(still.locator('.album-inline')).toBeHidden();
+  await shot('rows-favourites-light');
+  // The names take no Tab stop: the song menu has Go to Album and Go to Artist.
+  await expect(still.locator('.album').getByRole('button', { name: 'Slow Tide' })).toHaveAttribute('tabindex', '-1');
+  await still.locator('.album').getByRole('button', { name: 'Slow Tide' }).click();
+  await expect(page.getByRole('heading', { name: 'Slow Tide', level: 1 })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Favourites', level: 1 })).toBeVisible();
+  await rowOf(page.getByRole('region', { name: 'Subsonic' }), 'Still Water').locator('.names').getByRole('button', { name: 'Glass Harbour' }).click();
+  await expect(page.getByRole('heading', { name: 'Glass Harbour', level: 1 })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Narrower rows: "Artist · Album" under the title.
+  await page.setViewportSize({ width: 900, height: 800 });
+  try {
+    const narrow = rowOf(page.getByRole('region', { name: 'Subsonic' }).getByRole('group', { name: 'Songs' }), 'Still Water');
+    await expect(narrow.locator('.album')).toBeHidden();
+    await expect(narrow.locator('.album-inline')).toBeVisible();
+    await expect(narrow.locator('.names')).toHaveText(/Glass Harbour · Slow Tide/);
+    await shot('rows-narrow-light');
+  } finally {
+    await page.setViewportSize(DESKTOP);
+  }
+});
+
+test('phones keep the artwork, the two lines, the heart and More; the names are text', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await nav(page, 'Home').click();
+    await page.evaluate(() => (globalThis as any).jellyfesh.nav.switchTab('favourites'));
+    const still = rowOf(page.getByRole('region', { name: 'Subsonic' }).getByRole('group', { name: 'Songs' }), 'Still Water');
+    await expect(still).toBeVisible();
+    await expect(still.getByRole('button', { name: /^(Add|Remove) Still Water (to|from) Favourites$/ })).toBeVisible();
+    await expect(still.getByRole('button', { name: 'More for Still Water' })).toBeVisible();
+    await expect(still.locator('.length')).toBeHidden();
+    expect(await css(still.locator('.names .link').first(), 'pointer-events')).toBe('none');
+    // Nothing in the row spills out of it.
+    const row = (await still.boundingBox())!;
+    for (const part of await still.locator('.heart, .more').all()) {
+      const box = (await part.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+    }
+    await shot('rows-phone-light');
+  } finally {
+    await page.setViewportSize(DESKTOP);
+  }
+});
+
+test('the sidebar is Mist; menus open on solid Cloud, or frosted with Panel Material › Frosted', async () => {
+  await nav(page, 'Home').click();
+  expect(await css(page.locator('nav.sidebar'), 'backdrop-filter')).toContain('blur(26px)');
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  const bar = page.getByRole('region', { name: 'Now Playing' });
+  const badge = bar.locator('button.badge');
+  const menu = page.getByRole('menu', { name: 'Streaming Quality' });
+
+  // Solid by default: nothing behind shows through.
+  expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('solid');
+  await badge.click();
+  await expect(menu).toBeVisible();
+  expect(alphaOf(await css(menu, 'background-color'))).toBe(1);
+  expect(await css(menu, 'backdrop-filter')).toBe('none');
+  await shot('quality-solid-light');
+  await page.evaluate(() => document.querySelector<HTMLElement>('[popover]:popover-open')?.hidePopover());
+
+  // Frosted, from Settings › Appearance.
+  await nav(page, 'Settings').click();
+  await page.getByRole('tab', { name: 'Appearance' }).click();
+  const frosted = page.getByRole('radiogroup', { name: 'Panel Material' }).getByRole('radio', { name: 'Frosted' });
+  await frosted.check();
+  expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('frosted');
+  await page.keyboard.press('Escape');
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await badge.click();
+  await expect(menu).toBeVisible();
+  expect(alphaOf(await css(menu, 'background-color'))).toBeCloseTo(0.9, 2);
+  expect(await css(menu, 'backdrop-filter')).toContain('blur(32px)');
+  await shot('quality-frosted-light');
+  await setAppearance('dark');
+  await shot('quality-frosted-dark');
+  await setAppearance('light');
+  await page.evaluate(() => document.querySelector<HTMLElement>('[popover]:popover-open')?.hidePopover());
+
+  // Reduce Motion and Transparency keeps them solid, and the choice waits.
+  await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = true)));
+  try {
+    expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('solid');
+    await badge.click();
+    await expect(menu).toBeVisible();
+    expect(alphaOf(await css(menu, 'background-color'))).toBe(1);
+    await page.evaluate(() => document.querySelector<HTMLElement>('[popover]:popover-open')?.hidePopover());
+    await nav(page, 'Settings').click();
+    await expect(frosted).toBeDisabled();
+    await expect(frosted).toBeChecked();
+  } finally {
+    await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.reduce_effects = false)));
+  }
+  expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('frosted');
+  await page.getByRole('radiogroup', { name: 'Panel Material' }).getByRole('radio', { name: 'Solid' }).check();
+  expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('solid');
+});
+
+test('Blurred Cover shows the cover itself behind Now Playing, toned for each appearance', async () => {
+  await nav(page, 'Settings').click();
+  await page.getByRole('tab', { name: 'Appearance' }).click();
+  await page.getByRole('radio', { name: 'Blurred Cover' }).check();
+  // The core's settings keep Artwork; this browser keeps Blurred Cover beside them.
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.value.style)).toBe('artwork');
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.backdrop)).toBe('blurred-cover');
+  await openAlbum(page, 'Subsonic', 'Paper Lanterns');
+  await page.getByRole('button', { name: 'Play Night Ferry' }).click();
+  await waitPlaying(page, 'Night Ferry');
+  await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  const nowPlaying = page.getByRole('dialog', { name: 'Now Playing' });
+  await expect(nowPlaying).toBeVisible();
+  const layer = nowPlaying.locator('.backdrop .layer.blurred').last();
+  await expect(layer).toBeVisible();
+  expect(await css(layer, 'filter')).toContain('blur(');
+  await expect(nowPlaying.locator('.backdrop .tone')).toBeVisible();
+  // The cover is larger than the window, so the blur's soft edge stays outside it.
+  const box = (await layer.boundingBox())!;
+  expect(box.x).toBeLessThan(0);
+  expect(box.y).toBeLessThan(0);
+  await page.waitForTimeout(800);
+  await shot('np-blurred-cover-light');
+  await setAppearance('dark');
+  await page.waitForTimeout(400);
+  await shot('np-blurred-cover-dark');
+  await setAppearance('light');
+
+  // Kept across a visit.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.backdrop)).toBe('blurred-cover');
+  // Misty and Artwork again.
+  await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.chooseBackdrop('misty'));
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.value.style)).toBe('misty');
+  await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.chooseBackdrop('artwork'));
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.backdrop)).toBe('artwork');
+  if (SHOTS) {
+    await nav(page, 'Settings').click();
+    await page.getByRole('tab', { name: 'Appearance' }).click();
+    const group = page.getByRole('region', { name: 'Transparency' }).or(page.locator('section[aria-labelledby="g-transparency"]'));
+    await group.first().scrollIntoViewIfNeeded();
+    await shot('settings-appearance-light');
+  }
+});
+
+test('going back from an album focuses the card that opened it (PRI-06)', async () => {
+  await nav(page, 'Home').click();
+  const shelf = page.getByRole('region', { name: 'Subsonic' });
+  await shelf.getByRole('button', { name: 'Open Albums' }).click();
+  await page.getByRole('button', { name: 'Open Recently added' }).click();
+  const card = page.getByRole('button', { name: 'Open Paper Lanterns' });
+  // From the keyboard: Enter opens the album, Esc comes back to its card.
+  await card.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Paper Lanterns', level: 1 })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeFocused();
+  // With the pointer and the browser's Back.
+  await page.getByRole('button', { name: 'Open Slow Tide' }).click();
+  await expect(page.getByRole('heading', { name: 'Slow Tide', level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Open Slow Tide' })).toBeFocused();
+  // A song row whose album link opened the album gets the focus back.
+  await nav(page, 'Favourites').click();
+  const songs = page.getByRole('region', { name: 'Subsonic' }).getByRole('group', { name: 'Songs' });
+  await rowOf(songs, 'Still Water').locator('.album').getByRole('button', { name: 'Slow Tide' }).click();
+  await expect(page.getByRole('heading', { name: 'Slow Tide', level: 1 })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Favourites', level: 1 })).toBeVisible();
+  await expect(rowOf(page.getByRole('region', { name: 'Subsonic' }).getByRole('group', { name: 'Songs' }), 'Still Water').getByRole('button', { name: 'Play Still Water' })).toBeFocused();
+});
+
+test('a resize keeps the page, the search text and playback (PRI-04)', async () => {
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
+  await waitPlaying(page, 'Morning Harbour');
+  await nav(page, 'Search').click();
+  const field = page.getByRole('searchbox', { name: 'Search' });
+  await field.fill('Lan');
+  const before = await snapshot(page);
+  for (const size of [{ width: 390, height: 844 }, { width: 860, height: 800 }, DESKTOP]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(250);
+    await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveValue('Lan');
+  }
+  const after = await snapshot(page);
+  expect(after.title).toBe(before.title);
+  expect(after.playing).toBe(true);
+  expect(after.positionMs).toBeGreaterThan(before.positionMs);
+  // Now Playing's pane too.
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  const nowPlaying = page.getByRole('dialog', { name: 'Now Playing' });
+  const queue = nowPlaying.getByRole('toolbar', { name: 'Now Playing views' }).getByRole('button', { name: 'Queue' });
+  await queue.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+  await page.setViewportSize(DESKTOP);
+  await expect(queue).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+});
