@@ -9,6 +9,8 @@
   clips, songs to buy and files on other hosts are refused in words; nothing
   is decrypted. The manifest declares `download` with
   `library_storage = "full"`.
+* **Library**: Saved Albums and Followed Artists, for Favourites and as
+  browse folders, paged by NetEase.
 
 ## 0.1.3 — unreleased
 

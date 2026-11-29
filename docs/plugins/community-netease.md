@@ -43,10 +43,12 @@ but unusable until you allow them again.
 ## What it does
 
 * **Search** songs, albums, artists and playlists.
-* **Your library**: Liked Songs, My Playlists and Saved Playlists; the
-  tracks of a playlist or album, an artist's albums. From version 0.1.3
-  (Jellyfesh v0.0.8) Favourites shows the liked songs and Playlists shows
-  your playlists, then the saved ones.
+* **Your library**: Liked Songs, My Playlists, Saved Playlists, Saved
+  Albums and Followed Artists (the last two from version 0.1.4); the tracks
+  of a playlist or album, an artist's albums. From version 0.1.3 (Jellyfesh
+  v0.0.8) Favourites shows the liked songs and Playlists shows your
+  playlists, then the saved ones; from 0.1.4 Favourites also shows your
+  saved albums and followed artists.
 * **Plays** whole tracks at the streaming quality chosen in Jellyfesh, as
   far as your account allows.
 * **Downloads** (version 0.1.4, with Jellyfesh v0.0.10, which first warns

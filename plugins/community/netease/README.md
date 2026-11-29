@@ -18,9 +18,11 @@ it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-net
 * **Sign in** with the web player's QR code: scan it with the NetEase Cloud
   Music app (the scan button on its home screen) and confirm on your phone.
 * **Search** songs, albums, artists and playlists.
-* **Library**: Liked Songs, My Playlists, Saved Playlists; a playlist's and
-  an album's tracks, an artist's albums. With plugin API 1.3 the same lists
-  fill Jellyfesh's Favourites and Playlists pages.
+* **Library**: Liked Songs, My Playlists, Saved Playlists, Saved Albums
+  (`/album/sublist`) and Followed Artists (`/artist/sublist`, both paged by
+  NetEase, from 0.1.4); a playlist's and an album's tracks, an artist's
+  albums. With plugin API 1.3 the same lists fill Jellyfesh's Favourites
+  (songs, albums, artists) and Playlists pages.
 * **Play** at the streaming quality chosen in Jellyfesh: Low → `standard` (128 kbit/s MP3),
   Normal → `higher` (192), High → `exhigh` (320), Lossless → `lossless`
   (FLAC). Your account decides what you get; NetEase may give less.
@@ -144,7 +146,8 @@ if possible, a VIP one), before anyone relies on the plugin:
    `/user/playlist` (`specialType` 5 for the liked songs), `/song/like/get`,
    `/v6/playlist/detail` (`trackIds`), `/v1/album/<id>` (whether its songs
    carry `privilege`; if not, the plugin asks `/v3/song/detail`),
-   `/artist/albums/<id>`, `/v1/artist/<id>`.
+   `/artist/albums/<id>`, `/v1/artist/<id>`, `/album/sublist` and
+   `/artist/sublist` (`data`, `count`, `hasMore`).
 7. **Lyrics**: `/song/lyric/v1` with `lv`/`tv`/`yv`/`ytv` (whether weapi
    answers it, and with `yrc` and `ytlrc`; the plugin falls back to
    `/song/lyric`), the YRC line and word stamps (absolute milliseconds; the

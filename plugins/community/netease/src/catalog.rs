@@ -4,8 +4,10 @@
 //!   albums, 100 artists, 1000 playlists). Songs come with the account's
 //!   privileges.
 //! * Library: the liked songs (`weapi/song/like/get`, ids), the account's own
-//!   and saved playlists (`weapi/user/playlist`); the same lists for the
-//!   app's Favourites and Playlists pages (API 1.3 `library`).
+//!   and saved playlists (`weapi/user/playlist`), the saved albums
+//!   (`weapi/album/sublist`) and the followed artists (`weapi/artist/sublist`),
+//!   both paged by the service; the same lists for the app's Favourites and
+//!   Playlists pages (API 1.3 `library`).
 //! * A playlist's songs: its `trackIds` (`weapi/v6/playlist/detail`), then
 //!   the songs of one page with their privileges (`weapi/v3/song/detail`).
 //! * An album's songs: `weapi/v1/album/<id>`. An artist's albums:
@@ -203,6 +205,8 @@ fn root() -> ItemPage {
         items::folder("liked", "Liked Songs"),
         items::folder("playlists", "My Playlists"),
         items::folder("saved", "Saved Playlists"),
+        items::folder("albums", "Saved Albums"),
+        items::folder("artists", "Followed Artists"),
     ])
 }
 
@@ -218,6 +222,8 @@ pub fn browse(node: Option<&Item>, page: &PageRequest) -> Result<ItemPage> {
             let (own, saved) = user_playlists()?;
             paging::slice(if which == "playlists" { own } else { saved }, page)
         }
+        Some(Id::Folder("albums")) => saved_albums(page),
+        Some(Id::Folder("artists")) => followed_artists(page),
         Some(Id::Folder(name)) => {
             crate::discover::browse_folder(name, page).unwrap_or(Err(PluginError::NotFound))
         }
@@ -308,14 +314,58 @@ pub fn song(id: u64) -> Result<Song> {
     songs(&[id])?.0.into_iter().next().ok_or(PluginError::NotFound)
 }
 
-/// `library.likes`: the liked songs; a first page (the app refreshing the
-/// list) asks NetEase again. Saved albums and followed artists are not
-/// offered yet.
+/// `library.likes`: the liked songs (a first page, the app refreshing the
+/// list, asks NetEase again), the saved albums and the followed artists.
 pub fn library_likes(kind: ItemKind, page: &PageRequest) -> Result<ItemPage> {
     match kind {
         ItemKind::Track => liked(page, page.cursor.as_deref().is_none_or(str::is_empty)),
+        ItemKind::Album => saved_albums(page),
+        ItemKind::Artist => followed_artists(page),
         _ => Err(PluginError::Unsupported),
     }
+}
+
+/// One page of a list the service pages (`album/sublist`,
+/// `artist/sublist`): its entries, how many there are, and where the next
+/// page starts.
+fn sublist(path: &str, page: &PageRequest) -> Result<(Vec<Value>, Option<u32>, Option<String>)> {
+    api::require_session()?;
+    let offset = paging::offset(page)?;
+    let limit = paging::limit(page);
+    let body = api::call(path, json!({ "limit": limit, "offset": offset, "total": true }))?;
+    let entries = body
+        .get("data")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let total = body
+        .get("count")
+        .and_then(|c| c.as_u64().or_else(|| c.as_str()?.parse().ok()))
+        .and_then(|c| u32::try_from(c).ok());
+    let more = body.get("hasMore").and_then(Value::as_bool).unwrap_or(false);
+    let got = entries.len();
+    let next = (more && got > 0).then(|| (offset + got).to_string());
+    Ok((entries, total, next))
+}
+
+/// The account's saved albums, newest first.
+fn saved_albums(page: &PageRequest) -> Result<ItemPage> {
+    let (entries, total, next) = sublist("/album/sublist", page)?;
+    let items = list_of::<Album>(Value::Array(entries))
+        .iter()
+        .filter_map(items::album)
+        .collect();
+    Ok(ItemPage { items, next, total })
+}
+
+/// The artists the account follows.
+fn followed_artists(page: &PageRequest) -> Result<ItemPage> {
+    let (entries, total, next) = sublist("/artist/sublist", page)?;
+    let items = list_of::<Artist>(Value::Array(entries))
+        .iter()
+        .filter_map(items::artist)
+        .collect();
+    Ok(ItemPage { items, next, total })
 }
 
 /// `library.playlists`: the account's own playlists, then the ones it saved

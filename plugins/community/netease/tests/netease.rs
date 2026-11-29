@@ -23,7 +23,18 @@ use serde_json::json;
 
 const ID: &str = "community.unofficial.netease";
 const PACKAGE: &str = "jf-community-netease";
-const SECRET: &str = "jellyfesh/community.unofficial.netease/session";
+
+/// The session the plugin keeps in the keystore, under whichever key the
+/// host gives it: `jellyfesh/<id>/session`, or per account
+/// `jellyfesh/<id>/<account>/session`.
+fn stored_session(env: &Env) -> Option<String> {
+    let prefix = format!("jellyfesh/{ID}/");
+    env.secrets
+        .keys()
+        .into_iter()
+        .filter(|key| key.starts_with(&prefix) && key.ends_with("/session"))
+        .find_map(|key| env.secrets.get(&key).unwrap())
+}
 
 fn dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -191,11 +202,7 @@ fn qr_sign_in() {
         env.host.plugin(ID).unwrap().account.as_deref(),
         Some("Mock Listener")
     );
-    let stored = env
-        .secrets
-        .get(SECRET)
-        .unwrap()
-        .expect("the session is in the keystore");
+    let stored = stored_session(&env).expect("the session is in the keystore");
     assert!(stored.contains("90001") && stored.contains("mockcsrf0001"));
     // The session cookie stays in the host's jar, which is encrypted on disk.
     assert!(env.files_containing("mock-music-u-1").is_empty());
@@ -233,7 +240,7 @@ fn qr_code_expires() {
         panic!("expected a failure");
     };
     assert!(message.contains("expired"), "{message}");
-    assert!(env.secrets.get(SECRET).unwrap().is_none());
+    assert!(stored_session(&env).is_none());
 }
 
 #[test]
@@ -365,7 +372,16 @@ fn the_library_needs_a_sign_in() {
     );
     sign_in(&env);
     let root = recv(env.host.browse(ID, None, page(10))).unwrap();
-    assert_eq!(ids(&root), ["ncm:f:liked", "ncm:f:playlists", "ncm:f:saved"]);
+    assert_eq!(
+        ids(&root),
+        [
+            "ncm:f:liked",
+            "ncm:f:playlists",
+            "ncm:f:saved",
+            "ncm:f:albums",
+            "ncm:f:artists"
+        ]
+    );
 
     let liked = recv(env.host.browse(ID, Some(root.items[0].clone()), page(10))).unwrap();
     assert_eq!(ids(&liked), ["ncm:tr:1002", "ncm:tr:1001", "ncm:tr:1007"]);
@@ -674,11 +690,31 @@ fn likes_and_playlists_for_the_library() {
     assert_eq!(liked_asked(), 1, "a later page slices the ids already fetched");
     recv(env.host.library_likes(ID, ItemKind::Track, page(2))).unwrap();
     assert_eq!(liked_asked(), 2, "a first page (a refresh) asks again");
-    for kind in [ItemKind::Album, ItemKind::Artist] {
-        assert_eq!(
-            plugin_error(recv(env.host.library_likes(ID, kind, page(10)))),
-            PluginError::Unsupported
-        );
+    // Saved albums and followed artists, paged by the service.
+    let albums = recv(env.host.library_likes(ID, ItemKind::Album, page(1))).unwrap();
+    assert_eq!(ids(&albums), ["ncm:al:702"]);
+    assert_eq!((albums.next.as_deref(), albums.total), (Some("1"), Some(2)));
+    assert_eq!(albums.items[0].artist.as_deref(), Some("Mock Artist"));
+    let more = recv(
+        env.host
+            .library_likes(ID, ItemKind::Album, next_page(albums.next, 1)),
+    )
+    .unwrap();
+    assert_eq!((ids(&more), more.next), (vec!["ncm:al:701".to_string()], None));
+    let artists = recv(env.host.library_likes(ID, ItemKind::Artist, page(10))).unwrap();
+    assert_eq!(ids(&artists), ["ncm:ar:502", "ncm:ar:501"]);
+    assert_eq!((artists.next, artists.total), (None, Some(2)));
+    assert_eq!(
+        plugin_error(recv(env.host.library_likes(ID, ItemKind::Playlist, page(10)))),
+        PluginError::Unsupported
+    );
+    for (folder, wanted) in [("ncm:f:albums", "ncm:al:702"), ("ncm:f:artists", "ncm:ar:502")] {
+        let listed = recv(
+            env.host
+                .browse(ID, Some(item(ItemKind::Folder, folder, "x")), page(10)),
+        )
+        .unwrap();
+        assert_eq!(listed.items[0].id, wanted, "{folder}");
     }
 
     let lists = recv(env.host.library_playlists(ID, page(10))).unwrap();
@@ -921,7 +957,7 @@ fn signing_out_ends_the_session() {
     sign_in(&env);
     recv(env.host.logout(ID)).unwrap();
     assert_eq!(mock.calls("/logout"), 1);
-    assert!(env.secrets.get(SECRET).unwrap().is_none());
+    assert!(stored_session(&env).is_none());
     assert_eq!(env.host.plugin(ID).unwrap().account, None);
     assert_eq!(
         plugin_error(recv(env.host.browse(ID, None, page(10)))),
@@ -1011,6 +1047,8 @@ fn signed_in_lists_carry_covers() {
         ("ncm:f:liked", "Liked Songs"),
         ("ncm:f:playlists", "My Playlists"),
         ("ncm:f:saved", "Saved Playlists"),
+        ("ncm:f:albums", "Saved Albums"),
+        ("ncm:f:artists", "Followed Artists"),
     ] {
         let listed = recv(
             env.host

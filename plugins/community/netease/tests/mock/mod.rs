@@ -437,6 +437,25 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
                 .collect();
             ok(json!({ "playlist": lists, "more": false }))
         }
+        "/album/sublist" | "/artist/sublist" if !signed_in => ok(needs_session),
+        "/album/sublist" | "/artist/sublist" => {
+            let (list, key) = if endpoint == "/album/sublist" {
+                ("albums", "saved_albums")
+            } else {
+                ("artists", "followed_artists")
+            };
+            let all: Vec<Value> = ids_of(&library[key])
+                .into_iter()
+                .filter_map(|id| find(library, list, Some(id)))
+                .map(|entry| {
+                    let mut entry = entry.clone();
+                    entry.as_object_mut().unwrap().remove("songs");
+                    entry
+                })
+                .collect();
+            let (page, more) = window(&all, &params);
+            ok(json!({ "data": page, "count": all.len(), "hasMore": more }))
+        }
         "/song/like/get" if !signed_in => ok(needs_session),
         "/song/like/get" => ok(json!({ "ids": library["liked"], "checkPoint": 0 })),
         "/song/enhance/player/url/v1" if state.v1_fails => {
