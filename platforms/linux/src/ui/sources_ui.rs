@@ -319,6 +319,7 @@ fn preset_description(preset: &SourcePreset) -> String {
         "subsonic" => tr("Airsonic, Gonic and other Subsonic servers"),
         "qqmusic" => tr("Your QQ Music account"),
         "spotify" => tr("Your Spotify devices"),
+        "netease" => tr("Your NetEase Cloud Music account"),
         _ => String::new(),
     }
 }

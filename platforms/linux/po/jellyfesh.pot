@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 18:24+0000\n"
+"POT-Creation-Date: 2026-11-29 02:59+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -53,7 +53,7 @@ msgstr ""
 msgid "Volume Down"
 msgstr ""
 
-#: src/ui/about.rs:85 src/ui/playerbar.rs:181 src/ui/playerbar.rs:185
+#: src/ui/about.rs:85 src/ui/playerbar.rs:186 src/ui/playerbar.rs:190
 #, no-c-format
 msgid "Open Mini Player"
 msgstr ""
@@ -76,12 +76,12 @@ msgstr ""
 
 #: src/ui/about.rs:89 src/ui/downloads_prefs.rs:115
 #: src/ui/nowplaying/info.rs:249 src/ui/nowplaying/lyrics.rs:124
-#: src/ui/nowplaying/mod.rs:174 src/ui/playerbar.rs:133 src/ui/prefs.rs:333
+#: src/ui/nowplaying/mod.rs:174 src/ui/playerbar.rs:138 src/ui/prefs.rs:333
 #, no-c-format
 msgid "Lyrics"
 msgstr ""
 
-#: src/ui/about.rs:90 src/ui/nowplaying/mod.rs:175 src/ui/playerbar.rs:137
+#: src/ui/about.rs:90 src/ui/nowplaying/mod.rs:175 src/ui/playerbar.rs:142
 #, no-c-format
 msgid "Queue"
 msgstr ""
@@ -222,14 +222,14 @@ msgstr ""
 msgid "Save as Playlist"
 msgstr ""
 
-#: src/ui/actions.rs:131 src/ui/actions.rs:750 src/ui/actions.rs:819
-#: src/ui/actions.rs:850 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
+#: src/ui/actions.rs:131 src/ui/actions.rs:775 src/ui/actions.rs:862
+#: src/ui/actions.rs:893 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
 #: src/ui/downloads_prefs.rs:152 src/ui/extensions.rs:290
 #: src/ui/extensions.rs:310 src/ui/nowplaying/making.rs:69
-#: src/ui/nowplaying/queue.rs:262 src/ui/pages/downloads.rs:212
+#: src/ui/nowplaying/queue.rs:258 src/ui/pages/downloads.rs:212
 #: src/ui/pages/downloads.rs:293 src/ui/pages/playlists.rs:159
 #: src/ui/prefs.rs:1304 src/ui/pro.rs:129 src/ui/pro.rs:202
-#: src/ui/sources_ui.rs:292 src/ui/sources_ui.rs:630
+#: src/ui/sources_ui.rs:292 src/ui/sources_ui.rs:631
 #, no-c-format
 msgid "Cancel"
 msgstr ""
@@ -251,7 +251,7 @@ msgstr ""
 
 #: src/ui/actions.rs:192 src/ui/miniplayer.rs:164 src/ui/miniplayer.rs:166
 #: src/ui/miniwindow.rs:234 src/ui/pages/detail.rs:83 src/ui/pages/mod.rs:367
-#: src/ui/rows.rs:526 src/ui/transport.rs:31 src/ui/transport.rs:32
+#: src/ui/rows.rs:518 src/ui/transport.rs:31 src/ui/transport.rs:32
 #: src/ui/transport.rs:43 src/ui/window.rs:485
 #, no-c-format
 msgid "Play"
@@ -272,24 +272,25 @@ msgstr ""
 msgid "Add to Playlist…"
 msgstr ""
 
-#: src/ui/actions.rs:222 src/ui/nowplaying/mod.rs:1087 src/ui/rows.rs:486
+#: src/ui/actions.rs:222 src/ui/nowplaying/mod.rs:1087 src/ui/rows.rs:477
 #, no-c-format
 msgid "Remove from Favourites"
 msgstr ""
 
 #: src/ui/actions.rs:224 src/ui/nowplaying/mod.rs:241
-#: src/ui/nowplaying/mod.rs:1089 src/ui/rows.rs:316 src/ui/rows.rs:488
+#: src/ui/nowplaying/mod.rs:1089 src/ui/rows.rs:316 src/ui/rows.rs:479
 #, no-c-format
 msgid "Add to Favourites"
 msgstr ""
 
 #: src/ui/actions.rs:232 src/ui/actions.rs:251 src/ui/actions.rs:407
+#: src/ui/actions.rs:426
 #, no-c-format
 msgid "Go to Album"
 msgstr ""
 
 #: src/ui/actions.rs:236 src/ui/actions.rs:240 src/ui/actions.rs:259
-#: src/ui/actions.rs:414
+#: src/ui/actions.rs:414 src/ui/actions.rs:434
 #, no-c-format
 msgid "Go to Artist"
 msgstr ""
@@ -320,7 +321,7 @@ msgstr ""
 msgid "Delete Playlist…"
 msgstr ""
 
-#: src/ui/actions.rs:336 src/ui/actions.rs:435 src/ui/downloads_prefs.rs:53
+#: src/ui/actions.rs:336 src/ui/actions.rs:456 src/ui/downloads_prefs.rs:53
 #: src/ui/prefs.rs:1288 src/ui/prefs.rs:1289
 #, no-c-format
 msgid "Show in Files"
@@ -347,68 +348,63 @@ msgstr ""
 msgid "Stop Controlling"
 msgstr ""
 
-#: src/ui/actions.rs:450
+#: src/ui/actions.rs:471
 #, no-c-format
 msgid "Make Again"
 msgstr ""
 
-#: src/ui/actions.rs:451
+#: src/ui/actions.rs:472
 #, no-c-format
 msgid "Delete Made Lyrics"
 msgstr ""
 
-#: src/ui/actions.rs:729
-#, no-c-format
-msgid "Add the songs from the source's own page."
-msgstr ""
-
-#: src/ui/actions.rs:749
+#: src/ui/actions.rs:774
 #, no-c-format
 msgid "Add to Playlist"
 msgstr ""
 
-#: src/ui/actions.rs:751 src/ui/window.rs:456
+#: src/ui/actions.rs:776 src/ui/window.rs:456
 #, no-c-format
 msgid "Add"
 msgstr ""
 
-#: src/ui/actions.rs:758 src/ui/actions.rs:804 src/ui/pages/playlists.rs:158
+#: src/ui/actions.rs:783 src/ui/actions.rs:818 src/ui/pages/playlists.rs:158
 #: src/ui/pages/playlists.rs:172
 #, no-c-format
 msgid "New Playlist"
 msgstr ""
 
-#: src/ui/actions.rs:764 src/ui/convert.rs:69 src/ui/convert.rs:148
-#: src/ui/nowplaying/queue.rs:242 src/ui/pages/detail.rs:194
+#: src/ui/actions.rs:789 src/ui/convert.rs:69 src/ui/convert.rs:151
+#: src/ui/nowplaying/queue.rs:238 src/ui/pages/detail.rs:194
 #: src/ui/pages/detail.rs:204 src/ui/pages/detail.rs:451
 #: src/ui/pages/downloads.rs:126 src/ui/pages/home.rs:310
-#: src/ui/pages/sources.rs:546
+#: src/ui/pages/sources.rs:547
 msgid "{n} song"
 msgid_plural "{n} songs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/actions.rs:818
+#: src/ui/actions.rs:861
 #, no-c-format
 msgid "Rename Playlist"
 msgstr ""
 
-#: src/ui/actions.rs:820
+#: src/ui/actions.rs:863
 #, no-c-format
 msgid "Rename"
 msgstr ""
 
-#: src/ui/actions.rs:847
+#: src/ui/actions.rs:890
 #, no-c-format
 msgid "Delete “{name}”?"
 msgstr ""
 
-#: src/ui/actions.rs:848
+#: src/ui/actions.rs:891
 #, no-c-format
 msgid "The songs stay in your library."
 msgstr ""
 
-#: src/ui/actions.rs:851
+#: src/ui/actions.rs:894
 #, no-c-format
 msgid "Delete Playlist"
 msgstr ""
@@ -460,18 +456,18 @@ msgstr ""
 msgid "Playing on {device}"
 msgstr ""
 
-#: src/ui/convert.rs:150
+#: src/ui/convert.rs:153
 msgid "{n} min"
 msgid_plural "{n} min"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/convert.rs:172
+#: src/ui/convert.rs:175
 msgctxt "list"
 msgid ", "
 msgstr ""
 
-#: src/ui/convert.rs:173
+#: src/ui/convert.rs:176
 #, no-c-format
 msgid "Also in {sources}"
 msgstr ""
@@ -545,7 +541,7 @@ msgid "Length"
 msgstr ""
 
 #: src/ui/details.rs:155 src/ui/details.rs:178 src/ui/downloads_prefs.rs:86
-#: src/ui/downloads_prefs.rs:88 src/ui/quality.rs:74 src/ui/quality.rs:82
+#: src/ui/downloads_prefs.rs:88 src/ui/quality.rs:81 src/ui/quality.rs:89
 #, no-c-format
 msgid "Quality"
 msgstr ""
@@ -678,8 +674,8 @@ msgstr ""
 
 #: src/ui/details.rs:293 src/ui/nowplaying/mod.rs:302
 #: src/ui/nowplaying/mod.rs:306 src/ui/pages/detail.rs:88
-#: src/ui/pages/detail.rs:92 src/ui/playerbar.rs:156 src/ui/playerbar.rs:161
-#: src/ui/rows.rs:335 src/ui/rows.rs:669
+#: src/ui/pages/detail.rs:92 src/ui/playerbar.rs:161 src/ui/playerbar.rs:166
+#: src/ui/rows.rs:335 src/ui/rows.rs:687
 #, no-c-format
 msgid "More"
 msgstr ""
@@ -1021,8 +1017,8 @@ msgstr ""
 msgid "This plugin's settings could not be read: {error}"
 msgstr ""
 
-#: src/ui/miniplayer.rs:62 src/ui/miniwindow.rs:108 src/ui/playerbar.rs:94
-#: src/ui/playerbar.rs:312
+#: src/ui/miniplayer.rs:62 src/ui/miniwindow.rs:108 src/ui/playerbar.rs:100
+#: src/ui/playerbar.rs:316
 #, no-c-format
 msgid "Open Now Playing"
 msgstr ""
@@ -1033,12 +1029,12 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: src/ui/miniplayer.rs:153 src/ui/playerbar.rs:309
+#: src/ui/miniplayer.rs:153 src/ui/playerbar.rs:313
 #, no-c-format
 msgid "Ready to play"
 msgstr ""
 
-#: src/ui/miniplayer.rs:154 src/ui/playerbar.rs:310
+#: src/ui/miniplayer.rs:154 src/ui/playerbar.rs:314
 #, no-c-format
 msgid "Press play to resume"
 msgstr ""
@@ -1256,12 +1252,12 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
-#: src/ui/nowplaying/mod.rs:284 src/ui/playerbar.rs:116
+#: src/ui/nowplaying/mod.rs:284 src/ui/playerbar.rs:122
 #, no-c-format
 msgid "Position"
 msgstr ""
 
-#: src/ui/nowplaying/mod.rs:316 src/ui/playerbar.rs:201
+#: src/ui/nowplaying/mod.rs:316 src/ui/playerbar.rs:210
 #, no-c-format
 msgid "Player"
 msgstr ""
@@ -1276,37 +1272,37 @@ msgstr ""
 msgid "Pick a song, an album or a playlist."
 msgstr ""
 
-#: src/ui/nowplaying/queue.rs:141 src/ui/nowplaying/queue.rs:150
+#: src/ui/nowplaying/queue.rs:137 src/ui/nowplaying/queue.rs:146
 #, no-c-format
 msgid "Up Next"
 msgstr ""
 
-#: src/ui/nowplaying/queue.rs:159 src/ui/nowplaying/queue.rs:263
+#: src/ui/nowplaying/queue.rs:155 src/ui/nowplaying/queue.rs:259
 #, no-c-format
 msgid "Clear Queue"
 msgstr ""
 
-#: src/ui/nowplaying/queue.rs:176
+#: src/ui/nowplaying/queue.rs:172
 #, no-c-format
 msgid "Nothing Up Next"
 msgstr ""
 
-#: src/ui/nowplaying/queue.rs:177
+#: src/ui/nowplaying/queue.rs:173
 #, no-c-format
 msgid "Use Play Next or Play Last on any song, album or playlist."
 msgstr ""
 
-#: src/ui/nowplaying/queue.rs:220
+#: src/ui/nowplaying/queue.rs:216
 #, no-c-format
 msgid "Up Next is in {service}."
 msgstr ""
 
-#: src/ui/nowplaying/queue.rs:259
+#: src/ui/nowplaying/queue.rs:255
 #, no-c-format
 msgid "Clear the Queue?"
 msgstr ""
 
-#: src/ui/nowplaying/queue.rs:260
+#: src/ui/nowplaying/queue.rs:256
 #, no-c-format
 msgid "Playback stops and every song is removed from the queue."
 msgstr ""
@@ -1646,43 +1642,43 @@ msgstr ""
 msgid "Create"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:205
+#: src/ui/pages/playlists.rs:224
 #, no-c-format
 msgid "Playlists (M3U8)"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:211
+#: src/ui/pages/playlists.rs:230
 #, no-c-format
 msgid "Import Playlist"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:228
+#: src/ui/pages/playlists.rs:247
 #, no-c-format
 msgid "Export Playlist"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:242
+#: src/ui/pages/playlists.rs:261
 #, no-c-format
 msgid "Saved to {path}"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:277 src/ui/pages/playlists.rs:290
+#: src/ui/pages/playlists.rs:296 src/ui/pages/playlists.rs:309
 #: src/ui/pages/sources.rs:425
 #, no-c-format
 msgid "Playlist"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:301
+#: src/ui/pages/playlists.rs:320
 #, no-c-format
 msgid "Export Playlist…"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:368
+#: src/ui/pages/playlists.rs:387
 #, no-c-format
 msgid "This Playlist Is Empty"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:369
+#: src/ui/pages/playlists.rs:388
 #, no-c-format
 msgid "Add songs from their menu with Add to Playlist."
 msgstr ""
@@ -1837,12 +1833,12 @@ msgstr ""
 msgid "Load More"
 msgstr ""
 
-#: src/ui/pages/sources.rs:489
+#: src/ui/pages/sources.rs:490
 #, no-c-format
 msgid "{service} lists this playlist's songs only in {service}."
 msgstr ""
 
-#: src/ui/playerbar.rs:289 src/ui/playerbar.rs:304
+#: src/ui/playerbar.rs:293 src/ui/playerbar.rs:308
 #, no-c-format
 msgid "Open Now Playing: {title}"
 msgstr ""
@@ -2416,17 +2412,17 @@ msgstr ""
 msgid "{n} kbit/s"
 msgstr ""
 
-#: src/ui/quality.rs:155
+#: src/ui/quality.rs:162
 #, no-c-format
 msgid "Quality: {quality}"
 msgstr ""
 
-#: src/ui/quality.rs:170
+#: src/ui/quality.rs:177
 #, no-c-format
 msgid "Files play as they are."
 msgstr ""
 
-#: src/ui/quality.rs:171
+#: src/ui/quality.rs:178
 #, no-c-format
 msgid "Quality is set in {service}."
 msgstr ""
@@ -2441,12 +2437,12 @@ msgstr ""
 msgid "Remove from Playlist"
 msgstr ""
 
-#: src/ui/rows.rs:525 src/ui/rows.rs:790
+#: src/ui/rows.rs:517 src/ui/rows.rs:796
 #, no-c-format
 msgid "Play {title}"
 msgstr ""
 
-#: src/ui/rows.rs:530 src/ui/rows.rs:795
+#: src/ui/rows.rs:522 src/ui/rows.rs:802
 #, no-c-format
 msgid "More for {title}"
 msgstr ""
@@ -2513,7 +2509,7 @@ msgstr ""
 msgid "Paste Cookies"
 msgstr ""
 
-#: src/ui/sources_ui.rs:306 src/ui/sources_ui.rs:861
+#: src/ui/sources_ui.rs:306 src/ui/sources_ui.rs:862
 #, no-c-format
 msgid "Sign In"
 msgstr ""
@@ -2548,112 +2544,117 @@ msgstr ""
 msgid "Your Spotify devices"
 msgstr ""
 
-#: src/ui/sources_ui.rs:357
+#: src/ui/sources_ui.rs:322
+#, no-c-format
+msgid "Your NetEase Cloud Music account"
+msgstr ""
+
+#: src/ui/sources_ui.rs:358
 #, no-c-format
 msgid "Connect to {name}"
 msgstr ""
 
-#: src/ui/sources_ui.rs:377
+#: src/ui/sources_ui.rs:378
 #, no-c-format
 msgid "Server Address"
 msgstr ""
 
-#: src/ui/sources_ui.rs:460
+#: src/ui/sources_ui.rs:461
 #, no-c-format
 msgid "Optional"
 msgstr ""
 
-#: src/ui/sources_ui.rs:594
+#: src/ui/sources_ui.rs:595
 #, no-c-format
 msgid "Jellyfesh Plugins"
 msgstr ""
 
-#: src/ui/sources_ui.rs:599
+#: src/ui/sources_ui.rs:600
 #, no-c-format
 msgid "Install Plugin"
 msgstr ""
 
-#: src/ui/sources_ui.rs:616
+#: src/ui/sources_ui.rs:617
 #, no-c-format
 msgid "Turn On “{name}”?"
 msgstr ""
 
-#: src/ui/sources_ui.rs:617
+#: src/ui/sources_ui.rs:618
 #, no-c-format
 msgid "Allow Community Plugins?"
 msgstr ""
 
-#: src/ui/sources_ui.rs:620
+#: src/ui/sources_ui.rs:621
 #, no-c-format
 msgid "Community plugins are not made or checked by Jellyfesh."
 msgstr ""
 
-#: src/ui/sources_ui.rs:623
+#: src/ui/sources_ui.rs:624
 #, no-c-format
 msgid "They may break the terms of the service they connect to."
 msgstr ""
 
-#: src/ui/sources_ui.rs:625
+#: src/ui/sources_ui.rs:626
 #, no-c-format
 msgid "They may stop working at any time."
 msgstr ""
 
-#: src/ui/sources_ui.rs:626
+#: src/ui/sources_ui.rs:627
 #, no-c-format
 msgid "Use them for personal use only."
 msgstr ""
 
-#: src/ui/sources_ui.rs:631
+#: src/ui/sources_ui.rs:632
 #, no-c-format
 msgid "I Understand, Allow"
 msgstr ""
 
-#: src/ui/sources_ui.rs:687
+#: src/ui/sources_ui.rs:688
 #, no-c-format
 msgid "Sign In to {name}"
 msgstr ""
 
-#: src/ui/sources_ui.rs:745
+#: src/ui/sources_ui.rs:746
 #, no-c-format
 msgid "Sign-in QR code"
 msgstr ""
 
-#: src/ui/sources_ui.rs:750
+#: src/ui/sources_ui.rs:751
 #, no-c-format
 msgid "Scan the code with the {name} app on your phone."
 msgstr ""
 
-#: src/ui/sources_ui.rs:769
+#: src/ui/sources_ui.rs:770
 #, no-c-format
 msgid "Code {code}"
 msgstr ""
 
-#: src/ui/sources_ui.rs:778
+#: src/ui/sources_ui.rs:779
 #, no-c-format
 msgid "Waiting for approval…"
 msgstr ""
 
-#: src/ui/sources_ui.rs:798
+#: src/ui/sources_ui.rs:799
 #, no-c-format
 msgid "Continue in your browser. Come back here when you are done."
 msgstr ""
 
-#: src/ui/sources_ui.rs:800
+#: src/ui/sources_ui.rs:801
 #, no-c-format
 msgid "Open Browser Again"
 msgstr ""
 
-#: src/ui/sources_ui.rs:814
+#: src/ui/sources_ui.rs:815
 #, no-c-format
 msgid "Signed in as {account}."
 msgstr ""
 
-#: src/ui/sources_ui.rs:817
+#: src/ui/sources_ui.rs:818
 #, no-c-format
 msgid "Done"
 msgstr ""
 
-#: src/ui/sources_ui.rs:888
+#: src/ui/sources_ui.rs:889
 #, no-c-format
 msgid "Signing in…"
 msgstr ""

@@ -50,6 +50,7 @@ src/ui/style.rs
 src/ui/thumbs.rs
 src/ui/transport.rs
 src/ui/widgets/art.rs
+src/ui/widgets/barcolumns.rs
 src/ui/widgets/fade.rs
 src/ui/widgets/glyph.rs
 src/ui/widgets/level.rs
