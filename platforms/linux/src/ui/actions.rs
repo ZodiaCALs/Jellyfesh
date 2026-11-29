@@ -95,10 +95,13 @@ fn entry(menu: &gio::Menu, label: &str, action: &str, target: glib::Variant) {
     menu.append_item(&item);
 }
 
-/// The menu for an item (right click, long press, or a row's More): for a
-/// song, Play Next, Play Last, Add to Playlist…, the favourite, Go to Album,
-/// Go to Artist and Show in Files (docs/ui.md, "Song menu"); albums, artists
-/// and playlists also offer Play and Shuffle.
+/// The menu for an item (right click, long press, or a row's or card's
+/// More): for a song, Play Next, Play Last, Add to Playlist…, the
+/// favourite, Go to Album, Go to Artist, Download and Show in Files
+/// (docs/ui.md, "Song menu"); albums, artists and playlists, the library's
+/// and the sources', start with Play and Shuffle (a card's menu: Play,
+/// Shuffle, Play Next, Play Last, Add to Playlist…, Go to Artist, Download
+/// and Open in {Service}).
 pub fn menu_for(data: &ItemData) -> gio::Menu {
     build_menu(data, false)
 }
@@ -180,7 +183,7 @@ fn build_menu(data: &ItemData, own_page: bool) -> gio::Menu {
     let playing = gio::Menu::new();
     let queueing = offers_queueing(data);
     if let Some(c) = collection_of(data) {
-        if !own_page && matches!(data.kind, Kind::Album | Kind::Artist | Kind::Playlist) {
+        if !own_page && crate::logic::rows::menu_plays(crate::ui::rows::item_kind(data)) {
             let args = PlayArgs {
                 collection: c.clone(),
                 start: 0,
@@ -205,15 +208,6 @@ fn build_menu(data: &ItemData, own_page: bool) -> gio::Menu {
                 json_target(&c),
             );
         }
-    }
-    // Download (ADR-0025): a song, album or playlist of a source that offers
-    // downloads.
-    if let Some(target) = data
-        .source
-        .as_deref()
-        .and_then(|s| crate::logic::downloads::target_of(s, app().source_offers_downloads(&s.source)))
-    {
-        entry(&playing, &tr("Download"), "win.download", json_target(&target));
     }
     menu.append_section(None, &playing);
     let more = gio::Menu::new();
@@ -280,6 +274,15 @@ fn build_menu(data: &ItemData, own_page: bool) -> gio::Menu {
             "win.make-lyrics",
             id.to_variant(),
         );
+    }
+    // Download (ADR-0025): a song, album or playlist of a source that offers
+    // downloads, after Go to Artist (docs/ui.md, "Rows and cards").
+    if let Some(target) = data
+        .source
+        .as_deref()
+        .and_then(|s| crate::logic::downloads::target_of(s, app().source_offers_downloads(&s.source)))
+    {
+        entry(&more, &tr("Download"), "win.download", json_target(&target));
     }
     // Open in {Service}, after Go to Artist (docs/ui.md).
     if let Some((link, service)) = link_of(data) {

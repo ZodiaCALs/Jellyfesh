@@ -1,8 +1,9 @@
-//! What a list row offers around its artwork (docs/ui.md, "Rows and
-//! cards", v0.0.9): a song row shows a play button over its artwork or
-//! number, and More at its end, while the pointer is over it or it has
-//! keyboard focus. The play button plays from the row, as activating it
-//! does. Right-click opens the same menu as More.
+//! What a list row and a grid card offer around their artwork (docs/ui.md,
+//! "Rows and cards", v0.0.9): a song row shows a play button over its
+//! artwork or number, and More at its end, while the pointer is over it or
+//! it has keyboard focus; album and playlist cards show a play button on
+//! the cover and More. The play button plays from the row, as activating
+//! it does. Right-click opens the same menu as More.
 
 use jf_core::{ItemKind, SourceItem};
 
@@ -16,6 +17,19 @@ pub fn row_plays(track: bool, playable: bool, source: Option<&SourceItem>) -> bo
         Some(item) => item.kind == ItemKind::Track && links::main_action(item) == MainAction::Play,
         None => track && playable,
     }
+}
+
+/// Whether a card shows the play button on its cover: an album or a
+/// playlist that plays here.
+pub fn card_plays(kind: ItemKind, playable: bool) -> bool {
+    playable && matches!(kind, ItemKind::Album | ItemKind::Playlist)
+}
+
+/// Whether an item's menu (right click or More, away from its own page)
+/// starts with Play and Shuffle: albums, artists and playlists, the
+/// library's and the sources'.
+pub fn menu_plays(kind: ItemKind) -> bool {
+    matches!(kind, ItemKind::Album | ItemKind::Artist | ItemKind::Playlist)
 }
 
 #[cfg(test)]
@@ -74,5 +88,24 @@ mod tests {
         ));
         // A source's album row opens its page.
         assert!(!row_plays(false, true, Some(&item(ItemKind::Album, true, true))));
+    }
+
+    #[test]
+    fn album_and_playlist_cards_play_from_the_cover() {
+        assert!(card_plays(ItemKind::Album, true));
+        assert!(card_plays(ItemKind::Playlist, true));
+        assert!(!card_plays(ItemKind::Album, false));
+        assert!(!card_plays(ItemKind::Artist, true));
+        assert!(!card_plays(ItemKind::Track, true));
+        assert!(!card_plays(ItemKind::Folder, true));
+    }
+
+    #[test]
+    fn container_menus_start_with_play_and_shuffle() {
+        assert!(menu_plays(ItemKind::Album));
+        assert!(menu_plays(ItemKind::Artist));
+        assert!(menu_plays(ItemKind::Playlist));
+        assert!(!menu_plays(ItemKind::Track));
+        assert!(!menu_plays(ItemKind::Folder));
     }
 }

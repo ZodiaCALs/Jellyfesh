@@ -515,7 +515,8 @@ window.jf-window.wide .large-title {
   box-shadow: {{elevation.shadow-3}};
 }
 
-button.card-play {
+button.card-play,
+button.card-more {
   min-width: 36px;
   min-height: 36px;
   margin: {{space.s2}};
@@ -528,14 +529,35 @@ button.card-play {
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}}, transform {{motion.dur-0}} {{motion.ease-spring}};
 }
 
+/* More: a smaller glass disc in the cover's top end corner. */
+button.card-more {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+/* Both show while the card is hovered or has keyboard focus, and always in
+ * the phone layout, which has no hover (More only: the cover opens the
+ * album, whose page has Play). */
 .album-grid > child:hover button.card-play,
 .album-flow > flowboxchild:hover button.card-play,
 .card-button:hover button.card-play,
-button.card-play:focus-visible {
+.album-grid > child:focus-visible button.card-play,
+.album-flow > flowboxchild:focus-visible button.card-play,
+.card-button:focus-visible button.card-play,
+button.card-play:focus-visible,
+.album-grid > child:hover button.card-more,
+.album-flow > flowboxchild:hover button.card-more,
+.card-button:hover button.card-more,
+.album-grid > child:focus-visible button.card-more,
+.album-flow > flowboxchild:focus-visible button.card-more,
+.card-button:focus-visible button.card-more,
+button.card-more:focus-visible,
+window.phone button.card-more {
   opacity: 1;
 }
 
-button.card-play:active {
+button.card-play:active,
+button.card-more:active {
   transform: scale(0.92);
 }
 

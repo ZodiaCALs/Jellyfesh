@@ -216,6 +216,8 @@ fn recent_albums(tracks: &[Track]) -> Vec<ItemData> {
                 .unwrap_or_else(convert::unknown_artist),
             art: t.artwork_hash.clone().map(ArtKey::Hash),
             album_id: Some(album_id),
+            // Go to Artist in the card's menu.
+            artist: t.album_artist.clone().or_else(|| t.artist.clone()),
             playable: true,
             ..ItemData::default()
         });

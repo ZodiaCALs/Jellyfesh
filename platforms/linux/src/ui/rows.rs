@@ -8,14 +8,15 @@
 //! After Apple Music and Media Player (design-controls.md, "Library"): the
 //! row of the song that is playing is tinted (`accent-soft`, accent text)
 //! and shows a level glyph that moves only while playing; an album card
-//! lifts on hover and shows a glass play button that plays the album.
+//! lifts on hover.
 //!
 //! v0.0.9 (docs/ui.md, "Rows and cards"): while the pointer is over a song
 //! row or it has keyboard focus, a play button shows over its artwork (or
 //! its number) and More at its end; the play button plays from that row, as
-//! activating it does. Right-click (or a long press) opens the same menu as
-//! More, on every row. The phone layout, which has no hover, shows More on
-//! every row.
+//! activating it does. Album and playlist cards show a glass play button on
+//! the cover and More. Right-click (or a long press) opens the same menu as
+//! More, on every row and card. The phone layout, which has no hover, shows
+//! More on every row and card.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -27,7 +28,7 @@ use jf_core::TrackRef;
 
 use crate::logic::format;
 use crate::logic::links::{self, MainAction};
-use crate::logic::rows::row_plays;
+use crate::logic::rows::{card_plays, row_plays};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::models::{Item, ItemData, Kind};
@@ -167,6 +168,7 @@ mod imp {
     pub struct Card {
         pub art: RefCell<Option<Art>>,
         pub play: RefCell<Option<gtk::Button>>,
+        pub more: RefCell<Option<gtk::Button>>,
         pub title: gtk::Label,
         pub subtitle: gtk::Label,
         pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
@@ -579,6 +581,18 @@ fn is_current(track: Option<&TrackRef>, now: Option<&TrackRef>) -> bool {
     matches!((track, now), (Some(a), Some(b)) if a == b)
 }
 
+/// What an item is, as the core names kinds: a source's item says itself.
+pub fn item_kind(data: &ItemData) -> jf_core::ItemKind {
+    use jf_core::ItemKind;
+    match (data.kind, data.source.as_deref()) {
+        (Kind::Album, _) => ItemKind::Album,
+        (Kind::Artist, _) => ItemKind::Artist,
+        (Kind::Playlist, _) => ItemKind::Playlist,
+        (Kind::Source, Some(s)) => s.kind,
+        _ => ItemKind::Track,
+    }
+}
+
 thread_local! {
     /// Every list row, to mark the playing one when playback changes.
     static ROWS: RefCell<Vec<glib::WeakRef<ListRow>>> = const { RefCell::new(Vec::new()) };
@@ -628,12 +642,14 @@ impl Card {
         // that two columns miss a 360 px window.
         art.set_min_size((size * 7 / 8).min(crate::logic::layout::GRID_COVER_MIN));
         art.add_css_class("grid-art");
-        // Hovering lifts the cover and shows a glass play button in its
-        // bottom start corner that plays the album.
+        // Hovering or focusing lifts the cover and shows a glass play button
+        // in its bottom start corner that plays the album or playlist, and
+        // More in its top end corner.
         let play = gtk::Button::builder()
             .child(&Glyph::new("play", 18))
             .halign(gtk::Align::Start)
             .valign(gtk::Align::End)
+            .focus_on_click(false)
             .build();
         play.add_css_class("card-play");
         play.add_css_class("veil");
@@ -646,13 +662,33 @@ impl Card {
                 }
             }
         ));
+        let more = gtk::Button::builder()
+            .child(&Glyph::new("more", 18))
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .focus_on_click(false)
+            .tooltip_text(tr("More"))
+            .build();
+        more.add_css_class("card-more");
+        more.add_css_class("veil");
+        more.connect_clicked(glib::clone!(
+            #[weak]
+            card,
+            move |b| {
+                if let Some(data) = card.data() {
+                    actions::popup_menu(b, &data);
+                }
+            }
+        ));
         let cover = gtk::Overlay::new();
         cover.add_css_class("card-cover");
         cover.set_child(Some(&art));
         cover.add_overlay(&play);
+        cover.add_overlay(&more);
         card.append(&cover);
         *imp.art.borrow_mut() = Some(art);
         *imp.play.borrow_mut() = Some(play);
+        *imp.more.borrow_mut() = Some(more);
         for (label, class) in [(&imp.title, "card-title"), (&imp.subtitle, "card-subtitle")] {
             label.set_xalign(0.0);
             label.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -748,11 +784,19 @@ impl Card {
             art.set_art(d.and_then(|d| d.art.clone()));
         }
         if let Some(play) = imp.play.borrow().as_ref() {
-            let playable = d.is_some_and(|d| d.playable && actions::collection_of(d).is_some());
+            let playable = d
+                .is_some_and(|d| card_plays(item_kind(d), d.playable) && actions::collection_of(d).is_some());
             play.set_visible(playable);
             let label = trf("Play {title}", &[("title", d.map_or("", |d| d.title.as_str()))]);
             play.set_tooltip_text(Some(&label));
             play.update_property(&[gtk::accessible::Property::Label(&label)]);
+        }
+        if let Some(more) = imp.more.borrow().as_ref() {
+            let label = trf(
+                "More for {title}",
+                &[("title", d.map_or("", |d| d.title.as_str()))],
+            );
+            more.update_property(&[gtk::accessible::Property::Label(&label)]);
         }
         if let Some(d) = d {
             let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str())]);

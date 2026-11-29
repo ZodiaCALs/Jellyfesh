@@ -54,6 +54,8 @@ pub fn album(a: &Album) -> ItemData {
         detail: a.year.map(|y| y.to_string()).unwrap_or_default(),
         art: a.artwork_hash.clone().map(ArtKey::Hash),
         album_id: Some(a.id),
+        // Go to Artist in its menu: the album artist as tagged.
+        artist: a.album_artist.clone(),
         playable: true,
         ..ItemData::default()
     }
@@ -188,7 +190,10 @@ pub fn source_item(s: &SourceItem) -> ItemData {
         track: s.track.clone(),
         album_id: (kind == Kind::Album).then_some(id),
         artist_id: (kind == Kind::Artist).then_some(id),
-        artist: (kind == Kind::Track).then(|| s.subtitle.clone()).flatten(),
+        // A library song's or album's artist as tagged, for Go to Artist.
+        artist: matches!(kind, Kind::Track | Kind::Album)
+            .then(|| s.subtitle.clone())
+            .flatten(),
         playable: s.playable,
         source: Some(Box::new(s.clone())),
         downloaded: s.downloaded,
