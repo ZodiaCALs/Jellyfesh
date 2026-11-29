@@ -185,6 +185,10 @@ struct ContentColumn: View {
         }
         // Song rows in the phone layout leave out the length, and their names are text.
         .environment(\.phoneRows, layout.showsTabs)
+        // Going back focuses the card that opened the page (PRI-06).
+        .onChange(of: router.path) { old, new in
+            router.pathChanged(from: old, to: new)
+        }
         .mask {
             PlayerFadeMask(playerZone: ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs))
         }

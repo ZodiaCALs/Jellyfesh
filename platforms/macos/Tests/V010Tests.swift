@@ -85,3 +85,31 @@ final class SongRowTests: XCTestCase {
         XCTAssertNil(item.librarySongID)
     }
 }
+
+@MainActor
+final class ReturnFocusTests: XCTestCase {
+    func testGoingBackNotesThePageItClosed() {
+        let router = Router()
+        router.pathChanged(from: [], to: [.playlist(1)])
+        XCTAssertNil(router.returnTarget, "opening a page focuses nothing")
+        router.pathChanged(from: [.playlist(1), .playlist(2)], to: [.playlist(1)])
+        XCTAssertEqual(router.returnTarget, .playlist(2))
+        XCTAssertFalse(router.takeReturnTarget(.playlist(1)))
+        XCTAssertTrue(router.takeReturnTarget(.playlist(2)))
+        XCTAssertNil(router.returnTarget, "the focus is taken once")
+    }
+
+    func testBackToThePlacesOwnPageFocusesTheFirstPagesCard() {
+        let router = Router()
+        router.pathChanged(from: [.playlist(1), .playlist(2)], to: [])
+        XCTAssertEqual(router.returnTarget, .playlist(1))
+    }
+
+    func testMovingToAnotherPlaceFocusesNothing() {
+        let router = Router()
+        router.open(.playlist(1))
+        router.select(.albums)
+        router.pathChanged(from: [.playlist(1)], to: [])
+        XCTAssertNil(router.returnTarget)
+    }
+}

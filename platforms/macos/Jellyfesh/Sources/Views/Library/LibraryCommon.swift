@@ -21,11 +21,14 @@ struct CoverCard<Items: View>: View {
     var action: () -> Void
     /// The play button; nil for a card that does not play from its cover (an artist, a song).
     var play: (() -> Void)?
+    /// The page its main action opens: going back from it focuses the card's cover again (PRI-06).
+    var route: Route? = nil
     /// The card's menu, for More and right-click.
     @ViewBuilder var menu: Items
 
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
+    @Environment(Router.self) private var router
     @State private var hovering = false
     /// The cover, the play button or More has keyboard focus: the card stays lifted.
     @FocusState private var focus: CardControl?
@@ -89,6 +92,16 @@ struct CoverCard<Items: View>: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action() }
         .modifier(CardPlayAction(title: title, play: play))
+        .onAppear { takeReturnFocus() }
+        .onChange(of: router.returnTarget) { _, _ in takeReturnFocus() }
+    }
+
+    /// Going back from the card's page focuses its cover again, once the page is back in the window.
+    private func takeReturnFocus() {
+        guard let route, router.takeReturnTarget(route) else { return }
+        Task { @MainActor in
+            focus = .cover
+        }
     }
 }
 
@@ -130,7 +143,7 @@ struct AlbumCard: View {
                   subtitle: CountText.joined([album.albumArtist ?? String(localized: "Unknown Artist"), alsoIn]),
                   accessibilityText: [album.title, album.albumArtist, alsoIn].compactMap { $0 }.joined(separator: ", "),
                   action: { router.open(.album(album)) },
-                  play: { playback.play(.album(id: album.id)) }) {
+                  play: { playback.play(.album(id: album.id)) }, route: .album(album)) {
             AlbumCardMenu(album: album)
         }
     }

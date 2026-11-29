@@ -364,7 +364,7 @@ struct SourceCard: View {
         let line = secondLine
         CoverCard(artwork: artwork, placeholder: SourcePage.placeholder(item.kind), title: item.title, subtitle: line,
                   accessibilityText: [item.title, line].compactMap { $0 }.joined(separator: ", "),
-                  action: openItem, play: playAction) {
+                  action: openItem, play: playAction, route: route) {
             SourceContainerActions(item: item)
         }
     }
@@ -380,11 +380,17 @@ struct SourceCard: View {
         return { playback.play(collection) }
     }
 
+    /// The page the card opens (one that cannot play here opens its link instead).
+    private var route: Route? {
+        if ServiceLink.isMainAction(canPlay: item.playable, link: item.link) { return nil }
+        return .browse(plugin: item.source, node: item.itemID, title: item.title, link: item.link, item: item)
+    }
+
     private func openItem() {
-        if ServiceLink.isMainAction(canPlay: item.playable, link: item.link) {
-            ServiceLink.open(item.link)
+        if let route {
+            router.open(route)
         } else {
-            router.open(.browse(plugin: item.source, node: item.itemID, title: item.title, link: item.link, item: item))
+            ServiceLink.open(item.link)
         }
     }
 }

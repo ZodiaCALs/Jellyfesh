@@ -159,12 +159,36 @@ final class Router {
     private(set) var searchFocusRequest = 0
     /// Get Info's sheet, while it is open.
     var infoRequest: InfoRequest?
+    /// The page going back closed last: the card that opened it takes the keyboard focus again
+    /// (PRI-06, docs/ui.md v0.0.10); nil once it has, or after anything else moved.
+    private(set) var returnTarget: Route?
+    /// The path was emptied by moving to another place, not by going back.
+    @ObservationIgnored private var placeChanged = false
 
     func select(_ item: SidebarItem) {
         if item.isLibraryPlace { libraryPlace = item }
         guard item != selection || !path.isEmpty else { return }
+        if item != selection { placeChanged = true }
         selection = item
         path = []
+    }
+
+    /// Notes what going back closed, as the stack of pages changes (Back, Esc, or the stack's own).
+    func pathChanged(from old: [Route], to new: [Route]) {
+        let changedPlace = placeChanged
+        placeChanged = false
+        if !changedPlace, new.count < old.count, old.starts(with: new) {
+            returnTarget = old[new.count]
+        } else {
+            returnTarget = nil
+        }
+    }
+
+    /// Whether the card or row that opens `route` takes the focus back now; it is taken once.
+    func takeReturnTarget(_ route: Route) -> Bool {
+        guard returnTarget == route else { return false }
+        returnTarget = nil
+        return true
     }
 
     /// The tab whose place shows (the phone layout).
