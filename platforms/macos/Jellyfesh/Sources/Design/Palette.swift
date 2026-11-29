@@ -76,6 +76,8 @@ struct Effects: Equatable {
     var windowVisible = true
     /// The Transparency setting, 0 (solid) to 1 (clearest); 0.5 keeps the glass tokens' alphas.
     var transparency: Double = 0.5
+    /// What menus and popovers open on: Frosted only while glass may be translucent.
+    var panelMaterial: PanelMaterial = .solid
 
     /// The Now Playing backdrop crossfades instead of swapping.
     var crossfadesBackdrop: Bool { !reduceMotion && !reduceEffects }

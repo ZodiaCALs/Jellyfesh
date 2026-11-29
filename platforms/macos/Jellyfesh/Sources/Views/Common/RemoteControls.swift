@@ -39,6 +39,7 @@ private struct DevicesList: View {
     var close: () -> Void
 
     @Environment(PlaybackStore.self) private var playback
+    @Environment(\.palette) private var palette
 
     var body: some View {
         let rows = playback.remoteDeviceRows
@@ -51,7 +52,7 @@ private struct DevicesList: View {
                     ProgressView().controlSize(.small)
                     Text("Looking for Devices…")
                         .lookFont(size: 13)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette[Tokens.Ink.ink70])
                 }
             }
             ForEach(rows) { row in
@@ -84,6 +85,8 @@ private struct DevicesList: View {
         }
         .padding(Tokens.Space.s4)
         .frame(minWidth: 240, alignment: .leading)
+        // The Panel Material (docs/ui.md v0.0.10): nothing behind shows through.
+        .panelSurface()
     }
 }
 

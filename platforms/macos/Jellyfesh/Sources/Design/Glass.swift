@@ -230,6 +230,98 @@ extension View {
 /// The corner radius of Luminous's grouped surfaces (the owner's mock-up: 24).
 let surfaceRadius: CGFloat = Tokens.Radius.r2xl
 
+/// The Panel Material (docs/ui.md v0.0.10; Misty 1.2 MAT-05, MAT-06): what the app's own menus and
+/// popovers (the quality menu, Devices) open on. Solid Cloud by default; Frosted is a 90 % Cloud
+/// fill over the blur behind it. Either way it is more opaque than the Veil bar it opens over, so
+/// a list behind it never shows through. Menus the system draws (the menu bar, context menus,
+/// More's menu) stay native.
+enum PanelMaterial: String, CaseIterable, Sendable {
+    case solid
+    case frosted
+
+    /// Where Settings › Appearance › Transparency › Panel Material is kept on this Mac until the
+    /// core's settings carry it.
+    static let defaultsKey = "panelMaterial"
+
+    /// The material drawn: Frosted only while glass may be translucent; Reduce Transparency,
+    /// Increase Contrast, Low Power Mode and Reduce Motion and Transparency keep it solid.
+    static func shown(chosen: PanelMaterial, solidGlass: Bool) -> PanelMaterial {
+        solidGlass ? .solid : chosen
+    }
+
+    /// The Cloud fill's opacity.
+    var cloudOpacity: Double {
+        switch self {
+        case .solid: return 1
+        case .frosted: return 0.9
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .solid: return String(localized: "Solid")
+        case .frosted: return String(localized: "Frosted")
+        }
+    }
+}
+
+/// A popover's content on the Panel Material: the Cloud fill, under the arrow too. The popover
+/// draws the one edge and the one shadow, and the blur Frosted lets through.
+private struct PanelSurface: ViewModifier {
+    @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(palette[Tokens.Ink.ink90])
+            .background(palette[Tokens.Glass.cloud].opacity(effects.panelMaterial.cloudOpacity))
+    }
+}
+
+extension View {
+    /// A popover's content (the quality menu, Devices) on the Panel Material.
+    func panelSurface() -> some View {
+        modifier(PanelSurface())
+    }
+}
+
+/// A row of a menu the app draws on the Panel Material (the quality menu): a checkmark column, the
+/// title; a soft fill under the pointer, as a menu highlights its row.
+struct PanelMenuRow: View {
+    var title: String
+    var checked: Bool
+    var action: () -> Void
+
+    @Environment(\.palette) private var palette
+    @Environment(\.look) private var look
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Tokens.Space.s2) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 14)
+                    .opacity(checked ? 1 : 0)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .lookFont(size: 13)
+                    .lineLimit(1)
+                Spacer(minLength: Tokens.Space.s4)
+            }
+            .foregroundStyle(palette[Tokens.Ink.ink90])
+            .padding(.horizontal, Tokens.Space.s2)
+            .frame(minHeight: 28)
+            .background(RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rMd), style: .continuous)
+                .fill(hovering ? palette[Tokens.Line.fillHover] : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(checked ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
 extension View {
     /// The soft scroll edge under chrome on macOS 26 (ADR-0007); elsewhere the content fades out
     /// above the floating player instead (PlayerFadeMask).

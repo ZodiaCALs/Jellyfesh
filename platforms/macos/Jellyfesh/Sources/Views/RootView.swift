@@ -18,6 +18,8 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    /// Settings › Appearance › Panel Material, kept on this Mac until the core's settings carry it.
+    @AppStorage(PanelMaterial.defaultsKey) private var panelMaterial: PanelMaterial = .solid
     /// The name typed for a New Playlist….
     @State private var playlistName = ""
 
@@ -104,16 +106,18 @@ struct RootView: View {
         // The look's glass scales the setting's transparency: a look without glass is solid, and
         // the setting and Reduce Transparency still win (ADR-0020).
         let transparency = LookStyle(state: look.state).transparency(setting: Double(settings.current.transparency))
+        // Misty MAT-08: Reduce Transparency, Increase Contrast, Low Power Mode and the app's
+        // Reduce motion and transparency all turn glass into solid Cloud, as does a
+        // Transparency of 0 % (or a look without glass).
+        let solid = reduceTransparency || contrast == .increased || system.lowPower || reduceEffects
+            || transparency <= 0.001
         return Effects(
             reduceMotion: reduceMotion,
-            // Misty MAT-08: Reduce Transparency, Increase Contrast, Low Power Mode and the app's
-            // Reduce motion and transparency all turn glass into solid Cloud, as does a
-            // Transparency of 0 % (or a look without glass).
-            solidGlass: reduceTransparency || contrast == .increased || system.lowPower || reduceEffects
-                || transparency <= 0.001,
+            solidGlass: solid,
             reduceEffects: reduceEffects,
             windowVisible: system.windowVisible,
-            transparency: transparency
+            transparency: transparency,
+            panelMaterial: PanelMaterial.shown(chosen: panelMaterial, solidGlass: solid)
         )
     }
 }
