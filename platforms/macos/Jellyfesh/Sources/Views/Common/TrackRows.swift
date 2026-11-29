@@ -99,17 +99,59 @@ extension TrackItem {
 enum TrackRowStyle {
     /// Artwork, title and artist, album, duration.
     case full
-    /// A track number instead of artwork, no album (album pages).
+    /// A track number instead of artwork, no album (an album's own page).
     case album
+    /// A place number instead of artwork, with the album (a chart).
+    case ranked
     /// Artwork, title and artist, duration (narrow places).
     case compact
+
+    /// The row shows the song's album: its own column from 720 pt of row width, else after the
+    /// artist. An album's own page leaves it out (docs/ui.md v0.0.10).
+    var showsAlbum: Bool { self == .full || self == .ranked }
+
+    /// A number in place of the artwork.
+    var numbered: Bool { self == .album || self == .ranked }
 }
 
-/// One song's row. While the pointer is over it, or it is selected or has keyboard focus
-/// (`showsActions`), a play button shows over its artwork (or its number on album pages) and plays
-/// from that row, as a double-click or Return does, and More at its end opens `more`, the same menu
-/// as the row's right-click. The playing row keeps its level glyph instead of the play button, and
-/// a row that cannot play here has none. More keeps its place while hidden, so nothing moves.
+/// A song row's columns (docs/ui.md v0.0.10): the artwork (or the number), the title over the
+/// artist, the album, the heart, the length and More. The heart, the length and More keep fixed
+/// widths 4 pt apart, so they line up down the list. From 720 pt of row width the album has a
+/// column of its own, the title taking 1.4 parts to its 1; narrower, it follows the artist.
+enum RowColumns {
+    static let heart: CGFloat = 32
+    static let length: CGFloat = 48
+    static let gap: CGFloat = Tokens.Space.s1
+    /// The row width from which the album has a column of its own.
+    static let albumFrom: CGFloat = 720
+    static let titleParts: CGFloat = 1.4
+    static let albumParts: CGFloat = 1
+
+    /// Whether a row this wide gives the album a column of its own.
+    static func albumColumn(rowWidth: CGFloat) -> Bool {
+        rowWidth >= albumFrom
+    }
+
+    /// The title's and the album's widths in `width`, `spacing` apart.
+    static func split(_ width: CGFloat, spacing: CGFloat) -> (title: CGFloat, album: CGFloat) {
+        let available = max(width - spacing, 0)
+        let title = (available * titleParts / (titleParts + albumParts)).rounded(.down)
+        return (title, available - title)
+    }
+}
+
+/// One song's row (docs/ui.md "Rows and cards", v0.0.9 and v0.0.10). While the pointer is over it,
+/// or it is selected or has keyboard focus (`showsActions`), a play button shows over its artwork
+/// (or its number) and plays from that row, as a double-click or Return does, and More at its end
+/// opens `more`, the same menu as the row's right-click. The playing row keeps its level glyph
+/// instead of the play button, and a row that cannot play here has none. More keeps its place
+/// while hidden, so nothing moves.
+///
+/// The heart shows on every song row, the playing one included: an outline until the song is one
+/// of Jellyfesh's favourites, then filled in `accent-text`; it does what Add to Favourites and
+/// Remove from Favourites do. A row that doesn't carry the mark (a source's results, search) asks
+/// the core. The artist and the album open their pages as Go to Artist and Go to Album do,
+/// without a Tab stop; in the phone layout they are plain text and the length is left out.
 struct TrackRowView<MoreItems: View>: View {
     var item: TrackItem
     var style: TrackRowStyle
@@ -122,16 +164,24 @@ struct TrackRowView<MoreItems: View>: View {
     var play: (() -> Void)?
     /// More's menu, the same as the row's right-click menu; nil for a row without one.
     var more: MoreItems?
+    /// The heart; off in the queue, whose menu leaves out the favourites.
+    var showsHeart: Bool
 
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @Environment(\.look) private var look
+    @Environment(\.phoneRows) private var phoneRows
+    @Environment(LibraryStore.self) private var library
+    @Environment(SourcesStore.self) private var sources
+    @Environment(Router.self) private var router
     @State private var hovering = false
-    /// The play button or More has keyboard focus: both stay shown.
+    /// Whether the song is a favourite, as the core answered for a row that doesn't carry it.
+    @State private var asked: FavoriteAnswer?
+    /// The play button, the heart or More has keyboard focus: the controls stay shown.
     @FocusState private var focus: RowControl?
 
     init(item: TrackItem, style: TrackRowStyle = .full, isCurrent: Bool = false, isPlaying: Bool = false,
-         showsActions: Bool = false, play: (() -> Void)? = nil, more: MoreItems?) {
+         showsActions: Bool = false, play: (() -> Void)? = nil, more: MoreItems?, showsHeart: Bool = true) {
         self.item = item
         self.style = style
         self.isCurrent = isCurrent
@@ -139,57 +189,21 @@ struct TrackRowView<MoreItems: View>: View {
         self.showsActions = showsActions
         self.play = play
         self.more = more
+        self.showsHeart = showsHeart
     }
 
     var body: some View {
-        HStack(spacing: Tokens.Space.s3) {
-            leading
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .typography(Tokens.TypeRoles.listTitle)
-                    .foregroundStyle(palette[isCurrent ? Tokens.Accent.accentText : Tokens.Ink.ink90])
-                    .lineLimit(1)
-                if let second = secondLine {
-                    Text(second)
-                        .typography(Tokens.TypeRoles.listSecondary)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                        .lineLimit(1)
+        Group {
+            if style.showsAlbum, let album = albumName {
+                // The album's own column needs 720 pt of row width; narrower, it follows the artist.
+                ViewThatFits(in: .horizontal) {
+                    columns(album: album)
+                        .frame(minWidth: RowColumns.albumFrom, idealWidth: RowColumns.albumFrom, maxWidth: .infinity)
+                    columns(album: nil)
                 }
+            } else {
+                columns(album: nil)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if style == .full, let album = item.album, !album.isEmpty {
-                Text(album)
-                    .typography(Tokens.TypeRoles.listSecondary)
-                    .foregroundStyle(palette[Tokens.Ink.ink70])
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if item.favorite == true {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette[Tokens.Accent.accentText])
-                    .accessibilityHidden(true)
-            }
-            if item.downloaded {
-                DownloadedMark()
-            }
-            if let reason = unplayableNote {
-                Image(systemName: "exclamationmark.circle")
-                    .foregroundStyle(palette[Tokens.Ink.ink50])
-                    .help(reason)
-                if item.opensLink {
-                    // Its main action opens it in its service.
-                    Image(systemName: "arrow.up.right.square")
-                        .foregroundStyle(palette[Tokens.Ink.ink50])
-                        .accessibilityHidden(true)
-                }
-            }
-            Text(item.durationMs.map { TimeText.from(milliseconds: $0) } ?? "")
-                .typography(Tokens.TypeRoles.listSecondary)
-                .monospacedDigit()
-                .foregroundStyle(palette[Tokens.Ink.ink50])
-                .frame(minWidth: 40, alignment: .trailing)
-            moreSlot
         }
         // The look's density, never shorter than the artwork with a little room.
         .frame(height: max(look.spacing(Tokens.Player.rowHeight), 44))
@@ -206,10 +220,114 @@ struct TrackRowView<MoreItems: View>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityText))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        // The row is one element for VoiceOver, so its heart and names are actions too.
+        .modifier(OptionalAccessibilityAction(
+            name: favorite == true ? Text("Remove from Favourites") : Text("Add to Favourites"), action: heartToggle))
+        .modifier(OptionalAccessibilityAction(name: Text("Go to Album"), action: albumLink))
+        .modifier(OptionalAccessibilityAction(name: Text("Go to Artist"), action: artistLink))
+        .task(id: favoriteLookup) {
+            guard let lookup = favoriteLookup else { return }
+            let client = library.client
+            if let favorite = try? await client.isFavorite(lookup.track) {
+                asked = FavoriteAnswer(track: lookup.track, favorite: favorite)
+            }
+        }
+    }
+
+    /// The columns, with the album in a column of its own or after the artist.
+    private func columns(album: String?) -> some View {
+        HStack(spacing: Tokens.Space.s3) {
+            leading
+            if let album {
+                TitleAlbumColumns(spacing: Tokens.Space.s3) {
+                    titleAndNames(inlineAlbum: nil)
+                    RowName(text: album, open: albumLink)
+                        .typography(Tokens.TypeRoles.listSecondary)
+                        .foregroundStyle(palette[Tokens.Ink.ink70])
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                titleAndNames(inlineAlbum: style.showsAlbum ? albumName : nil)
+            }
+            HStack(spacing: RowColumns.gap) {
+                heartSlot
+                if !phoneRows {
+                    Text(item.durationMs.map { TimeText.from(milliseconds: $0) } ?? "")
+                        .typography(Tokens.TypeRoles.listSecondary)
+                        .monospacedDigit()
+                        .foregroundStyle(palette[Tokens.Ink.ink50])
+                        .lineLimit(1)
+                        .frame(width: RowColumns.length, alignment: .trailing)
+                }
+                moreSlot
+            }
+        }
+    }
+
+    /// The title (with the Downloaded mark, and why the song cannot play) over the artist, the
+    /// album when it has no column of its own, and the other sources that have it.
+    private func titleAndNames(inlineAlbum: String?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: Tokens.Space.s1) {
+                Text(title)
+                    .typography(Tokens.TypeRoles.listTitle)
+                    .foregroundStyle(palette[isCurrent ? Tokens.Accent.accentText : Tokens.Ink.ink90])
+                    .lineLimit(1)
+                if item.downloaded {
+                    DownloadedMark()
+                }
+                if let reason = unplayableNote {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette[Tokens.Ink.ink50])
+                        .help(reason)
+                    if item.opensLink {
+                        // Its main action opens it in its service.
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette[Tokens.Ink.ink50])
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            names(inlineAlbum: inlineAlbum)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "Artist · Album · Also in …", the artist and the album opening their pages.
+    @ViewBuilder private func names(inlineAlbum: String?) -> some View {
+        let artist = item.artist?.nilIfEmpty
+        if artist != nil || inlineAlbum != nil || item.alsoIn != nil {
+            HStack(spacing: 0) {
+                if let artist {
+                    RowName(text: artist, open: artistLink)
+                        .layoutPriority(1)
+                }
+                if let inlineAlbum {
+                    if artist != nil {
+                        Text(verbatim: " · ")
+                    }
+                    RowName(text: inlineAlbum, open: albumLink)
+                }
+                if let alsoIn = item.alsoIn {
+                    Text(verbatim: (artist != nil || inlineAlbum != nil ? " · " : "") + alsoIn)
+                        .lineLimit(1)
+                        .layoutPriority(-1)
+                }
+            }
+            .typography(Tokens.TypeRoles.listSecondary)
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .lineLimit(1)
+        }
     }
 
     private var title: String {
         item.title.isEmpty ? String(localized: "Unknown Title") : item.title
+    }
+
+    private var albumName: String? {
+        item.album?.nilIfEmpty
     }
 
     /// The play button and More show.
@@ -223,19 +341,72 @@ struct TrackRowView<MoreItems: View>: View {
         return play
     }
 
-    /// The artist, and the other sources that have the song ("Also in …").
-    private var secondLine: String? {
-        CountText.joined([item.artist, item.alsoIn]).nilIfEmpty
-    }
-
     /// Hover `fill`; the playing row `accent-soft`.
     private var rowFill: Color {
         if isCurrent { return palette[Tokens.Accent.accentSoft] }
         return hovering ? palette[Tokens.Line.fill] : .clear
     }
 
+    // MARK: The heart
+
+    /// The song can be one of Jellyfesh's favourites: it has a track and is not a remote source's
+    /// (ADR-0018). A source's own likes stay read-only.
+    private var heartShown: Bool {
+        showsHeart && item.track != nil && !sources.isRemote(item.track)
+    }
+
+    /// Whether the song is a favourite: the row's mark, else the core's answer; nil until known.
+    private var favorite: Bool? {
+        if let favorite = item.favorite { return favorite }
+        guard let asked, asked.track == item.track else { return nil }
+        return asked.favorite
+    }
+
+    /// What the heart does, where the song menu offers Add to or Remove from Favourites (a song
+    /// that plays here), once its mark is known.
+    private var heartToggle: (() -> Void)? {
+        guard heartShown, item.canPlay, let track = item.track, let favorite else { return nil }
+        let library = self.library
+        return { library.setFavorite(track, !favorite) }
+    }
+
+    /// Asked of the core when the row doesn't carry the mark, and again whenever the library moves.
+    private var favoriteLookup: FavoriteLookup? {
+        guard heartShown, item.favorite == nil, let track = item.track else { return nil }
+        return FavoriteLookup(track: track, revision: library.revision)
+    }
+
+    /// The heart, or its place for a song that cannot be a favourite, so the columns line up.
+    @ViewBuilder private var heartSlot: some View {
+        if showsHeart {
+            if heartShown {
+                RowHeart(favorite: favorite, title: title, toggle: heartToggle)
+                    .focused($focus, equals: .heart)
+            } else {
+                Color.clear
+                    .frame(width: RowColumns.heart, height: 1)
+            }
+        }
+    }
+
+    // MARK: The names
+
+    /// Opens the song's album page, as Go to Album does; nil without one, or in the phone layout.
+    private var albumLink: (() -> Void)? {
+        guard !phoneRows, item.hasAlbumPage else { return nil }
+        let (item, router, library) = (self.item, self.router, self.library)
+        return { TrackPages.openAlbum(item, router: router, library: library) }
+    }
+
+    /// Opens the song's artist page, as Go to Artist does; nil without one, or in the phone layout.
+    private var artistLink: (() -> Void)? {
+        guard !phoneRows, item.hasArtistPage else { return nil }
+        let (item, router, library) = (self.item, self.router, self.library)
+        return { TrackPages.openArtist(item, router: router, library: library) }
+    }
+
     @ViewBuilder private var leading: some View {
-        if style == .album {
+        if style.numbered {
             ZStack {
                 if let play = shownPlay {
                     Button(action: play) {
@@ -309,11 +480,11 @@ struct TrackRowView<MoreItems: View>: View {
     private var accessibilityText: String {
         var parts = [item.title]
         if let artist = item.artist, !artist.isEmpty { parts.append(artist) }
-        if let album = item.album, !album.isEmpty, style == .full { parts.append(album) }
+        if let album = item.album, !album.isEmpty, style.showsAlbum { parts.append(album) }
         if let alsoIn = item.alsoIn { parts.append(alsoIn) }
         if let duration = item.durationMs { parts.append(TimeText.spoken(microseconds: Int64(clamping: duration) * 1_000)) }
         if isCurrent { parts.append(isPlaying ? String(localized: "Playing") : String(localized: "Paused")) }
-        if item.favorite == true { parts.append(String(localized: "Favourite")) }
+        if favorite == true { parts.append(String(localized: "Favourite")) }
         if item.downloaded { parts.append(String(localized: "Downloaded")) }
         if let note = unplayableNote { parts.append(note) }
         return parts.joined(separator: ", ")
@@ -329,9 +500,190 @@ extension TrackRowView where MoreItems == TrackActionsMenu {
     }
 }
 
+/// The core's answer to whether a song is a favourite, for the song it was asked about.
+private struct FavoriteAnswer {
+    var track: TrackReference
+    var favorite: Bool
+}
+
+/// What a row asks the core about its heart: the song, at the library's revision.
+private struct FavoriteLookup: Equatable {
+    var track: TrackReference
+    var revision: UInt64
+}
+
+/// The title column and the album column, 1.4 parts to 1 (RowColumns.split).
+private struct TitleAlbumColumns: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let height = sizes.map(\.height).max() ?? 0
+        let ideal = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(subviews.count - 1, 0))
+        return CGSize(width: proposal.width ?? ideal, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = RowColumns.split(bounds.width, spacing: spacing)
+        var x = bounds.minX
+        for (index, subview) in subviews.enumerated() {
+            let width = index == 0 ? widths.title : widths.album
+            subview.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                          proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
+    }
+}
+
+/// A name under a song's title (its artist, its album) that opens its page: underlined while the
+/// pointer is over it, and no Tab stop, since the song menu has Go to Artist and Go to Album
+/// (docs/ui.md v0.0.10). Without a page it is plain text.
+private struct RowName: View {
+    var text: String
+    var open: (() -> Void)?
+
+    @Environment(\.palette) private var palette
+    @State private var hovering = false
+
+    var body: some View {
+        if let open {
+            Button(action: open) {
+                Text(text)
+                    .underline(hovering)
+                    .lineLimit(1)
+                    .foregroundStyle(palette[hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink70])
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .onHover { hovering = $0 }
+        } else {
+            Text(text)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// A song row's heart: an outline until the song is a favourite, then filled in `accent-text`; a
+/// soft circle under the pointer. Hidden until the mark is known; VoiceOver hears the song's name.
+private struct RowHeart: View {
+    var favorite: Bool?
+    var title: String
+    var toggle: (() -> Void)?
+
+    @Environment(\.palette) private var palette
+    @State private var hovering = false
+
+    var body: some View {
+        let on = favorite == true
+        Button {
+            toggle?()
+        } label: {
+            Image(systemName: on ? "heart.fill" : "heart")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette[on ? Tokens.Accent.accentText : (hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink50)])
+                .frame(width: RowColumns.heart, height: RowColumns.heart)
+                .background(Circle().fill(hovering && toggle != nil ? palette[Tokens.Line.fillHover] : .clear))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressScaleStyle(scale: 0.9))
+        .disabled(toggle == nil)
+        .opacity(favorite == nil ? 0 : 1)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(on ? Text("Remove \(title) from Favourites") : Text("Add \(title) to Favourites"))
+        .help(on ? Text("Remove from Favourites") : Text("Add to Favourites"))
+    }
+}
+
+/// A VoiceOver action, when there is something for it to do.
+private struct OptionalAccessibilityAction: ViewModifier {
+    var name: Text
+    var action: (() -> Void)?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let action {
+            content.accessibilityAction(named: name, action)
+        } else {
+            content
+        }
+    }
+}
+
+private struct PhoneRowsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The window is in the phone layout (up to 760 pt): song rows leave out the length, and their
+    /// names are text (docs/ui.md v0.0.10).
+    var phoneRows: Bool {
+        get { self[PhoneRowsKey.self] }
+        set { self[PhoneRowsKey.self] = newValue }
+    }
+}
+
+extension TrackItem {
+    /// The library id of a library song.
+    var librarySongID: Int64? {
+        if case .library(let id)? = track { return id }
+        return nil
+    }
+
+    /// The song knows its album's page: the library's album, or its source's.
+    var hasAlbumPage: Bool {
+        albumID != nil || (librarySongID != nil && !(album ?? "").isEmpty) || (source != nil && sourceAlbumID != nil)
+    }
+
+    /// The song knows its artist's page: the library's artist, or its source's.
+    var hasArtistPage: Bool {
+        (librarySongID != nil && !(artist ?? "").isEmpty) || (source != nil && sourceArtistID != nil)
+    }
+}
+
+/// Go to Album and Go to Artist, from the song menu and from the names in a song's row: a source's
+/// song opens the source's album and artist pages, a library song the library's.
+@MainActor
+enum TrackPages {
+    static func openAlbum(_ item: TrackItem, router: Router, library: LibraryStore) {
+        router.showNowPlaying(false, reduceMotion: true)
+        if let plugin = item.source, let albumID = item.sourceAlbumID {
+            let album = SourcePage.album(plugin: plugin, id: albumID, title: item.album, artist: item.artist)
+            router.open(.browse(plugin: plugin, node: albumID, title: album.title, item: album))
+            return
+        }
+        if let albumID = item.albumID {
+            router.open(.album(AlbumSummary(id: albumID, title: item.album ?? "", albumArtist: item.artist,
+                                            year: nil, trackCount: 0, artworkHash: nil)))
+            return
+        }
+        guard let id = item.librarySongID else { return }
+        Task { @MainActor in
+            guard let song = await library.song(id: id), let albumID = song.albumID else { return }
+            router.open(.album(AlbumSummary(id: albumID, title: song.album ?? "",
+                                            albumArtist: song.albumArtist ?? song.artist, year: song.year,
+                                            trackCount: 0, artworkHash: song.artworkHash)))
+        }
+    }
+
+    static func openArtist(_ item: TrackItem, router: Router, library: LibraryStore) {
+        if let plugin = item.source, let artistID = item.sourceArtistID {
+            router.showNowPlaying(false, reduceMotion: true)
+            let artist = SourcePage.artist(plugin: plugin, id: artistID, name: item.artist)
+            router.open(.browse(plugin: plugin, node: artistID, title: artist.title, item: artist))
+            return
+        }
+        guard let name = item.artist else { return }
+        router.showNowPlaying(false, reduceMotion: true)
+        Task { @MainActor in
+            if let artist = await library.artist(named: name) {
+                router.open(.artist(artist))
+            }
+        }
+    }
+}
+
 /// A row's controls that show on hover or focus.
 enum RowControl: Hashable {
-    case play, more
+    case play, heart, more
 
     /// More's side, kept free while it is hidden.
     static let moreSide: CGFloat = 28
@@ -507,14 +859,14 @@ struct TrackActionsMenu: View {
         }
         if items.count == 1, let item = items.first {
             let link = ServiceLink.url(item.link) != nil && item.source != nil
-            if !tracks.isEmpty && (Self.hasAlbum(item) || Self.hasArtist(item) || Self.hasFile(item) || link) {
+            if !tracks.isEmpty && (item.hasAlbumPage || item.hasArtistPage || Self.hasFile(item) || link) {
                 Divider()
             }
-            if Self.hasAlbum(item) {
-                Button("Go to Album") { goToAlbum(item) }
+            if item.hasAlbumPage {
+                Button("Go to Album") { TrackPages.openAlbum(item, router: router, library: library) }
             }
-            if Self.hasArtist(item) {
-                Button("Go to Artist") { goToArtist(item) }
+            if item.hasArtistPage {
+                Button("Go to Artist") { TrackPages.openArtist(item, router: router, library: library) }
             }
             if aiLyrics.isOffered, let id = Self.songID(item) {
                 Button("Create Synced Lyrics") {
@@ -535,8 +887,7 @@ struct TrackActionsMenu: View {
 
     /// The library id of a library song.
     private static func songID(_ item: TrackItem) -> Int64? {
-        if case .library(let id)? = item.track { return id }
-        return nil
+        item.librarySongID
     }
 
     /// A file played without the library.
@@ -545,54 +896,8 @@ struct TrackActionsMenu: View {
         return nil
     }
 
-    private static func hasAlbum(_ item: TrackItem) -> Bool {
-        item.albumID != nil || (songID(item) != nil && !(item.album ?? "").isEmpty)
-            || (item.source != nil && item.sourceAlbumID != nil)
-    }
-
-    private static func hasArtist(_ item: TrackItem) -> Bool {
-        (songID(item) != nil && !(item.artist ?? "").isEmpty) || (item.source != nil && item.sourceArtistID != nil)
-    }
-
     private static func hasFile(_ item: TrackItem) -> Bool {
         item.path != nil || filePath(item) != nil || songID(item) != nil
-    }
-
-    private func goToAlbum(_ item: TrackItem) {
-        router.showNowPlaying(false, reduceMotion: true)
-        if let plugin = item.source, let albumID = item.sourceAlbumID {
-            let album = SourcePage.album(plugin: plugin, id: albumID, title: item.album, artist: item.artist)
-            router.open(.browse(plugin: plugin, node: albumID, title: album.title, item: album))
-            return
-        }
-        if let albumID = item.albumID {
-            router.open(.album(AlbumSummary(id: albumID, title: item.album ?? "", albumArtist: item.artist,
-                                            year: nil, trackCount: 0, artworkHash: nil)))
-            return
-        }
-        guard let id = Self.songID(item) else { return }
-        Task { @MainActor in
-            guard let song = await library.song(id: id), let albumID = song.albumID else { return }
-            router.open(.album(AlbumSummary(id: albumID, title: song.album ?? "",
-                                            albumArtist: song.albumArtist ?? song.artist, year: song.year,
-                                            trackCount: 0, artworkHash: song.artworkHash)))
-        }
-    }
-
-    private func goToArtist(_ item: TrackItem) {
-        if let plugin = item.source, let artistID = item.sourceArtistID {
-            router.showNowPlaying(false, reduceMotion: true)
-            let artist = SourcePage.artist(plugin: plugin, id: artistID, name: item.artist)
-            router.open(.browse(plugin: plugin, node: artistID, title: artist.title, item: artist))
-            return
-        }
-        guard let name = item.artist else { return }
-        router.showNowPlaying(false, reduceMotion: true)
-        Task { @MainActor in
-            if let artist = await library.artist(named: name) {
-                router.open(.artist(artist))
-            }
-        }
     }
 
     private func showInFinder(_ item: TrackItem) {

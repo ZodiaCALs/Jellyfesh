@@ -154,10 +154,11 @@ private struct QueueRowView: View {
         Group {
             if isCurrent {
                 TrackRowView(item: row.trackItem, style: .compact, isCurrent: true, isPlaying: isPlaying,
-                             more: Optional<EmptyView>.none)
+                             more: Optional<EmptyView>.none, showsHeart: false)
             } else {
                 TrackRowView(item: row.trackItem, style: .compact, showsActions: isSelected,
-                             play: { playback.jump(to: row.id) }, more: QueueRowMenu(row: row))
+                             play: { playback.jump(to: row.id) }, more: QueueRowMenu(row: row),
+                             showsHeart: false)
             }
         }
         .redacted(reason: row.resolved ? [] : .placeholder)

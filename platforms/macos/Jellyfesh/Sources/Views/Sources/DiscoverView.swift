@@ -159,7 +159,7 @@ private struct ChartRow: View {
         let artwork = item.artwork.flatMap { ArtworkSource(hash: nil, location: $0) }
         if item.kind == .track {
             let shown = SourcePage.trackItem(item, artwork: artwork, number: UInt32(number))
-            TrackRowView(item: shown, style: .album,
+            TrackRowView(item: shown, style: .ranked,
                          isCurrent: item.track != nil && item.track == playback.nowPlaying?.track,
                          isPlaying: playback.isPlaying,
                          play: { ShelfPlay.play(item, of: shelf, playback: playback) })

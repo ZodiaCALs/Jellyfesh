@@ -55,8 +55,9 @@ struct SongsView: View {
         .task(id: library.revision) {
             await list.load(revision: library.revision)
         }
-        .task(id: list.items.count) {
-            // Favourite marks for the rows loaded so far.
+        .task(id: FavoriteMarksKey(revision: library.revision, rows: list.items.count)) {
+            // Favourite marks for the rows loaded so far, again whenever the library moves (a
+            // row's heart changes it).
             let refs = list.items.map(\.reference)
             guard !refs.isEmpty else { return }
             if let found = try? await library.client.favoriteTracks(among: refs) {
@@ -159,4 +160,10 @@ struct FavoritesView: View {
         EmptyState(title: "No Favourites Yet", symbol: "heart", message: "Songs you mark with the heart appear here.",
                    error: error)
     }
+}
+
+/// When Songs asks which of its rows are favourites: as rows load, and whenever the library moves.
+private struct FavoriteMarksKey: Equatable {
+    var revision: UInt64
+    var rows: Int
 }

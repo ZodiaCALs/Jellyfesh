@@ -1067,6 +1067,28 @@
         }
       }
     },
+    "Add %@ to Favourites": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ をお気に入りに追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將 %@ 加入最愛"
+          }
+        }
+      }
+    },
     "Add Folder…": {
       "localizations": {
         "ja": {
@@ -8483,6 +8505,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "發行"
+          }
+        }
+      }
+    },
+    "Remove %@ from Favourites": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ をお気に入りから外す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消收藏 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將 %@ 從最愛移除"
           }
         }
       }

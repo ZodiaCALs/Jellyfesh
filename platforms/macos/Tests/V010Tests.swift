@@ -26,3 +26,62 @@ final class PanelMaterialTests: XCTestCase {
         XCTAssertEqual(Effects().panelMaterial, .solid, "solid by default")
     }
 }
+
+final class SongRowTests: XCTestCase {
+    func testTheAlbumHasItsOwnColumnFrom720Points() {
+        XCTAssertFalse(RowColumns.albumColumn(rowWidth: 719))
+        XCTAssertTrue(RowColumns.albumColumn(rowWidth: 720))
+        XCTAssertTrue(RowColumns.albumColumn(rowWidth: 1200))
+    }
+
+    func testTheTitleTakes1Point4PartsToTheAlbums1() {
+        let split = RowColumns.split(492, spacing: 12)
+        XCTAssertEqual(split.title, 280)
+        XCTAssertEqual(split.album, 200)
+        XCTAssertEqual(split.title + split.album, 480, "the gap between them is left out")
+        let none = RowColumns.split(4, spacing: 12)
+        XCTAssertEqual(none.title, 0)
+        XCTAssertEqual(none.album, 0)
+    }
+
+    func testTheTrailingColumnsKeepFixedWidths() {
+        XCTAssertEqual(RowColumns.heart, 32)
+        XCTAssertEqual(RowColumns.length, 48)
+        XCTAssertEqual(RowColumns.gap, 4)
+        XCTAssertEqual(RowControl.moreSide, 28)
+    }
+
+    func testAnAlbumsOwnPageLeavesTheAlbumOut() {
+        XCTAssertTrue(TrackRowStyle.full.showsAlbum)
+        XCTAssertTrue(TrackRowStyle.ranked.showsAlbum, "a chart shows the album")
+        XCTAssertFalse(TrackRowStyle.album.showsAlbum)
+        XCTAssertFalse(TrackRowStyle.compact.showsAlbum)
+        XCTAssertTrue(TrackRowStyle.album.numbered)
+        XCTAssertTrue(TrackRowStyle.ranked.numbered)
+        XCTAssertFalse(TrackRowStyle.full.numbered)
+    }
+
+    func testALibrarySongsNamesLinkWhenItKnowsThem() {
+        let song = TrackItem(id: "t1", track: .library(id: 1), title: "Song", artist: "Artist", album: "Album")
+        XCTAssertEqual(song.librarySongID, 1)
+        XCTAssertTrue(song.hasAlbumPage)
+        XCTAssertTrue(song.hasArtistPage)
+        let nameless = TrackItem(id: "t2", track: .library(id: 2), title: "Song", artist: "", album: nil)
+        XCTAssertFalse(nameless.hasAlbumPage, "a name without a page is plain text")
+        XCTAssertFalse(nameless.hasArtistPage)
+    }
+
+    func testASourceSongsNamesOpenTheSourcesPages() {
+        let track = TrackReference.source(SourceSong(plugin: "p", id: "s1", title: "Song", artist: "Artist", album: "Album",
+                                                     durationMs: nil, artworkURL: nil, isrc: nil))
+        var item = TrackItem(id: "r1", track: track, title: "Song", artist: "Artist", album: "Album")
+        item.source = "p"
+        XCTAssertFalse(item.hasAlbumPage, "no album id from the source")
+        XCTAssertFalse(item.hasArtistPage)
+        item.sourceAlbumID = "al-1"
+        item.sourceArtistID = "ar-1"
+        XCTAssertTrue(item.hasAlbumPage)
+        XCTAssertTrue(item.hasArtistPage)
+        XCTAssertNil(item.librarySongID)
+    }
+}

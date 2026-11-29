@@ -183,6 +183,8 @@ struct ContentColumn: View {
                         .navigationBarBackButtonHidden(true)
                 }
         }
+        // Song rows in the phone layout leave out the length, and their names are text.
+        .environment(\.phoneRows, layout.showsTabs)
         .mask {
             PlayerFadeMask(playerZone: ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs))
         }
