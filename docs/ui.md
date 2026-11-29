@@ -166,7 +166,7 @@ Artist, and on desktops Show in Finder / Show in Explorer / Show in Files.
   **More** button at its end while the pointer is over it or it has keyboard
   focus. The play button plays from that row, as a double-click, Return or
   a tap on a phone does.
-  * Phones have no hover: they show More on every row.
+  * Phones have no hover: they show More on every row and every card.
 * Right-click opens the same menu as More, in every app and in the web; so
   does a long press on touch screens.
 * Album and playlist cards show a play button on the cover and More, on
