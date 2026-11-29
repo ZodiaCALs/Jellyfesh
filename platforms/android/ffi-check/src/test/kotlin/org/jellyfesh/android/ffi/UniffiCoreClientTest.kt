@@ -176,6 +176,7 @@ class UniffiCoreClientTest {
             Command.AddRoot("/m"), Command.RemoveRoot("/m"), Command.Rescan,
             Command.CreatePlaylist("x", emptyList()), Command.RenamePlaylist(1, "y"), Command.DeletePlaylist(1),
             Command.AddToPlaylist(1, emptyList()), Command.RemoveFromPlaylist(1, listOf(2)), Command.MovePlaylistEntry(1, 2, 0),
+            Command.AddCollectionToPlaylist(1, CollectionRef.Source("p", "al-1", ItemKind.Album)),
             Command.ImportPlaylist("/p.m3u"), Command.SetFavorite(TrackRef.Library(1), true),
             Command.InstallPlugin("/x.jfpkg"), Command.UninstallPlugin("p"), Command.SetPluginEnabled("p", true),
             Command.SetPluginSettings("p", "{}"), Command.AcknowledgeUnofficial("p"),

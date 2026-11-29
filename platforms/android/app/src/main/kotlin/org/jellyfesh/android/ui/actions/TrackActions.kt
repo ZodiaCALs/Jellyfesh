@@ -16,7 +16,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfesh.android.AppGraph
 import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
@@ -117,6 +124,9 @@ data class TrackTarget(
         }
     }
 }
+
+/** How long New Playlist… waits for the core to name the playlist before giving up on adding to it. */
+private const val CREATE_WAIT_MS = 30_000L
 
 /**
  * The menus of songs, albums, artists and playlists (docs/ui.md, "Song menu" and "Album, artist
@@ -282,6 +292,8 @@ class TrackActions internal constructor(
         val sources = graph.store.state.value.sources
         val linkAction = openLinkAction(link, (collection as? CollectionRef.Source)?.plugin)
         val artistPage = GoToPlaces.artist(collection, title, artist, sourceArtistId)
+        // A followed playlist whose songs its service lists only there cannot go into a playlist.
+        val songsListed = (collection as? CollectionRef.Source)?.let { !SourceLibraryModel.songsOnlyInService(graph.store.state.value.sourceLibrary, it.plugin, it.id) } ?: true
         val items = CollectionMenu.items(
             collection,
             withPlay,
@@ -290,6 +302,7 @@ class TrackActions internal constructor(
             download = DownloadMenus.canDownload(sources, collection),
             saveAsPlaylist = SourceLibraryModel.canSaveAsPlaylist(collection),
             hasArtist = artistPage != null,
+            songsListed = songsListed,
         )
         val actions = items.mapNotNull { item ->
             when (item) {
@@ -331,9 +344,49 @@ class TrackActions internal constructor(
     /** The playlist picker for songs: the person's playlists and New Playlist…. */
     fun addToPlaylist(tracks: List<TrackRef>) = choosePlaylist(exclude = null) { tracks }
 
-    /** The playlist picker for a collection: its songs are gathered from the library once one is chosen. */
-    fun addToPlaylist(collection: CollectionRef) = choosePlaylist(exclude = (collection as? CollectionRef.Playlist)?.id) {
-        graph.query { CollectionTracks.of(it, collection) }.valueOrNull().orEmpty()
+    /**
+     * The playlist picker for a collection: the library's songs are gathered once one is chosen; a
+     * source's album or playlist goes to the core whole, which reads its songs through the source
+     * (ADR-0028). The library's revision shows them added; a failure shows as the command's error.
+     */
+    fun addToPlaylist(collection: CollectionRef) {
+        if (!CollectionTracks.addsWhole(collection)) {
+            choosePlaylist(exclude = (collection as? CollectionRef.Playlist)?.id) {
+                graph.query { CollectionTracks.of(it, collection) }.valueOrNull().orEmpty()
+            }
+            return
+        }
+        overlays.showSheet(s(R.string.playlist_add_title)) { dismiss ->
+            AddToPlaylistContent(
+                exclude = null,
+                onPick = { id, name ->
+                    dismiss()
+                    graph.send(Command.AddCollectionToPlaylist(id, collection))
+                    overlays.toast(s(R.string.toast_adding_to_playlist, name))
+                },
+                onNew = {
+                    dismiss()
+                    overlays.prompt(s(R.string.playlist_new_title), s(R.string.playlist_name), "", s(R.string.action_create)) { name ->
+                        graph.scope.launch { createThenAdd(name, collection) }
+                    }
+                },
+            )
+        }
+    }
+
+    /** New Playlist… for a source's album or playlist: the playlist is made, then the core adds its songs once it names it. */
+    private suspend fun createThenAdd(name: String, collection: CollectionRef): Unit = coroutineScope {
+        val request = CompletableDeferred<Long>()
+        // Listening before the command goes, so the core's answer cannot slip past.
+        val answer = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(CREATE_WAIT_MS) {
+                graph.store.signals.mapNotNull { event -> CollectionTracks.answer(request.await(), event) }.first()
+            }
+        }
+        request.complete(graph.send(Command.CreatePlaylist(name, emptyList())))
+        (answer.await() as? CollectionTracks.CreateAnswer.Created)?.let { created ->
+            graph.send(Command.AddCollectionToPlaylist(created.id, collection))
+        }
     }
 
     private fun choosePlaylist(exclude: Long?, tracks: suspend () -> List<TrackRef>) {

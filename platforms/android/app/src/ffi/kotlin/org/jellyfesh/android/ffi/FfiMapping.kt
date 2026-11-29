@@ -194,6 +194,7 @@ object FfiMapping {
         is Command.RenamePlaylist -> FCommand.RenamePlaylist(id = command.id, name = command.name)
         is Command.DeletePlaylist -> FCommand.DeletePlaylist(id = command.id)
         is Command.AddToPlaylist -> FCommand.AddToPlaylist(id = command.id, tracks = command.tracks.map(::ffi))
+        is Command.AddCollectionToPlaylist -> FCommand.AddCollectionToPlaylist(id = command.id, collection = ffi(command.collection))
         is Command.RemoveFromPlaylist -> FCommand.RemoveFromPlaylist(id = command.id, entries = command.entries)
         is Command.MovePlaylistEntry -> FCommand.MovePlaylistEntry(id = command.id, entry = command.entry, to = command.to.u32())
         is Command.ImportPlaylist -> FCommand.ImportPlaylist(path = command.path)

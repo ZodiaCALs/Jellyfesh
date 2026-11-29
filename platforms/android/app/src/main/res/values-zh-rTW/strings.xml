@@ -64,6 +64,7 @@
     <string name="toast_plays_next">將接著播放</string>
     <string name="toast_added_to_queue">已加入播放佇列</string>
     <string name="toast_added_to_playlist">已加入「%1$s」</string>
+    <string name="toast_adding_to_playlist">正在加入「%1$s」…</string>
     <string name="toast_playlist_created">已建立播放清單</string>
     <string name="toast_playlist_exported">已匯出「%1$s」。</string>
     <string name="toast_playlist_export_failed">無法匯出播放清單：%1$s</string>

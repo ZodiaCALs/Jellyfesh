@@ -10,6 +10,7 @@ import org.jellyfesh.logic.core.Artist
 import org.jellyfesh.logic.core.AuthMethod
 import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.ItemKind
+import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.CoreSnapshot
 import org.jellyfesh.logic.core.DevicesSnapshot
 import org.jellyfesh.logic.core.LibraryStats
@@ -135,10 +136,37 @@ class LibraryModelTest {
     }
 
     @Test
-    fun aSourcesContainerCannotBeAdded() {
-        assertFalse(CollectionTracks.canAdd(CollectionRef.Source("p", "album", ItemKind.Album)))
+    fun whichCardsOfferAddToPlaylist() {
+        // The library's: their songs are gathered here.
         assertTrue(CollectionTracks.canAdd(CollectionRef.Album(1)))
-        assertEquals(emptyList(), CollectionTracks.of(Library(snapshot), CollectionRef.Source("p", "album", ItemKind.Album)))
+        assertFalse(CollectionTracks.addsWhole(CollectionRef.Album(1)))
+        // A source's album or playlist that plays here: the core reads it whole (ADR-0028).
+        val album = CollectionRef.Source("p", "al-1", ItemKind.Album)
+        val playlist = CollectionRef.Source("p", "pl-1", ItemKind.Playlist)
+        assertTrue(CollectionTracks.canAdd(album))
+        assertTrue(CollectionTracks.canAdd(playlist))
+        assertTrue(CollectionTracks.addsWhole(album))
+        assertEquals(emptyList(), CollectionTracks.of(Library(snapshot), album), "the app never gathers a source's songs")
+        // Not one that cannot play here, nor a playlist whose songs its service lists only in its own app.
+        assertFalse(CollectionTracks.canAdd(album, playable = false))
+        assertFalse(CollectionTracks.canAdd(playlist, songsListed = false))
+        // Not a source's artist or folder.
+        assertFalse(CollectionTracks.canAdd(CollectionRef.Source("p", "ar-1", ItemKind.Artist)))
+        assertFalse(CollectionTracks.canAdd(CollectionRef.Source("p", "f-1", ItemKind.Folder)))
+        // Not a remote source's (Spotify): its songs never join a playlist.
+        assertFalse(CollectionMenuItem.AddToPlaylist in CollectionMenu.items(playlist, withPlay = true, remote = true))
+        assertTrue(CollectionMenuItem.AddToPlaylist in CollectionMenu.items(playlist, withPlay = true))
+        assertFalse(CollectionMenuItem.AddToPlaylist in CollectionMenu.items(album, withPlay = true, playable = false))
+    }
+
+    @Test
+    fun aNewPlaylistWaitsForItsOwnAnswer() {
+        // New Playlist… for a source's album: CreatePlaylist, then the album once the core names the playlist.
+        assertEquals(CollectionTracks.CreateAnswer.Created(41), CollectionTracks.answer(7, CoreEvent.PlaylistCreated(request = 7, id = 41)))
+        assertEquals(CollectionTracks.CreateAnswer.Failed, CollectionTracks.answer(7, CoreEvent.CommandFailed(7, "The name is taken.")))
+        // Another command's answers are not its own.
+        assertNull(CollectionTracks.answer(7, CoreEvent.PlaylistCreated(request = 8, id = 42)))
+        assertNull(CollectionTracks.answer(7, CoreEvent.CommandFailed(8, "No.")))
     }
 
     // ---- Go to Artist ------------------------------------------------------------------------------
@@ -312,7 +340,7 @@ class LibraryModelTest {
         assertEquals(
             listOf(
                 CollectionMenuItem.Play, CollectionMenuItem.Shuffle, CollectionMenuItem.PlayNext, CollectionMenuItem.PlayLast,
-                CollectionMenuItem.GoToArtist, CollectionMenuItem.Download, CollectionMenuItem.OpenLink,
+                CollectionMenuItem.AddToPlaylist, CollectionMenuItem.GoToArtist, CollectionMenuItem.Download, CollectionMenuItem.OpenLink,
             ),
             CollectionMenu.items(CollectionRef.Source(jellyfin, "al-9", ItemKind.Album), withPlay = true, hasLink = true, download = true, hasArtist = true),
         )
@@ -331,9 +359,9 @@ class LibraryModelTest {
         )
         val sourceAlbum = CollectionRef.Source("org.jellyfesh.subsonic", "al-1", ItemKind.Album)
         assertEquals(
-            listOf(CollectionMenuItem.Play, CollectionMenuItem.Shuffle, CollectionMenuItem.PlayNext, CollectionMenuItem.PlayLast, CollectionMenuItem.OpenLink),
+            listOf(CollectionMenuItem.Play, CollectionMenuItem.Shuffle, CollectionMenuItem.PlayNext, CollectionMenuItem.PlayLast, CollectionMenuItem.AddToPlaylist, CollectionMenuItem.OpenLink),
             CollectionMenu.items(sourceAlbum, withPlay = true, hasLink = true),
-            "a source's album cannot be gathered into a playlist",
+            "a source's album that plays here goes into a playlist whole",
         )
         assertEquals(
             listOf(CollectionMenuItem.Play, CollectionMenuItem.Shuffle, CollectionMenuItem.OpenLink),

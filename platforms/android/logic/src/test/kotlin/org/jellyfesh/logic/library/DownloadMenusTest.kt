@@ -49,19 +49,19 @@ class DownloadMenusTest {
 
     @Test
     fun downloadSitsAfterFavouritesInTheSongMenuAndBeforeTheLinkInMore() {
-        // A source's songs and lists never go in a playlist (no Add to Playlist…).
+        // A source's song has no Add to Playlist…; its albums and playlists go in whole (ADR-0028).
         assertEquals(
             listOf(TrackMenuItem.PlayNext, TrackMenuItem.PlayLast, TrackMenuItem.RemoveFromFavourites, TrackMenuItem.Download, TrackMenuItem.GoToAlbum),
             TrackMenu.items(song, favourite = true, hasAlbum = true, hasArtist = false, download = true),
         )
         assertEquals(
-            listOf(CollectionMenuItem.PlayNext, CollectionMenuItem.PlayLast, CollectionMenuItem.Download, CollectionMenuItem.OpenLink),
+            listOf(CollectionMenuItem.PlayNext, CollectionMenuItem.PlayLast, CollectionMenuItem.AddToPlaylist, CollectionMenuItem.Download, CollectionMenuItem.OpenLink),
             CollectionMenu.items(CollectionRef.Source("org.jellyfesh.jellyfin", "pl-1", ItemKind.Playlist), withPlay = false, hasLink = true, download = true),
         )
         assertFalse(CollectionMenuItem.Download in CollectionMenu.items(CollectionRef.Album(1), withPlay = true))
         // A source playlist's Save as Playlist… comes before Download (ADR-0024).
         assertEquals(
-            listOf(CollectionMenuItem.PlayNext, CollectionMenuItem.PlayLast, CollectionMenuItem.SaveAsPlaylist, CollectionMenuItem.Download),
+            listOf(CollectionMenuItem.PlayNext, CollectionMenuItem.PlayLast, CollectionMenuItem.AddToPlaylist, CollectionMenuItem.SaveAsPlaylist, CollectionMenuItem.Download),
             CollectionMenu.items(CollectionRef.Source("org.jellyfesh.jellyfin", "pl-1", ItemKind.Playlist), withPlay = false, download = true, saveAsPlaylist = true),
         )
     }

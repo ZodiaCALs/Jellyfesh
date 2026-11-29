@@ -46,6 +46,13 @@ sealed interface Command {
     data class RenamePlaylist(val id: Long, val name: String) : Command
     data class DeletePlaylist(val id: Long) : Command
     data class AddToPlaylist(val id: Long, val tracks: List<TrackRef>) : Command
+
+    /**
+     * Add to Playlist… on a whole album or playlist: the core reads its songs (a source's through
+     * its plugin, every page) and appends the playable ones to playlist [id] (ADR-0028). The
+     * library's revision shows the change; a failure is this command's error.
+     */
+    data class AddCollectionToPlaylist(val id: Long, val collection: CollectionRef) : Command
     data class RemoveFromPlaylist(val id: Long, val entries: List<Long>) : Command
     data class MovePlaylistEntry(val id: Long, val entry: Long, val to: Int) : Command
     data class ImportPlaylist(val path: String) : Command

@@ -5,6 +5,7 @@ import org.jellyfesh.logic.core.Artist
 import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreClient
+import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.ItemKind
 import org.jellyfesh.logic.core.LibraryStats
@@ -61,8 +62,36 @@ object CollectionTracks {
     /** At most this many rows are gathered, whatever the collection holds. */
     const val MAX = 50_000
 
-    /** Whether Add to Playlist… can gather [collection]'s songs here (a source's containers cannot). */
-    fun canAdd(collection: CollectionRef): Boolean = collection !is CollectionRef.Source
+    /**
+     * Whether Add to Playlist… is offered for [collection] (a remote source's never is: see
+     * [CollectionMenu]): the library's collections, whose songs are gathered here, and a source's
+     * album or playlist that plays here ([playable]) and whose songs its service lists
+     * ([songsListed]), which the core reads whole ([addsWhole], ADR-0028). Not a source's artist
+     * or folder.
+     */
+    fun canAdd(collection: CollectionRef, playable: Boolean = true, songsListed: Boolean = true): Boolean = when (collection) {
+        is CollectionRef.Source -> playable && songsListed && collection.kind in SOURCE_ADDABLE
+        else -> true
+    }
+
+    /** Whether the core adds [collection] whole (`AddCollectionToPlaylist`): a source's, which the app cannot gather. */
+    fun addsWhole(collection: CollectionRef): Boolean = collection is CollectionRef.Source
+
+    private val SOURCE_ADDABLE = setOf(ItemKind.Album, ItemKind.Playlist)
+
+    /** What New Playlist… waits for after sending `CreatePlaylist` as [request]. */
+    sealed interface CreateAnswer {
+        data class Created(val id: Long) : CreateAnswer
+
+        data object Failed : CreateAnswer
+    }
+
+    /** [event] as the answer to the `CreatePlaylist` sent as [request], or null when it answers something else. */
+    fun answer(request: Long, event: CoreEvent): CreateAnswer? = when {
+        event is CoreEvent.PlaylistCreated && event.request == request -> CreateAnswer.Created(event.id)
+        event is CoreEvent.CommandFailed && event.id == request -> CreateAnswer.Failed
+        else -> null
+    }
 
     /**
      * Every song of [collection] that a playlist can hold (library songs and files), in the
@@ -163,7 +192,8 @@ object CollectionMenu {
      * The More menu of an album, artist or playlist (docs/ui.md, "Album, artist and playlist
      * pages" and "Rows and cards"): Play and Shuffle where the list has no buttons for them
      * ([withPlay]: a card, a row); Play Next and Play Last, except for a remote source's (its songs
-     * never join the queue); Add to Playlist… when the songs can be gathered here; Go to Artist
+     * never join the queue); Add to Playlist… where [CollectionTracks.canAdd] allows it (a source's
+     * album or playlist that plays here, [playable], with its songs listed, [songsListed]); Go to Artist
      * for an album whose artist is known ([hasArtist], a card or a row); Save as Playlist… for a
      * source's playlist ([saveAsPlaylist], ADR-0024); Download for a source's album or playlist
      * when the source offers downloads ([download], ADR-0025); then Open in {Service} when it has
@@ -177,6 +207,8 @@ object CollectionMenu {
         download: Boolean = false,
         saveAsPlaylist: Boolean = false,
         hasArtist: Boolean = false,
+        playable: Boolean = true,
+        songsListed: Boolean = true,
     ): List<CollectionMenuItem> = buildList {
         if (withPlay) {
             add(CollectionMenuItem.Play)
@@ -185,7 +217,7 @@ object CollectionMenu {
         if (!remote) {
             add(CollectionMenuItem.PlayNext)
             add(CollectionMenuItem.PlayLast)
-            if (CollectionTracks.canAdd(collection)) add(CollectionMenuItem.AddToPlaylist)
+            if (CollectionTracks.canAdd(collection, playable, songsListed)) add(CollectionMenuItem.AddToPlaylist)
         }
         if (hasArtist) add(CollectionMenuItem.GoToArtist)
         if (saveAsPlaylist) add(CollectionMenuItem.SaveAsPlaylist)

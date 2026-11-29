@@ -74,6 +74,7 @@
     <string name="toast_plays_next">Plays next</string>
     <string name="toast_added_to_queue">Added to the queue</string>
     <string name="toast_added_to_playlist">Added to “%1$s”</string>
+    <string name="toast_adding_to_playlist">Adding to “%1$s”…</string>
     <string name="toast_playlist_created">Playlist created</string>
     <string name="toast_playlist_exported">Exported “%1$s”.</string>
     <string name="toast_playlist_export_failed">The playlist could not be exported: %1$s</string>

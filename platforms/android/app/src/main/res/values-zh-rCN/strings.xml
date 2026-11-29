@@ -64,6 +64,7 @@
     <string name="toast_plays_next">将在下一首播放</string>
     <string name="toast_added_to_queue">已加入播放队列</string>
     <string name="toast_added_to_playlist">已添加到“%1$s”</string>
+    <string name="toast_adding_to_playlist">正在添加到“%1$s”…</string>
     <string name="toast_playlist_created">已创建歌单</string>
     <string name="toast_playlist_exported">已导出“%1$s”。</string>
     <string name="toast_playlist_export_failed">无法导出歌单：%1$s</string>
