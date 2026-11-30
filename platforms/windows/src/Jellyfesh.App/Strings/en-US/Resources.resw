@@ -1196,6 +1196,9 @@
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.</value>
   </data>
+  <data name="Menu_AddAccount" xml:space="preserve">
+    <value>Add Account…</value>
+  </data>
   <data name="Menu_AddToPlaylist" xml:space="preserve">
     <value>Add to Playlist…</value>
   </data>
@@ -1243,6 +1246,9 @@
   </data>
   <data name="Menu_Shuffle" xml:space="preserve">
     <value>Shuffle</value>
+  </data>
+  <data name="Menu_SignOut" xml:space="preserve">
+    <value>Sign Out</value>
   </data>
   <data name="Menu_Unfavorite" xml:space="preserve">
     <value>Remove from Favourites</value>
@@ -2121,6 +2127,9 @@
     <value>Year</value>
   </data>
   <data name="Source_Accounts.Text" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="Source_AccountsButton.Content" xml:space="preserve">
     <value>Accounts</value>
   </data>
   <data name="Source_AddAccount.Content" xml:space="preserve">

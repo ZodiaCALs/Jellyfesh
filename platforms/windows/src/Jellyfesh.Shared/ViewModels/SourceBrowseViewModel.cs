@@ -241,6 +241,41 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
 
     private PluginInfo? SourcePlugin => S.Hub.State.Sources.Plugins.FirstOrDefault(p => p.Id == Target.Plugin);
 
+    private SourceSignIns? _signIns;
+
+    /// <summary>Add Account… asks for a sign-in dialog (the page shows it, as Settings does).</summary>
+    public event Action<SignInViewModel>? SignInRequested;
+
+    /// <summary>"Signed in as …" under the source's name, on its own page (docs/ui.md v0.0.10, "Accounts").</summary>
+    public string SignedInText => IsSourcePage && SourcePlugin is { Account: { } account } ? S.L.Format("Source_SignedInAs", account) : string.Empty;
+
+    /// <summary>The Accounts button's list: every account, the active one checked (as in Settings › Sources).</summary>
+    public IReadOnlyList<SourceAccountItem> Accounts =>
+        IsSourcePage && SourcePlugin is { } plugin ? (plugin.Accounts ?? []).Select(a => new SourceAccountItem(S, plugin.Id, a)).ToArray() : [];
+
+    /// <summary>The source's page shows the Accounts button while the core lists its accounts.</summary>
+    public bool HasAccounts => Accounts.Count > 0;
+
+    /// <summary>Add Account…, one action per sign-in method; the new account becomes the active one.</summary>
+    public IReadOnlyList<SignInAction> AddAccountActions =>
+        IsSourcePage && SourcePlugin is { } plugin
+            ? plugin.AuthMethods.Select(m => new SignInAction(SignInMethodChoice.For(m, S.L), () => SignIns.AddAccount(plugin, m))).ToArray()
+            : [];
+
+    private SourceSignIns SignIns
+    {
+        get
+        {
+            if (_signIns is null)
+            {
+                _signIns = new SourceSignIns(S);
+                _signIns.Requested += flow => SignInRequested?.Invoke(flow);
+            }
+
+            return _signIns;
+        }
+    }
+
     [RelayCommand]
     private void DownloadUpdate() => ItemLinks.Open(S, SourceOffers.CommunityPluginsUrl(S.Hub.State.Sources));
 
@@ -254,6 +289,8 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
             OnPropertyChanged(nameof(HasOffers));
             OnPropertyChanged(nameof(UpdateNotice));
             OnPropertyChanged(nameof(CanDownloadUpdate));
+            OnPropertyChanged(nameof(SignedInText));
+            OnPropertyChanged(nameof(HasAccounts));
         }
     }
 

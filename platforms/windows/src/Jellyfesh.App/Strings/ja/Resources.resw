@@ -1196,6 +1196,9 @@
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh は、曲と同じ場所にある .lrc・.ttml・.vtt ファイルや、曲のタグから歌詞を表示します。</value>
   </data>
+  <data name="Menu_AddAccount" xml:space="preserve">
+    <value>アカウントを追加…</value>
+  </data>
   <data name="Menu_AddToPlaylist" xml:space="preserve">
     <value>プレイリストに追加…</value>
   </data>
@@ -1243,6 +1246,9 @@
   </data>
   <data name="Menu_Shuffle" xml:space="preserve">
     <value>シャッフル</value>
+  </data>
+  <data name="Menu_SignOut" xml:space="preserve">
+    <value>サインアウト</value>
   </data>
   <data name="Menu_Unfavorite" xml:space="preserve">
     <value>お気に入りから外す</value>
@@ -2121,6 +2127,9 @@
     <value>年</value>
   </data>
   <data name="Source_Accounts.Text" xml:space="preserve">
+    <value>アカウント</value>
+  </data>
+  <data name="Source_AccountsButton.Content" xml:space="preserve">
     <value>アカウント</value>
   </data>
   <data name="Source_AddAccount.Content" xml:space="preserve">

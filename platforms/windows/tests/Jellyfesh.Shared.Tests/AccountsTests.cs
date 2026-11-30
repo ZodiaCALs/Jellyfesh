@@ -53,6 +53,30 @@ public class AccountsTests
     }
 
     [Fact]
+    public void A_sources_own_page_shows_the_active_account_and_its_accounts()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        h.Emit(new CoreEvent.Sources(new SourcesState(2, [Plugin([new("a1", "ana", false), new("a2", "ben", true)], AuthMethod.Qr)], [], true)));
+        var page = h.App.CreateSourceBrowse(new SourceTarget("org.netease", null, "NetEase Cloud Music", null));
+        Assert.Equal("Signed in as ben", page.SignedInText);
+        Assert.True(page.HasAccounts);
+        Assert.Equal([("ana", false), ("ben", true)], page.Accounts.Select(a => (a.Name, a.IsActive)));
+        page.Accounts[0].SwitchCommand.Execute(null);
+        Assert.Equal(new CoreCommand.SwitchAccount("org.netease", "a1"), h.Core.Sent[^1]);
+
+        SignInViewModel? flow = null;
+        page.SignInRequested += f => flow = f;
+        Assert.Single(page.AddAccountActions).Command.Execute(null);
+        flow!.Begin();
+        Assert.Contains(new CoreCommand.AddAccount("org.netease", AuthMethod.Qr), h.Core.Sent);
+
+        // An album's page is not the source's own page.
+        var album = h.App.CreateSourceBrowse(new SourceTarget("org.netease", "al1", "Night Swim", ItemKind.Album));
+        Assert.False(album.HasAccounts);
+        Assert.Equal(string.Empty, album.SignedInText);
+    }
+
+    [Fact]
     public void A_core_that_lists_no_accounts_keeps_the_one_sign_out()
     {
         using var h = new AppHarness(English.Instance).Started();

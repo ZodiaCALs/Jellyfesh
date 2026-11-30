@@ -1196,6 +1196,9 @@
   <data name="Lyrics_NoneBody.Text" xml:space="preserve">
     <value>Jellyfesh 會顯示歌曲旁的 .lrc、.ttml 或 .vtt 檔案中的歌詞，或檔案標籤中的歌詞。</value>
   </data>
+  <data name="Menu_AddAccount" xml:space="preserve">
+    <value>新增帳號…</value>
+  </data>
   <data name="Menu_AddToPlaylist" xml:space="preserve">
     <value>加入播放清單…</value>
   </data>
@@ -1243,6 +1246,9 @@
   </data>
   <data name="Menu_Shuffle" xml:space="preserve">
     <value>隨機播放</value>
+  </data>
+  <data name="Menu_SignOut" xml:space="preserve">
+    <value>登出</value>
   </data>
   <data name="Menu_Unfavorite" xml:space="preserve">
     <value>從最愛移除</value>
@@ -2121,6 +2127,9 @@
     <value>年份</value>
   </data>
   <data name="Source_Accounts.Text" xml:space="preserve">
+    <value>帳號</value>
+  </data>
+  <data name="Source_AccountsButton.Content" xml:space="preserve">
     <value>帳號</value>
   </data>
   <data name="Source_AddAccount.Content" xml:space="preserve">

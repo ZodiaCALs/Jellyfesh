@@ -52,6 +52,8 @@
                             TextTrimming="CharacterEllipsis"
                             Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Subtitle), Mode=OneWay}" />
                         <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Attribution, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasAttribution), Mode=OneWay}" />
+                        <!-- The source's own page: the active account (v0.0.10, "Accounts"). -->
+                        <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.SignedInText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.SignedInText), Mode=OneWay}" />
                         <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Facts, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Facts), Mode=OneWay}" />
                         <StackPanel Margin="0,12,0,0" Orientation="Horizontal" Spacing="8">
                             <Button x:Uid="Action_PlayButton" Command="{x:Bind ViewModel.PlayCommand}" Content="Play" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanPlay), Mode=OneWay}" />
@@ -63,6 +65,8 @@
                                 Content="Shuffle"
                                 Style="{StaticResource JfChipButtonStyle}"
                                 Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanPlay), Mode=OneWay}" />
+                            <!-- Accounts: every account (the active one checked; choosing another switches), Add Account…, Sign Out. -->
+                            <Button x:Name="AccountsButton" x:Uid="Source_AccountsButton" Click="OnAccountsClick" Content="Accounts" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasAccounts), Mode=OneWay}" />
                             <!-- Nothing here plays here: its link is the main action (docs/ui.md). -->
                             <Button Command="{x:Bind ViewModel.OpenLinkCommand}" Content="{x:Bind ViewModel.OpenInLabel}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.OpensLink), Mode=OneWay}" />
                             <Button

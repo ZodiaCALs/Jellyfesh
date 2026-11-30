@@ -30,10 +30,12 @@ public sealed partial class SourceBrowsePage : JfPage
             if (ViewModel is not null)
             {
                 ViewModel.OpenRequested -= OnOpenRequested;
+                ViewModel.SignInRequested -= SourceDialogs.ShowSignIn;
             }
 
             ViewModel = AppHost.App.CreateSourceBrowse(target);
             ViewModel.OpenRequested += OnOpenRequested;
+            ViewModel.SignInRequested += SourceDialogs.ShowSignIn;
             ViewModel.HeaderChanged += () => ViewModel.Header?.RequestArtwork(AppHost.Services.Thumbnails, 240 * (XamlRoot?.RasterizationScale ?? 1.5));
             PageModel = ViewModel;
             RowList.ItemTemplateSelector = new SourceRowTemplates(ViewModel.IsNumbered);
@@ -65,4 +67,44 @@ public sealed partial class SourceBrowsePage : JfPage
     }
 
     private static void OnOpenRequested(SourceTarget target) => AppHost.Window.Navigate(typeof(SourceBrowsePage), target);
+
+    /// <summary>
+    /// Accounts (docs/ui.md v0.0.10): every account, the active one checked (choosing another switches
+    /// to it), Add Account… (a menu of ways to sign in when there are several) and Sign Out for the
+    /// active account, as Settings › Sources has them.
+    /// </summary>
+    private void OnAccountsClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        var l = AppHost.L;
+        var menu = new MenuFlyout();
+        var accounts = ViewModel.Accounts;
+        foreach (var account in accounts)
+        {
+            menu.Items.Add(new RadioMenuFlyoutItem { Text = account.Name, GroupName = "Accounts", IsChecked = account.IsActive, Command = account.SwitchCommand });
+        }
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var add = ViewModel.AddAccountActions;
+        if (add.Count == 1)
+        {
+            menu.Items.Add(new MenuFlyoutItem { Text = l.Get("Menu_AddAccount"), Command = add[0].Command });
+        }
+        else if (add.Count > 1)
+        {
+            var ways = new MenuFlyoutSubItem { Text = l.Get("Menu_AddAccount") };
+            foreach (var action in add)
+            {
+                ways.Items.Add(new MenuFlyoutItem { Text = action.Title, Command = action.Command });
+            }
+
+            menu.Items.Add(ways);
+        }
+
+        if (accounts.FirstOrDefault(a => a.IsActive) is { } active)
+        {
+            menu.Items.Add(new MenuFlyoutItem { Text = l.Get("Menu_SignOut"), Command = active.SignOutCommand });
+        }
+
+        menu.ShowAt(AccountsButton);
+    }
 }
