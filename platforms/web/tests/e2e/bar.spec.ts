@@ -75,9 +75,11 @@ test('keeps every part of the player bar in its own column, at every width', asy
   await expect(bar.locator('.lyric-line')).toContainText('Every lantern');
   await expect(bar.locator('.translation')).toContainText('港口墙上');
 
-  for (const width of [900, 960, 1024, 1100, 1280, 1440]) {
+  for (const width of [900, 960, 1000, 1024, 1100, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(bar.locator('.inner')).toBeVisible();
+    // From 761 px the sidebar shows beside the page, so a 1,000 px window's bar is 688 px wide.
+    if (width >= 1000) await expect(page.locator('nav.sidebar')).toBeVisible();
     // The bar's container queries settle with the layout.
     await page.waitForTimeout(150);
     const layout = await bar.evaluate((root) => {
@@ -98,6 +100,15 @@ test('keeps every part of the player bar in its own column, at every width', asy
         first: one('.inner > .first'),
         open: one('.inner > .first > .open'),
         heart: one('.inner > .first > .heart-slot'),
+        titleBox: one('.first > .open .title'),
+        slider: one('.inner > .end > .volume'),
+        volumeButton: one('.inner > .end > .volume-button'),
+        mini: one('.inner > .end > .mini-player'),
+        // Lines cut off at the top or bottom (their box shorter than their text).
+        clipped: [...root.querySelectorAll<HTMLElement>('.first .title, .first .lyric-line, .first .translation, .first .second')]
+          .filter((e) => e.scrollHeight > e.clientHeight + 1)
+          .map((e) => e.className),
+        panes: shown('.inner > .end > .pane').length,
         middle: one('.inner > .middle'),
         end: one('.inner > .end'),
         texts: shown('.first > .open .title, .first > .open .lyric-line, .first > .open .translation'),
@@ -123,6 +134,8 @@ test('keeps every part of the player bar in its own column, at every width', asy
     expect(heart!.right, where).toBeLessThanOrEqual(first!.right + 0.5);
     expect(middle!.right, where).toBeLessThanOrEqual(end!.left);
     expect(end!.right, where).toBeLessThanOrEqual(inner!.right);
+    // Every line shows its whole height (v0.0.10: the heart's grid once squeezed them).
+    expect(layout.clipped, `${where}: lines cut off`).toEqual([]);
     // Each part stays in its column.
     for (const text of layout.texts) expect(text.right, `${where}: a line of the title column`).toBeLessThanOrEqual(open!.right + 0.5);
     for (const part of layout.middleParts) {
@@ -142,6 +155,25 @@ test('keeps every part of the player bar in its own column, at every width', asy
     const middleWidth = middle!.right - middle!.left;
     if (middleWidth > 232.5) expect(openWidth, `${where}: the title before the transport`).toBeGreaterThanOrEqual(279.5);
     if (width >= 1024) expect(openWidth, `${where}: a readable title`).toBeGreaterThanOrEqual(160);
+    // Room for the title (v0.0.10): with the heart beside it, the title keeps at least its v0.0.9
+    // room, 112 px (about 14 characters) in a 1,000 px window with the sidebar showing, and as
+    // much in wider ones.
+    const titleWidth = layout.titleBox!.right - layout.titleBox!.left;
+    if (width >= 1000) expect(titleWidth, `${where}: about 14 characters of title`).toBeGreaterThanOrEqual(111.5);
+    // Below 1,100 px of bar the volume folds into its button; a wider bar shows its line.
+    const barWidth = inner!.right - inner!.left;
+    const width0 = (b: Box | null) => (b ? b.right - b.left : 0);
+    if (barWidth < 1100) {
+      expect(width0(layout.slider), `${where}: the volume line folds`).toBe(0);
+      if (barWidth >= 640) expect(width0(layout.volumeButton), `${where}: the volume button`).toBeGreaterThan(0);
+    } else {
+      expect(width0(layout.slider), `${where}: the volume line`).toBeGreaterThan(44);
+      expect(width0(layout.volumeButton), where).toBe(0);
+    }
+    // Then the mini player button steps out (below 900 px of bar), and only then Lyrics and Queue,
+    // below 760 px as in v0.0.9.
+    expect(width0(layout.mini) > 0, `${where}: the mini player button`).toBe(barWidth >= 900);
+    expect(layout.panes, `${where}: Lyrics and Queue`).toBe(barWidth >= 760 ? 2 : 0);
     // The title and the translation end with "…"; the sung line fades out.
     expect(layout.title, where).toEqual({ overflowing: true, ellipsis: 'ellipsis' });
     expect(layout.translation, where).toEqual({ overflowing: true, ellipsis: 'ellipsis' });

@@ -5,8 +5,10 @@
   // and the mini player"): the artwork (56 px) and two lines, which open Now Playing; the
   // transport above the seek bar and its times; the quality badge and its menu; Lyrics, Queue, the
   // device button (only while a remote source plays) and the volume; the mini player button (where
-  // the browser has picture-in-picture windows) and More. A narrower bar drops the volume line,
-  // then Lyrics and Queue (both stay in Now Playing), then the mute button. It bends CMP-02 (one
+  // the browser has picture-in-picture windows) and More. Room for the title (v0.0.10): below
+  // 1,100 px of bar the volume folds into its button, which opens it in a popover; narrower, the
+  // mini player button steps out (More has Open Mini Player), then Lyrics and Queue (both stay in
+  // Now Playing), then the volume button. It bends CMP-02 (one
   // control) on purpose, for desktop use; play stays its only accent fill. The seek bar's clock
   // sleeps while inactive. With Show Lyrics Bar on and timed lyrics, the line being sung fills word
   // by word under the title, instead of the artist, with its translation when Show Translations is
@@ -17,7 +19,7 @@
   // lyrics bar's line leaves the links to More.
   import { untrack } from 'svelte';
   import { useApp } from '../lib/app';
-  import { nowPlayingMenu, playingHeart, playingNames } from '../lib/items';
+  import { miniPlayerEntries, nowPlayingMenu, playingHeart, playingNames } from '../lib/items';
   import { crossfade } from '../lib/motion';
   import { t } from '../lib/i18n/index.svelte';
   import { LyricsBarClock, showsLyricsBar } from '../lib/state/lyricsBar.svelte';
@@ -30,6 +32,7 @@
   import SeekBar from './SeekBar.svelte';
   import Transport from './Transport.svelte';
   import Volume from './Volume.svelte';
+  import VolumeButton from './VolumeButton.svelte';
 
   let { active = true }: { active?: boolean } = $props();
   const app = useApp();
@@ -117,9 +120,10 @@
         </button>
         {#if player.remote}<DeviceButton remote={player.remote} onchoose={() => {}} />{/if}
         <span class="volume"><Volume compact /></span>
+        <span class="volume-button"><VolumeButton /></span>
         {#if miniPlayer.supported}
           <button
-            class="tool"
+            class="tool mini-player"
             aria-label={miniPlayer.shown ? t('Close Mini Player') : t('Open Mini Player')}
             aria-pressed={miniPlayer.shown}
             title={miniPlayer.shown ? t('Close Mini Player') : t('Open Mini Player')}
@@ -128,7 +132,7 @@
             <Icon name="mini-player" />
           </button>
         {/if}
-        <Menu items={() => nowPlayingMenu(app, row, toast)} label={t('More')} />
+        <Menu items={() => [...nowPlayingMenu(app, row, toast), ...miniPlayerEntries(app)]} label={t('More')} />
       </div>
     </div>
   </div>
@@ -166,7 +170,9 @@
     min-width: 148px;
     display: grid;
     grid-template-columns: [art] auto [lines] minmax(0, 1fr) [heart] 36px;
-    grid-template-rows: 1fr auto auto auto 1fr;
+    /* The lines in the middle rows, centred by the outer ones. Those start at 0, not auto, so the
+       artwork spanning them doesn't grow them before the lines have their height. */
+    grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
     height: 68px;
   }
   .open {
@@ -375,15 +381,26 @@
     background: var(--jf-accent-soft);
     color: var(--jf-accent-text);
   }
-  /* A narrower bar keeps the mute button and drops the volume line (Ctrl+↑/↓ still change the
-     volume), then Lyrics and Queue (Now Playing has both, and Ctrl+L and Ctrl+U), then the mute
-     button; the title keeps room to be read. A 1280 px window's bar (968 px beside the sidebar)
-     has everything. */
-  @container bar (max-width: 899px) {
+  .volume-button {
+    display: none;
+    flex: none;
+  }
+  /* Room for the title (v0.0.10): the title keeps at least its v0.0.9 room with the heart beside it
+     (about 14 characters in a 1,000 px window). The tools fold in this order: below 1,100 px of
+     bar the volume into its button (Ctrl+↑/↓ and the wheel over the button still change it); below
+     900 px the mini player button (More has Open Mini Player, and Ctrl+M); below 760 px, as in
+     v0.0.9, Lyrics and Queue (Now Playing has both, and Ctrl+L and Ctrl+U); below 640 px the
+     volume button. A 1,440 px window's bar (1,128 px beside the sidebar) has everything. */
+  @container bar (max-width: 1099px) {
     .volume {
-      width: auto;
+      display: none;
     }
-    .volume :global(.line) {
+    .volume-button {
+      display: block;
+    }
+  }
+  @container bar (max-width: 899px) {
+    .mini-player {
       display: none;
     }
   }
@@ -393,7 +410,7 @@
     }
   }
   @container bar (max-width: 639px) {
-    .volume {
+    .volume-button {
       display: none;
     }
   }

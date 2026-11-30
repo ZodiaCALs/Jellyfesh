@@ -312,8 +312,11 @@ test('the player bar takes the rows’ heart and links; the capsule its heart', 
   await expect(bar.getByRole('button', { name: 'Remove Morning Harbour from Favourites' })).toBeVisible();
   // The row agrees: it is the same heart.
   await expect(rowOf(page, 'Morning Harbour').getByRole('button', { name: 'Remove Morning Harbour from Favourites' })).toBeVisible();
-  // The names take no Tab stop, as in rows.
+  // The names take no Tab stop, as in rows; both lines show their whole height.
   await expect(bar.locator('.names').getByRole('button', { name: 'Slow Tide' })).toHaveAttribute('tabindex', '-1');
+  for (const line of [bar.locator('.first .title'), bar.locator('.first .names')]) {
+    expect(await line.evaluate((e) => e.scrollHeight <= e.clientHeight + 1 && e.clientHeight >= 14)).toBe(true);
+  }
   await shot('bar-heart-links-light');
   await setAppearance('dark');
   await shot('bar-heart-links-dark');
@@ -372,5 +375,45 @@ test('a 1.3 source plays as before with Master chosen, and offers no Master or H
     await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.streaming_quality = 'auto')));
   }
   expect(await page.locator('select#quality option').allTextContents()).toEqual(['Auto', 'Lossless', 'High', 'Normal', 'Low']);
+});
+
+test('below 1,100 px of bar the volume folds into its button, which opens it on the Panel Material', async () => {
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await page.getByRole('button', { name: 'Play Rope and Mast' }).click();
+  await waitPlaying(page, 'Rope and Mast');
+  await page.evaluate(() => (globalThis as any).jellyfesh.player.setVolume(0.5));
+  const bar = page.getByRole('region', { name: 'Now Playing' });
+  // A 1,280 px window's bar is 968 px wide.
+  const button = bar.getByRole('button', { name: 'Volume', exact: true });
+  await expect(button).toBeVisible();
+  await button.click();
+  const panel = page.getByRole('dialog', { name: 'Volume' });
+  await expect(panel).toBeVisible();
+  expect(alphaOf(await css(panel, 'background-color'))).toBe(1);
+  await expect(panel.getByRole('slider', { name: 'Volume' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.player.volume)).toBeCloseTo(0.51, 2);
+  await shot('bar-volume-popover-light');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(button).toBeFocused();
+  // Scrolling over the button changes the volume by the keys' step.
+  await button.hover();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(() => page.evaluate(() => (globalThis as any).jellyfesh.player.volume)).toBeCloseTo(0.56, 2);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => (globalThis as any).jellyfesh.player.volume)).toBeCloseTo(0.46, 2);
+
+  // A 1,000 px window: the mini player button steps out, and More opens the mini player.
+  await page.setViewportSize({ width: 1000, height: 800 });
+  try {
+    await expect(bar.locator('.end .mini-player')).toBeHidden();
+    await bar.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('menu').getByRole('menuitem', { name: 'Open Mini Player' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await shot('bar-1000-light');
+  } finally {
+    await page.setViewportSize(DESKTOP);
+  }
 });
 

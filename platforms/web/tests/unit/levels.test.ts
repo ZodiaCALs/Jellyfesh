@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
 import type { Quality, StreamingQuality } from '../../src/lib/core/types';
 import { levelName, streamingLevels } from '../../src/lib/details';
+import { VOLUME_STEP, wheelSteps } from '../../src/lib/volume';
 
 beforeAll(() => {
   const wasm = fileURLToPath(new URL('../../generated/wasm/jf_web_bg.wasm', import.meta.url));
@@ -63,3 +64,25 @@ describe('Settings › Playback › Streaming', () => {
     expect(levels.map(levelName)).toEqual(['Auto', 'Master', 'Hi-Res', 'Lossless', 'High', 'Normal', 'Low']);
   });
 });
+
+describe('the folded volume button’s wheel (Room for the title)', () => {
+  it('moves the volume one step per notch, up raising it', () => {
+    expect(VOLUME_STEP).toBe(0.05);
+    expect(wheelSteps(0, -100, 0)).toEqual({ steps: 1, carry: 0 });
+    expect(wheelSteps(0, 100, 0)).toEqual({ steps: -1, carry: 0 });
+    expect(wheelSteps(0, -3, 1)).toEqual({ steps: 0, carry: 48 });
+  });
+
+  it('adds up a trackpad’s small deltas', () => {
+    let carry = 0;
+    let steps = 0;
+    for (let i = 0; i < 25; i++) {
+      const turned = wheelSteps(carry, -8, 0);
+      carry = turned.carry;
+      steps += turned.steps;
+    }
+    expect(steps).toBe(2);
+    expect(carry).toBe(0);
+  });
+});
+

@@ -85,7 +85,8 @@ test('shows the player bar at 1280 px', async () => {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await expect(bar.getByRole('slider', { name: 'Position' })).toBeVisible();
-  await expect(bar.getByRole('slider', { name: 'Volume' })).toBeVisible();
+  // A 1,280 px window's bar is 968 px wide: the volume folds into its button (v0.0.10).
+  await expect(bar.getByRole('button', { name: 'Volume', exact: true })).toBeVisible();
   // Play is the bar's one accent fill (read once any theme crossfade has settled); the capsule is not drawn.
   await expect
     .poll(() =>
@@ -172,10 +173,11 @@ test('shows the capsule with a straight 2 px line at 390 px', async () => {
     await expect(capsule).toBeVisible();
     await expect(page.locator('.bar')).toHaveCount(0);
     expect(await height(capsule)).toBe(64);
-    // The artwork and title (which open Now Playing), play and next (docs/ui.md, v0.0.8), and no
-    // seek bar.
+    // The artwork and title (which open Now Playing), the heart (v0.0.10), play and next
+    // (docs/ui.md, v0.0.8), and no seek bar.
     await expect(capsule.getByRole('slider')).toHaveCount(0);
-    await expect(capsule.getByRole('button')).toHaveCount(3);
+    await expect(capsule.getByRole('button')).toHaveCount(4);
+    await expect(capsule.getByRole('button', { name: /^(Add|Remove) Morning Harbour (to|from) Favourites$/ })).toBeVisible();
     await expect(capsule.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
     const box = (await capsule.boundingBox())!;
     const line = (await capsule.locator('.progress').boundingBox())!;

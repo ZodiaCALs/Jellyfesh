@@ -331,6 +331,17 @@ export function playingHeart(app: App, row: Row, toast: (text: string) => void):
   return song ? heartOf(app, song.plugin, song.item, toast) : null;
 }
 
+/**
+ * Open Mini Player or Close Mini Player for the player bar's More (where the browser has
+ * picture-in-picture windows): the bar's own button steps out of narrow bars (docs/ui.md, "Room
+ * for the title"), and Ctrl+M does the same.
+ */
+export function miniPlayerEntries(app: App): MenuEntry[] {
+  const window = app.miniPlayer;
+  if (!window.supported) return [];
+  return [{ label: window.shown ? t('Close Mini Player') : t('Open Mini Player'), action: () => void window.toggle() }];
+}
+
 /** The second line of the player bar: the artist and the album, each with the page it opens. */
 export interface PlayingNames {
   artist: string;

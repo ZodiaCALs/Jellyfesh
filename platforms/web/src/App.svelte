@@ -214,8 +214,8 @@
     const actions: Record<string, () => void> = {
       ArrowRight: () => player.next(),
       ArrowLeft: () => player.previous(),
-      ArrowUp: () => player.setVolume(player.volume + 0.05),
-      ArrowDown: () => player.setVolume(player.volume - 0.05),
+      ArrowUp: () => player.stepVolume(1),
+      ArrowDown: () => player.stepVolume(-1),
       s: () => player.setShuffle(!player.queue.shuffle),
       r: () => player.cycleRepeat(),
       p: () => (nav.nowPlaying ? nav.closeNowPlaying() : nav.openNowPlaying()),

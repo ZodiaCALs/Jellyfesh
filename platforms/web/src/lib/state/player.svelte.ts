@@ -7,6 +7,7 @@
 // engine, and keeps the views, the Media Session and the saved queue up to date.
 
 import type { Jf } from '../core/wasm';
+import { VOLUME_STEP } from '../volume';
 import type {
   AudioFormat,
   FileMeta,
@@ -459,6 +460,11 @@ export class Player {
     const next = order[(order.indexOf(this.queue.repeat) + 1) % order.length];
     this.core.set_repeat(next);
     this.changed();
+  }
+
+  /** Moves the volume by `steps` steps of 5 % (Ctrl+↑/↓, the wheel over the bar's volume button). */
+  stepVolume(steps: number) {
+    this.setVolume(this.volume + steps * VOLUME_STEP);
   }
 
   setVolume(volume: number) {
