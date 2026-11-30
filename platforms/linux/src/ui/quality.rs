@@ -26,6 +26,8 @@ use crate::ui::widgets::glyph::Glyph;
 pub fn level_name(level: StreamingQuality) -> String {
     match level {
         StreamingQuality::Auto => tr("Auto"),
+        StreamingQuality::Master => tr("Master"),
+        StreamingQuality::HiRes => tr("Hi-Res"),
         StreamingQuality::Lossless => tr("Lossless"),
         StreamingQuality::High => tr("High"),
         StreamingQuality::Normal => tr("Normal"),
