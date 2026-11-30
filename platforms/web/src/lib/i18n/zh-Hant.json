@@ -500,5 +500,7 @@
   "Menus and popovers stay solid while transparency is reduced.": "減少透明度時，選單和彈出面板保持不透明。",
   "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.": "選單和彈出面板以不透明的表面開啟。選擇「磨砂」時，下方的頁面會隱約透出。",
   "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.": "「封面」在正在播放畫面後方鋪上封面的色調；「模糊封面」顯示模糊後的封面本身；「Misty」則使用同色調的 Misty 背景。",
-  "Blurred Cover": "模糊封面"
+  "Blurred Cover": "模糊封面",
+  "Master": "母帶",
+  "Hi-Res": "Hi-Res"
 }

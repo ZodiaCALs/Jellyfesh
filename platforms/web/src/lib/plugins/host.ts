@@ -671,8 +671,21 @@ export class Plugin {
     return JSON.parse(this.checker().check_page(JSON.stringify(pageFromJco(page)), limit));
   }
 
+  /**
+   * Where the audio of `item` is at `quality`. The core fits the level to the source's levels and
+   * says which export to ask (ADR-0029 §2): `streaming` (API 1.4) for a plugin that lists Hi-Res or
+   * Master, else `playback`, at Lossless at most.
+   */
   async resolveStream(item: Item, quality: Quality): Promise<StreamInfo> {
-    const info = await this.call('playback.resolveStream', [itemToJco(item), qualityToJco(quality)]);
+    const ask = JSON.parse(
+      this.host.jf.stream_request(
+        this.info?.api_version ?? '1.0',
+        JSON.stringify(this.info?.content_policy.qualities ?? []),
+        JSON.stringify(quality),
+      ),
+    ) as { streaming: boolean; quality: Quality };
+    const method = ask.streaming ? 'streaming.resolveStream' : 'playback.resolveStream';
+    const info = await this.call(method, [itemToJco(item), qualityToJco(ask.quality)]);
     try {
       return JSON.parse(this.checker().check_stream(JSON.stringify(streamFromJco(info))));
     } catch (error) {
@@ -771,6 +784,7 @@ function capabilityOf(method: string): string | null {
     case 'catalog.browse':
       return 'Browse';
     case 'playback.resolveStream':
+    case 'streaming.resolveStream':
       return 'ResolveStream';
     case 'lyrics.lyrics':
       return 'Lyrics';

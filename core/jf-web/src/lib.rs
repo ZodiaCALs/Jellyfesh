@@ -668,12 +668,27 @@ pub fn quality_menu(source: bool, name: Option<String>, policy: Option<String>) 
     )))))
 }
 
-/// What a source is asked for with the Streaming Quality setting (`"auto"`, `"lossless"`, …) on a
-/// connection that is `metered` or not: `"Lossless"`, `"High"`, `"Normal"` or `"Low"`.
+/// What a source is asked for with the Streaming Quality setting (`"auto"`, `"master"`,
+/// `"hi_res"`, `"lossless"`, …) on a connection that is `metered` or not: `"Master"`, `"HiRes"`,
+/// `"Lossless"`, `"High"`, `"Normal"` or `"Low"`.
 #[wasm_bindgen]
 pub fn streaming_level(setting: &str, metered: bool) -> Result<String, JsError> {
     let setting: quality::StreamingQuality = parse(&format!("\"{setting}\""), "streaming quality")?;
     Ok(json(&quality::level(setting, metered)))
+}
+
+/// How to ask a source for its stream at `level` (a `Quality` as JSON), from its manifest's
+/// `api_version` and `content_policy.qualities` (JSON): `{"streaming": bool, "quality": …}`,
+/// `streaming` meaning the `streaming` export of API 1.4 (ADR-0029 §2).
+#[wasm_bindgen]
+pub fn stream_request(api_version: &str, qualities: &str, level: &str) -> Result<String, JsError> {
+    let offered: Vec<Quality> = parse(qualities, "qualities")?;
+    let level: Quality = parse(level, "quality")?;
+    Ok(json(&quality::request(
+        level,
+        quality::api_version(api_version),
+        &offered,
+    )))
 }
 
 /// A MIME type for `canPlayType` from a codec hint.

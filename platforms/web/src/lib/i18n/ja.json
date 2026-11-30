@@ -500,5 +500,7 @@
   "Menus and popovers stay solid while transparency is reduced.": "透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。",
   "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.": "メニューとポップオーバーは不透明な面で開きます。「すりガラス」にすると、下のページがかすかに透けて見えます。",
   "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.": "「アートワーク」は再生画面の背後にジャケットの色合いを敷き、「ぼかしジャケット」はジャケットそのものをぼかして表示し、「Misty」は同じ色合いの Misty の背景を使います。",
-  "Blurred Cover": "ぼかしジャケット"
+  "Blurred Cover": "ぼかしジャケット",
+  "Master": "マスター",
+  "Hi-Res": "ハイレゾ"
 }

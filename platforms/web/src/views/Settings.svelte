@@ -12,6 +12,7 @@
   import { useApp } from '../lib/app';
   import type { EqSettings, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
   import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
+  import { levelName, streamingLevels } from '../lib/details';
   import { cssColour, type Rgba } from '../lib/state/glass';
   import { BACKDROPS, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { SettingsSection } from '../lib/state/nav.svelte';
@@ -582,11 +583,9 @@
           value={s.streaming_quality}
           onchange={(event) => set((d) => (d.streaming_quality = value(event) as StreamingQuality))}
         >
-          <option value="auto">{t('Auto')}</option>
-          <option value="lossless">{t('Lossless')}</option>
-          <option value="high">{t('High')}</option>
-          <option value="normal">{t('Normal')}</option>
-          <option value="low">{t('Low')}</option>
+          {#each streamingLevels(app.sources.list.filter((source) => source.enabled).map((source) => source.qualities), s.streaming_quality) as level (level)}
+            <option value={level}>{levelName(level)}</option>
+          {/each}
         </select>
       </div>
     </div>

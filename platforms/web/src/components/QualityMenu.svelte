@@ -9,7 +9,7 @@
   import { tick } from 'svelte';
   import { useApp } from '../lib/app';
   import type { StreamingQuality } from '../lib/core/types';
-  import { formatLine, qualityText } from '../lib/details';
+  import { formatLine, levelName, qualityText } from '../lib/details';
   import { t } from '../lib/i18n/index.svelte';
   import Icon from './Icon.svelte';
 
@@ -19,20 +19,6 @@
   let menu: HTMLDivElement | undefined = $state();
   let open = $state(false);
 
-  function levelName(level: StreamingQuality): string {
-    switch (level) {
-      case 'auto':
-        return t('Auto');
-      case 'lossless':
-        return t('Lossless');
-      case 'high':
-        return t('High');
-      case 'normal':
-        return t('Normal');
-      case 'low':
-        return t('Low');
-    }
-  }
   const quality = $derived(player.qualityMenu);
   const offered = $derived(quality.qualities);
   const chosen = $derived(settings.value.streaming_quality);

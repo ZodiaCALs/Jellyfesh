@@ -49,11 +49,12 @@ export interface ItemPage {
   total: number | null;
 }
 
-export type Quality = 'Low' | 'Normal' | 'High' | 'Lossless';
+/** A streaming level; Hi-Res and Master come with plugin API 1.4 (ADR-0029 §2). */
+export type Quality = 'Low' | 'Normal' | 'High' | 'Lossless' | 'HiRes' | 'Master';
 
 /** Streaming Quality (ADR-0026 §1; the core's `StreamingQuality`): Auto is Lossless, or High on a
- *  metered connection. */
-export type StreamingQuality = 'auto' | 'lossless' | 'high' | 'normal' | 'low';
+ *  metered connection; Master and Hi-Res where a source offers them (ADR-0029 §2). */
+export type StreamingQuality = 'auto' | 'master' | 'hi_res' | 'lossless' | 'high' | 'normal' | 'low';
 
 /** Why the quality menu offers no levels (jf_web::quality::QualityNote). */
 export type QualityNote = { kind: 'files_play_as_they_are' } | { kind: 'set_in_service'; service: string };

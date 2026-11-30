@@ -10,7 +10,11 @@
 //! * [`menu`]: the quality menu's levels for what plays: Auto, then the
 //!   levels the source's manifest lists (`content_policy.qualities`, best
 //!   first); none for a file ("Files play as they are.") or a source that
-//!   lists none ("Quality is set in {Service}.").
+//!   lists none ("Quality is set in {Service}.");
+//! * [`request`]: how a source is asked for a level, as the core's host asks
+//!   it: fitted to the levels it lists ([`fit`]), through the `streaming`
+//!   export of API 1.4 when it lists Hi-Res or Master, else through
+//!   `playback` at the nearest level it knows (ADR-0029 §2).
 
 use jf_plugin_model::{ContentPolicy, Quality};
 use serde::{Deserialize, Serialize};
@@ -106,6 +110,61 @@ pub fn menu(source: Option<(&str, &ContentPolicy)>) -> Menu {
     }
 }
 
+/// The level asked of a source, as the core fits it: the level itself when
+/// the source lists it (or lists no levels), else the best level it lists
+/// below it, else the lowest it lists.
+pub fn fit(level: Quality, offered: &[Quality]) -> Quality {
+    if offered.is_empty() || offered.contains(&level) {
+        return level;
+    }
+    let below = offered
+        .iter()
+        .copied()
+        .filter(|l| rank(*l) > rank(level))
+        .min_by_key(|l| rank(*l));
+    let lowest = || offered.iter().copied().max_by_key(|l| rank(*l));
+    below.or_else(lowest).unwrap_or(level)
+}
+
+/// How a source is asked for its stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct StreamRequest {
+    /// Through the `streaming` export (API 1.4); else through `playback`.
+    pub streaming: bool,
+    /// The level to ask for; through `playback`, never above Lossless.
+    pub quality: Quality,
+}
+
+/// How a source whose manifest declares `api_version` (`(major, minor)`) and
+/// lists `offered` is asked for `level` (ADR-0029 §2). A plugin of API 1.4 or
+/// later that lists Hi-Res or Master exports `streaming`, which is asked for
+/// the levels the plugin lists; every other plugin is asked through
+/// `playback`, where Hi-Res and Master become Lossless.
+pub fn request(level: Quality, api_version: (u64, u64), offered: &[Quality]) -> StreamRequest {
+    let quality = fit(level, offered);
+    let streams = api_version >= (1, 4) && offered.iter().any(|q| q.is_beyond_lossless());
+    if streams && offered.contains(&quality) {
+        StreamRequest {
+            streaming: true,
+            quality,
+        }
+    } else {
+        StreamRequest {
+            streaming: false,
+            quality: quality.known_before_1_4(),
+        }
+    }
+}
+
+/// A manifest's `api_version` (`"1.4"`) as `(major, minor)`; `(1, 0)` when it
+/// cannot be read (the package was checked when it was installed).
+pub fn api_version(text: &str) -> (u64, u64) {
+    let parsed = text
+        .split_once('.')
+        .and_then(|(major, minor)| Some((major.parse().ok()?, minor.parse().ok()?)));
+    parsed.unwrap_or((1, 0))
+}
+
 fn rank(quality: Quality) -> u8 {
     match quality {
         Quality::Master => 0,
@@ -165,5 +224,84 @@ mod tests {
             serde_json::to_value(QualityNote::SetInService { service: "X".into() }).unwrap(),
             serde_json::json!({"kind": "set_in_service", "service": "X"})
         );
+    }
+
+    #[test]
+    fn a_level_is_fitted_to_the_levels_a_source_lists() {
+        use Quality::*;
+        let offered = [Lossless, High, Low];
+        assert_eq!(fit(High, &offered), High);
+        assert_eq!(fit(Normal, &offered), Low, "the best below");
+        assert_eq!(fit(Lossless, &[High, Normal]), High);
+        assert_eq!(
+            fit(Low, &[Lossless, High]),
+            High,
+            "nothing below: the lowest listed"
+        );
+        assert_eq!(fit(Normal, &[]), Normal, "no levels listed: as asked");
+        let top = [Master, HiRes, Lossless, High];
+        assert_eq!(fit(Master, &top), Master);
+        assert_eq!(fit(Master, &[HiRes, Lossless]), HiRes, "the best below");
+        assert_eq!(fit(HiRes, &[Master, Lossless]), Lossless);
+        assert_eq!(fit(Low, &[Master]), Master, "nothing below: the lowest listed");
+    }
+
+    #[test]
+    fn hi_res_and_master_go_through_streaming_only_for_plugins_that_list_them() {
+        use Quality::*;
+        let qq = [Master, HiRes, Lossless, High, Normal, Low];
+        for level in qq {
+            assert_eq!(
+                request(level, (1, 4), &qq),
+                StreamRequest {
+                    streaming: true,
+                    quality: level
+                },
+                "a 1.4 plugin that lists Hi-Res or Master is asked through streaming"
+            );
+        }
+        assert_eq!(
+            request(Master, (1, 4), &[HiRes, Lossless]),
+            StreamRequest {
+                streaming: true,
+                quality: HiRes
+            }
+        );
+        // A 1.3 plugin (Subsonic) never sees the new levels.
+        let subsonic = [Lossless, High, Normal, Low];
+        for level in [Master, HiRes, Lossless] {
+            assert_eq!(
+                request(level, (1, 3), &subsonic),
+                StreamRequest {
+                    streaming: false,
+                    quality: Lossless
+                }
+            );
+        }
+        assert_eq!(request(High, (1, 3), &subsonic).quality, High);
+        // A 1.4 plugin without the new levels keeps playback.
+        assert_eq!(
+            request(Master, (1, 4), &subsonic),
+            StreamRequest {
+                streaming: false,
+                quality: Lossless
+            }
+        );
+        // A plugin that lists no levels is asked as before, at most Lossless.
+        assert_eq!(
+            request(HiRes, (1, 2), &[]),
+            StreamRequest {
+                streaming: false,
+                quality: Lossless
+            }
+        );
+    }
+
+    #[test]
+    fn api_versions_read_as_numbers() {
+        assert_eq!(api_version("1.4"), (1, 4));
+        assert_eq!(api_version("1.10"), (1, 10));
+        assert!(api_version("1.10") > (1, 4));
+        assert_eq!(api_version("one"), (1, 0));
     }
 }

@@ -3,7 +3,7 @@
 // that reaches them (docs/web-relay.md, ADR-0022 §7).
 
 import type { Jf } from '../core/wasm';
-import type { AuthKind, AuthStep, Capability, FieldValue, FlowAction, SignatureStatus } from '../core/types';
+import type { AuthKind, AuthStep, Capability, FieldValue, FlowAction, Quality, SignatureStatus } from '../core/types';
 import { t } from '../i18n/index.svelte';
 import { CallError, LOGIN_MS, type Plugin, type PluginHost } from '../plugins/host';
 import { fieldsToJco, flowStepFromJco, flowToJco } from '../plugins/convert';
@@ -21,6 +21,8 @@ export interface SourceView {
   signature: SignatureStatus | null;
   enabled: boolean;
   account: string | null;
+  /** The streaming levels its manifest lists, best first (none until its package is read). */
+  qualities: Quality[];
   /** Why calls are refused, for people. */
   blocked: string | null;
   communityOff: boolean;
@@ -242,6 +244,7 @@ export class Sources {
         signature: p.info?.signature ?? null,
         enabled: p.state.enabled,
         account: p.state.account,
+        qualities: p.info?.content_policy.qualities ?? [],
         blocked: blocked?.message ?? null,
         communityOff: blocked?.kind === 'community-disabled',
         authKinds: p.authKinds,

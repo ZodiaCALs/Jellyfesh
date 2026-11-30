@@ -3,7 +3,7 @@
 // "320 kbit/s", "8.4 MB", "Track −6.2 dB · Album −5.8 dB".
 
 import type { App } from './app';
-import type { AudioFormat, InfoRow, Item, KnownSong, QualityLabel } from './core/types';
+import type { AudioFormat, InfoRow, Item, KnownSong, Quality, QualityLabel, StreamingQuality } from './core/types';
 import { formatTime, t, tn } from './i18n/index.svelte';
 import { LIBRARY, LIBRARY_ID } from './state/library.svelte';
 
@@ -45,6 +45,40 @@ export function formatOf(app: App, plugin: string, item: Item): AudioFormat | nu
     app.jf.audio_format(track.codec ?? undefined, track.sample_rate ?? undefined, undefined, undefined, track.bitrate_kbps ?? undefined),
   ) as AudioFormat;
   return format.codec ? format : null;
+}
+
+/** A Streaming Quality level in words, in the quality menu and Settings › Playback › Streaming. */
+export function levelName(level: StreamingQuality): string {
+  switch (level) {
+    case 'auto':
+      return t('Auto');
+    case 'master':
+      return t('Master');
+    case 'hi_res':
+      return t('Hi-Res');
+    case 'lossless':
+      return t('Lossless');
+    case 'high':
+      return t('High');
+    case 'normal':
+      return t('Normal');
+    case 'low':
+      return t('Low');
+  }
+}
+
+/**
+ * The levels Settings › Playback › Streaming lists (docs/ui.md; ADR-0029 §2): Auto, then Master
+ * and Hi-Res where a source offers them (or while one is chosen), then Lossless, High, Normal and
+ * Low. `offered` is each source's levels (its manifest's `content_policy.qualities`).
+ */
+export function streamingLevels(offered: Quality[][], chosen: StreamingQuality): StreamingQuality[] {
+  const offers = (level: Quality) => offered.some((levels) => levels.includes(level));
+  const levels: StreamingQuality[] = ['auto'];
+  if (offers('Master') || chosen === 'master') levels.push('master');
+  if (offers('HiRes') || chosen === 'hi_res') levels.push('hi_res');
+  levels.push('lossless', 'high', 'normal', 'low');
+  return levels;
 }
 
 export function qualityText(label: QualityLabel): string {
