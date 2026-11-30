@@ -112,6 +112,18 @@ pub struct Covered {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceLibraries {
     sources: Vec<SourceLibrary>,
+    /// The kept lists of the accounts that are not active, by
+    /// `<plugin>/<account>` (ADR-0029 §1): switching back shows them at once.
+    #[serde(default)]
+    stashed: std::collections::BTreeMap<String, Stashed>,
+}
+
+/// An account's kept lists while another account of its source is active.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Stashed {
+    lists: Vec<List>,
+    #[serde(default)]
+    unsupported: Vec<Part>,
 }
 
 fn entries_of_likes(page: ItemPage) -> Vec<Entry> {
@@ -290,6 +302,32 @@ impl SourceLibraries {
     }
 
     /// Every covered source with its lists, in order.
+    /// `plugin` switches from the account `from` (none: it had no active
+    /// account, or it was signed out) to `to`: the lists shown now are kept
+    /// for `from`, and `to`'s kept lists show instead, or none yet. They
+    /// refresh as on opening (ADR-0029 §1).
+    pub fn switch_account(&mut self, plugin: &str, from: Option<&str>, to: &str) {
+        let restored = self.stashed.remove(&format!("{plugin}/{to}")).unwrap_or_default();
+        let Some(source) = self.source_mut(plugin) else {
+            return;
+        };
+        let lists = std::mem::replace(&mut source.lists, restored.lists);
+        let unsupported = std::mem::replace(&mut source.unsupported, restored.unsupported);
+        for list in &mut source.lists {
+            list.loading = false;
+        }
+        if let Some(from) = from {
+            self.stashed
+                .insert(format!("{plugin}/{from}"), Stashed { lists, unsupported });
+        }
+    }
+
+    /// Forgets the lists `plugin` kept for `account` (signed out). The lists
+    /// shown now are those of the active account, so they stay.
+    pub fn forget_account(&mut self, plugin: &str, account: &str) {
+        self.stashed.remove(&format!("{plugin}/{account}"));
+    }
+
     pub fn sources(&self) -> &[SourceLibrary] {
         &self.sources
     }
@@ -448,5 +486,36 @@ mod tests {
             SourceLibraries::from_cache("nonsense"),
             SourceLibraries::default()
         );
+    }
+
+    #[test]
+    fn each_account_keeps_its_lists_and_signing_out_forgets_them() {
+        let mut slice = SourceLibraries::default();
+        slice.cover(vec![covered("a")]);
+        slice.likes("a", Part::LikedSongs, page(&["ann-1", "ann-2"], None), 10);
+        // Switching to Bob: Ann's lists are kept, Bob has none yet and refreshes.
+        slice.switch_account("a", Some("a1"), "a2");
+        assert!(slice.sources()[0].lists.is_empty());
+        assert_eq!(slice.stale("a", 20, false).len(), Part::ALL.len());
+        slice.likes("a", Part::LikedSongs, page(&["bob-1"], None), 30);
+        // Back to Ann: her lists show at once, Bob's are kept, across a reload too.
+        slice.switch_account("a", Some("a2"), "a1");
+        let slice = SourceLibraries::from_cache(&slice.cache());
+        let shown: Vec<String> = slice.sources()[0].lists[0]
+            .entries
+            .iter()
+            .map(|e| e.item.id.clone())
+            .collect();
+        assert_eq!(shown, vec!["ann-1".to_owned(), "ann-2".to_owned()]);
+        assert!(slice.stashed.contains_key("a/a2"));
+        // Signing Bob out forgets his lists; Ann's stay shown.
+        let mut slice = slice;
+        slice.forget_account("a", "a2");
+        assert!(slice.stashed.is_empty());
+        assert_eq!(slice.sources()[0].lists[0].entries.len(), 2);
+        // Signing out the active account: its lists go, the next one's show.
+        slice.switch_account("a", Some("a1"), "a3");
+        slice.forget_account("a", "a1");
+        assert!(slice.stashed.is_empty() && slice.sources()[0].lists.is_empty());
     }
 }

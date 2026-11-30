@@ -32,6 +32,7 @@
 //! `Uint8Array`. Nothing here runs per frame: drawing time is the shell's
 //! port of `DisplayClock` and the lyric cursor.
 
+pub mod accounts;
 pub mod ai_lyrics;
 pub mod collections;
 pub mod details;
@@ -691,6 +692,38 @@ pub fn stream_request(api_version: &str, qualities: &str, level: &str) -> Result
     )))
 }
 
+// ---- accounts --------------------------------------------------------------------------------
+
+/// Applies an action to a source's accounts (ADR-0029 §1): `state` is the kept `Accounts` (empty
+/// for none yet) and `action` an `accounts::Action` as JSON. Answers `{"state", "forget", "id",
+/// "ok"}`: the new state, the accounts whose secrets, kv values and lists to delete, and the
+/// account a login adds.
+#[wasm_bindgen]
+pub fn accounts_apply(state: &str, action: &str) -> Result<String, JsError> {
+    let state: accounts::Accounts = if state.trim().is_empty() {
+        accounts::Accounts::default()
+    } else {
+        parse(state, "accounts")?
+    };
+    let action: accounts::Action = parse(action, "account action")?;
+    Ok(json(&accounts::apply(&state, action)))
+}
+
+/// A source's listed accounts, `[{"id", "name", "active"}]`, in the order they were added, and
+/// the active one's name: `{"listed", "active_name"}`.
+#[wasm_bindgen]
+pub fn accounts_listed(state: &str) -> Result<String, JsError> {
+    let state: accounts::Accounts = if state.trim().is_empty() {
+        accounts::Accounts::default()
+    } else {
+        parse(state, "accounts")?
+    };
+    Ok(json(&serde_json::json!({
+        "listed": state.listed(),
+        "active_name": state.active_name(),
+    })))
+}
+
 /// A MIME type for `canPlayType` from a codec hint.
 #[wasm_bindgen]
 pub fn codec_mime(codec: &str) -> Option<String> {
@@ -1088,6 +1121,17 @@ impl SourceLibraries {
     /// The parts of `plugin` to refresh now (`opened`: the page opened, rather than showed again).
     pub fn stale(&self, plugin: &str, now_ms: f64, opened: bool) -> String {
         json(&self.inner.stale(plugin, now_ms as i64, opened))
+    }
+
+    /// `plugin` switches accounts, from `from` (none when it had none, or it was signed out) to
+    /// `to`: the lists shown now are kept for `from` and `to`'s kept lists show (ADR-0029 §1).
+    pub fn switch_account(&mut self, plugin: &str, from: Option<String>, to: &str) {
+        self.inner.switch_account(plugin, from.as_deref(), to);
+    }
+
+    /// Forgets the lists `plugin` kept for `account`, which was signed out.
+    pub fn forget_account(&mut self, plugin: &str, account: &str) {
+        self.inner.forget_account(plugin, account);
     }
 
     pub fn begin(&mut self, plugin: &str, part_name: &str) -> Result<(), JsError> {
