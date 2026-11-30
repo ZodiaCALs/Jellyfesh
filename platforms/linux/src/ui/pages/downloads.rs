@@ -34,6 +34,14 @@ pub fn error_text(error: &DownloadError) -> String {
         DownloadError::Network { message }
         | DownloadError::Storage { message }
         | DownloadError::Other { message } => message.clone(),
+        DownloadError::Preview { service } => trf(
+            "{service} only lets your account play a preview of this song.",
+            &[("service", service)],
+        ),
+        DownloadError::Protected { service } => trf(
+            "{service} sent a protected file, which Jellyfesh doesn't download.",
+            &[("service", service)],
+        ),
     }
 }
 

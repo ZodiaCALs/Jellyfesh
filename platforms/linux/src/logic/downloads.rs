@@ -145,6 +145,7 @@ mod tests {
                 artist_id: None,
                 album_id: None,
             },
+            source: plugin.into(),
             state,
             bytes_done: 0,
             bytes_total: None,
