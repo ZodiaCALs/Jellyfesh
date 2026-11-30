@@ -2066,8 +2066,17 @@
   <data name="Sort_Year" xml:space="preserve">
     <value>Year</value>
   </data>
+  <data name="Source_Accounts.Text" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="Source_AddAccount.Content" xml:space="preserve">
+    <value>Add Account…</value>
+  </data>
   <data name="Source_Attribution" xml:space="preserve">
     <value>Content from {0}</value>
+  </data>
+  <data name="Source_SignOutAccount" xml:space="preserve">
+    <value>Sign Out of {0}</value>
   </data>
   <data name="SourceLibrary_Loading.Text" xml:space="preserve">
     <value>Loading…</value>

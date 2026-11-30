@@ -704,6 +704,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     internal void RequestSignIn(PluginInfo plugin, AuthMethod method) => SignIns.SignIn(plugin, method);
 
+    internal void RequestAddAccount(PluginInfo plugin, AuthMethod method) => SignIns.AddAccount(plugin, method);
+
     /// <summary>Connects to a service from Add a Source; see <see cref="SourceSignIns.Connect"/>.</summary>
     public void Connect(SourcePresetViewModel preset, string? address, AuthMethod method) => SignIns.Connect(preset, address, method);
 
@@ -980,9 +982,38 @@ public sealed class SignInAction(SignInMethodChoice choice, Action start)
 }
 
 /// <summary>
+/// One of a source's signed-in accounts in Settings › Sources (ADR-0029 §1; docs/ui.md, "Accounts"):
+/// its name (never its id), checked while active; choosing it switches to it, and Sign Out signs out
+/// of it.
+/// </summary>
+public sealed class SourceAccountItem(ShellServices s, string plugin, SourceAccount account)
+{
+    public string Name => account.Name;
+
+    public bool IsActive => account.Active;
+
+    /// <summary>The accounts of one source choose together.</summary>
+    public string GroupName => "accounts:" + plugin;
+
+    /// <summary>"Sign Out of {name}", for Narrator.</summary>
+    public string SignOutLabel => s.L.Format("Source_SignOutAccount", account.Name);
+
+    /// <summary>Makes it the active account; the source's lists show its kept lists, then refresh.</summary>
+    public IRelayCommand SwitchCommand { get; } = new RelayCommand(() =>
+    {
+        if (!account.Active)
+        {
+            s.Send(new CoreCommand.SwitchAccount(plugin, account.Id));
+        }
+    });
+
+    public IRelayCommand SignOutCommand { get; } = new RelayCommand(() => s.Send(new CoreCommand.SignOutAccount(plugin, account.Id)));
+}
+
+/// <summary>
 /// One installed source in Settings › Sources › Installed: its name, badge and status; Enabled, a
-/// sign-in button for each method it offers (or Sign Out), its own settings, "Version · Author" and
-/// Uninstall…, which asks first.
+/// sign-in button for each method it offers (or Sign Out), its accounts with Add Account… (v0.0.10),
+/// its own settings, "Version · Author" and Uninstall…, which asks first.
 /// </summary>
 public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel owner) : ObservableObject
 {
@@ -1025,6 +1056,19 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
 
     public bool IsSignedIn => Info?.Account is not null;
 
+    /// <summary>Its signed-in accounts, the active one checked (empty from a core that does not list them).</summary>
+    public IReadOnlyList<SourceAccountItem> Accounts { get; private set; } = [];
+
+    public bool HasAccounts => Accounts.Count > 0;
+
+    /// <summary>Add Account…, one action per sign-in method (the page asks which when there are several).</summary>
+    public IReadOnlyList<SignInAction> AddAccountActions { get; private set; } = [];
+
+    public bool CanAddAccount => HasAccounts && AddAccountActions.Count > 0;
+
+    /// <summary>The one Sign Out of a core that lists no accounts (with accounts, each has its own).</summary>
+    public bool ShowsSignOut => IsSignedIn && !HasAccounts;
+
     public bool CanSignIn => Info is { AuthMethods.Count: > 0 } && !IsSignedIn;
 
     public bool VendorPlayback => Info?.VendorPlayback ?? false;
@@ -1049,6 +1093,8 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
         var localized = _localizedFor == key ? _localizedSchema : null;
         Form = PluginSettingsForm.Create(localized ?? info.SettingsSchemaJson, info.SettingsJson);
         SignInActions = info.AuthMethods.Select(m => new SignInAction(SignInMethodChoice.For(m, s.L), () => SignIn(m))).ToArray();
+        Accounts = (info.Accounts ?? []).Select(a => new SourceAccountItem(s, info.Id, a)).ToArray();
+        AddAccountActions = info.AuthMethods.Select(m => new SignInAction(SignInMethodChoice.For(m, s.L), () => owner.RequestAddAccount(info, m))).ToArray();
         _syncing = false;
         OnPropertyChanged(string.Empty);
         if (_localizedFor != key && language != "en")

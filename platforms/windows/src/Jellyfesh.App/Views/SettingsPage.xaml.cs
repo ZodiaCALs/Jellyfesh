@@ -224,6 +224,29 @@ public sealed partial class SettingsPage : JfPage
         }
     }
 
+    /// <summary>Add Account… (v0.0.10): the source's one sign-in method, or a menu of them.</summary>
+    private void OnAddAccountClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: PluginViewModel plugin } button)
+        {
+            return;
+        }
+
+        if (plugin.AddAccountActions.Count == 1)
+        {
+            plugin.AddAccountActions[0].Command.Execute(null);
+            return;
+        }
+
+        var menu = new MenuFlyout();
+        foreach (var action in plugin.AddAccountActions)
+        {
+            menu.Items.Add(new MenuFlyoutItem { Text = action.Title, Command = action.Command });
+        }
+
+        menu.ShowAt(button);
+    }
+
     /// <summary>Panel Material: Solid or Frosted, kept on this device (v0.0.10).</summary>
     private void OnPanelMaterialChecked(object sender, RoutedEventArgs e)
     {

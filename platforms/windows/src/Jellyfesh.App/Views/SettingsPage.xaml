@@ -938,6 +938,7 @@
                     </Border>
 
                     <!-- Installed: each source with its badge and status; Enabled, a sign-in button per method (or Sign Out),
+                         its accounts (v0.0.10: the active one checked, choosing one switches, Sign Out for each, Add Account…),
                          its own settings, "Version · Author" and Uninstall… (it asks first). -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
@@ -973,7 +974,28 @@
                                                             <StackLayout Orientation="Horizontal" Spacing="8" />
                                                         </ItemsRepeater.Layout>
                                                     </ItemsRepeater>
-                                                    <Button x:Uid="Source_SignOut" Command="{x:Bind SignOutCommand}" Content="Sign Out" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsSignedIn), Mode=OneWay}" />
+                                                    <Button x:Uid="Source_SignOut" Command="{x:Bind SignOutCommand}" Content="Sign Out" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ShowsSignOut), Mode=OneWay}" />
+                                                </StackPanel>
+                                                <StackPanel Spacing="6" Visibility="{x:Bind shell:Bind.Visible(HasAccounts), Mode=OneWay}">
+                                                    <TextBlock x:Uid="Source_Accounts" Style="{StaticResource JfBodyText}" FontWeight="SemiBold" Text="Accounts" />
+                                                    <ItemsRepeater ItemsSource="{x:Bind Accounts, Mode=OneWay}">
+                                                        <ItemsRepeater.Layout>
+                                                            <StackLayout Spacing="4" />
+                                                        </ItemsRepeater.Layout>
+                                                        <ItemsRepeater.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:SourceAccountItem">
+                                                                <Grid ColumnSpacing="12">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <RadioButton Command="{x:Bind SwitchCommand}" Content="{x:Bind Name}" GroupName="{x:Bind GroupName}" IsChecked="{x:Bind IsActive}" />
+                                                                    <Button x:Uid="Source_SignOut" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind SignOutLabel}" Command="{x:Bind SignOutCommand}" Content="Sign Out" Style="{StaticResource JfChipButtonStyle}" />
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsRepeater.ItemTemplate>
+                                                    </ItemsRepeater>
+                                                    <Button x:Uid="Source_AddAccount" Click="OnAddAccountClick" Content="Add Account…" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" Visibility="{x:Bind shell:Bind.Visible(CanAddAccount), Mode=OneWay}" />
                                                 </StackPanel>
                                                 <Expander x:Uid="Source_SettingsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Settings" Visibility="{x:Bind shell:Bind.Visible(HasSettings), Mode=OneWay}">
                                                     <StackPanel Spacing="12">

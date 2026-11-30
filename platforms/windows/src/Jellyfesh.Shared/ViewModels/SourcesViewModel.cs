@@ -20,6 +20,13 @@ public sealed class SourceSignIns(ShellServices s)
     public void SignIn(PluginInfo plugin, AuthMethod method) => Start(new SignInViewModel(s, plugin, method));
 
     /// <summary>
+    /// Add Account… (ADR-0029 §1): the source's sign-in steps for another account, in the same dialog
+    /// (AddAccount answers with the usual Auth events); once done the new account is the active one.
+    /// </summary>
+    public void AddAccount(PluginInfo plugin, AuthMethod method) =>
+        Start(new SignInViewModel(s, plugin, method, plugin.Name, new CoreCommand.AddAccount(plugin.Id, method)));
+
+    /// <summary>
     /// Connects to a service from Add a Source (Command.ConnectSource): the core sets the address,
     /// turns the plugin on and signs in as BeginLogin does, so the steps arrive as the plugin's Auth
     /// events and the sign-in dialog shows them as for the plugin's own Sign In. Nothing is sent
