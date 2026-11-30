@@ -653,4 +653,11 @@
     <string name="storage_off_title">儲存空間存取權已關閉</string>
     <string name="storage_off_body">在此版本的 Android 上，Jellyfesh 需要儲存空間存取權才能將下載內容儲存到 Music/Jellyfesh。</string>
     <string name="storage_off_notice">儲存空間存取權已關閉，無法儲存下載內容。</string>
+    <!-- v0.0.10: rows, glass and Misty 1.2 -->
+    <string name="heart_add">將 %1$s 加入最愛</string>
+    <string name="heart_remove">將 %1$s 從最愛移除</string>
+    <string name="panel_material">面板材質</string>
+    <string name="panel_frosted">磨砂</string>
+    <string name="panel_material_desc">選單和彈出面板以不透明的表面開啟。選擇「磨砂」時，下方的頁面會隱約透出。</string>
+    <string name="panel_material_solid_only">減少透明度時，選單和彈出面板保持不透明。</string>
 </resources>

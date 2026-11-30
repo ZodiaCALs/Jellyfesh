@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,11 +45,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -63,6 +68,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jellyfesh.android.R
@@ -87,6 +93,8 @@ import org.jellyfesh.android.ui.theme.jfShadow
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.format.TimeFormat
 import org.jellyfesh.logic.library.CardControls
+import org.jellyfesh.logic.library.SongRowLayout
+import org.jellyfesh.logic.library.SongRows
 import org.jellyfesh.logic.theme.Luminous
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
@@ -139,14 +147,39 @@ fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier = if (onClick ==
     }
 }
 
+/** A song row's heart (docs/ui.md, v0.0.10): whether the song is a favourite, and what toggles it. */
+@Immutable
+data class RowHeart(val on: Boolean, val toggle: () -> Unit)
+
 /**
- * A track row (52 dp, Tokens.Player.rowHeight): artwork or a number, title and a secondary line,
- * the duration and a More button. The row playing now is accent-soft with its title in accent
+ * The names under a song row's title (v0.0.10): the artist and the album (null on the album's own
+ * page), each with the page it opens where it has one ([toArtist], [toAlbum]), and a [note] after
+ * them ("Also in …", why it cannot play here).
+ */
+@Immutable
+data class RowNames(
+    val artist: String?,
+    val album: String?,
+    val toArtist: (() -> Unit)? = null,
+    val toAlbum: (() -> Unit)? = null,
+    val note: String? = null,
+)
+
+/**
+ * A track row (52 dp, Tokens.Player.rowHeight): artwork or a number, the title over a secondary
+ * line, then the trailing columns. The row playing now is accent-soft with its title in accent
  * text, marked as selected, and (numbered rows) shows the level glyph, which moves only while
  * music plays (after Apple Music, v0.0.4). Rows and cards (v0.0.9): More shows on every row
  * (phones have no hover); a long press or a right-click opens the same menu ([onMenu]); a mouse
  * over the row or keyboard focus on it shows the play button over its artwork or number, as on
  * Jellyfesh Web (the row plays from there when chosen).
+ *
+ * Song rows (v0.0.10, [SongRows]): the [heart] on every song row, the playing row included; with
+ * [names], the line under the title is "Artist · Album", or from 720 dp of row width the album
+ * has a column of its own; the heart, the length and More keep fixed widths 4 dp apart so they
+ * line up down the list. Phones leave out the length; there and on touch screens the names are
+ * text (More holds Go to Album and Go to Artist), elsewhere links to their pages that take no
+ * focus stop and are underlined under the pointer.
  */
 @Composable
 fun TrackRow(
@@ -171,6 +204,10 @@ fun TrackRow(
     dimmed: Boolean = missing,
     /** Long press and right-click: the row's menu; More's, unless the row draws its own More in [trailing]. */
     onMenu: (() -> Unit)? = onMore,
+    /** The song's heart (v0.0.10); without it a favourite shows the small filled mark. */
+    heart: RowHeart? = null,
+    /** The names under the title as columns and links (v0.0.10); without them [subtitle] reads as it is. */
+    names: RowNames? = null,
 ) {
     val colors = Jf.colors
     val moreLabel = stringResource(R.string.action_more)
@@ -180,6 +217,10 @@ fun TrackRow(
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
     val showPlay = enabled && !playing && (hovered || focused)
+    val windowWidth = LocalWindowWidthDp.current
+    val canHover = LocalPointerCanHover.current
+    // What the window decides (the length, the links); the row's own width decides the album's column.
+    val base = SongRows.layout(0f, windowWidth, canHover, hasAlbum = false)
     Row(
         modifier
             .fillMaxWidth()
@@ -232,28 +273,134 @@ fun TrackRow(
                 }
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            JfText(
-                title,
-                style = JfType.listTitle,
-                color = when {
-                    dimmed -> colors.ink30
-                    playing -> colors.accentText
-                    else -> colors.ink90
-                },
-                maxLines = 1,
-            )
-            val second = if (missing) stringResource(R.string.track_missing) else subtitle
-            if (second != null) JfText(second, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
+        val titleColor = when {
+            dimmed -> colors.ink30
+            playing -> colors.accentText
+            else -> colors.ink90
         }
-        if (favorite) JfIcon(R.drawable.ic_heart_filled, colors.accentText, size = 16.dp, description = stringResource(R.string.a11y_favourite))
+        if (names != null && names.album != null && base.length) {
+            // Wide enough for the album's own column? The row's width is the text's and the rest's.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val rest = TrackRowRest + (if (number != null) 28.dp + 12.dp else if (showArt) 44.dp + 12.dp else 0.dp)
+                val layout = SongRows.layout((maxWidth + rest).value, windowWidth, canHover, hasAlbum = true)
+                SongLines(title, titleColor, names, layout, missing)
+            }
+        } else if (names != null) {
+            Box(Modifier.weight(1f)) { SongLines(title, titleColor, names, base, missing) }
+        } else {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                JfText(title, style = JfType.listTitle, color = titleColor, maxLines = 1)
+                val second = if (missing) stringResource(R.string.track_missing) else subtitle
+                if (second != null) JfText(second, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
+            }
+        }
+        if (heart == null && favorite) JfIcon(R.drawable.ic_heart_filled, colors.accentText, size = 16.dp, description = stringResource(R.string.a11y_favourite))
         if (downloaded) JfIcon(R.drawable.ic_downloaded, colors.ink50, size = 16.dp, description = stringResource(R.string.a11y_downloaded))
-        if (durationMs != null && durationMs > 0) {
-            JfText(TimeFormat.clock(durationMs), style = JfType.time, color = colors.ink50, maxLines = 1)
-        }
         trailing?.invoke(this)
-        if (onMore != null) JfIconButton(R.drawable.ic_more, moreLabel, onMore, size = 40.dp, iconSize = 20.dp)
+        // The heart, the length and More: fixed widths 4 dp apart, lined up down the list.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SongRows.TRAILING_GAP_DP.dp)) {
+            if (heart != null) HeartButton(heart, title)
+            if (heart != null && base.length) {
+                Box(Modifier.width(SongRows.LENGTH_DP.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (durationMs != null && durationMs > 0) JfText(TimeFormat.clock(durationMs), style = JfType.time, color = colors.ink50, maxLines = 1)
+                }
+            } else if (heart == null && durationMs != null && durationMs > 0) {
+                JfText(TimeFormat.clock(durationMs), style = JfType.time, color = colors.ink50, maxLines = 1)
+            }
+            if (onMore != null) JfIconButton(R.drawable.ic_more, moreLabel, onMore, size = 40.dp, iconSize = 20.dp)
+        }
     }
+}
+
+/** What a song row's text shares its width with, besides the artwork: the sides, the gaps and the trailing columns. */
+private val TrackRowRest = 16.dp + 16.dp + 12.dp + SongRows.HEART_DP.dp + SongRows.LENGTH_DP.dp + TouchTarget + (2 * SongRows.TRAILING_GAP_DP).dp
+
+/** The title over the names, and the album's own column when [layout] gives it one. */
+@Composable
+private fun SongLines(title: String, titleColor: Color, names: RowNames, layout: SongRowLayout, missing: Boolean) {
+    val colors = Jf.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(if (layout.albumColumn) SongRows.TITLE_WEIGHT else 1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            JfText(title, style = JfType.listTitle, color = titleColor, maxLines = 1)
+            if (missing) {
+                JfText(stringResource(R.string.track_missing), style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
+            } else {
+                NamesLine(names, layout)
+            }
+        }
+        if (layout.albumColumn && names.album != null) {
+            Box(Modifier.weight(SongRows.ALBUM_WEIGHT)) {
+                RowName(names.album, names.toAlbum.takeIf { layout.links })
+            }
+        }
+    }
+}
+
+/** "Artist · Album" (the artist alone while the album has its own column), then the note. */
+@Composable
+private fun NamesLine(names: RowNames, layout: SongRowLayout) {
+    val inlineAlbum = names.album.takeUnless { layout.albumColumn }
+    val links = layout.links && (names.toArtist != null || (inlineAlbum != null && names.toAlbum != null))
+    if (!links) {
+        val text = listOfNotNull(SongRows.secondLine(names.artist, names.album, layout.albumColumn), names.note).joinToString(" · ")
+        if (text.isNotEmpty()) JfText(text, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1)
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val parts = listOfNotNull(
+            names.artist?.takeIf { it.isNotBlank() }?.let { it to names.toArtist },
+            inlineAlbum?.takeIf { it.isNotBlank() }?.let { it to names.toAlbum },
+        )
+        parts.forEachIndexed { i, (text, go) ->
+            if (i > 0) JfText(" · ", style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1)
+            RowName(text, go, Modifier.weight(1f, fill = false))
+        }
+        names.note?.let { JfText(" · $it", style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1, modifier = Modifier.weight(1f, fill = false)) }
+    }
+}
+
+/**
+ * An artist or album name: with [go], a link to its page. It takes no focus stop and adds no
+ * accessibility action (the song menu has Go to Album and Go to Artist); a click on it opens the
+ * page instead of playing the row; it is underlined while the pointer is over it.
+ */
+@Composable
+private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val colors = Jf.colors
+    if (go == null) {
+        JfText(text, modifier, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
+        return
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    JfText(
+        text,
+        modifier
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerInput(go) { detectTapGestures(onTap = { go() }) },
+        style = JfType.listSecondary.copy(textDecoration = if (hovered) TextDecoration.Underline else null),
+        color = if (hovered) colors.ink90 else colors.ink70,
+        maxLines = 1,
+    )
+}
+
+/**
+ * A song's heart (v0.0.10): an outline until the song is a favourite, then filled in accent text.
+ * It does what Add to Favourites and Remove from Favourites do, and its label names the song.
+ */
+@Composable
+fun HeartButton(heart: RowHeart, title: String, modifier: Modifier = Modifier) {
+    val colors = Jf.colors
+    JfIconButton(
+        if (heart.on) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+        stringResource(if (heart.on) R.string.heart_remove else R.string.heart_add, title),
+        heart.toggle,
+        modifier,
+        tint = if (heart.on) colors.accentText else colors.ink50,
+        size = 32.dp,
+        iconSize = 18.dp,
+    )
 }
 
 /**

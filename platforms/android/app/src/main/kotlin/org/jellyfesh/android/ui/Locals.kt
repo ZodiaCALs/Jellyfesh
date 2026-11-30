@@ -23,3 +23,9 @@ val LocalPointerCanHover = compositionLocalOf { false }
 
 /** The window's width in dp, for sizes that follow it (Luminous page titles, Now Playing). */
 val LocalWindowWidthDp = staticCompositionLocalOf { 400f }
+
+/**
+ * The core's library revision (catalogue, playlists, favourites, play counts): what a row reads
+ * from the core it reads again when this changes, without the row following every other slice.
+ */
+val LocalLibraryRevision = compositionLocalOf { 0L }

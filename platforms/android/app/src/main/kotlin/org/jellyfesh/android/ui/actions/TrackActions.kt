@@ -191,8 +191,9 @@ class TrackActions internal constructor(
     fun showFor(target: TrackTarget, extra: List<SheetAction> = emptyList()) {
         val library = target.track as? TrackRef.Library
         val needsDetails = library != null && (target.albumId == null || target.artist == null)
-        // Sources keep their own favourites: a source's song offers no heart unless the row knows it.
-        if ((target.favorite != null || target.track is TrackRef.Source) && !needsDetails) {
+        // Every song has the heart (v0.0.10), a source's too: it marks Jellyfesh's favourites, and
+        // the source's likes stay its own. Unknown, it is read from the core first.
+        if (target.favorite != null && !needsDetails) {
             present(target, extra)
             return
         }
@@ -262,6 +263,28 @@ class TrackActions internal constructor(
             ArtistMatch.find(name, found)?.let { nav.openArtist(it.id, it.name) }
         }
     }
+
+    /**
+     * Go to Album from a song row's album name (v0.0.10): the page the song menu's Go to Album
+     * opens. A library song whose row knows the album's name but not its id is looked up first, as
+     * the menu does. Null when the album has no page.
+     */
+    fun goToAlbumOf(target: TrackTarget): (() -> Unit)? {
+        GoToPlaces.album(target.track, target.title, target.albumId, target.albumTitle, target.sourceAlbumId, target.artist)?.let { place ->
+            return { go(place) }
+        }
+        val library = target.track as? TrackRef.Library ?: return null
+        val title = target.albumTitle?.takeIf { it.isNotBlank() } ?: return null
+        return {
+            graph.scope.launch {
+                graph.query { it.track(library.id) }.valueOrNull()?.albumId?.let { id -> nav.openAlbum(id, title) }
+            }
+        }
+    }
+
+    /** Go to Artist from a song row's artist name (v0.0.10): the menu's Go to Artist; null without a page. */
+    fun goToArtistOf(target: TrackTarget): (() -> Unit)? =
+        GoToPlaces.artist(target.track, target.title, target.artist, target.sourceArtistId)?.let { place -> { go(place) } }
 
     /** Go to Album or Go to Artist: the library's page, or a source's. */
     private fun go(place: GoTo) {

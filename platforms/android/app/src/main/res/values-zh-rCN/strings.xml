@@ -653,4 +653,11 @@
     <string name="storage_off_title">存储访问已关闭</string>
     <string name="storage_off_body">在此版本的 Android 上，Jellyfesh 需要存储访问权限才能将下载保存到 Music/Jellyfesh。</string>
     <string name="storage_off_notice">存储访问已关闭，无法保存下载。</string>
+    <!-- v0.0.10: rows, glass and Misty 1.2 -->
+    <string name="heart_add">收藏 %1$s</string>
+    <string name="heart_remove">取消收藏 %1$s</string>
+    <string name="panel_material">面板材质</string>
+    <string name="panel_frosted">磨砂</string>
+    <string name="panel_material_desc">菜单和弹出面板以不透明的表面打开。选择“磨砂”时，下方的页面会隐约透出。</string>
+    <string name="panel_material_solid_only">减少透明度时，菜单和弹出面板保持不透明。</string>
 </resources>

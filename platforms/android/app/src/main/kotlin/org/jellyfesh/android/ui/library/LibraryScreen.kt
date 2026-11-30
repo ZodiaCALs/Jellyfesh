@@ -38,6 +38,8 @@ import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.ui.LocalWindowWidthDp
 import org.jellyfesh.android.ui.theme.PillTabs
 import org.jellyfesh.android.ui.actions.TrackTarget
+import org.jellyfesh.android.ui.actions.rememberHeart
+import org.jellyfesh.android.ui.actions.rememberNames
 import org.jellyfesh.android.ui.actions.rememberTrackActions
 import org.jellyfesh.android.ui.components.AlbumCard
 import org.jellyfesh.android.ui.components.ArtworkImage
@@ -219,6 +221,7 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
             }
             itemsIndexed(album.items, key = { _, it -> "done-${it.id}" }) { index, item ->
                 val track = item.track
+                val target = TrackTarget.of(DownloadsModel.track(item), track.title, track.artist, downloaded = true)
                 TrackRow(
                     title = track.title,
                     subtitle = track.artist,
@@ -229,10 +232,13 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
                     // The song menu, with Remove Download… (asks first).
                     onMore = {
                         actions.showFor(
-                            TrackTarget.of(DownloadsModel.track(item), track.title, track.artist, downloaded = true),
+                            target,
                             extra = listOf(SheetAction(removeLabel, R.drawable.ic_trash, destructive = true) { askToRemove(track.title, songMessage, listOf(item)) }),
                         )
                     },
+                    // Under their album's heading the rows leave the album out, as on its page.
+                    heart = rememberHeart(target.track),
+                    names = rememberNames(actions, target, showAlbum = false),
                 )
             }
         }
@@ -501,6 +507,7 @@ private fun SongsList(state: CoreState, header: LibraryHeader) {
             if (track != null) {
                 val ref = TrackRef.Library(track.id)
                 val subtitle = Labels.artistAlbum(track.artist, track.album)
+                val target = TrackTarget(ref, track.title, subtitle, track.albumId, track.album, artist = track.artist)
                 TrackRow(
                     title = track.title,
                     subtitle = subtitle,
@@ -508,7 +515,9 @@ private fun SongsList(state: CoreState, header: LibraryHeader) {
                     durationMs = track.durationMs,
                     playing = ref == playing,
                     onClick = { graph.send(Command.PlayCollection(SortMenus.allSongs(order), i, false)) },
-                    onMore = { actions.showFor(TrackTarget(ref, track.title, subtitle, track.albumId, track.album, artist = track.artist)) },
+                    onMore = { actions.showFor(target) },
+                    heart = rememberHeart(ref),
+                    names = rememberNames(actions, target),
                 )
             }
         }
@@ -631,6 +640,7 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
             val row = favourites[i]
             if (row != null) {
                 val subtitle = Labels.artistAlbum(row.artist, row.album)
+                val target = TrackTarget.ofRow(row, subtitle, favorite = true)
                 TrackRow(
                     title = row.title,
                     subtitle = subtitle,
@@ -640,7 +650,9 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
                     missing = row.missing,
                     downloaded = row.downloaded,
                     onClick = { graph.send(Command.PlayCollection(CollectionRef.Favorites, i, false)) },
-                    onMore = { actions.showFor(TrackTarget.ofRow(row, subtitle, favorite = true)) },
+                    onMore = { actions.showFor(target) },
+                    heart = rememberHeart(row.track, known = true),
+                    names = rememberNames(actions, target),
                 )
             }
         }

@@ -27,7 +27,10 @@ import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.ui.LocalChromePadding
+import org.jellyfesh.android.ui.actions.TrackActions
 import org.jellyfesh.android.ui.actions.TrackTarget
+import org.jellyfesh.android.ui.actions.rememberHeart
+import org.jellyfesh.android.ui.actions.rememberNames
 import org.jellyfesh.android.ui.actions.rememberTrackActions
 import org.jellyfesh.android.ui.components.AlbumCard
 import org.jellyfesh.android.ui.components.Divider
@@ -144,9 +147,9 @@ fun HomeScreen(state: CoreState) {
                         }
                     }
                 }
-                HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, playingUid, graph::send, actions::showFor)
-                HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, playingUid, graph::send, actions::showFor)
-                HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, playingUid, graph::send, actions::showFor)
+                HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, playingUid, graph::send, actions)
+                HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, playingUid, graph::send, actions)
+                HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, playingUid, graph::send, actions)
             }
         }
     }
@@ -172,7 +175,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trackSection(
     title: Int,
     playing: TrackRef?,
     send: (Command) -> Long,
-    more: (TrackTarget) -> Unit,
+    actions: TrackActions,
 ) {
     val rows = (result as? QueryResult.Ok)?.value.orEmpty()
     if (rows.isEmpty()) return
@@ -182,17 +185,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trackSection(
         Panel {
             rows.forEachIndexed { index, row ->
                 if (index > 0) Divider()
+                val target = TrackTarget.ofRow(row, Labels.artistAlbum(row.artist, row.album))
                 TrackRow(
                     title = row.title,
-                    subtitle = Labels.artistAlbum(row.artist, row.album),
+                    subtitle = target.subtitle,
                     art = ArtKey.ofHash(row.artworkHash) ?: ArtKey.of(row.artwork),
                     durationMs = row.durationMs,
                     playing = row.track == playing,
                     missing = row.missing,
-                    favorite = row.favorite,
                     downloaded = row.downloaded,
                     onClick = { send(Command.PlayCollection(CollectionRef.Tracks(refs), index, false)) },
-                    onMore = { more(TrackTarget.ofRow(row, Labels.artistAlbum(row.artist, row.album))) },
+                    onMore = { actions.showFor(target) },
+                    heart = rememberHeart(row.track, known = row.favorite),
+                    names = rememberNames(actions, target),
                 )
             }
         }

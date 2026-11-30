@@ -55,6 +55,8 @@ import org.jellyfesh.android.QueryResult
 import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.ui.actions.TrackTarget
+import org.jellyfesh.android.ui.actions.rememberHeart
+import org.jellyfesh.android.ui.actions.rememberNames
 import org.jellyfesh.android.ui.actions.rememberTrackActions
 import org.jellyfesh.android.ui.components.AlbumCard
 import org.jellyfesh.android.ui.components.ArtworkFill
@@ -242,6 +244,7 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
                         item(key = track.id) {
                             val ref = TrackRef.Library(track.id)
                             val artistLine = track.artist?.takeIf { it != artist }
+                            val target = TrackTarget(ref, track.title, Labels.artistAlbum(track.artist, track.album), id, title, artist = track.artist)
                             TrackRow(
                                 title = track.title,
                                 subtitle = artistLine,
@@ -250,7 +253,10 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
                                 durationMs = track.durationMs,
                                 playing = ref == playing,
                                 onClick = { graph.send(Command.PlayCollection(CollectionRef.Album(id), index, false)) },
-                                onMore = { actions.showFor(TrackTarget(ref, track.title, Labels.artistAlbum(track.artist, track.album), id, title, artist = track.artist)) },
+                                onMore = { actions.showFor(target) },
+                                // The album's own page leaves the album out, and the artist where it is the album's.
+                                heart = rememberHeart(ref),
+                                names = rememberNames(actions, target.copy(artist = artistLine), showAlbum = false),
                             )
                         }
                     }
@@ -404,8 +410,9 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                         durationMs = row.durationMs,
                         playing = row.track == playing,
                         missing = row.missing,
-                        favorite = row.favorite,
                         downloaded = row.downloaded,
+                        heart = rememberHeart(row.track, known = row.favorite),
+                        names = rememberNames(actions, TrackTarget.ofRow(row, subtitle)),
                         modifier = Modifier
                             .zIndex(if (dragging) 1f else 0f)
                             .graphicsLayer {

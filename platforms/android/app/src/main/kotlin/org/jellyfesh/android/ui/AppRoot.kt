@@ -211,7 +211,11 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     SignalMessages(graph, overlays)
     val rise = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
-    CompositionLocalProvider(LocalNav provides nav, LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state))) {
+    CompositionLocalProvider(
+        LocalNav provides nav,
+        LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state)),
+        LocalLibraryRevision provides state.libraryRevision,
+    ) {
         BackHandler(enabled = navState.canGoBack && !overlays.isOpen) { nav.back() }
         val saveable = rememberSaveableStateHolder()
         // Android 17: Local Network access before connecting to a source on the home network;

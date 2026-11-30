@@ -58,6 +58,8 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.ui.actions.TrackActions
 import org.jellyfesh.android.ui.actions.TrackTarget
+import org.jellyfesh.android.ui.actions.rememberHeart
+import org.jellyfesh.android.ui.actions.rememberNames
 import org.jellyfesh.android.ui.actions.rememberTrackActions
 import org.jellyfesh.android.ui.components.AlbumCard
 import org.jellyfesh.android.ui.components.ArtworkImage
@@ -267,6 +269,7 @@ private fun LazyListScope.libraryResults(
         itemsIndexed(library.tracks, key = { _, t -> "lt-${t.id}" }) { index, track ->
             val ref = TrackRef.Library(track.id)
             val subtitle = Labels.artistAlbum(track.artist, track.album)
+            val target = TrackTarget(ref, track.title, subtitle, track.albumId, track.album, artist = track.artist)
             TrackRow(
                 title = track.title,
                 subtitle = subtitle,
@@ -274,7 +277,9 @@ private fun LazyListScope.libraryResults(
                 durationMs = track.durationMs,
                 playing = ref == playing,
                 onClick = { send(Command.PlayCollection(CollectionRef.Tracks(refs), index, false)) },
-                onMore = { actions.showFor(TrackTarget(ref, track.title, subtitle, track.albumId, track.album, artist = track.artist)) },
+                onMore = { actions.showFor(target) },
+                heart = rememberHeart(ref),
+                names = rememberNames(actions, target),
             )
         }
     }
@@ -485,8 +490,24 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
     }
     val opensLink = action is ItemAction.OpenLink
     if (item.kind == ItemKind.Track) {
-        val openIn = if (opensLink) rememberTrackActions().openInLabel(item.source) else null
+        val actions = rememberTrackActions()
+        val openIn = if (opensLink) actions.openInLabel(item.source) else null
+        val track = item.track
+        // Its heart and names (v0.0.10): why it cannot play, or where else it is, after the names.
+        val note = when {
+            !item.playable && item.unplayableReason != null -> item.unplayableReason
+            item.alsoIn.isNotEmpty() -> stringResource(R.string.search_also_in, item.alsoIn.joinToString())
+            else -> null
+        }
+        val target = track?.let {
+            TrackTarget(
+                it, item.title, subtitle, albumTitle = item.album, artist = item.subtitle, link = item.link, source = item.source,
+                sourceAlbumId = item.albumId, sourceArtistId = item.artistId, durationMs = item.durationMs, downloaded = item.downloaded,
+            )
+        }
         TrackRow(
+            heart = track?.let { rememberHeart(it) },
+            names = target?.let { rememberNames(actions, it, showAlbum = number == null, note = note) },
             title = item.title,
             subtitle = subtitle,
             art = ArtKey.of(item.artwork),

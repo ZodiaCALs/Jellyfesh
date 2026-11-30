@@ -653,4 +653,11 @@
     <string name="storage_off_title">ストレージへのアクセスがオフです</string>
     <string name="storage_off_body">このバージョンの Android では、ダウンロードを Music/Jellyfesh に保存するためにストレージへのアクセスが必要です。</string>
     <string name="storage_off_notice">ストレージへのアクセスがオフのため、ダウンロードを保存できません。</string>
+    <!-- v0.0.10: rows, glass and Misty 1.2 -->
+    <string name="heart_add">%1$s をお気に入りに追加</string>
+    <string name="heart_remove">%1$s をお気に入りから外す</string>
+    <string name="panel_material">パネルの素材</string>
+    <string name="panel_frosted">すりガラス</string>
+    <string name="panel_material_desc">メニューとポップオーバーは不透明な面で開きます。「すりガラス」にすると、下のページがかすかに透けて見えます。</string>
+    <string name="panel_material_solid_only">透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。</string>
 </resources>
