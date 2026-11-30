@@ -660,4 +660,12 @@
     <string name="panel_frosted">すりガラス</string>
     <string name="panel_material_desc">メニューとポップオーバーは不透明な面で開きます。「すりガラス」にすると、下のページがかすかに透けて見えます。</string>
     <string name="panel_material_solid_only">透明度を減らしているあいだ、メニューとポップオーバーは不透明のままです。</string>
+    <!-- v0.0.10: sources, accounts and streaming levels -->
+    <string name="streaming_master">マスター</string>
+    <string name="streaming_hi_res">ハイレゾ</string>
+    <string name="accounts_title">アカウント</string>
+    <string name="account_add">アカウントを追加…</string>
+    <string name="account_sign_out_a11y">%1$s からサインアウト</string>
+    <string name="download_error_preview">%1$s では、このアカウントはこの曲のプレビューしか再生できません。</string>
+    <string name="download_error_protected">%1$s から保護されたファイルが届きました。Jellyfesh は保護されたファイルをダウンロードしません。</string>
 </resources>

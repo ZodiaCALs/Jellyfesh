@@ -75,7 +75,20 @@ sealed interface Command {
     /** Secrets pass through once and are never stored (ADR-0015). */
     data class SubmitLogin(val plugin: String, val flow: Long, val fields: Map<String, String>) : Command
     data class CancelLogin(val plugin: String, val flow: Long) : Command
+    /** Signs out of the source's active account; the next account becomes active. */
     data class Logout(val plugin: String) : Command
+
+    /**
+     * Adds an account to a source (ADR-0029 §1): the sign-in steps arrive as for [BeginLogin]
+     * ([SubmitLogin] and [CancelLogin] take its flow); when done the new account is active.
+     */
+    data class AddAccount(val plugin: String, val method: AuthMethod) : Command
+
+    /** Makes another of the source's accounts active; its likes and playlists follow. */
+    data class SwitchAccount(val plugin: String, val account: String) : Command
+
+    /** Signs out of one of the source's accounts. */
+    data class SignOutAccount(val plugin: String, val account: String) : Command
     data class Search(val query: String, val scope: SearchScope) : Command
     data class Browse(val plugin: String, val node: String?, val page: Int) : Command
 

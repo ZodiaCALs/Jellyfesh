@@ -122,6 +122,7 @@ import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.AccentChoices
 import org.jellyfesh.logic.theme.Palette
+import org.jellyfesh.logic.player.QualityMenus
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
@@ -209,7 +210,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
         SettingsGroup.Customize -> customize(state)
         SettingsGroup.MiniPlayer -> miniPlayer(state.settings)
-        SettingsGroup.Streaming -> streaming(state.settings)
+        SettingsGroup.Streaming -> streaming(state)
         SettingsGroup.Output -> output(state)
         SettingsGroup.Crossfade -> crossfade(state.settings)
         SettingsGroup.VolumeLevelling -> volumeLevelling(state.settings)
@@ -648,15 +649,18 @@ private fun LazyListScope.volumeLevelling(settings: Settings) {
 
 /**
  * Settings › Playback › Streaming (ADR-0026 §1): Streaming Quality, the same setting as the bar's
- * quality menu. Auto is Lossless, or High on a metered connection; the core decides.
+ * quality menu, with Master and Hi-Res where a source offers them (ADR-0029 §2). Auto is Lossless,
+ * or High on a metered connection; the core decides.
  */
-private fun LazyListScope.streaming(settings: Settings) {
+private fun LazyListScope.streaming(state: CoreState) {
+    val settings = state.settings
     item(key = "streaming") {
         val edit = rememberEdit(settings)
         SettingsCard(stringResource(R.string.streaming_title)) {
             SettingColumn(stringResource(R.string.streaming_quality), stringResource(R.string.streaming_quality_desc)) {}
             Column(Modifier.selectableGroup()) {
-                StreamingQuality.entries.forEachIndexed { i, level ->
+                // Master and Hi-Res where a source offers them (v0.0.10), as the quality menu lists them.
+                QualityMenus.settingsLevels(state.sources.plugins, settings.streamingQuality).forEachIndexed { i, level ->
                     if (i > 0) Divider()
                     ChoiceRow(stringResource(streamingQualityName(level)), level == settings.streamingQuality, {
                         if (level != settings.streamingQuality) edit { copy(streamingQuality = level) }

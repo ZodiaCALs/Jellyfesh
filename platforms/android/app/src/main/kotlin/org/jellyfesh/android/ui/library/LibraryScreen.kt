@@ -287,6 +287,8 @@ private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, ret
 private fun downloadErrorText(error: DownloadError): String = when (error) {
     is DownloadError.NotAllowed -> stringResource(R.string.download_error_not_allowed, error.service)
     is DownloadError.NotOffered -> stringResource(R.string.download_error_not_offered, error.service)
+    is DownloadError.Preview -> stringResource(R.string.download_error_preview, error.service)
+    is DownloadError.Protected -> stringResource(R.string.download_error_protected, error.service)
     is DownloadError.Network -> error.message
     is DownloadError.Storage -> error.message
     is DownloadError.Other -> error.message

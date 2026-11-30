@@ -140,6 +140,7 @@ import org.jellyfesh.logic.core.SearchScope
 import org.jellyfesh.logic.core.SearchUpdate
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceItem
+import org.jellyfesh.logic.core.SourceAccount
 import org.jellyfesh.logic.core.SourcePreset
 import org.jellyfesh.logic.core.SourceTrack
 import org.jellyfesh.logic.core.SourcesSnapshot
@@ -209,6 +210,9 @@ object FfiMapping {
         is Command.SubmitLogin -> FCommand.SubmitLogin(plugin = command.plugin, flow = command.flow.toULong(), fields = command.fields)
         is Command.CancelLogin -> FCommand.CancelLogin(plugin = command.plugin, flow = command.flow.toULong())
         is Command.Logout -> FCommand.Logout(plugin = command.plugin)
+        is Command.AddAccount -> FCommand.AddAccount(plugin = command.plugin, method = ffi(command.method))
+        is Command.SwitchAccount -> FCommand.SwitchAccount(plugin = command.plugin, account = command.account)
+        is Command.SignOutAccount -> FCommand.SignOutAccount(plugin = command.plugin, account = command.account)
         is Command.Search -> FCommand.Search(query = command.query, scope = ffi(command.scope))
         is Command.Browse -> FCommand.Browse(plugin = command.plugin, node = command.node, page = command.page.u32())
         is Command.Remote -> FCommand.Remote(action = ffi(command.action))
@@ -751,6 +755,7 @@ object FfiMapping {
         library = library,
         download = download,
         qualities = qualities.map { it.toLogic() },
+        accounts = accounts.map { SourceAccount(it.id, it.name, it.active) },
     )
 
     fun FSourcePreset.toLogic(): SourcePreset = SourcePreset(

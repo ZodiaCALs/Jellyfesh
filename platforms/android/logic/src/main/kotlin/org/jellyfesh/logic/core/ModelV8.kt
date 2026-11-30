@@ -8,6 +8,10 @@ package org.jellyfesh.logic.core
 enum class StreamingQuality {
     /** Lossless, or High on a connection the platform reports as metered. */
     Auto,
+    /** The service's best master (plugin API 1.4, ADR-0029 §2), where a source offers it. */
+    Master,
+    /** Lossless above CD quality (plugin API 1.4), where a source offers it. */
+    HiRes,
     Lossless,
     High,
     Normal,
@@ -141,6 +145,12 @@ sealed interface DownloadError {
 
     /** The source offers no downloads. */
     data class NotOffered(val service: String) : DownloadError
+
+    /** "{service} only lets your account play a preview of this song." (v0.0.10) */
+    data class Preview(val service: String) : DownloadError
+
+    /** "{service} sent a protected file, which Jellyfesh doesn't download." (v0.0.10) */
+    data class Protected(val service: String) : DownloadError
 
     /** The connection failed after the retries. */
     data class Network(val message: String) : DownloadError

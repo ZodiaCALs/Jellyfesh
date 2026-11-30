@@ -51,6 +51,8 @@ object FfiMappingV8 {
 
     fun ffi(quality: StreamingQuality): FStreamingQuality = when (quality) {
         StreamingQuality.Auto -> FStreamingQuality.AUTO
+        StreamingQuality.Master -> FStreamingQuality.MASTER
+        StreamingQuality.HiRes -> FStreamingQuality.HI_RES
         StreamingQuality.Lossless -> FStreamingQuality.LOSSLESS
         StreamingQuality.High -> FStreamingQuality.HIGH
         StreamingQuality.Normal -> FStreamingQuality.NORMAL
@@ -98,6 +100,8 @@ object FfiMappingV8 {
 
     fun FStreamingQuality.toLogic(): StreamingQuality = when (this) {
         FStreamingQuality.AUTO -> StreamingQuality.Auto
+        FStreamingQuality.MASTER -> StreamingQuality.Master
+        FStreamingQuality.HI_RES -> StreamingQuality.HiRes
         FStreamingQuality.LOSSLESS -> StreamingQuality.Lossless
         FStreamingQuality.HIGH -> StreamingQuality.High
         FStreamingQuality.NORMAL -> StreamingQuality.Normal
@@ -169,6 +173,8 @@ object FfiMappingV8 {
     fun FDownloadError.toLogic(): DownloadError = when (this) {
         is FDownloadError.NotAllowed -> DownloadError.NotAllowed(service)
         is FDownloadError.NotOffered -> DownloadError.NotOffered(service)
+        is FDownloadError.Preview -> DownloadError.Preview(service)
+        is FDownloadError.Protected -> DownloadError.Protected(service)
         is FDownloadError.Network -> DownloadError.Network(message)
         is FDownloadError.Storage -> DownloadError.Storage(message)
         is FDownloadError.Other -> DownloadError.Other(message)

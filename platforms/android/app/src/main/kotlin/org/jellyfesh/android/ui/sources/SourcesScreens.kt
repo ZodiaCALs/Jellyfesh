@@ -95,6 +95,10 @@ import org.jellyfesh.logic.core.SourcePreset
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SettingsSection
 import org.jellyfesh.logic.sources.AuthFlow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.selection.selectableGroup
+import org.jellyfesh.android.ui.components.ChoiceRow
+import org.jellyfesh.logic.sources.Accounts
 import org.jellyfesh.logic.sources.BrowseModel
 import org.jellyfesh.logic.sources.BrowseState
 import org.jellyfesh.logic.sources.Disclosure
@@ -346,6 +350,34 @@ private fun ConnectContent(preset: SourcePreset, dismiss: () -> Unit, connect: (
 }
 
 /**
+ * A source's accounts (docs/ui.md, "Sources, accounts and For You"; ADR-0029 §1): each by the name
+ * the service gave (never the core's id), the active one checked; choosing another switches to it,
+ * and its likes and playlists follow. Each has Sign Out; the next account becomes active.
+ */
+@Composable
+private fun SourceAccounts(plugin: PluginSummary) {
+    val graph = LocalGraph.current
+    val colors = Jf.colors
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        JfText(stringResource(R.string.accounts_title), style = JfType.label, color = colors.ink90, modifier = Modifier.semantics { heading() })
+        Column(Modifier.selectableGroup()) {
+            Accounts.of(plugin).forEach { account ->
+                val signOutLabel = stringResource(R.string.account_sign_out_a11y, account.name)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ChoiceRow(account.name, account.active, { Accounts.choose(plugin, account)?.let(graph::send) }, Modifier.weight(1f), inset = 0.dp)
+                    JfButton(
+                        stringResource(R.string.action_sign_out),
+                        { graph.send(Accounts.signOut(plugin, account)) },
+                        Modifier.semantics { contentDescription = signOutLabel },
+                        style = ButtonStyle.Quiet,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * One installed source in Settings › Sources › Installed, inline as on Jellyfesh Web (docs/ui.md,
  * "Settings"): its icon, name and badge with Enabled; "Version 1.2.0 · Author"; "Signed in as …"
  * or "Not signed in"; then Sign In (each way it offers) or Sign Out, Settings (its own settings,
@@ -399,9 +431,23 @@ fun InstalledSource(plugin: PluginSummary, modifier: Modifier = Modifier) {
             plugin.authMethods.isNotEmpty() -> JfText(stringResource(R.string.source_not_signed_in), style = JfType.small, color = colors.ink70)
         }
         if (plugin.vendorPlayback) JfText(stringResource(R.string.source_vendor_playback), style = JfType.small, color = colors.ink70)
+        // Its accounts (ADR-0029 §1): the active one checked, choosing another switches to it.
+        if (Accounts.listed(plugin)) SourceAccounts(plugin)
         WrapRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             when {
-                account != null -> JfButton(stringResource(R.string.action_sign_out), { graph.send(Command.Logout(plugin.id)) }, icon = R.drawable.ic_logout)
+                // Add Account…: the source's sign-in steps, after which the new account is active.
+                Accounts.listed(plugin) && Accounts.canAdd(plugin) -> JfButton(stringResource(R.string.account_add), {
+                    if (plugin.authMethods.size == 1) {
+                        signIn.addAccount(plugin, plugin.authMethods.single())
+                    } else {
+                        overlays.showActions(
+                            signInTitle,
+                            null,
+                            plugin.authMethods.mapIndexed { i, method -> SheetAction(methodLabels[i], signInIcon(method)) { signIn.addAccount(plugin, method) } },
+                        )
+                    }
+                }, icon = R.drawable.ic_add)
+                account != null && !Accounts.listed(plugin) -> JfButton(stringResource(R.string.action_sign_out), { graph.send(Command.Logout(plugin.id)) }, icon = R.drawable.ic_logout)
                 plugin.authMethods.size == 1 -> JfButton(stringResource(R.string.action_sign_in), { signIn.start(plugin, plugin.authMethods.single()) }, style = ButtonStyle.Accent)
                 plugin.authMethods.isNotEmpty() -> JfButton(stringResource(R.string.action_sign_in), {
                     overlays.showActions(

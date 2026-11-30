@@ -93,4 +93,26 @@ class QualityMenuTest {
         assertEquals(Command.SetSettings(settings.copy(streamingQuality = StreamingQuality.Low)), QualityMenus.choose(settings, StreamingQuality.Low))
         assertNull(QualityMenus.choose(settings, StreamingQuality.Auto))
     }
+
+    @Test
+    fun settingsListMasterAndHiResWhereASourceOffersThem() {
+        fun source(enabled: Boolean, vararg levels: StreamingQuality) = org.jellyfesh.logic.core.PluginSummary(
+            "p", "P", "1", "a", org.jellyfesh.logic.core.PluginBadge.Official, false, emptyList(), emptyList(), enabled, null, false, "{}", "{}", null,
+            qualities = levels.toList(),
+        )
+        val plain = listOf(StreamingQuality.Auto, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low)
+        assertEquals(plain, QualityMenus.settingsLevels(emptyList(), StreamingQuality.Auto))
+        assertEquals(
+            listOf(StreamingQuality.Auto, StreamingQuality.Master, StreamingQuality.HiRes) + plain.drop(1),
+            QualityMenus.settingsLevels(listOf(source(true, StreamingQuality.Master, StreamingQuality.HiRes, StreamingQuality.Lossless)), StreamingQuality.Auto),
+        )
+        // A source that is off offers nothing; a level already chosen stays listed.
+        assertEquals(plain, QualityMenus.settingsLevels(listOf(source(false, StreamingQuality.Master)), StreamingQuality.Auto))
+        assertEquals(listOf(StreamingQuality.Auto, StreamingQuality.HiRes) + plain.drop(1), QualityMenus.settingsLevels(emptyList(), StreamingQuality.HiRes))
+        // The quality menu lists what the core fitted for the song, in its order.
+        assertEquals(
+            listOf(StreamingQuality.Auto, StreamingQuality.Master, StreamingQuality.Lossless),
+            QualityMenus.levels(listOf(StreamingQuality.Master, StreamingQuality.Lossless)),
+        )
+    }
 }

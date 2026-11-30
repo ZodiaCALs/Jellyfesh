@@ -5,6 +5,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.QualityLabel
 import org.jellyfesh.logic.core.QualityNote
 import org.jellyfesh.logic.core.Settings
+import org.jellyfesh.logic.core.PluginSummary
 import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.state.CoreState
@@ -68,6 +69,20 @@ object QualityMenus {
             note = note(levels, now.qualityNote),
         )
     }
+
+    /**
+     * Settings › Playback › Streaming Quality (docs/ui.md, v0.0.10): Auto, Master and Hi-Res where
+     * an enabled source offers them (or one is the choice), Lossless, High, Normal and Low, in the
+     * core's order.
+     */
+    fun settingsLevels(plugins: List<PluginSummary>, chosen: StreamingQuality): List<StreamingQuality> {
+        val offered = plugins.filter { it.enabled }.flatMap { it.qualities }.toSet()
+        return StreamingQuality.entries.filter { level ->
+            level !in BEYOND_LOSSLESS || level in offered || level == chosen
+        }
+    }
+
+    private val BEYOND_LOSSLESS = setOf(StreamingQuality.Master, StreamingQuality.HiRes)
 
     /** Auto, then the levels a source offers, best first; none when it offers none. */
     fun levels(offered: List<StreamingQuality>): List<StreamingQuality> {

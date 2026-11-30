@@ -232,7 +232,15 @@ data class PluginSummary(
     val download: Boolean = false,
     /** The streaming levels it offers, best first; empty when the service sets the quality. */
     val qualities: List<StreamingQuality> = emptyList(),
+    /**
+     * Every signed-in account, in the order they were added, one of them active (ADR-0029 §1);
+     * [account] is the active one's name.
+     */
+    val accounts: List<SourceAccount> = emptyList(),
 )
+
+/** One of a source's signed-in accounts: the core's [id] (never shown), the [name] the service gave. */
+data class SourceAccount(val id: String, val name: String, val active: Boolean)
 
 /**
  * A service offered in Sources → Add a Source. The core lists one only while its official plugin is

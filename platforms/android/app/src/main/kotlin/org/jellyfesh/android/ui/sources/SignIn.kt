@@ -79,6 +79,14 @@ class SignIn internal constructor(
     }
 
     /**
+     * Add Account… (ADR-0029 §1): the same sheet and steps, begun with `AddAccount`; when they are
+     * done the new account is the source's active one.
+     */
+    fun addAccount(plugin: PluginSummary, method: AuthMethod) {
+        beforeConnecting(plugin.name, plugin.localNetwork) { show(plugin.name, AuthFlow.addAccount(plugin.id, method)) }
+    }
+
+    /**
      * Connects to a service from Add a Source with the address typed for it: the same sheet and
      * steps, begun with `ConnectSource` for the service's plugin. Nothing opens while the service
      * needs an address and none was typed, as the core would only fail the command. The core

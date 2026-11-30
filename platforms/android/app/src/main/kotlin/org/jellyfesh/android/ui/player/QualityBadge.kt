@@ -113,6 +113,8 @@ private fun QualityMenuContent(menu: QualityMenu, choose: (StreamingQuality) -> 
 /** A Streaming Quality level's name (Settings › Playback › Streaming and the quality menu). */
 fun streamingQualityName(level: StreamingQuality): Int = when (level) {
     StreamingQuality.Auto -> R.string.streaming_auto
+    StreamingQuality.Master -> R.string.streaming_master
+    StreamingQuality.HiRes -> R.string.streaming_hi_res
     StreamingQuality.Lossless -> R.string.streaming_lossless
     StreamingQuality.High -> R.string.streaming_high
     StreamingQuality.Normal -> R.string.streaming_normal

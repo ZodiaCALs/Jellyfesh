@@ -660,4 +660,12 @@
     <string name="panel_frosted">磨砂</string>
     <string name="panel_material_desc">選單和彈出面板以不透明的表面開啟。選擇「磨砂」時，下方的頁面會隱約透出。</string>
     <string name="panel_material_solid_only">減少透明度時，選單和彈出面板保持不透明。</string>
+    <!-- v0.0.10: sources, accounts and streaming levels -->
+    <string name="streaming_master">母帶</string>
+    <string name="streaming_hi_res">Hi-Res</string>
+    <string name="accounts_title">帳號</string>
+    <string name="account_add">新增帳號…</string>
+    <string name="account_sign_out_a11y">登出 %1$s</string>
+    <string name="download_error_preview">%1$s 只允許你的帳號試聽這首歌的片段。</string>
+    <string name="download_error_protected">%1$s 傳送了受保護的檔案，Jellyfesh 不下載此類檔案。</string>
 </resources>

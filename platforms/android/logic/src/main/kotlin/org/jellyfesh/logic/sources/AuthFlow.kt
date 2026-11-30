@@ -37,6 +37,10 @@ object AuthFlow {
     fun begin(plugin: String, method: AuthMethod): Pair<AuthSession, Command> =
         AuthSession(plugin, method) to Command.BeginLogin(plugin, method)
 
+    /** Add Account…: the same steps, begun with `AddAccount`; when done the new account is active (ADR-0029 §1). */
+    fun addAccount(plugin: String, method: AuthMethod): Pair<AuthSession, Command> =
+        AuthSession(plugin, method) to Command.AddAccount(plugin, method)
+
     /**
      * Whether a service from Add a Source can be connected to with [address] in its field: a
      * self-hosted server needs one, and the core fails `ConnectSource` without it.

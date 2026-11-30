@@ -703,4 +703,12 @@
     <string name="panel_frosted">Frosted</string>
     <string name="panel_material_desc">Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.</string>
     <string name="panel_material_solid_only">Menus and popovers stay solid while transparency is reduced.</string>
+    <!-- v0.0.10: sources, accounts and streaming levels -->
+    <string name="streaming_master">Master</string>
+    <string name="streaming_hi_res">Hi-Res</string>
+    <string name="accounts_title">Accounts</string>
+    <string name="account_add">Add Account…</string>
+    <string name="account_sign_out_a11y">Sign Out of %1$s</string>
+    <string name="download_error_preview">%1$s only lets your account play a preview of this song.</string>
+    <string name="download_error_protected">%1$s sent a protected file, which Jellyfesh doesn\'t download.</string>
 </resources>
