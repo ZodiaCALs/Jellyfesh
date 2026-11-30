@@ -162,7 +162,7 @@ pub(crate) use jf_plugin_model::allow;
 /// The checks on what plugins return, for hosts of other answers (the core's external players).
 pub use jf_plugin_model::sanitize;
 pub use jf_plugin_model::{
-    filenames, install, l10n, links, manifest, merge, package, presets, schema, trust,
+    community, filenames, install, l10n, links, manifest, merge, package, presets, schema, trust,
 };
 
 /// The host API's errors (defined in `jf-plugin-model`).

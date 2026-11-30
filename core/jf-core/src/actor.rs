@@ -315,6 +315,7 @@ impl Shared {
                     secret_storage: Default::default(),
                     unavailable: None,
                     can_install_plugins: true,
+                    community_plugins_url: None,
                 }),
                 remote: Arc::new(remote::ended(0, None)),
                 muted: false,
@@ -1136,6 +1137,15 @@ impl Actor {
                 let result = self.sources.enable_acknowledged(&plugin);
                 self.publish_sources(true);
                 result?;
+            }
+            Command::AcknowledgeDownloads { plugin } => {
+                if self.sources.store_build() {
+                    return Err(CoreError::Other(
+                        "community plugins are not available in this edition of Jellyfesh".into(),
+                    ));
+                }
+                self.sources.acknowledge_downloads(&plugin)?;
+                self.publish_sources(true);
             }
             Command::BeginLogin { plugin, method } => self.sources.begin_login(&plugin, method, false)?,
             Command::AddAccount { plugin, method } => self.sources.begin_login(&plugin, method, true)?,
@@ -2649,13 +2659,15 @@ impl Actor {
             Then::Download => {
                 let tracks: Vec<SourceTrack> = items
                     .iter()
-                    .filter(|i| i.kind == jf_plugin_host::ItemKind::Track && i.playable)
+                    .filter(|i| {
+                        i.kind == jf_plugin_host::ItemKind::Track && i.playable && i.unplayable.is_none()
+                    })
                     .map(|i| sources::source_track(plugin, i))
                     .collect();
                 if tracks.is_empty() {
                     return Err(CoreError::Other("nothing to download".into()));
                 }
-                self.downloads.add(tracks);
+                self.downloads.add(tracks, self.sources.display_name(plugin));
                 self.pump_downloads();
                 self.publish_downloads();
             }
@@ -2733,8 +2745,13 @@ impl Actor {
     // ---- publishing and persistence ----------------------------------
 
     fn publish_sources(&mut self, force: bool) {
-        self.sources
-            .publish(self.settings.allow_community_plugins, &self.shared, force);
+        let lists = &mut self.source_lists;
+        self.sources.publish(
+            self.settings.allow_community_plugins,
+            &self.shared,
+            force,
+            &mut |plugin, account| lists.unsupported(plugin, account),
+        );
         self.sync_source_library();
         // Plugins came, went, were turned on or off, signed in or out.
         if self.ai.plugins_changed(self.pro.active(), false) {
@@ -2986,7 +3003,7 @@ impl Actor {
     fn publish_downloads(&mut self) {
         self.downloads_version += 1;
         let paused = self.downloads_paused();
-        let (items, bytes_used) = self.downloads.items();
+        let (items, bytes_used) = self.downloads.items(|plugin| self.sources.display_name(plugin));
         let snapshot = Arc::new(DownloadsSnapshot {
             version: self.downloads_version,
             folder: self.downloads_folder(),
@@ -3030,8 +3047,9 @@ impl Actor {
             DownloadTarget::Track {
                 track: TrackRef::Source(track),
             } => {
-                self.sources.check_download(&track.plugin)?;
-                self.downloads.add(vec![track]);
+                self.sources.check_download_song(&track)?;
+                let source = self.sources.display_name(&track.plugin);
+                self.downloads.add(vec![track], source);
                 self.pump_downloads();
                 self.publish_downloads();
                 Ok(())

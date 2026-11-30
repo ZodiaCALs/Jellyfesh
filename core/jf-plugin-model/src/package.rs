@@ -50,7 +50,7 @@ use crate::l10n::{self, Translation};
 use crate::manifest::{self, Manifest};
 use crate::schema::{Format, Profile, PropertyKind, SettingsSchema};
 use crate::trust::{self, TrustList, hex, key_id, unhex};
-use crate::types::SignatureStatus;
+use crate::types::{Capability, LibraryStorage, SignatureStatus};
 
 /// Name of the manifest entry.
 pub const MANIFEST: &str = "manifest.toml";
@@ -158,6 +158,18 @@ pub fn read(bytes: &[u8], trust: &TrustList) -> Result<Package, HostError> {
         Some(text) => verify_signature(text, &files, trust)?,
         None => SignatureStatus::Unsigned,
     };
+    // Downloads keep audio: an official package offers them only where the
+    // service's terms let the library keep everything. A community package
+    // may offer them whatever its storage: the person's consent to the
+    // core's warning stands in for the service's (ADR-0029 §3).
+    if matches!(signature, SignatureStatus::Trusted { .. })
+        && manifest.capabilities.contains(&Capability::Download)
+        && manifest.content_policy.library_storage != LibraryStorage::Full
+    {
+        return Err(bad(
+            "capability download needs content_policy.library_storage = \"full\" (downloads keep audio)",
+        ));
+    }
 
     Ok(Package {
         manifest,
@@ -409,6 +421,32 @@ schema = "settings.schema.json"
         assert_eq!(package.signature, SignatureStatus::Unsigned);
         assert!(package.settings_schema.property("server_url").is_some());
         assert!(package.icon.is_none());
+    }
+
+    #[test]
+    fn only_official_downloads_need_full_library_storage() {
+        let text = MANIFEST_TEXT
+            .replace("api_version = \"1.0\"", "api_version = \"1.3\"")
+            .replace("[\"search\"]", "[\"search\", \"download\"]");
+        let trust = TrustList::builtin().with_test_key();
+        for storage in ["none", "metadata"] {
+            let manifest = format!("{text}\n[content_policy]\nlibrary_storage = \"{storage}\"\n");
+            let package = |signed: bool| {
+                let builder = builder().manifest(&manifest);
+                let builder = if signed {
+                    builder.sign(test_key_seed())
+                } else {
+                    builder
+                };
+                read(&builder.build().unwrap(), &trust)
+            };
+            let error = package(true).unwrap_err().to_string();
+            assert!(error.contains("library_storage"), "{storage}: {error}");
+            // A community package may: the core asks the person first.
+            assert!(package(false).is_ok(), "{storage}");
+        }
+        let full = builder().manifest(&format!("{text}\n[content_policy]\nlibrary_storage = \"full\"\n"));
+        assert!(read(&full.sign(test_key_seed()).build().unwrap(), &trust).is_ok());
     }
 
     #[test]

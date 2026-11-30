@@ -303,10 +303,17 @@ collaborates on); the apps then offer Play and Shuffle by context and
 from `browse`, page by page. Both calls are read-only: nothing in Jellyfesh
 changes the service's likes or playlists.
 
-**Downloads.** Declare `download` only when the service's terms let a client
-keep copies (in the official plugins: Jellyfin and Subsonic, from the
+**Downloads.** An official plugin declares `download` only when the
+service's terms let a client keep copies (Jellyfin and Subsonic, from the
 person's own server), and with `content_policy.library_storage = "full"`
-(the manifest is refused otherwise). `download` answers where the core
+(the package is refused otherwise). A community plugin may declare
+`download` with any `library_storage` (ADR-0029 §3): the core asks the
+person once, with a warning that it breaks the service's terms, before the
+first download from it, and downloads only songs the plugin lists as
+playable for the account. Never decrypt anything and never return a
+preview: the core keeps only plain audio files (FLAC, MP3, Ogg, MP4/M4A,
+WAV, AIFF, CAF, Matroska, AAC) and refuses a file shorter than half the
+song's listed length. `download` answers where the core
 fetches the file: `DownloadInfo::original(url, container)` for the file as
 the server keeps it, or a converted stream for the `high`, `normal` and
 `low` qualities, with any headers it needs. Answer `unsupported` when the

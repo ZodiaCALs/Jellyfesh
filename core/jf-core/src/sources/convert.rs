@@ -382,12 +382,54 @@ pub(crate) fn searchable(info: &PluginInfo, allow_community: bool) -> bool {
     ready(info, allow_community) && info.capabilities.contains(&Capability::Search)
 }
 
-pub(crate) fn summary(
+/// What the core knows about a plugin beyond its host info.
+pub(crate) struct Known {
+    /// Its community disclosure was accepted.
+    pub acknowledged: bool,
+    /// Its downloads warning was accepted (ADR-0029 §3).
+    pub downloads_allowed: bool,
+    /// The lists of likes and playlists it said it does not keep.
+    pub unsupported: Vec<crate::types::SourceLibraryPart>,
+    pub icon: Option<std::path::PathBuf>,
+}
+
+/// What a source gives Jellyfesh (ADR-0029 §4): its manifest's capabilities
+/// and levels, less the lists of likes and playlists it does not keep.
+pub(crate) fn offers(
     info: &PluginInfo,
-    allow_community: bool,
-    acknowledged: bool,
-    icon: Option<std::path::PathBuf>,
-) -> PluginSummary {
+    unsupported: &[crate::types::SourceLibraryPart],
+) -> Vec<crate::types::SourceOffer> {
+    use crate::types::{SourceLibraryPart as Part, SourceOffer as Offer};
+    let has = |c: Capability| info.capabilities.contains(&c);
+    let library = has(Capability::Library);
+    let list = |part: Part| library && !unsupported.contains(&part);
+    [
+        (Offer::Search, has(Capability::Search)),
+        (Offer::LikedSongs, list(Part::LikedSongs)),
+        (Offer::LikedAlbums, list(Part::LikedAlbums)),
+        (Offer::LikedArtists, list(Part::LikedArtists)),
+        (Offer::Playlists, list(Part::Playlists)),
+        (Offer::Recommendations, has(Capability::Recommendations)),
+        (Offer::Discover, has(Capability::Discover)),
+        (Offer::Lyrics, has(Capability::Lyrics)),
+        (Offer::Comments, has(Capability::Comments)),
+        (Offer::Details, has(Capability::Details)),
+        (Offer::Downloads, has(Capability::Download)),
+        (Offer::QualityLevels, !info.content_policy.qualities.is_empty()),
+        (Offer::RemotePlayback, info.playback_mode == PlaybackMode::Remote),
+    ]
+    .into_iter()
+    .filter_map(|(offer, given)| given.then_some(offer))
+    .collect()
+}
+
+pub(crate) fn summary(info: &PluginInfo, allow_community: bool, known: Known) -> PluginSummary {
+    let Known {
+        acknowledged,
+        downloads_allowed,
+        unsupported,
+        icon,
+    } = known;
     let blocked = !info.official && !allow_community;
     let disabled_reason = if blocked {
         Some("Community plugins are turned off".to_owned())
@@ -461,6 +503,14 @@ pub(crate) fn summary(
             .collect(),
         local_network: server_is_local(info),
         searchable: searchable(info, allow_community),
+        offers: offers(info, &unsupported),
+        download_warning: !info.official
+            && info.capabilities.contains(&Capability::Download)
+            && !downloads_allowed,
+        update: (!info.official)
+            .then(|| jf_plugin_host::community::newer(&info.id, &info.version))
+            .flatten()
+            .map(str::to_owned),
     }
 }
 

@@ -2,7 +2,8 @@
 
 * Status: Proposed
 * Date: 2026-11-05
-* Amended by: ADR-0027 §1 (one Keychain item on macOS)
+* Amended by: ADR-0027 §1 (one Keychain item on macOS), ADR-0029 §1 (keys
+  per account: `jellyfesh/<plugin-id>/<account>/<name>`)
 
 ## Context
 

@@ -88,6 +88,8 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
   `Config::watch_folders`), changed folders are scanned by themselves.
 * **Sources:** `InstallPlugin`, `UninstallPlugin`, `SetPluginEnabled`,
   `SetPluginSettings`, `AcknowledgeUnofficial` (community disclosure),
+  `AcknowledgeDownloads` (a community plugin's downloads warning,
+  ADR-0029 §3),
   `BeginLogin`, `ConnectSource` (a service from `presets`), `SubmitLogin`,
   `CancelLogin`, `Logout`, from v0.0.10 `AddAccount`, `SwitchAccount` and
   `SignOutAccount` (see "Accounts"), `Search` (library and
@@ -331,6 +333,20 @@ or hanging plugin never holds up a command or a snapshot.
   Items the service will not play here (`playable: false`, region,
   paywall) never reach the queue: their `unplayable_reason` is shown, never
   bypassed.
+* **What a source offers** (ADR-0029 §4). `PluginSummary::offers` lists
+  what it gives Jellyfesh, in this order: `Search`, `LikedSongs`,
+  `LikedAlbums`, `LikedArtists`, `Playlists`, `Recommendations`, `Discover`,
+  `Lyrics`, `Comments`, `Details`, `Downloads`, `QualityLevels`,
+  `RemotePlayback`: from its manifest, less the lists of likes and playlists
+  it answered `unsupported` for (its active account's). For "What {Service}
+  gives Jellyfesh".
+* **Community plugin updates** (ADR-0029 §5). The build knows the version of
+  each community plugin it ships. `PluginSummary::update` is the newer
+  version when an installed community plugin is older; say "A newer version
+  ({update}) is in Jellyfesh's Community Plugins." and link to
+  `SourcesSnapshot::community_plugins_url` (this release's Community Plugins
+  download; `None` when the build checks for updates somewhere other than
+  GitHub's releases).
 * **Links** (API 1.1). `SourceItem::link` and `NowPlaying::link` are
   `https` links that open the item in its service, filled in from the
   plugin's `[links]` templates. Offer **Open in {Service}** (the plugin's
@@ -713,8 +729,17 @@ plays as a whole.
 
 ## Downloads (ADR-0025)
 
-Sources with `PluginSummary::download` (Jellyfin, Subsonic/Navidrome) offer
-Download. `Download { target }` takes `DownloadTarget::Track { track }` (a
+Sources with `PluginSummary::download` (Jellyfin, Subsonic/Navidrome, and
+community plugins that declare it) offer Download. A community plugin's
+first download needs the person's consent (ADR-0029 §3): while
+`PluginSummary::download_warning` is true, show the warning ("Downloading
+from {Service} breaks its terms. Download only songs your account can
+already play, and keep them for yourself.") and send
+`AcknowledgeDownloads { plugin }`; `Download` fails until then. Only songs
+the source lists as playable download; a community file that is not plain
+audio fails with `DownloadError::Protected { service }`, and one shorter
+than half the song's listed length with `Preview { service }`.
+`DownloadItem::source` names the source each download came from. `Download { target }` takes `DownloadTarget::Track { track }` (a
 `TrackRef::Source`) or `DownloadTarget::Collection { plugin, id, item_kind }`
 (an album or playlist). The `Downloads` slice: `folder` (the person's folder,
 else `Config::downloads_dir`, the app's default `Jellyfesh` folder in Music,
@@ -725,7 +750,9 @@ with Wi-Fi Only on). A `DownloadItem` has `id`, `track` (`SourceTrack`),
 `bytes_total`, `path`, `library_id` and `original`. `DownloadError`:
 `NotAllowed { service }` ("Your {service} server doesn't allow downloads for
 this account."), `NotOffered { service }`, `Network`, `Storage`, `Other`
-(with a `message`). `CancelDownload`, `RetryDownload`, `RemoveDownload`
+(with a `message`), and from v0.0.10 `Preview { service }` ("{service} only
+lets your account play a preview of this song.") and `Protected { service }`
+("{service} sent a protected file, which Jellyfesh doesn't download."). `CancelDownload`, `RetryDownload`, `RemoveDownload`
 (deletes the file; ask first) and `RemoveAllDownloads` (ask first) take an
 item's `id`. `SourceItem::downloaded` and `TrackRow::downloaded` mark source
 songs with a finished download (they play the file, offline too).

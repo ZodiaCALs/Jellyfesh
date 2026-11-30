@@ -270,6 +270,12 @@ pub enum Command {
     AcknowledgeUnofficial {
         id: String,
     },
+    /// The person accepted the one-time warning about downloading from a community plugin
+    /// (ADR-0029): it breaks the service's terms, only songs the account can play. Until then
+    /// `Download` from it fails (`PluginSummary::download_warning`).
+    AcknowledgeDownloads {
+        plugin: String,
+    },
     /// Start signing in to a source; steps arrive as `Event::Auth`.
     BeginLogin {
         plugin: String,
@@ -952,6 +958,39 @@ pub struct PluginSummary {
     #[uniffi(default = [])]
     #[serde(default)]
     pub accounts: Vec<SourceAccount>,
+    /// What the source gives Jellyfesh, in this order: "What {Service} gives Jellyfesh"
+    /// (ADR-0029).
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub offers: Vec<SourceOffer>,
+    /// A community plugin that offers downloads whose one-time warning was not accepted yet:
+    /// show it before the first download, then send `AcknowledgeDownloads`.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub download_warning: bool,
+    /// A community plugin older than this build's copy: the newer version, in Jellyfesh's
+    /// Community Plugins (`SourcesSnapshot::community_plugins_url`).
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub update: Option<String>,
+}
+
+/// One thing a source gives Jellyfesh.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum SourceOffer {
+    Search,
+    LikedSongs,
+    LikedAlbums,
+    LikedArtists,
+    Playlists,
+    Recommendations,
+    Discover,
+    Lyrics,
+    Comments,
+    Details,
+    Downloads,
+    QualityLevels,
+    RemotePlayback,
 }
 
 /// One of a source's signed-in accounts.
@@ -1025,6 +1064,10 @@ pub struct SourcesSnapshot {
     /// builds: hide Install from File… and Allow Community Plugins).
     #[serde(default = "yes")]
     pub can_install_plugins: bool,
+    /// This release's Community Plugins download, for `PluginSummary::update` (ADR-0029).
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub community_plugins_url: Option<String>,
 }
 
 /// How a sign-in field is entered.
@@ -2106,6 +2149,15 @@ pub enum DownloadError {
     Other {
         message: String,
     },
+    /// A community source sent only a preview: "{service} only lets your account play a preview
+    /// of this song."
+    Preview {
+        service: String,
+    },
+    /// A community source sent a protected (encrypted) file, which Jellyfesh never decrypts.
+    Protected {
+        service: String,
+    },
 }
 
 /// Where a download is.
@@ -2127,6 +2179,10 @@ pub enum DownloadState {
 pub struct DownloadItem {
     pub id: u64,
     pub track: SourceTrack,
+    /// The source it came from, by name (ADR-0029).
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub source: String,
     pub state: DownloadState,
     pub bytes_done: u64,
     pub bytes_total: Option<u64>,

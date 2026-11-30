@@ -4,6 +4,7 @@
 * Date: 2026-11-22
 * Amends: ADR-0022 §6 (floating windows), [`../ui.md`](../ui.md) (Settings ›
   Playback › Streaming, the player bar)
+* Amended by: ADR-0029 §2 (Hi-Res and Master, plugin API 1.4)
 
 ## Context
 

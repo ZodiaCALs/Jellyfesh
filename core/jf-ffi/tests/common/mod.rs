@@ -289,6 +289,9 @@ pub fn commands() -> Vec<jf::Command> {
             settings_json: r#"{"server":"https://music.example"}"#.into(),
         },
         AcknowledgeUnofficial { id: "org.x".into() },
+        AcknowledgeDownloads {
+            plugin: "org.x".into(),
+        },
         BeginLogin {
             plugin: "org.x".into(),
             method: jf::AuthMethod::PasswordExchange,
@@ -527,6 +530,7 @@ pub fn downloads() -> jf::DownloadsSnapshot {
     let item = |id, state| jf::DownloadItem {
         id,
         track: source_track(),
+        source: "Example Source".into(),
         state,
         bytes_done: 1_024,
         bytes_total: Some(4_096),
@@ -570,6 +574,22 @@ pub fn downloads() -> jf::DownloadsSnapshot {
                 jf::DownloadState::Failed {
                     error: jf::DownloadError::Storage {
                         message: "the disk is full".into(),
+                    },
+                },
+            ),
+            item(
+                8,
+                jf::DownloadState::Failed {
+                    error: jf::DownloadError::Preview {
+                        service: "Example Source".into(),
+                    },
+                },
+            ),
+            item(
+                9,
+                jf::DownloadState::Failed {
+                    error: jf::DownloadError::Protected {
+                        service: "Example Source".into(),
                     },
                 },
             ),
@@ -1276,6 +1296,14 @@ pub fn sources() -> jf::SourcesSnapshot {
                     active: false,
                 },
             ],
+            offers: vec![
+                jf::SourceOffer::Search,
+                jf::SourceOffer::LikedSongs,
+                jf::SourceOffer::Downloads,
+                jf::SourceOffer::QualityLevels,
+            ],
+            download_warning: true,
+            update: Some("1.3.0".into()),
         }],
         presets: vec![jf::SourcePreset {
             id: "navidrome".into(),
@@ -1291,6 +1319,9 @@ pub fn sources() -> jf::SourcesSnapshot {
         secret_storage: jf::SecretStorage::SessionOnly,
         unavailable: None,
         can_install_plugins: false,
+        community_plugins_url: Some(
+            "https://github.com/example/jellyfesh/releases/download/v0.0.10/Jellyfesh-0.0.10-Community-Plugins.zip".into(),
+        ),
     }
 }
 

@@ -268,6 +268,20 @@ impl Lists {
             .collect()
     }
 
+    /// The lists `account`'s copy of a source said it does not keep (for
+    /// `PluginSummary::offers`, ADR-0029 §4), without changing the account
+    /// shown.
+    pub(crate) fn unsupported(&mut self, plugin: &str, account: Option<&str>) -> Vec<SourceLibraryPart> {
+        if self.accounts.contains_key(plugin) && self.account(plugin) == account {
+            return self.source(plugin).unsupported.clone();
+        }
+        let mut path = self.file(plugin, account);
+        if account == Some(FIRST_ACCOUNT) && !path.exists() {
+            path = self.file(plugin, None);
+        }
+        read(&path).map(|s| s.unsupported).unwrap_or_default()
+    }
+
     /// Forgets an account's lists (`None`: those kept without accounts), on
     /// disk too (it signed out, or the source went).
     pub(crate) fn forget(&mut self, plugin: &str, account: Option<&str>) {
@@ -449,6 +463,14 @@ mod tests {
             2,
         );
         assert_eq!(lists.lists(plugin, row).len(), 3, "liked artists left out");
+        assert_eq!(
+            lists.unsupported(plugin, Some("a1")),
+            [SourceLibraryPart::LikedArtists]
+        );
+        assert!(
+            lists.unsupported(plugin, Some("a2")).is_empty(),
+            "another account's"
+        );
 
         // Another account starts empty, with every list, and keeps its own.
         assert!(lists.set_account(plugin, Some("a2")));

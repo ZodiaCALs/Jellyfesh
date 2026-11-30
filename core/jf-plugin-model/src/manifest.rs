@@ -43,7 +43,10 @@
 //!
 //! API 1.3 adds the capabilities `library` (the person's likes and
 //! playlists, ADR-0024) and `download` (files from the person's own server,
-//! ADR-0025; only with `library_storage = "full"`), and
+//! ADR-0025; in official packages only with `library_storage = "full"`,
+//! which [`crate::package::read`] checks once the signature is known:
+//! a community plugin may offer downloads behind the core's warning,
+//! ADR-0029 §3), and
 //! `content_policy.qualities`, the streaming levels `resolve-stream` honours
 //! (`["lossless", "high", "normal", "low"]`, any of them; ADR-0026).
 //!
@@ -553,13 +556,6 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
         }
         None => ContentPolicy::default(),
     };
-    if capabilities.contains(&Capability::Download) && content_policy.library_storage != LibraryStorage::Full
-    {
-        return Err(bad(
-            "capability download needs content_policy.library_storage = \"full\" (downloads keep audio)",
-        ));
-    }
-
     let cookie_import = match raw.cookie_import {
         Some(raw) => {
             if !auth.contains(&AuthKind::CookieImport) {
@@ -1276,16 +1272,12 @@ attribution = "spotify"
             "best first"
         );
         assert!(parse(&on_1_4.replace("\"hi-res\"", "\"hi_res\"")).is_err());
-        // Downloads keep audio: only from sources whose terms let the library keep everything.
+        // Downloads and `library_storage` are checked with the signature
+        // (`package::read`): a community plugin may offer them (ADR-0029 §3).
         let download = v13.replace("[\"search\"]", "[\"search\", \"download\"]");
         assert!(parse(&download).is_ok());
-        for storage in ["none", "metadata"] {
-            let text = format!("{download}[content_policy]\nlibrary_storage = \"{storage}\"\n");
-            assert!(
-                parse(&text).unwrap_err().to_string().contains("library_storage"),
-                "{storage}"
-            );
-        }
+        let metadata = format!("{download}[content_policy]\nlibrary_storage = \"metadata\"\n");
+        assert!(parse(&metadata).is_ok());
     }
 
     #[test]

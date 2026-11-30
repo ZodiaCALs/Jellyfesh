@@ -5,7 +5,8 @@
 * Amends: ADR-0015 §2 (one keystore entry per secret, on macOS), ADR-0018
   (links on rows), ADR-0024 §4 (the sources a search asks)
 * Amended by: ADR-0028 (§2: queue entries carry links too; §3: the rule is
-  `PluginSummary::searchable`)
+  `PluginSummary::searchable`), ADR-0029 §1 (the one Keychain item keys each
+  account's secrets apart)
 
 ## Context
 

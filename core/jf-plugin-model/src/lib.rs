@@ -27,6 +27,7 @@
 
 pub mod allow;
 pub mod auth;
+pub mod community;
 #[cfg(feature = "crypto")]
 pub mod crypto;
 mod error;

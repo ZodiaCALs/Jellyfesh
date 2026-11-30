@@ -137,6 +137,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.SetPluginEnabled), "SetPluginEnabled")]
 [JsonDerivedType(typeof(Command.SetPluginSettings), "SetPluginSettings")]
 [JsonDerivedType(typeof(Command.AcknowledgeUnofficial), "AcknowledgeUnofficial")]
+[JsonDerivedType(typeof(Command.AcknowledgeDownloads), "AcknowledgeDownloads")]
 [JsonDerivedType(typeof(Command.BeginLogin), "BeginLogin")]
 [JsonDerivedType(typeof(Command.ConnectSource), "ConnectSource")]
 [JsonDerivedType(typeof(Command.SubmitLogin), "SubmitLogin")]
@@ -278,6 +279,9 @@ public abstract record Command
     public sealed record SetPluginSettings(string Id, string SettingsJson) : Command;
 
     public sealed record AcknowledgeUnofficial(string Id) : Command;
+
+    /// <summary>The person accepted the one-time warning about downloading from a community plugin (ADR-0029).</summary>
+    public sealed record AcknowledgeDownloads(string Plugin) : Command;
 
     public sealed record BeginLogin(string Plugin, AuthMethod Method) : Command;
 
@@ -786,7 +790,29 @@ public sealed record PluginSummary(
     IReadOnlyList<StreamingQuality>? Qualities = null,
     bool LocalNetwork = false,
     bool Searchable = false,
-    IReadOnlyList<SourceAccount>? Accounts = null);
+    IReadOnlyList<SourceAccount>? Accounts = null,
+    IReadOnlyList<SourceOffer>? Offers = null,
+    bool DownloadWarning = false,
+    string? Update = null);
+
+/// <summary>One thing a source gives Jellyfesh (ADR-0029): for "What {Service} gives Jellyfesh".</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SourceOffer>))]
+public enum SourceOffer
+{
+    Search,
+    LikedSongs,
+    LikedAlbums,
+    LikedArtists,
+    Playlists,
+    Recommendations,
+    Discover,
+    Lyrics,
+    Comments,
+    Details,
+    Downloads,
+    QualityLevels,
+    RemotePlayback,
+}
 
 /// <summary>One of a source's signed-in accounts (ADR-0029): Id for SwitchAccount and SignOutAccount.</summary>
 public sealed record SourceAccount(string Id, string Name, bool Active);
@@ -836,7 +862,8 @@ public sealed record SourcesSnapshot(
     bool AllowCommunity,
     SecretStorage SecretStorage,
     string? Unavailable,
-    bool CanInstallPlugins = true);
+    bool CanInstallPlugins = true,
+    string? CommunityPluginsUrl = null);
 
 /// <summary>How a sign-in field is entered.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<AuthFieldKind>))]
@@ -2020,6 +2047,8 @@ public enum DownloadsPaused
 [JsonDerivedType(typeof(DownloadError.Network), "Network")]
 [JsonDerivedType(typeof(DownloadError.Storage), "Storage")]
 [JsonDerivedType(typeof(DownloadError.Other), "Other")]
+[JsonDerivedType(typeof(DownloadError.Preview), "Preview")]
+[JsonDerivedType(typeof(DownloadError.Protected), "Protected")]
 public abstract record DownloadError
 {
     private DownloadError() { }
@@ -2037,6 +2066,12 @@ public abstract record DownloadError
     public sealed record Storage(string Message) : DownloadError;
 
     public sealed record Other(string Message) : DownloadError;
+
+    /// <summary>A community source sent only a preview: "{Service} only lets your account play a preview of this song."</summary>
+    public sealed record Preview(string Service) : DownloadError;
+
+    /// <summary>A community source sent a protected (encrypted) file, which Jellyfesh never decrypts.</summary>
+    public sealed record Protected(string Service) : DownloadError;
 }
 
 /// <summary>Where a download is.</summary>
@@ -2072,7 +2107,8 @@ public sealed record DownloadItem(
     ulong? BytesTotal,
     string? Path,
     long? LibraryId,
-    bool Original);
+    bool Original,
+    string Source = "");
 
 /// <summary>The Downloads slice.</summary>
 /// <param name="Folder">Where downloads go: the person's folder, or the default one.</param>

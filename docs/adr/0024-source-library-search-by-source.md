@@ -6,6 +6,7 @@
   Search)
 * Amended by: ADR-0028 (§2: `AddCollectionToPlaylist`; §4: the sources a
   search asks are `PluginSummary::searchable`)
+* Amended by: ADR-0029 §1 (the `SourceLibrary` cache is kept per account)
 
 ## Context
 

@@ -10,7 +10,7 @@
 mod common;
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -1525,6 +1525,133 @@ fn each_account_has_its_own_likes_and_switching_refreshes_them() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(!kept.join("a2.json").exists() && kept.join("a1.json").is_file());
+}
+
+#[test]
+fn community_downloads_wait_for_the_warning_and_keep_only_whole_plain_songs() {
+    use jf_core::{
+        DownloadError, DownloadState, DownloadTarget, DownloadsSnapshot, SourceOffer, SourceTrack,
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let downloads = folder.path().to_path_buf();
+    let env = Env::with(|c| c.downloads_dir = Some(downloads.clone()));
+    let flac = sine_flac(440.0, 0.5);
+    let server = TestServer::start(move |request| match request.path() {
+        "/files/tr-1.flac" => Response::ranged(request, &flac, "audio/flac"),
+        // NetEase's encrypted files start like this: never kept.
+        "/files/tr-2.flac" => {
+            Response::new(200, &b"CTENFDAM\x01\x70 locked"[..]).header("content-type", "audio/flac")
+        }
+        _ => Response::new(404, "no such file"),
+    });
+    let settings = Settings {
+        allow_community_plugins: true,
+        ..(*env.core.snapshot().settings).clone()
+    };
+    env.run(
+        Command::SetSettings { settings },
+        |e| matches!(e, Event::Sources(s) if s.allow_community),
+    );
+    // The library test plugin, unsigned: a community plugin with downloads.
+    let summary = env.install("library", &library_manifest(), LIBRARY, false, None);
+    assert_eq!(summary.badge, PluginBadge::Community);
+    env.run(Command::AcknowledgeUnofficial { id: LIBRARY.into() }, |e| {
+        plugin_in(e, LIBRARY).is_some_and(|p| p.enabled)
+    });
+    env.set_server(LIBRARY, &server.url());
+    let summary = env.summary(LIBRARY);
+    assert!(summary.download_warning, "the warning is due");
+    // What it gives Jellyfesh, from its manifest (no update: not a shipped plugin).
+    assert_eq!(
+        summary.offers,
+        [
+            SourceOffer::LikedSongs,
+            SourceOffer::LikedAlbums,
+            SourceOffer::LikedArtists,
+            SourceOffer::Playlists,
+            SourceOffer::Downloads
+        ]
+    );
+    assert_eq!(summary.update, None);
+
+    let song = |n: usize| {
+        TrackRef::Source(SourceTrack {
+            plugin: LIBRARY.into(),
+            id: format!("tr:{n}"),
+            title: format!("Invented Song {n}"),
+            artist: Some("Invented Artist".into()),
+            album: Some("Invented Album".into()),
+            duration_ms: Some(1_500),
+            artwork_url: None,
+            isrc: None,
+            artist_id: None,
+            album_id: None,
+        })
+    };
+    let download = |n| Command::Download {
+        target: DownloadTarget::Track { track: song(n) },
+    };
+    let error = env.fails(download(1));
+    assert_eq!(
+        error,
+        "Accept the warning about downloading from Test Library first."
+    );
+
+    env.run(
+        Command::AcknowledgeDownloads {
+            plugin: LIBRARY.into(),
+        },
+        |e| plugin_in(e, LIBRARY).is_some_and(|p| !p.download_warning),
+    );
+    let state =
+        |s: &DownloadsSnapshot, id: &str| s.items.iter().find(|i| i.track.id == id).map(|i| i.state.clone());
+    env.run(
+        download(1),
+        |e| matches!(e, Event::Downloads(s) if state(s, "tr:1") == Some(DownloadState::Done)),
+    );
+    let items = env.core.snapshot().downloads.items.clone();
+    assert_eq!(items[0].source, "Test Library", "the slice names the source");
+
+    // A protected file is deleted, with its error.
+    env.run(download(2), |e| {
+        matches!(e, Event::Downloads(s) if matches!(state(s, "tr:2"), Some(DownloadState::Failed { .. })))
+    });
+    assert_eq!(
+        state(&env.core.snapshot().downloads, "tr:2"),
+        Some(DownloadState::Failed {
+            error: DownloadError::Protected {
+                service: "Test Library".into()
+            }
+        })
+    );
+    let kept: Vec<_> = walk(&downloads);
+    assert_eq!(kept.len(), 1, "only the plain song: {kept:?}");
+
+    // The likes the source does not keep leave its offers once it says so.
+    env.run(Command::RefreshSourceLibrary { plugin: None }, |e| {
+        matches!(e, Event::SourceLibrary(s) if s.sources.iter().any(|x| x.lists.iter().all(|l| !l.loading)))
+    });
+    env.run(
+        Command::SetPluginEnabled {
+            id: LIBRARY.into(),
+            enabled: true,
+        },
+        |e| plugin_in(e, LIBRARY).is_some_and(|p| !p.offers.contains(&SourceOffer::LikedArtists)),
+    );
+}
+
+/// Every file under `dir`.
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(path) = stack.pop() {
+        if path.is_dir() {
+            stack.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+        } else {
+            found.push(path);
+        }
+    }
+    found
 }
 
 fn echo_server() -> TestServer {

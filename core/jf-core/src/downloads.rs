@@ -76,6 +76,8 @@ pub(crate) enum Failure {
     Network { message: String },
     Storage { message: String },
     Other { message: String },
+    Preview { service: String },
+    Protected { service: String },
 }
 
 impl Failure {
@@ -86,6 +88,8 @@ impl Failure {
             Failure::Network { message } => DownloadError::Network { message },
             Failure::Storage { message } => DownloadError::Storage { message },
             Failure::Other { message } => DownloadError::Other { message },
+            Failure::Preview { service } => DownloadError::Preview { service },
+            Failure::Protected { service } => DownloadError::Protected { service },
         }
     }
 }
@@ -116,6 +120,9 @@ struct Entry {
     path: Option<PathBuf>,
     library_id: Option<i64>,
     original: bool,
+    /// The source's name when it was asked for (ADR-0029 §3).
+    #[serde(default)]
+    source: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -157,6 +164,9 @@ struct Job {
     id: u64,
     plugin: String,
     service: String,
+    /// From a community plugin (ADR-0029 §3): the file must be plain audio
+    /// and the whole song.
+    community: bool,
     item: jf_plugin_host::Item,
     track: SourceTrack,
     settings: DownloadSettings,
@@ -232,7 +242,7 @@ impl Downloads {
 
     /// Queues songs; one already queued, running or done is left as it is.
     /// Returns how many were added.
-    pub(crate) fn add(&mut self, tracks: Vec<SourceTrack>) -> usize {
+    pub(crate) fn add(&mut self, tracks: Vec<SourceTrack>, source: String) -> usize {
         let mut added = 0;
         for track in tracks {
             let known = self
@@ -243,6 +253,7 @@ impl Downloads {
                 Some(entry) => {
                     if matches!(entry.status, Status::Failed { .. }) {
                         entry.status = Status::Queued;
+                        entry.source = Some(source.clone());
                         added += 1;
                     }
                 }
@@ -256,6 +267,7 @@ impl Downloads {
                         path: None,
                         library_id: None,
                         original: false,
+                        source: Some(source.clone()),
                     });
                     self.next_id += 1;
                     added += 1;
@@ -295,6 +307,10 @@ impl Downloads {
                     .host
                     .plugin(&entry.track.plugin)
                     .map_or_else(|| entry.track.plugin.clone(), |info| info.name),
+                community: ctx
+                    .host
+                    .plugin(&entry.track.plugin)
+                    .is_none_or(|info| !info.official),
                 item: ctx.track_item(&entry.track),
                 track: entry.track.clone(),
                 settings: settings.clone(),
@@ -482,10 +498,13 @@ impl Downloads {
 
     /// The slice's items: downloads in progress in queue order, then the
     /// finished ones by album; and the space the finished ones take.
-    pub(crate) fn items(&self) -> (Vec<DownloadItem>, u64) {
+    /// The slice's items and the space finished ones take; `name_of` names a
+    /// source for downloads kept from before their source was remembered.
+    pub(crate) fn items(&self, name_of: impl Fn(&str) -> String) -> (Vec<DownloadItem>, u64) {
         let item = |e: &Entry| DownloadItem {
             id: e.id,
             track: e.track.clone(),
+            source: e.source.clone().unwrap_or_else(|| name_of(&e.track.plugin)),
             state: match &e.status {
                 Status::Queued => DownloadState::Queued,
                 Status::Downloading => DownloadState::Downloading,
@@ -671,9 +690,62 @@ fn download(ctx: &Ctx, job: &Job, send: &dyn Fn(DownloadMsg)) -> Result<PathBuf,
             }
         }
     }
+    if job.community
+        && let Err(failure) = whole_plain_song(&part, job)
+    {
+        let _ = std::fs::remove_file(&part);
+        return Err(Some(failure));
+    }
     std::fs::rename(&part, &path).map_err(|e| Some(storage(&e)))?;
     tag(ctx, job, &path, info.original);
     Ok(path)
+}
+
+/// A community download (ADR-0029 §3) must be a plain audio file Jellyfesh
+/// plays, never a protected (encrypted) one, and the whole song, never a
+/// preview: shorter than half the song's listed length (songs listed at a
+/// minute or more) counts as a preview.
+fn whole_plain_song(path: &Path, job: &Job) -> Result<(), Failure> {
+    let mut head = [0u8; 12];
+    let read = std::fs::File::open(path)
+        .and_then(|mut file| file.read(&mut head))
+        .map_err(|e| storage(&e))?;
+    if !plain_audio(&head[..read]) {
+        return Err(Failure::Protected {
+            service: job.service.clone(),
+        });
+    }
+    let listed = job.item.duration_ms.map(u64::from).or(job.track.duration_ms);
+    if let (Some(listed), Some(found)) = (listed, audio_duration_ms(path))
+        && listed >= 60_000
+        && found.saturating_mul(2) < listed
+    {
+        return Err(Failure::Preview {
+            service: job.service.clone(),
+        });
+    }
+    Ok(())
+}
+
+/// Whether a file starts like the plain audio Jellyfesh plays: FLAC, MP3 (an
+/// ID3 tag or a frame), ADTS AAC, Ogg, WAV, AIFF, CAF, Matroska or MP4.
+fn plain_audio(head: &[u8]) -> bool {
+    let at = |offset: usize, magic: &[u8]| head.get(offset..offset + magic.len()) == Some(magic);
+    at(0, b"fLaC")
+        || at(0, b"ID3")
+        || at(0, b"OggS")
+        || at(0, b"caff")
+        || at(0, &[0x1A, 0x45, 0xDF, 0xA3])
+        || (at(0, b"RIFF") && at(8, b"WAVE"))
+        || (at(0, b"FORM") && (at(8, b"AIFF") || at(8, b"AIFC")))
+        || at(4, b"ftyp")
+        || (head.len() >= 2 && head[0] == 0xFF && head[1] & 0xE0 == 0xE0)
+}
+
+/// How long an audio file plays, if its header says (the library's reader,
+/// which knows a file by its content).
+fn audio_duration_ms(path: &Path) -> Option<u64> {
+    jf_library::read_file_tags(path, false).ok()?.duration_ms
 }
 
 fn storage(error: &std::io::Error) -> Failure {
@@ -919,8 +991,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("downloads.json");
         let mut queue = Downloads::load(file.clone());
-        assert_eq!(queue.add(vec![song("a"), song("b")]), 2);
-        assert_eq!(queue.add(vec![song("a")]), 0, "once");
+        assert_eq!(queue.add(vec![song("a"), song("b")], "Server".into()), 2);
+        assert_eq!(queue.add(vec![song("a")], "Server".into()), 0, "once");
         queue.items[0].status = Status::Downloading;
         let done = dir.path().join("Song b.flac");
         std::fs::write(&done, b"fLaC").unwrap();
@@ -931,13 +1003,111 @@ mod tests {
         assert!(is_downloaded("org.example.server", "b"));
         assert_eq!(downloaded("org.example.server", "b"), Some(done.clone()));
 
-        let again = Downloads::load(file);
+        let mut again = Downloads::load(file);
         assert_eq!(again.items[0].status, Status::Queued, "resumes");
-        let (items, used) = again.items();
+        let (items, used) = again.items(|plugin| format!("{plugin}?"));
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].state, DownloadState::Queued);
         assert_eq!(items[1].state, DownloadState::Done);
         assert_eq!(used, 4);
+        // Each says which source it came from, kept with it (ADR-0029 §3).
+        assert!(items.iter().all(|i| i.source == "Server"));
+        again.items[0].source = None;
+        let (items, _) = again.items(|plugin| format!("{plugin}?"));
+        assert_eq!(
+            items[0].source, "org.example.server?",
+            "kept from before: the plugin's name now"
+        );
+    }
+
+    #[test]
+    fn community_downloads_must_be_plain_audio() {
+        for (head, plain) in [
+            (&b"fLaC\0\0\0\x22"[..], true),
+            (b"ID3\x04\0\0", true),
+            (&[0xFF, 0xFB, 0x90, 0x64][..], true),
+            (&[0xFF, 0xF1, 0x50, 0x80][..], true),
+            (b"OggS\0\x02", true),
+            (b"RIFF\x24\0\0\0WAVEfmt ", true),
+            (b"FORM\0\0\0\0AIFF", true),
+            (b"caff\0\x01", true),
+            (&[0x1A, 0x45, 0xDF, 0xA3, 0x01][..], true),
+            (b"\0\0\0\x20ftypM4A ", true),
+            // NetEase's encrypted .ncm and arbitrary bytes, as QQ Music's
+            // encrypted files start, are refused.
+            (b"CTENFDAM\x01\x70", false),
+            (&[0xA6, 0x5F, 0x31, 0x08, 0x9C, 0x44][..], false),
+            (b"", false),
+            (b"<html>", false),
+        ] {
+            assert_eq!(plain_audio(head), plain, "{head:?}");
+        }
+    }
+
+    /// A WAV file of `seconds` of silence at 8 kHz, mono, 8-bit.
+    fn wav(seconds: u32) -> Vec<u8> {
+        let data = 8_000 * seconds;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&8_000u32.to_le_bytes());
+        bytes.extend_from_slice(&8_000u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&8u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&data.to_le_bytes());
+        bytes.resize(bytes.len() + data as usize, 0x80);
+        bytes
+    }
+
+    fn job(listed_ms: u32) -> Job {
+        let mut item = crate::sources::bare_item("p1", jf_plugin_host::ItemKind::Track);
+        item.duration_ms = Some(listed_ms);
+        Job {
+            id: 1,
+            plugin: "community.example".into(),
+            service: "Example Music".into(),
+            community: true,
+            item,
+            track: song("p1"),
+            settings: DownloadSettings::default(),
+            folder: PathBuf::new(),
+            path: None,
+            stop: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    #[test]
+    fn a_community_preview_or_protected_file_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("song.part");
+        std::fs::write(&path, wav(30)).unwrap();
+        assert_eq!(audio_duration_ms(&path), Some(30_000));
+        // Thirty seconds of a four-minute song: a preview.
+        assert_eq!(
+            whole_plain_song(&path, &job(240_000)),
+            Err(Failure::Preview {
+                service: "Example Music".into()
+            })
+        );
+        // The whole song; and a short song is never judged.
+        assert_eq!(whole_plain_song(&path, &job(31_000)), Ok(()));
+        assert_eq!(whole_plain_song(&path, &job(50_000)), Ok(()));
+        std::fs::write(&path, b"CTENFDAM\x01\x70 encrypted").unwrap();
+        assert_eq!(
+            whole_plain_song(&path, &job(31_000)),
+            Err(Failure::Protected {
+                service: "Example Music".into()
+            })
+        );
+        assert_eq!(
+            Failure::Protected { service: "X".into() }.error(),
+            DownloadError::Protected { service: "X".into() }
+        );
     }
 
     #[test]

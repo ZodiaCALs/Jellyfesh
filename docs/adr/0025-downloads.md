@@ -4,6 +4,8 @@
 * Date: 2026-11-22
 * Amends: ADR-0024 (API 1.3), [`../ui.md`](../ui.md) (Downloads, Settings ›
   Downloads)
+* Amended by: ADR-0029 §3 (community plugins may download songs the account
+  can play, after a one-time warning)
 
 ## Context
 
@@ -47,8 +49,12 @@ The non-goals stand: no DRM circumvention and no paywall bypass.
      `CanDownload` or policy, Subsonic's download role or error 50. The
      apps say so: "Your Jellyfin server doesn't allow downloads for this
      account."
-   * Never Spotify, QQ Music or NetEase, official or community. Never a
+   * Never Spotify, or the official QQ Music and NetEase plugins. Never a
      stream URL that skips a server's download policy.
+   * *Amended by ADR-0029 §3:* the unofficial community plugins may offer
+     `download`, only for songs the account can already play, once the
+     person accepts a one-time warning for that plugin; never decrypting
+     anything.
 2. **The options**, in Settings › Downloads (every app but the web):
    * **Folder.**
      * The default is a Jellyfesh folder in the person's Music folder:

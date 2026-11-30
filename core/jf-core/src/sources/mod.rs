@@ -444,27 +444,45 @@ impl ItemCache {
     }
 }
 
-/// The community disclosures the person accepted (ADR-0012), in
+/// The community disclosures the person accepted (ADR-0012), and the
+/// community plugins whose downloads warning they accepted (ADR-0029 §3), in
 /// `<data>/plugins/consent.json`.
 #[derive(Debug)]
 struct Consent {
     path: PathBuf,
     ids: BTreeSet<String>,
+    downloads: BTreeSet<String>,
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 struct ConsentFile {
     acknowledged: BTreeSet<String>,
+    #[serde(default)]
+    downloads: BTreeSet<String>,
 }
 
 impl Consent {
     fn load(path: PathBuf) -> Consent {
-        let ids = std::fs::read(&path)
+        let file = std::fs::read(&path)
             .ok()
             .and_then(|bytes| serde_json::from_slice::<ConsentFile>(&bytes).ok())
-            .map(|f| f.acknowledged)
             .unwrap_or_default();
-        Consent { path, ids }
+        Consent {
+            path,
+            ids: file.acknowledged,
+            downloads: file.downloads,
+        }
+    }
+
+    fn allows_downloads(&self, id: &str) -> bool {
+        self.downloads.contains(id)
+    }
+
+    fn add_downloads(&mut self, id: &str) -> Result<(), CoreError> {
+        if self.downloads.insert(id.to_owned()) {
+            self.save()?;
+        }
+        Ok(())
     }
 
     fn contains(&self, id: &str) -> bool {
@@ -479,7 +497,8 @@ impl Consent {
     }
 
     fn remove(&mut self, id: &str) {
-        if self.ids.remove(id)
+        let downloads = self.downloads.remove(id);
+        if (self.ids.remove(id) || downloads)
             && let Err(e) = self.save()
         {
             tracing::warn!("could not save the community consent: {e}");
@@ -489,6 +508,7 @@ impl Consent {
     fn save(&self) -> std::io::Result<()> {
         let file = ConsentFile {
             acknowledged: self.ids.clone(),
+            downloads: self.downloads.clone(),
         };
         let json = serde_json::to_vec_pretty(&file).map_err(std::io::Error::other)?;
         write_atomic(&self.path, &json)
@@ -591,6 +611,8 @@ pub(crate) struct Sources {
     /// A store build (ADR-0021 §4): no plugins from files, no community
     /// plugins.
     store_build: bool,
+    /// This release's Community Plugins download (ADR-0029 §5).
+    community_plugins_url: Option<String>,
 }
 
 impl std::fmt::Debug for Sources {
@@ -640,6 +662,7 @@ impl Sources {
             declined: BTreeSet::new(),
             deferred: Vec::new(),
             store_build: config.distribution.store().is_some(),
+            community_plugins_url: community_plugins_url(&config.update_url),
         };
         if !config.sources.enabled {
             sources.unavailable = Some("online sources are turned off in this app's configuration".into());
@@ -815,7 +838,16 @@ impl Sources {
 
     /// Publishes the `Sources` slice: always with `force`, otherwise only
     /// when something in it changed.
-    pub(crate) fn publish(&mut self, allow_community: bool, shared: &Shared, force: bool) {
+    /// Publishes the `Sources` slice. `unsupported` names the lists of likes
+    /// and playlists a source said it does not keep, for its active account
+    /// (for [`PluginSummary::offers`]).
+    pub(crate) fn publish(
+        &mut self,
+        allow_community: bool,
+        shared: &Shared,
+        force: bool,
+        unsupported: &mut dyn FnMut(&str, Option<&str>) -> Vec<crate::types::SourceLibraryPart>,
+    ) {
         if !force && self.jobs_in_flight > 0 {
             return; // the job's end publishes
         }
@@ -824,12 +856,14 @@ impl Sources {
             for info in ctx.host.plugins() {
                 crate::artwork::note_covers(&info.id, info.capabilities.contains(&Capability::Artwork));
                 let icon = self.icons.path(&ctx.host, &info.id, &info.version, info.has_icon);
-                plugins.push(convert::summary(
-                    &info,
-                    allow_community,
-                    self.consent.contains(&info.id),
+                let active = info.accounts.iter().find(|a| a.active).map(|a| a.id.clone());
+                let known = convert::Known {
+                    acknowledged: self.consent.contains(&info.id),
+                    downloads_allowed: self.consent.allows_downloads(&info.id),
+                    unsupported: unsupported(&info.id, active.as_deref()),
                     icon,
-                ));
+                };
+                plugins.push(convert::summary(&info, allow_community, known));
             }
         }
         let presets = convert::presets(&plugins);
@@ -845,6 +879,7 @@ impl Sources {
                 .unwrap_or_default(),
             unavailable: self.unavailable.clone(),
             can_install_plugins: !self.store_build,
+            community_plugins_url: self.community_plugins_url.clone(),
         };
         if !force && self.published.as_deref() == Some(&snapshot) {
             return;
@@ -1118,6 +1153,17 @@ impl Sources {
         }
         self.require()?;
         self.consent.add(plugin)
+    }
+
+    /// Records the downloads warning as accepted for a community plugin
+    /// (ADR-0029 §3).
+    pub(crate) fn acknowledge_downloads(&mut self, plugin: &str) -> Result<(), CoreError> {
+        let plugin = plugin.trim();
+        if plugin.is_empty() {
+            return Err(CoreError::Other("no plugin named".into()));
+        }
+        self.require()?;
+        self.consent.add_downloads(plugin)
     }
 
     /// Turns a community plugin on after its disclosure was accepted (when
@@ -1481,7 +1527,31 @@ impl Sources {
         if !info.capabilities.contains(&Capability::Download) {
             return Err(CoreError::Other(format!("{} offers no downloads", info.name)));
         }
-        self.usable(plugin, Capability::Download).map(|_| ())
+        self.usable(plugin, Capability::Download)?;
+        if !info.official && !self.consent.allows_downloads(plugin) {
+            return Err(CoreError::Other(format!(
+                "Accept the warning about downloading from {} first.",
+                info.name
+            )));
+        }
+        Ok(())
+    }
+
+    /// Checks that a song may download (ADR-0029 §3): its source offers
+    /// downloads (and its warning was accepted), and the source lists the
+    /// song as playable for the account; never an unplayable song.
+    pub(crate) fn check_download_song(&self, track: &jf_session::SourceTrack) -> Result<(), CoreError> {
+        self.check_download(&track.plugin)?;
+        let item = self.require()?.track_item(track);
+        if !item.playable || item.unplayable.is_some() {
+            let reason =
+                convert::unplayable_reason(&item).unwrap_or_else(|| "it cannot play here".to_owned());
+            return Err(CoreError::Other(format!(
+                "{} can't be downloaded: {reason}",
+                track.title
+            )));
+        }
+        Ok(())
     }
 
     /// Checks that a plugin can be searched now.
@@ -2279,6 +2349,28 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// Writes a file through a temporary file in the same folder.
+/// This release's Community Plugins download, from the GitHub releases
+/// address the build checks for updates
+/// (`https://api.github.com/repos/<owner>/<repo>/releases…`); `None` for any
+/// other address (ADR-0029 §5).
+pub(crate) fn community_plugins_url(update_url: &str) -> Option<String> {
+    let rest = update_url.strip_prefix("https://api.github.com/repos/")?;
+    let mut parts = rest.split('/');
+    let (owner, repo) = (parts.next()?, parts.next()?);
+    let valid = |s: &str| {
+        !s.is_empty()
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    };
+    if !valid(owner) || !valid(repo) || !parts.next()?.starts_with("releases") {
+        return None;
+    }
+    let version = env!("CARGO_PKG_VERSION");
+    Some(format!(
+        "https://github.com/{owner}/{repo}/releases/download/v{version}/Jellyfesh-{version}-Community-Plugins.zip"
+    ))
+}
+
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(dir)?;
@@ -2358,6 +2450,25 @@ mod tests {
 
     fn item(id: &str, kind: HostKind) -> Item {
         convert::bare(id, kind, id)
+    }
+
+    #[test]
+    fn the_community_plugins_download_is_on_the_release_page() {
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(
+            community_plugins_url("https://api.github.com/repos/example/Jellyfesh/releases?per_page=10"),
+            Some(format!(
+                "https://github.com/example/Jellyfesh/releases/download/v{version}/Jellyfesh-{version}-Community-Plugins.zip"
+            ))
+        );
+        for elsewhere in [
+            "http://127.0.0.1:9/releases",
+            "https://api.github.com/repos/example",
+            "https://api.github.com/repos/ex ample/x/releases",
+            "https://example.com/repos/a/b/releases",
+        ] {
+            assert_eq!(community_plugins_url(elsewhere), None, "{elsewhere}");
+        }
     }
 
     #[test]

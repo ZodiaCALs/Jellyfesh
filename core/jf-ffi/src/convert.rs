@@ -304,6 +304,7 @@ mirror_enum!(CoreCommand => Command {
     SetPluginEnabled { id, enabled },
     SetPluginSettings { id, settings_json },
     AcknowledgeUnofficial { id },
+    AcknowledgeDownloads { plugin },
     BeginLogin { plugin, method },
     ConnectSource { preset, address, method },
     SubmitLogin { plugin, flow, fields },
@@ -542,6 +543,26 @@ mirror_struct!(jf::PluginSummary => PluginSummary {
     local_network,
     searchable,
     accounts,
+    offers,
+    download_warning,
+    update,
+});
+
+use jf::SourceOffer as CoreSourceOffer;
+mirror_enum!(CoreSourceOffer => SourceOffer {
+    Search,
+    LikedSongs,
+    LikedAlbums,
+    LikedArtists,
+    Playlists,
+    Recommendations,
+    Discover,
+    Lyrics,
+    Comments,
+    Details,
+    Downloads,
+    QualityLevels,
+    RemotePlayback,
 });
 
 mirror_struct!(jf::SourceAccount => SourceAccount { id, name, active });
@@ -571,6 +592,7 @@ mirror_struct!(jf::SourcesSnapshot => SourcesSnapshot {
     secret_storage,
     unavailable,
     can_install_plugins,
+    community_plugins_url,
 });
 
 use jf::AuthFieldKind as CoreAuthFieldKind;
@@ -1182,6 +1204,8 @@ mirror_enum!(CoreDownloadError => DownloadError {
     Network { message },
     Storage { message },
     Other { message },
+    Preview { service },
+    Protected { service },
 });
 
 use jf::DownloadState as CoreDownloadState;
@@ -1189,6 +1213,7 @@ mirror_enum!(CoreDownloadState => DownloadState { Queued, Downloading, Done, Fai
 mirror_struct!(jf::DownloadItem => DownloadItem {
     id,
     track,
+    source,
     state,
     bytes_done,
     bytes_total,
