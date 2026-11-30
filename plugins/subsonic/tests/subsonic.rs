@@ -15,7 +15,9 @@ use mock::{API_KEY, AUDIO, Mock, PNG, USERS};
 use serde_json::json;
 
 const ID: &str = "org.jellyfesh.subsonic";
-const SECRET: &str = "jellyfesh/org.jellyfesh.subsonic/login";
+// A sign-in keeps its secrets under its account, the first being `a1`
+// (ADR-0029 §1).
+const SECRET: &str = "jellyfesh/org.jellyfesh.subsonic/a1/login";
 
 fn plugin_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))

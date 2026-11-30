@@ -16,8 +16,10 @@ use mock::{Mock, PNG, Running, USERS};
 use serde_json::json;
 
 const ID: &str = "org.jellyfesh.jellyfin";
-const SESSION: &str = "jellyfesh/org.jellyfesh.jellyfin/session";
-const QUICK_CONNECT: &str = "jellyfesh/org.jellyfesh.jellyfin/quick-connect";
+// A sign-in keeps its secrets under its account, the first being `a1`
+// (ADR-0029 §1).
+const SESSION: &str = "jellyfesh/org.jellyfesh.jellyfin/a1/session";
+const QUICK_CONNECT: &str = "jellyfesh/org.jellyfesh.jellyfin/a1/quick-connect";
 
 const MUSIC: &str = "f1000000000000000000000000000001";
 const LIVE: &str = "f1000000000000000000000000000002";

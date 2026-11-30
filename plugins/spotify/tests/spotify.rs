@@ -72,6 +72,12 @@ fn stored(env: &Env, name: &str) -> Option<String> {
     env.secrets.get(&format!("jellyfesh/{ID}/{name}")).unwrap()
 }
 
+/// A secret of the first account a sign-in adds (ADR-0029 §1); `stored`
+/// reads the keys kept from before accounts.
+fn account_stored(env: &Env, name: &str) -> Option<String> {
+    env.secrets.get(&format!("jellyfesh/{ID}/a1/{name}")).unwrap()
+}
+
 /// A `GET` to the loopback listener, as the browser sends it after sign-in.
 fn browser_get(url: &str) -> String {
     let url = url::Url::parse(url).unwrap();
@@ -162,8 +168,11 @@ fn signs_in_with_pkce_and_the_persons_own_client_id() {
     assert_eq!(form["redirect_uri"], redirect_uri);
     assert_eq!(mock::super_challenge(&form["code_verifier"]), q["code_challenge"]);
     assert!(!form.contains_key("client_secret"));
-    assert_eq!(stored(&env, "client-id").as_deref(), Some(mock::CLIENT_ID));
-    let session: serde_json::Value = serde_json::from_str(&stored(&env, "session").unwrap()).unwrap();
+    assert_eq!(
+        account_stored(&env, "client-id").as_deref(),
+        Some(mock::CLIENT_ID)
+    );
+    let session: serde_json::Value = serde_json::from_str(&account_stored(&env, "session").unwrap()).unwrap();
     assert_eq!(session["refresh_token"], "rt-1");
     // The granted scopes are kept with the tokens.
     assert_eq!(
@@ -219,7 +228,8 @@ fn the_own_client_id_setting_signs_in_without_the_form() {
     // The setting holds it; nothing typed is stored, and the session knows
     // which app its tokens belong to.
     assert_eq!(stored(&env, "client-id"), None);
-    assert!(stored(&env, "session").unwrap().contains(mock::CLIENT_ID));
+    assert_eq!(account_stored(&env, "client-id"), None);
+    assert!(account_stored(&env, "session").unwrap().contains(mock::CLIENT_ID));
 }
 
 #[test]
@@ -237,6 +247,7 @@ fn an_account_without_a_seat_is_told_why() {
     };
     assert!(message.contains("User Management"), "{message}");
     assert_eq!(stored(&env, "session"), None, "no half sign-in is kept");
+    assert_eq!(account_stored(&env, "session"), None, "no half sign-in is kept");
 }
 
 #[test]
