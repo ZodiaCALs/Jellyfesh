@@ -579,16 +579,30 @@ Quality lists the same levels. *(core)*
 
 **What {Service} Gives Jellyfesh.** Each source's page ends with this list.
 *(core)*
-* Its lines are the core's, in its words: "Songs, albums, artists and
-  playlists in Search", "Lossless and Hi-Res streaming", "Synced lyrics",
-  "Your liked songs, albums and artists", "Your playlists",
-  "Recommendations in For You", "Comments", "Downloads".
+* One line for each of `PluginSummary.offers`, in the core's order:
+
+  | Offer | Line |
+  | --- | --- |
+  | Search | Songs, albums, artists and playlists in Search |
+  | Liked Songs | Your liked songs |
+  | Liked Albums | Your liked albums |
+  | Liked Artists | Your followed artists |
+  | Playlists | Your playlists |
+  | Recommendations | Recommendations in For You |
+  | Discover | Its own Discover page |
+  | Lyrics | Lyrics |
+  | Comments | Comments |
+  | Details | Details about songs, albums and artists |
+  | Downloads | Downloads |
+  | Quality Levels | Streaming up to {level} (the best of `qualities`) |
+  | Remote Playback | Plays on {Service}'s own apps and devices |
 * Only what the source gives is listed.
 
-**Update notice.** A community plugin made for an older plugin API shows a
-notice on its page and on its card in Settings › Sources: "{Name} was made
-for an older Jellyfesh. Some features may not work until its author updates
-it." *(core)*
+**Update notice.** When an installed community plugin is older than the
+copy in this release's Community Plugins (`PluginSummary.update`), its page
+and its card in Settings › Sources say "A newer version ({update}) is in
+Jellyfesh's Community Plugins." with **Download**, which opens
+`community_plugins_url`. Without that address there is no button. *(core)*
 
 **Downloads from community plugins.** *(core)*
 * The first Download from a community plugin that allows downloads asks once
