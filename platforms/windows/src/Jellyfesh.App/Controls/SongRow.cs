@@ -166,6 +166,7 @@ public sealed partial class SongRow : Grid
     {
         if (DataContext is TrackItem item)
         {
+            Lists.FocusRowOf(this); // going back focuses this row (PRI-06)
             SongPlaces.GoToArtist(AppHost.Services, item);
         }
     }
@@ -174,6 +175,7 @@ public sealed partial class SongRow : Grid
     {
         if (DataContext is TrackItem item)
         {
+            Lists.FocusRowOf(this);
             SongPlaces.GoToAlbum(AppHost.Services, item);
         }
     }

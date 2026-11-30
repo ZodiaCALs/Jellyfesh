@@ -292,8 +292,122 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // The card or row in use on the page left, for the focus to go back to it (PRI-06).
+        ReturnTarget? opener = null;
+        Optional("noting the card that opens the page", () => { opener = RememberReturn(parameter); });
+        var depth = ContentFrame.BackStack.Count;
+
         // Pages fade in and rise 8 px (OnNavigated, Misty's motion tokens), not the system's transitions.
         ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
+        if (ContentFrame.BackStack.Count == depth + 1)
+        {
+            _returns.RemoveRange(Math.Min(depth, _returns.Count), _returns.Count - Math.Min(depth, _returns.Count));
+            while (_returns.Count < depth)
+            {
+                _returns.Add(null);
+            }
+
+            _returns.Add(opener);
+        }
+    }
+
+    // ---- back to a gallery (Misty 1.2 PRI-06; docs/ui.md v0.0.10) ----
+
+    /// <summary>For each page of the back stack (by depth), the card or row on it that opened the page above it.</summary>
+    private readonly List<ReturnTarget?> _returns = [];
+
+    /// <summary>
+    /// Notes, on the page shown now, the card or row in use (the list item holding the focus), else the
+    /// card the page being opened belongs to (<paramref name="parameter"/>), and the card after it.
+    /// </summary>
+    private ReturnTarget? RememberReturn(object? parameter)
+    {
+        if (ContentFrame.Content is not FrameworkElement page)
+        {
+            return null;
+        }
+
+        var cards = Cards(page);
+        var opener = -1;
+        if (page.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && Lists.RowOf(focused) is { } container
+            && ItemsControl.ItemsControlFromItemContainer(container) is ListViewBase list)
+        {
+            var item = list.ItemFromContainer(container);
+            opener = cards.FindIndex(c => ReferenceEquals(c.List, list) && ReferenceEquals(c.Item, item));
+        }
+
+        return ReturnTarget.Remember(cards.ConvertAll(c => c.Key), opener, ReturnKeys.Of(parameter));
+    }
+
+    /// <summary>
+    /// Back on a page: focuses the card or row that opened the page just closed, else the one after
+    /// it, with the focus ring, and brings it into view. Its rows may come a moment after the page.
+    /// </summary>
+    private async void Refocus(ReturnTarget target)
+    {
+        try
+        {
+            var page = ContentFrame.Content;
+            var started = Environment.TickCount64;
+            while (ReferenceEquals(ContentFrame.Content, page) && page is FrameworkElement shown)
+            {
+                var cards = Cards(shown);
+                var at = target.Find(cards.ConvertAll(c => c.Key));
+                if (at >= 0)
+                {
+                    var (list, item, _) = cards[at];
+                    list.ScrollIntoView(item);
+                    list.UpdateLayout();
+                    (list.ContainerFromItem(item) as Control)?.Focus(FocusState.Keyboard);
+                    return;
+                }
+
+                if (Environment.TickCount64 - started > ReturnTarget.Patience.TotalMilliseconds)
+                {
+                    return;
+                }
+
+                await Task.Delay(50);
+            }
+        }
+        catch (Exception e)
+        {
+            // async void: an exception would end the app.
+            AppLog.Write("putting the focus back on the card failed", e);
+        }
+    }
+
+    /// <summary>A page's cards and rows in order, list by list, each with its key (ReturnKeys).</summary>
+    private static List<(ListViewBase List, object Item, string? Key)> Cards(FrameworkElement page)
+    {
+        var cards = new List<(ListViewBase List, object Item, string? Key)>();
+        var pending = new Stack<DependencyObject>();
+        pending.Push(page);
+        var lists = new List<ListViewBase>();
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node is ListViewBase list)
+            {
+                lists.Add(list);
+                continue; // a list's own rows are read from its items
+            }
+
+            for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--)
+            {
+                pending.Push(VisualTreeHelper.GetChild(node, i));
+            }
+        }
+
+        foreach (var list in lists)
+        {
+            foreach (var item in list.Items)
+            {
+                cards.Add((list, item, ReturnKeys.Of(item)));
+            }
+        }
+
+        return cards;
     }
 
     /// <summary>Opens the search page with its box focused (Ctrl+E).</summary>
@@ -954,7 +1068,18 @@ public sealed partial class MainWindow : Window
         }
         else if (ContentFrame.CanGoBack)
         {
+            var depth = ContentFrame.BackStack.Count - 1;
+            var target = depth < _returns.Count ? _returns[depth] : null;
             ContentFrame.GoBack();
+            if (_returns.Count > depth)
+            {
+                _returns.RemoveRange(depth, _returns.Count - depth);
+            }
+
+            if (target is not null)
+            {
+                Refocus(target);
+            }
         }
     }
 

@@ -66,6 +66,24 @@ internal static class Lists
         };
     }
 
+    /// <summary>The list item (row or card) holding <paramref name="element"/>, if any.</summary>
+    public static SelectorItem? RowOf(Microsoft.UI.Xaml.DependencyObject? element)
+    {
+        while (element is not null and not SelectorItem)
+        {
+            element = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element);
+        }
+
+        return element as SelectorItem;
+    }
+
+    /// <summary>
+    /// Gives the row holding <paramref name="element"/> the focus before something in it opens a page
+    /// (a name, the song menu's Go to), so going back focuses that row (PRI-06).
+    /// </summary>
+    public static void FocusRowOf(Microsoft.UI.Xaml.DependencyObject? element) =>
+        RowOf(element)?.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+
     /// <summary>The row a context menu was opened on (its container's content or data context).</summary>
     public static T? ItemOf<T>(FlyoutBase flyout)
         where T : class =>

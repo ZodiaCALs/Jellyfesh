@@ -233,3 +233,44 @@ public class MistyRowsTests
         return row;
     }
 }
+
+/// <summary>Back to a gallery (Misty 1.2 PRI-06; docs/ui.md v0.0.10): the card that opened a page gets the focus back.</summary>
+public class ReturnFocusTests
+{
+    [Fact]
+    public void A_page_is_known_by_the_card_that_opens_it()
+    {
+        var album = new Album(5, "Night Swim", "Band", 2024, 10, null);
+        Assert.Equal(ReturnKeys.Of(album), ReturnKeys.Of(new AlbumItem(album, English.Instance)));
+        Assert.Equal("artist:3", ReturnKeys.Of(new Artist(3, "Band", 10)));
+        var entry = new SourceItem("org.jellyfin", ItemKind.Album, "al1", "Night Swim", "Band", null, null, null, true, null, null, []);
+        Assert.Equal(ReturnKeys.Of(new SourceTarget("org.jellyfin", "al1", "Night Swim", ItemKind.Album)), ReturnKeys.Of(new SourceEntryItem(entry, English.Instance)));
+        // Sources stay apart; a page no card opens has no key.
+        Assert.NotEqual(ReturnKeys.Of(new SourceTarget("org.other", "al1", "Night Swim", ItemKind.Album)), ReturnKeys.Of(new SourceEntryItem(entry, English.Instance)));
+        Assert.Null(ReturnKeys.Of(new SourceTarget("org.jellyfin", null, "Jellyfin", null)));
+        Assert.Null(ReturnKeys.Of("Settings"));
+    }
+
+    [Fact]
+    public void Going_back_focuses_the_opener_else_the_next_card()
+    {
+        string?[] cards = ["album:1", "album:2", "album:1", "album:3"];
+
+        // The second card with key album:1 opened the page.
+        var target = ReturnTarget.Remember(cards, 2, "album:1")!;
+        Assert.Equal(new ReturnTarget("album:1", 1, "album:3"), target);
+        Assert.Equal(2, target.Find(cards));
+
+        // It is gone: the first card with its key, else the one that followed it.
+        Assert.Equal(0, target.Find(["album:1", "album:3"]));
+        Assert.Equal(0, target.Find(["album:3", "album:4"]));
+        Assert.Equal(-1, target.Find(["album:9"])); // then the page's title
+
+        // Opened from a menu (no card in use): the card the page belongs to.
+        var fromMenu = ReturnTarget.Remember(cards, -1, "album:2")!;
+        Assert.Equal(new ReturnTarget("album:2", 0, "album:1"), fromMenu);
+        Assert.Equal(1, fromMenu.Find(cards));
+        Assert.Null(ReturnTarget.Remember(cards, -1, null));
+        Assert.Null(ReturnTarget.Remember([], -1, null));
+    }
+}

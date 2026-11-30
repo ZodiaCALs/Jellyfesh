@@ -118,6 +118,7 @@ internal sealed class TrackMenu
     {
         if (_item is { } item)
         {
+            Lists.FocusRowOf(Flyout.Target); // going back focuses the row (PRI-06)
             SongPlaces.GoToAlbum(_s, item);
         }
     }
@@ -126,6 +127,7 @@ internal sealed class TrackMenu
     {
         if (_item is { } item)
         {
+            Lists.FocusRowOf(Flyout.Target);
             SongPlaces.GoToArtist(_s, item);
         }
     }
