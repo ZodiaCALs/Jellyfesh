@@ -162,9 +162,9 @@ artists elsewhere.
 
 ### 3. Plugin API 1.4: `text` and `sorter`
 
-* **Where.** In `jellyfesh:plugin@1.4.0`, beside ADR-0029's `streaming`.
-  The interfaces go in WIT files of their own where possible, to keep
-  merges small. WIT changes go through the coordinator.
+* **Where.** In `jellyfesh:plugin@1.4.0`, beside ADR-0029's `streaming`,
+  in WIT files of their own: `plugins/wit/text.wit` and
+  `plugins/wit/sorter.wit`. WIT changes go through the coordinator.
 * **The manifest.**
   * Capability `sort_songs` (export `sorter`), a Pro capability.
   * Permission `text` (import `text`).
@@ -251,8 +251,9 @@ interface sorter {
         /// Plain lyrics without times, at most 8 KiB.
         lyrics: option<string>,
     }
-    /// What decided a verdict.
-    enum basis { tag, source, lyrics, title, model }
+    /// What decided a verdict (`stated`: the song's tags or its source say
+    /// so; the core knows which).
+    enum basis { stated, lyrics, title, model }
     record verdict {
         key: u32,
         /// Language: a BCP 47 primary tag ("ja", "zh", "yue"), "zxx" for no
@@ -285,7 +286,7 @@ interface sorter {
   1. **Stated.** A language tag (ISO 639-1, -2 or -3, or BCP 47, reduced to
      its primary tag), or the source's word for it ("国语", "普通话" → zh;
      "粤语" → yue; "日语" → ja; "韩语" → ko; "英语" → en; "纯音乐" → zxx).
-     Basis tag or source.
+     Basis stated.
   2. **No vocals.** Lyrics that only say so ("纯音乐，请欣赏",
      "Instrumental"), or a title marked "(Instrumental)", "(Inst.)", "(Off
      Vocal)", "伴奏", "オフボーカル" or "Karaoke" → zxx.
