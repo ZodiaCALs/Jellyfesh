@@ -138,13 +138,19 @@ pub enum Capability {
     Library,
     /// Files from the person's own server (API 1.3, the `download` export).
     Download,
+    /// Grouping songs by language, style and mood (API 1.4, the `sorter`
+    /// export, ADR-0030). A Pro capability.
+    SortSongs,
 }
 
 impl Capability {
     /// Whether the capability is part of Jellyfesh Pro (ADR-0021): the host
     /// refuses its calls (`CallError::ProRequired`) while Pro is inactive.
     pub fn requires_pro(self) -> bool {
-        matches!(self, Capability::MakeLyrics | Capability::Appearance)
+        matches!(
+            self,
+            Capability::MakeLyrics | Capability::Appearance | Capability::SortSongs
+        )
     }
 
     /// Whether the capability exists only in the manifest: the 1.0 `meta`
@@ -160,6 +166,7 @@ impl Capability {
                 | Capability::Comments
                 | Capability::Library
                 | Capability::Download
+                | Capability::SortSongs
         )
     }
 
@@ -168,7 +175,7 @@ impl Capability {
     pub fn is_source(self) -> bool {
         !matches!(
             self,
-            Capability::Auth | Capability::MakeLyrics | Capability::Appearance
+            Capability::Auth | Capability::MakeLyrics | Capability::Appearance | Capability::SortSongs
         )
     }
 }
@@ -183,10 +190,12 @@ pub fn requires_pro(capabilities: &[Capability]) -> bool {
 /// makes lyrics or changes the look, and offers no music (Settings lists it
 /// under Extensions, not Sources).
 pub fn is_extension(capabilities: &[Capability]) -> bool {
-    capabilities
-        .iter()
-        .any(|c| matches!(c, Capability::MakeLyrics | Capability::Appearance))
-        && !capabilities.iter().any(|c| c.is_source())
+    capabilities.iter().any(|c| {
+        matches!(
+            c,
+            Capability::MakeLyrics | Capability::Appearance | Capability::SortSongs
+        )
+    }) && !capabilities.iter().any(|c| c.is_source())
 }
 
 /// A host import a plugin must declare in its manifest's `permissions`
@@ -197,6 +206,9 @@ pub enum Permission {
     Audio,
     /// Speech recognition in the app (`speech`).
     Speech,
+    /// Sentence vectors from the on-device text model during
+    /// `sorter.classify` (`text`, API 1.4, ADR-0030).
+    Text,
 }
 
 /// The manifest name of a permission.
@@ -204,6 +216,7 @@ pub fn permission_name(permission: Permission) -> &'static str {
     match permission {
         Permission::Audio => "audio",
         Permission::Speech => "speech",
+        Permission::Text => "text",
     }
 }
 
@@ -1087,6 +1100,7 @@ pub fn capability_name(capability: Capability) -> &'static str {
         Capability::Comments => "comments",
         Capability::Library => "library",
         Capability::Download => "download",
+        Capability::SortSongs => "sort_songs",
     }
 }
 

@@ -377,6 +377,38 @@ fn resolve_stream_at(item: Item, level: StreamLevel) -> Result<StreamInfo> {
 * Never return a file that needs decrypting: the level must be one the
   account may play.
 
+### API 1.4: grouping songs and the text model
+
+AI Sorting (ADR-0030) groups a playlist by language, style and mood. The
+capability `sort_songs` (export `sorter`) and the permission `text` (import
+`text`) need `api_version = "1.4"`; `sort_songs` is a **Jellyfesh Pro**
+capability, answered with `pro-required` while Pro is off:
+
+```toml
+api_version = "1.4"
+capabilities = ["sort_songs"]
+permissions = ["text"]
+```
+
+* `sorter_plan()` says, facet by facet (`Language`, `Style`, `Mood`), what
+  `sort_songs` needs first (`SortNeed::Model(id)` while the text model is not
+  downloaded) and whether it wants lyrics. It must be cheap:
+  `text::models()` is fine.
+* `sort_songs(facet, songs)` gets at most 64 songs as text only (title,
+  artist, album, genres and language as tagged or as the source states them,
+  plain lyrics) and answers one `Verdict` per song, in order: the group key,
+  its `SortBasis` and a confidence. The core decides Singer itself.
+* `text::embed(model, texts)` answers one unit-length vector per text (at
+  most 64 texts of 4 KiB, each cut at the model's longest input), only
+  inside `sort_songs`; the time it takes never counts against your CPU
+  budget. Jellyfesh Web has no model and answers `unavailable`.
+* `sort_songs` runs in an instance of its own: 5 minutes of wall-clock time,
+  5 s of plugin CPU, 128 MiB of memory. It may be cancelled: return when an
+  import answers `cancelled`.
+* `jf-plugin pack` refuses a manifest that declares `sort_songs` without the
+  `sorter` export of SDK 1.4, and a component that imports `text` without
+  the permission.
+
 ## 3. Build
 
 ```sh

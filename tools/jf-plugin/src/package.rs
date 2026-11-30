@@ -203,8 +203,9 @@ pub fn verify(bytes: &[u8], trust: &TrustList) -> Result<Verified> {
 /// A manifest that declares a capability added after 1.0 needs a component
 /// that exports its interface (`remote` from 1.1; `maker`, `appearance`,
 /// `discover`, `details` and `comments` from 1.2; `library` and `download`
-/// from 1.3), and a component that imports `audio` or `speech` needs the
-/// manifest's permission (the app answers `not-declared` otherwise).
+/// from 1.3; `sorter` from 1.4), and a component that imports `audio`,
+/// `speech` or `text` needs the manifest's permission (the app answers
+/// `not-declared` otherwise).
 fn check_parts(manifest: &Manifest, found: &jf_plugin_build::Interfaces) -> Result<()> {
     if manifest.capabilities.contains(&Capability::Remote) {
         ensure!(
@@ -240,12 +241,23 @@ fn check_parts(manifest: &Manifest, found: &jf_plugin_build::Interfaces) -> Resu
             );
         }
     }
-    for (permission, interface) in [(Permission::Audio, "audio"), (Permission::Speech, "speech")] {
+    if manifest.capabilities.contains(&Capability::SortSongs) {
+        ensure!(
+            jf_plugin_build::exports_since(found, "sorter", 4),
+            "the manifest declares sort_songs, but plugin.wasm does not export \
+             jellyfesh:plugin/sorter@1.4 (build it with SDK 1.4 or later)"
+        );
+    }
+    for (permission, interface, version) in [
+        (Permission::Audio, "audio", "1.2"),
+        (Permission::Speech, "speech", "1.2"),
+        (Permission::Text, "text", "1.4"),
+    ] {
         if jf_plugin_build::imports_interface(found, interface) {
             ensure!(
                 manifest.permissions.contains(&permission),
                 "plugin.wasm imports jellyfesh:plugin/{interface}, but the manifest does not declare it: \
-                 add permissions = [\"{interface}\"] (and api_version = \"1.2\")"
+                 add permissions = [\"{interface}\"] (and api_version = \"{version}\")"
             );
         }
     }

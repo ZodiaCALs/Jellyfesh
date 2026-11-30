@@ -219,6 +219,7 @@ struct RawManifest {
 enum RawPermission {
     Audio,
     Speech,
+    Text,
 }
 
 #[derive(Deserialize)]
@@ -246,6 +247,7 @@ enum RawCapability {
     Comments,
     Library,
     Download,
+    SortSongs,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -383,6 +385,7 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
             RawCapability::Comments => Capability::Comments,
             RawCapability::Library => Capability::Library,
             RawCapability::Download => Capability::Download,
+            RawCapability::SortSongs => Capability::SortSongs,
         };
         if capabilities.contains(&cap) {
             return Err(bad(format!("capability {cap} is listed twice")));
@@ -436,14 +439,21 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
         if matches!(capability, Capability::Library | Capability::Download) {
             needs_1_3(&format!("capability {capability}"))?;
         }
+        if *capability == Capability::SortSongs {
+            needs_1_4(&format!("capability {capability}"))?;
+        }
     }
     let mut permissions = Vec::new();
     for raw_permission in &raw.permissions {
         let permission = match raw_permission {
             RawPermission::Audio => Permission::Audio,
             RawPermission::Speech => Permission::Speech,
+            RawPermission::Text => Permission::Text,
         };
         needs_1_2(&format!("permission {permission}"))?;
+        if permission == Permission::Text {
+            needs_1_4(&format!("permission {permission}"))?;
+        }
         if permissions.contains(&permission) {
             return Err(bad(format!("permission {permission} is listed twice")));
         }
@@ -1219,6 +1229,27 @@ attribution = "spotify"
             "unknown"
         );
         assert!(parse(MINIMAL).unwrap().permissions.is_empty());
+    }
+
+    #[test]
+    fn sorting_and_the_text_model_need_api_1_4() {
+        let text = MINIMAL.replace("[\"search\"]", "[\"sort_songs\"]").replace(
+            "playback_mode = \"stream\"",
+            "playback_mode = \"stream\"\npermissions = [\"text\"]",
+        );
+        for older in ["1.0", "1.2", "1.3"] {
+            let err = parse(&text.replace("api_version = \"1.0\"", &format!("api_version = \"{older}\"")))
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("needs api_version 1.4"), "{older}: {err}");
+        }
+        let m = parse(&text.replace("api_version = \"1.0\"", "api_version = \"1.4\"")).unwrap();
+        assert_eq!(m.capabilities, vec![Capability::SortSongs]);
+        assert_eq!(m.permissions, vec![Permission::Text]);
+        assert!(crate::types::requires_pro(&m.capabilities));
+        assert!(crate::types::is_extension(&m.capabilities));
+        assert_eq!(m.capabilities[0].to_string(), "sort_songs");
+        assert_eq!(m.permissions[0].to_string(), "text");
     }
 
     #[test]
