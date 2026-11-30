@@ -3,6 +3,7 @@ package org.jellyfesh.android.ui.home
 import androidx.compose.foundation.layout.padding
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.theme.LookPlaces
 import org.jellyfesh.logic.core.HomeSection
 import androidx.compose.foundation.layout.Arrangement
@@ -138,6 +139,7 @@ fun HomeScreen(state: CoreState) {
                                         art = ArtKey.ofHash(album.artworkHash),
                                         sizePx = ArtworkSizes.bucket(cardPx),
                                         onClick = { nav.openAlbum(album.id, album.title) },
+                                        returnKey = ReturnFocus.album(album.id),
                                         modifier = Modifier.width(148.dp),
                                         onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
                                         onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
@@ -197,6 +199,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trackSection(
                     onClick = { send(Command.PlayCollection(CollectionRef.Tracks(refs), index, false)) },
                     onMore = { actions.showFor(target) },
                     heart = rememberHeart(row.track, known = row.favorite),
+                    returnKey = ReturnFocus.song(row.track),
                     names = rememberNames(actions, target),
                 )
             }

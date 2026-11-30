@@ -1,5 +1,6 @@
 package org.jellyfesh.android.ui.search
 
+import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.library.DetailsModel
 import org.jellyfesh.android.ui.player.KnownInfo
 import androidx.compose.foundation.background
@@ -279,6 +280,7 @@ private fun LazyListScope.libraryResults(
                 onClick = { send(Command.PlayCollection(CollectionRef.Tracks(refs), index, false)) },
                 onMore = { actions.showFor(target) },
                 heart = rememberHeart(ref),
+                returnKey = ReturnFocus.song(ref),
                 names = rememberNames(actions, target),
             )
         }
@@ -294,6 +296,7 @@ private fun LazyListScope.libraryResults(
                         ArtKey.ofHash(album.artworkHash),
                         ArtworkSizes.bucket(cardPx),
                         onClick = { nav.openAlbum(album.id, album.title) },
+                        returnKey = ReturnFocus.album(album.id),
                         modifier = Modifier.width(148.dp),
                         onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
                         onPlay = { send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
@@ -309,6 +312,7 @@ private fun LazyListScope.libraryResults(
                 artist.name,
                 pluralStringResource(R.plurals.count_songs, artist.trackCount, artist.trackCount),
                 onClick = { nav.openArtist(artist.id, artist.name) },
+                returnKey = ReturnFocus.artist(artist.id),
                 leading = { InitialTile(artist.name) },
                 // More on every row (phones have no hover), as in the library's Artists.
                 onMore = { actions.showForCollection(artist.name, null, CollectionRef.Artist(artist.id)) },
@@ -506,6 +510,7 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
             )
         }
         TrackRow(
+            returnKey = ReturnFocus.item(item),
             heart = track?.let { rememberHeart(it) },
             names = target?.let { rememberNames(actions, it, showAlbum = number == null, note = note) },
             title = item.title,
@@ -538,6 +543,7 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
             },
             onMore = onMore,
             trailingIcon = if (opensLink) R.drawable.ic_external else R.drawable.ic_chevron_right,
+            returnKey = ReturnFocus.item(item),
         )
     }
 }

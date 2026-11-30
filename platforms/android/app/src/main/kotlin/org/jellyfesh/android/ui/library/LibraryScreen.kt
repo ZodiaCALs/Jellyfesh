@@ -68,6 +68,7 @@ import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfSwitch
 import org.jellyfesh.android.ui.theme.statusBarFade
+import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.core.AlbumSort
 import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
@@ -238,6 +239,7 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
                     },
                     // Under their album's heading the rows leave the album out, as on its page.
                     heart = rememberHeart(target.track),
+                    returnKey = ReturnFocus.song(target.track),
                     names = rememberNames(actions, target, showAlbum = false),
                 )
             }
@@ -346,6 +348,7 @@ private fun AlbumsGrid(state: CoreState, header: LibraryHeader) {
                     art = ArtKey.ofHash(album.artworkHash),
                     sizePx = ArtworkSizes.bucket(cellPx),
                     onClick = { nav.openAlbum(album.id, album.title) },
+                    returnKey = ReturnFocus.album(album.id),
                     onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
                     onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
                 )
@@ -454,6 +457,7 @@ private fun ArtistsList(state: CoreState, header: LibraryHeader) {
                     title = artist.name,
                     subtitle = pluralStringResource(R.plurals.count_songs, artist.trackCount, artist.trackCount),
                     onClick = { nav.openArtist(artist.id, artist.name) },
+                    returnKey = ReturnFocus.artist(artist.id),
                     leading = { InitialTile(artist.name) },
                     onMore = { actions.showForCollection(artist.name, null, CollectionRef.Artist(artist.id)) },
                 )
@@ -517,6 +521,7 @@ private fun SongsList(state: CoreState, header: LibraryHeader) {
                     onClick = { graph.send(Command.PlayCollection(SortMenus.allSongs(order), i, false)) },
                     onMore = { actions.showFor(target) },
                     heart = rememberHeart(ref),
+                    returnKey = ReturnFocus.song(ref),
                     names = rememberNames(actions, target),
                 )
             }
@@ -582,6 +587,7 @@ private fun PlaylistsList(state: CoreState, header: LibraryHeader) {
                         title = playlist.name,
                         subtitle = subtitle,
                         onClick = { nav.openPlaylist(playlist.id, playlist.name) },
+                        returnKey = ReturnFocus.playlist(playlist.id),
                         leading = {
                             if (playlist.artworkHash != null) {
                                 ArtworkImage(ArtKey.ofHash(playlist.artworkHash), playlist.name, 44.dp, rounded(Tokens.Artwork.radiusList.dp))
@@ -652,6 +658,7 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
                     onClick = { graph.send(Command.PlayCollection(CollectionRef.Favorites, i, false)) },
                     onMore = { actions.showFor(target) },
                     heart = rememberHeart(row.track, known = true),
+                    returnKey = ReturnFocus.song(row.track),
                     names = rememberNames(actions, target),
                 )
             }

@@ -97,6 +97,11 @@ import org.jellyfesh.android.ui.theme.JfEffects
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTheme
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
+import org.jellyfesh.android.ui.nav.FocusReturns
+import org.jellyfesh.android.ui.nav.LocalFocusReturns
+import org.jellyfesh.android.ui.nav.LocalPageKey
+import org.jellyfesh.android.ui.nav.LocalTouchExploration
+import org.jellyfesh.android.ui.nav.pageKey
 import org.jellyfesh.android.ui.theme.LocalPanelBackdrops
 import org.jellyfesh.android.ui.theme.MistyField
 import org.jellyfesh.android.ui.theme.PanelBackdrops
@@ -193,7 +198,10 @@ private fun StartupFailed(message: String) {
 
 @Composable
 private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
-    val nav = remember { NavController(graph.nav) }
+    // Back to a gallery focuses the card or row that opened the page (PRI-06).
+    val returns = remember { FocusReturns() }
+    val nav = remember { NavController(graph.nav, returns) }
+    val touchExploration = rememberTouchExploration()
     // What the store says about a purchase the person asked for (Google Play builds).
     val context = LocalContext.current
     LaunchedEffect(graph.purchases) {
@@ -222,6 +230,8 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         LocalNav provides nav,
         LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state)),
         LocalLibraryRevision provides state.libraryRevision,
+        LocalFocusReturns provides returns,
+        LocalTouchExploration provides touchExploration,
     ) {
         BackHandler(enabled = navState.canGoBack && !overlays.isOpen) { nav.back() }
         val saveable = rememberSaveableStateHolder()
@@ -289,8 +299,12 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                         .fadeOutAbove(chromeHeight + navigationInset)
                                         .then(if (sidebar) Modifier.padding(horizontal = pageInset(windowWidth), vertical = 0.dp).padding(top = Tokens.Space.s4.dp) else Modifier),
                                 ) { (tab, target, _) ->
-                                    saveable.SaveableStateProvider("${tab.name}/$target") {
-                                        ScreenContent(target, state)
+                                    val page = pageKey(tab, target)
+                                    saveable.SaveableStateProvider(page) {
+                                        CompositionLocalProvider(LocalPageKey provides page) {
+                                            ScreenContent(target, state)
+                                        }
+                                        LaunchedEffect(page) { returns.restore(page) }
                                     }
                                 }
                             }
@@ -330,6 +344,20 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
         }
         }
     }
+}
+
+/** Whether TalkBack's touch exploration is on, following the system as it changes. */
+@Composable
+private fun rememberTouchExploration(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
+    var on by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    DisposableEffect(manager) {
+        val listener = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on
 }
 
 /** Settings' page, whatever section it shows: changing sections is no page change. */

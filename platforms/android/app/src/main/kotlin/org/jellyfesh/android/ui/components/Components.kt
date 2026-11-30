@@ -78,6 +78,8 @@ import org.jellyfesh.android.images.rememberArtwork
 import org.jellyfesh.android.ui.LocalPointerCanHover
 import org.jellyfesh.android.ui.LocalWindowWidthDp
 import org.jellyfesh.android.ui.data.LocalGraph
+import org.jellyfesh.android.ui.nav.returnFocus
+import org.jellyfesh.android.ui.nav.returnFocusTitle
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
@@ -209,6 +211,8 @@ fun TrackRow(
     heart: RowHeart? = null,
     /** The names under the title as columns and links (v0.0.10); without them [subtitle] reads as it is. */
     names: RowNames? = null,
+    /** What Back focuses again after a page opened from this row (PRI-06; [ReturnFocus.song]). */
+    returnKey: String? = null,
 ) {
     val colors = Jf.colors
     val moreLabel = stringResource(R.string.action_more)
@@ -224,6 +228,7 @@ fun TrackRow(
     val base = SongRows.layout(0f, windowWidth, canHover, hasAlbum = false)
     Row(
         modifier
+            .returnFocus(returnKey)
             .fillMaxWidth()
             // The look's density spaces the rows (never under the 48 dp touch target).
             .heightIn(min = maxOf(spaced(Tokens.Player.rowHeight.dp + 8.dp), 48.dp))
@@ -430,11 +435,14 @@ fun NavRow(
     trailingIcon: Int = R.drawable.ic_chevron_right,
     /** A short badge before the chevron ("Pro" on what Jellyfesh Pro opens while it is inactive). */
     badge: String? = null,
+    /** The key of the page it opens: Back focuses it again (PRI-06, [ReturnFocus.keyOf]). */
+    returnKey: String? = null,
 ) {
     val colors = Jf.colors
     val menuLabel = stringResource(R.string.a11y_show_menu)
     Row(
         modifier
+            .returnFocus(returnKey)
             .fillMaxWidth()
             .heightIn(min = maxOf(spaced(60.dp), 48.dp))
             .onSecondaryClick(onMore)
@@ -483,6 +491,8 @@ fun AlbumCard(
     modifier: Modifier = Modifier,
     onMenu: (() -> Unit)? = null,
     onPlay: (() -> Unit)? = null,
+    /** The key of the page it opens: Back focuses it again (PRI-06, [ReturnFocus.keyOf]). */
+    returnKey: String? = null,
 ) {
     val colors = Jf.colors
     val menuLabel = stringResource(R.string.a11y_show_menu)
@@ -502,6 +512,7 @@ fun AlbumCard(
     val coverShape = rounded(Tokens.Artwork.radiusGrid.dp)
     Column(
         modifier
+            .returnFocus(returnKey)
             .clip(rounded(Tokens.Radius.rLg.dp))
             .hoverable(interaction)
             .onFocusChanged { focusWithin = it.hasFocus }
@@ -600,7 +611,7 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            JfText(title, style = JfType.pageTitle(size), maxLines = 2, modifier = Modifier.semantics { heading() })
+            JfText(title, style = JfType.pageTitle(size), maxLines = 2, modifier = Modifier.returnFocusTitle().semantics { heading() })
             if (subtitle != null) JfText(subtitle, style = JfType.small, color = colors.ink70, maxLines = 2)
         }
         actions()

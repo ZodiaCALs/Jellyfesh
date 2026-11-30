@@ -1,5 +1,6 @@
 package org.jellyfesh.android.ui.library
 
+import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.core.ItemRef
 import org.jellyfesh.android.ui.player.KnownInfo
 import androidx.compose.foundation.clickable
@@ -256,6 +257,7 @@ fun AlbumScreen(id: Long, title: String, state: CoreState) {
                                 onMore = { actions.showFor(target) },
                                 // The album's own page leaves the album out, and the artist where it is the album's.
                                 heart = rememberHeart(ref),
+                                returnKey = ReturnFocus.song(ref),
                                 names = rememberNames(actions, target.copy(artist = artistLine), showAlbum = false),
                             )
                         }
@@ -318,6 +320,7 @@ fun ArtistScreen(id: Long, name: String, state: CoreState) {
                         art = ArtKey.ofHash(album.artworkHash),
                         sizePx = ArtworkSizes.bucket(cellPx),
                         onClick = { nav.openAlbum(album.id, album.title) },
+                        returnKey = ReturnFocus.album(album.id),
                         onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
                         onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
                     )
@@ -412,6 +415,7 @@ fun PlaylistScreen(id: Long, name: String, state: CoreState) {
                         missing = row.missing,
                         downloaded = row.downloaded,
                         heart = rememberHeart(row.track, known = row.favorite),
+                        returnKey = ReturnFocus.song(row.track),
                         names = rememberNames(actions, TrackTarget.ofRow(row, subtitle)),
                         modifier = Modifier
                             .zIndex(if (dragging) 1f else 0f)

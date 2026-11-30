@@ -99,6 +99,7 @@ import org.jellyfesh.logic.player.NowPlayingPanel
 import org.jellyfesh.logic.nav.LibrarySection
 import org.jellyfesh.logic.nav.NavState
 import org.jellyfesh.logic.nav.Navigator
+import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SettingsSection
 import org.jellyfesh.logic.nav.PhoneTabs
@@ -119,17 +120,30 @@ import org.jellyfesh.android.ui.theme.rounded
 
 /** Moves through :logic's [Navigator] over the app's navigation state. Main thread. */
 @Stable
-class NavController(private val state: MutableStateFlow<NavState>) {
+class NavController(private val state: MutableStateFlow<NavState>, private val returns: FocusReturns? = null) {
     val current: NavState get() = state.value
 
-    fun push(screen: Screen) = state.update { Navigator.push(it, screen) }
+    /** Opens [screen]; the page left notes the card or row that opened it (PRI-06). */
+    fun push(screen: Screen) {
+        val before = state.value
+        returns?.leaving(pageKey(before.tab, before.screen), screen)
+        state.update { Navigator.push(it, screen) }
+    }
 
     fun replaceTop(screen: Screen) = state.update { Navigator.replaceTop(it, screen) }
 
     fun select(tab: Tab) = state.update { Navigator.select(it, tab) }
 
-    /** Back, unless there is nowhere left (the system then leaves the app). */
-    fun back() = state.update { Navigator.back(it) ?: it }
+    /**
+     * Back, unless there is nowhere left (the system then leaves the app). Back to a page of the
+     * same tab focuses the card or row that opened the page left (PRI-06).
+     */
+    fun back() {
+        val before = state.value
+        state.update { Navigator.back(it) ?: it }
+        val after = state.value
+        ReturnFocus.returnedTo(before, after)?.let { (page, _) -> returns?.returnedTo(pageKey(after.tab, page)) }
+    }
 
     fun openNowPlaying() = state.update(Navigator::openNowPlaying)
 

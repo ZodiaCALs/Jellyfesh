@@ -1,5 +1,9 @@
 package org.jellyfesh.logic.nav
 
+import org.jellyfesh.logic.core.ItemKind
+import org.jellyfesh.logic.core.SourceItem
+import org.jellyfesh.logic.core.TrackRef
+
 /** Where focus goes on coming back to a page. */
 sealed interface FocusReturn {
     /** The card or row known by [key]. */
@@ -38,6 +42,17 @@ object ReturnFocus {
 
     fun source(plugin: String, id: String): String = "source:$plugin:$id"
 
+    /** A song row's key: what Back focuses after a page opened from its menu or its names. */
+    fun song(track: TrackRef): String = when (track) {
+        is TrackRef.Library -> "song:${track.id}"
+        is TrackRef.File -> "file:${track.path}"
+        is TrackRef.Source -> "song:${track.track.plugin}:${track.track.id}"
+    }
+
+    /** A source item's key: its song's for a song, else the key of the page it opens. */
+    fun item(item: SourceItem): String =
+        item.track?.takeIf { item.kind == ItemKind.Track }?.let(::song) ?: source(item.source, item.id)
+
     /**
      * What a page notes as it opens [opened]: the card or row that opens it among [shown] (the
      * page's cards and rows in reading order), else the one in use ([inUse]: last pressed or
@@ -75,3 +90,4 @@ object ReturnFocus {
     /** A card or row where it lies on the page. */
     data class Placed(val key: String, val x: Float, val y: Float)
 }
+

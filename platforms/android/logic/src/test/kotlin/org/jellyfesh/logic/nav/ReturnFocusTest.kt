@@ -3,6 +3,10 @@ package org.jellyfesh.logic.nav
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import org.jellyfesh.logic.core.ItemKind
+import org.jellyfesh.logic.core.SourceItem
+import org.jellyfesh.logic.core.SourceTrack
+import org.jellyfesh.logic.core.TrackRef
 
 /** Back to a gallery (docs/ui.md, PRI-06). */
 class ReturnFocusTest {
@@ -64,5 +68,18 @@ class ReturnFocusTest {
             ReturnFocus.Placed("a", x = 0f, y = 0f),
         )
         assertEquals(listOf("a", "b", "c"), ReturnFocus.readingOrder(placed))
+    }
+
+    @Test
+    fun songRowsAndSourceItemsHaveKeysOfTheirOwn() {
+        assertEquals("song:7", ReturnFocus.song(TrackRef.Library(7)))
+        assertEquals("file:/music/a.flac", ReturnFocus.song(TrackRef.File("/music/a.flac")))
+        val song = SourceTrack("org.example", "t1", "Song")
+        assertEquals("song:org.example:t1", ReturnFocus.song(TrackRef.Source(song)))
+        fun item(kind: ItemKind, track: TrackRef?) = SourceItem("org.example", kind, "x1", "Title", null, null, null, null, true, null, track, emptyList())
+        // A source's album is known by the page it opens; its song by the song.
+        assertEquals("source:org.example:x1", ReturnFocus.item(item(ItemKind.Album, null)))
+        assertEquals(ReturnFocus.keyOf(Screen.SourceBrowse("org.example", "x1", "Title")), ReturnFocus.item(item(ItemKind.Album, null)))
+        assertEquals("song:org.example:t1", ReturnFocus.item(item(ItemKind.Track, TrackRef.Source(song))))
     }
 }

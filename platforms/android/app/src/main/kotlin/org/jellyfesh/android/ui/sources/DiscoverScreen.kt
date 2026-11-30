@@ -58,6 +58,7 @@ import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.android.ui.theme.topEdgeFade
+import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.PluginSummary
@@ -185,6 +186,7 @@ private fun ShelfContent(shelf: Shelf, state: CoreState) {
                     art = ArtKey.of(item.artwork),
                     sizePx = ArtworkSizes.bucket(cardPx),
                     onClick = { open(item) },
+                    returnKey = ReturnFocus.item(item),
                     modifier = Modifier.width(148.dp),
                     onMenu = sourceItemMenu(item, actions),
                     onPlay = play(item),
@@ -204,6 +206,7 @@ private fun ShelfContent(shelf: Shelf, state: CoreState) {
                                 art = ArtKey.of(item.artwork),
                                 sizePx = ArtworkSizes.bucket(px),
                                 onClick = { open(item) },
+                                returnKey = ReturnFocus.item(item),
                                 modifier = Modifier.weight(1f),
                                 onMenu = sourceItemMenu(item, actions),
                                 onPlay = play(item),
