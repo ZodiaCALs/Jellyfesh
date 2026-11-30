@@ -18,6 +18,7 @@
 
 use std::sync::atomic::AtomicBool;
 
+mod catalogue;
 mod convert;
 mod encoder;
 mod half;
@@ -30,6 +31,7 @@ mod tokenizer;
 #[cfg(test)]
 mod tests;
 
+pub use catalogue::{DEFAULT_MODEL, TextModelInfo, catalogue, model};
 pub use convert::{Conversion, convert};
 pub use model::{FORMAT, ModelConfig, Pooling, TextModel};
 pub use tokenizer::Tokenizer;

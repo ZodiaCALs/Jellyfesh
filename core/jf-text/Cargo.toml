@@ -11,6 +11,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# Downloads, shared with the speech models (ADR-0030 §5).
+jf-models.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 # NFKC, as SentencePiece normalises text before tokenizing it.
