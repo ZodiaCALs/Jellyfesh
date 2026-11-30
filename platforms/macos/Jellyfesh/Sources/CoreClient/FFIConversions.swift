@@ -685,7 +685,29 @@ extension SourcePlugin {
                   requiresPro: p.requiresPro, permissions: p.permissions, hasDiscover: p.discover,
                   hasDetails: p.details, hasComments: p.comments, summary: p.description, hasLibrary: p.library,
                   offersDownloads: p.download, qualities: p.qualities.map(StreamingQualityOption.init),
-                  accounts: p.accounts.map(SourceAccount.init))
+                  accounts: p.accounts.map(SourceAccount.init), offers: p.offers.map(SourceOffer.init),
+                  downloadWarning: p.downloadWarning, update: p.update)
+    }
+}
+
+extension SourceOffer {
+    // The generated enum has the same name: in this module `SourceOffer` is the app's own.
+    init(_ o: JellyfeshFFI.SourceOffer) {
+        switch o {
+        case .search: self = .search
+        case .likedSongs: self = .likedSongs
+        case .likedAlbums: self = .likedAlbums
+        case .likedArtists: self = .likedArtists
+        case .playlists: self = .playlists
+        case .recommendations: self = .recommendations
+        case .discover: self = .discover
+        case .lyrics: self = .lyrics
+        case .comments: self = .comments
+        case .details: self = .details
+        case .downloads: self = .downloads
+        case .qualityLevels: self = .qualityLevels
+        case .remotePlayback: self = .remotePlayback
+        }
     }
 }
 
@@ -709,7 +731,7 @@ extension SourcesState {
     init(_ s: SourcesSnapshot) {
         self.init(version: s.version, plugins: s.plugins.map(SourcePlugin.init),
                   presets: s.presets.map(SourcePreset.init), allowCommunity: s.allowCommunity,
-                  canInstallPlugins: s.canInstallPlugins)
+                  canInstallPlugins: s.canInstallPlugins, communityPluginsURL: s.communityPluginsUrl)
     }
 }
 
@@ -855,6 +877,8 @@ extension DownloadProblem {
         switch e {
         case .notAllowed(let service): self = .notAllowed(service: service)
         case .notOffered(let service): self = .notOffered(service: service)
+        case .preview(let service): self = .preview(service: service)
+        case .protected(let service): self = .protected(service: service)
         case .network(let message): self = .network(message)
         case .storage(let message): self = .storage(message)
         case .other(let message): self = .other(message)
@@ -878,7 +902,7 @@ extension DownloadsState {
         self.init(version: s.version, folder: s.folder, items: s.items.map { item in
             DownloadEntry(id: item.id, track: SourceSong(item.track), phase: DownloadPhase(item.state),
                           bytesDone: item.bytesDone, bytesTotal: item.bytesTotal, path: item.path,
-                          libraryID: item.libraryId, original: item.original)
+                          libraryID: item.libraryId, original: item.original, source: item.source)
         }, bytesUsed: s.bytesUsed, paused: s.paused.map { paused in
             switch paused {
             case .offline: return DownloadsPause.offline
@@ -1422,6 +1446,7 @@ extension CoreCommand {
             return .sourceLibraryMore(plugin: plugin, part: part.ffi, cursor: cursor)
         case .savePlaylistCopy(let plugin, let id, let name): return .savePlaylistCopy(plugin: plugin, id: id, name: name)
         case .download(let request): return .download(target: request.ffi)
+        case .acknowledgeDownloads(let plugin): return .acknowledgeDownloads(plugin: plugin)
         case .cancelDownload(let id): return .cancelDownload(id: id)
         case .retryDownload(let id): return .retryDownload(id: id)
         case .removeDownload(let id): return .removeDownload(id: id)

@@ -133,6 +133,50 @@
         }
       }
     },
+    "%@ only lets your account play a preview of this song.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ では、お使いのアカウントはこの曲の試聴しか再生できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 只允许你的账号试听这首歌曲。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 只允許你的帳號試聽這首歌曲。"
+          }
+        }
+      }
+    },
+    "%@ sent a protected file, which Jellyfesh doesn't download.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ から保護されたファイルが送られてきました。Jellyfesh はこのようなファイルをダウンロードしません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 发送了受保护的文件，Jellyfesh 不下载此类文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 傳送了受保護的檔案，Jellyfesh 不下載此類檔案。"
+          }
+        }
+      }
+    },
     "%@ used": {
       "localizations": {
         "ja": {
@@ -755,6 +799,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌詞附有翻譯時，在每行歌詞下方顯示另一種語言。"
+          }
+        }
+      }
+    },
+    "A newer version (%@) is in Jellyfesh's Community Plugins.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh のコミュニティプラグインに新しいバージョン（%@）があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 社区插件中有更新的版本（%@）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 社群外掛中有更新的版本（%@）。"
           }
         }
       }
@@ -3383,6 +3449,28 @@
         }
       }
     },
+    "Details about songs, albums and artists": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲、アルバム、アーティストの詳細"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲、专辑和艺人的详细信息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲、專輯和藝人的詳細資訊"
+          }
+        }
+      }
+    },
     "Device": {
       "localizations": {
         "ja": {
@@ -3559,6 +3647,28 @@
         }
       }
     },
+    "Download from %@?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ からダウンロードしますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要从 %@ 下载吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要從 %@ 下載嗎？"
+          }
+        }
+      }
+    },
     "Download the %@ model (%@) to make lyrics on this device.": {
       "localizations": {
         "ja": {
@@ -3621,6 +3731,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在下載 %1$@… %2$@"
+          }
+        }
+      }
+    },
+    "Downloading from %@ breaks its terms. Download only songs your account can already play, and keep them for yourself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ からのダウンロードは、その利用規約に反します。お使いのアカウントですでに再生できる曲だけをダウンロードし、自分だけで楽しんでください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 %@ 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 %@ 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。"
           }
         }
       }
@@ -5051,6 +5183,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已安裝"
+          }
+        }
+      }
+    },
+    "Its own Discover page": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独自の「見つける」ページ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己的“发现”页面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己的「探索」頁面"
           }
         }
       }
@@ -8003,6 +8157,28 @@
         }
       }
     },
+    "Plays on %@'s own apps and devices": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ の公式アプリとデバイスで再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 自己的应用和设备上播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 自己的 App 和裝置上播放"
+          }
+        }
+      }
+    },
     "Plays on this Mac": {
       "localizations": {
         "ja": {
@@ -8549,6 +8725,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在辨識… %@"
+          }
+        }
+      }
+    },
+    "Recommendations in For You": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「あなたへのおすすめ」のおすすめ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“为你推荐”中的推荐内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「為你推薦」中的推薦內容"
           }
         }
       }
@@ -10357,6 +10555,28 @@
         }
       }
     },
+    "Songs, albums, artists and playlists in Search": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索で見つかる曲、アルバム、アーティスト、プレイリスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索中的歌曲、专辑、艺人和歌单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜尋中的歌曲、專輯、藝人和播放清單"
+          }
+        }
+      }
+    },
     "Sort": {
       "localizations": {
         "ja": {
@@ -10815,6 +11035,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "串流音質"
+          }
+        }
+      }
+    },
+    "Streaming up to %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高 %@ でのストリーミング"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高 %@ 的串流播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高 %@ 的串流播放"
           }
         }
       }
@@ -12403,6 +12645,28 @@
         }
       }
     },
+    "What %@ Gives Jellyfesh": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ が Jellyfesh にもたらすもの"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 为 Jellyfesh 提供的内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 為 Jellyfesh 提供的內容"
+          }
+        }
+      }
+    },
     "Where the sound goes.": {
       "localizations": {
         "ja": {
@@ -12685,6 +12949,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的 Spotify 裝置"
+          }
+        }
+      }
+    },
+    "Your followed artists": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォローしているアーティスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你关注的艺人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你追蹤的藝人"
+          }
+        }
+      }
+    },
+    "Your liked albums": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「いいね」したアルバム"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你喜欢的专辑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你喜歡的專輯"
+          }
+        }
+      }
+    },
+    "Your liked songs": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「いいね」した曲"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你喜欢的歌曲"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你喜歡的歌曲"
+          }
+        }
+      }
+    },
+    "Your playlists": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのプレイリスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的歌单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的播放清單"
           }
         }
       }

@@ -159,6 +159,13 @@ private struct DownloadProgressRow: View {
                     .typography(Tokens.TypeRoles.listTitle)
                     .foregroundStyle(palette[Tokens.Ink.ink90])
                     .lineLimit(1)
+                // The artist and the source it comes from (ADR-0029).
+                if let line = CountText.joined([entry.track.artist, entry.source]).nilIfEmpty {
+                    Text(line)
+                        .typography(Tokens.TypeRoles.listSecondary)
+                        .foregroundStyle(palette[Tokens.Ink.ink70])
+                        .lineLimit(1)
+                }
                 status
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -219,9 +226,7 @@ private struct DownloadedRow: View {
     @Environment(PlaybackStore.self) private var playback
 
     var body: some View {
-        let item = TrackItem(id: "d\(entry.id)", track: DownloadsStore.track(entry), title: entry.track.title,
-                             artist: entry.track.artist, album: nil, durationMs: entry.track.durationMs,
-                             artwork: entry.track.artworkURL.map(ArtworkSource.url), downloaded: true)
+        let item = shownItem
         TrackRowView(item: item, style: .compact, isCurrent: item.track == playback.nowPlaying?.track,
                      isPlaying: playback.isPlaying, play: play, more: actions)
             .padding(.horizontal, Tokens.Space.s4)
@@ -230,6 +235,15 @@ private struct DownloadedRow: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { play() }
             .accessibilityAction(named: Text("Remove Download…"), remove)
+    }
+
+    /// The song as its row shows it, the source it came from after the artist (ADR-0029).
+    private var shownItem: TrackItem {
+        var item = TrackItem(id: "d\(entry.id)", track: DownloadsStore.track(entry), title: entry.track.title,
+                             artist: entry.track.artist, album: nil, durationMs: entry.track.durationMs,
+                             artwork: entry.track.artworkURL.map(ArtworkSource.url), downloaded: true)
+        item.alsoIn = entry.source.nilIfEmpty
+        return item
     }
 
     @ViewBuilder private var actions: some View {

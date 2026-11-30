@@ -253,6 +253,8 @@ private struct PluginSettingsRow: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
+            // A community plugin with a newer version in this release (ADR-0029).
+            PluginUpdateNotice(plugin: plugin)
             Toggle("Enabled", isOn: Binding(get: { plugin.enabled }, set: { on in
                 if on && plugin.needsDisclosure {
                     disclosure = CommunityDisclosure(pluginID: plugin.id, pluginName: plugin.name)

@@ -131,6 +131,18 @@ final class SourcesStore {
         return false
     }
 
+    /// The service's name while a community plugin's one-time warning about downloading has not
+    /// been accepted (ADR-0029 §3); nil once it has, and for every other source.
+    func downloadWarningService(_ source: String) -> String? {
+        guard let plugin = plugin(source), plugin.downloadWarning else { return nil }
+        return plugin.name
+    }
+
+    /// This release's Community Plugins download, for a community plugin's update notice.
+    var communityPluginsURL: URL? {
+        sources.communityPluginsURL.flatMap(URL.init(string:))
+    }
+
     /// Whether a source offers downloads from the person's server (ADR-0025): Download in the
     /// menus of its songs, albums and playlists.
     func offersDownloads(_ source: String) -> Bool {

@@ -176,3 +176,69 @@ final class SourceAccountsTests: XCTestCase {
         XCTAssertEqual(client.sent.last, .logout(plugin: plugin.id))
     }
 }
+
+@MainActor
+final class CommunityDownloadsTests: XCTestCase {
+    private func song(_ id: String, plugin: String = "org.example.community") -> SourceSong {
+        SourceSong(plugin: plugin, id: id, title: id, artist: nil, album: nil, durationMs: nil, artworkURL: nil,
+                   isrc: nil)
+    }
+
+    func testTheFirstDownloadFromACommunityPluginAsksFirst() {
+        let client = FakeCoreClient()
+        let store = DownloadsStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.warningService = { $0 == "org.example.community" ? "Example" : nil }
+        store.download(.track(song("a")))
+        store.download(.track(song("b")))
+        XCTAssertTrue(client.sent.isEmpty, "nothing downloads before the warning is accepted")
+        XCTAssertEqual(store.pendingWarning?.service, "Example")
+        XCTAssertEqual(store.pendingWarning?.requests.count, 2)
+
+        store.acceptWarning()
+        XCTAssertEqual(client.sent, [.acknowledgeDownloads(plugin: "org.example.community"),
+                                     .download(.track(song("a"))), .download(.track(song("b")))])
+        XCTAssertNil(store.pendingWarning)
+        store.download(.track(song("c")))
+        XCTAssertEqual(client.sent.last, .download(.track(song("c"))), "asked once per plugin")
+    }
+
+    func testCancelDownloadsNothingAndOtherSourcesNeverAsk() {
+        let client = FakeCoreClient()
+        let store = DownloadsStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.warningService = { $0 == "org.example.community" ? "Example" : nil }
+        store.download(.track(song("a")))
+        store.dismissWarning()
+        XCTAssertNil(store.pendingWarning)
+        XCTAssertTrue(client.sent.isEmpty)
+        store.download(.collection(plugin: "org.jellyfesh.jellyfin", id: "al", kind: .album))
+        XCTAssertEqual(client.sent, [.download(.collection(plugin: "org.jellyfesh.jellyfin", id: "al", kind: .album))])
+    }
+
+    func testPreviewsAndProtectedFilesSayWhy() {
+        XCTAssertEqual(DownloadsStore.problem(.preview(service: "Example")),
+                       "Example only lets your account play a preview of this song.")
+        XCTAssertEqual(DownloadsStore.problem(.protected(service: "Example")),
+                       "Example sent a protected file, which Jellyfesh doesn't download.")
+    }
+}
+
+final class SourceOfferTests: XCTestCase {
+    func testOneLineForEachOfferInTheCoresOrder() {
+        var plugin = Fixture.plugin()
+        plugin.offers = [.search, .likedSongs, .qualityLevels, .remotePlayback]
+        plugin.qualities = [.master, .hiRes, .lossless, .high]
+        XCTAssertEqual(SourceOfferText.lines(for: plugin), [
+            "Songs, albums, artists and playlists in Search",
+            "Your liked songs",
+            "Streaming up to Master",
+            "Plays on Example's own apps and devices",
+        ])
+        XCTAssertEqual(SourceOfferText.title(service: "Example"), "What Example Gives Jellyfesh")
+    }
+
+    func testQualityLevelsWithoutALevelSaysNothing() {
+        var plugin = Fixture.plugin()
+        plugin.offers = [.qualityLevels, .downloads]
+        XCTAssertEqual(SourceOfferText.lines(for: plugin), ["Downloads"])
+    }
+}

@@ -599,6 +599,14 @@ enum DownloadRequest: Hashable, Sendable {
     case track(SourceSong)
     /// Every song of a source's album or playlist.
     case collection(plugin: String, id: String, kind: ResultKind)
+
+    /// The source it downloads from.
+    var plugin: String {
+        switch self {
+        case .track(let song): return song.plugin
+        case .collection(let plugin, _, _): return plugin
+        }
+    }
 }
 
 /// Why downloads wait (`DownloadsPaused`).
@@ -613,6 +621,10 @@ enum DownloadsPause: Hashable, Sendable {
 enum DownloadProblem: Hashable, Sendable {
     case notAllowed(service: String)
     case notOffered(service: String)
+    /// A community source sent only a preview of the song (ADR-0029 §3).
+    case preview(service: String)
+    /// A community source sent a protected file, which Jellyfesh never decrypts.
+    case protected(service: String)
     case network(String)
     case storage(String)
     case other(String)
@@ -640,6 +652,8 @@ struct DownloadEntry: Identifiable, Hashable, Sendable {
     var libraryID: Int64?
     /// The server's original rather than a conversion.
     var original: Bool
+    /// The source it came from, by name (ADR-0029); empty when the core does not say.
+    var source: String = ""
 }
 
 /// The `Downloads` slice.
@@ -798,6 +812,12 @@ struct SourcePlugin: Identifiable, Hashable, Sendable {
     /// Every signed-in account, in the order they were added; one is active and `account` is its
     /// name (ADR-0029 §1).
     var accounts: [SourceAccount] = []
+    /// What it gives Jellyfesh, in the core's order: "What {Service} Gives Jellyfesh" (ADR-0029).
+    var offers: [SourceOffer] = []
+    /// A community plugin offering downloads whose one-time warning was not accepted yet.
+    var downloadWarning = false
+    /// A community plugin older than this release's copy: the newer version.
+    var update: String? = nil
 
     /// The account the source's calls use.
     var activeAccount: SourceAccount? { accounts.first(where: \.active) }
@@ -806,6 +826,13 @@ struct SourcePlugin: Identifiable, Hashable, Sendable {
     var canSearch: Bool { capabilities.contains("search") }
 }
 
+
+/// One thing a source gives Jellyfesh (`SourceOffer`, ADR-0029): a line of "What {Service} Gives
+/// Jellyfesh".
+enum SourceOffer: Hashable, Sendable {
+    case search, likedSongs, likedAlbums, likedArtists, playlists, recommendations, discover, lyrics,
+         comments, details, downloads, qualityLevels, remotePlayback
+}
 
 /// One of a source's signed-in accounts (`SourceAccount`, ADR-0029 §1). The id is the core's
 /// (`a1`, `a2`, …), for switching and signing out; only the name is ever shown.
@@ -847,6 +874,8 @@ struct SourcesState: Hashable, Sendable {
     /// Plugins may be installed from files and community plugins allowed: false in store builds,
     /// which hide Install from File… and Allow Community Plugins (ADR-0021 §4).
     var canInstallPlugins = true
+    /// This release's Community Plugins download, for a community plugin's update notice.
+    var communityPluginsURL: String? = nil
 
     static let empty = SourcesState(version: 0, plugins: [], allowCommunity: false)
 
@@ -1639,6 +1668,8 @@ enum CoreCommand: Equatable, Sendable {
     /// Save as Playlist…: a Jellyfesh playlist of a source playlist's songs.
     case savePlaylistCopy(plugin: String, id: String, name: String)
     case download(DownloadRequest)
+    /// The person accepted a community plugin's one-time warning about downloading (ADR-0029 §3).
+    case acknowledgeDownloads(plugin: String)
     case cancelDownload(id: UInt64)
     case retryDownload(id: UInt64)
     /// Remove Download… (asked first).

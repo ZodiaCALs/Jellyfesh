@@ -34,6 +34,9 @@ struct DiscoverView: View {
                         .buttonStyle(PillButtonStyle(prominent: false))
                     }
                 }
+                if let source = sources.plugin(plugin) {
+                    PluginUpdateNotice(plugin: source)
+                }
                 if let page {
                     if let error = page.error, page.shelves.isEmpty {
                         VStack(spacing: Tokens.Space.s3) {
@@ -55,6 +58,10 @@ struct DiscoverView: View {
                         ShelfView(plugin: plugin, shelf: shelf,
                                   title: DiscoverText.title(shelf, sourceName: sources.name(of: plugin)))
                     }
+                }
+                // What it gives Jellyfesh ends its page (ADR-0029).
+                if let source = sources.plugin(plugin) {
+                    SourceOffersSection(plugin: source)
                 }
             }
             .pagePadding()

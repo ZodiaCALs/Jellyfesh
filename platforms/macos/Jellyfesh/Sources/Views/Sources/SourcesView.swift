@@ -248,6 +248,12 @@ struct BrowseView: View {
             header(songs: songs)
                 .padding(.vertical, collectionKind == nil ? Tokens.Space.s4 : Tokens.Space.s5)
                 .trackListRow()
+            // The source's own page: its update notice (ADR-0029).
+            if node == nil, let source = sources.plugin(plugin), source.update != nil {
+                PluginUpdateNotice(plugin: source)
+                    .padding(.bottom, Tokens.Space.s4)
+                    .trackListRow()
+            }
             if let notes = details?.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
                 ExpandableNotes(text: notes)
                     .padding(.bottom, Tokens.Space.s4)
@@ -303,6 +309,12 @@ struct BrowseView: View {
                     .typography(Tokens.TypeRoles.listSecondary)
                     .foregroundStyle(palette[Tokens.Ink.ink50])
                     .padding(.top, Tokens.Space.s4)
+                    .padding(.bottom, Tokens.Space.s6)
+                    .trackListRow()
+            }
+            // What it gives Jellyfesh ends the source's own page (ADR-0029).
+            if node == nil, let source = sources.plugin(plugin), !source.offers.isEmpty {
+                SourceOffersSection(plugin: source)
                     .padding(.bottom, Tokens.Space.s6)
                     .trackListRow()
             }
