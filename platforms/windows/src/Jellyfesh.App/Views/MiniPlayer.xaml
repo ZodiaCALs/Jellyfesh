@@ -4,7 +4,8 @@
     a floating Veil pill player.mini-height high with the round artwork, two lines of type, play
     (never accent-filled, COL-04) and next. Its progress is a straight 2 epx line along the bottom
     edge between the pill's round ends, drawn at whole-pixel steps only. Selecting the capsule opens
-    Now Playing. In a remote session the second line is Playing on {Device}.
+    Now Playing. In a remote session the second line is Playing on {Device}. The heart (v0.0.10)
+    sits between the title and play while a song is loaded, and acts and reads as a row's heart.
 -->
 <UserControl
     x:Class="Jellyfesh.App.Views.MiniPlayer"
@@ -23,6 +24,7 @@
         <Grid Padding="8,0" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -55,6 +57,18 @@
             </Button>
             <Button
                 Grid.Column="1"
+                Width="32"
+                Height="32"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="{x:Bind Player.HeartLabel, Mode=OneWay}"
+                Command="{x:Bind Player.ToggleFavoriteCommand}"
+                Style="{StaticResource JfIconButtonStyle}"
+                ToolTipService.ToolTip="{x:Bind Player.HeartHint, Mode=OneWay}"
+                Visibility="{x:Bind shell:Bind.VisibleIfAll(Player.HasTrack, Player.CanFavorite), Mode=OneWay}">
+                <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" Size="18" />
+            </Button>
+            <Button
+                Grid.Column="2"
                 VerticalAlignment="Center"
                 AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}"
                 Background="{ThemeResource JfFillHover}"
@@ -66,7 +80,7 @@
             </Button>
             <Button
                 x:Uid="Player_NextButton"
-                Grid.Column="2"
+                Grid.Column="3"
                 VerticalAlignment="Center"
                 AutomationProperties.Name="Next"
                 Command="{x:Bind Player.NextCommand}"

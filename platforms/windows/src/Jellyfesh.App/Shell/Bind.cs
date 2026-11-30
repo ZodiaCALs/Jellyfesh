@@ -52,6 +52,10 @@ public static class Bind
     public static Brush CurrentRowFill(bool current) =>
         current ? (Brush)Application.Current.Resources["JfAccentSoft"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
+    /// <summary>A heart's ink: filled in accent text for a favourite, the outline in ink-70 otherwise (v0.0.10).</summary>
+    public static Brush HeartInk(bool favourite) =>
+        (Brush)Application.Current.Resources[favourite ? "JfAccentText" : "JfInk70"];
+
     /// <summary>The playing row's title in accent text; ink-90 otherwise.</summary>
     public static Brush CurrentRowInk(bool current) =>
         (Brush)Application.Current.Resources[current ? "JfAccentText" : "JfInk90"];

@@ -467,6 +467,9 @@
   <data name="Bar_Queue.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>播放队列</value>
   </data>
+  <data name="Bar_Volume" xml:space="preserve">
+    <value>音量</value>
+  </data>
   <data name="Browse_Empty.Text" xml:space="preserve">
     <value>这里什么也没有</value>
   </data>

@@ -5,6 +5,7 @@ using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 
 namespace Jellyfesh.App.Views;
 
@@ -29,6 +30,12 @@ public sealed partial class PlayerBar : UserControl
 
     public static readonly DependencyProperty FitsMuteProperty =
         DependencyProperty.Register(nameof(FitsMute), typeof(bool), typeof(PlayerBar), new PropertyMetadata(true));
+
+    public static readonly DependencyProperty FoldsVolumeProperty =
+        DependencyProperty.Register(nameof(FoldsVolume), typeof(bool), typeof(PlayerBar), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty FitsMiniPlayerProperty =
+        DependencyProperty.Register(nameof(FitsMiniPlayer), typeof(bool), typeof(PlayerBar), new PropertyMetadata(true));
 
     public PlayerBar()
     {
@@ -106,6 +113,30 @@ public sealed partial class PlayerBar : UserControl
         private set => SetValue(FitsMuteProperty, value);
     }
 
+    /// <summary>The volume line is folded into its button, which opens the slider in a flyout (below 1,100 epx, v0.0.10).</summary>
+    public bool FoldsVolume
+    {
+        get => (bool)GetValue(FoldsVolumeProperty);
+        private set => SetValue(FoldsVolumeProperty, value);
+    }
+
+    /// <summary>The mini player button shows; folded, More has Open Mini Player (below 900 epx, v0.0.10).</summary>
+    public bool FitsMiniPlayer
+    {
+        get => (bool)GetValue(FitsMiniPlayerProperty);
+        private set => SetValue(FitsMiniPlayerProperty, value);
+    }
+
+    /// <summary>The volume button's name: Volume while it opens the slider, else Mute or Unmute.</summary>
+    public string VolumeButtonLabel(bool folds, string muteLabel) => folds ? Shell.Services.L.Get("Bar_Volume") : muteLabel;
+
+    /// <summary>
+    /// The volume button shows where the bar has room for it: to mute the engine, or, folded, to
+    /// open the slider of a remote device that has a volume.
+    /// </summary>
+    public Visibility VolumeButtonVisibility(bool canMute, bool showsVolume, bool fitsMute, bool folds) =>
+        fitsMute && (canMute || (folds && showsVolume)) ? Visibility.Visible : Visibility.Collapsed;
+
     private void OnOpenClick(object sender, RoutedEventArgs e) => OpenRequested?.Invoke(this, NowPlayingPanel.Default);
 
     private void OnLyricsClick(object sender, RoutedEventArgs e) => OpenRequested?.Invoke(this, NowPlayingPanel.Lyrics);
@@ -120,8 +151,44 @@ public sealed partial class PlayerBar : UserControl
 
     private void OnMiniPlayerClick(object sender, RoutedEventArgs e) => MiniPlayerRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>More: Open in {Service}, Stop Controlling, Desktop Lyrics.</summary>
-    private void OnMoreClick(object sender, RoutedEventArgs e) => PlayerMenus.ShowMore(MoreButton, Player, Shell.Services);
+    /// <summary>More: Go to Album and Go to Artist, Open in {Service}, Stop Controlling, Desktop Lyrics, and Open Mini Player while its button is folded.</summary>
+    private void OnMoreClick(object sender, RoutedEventArgs e) =>
+        PlayerMenus.ShowMore(MoreButton, Player, Shell.Services, FitsMiniPlayer ? null : () => MiniPlayerRequested?.Invoke(this, EventArgs.Empty));
+
+    /// <summary>The second line's artist: its page, as More › Go to Artist opens it (Now Playing stays closed).</summary>
+    private void OnArtistClick(object sender, RoutedEventArgs e) => SongPlaces.GoToArtist(Player);
+
+    /// <summary>The second line's album: its page, as More › Go to Album opens it.</summary>
+    private void OnAlbumClick(object sender, RoutedEventArgs e) => SongPlaces.GoToAlbum(Player);
+
+    /// <summary>Mute, or while the line is folded the slider in a flyout on the Panel Material.</summary>
+    private void OnVolumeButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (FoldsVolume)
+        {
+            PlayerMenus.ShowVolume(VolumeButton, Player, Shell.Services);
+        }
+        else
+        {
+            Player.ToggleMuteCommand.Execute(null);
+        }
+    }
+
+    /// <summary>Scrolling over the volume button changes the volume, folded or not (5 % a notch, as Ctrl+Up and Ctrl+Down).</summary>
+    private void OnVolumeWheel(object sender, PointerRoutedEventArgs e)
+    {
+        var delta = e.GetCurrentPoint(VolumeButton).Properties.MouseWheelDelta;
+        if (delta > 0)
+        {
+            Player.VolumeUpCommand.Execute(null);
+        }
+        else if (delta < 0)
+        {
+            Player.VolumeDownCommand.Execute(null);
+        }
+
+        e.Handled = true;
+    }
 
     private void OnBarSizeChanged(object sender, SizeChangedEventArgs e) => Fit();
 
@@ -145,6 +212,8 @@ public sealed partial class PlayerBar : UserControl
         FitsVolumeLine = ShowsVolumeLine && parts.VolumeLine;
         FitsPanes = parts.Panes;
         FitsMute = parts.Mute;
+        FoldsVolume = parts.Mute && !FitsVolumeLine;
+        FitsMiniPlayer = parts.MiniPlayer;
         var middle = PlayerBarLayout.Columns(width, Tools.ActualWidth).Middle;
         if (Math.Abs(MiddleColumn.Width.Value - middle) >= 0.5)
         {
