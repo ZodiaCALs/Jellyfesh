@@ -27,6 +27,8 @@ members = [
     # Extensions (ADR-0019, ADR-0020): Jellyfesh Pro capabilities.
     "plugins/ai-lyrics",
     "plugins/customize",
+    # AI Sorting (ADR-0030): groups by language, style and mood on the device.
+    "plugins/ai-sorting",
     # Unofficial community plugins (ADR-0012, amended for v0.0.6): bundled
     # unsigned, off until the person allows community plugins.
     "plugins/community/common",
@@ -151,6 +153,9 @@ keyring = "4.2.0"
 # 2026-11-17. Binds whisper.cpp 1.8.3 (MIT), which whisper-rs-sys 0.15 builds from source with
 # CMake and binds with bindgen (libclang). Unlicense.
 whisper-rs = "0.16.0"
+# AI Sorting's Latin-script languages (ADR-0030 §4); checked against crates.io on 2026-11-29:
+# 0.18.0 (2025-10-16) is the newest release. MIT, derived from Franc (MIT); depends on hashbrown 0.15.
+whatlang = "0.18.0"
 
 # Linux desktop app (platforms/linux), checked against crates.io on 2026-11-07.
 # Features select the oldest GNOME stack the app supports (Ubuntu 24.04, GNOME 46:

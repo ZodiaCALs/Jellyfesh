@@ -1,0 +1,19 @@
+[package]
+name = "jf-ai-sorting"
+description = "Jellyfesh's AI Sorting plugin: groups songs by language, style and mood from their tags, titles and lyrics, on the device (ADR-0030)."
+# The plugin's own version: keep it equal to `version` in manifest.toml.
+version = "0.0.10"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+unicode-normalization.workspace = true
+# Latin-script languages (ADR-0030 §4); our own script rules run first.
+whatlang.workspace = true
