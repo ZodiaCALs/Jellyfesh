@@ -5,13 +5,16 @@
   // accent-filled (COL-04). Its progress is a straight 2 px line along the capsule's bottom edge,
   // inset by the capsule's radius so it lies on the straight part (v0.0.4; it replaces the ring).
   // The line redraws only when it moves by a device pixel, never per frame, never while paused or
-  // inactive.
+  // inactive. The rows' heart sits between the title and play (v0.0.10), for any song but a
+  // dropped file.
   import { untrack } from 'svelte';
   import { useApp } from '../lib/app';
   import { crossfade } from '../lib/motion';
   import { nextDrawUs } from '../lib/drawing/steps';
   import { Ticker } from '../lib/drawing/ticker';
   import { t } from '../lib/i18n/index.svelte';
+  import { playingHeart } from '../lib/items';
+  import { toast } from '../lib/state/toast.svelte';
   import Icon from './Icon.svelte';
   import PlayGlyph from './PlayGlyph.svelte';
 
@@ -20,6 +23,7 @@
   const app = useApp();
   const { player, nav, theme } = app;
   const row = $derived(player.current);
+  const heart = $derived(row ? (void app.collections.revision, playingHeart(app, row, toast)) : null);
   let fraction = $state(0);
   let line: HTMLSpanElement | undefined = $state();
   let width = $state(0);
@@ -81,6 +85,11 @@
         <span class="second">{player.playing ? (row.artist ?? t('Unknown Artist')) : status}</span>
       </span>
     </button>
+    {#if heart}
+      <button class="heart" class:on={heart.on} aria-label={heart.label} title={heart.hint} onclick={heart.toggle}>
+        <Icon name={heart.on ? 'heart-filled' : 'heart'} size={20} />
+      </button>
+    {/if}
     <button
       class="play"
       aria-label={player.playing ? t('Pause') : t('Play')}
@@ -209,6 +218,24 @@
     background: transparent;
     color: var(--jf-ink-90);
     cursor: pointer;
+  }
+  .heart {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--jf-radius-r-full);
+    background: transparent;
+    color: var(--jf-ink-50);
+    cursor: pointer;
+  }
+  .heart.on {
+    color: var(--jf-accent-text);
+  }
+  .heart:hover {
+    color: var(--jf-ink-90);
   }
   .next:hover {
     background: var(--jf-fill-hover);

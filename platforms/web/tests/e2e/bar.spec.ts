@@ -95,25 +95,32 @@ test('keeps every part of the player bar in its own column, at every width', asy
       };
       return {
         inner: one('.inner'),
-        open: one('.inner > .open'),
+        first: one('.inner > .first'),
+        open: one('.inner > .first > .open'),
+        heart: one('.inner > .first > .heart-slot'),
         middle: one('.inner > .middle'),
         end: one('.inner > .end'),
-        texts: shown('.inner > .open .title, .inner > .open .lyric-line, .inner > .open .translation'),
+        texts: shown('.first > .open .title, .first > .open .lyric-line, .first > .open .translation'),
         middleParts: shown('.inner > .middle button, .inner > .middle .time, .inner > .middle .track'),
         endParts: shown('.inner > .end > *'),
         start: one('.middle .time.start'),
         track: one('.middle .track'),
         stop: one('.middle .time.end'),
-        title: ends('.inner > .open .title'),
-        translation: ends('.inner > .open .translation'),
+        title: ends('.first > .open .title'),
+        translation: ends('.first > .open .translation'),
         sung: getComputedStyle(root.querySelector('.lyric-line .bar-line')!).maskImage,
       };
     });
     const where = `at ${width} px`;
-    const { inner, open, middle, end } = layout;
-    expect(inner && open && middle && end, where).toBeTruthy();
+    const { inner, first, open, heart, middle, end } = layout;
+    expect(inner && first && open && heart && middle && end, where).toBeTruthy();
     // The three columns follow one another inside the bar.
-    expect(open!.right, where).toBeLessThanOrEqual(middle!.left);
+    expect(first!.right, where).toBeLessThanOrEqual(middle!.left);
+    // The heart keeps its 32 px after the lines, 4 px from them (v0.0.10), even for a dropped file,
+    // which has none to show.
+    expect(heart!.right - heart!.left, where).toBeCloseTo(32, 0);
+    expect(heart!.left - open!.right, where).toBeCloseTo(4, 0);
+    expect(heart!.right, where).toBeLessThanOrEqual(first!.right + 0.5);
     expect(middle!.right, where).toBeLessThanOrEqual(end!.left);
     expect(end!.right, where).toBeLessThanOrEqual(inner!.right);
     // Each part stays in its column.
@@ -128,9 +135,9 @@ test('keeps every part of the player bar in its own column, at every width', asy
     expect(layout.track!.right, where).toBeLessThanOrEqual(layout.stop!.left);
     const centre = (b: Box) => (b.top + b.bottom) / 2;
     expect(Math.abs(centre(layout.start!) - centre(layout.track!)), where).toBeLessThan(4);
-    // The title's column grows first (v0.0.9): it reaches 280 px, or as close as the transport's
+    // The title's lines grow first (v0.0.9): they reach 280 px, or as close as the transport's
     // narrowest (232 px) allows, before the transport widens; so a window around 1000 px still
-    // shows a readable title.
+    // shows a readable title. The heart's 36 px come on top (v0.0.10).
     const openWidth = open!.right - open!.left;
     const middleWidth = middle!.right - middle!.left;
     if (middleWidth > 232.5) expect(openWidth, `${where}: the title before the transport`).toBeGreaterThanOrEqual(279.5);

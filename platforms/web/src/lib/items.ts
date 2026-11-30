@@ -312,6 +312,47 @@ export function rowLinks(app: App, row: Row): MenuEntry[] {
   return song?.plugin === LIBRARY ? songLinks(app, LIBRARY, song.item) : [];
 }
 
+/** The song a queue entry plays, as the library or its source lists it; `null` for a dropped file. */
+function listedSong(app: App, row: Row): { plugin: string; item: Item } | null {
+  if (row.kind === 'source') {
+    const found = app.player.sourceItem(row);
+    return found ? { plugin: found.plugin.id, item: found.item } : null;
+  }
+  const song = songOf(app, row);
+  return song?.plugin === LIBRARY ? song : null;
+}
+
+/**
+ * The heart of the song playing, for the player bar and the capsule (docs/ui.md, "The player bar
+ * takes the rows' heart and links"): the rows' heart, for any song but a dropped file.
+ */
+export function playingHeart(app: App, row: Row, toast: (text: string) => void): Heart | null {
+  const song = songOf(app, row);
+  return song ? heartOf(app, song.plugin, song.item, toast) : null;
+}
+
+/** The second line of the player bar: the artist and the album, each with the page it opens. */
+export interface PlayingNames {
+  artist: string;
+  album: string | null;
+  toArtist: (() => void) | null;
+  toAlbum: (() => void) | null;
+}
+
+/**
+ * The artist and the album of the song playing, with the pages they open in the library or the
+ * song's source, as Go to Artist and Go to Album do (a dropped file opens none).
+ */
+export function playingNames(app: App, row: Row): PlayingNames {
+  const song = listedSong(app, row);
+  return {
+    artist: row.artist ?? t('Unknown Artist'),
+    album: row.album,
+    toArtist: song ? goToArtist(app, song.plugin, song.item) : null,
+    toAlbum: song && row.album ? goToAlbum(app, song.plugin, song.item) : null,
+  };
+}
+
 /** Get Info is offered for songs, and for albums and artists the library or the source describes. */
 function offersInfo(app: App, plugin: string, item: Item): boolean {
   if (item.kind === 'Track') return true;

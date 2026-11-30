@@ -301,3 +301,76 @@ test('a resize keeps the page, the search text and playback (PRI-04)', async () 
   await expect(queue).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
 });
+
+test('the player bar takes the rows’ heart and links; the capsule its heart', async () => {
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
+  await waitPlaying(page, 'Morning Harbour');
+  await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
+  const bar = page.getByRole('region', { name: 'Now Playing' });
+  await bar.getByRole('button', { name: 'Add Morning Harbour to Favourites' }).click();
+  await expect(bar.getByRole('button', { name: 'Remove Morning Harbour from Favourites' })).toBeVisible();
+  // The row agrees: it is the same heart.
+  await expect(rowOf(page, 'Morning Harbour').getByRole('button', { name: 'Remove Morning Harbour from Favourites' })).toBeVisible();
+  // The names take no Tab stop, as in rows.
+  await expect(bar.locator('.names').getByRole('button', { name: 'Slow Tide' })).toHaveAttribute('tabindex', '-1');
+  await shot('bar-heart-links-light');
+  await setAppearance('dark');
+  await shot('bar-heart-links-dark');
+  await setAppearance('light');
+
+  // The album and the artist open their pages and leave Now Playing closed.
+  await nav(page, 'Home').click();
+  await bar.locator('.names').getByRole('button', { name: 'Slow Tide' }).click();
+  await expect(page.getByRole('heading', { name: 'Slow Tide', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
+  await bar.locator('.names').getByRole('button', { name: 'Glass Harbour' }).click();
+  await expect(page.getByRole('heading', { name: 'Glass Harbour', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
+  // The rest of the artwork and lines opens Now Playing.
+  await bar.getByRole('button', { name: 'Open Now Playing' }).click({ position: { x: 30, y: 34 } });
+  await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
+
+  // The capsule: the heart between the title and play.
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    const capsule = page.getByRole('region', { name: 'Now Playing' });
+    const heart = capsule.getByRole('button', { name: 'Remove Morning Harbour from Favourites' });
+    await expect(heart).toBeVisible();
+    const title = (await capsule.locator('.title').boundingBox())!;
+    const play = (await capsule.getByRole('button', { name: /^(Play|Pause)$/ }).boundingBox())!;
+    const box = (await heart.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(title.x + title.width - 0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(play.x + 0.5);
+    await shot('capsule-heart-light');
+    await heart.click();
+    await expect(capsule.getByRole('button', { name: 'Add Morning Harbour to Favourites' })).toBeVisible();
+  } finally {
+    await page.setViewportSize(DESKTOP);
+  }
+});
+
+test('a 1.3 source plays as before with Master chosen, and offers no Master or Hi-Res', async () => {
+  await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.streaming_quality = 'master')));
+  try {
+    await openAlbum(page, 'Subsonic', 'Slow Tide');
+    await page.getByRole('button', { name: 'Play Still Water' }).click();
+    await waitPlaying(page, 'Still Water');
+    const bar = page.getByRole('region', { name: 'Now Playing' });
+    await bar.locator('button.badge').click();
+    const menu = page.getByRole('menu', { name: 'Streaming Quality' });
+    await expect(menu).toBeVisible();
+    expect(await menu.getByRole('menuitemradio').allTextContents()).toEqual(['Auto', 'Lossless', 'High', 'Normal', 'Low']);
+    await page.evaluate(() => document.querySelector<HTMLElement>('[popover]:popover-open')?.hidePopover());
+    // Settings lists Master while it is chosen, and no Hi-Res: no source here offers either.
+    await nav(page, 'Settings').click();
+    await page.getByRole('tab', { name: 'Playback' }).click();
+    expect(await page.locator('select#quality option').allTextContents()).toEqual(['Auto', 'Master', 'Lossless', 'High', 'Normal', 'Low']);
+  } finally {
+    await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.streaming_quality = 'auto')));
+  }
+  expect(await page.locator('select#quality option').allTextContents()).toEqual(['Auto', 'Lossless', 'High', 'Normal', 'Low']);
+});
+
