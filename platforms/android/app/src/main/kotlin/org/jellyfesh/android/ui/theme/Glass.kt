@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -29,6 +32,7 @@ import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import org.jellyfesh.android.system.GlassTier
+import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.shared.glassAlpha
 import org.jellyfesh.tokens.GlassGrade as TokenGrade
 import org.jellyfesh.tokens.Tokens
@@ -89,6 +93,12 @@ fun GlassBackdrop(modifier: Modifier = Modifier, invalidateKey: Any? = null, con
         // The theme crossfade lasts dur-4: keep the capture fresh for its whole length.
         sky.invalidate(Tokens.Motion.dur4Ms.toLong())
     }
+    // A frosted menu over this page blurs this capture too (the topmost page's).
+    val panels = LocalPanelBackdrops.current
+    DisposableEffect(sky, panels) {
+        panels?.add(sky)
+        onDispose { panels?.remove(sky) }
+    }
     CompositionLocalProvider(LocalGlassBackdrop provides GlassBackdropState(sky)) {
         Box(modifier.sky(sky), content = content)
     }
@@ -148,8 +158,55 @@ fun GlassSurface(
             m = m.cloudy(sky = sky, radius = radius, progressive = progressive, tint = tint, shape = shape)
         }
     }
-    if (showEdge) m = m.border(1.dp, edgeColor, shape)
+    // One edge (PRI-02): the full glass edge, the soft one for Clear, which only frames artwork.
+    if (showEdge) m = m.border(1.dp, if (grade == GlassGrade.Clear) colors.glassEdgeSoft else edgeColor, shape)
     Box(m, content = content)
+}
+
+/**
+ * The pages a frosted panel can blur: each [GlassBackdrop] with a live capture, in the order they
+ * were composed, so the last is the page on top (Now Playing while it is open, else the library).
+ */
+@Stable
+class PanelBackdrops {
+    private val skies = mutableStateListOf<Sky>()
+
+    internal val top: Sky? get() = skies.lastOrNull()
+
+    internal fun add(sky: Sky) {
+        skies.add(sky)
+    }
+
+    internal fun remove(sky: Sky) {
+        skies.remove(sky)
+    }
+}
+
+val LocalPanelBackdrops = staticCompositionLocalOf<PanelBackdrops?> { null }
+
+/**
+ * The Panel Material menus, sheets and popovers open on (Misty 1.2; docs/ui.md, v0.0.10): solid
+ * Cloud, or with Frosted chosen a 90 % Cloud fill over Veil's blur of the page on top, the one
+ * extra live blur layer the glass budget allows while it is open. It is Solid wherever glass is
+ * solid anyway (Reduce Motion and Transparency, the system's blur and contrast settings, battery
+ * saver, Android before 12, Transparency at Solid) and in a window of its own ([blur] false: a
+ * popup cannot blur the window under it). A list behind never shows through more than that. One
+ * hairline edge (line-soft) and shadow-3.
+ */
+@Composable
+fun Modifier.panelSurface(shape: Shape, blur: Boolean = true): Modifier {
+    val colors = Jf.colors
+    val effects = Jf.effects
+    val sky = if (blur) LocalPanelBackdrops.current?.top else null
+    val material = PanelMaterial.inUse(effects.panelMaterial, solidOnly = effects.glassTier == GlassTier.Solid || sky == null)
+    var m = jfShadow(3, shape)
+    m = if (material == PanelMaterial.Frosted && sky != null) {
+        val radius = with(LocalDensity.current) { cloudyRadius(Tokens.Glass.veil.blur.dp.toPx()) }
+        m.cloudy(sky = sky, radius = radius, tint = colors.cloud.copy(alpha = PanelMaterial.FROSTED_FILL), shape = shape)
+    } else {
+        m.background(colors.cloud, shape)
+    }
+    return m.border(1.dp, colors.lineSoft, shape)
 }
 
 /**

@@ -57,6 +57,7 @@ import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.roundedTop
+import org.jellyfesh.android.ui.theme.panelSurface
 import org.jellyfesh.android.ui.theme.rounded
 
 /** A bottom sheet's content; [dismiss] closes it. */
@@ -71,9 +72,11 @@ internal sealed interface DialogSpec {
 }
 
 /**
- * Sheets, dialogs and short messages over the app, drawn in-app on solid Cloud (dialog glass is
- * 86 % opaque in Misty, so a live blur would add a third layer for nothing). While one is open the
- * content behind is hidden from accessibility services and Back closes it first.
+ * Sheets, dialogs and short messages over the app, drawn in-app. Sheets (the song menu, More, the
+ * quality menu) open on the Panel Material (solid Cloud, or Frosted where chosen, v0.0.10);
+ * dialogs and messages on solid Cloud (dialog glass is 86 % opaque in Misty, so a live blur would
+ * add a layer for nothing). While one is open the content behind is hidden from accessibility
+ * services and Back closes it first.
  */
 @Stable
 class Overlays {
@@ -185,9 +188,8 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
                 Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
-                    .shadow(16.dp, roundedTop(24.dp))
-                    .background(colors.cloud, roundedTop(24.dp))
-                    .border(1.dp, colors.glassEdge, roundedTop(24.dp))
+                    // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
+                    .panelSurface(roundedTop(24.dp))
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .semantics { if (title != null) paneTitle = title }
                     .windowInsetsPadding(WindowInsets.navigationBars)

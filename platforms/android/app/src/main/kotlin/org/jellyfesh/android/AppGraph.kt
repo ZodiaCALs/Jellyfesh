@@ -23,6 +23,7 @@ import org.jellyfesh.android.library.LibraryAccess
 import org.jellyfesh.android.plugins.BundledPlugins
 import org.jellyfesh.android.system.DeviceWatcher
 import org.jellyfesh.android.system.NetworkWatcher
+import org.jellyfesh.android.system.AppearancePrefs
 import org.jellyfesh.android.system.StoragePermission
 import org.jellyfesh.android.system.IconSwitcher
 import org.jellyfesh.android.system.LocalNetworkPermission
@@ -105,6 +106,9 @@ class AppGraph(private val app: Application) {
 
     /** Android 8 and 9's storage permission, asked once before the first download (ADR-0025 §2). */
     val storage = StoragePermission(app)
+
+    /** Appearance choices kept on this device until the core holds them (the Panel Material, v0.0.10). */
+    val appearance = AppearancePrefs(app)
 
     /** Whether the window is the mini player in picture-in-picture (ADR-0026 §4); MainActivity sets it. */
     val pictureInPicture = MutableStateFlow(false)

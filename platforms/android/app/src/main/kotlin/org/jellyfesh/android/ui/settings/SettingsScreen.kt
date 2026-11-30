@@ -122,6 +122,7 @@ import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.AccentChoices
 import org.jellyfesh.logic.theme.Palette
+import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
 
@@ -359,10 +360,37 @@ private fun LazyListScope.transparency(settings: Settings) {
                 }
             }
             Divider()
+            PanelMaterialChoice(solidOnly = settings.reduceEffects)
+            Divider()
             SettingRow(stringResource(R.string.reduce_effects), description = stringResource(R.string.reduce_effects_desc)) {
                 JfSwitch(settings.reduceEffects, { on -> edit { copy(reduceEffects = on) } })
             }
         }
+    }
+}
+
+/**
+ * Panel Material (v0.0.10): Solid or Frosted, for menus, sheets and popovers. Kept on this device
+ * until the core's settings hold it. While Reduce Motion and Transparency is on (or the system
+ * asks for less transparency) menus stay solid, and it says so.
+ */
+@Composable
+private fun PanelMaterialChoice(solidOnly: Boolean) {
+    val graph = LocalGraph.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val chosen by graph.appearance.panelMaterial.collectAsState()
+    val systemSolid = remember(context) { org.jellyfesh.android.system.DeviceEffects.systemReducesTransparency(context) }
+    val solid = solidOnly || systemSolid
+    val title = stringResource(R.string.panel_material)
+    SettingColumn(title, stringResource(if (solid) R.string.panel_material_solid_only else R.string.panel_material_desc)) {
+        SegmentedControl(
+            options = PanelMaterial.entries,
+            selected = PanelMaterial.inUse(chosen, solid),
+            label = { stringResource(if (it == PanelMaterial.Frosted) R.string.panel_frosted else R.string.transparency_solid) },
+            onSelect = graph.appearance::setPanelMaterial,
+            description = title,
+            enabled = !solid,
+        )
     }
 }
 

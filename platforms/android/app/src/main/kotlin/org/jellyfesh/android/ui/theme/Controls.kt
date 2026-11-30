@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -555,7 +556,10 @@ fun LevelGlyph(running: Boolean, modifier: Modifier = Modifier, tint: Color = Jf
     }
 }
 
-/** Misty's segmented control: a recessed track, the chosen segment raised. Scrolls when it overflows. */
+/**
+ * Misty's segmented control: a recessed track, the chosen segment a raised Cloud chip (never the
+ * accent, PRI-05). Scrolls when it overflows. Without [enabled] it shows its choice, faded.
+ */
 @Composable
 fun <T> SegmentedControl(
     options: List<T>,
@@ -564,10 +568,12 @@ fun <T> SegmentedControl(
     onSelect: (T) -> Unit,
     description: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = Jf.colors
     Row(
         modifier
+            .alpha(if (enabled) 1f else 0.5f)
             .clip(rounded(10.dp))
             .background(colors.ink06, rounded(10.dp))
             .border(1.dp, colors.lineSoft, rounded(10.dp))
@@ -581,15 +587,15 @@ fun <T> SegmentedControl(
             Box(
                 Modifier
                     .heightIn(min = 36.dp)
-                    .clip(rounded(7.dp))
                     .then(
                         if (isSelected) {
-                            Modifier.background(colors.cloud, rounded(7.dp)).border(1.dp, colors.glassEdgeSoft, rounded(7.dp))
+                            Modifier.jfShadow(1, rounded(7.dp)).background(colors.cloud, rounded(7.dp)).border(1.dp, colors.glassEdgeSoft, rounded(7.dp))
                         } else {
                             Modifier
                         },
                     )
-                    .selectable(isSelected, interaction, indication = null, role = Role.Tab, onClick = { onSelect(option) })
+                    .clip(rounded(7.dp))
+                    .selectable(isSelected, interaction, indication = null, enabled = enabled, role = Role.Tab, onClick = { onSelect(option) })
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {

@@ -63,7 +63,8 @@ private val PanelMargin = Tokens.Space.s3.dp
 
 /**
  * The sidebar panel of windows 761 dp and wider (docs/ui.md, "Navigation"; Jellyfesh Web's): a
- * floating panel of Clear glass with the wordmark, the library's seven places, a separator, Search
+ * floating panel of Mist glass with its live blur (Misty 1.2: it carries text, so no longer Clear,
+ * v0.0.10), the full glass edge and shadow-1, with the wordmark, the library's places, a separator, Search
  * and Sources, and Open Files… and Settings at its foot. The places follow the look's order
  * ([Sidebar.groups]); the chosen one takes the accent's soft tint.
  */
@@ -72,7 +73,7 @@ fun SidebarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlac
     val openFiles = rememberOpenFiles()
     GlassSurface(
         modifier.padding(start = PanelMargin, top = PanelMargin, bottom = PanelMargin),
-        grade = GlassGrade.Clear,
+        grade = GlassGrade.Mist,
         shape = rounded(Tokens.Radius.r2xl.dp),
         raised = true,
     ) {

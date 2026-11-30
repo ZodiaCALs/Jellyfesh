@@ -126,6 +126,8 @@ data class JfEffects(
     val systemReducesMotion: Boolean,
     /** The Transparency setting, 0 (solid) to 1 (clearest); 0.5 keeps the glass tokens' alphas. */
     val transparency: Float = 0.5f,
+    /** The Panel Material chosen for menus, sheets and popovers (v0.0.10; kept on the device). */
+    val panelMaterial: org.jellyfesh.logic.theme.PanelMaterial = org.jellyfesh.logic.theme.PanelMaterial.Solid,
 )
 
 /** Whether playback is running now: the playing row's level glyph moves only then. */

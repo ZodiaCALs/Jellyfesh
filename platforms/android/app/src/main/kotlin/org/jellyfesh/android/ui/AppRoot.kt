@@ -97,7 +97,9 @@ import org.jellyfesh.android.ui.theme.JfEffects
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTheme
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
+import org.jellyfesh.android.ui.theme.LocalPanelBackdrops
 import org.jellyfesh.android.ui.theme.MistyField
+import org.jellyfesh.android.ui.theme.PanelBackdrops
 import org.jellyfesh.android.ui.theme.fadeOutAbove
 import org.jellyfesh.android.ui.time.LocalPlaybackTime
 import org.jellyfesh.android.ui.time.rememberPlaybackTime
@@ -135,12 +137,14 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
     val look = remember(state.look) { LookStyle(state.look) }
     // The look's glass scales the Transparency setting, which (with Reduce Transparency) still wins.
     val transparency = look.transparency(state.settings.transparency)
-    val effects = remember(reduceEffects, systemReducesMotion, transparency, systemChecks) {
+    val panelMaterial by graph.appearance.panelMaterial.collectAsStateWithLifecycle()
+    val effects = remember(reduceEffects, systemReducesMotion, transparency, systemChecks, panelMaterial) {
         JfEffects(
             glassTier = DeviceEffects.glassTier(context, reduceEffects),
             reduceMotion = systemReducesMotion || reduceEffects,
             systemReducesMotion = systemReducesMotion,
             transparency = transparency,
+            panelMaterial = panelMaterial,
         )
     }
     SystemBars(dark)
@@ -151,9 +155,12 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
         onDispose { stop() }
     }
     val overlays = remember { Overlays() }
+    // The pages a frosted menu can blur (the library's, and Now Playing's while it is open).
+    val panels = remember { PanelBackdrops() }
     CompositionLocalProvider(
         LocalGraph provides graph,
         LocalOverlays provides overlays,
+        LocalPanelBackdrops provides panels,
         LocalAuthRedirects provides authRedirects,
         LocalPointerCanHover provides pointerCanHover,
     ) {
