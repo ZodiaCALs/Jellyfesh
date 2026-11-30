@@ -1,5 +1,6 @@
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 
@@ -16,7 +17,7 @@ namespace Jellyfesh.App.Controls;
 public sealed partial class NameLink : Button
 {
     public static readonly DependencyProperty TextProperty =
-        DependencyProperty.Register(nameof(Text), typeof(string), typeof(NameLink), new PropertyMetadata(string.Empty));
+        DependencyProperty.Register(nameof(Text), typeof(string), typeof(NameLink), new PropertyMetadata(string.Empty, (d, e) => AutomationProperties.SetName(d, e.NewValue as string ?? string.Empty)));
 
     public static readonly DependencyProperty HasPageProperty =
         DependencyProperty.Register(nameof(HasPage), typeof(bool), typeof(NameLink), new PropertyMetadata(true, (d, _) => ((NameLink)d).Update()));
