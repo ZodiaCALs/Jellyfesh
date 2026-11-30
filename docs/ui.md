@@ -480,12 +480,17 @@ core change.
   * A remote source's song links to its pages in that source.
   * While the lyrics bar's line replaces the second line, the links are in
     More (Go to Album, Go to Artist).
-* **Room for the title.**
-  * In a bar narrower than 1,100 px, the volume slider folds into its
-    button. The button opens the slider in a popover on the Panel Material.
-  * Scrolling over the button and the volume keys still change the volume.
-  * So the title keeps at least the room it had in v0.0.9 (about 14
-    characters in a 1,000 px window), heart included.
+* **Room for the title.** The title keeps at least the room it had in
+  v0.0.9 (about 14 characters in a 1,000 px window), heart included. When
+  the bar is short of room, its tools fold in this order:
+  1. In a bar narrower than 1,100 px, the volume slider folds into its
+     button. The button opens the slider in a popover on the Panel
+     Material. Scrolling over the button and the volume keys still change
+     the volume.
+  2. Then the mini player button moves into More, which has Open Mini
+     Player.
+  3. Only then Lyrics and Queue, at the widths where v0.0.9 folded them.
+     Now Playing and the keyboard shortcuts still have them.
 
 **Glass** (Misty 1.2, clause 11.4). Each surface has one edge and one
 shadow, and nothing else (PRI-02):
