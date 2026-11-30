@@ -592,12 +592,40 @@ public sealed partial class SettingsViewModel : PageViewModel
     private void ChangeMiniPlayer(Func<MiniPlayerSettings, MiniPlayerSettings> edit) =>
         Change(s => s with { MiniPlayer = edit(s.MiniPlayer ?? MiniPlayerSettings.Default) });
 
+    /// <summary>
+    /// Settings › Playback › Streaming Quality's levels (QualityMenu.SettingsLevels): Master and Hi-Res
+    /// only where an enabled source offers them, or while one is chosen.
+    /// </summary>
+    public IReadOnlyList<StreamingQuality> StreamingLevels { get; private set; } = QualityMenu.SettingsLevels([], StreamingQuality.Auto);
+
+    /// <summary>Their names, the choice's items (StreamingQualityIndex picks one).</summary>
+    public ObservableCollection<string> StreamingLevelNames { get; } = [];
+
     partial void OnStreamingQualityIndexChanged(int value)
     {
-        if (value >= 0 && value < QualityMenu.AllLevels.Count)
+        if (value >= 0 && value < StreamingLevels.Count)
         {
-            Change(s => s with { StreamingQuality = QualityMenu.AllLevels[value] });
+            var level = StreamingLevels[value];
+            Change(s => s with { StreamingQuality = level });
         }
+    }
+
+    /// <summary>Lists the levels the enabled sources offer (only when they change), with the chosen one picked.</summary>
+    private void SyncStreamingLevels(CoreSnapshot state)
+    {
+        var chosen = state.Settings.StreamingQuality;
+        var levels = QualityMenu.SettingsLevels(state.Sources.Plugins.Where(p => p.Enabled).SelectMany(p => p.Qualities ?? []), chosen);
+        if (StreamingLevelNames.Count != levels.Count || !levels.SequenceEqual(StreamingLevels))
+        {
+            StreamingLevels = levels;
+            StreamingLevelNames.Clear();
+            foreach (var level in levels)
+            {
+                StreamingLevelNames.Add(QualityMenu.LevelName(level, S.L));
+            }
+        }
+
+        StreamingQualityIndex = Math.Max(0, StreamingLevels.ToList().IndexOf(chosen));
     }
 
     // ---- library ----
@@ -878,7 +906,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             DesktopLyrics = s.DesktopLyrics;
             CanInstallPlugins = state.Sources.CanInstallPlugins;
             ResumeOnLaunch = s.ResumeOnLaunch;
-            StreamingQualityIndex = Math.Max(0, QualityMenu.AllLevels.ToList().IndexOf(s.StreamingQuality));
+            SyncStreamingLevels(state);
             var mini = s.MiniPlayer ?? MiniPlayerSettings.Default;
             MiniKeepOnTop = mini.KeepOnTop;
             MiniOpenWhenClosed = mini.OpenWhenWindowClosed;

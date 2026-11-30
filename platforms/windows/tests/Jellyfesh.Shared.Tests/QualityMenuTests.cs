@@ -36,7 +36,7 @@ public class QualityMenuTests
     }
 
     [Fact]
-    public void Levels_put_Auto_first_and_keep_the_cores_order()
+    public void Levels_put_Auto_first_in_settings_order()
     {
         var levels = QualityMenu.Of(null, [StreamingQuality.Lossless, StreamingQuality.Auto, StreamingQuality.Low, StreamingQuality.Lossless], StreamingQuality.Auto, null, English.Instance).Levels;
         Assert.Equal([StreamingQuality.Auto, StreamingQuality.Lossless, StreamingQuality.Low], levels);
@@ -119,7 +119,35 @@ public class QualityMenuTests
         var set = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]);
         Assert.Equal(StreamingQuality.Lossless, set.Settings.StreamingQuality);
         Assert.Equal(
-            [StreamingQuality.Auto, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low],
+            [StreamingQuality.Auto, StreamingQuality.Master, StreamingQuality.HiRes, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low],
             QualityMenu.AllLevels);
+    }
+
+    /// <summary>ADR-0029 §2 (v0.0.10): Master and Hi-Res where a source offers them.</summary>
+    [Fact]
+    public void Master_and_hi_res_show_only_where_a_source_offers_them()
+    {
+        // The quality menu lists the levels the core lists for what plays, in Settings' order.
+        var menu = QualityMenu.Of(null, [StreamingQuality.Lossless, StreamingQuality.HiRes, StreamingQuality.Master, StreamingQuality.High], StreamingQuality.Master, null, English.Instance);
+        Assert.Equal([StreamingQuality.Auto, StreamingQuality.Master, StreamingQuality.HiRes, StreamingQuality.Lossless, StreamingQuality.High], menu.Levels);
+        Assert.Equal(("Master", "Hi-Res"), (QualityMenu.LevelName(StreamingQuality.Master, English.Instance), QualityMenu.LevelName(StreamingQuality.HiRes, English.Instance)));
+
+        // Settings lists them where an enabled source offers them, or while one is chosen.
+        Assert.Equal([StreamingQuality.Auto, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low], QualityMenu.SettingsLevels([], StreamingQuality.Auto));
+        Assert.Equal([StreamingQuality.Auto, StreamingQuality.HiRes, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low], QualityMenu.SettingsLevels([StreamingQuality.HiRes, StreamingQuality.Lossless], StreamingQuality.Auto));
+        Assert.Contains(StreamingQuality.Master, QualityMenu.SettingsLevels([], StreamingQuality.Master));
+
+        using var h = new AppHarness(English.Instance).Started();
+        var settings = h.App.CreateSettings(_ => null);
+        settings.Activate();
+        h.Ui.RunAll();
+        Assert.Equal(["Auto", "Lossless", "High", "Normal", "Low"], settings.StreamingLevelNames);
+        static PluginInfo Plugin(string id, bool enabled, params StreamingQuality[] qualities) =>
+            new(id, id, "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [], enabled, "ana", false, "{}", "{}", null, Qualities: qualities);
+        h.Emit(new CoreEvent.Sources(new SourcesState(2, [Plugin("org.tidal", true, StreamingQuality.Master, StreamingQuality.HiRes), Plugin("org.off", false, StreamingQuality.Master)], [], false)));
+        Assert.Equal(["Auto", "Master", "Hi-Res", "Lossless", "High", "Normal", "Low"], settings.StreamingLevelNames);
+        settings.StreamingQualityIndex = 2;
+        var set = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]);
+        Assert.Equal(StreamingQuality.HiRes, set.Settings.StreamingQuality);
     }
 }

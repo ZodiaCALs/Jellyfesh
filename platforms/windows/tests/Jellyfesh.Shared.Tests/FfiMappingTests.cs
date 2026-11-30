@@ -349,6 +349,10 @@ public class FfiMappingTests
         F.Command.SubmitLogin s => new M.CoreCommand.SubmitLogin(s.Plugin, s.Flow, s.Fields.ToArray()),
         F.Command.CancelLogin x => new M.CoreCommand.CancelLogin(x.Plugin, x.Flow),
         F.Command.Logout l => new M.CoreCommand.Logout(l.Plugin),
+        F.Command.AddAccount a => new M.CoreCommand.AddAccount(a.Plugin, FfiMapping.ToModel(a.Method)),
+        F.Command.SwitchAccount sw => new M.CoreCommand.SwitchAccount(sw.Plugin, sw.Account),
+        F.Command.SignOutAccount so => new M.CoreCommand.SignOutAccount(so.Plugin, so.Account),
+        F.Command.AcknowledgeDownloads ack => new M.CoreCommand.AcknowledgeDownloads(ack.Plugin),
         F.Command.Search s => new M.CoreCommand.Search(s.Query, s.Scope switch
         {
             F.SearchScope.Library => new M.SearchScope.Library(),

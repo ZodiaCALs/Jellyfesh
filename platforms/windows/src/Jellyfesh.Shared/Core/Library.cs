@@ -8,6 +8,12 @@ namespace Jellyfesh.Core;
 public enum StreamingQuality
 {
     Auto,
+
+    /// <summary>The service's best master, where a source offers it (plugin API 1.4, ADR-0029 §2).</summary>
+    Master,
+
+    /// <summary>Lossless above CD quality, where a source offers it (plugin API 1.4).</summary>
+    HiRes,
     Lossless,
     High,
     Normal,

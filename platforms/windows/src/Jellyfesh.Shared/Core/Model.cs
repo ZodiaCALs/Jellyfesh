@@ -317,6 +317,8 @@ public enum PluginKind
 /// <param name="Description">One line from the manifest.</param>
 /// <param name="Searchable">A search of everything asks it (the core decides, ADR-0027 §3): on, allowed,
 /// declaring search, and signed in when it needs a sign-in.</param>
+/// <param name="Accounts">Its signed-in accounts (ADR-0029 §1), the active one marked; <see cref="Account"/>
+/// stays the active account's name. Null from a core that does not list them.</param>
 public sealed record PluginInfo(
     string Id,
     string Name,
@@ -345,7 +347,11 @@ public sealed record PluginInfo(
     bool Download = false,
     IReadOnlyList<StreamingQuality>? Qualities = null,
     bool LocalNetwork = false,
-    bool Searchable = false);
+    bool Searchable = false,
+    IReadOnlyList<SourceAccount>? Accounts = null);
+
+/// <summary>One of a source's signed-in accounts (ADR-0029 §1): its id (a1, a2…) is for SwitchAccount and SignOutAccount and is never shown; its name is.</summary>
+public sealed record SourceAccount(string Id, string Name, bool Active);
 
 /// <summary>
 /// A music service offered in Settings → Sources → Add a Source, listed while its official plugin

@@ -272,7 +272,8 @@ public static class FfiMapping
         p.Download,
         p.Qualities is null ? null : List(p.Qualities, ToModel),
         p.LocalNetwork,
-        p.Searchable);
+        p.Searchable,
+        p.Accounts is null ? null : List(p.Accounts, a => new M.SourceAccount(a.Id, a.Name, a.Active)));
 
     public static M.AuthMethod ToModel(F.AuthMethod a) => a switch
     {
@@ -629,6 +630,8 @@ public static class FfiMapping
 
     public static M.StreamingQuality ToModel(F.StreamingQuality q) => q switch
     {
+        F.StreamingQuality.Master => M.StreamingQuality.Master,
+        F.StreamingQuality.HiRes => M.StreamingQuality.HiRes,
         F.StreamingQuality.Lossless => M.StreamingQuality.Lossless,
         F.StreamingQuality.High => M.StreamingQuality.High,
         F.StreamingQuality.Normal => M.StreamingQuality.Normal,
@@ -707,6 +710,8 @@ public static class FfiMapping
 
     public static F.StreamingQuality ToFfi(M.StreamingQuality q) => q switch
     {
+        M.StreamingQuality.Master => F.StreamingQuality.Master,
+        M.StreamingQuality.HiRes => F.StreamingQuality.HiRes,
         M.StreamingQuality.Lossless => F.StreamingQuality.Lossless,
         M.StreamingQuality.High => F.StreamingQuality.High,
         M.StreamingQuality.Normal => F.StreamingQuality.Normal,
@@ -796,6 +801,10 @@ public static class FfiMapping
             s.Plugin, s.Flow, s.Fields.GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.Last().Value)),
         M.CoreCommand.CancelLogin x => new F.Command.CancelLogin(x.Plugin, x.Flow),
         M.CoreCommand.Logout l => new F.Command.Logout(l.Plugin),
+        M.CoreCommand.AddAccount a => new F.Command.AddAccount(a.Plugin, ToFfi(a.Method)),
+        M.CoreCommand.SwitchAccount sw => new F.Command.SwitchAccount(sw.Plugin, sw.Account),
+        M.CoreCommand.SignOutAccount so => new F.Command.SignOutAccount(so.Plugin, so.Account),
+        M.CoreCommand.AcknowledgeDownloads ack => new F.Command.AcknowledgeDownloads(ack.Plugin),
         M.CoreCommand.Search s => new F.Command.Search(s.Query, ToFfi(s.Scope)),
         M.CoreCommand.Browse b => new F.Command.Browse(b.Plugin, b.Node, b.Page),
         M.CoreCommand.Remote r => new F.Command.Remote(ToFfi(r.Action)),

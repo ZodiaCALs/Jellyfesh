@@ -19,9 +19,20 @@ namespace Jellyfesh.ViewModels;
 /// <param name="Note">Why there are no levels.</param>
 public sealed record QualityMenu(string Badge, string? FormatLine, IReadOnlyList<StreamingQuality> Levels, StreamingQuality Chosen, string? Note)
 {
-    /// <summary>Every level, in Settings' order.</summary>
+    /// <summary>Every level, in Settings' order (Master and Hi-Res where a source offers them, ADR-0029 §2).</summary>
     public static IReadOnlyList<StreamingQuality> AllLevels { get; } =
-        [StreamingQuality.Auto, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low];
+        [StreamingQuality.Auto, StreamingQuality.Master, StreamingQuality.HiRes, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low];
+
+    /// <summary>
+    /// Settings › Playback › Streaming Quality's levels, in order: Auto, then Master and Hi-Res where
+    /// an enabled source offers them (<paramref name="offered"/>) or while one is chosen, then
+    /// Lossless, High, Normal and Low.
+    /// </summary>
+    public static IReadOnlyList<StreamingQuality> SettingsLevels(IEnumerable<StreamingQuality> offered, StreamingQuality chosen)
+    {
+        var offers = offered.ToHashSet();
+        return AllLevels.Where(level => level is not (StreamingQuality.Master or StreamingQuality.HiRes) || offers.Contains(level) || level == chosen).ToList();
+    }
 
     /// <param name="playing">What plays as decoded (<see cref="NowPlayingInfo.Quality"/>).</param>
     /// <param name="offered">The levels the core offers for what plays (<see cref="NowPlayingInfo.Qualities"/>).</param>
@@ -29,7 +40,8 @@ public sealed record QualityMenu(string Badge, string? FormatLine, IReadOnlyList
     /// <param name="note">Why the core offers none (<see cref="NowPlayingInfo.QualityNote"/>, or the remote session's).</param>
     public static QualityMenu Of(AudioFormat? playing, IReadOnlyList<StreamingQuality>? offered, StreamingQuality chosen, QualityNote? note, ILocalizer l)
     {
-        var levels = (offered ?? []).Where(q => q != StreamingQuality.Auto).Distinct().ToList();
+        // The levels the core lists for what plays, in Settings' order.
+        var levels = (offered ?? []).Where(q => q != StreamingQuality.Auto).Distinct().OrderBy(q => AllLevels.ToList().IndexOf(q)).ToList();
         IReadOnlyList<StreamingQuality> menu = levels.Count == 0 ? [] : [StreamingQuality.Auto, .. levels];
         var why = menu.Count > 0 ? null
             : note is QualityNote.SetInService { Service: { Length: > 0 } service } ? l.Format("Quality_SetIn", service)
@@ -42,9 +54,11 @@ public sealed record QualityMenu(string Badge, string? FormatLine, IReadOnlyList
             why);
     }
 
-    /// <summary>A level's name: Auto, Lossless, High, Normal, Low.</summary>
+    /// <summary>A level's name: Auto, Master, Hi-Res, Lossless, High, Normal, Low.</summary>
     public static string LevelName(StreamingQuality level, ILocalizer l) => level switch
     {
+        StreamingQuality.Master => l.Get("StreamingQuality_Master"),
+        StreamingQuality.HiRes => l.Get("StreamingQuality_HiRes"),
         StreamingQuality.Lossless => l.Get("StreamingQuality_Lossless"),
         StreamingQuality.High => l.Get("StreamingQuality_High"),
         StreamingQuality.Normal => l.Get("StreamingQuality_Normal"),

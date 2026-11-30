@@ -126,6 +126,23 @@ public abstract record CoreCommand
 
     public sealed record Logout(string Plugin) : CoreCommand;
 
+    /// <summary>
+    /// Signs in to another account of a source (ADR-0029 §1): the steps arrive as the plugin's Auth
+    /// events, as for BeginLogin (SubmitLogin and CancelLogin take its flow); once done the new
+    /// account is added and becomes the active one. Signing in again with the same name replaces the
+    /// older entry.
+    /// </summary>
+    public sealed record AddAccount(string Plugin, AuthMethod Method) : CoreCommand;
+
+    /// <summary>Makes one of a source's accounts the active one (<see cref="SourceAccount.Id"/>); its lists show, then refresh.</summary>
+    public sealed record SwitchAccount(string Plugin, string Account) : CoreCommand;
+
+    /// <summary>Signs out of one of a source's accounts (<see cref="SourceAccount.Id"/>).</summary>
+    public sealed record SignOutAccount(string Plugin, string Account) : CoreCommand;
+
+    /// <summary>The person accepted the one-time warning about downloading from a community plugin (ADR-0029).</summary>
+    public sealed record AcknowledgeDownloads(string Plugin) : CoreCommand;
+
     public sealed record Search(string Query, SearchScope Scope) : CoreCommand;
 
     public sealed record Browse(string Plugin, string? Node, uint Page) : CoreCommand;

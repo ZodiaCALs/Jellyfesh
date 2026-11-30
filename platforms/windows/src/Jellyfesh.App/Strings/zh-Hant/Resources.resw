@@ -1499,29 +1499,14 @@
   <data name="Playback_Streaming.Text" xml:space="preserve">
     <value>串流</value>
   </data>
-  <data name="Playback_StreamingAuto.Content" xml:space="preserve">
-    <value>自動</value>
-  </data>
   <data name="Playback_StreamingChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>串流音質</value>
   </data>
   <data name="Playback_StreamingChoice.Header" xml:space="preserve">
     <value>串流音質</value>
   </data>
-  <data name="Playback_StreamingHigh.Content" xml:space="preserve">
-    <value>高品質</value>
-  </data>
   <data name="Playback_StreamingHint.Text" xml:space="preserve">
     <value>「自動」以無損播放，在計量制連線上以「高」播放。</value>
-  </data>
-  <data name="Playback_StreamingLossless.Content" xml:space="preserve">
-    <value>無損</value>
-  </data>
-  <data name="Playback_StreamingLow.Content" xml:space="preserve">
-    <value>低</value>
-  </data>
-  <data name="Playback_StreamingNormal.Content" xml:space="preserve">
-    <value>標準</value>
   </data>
   <data name="Player_ArtistAlbum" xml:space="preserve">
     <value>{0} · {1}</value>
@@ -2237,11 +2222,17 @@
   <data name="StreamingQuality_High" xml:space="preserve">
     <value>高品質</value>
   </data>
+  <data name="StreamingQuality_HiRes" xml:space="preserve">
+    <value>高解析度</value>
+  </data>
   <data name="StreamingQuality_Lossless" xml:space="preserve">
     <value>無損</value>
   </data>
   <data name="StreamingQuality_Low" xml:space="preserve">
     <value>低</value>
+  </data>
+  <data name="StreamingQuality_Master" xml:space="preserve">
+    <value>母帶</value>
   </data>
   <data name="StreamingQuality_Normal" xml:space="preserve">
     <value>標準</value>

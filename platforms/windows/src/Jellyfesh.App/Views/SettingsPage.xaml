@@ -670,13 +670,8 @@
                                 <TextBlock x:Uid="Playback_Streaming" Style="{StaticResource CardHeading}" Text="Streaming" />
                                 <TextBlock x:Uid="Playback_StreamingHint" Style="{StaticResource JfSecondaryBodyText}" Text="Auto plays lossless, or High on a metered connection." TextWrapping="Wrap" />
                             </StackPanel>
-                            <RadioButtons x:Uid="Playback_StreamingChoice" AutomationProperties.Name="Streaming Quality" Header="Streaming Quality" SelectedIndex="{x:Bind ViewModel.StreamingQualityIndex, Mode=TwoWay}">
-                                <RadioButton x:Uid="Playback_StreamingAuto" Content="Auto" />
-                                <RadioButton x:Uid="Playback_StreamingLossless" Content="Lossless" />
-                                <RadioButton x:Uid="Playback_StreamingHigh" Content="High" />
-                                <RadioButton x:Uid="Playback_StreamingNormal" Content="Normal" />
-                                <RadioButton x:Uid="Playback_StreamingLow" Content="Low" />
-                            </RadioButtons>
+                            <!-- Auto, Master and Hi-Res (where an enabled source offers them, or while chosen; v0.0.10), Lossless, High, Normal, Low. -->
+                            <RadioButtons x:Uid="Playback_StreamingChoice" AutomationProperties.Name="Streaming Quality" Header="Streaming Quality" ItemsSource="{x:Bind ViewModel.StreamingLevelNames}" SelectedIndex="{x:Bind ViewModel.StreamingQualityIndex, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
 
