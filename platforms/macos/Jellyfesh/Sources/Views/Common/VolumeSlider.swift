@@ -3,6 +3,7 @@
 // 50 ms and the final value at the end (PlaybackStore). While a remote session runs it sets the
 // playing device's volume (it has no mute), and the player hides it for a device without one.
 
+import AppKit
 import SwiftUI
 
 struct VolumeSlider: View {
@@ -124,5 +125,92 @@ struct VolumeMuteButton: View {
         .buttonStyle(IconButtonStyle(size: size, glyph: 14))
         .accessibilityLabel(playback.muted ? Text("Unmute") : Text("Mute"))
         .help(playback.muted ? Text("Unmute") : Text("Mute"))
+    }
+}
+
+/// The volume folded into its button, in player bars narrower than 1,100 pt (docs/ui.md v0.0.10,
+/// "Room for the title"): it opens the slider in a popover on the Panel Material. Scrolling over it
+/// changes the volume, as ⌘↑ and ⌘↓ do, and VoiceOver adjusts it as it does the slider.
+struct VolumeButton: View {
+    var size: CGFloat = 40
+
+    @Environment(PlaybackStore.self) private var playback
+    @State private var open = false
+
+    private static let step: Float = 0.05
+
+    var body: some View {
+        let muted = playback.canMute && playback.muted
+        let volume = Double(muted ? 0 : playback.displayVolume)
+        Button {
+            open.toggle()
+        } label: {
+            Image(systemName: Self.symbol(volume: volume))
+        }
+        .buttonStyle(IconButtonStyle(size: size, glyph: 14))
+        .modifier(ScrollChangesVolume())
+        .accessibilityLabel(Text("Volume"))
+        .accessibilityValue(Text(volume, format: .percent.precision(.fractionLength(0))))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: playback.nudgeVolume(by: Self.step)
+            case .decrement: playback.nudgeVolume(by: -Self.step)
+            @unknown default: break
+            }
+        }
+        .help(Text("Volume"))
+        .popover(isPresented: $open, arrowEdge: .top) {
+            VolumeSlider()
+                .frame(width: 220)
+                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.vertical, Tokens.Space.s3)
+                .panelSurface()
+        }
+    }
+
+    /// The speaker for the volume shown: silent, then one to three waves.
+    static func symbol(volume: Double) -> String {
+        if volume <= 0 { return "speaker.slash.fill" }
+        if volume < 0.34 { return "speaker.wave.1.fill" }
+        if volume < 0.67 { return "speaker.wave.2.fill" }
+        return "speaker.wave.3.fill"
+    }
+
+    /// The change a scroll makes: a wheel's line is a step, a trackpad's point a tenth of one.
+    static func scrollChange(deltaY: CGFloat, precise: Bool) -> Float {
+        Float(deltaY) * (precise ? step / 10 : step)
+    }
+}
+
+/// Scrolling over the view changes the volume while the pointer is over it; the scroll goes no
+/// further.
+private struct ScrollChangesVolume: ViewModifier {
+    @Environment(PlaybackStore.self) private var playback
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside in
+                if inside { install() } else { remove() }
+            }
+            .onDisappear { remove() }
+    }
+
+    private func install() {
+        guard monitor == nil else { return }
+        let playback = self.playback
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            let change = VolumeButton.scrollChange(deltaY: event.scrollingDeltaY,
+                                                   precise: event.hasPreciseScrollingDeltas)
+            if change != 0 {
+                playback.setVolume(playback.displayVolume + change, final: false)
+            }
+            return nil
+        }
+    }
+
+    private func remove() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 }

@@ -12,9 +12,11 @@
 //   (NowPlayingMoreMenu).
 // The columns are laid out as the web's grid lays them out (PlayerBarColumns): each keeps to its
 // own width, so nothing in the bar overlaps at any width (v0.0.9); the title, the artist and the
-// translation end with "…", the sung line fades at the column's edge. A narrower bar drops the
-// volume's line and keeps its mute button, then drops Lyrics and Queue, then the mute button, as
-// the web's does (PlayerBarLayout). While a remote session runs the bar shows its track with
+// translation end with "…", the sung line fades at the column's edge. In a bar narrower than
+// 1,100 pt the volume's line folds into its button, which opens it in a popover, so the title keeps
+// its v0.0.9 room beside the heart (docs/ui.md v0.0.10, "Room for the title"); narrower still the
+// bar drops Lyrics and Queue, then the volume button (PlayerBarLayout). While a remote session runs
+// the bar shows its track with
 // "Playing on {Device}" (ADR-0018). Liquid Glass on macOS 26, like the capsule (FloatingGlass).
 
 import SwiftUI
@@ -22,12 +24,14 @@ import SwiftUI
 /// What the player bar has room for, by its own width (beside the sidebar it is the window's width
 /// less 280 pt), and how its columns share that width. The web's container queries and grid.
 enum PlayerBarLayout {
-    /// The volume line shows instead of the mute button from here (the default window's bar).
-    static let volumeLineMinWidth: CGFloat = 900
-    /// Lyrics and Queue show from here; narrower, Now Playing still has them (⌥⌘L, ⌥⌘U).
-    static let paneButtonsMinWidth: CGFloat = 760
-    /// The mute button shows from here; narrower, ⌘↑ and ⌘↓ still change the volume.
-    static let muteButtonMinWidth: CGFloat = 640
+    /// The volume line shows from here; narrower, it folds into its button (VolumeButton), which
+    /// opens it in a popover (docs/ui.md v0.0.10, "Room for the title").
+    static let volumeLineMinWidth: CGFloat = 1100
+    /// Lyrics and Queue show from here; narrower, Now Playing still has them (⌥⌘L, ⌥⌘U). Above
+    /// the owner's window of about 1,000 pt, whose title keeps its v0.0.9 room beside the heart.
+    static let paneButtonsMinWidth: CGFloat = 840
+    /// The volume button shows from here; narrower, ⌘↑ and ⌘↓ still change the volume.
+    static let volumeButtonMinWidth: CGFloat = 660
 
     /// The space before the artwork and after the last tool, and between the columns.
     static let leadingInset: CGFloat = Tokens.Space.s2
@@ -41,21 +45,13 @@ enum PlayerBarLayout {
     /// The song's heart after the lines, and the 4 pt before it: outside the lines' own widths, at
     /// every width (docs/ui.md v0.0.10).
     static let heartColumn: CGFloat = RowColumns.heart + Tokens.Space.s1
-    /// Narrower than this, the quality badge keeps to `badgeNarrowWidth`, so the artwork and the
-    /// heart keep their place beside the transport's five buttons.
-    static let badgeNarrowBelow: CGFloat = 660
-    static let badgeNarrowWidth: CGFloat = 96
-    static let badgeWidth: CGFloat = 132
     /// The transport's narrowest (its five buttons) and widest, with the scrubber under it (the
     /// web's `minmax(232px, 340px)`; the buttons here are 220 pt).
     static let transportWidths: ClosedRange<CGFloat> = 220...340
 
     static func showsVolumeLine(barWidth: CGFloat) -> Bool { barWidth >= volumeLineMinWidth }
     static func showsPaneButtons(barWidth: CGFloat) -> Bool { barWidth >= paneButtonsMinWidth }
-    static func showsMuteButton(barWidth: CGFloat) -> Bool { barWidth >= muteButtonMinWidth }
-    static func badgeMaxWidth(barWidth: CGFloat) -> CGFloat {
-        barWidth < badgeNarrowBelow ? badgeNarrowWidth : badgeWidth
-    }
+    static func showsVolumeButton(barWidth: CGFloat) -> Bool { barWidth >= volumeButtonMinWidth }
 
     /// The widths of the first column (the artwork, the lines and the heart) and the transport
     /// column in a row `width` wide whose tools take `tools`: the lines grow to their comfortable
@@ -143,8 +139,7 @@ struct PlayerBar: View {
 
             PlayerBarTools(item: item, volumeLine: PlayerBarLayout.showsVolumeLine(barWidth: width),
                            paneButtons: PlayerBarLayout.showsPaneButtons(barWidth: width),
-                           muteButton: PlayerBarLayout.showsMuteButton(barWidth: width),
-                           badgeWidth: PlayerBarLayout.badgeMaxWidth(barWidth: width))
+                           volumeButton: PlayerBarLayout.showsVolumeButton(barWidth: width))
         }
         .padding(.leading, PlayerBarLayout.leadingInset)
         .padding(.trailing, PlayerBarLayout.trailingInset)
@@ -254,15 +249,13 @@ private struct PlayerBarTransport: View {
 }
 
 /// The quality badge, Lyrics and Queue (when there is room), the device button while a remote
-/// source plays, the volume (its line, or its mute button, when there is room), the mini player
-/// button and More, at their own width.
+/// source plays, the volume (its line, or its button, when there is room), the mini player button
+/// and More, at their own width.
 private struct PlayerBarTools: View {
     var item: PlayingItem
     var volumeLine: Bool
     var paneButtons: Bool
-    var muteButton: Bool
-    /// The quality badge's widest.
-    var badgeWidth: CGFloat
+    var volumeButton: Bool
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(SettingsStore.self) private var settings
@@ -273,7 +266,7 @@ private struct PlayerBarTools: View {
     var body: some View {
         HStack(spacing: 2) {
             if let menu = playback.qualityMenu(chosen: settings.current.streamingQuality) {
-                QualityBadge(content: menu, maxWidth: badgeWidth) { level in
+                QualityBadge(content: menu) { level in
                     settings.update { $0.streamingQuality = level }
                 }
                 .padding(.trailing, Tokens.Space.s1)
@@ -308,8 +301,8 @@ private struct PlayerBarTools: View {
                     VolumeSlider()
                         .frame(width: 150)
                         .padding(.horizontal, Tokens.Space.s1)
-                } else if muteButton && playback.canMute {
-                    VolumeMuteButton()
+                } else if volumeButton {
+                    VolumeButton()
                 }
             }
 

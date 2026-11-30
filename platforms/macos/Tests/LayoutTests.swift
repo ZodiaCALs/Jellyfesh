@@ -64,16 +64,20 @@ final class ShellLayoutTests: XCTestCase {
     private static let narrowestBar = SeekGeometry.playerBarMinWidth - ShellLayout.sidebarWidth - ShellLayout.margin
         - 2 * LuminousGeometry.playerMargin
 
-    func testANarrowBarDropsTheVolumeLineThenLyricsAndQueueThenTheMuteButton() {
+    func testANarrowBarFoldsTheVolumeThenDropsLyricsAndQueueThenTheVolumeButton() {
         let narrowest = Self.narrowestBar
         XCTAssertFalse(PlayerBarLayout.showsVolumeLine(barWidth: narrowest), "a 900 pt window beside the panel")
         XCTAssertFalse(PlayerBarLayout.showsPaneButtons(barWidth: narrowest), "Now Playing still has them")
-        XCTAssertFalse(PlayerBarLayout.showsMuteButton(barWidth: narrowest), "under 640 pt, as on the web")
-        XCTAssertTrue(PlayerBarLayout.showsMuteButton(barWidth: 640))
-        XCTAssertFalse(PlayerBarLayout.showsPaneButtons(barWidth: 759))
-        XCTAssertTrue(PlayerBarLayout.showsPaneButtons(barWidth: 760), "from 760 pt, as on the web")
+        XCTAssertFalse(PlayerBarLayout.showsVolumeButton(barWidth: narrowest), "the volume keys still work")
+        XCTAssertFalse(PlayerBarLayout.showsVolumeButton(barWidth: 659))
+        XCTAssertTrue(PlayerBarLayout.showsVolumeButton(barWidth: 660))
+        XCTAssertFalse(PlayerBarLayout.showsPaneButtons(barWidth: 839))
+        XCTAssertTrue(PlayerBarLayout.showsPaneButtons(barWidth: 840))
+        // Room for the title (docs/ui.md v0.0.10): under 1,100 pt the volume folds into its button.
         let defaultWindow = 1180 - ShellLayout.sidebarWidth - ShellLayout.margin - 2 * LuminousGeometry.playerMargin
-        XCTAssertTrue(PlayerBarLayout.showsVolumeLine(barWidth: defaultWindow), "the default window has it all")
+        XCTAssertFalse(PlayerBarLayout.showsVolumeLine(barWidth: defaultWindow), "folded in the default window")
+        XCTAssertFalse(PlayerBarLayout.showsVolumeLine(barWidth: 1099))
+        XCTAssertTrue(PlayerBarLayout.showsVolumeLine(barWidth: 1100))
         XCTAssertLessThan(NowPlayingDock.compactBelow, SeekGeometry.playerBarMinWidth)
     }
 
@@ -104,12 +108,16 @@ final class ShellLayoutTests: XCTestCase {
                        "the lines first, with the heart beside them")
         XCTAssertEqual(middle.transport,
                        900 - 300 - 32 - PlayerBarLayout.linesComfortableWidth - PlayerBarLayout.heartColumn)
-        // The owner's window (about 1000 pt with the sidebar): a 761 pt bar, Lyrics and Queue shown.
-        let owners = PlayerBarLayout.columns(width: 761 - PlayerBarLayout.leadingInset - PlayerBarLayout.trailingInset,
-                                             tools: 300)
-        XCTAssertEqual(owners.transport, 220, "the transport waits at its narrowest")
-        XCTAssertGreaterThanOrEqual(owners.lines - (6 + 56 + 12 + 8) - PlayerBarLayout.heartColumn, 60,
-                                    "room for a short title beside the heart")
+        // The owner's window (about 1000 pt with the sidebar): a 761 pt bar, and a 1000 pt window's
+        // 720 pt bar. The title keeps its v0.0.9 room, about 14 characters, beside the heart.
+        for barWidth: CGFloat in [720, 761] {
+            let shown = PlayerBarLayout.columns(
+                width: barWidth - PlayerBarLayout.leadingInset - PlayerBarLayout.trailingInset,
+                tools: Self.tools(barWidth: barWidth, badge: Self.lossless))
+            XCTAssertEqual(shown.transport, 220, "the transport waits at its narrowest")
+            XCTAssertGreaterThanOrEqual(shown.lines - (6 + 56 + 12 + 8) - PlayerBarLayout.heartColumn, 100,
+                                        "room for about 14 characters at \(barWidth) pt, heart included")
+        }
         let narrow = PlayerBarLayout.columns(width: 700, tools: 300)
         XCTAssertEqual(narrow.transport, 220)
         XCTAssertEqual(narrow.lines, 700 - 300 - 32 - 220)
@@ -118,22 +126,38 @@ final class ShellLayoutTests: XCTestCase {
         XCTAssertEqual(cramped.lines, 600 - 300 - 32 - 220)
     }
 
-    /// The tools at their widest at a bar width, as PlayerBarTools draws them 2 pt apart: the
-    /// quality badge's widest (132 pt, 96 pt in bars under 660 pt) with its 4 pt margin, the device button (a remote source has
-    /// it, and no mute button), Lyrics and Queue, the volume line (150 pt and 4 pt each side), the
-    /// mini player button and More, each button 40 pt.
+    /// The quality badge at its widest (132 pt) and as "Lossless" draws it (about 86 pt), each with
+    /// its 4 pt margin.
+    private static let widestBadge: CGFloat = 132 + 4
+    private static let lossless: CGFloat = 86 + 4
+
+    /// The tools at their widest at a bar width: the widest badge while the engine plays (a remote
+    /// session's badge is a level's name, so its device button keeps within this width).
     private static func widestTools(barWidth: CGFloat) -> CGFloat {
-        var widths: [CGFloat] = [PlayerBarLayout.badgeMaxWidth(barWidth: barWidth) + 4, 40]
+        tools(barWidth: barWidth, badge: widestBadge)
+    }
+
+    /// The tools at a bar width, as PlayerBarTools draws them 2 pt apart: the badge, Lyrics and
+    /// Queue, the volume (its line, 150 pt and 4 pt each side, or its button), the mini player
+    /// button and More, each button 40 pt.
+    private static func tools(barWidth: CGFloat, badge: CGFloat) -> CGFloat {
+        var widths: [CGFloat] = [badge]
         if PlayerBarLayout.showsPaneButtons(barWidth: barWidth) { widths += [40, 40] }
-        if PlayerBarLayout.showsVolumeLine(barWidth: barWidth) { widths.append(150 + 8) }
+        if PlayerBarLayout.showsVolumeLine(barWidth: barWidth) {
+            widths.append(150 + 8)
+        } else if PlayerBarLayout.showsVolumeButton(barWidth: barWidth) {
+            widths.append(40)
+        }
         widths += [40, 40]
         return widths.reduce(0, +) + 2 * CGFloat(widths.count - 1)
     }
 
-    func testTheNarrowestBarsKeepTheQualityBadgeShorter() {
-        XCTAssertEqual(PlayerBarLayout.badgeMaxWidth(barWidth: Self.narrowestBar), 96)
-        XCTAssertEqual(PlayerBarLayout.badgeMaxWidth(barWidth: 659), 96)
-        XCTAssertEqual(PlayerBarLayout.badgeMaxWidth(barWidth: 660), 132)
+    func testScrollingOverTheVolumeButtonChangesTheVolume() {
+        XCTAssertEqual(VolumeButton.scrollChange(deltaY: 1, precise: false), 0.05, accuracy: 0.0001, "a wheel's line")
+        XCTAssertEqual(VolumeButton.scrollChange(deltaY: -10, precise: true), -0.05, accuracy: 0.0001)
+        XCTAssertEqual(VolumeButton.symbol(volume: 0), "speaker.slash.fill")
+        XCTAssertEqual(VolumeButton.symbol(volume: 0.5), "speaker.wave.2.fill")
+        XCTAssertEqual(VolumeButton.symbol(volume: 1), "speaker.wave.3.fill")
     }
 
     func testTheWordmarkShowsTheChosenIcon() {

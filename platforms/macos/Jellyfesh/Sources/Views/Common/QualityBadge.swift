@@ -7,8 +7,6 @@ import SwiftUI
 
 struct QualityBadge: View {
     var content: QualityMenuContent
-    /// Its widest; the narrowest player bars keep it shorter (PlayerBarLayout.badgeMaxWidth).
-    var maxWidth: CGFloat = 132
     var choose: (StreamingQualityOption) -> Void
 
     @Environment(\.palette) private var palette
@@ -25,7 +23,7 @@ struct QualityBadge: View {
                 .foregroundStyle(palette[Tokens.Ink.ink90])
                 .padding(.horizontal, 10)
                 .frame(height: 28)
-                .frame(maxWidth: maxWidth)
+                .frame(maxWidth: 132)
                 .background(Capsule().fill(palette[hovering || open ? Tokens.Line.fillHover : Tokens.Line.fill]))
                 .contentShape(Capsule())
         }
