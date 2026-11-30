@@ -117,7 +117,11 @@ impl Plugin for QqMusic {
     }
 
     fn resolve_stream(item: Item, quality: Quality) -> Result<StreamInfo> {
-        stream::resolve(&item, quality)
+        stream::resolve(&item, stream::level_of(quality))
+    }
+
+    fn resolve_stream_at(item: Item, level: StreamLevel) -> Result<StreamInfo> {
+        stream::resolve(&item, level)
     }
 
     fn download(item: Item, quality: DownloadQuality) -> Result<DownloadInfo> {

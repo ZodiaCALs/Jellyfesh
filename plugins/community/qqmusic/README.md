@@ -32,14 +32,20 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
   account's encrypted number (`encryptUin`) from the sign-in: a session kept
   by 0.1.3 or earlier gets it when the key next renews, or by signing in
   again, and until then the list says so.
-* **Play** at the streaming quality chosen in Jellyfesh or below: the plugin asks for FLAC, 320
-  and 128 kbit/s MP3 and 96 kbit/s AAC, best first down from the chosen
-  quality (Lossless, High, Normal, Low), and plays the first file QQ Music
-  grants your account; without VIP that may be a lower quality, or nothing.
+* **Play** at the streaming quality chosen in Jellyfesh or below: the plugin asks for, from
+  0.1.4 (plugin API 1.4), the master (臻品母带, `AI00…flac`, its size in
+  `size_new[0]`) and the Hi-Res FLAC (`RS01…flac`, `size_hires`), then
+  FLAC, 320 and 128 kbit/s MP3 and 96 kbit/s AAC, best first down from the
+  chosen quality (Master, Hi-Res, Lossless, High, Normal, Low), and plays
+  the first file QQ Music grants your account; without VIP (or the master's
+  tier) that may be a lower quality, or nothing. The prefixes are the ones
+  public clients agree on; the encrypted forms (`AIM0`, `RSM1`, `F0M0`, …)
+  are never asked for.
 * **Download** (plugin API 1.3, from 0.1.4 with Jellyfesh v0.0.10, which
   first warns that this may break QQ Music's terms): the very file a stream
   would play, by the same rules, for Jellyfesh's download quality (Original
-  takes the best file granted, FLAC when the account may have it; High,
+  takes the best file granted: the master, else Hi-Res, else FLAC, when the
+  account may have them; High,
   Normal and Low take the streaming levels of the same names), with its
   container (`flac`, `mp3`, `m4a`) and size from the song's `file.size_*`.
   Only songs your account may play in full; anything else is refused in

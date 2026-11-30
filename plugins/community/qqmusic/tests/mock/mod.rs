@@ -960,14 +960,19 @@ fn vkey(library: &Value, state: &mut State, param: &Value) -> Value {
                 return json!({ "songmid": mid, "filename": file, "purl": "", "result": 104400 });
             };
             let media = song["file"]["media_mid"].as_str().unwrap_or_default();
-            let size_key = match &file[..4] {
-                "F000" => "size_flac",
-                "M800" => "size_320mp3",
-                "M500" => "size_128mp3",
-                _ => "size_96aac",
+            let size = match &file[..4] {
+                "AI00" => song["file"]["size_new"][0].as_u64(),
+                "RS01" => song["file"]["size_hires"].as_u64(),
+                "F000" => song["file"]["size_flac"].as_u64(),
+                "M800" => song["file"]["size_320mp3"].as_u64(),
+                "M500" => song["file"]["size_128mp3"].as_u64(),
+                _ => song["file"]["size_96aac"].as_u64(),
             };
-            let exists =
-                song["file"][size_key].as_u64().unwrap_or(0) > 0 && file.contains(media) && !media.is_empty();
+            // Files this account may not have (the master without its tier).
+            let denied = song["denied"]
+                .as_array()
+                .is_some_and(|d| d.iter().any(|p| p.as_str() == Some(&file[..4])));
+            let exists = size.unwrap_or(0) > 0 && !denied && file.contains(media) && !media.is_empty();
             let signed = |name: &str| {
                 format!(
                     "{name}?guid={guid}&vkey=MOCKVKEY{}&uin=7000001&fromtag=120032",

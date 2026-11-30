@@ -1,7 +1,7 @@
 id = "community.unofficial.qqmusic"
 name = "QQ Music (Unofficial)"
 version = "0.1.4"
-api_version = "1.3"
+api_version = "1.4"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by Tencent or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false
@@ -35,7 +35,8 @@ schema = "settings.schema.json"
 # whole songs this account may play, as the plain files QQ Music serves it,
 # never decrypted. Streams themselves are still never cached.
 library_storage = "full"
-# The levels the player bar's quality menu offers (ADR-0026): FLAC, MP3 at
-# 320 and 128 kbit/s and AAC at 96, each falling back to the files below it
-# that the service grants this account.
-qualities = ["lossless", "high", "normal", "low"]
+# The levels the player bar's quality menu offers (ADR-0026, ADR-0029): the
+# master (臻品母带, AI00 FLAC), Hi-Res (RS01 FLAC), FLAC, MP3 at 320 and 128
+# kbit/s and AAC at 96, each falling back to the files below it that the
+# service grants this account. Only plain files: never the encrypted ones.
+qualities = ["master", "hi-res", "lossless", "high", "normal", "low"]

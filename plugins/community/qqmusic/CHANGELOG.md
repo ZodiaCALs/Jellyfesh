@@ -2,7 +2,12 @@
 
 ## 0.1.4 — unreleased
 
-* With Jellyfesh v0.0.10. **Downloads** (the owner allowed them for the
+* With Jellyfesh v0.0.10: plugin API 1.4 (the package needs Jellyfesh
+  v0.0.10). **Hi-Res and Master** in the quality menu: the master
+  (臻品母带, `AI00`) and Hi-Res (`RS01`) FLAC files, plain, where QQ Music
+  grants them to the account; otherwise the best file below. Downloads at
+  Original take the best file the account gets, the master included.
+* **Downloads** (the owner allowed them for the
   community plugins; Jellyfesh first warns that they may break QQ Music's
   terms): the same whole, plain file a stream would play (FLAC, MP3 or AAC,
   with its size), only for songs the account may play in full. Previews,

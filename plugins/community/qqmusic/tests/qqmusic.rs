@@ -117,9 +117,17 @@ fn installs_only_as_a_community_plugin() {
     assert_eq!(info.content_policy.library_storage, LibraryStorage::Full);
     // No quality setting: the app's level decides (ADR-0026).
     assert!(info.settings.get("quality").is_none());
+    // API 1.4 (ADR-0029): the master and Hi-Res files too.
     assert_eq!(
         info.content_policy.qualities,
-        vec![Quality::Lossless, Quality::High, Quality::Normal, Quality::Low]
+        vec![
+            Quality::Master,
+            Quality::HiRes,
+            Quality::Lossless,
+            Quality::High,
+            Quality::Normal,
+            Quality::Low
+        ]
     );
     assert!(matches!(
         recv(env.host.search(ID, "mock", kinds(&[]), page(5))),
@@ -496,6 +504,31 @@ fn streams_whole_tracks_only() {
     );
     let low = recv(env.host.resolve_stream(ID, track("0000MockSong06"), Quality::Low)).unwrap();
     assert_eq!((low.codec.as_deref(), low.bitrate_kbps), (Some("aac"), Some(96)));
+    // API 1.4: the master and the Hi-Res FLAC, plain files.
+    let master = recv(
+        env.host
+            .resolve_stream(ID, track("0000MockSong06"), Quality::Master),
+    )
+    .unwrap();
+    assert!(master.url.contains("/AI000000MockMedia6.flac?"), "{}", master.url);
+    assert_eq!(master.codec.as_deref(), Some("flac"));
+    let hires = recv(
+        env.host
+            .resolve_stream(ID, track("0000MockSong06"), Quality::HiRes),
+    )
+    .unwrap();
+    assert!(hires.url.contains("/RS010000MockMedia6.flac?"), "{}", hires.url);
+    // A master this account may not have: the best file it may play instead.
+    let fallback = recv(
+        env.host
+            .resolve_stream(ID, track("0000MockSong01"), Quality::Master),
+    )
+    .unwrap();
+    assert!(
+        fallback.url.contains("/M8000000MockMedia1.mp3?"),
+        "{}",
+        fallback.url
+    );
 
     // VIP-only: nothing is granted, and the answer's preview file is ignored.
     let text = service_text(recv(env.host.resolve_stream(
@@ -564,13 +597,22 @@ fn levels_map_to_the_files_asked_for() {
     let mock = quick_mock();
     let env = env_for(&mock);
     sign_in(&env);
-    let flac = "F0000000MockMedia6.flac";
+    let (master, hires, flac) = (
+        "AI000000MockMedia6.flac",
+        "RS010000MockMedia6.flac",
+        "F0000000MockMedia6.flac",
+    );
     let (mp3_320, mp3_128, aac_96) = (
         "M8000000MockMedia6.mp3",
         "M5000000MockMedia6.mp3",
         "C4000000MockMedia6.m4a",
     );
     for (quality, files) in [
+        (
+            Quality::Master,
+            vec![master, hires, flac, mp3_320, mp3_128, aac_96],
+        ),
+        (Quality::HiRes, vec![hires, flac, mp3_320, mp3_128, aac_96]),
         (Quality::Lossless, vec![flac, mp3_320, mp3_128, aac_96]),
         (Quality::High, vec![mp3_320, mp3_128, aac_96]),
         (Quality::Normal, vec![mp3_128, aac_96]),
@@ -608,7 +650,8 @@ fn downloads_whole_plain_files_only() {
     sign_in(&env);
     let base = mock.server.url();
 
-    // Original is the best file the account gets: no FLAC here, so 320 kbit/s.
+    // Original is the best file the account gets: the master is not this
+    // account's and there is no FLAC, so 320 kbit/s.
     let best = download("0000MockSong01", DownloadQuality::Original).unwrap();
     assert!(
         best.url.starts_with(&format!(
@@ -628,9 +671,9 @@ fn downloads_whole_plain_files_only() {
         (
             "0000MockSong06",
             DownloadQuality::Original,
-            "/F0000000MockMedia6.flac?",
+            "/AI000000MockMedia6.flac?",
             "flac",
-            26_000_000,
+            120_000_000,
         ),
         (
             "0000MockSong06",

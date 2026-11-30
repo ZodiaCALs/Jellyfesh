@@ -56,7 +56,9 @@ but unusable until you allow them again.
   in again.
 * **Plays** whole tracks at the streaming quality chosen in Jellyfesh: it asks QQ Music for
   that file and the ones below it, best first, and plays the first one QQ
-  Music grants your account.
+  Music grants your account. From version 0.1.4 (Jellyfesh v0.0.10) the
+  levels include Hi-Res and Master (臻品母带), where your account may have
+  them.
 * **Downloads** (version 0.1.4, with Jellyfesh v0.0.10, which first warns
   that downloading from QQ Music may break its terms): the same whole file
   a stream would play, for the download quality chosen in Settings ›

@@ -86,13 +86,39 @@ pub struct Files {
     pub size_320mp3: u64,
     #[serde(deserialize_with = "lenient_u64")]
     pub size_flac: u64,
+    /// The Hi-Res FLAC (`RS01`).
+    #[serde(deserialize_with = "lenient_u64")]
+    pub size_hires: u64,
+    /// The newer kinds by position; the first is the master (`AI00`).
+    #[serde(deserialize_with = "lenient_sizes")]
+    pub size_new: Vec<u64>,
 }
 
 impl Files {
+    /// The master's size (`size_new[0]`; 0: none).
+    pub fn size_master(&self) -> u64 {
+        self.size_new.first().copied().unwrap_or(0)
+    }
+
     /// Whether the song has any audio file the plugin knows.
     pub fn any(&self) -> bool {
-        self.size_96aac + self.size_128mp3 + self.size_320mp3 + self.size_flac > 0
+        self.size_96aac
+            + self.size_128mp3
+            + self.size_320mp3
+            + self.size_flac
+            + self.size_hires
+            + self.size_master()
+            > 0
     }
+}
+
+/// Sizes given as a list of numbers (or numbers as text); anything else is
+/// no sizes.
+fn lenient_sizes<'de, D: Deserializer<'de>>(de: D) -> Result<Vec<u64>, D::Error> {
+    Ok(match Value::deserialize(de)? {
+        Value::Array(list) => list.iter().map(|v| to_u64(v).unwrap_or(0)).collect(),
+        _ => Vec::new(),
+    })
 }
 
 /// What playing a song costs.

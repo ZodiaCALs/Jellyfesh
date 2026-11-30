@@ -47,6 +47,20 @@ pub struct FileKind {
     pub kbps: Option<u32>,
 }
 
+/// QQ Music's master (臻品母带), a plain FLAC.
+pub const MASTER: FileKind = FileKind {
+    prefix: "AI00",
+    ext: "flac",
+    codec: "flac",
+    kbps: None,
+};
+/// The Hi-Res FLAC.
+pub const HIRES: FileKind = FileKind {
+    prefix: "RS01",
+    ext: "flac",
+    codec: "flac",
+    kbps: None,
+};
 pub const FLAC: FileKind = FileKind {
     prefix: "F000",
     ext: "flac",
@@ -81,6 +95,8 @@ impl FileKind {
     /// The file's size in bytes, as the song lists it (0: no such file).
     pub fn size(&self, files: &Files) -> u64 {
         match self.prefix {
+            "AI00" => files.size_master(),
+            "RS01" => files.size_hires,
             "F000" => files.size_flac,
             "M800" => files.size_320mp3,
             "M500" => files.size_128mp3,
@@ -93,15 +109,18 @@ impl FileKind {
     }
 }
 
-/// The files to ask for, best first, for a quality. When the song lists no
-/// sizes at all, every kind of the quality is asked for and the service
-/// decides.
-pub fn candidates(quality: Quality, files: &Files) -> Vec<FileKind> {
-    let order: &[FileKind] = match quality {
-        Quality::Lossless => &[FLAC, MP3_320, MP3_128, AAC_96],
-        Quality::High => &[MP3_320, MP3_128, AAC_96],
-        Quality::Normal => &[MP3_128, AAC_96],
-        Quality::Low => &[AAC_96, MP3_128],
+/// The files to ask for, best first, for a level (API 1.4: Master is the
+/// `AI00` master, Hi-Res the `RS01` FLAC, both plain files; their
+/// encrypted forms are never asked for). When the song lists no sizes at
+/// all, every kind of the level is asked for and the service decides.
+pub fn candidates(level: StreamLevel, files: &Files) -> Vec<FileKind> {
+    let order: &[FileKind] = match level {
+        StreamLevel::Master => &[MASTER, HIRES, FLAC, MP3_320, MP3_128, AAC_96],
+        StreamLevel::HiRes => &[HIRES, FLAC, MP3_320, MP3_128, AAC_96],
+        StreamLevel::Lossless => &[FLAC, MP3_320, MP3_128, AAC_96],
+        StreamLevel::High => &[MP3_320, MP3_128, AAC_96],
+        StreamLevel::Normal => &[MP3_128, AAC_96],
+        StreamLevel::Low => &[AAC_96, MP3_128],
     };
     if !files.any() {
         return order.to_vec();
@@ -215,7 +234,7 @@ pub const DOWNLOAD_PREVIEW: &str = "QQ Music offers your account only a preview 
 /// Asks QQ Music for the best file of `quality` and below that it grants
 /// this account. Refuses, with the reason in words, when it grants none
 /// (remembering why, so later listings say so).
-pub fn grant_for(item: &Item, quality: Quality, purpose: Purpose) -> Result<Granted> {
+pub fn grant_for(item: &Item, level: StreamLevel, purpose: Purpose) -> Result<Granted> {
     let Some(Id::Track(mid)) = Id::parse(&item.id) else {
         return Err(PluginError::invalid_input("not a QQ Music track"));
     };
@@ -236,7 +255,7 @@ pub fn grant_for(item: &Item, quality: Quality, purpose: Purpose) -> Result<Gran
     } else {
         song.file.media_mid.clone()
     };
-    let asked: Vec<(FileKind, String)> = candidates(quality, &song.file)
+    let asked: Vec<(FileKind, String)> = candidates(level, &song.file)
         .into_iter()
         .map(|kind| (kind, kind.file_name(&media)))
         .collect();
@@ -275,10 +294,20 @@ pub fn grant_for(item: &Item, quality: Quality, purpose: Purpose) -> Result<Gran
     }
 }
 
-/// `playback.resolve-stream`, at the level Jellyfesh asks for (ADR-0026; no
-/// quality setting any more).
-pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
-    let granted = grant_for(item, quality, Purpose::Stream)?;
+/// The API 1.4 level of a `playback.quality` (the 1.3 call).
+pub fn level_of(quality: Quality) -> StreamLevel {
+    match quality {
+        Quality::Low => StreamLevel::Low,
+        Quality::Normal => StreamLevel::Normal,
+        Quality::High => StreamLevel::High,
+        Quality::Lossless => StreamLevel::Lossless,
+    }
+}
+
+/// `streaming.resolve-stream` (and `playback.resolve-stream`), at the level
+/// Jellyfesh asks for (ADR-0026, ADR-0029; no quality setting any more).
+pub fn resolve(item: &Item, level: StreamLevel) -> Result<StreamInfo> {
+    let granted = grant_for(item, level, Purpose::Stream)?;
     let mut stream = StreamInfo::new(granted.url);
     stream.codec = Some(granted.kind.codec.to_string());
     stream.bitrate_kbps = granted.kind.kbps;
@@ -289,13 +318,14 @@ pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
 }
 
 /// The streaming level whose files a download quality takes: Original is
-/// the best file the account gets (FLAC when it may have it).
-pub fn download_level(quality: DownloadQuality) -> Quality {
+/// the best file the account gets (the master, else the Hi-Res FLAC, else
+/// the FLAC, when it may have them).
+pub fn download_level(quality: DownloadQuality) -> StreamLevel {
     match quality {
-        DownloadQuality::Original => Quality::Lossless,
-        DownloadQuality::High => Quality::High,
-        DownloadQuality::Normal => Quality::Normal,
-        DownloadQuality::Low => Quality::Low,
+        DownloadQuality::Original => StreamLevel::Master,
+        DownloadQuality::High => StreamLevel::High,
+        DownloadQuality::Normal => StreamLevel::Normal,
+        DownloadQuality::Low => StreamLevel::Low,
     }
 }
 
@@ -327,16 +357,33 @@ mod tests {
 
     #[test]
     fn asks_for_existing_files_best_first() {
-        let all = files(json!({ "size_96aac": 1, "size_128mp3": 1, "size_320mp3": 1, "size_flac": 1 }));
+        let all = files(
+            json!({ "size_96aac": 1, "size_128mp3": 1, "size_320mp3": 1, "size_flac": 1,
+                                "size_hires": 1, "size_new": [1, 0, "0"] }),
+        );
         assert_eq!(
-            candidates(Quality::Lossless, &all),
+            candidates(StreamLevel::Master, &all),
+            [MASTER, HIRES, FLAC, MP3_320, MP3_128, AAC_96]
+        );
+        assert_eq!(
+            candidates(StreamLevel::HiRes, &all),
+            [HIRES, FLAC, MP3_320, MP3_128, AAC_96]
+        );
+        assert_eq!(
+            candidates(StreamLevel::Lossless, &all),
             [FLAC, MP3_320, MP3_128, AAC_96]
         );
-        assert_eq!(candidates(Quality::Low, &all), [AAC_96, MP3_128]);
+        assert_eq!(candidates(StreamLevel::Low, &all), [AAC_96, MP3_128]);
         let no_flac = files(json!({ "size_128mp3": 1, "size_320mp3": 1 }));
-        assert_eq!(candidates(Quality::Lossless, &no_flac), [MP3_320, MP3_128]);
-        assert_eq!(candidates(Quality::Normal, &files(json!({}))), [MP3_128, AAC_96]);
+        assert_eq!(candidates(StreamLevel::Master, &no_flac), [MP3_320, MP3_128]);
+        assert_eq!(
+            candidates(StreamLevel::Normal, &files(json!({}))),
+            [MP3_128, AAC_96]
+        );
         assert_eq!(MP3_320.file_name("0000Media"), "M8000000Media.mp3");
+        assert_eq!(MASTER.file_name("0000Media"), "AI000000Media.flac");
+        assert_eq!(HIRES.file_name("0000Media"), "RS010000Media.flac");
+        assert_eq!(level_of(Quality::Lossless), StreamLevel::Lossless);
     }
 
     fn asked() -> Vec<(FileKind, String)> {
@@ -384,7 +431,10 @@ mod tests {
 
     #[test]
     fn downloads_take_plain_files_only() {
-        let all = files(json!({ "size_96aac": 1, "size_128mp3": 1, "size_320mp3": 1, "size_flac": 1 }));
+        let all = files(
+            json!({ "size_96aac": 1, "size_128mp3": 1, "size_320mp3": 1, "size_flac": 1,
+                                "size_hires": 1, "size_new": [1] }),
+        );
         for quality in [
             DownloadQuality::Original,
             DownloadQuality::High,
@@ -396,10 +446,12 @@ mod tests {
                 assert!(["flac", "mp3", "m4a"].contains(&kind.ext), "{kind:?}");
             }
         }
-        assert_eq!(download_level(DownloadQuality::Original), Quality::Lossless);
-        assert_eq!(download_level(DownloadQuality::Low), Quality::Low);
-        let sized = files(json!({ "size_320mp3": 8_000_000, "size_flac": 0 }));
+        assert_eq!(download_level(DownloadQuality::Original), StreamLevel::Master);
+        assert_eq!(download_level(DownloadQuality::Low), StreamLevel::Low);
+        let sized =
+            files(json!({ "size_320mp3": 8_000_000, "size_flac": 0, "size_hires": 5, "size_new": [7] }));
         assert_eq!((MP3_320.size(&sized), FLAC.size(&sized)), (8_000_000, 0));
+        assert_eq!((HIRES.size(&sized), MASTER.size(&sized)), (5, 7));
     }
 
     #[test]
