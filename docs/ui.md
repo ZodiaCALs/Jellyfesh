@@ -480,6 +480,12 @@ core change.
   * A remote source's song links to its pages in that source.
   * While the lyrics bar's line replaces the second line, the links are in
     More (Go to Album, Go to Artist).
+* **Room for the title.**
+  * In a bar narrower than 1,100 px, the volume slider folds into its
+    button. The button opens the slider in a popover on the Panel Material.
+  * Scrolling over the button and the volume keys still change the volume.
+  * So the title keeps at least the room it had in v0.0.9 (about 14
+    characters in a 1,000 px window), heart included.
 
 **Glass** (Misty 1.2, clause 11.4). Each surface has one edge and one
 shadow, and nothing else (PRI-02):
@@ -593,9 +599,13 @@ after the library's, as Favourites does:
 
 **For You.** The sources' recommendations and the person's own listening on
 one page. *(core)*
-* Shelves as on Discover: each signed-in source's recommendations under its
-  own titles ("Daily Mix"), then **Because You Played {artist}** shelves
-  from recent plays.
+* Shelves as on Discover:
+  * one shelf for each signed-in source that recommends (the plugin's
+    `recommendations`), titled with the source's name: its first page, up
+    to 20 items, in the source's order;
+  * then **Because You Played {artist}** shelves from recent plays, from
+    the library and the song's source. No shelf is padded with anything
+    else.
 * Desktops: in the sidebar after Home. Phones: a For You section on Home,
   after the library size.
 * While loading, placeholders the shape of the shelves; a source that fails
@@ -609,6 +619,16 @@ as M3U8. *(core)*
   Source, Link.
 * Export picks the format through the save dialog's file type (the web
   asks first: M3U8 or CSV).
+* Export fills Source and Link for a source's songs (the source's name and
+  the song's link). Library songs and files leave both empty: a CSV is for
+  sharing, and file paths would show folder and user names. M3U8 stays the
+  format for files.
+* Import finds each row by its link, then by ISRC, then by title and
+  artist in the library, then by searching the signed-in sources (not
+  remote ones such as Spotify). A found song must match the title and the
+  main artist exactly, and the length within 3 seconds when both are known.
+* While it searches: "Finding Songs… {done} of {total}" and **Cancel**.
+  Cancel keeps the songs found so far and goes on to the result.
 * After an import: "{n} of {m} songs found", the songs not found listed by
   title and artist, and **Done**.
 
