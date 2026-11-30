@@ -813,7 +813,7 @@ confirmation in every app, with these words (Cancel, then the action):
 | Delete… (a speech model) | Delete the {Model} Model? | You can download it again. | Delete |
 | Remove Download… | Remove the Download of “Name”? | The file is deleted from this device. You can download it again. | Remove Download |
 | Remove All Downloads… | Remove All Downloads? | Every downloaded file is deleted from this device. | Remove All |
-| Download (the first from a community plugin; once per plugin) | Download from {Service}? | Downloading from {Service} breaks its terms. Only songs your account can play are saved. | Download |
+| Download (the first from a community plugin; once per plugin) | Download from {Service}? | Downloading from {Service} breaks its terms. Download only songs your account can already play, and keep them for yourself. | Download |
  Turning on a community plugin, or Allow
 Community Plugins, shows the disclosure (ADR-0012). New Playlist… asks for
 the name before it creates anything.
