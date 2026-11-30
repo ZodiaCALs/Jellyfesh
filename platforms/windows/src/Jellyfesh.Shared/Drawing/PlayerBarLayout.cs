@@ -5,11 +5,13 @@ namespace Jellyfesh.Drawing;
 /// v0.0.9; Jellyfesh Web's PlayerBar): what is playing, the transport above the scrubber and its
 /// times, then the tools. Each part keeps to its own column, so nothing in the bar overlaps:
 /// <list type="bullet">
-/// <item>the tools' column is as wide as what it holds, and a narrower bar holds less: below 1,100
-/// epx the volume slider folds into its button, which opens the slider in a flyout on the Panel
-/// Material (docs/ui.md, "Room for the title"; scrolling over the button and Ctrl+Up and Ctrl+Down
-/// still change the volume), no Lyrics and Queue below 760 (Now Playing has both), no volume button
-/// below 640;</item>
+/// <item>the tools' column is as wide as what it holds, and a narrower bar holds less, folding in
+/// this order (docs/ui.md, "Room for the title", v0.0.10): below 1,100 epx the volume slider folds
+/// into its button, which opens the slider in a flyout on the Panel Material (scrolling over the
+/// button and Ctrl+Up and Ctrl+Down still change the volume); below 900 the mini player button
+/// folds into More (Open Mini Player); only then Lyrics and Queue, below 760 as in v0.0.9 (Now
+/// Playing has both); no volume button below 640. So the title keeps at least its v0.0.9 room with
+/// the heart beside it;</item>
 /// <item>the title's and the middle columns share the rest in this order (v0.0.9, <see cref="Columns"/>):
 /// the title's column (the artwork and lines) gets at least 112 epx and the transport at least 232;
 /// more room goes first to the title's column, up to 280, then to the transport, up to 340, then to
@@ -25,7 +27,8 @@ namespace Jellyfesh.Drawing;
 /// <param name="VolumeLine">The volume line beside the mute button.</param>
 /// <param name="Panes">The Lyrics and Queue buttons.</param>
 /// <param name="Mute">The mute button (the volume button while the line is folded).</param>
-public sealed record PlayerBarLayout(bool VolumeLine, bool Panes, bool Mute)
+/// <param name="MiniPlayer">The mini player button; folded, More has Open Mini Player.</param>
+public sealed record PlayerBarLayout(bool VolumeLine, bool Panes, bool Mute, bool MiniPlayer = true)
 {
     /// <summary>The bar's padding, start and end together (8 + 16 epx).</summary>
     public const double Padding = 24;
@@ -57,6 +60,9 @@ public sealed record PlayerBarLayout(bool VolumeLine, bool Panes, bool Mute)
     /// </summary>
     public const double VolumeLineMinWidth = 1100;
 
+    /// <summary>The mini player button shows in bars at least this wide (900 px, where v0.0.9 folded the volume line).</summary>
+    public const double MiniPlayerMinWidth = 900;
+
     /// <summary>Lyrics and Queue show in bars at least this wide (760 px).</summary>
     public const double PanesMinWidth = 760;
 
@@ -68,7 +74,7 @@ public sealed record PlayerBarLayout(bool VolumeLine, bool Panes, bool Mute)
 
     /// <summary>What a bar <paramref name="width"/> epx wide holds.</summary>
     public static PlayerBarLayout For(double width) =>
-        new(width >= VolumeLineMinWidth, width >= PanesMinWidth, width >= MuteMinWidth);
+        new(width >= VolumeLineMinWidth, width >= PanesMinWidth, width >= MuteMinWidth, width >= MiniPlayerMinWidth);
 
     /// <summary>
     /// The title's and the middle columns' widths in a bar <paramref name="width"/> epx wide whose
