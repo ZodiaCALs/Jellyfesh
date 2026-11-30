@@ -46,10 +46,13 @@
         <!-- The launcher entries are the icon aliases below, so the activity has none itself.
              The mini player is picture-in-picture (ADR-0026 §4), only while Settings › Appearance ›
              Mini Player in Picture-in-Picture is on; the window keeps its activity through the
-             size changes that brings (PictureInPicture.kt). -->
+             size changes that brings (PictureInPicture.kt). State across sizes (PRI-04, v0.0.10):
+             resizing, folding or turning the window, and plugging in a keyboard, mouse or
+             trackpad (a tablet or Chromebook going to desktop use) keep the activity, so the
+             place, scroll positions, what is being typed, an open menu and playback stay. -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
