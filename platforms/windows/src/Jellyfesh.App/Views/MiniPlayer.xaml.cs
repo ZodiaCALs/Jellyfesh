@@ -15,6 +15,7 @@ public sealed partial class MiniPlayer : UserControl
         Shell = AppHost.App;
         Player = Shell.Player;
         InitializeComponent();
+        Controls.Elevation.Cast(Surface, Controls.Elevation.Shadow2); // Veil: the full glass edge and shadow-2 (Misty 1.2)
         Player.MiniProgress.PropertyChanged += OnProgressChanged;
     }
 

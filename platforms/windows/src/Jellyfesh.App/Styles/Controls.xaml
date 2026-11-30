@@ -160,21 +160,21 @@
 
     <!--
         A grouped surface (Settings groups, cards; Luminous): the Mist tint without live blur over the
-        field, so a screen stays within the glass budget, a glass edge and radius r-2xl. Solid Cloud
-        when transparency is off. The page casts shadow-1 under it (Controls/Elevation).
+        field, so a screen stays within the glass budget, the full glass edge (Misty 1.2: one edge and
+        one shadow per surface) and radius r-2xl. Solid Cloud when transparency is off.
     -->
     <Style x:Key="JfCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource JfMistSurface}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdgeSoft}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.2xl, Kind=Corner}" />
         <Setter Property="Padding" Value="{th:Token Key=Space.S5, Kind=Thickness}" />
     </Style>
 
-    <!-- Veil glass: bars and the floating mini player (Misty MAT-05). -->
+    <!-- Veil glass: bars and the floating mini player (Misty MAT-05), with the full glass edge; each casts shadow-2 (Controls/Elevation). -->
     <Style x:Key="JfVeilCapsuleStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource JfGlassVeil}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdgeSoft}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
     </Style>

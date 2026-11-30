@@ -134,7 +134,8 @@ public sealed partial class MainWindow : Window
             CoreClock.Calibrate(core.MonotonicNowNs),
             new DispatcherOneShotTimer(queue),
             store,
-            AppHost.Website);
+            AppHost.Website,
+            new DevicePreferences(DevicePreferencesFile()));
         AppHost.Set(_vm, _platform, this);
 
         InitializeComponent();
@@ -168,6 +169,21 @@ public sealed partial class MainWindow : Window
 
         // Shadows of the library (covers, groups, the player bar) fall on the field (ThemeShadow receivers).
         Optional("the library's shadows", () => Elevation.AddReceiver(Elevation.Library, Field));
+
+        // Misty 1.2 glass, one edge and one shadow each: the sidebar is Mist (it carries text) with
+        // shadow-1; the Veil bars (the player bar, the capsule, the phone tab bar) cast shadow-2.
+        Optional("the sidebar's shadow", () => Elevation.Cast(SidebarSurface, Elevation.Shadow1));
+        Optional("the tab bar's shadow", () => Elevation.Cast(TabsSurface, Elevation.Shadow2));
+
+        // Menus and popovers open on the Panel Material chosen in Settings, kept on this device.
+        ApplyPanelMaterial();
+        _vm.Services.Device.Changed += key =>
+        {
+            if (key == global::Jellyfesh.Appearance.PanelMaterials.PreferenceKey)
+            {
+                ApplyPanelMaterial();
+            }
+        };
 
         Title = "Jellyfesh";
         Optional("the title bar", () =>
@@ -241,6 +257,27 @@ public sealed partial class MainWindow : Window
         Activate();
         Win32.SetForegroundWindow(_hwnd);
     }
+
+    /// <summary>The system keeps glass solid (transparency effects off, battery saver, high contrast): Settings says menus stay solid.</summary>
+    public bool SystemSolidGlass => _backdrop.IsSystemSolid;
+
+    /// <summary>Where this device's own choices are kept (the Panel Material until the core holds it); null keeps them in memory.</summary>
+    private static string? DevicePreferencesFile()
+    {
+        try
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return string.IsNullOrEmpty(local) ? null : Path.Combine(local, "Jellyfesh", "device-preferences.json");
+        }
+        catch (Exception e)
+        {
+            AppLog.Write("no folder for this device's preferences", e);
+            return null;
+        }
+    }
+
+    private void ApplyPanelMaterial() =>
+        ThemeBrushes.SetPanelMaterial(global::Jellyfesh.Appearance.PanelMaterials.Parse(_vm.Services.Device.Get(global::Jellyfesh.Appearance.PanelMaterials.PreferenceKey)));
 
     /// <summary>Opens a page in the content frame (detail pages pass what to show).</summary>
     public void Navigate(Type page, object? parameter = null)

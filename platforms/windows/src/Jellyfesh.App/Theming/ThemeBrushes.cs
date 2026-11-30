@@ -17,7 +17,12 @@ namespace Jellyfesh.App.Theming;
 /// tinted Clear, Mist and Veil) fall back to solid Cloud when transparency is off. The
 /// Transparency setting sets each grade's tint opacity through the glass-alpha port
 /// (platforms/shared/csharp, tests/contract/glass-alpha.json): the token's own alpha at 50 %,
-/// opaque toward Solid (solid Cloud at 0 %), half the alpha toward Clear.
+/// opaque toward Solid (solid Cloud at 0 %), half the alpha toward Clear. Menus and popovers open on
+/// the Panel Material (docs/ui.md v0.0.10; Misty 1.2 MAT-05, MAT-06): solid Cloud, or with Frosted a
+/// 90 % Cloud fill over in-app acrylic; solid whenever glass is (transparency off, high contrast,
+/// battery saver, Reduce Motion and Transparency). The system's menu and flyout presenters take it
+/// through their lightweight-styling resources, with one hairline edge (line-soft) and radius r-lg;
+/// their own shadow is the one shadow.
 /// </summary>
 internal static class ThemeBrushes
 {
@@ -25,6 +30,8 @@ internal static class ThemeBrushes
     private static readonly Dictionary<string, AcrylicBrush> Glass = [];
     private static readonly List<(RadialGradientBrush Brush, string Color, double Alpha)> Auroras = [];
     private static readonly SolidColorBrush MistSurface = new();
+    private static readonly AcrylicBrush Panel = new();
+    private static PanelMaterial _panelMaterial = PanelMaterial.Solid;
     private static readonly LinearGradientBrush ContentFade = new() { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1) };
     private static ThemePalette _current = FallbackTheme.Value.Light;
     private static ThemePalette? _from;
@@ -56,6 +63,18 @@ internal static class ThemeBrushes
         // Grouped surfaces (Settings groups, cards): the Mist tint without live blur (Luminous), so a
         // screen stays within the glass budget.
         resources["JfMistSurface"] = MistSurface;
+
+        // Menus and popovers (the song menu, More, the quality menu, Devices, the volume) on the
+        // Panel Material, more opaque than the Veil bar they open over.
+        resources["JfPanelMaterial"] = Panel;
+        resources["MenuFlyoutPresenterBackground"] = Panel;
+        resources["FlyoutPresenterBackground"] = Panel;
+        resources["MenuFlyoutPresenterBorderBrush"] = Solid["JfLineSoft"];
+        resources["FlyoutBorderThemeBrush"] = Solid["JfLineSoft"];
+        resources["MenuFlyoutPresenterBorderThemeThickness"] = new Thickness(1);
+        resources["FlyoutBorderThemeThickness"] = new Thickness(1);
+        resources["OverlayCornerRadius"] = new CornerRadius(TokenValues.Number("Radius.Lg"));
+        ApplyPanel();
 
         // Content fades out just above the floating player bar and mini player (Luminous).
         ContentFade.GradientStops.Add(new GradientStop { Offset = 0 });
@@ -107,6 +126,14 @@ internal static class ThemeBrushes
         ApplyGlass("JfGlassMist", "JfTintMist");
         ApplyGlass("JfGlassVeil", "JfTintVeil");
         ApplySurfaces();
+        ApplyPanel();
+    }
+
+    /// <summary>Settings › Appearance › Transparency › Panel Material: what menus and popovers open on.</summary>
+    public static void SetPanelMaterial(PanelMaterial material)
+    {
+        _panelMaterial = material;
+        ApplyPanel();
     }
 
     /// <summary>The Transparency setting (0 solid … 1 clearest): re-tints the three glass grades at once.</summary>
@@ -191,6 +218,7 @@ internal static class ThemeBrushes
         ApplyGlass("JfGlassMist", "JfTintMist");
         ApplyGlass("JfGlassVeil", "JfTintVeil");
         ApplySurfaces();
+        ApplyPanel();
         foreach (var (brush, color, alpha) in Auroras)
         {
             var a = from[color] ?? to[color];
@@ -222,6 +250,22 @@ internal static class ThemeBrushes
         var c = sky.Color;
         ContentFade.GradientStops[0].Color = Color.FromArgb(0, c.R, c.G, c.B);
         ContentFade.GradientStops[1].Color = Color.FromArgb(178, c.R, c.G, c.B);
+    }
+
+    /// <summary>The Panel Material in use: Frosted only while chosen and glass may be translucent, else solid Cloud.</summary>
+    private static void ApplyPanel()
+    {
+        if (!Solid.TryGetValue("JfCloud", out var cloud))
+        {
+            return; // during Install
+        }
+
+        var c = cloud.Color;
+        Panel.TintColor = Color.FromArgb(255, c.R, c.G, c.B);
+        Panel.TintOpacity = PanelMaterials.FrostedFill;
+        Panel.TintLuminosityOpacity = PanelMaterials.FrostedFill;
+        Panel.FallbackColor = Color.FromArgb(255, c.R, c.G, c.B);
+        Panel.AlwaysUseFallback = PanelMaterials.InUse(_panelMaterial, _solidGlass) == PanelMaterial.Solid;
     }
 
     private static void ApplyGlass(string key, string tintKey)

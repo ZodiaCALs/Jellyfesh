@@ -75,12 +75,13 @@
             </Grid.ColumnDefinitions>
 
             <!--
-                The sidebar: a floating panel of Clear glass (in-app acrylic; solid Cloud without
-                transparency), r-2xl, 12 epx from the window's edges: the wordmark, the places, the
-                scan's progress while the library is scanned, Open Files… and Settings at its foot.
+                The sidebar: a floating panel of Mist glass (Misty 1.2: it carries text; in-app acrylic,
+                solid Cloud without transparency) with the full glass edge and shadow-1, r-2xl, 12 epx
+                from the window's edges: the wordmark, the places, the scan's progress while the library
+                is scanned, Open Files… and Settings at its foot.
             -->
             <Grid x:Name="Sidebar" Margin="12,4,0,12">
-                <Border Background="{ThemeResource JfGlassClear}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" />
+                <Border x:Name="SidebarSurface" Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" />
                 <Grid Padding="12,20,12,12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -166,7 +167,7 @@
                 Margin="14,0,14,24"
                 VerticalAlignment="Bottom"
                 Visibility="Collapsed">
-                <Border CornerRadius="{StaticResource JfFullRadius}" Style="{StaticResource JfVeilCapsuleStyle}" />
+                <Border x:Name="TabsSurface" CornerRadius="{StaticResource JfFullRadius}" Style="{StaticResource JfVeilCapsuleStyle}" />
                 <Grid x:Name="TabItems" x:Uid="Sidebar_Tabs" Padding="6,0" AutomationProperties.Name="Library Sections" />
             </Grid>
         </Grid>

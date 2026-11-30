@@ -298,7 +298,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Transparency: Solid to Clear with a live preview; Reduce Motion and Transparency. -->
+                    <!-- Transparency: Solid to Clear with a live preview; Panel Material (v0.0.10); Reduce Motion and Transparency. -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <Grid ColumnSpacing="16">
@@ -342,6 +342,24 @@
                                 <TextBlock x:Uid="Appearance_TransparencyClear" Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="Clear" />
                                 <TextBlock Grid.Column="3" MinWidth="40" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.TransparencyText, Mode=OneWay}" TextAlignment="Right" />
                             </Grid>
+                            <!-- Panel Material: what menus and popovers open on, Solid (the default) or Frosted; solid anyway while glass is. -->
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_PanelMaterial" Style="{StaticResource JfBodyText}" Text="Panel Material" />
+                                    <TextBlock x:Uid="Appearance_PanelMaterialHint" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers open on a solid surface. Frosted lets the page show faintly through them." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSegmentGroupStyle}">
+                                    <StackPanel x:Uid="Appearance_PanelMaterialChoice" AutomationProperties.Name="Panel Material" Orientation="Horizontal">
+                                        <RadioButton x:Name="PanelSolid" x:Uid="Appearance_PanelMaterialSolid" Checked="OnPanelMaterialChecked" Content="Solid" GroupName="PanelMaterial" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="PanelFrosted" x:Uid="Appearance_PanelMaterialFrosted" Checked="OnPanelMaterialChecked" Content="Frosted" GroupName="PanelMaterial" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <TextBlock x:Uid="Appearance_PanelMaterialSolidOnly" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers stay solid while transparency is reduced." TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.PanelMaterialSolidOnly), Mode=OneWay}" />
                             <ToggleSwitch x:Uid="Appearance_ReduceEffects" Header="Reduce Motion and Transparency" IsOn="{x:Bind ViewModel.ReduceEffects, Mode=TwoWay}" />
                             <TextBlock x:Uid="Appearance_ReduceEffectsHint" Style="{StaticResource JfSecondaryBodyText}" Text="Solid surfaces instead of glass, and short fades instead of movement." />
                         </StackPanel>

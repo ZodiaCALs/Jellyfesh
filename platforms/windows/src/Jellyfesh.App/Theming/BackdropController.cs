@@ -40,6 +40,9 @@ internal sealed class BackdropController
 
     public bool IsHighContrast => _accessibility.HighContrast;
 
+    /// <summary>The system keeps glass solid: transparency effects off, battery saver or high contrast (not the app's own setting).</summary>
+    public bool IsSystemSolid { get; private set; }
+
     /// <summary>Raised after the material changed (UI thread).</summary>
     public event Action? Changed;
 
@@ -57,7 +60,8 @@ internal sealed class BackdropController
         Try(() => batterySaver = PowerManager.EnergySaverStatus == EnergySaverStatus.On);
         Try(() => effects = _ui.AdvancedEffectsEnabled);
         Try(() => highContrast = _accessibility.HighContrast);
-        var solid = _reduceEffects || !effects || batterySaver || highContrast;
+        IsSystemSolid = !effects || batterySaver || highContrast;
+        var solid = _reduceEffects || IsSystemSolid;
         var mica = false;
         try
         {

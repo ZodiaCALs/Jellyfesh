@@ -33,7 +33,7 @@
     xmlns:th="using:Jellyfesh.App.Theming">
 
     <Grid x:Name="Root" Height="{th:Token Key=Player.BarHeight}" SizeChanged="OnBarSizeChanged">
-        <Border CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" Style="{StaticResource JfVeilCapsuleStyle}" />
+        <Border x:Name="Surface" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" Style="{StaticResource JfVeilCapsuleStyle}" />
         <Grid Padding="8,0,16,0" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

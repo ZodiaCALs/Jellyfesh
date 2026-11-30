@@ -20,7 +20,7 @@
         Height="{th:Token Key=Player.MiniHeight}"
         MaxWidth="560"
         SizeChanged="OnCapsuleSizeChanged">
-        <Border CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}" Style="{StaticResource JfVeilCapsuleStyle}" />
+        <Border x:Name="Surface" CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}" Style="{StaticResource JfVeilCapsuleStyle}" />
         <Grid Padding="8,0" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

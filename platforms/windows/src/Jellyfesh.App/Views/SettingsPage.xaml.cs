@@ -64,6 +64,7 @@ public sealed partial class SettingsPage : JfPage
             BuildSwatches();
             OnThemeChanged();
             SyncChoices();
+            ViewModel.SystemSolidGlass = AppHost.Window.SystemSolidGlass;
         };
         Unloaded += (_, _) => AppHost.App.ThemeChanged -= OnThemeChanged;
         LicencesButton.Visibility = Bind.Visible(File.Exists(NoticesPath) || Links is not null);
@@ -180,6 +181,8 @@ public sealed partial class SettingsPage : JfPage
             LyricsLarge.IsChecked = ViewModel.LyricsSizeIndex == 2;
             LyricsStart.IsChecked = ViewModel.LyricsAlignIndex == 0;
             LyricsCentre.IsChecked = ViewModel.LyricsAlignIndex == 1;
+            PanelSolid.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Solid;
+            PanelFrosted.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Frosted;
             foreach (var child in SwatchPanel.Children)
             {
                 if (child is RadioButton { Tag: AccentSwatch swatch } button)
@@ -202,7 +205,7 @@ public sealed partial class SettingsPage : JfPage
         if (e.PropertyName is nameof(SettingsViewModel.StyleIndex) or nameof(SettingsViewModel.SelectedIcon)
             or nameof(SettingsViewModel.AppearanceIndex) or nameof(SettingsViewModel.SwatchIndex)
             or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
-            or nameof(SettingsViewModel.SelectedPreset))
+            or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial))
         {
             SyncChoices();
         }
@@ -218,6 +221,15 @@ public sealed partial class SettingsPage : JfPage
         if (e.PropertyName == nameof(PlayerViewModel.SelectedDevice))
         {
             SyncChoices();
+        }
+    }
+
+    /// <summary>Panel Material: Solid or Frosted, kept on this device (v0.0.10).</summary>
+    private void OnPanelMaterialChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.PanelMaterial = ReferenceEquals(sender, PanelFrosted) ? PanelMaterial.Frosted : PanelMaterial.Solid;
         }
     }
 
