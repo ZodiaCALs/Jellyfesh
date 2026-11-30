@@ -2695,6 +2695,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "jf-models"
+version = "0.0.9"
+dependencies = [
+ "rustls",
+ "rustls-native-certs",
+ "sha1",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
 name = "jf-netease"
 version = "0.0.10"
 dependencies = [
@@ -2867,14 +2881,9 @@ name = "jf-speech"
 version = "0.0.9"
 dependencies = [
  "hound",
- "rustls",
- "rustls-native-certs",
- "sha1",
- "sha2 0.11.1",
- "tempfile",
+ "jf-models",
  "thiserror 2.0.21",
  "tracing",
- "ureq",
  "whisper-rs",
 ]
 
