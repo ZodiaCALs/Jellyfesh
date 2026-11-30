@@ -1,7 +1,7 @@
 id = "community.unofficial.netease"
 name = "NetEase Cloud Music (Unofficial)"
 version = "0.1.4"
-api_version = "1.3"
+api_version = "1.4"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by NetEase or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false
@@ -25,7 +25,8 @@ schema = "settings.schema.json"
 # whole songs this account may play, as the plain files NetEase serves the
 # web player, never decrypted. Streams themselves are still never cached.
 library_storage = "full"
-# The levels the player bar's quality menu offers (ADR-0026): standard,
-# higher, exhigh and lossless in NetEase's words. The account decides what
-# comes: without VIP, NetEase may send less or nothing.
-qualities = ["lossless", "high", "normal", "low"]
+# The levels the player bar's quality menu offers (ADR-0026, ADR-0029):
+# jymaster, hires, lossless, exhigh, higher and standard in NetEase's words.
+# The account decides what comes: without VIP (or SVIP for the master),
+# NetEase sends less, or nothing.
+qualities = ["master", "hi-res", "lossless", "high", "normal", "low"]

@@ -69,8 +69,8 @@
       "id": 1007, "name": "Mock Lossless Song", "ar": [{ "id": 501, "name": "Mock Artist" }],
       "al": { "id": 701, "name": "Mock Album", "picUrl": "http://p1.music.126.net/mock/album-701.jpg" },
       "dt": 230000, "no": 3, "cd": "01", "fee": 8, "publishTime": 1577808000000,
-      "privilege": { "id": 1007, "fee": 8, "st": 0, "pl": 999000, "maxbr": 999000 },
-      "stream": { "kind": "full", "maxbr": 999000, "type": "flac" }
+      "privilege": { "id": 1007, "fee": 8, "st": 0, "pl": 2999000, "maxbr": 2999000 },
+      "stream": { "kind": "full", "maxbr": 2999000, "type": "flac" }
     },
     {
       "id": 1008, "name": "Mock Elsewhere Song", "ar": [{ "id": 502, "name": "Guest Mock" }],

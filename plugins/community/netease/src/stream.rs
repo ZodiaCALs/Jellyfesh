@@ -36,13 +36,29 @@ const EXPIRY_MARGIN_MS: u64 = 60_000;
 /// A file this much shorter than the song is a preview.
 const PREVIEW_TOLERANCE_MS: u64 = 10_000;
 
-/// The service's quality level and the matching bit rate for a quality.
-pub fn level(quality: Quality) -> (&'static str, u32) {
+/// The service's quality level for a level Jellyfesh asks for, and the bit
+/// rate the older endpoint is asked for instead (it knows nothing above
+/// lossless). API 1.4: Hi-Res is NetEase's `hires`, Master its `jymaster`
+/// (超清母带); NetEase sends an account without them the best level it may
+/// play.
+pub fn level(level: StreamLevel) -> (&'static str, u32) {
+    match level {
+        StreamLevel::Low => ("standard", 128_000),
+        StreamLevel::Normal => ("higher", 192_000),
+        StreamLevel::High => ("exhigh", 320_000),
+        StreamLevel::Lossless => ("lossless", 999_000),
+        StreamLevel::HiRes => ("hires", 999_000),
+        StreamLevel::Master => ("jymaster", 999_000),
+    }
+}
+
+/// The API 1.4 level of a `playback.quality` (the 1.3 call).
+pub fn level_of(quality: Quality) -> StreamLevel {
     match quality {
-        Quality::Low => ("standard", 128_000),
-        Quality::Normal => ("higher", 192_000),
-        Quality::High => ("exhigh", 320_000),
-        Quality::Lossless => ("lossless", 999_000),
+        Quality::Low => StreamLevel::Low,
+        Quality::Normal => StreamLevel::Normal,
+        Quality::High => StreamLevel::High,
+        Quality::Lossless => StreamLevel::Lossless,
     }
 }
 
@@ -54,8 +70,8 @@ struct UrlAnswer {
 
 /// Asks for the stream of song `id`: the current endpoint first, the older
 /// one if that fails.
-fn url_info(id: u64, quality: Quality) -> Result<UrlInfo> {
-    let (level, bit_rate) = level(quality);
+fn url_info(id: u64, wanted: StreamLevel) -> Result<UrlInfo> {
+    let (level, bit_rate) = level(wanted);
     let ids = format!("[{id}]");
     let first = api::call_as::<UrlAnswer>(
         "/song/enhance/player/url/v1",
@@ -153,12 +169,12 @@ pub const DOWNLOAD_PREVIEW: &str = "NetEase Cloud Music offers your account only
 /// Asks NetEase for the song's file at `quality`, and takes it only when it
 /// is the whole song for this account, on a host the plugin trusts.
 /// Refuses with the reason in words otherwise.
-pub fn grant_for(item: &Item, quality: Quality, purpose: Purpose) -> Result<Granted> {
+pub fn grant_for(item: &Item, level: StreamLevel, purpose: Purpose) -> Result<Granted> {
     let Some(Id::Track(id)) = Id::parse(&item.id) else {
         return Err(PluginError::invalid_input("not a NetEase Cloud Music track"));
     };
     api::require_session()?;
-    let info = url_info(id, quality)?;
+    let info = url_info(id, level)?;
     let Some(url) = info.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) else {
         return Err(PluginError::service(refusal(&info)));
     };
@@ -186,8 +202,8 @@ pub fn grant_for(item: &Item, quality: Quality, purpose: Purpose) -> Result<Gran
 
 /// `playback.resolve-stream`, at the level Jellyfesh asks for (ADR-0026; no
 /// quality setting any more).
-pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
-    let Granted { info, url } = grant_for(item, quality, Purpose::Stream)?;
+pub fn resolve(item: &Item, level: StreamLevel) -> Result<StreamInfo> {
+    let Granted { info, url } = grant_for(item, level, Purpose::Stream)?;
     let mut stream = StreamInfo::new(url);
     stream.codec = codec(&info);
     stream.bitrate_kbps = info
@@ -205,13 +221,14 @@ pub fn resolve(item: &Item, quality: Quality) -> Result<StreamInfo> {
 }
 
 /// The streaming level a download quality asks NetEase for: Original is the
-/// best file the account gets (lossless when it may have it).
-pub fn download_level(quality: DownloadQuality) -> Quality {
+/// best file the account gets (the master, Hi-Res or lossless when it may
+/// have them).
+pub fn download_level(quality: DownloadQuality) -> StreamLevel {
     match quality {
-        DownloadQuality::Original => Quality::Lossless,
-        DownloadQuality::High => Quality::High,
-        DownloadQuality::Normal => Quality::Normal,
-        DownloadQuality::Low => Quality::Low,
+        DownloadQuality::Original => StreamLevel::Master,
+        DownloadQuality::High => StreamLevel::High,
+        DownloadQuality::Normal => StreamLevel::Normal,
+        DownloadQuality::Low => StreamLevel::Low,
     }
 }
 
@@ -268,9 +285,12 @@ mod tests {
     }
 
     #[test]
-    fn maps_qualities() {
-        assert_eq!(level(Quality::Low), ("standard", 128_000));
-        assert_eq!(level(Quality::Lossless), ("lossless", 999_000));
+    fn maps_levels() {
+        assert_eq!(level(StreamLevel::Low), ("standard", 128_000));
+        assert_eq!(level(StreamLevel::Lossless), ("lossless", 999_000));
+        assert_eq!(level(StreamLevel::HiRes).0, "hires");
+        assert_eq!(level(StreamLevel::Master).0, "jymaster");
+        assert_eq!(level_of(Quality::High), StreamLevel::High);
     }
 
     #[test]
@@ -296,7 +316,7 @@ mod tests {
 
     #[test]
     fn downloads_take_plain_files_only() {
-        assert_eq!(download_level(DownloadQuality::Original), Quality::Lossless);
+        assert_eq!(download_level(DownloadQuality::Original), StreamLevel::Master);
         assert_eq!(level(download_level(DownloadQuality::Normal)).0, "higher");
         let named = |kind: &str| info(json!({ "type": kind }));
         assert_eq!(

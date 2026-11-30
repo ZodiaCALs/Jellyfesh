@@ -50,7 +50,9 @@ but unusable until you allow them again.
   playlists, then the saved ones; from 0.1.4 Favourites also shows your
   saved albums and followed artists.
 * **Plays** whole tracks at the streaming quality chosen in Jellyfesh, as
-  far as your account allows.
+  far as your account allows; from version 0.1.4 (Jellyfesh v0.0.10) also
+  at Hi-Res and Master (NetEase's Hi-Res and 超清母带), where your account
+  may play them (VIP, SVIP for the master).
 * **Downloads** (version 0.1.4, with Jellyfesh v0.0.10, which first warns
   that downloading from NetEase may break its terms): the same whole file a
   stream would play, for the download quality chosen in Settings ›

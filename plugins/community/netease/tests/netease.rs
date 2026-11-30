@@ -119,9 +119,17 @@ fn installs_only_as_a_community_plugin() {
     assert_eq!(info.content_policy.library_storage, LibraryStorage::Full);
     // No quality setting: the app's level decides (ADR-0026).
     assert!(info.settings.get("quality").is_none());
+    // API 1.4 (ADR-0029): NetEase's hires and jymaster too.
     assert_eq!(
         info.content_policy.qualities,
-        vec![Quality::Lossless, Quality::High, Quality::Normal, Quality::Low]
+        vec![
+            Quality::Master,
+            Quality::HiRes,
+            Quality::Lossless,
+            Quality::High,
+            Quality::Normal,
+            Quality::Low
+        ]
     );
     assert_eq!(info.settings["translations"], true);
     assert!(matches!(
@@ -505,6 +513,18 @@ fn streams_whole_tracks_only() {
     );
     let low = recv(env.host.resolve_stream(ID, track(1007), Quality::Low)).unwrap();
     assert_eq!((low.codec.as_deref(), low.bitrate_kbps), (Some("mp3"), Some(128)));
+    // API 1.4: hires and jymaster, where the account may play them.
+    for (quality, kbps) in [(Quality::HiRes, 1999), (Quality::Master, 2999)] {
+        let stream = recv(env.host.resolve_stream(ID, track(1007), quality)).unwrap();
+        assert_eq!(
+            (stream.codec.as_deref(), stream.bitrate_kbps),
+            (Some("flac"), Some(kbps)),
+            "{quality:?}"
+        );
+    }
+    // A song without them: the best level the account gets instead.
+    let best = recv(env.host.resolve_stream(ID, track(1001), Quality::Master)).unwrap();
+    assert_eq!(best.bitrate_kbps, Some(320));
 
     // A VIP song: the service offers only a marked preview, which is refused.
     let text = service_text(recv(env.host.resolve_stream(ID, track(1003), Quality::High)));
@@ -563,7 +583,7 @@ fn downloads_whole_plain_files_only() {
     sign_in(&env);
     let base = mock.server.url();
 
-    // Original asks for lossless; the account gets 320 kbit/s here.
+    // Original asks for the master; the account gets 320 kbit/s here.
     let best = download(1001, DownloadQuality::Original).unwrap();
     assert_eq!(
         best.url,
@@ -578,13 +598,13 @@ fn downloads_whole_plain_files_only() {
     assert_eq!((fetched.status, fetched.body.as_slice()), (200, AUDIO));
     let flac = download(1007, DownloadQuality::Original).unwrap();
     assert!(
-        flac.url.ends_with("/mock/1007-999000.flac?vuutv=mock"),
+        flac.url.ends_with("/mock/1007-2999000.flac?vuutv=mock"),
         "{}",
         flac.url
     );
     assert_eq!(
         (flac.container.as_str(), flac.size),
-        ("flac", Some(999_000 * 230 / 8))
+        ("flac", Some(2_999_000 * 230 / 8))
     );
     for (quality, level) in [
         (DownloadQuality::High, 320_000),
@@ -641,6 +661,8 @@ fn levels_map_to_netease_levels() {
         (Quality::Normal, "higher"),
         (Quality::High, "exhigh"),
         (Quality::Lossless, "lossless"),
+        (Quality::HiRes, "hires"),
+        (Quality::Master, "jymaster"),
     ] {
         mock.clear();
         let _ = recv(env.host.resolve_stream(ID, track(1007), quality));

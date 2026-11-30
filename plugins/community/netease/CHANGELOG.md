@@ -2,7 +2,12 @@
 
 ## 0.1.4 — unreleased
 
-* With Jellyfesh v0.0.10. **Downloads** (the owner allowed them for the
+* With Jellyfesh v0.0.10: plugin API 1.4 (the package needs Jellyfesh
+  v0.0.10). **Hi-Res and Master** in the quality menu: NetEase's `hires`
+  and `jymaster` (超清母带), FLAC, where the account may play them; the
+  account gets the best level it may have below. Downloads at Original take
+  the best file the account gets, the master included.
+* **Downloads** (the owner allowed them for the
   community plugins; Jellyfesh first warns that they may break NetEase's
   terms): the same whole, plain file a stream would play (MP3, FLAC or AAC,
   with its size), only for songs the account may play in full. Previews,

@@ -488,6 +488,9 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
                 "higher" => 192_000,
                 "exhigh" => 320_000,
                 "lossless" => 999_000,
+                // Invented rates for the levels above lossless.
+                "hires" => 1_999_000,
+                "jymaster" => 2_999_000,
                 _ => 128_000,
             };
             ok(urls(library, &params, bit_rate))
