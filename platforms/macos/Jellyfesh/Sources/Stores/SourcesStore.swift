@@ -248,6 +248,30 @@ final class SourcesStore {
         send(.logout(plugin: id))
     }
 
+    // MARK: Accounts (ADR-0029 §1)
+
+    /// Add Account…: the source's sign-in steps in the sheet of `window`; once they are done, the
+    /// new account is the active one.
+    func addAccount(_ plugin: SourcePlugin, method: SignInMethod, in window: SignInWindow = .settings) {
+        commitSettings(plugin.id)
+        let flowID = startFlow(plugin: plugin.id, pluginName: plugin.name, method: method, window: window)
+        watchSignIn(client.send(.addAccount(plugin: plugin.id, method: method)), flow: flowID)
+    }
+
+    /// Makes another of a source's accounts the active one.
+    func switchAccount(_ plugin: String, to account: String) {
+        send(.switchAccount(plugin: plugin, account: account))
+    }
+
+    /// Sign Out: the source's active account; the next one becomes active.
+    func signOut(_ plugin: SourcePlugin) {
+        if let active = plugin.activeAccount {
+            send(.signOutAccount(plugin: plugin.id, account: active.id))
+        } else {
+            logout(plugin.id)
+        }
+    }
+
     // MARK: Sign-in
 
     func beginSignIn(_ plugin: SourcePlugin, method: SignInMethod, in window: SignInWindow = .settings) {

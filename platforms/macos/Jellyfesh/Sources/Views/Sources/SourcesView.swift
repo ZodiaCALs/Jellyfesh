@@ -364,6 +364,10 @@ struct BrowseView: View {
             }
         } else {
             PageHeader(title: title, subtitle: sourceLine) {
+                // The source's own page: its accounts (ADR-0029 §1).
+                if node == nil, let source = sources.plugin(plugin), !source.signInMethods.isEmpty {
+                    SourceAccountsMenu(plugin: source, window: .main)
+                }
                 if ServiceLink.url(link) != nil {
                     SourcePageMoreMenu(plugin: plugin, collection: nil, tracks: [], link: link)
                 }

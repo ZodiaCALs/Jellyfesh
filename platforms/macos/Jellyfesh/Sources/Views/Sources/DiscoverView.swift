@@ -21,6 +21,10 @@ struct DiscoverView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: look.spacing(Tokens.Space.s7)) {
                 PageHeader(title: title, subtitle: sourceLine) {
+                    // "Signed in as …" is the line under the name; its accounts here (ADR-0029 §1).
+                    if let source = sources.plugin(plugin), !source.signInMethods.isEmpty {
+                        SourceAccountsMenu(plugin: source, window: .main)
+                    }
                     if sources.plugin(plugin)?.canBrowse == true {
                         Button {
                             router.open(.browse(plugin: plugin, node: nil, title: title))

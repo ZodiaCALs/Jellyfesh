@@ -684,7 +684,15 @@ extension SourcePlugin {
                   remotePlayback: p.remotePlayback, attribution: p.attribution, isExtension: p.kind == .`extension`,
                   requiresPro: p.requiresPro, permissions: p.permissions, hasDiscover: p.discover,
                   hasDetails: p.details, hasComments: p.comments, summary: p.description, hasLibrary: p.library,
-                  offersDownloads: p.download, qualities: p.qualities.map(StreamingQualityOption.init))
+                  offersDownloads: p.download, qualities: p.qualities.map(StreamingQualityOption.init),
+                  accounts: p.accounts.map(SourceAccount.init))
+    }
+}
+
+extension SourceAccount {
+    // The generated record has the same name: in this module `SourceAccount` is the app's own.
+    init(_ a: JellyfeshFFI.SourceAccount) {
+        self.init(id: a.id, name: a.name, active: a.active)
     }
 }
 
@@ -1385,6 +1393,9 @@ extension CoreCommand {
         case .submitLogin(let plugin, let flow, let fields): return .submitLogin(plugin: plugin, flow: flow, fields: fields)
         case .cancelLogin(let plugin, let flow): return .cancelLogin(plugin: plugin, flow: flow)
         case .logout(let plugin): return .logout(plugin: plugin)
+        case .addAccount(let plugin, let method): return .addAccount(plugin: plugin, method: method.ffi)
+        case .switchAccount(let plugin, let account): return .switchAccount(plugin: plugin, account: account)
+        case .signOutAccount(let plugin, let account): return .signOutAccount(plugin: plugin, account: account)
         case .search(let query, let area): return .search(query: query, scope: area.ffi)
         case .browse(let plugin, let node, let page): return .browse(plugin: plugin, node: node, page: page)
         case .remote(let request): return .remote(action: request.ffi)

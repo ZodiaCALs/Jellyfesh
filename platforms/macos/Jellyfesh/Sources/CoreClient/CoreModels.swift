@@ -795,11 +795,25 @@ struct SourcePlugin: Identifiable, Hashable, Sendable {
     var offersDownloads = false
     /// The streaming levels it offers, best first; empty when its service sets the quality.
     var qualities: [StreamingQualityOption] = []
+    /// Every signed-in account, in the order they were added; one is active and `account` is its
+    /// name (ADR-0029 §1).
+    var accounts: [SourceAccount] = []
+
+    /// The account the source's calls use.
+    var activeAccount: SourceAccount? { accounts.first(where: \.active) }
 
     var canBrowse: Bool { capabilities.contains("browse") }
     var canSearch: Bool { capabilities.contains("search") }
 }
 
+
+/// One of a source's signed-in accounts (`SourceAccount`, ADR-0029 §1). The id is the core's
+/// (`a1`, `a2`, …), for switching and signing out; only the name is ever shown.
+struct SourceAccount: Identifiable, Hashable, Sendable {
+    var id: String
+    var name: String
+    var active: Bool
+}
 
 /// A music service offered in Add a Source while its official plugin is installed
 /// (`SourcePreset`). `.connectSource` connects to it.
@@ -1583,6 +1597,13 @@ enum CoreCommand: Equatable, Sendable {
     case submitLogin(plugin: String, flow: UInt64, fields: [String: String])
     case cancelLogin(plugin: String, flow: UInt64)
     case logout(plugin: String)
+    /// Starts a sign-in that adds an account to a source (ADR-0029 §1): its steps arrive as for
+    /// `.beginLogin`; once they are done, the new account is the active one.
+    case addAccount(plugin: String, method: SignInMethod)
+    /// Makes another of a source's accounts the active one; its lists show, then refresh.
+    case switchAccount(plugin: String, account: String)
+    /// Signs out of one of a source's accounts; the next one becomes active.
+    case signOutAccount(plugin: String, account: String)
     case search(query: String, area: SearchArea)
     case browse(plugin: String, node: String?, page: UInt32)
     /// What the transport commands cannot say to a remote session (they reach it by themselves).

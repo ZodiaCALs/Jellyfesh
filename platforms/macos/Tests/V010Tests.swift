@@ -135,3 +135,44 @@ final class MasterAndHiResTests: XCTestCase {
         XCTAssertEqual(menu.badge, "Master")
     }
 }
+
+@MainActor
+final class SourceAccountsTests: XCTestCase {
+    private func source(_ accounts: [SourceAccount]) -> SourcePlugin {
+        var plugin = Fixture.plugin(methods: [.qr])
+        plugin.accounts = accounts
+        plugin.account = accounts.first(where: \.active)?.name
+        return plugin
+    }
+
+    func testTheActiveAccountIsTheOneTheCoreMarks() {
+        let plugin = source([SourceAccount(id: "a1", name: "Ann", active: false),
+                             SourceAccount(id: "a2", name: "Bo", active: true)])
+        XCTAssertEqual(plugin.activeAccount?.id, "a2")
+        XCTAssertEqual(plugin.account, "Bo")
+        XCTAssertNil(Fixture.plugin().activeAccount)
+    }
+
+    func testAccountsAreSwitchedAddedAndSignedOutByTheCoresIds() {
+        let client = FakeCoreClient()
+        let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        let plugin = source([SourceAccount(id: "a1", name: "Ann", active: true),
+                             SourceAccount(id: "a2", name: "Bo", active: false)])
+        store.switchAccount(plugin.id, to: "a2")
+        XCTAssertEqual(client.sent.last, .switchAccount(plugin: plugin.id, account: "a2"))
+        store.signOut(plugin)
+        XCTAssertEqual(client.sent.last, .signOutAccount(plugin: plugin.id, account: "a1"), "the active account")
+        store.addAccount(plugin, method: .qr)
+        XCTAssertEqual(client.sent.last, .addAccount(plugin: plugin.id, method: .qr))
+        XCTAssertEqual(store.signIn?.plugin, plugin.id, "its steps show in the sign-in sheet")
+    }
+
+    func testSignOutWithoutTheAccountListSignsOutTheSource() {
+        let client = FakeCoreClient()
+        let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        var plugin = Fixture.plugin()
+        plugin.account = "Ann"
+        store.signOut(plugin)
+        XCTAssertEqual(client.sent.last, .logout(plugin: plugin.id))
+    }
+}

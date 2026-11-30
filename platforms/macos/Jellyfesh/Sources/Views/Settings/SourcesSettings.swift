@@ -302,12 +302,11 @@ private struct PluginSettingsRow: View {
 
     @ViewBuilder private var account: some View {
         if let name = plugin.account {
+            // Its accounts, with the same actions as on its page (ADR-0029 §1).
             HStack {
                 Text("Signed in as \(name)")
                     .foregroundStyle(.secondary)
-                Button("Sign Out") {
-                    sources.logout(plugin.id)
-                }
+                SourceAccountsMenu(plugin: plugin, window: .settings)
             }
         } else if plugin.signInMethods.isEmpty {
             Text("No sign-in needed")
@@ -326,13 +325,7 @@ private struct PluginSettingsRow: View {
 
     /// A sign-in method's button, here and in the Connect sheet.
     static func title(of method: SignInMethod) -> LocalizedStringKey {
-        switch method {
-        case .qr: return "Sign In with QR Code"
-        case .oauth: return "Sign In in Browser"
-        case .cookieImport: return "Paste Cookies"
-        case .passwordExchange: return "Sign In"
-        case .apiKey: return "Enter API Key"
-        }
+        method.buttonTitle
     }
 }
 
