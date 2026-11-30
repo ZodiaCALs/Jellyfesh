@@ -185,6 +185,8 @@ data class DownloadItem(
     val libraryId: Long?,
     /** The server's original rather than a conversion. */
     val original: Boolean,
+    /** The source's name, shown on the Downloads page (v0.0.10). */
+    val source: String = "",
 )
 
 /** The `Downloads` slice. */

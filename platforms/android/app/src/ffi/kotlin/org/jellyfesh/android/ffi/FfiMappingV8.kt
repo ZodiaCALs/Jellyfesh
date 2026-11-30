@@ -196,6 +196,7 @@ object FfiMappingV8 {
         path = path,
         libraryId = libraryId,
         original = original,
+        source = source,
     )
 
     fun FDownloadsSnapshot.toLogic(): DownloadsSnapshot =

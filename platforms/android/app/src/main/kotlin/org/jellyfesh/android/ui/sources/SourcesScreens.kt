@@ -95,6 +95,14 @@ import org.jellyfesh.logic.core.SourcePreset
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SettingsSection
 import org.jellyfesh.logic.sources.AuthFlow
+import org.jellyfesh.android.ui.components.JfIcon
+import org.jellyfesh.android.ui.actions.openLinkIntent
+import org.jellyfesh.android.ui.player.streamingQualityName
+import org.jellyfesh.logic.core.StreamingQuality
+import org.jellyfesh.logic.core.SourcesSnapshot
+import org.jellyfesh.logic.core.SourceOffer
+import org.jellyfesh.logic.sources.OfferLine
+import org.jellyfesh.logic.sources.SourceOffers
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.selection.selectableGroup
 import org.jellyfesh.android.ui.components.ChoiceRow
@@ -350,6 +358,62 @@ private fun ConnectContent(preset: SourcePreset, dismiss: () -> Unit, connect: (
 }
 
 /**
+ * What {Service} Gives Jellyfesh (docs/ui.md, v0.0.10): the end of a source's page, one line for
+ * each thing the core says the source offers, in the core's order.
+ */
+@Composable
+fun SourceOffersList(plugin: PluginSummary) {
+    val lines = SourceOffers.lines(plugin)
+    if (lines.isEmpty()) return
+    val colors = Jf.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        JfText(stringResource(R.string.offers_title, plugin.name), style = JfType.section, modifier = Modifier.semantics { heading() })
+        lines.forEach { line ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                JfIcon(R.drawable.ic_check, colors.ink50, size = 16.dp)
+                JfText(offerText(line, plugin.name), style = JfType.small, color = colors.ink70)
+            }
+        }
+    }
+}
+
+@Composable
+private fun offerText(line: OfferLine, service: String): String = when (line.offer) {
+    SourceOffer.Search -> stringResource(R.string.offer_search)
+    SourceOffer.LikedSongs -> stringResource(R.string.offer_liked_songs)
+    SourceOffer.LikedAlbums -> stringResource(R.string.offer_liked_albums)
+    SourceOffer.LikedArtists -> stringResource(R.string.offer_liked_artists)
+    SourceOffer.Playlists -> stringResource(R.string.offer_playlists)
+    SourceOffer.Recommendations -> stringResource(R.string.offer_recommendations)
+    SourceOffer.Discover -> stringResource(R.string.offer_discover)
+    SourceOffer.Lyrics -> stringResource(R.string.offer_lyrics)
+    SourceOffer.Comments -> stringResource(R.string.offer_comments)
+    SourceOffer.Details -> stringResource(R.string.offer_details)
+    SourceOffer.Downloads -> stringResource(R.string.offer_downloads)
+    SourceOffer.QualityLevels -> stringResource(R.string.offer_quality, stringResource(streamingQualityName(line.level ?: StreamingQuality.Lossless)))
+    SourceOffer.RemotePlayback -> stringResource(R.string.offer_remote, service)
+}
+
+/**
+ * The update notice (docs/ui.md, v0.0.10): a community plugin older than the copy in this
+ * release's Community Plugins says so, with Download opening them when the core gives their
+ * address (no button without it).
+ */
+@Composable
+fun SourceUpdateNotice(plugin: PluginSummary, sources: SourcesSnapshot, modifier: Modifier = Modifier) {
+    val update = SourceOffers.update(plugin) ?: return
+    val context = LocalContext.current
+    val overlays = LocalOverlays.current
+    val noApp = stringResource(R.string.link_no_app)
+    val url = SourceOffers.communityPluginsUrl(sources)
+    Notice(
+        stringResource(R.string.source_update_notice, update),
+        modifier,
+        action = url?.let { link -> stringResource(R.string.action_download) to { if (!openLinkIntent(context, link)) overlays.toast(noApp) } },
+    )
+}
+
+/**
  * A source's accounts (docs/ui.md, "Sources, accounts and For You"; ADR-0029 §1): each by the name
  * the service gave (never the core's id), the active one checked; choosing another switches to it,
  * and its likes and playlists follow. Each has Sign Out; the next account becomes active.
@@ -431,6 +495,7 @@ fun InstalledSource(plugin: PluginSummary, modifier: Modifier = Modifier) {
             plugin.authMethods.isNotEmpty() -> JfText(stringResource(R.string.source_not_signed_in), style = JfType.small, color = colors.ink70)
         }
         if (plugin.vendorPlayback) JfText(stringResource(R.string.source_vendor_playback), style = JfType.small, color = colors.ink70)
+        SourceUpdateNotice(plugin, graph.store.state.value.sources, Modifier.padding(top = 4.dp))
         // Its accounts (ADR-0029 §1): the active one checked, choosing another switches to it.
         if (Accounts.listed(plugin)) SourceAccounts(plugin)
         WrapRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -621,6 +686,13 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
             // "12 songs, 48 minutes" once every page has arrived.
             if (collection && browse.complete && error == null && browse.tracks.isNotEmpty()) {
                 item(key = "footer") { SongsFooter(browse.tracks.size, browse.totalMs) }
+            }
+            // A source's own page: the update notice, and what it gives Jellyfesh at its end.
+            if (node == null) {
+                source.firstOrNull()?.let { plugin ->
+                    item(key = "update") { SourceUpdateNotice(plugin, state.sources) }
+                    item(key = "offers") { SourceOffersList(plugin) }
+                }
             }
         }
         BackBar(onBack = nav::back, title = screen.title.takeIf { collection && headerGone }, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)) {

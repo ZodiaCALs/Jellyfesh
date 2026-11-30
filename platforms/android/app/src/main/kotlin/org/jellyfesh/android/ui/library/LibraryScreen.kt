@@ -237,10 +237,10 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
                             extra = listOf(SheetAction(removeLabel, R.drawable.ic_trash, destructive = true) { askToRemove(track.title, songMessage, listOf(item)) }),
                         )
                     },
-                    // Under their album's heading the rows leave the album out, as on its page.
+                    // Under their album's heading the rows leave the album out, as on its page; each says its source.
                     heart = rememberHeart(target.track),
                     returnKey = ReturnFocus.song(target.track),
-                    names = rememberNames(actions, target, showAlbum = false),
+                    names = rememberNames(actions, target, showAlbum = false, note = item.source.takeIf { it.isNotBlank() }),
                 )
             }
         }
@@ -265,7 +265,7 @@ private fun DownloadProgressRow(item: DownloadItem, send: (Command) -> Long, ret
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             JfText(item.track.title, style = JfType.listTitle, maxLines = 1)
             JfText(
-                listOfNotNull(item.track.artist, status).joinToString(" · "),
+                listOfNotNull(item.track.artist, item.source.takeIf { it.isNotBlank() }, status).joinToString(" · "),
                 style = JfType.listSecondary,
                 color = if (progress is DownloadProgress.Failed) colors.danger else colors.ink70,
                 maxLines = 2,

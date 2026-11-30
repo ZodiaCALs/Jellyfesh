@@ -156,6 +156,9 @@ sealed interface Command {
     /** Downloads a song, or every song of an album or playlist (ADR-0025). */
     data class Download(val target: DownloadTarget) : Command
 
+    /** The person accepted "Download from {Service}?": the plugin's downloads stop asking (v0.0.10). */
+    data class AcknowledgeDownloads(val plugin: String) : Command
+
     /** Stops an unfinished download and forgets it. */
     data class CancelDownload(val id: Long) : Command
 

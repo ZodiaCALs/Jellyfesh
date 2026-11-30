@@ -144,6 +144,11 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
                 }
                 item(key = "s:${shelf.id}") { ShelfContent(shelf, state) }
             }
+            // The update notice, and what the source gives Jellyfesh at the page's end (v0.0.10).
+            if (plugin != null) {
+                item(key = "update") { SourceUpdateNotice(plugin, state.sources) }
+                item(key = "offers") { SourceOffersList(plugin) }
+            }
         }
         BackBar(onBack = nav::back, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             JfIconButton(R.drawable.ic_settings, stringResource(R.string.action_settings), { nav.openSettings(SettingsSection.Sources) }, tint = Jf.colors.ink90)

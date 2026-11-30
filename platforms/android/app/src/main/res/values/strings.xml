@@ -711,4 +711,22 @@
     <string name="account_sign_out_a11y">Sign Out of %1$s</string>
     <string name="download_error_preview">%1$s only lets your account play a preview of this song.</string>
     <string name="download_error_protected">%1$s sent a protected file, which Jellyfesh doesn\'t download.</string>
+    <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
+    <string name="download_warning_title">Download from %1$s?</string>
+    <string name="download_warning_body">Downloading from %1$s breaks its terms. Only songs your account can play are saved.</string>
+    <string name="offers_title">What %1$s Gives Jellyfesh</string>
+    <string name="offer_search">Songs, albums, artists and playlists in Search</string>
+    <string name="offer_liked_songs">Your liked songs</string>
+    <string name="offer_liked_albums">Your liked albums</string>
+    <string name="offer_liked_artists">Your followed artists</string>
+    <string name="offer_playlists">Your playlists</string>
+    <string name="offer_recommendations">Recommendations in For You</string>
+    <string name="offer_discover">Its own Discover page</string>
+    <string name="offer_lyrics">Lyrics</string>
+    <string name="offer_comments">Comments</string>
+    <string name="offer_details">Details about songs, albums and artists</string>
+    <string name="offer_downloads">Downloads</string>
+    <string name="offer_quality">Streaming up to %1$s</string>
+    <string name="offer_remote">Plays on %1$s\'s own apps and devices</string>
+    <string name="source_update_notice">A newer version (%1$s) is in Jellyfesh\'s Community Plugins.</string>
 </resources>

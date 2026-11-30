@@ -66,6 +66,7 @@ import org.jellyfesh.ffi.Snapshot as FSnapshot
 import org.jellyfesh.ffi.SourceItem as FSourceItem
 import org.jellyfesh.ffi.SourcePreset as FSourcePreset
 import org.jellyfesh.ffi.SourceTrack as FSourceTrack
+import org.jellyfesh.ffi.SourceOffer as FSourceOffer
 import org.jellyfesh.ffi.SourcesSnapshot as FSourcesSnapshot
 import org.jellyfesh.ffi.Status as FStatus
 import org.jellyfesh.ffi.Theme as FTheme
@@ -141,6 +142,7 @@ import org.jellyfesh.logic.core.SearchUpdate
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceItem
 import org.jellyfesh.logic.core.SourceAccount
+import org.jellyfesh.logic.core.SourceOffer
 import org.jellyfesh.logic.core.SourcePreset
 import org.jellyfesh.logic.core.SourceTrack
 import org.jellyfesh.logic.core.SourcesSnapshot
@@ -213,6 +215,7 @@ object FfiMapping {
         is Command.AddAccount -> FCommand.AddAccount(plugin = command.plugin, method = ffi(command.method))
         is Command.SwitchAccount -> FCommand.SwitchAccount(plugin = command.plugin, account = command.account)
         is Command.SignOutAccount -> FCommand.SignOutAccount(plugin = command.plugin, account = command.account)
+        is Command.AcknowledgeDownloads -> FCommand.AcknowledgeDownloads(plugin = command.plugin)
         is Command.Search -> FCommand.Search(query = command.query, scope = ffi(command.scope))
         is Command.Browse -> FCommand.Browse(plugin = command.plugin, node = command.node, page = command.page.u32())
         is Command.Remote -> FCommand.Remote(action = ffi(command.action))
@@ -756,7 +759,26 @@ object FfiMapping {
         download = download,
         qualities = qualities.map { it.toLogic() },
         accounts = accounts.map { SourceAccount(it.id, it.name, it.active) },
+        offers = offers.map { it.toLogic() },
+        downloadWarning = downloadWarning,
+        update = update,
     )
+
+    fun FSourceOffer.toLogic(): SourceOffer = when (this) {
+        FSourceOffer.SEARCH -> SourceOffer.Search
+        FSourceOffer.LIKED_SONGS -> SourceOffer.LikedSongs
+        FSourceOffer.LIKED_ALBUMS -> SourceOffer.LikedAlbums
+        FSourceOffer.LIKED_ARTISTS -> SourceOffer.LikedArtists
+        FSourceOffer.PLAYLISTS -> SourceOffer.Playlists
+        FSourceOffer.RECOMMENDATIONS -> SourceOffer.Recommendations
+        FSourceOffer.DISCOVER -> SourceOffer.Discover
+        FSourceOffer.LYRICS -> SourceOffer.Lyrics
+        FSourceOffer.COMMENTS -> SourceOffer.Comments
+        FSourceOffer.DETAILS -> SourceOffer.Details
+        FSourceOffer.DOWNLOADS -> SourceOffer.Downloads
+        FSourceOffer.QUALITY_LEVELS -> SourceOffer.QualityLevels
+        FSourceOffer.REMOTE_PLAYBACK -> SourceOffer.RemotePlayback
+    }
 
     fun FSourcePreset.toLogic(): SourcePreset = SourcePreset(
         id = id,
@@ -770,7 +792,7 @@ object FfiMapping {
     )
 
     fun FSourcesSnapshot.toLogic(): SourcesSnapshot =
-        SourcesSnapshot(version.toLong(), plugins.map { it.toLogic() }, presets.map { it.toLogic() }, allowCommunity, canInstallPlugins)
+        SourcesSnapshot(version.toLong(), plugins.map { it.toLogic() }, presets.map { it.toLogic() }, allowCommunity, canInstallPlugins, communityPluginsUrl)
 
     private fun FAuthField.toLogic(): AuthField = AuthField(
         name = name,

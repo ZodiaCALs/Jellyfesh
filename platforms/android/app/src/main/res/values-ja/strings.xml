@@ -668,4 +668,22 @@
     <string name="account_sign_out_a11y">%1$s からサインアウト</string>
     <string name="download_error_preview">%1$s では、このアカウントはこの曲のプレビューしか再生できません。</string>
     <string name="download_error_protected">%1$s から保護されたファイルが届きました。Jellyfesh は保護されたファイルをダウンロードしません。</string>
+    <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
+    <string name="download_warning_title">%1$s からダウンロードしますか？</string>
+    <string name="download_warning_body">%1$s からのダウンロードは、その利用規約に反します。保存されるのは、お使いのアカウントで再生できる曲だけです。</string>
+    <string name="offers_title">%1$s が Jellyfesh に提供するもの</string>
+    <string name="offer_search">検索での曲、アルバム、アーティスト、プレイリスト</string>
+    <string name="offer_liked_songs">「いいね」した曲</string>
+    <string name="offer_liked_albums">「いいね」したアルバム</string>
+    <string name="offer_liked_artists">フォローしているアーティスト</string>
+    <string name="offer_playlists">あなたのプレイリスト</string>
+    <string name="offer_recommendations">「あなたへのおすすめ」のおすすめ</string>
+    <string name="offer_discover">専用の Discover ページ</string>
+    <string name="offer_lyrics">歌詞</string>
+    <string name="offer_comments">コメント</string>
+    <string name="offer_details">曲、アルバム、アーティストの詳細</string>
+    <string name="offer_downloads">ダウンロード</string>
+    <string name="offer_quality">最高 %1$s までのストリーミング</string>
+    <string name="offer_remote">%1$s のアプリやデバイスで再生</string>
+    <string name="source_update_notice">新しいバージョン（%1$s）が Jellyfesh のコミュニティプラグインにあります。</string>
 </resources>

@@ -668,4 +668,22 @@
     <string name="account_sign_out_a11y">退出登录 %1$s</string>
     <string name="download_error_preview">%1$s 只允许你的账号试听这首歌的片段。</string>
     <string name="download_error_protected">%1$s 发送了受保护的文件，Jellyfesh 不下载此类文件。</string>
+    <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
+    <string name="download_warning_title">要从 %1$s 下载吗？</string>
+    <string name="download_warning_body">从 %1$s 下载违反其条款。只会保存你的账号可以播放的歌曲。</string>
+    <string name="offers_title">%1$s 为 Jellyfesh 提供的内容</string>
+    <string name="offer_search">在搜索中查找歌曲、专辑、艺人和歌单</string>
+    <string name="offer_liked_songs">你喜欢的歌曲</string>
+    <string name="offer_liked_albums">你喜欢的专辑</string>
+    <string name="offer_liked_artists">你关注的艺人</string>
+    <string name="offer_playlists">你的歌单</string>
+    <string name="offer_recommendations">“为你推荐”中的推荐</string>
+    <string name="offer_discover">自己的发现页面</string>
+    <string name="offer_lyrics">歌词</string>
+    <string name="offer_comments">评论</string>
+    <string name="offer_details">歌曲、专辑和艺人的详细信息</string>
+    <string name="offer_downloads">下载</string>
+    <string name="offer_quality">最高 %1$s 的串流</string>
+    <string name="offer_remote">在 %1$s 自己的应用和设备上播放</string>
+    <string name="source_update_notice">Jellyfesh 的社区插件中有更新的版本（%1$s）。</string>
 </resources>

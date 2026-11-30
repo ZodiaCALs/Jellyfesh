@@ -237,7 +237,30 @@ data class PluginSummary(
      * [account] is the active one's name.
      */
     val accounts: List<SourceAccount> = emptyList(),
+    /** What it gives Jellyfesh, in the core's order: "What {Service} Gives Jellyfesh" (v0.0.10). */
+    val offers: List<SourceOffer> = emptyList(),
+    /** Its first Download asks first (a community plugin that allows downloads, not yet acknowledged). */
+    val downloadWarning: Boolean = false,
+    /** The newer version in this release's Community Plugins, when this community plugin is older. */
+    val update: String? = null,
 )
+
+/** One thing a source gives Jellyfesh (`PluginSummary.offers`), in the core's order. */
+enum class SourceOffer {
+    Search,
+    LikedSongs,
+    LikedAlbums,
+    LikedArtists,
+    Playlists,
+    Recommendations,
+    Discover,
+    Lyrics,
+    Comments,
+    Details,
+    Downloads,
+    QualityLevels,
+    RemotePlayback,
+}
 
 /** One of a source's signed-in accounts: the core's [id] (never shown), the [name] the service gave. */
 data class SourceAccount(val id: String, val name: String, val active: Boolean)
@@ -272,6 +295,8 @@ data class SourcesSnapshot(
     val allowCommunity: Boolean,
     /** Plugins may be installed from files and community plugins allowed (false in store builds). */
     val canInstallPlugins: Boolean = true,
+    /** Where this release's Community Plugins are: the update notice's Download opens it. */
+    val communityPluginsUrl: String? = null,
 ) {
     companion object {
         val Empty = SourcesSnapshot(0, emptyList(), emptyList(), false)
