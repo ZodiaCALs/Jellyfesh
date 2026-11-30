@@ -430,7 +430,8 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
             var index = _itemCount++;
             if (item.Kind == ItemKind.Track)
             {
-                var track = new TrackItem(Rows.Count) { Localizer = S.L, SourceIndex = index };
+                // An album's own page leaves the album out of its rows (v0.0.10).
+                var track = new TrackItem(Rows.Count) { Localizer = S.L, SourceIndex = index, OnAlbumPage = IsNumbered };
                 track.Load(item);
                 if (IsNumbered)
                 {

@@ -60,11 +60,12 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         IMonotonicClock clock,
         IOneShotTimer timer,
         IProStore? store = null,
-        AboutInfo.Links? links = null)
+        AboutInfo.Links? links = null,
+        DevicePreferences? device = null)
     {
         var hub = new CoreHub(core, ui);
         var ticker = new PlaybackTicker(time.CreateClock(), clock, timer);
-        Services = new ShellServices(hub, ui, localizer, platform, time, ticker);
+        Services = new ShellServices(hub, ui, localizer, platform, time, ticker) { Device = device ?? new DevicePreferences(null) };
         Player = new PlayerViewModel(Services);
         Queue = new QueueViewModel(Services);
         Lyrics = new LyricsPresenter(time);

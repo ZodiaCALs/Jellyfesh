@@ -210,10 +210,20 @@ public sealed partial class ArtistItem : ObservableObject, IPagedItem<Artist>
     public override string ToString() => AccessibleName;
 }
 
-/// <summary>A track row from the library, a playlist, favourites, history or a source.</summary>
+/// <summary>
+/// A track row from the library, a playlist, favourites, history or a source. Song rows (docs/ui.md,
+/// "Rows, glass and Misty 1.2", v0.0.10) show the heart, and the artist and the album as links to
+/// their pages: <see cref="ShowsHeart"/>, <see cref="HeartLabel"/>, <see cref="HasArtistPage"/>,
+/// <see cref="AlbumShown"/> and <see cref="HasAlbumPage"/> say what each row has.
+/// </summary>
 public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedItem<TrackRow>, IPagedItem<PlaylistEntry>
 {
+    private bool _askingHeart;
+    private bool _libraryAlbum;
+    private bool _libraryArtist;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeartLabel))]
     private string _title = string.Empty;
 
     [ObservableProperty]
@@ -229,7 +239,18 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     private bool _isLoaded;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeartLabel))]
+    [NotifyPropertyChangedFor(nameof(HeartHint))]
     private bool _isFavorite;
+
+    /// <summary>
+    /// <see cref="IsFavorite"/> is known: the row's list says (Favourites, a playlist, Recently
+    /// Played), or the core answered <see cref="RequestHeartAsync"/>. The heart shows only then, so a
+    /// row never shows a guess.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsHeart))]
+    private bool _heartKnown;
 
     [ObservableProperty]
     private bool _isMissing;
@@ -280,8 +301,38 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
 
     public ILocalizer? Localizer { get; set; }
 
-    /// <summary>"Title, Artist, 3:52" for Narrator (and the source, for search results; why it cannot play).</summary>
-    public string AccessibleName => string.Join(", ", new[] { Title, Subtitle, Duration, Origin, UnplayableNote, IsDownloaded ? DownloadedWord : null }.Where(s => !string.IsNullOrEmpty(s)));
+    /// <summary>"Title, Artist, Album, 3:52" for Narrator (and the source, for search results; why it cannot play).</summary>
+    public string AccessibleName => string.Join(", ", new[] { Title, Subtitle, AlbumShown ? AlbumName : null, Duration, Origin, UnplayableNote, IsDownloaded ? DownloadedWord : null }.Where(s => !string.IsNullOrEmpty(s)));
+
+    /// <summary>The song's album, as the row shows it; null when unknown.</summary>
+    public string? AlbumName { get; private set; }
+
+    /// <summary>The row is on its album's own page, which leaves the album out of its rows.</summary>
+    public bool OnAlbumPage { get; init; }
+
+    /// <summary>The row shows its album: it knows it, off the album's own page (its own column from 720 epx, else after the artist).</summary>
+    public bool AlbumShown => !OnAlbumPage && !string.IsNullOrEmpty(AlbumName);
+
+    /// <summary>
+    /// The album's name opens its page, as Go to Album does: a library song's album, or the album its
+    /// source names. A name without a page is plain text.
+    /// </summary>
+    public bool HasAlbumPage => IsLoaded && (Ref is TrackRef.Library ? _libraryAlbum : TrackPlaces.SourceAlbum(this) is not null);
+
+    /// <summary>The artist's name opens its page, as Go to Artist does: a library song's named artist, or the artist its source names.</summary>
+    public bool HasArtistPage => IsLoaded && (Ref is TrackRef.Library ? _libraryArtist : TrackPlaces.SourceArtist(this) is not null);
+
+    /// <summary>The song can be a favourite: a library or source song (Jellyfesh's favourites; a source's likes stay read-only).</summary>
+    public bool CanHeart => IsLoaded && Ref is TrackRef.Library or TrackRef.Source;
+
+    /// <summary>The row shows its heart: on every song row, the playing one too, once its state is known.</summary>
+    public bool ShowsHeart => CanHeart && HeartKnown;
+
+    /// <summary>The heart's name for Narrator, naming the song: "Add {title} to Favourites" or "Remove {title} from Favourites".</summary>
+    public string HeartLabel => (Localizer ?? KeyLocalizer.Instance).Format(IsFavorite ? "Row_RemoveFromFavourites" : "Row_AddToFavourites", Title);
+
+    /// <summary>The heart's tooltip, the song menu's words: Add to Favourites or Remove from Favourites.</summary>
+    public string HeartHint => (Localizer ?? KeyLocalizer.Instance).Get(IsFavorite ? "Menu_Unfavorite" : "Menu_Favorite");
 
     /// <summary>"Downloaded", for Narrator.</summary>
     private string DownloadedWord => (Localizer ?? KeyLocalizer.Instance).Get("Track_Downloaded");
@@ -295,6 +346,9 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         Duration = TimeFormat.Duration(model.DurationMs);
         DurationMs = model.DurationMs;
         Number = model.TrackNo?.ToString(l.Culture) ?? string.Empty;
+        AlbumName = model.Album;
+        _libraryAlbum = model.AlbumId is not null && !string.IsNullOrEmpty(model.Album);
+        _libraryArtist = !string.IsNullOrEmpty(model.Artist ?? model.AlbumArtist);
         SetArtwork(null, model.ArtworkHash);
         Done();
     }
@@ -308,6 +362,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         Duration = TimeFormat.Duration(row.DurationMs);
         DurationMs = row.DurationMs;
         IsFavorite = row.Favorite;
+        HeartKnown = true;
         IsMissing = row.Missing;
         IsDownloaded = row.Downloaded;
         IsPlayable = !row.Missing;
@@ -320,6 +375,9 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         SourceAlbumId = row.AlbumId ?? source?.AlbumId;
         SourceArtistId = row.ArtistId ?? source?.ArtistId;
         SourceAlbum = row.Album ?? source?.Album;
+        AlbumName = SourceAlbum;
+        _libraryAlbum = !string.IsNullOrEmpty(row.Album);
+        _libraryArtist = !string.IsNullOrEmpty(row.Artist);
         SetArtwork(row.Artwork, row.ArtworkHash);
         Done();
     }
@@ -345,6 +403,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         SourceAlbumId = item.AlbumId;
         SourceArtistId = item.ArtistId;
         SourceAlbum = item.Album;
+        AlbumName = item.Album;
         IsDownloaded = item.Downloaded;
         SetArtwork(item.Artwork, null);
         Done();
@@ -360,6 +419,39 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
 
     partial void OnOriginChanged(string? value) => OnPropertyChanged(nameof(AccessibleName));
 
+    /// <summary>
+    /// Asks the core, once, whether the song is a favourite, for a row whose list does not say (the
+    /// Songs page, an album or artist, search, a source's pages); the heart shows with the answer.
+    /// Quiet when the core cannot say: the row then shows no heart rather than a guess.
+    /// </summary>
+    public async Task RequestHeartAsync(ICoreClient core)
+    {
+        if (HeartKnown || _askingHeart || !CanHeart || Ref is not { } track)
+        {
+            return;
+        }
+
+        _askingHeart = true;
+        try
+        {
+            var favourite = await Task.Run(() => core.IsFavorite(track));
+            if (Ref == track && !HeartKnown)
+            {
+                IsFavorite = favourite;
+                HeartKnown = true;
+            }
+        }
+        catch (Exception e)
+        {
+            // Fire and forget from the view: an exception must not end the app.
+            System.Diagnostics.Debug.WriteLine($"heart {track}: {e.Message}");
+        }
+        finally
+        {
+            _askingHeart = false;
+        }
+    }
+
     public override string ToString() => AccessibleName;
 
     private void Done()
@@ -367,6 +459,11 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         IsLoaded = true;
         OnPropertyChanged(nameof(UnplayableNote));
         OnPropertyChanged(nameof(AccessibleName));
+        OnPropertyChanged(nameof(AlbumShown));
+        OnPropertyChanged(nameof(HasAlbumPage));
+        OnPropertyChanged(nameof(HasArtistPage));
+        OnPropertyChanged(nameof(CanHeart));
+        OnPropertyChanged(nameof(ShowsHeart));
     }
 }
 

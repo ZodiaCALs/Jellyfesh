@@ -53,6 +53,9 @@ public sealed class ShellServices
 
     public NotificationsViewModel Notifications { get; }
 
+    /// <summary>Choices kept on this device beside the core's settings (the Panel Material, v0.0.10); in memory unless the app gives a file.</summary>
+    public DevicePreferences Device { get; init; } = new(null);
+
     private const int MaxFailureHandlers = 64;
     private readonly HashSet<ulong> _handled = [];
     private readonly Dictionary<ulong, Action<string>> _onFailed = [];

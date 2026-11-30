@@ -341,6 +341,24 @@
   <data name="Appearance_ModeHint.Text" xml:space="preserve">
     <value>浅色、深色，或与 Windows 相同。</value>
   </data>
+  <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
+    <value>面板材质</value>
+  </data>
+  <data name="Appearance_PanelMaterialChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>面板材质</value>
+  </data>
+  <data name="Appearance_PanelMaterialFrosted.Content" xml:space="preserve">
+    <value>磨砂</value>
+  </data>
+  <data name="Appearance_PanelMaterialHint.Text" xml:space="preserve">
+    <value>菜单和弹出面板以不透明的表面打开。选择“磨砂”时，下方的页面会隐约透出。</value>
+  </data>
+  <data name="Appearance_PanelMaterialSolid.Content" xml:space="preserve">
+    <value>不透明</value>
+  </data>
+  <data name="Appearance_PanelMaterialSolidOnly.Text" xml:space="preserve">
+    <value>减少透明度时，菜单和弹出面板保持不透明。</value>
+  </data>
   <data name="Appearance_ReduceEffects.Header" xml:space="preserve">
     <value>减少动态效果和透明度</value>
   </data>
@@ -1748,8 +1766,14 @@
   <data name="Remote_StopControlling" xml:space="preserve">
     <value>停止控制</value>
   </data>
+  <data name="Row_AddToFavourites" xml:space="preserve">
+    <value>收藏 {0}</value>
+  </data>
   <data name="Row_More" xml:space="preserve">
     <value>更多</value>
+  </data>
+  <data name="Row_RemoveFromFavourites" xml:space="preserve">
+    <value>取消收藏 {0}</value>
   </data>
   <data name="Scan_Failed" xml:space="preserve">
     <value>扫描失败</value>

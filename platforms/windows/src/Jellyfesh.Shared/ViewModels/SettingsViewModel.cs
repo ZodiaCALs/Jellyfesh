@@ -164,7 +164,23 @@ public sealed partial class SettingsViewModel : PageViewModel
     private double _transparency = AppSettings.DefaultTransparency * 100;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
     private bool _reduceEffects;
+
+    /// <summary>
+    /// Settings › Appearance › Transparency › Panel Material (v0.0.10): Solid (the default) or
+    /// Frosted, kept on this device until the core's settings hold it.
+    /// </summary>
+    [ObservableProperty]
+    private PanelMaterial _panelMaterial;
+
+    /// <summary>The system keeps glass solid (transparency effects off, high contrast, battery saver): the window says.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
+    private bool _systemSolidGlass;
+
+    /// <summary>Menus stay solid whatever is chosen: "Menus and popovers stay solid while transparency is reduced."</summary>
+    public bool PanelMaterialSolidOnly => ReduceEffects || SystemSolidGlass;
 
     // Appearance › Lyrics: the only place the lyrics settings live.
     [ObservableProperty]
@@ -285,6 +301,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
 
         Apply(services.Hub.State);
+        PanelMaterial = PanelMaterials.Parse(services.Device.Get(PanelMaterials.PreferenceKey));
     }
 
     /// <summary>Output devices live on the player (the same list as Now Playing's picker).</summary>
@@ -491,6 +508,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     partial void OnReduceEffectsChanged(bool value) => Change(s => s with { ReduceEffects = value });
+
+    partial void OnPanelMaterialChanged(PanelMaterial value) =>
+        S.Device.Set(PanelMaterials.PreferenceKey, PanelMaterials.Format(value));
 
     partial void OnLyricsSizeIndexChanged(int value) => Change(s => s with
     {

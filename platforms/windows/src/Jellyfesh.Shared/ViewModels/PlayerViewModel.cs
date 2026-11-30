@@ -72,8 +72,10 @@ public sealed partial class PlayerViewModel : ObservableObject
     private bool _syncingDevice;
     private RemoteState _remote = RemoteState.Initial;
     private string? _trackKey;
+    private SourceItem? _remoteItem;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeartLabel))]
     private string _title = string.Empty;
 
     [ObservableProperty]
@@ -119,10 +121,28 @@ public sealed partial class PlayerViewModel : ObservableObject
     private bool _isMuted;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeartLabel))]
+    [NotifyPropertyChangedFor(nameof(HeartHint))]
     private bool _isFavorite;
 
     [ObservableProperty]
     private bool _canFavorite;
+
+    /// <summary>
+    /// The album in the bar's second line opens its page (v0.0.10, "The player bar takes the rows'
+    /// heart and links"), as More › Go to Album does: a library song's album, or the album its
+    /// source names (a remote session's too).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPages))]
+    [NotifyPropertyChangedFor(nameof(HasMore))]
+    private bool _hasAlbumPage;
+
+    /// <summary>The artist in the bar's second line opens its page, as More › Go to Artist does.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPages))]
+    [NotifyPropertyChangedFor(nameof(HasMore))]
+    private bool _hasArtistPage;
 
     [ObservableProperty]
     private string _formatText = string.Empty;
@@ -263,8 +283,42 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public bool HasLink => Link is not null;
 
-    /// <summary>The More menu has something: Open in {Service}, or Stop Controlling.</summary>
-    public bool HasMore => HasLink || IsRemote;
+    /// <summary>The More menu has something: Open in {Service}, Stop Controlling, or Go to Album and Go to Artist.</summary>
+    public bool HasMore => HasLink || IsRemote || HasPages;
+
+    /// <summary>What plays has an album or an artist page: More has Go to Album and Go to Artist.</summary>
+    public bool HasPages => HasAlbumPage || HasArtistPage;
+
+    /// <summary>The bar's heart, read as a row's: "Add {title} to Favourites" or "Remove {title} from Favourites".</summary>
+    public string HeartLabel => _s.L.Format(IsFavorite ? "Row_RemoveFromFavourites" : "Row_AddToFavourites", Title);
+
+    /// <summary>The bar's heart's tooltip, the song menu's words.</summary>
+    public string HeartHint => _s.L.Get(IsFavorite ? "Menu_Unfavorite" : "Menu_Favorite");
+
+    /// <summary>
+    /// The page Go to Album opens for what plays: its source's album (a <see cref="SourceTarget"/>) or
+    /// the library's (an <see cref="Core.Album"/>); null when it has none. Choosing it leaves Now Playing closed.
+    /// </summary>
+    public async Task<object?> AlbumPageAsync()
+    {
+        if (IsRemote)
+        {
+            return _remoteItem is { Source: { } plugin, AlbumId: { } album } item ? new SourceTarget(plugin, album, item.Album ?? item.Title, ItemKind.Album) : null;
+        }
+
+        return NowPlaying is not { } now ? null : TrackPlaces.SourceAlbum(now) as object ?? await TrackPlaces.AlbumAsync(_s, now.Track);
+    }
+
+    /// <summary>The page Go to Artist opens for what plays: its source's artist or the library's; null when it has none.</summary>
+    public async Task<object?> ArtistPageAsync()
+    {
+        if (IsRemote)
+        {
+            return _remoteItem is { Source: { } plugin, ArtistId: { } artist } item ? new SourceTarget(plugin, artist, item.Subtitle ?? item.Title, ItemKind.Artist) : null;
+        }
+
+        return NowPlaying is not { } now ? null : TrackPlaces.SourceArtist(now) as object ?? await TrackPlaces.ArtistAsync(_s, now.Track);
+    }
 
     /// <summary>The bar and Now Playing show the quality badge while something plays.</summary>
     public bool HasQualityBadge => Quality is not null;
@@ -360,6 +414,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (IsRemote)
         {
             IsRemote = false;
+            _remoteItem = null;
             RemoteDeviceText = string.Empty;
             RemoteError = string.Empty;
             RemoteLyricsText = string.Empty;
@@ -430,6 +485,9 @@ public sealed partial class PlayerViewModel : ObservableObject
         ServiceName = string.IsNullOrWhiteSpace(r.SourceName) ? r.Source ?? string.Empty : r.SourceName;
 
         // With no track reported yet, the service's name stands in for the title.
+        _remoteItem = item;
+        HasAlbumPage = item is { Source: not null, AlbumId: not null };
+        HasArtistPage = item is { Source: not null, ArtistId: not null };
         Title = item?.Title ?? ServiceName;
         Artist = item is null ? string.Empty : item.Subtitle ?? _s.L.Get("Library_UnknownArtist");
         Album = item?.Album ?? string.Empty;
@@ -730,6 +788,8 @@ public sealed partial class PlayerViewModel : ObservableObject
             : !changedTrack && Progress.DurationUs > 0 ? TimeFormat.Clock(Progress.DurationUs)
             : string.Empty;
         CanFavorite = np?.Track is TrackRef.Library or TrackRef.Source;
+        HasAlbumPage = TrackPlaces.HasAlbumPage(np);
+        HasArtistPage = TrackPlaces.HasArtistPage(np);
         if (np?.DurationMs is { } ms && Progress.DurationUs == 0)
         {
             UpdateDuration((long)ms * 1_000);

@@ -40,28 +40,36 @@ public class LayoutTests
     [Fact]
     public void The_player_bar_keeps_every_part_in_its_own_column()
     {
-        // The web's container queries: the volume line from 900 epx, Lyrics and Queue from 760, mute from 640.
-        Assert.Equal(new PlayerBarLayout(VolumeLine: true, Panes: true, Mute: true), PlayerBarLayout.For(968));
-        Assert.Equal(new PlayerBarLayout(VolumeLine: false, Panes: true, Mute: true), PlayerBarLayout.For(899));
+        // The volume line from 1,100 epx (v0.0.10; narrower it folds into its button), Lyrics and
+        // Queue from 760, the volume button from 640.
+        Assert.Equal(new PlayerBarLayout(VolumeLine: true, Panes: true, Mute: true), PlayerBarLayout.For(1100));
+        Assert.Equal(new PlayerBarLayout(VolumeLine: false, Panes: true, Mute: true), PlayerBarLayout.For(1099));
+        Assert.Equal(new PlayerBarLayout(VolumeLine: false, Panes: true, Mute: true), PlayerBarLayout.For(968));
         Assert.Equal(new PlayerBarLayout(VolumeLine: false, Panes: false, Mute: true), PlayerBarLayout.For(759));
         Assert.Equal(new PlayerBarLayout(VolumeLine: false, Panes: false, Mute: false), PlayerBarLayout.For(639));
+        Assert.False(PlayerBarLayout.For(1100).FoldsVolume);
+        Assert.True(PlayerBarLayout.For(1099).FoldsVolume && PlayerBarLayout.For(640).FoldsVolume);
+        Assert.False(PlayerBarLayout.For(639).FoldsVolume); // no volume button: Ctrl+Up and Ctrl+Down
 
         // The title's column and the transport share the rest title first (v0.0.9): a 761 epx bar
-        // with 300 of tools gives the transport its 232 and the artwork and lines the rest.
+        // with 300 of tools gives the transport its 232 and the artwork, lines and heart the rest.
         Assert.Equal((173.0, 232.0), PlayerBarLayout.Columns(761, 300));
 
         // A 1280 epx window's bar (968 beside the sidebar) with every tool: the title grows before
         // the transport does (the old grid gave the transport its 340 and left the title 120).
         Assert.Equal((228.0, 232.0), PlayerBarLayout.Columns(968, 452));
 
-        // Once the title has its 280, the transport widens to 340, and then the title takes the rest.
-        Assert.Equal((280.0, 280.0), PlayerBarLayout.Columns(1068, 452));
-        Assert.Equal((280.0, 340.0), PlayerBarLayout.Columns(1128, 452));
+        // Once the lines have their 280 and the heart its 36 (v0.0.10), the transport widens to
+        // 340, and then the title takes the rest.
+        Assert.Equal(36, PlayerBarLayout.Heart);
+        Assert.Equal((316.0, 244.0), PlayerBarLayout.Columns(1068, 452));
+        Assert.Equal((316.0, 304.0), PlayerBarLayout.Columns(1128, 452));
+        Assert.Equal((316.0, 340.0), PlayerBarLayout.Columns(1164, 452));
         Assert.Equal((432.0, 340.0), PlayerBarLayout.Columns(1280, 452));
         Assert.Equal((340.0, 432.0), (PlayerBarLayout.MiddleWidth(1280, 452), PlayerBarLayout.TitleWidth(1280, 452)));
 
         // The narrowest bar (a 900 epx window) with a long quality badge: the transport keeps its 232
-        // and the title's column gives way below its 112, so nothing overlaps.
+        // and the title's lines give way below their 112 (88 with the heart's 36), so nothing overlaps.
         Assert.Equal((88.0, 232.0), PlayerBarLayout.Columns(588, 212));
 
         // The columns add up to the bar: none reaches into another.
@@ -70,6 +78,41 @@ public class LayoutTests
             var used = PlayerBarLayout.Padding + (2 * PlayerBarLayout.Gap) + PlayerBarLayout.TitleWidth(width, tools) + PlayerBarLayout.MiddleWidth(width, tools) + tools;
             Assert.Equal(width, used, 6);
         }
+    }
+
+    /// <summary>
+    /// v0.0.10, "Room for the title": below 1,100 epx the volume slider folds into its button, so the
+    /// title keeps at least its v0.0.9 room with the heart (36 epx) beside it.
+    /// </summary>
+    [Fact]
+    public void The_title_keeps_its_room_with_the_heart()
+    {
+        // v0.0.9: the title's column got the rest up to 280 before the transport widened, and the
+        // volume line (the slider, 112 epx and 2 apart) showed from 900 epx.
+        static double V009Title(double width, double tools)
+        {
+            var free = width - PlayerBarLayout.Padding - (2 * PlayerBarLayout.Gap) - tools;
+            return free - Math.Clamp(free - PlayerBarLayout.TitleFirst, PlayerBarLayout.MiddleMin, PlayerBarLayout.MiddleMax);
+        }
+
+        const double Slider = 114;
+        const double EveryTool = 452; // the badge, Lyrics, Queue, mute, the slider, Mini Player, More
+
+        // A bar 1,000 epx wide: the slider folds, and the lines alone keep v0.0.9's room.
+        Assert.True(PlayerBarLayout.For(1000).FoldsVolume);
+        var title = PlayerBarLayout.TitleWidth(1000, EveryTool - Slider);
+        Assert.True(title - PlayerBarLayout.Heart >= V009Title(1000, EveryTool), $"{title}");
+
+        // A 1,000 epx window (its bar beside the sidebar): the heart included, at least v0.0.9's room.
+        var layout = ShellLayout.For(1000, hasTrack: true, MiniPlayerStyle.Bar);
+        var bar = 1000 - ShellLayout.SidebarColumn - (2 * layout.DockSide);
+        var parts = PlayerBarLayout.For(bar);
+        Assert.False(parts.VolumeLine || parts.Panes);
+        const double Narrow = 214; // the badge, the volume button, Mini Player, More
+        Assert.True(PlayerBarLayout.TitleWidth(bar, Narrow) >= V009Title(bar, Narrow));
+
+        // The lines have their 280 and the heart its 36 before the transport widens.
+        Assert.Equal((316.0, 232.0), PlayerBarLayout.Columns(1100, 496));
     }
 
     [Fact]

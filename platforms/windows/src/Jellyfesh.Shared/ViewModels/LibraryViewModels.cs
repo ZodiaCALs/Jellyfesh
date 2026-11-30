@@ -19,12 +19,14 @@ public static class TrackActions
     public static void PlayLast(ShellServices s, IEnumerable<TrackItem> items) =>
         Enqueue(s, items, playNext: false);
 
+    /// <summary>The song menu's Add to Favourites or Remove from Favourites, and the heart of its row (v0.0.10).</summary>
     public static void ToggleFavorite(ShellServices s, TrackItem item)
     {
         if (item.Ref is { } r)
         {
             s.Send(new CoreCommand.SetFavorite(r, !item.IsFavorite));
             item.IsFavorite = !item.IsFavorite;
+            item.HeartKnown = true;
         }
     }
 
@@ -213,13 +215,39 @@ public static class TrackPlaces
             ? new SourceTarget(plugin, artist, item.Subtitle.Length > 0 ? item.Subtitle : item.Title, ItemKind.Artist)
             : null;
 
+    /// <summary>The album page of what plays, on its source, when the source names it (the player bar's link, More › Go to Album).</summary>
+    public static SourceTarget? SourceAlbum(NowPlayingInfo now) =>
+        now.Track is TrackRef.Source { Track: { AlbumId: { } album } song }
+            ? new SourceTarget(song.Plugin, album, now.Album ?? song.Album ?? now.Title, ItemKind.Album)
+            : null;
+
+    /// <summary>The artist page of what plays, on its source, when the source names it.</summary>
+    public static SourceTarget? SourceArtist(NowPlayingInfo now) =>
+        now.Track is TrackRef.Source { Track: { ArtistId: { } artist } song }
+            ? new SourceTarget(song.Plugin, artist, now.Artist ?? song.Artist ?? now.Title, ItemKind.Artist)
+            : null;
+
+    /// <summary>
+    /// What plays has an album page: a library song with an album, or a source's song whose source
+    /// names its album. Its name in the player bar is then a link.
+    /// </summary>
+    public static bool HasAlbumPage(NowPlayingInfo? now) =>
+        now is not null && (now.Track is TrackRef.Library ? !string.IsNullOrEmpty(now.Album) : SourceAlbum(now) is not null);
+
+    /// <summary>What plays has an artist page: a library song with an artist, or a source's song whose source names its artist.</summary>
+    public static bool HasArtistPage(NowPlayingInfo? now) =>
+        now is not null && (now.Track is TrackRef.Library ? !string.IsNullOrEmpty(now.Artist) : SourceArtist(now) is not null);
+
     /// <summary>Library songs and plain files have a file to show.</summary>
     public static bool HasFile(TrackItem item) => item.Ref is TrackRef.Library or TrackRef.File;
 
     /// <summary>The library album of a library song, or null.</summary>
-    public static async Task<Album?> AlbumAsync(ShellServices s, TrackItem item)
+    public static Task<Album?> AlbumAsync(ShellServices s, TrackItem item) => AlbumAsync(s, item.Ref);
+
+    /// <summary>The library album of a library song (a row's, or what plays), or null.</summary>
+    public static async Task<Album?> AlbumAsync(ShellServices s, TrackRef? track)
     {
-        if (item.Ref is not TrackRef.Library song)
+        if (track is not TrackRef.Library song)
         {
             return null;
         }
@@ -235,9 +263,12 @@ public static class TrackPlaces
     }
 
     /// <summary>The library artist of a library song (its artist, else its album artist), or null.</summary>
-    public static async Task<Artist?> ArtistAsync(ShellServices s, TrackItem item)
+    public static Task<Artist?> ArtistAsync(ShellServices s, TrackItem item) => ArtistAsync(s, item.Ref);
+
+    /// <summary>The library artist of a library song (a row's, or what plays), or null.</summary>
+    public static async Task<Artist?> ArtistAsync(ShellServices s, TrackRef? track)
     {
-        if (item.Ref is not TrackRef.Library song)
+        if (track is not TrackRef.Library song)
         {
             return null;
         }
@@ -507,7 +538,8 @@ public sealed partial class AlbumDetailViewModel : PageViewModel
         var index = 0;
         foreach (var t in tracks.Value!)
         {
-            var item = new TrackItem(index++) { Localizer = S.L };
+            // An album's own page leaves the album out of its rows (v0.0.10).
+            var item = new TrackItem(index++) { Localizer = S.L, OnAlbumPage = true };
             item.Load(t);
             Tracks.Add(item);
         }

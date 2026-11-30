@@ -1,0 +1,235 @@
+using Jellyfesh.Appearance;
+using Jellyfesh.Core;
+using Jellyfesh.Drawing;
+using Jellyfesh.Services;
+using Jellyfesh.Tests.Support;
+using Jellyfesh.ViewModels;
+using Xunit;
+
+namespace Jellyfesh.Tests;
+
+/// <summary>
+/// Misty 1.2 rows and glass (docs/ui.md, "Rows, glass and Misty 1.2", v0.0.10): every song row's
+/// heart, its names as links, its columns at a width, the player bar's heart and links, and the
+/// Panel Material kept on this device.
+/// </summary>
+public class MistyRowsTests
+{
+    private static readonly SourceTrack Song = new("org.jellyfin", "s1", "Lantern", "Band", "Night Swim", 180_000, null, null, "ar1", "al1");
+
+    [Fact]
+    public void Every_song_row_has_a_heart_that_names_it_outline_until_it_is_a_favourite()
+    {
+        var row = Row(favourite: false);
+        Assert.True(row.ShowsHeart); // a playlist's or Favourites' rows say
+        Assert.False(row.IsFavorite);
+        Assert.Equal("Add Lantern to Favourites", row.HeartLabel);
+        Assert.Equal("Add to Favourites", row.HeartHint);
+
+        var on = Row(favourite: true);
+        Assert.Equal("Remove Lantern from Favourites", on.HeartLabel);
+        Assert.Equal("Remove from Favourites", on.HeartHint);
+
+        // A plain file has no heart, and a row not yet loaded shows none.
+        var file = new TrackItem(0) { Localizer = English.Instance };
+        file.Load(new TrackRow(new TrackRef.File("/a.flac"), "File", null, null, null, null, null, Favorite: false, Missing: false));
+        Assert.False(file.CanHeart || file.ShowsHeart);
+        Assert.False(new TrackItem(1).ShowsHeart);
+    }
+
+    [Fact]
+    public async Task A_row_whose_list_does_not_say_asks_the_core_once_and_never_guesses()
+    {
+        var core = new FakeCore();
+        core.FavoriteRows.Add(new TrackRow(new TrackRef.Library(7), "Lantern", "Band", "Night Swim", 180_000, null, null, Favorite: true, Missing: false));
+        var song = new TrackItem(0) { Localizer = English.Instance };
+        song.Load(new Track(7, "/a.flac", "Lantern", "Band", "Night Swim", "Band", 3, 1, 1, 2024, null, 180_000, "flac", null));
+        Assert.False(song.ShowsHeart); // unknown until the core answers
+
+        await song.RequestHeartAsync(core);
+        Assert.True(song.ShowsHeart && song.IsFavorite);
+        Assert.Equal("Remove Lantern from Favourites", song.HeartLabel);
+
+        var asked = core.QueryCount;
+        await song.RequestHeartAsync(core);
+        Assert.Equal(asked, core.QueryCount); // once
+
+        // A source's song is asked about too; the heart marks it in Jellyfesh's favourites.
+        var source = SourceRow(Song);
+        await source.RequestHeartAsync(core);
+        Assert.True(source.ShowsHeart);
+        Assert.False(source.IsFavorite);
+    }
+
+    [Fact]
+    public void The_heart_does_what_the_song_menu_does()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var song = SourceRow(Song);
+        TrackActions.ToggleFavorite(h.App.Services, song);
+        Assert.Contains(new CoreCommand.SetFavorite(new TrackRef.Source(Song), true), h.Core.Sent);
+        Assert.True(song.IsFavorite && song.ShowsHeart);
+        Assert.Equal("Remove Lantern from Favourites", song.HeartLabel);
+        Assert.True(SongMenuState.For(song, SongMenuTests.Sources(), SongMenuOptions.Default, lyricsOffered: false).IsFavourite);
+    }
+
+    [Fact]
+    public void The_artist_and_the_album_open_their_pages_when_they_have_one()
+    {
+        // A source's song: the pages its source names.
+        var source = SourceRow(Song);
+        Assert.True(source.HasArtistPage && source.HasAlbumPage && source.AlbumShown);
+        Assert.Equal(("Band", "Night Swim"), (source.Subtitle, source.AlbumName));
+        Assert.Equal(new SourceTarget("org.jellyfin", "al1", "Night Swim", ItemKind.Album), TrackPlaces.SourceAlbum(source));
+        Assert.Equal(new SourceTarget("org.jellyfin", "ar1", "Band", ItemKind.Artist), TrackPlaces.SourceArtist(source));
+
+        // A name without a page is plain text.
+        var bare = SourceRow(Song with { ArtistId = null, AlbumId = null });
+        Assert.False(bare.HasArtistPage || bare.HasAlbumPage);
+        Assert.True(bare.AlbumShown); // still shown, as text
+
+        // A library song: its album and artist when it names them.
+        var library = new TrackItem(0) { Localizer = English.Instance };
+        library.Load(new Track(7, "/a.flac", "Lantern", "Band", "Night Swim", "Band", 3, 1, 1, 2024, null, 180_000, "flac", null));
+        Assert.True(library.HasArtistPage && library.HasAlbumPage);
+        var unnamed = new TrackItem(1) { Localizer = English.Instance };
+        unnamed.Load(new Track(8, "/b.flac", "Untitled", null, null, null, null, null, null, null, null, 1_000, "flac", null));
+        Assert.False(unnamed.HasArtistPage || unnamed.HasAlbumPage || unnamed.AlbumShown);
+        Assert.Equal("Unknown Artist", unnamed.Subtitle);
+
+        // An album's own page leaves the album out of its rows.
+        var onAlbum = new TrackItem(2) { Localizer = English.Instance, OnAlbumPage = true };
+        onAlbum.Load(new Track(7, "/a.flac", "Lantern", "Band", "Night Swim", "Band", 3, 1, 1, 2024, null, 180_000, "flac", null));
+        Assert.False(onAlbum.AlbumShown);
+        Assert.DoesNotContain("Night Swim", onAlbum.AccessibleName);
+        Assert.Contains("Night Swim", library.AccessibleName);
+    }
+
+    [Theory]
+    [InlineData(719.9, true, false, false, true, true, true)]
+    [InlineData(720, true, false, true, false, true, true)]
+    [InlineData(1200, false, false, false, false, true, true)]
+    [InlineData(728, true, true, false, true, false, false)]
+    [InlineData(double.NaN, true, false, false, true, true, true)]
+    public void A_song_rows_columns_follow_its_width(double width, bool album, bool phone, bool column, bool inline, bool length, bool links)
+    {
+        Assert.Equal(new SongRowColumns(column, inline, length, links), SongRowColumns.For(width, album, phone));
+    }
+
+    [Fact]
+    public void The_trailing_columns_keep_fixed_widths()
+    {
+        Assert.Equal((32.0, 48.0, 4.0), (SongRowColumns.HeartWidth, SongRowColumns.LengthWidth, SongRowColumns.TrailingGap));
+        Assert.Equal((1.4, 1.0), (SongRowColumns.TitleShare, SongRowColumns.AlbumShare));
+    }
+
+    [Fact]
+    public async Task The_player_bar_has_the_rows_heart_and_links()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var p = h.App.Player;
+        h.Emit(new CoreEvent.NowPlaying(new NowPlayingInfo(7, new TrackRef.Source(Song), null, "Lantern", "Band", "Night Swim", 180_000, null, null)));
+        Assert.Equal(("Add Lantern to Favourites", "Add to Favourites"), (p.HeartLabel, p.HeartHint));
+        Assert.True(p.HasAlbumPage && p.HasArtistPage && p.HasPages && p.HasMore);
+        Assert.Equal(new SourceTarget("org.jellyfin", "al1", "Night Swim", ItemKind.Album), await p.AlbumPageAsync());
+        Assert.Equal(new SourceTarget("org.jellyfin", "ar1", "Band", ItemKind.Artist), await p.ArtistPageAsync());
+
+        // A source's song whose source names neither has plain names, and no Go to in More.
+        h.Emit(new CoreEvent.NowPlaying(new NowPlayingInfo(8, new TrackRef.Source(Song with { Id = "s2", ArtistId = null, AlbumId = null }), null, "Two", "Band", null, 1_000, null, null)));
+        Assert.False(p.HasAlbumPage || p.HasArtistPage || p.HasMore);
+        Assert.Null(await p.AlbumPageAsync());
+
+        // A library song: its album and artist, found in the library as Go to Album finds them.
+        h.Emit(new CoreEvent.NowPlaying(new NowPlayingInfo(9, new TrackRef.Library(3), "/3.flac", "Three", "Band", "Night Swim", 1_000, null, null)));
+        Assert.True(p.HasAlbumPage && p.HasArtistPage);
+        h.Emit(new CoreEvent.NowPlaying(new NowPlayingInfo(10, new TrackRef.Library(4), "/4.flac", "Four", null, null, 1_000, null, null)));
+        Assert.False(p.HasAlbumPage || p.HasArtistPage);
+    }
+
+    [Fact]
+    public void The_panel_material_is_solid_unless_frosted_is_chosen_and_glass_may_be_translucent()
+    {
+        Assert.Equal(PanelMaterial.Solid, PanelMaterials.Parse(null));
+        Assert.Equal(PanelMaterial.Solid, PanelMaterials.Parse("Frosted")); // only what it writes
+        Assert.Equal(PanelMaterial.Frosted, PanelMaterials.Parse(PanelMaterials.Format(PanelMaterial.Frosted)));
+        Assert.Equal(PanelMaterial.Frosted, PanelMaterials.InUse(PanelMaterial.Frosted, solidOnly: false));
+        Assert.Equal(PanelMaterial.Solid, PanelMaterials.InUse(PanelMaterial.Frosted, solidOnly: true));
+        Assert.Equal(PanelMaterial.Solid, PanelMaterials.InUse(PanelMaterial.Solid, solidOnly: false));
+        Assert.Equal(0.9, PanelMaterials.FrostedFill);
+    }
+
+    [Fact]
+    public void Settings_keeps_the_panel_material_on_this_device()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "jf-device-" + Guid.NewGuid().ToString("N"));
+        var file = Path.Combine(folder, "preferences.json");
+        try
+        {
+            using var h = new AppHarness(English.Instance);
+            var device = new DevicePreferences(file);
+            var changed = new List<string>();
+            device.Changed += changed.Add;
+            var services = new ShellServices(h.App.Services.Hub, h.Ui, English.Instance, h.Platform, h.App.Services.Time, h.App.Services.Ticker) { Device = device };
+            var settings = new SettingsViewModel(services, h.App.Player, _ => null);
+            Assert.Equal(PanelMaterial.Solid, settings.PanelMaterial);
+
+            settings.PanelMaterial = PanelMaterial.Frosted;
+            Assert.Equal([PanelMaterials.PreferenceKey], changed);
+            Assert.Equal(PanelMaterial.Frosted, PanelMaterials.Parse(new DevicePreferences(file).Get(PanelMaterials.PreferenceKey)));
+            Assert.Equal(PanelMaterial.Frosted, new SettingsViewModel(services, h.App.Player, _ => null).PanelMaterial);
+
+            // Reduce Motion and Transparency, or the system, keeps menus solid.
+            Assert.False(settings.PanelMaterialSolidOnly);
+            settings.SystemSolidGlass = true;
+            Assert.True(settings.PanelMaterialSolidOnly);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Device_preferences_never_fail()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "jf-device-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "preferences.json");
+        try
+        {
+            File.WriteAllText(file, "{ not json");
+            var broken = new DevicePreferences(file);
+            Assert.Null(broken.Get("panel-material"));
+            broken.Set("panel-material", "frosted");
+            Assert.Equal("frosted", new DevicePreferences(file).Get("panel-material"));
+            broken.Set("panel-material", null);
+            Assert.Null(new DevicePreferences(file).Get("panel-material"));
+
+            var memory = new DevicePreferences(null);
+            memory.Set("a", "b");
+            Assert.Equal("b", memory.Get("a"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static TrackItem Row(bool favourite)
+    {
+        var row = new TrackItem(0) { Localizer = English.Instance };
+        row.Load(new TrackRow(new TrackRef.Library(7), "Lantern", "Band", "Night Swim", 180_000, null, null, Favorite: favourite, Missing: false));
+        return row;
+    }
+
+    private static TrackItem SourceRow(SourceTrack song)
+    {
+        var row = new TrackItem(0) { Localizer = English.Instance };
+        row.Load(new SourceItem(song.Plugin, ItemKind.Track, song.Id, song.Title, song.Artist, song.Album, song.DurationMs, null, true, null,
+            new TrackRef.Source(song), [], ArtistId: song.ArtistId, AlbumId: song.AlbumId));
+        return row;
+    }
+}
