@@ -2,7 +2,8 @@
 // Luminous): a floating Veil capsule 80 pt high with r-2xl corners, at most 1280 pt wide, the pages
 // fading out just above it. In the web's order:
 // * the artwork and two lines, the second being the line sung now while the lyrics bar shows
-//   (LyricsBarView); they open Now Playing;
+//   (LyricsBarView); they open Now Playing, but the artist and the album in the second line open
+//   their pages; then the song's heart, 32 pt outside the lines' widths (docs/ui.md v0.0.10);
 // * shuffle, previous, play, next and repeat (play is the only accent fill) above the seek bar with
 //   its times;
 // * the quality badge and its menu (QualityBadge, ADR-0026 §3);
@@ -37,6 +38,14 @@ enum PlayerBarLayout {
     /// The width the artwork and lines grow to before the transport grows past its narrowest, so a
     /// window around 1000 pt still shows a title of about 14 characters (docs/ui.md, v0.0.9).
     static let linesComfortableWidth: CGFloat = 280
+    /// The song's heart after the lines, and the 4 pt before it: outside the lines' own widths, at
+    /// every width (docs/ui.md v0.0.10).
+    static let heartColumn: CGFloat = RowColumns.heart + Tokens.Space.s1
+    /// Narrower than this, the quality badge keeps to `badgeNarrowWidth`, so the artwork and the
+    /// heart keep their place beside the transport's five buttons.
+    static let badgeNarrowBelow: CGFloat = 660
+    static let badgeNarrowWidth: CGFloat = 96
+    static let badgeWidth: CGFloat = 132
     /// The transport's narrowest (its five buttons) and widest, with the scrubber under it (the
     /// web's `minmax(232px, 340px)`; the buttons here are 220 pt).
     static let transportWidths: ClosedRange<CGFloat> = 220...340
@@ -44,15 +53,19 @@ enum PlayerBarLayout {
     static func showsVolumeLine(barWidth: CGFloat) -> Bool { barWidth >= volumeLineMinWidth }
     static func showsPaneButtons(barWidth: CGFloat) -> Bool { barWidth >= paneButtonsMinWidth }
     static func showsMuteButton(barWidth: CGFloat) -> Bool { barWidth >= muteButtonMinWidth }
+    static func badgeMaxWidth(barWidth: CGFloat) -> CGFloat {
+        barWidth < badgeNarrowBelow ? badgeNarrowWidth : badgeWidth
+    }
 
-    /// The widths of the artwork-and-lines column and the transport column in a row `width` wide
-    /// whose tools take `tools`: the lines grow to their comfortable width first, then the
-    /// transport to its widest, then the lines take the rest (docs/ui.md, v0.0.9). The three
-    /// columns and the two gaps never add up to more than `width` while it holds the tools and the
-    /// narrowest transport.
+    /// The widths of the first column (the artwork, the lines and the heart) and the transport
+    /// column in a row `width` wide whose tools take `tools`: the lines grow to their comfortable
+    /// width first, then the transport to its widest, then the lines take the rest (docs/ui.md,
+    /// v0.0.9); the heart's column comes on top of the lines' (v0.0.10). The three columns and the
+    /// two gaps never add up to more than `width` while it holds the tools and the narrowest
+    /// transport.
     static func columns(width: CGFloat, tools: CGFloat) -> (lines: CGFloat, transport: CGFloat) {
         let free = max(0, width - tools - 2 * columnSpacing)
-        let transport = min(max(free - linesComfortableWidth, transportWidths.lowerBound),
+        let transport = min(max(free - linesComfortableWidth - heartColumn, transportWidths.lowerBound),
                             transportWidths.upperBound, free)
         return (lines: free - transport, transport: transport)
     }
@@ -130,7 +143,8 @@ struct PlayerBar: View {
 
             PlayerBarTools(item: item, volumeLine: PlayerBarLayout.showsVolumeLine(barWidth: width),
                            paneButtons: PlayerBarLayout.showsPaneButtons(barWidth: width),
-                           muteButton: PlayerBarLayout.showsMuteButton(barWidth: width))
+                           muteButton: PlayerBarLayout.showsMuteButton(barWidth: width),
+                           badgeWidth: PlayerBarLayout.badgeMaxWidth(barWidth: width))
         }
         .padding(.leading, PlayerBarLayout.leadingInset)
         .padding(.trailing, PlayerBarLayout.trailingInset)
@@ -138,8 +152,10 @@ struct PlayerBar: View {
     }
 }
 
-/// The artwork and the two lines, one button that opens Now Playing; a soft fill on hover. The
-/// lines take what the column leaves beside the artwork, and no more.
+/// The artwork and the two lines, which open Now Playing (a soft fill on hover), then the song's
+/// heart. The names in the second line are links of their own (docs/ui.md v0.0.10), so the
+/// artwork and lines are not one button: a click, Return or Space opens Now Playing, and VoiceOver
+/// hears them as a button. The lines take what the column leaves beside the artwork and the heart.
 private struct PlayerBarNowPlaying: View {
     var item: PlayingItem
 
@@ -151,13 +167,11 @@ private struct PlayerBarNowPlaying: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rXl), style: .continuous)
-        Button {
-            router.showNowPlaying(true, reduceMotion: !effects.animates)
-        } label: {
+        HStack(spacing: Tokens.Space.s1) {
             HStack(spacing: Tokens.Space.s3) {
                 ArtworkView(source: item.artwork, size: 56, cornerRadius: Tokens.Radius.rLg)
                     .elevation(Tokens.Elevation.shadow1)
-                PlayerBarLines(item: item)
+                PlayerBarLines(item: item, links: true)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, 6)
@@ -165,12 +179,29 @@ private struct PlayerBarNowPlaying: View {
             .frame(height: 68)
             .background(shape.fill(hovering ? palette[Tokens.Line.fillHover] : .clear))
             .contentShape(shape)
+            .onTapGesture { openNowPlaying() }
+            .onHover { hovering = $0 }
+            .focusable(interactions: .activate)
+            .onKeyPress(.return) {
+                openNowPlaying()
+                return .handled
+            }
+            .onKeyPress(.space) {
+                openNowPlaying()
+                return .handled
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(CapsulePlayer.label(for: item)))
+            .accessibilityHint(Text("Opens Now Playing"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { openNowPlaying() }
+            .help(Text("Show Now Playing"))
+            NowPlayingHeart()
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(Text(CapsulePlayer.label(for: item)))
-        .accessibilityHint(Text("Opens Now Playing"))
-        .help(Text("Show Now Playing"))
+    }
+
+    private func openNowPlaying() {
+        router.showNowPlaying(true, reduceMotion: !effects.animates)
     }
 }
 
@@ -230,6 +261,8 @@ private struct PlayerBarTools: View {
     var volumeLine: Bool
     var paneButtons: Bool
     var muteButton: Bool
+    /// The quality badge's widest.
+    var badgeWidth: CGFloat
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(SettingsStore.self) private var settings
@@ -240,7 +273,7 @@ private struct PlayerBarTools: View {
     var body: some View {
         HStack(spacing: 2) {
             if let menu = playback.qualityMenu(chosen: settings.current.streamingQuality) {
-                QualityBadge(content: menu) { level in
+                QualityBadge(content: menu, maxWidth: badgeWidth) { level in
                     settings.update { $0.streamingQuality = level }
                 }
                 .padding(.trailing, Tokens.Space.s1)

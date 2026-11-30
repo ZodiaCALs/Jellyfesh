@@ -241,7 +241,7 @@ struct TrackRowView<MoreItems: View>: View {
             if let album {
                 TitleAlbumColumns(spacing: Tokens.Space.s3) {
                     titleAndNames(inlineAlbum: nil)
-                    RowName(text: album, open: albumLink)
+                    NameLink(text: album, open: albumLink)
                         .typography(Tokens.TypeRoles.listSecondary)
                         .foregroundStyle(palette[Tokens.Ink.ink70])
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -301,14 +301,14 @@ struct TrackRowView<MoreItems: View>: View {
         if artist != nil || inlineAlbum != nil || item.alsoIn != nil {
             HStack(spacing: 0) {
                 if let artist {
-                    RowName(text: artist, open: artistLink)
+                    NameLink(text: artist, open: artistLink)
                         .layoutPriority(1)
                 }
                 if let inlineAlbum {
                     if artist != nil {
                         Text(verbatim: " · ")
                     }
-                    RowName(text: inlineAlbum, open: albumLink)
+                    NameLink(text: inlineAlbum, open: albumLink)
                 }
                 if let alsoIn = item.alsoIn {
                     Text(verbatim: (artist != nil || inlineAlbum != nil ? " · " : "") + alsoIn)
@@ -380,7 +380,7 @@ struct TrackRowView<MoreItems: View>: View {
     @ViewBuilder private var heartSlot: some View {
         if showsHeart {
             if heartShown {
-                RowHeart(favorite: favorite, title: title, toggle: heartToggle)
+                FavoriteHeart(favorite: favorite, title: title, toggle: heartToggle)
                     .focused($focus, equals: .heart)
             } else {
                 Color.clear
@@ -535,10 +535,10 @@ private struct TitleAlbumColumns: Layout {
     }
 }
 
-/// A name under a song's title (its artist, its album) that opens its page: underlined while the
-/// pointer is over it, and no Tab stop, since the song menu has Go to Artist and Go to Album
-/// (docs/ui.md v0.0.10). Without a page it is plain text.
-private struct RowName: View {
+/// A name under a song's title (its artist, its album; in rows and the player bar) that opens its
+/// page: underlined while the pointer is over it, and no Tab stop, since the song menu and More
+/// have Go to Artist and Go to Album (docs/ui.md v0.0.10). Without a page it is plain text.
+struct NameLink: View {
     var text: String
     var open: (() -> Void)?
 
@@ -563,9 +563,10 @@ private struct RowName: View {
     }
 }
 
-/// A song row's heart: an outline until the song is a favourite, then filled in `accent-text`; a
-/// soft circle under the pointer. Hidden until the mark is known; VoiceOver hears the song's name.
-private struct RowHeart: View {
+/// A song's heart (rows, the player bar, the capsule): an outline until the song is a favourite,
+/// then filled in `accent-text`; a soft circle under the pointer. Hidden until the mark is known;
+/// VoiceOver hears the song's name.
+struct FavoriteHeart: View {
     var favorite: Bool?
     var title: String
     var toggle: (() -> Void)?

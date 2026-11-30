@@ -78,9 +78,10 @@ final class ShellLayoutTests: XCTestCase {
     }
 
     func testTheBarsColumnsKeepToTheirOwnWidthsAtEveryWidth() {
-        // The artwork-and-lines button with no room left for its lines: 6 pt, the 56 pt artwork,
-        // 12 pt, 8 pt.
+        // The artwork and lines with no room left for the lines: 6 pt, the 56 pt artwork, 12 pt,
+        // 8 pt; then the heart's 4 and 32 pt (v0.0.10).
         let artworkAlone: CGFloat = 6 + 56 + 12 + 8
+        XCTAssertEqual(PlayerBarLayout.heartColumn, 36)
         for barWidth in stride(from: Self.narrowestBar, through: 1280, by: 2) {
             let row = barWidth - PlayerBarLayout.leadingInset - PlayerBarLayout.trailingInset
             let tools = Self.widestTools(barWidth: barWidth)
@@ -89,7 +90,8 @@ final class ShellLayoutTests: XCTestCase {
                            accuracy: 0.01, "nothing runs past the bar at \(barWidth) pt")
             XCTAssertGreaterThanOrEqual(columns.transport, PlayerBarLayout.transportWidths.lowerBound,
                                         "the five buttons fit at \(barWidth) pt")
-            XCTAssertGreaterThanOrEqual(columns.lines, artworkAlone, "the artwork fits at \(barWidth) pt")
+            XCTAssertGreaterThanOrEqual(columns.lines, artworkAlone + PlayerBarLayout.heartColumn,
+                                        "the artwork and the heart fit at \(barWidth) pt")
         }
     }
 
@@ -98,13 +100,16 @@ final class ShellLayoutTests: XCTestCase {
         XCTAssertEqual(wide.transport, 340, "the web's widest")
         XCTAssertEqual(wide.lines, 1256 - 400 - 32 - 340, "the lines take the rest")
         let middle = PlayerBarLayout.columns(width: 900, tools: 300)
-        XCTAssertEqual(middle.lines, PlayerBarLayout.linesComfortableWidth, "the lines first")
-        XCTAssertEqual(middle.transport, 900 - 300 - 32 - PlayerBarLayout.linesComfortableWidth)
+        XCTAssertEqual(middle.lines, PlayerBarLayout.linesComfortableWidth + PlayerBarLayout.heartColumn,
+                       "the lines first, with the heart beside them")
+        XCTAssertEqual(middle.transport,
+                       900 - 300 - 32 - PlayerBarLayout.linesComfortableWidth - PlayerBarLayout.heartColumn)
         // The owner's window (about 1000 pt with the sidebar): a 761 pt bar, Lyrics and Queue shown.
         let owners = PlayerBarLayout.columns(width: 761 - PlayerBarLayout.leadingInset - PlayerBarLayout.trailingInset,
                                              tools: 300)
         XCTAssertEqual(owners.transport, 220, "the transport waits at its narrowest")
-        XCTAssertGreaterThanOrEqual(owners.lines - (6 + 56 + 12 + 8), 100, "room for about 14 characters")
+        XCTAssertGreaterThanOrEqual(owners.lines - (6 + 56 + 12 + 8) - PlayerBarLayout.heartColumn, 60,
+                                    "room for a short title beside the heart")
         let narrow = PlayerBarLayout.columns(width: 700, tools: 300)
         XCTAssertEqual(narrow.transport, 220)
         XCTAssertEqual(narrow.lines, 700 - 300 - 32 - 220)
@@ -114,15 +119,21 @@ final class ShellLayoutTests: XCTestCase {
     }
 
     /// The tools at their widest at a bar width, as PlayerBarTools draws them 2 pt apart: the
-    /// quality badge's widest (132 pt) with its 4 pt margin, the device button (a remote source has
+    /// quality badge's widest (132 pt, 96 pt in bars under 660 pt) with its 4 pt margin, the device button (a remote source has
     /// it, and no mute button), Lyrics and Queue, the volume line (150 pt and 4 pt each side), the
     /// mini player button and More, each button 40 pt.
     private static func widestTools(barWidth: CGFloat) -> CGFloat {
-        var widths: [CGFloat] = [132 + 4, 40]
+        var widths: [CGFloat] = [PlayerBarLayout.badgeMaxWidth(barWidth: barWidth) + 4, 40]
         if PlayerBarLayout.showsPaneButtons(barWidth: barWidth) { widths += [40, 40] }
         if PlayerBarLayout.showsVolumeLine(barWidth: barWidth) { widths.append(150 + 8) }
         widths += [40, 40]
         return widths.reduce(0, +) + 2 * CGFloat(widths.count - 1)
+    }
+
+    func testTheNarrowestBarsKeepTheQualityBadgeShorter() {
+        XCTAssertEqual(PlayerBarLayout.badgeMaxWidth(barWidth: Self.narrowestBar), 96)
+        XCTAssertEqual(PlayerBarLayout.badgeMaxWidth(barWidth: 659), 96)
+        XCTAssertEqual(PlayerBarLayout.badgeMaxWidth(barWidth: 660), 132)
     }
 
     func testTheWordmarkShowsTheChosenIcon() {

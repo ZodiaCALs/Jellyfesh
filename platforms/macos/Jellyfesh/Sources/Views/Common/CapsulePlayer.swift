@@ -36,6 +36,9 @@ struct CapsulePlayer: View {
                     .accessibilityHint(Text("Opens Now Playing"))
                     .help(Text("Show Now Playing"))
 
+                    // The song's heart, between the title and play (docs/ui.md v0.0.10).
+                    NowPlayingHeart()
+
                     HStack(spacing: 0) {
                         PlayPauseButton(size: 44, glyph: 16, prominent: false)
                         Button {
@@ -82,6 +85,9 @@ struct CapsulePlayer: View {
 /// remote session "Playing on {Device}", with its last error in a quieter line below.
 struct NowPlayingLines: View {
     var item: PlayingItem
+    /// The player bar's: the second line is the artist and the album, each opening its page
+    /// (NowPlayingNames, docs/ui.md v0.0.10).
+    var links = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -90,7 +96,11 @@ struct NowPlayingLines: View {
                 .lookFont(size: 14, weight: .semibold)
                 .foregroundStyle(palette[Tokens.Ink.ink90])
                 .lineLimit(1)
-            if let second = Self.secondLine(item) {
+            if links, !item.isRemote, item.artist?.nilIfEmpty != nil || item.album?.nilIfEmpty != nil {
+                NowPlayingNames(item: item)
+                    .lookFont(size: 12)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+            } else if let second = Self.secondLine(item) {
                 Text(second)
                     .lookFont(size: 12)
                     .foregroundStyle(palette[Tokens.Ink.ink70])

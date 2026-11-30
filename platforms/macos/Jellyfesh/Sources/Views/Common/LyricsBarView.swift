@@ -11,6 +11,8 @@ import SwiftUI
 /// while the lyrics bar shows, else the artist.
 struct PlayerBarLines: View {
     var item: PlayingItem
+    /// The artist and the album open their pages, except while the sung line replaces them.
+    var links = false
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(LyricsStore.self) private var lyrics
@@ -44,11 +46,11 @@ struct PlayerBarLines: View {
                     }
                 } else {
                     // Before the first line.
-                    NowPlayingLines(item: item)
+                    NowPlayingLines(item: item, links: links)
                 }
             }
         } else {
-            NowPlayingLines(item: item)
+            NowPlayingLines(item: item, links: links)
         }
     }
 }
