@@ -1,5 +1,24 @@
 package org.jellyfesh.android.ui.nav
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import org.jellyfesh.android.ui.LocalPointerCanHover
+import org.jellyfesh.android.ui.actions.rememberHeart
+import org.jellyfesh.android.ui.actions.rememberNames
+import org.jellyfesh.android.ui.actions.rememberTrackActions
+import org.jellyfesh.android.ui.components.HeartButton
+import org.jellyfesh.android.ui.components.SongNamesLine
+import org.jellyfesh.android.ui.player.playerTarget
+import org.jellyfesh.android.ui.theme.panelSurface
+import org.jellyfesh.logic.player.VolumeScroll
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -301,9 +320,10 @@ fun playerSecondLine(track: PlayerTrack, remote: RemoteSession?): String? =
 /**
  * The capsule under 900 dp (docs/ui.md, "The player bar and the mini player"; Luminous): a
  * floating Veil pill with round artwork, two lines of type ("Playing on {Device}" for a remote
- * session, its error in a quieter third line), play or pause (never accent-filled, COL-04) and
- * next, and a straight 2 dp progress line along its bottom edge, inset by its round ends, redrawn
- * only when it grows by a pixel. Tapping or swiping it up opens Now Playing.
+ * session, its error in a quieter third line), the rows' heart (v0.0.10), play or pause (never
+ * accent-filled, COL-04) and next, and a straight 2 dp progress line along its bottom edge, inset
+ * by its round ends, redrawn only when it grows by a pixel. Tapping or swiping it up opens Now
+ * Playing.
  */
 @Composable
 fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifier, floating: Boolean = false) {
@@ -371,6 +391,8 @@ fun MiniPlayer(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifi
                 if (subtitle != null && !floating) JfText(subtitle, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
                 remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = colors.ink70, maxLines = 1) }
             }
+            // The rows' heart, between the title and play (v0.0.10).
+            track.local?.let { HeartButton(rememberHeart(it.track), track.title) }
             MiniPlayButton(playing, buttonLabel) { graph.send(PlayerModel.playPause(status)) }
             JfIconButton(R.drawable.ic_next, stringResource(R.string.a11y_next), { graph.send(Command.Next) }, tint = colors.ink90, size = 44.dp, iconSize = 20.dp)
         }
@@ -399,11 +421,14 @@ private fun MiniPlayButton(playing: Boolean, description: String, onClick: () ->
  * The full player bar from 900 dp (docs/ui.md, "The player bar and the mini player"; Jellyfesh
  * Web's): a floating Veil bar 80 dp high with r-2xl corners, in the web's three columns
  * ([BarColumns]). Start: the artwork and two lines, or the lyrics bar's line under the title
- * ([lyricsLine]); they open Now Playing. Middle: shuffle, previous, play (the only accent fill),
- * next and repeat above the scrubber with its times. End: the quality badge, Lyrics and Queue, the
- * device button while a remote source plays, the volume, the mini player button (with Mini Player
- * in Picture-in-Picture on, where the device has it) and More. A narrower bar drops the volume's
- * line, then Lyrics and Queue, then the mute button ([PlayerBarLayout]).
+ * ([lyricsLine]); they open Now Playing, except the artist and the album, which open their pages
+ * where something can hover (v0.0.10; on touch screens More has Go to Album and Go to Artist); then
+ * the rows' heart. Middle: shuffle, previous, play (the only accent fill), next and repeat above
+ * the scrubber with its times. End: the quality badge, Lyrics and Queue, the device button while a
+ * remote source plays, the volume, the mini player button (with Mini Player in Picture-in-Picture
+ * on, where the device has it) and More. A bar short of room folds the volume's slider into its
+ * button, then the mini player button into More, then drops Lyrics and Queue, then the volume
+ * ([PlayerBarLayout]: the title keeps its v0.0.9 room with the heart).
  */
 @Composable
 fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Modifier = Modifier, lyricsLine: Boolean = false) {
@@ -416,6 +441,10 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
     val shuffle = PlayerModel.shuffle(state)
     val repeat = PlayerModel.repeat(state)
     val openLabel = stringResource(R.string.a11y_open_now_playing)
+    val actions = rememberTrackActions()
+    val target = playerTarget(state, track)
+    // The names are links only where something can hover (the rows' rule), and not for a remote session.
+    val links = LocalPointerCanHover.current && remote == null
     GlassSurface(
         modifier.fillMaxWidth().height(PlayerBarHeight),
         grade = GlassGrade.Veil,
@@ -428,25 +457,36 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                 Modifier.fillMaxSize().padding(start = Tokens.Space.s2.dp, end = Tokens.Space.s4.dp),
                 gap = Tokens.Space.s4.dp,
                 start = {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(68.dp)
-                            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpen(null) }
-                            .semantics(mergeDescendants = true) { contentDescription = openLabel }
-                            .padding(start = 6.dp, end = Tokens.Space.s2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s3.dp),
-                    ) {
-                        ArtworkImage(ArtKey.of(track.artwork), track.title, 56.dp, rounded(Tokens.Radius.rLg.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            JfText(track.title, style = JfType.listTitle.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
-                            if (lyricsLine && remote == null) {
-                                BarLyricsLine(state)
-                            } else {
-                                playerSecondLine(track, remote)?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 12.5.sp), color = colors.ink70, maxLines = 1) }
-                                remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = colors.ink70, maxLines = 1) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .height(68.dp)
+                                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onOpen(null) }
+                                .semantics(mergeDescendants = true) { contentDescription = openLabel }
+                                .padding(start = 6.dp, end = Tokens.Space.s2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s3.dp),
+                        ) {
+                            ArtworkImage(ArtKey.of(track.artwork), track.title, 56.dp, rounded(Tokens.Radius.rLg.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                JfText(track.title, style = JfType.listTitle.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1)
+                                val secondStyle = JfType.listSecondary.copy(fontSize = 12.5.sp)
+                                when {
+                                    // The lyrics bar's line: the links are in More (Go to Album, Go to Artist).
+                                    lyricsLine && remote == null -> BarLyricsLine(state)
+                                    // The artist and the album open their pages and leave Now Playing closed.
+                                    links && target != null -> SongNamesLine(rememberNames(actions, target), links = true, style = secondStyle)
+                                    else -> {
+                                        playerSecondLine(track, remote)?.let { JfText(it, style = secondStyle, color = colors.ink70, maxLines = 1) }
+                                        remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = colors.ink70, maxLines = 1) }
+                                    }
+                                }
                             }
+                        }
+                        // The rows' heart after the lines, its place kept at every width (v0.0.10).
+                        Box(Modifier.width(PlayerBarLayout.HEART_DP.dp), contentAlignment = Alignment.Center) {
+                            track.local?.let { HeartButton(rememberHeart(it.track), track.title) }
                         }
                     }
                 },
@@ -492,16 +532,84 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                         // The device button while a remote source plays (its devices; Stop Controlling is in More).
                         if (remote != null) DeviceButton(state, size = 40.dp)
                         if (tools.volume) {
-                            DockVolume(state, if (tools.volumeLine) Modifier.width(PlayerBarLayout.VOLUME_DP.dp) else Modifier, line = tools.volumeLine)
+                            // Under 1,100 dp the slider folds into its button, which opens it in a popover.
+                            if (tools.volumeLine) DockVolume(state, Modifier.width(PlayerBarLayout.VOLUME_DP.dp)) else FoldedVolume(state)
                         }
-                        if (MiniPlayerPip.showsButton(state, state.settings.miniPlayer.androidPip, graph.pictureInPictureSupported)) {
+                        val miniPlayer = MiniPlayerPip.showsButton(state, state.settings.miniPlayer.androidPip, graph.pictureInPictureSupported)
+                        if (miniPlayer && tools.miniPlayerButton) {
                             JfIconButton(R.drawable.ic_mini_player, stringResource(R.string.mini_player_open), graph::openMiniPlayer, size = 40.dp, iconSize = 20.dp)
                         }
-                        MoreButton(state, track, size = 40.dp)
+                        // Short of room, More has Open Mini Player.
+                        MoreButton(state, track, size = 40.dp, openMiniPlayer = graph::openMiniPlayer.takeIf { miniPlayer && !tools.miniPlayerButton })
                     }
                 },
             )
         }
+    }
+}
+
+/**
+ * The volume of a bar short of room (v0.0.10, "Room for the title"): its button opens the slider
+ * in a popover on the Panel Material (solid: a popup is a window of its own, which cannot blur the
+ * one under it). Scrolling over the button changes the volume, as the volume keys do.
+ */
+@Composable
+private fun FoldedVolume(state: CoreState) {
+    val graph = LocalGraph.current
+    val current by rememberUpdatedState(state)
+    var open by remember { mutableStateOf(false) }
+    val gap = with(LocalDensity.current) { Tokens.Space.s1.dp.roundToPx() }
+    Box {
+        JfIconButton(
+            R.drawable.ic_volume_low,
+            stringResource(R.string.a11y_volume),
+            { open = !open },
+            Modifier.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type != PointerEventType.Scroll) continue
+                        val now = current
+                        val remote = RemoteModel.session(now)
+                        val from = if (remote != null) remote.volume else now.playback.volume
+                        val to = from?.let { VolumeScroll.next(it, event.changes.firstOrNull()?.scrollDelta?.y ?: 0f) } ?: continue
+                        event.changes.forEach { it.consume() }
+                        if (remote != null) {
+                            graph.send(RemoteModel.volume(to))
+                        } else {
+                            graph.send(Command.SetVolume(to))
+                            if (now.muted) graph.send(Command.SetMuted(false))
+                        }
+                    }
+                }
+            },
+            tint = Jf.colors.ink70,
+            size = 40.dp,
+            iconSize = 18.dp,
+        )
+        if (open) {
+            Popup(
+                popupPositionProvider = remember(gap) { AboveAnchor(gap) },
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                // Room around the panel for its shadow, inside the popup's window.
+                Box(Modifier.padding(12.dp)) {
+                    Box(Modifier.panelSurface(rounded(Tokens.Radius.rLg.dp), blur = false).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        DockVolume(state, Modifier.width(PlayerBarLayout.VOLUME_DP.dp + 40.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Places a popover just above its anchor, centred on it, inside the window. */
+private class AboveAnchor(private val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val x = anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
+        val y = anchorBounds.top - gap - popupContentSize.height
+        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), y.coerceAtLeast(0))
     }
 }
 

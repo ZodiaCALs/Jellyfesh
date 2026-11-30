@@ -91,3 +91,18 @@ object PlayerBarLayout {
         return BarColumnWidths(START_MIN_DP + start + more + HEART_DP, MIDDLE_MIN_DP + middle)
     }
 }
+
+/**
+ * Scrolling over the folded volume's button (docs/ui.md, "Room for the title", v0.0.10): each
+ * notch away from the person raises the volume a step, each notch toward them lowers it.
+ */
+object VolumeScroll {
+    const val STEP = 0.05f
+
+    /** The volume after a scroll of [deltaY] (positive toward the person) from [volume]; null for no scroll. */
+    fun next(volume: Float, deltaY: Float): Float? = when {
+        deltaY > 0f -> (volume - STEP).coerceIn(0f, 1f)
+        deltaY < 0f -> (volume + STEP).coerceIn(0f, 1f)
+        else -> null
+    }
+}

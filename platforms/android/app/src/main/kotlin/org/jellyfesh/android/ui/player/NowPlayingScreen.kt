@@ -409,8 +409,7 @@ private fun HeroArtworkImage(key: ArtKey?, title: String, size: Dp, style: Backd
 
 /**
  * The title (type-roles.now-playing-title, 32, scaled for phones), `Artist · Album`, and for a
- * remote session "Playing on {Device}" with its error in a quieter line; the heart for library
- * songs.
+ * remote session "Playing on {Device}" with its error in a quieter line; the heart.
  */
 @Composable
 private fun TitleBlock(state: CoreState, track: PlayerTrack, widthDp: Float, modifier: Modifier = Modifier) {
@@ -452,12 +451,14 @@ private fun RemoteLines(remote: RemoteSession?) {
     remote.error?.let { JfText(it, style = JfType.small, color = colors.ink70, maxLines = 2) }
 }
 
-/** The heart for library songs (the core keeps favourites; sources keep their own). */
+/**
+ * The heart beside the title: Jellyfesh's favourites, for every song playing here, a source's too
+ * (v0.0.10, as the rows' and the bar's heart; the source's own likes stay read-only).
+ */
 @Composable
 private fun Favourite(state: CoreState, track: PlayerTrack) {
     val now = track.local ?: return
     val ref = now.track
-    if (ref !is TrackRef.Library && ref !is TrackRef.File) return
     val graph = LocalGraph.current
     val favourite by rememberQuery(now.uid, state.libraryRevision) { it.isFavorite(ref) }
     val on = (favourite as? org.jellyfesh.android.QueryResult.Ok)?.value ?: false
@@ -526,11 +527,27 @@ private fun CompactTitle(state: CoreState, track: PlayerTrack) {
 }
 
 /**
+ * What the song menu acts on for the song playing here: its album's and artist's pages, in the
+ * library or its source (ADR-0027), and its link. Null for a remote session's song.
+ */
+internal fun playerTarget(state: CoreState, track: PlayerTrack): TrackTarget? {
+    val local = track.local ?: return null
+    return TrackTarget(
+        local.track, track.title, track.subtitle, albumTitle = track.album, artist = track.artist, link = track.link, source = track.source,
+        // A source's song keeps its album's and artist's pages in its source (ADR-0027).
+        sourceAlbumId = (local.track as? TrackRef.Source)?.track?.albumId,
+        sourceArtistId = (local.track as? TrackRef.Source)?.track?.artistId,
+        downloaded = DownloadsModel.downloaded(state.downloads, local.track),
+    )
+}
+
+/**
  * More: the song's menu (Open in {Service} among it, when the song has a link); while a remote
  * session runs, Open in {Service} and Stop Controlling (`Remote { End }`: the service keeps playing).
+ * A full bar short of room puts Open Mini Player here ([openMiniPlayer], v0.0.10).
  */
 @Composable
-internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp) {
+internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp, openMiniPlayer: (() -> Unit)? = null) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
     val actions = rememberTrackActions()
@@ -541,9 +558,10 @@ internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp) 
     val maker = rememberLyricsMaker()
     val makeAgain = stringResource(R.string.ai_make_again)
     val deleteMade = stringResource(R.string.ai_delete_made)
+    val miniPlayer = openMiniPlayer?.let { open -> SheetAction(stringResource(R.string.mini_player_open), R.drawable.ic_mini_player, onClick = open) }
     JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {
-        val local = track.local
         val link = track.link
+        val target = playerTarget(state, track)
         when {
             remote != null -> overlays.showActions(
                 track.title,
@@ -551,16 +569,11 @@ internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp) 
                 listOfNotNull(
                     if (link != null && openIn != null) SheetAction(openIn, R.drawable.ic_external) { actions.openLink(link) } else null,
                     SheetAction(stop, R.drawable.ic_close) { graph.send(RemoteModel.end) },
+                    miniPlayer,
                 ),
             )
-            local != null -> actions.showFor(
-                TrackTarget(
-                    local.track, track.title, track.subtitle, albumTitle = track.album, artist = track.artist, link = track.link, source = track.source,
-                    // A source's song keeps its album's and artist's pages in its source (ADR-0027).
-                    sourceAlbumId = (local.track as? TrackRef.Source)?.track?.albumId,
-                    sourceArtistId = (local.track as? TrackRef.Source)?.track?.artistId,
-                    downloaded = DownloadsModel.downloaded(state.downloads, local.track),
-                ),
+            target != null -> actions.showFor(
+                target,
                 // Lyrics AI Lyrics made: Make Again, and Delete Made Lyrics (which asks first).
                 extra = if (LyricsMakingModel.madeWith(state.currentLyrics) != null) {
                     listOfNotNull(
@@ -569,7 +582,7 @@ internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp) 
                     )
                 } else {
                     emptyList()
-                },
+                } + listOfNotNull(miniPlayer),
             )
         }
     }, tint = Jf.colors.ink90, size = size, iconSize = if (size < 44.dp) 20.dp else 22.dp)

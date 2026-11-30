@@ -97,4 +97,13 @@ class PlayerBarLayoutTest {
             bar += 4f
         }
     }
+
+    @Test
+    fun scrollingOverTheFoldedVolumeStepsIt() {
+        assertEquals(0.55f, VolumeScroll.next(0.5f, deltaY = -1f)!!, 0.0001f)
+        assertEquals(0.45f, VolumeScroll.next(0.5f, deltaY = 3f)!!, 0.0001f)
+        assertEquals(1f, VolumeScroll.next(0.98f, deltaY = -1f))
+        assertEquals(0f, VolumeScroll.next(0.02f, deltaY = 1f))
+        assertEquals(null, VolumeScroll.next(0.5f, deltaY = 0f))
+    }
 }

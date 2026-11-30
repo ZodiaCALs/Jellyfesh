@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -338,24 +339,34 @@ private fun SongLines(title: String, titleColor: Color, names: RowNames, layout:
 
 /** "Artist · Album" (the artist alone while the album has its own column), then the note. */
 @Composable
-private fun NamesLine(names: RowNames, layout: SongRowLayout) {
-    val inlineAlbum = names.album.takeUnless { layout.albumColumn }
-    val links = layout.links && (names.toArtist != null || (inlineAlbum != null && names.toAlbum != null))
-    if (!links) {
-        val text = listOfNotNull(SongRows.secondLine(names.artist, names.album, layout.albumColumn), names.note).joinToString(" · ")
-        if (text.isNotEmpty()) JfText(text, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1)
+private fun NamesLine(names: RowNames, layout: SongRowLayout) =
+    SongNamesLine(names, links = layout.links, albumInline = !layout.albumColumn)
+
+/**
+ * A song's names on one line: "Artist · Album" ([albumInline]; else the artist alone), then the
+ * note. With [links], each name with a page is a link to it ([RowName]); the line between them
+ * stays text, so a click there goes to what lies under it (a row plays, the player bar opens Now
+ * Playing).
+ */
+@Composable
+fun SongNamesLine(names: RowNames, links: Boolean, albumInline: Boolean = true, style: TextStyle = JfType.listSecondary, modifier: Modifier = Modifier) {
+    val colors = Jf.colors
+    val inlineAlbum = names.album.takeIf { albumInline }
+    if (!links || (names.toArtist == null && (inlineAlbum == null || names.toAlbum == null))) {
+        val text = listOfNotNull(SongRows.secondLine(names.artist, names.album, albumColumn = !albumInline), names.note).joinToString(" · ")
+        if (text.isNotEmpty()) JfText(text, modifier, style = style, color = colors.ink70, maxLines = 1)
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val parts = listOfNotNull(
             names.artist?.takeIf { it.isNotBlank() }?.let { it to names.toArtist },
             inlineAlbum?.takeIf { it.isNotBlank() }?.let { it to names.toAlbum },
         )
         parts.forEachIndexed { i, (text, go) ->
-            if (i > 0) JfText(" · ", style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1)
-            RowName(text, go, Modifier.weight(1f, fill = false))
+            if (i > 0) JfText(" · ", style = style, color = colors.ink70, maxLines = 1)
+            RowName(text, go, Modifier.weight(1f, fill = false), style)
         }
-        names.note?.let { JfText(" · $it", style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1, modifier = Modifier.weight(1f, fill = false)) }
+        names.note?.let { JfText(" · $it", style = style, color = colors.ink70, maxLines = 1, modifier = Modifier.weight(1f, fill = false)) }
     }
 }
 
@@ -365,10 +376,10 @@ private fun NamesLine(names: RowNames, layout: SongRowLayout) {
  * page instead of playing the row; it is underlined while the pointer is over it.
  */
 @Composable
-private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifier, style: TextStyle = JfType.listSecondary) {
     val colors = Jf.colors
     if (go == null) {
-        JfText(text, modifier, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
+        JfText(text, modifier, style = style, color = colors.ink70, maxLines = 1)
         return
     }
     val interaction = remember { MutableInteractionSource() }
@@ -379,7 +390,7 @@ private fun RowName(text: String, go: (() -> Unit)?, modifier: Modifier = Modifi
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(go) { detectTapGestures(onTap = { go() }) },
-        style = JfType.listSecondary.copy(textDecoration = if (hovered) TextDecoration.Underline else null),
+        style = style.copy(textDecoration = if (hovered) TextDecoration.Underline else null),
         color = if (hovered) colors.ink90 else colors.ink70,
         maxLines = 1,
     )
