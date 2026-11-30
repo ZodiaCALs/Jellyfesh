@@ -13,12 +13,8 @@ workspace = true
 [dependencies]
 thiserror.workspace = true
 tracing.workspace = true
-sha1.workspace = true
-sha2.workspace = true
-# Model downloads: ureq over rustls with ring and the operating system's roots, as in jf-engine.
-ureq.workspace = true
-rustls.workspace = true
-rustls-native-certs.workspace = true
+# Model downloads, shared with the text model (ADR-0030 §5).
+jf-models.workspace = true
 # whisper.cpp, CPU only; its log lines go to `tracing`.
 whisper-rs = { workspace = true, optional = true, features = ["tracing_backend"] }
 
@@ -31,6 +27,5 @@ whisper = ["dep:whisper-rs"]
 test-support = []
 
 [dev-dependencies]
-tempfile.workspace = true
 # Reads the smoke test's speech (tests/whisper_smoke.rs).
 hound.workspace = true

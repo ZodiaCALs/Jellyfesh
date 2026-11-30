@@ -54,6 +54,7 @@ publish = false
 # Internal crates
 jf-lyrics = { path = "core/jf-lyrics" }
 jf-text = { path = "core/jf-text" }
+jf-models = { path = "core/jf-models" }
 jf-palette = { path = "core/jf-palette" }
 jf-tokens = { path = "core/jf-tokens" }
 jf-library = { path = "core/jf-library" }

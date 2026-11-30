@@ -1,0 +1,24 @@
+[package]
+name = "jf-models"
+description = "Downloads the on-device models (Whisper for AI Lyrics, the text model for AI Sorting): verified, resumable, cancellable and deletable (ADR-0019 §5, ADR-0030 §5)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+tracing.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+# Model downloads: ureq over rustls with ring and the operating system's roots, as in jf-engine.
+ureq.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

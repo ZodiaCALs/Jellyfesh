@@ -7,6 +7,58 @@ use std::thread;
 
 use super::*;
 
+/// A model in a test catalogue.
+#[derive(Debug, Clone, Copy)]
+struct TestModel {
+    id: &'static str,
+    file: &'static str,
+    url: &'static str,
+    approx_bytes: u64,
+    sha1: Option<&'static str>,
+    sha256: Option<&'static str>,
+}
+
+impl Model for TestModel {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn file(&self) -> &'static str {
+        self.file
+    }
+    fn url(&self) -> &'static str {
+        self.url
+    }
+    fn approx_bytes(&self) -> u64 {
+        self.approx_bytes
+    }
+    fn sha1(&self) -> Option<&'static str> {
+        self.sha1
+    }
+    fn sha256(&self) -> Option<&'static str> {
+        self.sha256
+    }
+}
+
+/// Two entries with Whisper's published sums, served test data that cannot match them.
+static CATALOGUE: [TestModel; 2] = [
+    TestModel {
+        id: "tiny",
+        file: "ggml-tiny.bin",
+        url: "http://test.invalid/ggml-tiny.bin",
+        approx_bytes: 75 * 1024 * 1024,
+        sha1: Some("bd577a113a864445d4c299885e0cb97d4ba92b5f"),
+        sha256: Some("be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"),
+    },
+    TestModel {
+        id: "base",
+        file: "ggml-base.bin",
+        url: "http://test.invalid/ggml-base.bin",
+        approx_bytes: 142 * 1024 * 1024,
+        sha1: Some("465707469ff3a37a2b9b8d8f89f2f99de7299dac"),
+        sha256: None,
+    },
+];
+
 /// Test data, not a model: `len` bytes of a fixed pseudo-random pattern.
 fn test_bytes(len: usize) -> Vec<u8> {
     let mut state: u32 = 0x9e37_79b9;
@@ -140,24 +192,18 @@ fn respond(
 const FILE: &str = "test-data.bin";
 
 /// A store whose only model is `body` (test data) served by `server`.
-fn store_for(dir: &Path, server: &TestServer, body: &[u8]) -> ModelStore {
+fn store_for(dir: &Path, server: &TestServer, body: &[u8]) -> ModelStore<TestModel> {
     let sha1: &'static str = Box::leak(hex(&sha1::Sha1::digest(body)).into_boxed_str());
     let sha256: &'static str = Box::leak(hex(&sha2::Sha256::digest(body)).into_boxed_str());
-    let models: &'static [ModelInfo] = Box::leak(Box::new([ModelInfo {
+    let models: &'static [TestModel] = Box::leak(Box::new([TestModel {
         id: "test",
-        name: "Test data",
         file: FILE,
         url: "http://test.invalid/test-data.bin",
         approx_bytes: 1000,
-        sha1,
+        sha1: Some(sha1),
         sha256: Some(sha256),
-        multilingual: false,
     }]));
-    ModelStore {
-        dir: dir.to_owned(),
-        base_url: Some(server.base.clone()),
-        models,
-    }
+    ModelStore::with_base_url(dir, &server.base, models)
 }
 
 fn no_cancel() -> AtomicBool {
@@ -165,7 +211,10 @@ fn no_cancel() -> AtomicBool {
 }
 
 /// Downloads `test`, recording progress.
-fn download(store: &ModelStore, cancel: &AtomicBool) -> (Result<PathBuf, SpeechError>, Vec<(u64, u64)>) {
+fn download(
+    store: &ModelStore<TestModel>,
+    cancel: &AtomicBool,
+) -> (Result<PathBuf, ModelError>, Vec<(u64, u64)>) {
     let mut calls = Vec::new();
     let result = store.download("test", &mut |done, total| calls.push((done, total)), cancel);
     (result, calls)
@@ -288,14 +337,14 @@ fn a_whole_partial_file_is_finished_without_a_body() {
 
 #[test]
 fn a_bad_checksum_is_refused_and_the_partial_deleted() {
-    // The real catalogue's Tiny entry, served test data: the SHA-1 cannot match.
+    // Whisper's published Tiny sums, served test data: the SHA-1 cannot match.
     let body = test_bytes(100_000);
     let server = TestServer::start("ggml-tiny.bin", body, Behaviour::default());
     let dir = tempfile::tempdir().unwrap();
-    let store = ModelStore::with_base_url(dir.path(), &format!("{}/", server.base));
+    let store = ModelStore::with_base_url(dir.path(), &format!("{}/", server.base), &CATALOGUE);
 
     let err = store.download("tiny", &mut |_, _| {}, &no_cancel()).unwrap_err();
-    let SpeechError::Download(message) = &err else {
+    let ModelError::Download(message) = &err else {
         panic!("{err:?}")
     };
     assert!(message.contains("failed verification"), "{message}");
@@ -326,7 +375,7 @@ fn cancelling_keeps_the_partial_for_the_next_download() {
         },
         &cancel,
     );
-    assert_eq!(result, Err(SpeechError::Cancelled));
+    assert_eq!(result, Err(ModelError::Cancelled));
     let kept = fs::metadata(dir.path().join("test-data.bin.part")).unwrap().len();
     assert!(kept > 0 && kept < LEN as u64, "{kept}");
     assert_eq!(store.path("test"), None);
@@ -334,7 +383,7 @@ fn cancelling_keeps_the_partial_for_the_next_download() {
     // Cancelled before it starts: nothing is requested.
     assert_eq!(
         download(&store, &AtomicBool::new(true)).0,
-        Err(SpeechError::Cancelled)
+        Err(ModelError::Cancelled)
     );
     assert_eq!(server.seen().len(), 1);
 
@@ -368,7 +417,7 @@ fn delete_removes_the_model_its_record_and_a_partial() {
 #[test]
 fn delete_refuses_a_model_that_is_downloading() {
     let dir = tempfile::tempdir().unwrap();
-    let store = ModelStore::new(dir.path());
+    let store = ModelStore::new(dir.path(), &CATALOGUE);
     let _busy = Busy::claim(&dir.path().join("ggml-base.bin")).unwrap();
     assert_eq!(
         store.delete("base").unwrap_err().kind(),
@@ -376,9 +425,7 @@ fn delete_refuses_a_model_that_is_downloading() {
     );
     assert_eq!(
         store.download("base", &mut |_, _| {}, &no_cancel()),
-        Err(SpeechError::Download(
-            "this speech model is downloading already".into()
-        ))
+        Err(ModelError::Download("this model is downloading already".into()))
     );
 }
 
@@ -387,12 +434,12 @@ fn unknown_ids_are_refused() {
     let body = test_bytes(1_000);
     let server = TestServer::start(FILE, body, Behaviour::default());
     let dir = tempfile::tempdir().unwrap();
-    let store = ModelStore::with_base_url(dir.path(), &server.base);
+    let store = ModelStore::with_base_url(dir.path(), &server.base, &CATALOGUE);
     let err = store
         .download("medium", &mut |_, _| {}, &no_cancel())
         .unwrap_err();
     assert!(
-        matches!(&err, SpeechError::Download(m) if m.contains("\"medium\"")),
+        matches!(&err, ModelError::Download(m) if m.contains("\"medium\"")),
         "{err:?}"
     );
     assert_eq!(store.path("medium"), None);
@@ -406,11 +453,11 @@ fn unknown_ids_are_refused() {
 fn http_errors_are_reported() {
     let server = TestServer::start("elsewhere.bin", Vec::new(), Behaviour::default());
     let dir = tempfile::tempdir().unwrap();
-    let store = ModelStore::with_base_url(dir.path(), &server.base);
+    let store = ModelStore::with_base_url(dir.path(), &server.base, &CATALOGUE);
     let err = store.download("base", &mut |_, _| {}, &no_cancel()).unwrap_err();
     assert_eq!(
         err,
-        SpeechError::Download("the model is not on the server (HTTP 404)".into())
+        ModelError::Download("the model is not on the server (HTTP 404)".into())
     );
     assert_eq!(store.path("base"), None);
 
@@ -418,10 +465,10 @@ fn http_errors_are_reported() {
     let closed = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
-    let store = ModelStore::with_base_url(dir.path(), &base);
+    let store = ModelStore::with_base_url(dir.path(), &base, &CATALOGUE);
     assert!(matches!(
         store.download("base", &mut |_, _| {}, &no_cancel()),
-        Err(SpeechError::Download(_))
+        Err(ModelError::Download(_))
     ));
 }
 
@@ -499,22 +546,33 @@ fn content_ranges() {
 
 #[test]
 fn digests_compare_with_the_catalogue() {
-    let tiny = crate::model("tiny").unwrap();
+    let tiny = &CATALOGUE[0];
     let pinned = tiny.sha256.expect("tiny's SHA-256 is pinned");
     let right = Digests {
-        sha1: tiny.sha1.to_uppercase(),
+        sha1: tiny.sha1.unwrap().to_uppercase(),
         sha256: pinned.to_uppercase(),
     };
     assert_eq!(right.mismatch(tiny), None);
     let wrong = Digests {
-        sha1: tiny.sha1.to_owned(),
+        sha1: tiny.sha1.unwrap().to_owned(),
         sha256: "00".repeat(32),
     };
     assert!(wrong.mismatch(tiny).unwrap().contains("SHA-256"));
-    let unpinned = ModelInfo {
+    let unpinned = TestModel {
         sha256: None,
         ..*tiny
     };
     assert_eq!(wrong.mismatch(&unpinned), None);
+    // Only a SHA-256 (as the text model has): checked alone.
+    let sha256_only = TestModel { sha1: None, ..*tiny };
+    assert_eq!(right.mismatch(&sha256_only), None);
+    assert!(wrong.mismatch(&sha256_only).unwrap().contains("SHA-256"));
+    // No sum at all: never accepted.
+    let unsummed = TestModel {
+        sha1: None,
+        sha256: None,
+        ..*tiny
+    };
+    assert!(right.mismatch(&unsummed).unwrap().contains("no checksum"));
     assert_eq!(hex(&[0x00, 0x0f, 0xa5, 0xff]), "000fa5ff");
 }
