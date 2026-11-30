@@ -722,6 +722,12 @@
   <data name="Downloads_Preview" xml:space="preserve">
     <value>Preview: {0}</value>
   </data>
+  <data name="Downloads_PreviewOnly" xml:space="preserve">
+    <value>{0} only lets your account play a preview of this song.</value>
+  </data>
+  <data name="Downloads_Protected" xml:space="preserve">
+    <value>{0} sent a protected file, which Jellyfesh doesn't download.</value>
+  </data>
   <data name="Downloads_Quality.Text" xml:space="preserve">
     <value>Quality</value>
   </data>
@@ -787,6 +793,12 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>Waiting</value>
+  </data>
+  <data name="Downloads_Warning" xml:space="preserve">
+    <value>Downloading from {0} breaks its terms. Download only songs your account can already play, and keep them for yourself.</value>
+  </data>
+  <data name="Downloads_WarningTitle" xml:space="preserve">
+    <value>Download from {0}?</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>Bass Boost</value>
@@ -1366,6 +1378,48 @@
   </data>
   <data name="NowPlaying_Volume.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Volume</value>
+  </data>
+  <data name="Offer_Comments" xml:space="preserve">
+    <value>Comments</value>
+  </data>
+  <data name="Offer_Details" xml:space="preserve">
+    <value>Details about songs, albums and artists</value>
+  </data>
+  <data name="Offer_Discover" xml:space="preserve">
+    <value>Its own Discover page</value>
+  </data>
+  <data name="Offer_Downloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="Offer_LikedAlbums" xml:space="preserve">
+    <value>Your liked albums</value>
+  </data>
+  <data name="Offer_LikedArtists" xml:space="preserve">
+    <value>Your followed artists</value>
+  </data>
+  <data name="Offer_LikedSongs" xml:space="preserve">
+    <value>Your liked songs</value>
+  </data>
+  <data name="Offer_Lyrics" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Offer_Playlists" xml:space="preserve">
+    <value>Your playlists</value>
+  </data>
+  <data name="Offer_QualityLevels" xml:space="preserve">
+    <value>Streaming up to {0}</value>
+  </data>
+  <data name="Offer_Recommendations" xml:space="preserve">
+    <value>Recommendations in For You</value>
+  </data>
+  <data name="Offer_RemotePlayback" xml:space="preserve">
+    <value>Plays on {0}'s own apps and devices</value>
+  </data>
+  <data name="Offer_Search" xml:space="preserve">
+    <value>Songs, albums, artists and playlists in Search</value>
+  </data>
+  <data name="Offers_Title" xml:space="preserve">
+    <value>What {0} Gives Jellyfesh</value>
   </data>
   <data name="Picker_Playlist" xml:space="preserve">
     <value>Playlist</value>
@@ -2075,8 +2129,14 @@
   <data name="Source_Attribution" xml:space="preserve">
     <value>Content from {0}</value>
   </data>
+  <data name="Source_DownloadUpdate.Content" xml:space="preserve">
+    <value>Download</value>
+  </data>
   <data name="Source_SignOutAccount" xml:space="preserve">
     <value>Sign Out of {0}</value>
+  </data>
+  <data name="Source_UpdateNotice" xml:space="preserve">
+    <value>A newer version ({0}) is in Jellyfesh's Community Plugins.</value>
   </data>
   <data name="SourceLibrary_Loading.Text" xml:space="preserve">
     <value>Loading…</value>

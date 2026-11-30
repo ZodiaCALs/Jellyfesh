@@ -50,7 +50,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Byline}" TextTrimming="CharacterEllipsis" />
                                     <ProgressBar Margin="0,4,0,0" Maximum="100" Value="{x:Bind shell:Bind.Or0(Percent), Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(HasProgress), Mode=OneWay}" />
                                     <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap" />
                                 </StackPanel>
@@ -102,7 +102,7 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                                 <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Artist}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Byline}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource JfInk70}" Style="{StaticResource JfTimeText}" Text="{x:Bind DurationText}" />
                                             <Button x:Uid="Downloads_RemoveSong" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Remove Download…" Click="OnRemoveSongClick" Style="{StaticResource JfIconButtonStyle}" ToolTipService.ToolTip="Remove Download…">

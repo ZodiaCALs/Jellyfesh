@@ -30,8 +30,15 @@ public sealed partial class DownloadRow : ObservableObject
         Id = item.Id;
         Title = item.Track.Title;
         Subtitle = Downloads.Byline(item.Track, l);
+        Source = item.Source;
         Update(item);
     }
+
+    /// <summary>The source it comes from (v0.0.10), shown on its row.</summary>
+    public string Source { get; }
+
+    /// <summary>"Artist · Album · Source".</summary>
+    public string Byline => Downloads.WithSource(Subtitle, Source);
 
     public ulong Id { get; }
 
@@ -77,6 +84,12 @@ public sealed class DownloadedSong(DownloadItem item, ILocalizer l)
 
     public string Artist { get; } = item.Track.Artist ?? l.Get("Library_UnknownArtist");
 
+    /// <summary>The source it came from (v0.0.10).</summary>
+    public string Source { get; } = item.Source;
+
+    /// <summary>"Artist · Source", its row's second line.</summary>
+    public string Byline => Downloads.WithSource(Artist, Source);
+
     public string DurationText { get; } = item.Track.DurationMs is { } ms ? TimeFormat.ClockMs(ms) : string.Empty;
 
     /// <summary>Its library track, which plays the file.</summary>
@@ -113,11 +126,17 @@ public static class Downloads
     public static string Byline(SourceTrack track, ILocalizer l) =>
         string.Join(" · ", new[] { track.Artist, track.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
+    /// <summary>A row's line with the source it comes from after it, when known (v0.0.10: the Downloads page shows each item's source).</summary>
+    public static string WithSource(string line, string? source) =>
+        string.Join(" · ", new[] { line, source }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
     /// <summary>Why a download failed, in the app's words.</summary>
     public static string Reason(DownloadError error, ILocalizer l) => error switch
     {
         DownloadError.NotAllowed n => l.Format("Downloads_NotAllowed", n.Service),
         DownloadError.NotOffered n => l.Format("Downloads_NotOffered", n.Service),
+        DownloadError.Preview p => l.Format("Downloads_PreviewOnly", p.Service),
+        DownloadError.Protected p => l.Format("Downloads_Protected", p.Service),
         DownloadError.Network n => n.Message,
         DownloadError.Storage n => n.Message,
         DownloadError.Other o => o.Message,

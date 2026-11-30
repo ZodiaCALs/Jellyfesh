@@ -192,7 +192,8 @@ public sealed record SourcesState(
     IReadOnlyList<PluginInfo> Plugins,
     IReadOnlyList<SourcePreset> Presets,
     bool AllowCommunity,
-    bool CanInstallPlugins = true)
+    bool CanInstallPlugins = true,
+    string? CommunityPluginsUrl = null)
 {
     public static SourcesState Initial { get; } = new(0, [], [], false);
 

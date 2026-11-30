@@ -722,6 +722,12 @@
   <data name="Downloads_Preview" xml:space="preserve">
     <value>プレビュー: {0}</value>
   </data>
+  <data name="Downloads_PreviewOnly" xml:space="preserve">
+    <value>{0} では、あなたのアカウントはこの曲の試聴しか再生できません。</value>
+  </data>
+  <data name="Downloads_Protected" xml:space="preserve">
+    <value>{0} から保護されたファイルが届きました。Jellyfesh は保護されたファイルをダウンロードしません。</value>
+  </data>
   <data name="Downloads_Quality.Text" xml:space="preserve">
     <value>音質</value>
   </data>
@@ -787,6 +793,12 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>待機中</value>
+  </data>
+  <data name="Downloads_Warning" xml:space="preserve">
+    <value>{0} からのダウンロードは利用規約に反します。あなたのアカウントですでに再生できる曲だけをダウンロードし、自分だけで使ってください。</value>
+  </data>
+  <data name="Downloads_WarningTitle" xml:space="preserve">
+    <value>{0} からダウンロードしますか？</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>低音強調</value>
@@ -1366,6 +1378,48 @@
   </data>
   <data name="NowPlaying_Volume.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>音量</value>
+  </data>
+  <data name="Offer_Comments" xml:space="preserve">
+    <value>コメント</value>
+  </data>
+  <data name="Offer_Details" xml:space="preserve">
+    <value>曲、アルバム、アーティストの詳細</value>
+  </data>
+  <data name="Offer_Discover" xml:space="preserve">
+    <value>独自のディスカバーページ</value>
+  </data>
+  <data name="Offer_Downloads" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
+  <data name="Offer_LikedAlbums" xml:space="preserve">
+    <value>お気に入りのアルバム</value>
+  </data>
+  <data name="Offer_LikedArtists" xml:space="preserve">
+    <value>フォロー中のアーティスト</value>
+  </data>
+  <data name="Offer_LikedSongs" xml:space="preserve">
+    <value>お気に入りの曲</value>
+  </data>
+  <data name="Offer_Lyrics" xml:space="preserve">
+    <value>歌詞</value>
+  </data>
+  <data name="Offer_Playlists" xml:space="preserve">
+    <value>あなたのプレイリスト</value>
+  </data>
+  <data name="Offer_QualityLevels" xml:space="preserve">
+    <value>最高 {0} でのストリーミング</value>
+  </data>
+  <data name="Offer_Recommendations" xml:space="preserve">
+    <value>「あなたへのおすすめ」に並ぶおすすめ</value>
+  </data>
+  <data name="Offer_RemotePlayback" xml:space="preserve">
+    <value>{0} のアプリやデバイスで再生</value>
+  </data>
+  <data name="Offer_Search" xml:space="preserve">
+    <value>検索での曲、アルバム、アーティスト、プレイリスト</value>
+  </data>
+  <data name="Offers_Title" xml:space="preserve">
+    <value>{0} が Jellyfesh にもたらすもの</value>
   </data>
   <data name="Picker_Playlist" xml:space="preserve">
     <value>プレイリスト</value>
@@ -2075,8 +2129,14 @@
   <data name="Source_Attribution" xml:space="preserve">
     <value>{0} 提供のコンテンツ</value>
   </data>
+  <data name="Source_DownloadUpdate.Content" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
   <data name="Source_SignOutAccount" xml:space="preserve">
     <value>{0} からサインアウト</value>
+  </data>
+  <data name="Source_UpdateNotice" xml:space="preserve">
+    <value>新しいバージョン（{0}）が Jellyfesh のコミュニティプラグインにあります。</value>
   </data>
   <data name="SourceLibrary_Loading.Text" xml:space="preserve">
     <value>読み込み中…</value>

@@ -967,6 +967,15 @@
                                                     </StackPanel>
                                                     <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Status, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Status), Mode=OneWay}" />
                                                 </StackPanel>
+                                                <!-- A newer version in Community Plugins (v0.0.10), with Download while the core gives their address. -->
+                                                <Grid ColumnSpacing="12" Visibility="{x:Bind shell:Bind.VisibleIf(UpdateNotice), Mode=OneWay}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind UpdateNotice, Mode=OneWay}" TextWrapping="Wrap" />
+                                                    <Button x:Uid="Source_DownloadUpdate" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind DownloadUpdateCommand}" Content="Download" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownloadUpdate), Mode=OneWay}" />
+                                                </Grid>
                                                 <ToggleSwitch x:Uid="Source_Enabled" Header="Enabled" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <ItemsRepeater ItemTemplate="{StaticResource SignInActionTemplate}" ItemsSource="{x:Bind SignInActions, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(CanSignIn), Mode=OneWay}">

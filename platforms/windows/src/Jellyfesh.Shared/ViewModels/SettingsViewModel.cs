@@ -1066,6 +1066,15 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
 
     public bool CanAddAccount => HasAccounts && AddAccountActions.Count > 0;
 
+    /// <summary>"A newer version ({update}) is in Jellyfesh's Community Plugins.", on its card (v0.0.10).</summary>
+    public string? UpdateNotice => Info is { } info ? SourceOffers.UpdateNotice(info, s.L) : null;
+
+    /// <summary>Download, which opens the Community Plugins; no button without their address.</summary>
+    public bool CanDownloadUpdate => UpdateNotice is not null && SourceOffers.CommunityPluginsUrl(s.Hub.State.Sources) is not null;
+
+    [RelayCommand]
+    private void DownloadUpdate() => ItemLinks.Open(s, SourceOffers.CommunityPluginsUrl(s.Hub.State.Sources));
+
     /// <summary>The one Sign Out of a core that lists no accounts (with accounts, each has its own).</summary>
     public bool ShowsSignOut => IsSignedIn && !HasAccounts;
 

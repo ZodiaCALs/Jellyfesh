@@ -319,6 +319,9 @@ public enum PluginKind
 /// declaring search, and signed in when it needs a sign-in.</param>
 /// <param name="Accounts">Its signed-in accounts (ADR-0029 §1), the active one marked; <see cref="Account"/>
 /// stays the active account's name. Null from a core that does not list them.</param>
+/// <param name="Offers">What it gives Jellyfesh, in the core's order ("What {Service} Gives Jellyfesh").</param>
+/// <param name="DownloadWarning">A community plugin's first Download asks first (once per plugin; AcknowledgeDownloads).</param>
+/// <param name="Update">The newer version in this release's Community Plugins, when the installed one is older.</param>
 public sealed record PluginInfo(
     string Id,
     string Name,
@@ -348,7 +351,28 @@ public sealed record PluginInfo(
     IReadOnlyList<StreamingQuality>? Qualities = null,
     bool LocalNetwork = false,
     bool Searchable = false,
-    IReadOnlyList<SourceAccount>? Accounts = null);
+    IReadOnlyList<SourceAccount>? Accounts = null,
+    IReadOnlyList<SourceOffer>? Offers = null,
+    bool DownloadWarning = false,
+    string? Update = null);
+
+/// <summary>One thing a source gives Jellyfesh (ADR-0029): a line of "What {Service} Gives Jellyfesh".</summary>
+public enum SourceOffer
+{
+    Search,
+    LikedSongs,
+    LikedAlbums,
+    LikedArtists,
+    Playlists,
+    Recommendations,
+    Discover,
+    Lyrics,
+    Comments,
+    Details,
+    Downloads,
+    QualityLevels,
+    RemotePlayback,
+}
 
 /// <summary>One of a source's signed-in accounts (ADR-0029 §1): its id (a1, a2…) is for SwitchAccount and SignOutAccount and is never shown; its name is.</summary>
 public sealed record SourceAccount(string Id, string Name, bool Active);

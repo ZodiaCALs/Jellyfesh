@@ -153,6 +153,12 @@ public abstract record DownloadError
     /// <summary>The source offers no downloads.</summary>
     public sealed record NotOffered(string Service) : DownloadError;
 
+    /// <summary>The service lets the account play only a preview of the song (ADR-0029).</summary>
+    public sealed record Preview(string Service) : DownloadError;
+
+    /// <summary>The service sent a protected file, which Jellyfesh does not download.</summary>
+    public sealed record Protected(string Service) : DownloadError;
+
     /// <summary>The connection failed after the retries.</summary>
     public sealed record Network(string Message) : DownloadError;
 
@@ -190,7 +196,8 @@ public sealed record DownloadItem(
     ulong? BytesTotal,
     string? Path,
     long? LibraryId,
-    bool Original);
+    bool Original,
+    string Source = "");
 
 /// <summary>The Downloads slice: in progress (queue order), then finished by album.</summary>
 public sealed record DownloadsState(ulong Version, string Folder, IReadOnlyList<DownloadItem> Items, ulong BytesUsed, DownloadsPaused? Paused)

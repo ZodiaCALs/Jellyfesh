@@ -250,7 +250,8 @@ public static class FfiMapping
     public static M.DeviceInfo ToModel(F.DeviceInfo d) => new(d.Id, d.Name, d.IsDefault, d.SampleRates.ToArray());
 
     public static M.SourcesState ToModel(F.SourcesSnapshot s) =>
-        new(s.Version, List(s.Plugins, ToModel), List(s.Presets, ToModel), s.AllowCommunity, s.CanInstallPlugins);
+        new(s.Version, List(s.Plugins, ToModel), List(s.Presets, ToModel), s.AllowCommunity, s.CanInstallPlugins,
+            string.IsNullOrWhiteSpace(s.CommunityPluginsUrl) ? null : s.CommunityPluginsUrl);
 
     public static M.SourcePreset ToModel(F.SourcePreset p) => new(
         p.Id, p.Name, p.Plugin, List(p.AuthMethods, ToModel), p.NeedsAddress, p.Address, p.AddressExample, p.Account);
@@ -273,7 +274,10 @@ public static class FfiMapping
         p.Qualities is null ? null : List(p.Qualities, ToModel),
         p.LocalNetwork,
         p.Searchable,
-        p.Accounts is null ? null : List(p.Accounts, a => new M.SourceAccount(a.Id, a.Name, a.Active)));
+        p.Accounts is null ? null : List(p.Accounts, a => new M.SourceAccount(a.Id, a.Name, a.Active)),
+        p.Offers?.Select(o => Enum.TryParse<M.SourceOffer>(o.ToString(), out var offer) ? offer : (M.SourceOffer?)null).OfType<M.SourceOffer>().ToArray(),
+        p.DownloadWarning,
+        string.IsNullOrWhiteSpace(p.Update) ? null : p.Update);
 
     public static M.AuthMethod ToModel(F.AuthMethod a) => a switch
     {
@@ -683,7 +687,7 @@ public static class FfiMapping
     public static M.DownloadsState ToModel(F.DownloadsSnapshot d) => new(
         d.Version,
         d.Folder,
-        List(d.Items, i => new M.DownloadItem(i.Id, ToModel(i.Track), ToModel(i.State), i.BytesDone, i.BytesTotal, i.Path, i.LibraryId, i.Original)),
+        List(d.Items, i => new M.DownloadItem(i.Id, ToModel(i.Track), ToModel(i.State), i.BytesDone, i.BytesTotal, i.Path, i.LibraryId, i.Original, i.Source)),
         d.BytesUsed,
         d.Paused switch
         {
@@ -700,6 +704,8 @@ public static class FfiMapping
         {
             F.DownloadError.NotAllowed n => new M.DownloadError.NotAllowed(n.Service),
             F.DownloadError.NotOffered n => new M.DownloadError.NotOffered(n.Service),
+            F.DownloadError.Preview p => new M.DownloadError.Preview(p.Service),
+            F.DownloadError.Protected p => new M.DownloadError.Protected(p.Service),
             F.DownloadError.Network n => new M.DownloadError.Network(n.Message),
             F.DownloadError.Storage n => new M.DownloadError.Storage(n.Message),
             F.DownloadError.Other o => new M.DownloadError.Other(o.Message),

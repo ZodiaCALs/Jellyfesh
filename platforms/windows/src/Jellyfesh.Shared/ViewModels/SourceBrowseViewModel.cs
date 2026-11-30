@@ -222,6 +222,41 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
         return Task.CompletedTask;
     }
 
+    /// <summary>The source's own page (its top level), which ends with what it gives Jellyfesh (v0.0.10).</summary>
+    public bool IsSourcePage => Target.Node is null;
+
+    /// <summary>"What {Service} Gives Jellyfesh".</summary>
+    public string OffersTitle => SourcePlugin is { } plugin ? SourceOffers.Title(plugin, S.L) : string.Empty;
+
+    /// <summary>One line for each thing the source gives, in the core's order.</summary>
+    public IReadOnlyList<string> OfferLines => IsSourcePage && SourcePlugin is { } plugin ? SourceOffers.Lines(plugin, S.L) : [];
+
+    public bool HasOffers => OfferLines.Count > 0;
+
+    /// <summary>"A newer version ({update}) is in Jellyfesh's Community Plugins.", on the source's page.</summary>
+    public string? UpdateNotice => IsSourcePage && SourcePlugin is { } plugin ? SourceOffers.UpdateNotice(plugin, S.L) : null;
+
+    /// <summary>Download, which opens the Community Plugins; no button without their address.</summary>
+    public bool CanDownloadUpdate => UpdateNotice is not null && SourceOffers.CommunityPluginsUrl(S.Hub.State.Sources) is not null;
+
+    private PluginInfo? SourcePlugin => S.Hub.State.Sources.Plugins.FirstOrDefault(p => p.Id == Target.Plugin);
+
+    [RelayCommand]
+    private void DownloadUpdate() => ItemLinks.Open(S, SourceOffers.CommunityPluginsUrl(S.Hub.State.Sources));
+
+    protected override void OnSlices(SliceChange changes, CoreSnapshot state)
+    {
+        base.OnSlices(changes, state);
+        if (changes.HasFlag(SliceChange.Sources) && IsSourcePage)
+        {
+            OnPropertyChanged(nameof(OffersTitle));
+            OnPropertyChanged(nameof(OfferLines));
+            OnPropertyChanged(nameof(HasOffers));
+            OnPropertyChanged(nameof(UpdateNotice));
+            OnPropertyChanged(nameof(CanDownloadUpdate));
+        }
+    }
+
     protected override void OnActivated()
     {
         if (_pending)

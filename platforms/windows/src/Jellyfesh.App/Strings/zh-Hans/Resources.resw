@@ -722,6 +722,12 @@
   <data name="Downloads_Preview" xml:space="preserve">
     <value>预览：{0}</value>
   </data>
+  <data name="Downloads_PreviewOnly" xml:space="preserve">
+    <value>{0} 只允许你的账号试听这首歌。</value>
+  </data>
+  <data name="Downloads_Protected" xml:space="preserve">
+    <value>{0} 发来了受保护的文件，Jellyfesh 不下载这类文件。</value>
+  </data>
   <data name="Downloads_Quality.Text" xml:space="preserve">
     <value>音质</value>
   </data>
@@ -787,6 +793,12 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>等待中</value>
+  </data>
+  <data name="Downloads_Warning" xml:space="preserve">
+    <value>从 {0} 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。</value>
+  </data>
+  <data name="Downloads_WarningTitle" xml:space="preserve">
+    <value>从 {0} 下载？</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>低音增强</value>
@@ -1366,6 +1378,48 @@
   </data>
   <data name="NowPlaying_Volume.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>音量</value>
+  </data>
+  <data name="Offer_Comments" xml:space="preserve">
+    <value>评论</value>
+  </data>
+  <data name="Offer_Details" xml:space="preserve">
+    <value>歌曲、专辑和艺人的详细信息</value>
+  </data>
+  <data name="Offer_Discover" xml:space="preserve">
+    <value>自己的“发现”页面</value>
+  </data>
+  <data name="Offer_Downloads" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="Offer_LikedAlbums" xml:space="preserve">
+    <value>你喜欢的专辑</value>
+  </data>
+  <data name="Offer_LikedArtists" xml:space="preserve">
+    <value>你关注的艺人</value>
+  </data>
+  <data name="Offer_LikedSongs" xml:space="preserve">
+    <value>你喜欢的歌曲</value>
+  </data>
+  <data name="Offer_Lyrics" xml:space="preserve">
+    <value>歌词</value>
+  </data>
+  <data name="Offer_Playlists" xml:space="preserve">
+    <value>你的歌单</value>
+  </data>
+  <data name="Offer_QualityLevels" xml:space="preserve">
+    <value>最高 {0} 的在线播放</value>
+  </data>
+  <data name="Offer_Recommendations" xml:space="preserve">
+    <value>“为你推荐”中的推荐</value>
+  </data>
+  <data name="Offer_RemotePlayback" xml:space="preserve">
+    <value>在 {0} 自己的应用和设备上播放</value>
+  </data>
+  <data name="Offer_Search" xml:space="preserve">
+    <value>在搜索中找到歌曲、专辑、艺人和歌单</value>
+  </data>
+  <data name="Offers_Title" xml:space="preserve">
+    <value>{0} 为 Jellyfesh 提供的内容</value>
   </data>
   <data name="Picker_Playlist" xml:space="preserve">
     <value>歌单</value>
@@ -2075,8 +2129,14 @@
   <data name="Source_Attribution" xml:space="preserve">
     <value>内容来自 {0}</value>
   </data>
+  <data name="Source_DownloadUpdate.Content" xml:space="preserve">
+    <value>下载</value>
+  </data>
   <data name="Source_SignOutAccount" xml:space="preserve">
     <value>退出登录 {0}</value>
+  </data>
+  <data name="Source_UpdateNotice" xml:space="preserve">
+    <value>Jellyfesh 的社区插件中有更新的版本（{0}）。</value>
   </data>
   <data name="SourceLibrary_Loading.Text" xml:space="preserve">
     <value>正在载入…</value>

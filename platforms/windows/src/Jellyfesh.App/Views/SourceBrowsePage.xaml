@@ -113,6 +113,25 @@
                 <!-- "12 songs, 48 minutes". -->
                 <TextBlock Margin="8,0,0,0" Style="{StaticResource JfCaptionText}" Text="{x:Bind ViewModel.Footer, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Footer), Mode=OneWay}" />
                 <TextBlock x:Uid="Common_NotAvailable" Style="{StaticResource JfSecondaryBodyText}" Text="Coming in a later build." Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsNotAvailable), Mode=OneWay}" />
+                <!-- The source's own page (v0.0.10): a newer version in Community Plugins, then what it gives Jellyfesh. -->
+                <Grid Margin="8,8,0,0" ColumnSpacing="12" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.UpdateNotice), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind ViewModel.UpdateNotice, Mode=OneWay}" TextWrapping="Wrap" />
+                    <Button x:Uid="Source_DownloadUpdate" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.DownloadUpdateCommand}" Content="Download" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanDownloadUpdate), Mode=OneWay}" />
+                </Grid>
+                <StackPanel Margin="8,16,0,0" Spacing="6" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasOffers), Mode=OneWay}">
+                    <TextBlock Style="{StaticResource JfSectionText}" Text="{x:Bind ViewModel.OffersTitle, Mode=OneWay}" />
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.OfferLines, Mode=OneWay}">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
             </StackPanel>
         </ListView.Footer>
     </ListView>
