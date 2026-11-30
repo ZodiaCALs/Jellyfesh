@@ -12,11 +12,11 @@
 //   (NowPlayingMoreMenu).
 // The columns are laid out as the web's grid lays them out (PlayerBarColumns): each keeps to its
 // own width, so nothing in the bar overlaps at any width (v0.0.9); the title, the artist and the
-// translation end with "…", the sung line fades at the column's edge. In a bar narrower than
-// 1,100 pt the volume's line folds into its button, which opens it in a popover, so the title keeps
-// its v0.0.9 room beside the heart (docs/ui.md v0.0.10, "Room for the title"); narrower still the
-// bar drops Lyrics and Queue, then the volume button (PlayerBarLayout). While a remote session runs
-// the bar shows its track with
+// translation end with "…", the sung line fades at the column's edge. The title keeps its v0.0.9
+// room beside the heart (docs/ui.md v0.0.10, "Room for the title"): in a bar narrower than
+// 1,100 pt the volume's line folds into its button, which opens it in a popover; narrower, the mini
+// player button moves into More; narrower still, Lyrics and Queue go, as in v0.0.9
+// (PlayerBarLayout). While a remote session runs the bar shows its track with
 // "Playing on {Device}" (ADR-0018). Liquid Glass on macOS 26, like the capsule (FloatingGlass).
 
 import SwiftUI
@@ -25,13 +25,14 @@ import SwiftUI
 /// less 280 pt), and how its columns share that width. The web's container queries and grid.
 enum PlayerBarLayout {
     /// The volume line shows from here; narrower, it folds into its button (VolumeButton), which
-    /// opens it in a popover (docs/ui.md v0.0.10, "Room for the title").
+    /// opens it in a popover (docs/ui.md v0.0.10, "Room for the title"; the first to fold).
     static let volumeLineMinWidth: CGFloat = 1100
-    /// Lyrics and Queue show from here; narrower, Now Playing still has them (⌥⌘L, ⌥⌘U). Above
-    /// the owner's window of about 1,000 pt, whose title keeps its v0.0.9 room beside the heart.
-    static let paneButtonsMinWidth: CGFloat = 840
-    /// The volume button shows from here; narrower, ⌘↑ and ⌘↓ still change the volume.
-    static let volumeButtonMinWidth: CGFloat = 660
+    /// The mini player button shows from here; narrower, it is Open Mini Player in More (the
+    /// second to fold), so the owner's bar of about 760 pt keeps its title's v0.0.9 room.
+    static let miniPlayerButtonMinWidth: CGFloat = 800
+    /// Lyrics and Queue show from here, as in v0.0.9 (the last to fold); narrower, Now Playing
+    /// still has them (⌥⌘L, ⌥⌘U).
+    static let paneButtonsMinWidth: CGFloat = 760
 
     /// The space before the artwork and after the last tool, and between the columns.
     static let leadingInset: CGFloat = Tokens.Space.s2
@@ -51,7 +52,9 @@ enum PlayerBarLayout {
 
     static func showsVolumeLine(barWidth: CGFloat) -> Bool { barWidth >= volumeLineMinWidth }
     static func showsPaneButtons(barWidth: CGFloat) -> Bool { barWidth >= paneButtonsMinWidth }
-    static func showsVolumeButton(barWidth: CGFloat) -> Bool { barWidth >= volumeButtonMinWidth }
+    /// The volume's button, wherever its line has no room.
+    static func showsVolumeButton(barWidth: CGFloat) -> Bool { !showsVolumeLine(barWidth: barWidth) }
+    static func showsMiniPlayerButton(barWidth: CGFloat) -> Bool { barWidth >= miniPlayerButtonMinWidth }
 
     /// The widths of the first column (the artwork, the lines and the heart) and the transport
     /// column in a row `width` wide whose tools take `tools`: the lines grow to their comfortable
@@ -139,7 +142,8 @@ struct PlayerBar: View {
 
             PlayerBarTools(item: item, volumeLine: PlayerBarLayout.showsVolumeLine(barWidth: width),
                            paneButtons: PlayerBarLayout.showsPaneButtons(barWidth: width),
-                           volumeButton: PlayerBarLayout.showsVolumeButton(barWidth: width))
+                           volumeButton: PlayerBarLayout.showsVolumeButton(barWidth: width),
+                           miniPlayerButton: PlayerBarLayout.showsMiniPlayerButton(barWidth: width))
         }
         .padding(.leading, PlayerBarLayout.leadingInset)
         .padding(.trailing, PlayerBarLayout.trailingInset)
@@ -249,13 +253,14 @@ private struct PlayerBarTransport: View {
 }
 
 /// The quality badge, Lyrics and Queue (when there is room), the device button while a remote
-/// source plays, the volume (its line, or its button, when there is room), the mini player button
-/// and More, at their own width.
+/// source plays, the volume (its line, or its button), the mini player button (when there is room;
+/// else it is in More) and More, at their own width.
 private struct PlayerBarTools: View {
     var item: PlayingItem
     var volumeLine: Bool
     var paneButtons: Bool
     var volumeButton: Bool
+    var miniPlayerButton: Bool
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(SettingsStore.self) private var settings
@@ -306,16 +311,18 @@ private struct PlayerBarTools: View {
                 }
             }
 
-            Button {
-                miniPlayer.toggle()
-            } label: {
-                Image(systemName: "pip")
+            if miniPlayerButton {
+                Button {
+                    miniPlayer.toggle()
+                } label: {
+                    Image(systemName: "pip")
+                }
+                .buttonStyle(ToggleButtonStyle(isOn: miniPlayer.shown, size: 40, glyph: 15))
+                .accessibilityLabel(miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player"))
+                .help(miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player"))
             }
-            .buttonStyle(ToggleButtonStyle(isOn: miniPlayer.shown, size: 40, glyph: 15))
-            .accessibilityLabel(miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player"))
-            .help(miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player"))
 
-            NowPlayingMoreMenu()
+            NowPlayingMoreMenu(miniPlayerItem: !miniPlayerButton)
         }
         .fixedSize()
     }

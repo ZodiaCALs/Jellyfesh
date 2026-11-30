@@ -426,8 +426,12 @@ private struct DockControls: View {
 
 /// More, at the end of the dock: the song's menu without the queue's actions (it is playing), or
 /// for a remote session Open in {Service} and Stop Controlling; Make Again and Delete Made Lyrics
-/// for lyrics AI Lyrics made; then Desktop Lyrics.
+/// for lyrics AI Lyrics made; then Desktop Lyrics, and Open Mini Player while the player bar has
+/// folded its button (docs/ui.md v0.0.10, "Room for the title").
 struct NowPlayingMoreMenu: View {
+    /// Open Mini Player (or Close Mini Player) is here.
+    var miniPlayerItem = false
+
     @Environment(PlaybackStore.self) private var playback
     @Environment(SettingsStore.self) private var settings
     @Environment(DesktopLyricsStore.self) private var desktopLyrics
@@ -445,6 +449,9 @@ struct NowPlayingMoreMenu: View {
             MadeLyricsMenuItems(confirmDelete: $confirmDelete)
             Divider()
             DesktopLyricsMenuItems(settings: settings, desktop: desktopLyrics)
+            if miniPlayerItem {
+                MiniPlayerMenuItem()
+            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
@@ -459,5 +466,19 @@ struct NowPlayingMoreMenu: View {
         .accessibilityLabel(Text("More Actions"))
         .help(Text("More Actions"))
         .confirmDeletingMadeLyrics($confirmDelete, aiLyrics: aiLyrics)
+    }
+}
+
+/// Open Mini Player, or Close Mini Player while it is open: More's entry for the mini player button
+/// the player bar has folded.
+private struct MiniPlayerMenuItem: View {
+    @Environment(MiniPlayerStore.self) private var miniPlayer
+
+    var body: some View {
+        Button {
+            miniPlayer.toggle()
+        } label: {
+            miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player")
+        }
     }
 }

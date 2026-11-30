@@ -64,20 +64,24 @@ final class ShellLayoutTests: XCTestCase {
     private static let narrowestBar = SeekGeometry.playerBarMinWidth - ShellLayout.sidebarWidth - ShellLayout.margin
         - 2 * LuminousGeometry.playerMargin
 
-    func testANarrowBarFoldsTheVolumeThenDropsLyricsAndQueueThenTheVolumeButton() {
+    func testANarrowBarFoldsTheVolumeThenTheMiniPlayerButtonThenLyricsAndQueue() {
+        // Room for the title (docs/ui.md v0.0.10): under 1,100 pt the volume folds into its button,
+        // under 800 pt the mini player button moves into More, under 760 pt Lyrics and Queue go.
         let narrowest = Self.narrowestBar
         XCTAssertFalse(PlayerBarLayout.showsVolumeLine(barWidth: narrowest), "a 900 pt window beside the panel")
+        XCTAssertTrue(PlayerBarLayout.showsVolumeButton(barWidth: narrowest), "scrolling over it still works")
+        XCTAssertFalse(PlayerBarLayout.showsMiniPlayerButton(barWidth: narrowest), "More has Open Mini Player")
         XCTAssertFalse(PlayerBarLayout.showsPaneButtons(barWidth: narrowest), "Now Playing still has them")
-        XCTAssertFalse(PlayerBarLayout.showsVolumeButton(barWidth: narrowest), "the volume keys still work")
-        XCTAssertFalse(PlayerBarLayout.showsVolumeButton(barWidth: 659))
-        XCTAssertTrue(PlayerBarLayout.showsVolumeButton(barWidth: 660))
-        XCTAssertFalse(PlayerBarLayout.showsPaneButtons(barWidth: 839))
-        XCTAssertTrue(PlayerBarLayout.showsPaneButtons(barWidth: 840))
-        // Room for the title (docs/ui.md v0.0.10): under 1,100 pt the volume folds into its button.
+        XCTAssertFalse(PlayerBarLayout.showsPaneButtons(barWidth: 759))
+        XCTAssertTrue(PlayerBarLayout.showsPaneButtons(barWidth: 760), "from 760 pt, as in v0.0.9")
+        XCTAssertFalse(PlayerBarLayout.showsMiniPlayerButton(barWidth: 799))
+        XCTAssertTrue(PlayerBarLayout.showsMiniPlayerButton(barWidth: 800))
         let defaultWindow = 1180 - ShellLayout.sidebarWidth - ShellLayout.margin - 2 * LuminousGeometry.playerMargin
         XCTAssertFalse(PlayerBarLayout.showsVolumeLine(barWidth: defaultWindow), "folded in the default window")
+        XCTAssertTrue(PlayerBarLayout.showsMiniPlayerButton(barWidth: defaultWindow))
         XCTAssertFalse(PlayerBarLayout.showsVolumeLine(barWidth: 1099))
         XCTAssertTrue(PlayerBarLayout.showsVolumeLine(barWidth: 1100))
+        XCTAssertFalse(PlayerBarLayout.showsVolumeButton(barWidth: 1100))
         XCTAssertLessThan(NowPlayingDock.compactBelow, SeekGeometry.playerBarMinWidth)
     }
 
@@ -108,8 +112,10 @@ final class ShellLayoutTests: XCTestCase {
                        "the lines first, with the heart beside them")
         XCTAssertEqual(middle.transport,
                        900 - 300 - 32 - PlayerBarLayout.linesComfortableWidth - PlayerBarLayout.heartColumn)
-        // The owner's window (about 1000 pt with the sidebar): a 761 pt bar, and a 1000 pt window's
-        // 720 pt bar. The title keeps its v0.0.9 room, about 14 characters, beside the heart.
+        // The owner's window (about 1000 pt with the sidebar): a 761 pt bar with Lyrics and Queue,
+        // and a 1000 pt window's 720 pt bar. The title keeps its v0.0.9 room, about 14 characters,
+        // beside the heart.
+        XCTAssertTrue(PlayerBarLayout.showsPaneButtons(barWidth: 761))
         for barWidth: CGFloat in [720, 761] {
             let shown = PlayerBarLayout.columns(
                 width: barWidth - PlayerBarLayout.leadingInset - PlayerBarLayout.trailingInset,
@@ -148,7 +154,8 @@ final class ShellLayoutTests: XCTestCase {
         } else if PlayerBarLayout.showsVolumeButton(barWidth: barWidth) {
             widths.append(40)
         }
-        widths += [40, 40]
+        if PlayerBarLayout.showsMiniPlayerButton(barWidth: barWidth) { widths.append(40) }
+        widths.append(40)
         return widths.reduce(0, +) + 2 * CGFloat(widths.count - 1)
     }
 
