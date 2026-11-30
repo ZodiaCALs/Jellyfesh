@@ -459,6 +459,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         IsLoaded = true;
         OnPropertyChanged(nameof(UnplayableNote));
         OnPropertyChanged(nameof(AccessibleName));
+        OnPropertyChanged(nameof(AlbumName));
         OnPropertyChanged(nameof(AlbumShown));
         OnPropertyChanged(nameof(HasAlbumPage));
         OnPropertyChanged(nameof(HasArtistPage));

@@ -22,64 +22,92 @@
     xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:vm="using:Jellyfesh.ViewModels">
 
+    <!--
+        Song rows (docs/ui.md v0.0.10, "Rows, glass and Misty 1.2"): the artwork with its play button,
+        the title over the artist, the album, then the heart (32), the length (48, end-aligned) and More,
+        4 apart, so they line up down the list. Controls/SongRow gives the album a column of its own
+        from 720 epx of row width (the title 1.4 parts, the album 1) and puts it after the artist when
+        narrower; the phones' layout leaves out the length and makes the names plain text. The artist
+        and the album open their pages (Controls/NameLink, no Tab stop: the song menu has Go to Album
+        and Go to Artist). The heart shows on every song row once the row knows it (Controls/RowHeartButton).
+    -->
     <DataTemplate x:Key="TrackRowTemplate" x:DataType="vm:TrackItem">
-        <Grid Height="{th:Token Key=Player.RowHeight}" ColumnSpacing="12" Background="Transparent"
+        <controls:SongRow Height="{th:Token Key=Player.RowHeight}" ColumnSpacing="12" Background="Transparent"
               Opacity="{x:Bind shell:Bind.Dim(IsMissing), Mode=OneWay}"
+              ShowsAlbum="{x:Bind AlbumShown, Mode=OneWay}"
               AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
-            <Grid.ColumnDefinitions>
+            <controls:SongRow.ColumnDefinitions>
                 <ColumnDefinition Width="40" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="0" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+            </controls:SongRow.ColumnDefinitions>
             <Border Width="40" Height="40" CornerRadius="{th:Token Key=Artwork.RadiusList, Kind=Corner}" Background="{ThemeResource JfFill}">
                 <Image controls:Artwork.DecodeSize="80" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
             <controls:RowPlayGlyph Width="40" Height="40" IsPlayable="{x:Bind IsPlayable, Mode=OneWay}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
-                <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
+                <controls:InlineRow>
+                    <controls:NameLink controls:SongRow.Part="ArtistLink" HasPage="{x:Bind HasArtistPage, Mode=OneWay}" Text="{x:Bind Subtitle, Mode=OneWay}" />
+                    <TextBlock controls:SongRow.Part="AlbumInline" Style="{StaticResource JfListSecondaryText}" Text=" · " Visibility="Collapsed" />
+                    <controls:NameLink controls:SongRow.Part="AlbumInline" HasPage="{x:Bind HasAlbumPage, Mode=OneWay}" Text="{x:Bind AlbumName, Mode=OneWay}" Visibility="Collapsed" />
+                </controls:InlineRow>
             </StackPanel>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
+            <controls:NameLink Grid.Column="2" controls:SongRow.Part="AlbumColumn" HasPage="{x:Bind HasAlbumPage, Mode=OneWay}" Text="{x:Bind AlbumName, Mode=OneWay}" Visibility="Collapsed" />
+            <StackPanel Grid.Column="3" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
                 <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind UnplayableNote, Mode=OneWay}"
                            Visibility="{x:Bind shell:Bind.VisibleIf(UnplayableNote), Mode=OneWay}" />
                 <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind Origin, Mode=OneWay}"
                            Visibility="{x:Bind shell:Bind.VisibleIf(Origin), Mode=OneWay}" />
                 <controls:StrokeIcon x:Uid="Track_DownloadedMark" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Data="{StaticResource IconDownload}" Foreground="{ThemeResource JfInk70}" Size="14" ToolTipService.ToolTip="Downloaded"
                                      Visibility="{x:Bind shell:Bind.Visible(IsDownloaded), Mode=OneWay}" />
-                <TextBlock Style="{StaticResource JfTimeText}" Text="{x:Bind Duration, Mode=OneWay}" />
             </StackPanel>
-            <controls:RowMoreButton Grid.Column="3" />
-        </Grid>
+            <StackPanel Grid.Column="4" VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
+                <controls:RowHeartButton />
+                <TextBlock Width="48" VerticalAlignment="Center" controls:SongRow.Part="Length" Style="{StaticResource JfTimeText}" Text="{x:Bind Duration, Mode=OneWay}" TextAlignment="Right" />
+                <controls:RowMoreButton />
+            </StackPanel>
+        </controls:SongRow>
     </DataTemplate>
 
     <!--
-        Album tracks: the number instead of the artwork the whole page already shows. It turns into the
-        play button on hover or keyboard focus; the playing row is accent-soft with accent text and a
-        level glyph.
+        Album tracks: the number instead of the artwork the whole page already shows, and no album (an
+        album's own page leaves it out; a chart's numbered rows keep it). The number turns into the play
+        button on hover or keyboard focus; the playing row is accent-soft with accent text and a level
+        glyph, and keeps its heart.
     -->
     <DataTemplate x:Key="NumberedTrackRowTemplate" x:DataType="vm:TrackItem">
-        <Grid Height="{th:Token Key=Player.RowHeight}" Padding="8,0" ColumnSpacing="12" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
+        <controls:SongRow Height="{th:Token Key=Player.RowHeight}" Padding="8,0" ColumnSpacing="12" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
               Background="{x:Bind shell:Bind.CurrentRowFill(IsCurrent), Mode=OneWay}"
+              ShowsAlbum="{x:Bind AlbumShown, Mode=OneWay}"
               AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
-            <Grid.ColumnDefinitions>
+            <controls:SongRow.ColumnDefinitions>
                 <ColumnDefinition Width="32" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="0" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+            </controls:SongRow.ColumnDefinitions>
             <controls:TrackNumberCell IsCurrent="{x:Bind IsCurrent, Mode=OneWay}" IsPlayable="{x:Bind IsPlayable, Mode=OneWay}" Number="{x:Bind Number, Mode=OneWay}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Style="{StaticResource JfListTitleText}" Foreground="{x:Bind shell:Bind.CurrentRowInk(IsCurrent), Mode=OneWay}" Text="{x:Bind Title, Mode=OneWay}" />
-                <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
+                <controls:InlineRow>
+                    <controls:NameLink controls:SongRow.Part="ArtistLink" HasPage="{x:Bind HasArtistPage, Mode=OneWay}" Text="{x:Bind Subtitle, Mode=OneWay}" />
+                    <TextBlock controls:SongRow.Part="AlbumInline" Style="{StaticResource JfListSecondaryText}" Text=" · " Visibility="Collapsed" />
+                    <controls:NameLink controls:SongRow.Part="AlbumInline" HasPage="{x:Bind HasAlbumPage, Mode=OneWay}" Text="{x:Bind AlbumName, Mode=OneWay}" Visibility="Collapsed" />
+                </controls:InlineRow>
             </StackPanel>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
-                <controls:StrokeIcon x:Uid="Track_DownloadedMark" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Data="{StaticResource IconDownload}" Foreground="{ThemeResource JfInk70}" Size="14" ToolTipService.ToolTip="Downloaded"
-                                     Visibility="{x:Bind shell:Bind.Visible(IsDownloaded), Mode=OneWay}" />
-                <TextBlock Style="{StaticResource JfTimeText}" Text="{x:Bind Duration, Mode=OneWay}" />
+            <controls:NameLink Grid.Column="2" controls:SongRow.Part="AlbumColumn" HasPage="{x:Bind HasAlbumPage, Mode=OneWay}" Text="{x:Bind AlbumName, Mode=OneWay}" Visibility="Collapsed" />
+            <controls:StrokeIcon x:Uid="Track_DownloadedMark" Grid.Column="3" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Data="{StaticResource IconDownload}" Foreground="{ThemeResource JfInk70}" Size="14" ToolTipService.ToolTip="Downloaded"
+                                 Visibility="{x:Bind shell:Bind.Visible(IsDownloaded), Mode=OneWay}" />
+            <StackPanel Grid.Column="4" VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
+                <controls:RowHeartButton />
+                <TextBlock Width="48" VerticalAlignment="Center" controls:SongRow.Part="Length" Style="{StaticResource JfTimeText}" Text="{x:Bind Duration, Mode=OneWay}" TextAlignment="Right" />
+                <controls:RowMoreButton />
             </StackPanel>
-            <controls:RowMoreButton Grid.Column="3" />
-        </Grid>
+        </controls:SongRow>
     </DataTemplate>
 
     <!-- Albums lift on hover and offer a glass play button (Controls/AlbumTile, after Apple Music). -->

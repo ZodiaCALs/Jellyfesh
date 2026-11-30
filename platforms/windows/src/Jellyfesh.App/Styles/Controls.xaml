@@ -973,6 +973,48 @@
 
     <!-- ===== Lists ===== -->
 
+    <!--
+        An artist's or an album's name that opens its page (Controls/NameLink; docs/ui.md v0.0.10): the
+        line's own type, underlined while the pointer is over it, no focus visual (it takes no Tab stop).
+    -->
+    <Style x:Key="JfNameLinkStyle" TargetType="controls:NameLink">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
+        <Setter Property="FontSize" Value="{th:Token Key=Type.ListSecondary}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:NameLink">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Label.TextDecorations" Value="Underline" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Label.TextDecorations" Value="Underline" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <TextBlock x:Name="Label" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" Foreground="{TemplateBinding Foreground}"
+                                   MaxLines="1" Text="{TemplateBinding Text}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Track rows are 52 px (player tokens). -->
     <Style x:Key="JfTrackRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
         <Setter Property="MinHeight" Value="{th:Token Key=Player.RowHeight}" />

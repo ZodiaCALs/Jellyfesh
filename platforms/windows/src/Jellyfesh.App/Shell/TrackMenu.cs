@@ -1,4 +1,3 @@
-using Jellyfesh.App.Views;
 using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -115,27 +114,19 @@ internal sealed class TrackMenu
         return item;
     }
 
-    private async void GoToAlbum()
+    private void GoToAlbum()
     {
-        if (_item is { } item && TrackPlaces.SourceAlbum(item) is { } page)
+        if (_item is { } item)
         {
-            AppHost.Window.Navigate(typeof(SourceBrowsePage), page);
-        }
-        else if (_item is { } song && await TrackPlaces.AlbumAsync(_s, song) is { } album)
-        {
-            AppHost.Window.Navigate(typeof(AlbumPage), album);
+            SongPlaces.GoToAlbum(_s, item);
         }
     }
 
-    private async void GoToArtist()
+    private void GoToArtist()
     {
-        if (_item is { } item && TrackPlaces.SourceArtist(item) is { } page)
+        if (_item is { } item)
         {
-            AppHost.Window.Navigate(typeof(SourceBrowsePage), page);
-        }
-        else if (_item is { } song && await TrackPlaces.ArtistAsync(_s, song) is { } artist)
-        {
-            AppHost.Window.Navigate(typeof(ArtistPage), artist);
+            SongPlaces.GoToArtist(_s, item);
         }
     }
 
