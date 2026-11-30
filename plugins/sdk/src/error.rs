@@ -7,6 +7,7 @@ use crate::bindings::jellyfesh::plugin::crypto::CryptoError;
 use crate::bindings::jellyfesh::plugin::http::HttpError;
 use crate::bindings::jellyfesh::plugin::kv::KvError;
 use crate::bindings::jellyfesh::plugin::speech::SpeechError;
+use crate::bindings::jellyfesh::plugin::text::TextError;
 
 impl PluginError {
     /// The service answered with an error; `message` is shown to the person.
@@ -89,6 +90,23 @@ impl From<SpeechError> for PluginError {
             }
             SpeechError::Unavailable(m) | SpeechError::Failed(m) => PluginError::Service(m),
             SpeechError::Cancelled => PluginError::Service("cancelled".into()),
+        }
+    }
+}
+
+/// The text model failed (API 1.4).
+impl From<TextError> for PluginError {
+    fn from(error: TextError) -> PluginError {
+        match error {
+            TextError::NotDeclared => {
+                PluginError::Internal("the manifest does not declare the text permission".into())
+            }
+            TextError::ModelMissing(id) => PluginError::Service(format!("the {id} model is not downloaded")),
+            TextError::TooLarge => {
+                PluginError::Internal("too many or too long texts for the text model".into())
+            }
+            TextError::Unavailable(m) | TextError::Failed(m) => PluginError::Service(m),
+            TextError::Cancelled => PluginError::Service("cancelled".into()),
         }
     }
 }

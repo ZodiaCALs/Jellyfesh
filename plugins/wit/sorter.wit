@@ -1,0 +1,94 @@
+package jellyfesh:plugin@1.4.0;
+
+/// Grouping songs (capability `sort_songs`, API 1.4, a Jellyfesh Pro
+/// capability; ADR-0030).
+///
+/// The core gathers each song's text (its metadata, tags, what its source
+/// states, and its lyrics, from the core's lyrics providers) and asks for a
+/// group per song, one facet at a time. The core decides Singer itself.
+/// Pro capabilities answer `pro-required` in the host while Jellyfesh Pro is
+/// inactive; the plugin never sees those calls.
+///
+/// `classify` runs under its own limits: at most 64 songs and 1 MiB of text
+/// a call, 5 minutes of wall-clock time, 5 s of plugin CPU (time inside
+/// `text.embed` does not count) and 128 MiB of memory, in an instance of its
+/// own. It may be cancelled at any time.
+interface sorter {
+    use types.{plugin-error};
+
+    /// What songs are grouped by.
+    enum facet {
+        language,
+        style,
+        mood,
+    }
+
+    /// What `classify` needs first for a facet.
+    variant need {
+        /// Nothing: it can run.
+        nothing,
+        /// This text model (an id from `text.models`) must be downloaded.
+        model(string),
+        /// It cannot work here; the text says why.
+        unavailable(string),
+    }
+
+    /// One facet and what it needs.
+    record facet-plan {
+        facet: facet,
+        need: need,
+    }
+
+    /// What `classify` would do now.
+    record sorter-plan {
+        /// The engine, for people: "Granite Multilingual on this device".
+        engine: string,
+        facets: list<facet-plan>,
+        /// Whether `classify` wants the songs' lyrics (the person may have
+        /// turned them off).
+        lyrics: bool,
+    }
+
+    /// One song, as text only.
+    record song {
+        /// The core's number for the song in this call.
+        key: u32,
+        title: string,
+        artist: option<string>,
+        album: option<string>,
+        /// As tagged, or as the source states them ("J-Pop", "流行").
+        genres: list<string>,
+        /// As tagged (ISO 639, BCP 47), or as the source states it ("国语").
+        language: option<string>,
+        /// Plain lyrics without times, at most 8 KiB.
+        lyrics: option<string>,
+    }
+
+    /// What decided a verdict.
+    enum basis {
+        /// The song's tags or its source say so.
+        stated,
+        lyrics,
+        title,
+        /// A guess of the text model.
+        model,
+    }
+
+    /// The group one song goes to.
+    record verdict {
+        key: u32,
+        /// Language: a BCP 47 primary tag ("ja", "zh", "yue"), "zxx" for no
+        /// vocals, "und" when unknown. Style: a style key ("pop", "rock", …),
+        /// "tag:" and a tag as written, or "und". Mood: "calm", "upbeat",
+        /// "sad", "romantic", "unclear", "zxx" or "no-lyrics".
+        group: string,
+        basis: basis,
+        /// 0–1.
+        confidence: f32,
+    }
+
+    /// What `classify` can do now. Cheap; no network.
+    plan: func() -> result<sorter-plan, plugin-error>;
+    /// One verdict per song, in order. At most 64 songs.
+    classify: func(facet: facet, songs: list<song>) -> result<list<verdict>, plugin-error>;
+}

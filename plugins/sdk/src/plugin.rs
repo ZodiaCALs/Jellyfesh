@@ -4,7 +4,7 @@ use crate::{
     Capability, CommentPage, DownloadInfo, DownloadQuality, FieldValue, Flow, FlowStep, ImageRef, Item,
     ItemDetails, ItemKind, ItemPage, Look, LyricPayload, Made, MakerPlan, PageRequest, PlaylistPage,
     PluginError, Quality, RemoteDevice, RemoteRepeat, RemoteState, Result, SearchFilters, Shelf, Song,
-    StreamInfo, StreamLevel,
+    SortFacet, SortSong, SorterPlan, StreamInfo, StreamLevel, Verdict,
 };
 
 /// A plugin: implement what the manifest declares, leave the rest.
@@ -246,6 +246,24 @@ pub trait Plugin {
     /// skips the server's download policy.
     fn download(item: Item, quality: DownloadQuality) -> Result<DownloadInfo> {
         let _ = (item, quality);
+        Err(PluginError::Unsupported)
+    }
+
+    /// What [`Plugin::sort_songs`] can do with the current settings, facet
+    /// by facet, and what each needs first (API 1.4, capability
+    /// `sort_songs`, a Jellyfesh Pro capability). Cheap; no network
+    /// ([`crate::text::models`] is fine).
+    fn sorter_plan() -> Result<SorterPlan> {
+        Err(PluginError::Unsupported)
+    }
+
+    /// A group for each of `songs` (at most 64) by `facet`, one verdict per
+    /// song in order (API 1.4, capability `sort_songs`). Use
+    /// [`crate::text::embed`] for the text model. Runs under its own limits
+    /// (5 minutes, 5 s of plugin CPU, 128 MiB) and may be cancelled: return
+    /// when an import answers `cancelled`.
+    fn sort_songs(facet: SortFacet, songs: Vec<SortSong>) -> Result<Vec<Verdict>> {
+        let _ = (facet, songs);
         Err(PluginError::Unsupported)
     }
 }

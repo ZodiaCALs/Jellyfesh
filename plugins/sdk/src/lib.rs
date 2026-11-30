@@ -4,7 +4,8 @@
 //! world `plugin` (`plugins/wit`): the `source` world of API 1.0, the
 //! `remote` interface of 1.1, the 1.2 imports (`audio`, `speech`) and
 //! exports (`maker`, `appearance`, `discover`, `details`, `comments`), the
-//! 1.3 exports (`library`, `download`) and the 1.4 export `streaming`. This
+//! 1.3 exports (`library`, `download`), and the 1.4 export `streaming`, the
+//! 1.4 import `text` and the 1.4 export `sorter`. This
 //! crate generates the bindings, turns a [`Plugin`] implementation into the
 //! world's exports, and wraps the host imports in small helpers. Plugins
 //! build for `wasm32-unknown-unknown` and end up with **no WASI imports at
@@ -21,7 +22,8 @@
 //! `download` and `content_policy.qualities` (ADR-0024 to ADR-0026); and
 //! `"1.4"` for the levels `"hi-res"` and `"master"` in
 //! `content_policy.qualities`, which the host asks for through
-//! [`Plugin::resolve_stream_at`] (ADR-0029).
+//! [`Plugin::resolve_stream_at`] (ADR-0029), and for the capability
+//! `sort_songs` and the permission `text` (ADR-0030).
 //!
 //! # A plugin
 //!
@@ -89,6 +91,8 @@
 //!   panics on this target);
 //! * [`audio`] and [`speech`] (API 1.2, inside [`Plugin::make_lyrics`]): the
 //!   song's audio as WAV, and recognition on the device;
+//! * [`text`] (API 1.4, inside [`Plugin::sort_songs`]): sentence vectors from
+//!   the text model on the device;
 //! * a `getrandom` backend over `crypto.random-bytes`, so crates such as
 //!   `rand` or `uuid` work (getrandom 0.3 and 0.4 share the hook);
 //! * logging macros ([`info!`], [`warn!`], …) and a panic hook that logs the
@@ -108,6 +112,7 @@ pub mod log;
 mod plugin;
 mod rt;
 pub mod speech;
+pub mod text;
 mod types;
 
 pub use plugin::Plugin;
@@ -152,6 +157,10 @@ pub use bindings::exports::jellyfesh::plugin::remote::{
     Device as RemoteDevice, DeviceKind as RemoteDeviceKind, PlaybackState as RemoteState,
     Repeat as RemoteRepeat,
 };
+pub use bindings::exports::jellyfesh::plugin::sorter::{
+    Basis as SortBasis, Facet as SortFacet, FacetPlan, Need as SortNeed, Song as SortSong, SorterPlan,
+    Verdict,
+};
 pub use bindings::exports::jellyfesh::plugin::streaming::Quality as StreamLevel;
 pub use bindings::jellyfesh::plugin::audio::TrackHandle;
 pub use bindings::jellyfesh::plugin::types::{
@@ -165,13 +174,14 @@ pub type Result<T, E = PluginError> = core::result::Result<T, E>;
 pub mod prelude {
     pub use crate::{
         AuthKind, Capability, CodeDisplay, Comment, CommentPage, Density, DownloadInfo, DownloadQuality,
-        Fact, FactKey, FieldKind, FieldSpec, FieldValue, Flow, FlowStep, Header, Highlight, HomeSection,
-        ImageRef, Item, ItemDetails, ItemKind, ItemPage, Look, LyricFormat, LyricPayload, LyricsWeight, Made,
-        MakerMode, MakerNeed, MakerPlan, MiniPlayerStyle, NowPlayingLayout, OauthRequest, OpenUrl,
-        PageRequest, Place, PlaylistEntry, PlaylistPage, Plugin, PluginError, QrCode, Quality,
+        FacetPlan, Fact, FactKey, FieldKind, FieldSpec, FieldValue, Flow, FlowStep, Header, Highlight,
+        HomeSection, ImageRef, Item, ItemDetails, ItemKind, ItemPage, Look, LyricFormat, LyricPayload,
+        LyricsWeight, Made, MakerMode, MakerNeed, MakerPlan, MiniPlayerStyle, NowPlayingLayout, OauthRequest,
+        OpenUrl, PageRequest, Place, PlaylistEntry, PlaylistPage, Plugin, PluginError, QrCode, Quality,
         RedirectCapture, RemoteDevice, RemoteDeviceKind, RemoteRepeat, RemoteState, Result, SearchFilters,
-        Shelf, ShelfStyle, Song, Step, StreamInfo, StreamLevel, TrackHandle, Typeface, Unplayable,
-        UnplayableReason, audio, clock, crypto, http, kv, speech,
+        Shelf, ShelfStyle, Song, SortBasis, SortFacet, SortNeed, SortSong, SorterPlan, Step, StreamInfo,
+        StreamLevel, TrackHandle, Typeface, Unplayable, UnplayableReason, Verdict, audio, clock, crypto,
+        http, kv, speech, text,
     };
 }
 
@@ -406,6 +416,20 @@ macro_rules! export_plugin {
                 fn playlists(page: $crate::PageRequest) -> Result<$crate::PlaylistPage, PluginError> {
                     $crate::__private::enter();
                     <$plugin as $crate::Plugin>::library_playlists(page)
+                }
+            }
+
+            impl jf::sorter::Guest for $plugin {
+                fn plan() -> Result<$crate::SorterPlan, PluginError> {
+                    $crate::__private::enter();
+                    <$plugin as $crate::Plugin>::sorter_plan()
+                }
+                fn classify(
+                    facet: $crate::SortFacet,
+                    songs: Vec<$crate::SortSong>,
+                ) -> Result<Vec<$crate::Verdict>, PluginError> {
+                    $crate::__private::enter();
+                    <$plugin as $crate::Plugin>::sort_songs(facet, songs)
                 }
             }
 

@@ -73,12 +73,17 @@ world remote-control {
 ///
 /// API 1.4 adds the export `streaming` (every level, `hi-res` and `master`
 /// included, ADR-0029 §2). Packages that list `hi-res` or `master` in
-/// `content_policy.qualities` declare `api_version = "1.4"`.
+/// `content_policy.qualities` declare `api_version = "1.4"`. It also adds
+/// the import `text` (permission `text`: sentence vectors from the on-device
+/// text model) and the export `sorter` (capability `sort_songs`, Pro:
+/// grouping songs by language, style and mood, ADR-0030); packages that
+/// declare either declare `api_version = "1.4"`.
 world plugin {
     include remote-source;
 
     import audio;
     import speech;
+    import text;
 
     export maker;
     export appearance;
@@ -88,6 +93,7 @@ world plugin {
     export library;
     export download;
     export streaming;
+    export sorter;
 }
 
 /// The making-lyrics part of `plugin`: what a host links and looks up for
@@ -138,4 +144,11 @@ world download-part {
 /// manifest lists `hi-res` or `master`.
 world streaming-part {
     export streaming;
+}
+
+/// The grouping part of `plugin` (API 1.4, ADR-0030), looked up for plugins
+/// that declare `sort_songs`; it also imports `text`.
+world sorter-part {
+    import text;
+    export sorter;
 }
