@@ -670,7 +670,7 @@
     <string name="download_error_protected">%1$s 发送了受保护的文件，Jellyfesh 不下载此类文件。</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
     <string name="download_warning_title">要从 %1$s 下载吗？</string>
-    <string name="download_warning_body">从 %1$s 下载违反其条款。只会保存你的账号可以播放的歌曲。</string>
+    <string name="download_warning_body">从 %1$s 下载违反其条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。</string>
     <string name="offers_title">%1$s 为 Jellyfesh 提供的内容</string>
     <string name="offer_search">在搜索中查找歌曲、专辑、艺人和歌单</string>
     <string name="offer_liked_songs">你喜欢的歌曲</string>

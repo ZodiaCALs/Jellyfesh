@@ -95,6 +95,8 @@ import org.jellyfesh.logic.core.SourcePreset
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SettingsSection
 import org.jellyfesh.logic.sources.AuthFlow
+import androidx.compose.runtime.collectAsState
+import org.jellyfesh.android.ui.components.ActionRow
 import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.actions.openLinkIntent
 import org.jellyfesh.android.ui.player.streamingQualityName
@@ -414,6 +416,71 @@ fun SourceUpdateNotice(plugin: PluginSummary, sources: SourcesSnapshot, modifier
 }
 
 /**
+ * Add Account… (ADR-0029 §1): the source's sign-in steps, begun with `AddAccount`, after asking
+ * which way to sign in when it offers several. The new account becomes the active one.
+ */
+@Composable
+private fun rememberAddAccount(plugin: PluginSummary): () -> Unit {
+    val overlays = LocalOverlays.current
+    val signIn = rememberSignIn()
+    val signInTitle = stringResource(R.string.sign_in_title, plugin.name)
+    val methodLabels = plugin.authMethods.map { stringResource(signInLabel(it)) }
+    return {
+        if (plugin.authMethods.size == 1) {
+            signIn.addAccount(plugin, plugin.authMethods.single())
+        } else {
+            overlays.showActions(
+                signInTitle,
+                null,
+                plugin.authMethods.mapIndexed { i, method -> SheetAction(methodLabels[i], signInIcon(method)) { signIn.addAccount(plugin, method) } },
+            )
+        }
+    }
+}
+
+/**
+ * A source page's Accounts button (docs/ui.md, "Accounts"; ADR-0029 §1), beside "Signed in as …"
+ * under its name: a menu of every account, the active one checked (choosing another switches to
+ * it), Add Account… and Sign Out for the active account (the next one becomes active). The same
+ * accounts and actions as Settings › Sources.
+ */
+@Composable
+fun AccountsButton(plugin: PluginSummary) {
+    if (!Accounts.listed(plugin)) return
+    val graph = LocalGraph.current
+    val overlays = LocalOverlays.current
+    val addAccount = rememberAddAccount(plugin)
+    val title = stringResource(R.string.accounts_title)
+    JfButton(title, {
+        overlays.showSheet(title) { dismiss ->
+            // The menu follows the core while it is open (a switch, a sign-out).
+            val now by graph.store.state.collectAsState()
+            val current = now.sources.plugins.firstOrNull { it.id == plugin.id } ?: plugin
+            Column(Modifier.selectableGroup()) {
+                Accounts.of(current).forEach { account ->
+                    ChoiceRow(account.name, account.active, {
+                        Accounts.choose(current, account)?.let(graph::send)
+                        dismiss()
+                    })
+                }
+            }
+            if (Accounts.canAdd(current)) {
+                ActionRow(stringResource(R.string.account_add), R.drawable.ic_add) {
+                    dismiss()
+                    addAccount()
+                }
+            }
+            Accounts.of(current).firstOrNull { it.active }?.let { active ->
+                ActionRow(stringResource(R.string.action_sign_out), R.drawable.ic_logout) {
+                    dismiss()
+                    graph.send(Accounts.signOut(current, active))
+                }
+            }
+        }
+    }, style = ButtonStyle.Tonal, icon = R.drawable.ic_artist)
+}
+
+/**
  * A source's accounts (docs/ui.md, "Sources, accounts and For You"; ADR-0029 §1): each by the name
  * the service gave (never the core's id), the active one checked; choosing another switches to it,
  * and its likes and playlists follow. Each has Sign Out; the next account becomes active.
@@ -455,6 +522,7 @@ fun InstalledSource(plugin: PluginSummary, modifier: Modifier = Modifier) {
     val disclosures = rememberDisclosures()
     val localNetwork = LocalLocalNetwork.current
     val signIn = rememberSignIn()
+    val addAccount = rememberAddAccount(plugin)
     val colors = Jf.colors
     val uninstallTitle = stringResource(R.string.source_uninstall_title, plugin.name)
     val uninstallBody = stringResource(R.string.source_uninstall_body)
@@ -501,17 +569,7 @@ fun InstalledSource(plugin: PluginSummary, modifier: Modifier = Modifier) {
         WrapRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             when {
                 // Add Account…: the source's sign-in steps, after which the new account is active.
-                Accounts.listed(plugin) && Accounts.canAdd(plugin) -> JfButton(stringResource(R.string.account_add), {
-                    if (plugin.authMethods.size == 1) {
-                        signIn.addAccount(plugin, plugin.authMethods.single())
-                    } else {
-                        overlays.showActions(
-                            signInTitle,
-                            null,
-                            plugin.authMethods.mapIndexed { i, method -> SheetAction(methodLabels[i], signInIcon(method)) { signIn.addAccount(plugin, method) } },
-                        )
-                    }
-                }, icon = R.drawable.ic_add)
+                Accounts.listed(plugin) && Accounts.canAdd(plugin) -> JfButton(stringResource(R.string.account_add), addAccount, icon = R.drawable.ic_add)
                 account != null && !Accounts.listed(plugin) -> JfButton(stringResource(R.string.action_sign_out), { graph.send(Command.Logout(plugin.id)) }, icon = R.drawable.ic_logout)
                 plugin.authMethods.size == 1 -> JfButton(stringResource(R.string.action_sign_in), { signIn.start(plugin, plugin.authMethods.single()) }, style = ButtonStyle.Accent)
                 plugin.authMethods.isNotEmpty() -> JfButton(stringResource(R.string.action_sign_in), {
@@ -657,8 +715,14 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
                         }
                     }
                 }
-                // "Content from {Service}" for a source whose terms ask for the credit.
-                item(key = "title") { ScreenTitle(screen.title, subtitle = credit) }
+                // "Content from {Service}" for a source whose terms ask for the credit; on the source's
+                // own page, "Signed in as …" and its Accounts button (ADR-0029 §1).
+                item(key = "title") {
+                    val own = source.firstOrNull()?.takeIf { node == null }
+                    ScreenTitle(screen.title, subtitle = listOfNotNull(own?.let { pluginStatus(it) }, credit).joinToString("\n").ifEmpty { null }) {
+                        own?.let { AccountsButton(it) }
+                    }
+                }
             }
             // Android 17: a source on the home network needs Local Network access (after the
             // header, which the top bar's title follows).

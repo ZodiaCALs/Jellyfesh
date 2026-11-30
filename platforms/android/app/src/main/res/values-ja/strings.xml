@@ -670,7 +670,7 @@
     <string name="download_error_protected">%1$s から保護されたファイルが届きました。Jellyfesh は保護されたファイルをダウンロードしません。</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
     <string name="download_warning_title">%1$s からダウンロードしますか？</string>
-    <string name="download_warning_body">%1$s からのダウンロードは、その利用規約に反します。保存されるのは、お使いのアカウントで再生できる曲だけです。</string>
+    <string name="download_warning_body">%1$s からのダウンロードは、その利用規約に反します。お使いのアカウントですでに再生できる曲だけをダウンロードし、ご自身の利用にとどめてください。</string>
     <string name="offers_title">%1$s が Jellyfesh に提供するもの</string>
     <string name="offer_search">検索での曲、アルバム、アーティスト、プレイリスト</string>
     <string name="offer_liked_songs">「いいね」した曲</string>

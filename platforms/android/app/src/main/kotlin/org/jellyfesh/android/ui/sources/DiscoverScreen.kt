@@ -113,6 +113,8 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
             item(key = "title") {
                 ScreenTitle(plugin?.name ?: pluginId, subtitle = listOfNotNull(plugin?.let { pluginStatus(it) }, credit).joinToString("\n").ifEmpty { null }) {
                     if (plugin != null) {
+                        // Its accounts (ADR-0029 §1), beside "Signed in as …" in the line under its name.
+                        AccountsButton(plugin)
                         YourSources.browse(plugin)?.let { browse ->
                             JfButton(stringResource(R.string.source_browse), { nav.push(browse) }, style = ButtonStyle.Tonal, icon = R.drawable.ic_folder)
                         }

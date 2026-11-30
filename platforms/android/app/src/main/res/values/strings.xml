@@ -713,7 +713,7 @@
     <string name="download_error_protected">%1$s sent a protected file, which Jellyfesh doesn\'t download.</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
     <string name="download_warning_title">Download from %1$s?</string>
-    <string name="download_warning_body">Downloading from %1$s breaks its terms. Only songs your account can play are saved.</string>
+    <string name="download_warning_body">Downloading from %1$s breaks its terms. Download only songs your account can already play, and keep them for yourself.</string>
     <string name="offers_title">What %1$s Gives Jellyfesh</string>
     <string name="offer_search">Songs, albums, artists and playlists in Search</string>
     <string name="offer_liked_songs">Your liked songs</string>
