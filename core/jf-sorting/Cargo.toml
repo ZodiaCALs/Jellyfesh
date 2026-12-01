@@ -1,0 +1,20 @@
+[package]
+name = "jf-sorting"
+description = "AI Sorting's grouping in the core, apart from the plugin: singers, artist consensus, group order, the lyrics a song is sorted by, and the verdict cache (ADR-0030 §6)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+blake3.workspace = true
+jf-plugin-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
