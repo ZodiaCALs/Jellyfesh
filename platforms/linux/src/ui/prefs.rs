@@ -306,6 +306,38 @@ pub fn appearance_page() -> gtk::Box {
     line.set_hexpand(true);
     glass_box.append(&line);
     let transparency_row = block_row(&tr("Transparency"), false, &glass_box);
+    // Panel Material (v0.0.10): menus and popovers solid or frosted; this
+    // device keeps the choice until the core's settings have it.
+    let (panel_row, panels) = segmented_row(
+        &tr("Panel Material"),
+        &[trc("panel material", "Solid"), tr("Frosted")],
+    );
+    let show_panels = {
+        let (row, panels) = (panel_row.downgrade(), panels.clone());
+        move || {
+            let Some(row) = row.upgrade() else { return };
+            let solid = crate::ui::style::panels_solid();
+            row.set_sensitive(!solid);
+            row.set_subtitle(&if solid {
+                tr("Menus and popovers stay solid while transparency is reduced.")
+            } else {
+                tr("Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.")
+            });
+            let chosen = crate::ui::style::panel_material();
+            if let Some(b) = panels.get(chosen.index() as usize) {
+                b.set_active(true);
+            }
+        }
+    };
+    show_panels();
+    for (i, b) in panels.iter().enumerate() {
+        b.connect_toggled(move |b| {
+            let chosen = crate::logic::appearance::PanelMaterial::at(i as u32);
+            if b.is_active() && crate::ui::style::panel_material() != chosen {
+                crate::ui::style::set_panel_material(chosen);
+            }
+        });
+    }
     let reduce = adw::SwitchRow::builder()
         .title(tr("Reduce Motion and Transparency"))
         .subtitle(tr(
@@ -313,6 +345,7 @@ pub fn appearance_page() -> gtk::Box {
         ))
         .build();
     glass_group.add(&transparency_row);
+    glass_group.add(&panel_row);
     glass_group.add(&reduce);
     p.append(&glass_group);
 
@@ -702,6 +735,7 @@ pub fn appearance_page() -> gtk::Box {
             glass_preview.set_transparency(s.transparency);
         }
         reduce.set_active(s.reduce_effects);
+        show_panels();
         if let Some(b) = styles.get(look::style_index(s.style) as usize) {
             b.set_active(true);
         }
@@ -849,7 +883,24 @@ pub fn playback_page() -> gtk::Box {
     // Streaming (ADR-0026 §1): the level asked of sources, the same setting
     // as the player bar's quality menu.
     let streaming = group(&tr("Streaming"), None);
-    let level_names: Vec<String> = quality::LEVELS
+    // Master and Hi-Res where an enabled source offers them, or while one
+    // is chosen (ADR-0029 §2).
+    let offered = || -> Vec<jf_core::StreamingQuality> {
+        app()
+            .sources
+            .borrow()
+            .plugins
+            .iter()
+            .filter(|p| p.enabled)
+            .flat_map(|p| p.qualities.iter().copied())
+            .collect()
+    };
+    let levels = Rc::new(RefCell::new(quality::settings_levels(
+        &offered(),
+        app().settings.borrow().streaming_quality,
+    )));
+    let level_names: Vec<String> = levels
+        .borrow()
         .iter()
         .map(|l| crate::ui::quality::level_name(*l))
         .collect();
@@ -861,19 +912,41 @@ pub fn playback_page() -> gtk::Box {
     streaming.add(&streaming_quality);
     p.append(&streaming);
     let g = guard.clone();
+    let listed = levels.clone();
     streaming_quality.connect_selected_notify(move |row| {
         if g.get() {
             return;
         }
-        let level = quality::level_at(row.selected());
+        let level = quality::level_at(&listed.borrow(), row.selected());
         app().update_settings(|s| s.streaming_quality = level);
     });
-    let row = streaming_quality.downgrade();
-    follow_settings(&streaming_quality, guard.clone(), move |s| {
-        if let Some(row) = row.upgrade() {
-            row.set_selected(quality::level_index(s.streaming_quality));
+    let show_levels = {
+        let (row, levels, g) = (streaming_quality.downgrade(), levels.clone(), guard.clone());
+        move || {
+            let Some(row) = row.upgrade() else { return };
+            let chosen = app().settings.borrow().streaming_quality;
+            let wanted = quality::settings_levels(&offered(), chosen);
+            let quiet = g.replace(true);
+            if *levels.borrow() != wanted {
+                let names: Vec<String> = wanted
+                    .iter()
+                    .map(|l| crate::ui::quality::level_name(*l))
+                    .collect();
+                let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                row.set_model(Some(&gtk::StringList::new(&names)));
+                *levels.borrow_mut() = wanted;
+            }
+            row.set_selected(quality::level_index(&levels.borrow(), chosen));
+            g.set(quiet);
+        }
+    };
+    let on_sources = show_levels.clone();
+    app().listen_for(&streaming_quality, move |c| {
+        if matches!(c, Change::Sources) {
+            on_sources();
         }
     });
+    follow_settings(&streaming_quality, guard.clone(), move |_| show_levels());
 
     // Startup.
     let startup = group(&tr("Startup"), None);

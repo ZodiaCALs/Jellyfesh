@@ -156,9 +156,93 @@ pub fn lyrics_align_at(index: u32) -> LyricsAlign {
     }
 }
 
+/// The material menus and popovers open on (docs/ui.md, v0.0.10, Settings
+/// › Appearance › Transparency › Panel Material). This device keeps it
+/// until the core's settings have it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PanelMaterial {
+    /// Solid Cloud.
+    #[default]
+    Solid,
+    /// A 90 % Cloud fill, over Veil's blur where GTK has live glass.
+    Frosted,
+}
+
+impl PanelMaterial {
+    /// The kept choice: anything but "frosted" reads as the default, Solid.
+    pub fn parse(text: &str) -> PanelMaterial {
+        if text.trim() == "frosted" {
+            PanelMaterial::Frosted
+        } else {
+            PanelMaterial::Solid
+        }
+    }
+
+    /// The word it is kept as.
+    pub fn name(self) -> &'static str {
+        match self {
+            PanelMaterial::Solid => "solid",
+            PanelMaterial::Frosted => "frosted",
+        }
+    }
+
+    /// Its place in the segmented control (Solid, Frosted).
+    pub fn index(self) -> u32 {
+        match self {
+            PanelMaterial::Solid => 0,
+            PanelMaterial::Frosted => 1,
+        }
+    }
+
+    pub fn at(index: u32) -> PanelMaterial {
+        if index == 1 {
+            PanelMaterial::Frosted
+        } else {
+            PanelMaterial::Solid
+        }
+    }
+}
+
+/// Whether menus and popovers stay solid whatever is chosen: under Reduce
+/// Motion and Transparency, the system's high contrast, or on a display
+/// that cannot show through a window (no compositing).
+pub fn panels_solid_only(reduce: bool, high_contrast: bool, composited: bool) -> bool {
+    reduce || high_contrast || !composited
+}
+
+/// The material menus open on now.
+pub fn panel_material_in_use(choice: PanelMaterial, solid_only: bool) -> PanelMaterial {
+    if solid_only { PanelMaterial::Solid } else { choice }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panels_are_solid_unless_frosted_is_chosen_and_allowed() {
+        assert_eq!(PanelMaterial::default(), PanelMaterial::Solid);
+        assert_eq!(PanelMaterial::parse("frosted\n"), PanelMaterial::Frosted);
+        assert_eq!(PanelMaterial::parse("glass"), PanelMaterial::Solid);
+        for m in [PanelMaterial::Solid, PanelMaterial::Frosted] {
+            assert_eq!(PanelMaterial::parse(m.name()), m);
+            assert_eq!(PanelMaterial::at(m.index()), m);
+        }
+        let frosted = PanelMaterial::Frosted;
+        assert_eq!(
+            panel_material_in_use(frosted, panels_solid_only(false, false, true)),
+            frosted
+        );
+        // Reduce Motion and Transparency, high contrast, no compositing.
+        for (reduce, contrast, composited) in
+            [(true, false, true), (false, true, true), (false, false, false)]
+        {
+            assert_eq!(
+                panel_material_in_use(frosted, panels_solid_only(reduce, contrast, composited)),
+                PanelMaterial::Solid
+            );
+        }
+    }
 
     #[test]
     fn swatches_are_the_ten_hues_of_the_spec() {

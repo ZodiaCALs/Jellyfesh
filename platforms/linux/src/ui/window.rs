@@ -358,6 +358,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
 
     *state.window.borrow_mut() = window.downgrade();
     *state.toasts.borrow_mut() = toasts.downgrade();
+    crate::ui::style::apply_panels();
 
     let s = Rc::new(Shell {
         window: window.clone(),
@@ -396,13 +397,15 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
             pages::animate(&page, Transition::PageEnter);
         }
     });
-    // Back fades in the page underneath, unless a swipe has been showing it.
-    content.connect_popped(|view, _| {
+    // Back fades in the page underneath, unless a swipe has been showing it,
+    // and focuses the card or row that opened the page (PRI-06).
+    content.connect_popped(|view, popped| {
         if let Some(page) = view.visible_page()
             && pages::shown_at_once()
         {
             pages::animate(&page, Transition::PageBack);
         }
+        refocus_opener(popped);
     });
 
     // Open When the Window Is Closed (ADR-0026 §4): closing the window while
@@ -588,10 +591,69 @@ pub fn pop_to_section() {
     }
 }
 
+/// The card or row that opened a page, and the one after it, to focus
+/// again when the page is left (PRI-06).
+struct Opener {
+    page: glib::WeakRef<adw::NavigationPage>,
+    focus: glib::WeakRef<gtk::Widget>,
+    next: Option<glib::WeakRef<gtk::Widget>>,
+}
+
+thread_local! {
+    static OPENERS: RefCell<Vec<Opener>> = const { RefCell::new(Vec::new()) };
+}
+
 fn push(page: adw::NavigationPage) {
     let Some(s) = shell() else { return };
     close_now_playing();
+    // The card or row in use on the page underneath (a click focuses it too).
+    let under = s.content.visible_page();
+    let focus = gtk::prelude::GtkWindowExt::focus(&s.window)
+        .filter(|f| under.as_ref().is_some_and(|u| f.is_ancestor(u)));
+    if let Some(focus) = focus {
+        let next = focus.next_sibling().map(|n| n.downgrade());
+        OPENERS.with(|o| {
+            let mut o = o.borrow_mut();
+            o.retain(|e| e.page.upgrade().is_some());
+            o.push(Opener {
+                page: page.downgrade(),
+                focus: focus.downgrade(),
+                next,
+            });
+        });
+    }
     s.content.push(&page);
+}
+
+/// Going back from a page focuses the card or row that opened it and
+/// brings it into view; if it is gone, the next one; else the page's first
+/// control (PRI-06). The focus ring shows as for any keyboard use.
+fn refocus_opener(popped: &adw::NavigationPage) {
+    let opener = OPENERS.with(|o| {
+        let mut o = o.borrow_mut();
+        let at = o.iter().position(|e| e.page.upgrade().as_ref() == Some(popped))?;
+        Some(o.remove(at))
+    });
+    let Some(opener) = opener else { return };
+    glib::idle_add_local_once(move || {
+        let Some(page) = shell().and_then(|s| s.content.visible_page()) else {
+            return;
+        };
+        let shown = |w: &gtk::Widget| w.is_mapped() && w.is_ancestor(&page) && w.is_focusable();
+        let target = opener
+            .focus
+            .upgrade()
+            .filter(shown)
+            .or_else(|| opener.next.as_ref().and_then(|n| n.upgrade()).filter(shown));
+        match target {
+            Some(widget) => {
+                widget.grab_focus();
+            }
+            None => {
+                page.child_focus(gtk::DirectionType::TabForward);
+            }
+        }
+    });
 }
 
 pub fn show_album(id: i64, known: Option<ItemData>) {

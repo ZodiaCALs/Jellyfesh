@@ -89,23 +89,40 @@ pub fn note_choices(note: Option<&QualityNote>) -> Choices {
     }
 }
 
-/// Every level, in Settings › Playback › Streaming's order.
-pub const LEVELS: [StreamingQuality; 5] = [
+/// Every level, in Settings › Playback › Streaming's order (ADR-0029 §2).
+pub const LEVELS: [StreamingQuality; 7] = [
     StreamingQuality::Auto,
+    StreamingQuality::Master,
+    StreamingQuality::HiRes,
     StreamingQuality::Lossless,
     StreamingQuality::High,
     StreamingQuality::Normal,
     StreamingQuality::Low,
 ];
 
-/// A level's place in [`LEVELS`] (the Streaming Quality row's index).
-pub fn level_index(level: StreamingQuality) -> u32 {
-    LEVELS.iter().position(|l| *l == level).unwrap_or(0) as u32
+/// The levels Settings › Playback › Streaming lists (docs/ui.md, v0.0.10):
+/// Auto, then Master and Hi-Res where an enabled source offers them
+/// (`offered`, its `PluginSummary::qualities`) or while one is chosen, then
+/// Lossless, High, Normal and Low.
+pub fn settings_levels(offered: &[StreamingQuality], chosen: StreamingQuality) -> Vec<StreamingQuality> {
+    LEVELS
+        .into_iter()
+        .filter(|l| {
+            !matches!(l, StreamingQuality::Master | StreamingQuality::HiRes)
+                || offered.contains(l)
+                || *l == chosen
+        })
+        .collect()
 }
 
-/// The level at a place in [`LEVELS`]; Auto past the end.
-pub fn level_at(index: u32) -> StreamingQuality {
-    LEVELS
+/// A level's place in `levels` (the Streaming Quality row's index).
+pub fn level_index(levels: &[StreamingQuality], level: StreamingQuality) -> u32 {
+    levels.iter().position(|l| *l == level).unwrap_or(0) as u32
+}
+
+/// The level at a place in `levels`; Auto past the end.
+pub fn level_at(levels: &[StreamingQuality], index: u32) -> StreamingQuality {
+    levels
         .get(index as usize)
         .copied()
         .unwrap_or(StreamingQuality::Auto)
@@ -223,9 +240,29 @@ mod tests {
     #[test]
     fn levels_round_trip_through_their_places() {
         for (i, level) in LEVELS.iter().enumerate() {
-            assert_eq!(level_index(*level), i as u32);
-            assert_eq!(level_at(i as u32), *level);
+            assert_eq!(level_index(&LEVELS, *level), i as u32);
+            assert_eq!(level_at(&LEVELS, i as u32), *level);
         }
-        assert_eq!(level_at(99), StreamingQuality::Auto);
+        assert_eq!(level_at(&LEVELS, 99), StreamingQuality::Auto);
+    }
+
+    #[test]
+    fn settings_list_master_and_hi_res_where_a_source_offers_them() {
+        use StreamingQuality::*;
+        let plain = [Auto, Lossless, High, Normal, Low];
+        assert_eq!(settings_levels(&[Lossless, High], Auto), plain);
+        // A source offers Hi-Res: it joins, in its place.
+        assert_eq!(
+            settings_levels(&[HiRes, Lossless], High),
+            [Auto, HiRes, Lossless, High, Normal, Low]
+        );
+        assert_eq!(settings_levels(&[Master, HiRes], Auto), LEVELS);
+        // Chosen when no source offers it any more: still listed.
+        assert_eq!(
+            settings_levels(&[], Master),
+            [Auto, Master, Lossless, High, Normal, Low]
+        );
+        let levels = settings_levels(&[HiRes], Auto);
+        assert_eq!(level_at(&levels, level_index(&levels, Low)), Low);
     }
 }
