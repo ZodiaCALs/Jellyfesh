@@ -117,6 +117,7 @@ export async function createApp(): Promise<App> {
   });
   await Promise.all([sources.init(), library.init().then(() => collections.init())]);
   await sourceLibraries.init();
+  sources.onAccountChange = (plugin, from, to, gone) => sourceLibraries.accountChanged(plugin, from, to, gone);
   player.restore(() => library.restoreQueue());
   const app: App = {
     jf,

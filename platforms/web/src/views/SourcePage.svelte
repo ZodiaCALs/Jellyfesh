@@ -7,12 +7,15 @@
   // (src/lib/state/discover.ts).
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
+  import Menu from '../components/Menu.svelte';
+  import SignInSheet from '../components/SignInSheet.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { useApp } from '../lib/app';
   import type { DiscoverPage, Shelf } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import { discoverPage } from '../lib/state/discover';
-  import { explain } from '../lib/state/sources.svelte';
+  import { offerLines, updateNotice } from '../lib/offers';
+  import { accountEntries, explain } from '../lib/state/sources.svelte';
 
   let { plugin }: { plugin: string } = $props();
   const app = useApp();
@@ -27,6 +30,19 @@
     return view.authKinds.length > 0 ? t('Not signed in') : t('Ready');
   });
   const canBrowse = $derived(app.sources.get(plugin)?.declares('Browse') ?? false);
+  /** Add Account… is open (ADR-0029 §1). */
+  let adding = $state(false);
+  /** What it gives Jellyfesh, and a newer community version (ADR-0029 §4, §5). */
+  const offers = $derived.by(() => {
+    void app.sources.revision;
+    const source = app.sources.get(plugin);
+    return source ? offerLines(app, source) : [];
+  });
+  const update = $derived.by(() => {
+    void app.sources.revision;
+    const source = app.sources.get(plugin);
+    return source ? updateNotice(app, source) : null;
+  });
 
   $effect(() => {
     void app.sources.revision;
@@ -67,13 +83,20 @@
     <div class="who">
       <h1 id="source-title" class="page-title">{name}</h1>
       {#if status}<p class="status">{status}</p>{/if}
+      {#if update}<p class="update">{update}</p>{/if}
     </div>
+    {#if view?.account}
+      <Menu items={() => accountEntries(app.sources, app.sources.get(plugin)!, () => (adding = true))} label={t('Accounts')} icon="artist" />
+    {/if}
     {#if canBrowse}
       <button class="browse" onclick={() => app.nav.open({ view: 'root', plugin })}>
         <Icon name="folder" size={18} />{t('Browse')}
       </button>
     {/if}
   </header>
+  {#if adding && app.sources.get(plugin)}
+    <SignInSheet plugin={app.sources.get(plugin)!} adding onclose={() => (adding = false)} />
+  {/if}
   {#if loading && !page}
     <div class="shelves" aria-hidden="false">
       <Skeleton kind="cards" count={6} />
@@ -101,9 +124,45 @@
       {/each}
     </div>
   {/if}
+  {#if offers.length > 0}
+    <section class="offers" aria-labelledby="offers-title">
+      <h2 id="offers-title" class="section">{t('What {service} Gives Jellyfesh', { service: name })}</h2>
+      <ul>
+        {#each offers as line (line)}
+          <li><Icon name="check" size={16} />{line}</li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </section>
 
 <style>
+  .update {
+    margin: 4px 0 0;
+    font-size: calc(13px * var(--jf-text-scale, 1));
+    color: var(--jf-accent-text);
+  }
+  .offers {
+    margin-top: var(--jf-space-s8, 48px);
+  }
+  .offers ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jf-space-s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .offers li {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
+    color: var(--jf-ink-90);
+  }
+  .offers li :global(svg) {
+    flex: none;
+    color: var(--jf-accent-text);
+  }
   .head {
     display: flex;
     align-items: flex-end;

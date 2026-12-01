@@ -5,16 +5,61 @@
 // refuses the account (the plugin says so, 401 or 403, or an answer that is not a file, such as
 // Subsonic's HTTP 200 with error 50 in JSON) is reported as the core words it: "Your {service}
 // server doesn't allow downloads for this account." Nothing that is not a file is ever saved.
+// A community plugin (ADR-0029 §3) asks once first, with a warning the person accepts; its file
+// must be plain audio (never a protected one) and the whole song (never a preview), as jf-web's
+// rules check.
 
 import type { App } from './app';
 import type { DownloadInfo, Item } from './core/types';
 import { t } from './i18n/index.svelte';
-import { CallError } from './plugins/host';
+import { CallError, type Plugin } from './plugins/host';
 import { headerOf, relayFetch, type RelayConfig } from './plugins/relay';
+import { sheets } from './state/sheets.svelte';
 import { explain } from './state/sources.svelte';
 
 /** The server refused the account a download (the core's `DownloadError::NotAllowed`). */
 class NotAllowed extends Error {}
+
+/** A community download that is not plain audio, or a preview (`Protected`, `Preview`); its words. */
+class Refused extends Error {}
+
+/** How long an audio file plays, as the browser reads its header; null when it can't say. */
+function durationOf(blob: Blob): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio();
+    const done = (ms: number | null) => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      audio.removeAttribute('src');
+      resolve(ms);
+    };
+    const timer = setTimeout(() => done(null), 5000);
+    audio.preload = 'metadata';
+    audio.onloadedmetadata = () => done(Number.isFinite(audio.duration) ? audio.duration * 1000 : null);
+    audio.onerror = () => done(null);
+    audio.src = url;
+  });
+}
+
+/**
+ * The one-time warning before the first download from a community plugin (ADR-0029 §3; docs/ui.md,
+ * "Steps that ask first"): true when it was accepted, now or before.
+ */
+async function acceptedDownloads(source: Plugin): Promise<boolean> {
+  if (source.official || source.state.downloadsAccepted) return true;
+  const yes = await sheets.ask({
+    title: t('Download from {service}?', { service: source.name }),
+    message: t('Downloading from {service} breaks its terms. Download only songs your account can already play, and keep them for yourself.', {
+      service: source.name,
+    }),
+    action: t('Download'),
+  });
+  if (!yes) return false;
+  source.state.downloadsAccepted = true;
+  await source.save();
+  return true;
+}
 
 /** A content type that is an answer rather than a file: JSON, XML, HTML or other text. */
 function isAnswer(type: string): boolean {
@@ -75,15 +120,31 @@ export function saveFile(blob: Blob, name: string) {
 export async function downloadSong(app: App, plugin: string, item: Item, toast: (text: string) => void) {
   const source = app.sources.get(plugin);
   if (!source) return;
+  if (!(await acceptedDownloads(source))) {
+    toast(t('Accept the warning about downloading from {service} first.', { service: source.name }));
+    return;
+  }
   toast(t('Downloading “{title}”…', { title: item.title }));
   try {
     const info = await source.download(item);
     const blob = await fetchFile(info, source.relay);
+    if (!source.official) {
+      const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+      if (!app.jf.plain_audio(head)) throw new Refused(t('{service} sent a protected file, which Jellyfesh doesn’t download.', { service: source.name }));
+      if (app.jf.is_preview(item.duration_ms ?? undefined, (await durationOf(blob)) ?? undefined)) {
+        throw new Refused(t('{service} only lets your account play a preview of this song.', { service: source.name }));
+      }
+    }
     saveFile(blob, app.jf.download_name(JSON.stringify(item), source.name, info.container));
   } catch (error) {
     // The plugin answers `unsupported` when the server refuses the account (WIT 1.3).
     const refused = error instanceof NotAllowed || (error instanceof CallError && error.plugin === 'Unsupported');
-    const reason = refused ? t('Your {service} server doesn’t allow downloads for this account.', { service: source.name }) : await explain(error, source);
+    const reason =
+      error instanceof Refused
+        ? error.message
+        : refused
+          ? t('Your {service} server doesn’t allow downloads for this account.', { service: source.name })
+          : await explain(error, source);
     toast(t('Couldn’t download “{title}”: {reason}', { title: item.title, reason }));
   }
 }

@@ -9,6 +9,10 @@
 //   copy of the database without the browser profile does not reveal the secrets. Each value is
 //   bound to its plugin and name as additional data.
 //
+// Each account of a source (ADR-0029 §1) keeps its kv values and secrets apart, under the space
+// `<plugin>/<account>` where a plugin without accounts uses `<plugin>`; the plugin's state (its
+// settings and its accounts) stays under `<plugin>`.
+//
 // Without IndexedDB (some private windows), everything lives in memory until the page closes,
 // like the native "session only" keystore, and the Sources page says so. Without WebCrypto (a
 // page served over plain http from anywhere but localhost) the rest is kept but secrets are not:
@@ -16,15 +20,27 @@
 
 import type { PackageInfo } from '../core/types';
 
+/** A source's accounts as jf-web keeps them (`accounts::Accounts`). */
+export interface AccountsState {
+  accounts: { id: string; name: string; pending: boolean }[];
+  active: string | null;
+  next: number;
+}
+
 export interface PluginState {
   enabled: boolean;
   strikes: number;
   disabledReason: string | null;
+  /** The active account's name (null: not signed in). */
   account: string | null;
+  /** The accounts (jf-web's `accounts::Accounts`, ADR-0029 §1); missing before any sign-in. */
+  accounts?: AccountsState;
   /** The settings as the person set them (JSON object). */
   settings: Record<string, unknown> | null;
   /** The community disclosure was accepted for this plugin. */
   acknowledged: boolean;
+  /** The one-time warning before downloading from this community plugin was accepted (ADR-0029 §3). */
+  downloadsAccepted?: boolean;
   /**
    * A request to its service failed the way a service that refuses browsers fails (it answers,
    * but without CORS): its requests go through the relay when one is set up.
@@ -62,6 +78,8 @@ export interface Store {
   setSecret(plugin: string, name: string, value: string | null): Promise<void>;
   /** Deletes the plugin's secrets (sign-out). */
   forgetSecrets(plugin: string): Promise<void>;
+  /** Deletes the kv values and secrets of a space (an account's, or a plugin's own), not its state. */
+  forgetSpace(space: string): Promise<void>;
   getGlobal<T>(name: string): Promise<T | null>;
   setGlobal<T>(name: string, value: T): Promise<void>;
   /** The plugins installed from files. */
@@ -228,6 +246,15 @@ class IndexedStore implements Store {
     await done(tx);
   }
 
+  async forgetSpace(space: string): Promise<void> {
+    this.memory.delete(space);
+    const range = IDBKeyRange.bound([space, ''], [space, '￿']);
+    const tx = this.db.transaction(['kv', 'secrets'], 'readwrite');
+    tx.objectStore('kv').delete(range);
+    tx.objectStore('secrets').delete(range);
+    await done(tx);
+  }
+
   async forget(plugin: string): Promise<void> {
     this.memory.delete(plugin);
     const range = IDBKeyRange.bound([plugin, ''], [plugin, '￿']);
@@ -280,6 +307,11 @@ class MemoryStore implements Store {
     this.secrets.delete(plugin);
   }
 
+  async forgetSpace(space: string): Promise<void> {
+    this.kv.delete(space);
+    this.secrets.delete(space);
+  }
+
   async getGlobal<T>(name: string): Promise<T | null> {
     return (this.globals.get(name) as T | undefined) ?? null;
   }
@@ -324,6 +356,17 @@ export async function openStore(): Promise<Store> {
   } catch {
     return new MemoryStore();
   }
+}
+
+/**
+ * Moves a space's kv values and secrets to another (the single account of an earlier version
+ * into the first account): written there first, then deleted here.
+ */
+export async function moveSpace(store: Store, from: string, to: string): Promise<void> {
+  const loaded = await store.load(from);
+  for (const [key, value] of loaded.kv) await store.setKv(to, key, value);
+  for (const [name, value] of loaded.secrets) await store.setSecret(to, name, value);
+  await store.forgetSpace(from);
 }
 
 /** A fresh plugin state. */

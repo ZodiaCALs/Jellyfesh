@@ -70,7 +70,7 @@ import type { MakeAudio } from './imports';
 import { preparePackage } from './install';
 import type { CallFailure, FromWorker, ToWorker } from './protocol';
 import type { RelayConfig, RelayErrorCode } from './relay';
-import { defaultState, type InstalledPlugin, type PluginState, type Store } from './storage';
+import { type AccountsState, defaultState, type InstalledPlugin, moveSpace, type PluginState, type Store } from './storage';
 
 /** Wall-clock budgets (ADR-0004; making lyrics, ADR-0019: half an hour). */
 export const CALL_MS = 10_000;
@@ -212,6 +212,8 @@ export class Plugin {
     readonly entry: PluginEntry,
     private readonly host: PluginHost,
     loaded: { state: PluginState | null; kv: [string, Uint8Array][]; secrets: [string, string][] },
+    /** The account space of a twin (a login adding an account, or one signing out). */
+    private readonly own: string | null = null,
   ) {
     this.state = loaded.state ?? defaultState(entry.official);
     this.kv = loaded.kv;
@@ -413,12 +415,12 @@ export class Plugin {
       case 'kv':
         this.kv = this.kv.filter(([k]) => k !== message.key);
         if (message.value) this.kv.push([message.key, message.value]);
-        void this.host.store.setKv(this.id, message.key, message.value);
+        void this.host.store.setKv(this.space, message.key, message.value);
         break;
       case 'secret':
         this.secrets = this.secrets.filter(([k]) => k !== message.name);
         if (message.value !== null) this.secrets.push([message.name, message.value]);
-        void this.host.store.setSecret(this.id, message.name, message.value);
+        void this.host.store.setSecret(this.space, message.name, message.value);
         break;
       case 'log':
         this.host.log(this.id, message.level, message.message);
@@ -432,7 +434,7 @@ export class Plugin {
       case 'cookies': {
         this.cookies = message.all;
         const lasting = (JSON.parse(message.persistent) as { cookies?: unknown[] }).cookies?.length ?? 0;
-        void this.host.store.setSecret(this.id, COOKIES, lasting > 0 ? message.persistent : null);
+        void this.host.store.setSecret(this.space, COOKIES, lasting > 0 ? message.persistent : null);
         break;
       }
     }
@@ -601,8 +603,16 @@ export class Plugin {
     this.host.changed();
   }
 
-  /** Signs out: asks the plugin to revoke, then deletes its secrets and account regardless. */
+  /**
+   * Signs out: asks the plugin to revoke, then deletes its secrets and account regardless. With
+   * accounts, that is the active one, and the next becomes active.
+   */
   async logout() {
+    const active = this.state.accounts?.active;
+    if (active) {
+      await this.signOutAccount(active);
+      return;
+    }
     try {
       if (!this.blocked && this.declares('Auth')) await this.call('auth.logout', [], { wallMs: LOGIN_MS });
     } catch {
@@ -615,6 +625,134 @@ export class Plugin {
     await this.save();
     this.stop();
     this.host.changed();
+  }
+
+  // ---- accounts (ADR-0029 §1; the rules are jf-web's accounts::apply) --------------------------
+
+  /** Where its kv values and secrets live: the active account's space, or the plugin's own. */
+  get space(): string {
+    if (this.own) return this.own;
+    const active = this.state.accounts?.active;
+    return active ? `${this.id}/${active}` : this.id;
+  }
+
+  /** The accounts as views list them, in the order they were added: names, never ids. */
+  get accounts(): { id: string; name: string; active: boolean }[] {
+    if (!this.state.accounts) return [];
+    return (JSON.parse(this.host.jf.accounts_listed(JSON.stringify(this.state.accounts))) as { listed: { id: string; name: string; active: boolean }[] })
+      .listed;
+  }
+
+  /** Applies an action to the accounts; the state (and the active account's name) follow. */
+  private applyAccounts(action: unknown): { forget: string[]; id: string | null; ok: boolean } {
+    const outcome = JSON.parse(
+      this.host.jf.accounts_apply(this.state.accounts ? JSON.stringify(this.state.accounts) : '', JSON.stringify(action)),
+    ) as { state: AccountsState; forget: string[]; id: string | null; ok: boolean };
+    if (outcome.ok) {
+      this.state.accounts = outcome.state;
+      this.state.account = outcome.state.accounts.find((a) => a.id === outcome.state.active)?.name ?? null;
+    }
+    return outcome;
+  }
+
+  private async forgetAccounts(ids: string[]) {
+    for (const id of ids) await this.host.store.forgetSpace(`${this.id}/${id}`);
+  }
+
+  /** Reads the active space's kv values and secrets; the next call starts a fresh instance. */
+  private async useSpace() {
+    const loaded = await this.host.store.load(this.space);
+    this.kv = loaded.kv;
+    this.secrets = loaded.secrets.filter(([name]) => name !== COOKIES);
+    this.cookies = loaded.secrets.find(([name]) => name === COOKIES)?.[1] ?? null;
+    this.stop();
+  }
+
+  /**
+   * As the page opens: the sign-in of an earlier version becomes the first account (its kv values
+   * and secrets move into its space), accounts a login left pending go, and the active account's
+   * space is read.
+   */
+  async openAccounts() {
+    if (!this.state.accounts && this.state.account === null) return;
+    const outcome = this.applyAccounts({ Open: { legacy: this.state.accounts ? null : this.state.account } });
+    if (outcome.id) await moveSpace(this.host.store, this.id, `${this.id}/${outcome.id}`);
+    await this.forgetAccounts(outcome.forget);
+    if (outcome.id || outcome.forget.length > 0) await this.save();
+    if (this.state.accounts?.active) await this.useSpace();
+  }
+
+  /**
+   * A twin of this plugin in an account's space. It shares this plugin's state (its settings, and
+   * what it learns, such as a service that refuses browsers); only its kv values and secrets are
+   * the account's.
+   */
+  private async twin(account: string): Promise<Plugin> {
+    const space = `${this.id}/${account}`;
+    const loaded = await this.host.store.load(space);
+    const twin = new Plugin(this.entry, this.host, { state: this.state, kv: loaded.kv, secrets: loaded.secrets }, space);
+    twin.info = this.info;
+    return twin;
+  }
+
+  /** Makes another account active: the next call runs a fresh instance with its secrets. */
+  async switchAccount(id: string): Promise<boolean> {
+    if (this.state.accounts?.active === id) return true;
+    if (!this.applyAccounts({ Switch: { id } }).ok) return false;
+    await this.save();
+    await this.useSpace();
+    this.host.changed();
+    return true;
+  }
+
+  /** Signs an account out: its plugin revokes what it can, in that account, then its things go. */
+  async signOutAccount(id: string) {
+    const wasActive = id === this.state.accounts?.active;
+    const instance = wasActive ? this : await this.twin(id);
+    try {
+      if (!instance.blocked && instance.declares('Auth')) await instance.call('auth.logout', [], { wallMs: LOGIN_MS });
+    } catch {
+      // The credentials go either way.
+    }
+    if (instance !== this) instance.dispose();
+    const outcome = this.applyAccounts({ SignOut: { id } });
+    await this.forgetAccounts(outcome.forget);
+    await this.save();
+    if (wasActive) await this.useSpace();
+    this.host.changed();
+  }
+
+  /** A login that adds an account starts: a pending account, and a twin in its empty space. */
+  async beginAdd(): Promise<{ id: string; twin: Plugin }> {
+    const id = this.applyAccounts('BeginAdd').id!;
+    await this.save();
+    return { id, twin: await this.twin(id) };
+  }
+
+  /**
+   * A login ended with `Done` in the account `id`: it joins the list and becomes active (an
+   * older entry of the same name goes); a login in the active account renames it.
+   */
+  async signedIn(id: string, name: string, twin: Plugin | null): Promise<string[]> {
+    const outcome = this.applyAccounts({ SignedIn: { id, name } });
+    await this.forgetAccounts(outcome.forget);
+    if (twin) {
+      this.kv = twin.kv;
+      this.secrets = twin.secrets;
+      this.cookies = twin.cookies;
+      twin.dispose();
+      this.stop();
+    }
+    await this.save();
+    return outcome.forget;
+  }
+
+  /** The login adding `id` failed or was cancelled: the pending account and what it kept go. */
+  async cancelAdd(id: string, twin: Plugin) {
+    twin.dispose();
+    const outcome = this.applyAccounts({ Cancel: { id } });
+    await this.forgetAccounts(outcome.forget);
+    await this.save();
   }
 
   // ---- calls with checked answers -------------------------------------------------------------
@@ -881,8 +1019,13 @@ export class PluginHost {
         const loaded = await this.store.load(entry.id);
         if (loaded.state) this.remembered.add(entry.id);
         // Sign-ins were not kept (no WebCrypto on this page): nobody is signed in any more.
-        if (loaded.state && !this.store.keepsSecrets) loaded.state.account = null;
-        return new Plugin(entry, this, loaded);
+        if (loaded.state && !this.store.keepsSecrets) {
+          loaded.state.account = null;
+          loaded.state.accounts = undefined;
+        }
+        const plugin = new Plugin(entry, this, loaded);
+        await plugin.openAccounts();
+        return plugin;
       }),
     );
     this.changed();
@@ -948,6 +1091,7 @@ export class PluginHost {
    */
   async uninstall(plugin: Plugin) {
     plugin.dispose();
+    for (const account of plugin.state.accounts?.accounts ?? []) await this.store.forgetSpace(`${plugin.id}/${account.id}`);
     await this.store.forget(plugin.id);
     if (plugin.entry.installed) await this.store.removeInstalled(plugin.id);
     if (this.bundled.has(plugin.id)) {

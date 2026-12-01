@@ -86,6 +86,10 @@ test('downloads a song’s file, and says when the server refuses one', async ()
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'More for Lanterns' }).click();
   await page.getByRole('menuitem', { name: 'Download' }).click();
+  // A build whose packages are unsigned counts its plugins as community plugins: the first download
+  // asks once (ADR-0029 §3), and the answer is kept.
+  const accept = page.getByRole('button', { name: 'Download', exact: true });
+  if (await accept.waitFor({ timeout: 3000 }).then(() => true, () => false)) await accept.click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('03 Lanterns.wav');
   expect(readFileSync((await file.path())!).subarray(0, 4).toString('latin1')).toBe('RIFF');

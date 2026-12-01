@@ -25,10 +25,33 @@ export interface Deleting {
   then?: () => void;
 }
 
+/** A step that asks once first (the warning before the first download from a community plugin). */
+export interface Asking {
+  title: string;
+  message: string;
+  action: string;
+  /** With the answer: true for the action, false for Cancel. */
+  answer: (yes: boolean) => void;
+}
+
 class Sheets {
   naming = $state.raw<Naming | null>(null);
   picking = $state.raw<Picking | null>(null);
   deleting = $state.raw<Deleting | null>(null);
+  asking = $state.raw<Asking | null>(null);
+
+  /** Asks `asking` in a sheet; resolves with the answer. */
+  ask(asking: Omit<Asking, 'answer'>): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.asking = {
+        ...asking,
+        answer: (yes) => {
+          this.asking = null;
+          resolve(yes);
+        },
+      };
+    });
+  }
 }
 
 export const sheets = new Sheets();

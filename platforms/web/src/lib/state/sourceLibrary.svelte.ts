@@ -114,6 +114,19 @@ export class SourceLibraries {
     this.publish();
   }
 
+  /**
+   * A source's active account changed (ADR-0029 §1): the lists kept for `to` show at once, then
+   * refresh; signed-out accounts' lists (`gone`) are forgotten.
+   */
+  accountChanged(plugin: Plugin, from: string | null, to: string | null, gone: string[]) {
+    for (const id of gone) this.inner.forget_account(plugin.id, id);
+    if (to && to !== from) this.inner.switch_account(plugin.id, from !== null && !gone.includes(from) ? from : undefined, to);
+    this.save();
+    this.cover();
+    if (!to) return;
+    for (const part of JSON.parse(this.inner.stale(plugin.id, Date.now(), true)) as SourceLibraryPart[]) void this.load(plugin, part);
+  }
+
   /** Favourites or Playlists opened or showed again: their lists refresh as the module says. */
   shown(page: SourceLibraryPage) {
     const first = !this.opened.has(page);

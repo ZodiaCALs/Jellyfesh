@@ -298,6 +298,8 @@ export interface SourceLibrary {
   attribution: string | null;
   /** In the order Liked Songs, Liked Albums, Liked Artists, Playlists; lists it does not keep left out. */
   lists: SourceLibraryList[];
+  /** The lists it answered `unsupported` for. */
+  unsupported?: SourceLibraryPart[];
 }
 
 // ---- API 1.2 answers (jf_plugin_model's types, as serde writes them) --------------------------
@@ -604,7 +606,10 @@ export type LyricsAlign = 'start' | 'center';
 
 export interface WebSettings {
   appearance: 'system' | 'light' | 'dark';
-  style: 'artwork' | 'misty';
+  /** The Now Playing backdrop (Blurred Cover from v0.0.10, ADR-0029 §6). */
+  style: 'artwork' | 'blurred_cover' | 'misty';
+  /** Settings › Appearance › Panel Material (Misty 1.2 MAT-05). */
+  panel_material: 'solid' | 'frosted';
   hue_source: { kind: 'artwork' } | { kind: 'fixed'; hue: number };
   reduce_effects: boolean;
   /** How see-through glass is: 0 solid … 1 clearest, 0.5 the tokens' own alphas (clamped by the core). */

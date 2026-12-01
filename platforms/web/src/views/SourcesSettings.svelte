@@ -9,6 +9,7 @@
   import Icon from '../components/Icon.svelte';
   import SettingsForm from '../components/SettingsForm.svelte';
   import Sheet from '../components/Sheet.svelte';
+  import { updateNotice } from '../lib/offers';
   import SignInSheet from '../components/SignInSheet.svelte';
   import { useApp } from '../lib/app';
   import { language, t } from '../lib/i18n/index.svelte';
@@ -22,6 +23,8 @@
   const app = useApp();
   const shown = $derived(app.sources.list.filter((source) => source.extension === extensions));
   let signingIn = $state<Plugin | null>(null);
+  /** The sign-in adds an account (Add Account…, ADR-0029 §1). */
+  let addingAccount = $state(false);
   let editing = $state<Plugin | null>(null);
   let editError = $state<string | null>(null);
   /** The disclosure, for one plugin or for allowing community plugins at all. */
@@ -188,12 +191,37 @@
             {t('Not signed in')}
           {/if}
         </p>
+        {#if source.accounts.length > 1}
+          <ul class="accounts" aria-label={t('Accounts')}>
+            {#each source.accounts as account (account.id)}
+              <li>
+                <button
+                  class="account"
+                  aria-pressed={account.active}
+                  onclick={() => void app.sources.switchAccount(app.sources.get(source.id)!, account.id)}
+                >
+                  <span class="tick" aria-hidden="true">{#if account.active}<Icon name="check" size={16} />{/if}</span>{account.name}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if source.server}<p class="server">{source.server}</p>{/if}
+        {#if app.sources.get(source.id) && updateNotice(app, app.sources.get(source.id)!)}
+          <p class="update">{updateNotice(app, app.sources.get(source.id)!)}</p>
+        {/if}
         {#if source.blocked && !source.communityOff && source.enabled}
           <p class="problem" role="alert"><Icon name="alert" size={16} />{source.blocked}</p>
         {/if}
         <div class="actions">
           {#if source.account}
+            <button
+              class="secondary"
+              onclick={() => {
+                addingAccount = true;
+                signingIn = app.sources.get(source.id)!;
+              }}>{t('Add Account…')}</button
+            >
             <button class="secondary" onclick={() => app.sources.signOut(app.sources.get(source.id)!)}>
               <Icon name="signout" size={18} />{t('Sign Out')}
             </button>
@@ -288,7 +316,14 @@
 </section>
 
 {#if signingIn}
-  <SignInSheet plugin={signingIn} onclose={() => (signingIn = null)} />
+  <SignInSheet
+    plugin={signingIn}
+    adding={addingAccount}
+    onclose={() => {
+      signingIn = null;
+      addingAccount = false;
+    }}
+  />
 {/if}
 
 {#if uninstalling}
@@ -445,6 +480,48 @@
   }
   .status :global(svg) {
     color: var(--jf-success);
+  }
+  .update {
+    margin: 4px 0 0;
+    font-size: calc(13px * var(--jf-text-scale, 1));
+    color: var(--jf-accent-text);
+  }
+  .accounts {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: var(--jf-space-s1) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .account {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
+    min-height: 36px;
+    padding: 0 var(--jf-space-s2);
+    border: 0;
+    border-radius: var(--jf-radius-r-md);
+    background: transparent;
+    color: var(--jf-ink-90);
+    font: inherit;
+    cursor: pointer;
+  }
+  .account:hover {
+    background: var(--jf-fill-hover);
+  }
+  .account[aria-pressed='true'] {
+    color: var(--jf-accent-text);
+    font-weight: 600;
+  }
+  .account:focus-visible {
+    outline: none;
+    box-shadow: var(--jf-elevation-focus);
+  }
+  .tick {
+    display: grid;
+    place-items: center;
+    width: 16px;
   }
   .server {
     margin: 0;

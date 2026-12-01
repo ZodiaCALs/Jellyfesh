@@ -52,7 +52,8 @@ test('right-click on a song row opens its More menu at the pointer; the keyboard
   await expect(openMenu()).toBeVisible();
   expect(await labels()).toEqual(more);
   if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/row-right-click.png`, animations: 'disabled' });
-  // At the pointer: below it where it fits, else above it.
+  // At the pointer: below it where it fits, else above it (measured once it has grown in).
+  await openMenu().evaluate((menu) => Promise.all(menu.getAnimations().map((animation) => animation.finished)));
   const placed = (await openMenu().boundingBox())!;
   const pointer = box.y + box.height / 2;
   expect(Math.abs(placed.x - (box.x + 160))).toBeLessThan(2);

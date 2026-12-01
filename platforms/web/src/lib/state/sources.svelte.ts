@@ -23,6 +23,8 @@ export interface SourceView {
   account: string | null;
   /** The streaming levels its manifest lists, best first (none until its package is read). */
   qualities: Quality[];
+  /** Its signed-in accounts, in the order they were added, the active one marked (ADR-0029 §1). */
+  accounts: { id: string; name: string; active: boolean }[];
   /** Why calls are refused, for people. */
   blocked: string | null;
   communityOff: boolean;
@@ -245,6 +247,7 @@ export class Sources {
         enabled: p.state.enabled,
         account: p.state.account,
         qualities: p.info?.content_policy.qualities ?? [],
+        accounts: p.accounts,
         blocked: blocked?.message ?? null,
         communityOff: blocked?.kind === 'community-disabled',
         authKinds: p.authKinds,
@@ -278,8 +281,33 @@ export class Sources {
   }
 
   async signOut(plugin: Plugin) {
+    const from = plugin.state.accounts?.active ?? null;
     await plugin.logout();
+    this.accountChanged(plugin, from, from ? [from] : []);
+  }
+
+  /**
+   * Told when a source's active account changes (ADR-0029 §1): from `from` to the active one now,
+   * with the accounts signed out (`gone`). Favourites and Playlists show that account's lists.
+   */
+  onAccountChange: ((plugin: Plugin, from: string | null, to: string | null, gone: string[]) => void) | null = null;
+
+  accountChanged(plugin: Plugin, from: string | null, gone: string[] = []) {
     this.refresh();
+    this.onAccountChange?.(plugin, from, plugin.state.accounts?.active ?? null, gone);
+  }
+
+  /** Makes another of a source's accounts active. */
+  async switchAccount(plugin: Plugin, account: string) {
+    const from = plugin.state.accounts?.active ?? null;
+    if (await plugin.switchAccount(account)) this.accountChanged(plugin, from);
+  }
+
+  /** Signs one of a source's accounts out; the next becomes active if it was. */
+  async signOutAccount(plugin: Plugin, account: string) {
+    const from = plugin.state.accounts?.active ?? null;
+    await plugin.signOutAccount(account);
+    this.accountChanged(plugin, from, [account]);
   }
 
   /** Installs or updates a plugin from a `.jfpkg` file; throws why it was refused. */
@@ -347,6 +375,22 @@ export class Sources {
   }
 }
 
+/**
+ * The Accounts menu of a source's page (docs/ui.md, "Accounts"): every account, the active one
+ * checked (choosing another switches to it), then Add Account… and Sign Out.
+ */
+export function accountEntries(sources: Sources, plugin: Plugin, add: () => void): { label: string; checked?: boolean; action: () => void }[] {
+  return [
+    ...plugin.accounts.map((account) => ({
+      label: account.name,
+      checked: account.active,
+      action: () => void sources.switchAccount(plugin, account.id),
+    })),
+    { label: t('Add Account…'), action: add },
+    { label: t('Sign Out'), action: () => void sources.signOut(plugin) },
+  ];
+}
+
 export type SignInStage =
   /** The service does not let browsers connect, and no relay is set up: say so before trying. */
   | { stage: 'refused'; service: string }
@@ -361,6 +405,10 @@ export class SignInFlow {
   view = $state<SignInStage>({ stage: 'settings', error: null, busy: false });
   kind = $state<AuthKind | null>(null);
   private machine: InstanceType<Jf['SignIn']> | null = null;
+  /** The account this login adds (ADR-0029 §1), and the twin that runs it in its empty space. */
+  private adding_: { id: string; twin: Plugin } | null = null;
+  /** What runs the login's calls: the twin while adding an account, else the plugin. */
+  private target: Plugin;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private wake: (() => void) | null = null;
   private over = false;
@@ -369,7 +417,10 @@ export class SignInFlow {
     private readonly jf: Jf,
     readonly plugin: Plugin,
     private readonly sources: Sources,
+    /** Add Account…: a new account, rather than signing in to the active one again. */
+    private readonly adding = false,
   ) {
+    this.target = plugin;
     if (plugin.needsRelay && !plugin.relay) this.view = { stage: 'refused', service: serviceOf(plugin) };
     else if (serverOf(plugin)) this.view = { stage: 'choose' };
   }
@@ -423,6 +474,12 @@ export class SignInFlow {
     }
     const info = this.plugin.info;
     if (!info || this.over) return;
+    // A first sign-in, or Add Account…, runs in a new account; signing in again, in the active one.
+    if (this.adding || !this.plugin.state.accounts?.active) {
+      this.adding_ = await this.plugin.beginAdd();
+      this.target = this.adding_.twin;
+      if (this.over) return;
+    }
     const id = `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     this.machine = new this.jf.SignIn(kind, id, JSON.stringify(info.allow), JSON.stringify(this.plugin.settings));
     void this.run(JSON.parse(this.machine.start()) as FlowAction);
@@ -453,7 +510,7 @@ export class SignInFlow {
           try {
             const flow = flowToJco(action.flow);
             const args = action.call === 'submit' ? [flow, fieldsToJco(action.fields)] : [flow];
-            const value = await this.plugin.call(`auth.${action.call}`, args, {
+            const value = await this.target.call(`auth.${action.call}`, args, {
               wallMs: LOGIN_MS,
               protect: action.protect,
               keystore: action.keystore,
@@ -463,7 +520,7 @@ export class SignInFlow {
             failure = await explain(error, this.plugin);
           }
           // A password went through this instance: start a fresh one (ADR-0015).
-          if (action.restart) this.plugin.stop();
+          if (action.restart) this.target.stop();
           if (this.over || machine !== this.machine) return;
           action = JSON.parse(machine.reply(step, failure, Date.now()));
           break;
@@ -486,15 +543,19 @@ export class SignInFlow {
         case 'finish': {
           const step = action.step;
           if ('Done' in step) {
-            this.plugin.state.account = step.Done.account;
+            const from = this.plugin.state.accounts?.active ?? null;
+            const added = this.adding_;
+            this.adding_ = null;
+            this.target = this.plugin;
+            const gone = await this.plugin.signedIn(added?.id ?? from!, step.Done.account, added?.twin ?? null);
             this.plugin.state.enabled = true;
             await this.plugin.save();
-            this.sources.refresh();
+            this.sources.accountChanged(this.plugin, from, gone);
             this.view = { stage: 'done', account: step.Done.account };
           } else if ('Failed' in step) {
             // A plugin that could not reach its service says so in its own words; the page
             // knows why a browser could not (CORS, the relay) and says that instead.
-            const problem = await networkProblem(this.plugin);
+            const problem = await networkProblem(this.target);
             if (this.over || machine !== this.machine) return;
             this.view =
               problem === null
@@ -516,9 +577,14 @@ export class SignInFlow {
     return 'Failed' in step ? step.Failed.message : null;
   }
 
-  /** Ends the flow (the sheet closed, or another kind started). */
+  /** Ends the flow (the sheet closed, or another kind started); an account it was adding goes. */
   stop() {
     this.over = true;
+    if (this.adding_) {
+      void this.plugin.cancelAdd(this.adding_.id, this.adding_.twin);
+      this.adding_ = null;
+      this.target = this.plugin;
+    }
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.wake?.();

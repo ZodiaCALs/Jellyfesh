@@ -15,9 +15,12 @@
   let {
     plugin,
     preset = null,
+    adding = false,
     onclose,
   }: {
     plugin: Plugin;
+    /** Add Account…: the login adds an account (ADR-0029 §1). */
+    adding?: boolean;
     /** The service chosen in Add a Source, for the title and the example address. */
     preset?: PresetView | null;
     onclose: () => void;
@@ -31,7 +34,7 @@
     plugin
       .verify()
       .then(() => {
-        if (live) flow = new SignInFlow(app.jf, plugin, app.sources);
+        if (live) flow = new SignInFlow(app.jf, plugin, app.sources, adding);
       })
       .catch(async (error) => {
         if (live) loadError = await explain(error, plugin);

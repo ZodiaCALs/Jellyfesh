@@ -400,6 +400,17 @@
   {@const picking = sheets.picking}
   <PlaylistPicker {picking} onclose={() => (sheets.picking = null)} />
 {/if}
+{#if sheets.asking}
+  {@const asking = sheets.asking}
+  <ConfirmSheet
+    title={asking.title}
+    message={asking.message}
+    action={asking.action}
+    destructive={false}
+    onconfirm={() => asking.answer(true)}
+    oncancel={() => asking.answer(false)}
+  />
+{/if}
 {#if sheets.deleting}
   {@const deleting = sheets.deleting}
   <ConfirmSheet
