@@ -460,8 +460,10 @@ object FfiMapping {
         is FEvent.SourceLibrary -> CoreEvent.SourceLibrary(snapshot.toLogic())
         is FEvent.SourceLibraryPage -> CoreEvent.SourceLibraryPage(page.toLogic())
         is FEvent.Downloads -> CoreEvent.Downloads(snapshot.toLogic())
-        // For You and playlist import arrive with their pages.
-        is FEvent.ForYou, is FEvent.PlaylistImport -> CoreEvent.NotShownYet
+        // For You and playlist import arrive with their pages; until then any
+        // event this app doesn't show yet is ignored, whether or not the
+        // bindings it is built against have it.
+        else -> CoreEvent.NotShownYet
     }
 
     fun FSnapshot.toLogic(lyrics: (org.jellyfesh.ffi.LyricTimeline) -> org.jellyfesh.logic.time.LyricTimelineLookup): CoreSnapshot = CoreSnapshot(
