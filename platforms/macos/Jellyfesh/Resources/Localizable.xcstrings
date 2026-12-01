@@ -2107,6 +2107,28 @@
         }
       }
     },
+    "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「アートワーク」は再生画面の背後にジャケットの色合いを敷き、「ぼかしジャケット」はジャケットそのものをぼかして表示し、「Misty」は同じ色合いの Misty の背景を使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“封面”在正在播放画面后铺上封面的色调；“模糊封面”显示模糊后的封面本身；“Misty”则使用同一色调的 Misty 背景。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「封面」在正在播放畫面後方鋪上封面的色調；「模糊封面」顯示模糊後的封面本身；「Misty」則使用同色調的 Misty 背景。"
+          }
+        }
+      }
+    },
     "Audio": {
       "localizations": {
         "ja": {
@@ -2345,6 +2367,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "藍色"
+          }
+        }
+      }
+    },
+    "Blurred Cover": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ぼかしジャケット"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模糊封面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模糊封面"
           }
         }
       }

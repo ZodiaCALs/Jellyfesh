@@ -180,6 +180,7 @@ final class AppModel {
         }
         apply(state)
         guard startupError == nil else { return }
+        movePanelMaterialToCore()
         for move in movedFolders {
             library.addFolder(move.to)
         }
@@ -357,6 +358,16 @@ final class AppModel {
     }
 
     // MARK: Settings the app applies
+
+    /// Panel Material was kept on this Mac before the core's settings had it (v0.0.10): a Frosted
+    /// choice found there moves to the core once, and the local copy goes.
+    private func movePanelMaterialToCore(defaults: UserDefaults = .standard) {
+        guard let stored = defaults.string(forKey: PanelMaterial.defaultsKey) else { return }
+        defaults.removeObject(forKey: PanelMaterial.defaultsKey)
+        if let moved = PanelMaterial.moved(stored: stored, inCore: settings.current.panelMaterial) {
+            settings.setPanelMaterial(moved)
+        }
+    }
 
     /// Appearance, the Dock icon, Desktop Lyrics and the mini player are the shell's to apply
     /// (docs/core-api.md, "Settings").

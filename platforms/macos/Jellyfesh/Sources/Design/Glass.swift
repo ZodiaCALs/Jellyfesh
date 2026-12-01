@@ -245,9 +245,15 @@ enum PanelMaterial: String, CaseIterable, Sendable {
     case solid
     case frosted
 
-    /// Where Settings › Appearance › Transparency › Panel Material is kept on this Mac until the
-    /// core's settings carry it.
+    /// Where Settings › Appearance › Transparency › Panel Material was kept on this Mac before the
+    /// core's settings had it (v0.0.10); a Frosted choice found there moves to the core once.
     static let defaultsKey = "panelMaterial"
+
+    /// What to send the core for a choice kept on this Mac: Frosted, unless the core has it already.
+    static func moved(stored: String?, inCore: PanelMaterial) -> PanelMaterial? {
+        guard let stored, PanelMaterial(rawValue: stored) == .frosted, inCore != .frosted else { return nil }
+        return .frosted
+    }
 
     /// The material drawn: Frosted only while glass may be translucent; Reduce Transparency,
     /// Increase Contrast, Low Power Mode and Reduce Motion and Transparency keep it solid.
@@ -255,11 +261,11 @@ enum PanelMaterial: String, CaseIterable, Sendable {
         solidGlass ? .solid : chosen
     }
 
-    /// The Cloud fill's opacity.
+    /// The Cloud fill's opacity: Frosted's is `panel.frosted-alpha`.
     var cloudOpacity: Double {
         switch self {
         case .solid: return 1
-        case .frosted: return 0.9
+        case .frosted: return Tokens.Panel.frostedAlpha
         }
     }
 

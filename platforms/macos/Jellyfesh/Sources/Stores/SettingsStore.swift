@@ -78,7 +78,8 @@ final class SettingsStore {
     // MARK: Appearance
 
     func setAppearance(_ value: AppearanceOption) { update { $0.appearance = value } }
-    func setStyle(_ value: BackdropOption) { update { $0.style = value } }
+    func setNowPlayingBackground(_ value: BackdropOption) { update { $0.nowPlayingBackground = value } }
+    func setPanelMaterial(_ value: PanelMaterial) { update { $0.panelMaterial = value } }
     func setAppIcon(_ id: String) { update { $0.appIcon = id } }
     func setHueSource(_ value: HueSourceOption) { update { $0.hueSource = value } }
     func setReduceEffects(_ value: Bool) { update { $0.reduceEffects = value } }

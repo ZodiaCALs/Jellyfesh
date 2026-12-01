@@ -37,6 +37,12 @@ final class ThemeStore {
         dark ? theme?.backdropDark : theme?.backdropLight
     }
 
+    /// The Blurred Cover for an appearance (ADR-0029): the cover itself, blurred and toned by the
+    /// core, to scale up smoothly behind Now Playing.
+    func blurredCover(dark: Bool) -> String? {
+        dark ? theme?.blurredCoverDark : theme?.blurredCoverLight
+    }
+
     /// The hue the theme was resolved at.
     var hue: Float { theme?.hue ?? Float(Tokens.defaultHue) }
 }

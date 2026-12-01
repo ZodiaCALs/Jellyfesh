@@ -487,7 +487,8 @@ extension ThemePalette {
 extension ThemeState {
     init(_ t: ThemeSnapshot) {
         self.init(uid: t.uid, hue: t.hue, fromArtwork: t.fromArtwork, light: ThemePalette(t.light),
-                  dark: ThemePalette(t.dark), backdropLight: t.backdropLight, backdropDark: t.backdropDark)
+                  dark: ThemePalette(t.dark), backdropLight: t.backdropLight, backdropDark: t.backdropDark,
+                  blurredCoverLight: t.blurredCoverLight, blurredCoverDark: t.blurredCoverDark)
     }
 }
 
@@ -519,7 +520,7 @@ extension AppSettings {
         }
         self.init(
             appearance: appearance,
-            style: s.style == .misty ? .misty : .artwork,
+            nowPlayingBackground: BackdropOption(s.nowPlayingBackground),
             appIcon: s.appIcon,
             hueSource: hueSource,
             reduceEffects: s.reduceEffects,
@@ -542,7 +543,8 @@ extension AppSettings {
             desktopLyrics: s.desktopLyrics,
             streamingQuality: StreamingQualityOption(s.streamingQuality),
             downloads: DownloadOptions(s.downloads),
-            miniPlayer: MiniPlayerOptions(s.miniPlayer)
+            miniPlayer: MiniPlayerOptions(s.miniPlayer),
+            panelMaterial: PanelMaterial(s.panelMaterial)
         )
     }
 
@@ -571,7 +573,8 @@ extension AppSettings {
         }
         return Settings(
             appearance: appearancePref,
-            style: style == .misty ? .misty : .artwork,
+            // Kept in step for apps that still read it.
+            style: nowPlayingBackground == .misty ? .misty : .artwork,
             appIcon: appIcon,
             hueSource: hue,
             reduceEffects: reduceEffects,
@@ -593,8 +596,45 @@ extension AppSettings {
             desktopLyrics: desktopLyrics,
             streamingQuality: streamingQuality.ffi,
             downloads: downloads.ffi,
-            miniPlayer: miniPlayer.ffi
+            miniPlayer: miniPlayer.ffi,
+            nowPlayingBackground: nowPlayingBackground.ffi,
+            panelMaterial: panelMaterial.ffi
         )
+    }
+}
+
+extension BackdropOption {
+    init(_ b: NowPlayingBackground) {
+        switch b {
+        case .artwork: self = .artwork
+        case .blurredCover: self = .blurredCover
+        case .misty: self = .misty
+        }
+    }
+
+    var ffi: NowPlayingBackground {
+        switch self {
+        case .artwork: return .artwork
+        case .blurredCover: return .blurredCover
+        case .misty: return .misty
+        }
+    }
+}
+
+extension PanelMaterial {
+    // The generated enum has the same name: in this module `PanelMaterial` is the app's own.
+    init(_ p: JellyfeshFFI.PanelMaterial) {
+        switch p {
+        case .solid: self = .solid
+        case .frosted: self = .frosted
+        }
+    }
+
+    var ffi: JellyfeshFFI.PanelMaterial {
+        switch self {
+        case .solid: return .solid
+        case .frosted: return .frosted
+        }
     }
 }
 

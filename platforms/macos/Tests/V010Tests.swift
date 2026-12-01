@@ -242,3 +242,37 @@ final class SourceOfferTests: XCTestCase {
         XCTAssertEqual(SourceOfferText.lines(for: plugin), ["Downloads"])
     }
 }
+
+@MainActor
+final class NowPlayingBackgroundTests: XCTestCase {
+    private func theme() -> ThemeStore {
+        let palette = ThemePalette(hue: 200, colors: [:])
+        let store = ThemeStore()
+        store.apply(ThemeState(uid: 1, hue: 200, fromArtwork: true, light: palette, dark: palette,
+                               backdropLight: "backdrop-light", backdropDark: "backdrop-dark",
+                               blurredCoverLight: "cover-light", blurredCoverDark: "cover-dark"))
+        return store
+    }
+
+    func testEachBackgroundDrawsItsOwnBake() {
+        let store = theme()
+        XCTAssertEqual(NowPlayingBackdrop.path(for: .artwork, theme: store, dark: false), "backdrop-light")
+        XCTAssertEqual(NowPlayingBackdrop.path(for: .blurredCover, theme: store, dark: false), "cover-light")
+        XCTAssertEqual(NowPlayingBackdrop.path(for: .blurredCover, theme: store, dark: true), "cover-dark")
+        XCTAssertNil(NowPlayingBackdrop.path(for: .misty, theme: store, dark: true), "the Misty field")
+        XCTAssertEqual(BackdropOption.allCases, [.artwork, .blurredCover, .misty])
+    }
+
+    func testWithoutACoverTheBlurredCoverShowsTheField() {
+        XCTAssertNil(NowPlayingBackdrop.path(for: .blurredCover, theme: ThemeStore(), dark: false))
+    }
+
+    func testAFrostedChoiceKeptOnThisMacMovesToTheCoreOnce() {
+        XCTAssertEqual(PanelMaterial.moved(stored: "frosted", inCore: .solid), .frosted)
+        XCTAssertNil(PanelMaterial.moved(stored: "frosted", inCore: .frosted), "the core has it already")
+        XCTAssertNil(PanelMaterial.moved(stored: "solid", inCore: .solid))
+        XCTAssertNil(PanelMaterial.moved(stored: nil, inCore: .solid))
+        XCTAssertEqual(AppSettings.defaults.panelMaterial, .solid)
+        XCTAssertEqual(AppSettings.defaults.nowPlayingBackground, .artwork)
+    }
+}

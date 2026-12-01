@@ -488,12 +488,18 @@ struct ThemeState: Hashable, Sendable {
     var dark: ThemePalette
     var backdropLight: String?
     var backdropDark: String?
+    /// The Blurred Cover, baked for every cover (ADR-0029): drawn scaled up smoothly when the
+    /// Now Playing Background is Blurred Cover.
+    var blurredCoverLight: String? = nil
+    var blurredCoverDark: String? = nil
 }
 
 // MARK: - Settings
 
+/// Now Playing Background (`NowPlayingBackground`, ADR-0029): the baked artwork backdrop, the
+/// Blurred Cover, or the Misty field.
 enum BackdropOption: Hashable, Sendable, CaseIterable {
-    case artwork, misty
+    case artwork, blurredCover, misty
 }
 
 enum HueSourceOption: Hashable, Sendable {
@@ -525,7 +531,8 @@ struct CrossfadeConfig: Hashable, Sendable {
 /// Everything the person sets (`Settings`). Send a modified copy back with `.setSettings`.
 struct AppSettings: Hashable, Sendable {
     var appearance: AppearanceOption
-    var style: BackdropOption
+    /// Now Playing Background (the core keeps its older `style` in step).
+    var nowPlayingBackground: BackdropOption
     /// `automatic` or one of the ten icon ids (ADR-0017).
     var appIcon: String
     var hueSource: HueSourceOption
@@ -557,6 +564,8 @@ struct AppSettings: Hashable, Sendable {
     var downloads: DownloadOptions = .defaults
     /// Settings › Appearance › Mini Player (ADR-0026 §4).
     var miniPlayer: MiniPlayerOptions = .defaults
+    /// Settings › Appearance › Panel Material (Misty 1.2 MAT-05).
+    var panelMaterial: PanelMaterial = .solid
 }
 
 /// The quality downloads are asked for (`DownloadQuality`): the server's original file, or its

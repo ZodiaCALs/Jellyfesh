@@ -19,8 +19,6 @@ struct AppearanceSettings: View {
     @Environment(\.effects) private var effects
     @State private var hueDraft: Double?
     @State private var transparencyDraft: Double?
-    /// Panel Material, kept on this Mac until the core's settings carry it (docs/ui.md v0.0.10).
-    @AppStorage(PanelMaterial.defaultsKey) private var panelMaterial: PanelMaterial = .solid
 
     var body: some View {
         SettingsCardsColumn {
@@ -123,7 +121,8 @@ struct AppearanceSettings: View {
             ? "Menus and popovers stay solid while transparency is reduced."
             : "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them."
         return SettingsRow("Panel Material", help: help) {
-            Picker("Panel Material", selection: $panelMaterial) {
+            Picker("Panel Material", selection: Binding(get: { settings.current.panelMaterial },
+                                                         set: { settings.setPanelMaterial($0) })) {
                 ForEach(PanelMaterial.allCases, id: \.self) { material in
                     Text(material.title).tag(material)
                 }
@@ -137,8 +136,8 @@ struct AppearanceSettings: View {
 
     private var backdropCard: some View {
         let current = settings.current
-        return SettingsCard(title: "Now Playing Backdrop", note: Text("The artwork, blurred, or the Misty field in its colour.")) {
-            BackdropChoices(selection: current.style) { settings.setStyle($0) }
+        return SettingsCard(title: "Now Playing Backdrop", note: Text("Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.")) {
+            BackdropChoices(selection: current.nowPlayingBackground) { settings.setNowPlayingBackground($0) }
                 .padding(.vertical, Tokens.Space.s3)
         }
     }
@@ -529,23 +528,25 @@ private struct BackdropChoices: View {
                                     .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
                                                   lineWidth: selection == option ? 2 : 1)
                             }
-                        Text(option == .artwork ? LocalizedStringKey("Artwork") : LocalizedStringKey("Misty"))
+                        Text(option.title)
                             .font(.system(size: 11, weight: selection == option ? .semibold : .regular))
                             .foregroundStyle(selection == option ? palette[Tokens.Accent.accentText] : palette[Tokens.Ink.ink70])
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(option == .artwork ? Text("Artwork") : Text("Misty"))
+                .accessibilityLabel(Text(option.title))
                 .accessibilityAddTraits(selection == option ? [.isButton, .isSelected] : .isButton)
             }
         }
     }
 
-    /// Artwork: the cover blurred into the background. Misty: the lit field with the cover framed.
+    /// Artwork: the cover's colours toned into the background. Blurred Cover: the cover itself,
+    /// blurred, filling it. Misty: the lit field with the cover framed.
     @ViewBuilder private func preview(_ option: BackdropOption) -> some View {
         let cover = RoundedRectangle(cornerRadius: 4, style: .continuous)
-        if option == .artwork {
+        switch option {
+        case .artwork:
             ZStack {
                 LinearGradient(colors: [palette[Tokens.Field.aurora1], palette[Tokens.Accent.accent],
                                         palette[Tokens.Field.aurora2]],
@@ -554,13 +555,30 @@ private struct BackdropChoices: View {
                 cover.fill(palette[Tokens.Accent.accent]).frame(width: 22, height: 22)
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
             }
-        } else {
+        case .blurredCover:
+            ZStack {
+                palette[Tokens.Accent.accentSoft]
+                RadialGradient(colors: [palette[Tokens.Accent.accent], palette[Tokens.Field.aurora2]],
+                               center: .center, startRadius: 2, endRadius: 40)
+                    .blur(radius: 8)
+            }
+        case .misty:
             ZStack {
                 MistyField()
                 cover.fill(palette[Tokens.Accent.accent]).frame(width: 20, height: 20)
                     .padding(3)
                     .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(palette[Tokens.Glass.tintClear]))
             }
+        }
+    }
+}
+
+private extension BackdropOption {
+    var title: LocalizedStringKey {
+        switch self {
+        case .artwork: return "Artwork"
+        case .blurredCover: return "Blurred Cover"
+        case .misty: return "Misty"
         }
     }
 }

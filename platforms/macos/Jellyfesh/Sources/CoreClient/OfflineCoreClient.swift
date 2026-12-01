@@ -92,7 +92,7 @@ extension AppSettings {
     /// The core's defaults (`Settings::default()`), for the frames before its snapshot.
     static let defaults = AppSettings(
         appearance: .system,
-        style: .artwork,
+        nowPlayingBackground: .artwork,
         appIcon: "automatic",
         hueSource: .artwork,
         reduceEffects: false,

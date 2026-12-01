@@ -18,8 +18,6 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    /// Settings › Appearance › Panel Material, kept on this Mac until the core's settings carry it.
-    @AppStorage(PanelMaterial.defaultsKey) private var panelMaterial: PanelMaterial = .solid
     /// The name typed for a New Playlist….
     @State private var playlistName = ""
 
@@ -133,7 +131,7 @@ struct RootView: View {
             reduceEffects: reduceEffects,
             windowVisible: system.windowVisible,
             transparency: transparency,
-            panelMaterial: PanelMaterial.shown(chosen: panelMaterial, solidGlass: solid)
+            panelMaterial: PanelMaterial.shown(chosen: settings.current.panelMaterial, solidGlass: solid)
         )
     }
 }

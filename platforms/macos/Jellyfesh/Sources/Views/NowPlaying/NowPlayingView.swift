@@ -17,7 +17,7 @@ struct NowPlayingView: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let style = settings.current.style
+        let style = settings.current.nowPlayingBackground
         ZStack {
             NowPlayingBackdrop(style: style)
             GeometryReader { geometry in
@@ -86,9 +86,10 @@ struct NowPlayingView: View {
     }
 }
 
-/// The blurred artwork, baked by the core and tone-mapped for contrast (Artwork style, deviation
-/// D1), crossfading on track change; the Luminous field at the artwork hue otherwise, and while
-/// the track has no artwork.
+/// The blurred artwork, baked by the core and tone-mapped for contrast (Artwork, deviation D1), or
+/// the Blurred Cover (ADR-0029): the cover itself, blurred and toned once by the core, filling the
+/// window and scaled up smoothly. Either crossfades on track change. The Luminous field at the
+/// artwork hue otherwise (Misty), and while the track has no cover.
 struct NowPlayingBackdrop: View {
     var style: BackdropOption
 
@@ -100,12 +101,14 @@ struct NowPlayingBackdrop: View {
     @State private var shownPath: String?
 
     var body: some View {
-        let path = style == .artwork ? theme.backdrop(dark: colorScheme == .dark) : nil
+        let path = Self.path(for: style, theme: theme, dark: colorScheme == .dark)
         ZStack {
             MistyField()
             if let image, shownPath != nil {
                 Image(nsImage: image)
                     .resizable()
+                    // The Blurred Cover is small: it scales up smoothly, with no blur added here.
+                    .interpolation(.high)
                     .scaledToFill()
                     .id(shownPath)
                     .transition(.opacity)
@@ -128,6 +131,15 @@ struct NowPlayingBackdrop: View {
             } else {
                 show()
             }
+        }
+    }
+
+    /// The baked picture the chosen background draws, for an appearance; nil for Misty.
+    static func path(for style: BackdropOption, theme: ThemeStore, dark: Bool) -> String? {
+        switch style {
+        case .artwork: return theme.backdrop(dark: dark)
+        case .blurredCover: return theme.blurredCover(dark: dark)
+        case .misty: return nil
         }
     }
 }
@@ -383,7 +395,7 @@ private struct DockControls: View {
             }
 
             // The scrubber thumb is the one Liquid Glass accent, in the Artwork style (deviation D2).
-            SeekBar(liquidThumb: settings.current.style == .artwork)
+            SeekBar(liquidThumb: settings.current.nowPlayingBackground == .artwork)
                 .frame(maxWidth: .infinity)
 
             if playback.showsVolume {
