@@ -1,0 +1,2 @@
+# Fixtures are byte-exact: CRLF and byte-order marks are what the tests read.
+* -text
