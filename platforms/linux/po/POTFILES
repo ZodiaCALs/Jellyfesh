@@ -44,6 +44,7 @@ src/ui/prefs.rs
 src/ui/pro.rs
 src/ui/quality.rs
 src/ui/rows.rs
+src/ui/songheart.rs
 src/ui/sources_ui.rs
 src/ui/state.rs
 src/ui/style.rs
@@ -63,6 +64,7 @@ src/ui/widgets/playpause.rs
 src/ui/widgets/preview.rs
 src/ui/widgets/progressline.rs
 src/ui/widgets/qr.rs
+src/ui/widgets/rowtext.rs
 src/ui/widgets/seekbar.rs
 src/ui/widgets/titledscroll.rs
 src/ui/window.rs
