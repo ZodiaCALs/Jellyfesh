@@ -16,6 +16,7 @@
 //! The text model is reached through [`Embed`]: in the plugin, the host's
 //! `text` import; in tests, a stand-in.
 
+mod glue;
 pub mod language;
 pub mod mood;
 pub mod style;
@@ -176,6 +177,10 @@ pub fn classify(
         }
     }
 }
+
+pub use glue::{AiSorting, MODEL};
+
+jf_plugin_sdk::export_plugin!(AiSorting);
 
 pub(crate) fn dot(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()

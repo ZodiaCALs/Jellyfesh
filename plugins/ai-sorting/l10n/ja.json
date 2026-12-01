@@ -1,0 +1,20 @@
+{
+  "title": "AI 分類",
+  "description": "プレイリストの曲を、タグ・タイトル・歌詞をもとに、言語・歌手・スタイル・ムードでグループ分けします。すべてこのデバイス上で行われ、どこにも送信されません。",
+  "properties.moods.title": "ムード",
+  "properties.moods.description": "曲はこれらのムードに分けられます。歌詞がどれにもはっきり当てはまらない曲は「はっきりしない」に入ります。",
+  "properties.moods.x-jf-group": "ムード",
+  "properties.use_lyrics.title": "歌詞を使う",
+  "properties.use_lyrics.description": "歌詞がある曲では歌詞を読み取ります。オフにするとタイトルとタグだけを使うため、ムードの手がかりはほとんどなくなります。",
+  "properties.use_lyrics.x-jf-group": "曲",
+  "properties.guess_styles.title": "不明なスタイルを推測",
+  "properties.guess_styles.description": "タグにスタイルのない曲は、テキストモデルでスタイルを推測します。推測には推測であることが示されます。",
+  "properties.guess_styles.x-jf-group": "スタイル",
+  "properties.cantonese.title": "広東語",
+  "properties.cantonese.description": "歌詞が広東語で書かれている曲を、標準中国語の曲と分けてグループにします。",
+  "properties.cantonese.x-jf-group": "言語",
+  "choices.calm": "穏やか",
+  "choices.upbeat": "アップビート",
+  "choices.sad": "悲しい",
+  "choices.romantic": "ロマンチック"
+}

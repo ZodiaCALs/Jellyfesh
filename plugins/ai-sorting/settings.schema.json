@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI Sorting",
+  "description": "Groups a playlist's songs by language, singer, style or mood, from their tags, titles and lyrics. Everything happens on this device: nothing is sent anywhere.",
+  "type": "object",
+  "properties": {
+    "moods": {
+      "type": "array",
+      "title": "Moods",
+      "description": "The moods songs are grouped into. Songs whose lyrics fit none of them clearly go to Unclear.",
+      "items": {
+        "type": "string",
+        "oneOf": [
+          { "const": "calm", "title": "Calm" },
+          { "const": "upbeat", "title": "Upbeat" },
+          { "const": "sad", "title": "Sad" },
+          { "const": "romantic", "title": "Romantic" }
+        ]
+      },
+      "uniqueItems": true,
+      "default": ["calm", "upbeat", "sad", "romantic"],
+      "x-jf-group": "Mood"
+    },
+    "use_lyrics": {
+      "type": "boolean",
+      "title": "Use Lyrics",
+      "description": "Read the songs' lyrics where they have them. When off, only titles and tags are used, and Mood has little to go on.",
+      "default": true,
+      "x-jf-group": "Songs"
+    },
+    "guess_styles": {
+      "type": "boolean",
+      "title": "Guess Missing Styles",
+      "description": "Guess a style with the text model for songs whose tags name none. Guesses are marked as guesses.",
+      "default": true,
+      "x-jf-group": "Style"
+    },
+    "cantonese": {
+      "type": "boolean",
+      "title": "Cantonese",
+      "description": "Group Cantonese songs apart from Mandarin when their lyrics are written in Cantonese.",
+      "default": true,
+      "x-jf-group": "Language"
+    }
+  }
+}

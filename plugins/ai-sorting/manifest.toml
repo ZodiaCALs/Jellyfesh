@@ -1,0 +1,17 @@
+id = "org.jellyfesh.ai-sorting"
+name = "AI Sorting"
+version = "0.0.10"
+api_version = "1.4"
+author = "Jellyfesh"
+description = "Groups a playlist by language, style or mood from its tags, titles and lyrics, on this device"
+official = true
+# sort_songs is a Jellyfesh Pro capability (ADR-0021, ADR-0030). The core
+# decides Singer itself.
+capabilities = ["sort_songs"]
+playback_mode = "stream"
+# text: sentence vectors from the text model in the app. No [network] table:
+# this plugin cannot send anything anywhere.
+permissions = ["text"]
+
+[settings]
+schema = "settings.schema.json"

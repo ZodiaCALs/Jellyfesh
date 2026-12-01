@@ -1,0 +1,38 @@
+# AI Sorting for Jellyfesh
+
+Groups a playlist's songs by language, style or mood from their tags,
+titles and lyrics, on the device (ADR-0030); the core groups by singer
+itself. The plugin (`org.jellyfesh.ai-sorting`) ships inside every
+Jellyfesh app and is part of **Jellyfesh Pro**. It has no network
+allowlist: it cannot send anything anywhere.
+
+## How it decides
+
+* **Language** (`src/language.rs`): a language tag or the source's word for
+  it; instrumental marks (`zxx`); then the lyrics' scripts: Hangul is Korean,
+  kana over 5 % of the Han and kana is Japanese, otherwise Chinese, or
+  Cantonese when three distinct written-Cantonese characters show; Latin
+  scripts by `whatlang` 0.18.0 with an allowlist, only when it is sure; then
+  the title, album and artist. `tests/golden/language.json` holds invented
+  cases with whatlang's own answers as the baseline.
+* **Style** (`src/style.rs`): genre tags in English, Chinese and Japanese and
+  ID3v1 numbers mapped to sixteen styles; other tags stay groups as written;
+  songs without a tag get a guess from the text model only when one style
+  leads clearly.
+* **Mood** (`src/mood.rs`): Calm, Upbeat, Sad, Romantic. The lyrics are cut
+  into chunks of whole lines, embedded with the app's text model (the `text`
+  import) and averaged; the vector is scored against prototypes made from
+  anchor phrases written for this plugin in English, Chinese, Japanese and
+  Korean. Unclear, No Lyrics and Instrumental take the rest. The thresholds
+  are first values, to be set from CI's evaluation passages.
+
+## Settings
+
+| Setting | Values |
+| --- | --- |
+| Moods | Calm, Upbeat, Sad, Romantic (all on) |
+| Use Lyrics | on |
+| Guess Missing Styles | on |
+| Cantonese | on |
+
+In English, Simplified and Traditional Chinese and Japanese (`l10n/`).

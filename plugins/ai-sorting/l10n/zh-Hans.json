@@ -1,0 +1,20 @@
+{
+  "title": "AI 分类",
+  "description": "按语言、歌手、风格或情绪为播放列表中的歌曲分组，依据它们的标签、标题和歌词。一切都在这台设备上完成，不会发送到任何地方。",
+  "properties.moods.title": "情绪",
+  "properties.moods.description": "歌曲会被分到这些情绪中。歌词与任何一种都不明显相符的歌曲会归入“不明确”。",
+  "properties.moods.x-jf-group": "情绪",
+  "properties.use_lyrics.title": "使用歌词",
+  "properties.use_lyrics.description": "在歌曲有歌词时读取歌词。关闭后只使用标题和标签，情绪分组的依据会很少。",
+  "properties.use_lyrics.x-jf-group": "歌曲",
+  "properties.guess_styles.title": "推测缺少的风格",
+  "properties.guess_styles.description": "对标签中没有风格的歌曲，用文本模型推测一个风格。推测结果会标明是推测。",
+  "properties.guess_styles.x-jf-group": "风格",
+  "properties.cantonese.title": "粤语",
+  "properties.cantonese.description": "当歌词用粤语书写时，把粤语歌曲与普通话歌曲分开分组。",
+  "properties.cantonese.x-jf-group": "语言",
+  "choices.calm": "平静",
+  "choices.upbeat": "欢快",
+  "choices.sad": "悲伤",
+  "choices.romantic": "浪漫"
+}
