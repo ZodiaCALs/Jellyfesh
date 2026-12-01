@@ -115,7 +115,8 @@ object CoreReducer {
             if (event.snapshot.version >= state.downloads.version) state.copy(downloads = event.snapshot) else state
         is CoreEvent.Auth, is CoreEvent.SearchResults, is CoreEvent.BrowsePage, is CoreEvent.CommandFailed,
         is CoreEvent.Error, is CoreEvent.PlaylistCreated, is CoreEvent.Discover, is CoreEvent.Details,
-        is CoreEvent.Comments, is CoreEvent.Artwork, is CoreEvent.SearchPage, is CoreEvent.SourceLibraryPage -> state
+        is CoreEvent.Comments, is CoreEvent.Artwork, is CoreEvent.SearchPage, is CoreEvent.SourceLibraryPage,
+        CoreEvent.NotShownYet -> state
     }
 
     /**

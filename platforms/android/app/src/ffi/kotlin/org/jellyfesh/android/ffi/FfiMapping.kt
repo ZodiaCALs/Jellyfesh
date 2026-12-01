@@ -62,6 +62,8 @@ import org.jellyfesh.ffi.SearchResults as FSearchResults
 import org.jellyfesh.ffi.SearchScope as FSearchScope
 import org.jellyfesh.ffi.SearchUpdate as FSearchUpdate
 import org.jellyfesh.ffi.Settings as FSettings
+import org.jellyfesh.ffi.NowPlayingBackground as FNowPlayingBackground
+import org.jellyfesh.ffi.PanelMaterial as FPanelMaterial
 import org.jellyfesh.ffi.Snapshot as FSnapshot
 import org.jellyfesh.ffi.SourceItem as FSourceItem
 import org.jellyfesh.ffi.SourcePreset as FSourcePreset
@@ -142,6 +144,8 @@ import org.jellyfesh.logic.core.SearchUpdate
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceItem
 import org.jellyfesh.logic.core.SourceAccount
+import org.jellyfesh.logic.core.NowPlayingBackground
+import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.logic.core.SourceOffer
 import org.jellyfesh.logic.core.SourcePreset
 import org.jellyfesh.logic.core.SourceTrack
@@ -376,6 +380,15 @@ object FfiMapping {
         streamingQuality = FfiMappingV8.ffi(settings.streamingQuality),
         downloads = FfiMappingV8.ffi(settings.downloads),
         miniPlayer = FfiMappingV8.ffi(settings.miniPlayer),
+        nowPlayingBackground = when (settings.nowPlayingBackground) {
+            NowPlayingBackground.Artwork -> FNowPlayingBackground.ARTWORK
+            NowPlayingBackground.BlurredCover -> FNowPlayingBackground.BLURRED_COVER
+            NowPlayingBackground.Misty -> FNowPlayingBackground.MISTY
+        },
+        panelMaterial = when (settings.panelMaterial) {
+            PanelMaterial.Solid -> FPanelMaterial.SOLID
+            PanelMaterial.Frosted -> FPanelMaterial.FROSTED
+        },
     )
 
     fun ffi(sort: TrackSort): FTrackSort = when (sort) {
@@ -447,6 +460,8 @@ object FfiMapping {
         is FEvent.SourceLibrary -> CoreEvent.SourceLibrary(snapshot.toLogic())
         is FEvent.SourceLibraryPage -> CoreEvent.SourceLibraryPage(page.toLogic())
         is FEvent.Downloads -> CoreEvent.Downloads(snapshot.toLogic())
+        // For You and playlist import arrive with their pages.
+        is FEvent.ForYou, is FEvent.PlaylistImport -> CoreEvent.NotShownYet
     }
 
     fun FSnapshot.toLogic(lyrics: (org.jellyfesh.ffi.LyricTimeline) -> org.jellyfesh.logic.time.LyricTimelineLookup): CoreSnapshot = CoreSnapshot(
@@ -655,6 +670,8 @@ object FfiMapping {
         dark = dark.toLogic(),
         backdropLight = backdropLight,
         backdropDark = backdropDark,
+        blurredCoverLight = blurredCoverLight,
+        blurredCoverDark = blurredCoverDark,
     )
 
     fun FScanStatus.toLogic(): ScanStatus = when (this) {
@@ -711,6 +728,15 @@ object FfiMapping {
         streamingQuality = streamingQuality.toLogic(),
         downloads = downloads.toLogic(),
         miniPlayer = miniPlayer.toLogic(),
+        nowPlayingBackground = when (nowPlayingBackground) {
+            FNowPlayingBackground.ARTWORK -> NowPlayingBackground.Artwork
+            FNowPlayingBackground.BLURRED_COVER -> NowPlayingBackground.BlurredCover
+            FNowPlayingBackground.MISTY -> NowPlayingBackground.Misty
+        },
+        panelMaterial = when (panelMaterial) {
+            FPanelMaterial.SOLID -> PanelMaterial.Solid
+            FPanelMaterial.FROSTED -> PanelMaterial.Frosted
+        },
     )
 
     fun FDeviceInfo.toLogic(): DeviceInfo = DeviceInfo(id, name, isDefault, sampleRates.map { it.toInt() })

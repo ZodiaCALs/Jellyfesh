@@ -329,9 +329,10 @@
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
     <string name="style_title">Now Playing Backdrop</string>
-    <string name="style_desc">The artwork, blurred, or the Misty field in its colour.</string>
+    <string name="style_desc">Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.</string>
     <string name="style_artwork">Artwork</string>
     <string name="style_misty">Misty</string>
+    <string name="style_blurred_cover">Blurred Cover</string>
     <string name="colour_hue">Hue</string>
     <string name="hue_value">%1$d°</string>
     <string name="reduce_effects">Reduce Motion and Transparency</string>

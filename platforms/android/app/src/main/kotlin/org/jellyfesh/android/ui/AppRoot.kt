@@ -142,7 +142,7 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
     val look = remember(state.look) { LookStyle(state.look) }
     // The look's glass scales the Transparency setting, which (with Reduce Transparency) still wins.
     val transparency = look.transparency(state.settings.transparency)
-    val panelMaterial by graph.appearance.panelMaterial.collectAsStateWithLifecycle()
+    val panelMaterial = state.settings.panelMaterial
     val effects = remember(reduceEffects, systemReducesMotion, transparency, systemChecks, panelMaterial) {
         JfEffects(
             glassTier = DeviceEffects.glassTier(context, reduceEffects),

@@ -20,7 +20,15 @@ class PanelMaterialTest {
         assertEquals(PanelMaterial.Solid, PanelMaterial.inUse(PanelMaterial.Frosted, solidOnly = true))
         assertEquals(PanelMaterial.Frosted, PanelMaterial.inUse(PanelMaterial.Frosted, solidOnly = false))
         assertEquals(PanelMaterial.Solid, PanelMaterial.inUse(PanelMaterial.Solid, solidOnly = false))
-        // Frosted is a 90 % Cloud fill: the list behind never shows through more than that.
-        assertEquals(0.9f, PanelMaterial.FROSTED_FILL)
+    }
+
+    @Test
+    fun theChoiceKeptOnTheDeviceMovesToTheCoreOnce() {
+        // Frosted kept on the device while the core still says Solid: moved.
+        assertEquals(PanelMaterial.Frosted, PanelMaterial.moved("frosted", core = PanelMaterial.Solid))
+        // Nothing kept, Solid kept (the default), or the core already holding a choice: nothing to move.
+        assertEquals(null, PanelMaterial.moved(null, core = PanelMaterial.Solid))
+        assertEquals(null, PanelMaterial.moved("solid", core = PanelMaterial.Solid))
+        assertEquals(null, PanelMaterial.moved("frosted", core = PanelMaterial.Frosted))
     }
 }

@@ -91,7 +91,6 @@ import org.jellyfesh.android.ui.theme.statusBarFade
 import org.jellyfesh.android.ui.theme.TouchTarget
 import org.jellyfesh.android.ui.theme.VerticalBandSlider
 import org.jellyfesh.logic.core.AppearancePref
-import org.jellyfesh.logic.core.BackdropStyle
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.HueSource
 import org.jellyfesh.logic.core.LyricsAlign
@@ -123,6 +122,7 @@ import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.AccentChoices
 import org.jellyfesh.logic.theme.Palette
 import org.jellyfesh.logic.player.QualityMenus
+import org.jellyfesh.logic.core.NowPlayingBackground
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
@@ -205,7 +205,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.Theme -> theme(state)
         SettingsGroup.AccentColour -> accentColour(state.settings)
         SettingsGroup.Transparency -> transparency(state.settings)
-        SettingsGroup.NowPlayingBackdrop -> backdrop(state.settings)
+        SettingsGroup.NowPlayingBackdrop -> backdrop(state)
         SettingsGroup.Lyrics -> lyrics(state.settings)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
         SettingsGroup.Customize -> customize(state)
@@ -361,7 +361,7 @@ private fun LazyListScope.transparency(settings: Settings) {
                 }
             }
             Divider()
-            PanelMaterialChoice(solidOnly = settings.reduceEffects)
+            PanelMaterialChoice(settings, solidOnly = settings.reduceEffects)
             Divider()
             SettingRow(stringResource(R.string.reduce_effects), description = stringResource(R.string.reduce_effects_desc)) {
                 JfSwitch(settings.reduceEffects, { on -> edit { copy(reduceEffects = on) } })
@@ -371,15 +371,15 @@ private fun LazyListScope.transparency(settings: Settings) {
 }
 
 /**
- * Panel Material (v0.0.10): Solid or Frosted, for menus, sheets and popovers. Kept on this device
- * until the core's settings hold it. While Reduce Motion and Transparency is on (or the system
- * asks for less transparency) menus stay solid, and it says so.
+ * Panel Material (v0.0.10): Solid or Frosted, for menus, sheets and popovers, which the core keeps
+ * (`Settings.panel_material`). While Reduce Motion and Transparency is on (or the system asks for
+ * less transparency) menus stay solid, and it says so.
  */
 @Composable
-private fun PanelMaterialChoice(solidOnly: Boolean) {
-    val graph = LocalGraph.current
+private fun PanelMaterialChoice(settings: Settings, solidOnly: Boolean) {
+    val edit = rememberEdit(settings)
     val context = androidx.compose.ui.platform.LocalContext.current
-    val chosen by graph.appearance.panelMaterial.collectAsState()
+    val chosen = settings.panelMaterial
     val systemSolid = remember(context) { org.jellyfesh.android.system.DeviceEffects.systemReducesTransparency(context) }
     val solid = solidOnly || systemSolid
     val title = stringResource(R.string.panel_material)
@@ -388,28 +388,56 @@ private fun PanelMaterialChoice(solidOnly: Boolean) {
             options = PanelMaterial.entries,
             selected = PanelMaterial.inUse(chosen, solid),
             label = { stringResource(if (it == PanelMaterial.Frosted) R.string.panel_frosted else R.string.transparency_solid) },
-            onSelect = graph.appearance::setPanelMaterial,
+            onSelect = { material -> if (material != settings.panelMaterial) edit { copy(panelMaterial = material) } },
             description = title,
             enabled = !solid,
         )
     }
 }
 
-private fun LazyListScope.backdrop(settings: Settings) {
+/**
+ * Now Playing Backdrop (ADR-0029 §6): Artwork, Blurred Cover or Misty, written as the core's Now
+ * Playing Background (the core keeps the older style in step). The previews show the song's own
+ * bakes where the core has them.
+ */
+private fun LazyListScope.backdrop(state: CoreState) {
+    val settings = state.settings
     item(key = "background") {
         val edit = rememberEdit(settings)
+        val dark = Jf.colors.dark
         SettingsCard(stringResource(R.string.style_title)) {
             SettingColumn(null, stringResource(R.string.style_desc)) {
-                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BackdropStyle.entries.forEach { style ->
-                        val label = stringResource(if (style == BackdropStyle.Artwork) R.string.style_artwork else R.string.style_misty)
-                        PreviewChoice(label, settings.style == style, { edit { copy(style = style) } }) {
-                            if (style == BackdropStyle.Misty) MistyField(Modifier.fillMaxSize()) else Box(Modifier.fillMaxSize().background(Jf.colors.ink30))
+                Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NowPlayingBackground.entries.forEach { background ->
+                        val label = stringResource(
+                            when (background) {
+                                NowPlayingBackground.Artwork -> R.string.style_artwork
+                                NowPlayingBackground.BlurredCover -> R.string.style_blurred_cover
+                                NowPlayingBackground.Misty -> R.string.style_misty
+                            },
+                        )
+                        PreviewChoice(label, settings.nowPlayingBackground == background, { edit { copy(nowPlayingBackground = background) } }) {
+                            when (background) {
+                                NowPlayingBackground.Misty -> MistyField(Modifier.fillMaxSize())
+                                NowPlayingBackground.BlurredCover -> BakePreview(state.theme?.blurredCover(dark))
+                                NowPlayingBackground.Artwork -> BakePreview(state.theme?.backdrop(dark))
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** A backdrop's preview: the core's bake for the song playing, else a quiet stand-in. */
+@Composable
+private fun BakePreview(path: String?) {
+    val image = path?.let { org.jellyfesh.android.images.rememberArtwork(LocalGraph.current.images, org.jellyfesh.android.images.ArtKey.File(it), 128) }
+    if (image != null) {
+        androidx.compose.foundation.Image(image, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    } else {
+        Box(Modifier.fillMaxSize().background(Jf.colors.ink30))
     }
 }
 

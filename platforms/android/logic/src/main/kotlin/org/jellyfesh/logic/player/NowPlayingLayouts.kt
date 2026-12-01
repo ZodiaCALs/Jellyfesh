@@ -80,3 +80,32 @@ object NowPlayingLayouts {
         MiniPlayerStyle.Floating -> MiniPlayerKind.Floating
     }
 }
+
+/** What Now Playing draws behind it. */
+sealed interface NowPlayingBackdrop {
+    /** A baked image the core gives (the artwork backdrop or the Blurred Cover), drawn scaled up. */
+    data class Image(val path: String, val blurredCover: Boolean) : NowPlayingBackdrop
+
+    /** Misty's field. */
+    data object Misty : NowPlayingBackdrop
+}
+
+/**
+ * Now Playing Background (docs/ui.md, "Rows, glass and Misty 1.2"; ADR-0029 §6): the artwork
+ * backdrop, the Blurred Cover or the Misty field, each baked by the core for the appearance in
+ * use. Without its image (no cover yet, a remote session's song) the field stands in.
+ */
+object NowPlayingBackdrops {
+    fun of(settings: org.jellyfesh.logic.core.Settings, theme: org.jellyfesh.logic.core.ThemeSnapshot?, dark: Boolean, remote: Boolean): NowPlayingBackdrop {
+        if (remote || theme == null) return NowPlayingBackdrop.Misty
+        return when (settings.nowPlayingBackground) {
+            org.jellyfesh.logic.core.NowPlayingBackground.Artwork -> theme.backdrop(dark)?.let { NowPlayingBackdrop.Image(it, blurredCover = false) }
+            org.jellyfesh.logic.core.NowPlayingBackground.BlurredCover -> theme.blurredCover(dark)?.let { NowPlayingBackdrop.Image(it, blurredCover = true) }
+            org.jellyfesh.logic.core.NowPlayingBackground.Misty -> null
+        } ?: NowPlayingBackdrop.Misty
+    }
+
+    /** The hero artwork sits in a Clear frame over the Misty field (the Misty background only). */
+    fun framesArtwork(settings: org.jellyfesh.logic.core.Settings): Boolean =
+        settings.nowPlayingBackground == org.jellyfesh.logic.core.NowPlayingBackground.Misty
+}

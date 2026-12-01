@@ -23,11 +23,11 @@ import org.jellyfesh.android.library.LibraryAccess
 import org.jellyfesh.android.plugins.BundledPlugins
 import org.jellyfesh.android.system.DeviceWatcher
 import org.jellyfesh.android.system.NetworkWatcher
-import org.jellyfesh.android.system.AppearancePrefs
 import org.jellyfesh.android.system.StoragePermission
 import org.jellyfesh.android.system.IconSwitcher
 import org.jellyfesh.android.system.LocalNetworkPermission
 import org.jellyfesh.logic.core.Command
+import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.logic.core.CoreClient
 import org.jellyfesh.logic.core.CoreException
 import org.jellyfesh.logic.core.Distribution
@@ -107,9 +107,6 @@ class AppGraph(private val app: Application) {
     /** Android 8 and 9's storage permission, asked once before the first download (ADR-0025 §2). */
     val storage = StoragePermission(app)
 
-    /** Appearance choices kept on this device until the core holds them (the Panel Material, v0.0.10). */
-    val appearance = AppearancePrefs(app)
-
     /** Whether the window is the mini player in picture-in-picture (ADR-0026 §4); MainActivity sets it. */
     val pictureInPicture = MutableStateFlow(false)
 
@@ -161,11 +158,24 @@ class AppGraph(private val app: Application) {
                 followAppIcon()
                 // What Google Play says about Pro, now that the core can hear it.
                 play?.start()
+                moveKeptAppearance()
                 maybeResume()
             }
             send(Command.RefreshDevices)
             library.onCoreReady()
         }
+    }
+
+    /**
+     * The Panel Material that v0.0.10's first builds kept on this device, moved to the core's
+     * settings once (`Settings.panel_material`), then forgotten here. Main thread.
+     */
+    private fun moveKeptAppearance() {
+        val prefs = app.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
+        val kept = prefs.getString("panel_material", null) ?: return
+        val settings = store.state.value.settings
+        PanelMaterial.moved(kept, settings.panelMaterial)?.let { send(Command.SetSettings(settings.copy(panelMaterial = it))) }
+        prefs.edit().remove("panel_material").apply()
     }
 
     /** When the process started (uptime), to tell a start for the window from one without it. */

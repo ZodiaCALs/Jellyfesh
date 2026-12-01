@@ -280,9 +280,10 @@
     <string name="appearance_light">ライト</string>
     <string name="appearance_dark">ダーク</string>
     <string name="style_title">再生画面の背景</string>
-    <string name="style_desc">ぼかしたアートワーク、または同じ色の Misty の背景です。</string>
+    <string name="style_desc">「アートワーク」は再生画面の背後にジャケットの色合いを敷き、「ぼかしジャケット」はジャケットそのものをぼかして表示し、「Misty」は同じ色合いの Misty の背景を使います。</string>
     <string name="style_artwork">アートワーク</string>
     <string name="style_misty">Misty</string>
+    <string name="style_blurred_cover">ぼかしジャケット</string>
     <string name="colour_hue">色相</string>
     <string name="hue_value">%1$d°</string>
     <string name="reduce_effects">動きと透明度を減らす</string>

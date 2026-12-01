@@ -2,6 +2,12 @@ package org.jellyfesh.logic.core
 
 /** What the core reports (docs/core-api.md). Slices arrive whole whenever they change. */
 sealed interface CoreEvent {
+    /**
+     * An event of the core's contract this build does not show yet: v0.0.10's For You and playlist
+     * import, until their pages arrive. Nothing changes for it.
+     */
+    data object NotShownYet : CoreEvent
+
     data class Playback(val snapshot: PlaybackSnapshot) : CoreEvent
     data class Queue(val snapshot: QueueSnapshot) : CoreEvent
     data class NowPlayingChanged(val snapshot: NowPlaying?) : CoreEvent

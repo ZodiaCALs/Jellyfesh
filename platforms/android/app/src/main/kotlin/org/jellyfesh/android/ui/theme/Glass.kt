@@ -186,7 +186,8 @@ val LocalPanelBackdrops = staticCompositionLocalOf<PanelBackdrops?> { null }
 
 /**
  * The Panel Material menus, sheets and popovers open on (Misty 1.2; docs/ui.md, v0.0.10): solid
- * Cloud, or with Frosted chosen a 90 % Cloud fill over Veil's blur of the page on top, the one
+ * Cloud, or with Frosted chosen a Cloud fill (`Tokens.Panel.frostedAlpha`, 90 %) over Veil's blur
+ * of the page on top, the one
  * extra live blur layer the glass budget allows while it is open. It is Solid wherever glass is
  * solid anyway (Reduce Motion and Transparency, the system's blur and contrast settings, battery
  * saver, Android before 12, Transparency at Solid) and in a window of its own ([blur] false: a
@@ -202,7 +203,7 @@ fun Modifier.panelSurface(shape: Shape, blur: Boolean = true): Modifier {
     var m = jfShadow(3, shape)
     m = if (material == PanelMaterial.Frosted && sky != null) {
         val radius = with(LocalDensity.current) { cloudyRadius(Tokens.Glass.veil.blur.dp.toPx()) }
-        m.cloudy(sky = sky, radius = radius, tint = colors.cloud.copy(alpha = PanelMaterial.FROSTED_FILL), shape = shape)
+        m.cloudy(sky = sky, radius = radius, tint = colors.cloud.copy(alpha = Tokens.Panel.frostedAlpha), shape = shape)
     } else {
         m.background(colors.cloud, shape)
     }

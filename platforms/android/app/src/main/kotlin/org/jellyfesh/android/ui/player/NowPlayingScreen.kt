@@ -88,11 +88,12 @@ import org.jellyfesh.logic.sources.CommentsModel
 import org.jellyfesh.logic.library.DetailsModel
 import org.jellyfesh.logic.library.DownloadsModel
 import org.jellyfesh.logic.player.NowPlayingLayouts
+import org.jellyfesh.logic.player.NowPlayingBackdrops
+import org.jellyfesh.logic.player.NowPlayingBackdrop
 import org.jellyfesh.logic.player.NowPlayingArrangement
 import org.jellyfesh.logic.player.NowPlayingPanel
 import org.jellyfesh.logic.lyrics.LyricsMakingModel
 import org.jellyfesh.logic.core.SongRef
-import org.jellyfesh.logic.core.BackdropStyle
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.RepeatMode
 import org.jellyfesh.logic.core.TrackRef
@@ -139,8 +140,9 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
         val height = maxHeight
         val wide = width >= 720.dp && width > height
         GlassBackdrop(Modifier.fillMaxSize(), invalidateKey = state.theme) {
-            // The core bakes no backdrop for a remote session's song: the field stands in rather than another song's.
-            Backdrop(state.settings.style, state.theme?.backdrop(dark)?.takeIf { !PlayerModel.isRemote(state) })
+            // Now Playing Background (v0.0.10): the artwork backdrop, the Blurred Cover or the field. The core
+            // bakes none for a remote session's song: the field stands in rather than another song's.
+            Backdrop(NowPlayingBackdrops.of(state.settings, state.theme, dark, PlayerModel.isRemote(state)))
             // The next song may show no comments: the pane goes back to the layout's own.
             if (panel == NowPlayingPanel.Comments && !CommentsModel.offered(state.sources, track?.local?.track)) panel = null
             // The look's layout (ADR-0020): Stage (v0.0.6), Artwork or Lyrics.
@@ -210,22 +212,27 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
     }
 }
 
-/** The baked artwork backdrop (Artwork style) or the Misty field (Misty style, or no backdrop yet). */
+/**
+ * The baked artwork backdrop, the Blurred Cover (ADR-0029 §6) or the Misty field, crossfading
+ * between songs (dur-4 Fluid). Both bakes come from the core, small and already blurred and toned
+ * for the appearance: they are drawn filling the screen, scaled up smoothly, never blurred here.
+ */
 @Composable
-private fun Backdrop(style: BackdropStyle, path: String?) {
+private fun Backdrop(backdrop: NowPlayingBackdrop) {
     val reduce = Jf.effects.reduceMotion
     val graph = LocalGraph.current
-    val target = if (style == BackdropStyle.Artwork) path else null
-    Crossfade(target, animationSpec = tween(if (reduce) 0 else Tokens.Motion.dur4Ms, easing = JfMotion.Fluid), label = "backdrop") { p ->
-        if (p == null) {
-            MistyField(Modifier.fillMaxSize())
-        } else {
-            // The bake is small (long edge 256 px) and already blurred: draw it scaled up, smoothly.
-            val image = rememberArtwork(graph.images, ArtKey.File(p), 256)
-            if (image == null) {
-                MistyField(Modifier.fillMaxSize())
-            } else {
-                Image(image, contentDescription = null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low, modifier = Modifier.fillMaxSize())
+    Crossfade(backdrop, animationSpec = tween(if (reduce) 0 else Tokens.Motion.dur4Ms, easing = JfMotion.Fluid), label = "backdrop") { shown ->
+        when (shown) {
+            NowPlayingBackdrop.Misty -> MistyField(Modifier.fillMaxSize())
+            is NowPlayingBackdrop.Image -> {
+                val image = rememberArtwork(graph.images, ArtKey.File(shown.path), 256)
+                if (image == null) {
+                    MistyField(Modifier.fillMaxSize())
+                } else {
+                    // The Blurred Cover is a 96 px bake: the smoothest scaling keeps it free of blocks.
+                    val quality = if (shown.blurredCover) FilterQuality.High else FilterQuality.Low
+                    Image(image, contentDescription = null, contentScale = ContentScale.Crop, filterQuality = quality, modifier = Modifier.fillMaxSize())
+                }
             }
         }
     }
@@ -366,7 +373,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HeroArea(state: CoreS
     Box(modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         BoxWithConstraints {
             val artSize = minOf(maxWidth, maxHeight, artMax).coerceAtLeast(96.dp)
-            HeroArtwork(ArtKey.of(track.artwork), track.title, artSize, state.settings.style, PlayerModel.isPlaying(PlayerModel.status(state)))
+            HeroArtwork(ArtKey.of(track.artwork), track.title, artSize, NowPlayingBackdrops.framesArtwork(state.settings), PlayerModel.isPlaying(PlayerModel.status(state)))
         }
     }
 }
@@ -377,18 +384,19 @@ private fun androidx.compose.foundation.layout.ColumnScope.HeroArea(state: CoreS
  * motion it stays at full size.
  */
 @Composable
-private fun HeroArtwork(key: ArtKey?, title: String, size: Dp, style: BackdropStyle, playing: Boolean) {
+private fun HeroArtwork(key: ArtKey?, title: String, size: Dp, framed: Boolean, playing: Boolean) {
     val colors = Jf.colors
     val reduce = Jf.effects.reduceMotion
     val scale by animateFloatAsState(NowPlayingMotion.artworkScale(playing, reduce), JfMotion.spring(Tokens.Motion.dur3Ms, reduce), label = "artwork")
     Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-        HeroArtworkImage(key, title, size, style, colors)
+        HeroArtworkImage(key, title, size, framed, colors)
     }
 }
 
 @Composable
-private fun HeroArtworkImage(key: ArtKey?, title: String, size: Dp, style: BackdropStyle, colors: org.jellyfesh.android.ui.theme.JfColors) {
-    if (style == BackdropStyle.Misty) {
+private fun HeroArtworkImage(key: ArtKey?, title: String, size: Dp, framed: Boolean, colors: org.jellyfesh.android.ui.theme.JfColors) {
+    // The Misty background frames the artwork in Clear glass.
+    if (framed) {
         val frame = rounded(36.dp)
         // A Clear surface drawn with its tint and edge only: the field behind is a smooth gradient,
         // so a live blur would cost a glass layer for no visible change.

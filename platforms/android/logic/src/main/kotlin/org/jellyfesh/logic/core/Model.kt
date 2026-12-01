@@ -73,6 +73,12 @@ enum class AppearancePref { System, Light, Dark }
 /** The Now Playing backdrop (ADR-0013: both are built so they can be compared). */
 enum class BackdropStyle { Artwork, Misty }
 
+/**
+ * Now Playing Background (ADR-0029 §6): the baked artwork backdrop, the Blurred Cover (the cover
+ * itself, baked blurred by the core), or Misty's field. The core keeps [BackdropStyle] in step.
+ */
+enum class NowPlayingBackground { Artwork, BlurredCover, Misty }
+
 sealed interface HueSource {
     data object Artwork : HueSource
     data class Fixed(val hue: Float) : HueSource
@@ -164,6 +170,10 @@ data class Settings(
     val downloads: DownloadSettings = DownloadSettings(),
     /** Settings › Appearance › Mini Player (ADR-0026 §4); Android uses its picture-in-picture switch. */
     val miniPlayer: MiniPlayerSettings = MiniPlayerSettings(),
+    /** Settings › Appearance › Now Playing Backdrop (ADR-0029 §6); the core keeps [style] in step. */
+    val nowPlayingBackground: NowPlayingBackground = NowPlayingBackground.Artwork,
+    /** Settings › Appearance › Transparency › Panel Material (Misty 1.2 MAT-05). */
+    val panelMaterial: org.jellyfesh.logic.theme.PanelMaterial = org.jellyfesh.logic.theme.PanelMaterial.Solid,
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */
@@ -729,9 +739,13 @@ data class ThemeSnapshot(
     val dark: Theme,
     val backdropLight: String?,
     val backdropDark: String?,
+    /** The Blurred Cover baked for each appearance (ADR-0029 §6): a small file, drawn scaled up. */
+    val blurredCoverLight: String? = null,
+    val blurredCoverDark: String? = null,
 ) {
     fun theme(dark: Boolean): Theme = if (dark) this.dark else light
     fun backdrop(dark: Boolean): String? = if (dark) backdropDark else backdropLight
+    fun blurredCover(dark: Boolean): String? = if (dark) blurredCoverDark else blurredCoverLight
 }
 
 /** Everything a UI mirrors, as `snapshot()` returns it. */
