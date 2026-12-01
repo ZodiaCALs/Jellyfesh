@@ -105,13 +105,14 @@ fn installs_only_as_a_community_plugin() {
     assert_eq!(info.signature, SignatureStatus::Unsigned);
     assert!(!info.enabled, "community plugins start turned off");
     assert_eq!(info.auth_kinds, vec![AuthKind::Qr]);
-    assert_eq!(info.capabilities.len(), 11);
+    assert_eq!(info.capabilities.len(), 12);
     for capability in [
         Capability::Discover,
         Capability::Details,
         Capability::Comments,
         Capability::Library,
         Capability::Download,
+        Capability::Recommendations,
     ] {
         assert!(info.capabilities.contains(&capability), "{capability:?}");
     }
@@ -141,8 +142,8 @@ fn installs_only_as_a_community_plugin() {
     assert!(capabilities.contains(&Capability::ResolveStream));
     assert_eq!(
         capabilities.len(),
-        11,
-        "six it reports, and discover, details, comments, library and download"
+        12,
+        "seven it reports, and discover, details, comments, library and download"
     );
     // The published package has no way to point it anywhere else.
     assert!(matches!(
@@ -646,6 +647,28 @@ fn downloads_whole_plain_files_only() {
             .all(|path| !path.contains("preview") && !path.contains("clip")),
         "{served:?}"
     );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+/// For You (`recommendations.for-user`): the account's daily picks, in
+/// NetEase's order, with what the account may play; a sign-in first.
+#[test]
+fn for_you_is_the_daily_picks() {
+    let mock = quick_mock();
+    let env = env_for(&mock);
+    assert_eq!(
+        plugin_error(recv(env.host.recommendations_for_user(ID, page(20)))),
+        PluginError::AuthRequired
+    );
+    sign_in(&env);
+    let picks = recv(env.host.recommendations_for_user(ID, page(20))).unwrap();
+    assert_eq!(ids(&picks), ["ncm:tr:1007", "ncm:tr:1003", "ncm:tr:1002"]);
+    assert!(picks.items[0].playable);
+    assert!(!picks.items[1].playable, "a VIP song stays unplayable");
+    let first = recv(env.host.recommendations_for_user(ID, page(2))).unwrap();
+    assert_eq!(first.items.len(), 2);
+    let rest = recv(env.host.recommendations_for_user(ID, next_page(first.next, 2))).unwrap();
+    assert_eq!(ids(&rest), ["ncm:tr:1002"]);
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
 }
 

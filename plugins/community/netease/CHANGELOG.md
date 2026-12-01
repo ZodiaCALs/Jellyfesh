@@ -16,6 +16,8 @@
   `library_storage = "full"`.
 * **Library**: Saved Albums and Followed Artists, for Favourites and as
   browse folders, paged by NetEase.
+* **For You** (`recommendations.for-user`): your Daily Picks, in NetEase's
+  order.
 * **Discover**: a New Songs shelf (`personalized/newsong`), with See All.
 * **Lyrics**: NetEase's romanisation (`romalrc`), and the translation, now
   come as TTML tracks of their own, so Show Translations and Show

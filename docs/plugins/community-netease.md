@@ -67,6 +67,7 @@ but unusable until you allow them again.
   plugin turns it into enhanced LRC, so the lyrics bar and Desktop Lyrics
   follow each word. Whether the web interface sends word timing is not
   confirmed; without it you get synced lines as before.
+* **For You** (version 0.1.4): your Daily Picks.
 * **Discover** (0.1.2): your Daily Picks when signed in, Recommended
   Playlists (yours when signed in, everyone's otherwise), from 0.1.4 New
   Songs, and the Charts, each with See All.

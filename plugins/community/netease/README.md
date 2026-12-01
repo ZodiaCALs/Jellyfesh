@@ -50,6 +50,9 @@ it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-net
   `/song/lyric` when that fails) become enhanced LRC in `src/yrc.rs`, with
   the YRC translation (`ytlrc`) under each line (no romanisation: enhanced
   LRC cannot carry it); golden tests in `tests/golden/yrc/`.
+* **For You** (from 0.1.4, `recommendations.for-user`): your Daily Picks
+  (`/v3/discovery/recommend/songs`), in NetEase's order, with what your
+  account may play.
 * **Discover** (plugin API 1.2): Daily Picks (`/v3/discovery/recommend/songs`,
   signed in), Recommended Playlists (`/v1/discovery/recommend/resource`
   signed in, `/personalized/playlist` otherwise), from 0.1.4 New Songs

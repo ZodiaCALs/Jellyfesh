@@ -72,6 +72,12 @@ fn daily() -> Result<Vec<Item>> {
     Ok(items::tracks(&songs, &privileges))
 }
 
+/// `recommendations.for-user` (For You): the account's daily picks, in
+/// NetEase's order, page by page.
+pub fn for_user(page: &PageRequest) -> Result<ItemPage> {
+    paging::slice(daily()?, page)
+}
+
 /// Recommended playlists: the account's when signed in, else everyone's.
 fn recommended() -> Result<Vec<Item>> {
     let lists = if api::session()?.is_some() {

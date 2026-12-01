@@ -21,6 +21,7 @@
 //!   to enhanced LRC in [`yrc`]), else synced lines; with NetEase's
 //!   translation or romanisation they come as TTML with tracks of their own
 //!   ([`ttml`], [`lyrics`]). Artwork at the size asked for.
+//! * For You (`recommendations.for-user`): the account's daily picks.
 //! * Discover (daily picks, recommended playlists, charts), details of
 //!   songs, albums, artists and playlists, and their comments, read-only
 //!   ([`discover`]).
@@ -104,6 +105,7 @@ impl Plugin for NetEase {
             Capability::ResolveStream,
             Capability::Lyrics,
             Capability::Artwork,
+            Capability::Recommendations,
         ]
     }
 
@@ -170,6 +172,10 @@ impl Plugin for NetEase {
 
     fn discover() -> Result<Vec<Shelf>> {
         discover::discover()
+    }
+
+    fn recommendations_for_user(page: PageRequest) -> Result<ItemPage> {
+        discover::for_user(&page)
     }
 
     fn details(item: Item) -> Result<ItemDetails> {

@@ -5,7 +5,7 @@ api_version = "1.4"
 author = "ZodiaCALs"
 description = "Unofficial community plugin, not made or endorsed by NetEase or Jellyfesh. Plays only what your account may play. Not yet tested against the live service."
 official = false
-capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "artwork", "discover", "details", "comments", "library", "download"]
+capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "artwork", "recommendations", "discover", "details", "comments", "library", "download"]
 playback_mode = "stream"
 auth = ["qr"]
 
