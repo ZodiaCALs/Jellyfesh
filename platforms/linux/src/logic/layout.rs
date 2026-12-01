@@ -22,24 +22,64 @@ pub const BAR_LINES_COMFORTABLE: i32 = 280;
 /// wide (or its controls' own width, if wider) up to this.
 pub const BAR_TRANSPORT_MIN: i32 = 232;
 pub const BAR_TRANSPORT_MAX: i32 = 340;
+/// The heart after the bar's two lines (docs/ui.md, v0.0.10): 32 px of its
+/// own, 4 px after them, at every width, outside the lines' 112–280 px.
+pub const BAR_HEART: i32 = 36;
+
+/// Where the player bar's tools fold as it narrows (docs/ui.md, "Room for
+/// the title"), so the title keeps at least its v0.0.9 room with the heart:
+/// under 1,100 px the volume slider folds into its button; then, under
+/// 900 px, the mini player button moves into More; only then Lyrics and
+/// Queue (under 760 px) and the volume button (under 640 px), where v0.0.9
+/// folded them.
+pub const BAR_SLIDER_FOLDS_UNDER: i32 = 1100;
+pub const BAR_MINI_FOLDS_UNDER: i32 = 900;
+pub const BAR_PANES_FOLD_UNDER: i32 = 760;
+pub const BAR_VOLUME_FOLDS_UNDER: i32 = 640;
+
+/// What a bar `width` px wide has folded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BarFolds {
+    /// The volume slider is in a popover from its button.
+    pub slider: bool,
+    /// The mini player button is in More.
+    pub mini: bool,
+    /// Lyrics and Queue are left to Now Playing and the keyboard.
+    pub panes: bool,
+    /// The volume button is left to the keyboard.
+    pub volume: bool,
+}
+
+/// What the bar folds at `width` px, in order (the widths are increasing
+/// steps of one another).
+pub fn bar_folds(width: i32) -> BarFolds {
+    BarFolds {
+        slider: width < BAR_SLIDER_FOLDS_UNDER,
+        mini: width < BAR_MINI_FOLDS_UNDER,
+        panes: width < BAR_PANES_FOLD_UNDER,
+        volume: width < BAR_VOLUME_FOLDS_UNDER,
+    }
+}
 
 /// The widths of the player bar's artwork-and-lines and transport columns.
+/// The first column is `lines` and the heart's [`BAR_HEART`] after them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BarColumns {
     pub lines: i32,
     pub transport: i32,
 }
 
-/// How the player bar shares `width` (docs/ui.md, v0.0.9): the tools keep
-/// their own width (`tools`), with `gap` between the columns; the artwork
-/// and lines get at least 112 px and the transport at least 232 (or
-/// `transport_min`, its controls' width, if wider). More room goes first
-/// to the artwork and lines, up to 280 px, then to the transport, up to
-/// 340, then to the artwork and lines again. Too narrow for both minimums,
-/// the transport keeps its own and the lines take what is left.
+/// How the player bar shares `width` (docs/ui.md, v0.0.9 and v0.0.10): the
+/// tools keep their own width (`tools`), with `gap` between the columns,
+/// and the heart its 36 px; the artwork and lines get at least 112 px and
+/// the transport at least 232 (or `transport_min`, its controls' width, if
+/// wider). More room goes first to the artwork and lines, up to 280 px,
+/// then to the transport, up to 340, then to the artwork and lines again.
+/// Too narrow for both minimums, the transport keeps its own and the lines
+/// take what is left.
 pub fn bar_columns(width: i32, tools: i32, gap: i32, transport_min: i32) -> BarColumns {
     let least = transport_min.max(BAR_TRANSPORT_MIN);
-    let free = (width - tools - 2 * gap).max(0);
+    let free = (width - tools - 2 * gap - BAR_HEART).max(0);
     let transport = (free - BAR_LINES_COMFORTABLE)
         .clamp(least, BAR_TRANSPORT_MAX.max(least))
         .min(free);
@@ -236,41 +276,111 @@ mod tests {
     #[test]
     fn the_bars_lines_grow_to_280_before_the_transport_grows() {
         // A 761 px bar (24 px of padding) with Lyrics and Queue shown: the
-        // transport waits at 232 px and the lines get the rest.
+        // transport waits at 232 px and the lines get the rest, beside the
+        // heart's 36 px.
         let owners = bar_columns(761 - 24, 300, 16, 0);
         assert_eq!(owners.transport, BAR_TRANSPORT_MIN);
-        assert_eq!(owners.lines, 761 - 24 - 300 - 32 - 232);
+        assert_eq!(owners.lines, 761 - 24 - 300 - 32 - BAR_HEART - 232);
         assert!(owners.lines >= 112, "at least 112 px");
         // The lines reach 280 px, then the transport grows...
         let middle = bar_columns(900, 300, 16, 0);
         assert_eq!(middle.lines, BAR_LINES_COMFORTABLE);
-        assert_eq!(middle.transport, 900 - 300 - 32 - BAR_LINES_COMFORTABLE);
+        assert_eq!(
+            middle.transport,
+            900 - 300 - 32 - BAR_HEART - BAR_LINES_COMFORTABLE
+        );
         // ...up to 340 px, and the lines take the rest.
         let wide = bar_columns(1256, 400, 16, 0);
         assert_eq!(wide.transport, BAR_TRANSPORT_MAX);
-        assert_eq!(wide.lines, 1256 - 400 - 32 - 340);
+        assert_eq!(wide.lines, 1256 - 400 - 32 - BAR_HEART - 340);
+    }
+
+    /// The tools' width in a bar `width` px wide playing Hi-Res Lossless
+    /// (controls-d.css, `playerbar.rs`, as the web's): the badge (117 px),
+    /// Lyrics, Queue, the volume button and the mini player button (44 px
+    /// each), the volume slider's row (132 px, with its button) and More
+    /// (40 px), 2 px apart; and the gap between the columns, 16 px, or 8
+    /// once Lyrics and Queue have folded. v0.0.9 folded the slider under
+    /// 900 px, Lyrics and Queue under 760 and the volume button under 640,
+    /// and had no heart.
+    fn tools(width: i32, v009: bool) -> (i32, i32) {
+        let folds = if v009 {
+            BarFolds {
+                slider: width < 900,
+                mini: false,
+                panes: width < 760,
+                volume: width < 640,
+            }
+        } else {
+            bar_folds(width)
+        };
+        let mut shown = vec![117, 40];
+        if !folds.panes {
+            shown.extend([44, 44]);
+        }
+        if !folds.volume {
+            shown.push(if folds.slider { 44 } else { 132 });
+        }
+        if !folds.mini {
+            shown.push(44);
+        }
+        let spacing = 2 * (shown.len() as i32 - 1);
+        let gap = if folds.panes { 8 } else { 16 };
+        (shown.iter().sum::<i32>() + spacing, gap)
+    }
+
+    /// The artwork and lines in a bar `width` px wide (24 px of padding).
+    fn lines(width: i32, v009: bool) -> i32 {
+        let (tools, gap) = tools(width, v009);
+        // v0.0.9's bar had no heart.
+        let heart = if v009 { BAR_HEART } else { 0 };
+        bar_columns(width - 24 + heart, tools, gap, BAR_TRANSPORT_MIN).lines
     }
 
     #[test]
-    fn linuxs_bar_leaves_the_title_its_room() {
+    fn the_title_keeps_its_v009_room_with_the_heart() {
         // The transport's controls (controls-d.css, `playerbar.rs`): five
         // 44 px targets 2 px apart inside 2 px of padding, its least width.
-        let transport = 2 + 5 * 44 + 4 * 2 + 2;
-        assert_eq!(transport, BAR_TRANSPORT_MIN);
-        // A 761 px bar (24 px of padding) playing Hi-Res Lossless: the badge
-        // (117 px), Lyrics, Queue, mute and the mini player (44 px) and
-        // More (40 px), as the web's, 2 px apart; 16 px between columns.
-        let tools = 117 + 4 * 44 + 40 + 5 * 2;
-        let bar = bar_columns(761 - 24, tools, 16, transport);
-        assert_eq!((bar.lines, bar.transport), (130, 232));
-        // A 1000 px window's bar (690 px): Lyrics and Queue give way and the
-        // columns are 8 px apart. The artwork (48 px) and the 26 px around
-        // it leave the title 93 px, where the 248 px transport and 44 px
-        // More left 73.
-        let tools = 117 + 2 * 44 + 40 + 3 * 2;
-        let bar = bar_columns(690 - 24, tools, 8, transport);
-        assert_eq!((bar.lines, bar.transport), (167, 232));
-        assert_eq!(bar.lines - 48 - 26, 93);
+        assert_eq!(2 + 5 * 44 + 4 * 2 + 2, BAR_TRANSPORT_MIN);
+        // A 1,000 px window with the sidebar (236 px, 12 px from the edge)
+        // and the bar 32 px from the content's sides: a 688 px bar. The
+        // slider and the mini player button have folded, then Lyrics and
+        // Queue, and the columns are 8 px apart. The artwork (48 px) and
+        // the 26 px around it leave the title 101 px, where v0.0.9 left 91.
+        let bar = 1000 - (236 + 12) - 2 * 32;
+        assert_eq!(bar, 688);
+        assert_eq!(
+            bar_folds(bar),
+            BarFolds {
+                slider: true,
+                mini: true,
+                panes: true,
+                volume: false
+            }
+        );
+        assert_eq!(lines(bar, false) - 48 - 26, 101);
+        assert_eq!(lines(bar, true) - 48 - 26, 91);
+        // Wherever the tools fold, the title has at least the room it had;
+        // wider, the lines have their 280 px.
+        for width in 480..BAR_SLIDER_FOLDS_UNDER {
+            assert!(lines(width, false) >= lines(width, true), "{width} px");
+        }
+        for width in BAR_SLIDER_FOLDS_UNDER..1600 {
+            assert!(lines(width, false) >= BAR_LINES_COMFORTABLE, "{width} px");
+        }
+    }
+
+    #[test]
+    fn the_bars_tools_fold_volume_first_then_the_mini_player() {
+        let at = |width| {
+            let f = bar_folds(width);
+            (f.slider, f.mini, f.panes, f.volume)
+        };
+        assert_eq!(at(1100), (false, false, false, false));
+        assert_eq!(at(1099), (true, false, false, false));
+        assert_eq!(at(899), (true, true, false, false));
+        assert_eq!(at(759), (true, true, true, false));
+        assert_eq!(at(639), (true, true, true, true));
     }
 
     #[test]
@@ -278,11 +388,14 @@ mod tests {
         // Controls wider than 232 px (larger type, say): the transport is
         // never narrower.
         let c = bar_columns(761 - 24, 300, 16, 247);
-        assert_eq!((c.lines, c.transport), (761 - 24 - 300 - 32 - 247, 247));
+        assert_eq!(
+            (c.lines, c.transport),
+            (761 - 24 - 300 - 32 - BAR_HEART - 247, 247)
+        );
         // Too narrow for both minimums: the lines give way.
         let narrow = bar_columns(590 - 24, 210, 8, 247);
         assert_eq!(narrow.transport, 247);
-        assert_eq!(narrow.lines, 590 - 24 - 210 - 16 - 247);
+        assert_eq!(narrow.lines, 590 - 24 - 210 - 16 - BAR_HEART - 247);
         // Nothing left: nothing negative.
         assert_eq!(
             bar_columns(100, 300, 16, 0),

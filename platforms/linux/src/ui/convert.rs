@@ -7,7 +7,7 @@ use jf_core::{
 
 use crate::logic::format;
 use crate::ui::i18n::{tr, trc, trf, trn};
-use crate::ui::models::{ItemData, Kind};
+use crate::ui::models::{ItemData, Kind, SongNames};
 use crate::ui::thumbs::ArtKey;
 
 pub fn unknown_artist() -> String {
@@ -20,6 +20,18 @@ pub fn unknown_album() -> String {
 
 fn duration(ms: Option<u64>) -> String {
     ms.map(format::clock).unwrap_or_default()
+}
+
+/// A song's names under its title: its artist (Unknown Artist without one)
+/// and its album.
+fn song_names(artist: Option<&str>, album: Option<&str>, after: Option<String>) -> SongNames {
+    SongNames {
+        artist: artist
+            .filter(|a| !a.trim().is_empty())
+            .map_or_else(unknown_artist, str::to_owned),
+        album: album.filter(|a| !a.trim().is_empty()).map(str::to_owned),
+        after: after.filter(|a| !a.is_empty()),
+    }
 }
 
 /// The remote session's two lines: the track's title (the service's name
@@ -89,6 +101,7 @@ pub fn track(t: &Track) -> ItemData {
         album_id: t.album_id,
         artist: t.artist.clone(),
         playable: true,
+        names: Some(song_names(t.artist.as_deref(), t.album.as_deref(), None)),
         ..ItemData::default()
     }
 }
@@ -130,6 +143,7 @@ pub fn track_row(r: &TrackRow) -> ItemData {
         // A source's song keeps its album, artist and link (ADR-0027 §2):
         // its menu offers Go to Album, Go to Artist and Open in {Service}.
         source: crate::logic::rows::row_source(r).map(Box::new),
+        names: Some(song_names(r.artist.as_deref(), r.album.as_deref(), None)),
         ..ItemData::default()
     }
 }
@@ -178,11 +192,21 @@ pub fn source_item(s: &SourceItem) -> ItemData {
         ItemKind::Track => format::dot_join([s.subtitle.as_deref(), s.album.as_deref(), also.as_deref()]),
         _ => format::dot_join([s.subtitle.as_deref(), also.as_deref()]),
     };
-    // An item that cannot play here shows why (the source's words).
-    let detail = match (&s.unplayable_reason, s.playable) {
-        (Some(reason), false) => reason.clone(),
+    // An item that cannot play here shows why (the source's words): a song
+    // after its names, keeping its length; anything else in place of its
+    // detail.
+    let reason = s.unplayable_reason.clone().filter(|_| !s.playable);
+    let detail = match (&reason, s.kind) {
+        (Some(reason), kind) if kind != ItemKind::Track => reason.clone(),
         _ => duration(s.duration_ms),
     };
+    let names = (s.kind == ItemKind::Track).then(|| {
+        song_names(
+            s.subtitle.as_deref(),
+            s.album.as_deref(),
+            Some(format::dot_join([also.as_deref(), reason.as_deref()])),
+        )
+    });
     ItemData {
         kind,
         id,
@@ -200,6 +224,8 @@ pub fn source_item(s: &SourceItem) -> ItemData {
         playable: s.playable,
         source: Some(Box::new(s.clone())),
         downloaded: s.downloaded,
+        names,
+        reason,
         ..ItemData::default()
     }
 }

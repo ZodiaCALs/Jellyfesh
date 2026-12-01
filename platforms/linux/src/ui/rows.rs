@@ -17,6 +17,15 @@
 //! the cover and More. Right-click (or a finger's long press on a row) opens
 //! the same menu as More, on every row and card. The phone layout, which has
 //! no hover, shows More on every row and card.
+//!
+//! v0.0.10 (docs/ui.md, "Rows, glass and Misty 1.2"): a song row's columns
+//! are the artwork (or the number), the title over the artist, the album
+//! (a column of its own from 720 px of row width, else after the artist),
+//! the heart, the length and More, the last three in fixed widths so they
+//! line up down a list. The heart shows all the time, the playing row
+//! included. The artist and the album are links to their pages, as Go to
+//! Artist and Go to Album open them, with no Tab stop; phones leave them as
+//! text and leave out the length. An album's own page leaves the album out.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -28,14 +37,17 @@ use jf_core::TrackRef;
 
 use crate::logic::format;
 use crate::logic::links::{self, MainAction};
-use crate::logic::rows::{card_plays, row_plays};
+use crate::logic::rows::{
+    HEART_WIDTH, LENGTH_WIDTH, Name, TRAILING_GAP, card_plays, names_markup, row_plays,
+};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
-use crate::ui::models::{Item, ItemData, Kind};
+use crate::ui::models::{Item, ItemData, Kind, SongNames};
 use crate::ui::state::{Change, app, try_app};
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::level::Level;
+use crate::ui::widgets::rowtext::RowText;
 
 /// What a row shows before its two lines of text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,7 +71,11 @@ pub enum Removal {
 #[derive(Debug, Clone, Copy)]
 pub struct RowStyle {
     pub leading: Leading,
+    /// A song row (v0.0.10): the heart, the length and More in their fixed
+    /// columns, and the artist and the album as links.
     pub heart: bool,
+    /// A song shows its album (not on its album's own page).
+    pub album: bool,
     pub more: bool,
     pub remove: Removal,
     pub drag: bool,
@@ -69,20 +85,29 @@ impl RowStyle {
     pub const TRACK: RowStyle = RowStyle {
         leading: Leading::Art,
         heart: true,
+        album: true,
         more: true,
         remove: Removal::None,
         drag: false,
     };
+    /// An album's own page: numbered, without the album.
     pub const ALBUM_TRACK: RowStyle = RowStyle {
         leading: Leading::Number,
         heart: true,
+        album: false,
         more: true,
         remove: Removal::None,
         drag: false,
+    };
+    /// A numbered list of songs from many albums (a chart).
+    pub const CHART: RowStyle = RowStyle {
+        album: true,
+        ..RowStyle::ALBUM_TRACK
     };
     pub const ARTIST: RowStyle = RowStyle {
         leading: Leading::Avatar,
         heart: false,
+        album: false,
         more: true,
         remove: Removal::None,
         drag: false,
@@ -90,6 +115,7 @@ impl RowStyle {
     pub const PLAYLIST: RowStyle = RowStyle {
         leading: Leading::Art,
         heart: false,
+        album: false,
         more: true,
         remove: Removal::None,
         drag: false,
@@ -97,6 +123,7 @@ impl RowStyle {
     pub const QUEUE: RowStyle = RowStyle {
         leading: Leading::Art,
         heart: false,
+        album: false,
         more: true,
         remove: Removal::Queue,
         drag: true,
@@ -104,6 +131,7 @@ impl RowStyle {
     pub const PLAYLIST_ENTRY: RowStyle = RowStyle {
         leading: Leading::Art,
         heart: true,
+        album: true,
         more: true,
         remove: Removal::Playlist,
         drag: true,
@@ -129,15 +157,21 @@ mod imp {
         pub plays: Cell<bool>,
         pub playing: Cell<bool>,
         pub avatar: RefCell<Option<gtk::Label>>,
-        pub title: gtk::Label,
-        pub subtitle: gtk::Label,
+        /// The title over the line under it, and a song's album column.
+        pub text: RowText,
         pub detail: gtk::Label,
+        /// A song row's length, in its fixed column.
+        pub length: RefCell<Option<gtk::Label>>,
+        /// The row's parts (song rows, the album).
+        pub style: Cell<Option<RowStyle>>,
         /// Shown on rows that open in their service (they cannot play
         /// here, but have a link).
         pub link: RefCell<Option<Glyph>>,
         /// The Downloaded mark (ADR-0025).
         pub downloaded: RefCell<Option<Glyph>>,
         pub heart: RefCell<Option<gtk::Button>>,
+        /// The heart's column, kept on a song row that has no heart.
+        pub heart_slot: RefCell<Option<gtk::Box>>,
         pub more: RefCell<Option<gtk::Button>>,
         pub remove: RefCell<Option<gtk::Button>>,
         pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
@@ -280,18 +314,22 @@ impl ListRow {
             *imp.level.borrow_mut() = Some(level);
             *imp.play.borrow_mut() = Some(play);
         }
+        imp.style.set(Some(style));
         register(&row);
-        let texts = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        texts.set_valign(gtk::Align::Center);
-        texts.set_hexpand(true);
-        for (label, class) in [(&imp.title, "row-title"), (&imp.subtitle, "row-subtitle")] {
-            label.set_xalign(0.0);
-            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            label.set_single_line_mode(true);
-            label.add_css_class(class);
-            texts.append(label);
+        imp.text.set_hexpand(true);
+        row.append(&imp.text);
+        // The artist and the album open their pages, as Go to Artist and Go
+        // to Album do.
+        for label in imp.text.link_labels() {
+            connect_name_links(
+                &label,
+                glib::clone!(
+                    #[weak]
+                    row,
+                    move |key| row.open_name(key)
+                ),
+            );
         }
-        row.append(&texts);
         let downloaded = Glyph::new("download", 16);
         downloaded.add_css_class("downloaded-mark");
         downloaded.set_valign(gtk::Align::Center);
@@ -312,9 +350,14 @@ impl ListRow {
         link.set_visible(false);
         row.append(&link);
         *imp.link.borrow_mut() = Some(link);
+        // A song row's heart, length and More keep fixed columns 4 px apart,
+        // so they line up down the list.
+        let trailing = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
+        trailing.set_valign(gtk::Align::Center);
         if style.heart {
             let heart = glyph::button("heart", 18, &tr("Add to Favourites"));
             heart.add_css_class("row-button");
+            heart.add_css_class("row-heart");
             heart.set_valign(gtk::Align::Center);
             heart.set_focus_on_click(false);
             heart.connect_clicked(glib::clone!(
@@ -326,8 +369,22 @@ impl ListRow {
                     }
                 }
             ));
-            row.append(&heart);
+            let slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            slot.set_size_request(HEART_WIDTH, -1);
+            slot.append(&heart);
+            trailing.append(&slot);
+            let length = gtk::Label::builder()
+                .xalign(1.0)
+                .width_request(LENGTH_WIDTH)
+                .valign(gtk::Align::Center)
+                .build();
+            length.add_css_class("row-detail");
+            length.add_css_class("row-length");
+            length.add_css_class("numeric");
+            trailing.append(&length);
             *imp.heart.borrow_mut() = Some(heart);
+            *imp.heart_slot.borrow_mut() = Some(slot);
+            *imp.length.borrow_mut() = Some(length);
         }
         if style.more {
             // More at the row's end, shown on hover or keyboard focus (CSS):
@@ -346,9 +403,10 @@ impl ListRow {
                     }
                 }
             ));
-            row.append(&more);
+            trailing.append(&more);
             *imp.more.borrow_mut() = Some(more);
         }
+        row.append(&trailing);
         let remove_label = match style.remove {
             Removal::None => None,
             Removal::Queue => Some(tr("Remove from Queue")),
@@ -449,11 +507,25 @@ impl ListRow {
         let imp = self.imp();
         let data = self.data();
         let d = data.as_ref();
-        imp.title.set_label(d.map_or("", |d| d.title.as_str()));
-        imp.subtitle.set_label(d.map_or("", |d| d.subtitle.as_str()));
-        imp.subtitle
-            .set_visible(d.is_some_and(|d| !d.subtitle.is_empty()));
-        imp.detail.set_label(d.map_or("", |d| d.detail.as_str()));
+        let style = imp.style.get().unwrap_or(RowStyle::TRACK);
+        // A song row keeps its heart's and its length's columns.
+        let song = style.heart && d.is_some_and(is_song);
+        imp.text.set_title(d.map_or("", |d| d.title.as_str()));
+        match d.and_then(|d| Some((d, d.names.as_ref()?))) {
+            Some((d, names)) if style.heart => self.show_names(d, names, style.album),
+            _ => imp.text.set_plain_line(d.map_or("", |d| d.subtitle.as_str())),
+        }
+        let detail = d.map_or("", |d| d.detail.as_str());
+        imp.detail.set_label(if song { "" } else { detail });
+        imp.detail.set_visible(!song && !detail.is_empty());
+        if let Some(length) = imp.length.borrow().as_ref() {
+            length.set_label(if song { detail } else { "" });
+            // Phones leave out the length.
+            length.set_visible(song && !crate::ui::window::is_phone());
+        }
+        if let Some(slot) = imp.heart_slot.borrow().as_ref() {
+            slot.set_visible(song);
+        }
         if let Some(art) = imp.art.borrow().as_ref() {
             art.set_art(d.and_then(|d| d.art.clone()));
             art.set_round(d.is_some_and(|d| d.kind == Kind::Artist));
@@ -469,23 +541,13 @@ impl ListRow {
             a.set_label(&d.map(|d| format::initials(&d.title)).unwrap_or_default());
         }
         if let Some(h) = imp.heart.borrow().as_ref() {
+            // An outline until the song is a favourite; its label names the
+            // song.
             let fav = d.is_some_and(|d| d.favorite);
-            if let Some(g) = glyph::of(h) {
-                g.set_name_glyph(if fav { "heart-filled" } else { "heart" });
-            }
-            let label = if fav {
-                tr("Remove from Favourites")
-            } else {
-                tr("Add to Favourites")
-            };
-            h.set_tooltip_text(Some(&label));
-            h.update_property(&[gtk::accessible::Property::Label(&label)]);
-            h.set_visible(d.is_some_and(|d| d.track.is_some()));
-            if fav {
-                h.add_css_class("on");
-            } else {
-                h.remove_css_class("on");
-            }
+            show_heart(h, fav, d.map_or("", |d| d.title.as_str()));
+            h.set_visible(
+                d.is_some_and(|d| matches!(d.track, Some(TrackRef::Library(_) | TrackRef::Source(_)))),
+            );
         }
         // Items that cannot play here but have a link open in their service
         // (docs/ui.md, "Links and remote playback"); others are unavailable.
@@ -526,11 +588,46 @@ impl ListRow {
         // One accessible name for the row: title and subtitle (and why it
         // cannot play).
         if let Some(d) = d {
-            let reason = (!playable).then_some(d.detail.as_str());
+            let reason = d.reason.as_deref().filter(|_| !playable);
             let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str()), reason]);
             self.update_property(&[gtk::accessible::Property::Label(&name)]);
         }
         self.update_playing();
+    }
+
+    /// A song's names under its title, and its album in its column: links to
+    /// their pages where they have one, except on phones.
+    fn show_names(&self, d: &ItemData, names: &SongNames, album: bool) {
+        let links = !crate::ui::window::is_phone();
+        let artist = Name {
+            text: &names.artist,
+            link: (links && actions::artist_page(d).is_some()).then_some(ARTIST),
+        };
+        let album = names.album.as_deref().filter(|_| album).map(|text| Name {
+            text,
+            link: (links && actions::album_page(d).is_some()).then_some(ALBUM),
+        });
+        let after = names.after.as_deref();
+        let narrow: Vec<Name<'_>> = std::iter::once(artist).chain(album).collect();
+        self.imp().text.set_song_lines(
+            &names_markup(&narrow, after),
+            &names_markup(&[artist], after),
+            album.map(|a| names_markup(&[a], None)).as_deref(),
+        );
+    }
+
+    /// Opens the page of a name under the title, as Go to Artist and Go to
+    /// Album do.
+    fn open_name(&self, key: &str) {
+        let Some(d) = self.data() else { return };
+        let page = match key {
+            ARTIST => actions::artist_page(&d),
+            ALBUM => actions::album_page(&d),
+            _ => None,
+        };
+        if let Some(page) = page {
+            page.open(self);
+        }
     }
 
     /// Marks the row of the song that is playing (tint and level glyph).
@@ -573,8 +670,11 @@ impl ListRow {
 /// over the press's grab, and GTK 4.14 then warns "Broken accounting of
 /// active state" for the menu when the button comes up.
 fn add_menu_click<W: IsA<gtk::Widget>>(widget: &W, data: fn(&W) -> Option<ItemData>) {
+    // Before the row's children see it: a name's link would open a menu of
+    // its own.
     let click = gtk::GestureClick::builder()
         .button(gtk::gdk::BUTTON_SECONDARY)
+        .propagation_phase(gtk::PropagationPhase::Capture)
         .build();
     let pressed = widget.downgrade();
     click.connect_pressed(move |g, _, _, _| {
@@ -596,6 +696,75 @@ fn add_menu_click<W: IsA<gtk::Widget>>(widget: &W, data: fn(&W) -> Option<ItemDa
 /// Whether a row's track is the one playing.
 fn is_current(track: Option<&TrackRef>, now: Option<&TrackRef>) -> bool {
     matches!((track, now), (Some(a), Some(b)) if a == b)
+}
+
+/// The keys of the links under a song's title.
+const ARTIST: &str = "artist";
+const ALBUM: &str = "album";
+
+/// Whether an item is a song (a song row keeps its heart's and its length's
+/// columns): one that plays, or a source's song that cannot.
+fn is_song(d: &ItemData) -> bool {
+    d.track.is_some()
+        || d.names.is_some()
+        || d.source
+            .as_ref()
+            .is_some_and(|s| s.kind == jf_core::ItemKind::Track)
+}
+
+/// A heart for a song: filled in the accent while it is a favourite, an
+/// outline until then; it says what it does, naming the song.
+pub fn show_heart(heart: &gtk::Button, favorite: bool, title: &str) {
+    if let Some(g) = glyph::of(heart) {
+        g.set_name_glyph(if favorite { "heart-filled" } else { "heart" });
+    }
+    let (hint, label) = if favorite {
+        (
+            tr("Remove from Favourites"),
+            trf("Remove {title} from Favourites", &[("title", title)]),
+        )
+    } else {
+        (
+            tr("Add to Favourites"),
+            trf("Add {title} to Favourites", &[("title", title)]),
+        )
+    };
+    heart.set_tooltip_text(Some(&hint));
+    heart.update_property(&[gtk::accessible::Property::Label(&label)]);
+    if favorite {
+        heart.add_css_class("on");
+    } else {
+        heart.remove_css_class("on");
+    }
+}
+
+/// Makes the links in `label` (a song's artist and album) open their pages
+/// through `open`, given the key in the link's `href`. A click on a link is
+/// the link's alone: the row or button around it doesn't take it too. A
+/// touch is left to the row, so a tap plays it (touch screens don't make
+/// the names links).
+pub fn connect_name_links(label: &gtk::Label, open: impl Fn(&str) + 'static) {
+    label.connect_activate_link(move |label, key| {
+        let mut touch = false;
+        let controllers = label.observe_controllers();
+        for i in 0..controllers.n_items() {
+            let Some(click) = controllers.item(i).and_downcast::<gtk::GestureClick>() else {
+                continue;
+            };
+            if click
+                .current_event_device()
+                .is_some_and(|d| d.source() == gtk::gdk::InputSource::Touchscreen)
+            {
+                touch = true;
+            } else {
+                click.set_state(gtk::EventSequenceState::Claimed);
+            }
+        }
+        if !touch {
+            open(key);
+        }
+        glib::Propagation::Stop
+    });
 }
 
 /// What an item is, as the core names kinds: a source's item says itself.
@@ -628,11 +797,17 @@ fn register(row: &ListRow) {
     });
     if !LISTENING.with(|l| l.replace(true)) {
         app().listen(|change| {
-            if matches!(change, Change::NowPlaying | Change::Playback | Change::Remote) {
+            let layout = matches!(change, Change::Layout);
+            if layout || matches!(change, Change::NowPlaying | Change::Playback | Change::Remote) {
                 let rows: Vec<ListRow> =
                     ROWS.with(|r| r.borrow().iter().filter_map(|w| w.upgrade()).collect());
                 for row in rows {
-                    row.update_playing();
+                    // Phones leave out the length and the links.
+                    if layout {
+                        row.update();
+                    } else {
+                        row.update_playing();
+                    }
                 }
             }
         });
@@ -739,6 +914,9 @@ impl Card {
                     && let Some(d) = card.data()
                 {
                     g.set_state(gtk::EventSequenceState::Claimed);
+                    // Going back focuses the card that opened the page
+                    // (PRI-06).
+                    card.grab_focus();
                     o(&d);
                 }
             }

@@ -12,16 +12,34 @@
 //! While a remote session runs (ADR-0018) the bar shows its track with
 //! "Playing on {Device}" under the title (its error in a quieter line), the
 //! volume sets the device's volume, and the device button opens Devices.
+//!
+//! v0.0.10 (docs/ui.md, "The player bar"): the heart follows the two lines,
+//! in 32 px of its own; the second line's artist and album are links to
+//! their pages, which open with Now Playing left closed (the rest of the
+//! artwork and lines still opens it). Short of room, the tools fold: the
+//! volume slider into its button under 1,100 px, then the mini player
+//! button into More, then Lyrics and Queue where v0.0.9 folded them.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::glib;
+use jf_core::TrackRef;
 
+use crate::logic::layout;
+use crate::logic::rows::{Name, TRAILING_GAP, names_markup};
 use crate::logic::seek::Times;
+use crate::ui::actions;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::lyricsbar::{LyricsBarView, Mode};
+use crate::ui::models::{ItemData, Kind};
 use crate::ui::outputs::DeviceButton;
 use crate::ui::quality::QualityButton;
-use crate::ui::state::{Change, app};
+use crate::ui::rows::connect_name_links;
+use crate::ui::songheart;
+use crate::ui::state::{Change, app, spawn};
 use crate::ui::transport::{self, Volume};
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::barcolumns::BarColumns;
@@ -40,6 +58,78 @@ const VOLUME_WIDTH: i32 = 80;
 /// capsule's 2 px of padding make the transport's least width, 232 px
 /// (docs/ui.md, v0.0.9; controls-d.css).
 const TRANSPORT_SPACING: i32 = 2;
+
+/// The bar's volume: the slider's row, and the slider its folded button
+/// opens.
+struct Volumes {
+    line: Volume,
+    popped: Volume,
+    /// The folded button's speaker.
+    glyph: Glyph,
+}
+
+impl Volumes {
+    fn update(&self) {
+        self.line.update();
+        self.popped.update();
+        let muted = app().muted.get() && !app().is_remote();
+        self.glyph
+            .set_name_glyph(if muted { "volume-muted" } else { "volume-low" });
+    }
+}
+
+/// The song playing as a row's item, for its names' pages: they open as the
+/// bar's More › Go to Album and Go to Artist do (a library song's album
+/// once its id is known; a source's song in its source).
+fn song_item(np: &jf_core::NowPlaying, album_id: Option<i64>) -> ItemData {
+    let library = matches!(np.track, TrackRef::Library(_));
+    ItemData {
+        kind: Kind::Track,
+        title: np.title.clone(),
+        track: Some(np.track.clone()),
+        album_id: album_id.filter(|_| library),
+        artist: np.artist.clone().filter(|_| library),
+        source: match &np.track {
+            TrackRef::Source(s) => Some(Box::new(crate::logic::rows::source_song(s, None))),
+            _ => None,
+        },
+        playable: true,
+        ..ItemData::default()
+    }
+}
+
+/// The bar's second line: the artist and the album, each a link to its page
+/// where it has one.
+fn show_names(line: &gtk::Label, np: &jf_core::NowPlaying, data: &ItemData) {
+    let artist = np.artist.clone().unwrap_or_else(convert::unknown_artist);
+    let artist = Name {
+        text: &artist,
+        link: actions::artist_page(data).is_some().then_some("artist"),
+    };
+    let album = np.album.as_deref().map(|text| Name {
+        text,
+        link: actions::album_page(data).is_some().then_some("album"),
+    });
+    let names: Vec<Name<'_>> = std::iter::once(artist).chain(album).collect();
+    line.set_markup(&names_markup(&names, None));
+    // Links take no Tab stop: More has Go to Album and Go to Artist.
+    line.set_focusable(false);
+}
+
+/// Now Playing's More with Open Mini Player after it, while the mini player
+/// button is folded into More.
+fn with_mini_player(menu: Option<&gtk::gio::MenuModel>) -> gtk::gio::Menu {
+    let out = gtk::gio::Menu::new();
+    if let Some(menu) = menu {
+        for i in 0..menu.n_items() {
+            out.append_item(&gtk::gio::MenuItem::from_model(menu, i));
+        }
+    }
+    let mini = gtk::gio::Menu::new();
+    mini.append(Some(&tr("Open Mini Player")), Some("app.mini-player"));
+    out.append_section(None, &mini);
+    out
+}
 
 /// The bar, and what changes with the window's width.
 pub struct PlayerBar {
@@ -69,6 +159,23 @@ pub fn build() -> PlayerBar {
         .single_line_mode(true)
         .build();
     artist.add_css_class("bar-artist");
+    artist.add_css_class("row-names");
+    // The song playing as a row's item, for its names' pages.
+    let song: Rc<RefCell<Option<ItemData>>> = Rc::new(RefCell::new(None));
+    let linked = song.clone();
+    connect_name_links(&artist, move |key| {
+        let Some(data) = linked.borrow().clone() else {
+            return;
+        };
+        let page = match key {
+            "artist" => actions::artist_page(&data),
+            "album" => actions::album_page(&data),
+            _ => None,
+        };
+        if let (Some(page), Some(s)) = (page, window::shell()) {
+            page.open(&s.window);
+        }
+    });
     let error = gtk::Label::builder()
         .xalign(0.0)
         .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -99,6 +206,8 @@ pub fn build() -> PlayerBar {
     open.set_valign(gtk::Align::Center);
     open.set_tooltip_text(Some(&tr("Open Now Playing")));
     open.connect_clicked(|_| window::open_now_playing(None));
+    // The heart follows the lines, in 32 px of its own.
+    let heart = songheart::button();
 
     // Middle: the transport capsule above the seek bar.
     let shuffle = transport::shuffle_button(18);
@@ -147,6 +256,43 @@ pub fn build() -> PlayerBar {
     volume.row.set_valign(gtk::Align::Center);
     volume.bar.set_natural_width(VOLUME_WIDTH);
     volume.bar.set_hexpand(false);
+    // Under 1,100 px the slider folds into its button, which opens it in a
+    // popover (on the Panel Material); scrolling over the button changes
+    // the volume, as the volume keys do.
+    let popped = Volume::new(16, true);
+    popped.bar.set_natural_width(160);
+    let volume_popover = gtk::Popover::builder().child(&popped.row).build();
+    volume_popover.add_css_class("volume-popover");
+    crate::ui::style::animate_popup(&volume_popover);
+    let volume_glyph = Glyph::new("volume-low", 18);
+    let volume_button = gtk::MenuButton::builder()
+        .child(&volume_glyph)
+        .popover(&volume_popover)
+        .direction(gtk::ArrowType::Up)
+        .tooltip_text(tr("Volume"))
+        .valign(gtk::Align::Center)
+        .visible(false)
+        .build();
+    volume_button.add_css_class("bar-icon");
+    volume_button.update_property(&[gtk::accessible::Property::Label(&tr("Volume"))]);
+    let scroll = gtk::EventControllerScroll::new(
+        gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
+    );
+    scroll.connect_scroll(|c, _, dy| {
+        let action = if dy > 0.0 {
+            "app.volume-down"
+        } else {
+            "app.volume-up"
+        };
+        if dy != 0.0
+            && let Some(button) = c.widget()
+            && let Err(e) = button.activate_action(action, None)
+        {
+            tracing::warn!("cannot change the volume: {e}");
+        }
+        glib::Propagation::Stop
+    });
+    volume_button.add_controller(scroll);
     // Devices, while a remote session runs.
     let devices = DeviceButton::new(false);
     devices.button.add_css_class("bar-icon");
@@ -164,8 +310,16 @@ pub fn build() -> PlayerBar {
     more.add_css_class("bar-icon");
     more.set_direction(gtk::ArrowType::Up);
     more.update_property(&[gtk::accessible::Property::Label(&tr("More"))]);
-    more.set_create_popup_func(|b| {
+    // Folded, the mini player button is in More, as Open Mini Player.
+    let mini_folded = Rc::new(Cell::new(false));
+    let folded = mini_folded.clone();
+    more.set_create_popup_func(move |b| {
         let menu = window::shell().and_then(|s| s.now_playing.more_menu());
+        let menu = if folded.get() {
+            Some(with_mini_player(menu.as_ref()).upcast())
+        } else {
+            menu
+        };
         b.set_menu_model(menu.as_ref());
         if let Some(p) = b.popover() {
             crate::ui::style::animate_popup(&p);
@@ -174,7 +328,10 @@ pub fn build() -> PlayerBar {
     // The volume row hides itself for a remote device without volume; the
     // holder hides it on narrow bars.
     let volume_holder = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    volume_holder.append(&volume.row);
+    let slider_holder = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    slider_holder.append(&volume.row);
+    volume_holder.append(&slider_holder);
+    volume_holder.append(&volume_button);
     end.append(&quality.button);
     end.append(&lyrics);
     end.append(&queue);
@@ -199,8 +356,9 @@ pub fn build() -> PlayerBar {
     // keeps to its own; the title, the artist and the translation end with
     // "…", the sung line fades.
     open.set_halign(gtk::Align::Start);
-    let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let start = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
     start.append(&open);
+    start.append(&heart);
     let row = BarColumns::new(&start, &middle, &end, COLUMN_GAP);
     row.add_css_class("bar-row");
     let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -208,51 +366,70 @@ pub fn build() -> PlayerBar {
     bar.add_css_class("veil");
     bar.append(&row);
     bar.update_property(&[gtk::accessible::Property::Label(&tr("Player"))]);
-    // The bar narrows as the web's does, by its own width: under 900 px it
-    // drops the volume line (Ctrl+Up and Ctrl+Down still change the
-    // volume), under 760 Lyrics and Queue (Now Playing has both, and Ctrl+L
-    // and Ctrl+U), under 640 the mute button; the title keeps room to be
-    // read.
+    // The bar narrows as the web's does, by its own width, and its tools
+    // fold so the title keeps at least its v0.0.9 room with the heart
+    // (`layout::bar_folds`): under 1,100 px the volume slider folds into
+    // its button (Ctrl+Up and Ctrl+Down still change the volume), under 900
+    // the mini player button moves into More, under 760 Lyrics and Queue go
+    // (Now Playing has both, and Ctrl+L and Ctrl+U), under 640 the volume
+    // button.
     let fit = adw::BreakpointBin::builder()
         .child(&bar)
         .width_request(320)
         .height_request(jf_tokens::player::BAR_HEIGHT as i32)
         .build();
-    let narrower: Vec<adw::Breakpoint> = [899.0, 759.0, 639.0]
-        .into_iter()
-        .map(|width| {
-            let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-                adw::BreakpointConditionLengthType::MaxWidth,
-                width,
-                adw::LengthUnit::Px,
-            ));
-            fit.add_breakpoint(b.clone());
-            b
-        })
-        .collect();
+    let narrower: Vec<(adw::Breakpoint, i32)> = [
+        layout::BAR_SLIDER_FOLDS_UNDER,
+        layout::BAR_MINI_FOLDS_UNDER,
+        layout::BAR_PANES_FOLD_UNDER,
+        layout::BAR_VOLUME_FOLDS_UNDER,
+    ]
+    .into_iter()
+    .map(|under| {
+        let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            f64::from(under - 1),
+            adw::LengthUnit::Px,
+        ));
+        fit.add_breakpoint(b.clone());
+        (b, under - 1)
+    })
+    .collect();
     let shown = (
-        volume.bar.downgrade(),
+        slider_holder.downgrade(),
         lyrics.downgrade(),
         queue.downgrade(),
         volume_holder.downgrade(),
         row.downgrade(),
+        volume_button.downgrade(),
+        mini.downgrade(),
     );
     fit.connect_current_breakpoint_notify(move |fit| {
-        let level = fit
+        let width = fit
             .current_breakpoint()
-            .and_then(|current| narrower.iter().position(|b| *b == current))
-            .map_or(0, |i| i + 1);
-        if let Some(line) = shown.0.upgrade() {
-            line.set_visible(level < 1);
+            .and_then(|current| narrower.iter().find(|(b, _)| *b == current))
+            .map_or(i32::MAX, |(_, width)| *width);
+        let folds = layout::bar_folds(width);
+        mini_folded.set(folds.mini);
+        if let (Some(line), Some(button)) = (shown.0.upgrade(), shown.5.upgrade()) {
+            line.set_visible(!folds.slider);
+            button.set_visible(folds.slider);
+        }
+        if let Some(mini) = shown.6.upgrade() {
+            mini.set_visible(!folds.mini);
         }
         for pane in [shown.1.upgrade(), shown.2.upgrade()].into_iter().flatten() {
-            pane.set_visible(level < 2);
+            pane.set_visible(!folds.panes);
         }
         if let Some(volume) = shown.3.upgrade() {
-            volume.set_visible(level < 3);
+            volume.set_visible(!folds.volume);
         }
         if let Some(row) = shown.4.upgrade() {
-            row.set_gap(if level < 2 { COLUMN_GAP } else { COLUMN_GAP_NARROW });
+            row.set_gap(if folds.panes {
+                COLUMN_GAP_NARROW
+            } else {
+                COLUMN_GAP
+            });
         }
     });
     let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -281,10 +458,11 @@ pub fn build() -> PlayerBar {
         };
         let remote = app().remote_view();
         devices.set_visible(remote.is_some());
+        song.borrow_mut().take();
         if let Some(view) = remote {
             let (name, playing_on) = convert::remote_lines(&view);
             title.set_label(&name);
-            artist.set_label(&playing_on);
+            artist.set_text(&playing_on);
             artist.add_css_class("playing-on");
             error.set_label(view.error.as_deref().unwrap_or_default());
             error.set_visible(view.error.is_some());
@@ -301,8 +479,28 @@ pub fn build() -> PlayerBar {
         match &now {
             Some(np) => {
                 title.set_label(&np.title);
-                let who = np.artist.clone().unwrap_or_else(convert::unknown_artist);
-                artist.set_label(&who);
+                // The artist and the album, links to their pages; a library
+                // song's album once the core has said which it is.
+                let data = song_item(np, None);
+                show_names(&artist, np, &data);
+                *song.borrow_mut() = Some(data);
+                if let TrackRef::Library(id) = np.track {
+                    let (uid, line, known) = (np.uid, artist.downgrade(), song.clone());
+                    spawn(async move {
+                        let album = app()
+                            .query(move |core| core.track(id).ok().flatten().and_then(|t| t.album_id))
+                            .await
+                            .flatten();
+                        let now = app().now.borrow().clone().filter(|n| n.uid == uid);
+                        if let (Some(np), Some(line), Some(album)) = (now, line.upgrade(), album)
+                            && !app().is_remote()
+                        {
+                            let data = song_item(&np, Some(album));
+                            show_names(&line, &np, &data);
+                            *known.borrow_mut() = Some(data);
+                        }
+                    });
+                }
                 art.set_art(convert::art_of(np.artwork.as_ref()));
                 open.update_property(&[gtk::accessible::Property::Label(&trf(
                     "Open Now Playing: {title}",
@@ -311,7 +509,7 @@ pub fn build() -> PlayerBar {
             }
             None => {
                 title.set_label(&tr("Ready to play"));
-                artist.set_label(&tr("Press play to resume"));
+                artist.set_text(&tr("Press play to resume"));
                 art.set_art(None);
                 open.update_property(&[gtk::accessible::Property::Label(&tr("Open Now Playing"))]);
             }
@@ -320,6 +518,11 @@ pub fn build() -> PlayerBar {
     update_track();
     transport::update_play(&play, &glyph);
     transport::update_toggles(&shuffle, &repeat);
+    let volume = Volumes {
+        line: volume,
+        popped,
+        glyph: volume_glyph,
+    };
     volume.update();
     let a = app();
     let (w_play, w_glyph, w_shuffle, w_repeat) = (

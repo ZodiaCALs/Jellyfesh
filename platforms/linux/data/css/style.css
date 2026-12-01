@@ -25,11 +25,12 @@ window.jf-window.background {
   color: {{ink.ink-90}};
 }
 
-/* The sidebar (Jellyfesh Web's floating panel, ADR-0023): a Clear glass
- * panel 236 px wide, 12 px from the window's edges, with the wordmark, the
- * places and, at its foot, Open Files… and Settings. Without live glass
- * (GTK before 4.22, Reduce Motion and Transparency, high contrast) it is
- * solid Cloud; glass-live.css gives it the Clear tint and blur. */
+/* The sidebar (Jellyfesh Web's floating panel, ADR-0023): a Mist glass
+ * panel (Misty 1.2: it carries text) 236 px wide, 12 px from the window's
+ * edges, with the wordmark, the places and, at its foot, Open Files… and
+ * Settings; one edge and one shadow (PRI-02). Without live glass (GTK
+ * before 4.22, Reduce Motion and Transparency, high contrast) it is solid
+ * Cloud; glass-live.css gives it the Mist tint and blur. */
 window.jf-window .sidebar-panel {
   margin: {{space.s3}} 0 {{space.s3}} {{space.s3}};
   padding: {{space.s5}} {{space.s3}};
@@ -101,12 +102,38 @@ window.jf-window .sidebar-panel list.nav-foot > row.nav-item:last-child {
   margin-bottom: 0;
 }
 
-/* The phone tabs (up to 760 px): a floating Veil capsule 68 px high, 24 px
+/* ---- Menus and popovers: the Panel Material (v0.0.10) ---------------- */
+
+/* Menus, popovers, the quality menu and Devices open on the Panel Material
+ * (docs/ui.md; Misty 1.2 MAT-05, MAT-06): solid Cloud with one hairline
+ * edge (line-soft), shadow-3 and radius 12 (r-lg), so a list behind them
+ * never shows through. With Panel Material › Frosted the window carries
+ * .frosted-panels and they take a 90 % Cloud fill (over Veil's blur where
+ * GTK has live glass, glass-live.css); Reduce Motion and Transparency,
+ * high contrast and displays without compositing keep them solid. */
+popover.background > contents {
+  background-color: {{glass.cloud}};
+  border-radius: {{radius.r-lg}};
+  box-shadow: inset 0 0 0 1px {{line.line-soft}}, {{elevation.shadow-3}};
+}
+
+popover.background > arrow {
+  background-color: {{glass.cloud}};
+  border-color: {{line.line-soft}};
+}
+
+window.frosted-panels popover.background > contents,
+window.frosted-panels popover.background > arrow {
+  background-color: alpha({{glass.cloud}}, 0.9);
+}
+
+/* The phone tabs (up to 760 px): a floating Veil capsule (the full glass
+ * edge and shadow-2, Misty 1.2) 68 px high, 24 px
  * above the bottom; the chosen tab's glyph sits in an accent-soft pill. */
 window.jf-window .phone-tabs {
   padding: 0 6px;
   border-radius: {{radius.r-full}};
-  box-shadow: inset 0 0 0 1px {{glass.glass-edge-soft}}, {{elevation.shadow-2}};
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-2}};
 }
 
 window.jf-window button.phone-tab {
@@ -224,7 +251,7 @@ window.jf-window.phone .settings-page > .large-title {
   padding: {{space.s5}} {{space.s3}} {{space.s2}};
   border-radius: {{radius.r-2xl}};
   background-color: @jf_tint_mist;
-  box-shadow: inset 0 0 0 1px {{glass.glass-edge-soft}}, {{elevation.shadow-1}};
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
 }
 
 .settings-section > preferencesgroup > box > box.header {
@@ -609,6 +636,27 @@ statuspage.compact {
 .row-detail {
   {{type-roles.list-secondary}};
   color: {{ink.ink-70}};
+}
+
+/* v0.0.10: the artist and the album link to their pages, underlined only
+ * while the pointer is over them; phones and touch leave them as text. */
+label.row-names link,
+label.row-names link:visited,
+label.row-album link,
+label.row-album link:visited {
+  color: {{ink.ink-70}};
+  text-decoration-line: none;
+}
+
+label.row-names link:hover,
+label.row-album link:hover {
+  color: {{ink.ink-90}};
+  text-decoration-line: underline;
+}
+
+/* The length: tabular figures, end-aligned in its 48 px column. */
+label.row-length {
+  font-feature-settings: "tnum";
 }
 
 /* A row that cannot play here: quieter, its reason in the detail; one
@@ -1477,4 +1525,31 @@ qrcode {
 
 .veil {
   background-color: @jf_tint_veil;
+}
+
+/* ---- Sources (v0.0.10) ------------------------------------------------- */
+
+/* A community plugin with a newer version in Jellyfesh's Community
+ * Plugins: the notice on its page and its card in Settings › Sources. */
+.update-notice {
+  padding: {{space.s3}} {{space.s4}};
+  border-radius: {{radius.r-lg}};
+  background-color: {{accent.accent-soft}};
+  color: {{ink.ink-90}};
+}
+
+/* "What {Service} Gives Jellyfesh" ends a source's page. */
+.source-offers {
+  margin-top: {{space.s4}};
+}
+
+/* A source page's Accounts menu: each account (the active one checked),
+ * Add Account… and Sign Out, on the Panel Material. */
+.accounts-list {
+  min-width: 220px;
+}
+
+button.accounts-item {
+  padding: 6px 10px;
+  border-radius: {{radius.r-md}};
 }

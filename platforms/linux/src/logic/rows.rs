@@ -113,6 +113,72 @@ pub fn added_whole(collection: &Collection) -> bool {
     matches!(collection, Collection::Source { .. })
 }
 
+/// From this row width (px) a song row gives the album a column of its own
+/// (docs/ui.md, v0.0.10); narrower, the line under the title reads "Artist ·
+/// Album".
+pub const ALBUM_COLUMN_FROM: i32 = 720;
+
+/// A song row's trailing columns keep these widths, `TRAILING_GAP` apart,
+/// so they line up down a list: the heart, the length (tabular figures,
+/// end-aligned) and More.
+pub const HEART_WIDTH: i32 = 32;
+pub const LENGTH_WIDTH: i32 = 48;
+pub const TRAILING_GAP: i32 = 4;
+
+/// Whether a row `row_width` px wide shows the album in its own column.
+pub fn album_column(row_width: i32) -> bool {
+    row_width >= ALBUM_COLUMN_FROM
+}
+
+/// The title's and the album's columns in `width` px with `gap` between
+/// them: the title 1.4 parts, the album 1.
+pub fn song_columns(width: i32, gap: i32) -> (i32, i32) {
+    let room = (width - gap).max(0);
+    let title = room * 7 / 12;
+    (title, room - title)
+}
+
+/// A name under a song's title: its words, and the key of the page it opens
+/// (`None`: plain text).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Name<'a> {
+    pub text: &'a str,
+    pub link: Option<&'static str>,
+}
+
+/// `text` for Pango markup.
+pub fn escape_markup(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// The line under a song's title as Pango markup (docs/ui.md, v0.0.10):
+/// the names, each a link to its page where it has one (the link's `href`
+/// is the page's key), then `after` as plain words, " · " between. Empty
+/// names are left out.
+pub fn names_markup(names: &[Name<'_>], after: Option<&str>) -> String {
+    let mut parts: Vec<String> = names
+        .iter()
+        .filter(|n| !n.text.trim().is_empty())
+        .map(|n| match n.link {
+            Some(key) => format!("<a href=\"{key}\">{}</a>", escape_markup(n.text)),
+            None => escape_markup(n.text),
+        })
+        .collect();
+    parts.extend(after.filter(|a| !a.trim().is_empty()).map(escape_markup));
+    parts.join(" · ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -316,5 +382,42 @@ mod tests {
         assert_eq!(item.link, None);
         assert_eq!(browse::album_of(&item).map(|c| c.id), Some("al3".into()));
         assert_eq!(browse::artist_of(&item).map(|c| c.id), Some("ar3".into()));
+    }
+
+    #[test]
+    fn the_album_has_its_own_column_from_720_px() {
+        assert!(!album_column(719));
+        assert!(album_column(720));
+        // The title 1.4 parts, the album 1, 12 px apart.
+        assert_eq!(song_columns(492, 12), (280, 200));
+        assert_eq!(song_columns(10, 12), (0, 0));
+        // The trailing columns: the heart, the length and More, 4 px apart.
+        assert_eq!(HEART_WIDTH + TRAILING_GAP + LENGTH_WIDTH, 84);
+    }
+
+    #[test]
+    fn names_link_to_their_pages_and_the_rest_is_text() {
+        let artist = Name {
+            text: "Tom & Jerry",
+            link: Some("artist"),
+        };
+        let album = Name {
+            text: "<Live>",
+            link: None,
+        };
+        assert_eq!(
+            names_markup(&[artist, album], Some("Also in Example")),
+            "<a href=\"artist\">Tom &amp; Jerry</a> · &lt;Live&gt; · Also in Example"
+        );
+        // A name without words, or nothing after, is left out.
+        let empty = Name {
+            text: " ",
+            link: Some("album"),
+        };
+        assert_eq!(
+            names_markup(&[artist, empty], None),
+            "<a href=\"artist\">Tom &amp; Jerry</a>"
+        );
+        assert_eq!(escape_markup("\"It's\""), "&quot;It&#39;s&quot;");
     }
 }

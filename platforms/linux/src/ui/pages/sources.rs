@@ -14,7 +14,7 @@ use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::ItemData;
 use crate::ui::pages::detail::{Header, fill_track_box, songs_and_minutes, track_box};
 use crate::ui::pages::{
-    follow_title, frame, keep_alive, large_title, play_and_shuffle, scroller, small_title, status,
+    follow_title, frame, heading, keep_alive, large_title, play_and_shuffle, scroller, small_title, status,
 };
 use crate::ui::rows::RowStyle;
 use crate::ui::sources_ui::preset_row;
@@ -42,6 +42,99 @@ pub fn account_text(p: &PluginSummary) -> String {
         None if p.auth_methods.is_empty() => String::new(),
         None => tr("Not signed in"),
     }
+}
+
+/// A line of "What {Service} Gives Jellyfesh" for one of a source's offers,
+/// in the spec's words (docs/ui.md, v0.0.10); `None` for Quality Levels
+/// when the source lists no level.
+pub fn offer_text(offer: jf_core::SourceOffer, p: &PluginSummary) -> Option<String> {
+    use jf_core::SourceOffer as O;
+    Some(match offer {
+        O::Search => tr("Songs, albums, artists and playlists in Search"),
+        O::LikedSongs => tr("Your liked songs"),
+        O::LikedAlbums => tr("Your liked albums"),
+        O::LikedArtists => tr("Your followed artists"),
+        O::Playlists => tr("Your playlists"),
+        O::Recommendations => tr("Recommendations in For You"),
+        O::Discover => tr("Its own Discover page"),
+        O::Lyrics => tr("Lyrics"),
+        O::Comments => tr("Comments"),
+        O::Details => tr("Details about songs, albums and artists"),
+        O::Downloads => tr("Downloads"),
+        O::QualityLevels => {
+            // The best of its levels (the core lists them best first).
+            let best = p.qualities.first()?;
+            trf(
+                "Streaming up to {level}",
+                &[("level", &crate::ui::quality::level_name(*best))],
+            )
+        }
+        O::RemotePlayback => trf(
+            "Plays on {service}'s own apps and devices",
+            &[("service", &p.name)],
+        ),
+    })
+}
+
+/// "What {Service} Gives Jellyfesh": one line for each thing the source
+/// offers, in the core's order, ending its page.
+pub fn offers_block(p: &PluginSummary) -> Option<gtk::Box> {
+    let lines: Vec<String> = p.offers.iter().filter_map(|o| offer_text(*o, p)).collect();
+    if lines.is_empty() {
+        return None;
+    }
+    let block = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    block.add_css_class("source-offers");
+    block.append(&heading(&trf(
+        "What {service} Gives Jellyfesh",
+        &[("service", &p.name)],
+    )));
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    list.set_selection_mode(gtk::SelectionMode::None);
+    for line in lines {
+        let row = adw::ActionRow::builder()
+            .title(glib::markup_escape_text(&line).as_str())
+            .activatable(false)
+            .build();
+        row.add_prefix(&glyph::Glyph::new("check", 16));
+        list.append(&row);
+    }
+    block.append(&list);
+    Some(block)
+}
+
+/// The update notice of a community plugin older than the copy in this
+/// release's Community Plugins (ADR-0029 §5): "A newer version ({update}) is
+/// in Jellyfesh's Community Plugins." with Download, which opens that
+/// page; without its address, no button.
+pub fn update_notice(p: &PluginSummary) -> Option<gtk::Box> {
+    let version = p.update.as_deref()?;
+    let notice = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    notice.add_css_class("update-notice");
+    let text = gtk::Label::builder()
+        .label(trf(
+            "A newer version ({update}) is in Jellyfesh's Community Plugins.",
+            &[("update", version)],
+        ))
+        .xalign(0.0)
+        .wrap(true)
+        .hexpand(true)
+        .build();
+    notice.append(&text);
+    let url = app().sources.borrow().community_plugins_url.clone();
+    if let Some(url) = url {
+        let download = gtk::Button::with_label(&tr("Download"));
+        download.set_valign(gtk::Align::Center);
+        download.add_css_class("pill");
+        download.connect_clicked(move |b| {
+            if let Err(e) = b.activate_action("win.open-link", Some(&url.to_variant())) {
+                tracing::warn!("cannot open Community Plugins: {e}");
+            }
+        });
+        notice.append(&download);
+    }
+    Some(notice)
 }
 
 /// Sources (docs/ui.md, "Sources"): what sources are, Add a Source (the
@@ -517,6 +610,11 @@ fn show_listed(browse: &Browse, next_page: Option<u32>) {
                 data.subtitle = if various {
                     item.subtitle.clone().unwrap_or_default()
                 } else {
+                    // The album's rows leave the album out; one artist
+                    // throughout is in the header.
+                    if let Some(names) = data.names.as_mut() {
+                        names.artist.clear();
+                    }
                     String::new()
                 };
                 data.art = None;

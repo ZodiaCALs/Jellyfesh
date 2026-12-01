@@ -7,7 +7,8 @@
 //! (COL-04). Wider windows show the player bar instead (`playerbar.rs`);
 //! only the one on screen is drawn and scheduled. While a remote session
 //! runs (ADR-0018) it shows the session's track with "Playing on {Device}"
-//! under the title and its error in a quieter line.
+//! under the title and its error in a quieter line. The song's heart sits
+//! between the title and play (docs/ui.md, v0.0.10).
 
 use adw::prelude::*;
 use jf_core::Command;
@@ -86,6 +87,7 @@ pub fn build() -> gtk::Widget {
     capsule.add_css_class("mini-player");
     capsule.add_css_class("veil");
     capsule.append(&open);
+    capsule.append(&crate::ui::songheart::button());
     capsule.append(&play);
     capsule.append(&next);
     let progress = ProgressLine::new(CAPSULE_RADIUS);

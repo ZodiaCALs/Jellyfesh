@@ -64,6 +64,22 @@ pub struct ItemData {
     /// A source's song with a finished download (it plays the file): the
     /// Downloaded mark (ADR-0025).
     pub downloaded: bool,
+    /// A song's names under its title and in its row's album column
+    /// (docs/ui.md, v0.0.10).
+    pub names: Option<SongNames>,
+    /// Why it cannot play here, in its source's words.
+    pub reason: Option<String>,
+}
+
+/// What a song row shows under its title (docs/ui.md, v0.0.10): the artist
+/// and the album, which link to their pages, and the words after them
+/// ("Also in …", why it cannot play here). From 720 px of row width the
+/// album has a column of its own.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SongNames {
+    pub artist: String,
+    pub album: Option<String>,
+    pub after: Option<String>,
 }
 
 mod imp {

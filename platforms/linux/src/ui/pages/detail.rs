@@ -332,10 +332,12 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
                         let mut d = convert::track(t);
                         d.favorite = favorite;
                         // On an album page the album is known: show the
-                        // artist only when it varies.
+                        // artist only when it varies (the rows leave the
+                        // album out).
                         d.subtitle = if various {
                             t.artist.clone().unwrap_or_default()
                         } else {
+                            d.names = None;
                             String::new()
                         };
                         d.art = None;

@@ -152,6 +152,105 @@ fn save_playlist_copy(args: SaveCopyArgs) {
     });
 }
 
+/// A page Go to Album or Go to Artist opens: a window action and its
+/// target.
+#[derive(Debug, Clone)]
+pub struct Page {
+    pub action: &'static str,
+    pub target: glib::Variant,
+}
+
+impl Page {
+    /// Opens the page from a widget in the window.
+    pub fn open(&self, from: &impl IsA<gtk::Widget>) {
+        if let Err(e) = from.as_ref().activate_action(self.action, Some(&self.target)) {
+            tracing::warn!("cannot open the page: {e}");
+        }
+    }
+}
+
+/// Where Go to Album leads from an item, and its row's album link
+/// (docs/ui.md, v0.0.10): the library's album, or the album in the song's
+/// source.
+pub fn album_page(data: &ItemData) -> Option<Page> {
+    if let Some(album) = data.album_id.filter(|_| data.kind != Kind::Album) {
+        return Some(Page {
+            action: "win.show-album",
+            target: album.to_variant(),
+        });
+    }
+    let album = crate::logic::browse::album_of(data.source.as_deref()?)?;
+    Some(Page {
+        action: "win.show-container",
+        target: json_target(&album),
+    })
+}
+
+/// Where Go to Artist leads from an item, and its row's artist link: the
+/// library's artist (by id, or by the name songs carry), or the artist in
+/// the item's source.
+pub fn artist_page(data: &ItemData) -> Option<Page> {
+    if data.kind == Kind::Artist {
+        return None;
+    }
+    if let Some(artist) = data.artist_id {
+        return Some(Page {
+            action: "win.show-artist",
+            target: artist.to_variant(),
+        });
+    }
+    if let Some(name) = data.artist.as_deref().filter(|n| !n.trim().is_empty()) {
+        return Some(Page {
+            action: "win.show-artist-named",
+            target: name.to_variant(),
+        });
+    }
+    let artist = crate::logic::browse::artist_of(data.source.as_deref()?)?;
+    Some(Page {
+        action: "win.show-container",
+        target: json_target(&artist),
+    })
+}
+
+/// Downloads `target`; the first download from a community plugin that
+/// asks for it shows its warning once, and goes on only if it is accepted
+/// (ADR-0029 §3; docs/ui.md, "Steps that ask first").
+pub fn download(target: jf_core::DownloadTarget) {
+    let plugin = crate::logic::downloads::target_plugin(&target).map(str::to_owned);
+    let warned = plugin.as_deref().and_then(|id| {
+        app()
+            .sources
+            .borrow()
+            .plugins
+            .iter()
+            .find(|p| p.id == id && p.download_warning)
+            .map(|p| p.name.clone())
+    });
+    let (Some(service), Some(plugin)) = (warned, plugin) else {
+        app().send(Command::Download { target });
+        return;
+    };
+    spawn(async move {
+        let dialog = adw::AlertDialog::new(
+            Some(&trf("Download from {service}?", &[("service", &service)])),
+            Some(&trf(
+                "Downloading from {service} breaks its terms. Download only songs your account can already play, and keep them for yourself.",
+                &[("service", &service)],
+            )),
+        );
+        dialog.add_response("cancel", &tr("Cancel"));
+        dialog.add_response("download", &tr("Download"));
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        let parent = app().window.borrow().upgrade();
+        if dialog.choose_future(parent.as_ref()).await == "download" {
+            let a = app();
+            a.send(Command::AcknowledgeDownloads { plugin });
+            a.send(Command::Download { target });
+        }
+    });
+}
+
 /// The item's link and the name of the service it opens in, for Open in
 /// {Service}.
 pub fn link_of(data: &ItemData) -> Option<(String, String)> {
@@ -225,41 +324,14 @@ fn build_menu(data: &ItemData, own_page: bool) -> gio::Menu {
         };
         entry(&more, &label, "win.favorite", json_target(&args));
     }
-    if let Some(album) = data.album_id
-        && data.kind != Kind::Album
-        && !own_page
-    {
-        entry(&more, &tr("Go to Album"), "win.show-album", album.to_variant());
-    }
-    if data.kind != Kind::Artist && !own_page {
-        if let Some(artist) = data.artist_id {
-            entry(&more, &tr("Go to Artist"), "win.show-artist", artist.to_variant());
-        } else if let Some(name) = data.artist.as_deref().filter(|n| !n.trim().is_empty()) {
-            entry(
-                &more,
-                &tr("Go to Artist"),
-                "win.show-artist-named",
-                name.to_variant(),
-            );
+    // Go to Album and Go to Artist: in the library, or for a source's song
+    // or album in the same source.
+    if !own_page {
+        if let Some(page) = album_page(data) {
+            entry(&more, &tr("Go to Album"), page.action, page.target);
         }
-    }
-    // A source's song or album: its album and artist in the same source.
-    if let Some(s) = data.source.as_deref().filter(|_| !own_page) {
-        if let Some(album) = crate::logic::browse::album_of(s) {
-            entry(
-                &more,
-                &tr("Go to Album"),
-                "win.show-container",
-                json_target(&album),
-            );
-        }
-        if let Some(artist) = crate::logic::browse::artist_of(s) {
-            entry(
-                &more,
-                &tr("Go to Artist"),
-                "win.show-container",
-                json_target(&artist),
-            );
+        if let Some(page) = artist_page(data) {
+            entry(&more, &tr("Go to Artist"), page.action, page.target);
         }
     }
     // Create Synced Lyrics, after Go to Artist, for library songs while AI
@@ -553,7 +625,7 @@ pub fn install(window: &adw::ApplicationWindow) {
     }));
     window.add_action(&string_action("download", |json| {
         if let Ok(target) = serde_json::from_str::<jf_core::DownloadTarget>(json) {
-            app().send(Command::Download { target });
+            download(target);
         }
     }));
     window.add_action(&string_action("favorite", |json| {

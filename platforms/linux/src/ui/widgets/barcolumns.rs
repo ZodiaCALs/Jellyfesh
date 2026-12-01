@@ -1,9 +1,10 @@
 //! The player bar's three columns (docs/ui.md, the player bar, v0.0.9):
-//! the artwork and lines, the transport, and the tools. The tools keep
-//! their own width; the other two share the rest as
-//! `layout::bar_columns` says: the artwork and lines up to 280 px first,
-//! then the transport up to 340, then the artwork and lines again. Each
-//! child is given its column and no more, so none runs into the next.
+//! the artwork and lines with the heart after them (v0.0.10), the
+//! transport, and the tools. The tools keep their own width and the heart
+//! its 36 px; the other two share the rest as `layout::bar_columns` says:
+//! the artwork and lines up to 280 px first, then the transport up to 340,
+//! then the artwork and lines again. Each child is given its column and no
+//! more, so none runs into the next.
 
 use std::cell::Cell;
 
@@ -53,7 +54,11 @@ mod imp {
                 let transport_min = transport_min.max(layout::BAR_TRANSPORT_MIN);
                 return (
                     lines_min + transport_min + tools_min + gaps,
-                    layout::BAR_LINES_COMFORTABLE + layout::BAR_TRANSPORT_MAX + tools_natural + gaps,
+                    layout::BAR_LINES_COMFORTABLE
+                        + layout::BAR_HEART
+                        + layout::BAR_TRANSPORT_MAX
+                        + tools_natural
+                        + gaps,
                     -1,
                     -1,
                 );
@@ -82,8 +87,9 @@ mod imp {
                 let x = if rtl { width - x - w } else { x };
                 child.size_allocate(&gtk::Allocation::new(x, 0, w, height), -1);
             };
-            place(&lines, 0, columns.lines);
-            place(&transport, columns.lines + gap, columns.transport);
+            let first = columns.lines + layout::BAR_HEART;
+            place(&lines, 0, first);
+            place(&transport, first + gap, columns.transport);
             place(&tools, width - tools_width, tools_width);
         }
     }
@@ -96,7 +102,8 @@ glib::wrapper! {
 }
 
 impl BarColumns {
-    /// The artwork and lines, the transport and the tools, `gap` apart.
+    /// The artwork and lines (with the heart), the transport and the tools,
+    /// `gap` apart.
     pub fn new(
         lines: &impl IsA<gtk::Widget>,
         transport: &impl IsA<gtk::Widget>,

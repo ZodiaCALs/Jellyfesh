@@ -124,6 +124,18 @@ pub fn track(item: &DownloadItem) -> TrackRef {
     }
 }
 
+/// The source a download asks: for the one-time warning of a community
+/// plugin (ADR-0029 §3).
+pub fn target_plugin(target: &DownloadTarget) -> Option<&str> {
+    match target {
+        DownloadTarget::Track {
+            track: TrackRef::Source(song),
+        } => Some(&song.plugin),
+        DownloadTarget::Collection { plugin, .. } => Some(plugin),
+        DownloadTarget::Track { .. } => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,5 +319,24 @@ mod tests {
         assert!(matches!(track(&item), TrackRef::Source(s) if s.id == "t1"));
         item.library_id = Some(42);
         assert_eq!(track(&item), TrackRef::Library(42));
+    }
+
+    #[test]
+    fn a_download_names_the_source_it_asks() {
+        let item = song(1, "org.example.music", None, "A", DownloadState::Queued);
+        let track = DownloadTarget::Track {
+            track: TrackRef::Source(item.track.clone()),
+        };
+        assert_eq!(target_plugin(&track), Some("org.example.music"));
+        let album = DownloadTarget::Collection {
+            plugin: "org.example.other".into(),
+            id: "al1".into(),
+            item_kind: ItemKind::Album,
+        };
+        assert_eq!(target_plugin(&album), Some("org.example.other"));
+        let file = DownloadTarget::Track {
+            track: TrackRef::Library(3),
+        };
+        assert_eq!(target_plugin(&file), None);
     }
 }

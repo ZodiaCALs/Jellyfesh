@@ -29,6 +29,7 @@ mod prefs;
 mod pro;
 mod quality;
 mod rows;
+mod songheart;
 mod sources_ui;
 mod state;
 mod style;
@@ -417,6 +418,7 @@ fn show_view(spec: &str) {
 /// `play-album:<id>`, `play-playlist:<id>`, `seek:<ms>`, `play`, `pause`,
 /// `appearance:system|light|dark`, `style:artwork|misty`,
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
+/// `panel-material:solid|frosted`,
 /// `lyrics-size:small|medium|large`, `lyrics-align:start|center`.
 fn run_command(spec: &str) {
     let (kind, arg) = spec.split_once(':').unwrap_or((spec, ""));
@@ -480,6 +482,7 @@ fn run_command(spec: &str) {
             }
         }
         "reduce-effects" => a.update_settings(|s| s.reduce_effects = arg == "on"),
+        "panel-material" => style::set_panel_material(crate::logic::appearance::PanelMaterial::parse(arg)),
         "lyrics-size" => a.update_settings(|s| {
             s.lyrics_size = match arg {
                 "small" => jf_core::LyricsSize::Small,

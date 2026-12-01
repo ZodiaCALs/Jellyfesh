@@ -16,5 +16,6 @@ pub mod playpause;
 pub mod preview;
 pub mod progressline;
 pub mod qr;
+pub mod rowtext;
 pub mod seekbar;
 pub mod titledscroll;
