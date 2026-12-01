@@ -206,7 +206,12 @@ fn progress_row(item: &DownloadItem) -> adw::ActionRow {
             (error_text(&error), None)
         }
     };
-    row.set_subtitle(&glib_escape(&line));
+    // Where it comes from: its source's name (ADR-0029 §3).
+    let source = app().source_name(&item.source);
+    row.set_subtitle(&glib_escape(&format::dot_join([
+        Some(line.as_str()),
+        Some(source.as_str()),
+    ])));
     if let Some(f) = fraction {
         let bar = gtk::ProgressBar::builder()
             .fraction(f)
@@ -258,9 +263,11 @@ fn album_block(album: &Album<'_>, first: usize) -> gtk::Box {
             .title(glib_escape(&song.track.title))
             .activatable(true)
             .build();
-        if let Some(artist) = &song.track.artist {
-            row.set_subtitle(&glib_escape(artist));
-        }
+        let source = app().source_name(&song.source);
+        row.set_subtitle(&glib_escape(&format::dot_join([
+            song.track.artist.as_deref(),
+            Some(source.as_str()),
+        ])));
         let mark = Glyph::new("download", 16);
         mark.add_css_class("downloaded-mark");
         mark.set_tooltip_text(Some(&tr("Downloaded")));

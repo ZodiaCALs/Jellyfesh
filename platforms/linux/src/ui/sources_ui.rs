@@ -152,6 +152,15 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
     badge.set_valign(gtk::Align::Center);
     row.add_suffix(&badge);
 
+    // A newer version in Jellyfesh's Community Plugins (ADR-0029 §5).
+    if let Some(notice) = crate::ui::pages::sources::update_notice(plugin) {
+        let row_box = gtk::ListBoxRow::builder()
+            .child(&notice)
+            .activatable(false)
+            .selectable(false)
+            .build();
+        row.add_row(&row_box);
+    }
     let enabled = adw::SwitchRow::builder()
         .title(tr("Enabled"))
         .active(plugin.enabled)
@@ -186,6 +195,14 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
     });
     row.add_row(&enabled);
 
+    // Accounts (ADR-0029 §1): each one, the active one checked (choosing
+    // another switches to it), with Sign Out; and Add Account….
+    if !plugin.accounts.is_empty() {
+        for account in &plugin.accounts {
+            row.add_row(&account_row(plugin, account));
+        }
+        row.add_row(&add_account_row(plugin));
+    }
     // Account.
     let account = adw::ActionRow::builder()
         .title(tr("Account"))
@@ -194,6 +211,7 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
         } else {
             account_text(plugin)
         })
+        .visible(plugin.accounts.is_empty())
         .build();
     if plugin.account.is_some() {
         let out = gtk::Button::with_label(&tr("Sign Out"));
@@ -284,6 +302,204 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
 }
 
 /// "Uninstall Name?"; true when the person chose Uninstall.
+/// One of a source's accounts: its name (the core's id is never shown),
+/// checked while it is the active one; choosing another switches to it.
+/// Sign Out signs out of that account.
+fn account_row(plugin: &PluginSummary, account: &jf_core::SourceAccount) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(glib::markup_escape_text(&account.name).as_str())
+        .activatable(!account.active)
+        .build();
+    let check = crate::ui::widgets::glyph::Glyph::new("check", 16);
+    check.set_opacity(if account.active { 1.0 } else { 0.0 });
+    check.add_css_class("account-check");
+    row.add_prefix(&check);
+    if account.active {
+        row.update_state(&[gtk::accessible::State::Checked(gtk::AccessibleTristate::True)]);
+    }
+    let (id, which) = (plugin.id.clone(), account.id.clone());
+    row.connect_activated(move |_| {
+        app().send(Command::SwitchAccount {
+            plugin: id.clone(),
+            account: which.clone(),
+        });
+    });
+    let out = gtk::Button::with_label(&tr("Sign Out"));
+    out.set_valign(gtk::Align::Center);
+    out.update_property(&[gtk::accessible::Property::Label(&trf(
+        "Sign Out of {account}",
+        &[("account", &account.name)],
+    ))]);
+    let (id, which) = (plugin.id.clone(), account.id.clone());
+    out.connect_clicked(move |_| {
+        app().send(Command::SignOutAccount {
+            plugin: id.clone(),
+            account: which.clone(),
+        });
+    });
+    row.add_suffix(&out);
+    row
+}
+
+/// A source page's Accounts button (docs/ui.md, v0.0.10): every account,
+/// the active one checked (choosing another switches to it); Add Account…,
+/// the source's sign-in steps; and Sign Out for the active account, after
+/// which the next one is active. `None` for a source without a sign-in.
+pub fn accounts_button(plugin: &PluginSummary) -> Option<gtk::MenuButton> {
+    if plugin.auth_methods.is_empty() && plugin.accounts.is_empty() {
+        return None;
+    }
+    let button = gtk::MenuButton::builder().label(tr("Accounts")).build();
+    button.add_css_class("flat");
+    let popover = gtk::Popover::new();
+    popover.add_css_class("accounts-popover");
+    crate::ui::style::animate_popup(&popover);
+    button.set_popover(Some(&popover));
+    fill_accounts(&popover, plugin);
+    Some(button)
+}
+
+/// Fills the Accounts button's popover for the source as it stands now.
+pub fn fill_accounts(popover: &gtk::Popover, plugin: &PluginSummary) {
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    list.add_css_class("accounts-list");
+    let item = |child: &gtk::Widget| {
+        let b = gtk::Button::builder().child(child).build();
+        b.add_css_class("flat");
+        b.add_css_class("accounts-item");
+        b
+    };
+    for account in &plugin.accounts {
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let check = crate::ui::widgets::glyph::Glyph::new("check", 16);
+        check.set_opacity(if account.active { 1.0 } else { 0.0 });
+        line.append(&check);
+        let name = gtk::Label::builder()
+            .label(&account.name)
+            .xalign(0.0)
+            .hexpand(true)
+            .build();
+        line.append(&name);
+        let b = item(line.upcast_ref());
+        if account.active {
+            b.update_state(&[gtk::accessible::State::Checked(gtk::AccessibleTristate::True)]);
+        }
+        let (id, which, active) = (plugin.id.clone(), account.id.clone(), account.active);
+        b.connect_clicked(glib::clone!(
+            #[weak]
+            popover,
+            move |_| {
+                popover.popdown();
+                if !active {
+                    app().send(Command::SwitchAccount {
+                        plugin: id.clone(),
+                        account: which.clone(),
+                    });
+                }
+            }
+        ));
+        list.append(&b);
+    }
+    if !plugin.accounts.is_empty() {
+        list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    }
+    let several = plugin.auth_methods.len() > 1;
+    for method in &plugin.auth_methods {
+        let text = if several {
+            method_label(*method)
+        } else {
+            tr("Add Account…")
+        };
+        let b = item(
+            gtk::Label::builder()
+                .label(&text)
+                .xalign(0.0)
+                .build()
+                .upcast_ref(),
+        );
+        let (id, name, method) = (plugin.id.clone(), plugin.name.clone(), *method);
+        b.connect_clicked(glib::clone!(
+            #[weak]
+            popover,
+            move |_| {
+                popover.popdown();
+                let start = Command::AddAccount {
+                    plugin: id.clone(),
+                    method,
+                };
+                if let Some(parent) = popover.parent() {
+                    sign_in(&parent, &id, &name, start);
+                }
+            }
+        ));
+        list.append(&b);
+    }
+    if let Some(active) = plugin.accounts.iter().find(|a| a.active) {
+        let b = item(
+            gtk::Label::builder()
+                .label(tr("Sign Out"))
+                .xalign(0.0)
+                .build()
+                .upcast_ref(),
+        );
+        let (id, which) = (plugin.id.clone(), active.id.clone());
+        b.connect_clicked(glib::clone!(
+            #[weak]
+            popover,
+            move |_| {
+                popover.popdown();
+                app().send(Command::SignOutAccount {
+                    plugin: id.clone(),
+                    account: which.clone(),
+                });
+            }
+        ));
+        list.append(&b);
+    }
+    popover.set_child(Some(&list));
+}
+
+/// Add Account…: the source's sign-in steps, after which the new account
+/// is the active one. With several ways to sign in, one button each.
+fn add_account_row(plugin: &PluginSummary) -> adw::ActionRow {
+    let row = adw::ActionRow::builder().title(tr("Add Account…")).build();
+    let methods = plugin.auth_methods.clone();
+    if let [method] = methods.as_slice() {
+        row.set_activatable(true);
+        let (id, name, method) = (plugin.id.clone(), plugin.name.clone(), *method);
+        row.connect_activated(move |r| {
+            sign_in(
+                r,
+                &id,
+                &name,
+                Command::AddAccount {
+                    plugin: id.clone(),
+                    method,
+                },
+            );
+        });
+        return row;
+    }
+    for method in methods {
+        let b = gtk::Button::with_label(&method_label(method));
+        b.set_valign(gtk::Align::Center);
+        let (id, name) = (plugin.id.clone(), plugin.name.clone());
+        b.connect_clicked(move |b| {
+            sign_in(
+                b,
+                &id,
+                &name,
+                Command::AddAccount {
+                    plugin: id.clone(),
+                    method,
+                },
+            );
+        });
+        row.add_suffix(&b);
+    }
+    row
+}
+
 pub(crate) async fn confirm_uninstall(from: &gtk::Button, name: &str) -> bool {
     let dialog = adw::AlertDialog::new(
         Some(&trf("Uninstall {name}?", &[("name", name)])),

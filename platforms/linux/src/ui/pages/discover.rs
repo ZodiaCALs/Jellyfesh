@@ -68,6 +68,13 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
         note.add_css_class("attribution");
         body.append(&note);
     }
+    // A newer version in Jellyfesh's Community Plugins (ADR-0029 §5).
+    if let Some(notice) = summary
+        .as_ref()
+        .and_then(crate::ui::pages::sources::update_notice)
+    {
+        body.append(&notice);
+    }
 
     let stack = gtk::Stack::new();
     stack.set_vhomogeneous(false);
@@ -82,6 +89,10 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
     error.set_child(Some(&again));
     stack.add_named(&error, Some("error"));
     body.append(&stack);
+    // What the source gives Jellyfesh ends its page (ADR-0029 §4).
+    if let Some(offers) = summary.as_ref().and_then(crate::ui::pages::sources::offers_block) {
+        body.append(&offers);
+    }
 
     let clamp = adw::Clamp::builder().child(&body).maximum_size(1100).build();
     let scroll = scroller(&clamp);
@@ -94,6 +105,45 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
     let (id, shown_name) = (plugin.to_owned(), name.clone());
     browse.connect_clicked(move |_| window::show_source(&id, None, &shown_name));
     header.pack_end(&browse);
+    // Accounts (v0.0.10): the source's accounts, Add Account… and Sign Out;
+    // the line under the title says which one is active.
+    let accounts = summary.as_ref().and_then(crate::ui::sources_ui::accounts_button);
+    if let Some(b) = &accounts {
+        header.pack_end(b);
+    }
+    let (id, weak_line, weak_accounts) = (
+        plugin.to_owned(),
+        line.downgrade(),
+        accounts.as_ref().map(|b| b.downgrade()),
+    );
+    a.listen_for(&page, move |change| {
+        if !matches!(change, Change::Sources) {
+            return;
+        }
+        let Some(p) = app()
+            .sources
+            .borrow()
+            .plugins
+            .iter()
+            .find(|p| p.id == id)
+            .cloned()
+        else {
+            return;
+        };
+        if let Some(line) = weak_line.upgrade() {
+            line.set_label(&crate::logic::format::dot_join([
+                Some(badge_text(&p).as_str()),
+                Some(account_text(&p).as_str()),
+            ]));
+        }
+        if let Some(popover) = weak_accounts
+            .as_ref()
+            .and_then(|b| b.upgrade())
+            .and_then(|b| b.popover())
+        {
+            crate::ui::sources_ui::fill_accounts(&popover, &p);
+        }
+    });
 
     let d = Rc::new(Discover {
         plugin: plugin.to_owned(),
@@ -252,10 +302,8 @@ fn shelf_view(plugin: &str, shelf: &Shelf) -> gtk::Box {
                 })
                 .collect();
             let played = items.clone();
-            let list = track_box(RowStyle::ALBUM_TRACK, move |i| {
-                actions::activate_in_list(&played, i)
-            });
-            fill_track_box(&list, RowStyle::ALBUM_TRACK, &numbered);
+            let list = track_box(RowStyle::CHART, move |i| actions::activate_in_list(&played, i));
+            fill_track_box(&list, RowStyle::CHART, &numbered);
             list.update_property(&[gtk::accessible::Property::Label(&title)]);
             b.append(&list);
         }
