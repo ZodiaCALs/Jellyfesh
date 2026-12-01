@@ -2461,6 +2461,10 @@ dependencies = [
 name = "jf-ai-sorting"
 version = "0.0.10"
 dependencies = [
+ "jf-plugin-host",
+ "jf-plugin-sdk",
+ "jf-plugin-testkit",
+ "jf-text",
  "serde",
  "serde_json",
  "unicode-normalization",
@@ -3046,6 +3050,16 @@ name = "jf-test-secret-thief"
 version = "0.0.9"
 dependencies = [
  "jf-plugin-sdk",
+ "serde_json",
+]
+
+[[package]]
+name = "jf-test-sorter"
+version = "0.0.9"
+dependencies = [
+ "getrandom 0.4.3",
+ "jf-plugin-sdk",
+ "serde",
  "serde_json",
 ]
 
