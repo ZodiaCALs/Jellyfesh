@@ -18,16 +18,18 @@ use crate::package::{self, Package};
 use crate::plugin::{Job, JobContext, Plugin};
 use crate::pool::{Scheduler, WORKERS};
 use crate::runtime::{Budget, Limits, Protected, Runtime};
-use crate::runtime::{Instance, MakerCall};
+use crate::runtime::{Instance, MakerCall, SortCall};
 use crate::sanitize::{self, Checker};
 use crate::secrets::SecretStore;
 use crate::services::{Services, effective_settings};
+use crate::sorter::SortJob;
 use crate::storage::{PluginPaths, PluginState, read_json, write_atomic, write_json};
 use crate::trust::TrustList;
 use crate::types::{
     Capability, CommentPage, DownloadInfo, DownloadQuality, ImageRef, Item, ItemDetails, ItemKind, ItemPage,
     Look, LyricPayload, Made, MakerPlan, PageRequest, PlaylistPage, PluginInfo, Quality, RemoteDevice,
-    RemoteRepeat, RemoteState, Reply, SearchFilters, Shelf, SignatureStatus, SpeechModel, StreamInfo,
+    RemoteRepeat, RemoteState, Reply, SearchFilters, Shelf, SignatureStatus, SortVerdict, SorterPlan,
+    SpeechModel, StreamInfo, TextModel,
 };
 
 /// What every plugin's imports share across the host: whether Jellyfesh Pro
@@ -36,12 +38,18 @@ use crate::types::{
 pub(crate) struct Global {
     pro: AtomicBool,
     speech_models: RwLock<Vec<SpeechModel>>,
+    text_models: RwLock<Vec<TextModel>>,
 }
 
 impl Global {
     /// The models `speech.models` lists.
     pub(crate) fn speech_models(&self) -> Vec<SpeechModel> {
         self.speech_models.read().clone()
+    }
+
+    /// The models `text.models` lists (ADR-0030).
+    pub(crate) fn text_models(&self) -> Vec<TextModel> {
+        self.text_models.read().clone()
     }
 }
 
@@ -434,6 +442,12 @@ impl PluginHost {
     /// plugins with the `speech` permission (ADR-0019).
     pub fn set_speech_models(&self, models: Vec<SpeechModel>) {
         *self.inner.global.speech_models.write() = models;
+    }
+
+    /// The text models the app offers, as `text.models` lists them to
+    /// plugins with the `text` permission (ADR-0030).
+    pub fn set_text_models(&self, models: Vec<TextModel>) {
+        *self.inner.global.text_models.write() = models;
     }
 
     /// Turns a plugin on or off. Turning it on clears the strikes and the
@@ -923,6 +937,53 @@ impl PluginHost {
         rx
     }
 
+    // ---- API 1.4: grouping songs (ADR-0030) ----------------------------------------------
+
+    /// `sorter.plan`: what grouping would do now and needs first, facet by
+    /// facet. A Pro capability.
+    pub fn sorter_plan(&self, id: &str) -> Reply<SorterPlan> {
+        self.call(id, Some(Capability::SortSongs), |ctx| {
+            let budget = Budget::call(&ctx.runtime.limits);
+            let result = ctx.call_part(
+                budget,
+                "sort_songs",
+                |exports| exports.sorter.as_ref(),
+                |sorter, store| sorter.jellyfesh_plugin_sorter().call_plan(store),
+            )?;
+            let plan = result.map_err(|e| CallError::Plugin(e.into()))?;
+            Ok(sanitize::sorter_plan(plan.into()))
+        })
+    }
+
+    /// `sorter.classify`: a group for each of `job.songs` by `job.facet`,
+    /// the plugin's `text.embed` served by `job.access` (ADR-0030). Runs in
+    /// an instance of its own on a thread of its own, under its limits (5
+    /// minutes, 5 s of plugin CPU, 128 MiB), so the plugin's other calls go
+    /// on meanwhile; `job.cancel` stops it. At most 64 songs and 1 MiB of
+    /// text. A Pro capability.
+    pub fn sort_songs(&self, id: &str, job: SortJob) -> Reply<Vec<SortVerdict>> {
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let plugin = match self.callable(id, Some(Capability::SortSongs)) {
+            Ok(plugin) => plugin,
+            Err(error) => {
+                let _ = tx.send(Err(error));
+                return rx;
+            }
+        };
+        let runtime = self.inner.runtime.clone();
+        let spawned = std::thread::Builder::new()
+            .name("jf-plugin-sort".into())
+            .spawn(move || {
+                let _ = tx.send(sort(&runtime, &plugin, job));
+            });
+        if spawned.is_err() {
+            let (tx, rx) = crossbeam_channel::bounded(1);
+            let _ = tx.send(Err(CallError::Load("could not start a thread".into())));
+            return rx;
+        }
+        rx
+    }
+
     /// `appearance.look`, checked (ADR-0020 §1): numbers clamped, NaN
     /// dropped, duplicates removed, a library place kept. A Pro capability.
     pub fn appearance_look(&self, id: &str) -> Reply<Look> {
@@ -1226,6 +1287,55 @@ fn make(runtime: &Runtime, plugin: &Arc<Plugin>, job: MakeJob) -> Result<Made, C
     }
     let made = answer.map_err(|e| CallError::Plugin(e.into()))?;
     sanitize::made(made.into())
+}
+
+/// Runs one `sorter.classify` call in an instance of its own.
+fn sort(runtime: &Runtime, plugin: &Arc<Plugin>, job: SortJob) -> Result<Vec<SortVerdict>, CallError> {
+    let songs = sanitize::sort_songs(job.songs)?;
+    let prepared = plugin
+        .prepared(runtime)
+        .map_err(|e| CallError::Load(e.to_string()))?;
+    let mut instance: Instance = runtime
+        .instantiate_with(
+            &prepared,
+            &plugin.services,
+            &plugin.services.active(),
+            runtime.limits.sort_memory,
+        )
+        .inspect_err(|error| plugin.record_violation(error, runtime))?;
+    let wit_songs: Vec<crate::bindings::sorter::exports::jellyfesh::plugin::sorter::Song> =
+        songs.iter().cloned().map(Into::into).collect();
+    let facet = job.facet.into();
+    let started = std::time::Instant::now();
+    let call = Instance::sort_call(
+        Budget::sort(&runtime.limits),
+        SortCall {
+            access: job.access.clone(),
+        },
+        job.cancel.clone(),
+    );
+    let result = instance.call_with(call, |exports, store| match &exports.sorter {
+        Some(sorter) => sorter
+            .jellyfesh_plugin_sorter()
+            .call_classify(store, facet, &wit_songs)
+            .map(Some),
+        None => Ok(None),
+    });
+    match &result {
+        Ok(_) => plugin.services.reset_strikes(),
+        Err(error) => plugin.record_violation(error, runtime),
+    }
+    let answer = result?.ok_or_else(|| CallError::NotDeclared("sort_songs".into()))?;
+    if job.cancel.load(Ordering::Relaxed) {
+        return Err(CallError::Cancelled);
+    }
+    // Embedding in the host may outlast the deadline without the plugin's
+    // code running into it; the answer is late all the same.
+    if started.elapsed() > runtime.limits.sort_wall {
+        return Err(CallError::Timeout);
+    }
+    let verdicts = answer.map_err(|e| CallError::Plugin(e.into()))?;
+    sanitize::verdicts(verdicts.into_iter().map(Into::into).collect(), &songs)
 }
 
 /// Waits for a reply; a disconnected channel means the host shut down.

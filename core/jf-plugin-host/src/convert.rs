@@ -20,6 +20,8 @@ use crate::bindings::library::exports::jellyfesh::plugin::library;
 use crate::bindings::maker::exports::jellyfesh::plugin::maker;
 use crate::bindings::maker::jellyfesh::plugin::{audio, lyrics as maker_lyrics, speech};
 use crate::bindings::remote::exports::jellyfesh::plugin::remote;
+use crate::bindings::sorter::exports::jellyfesh::plugin::sorter;
+use crate::bindings::sorter::jellyfesh::plugin::text;
 use crate::bindings::streaming::exports::jellyfesh::plugin::streaming;
 
 /// `From` both ways between two enums whose variants carry no data.
@@ -803,5 +805,80 @@ mod tests {
             model::RemoteRepeat::from(remote::Repeat::from(model::RemoteRepeat::One)),
             model::RemoteRepeat::One
         );
+    }
+}
+
+// ---- API 1.4: grouping songs and the text model (ADR-0030) -------------------------------------
+
+same_enum!(sorter::Facet, model::SortFacet, [Language, Style, Mood]);
+same_enum!(sorter::Basis, model::SortBasis, [Stated, Lyrics, Title, Model]);
+
+impl From<sorter::SorterPlan> for model::SorterPlan {
+    fn from(p: sorter::SorterPlan) -> Self {
+        model::SorterPlan {
+            engine: p.engine,
+            facets: p
+                .facets
+                .into_iter()
+                .map(|f| model::SortFacetPlan {
+                    facet: f.facet.into(),
+                    need: match f.need {
+                        sorter::Need::Nothing => model::SortNeed::Nothing,
+                        sorter::Need::Model(id) => model::SortNeed::Model(id),
+                        sorter::Need::Unavailable(why) => model::SortNeed::Unavailable(why),
+                    },
+                })
+                .collect(),
+            lyrics: p.lyrics,
+        }
+    }
+}
+
+impl From<model::SortSong> for sorter::Song {
+    fn from(s: model::SortSong) -> Self {
+        sorter::Song {
+            key: s.key,
+            title: s.title,
+            artist: s.artist,
+            album: s.album,
+            genres: s.genres,
+            language: s.language,
+            lyrics: s.lyrics,
+        }
+    }
+}
+
+impl From<sorter::Verdict> for model::SortVerdict {
+    fn from(v: sorter::Verdict) -> Self {
+        model::SortVerdict {
+            key: v.key,
+            group: v.group,
+            basis: v.basis.into(),
+            confidence: v.confidence,
+        }
+    }
+}
+
+impl From<model::TextModel> for text::Model {
+    fn from(m: model::TextModel) -> Self {
+        text::Model {
+            id: m.id,
+            name: m.name,
+            bytes: m.bytes,
+            ready: m.ready,
+            dimensions: m.dimensions,
+            max_tokens: m.max_tokens,
+        }
+    }
+}
+
+impl From<model::TextFailure> for text::TextError {
+    fn from(e: model::TextFailure) -> Self {
+        match e {
+            model::TextFailure::ModelMissing(id) => Self::ModelMissing(id),
+            model::TextFailure::Unavailable(why) => Self::Unavailable(why),
+            model::TextFailure::Cancelled => Self::Cancelled,
+            model::TextFailure::Failed(why) => Self::Failed(why),
+        }
     }
 }

@@ -152,6 +152,7 @@ mod pool;
 mod runtime;
 pub mod secrets;
 mod services;
+mod sorter;
 mod storage;
 pub mod types;
 
@@ -173,10 +174,11 @@ pub(crate) mod error {
 pub use auth::AuthFlow;
 pub use error::{CallError, HostError, plugin_error_text};
 pub use host::{HostConfig, HostOptions, PluginHost, wait};
-pub use imports::MAX_WAV_MS;
+pub use imports::{MAX_TEXT_BYTES, MAX_TEXTS, MAX_WAV_MS};
 pub use maker::{MakeJob, MakeStage, MakerAccess};
 pub use net::{Resolve, SystemResolver};
 pub use pool::WORKERS;
 pub use runtime::Limits;
 pub use secrets::{MemorySecretStore, SecretError, SecretStore};
+pub use sorter::{SortJob, TextAccess};
 pub use types::*;

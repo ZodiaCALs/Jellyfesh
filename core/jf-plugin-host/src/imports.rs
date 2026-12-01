@@ -15,6 +15,7 @@ use crate::bindings::jellyfesh::plugin::{clock, crypto, http, kv, log, types};
 use crate::bindings::maker::jellyfesh::plugin::audio::{AudioError, ClipInfo};
 use crate::bindings::maker::jellyfesh::plugin::speech::{Model, Options, SpeechError, Transcript};
 use crate::bindings::maker::jellyfesh::plugin::{audio, speech};
+use crate::bindings::sorter::jellyfesh::plugin::text;
 use crate::maker::MakeStage;
 use crate::plugin_log::{emit, sanitize};
 use crate::runtime::HostState;
@@ -395,6 +396,52 @@ impl speech::Host for HostState {
                 .map(|d| u32::try_from(d).unwrap_or(u32::MAX));
             state.report(MakeStage::TimingWords);
             Ok(jf_plugin_model::sanitize::transcript(transcript, duration).into())
+        })
+    }
+}
+
+// ---- API 1.4: the text model (ADR-0030) -------------------------------------------------------
+
+/// The most texts one `text.embed` call takes.
+pub const MAX_TEXTS: usize = 64;
+/// The longest text one `text.embed` call takes, in bytes.
+pub const MAX_TEXT_BYTES: usize = 4096;
+
+impl text::Host for HostState {
+    fn models(&mut self) -> Vec<text::Model> {
+        self.host(|state| {
+            if !state.services.permits(Permission::Text) {
+                return Vec::new();
+            }
+            state.global.text_models().into_iter().map(Into::into).collect()
+        })
+    }
+
+    fn embed(&mut self, model: String, texts: Vec<String>) -> Result<Vec<Vec<f32>>, text::TextError> {
+        self.host(|state| {
+            if !state.services.permits(Permission::Text) {
+                return Err(text::TextError::NotDeclared);
+            }
+            let outside =
+                || text::TextError::Unavailable("the text model works only inside sorter.classify".into());
+            let access = state
+                .call
+                .sorter
+                .as_ref()
+                .map(|s| s.access.clone())
+                .ok_or_else(outside)?;
+            let cancel = state.call.cancel.clone().ok_or_else(outside)?;
+            if state.call.cancelled() {
+                return Err(text::TextError::Cancelled);
+            }
+            if texts.len() > MAX_TEXTS || texts.iter().any(|t| t.len() > MAX_TEXT_BYTES) {
+                return Err(text::TextError::TooLarge);
+            }
+            let model = jf_plugin_model::sanitize::text(&model, 64);
+            let vectors = access
+                .embed(&model, &texts, &cancel)
+                .map_err(text::TextError::from)?;
+            jf_plugin_model::sanitize::vectors(vectors, texts.len()).map_err(text::TextError::Failed)
         })
     }
 }

@@ -1127,6 +1127,94 @@ impl std::fmt::Display for AuthKind {
     }
 }
 
+// ---- AI Sorting (API 1.4, ADR-0030) ----------------------------------------------------------
+
+/// A text model the app offers (`text.models`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TextModel {
+    pub id: String,
+    pub name: String,
+    pub bytes: u64,
+    pub ready: bool,
+    pub dimensions: u32,
+    pub max_tokens: u32,
+}
+
+/// Why the app's text model gave no vectors (what a [`TextModel`]'s engine
+/// answers the host).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextFailure {
+    ModelMissing(String),
+    Unavailable(String),
+    Cancelled,
+    Failed(String),
+}
+
+/// What songs are grouped by (`sorter.facet`). The core decides Singer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SortFacet {
+    Language,
+    Style,
+    Mood,
+}
+
+/// What `sorter.classify` needs first for a facet.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SortNeed {
+    Nothing,
+    /// This text model must be downloaded.
+    Model(String),
+    Unavailable(String),
+}
+
+/// One facet and what it needs.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SortFacetPlan {
+    pub facet: SortFacet,
+    pub need: SortNeed,
+}
+
+/// What `sorter.classify` would do now (`sorter.plan`), checked.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SorterPlan {
+    pub engine: String,
+    pub facets: Vec<SortFacetPlan>,
+    /// Whether the plugin wants the songs' lyrics.
+    pub lyrics: bool,
+}
+
+/// A song as `sorter.classify` gets it: text only.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SortSong {
+    pub key: u32,
+    pub title: String,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub genres: Vec<String>,
+    pub language: Option<String>,
+    pub lyrics: Option<String>,
+}
+
+/// What decided a verdict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SortBasis {
+    /// The song's tags or its source say so.
+    Stated,
+    Lyrics,
+    Title,
+    Model,
+}
+
+/// The group a plugin put one song in, checked.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SortVerdict {
+    pub key: u32,
+    pub group: String,
+    pub basis: SortBasis,
+    /// 0–1.
+    pub confidence: f32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

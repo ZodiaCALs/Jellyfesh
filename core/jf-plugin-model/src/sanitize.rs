@@ -14,8 +14,8 @@ use crate::error::CallError;
 use crate::types::{
     Comment, CommentPage, DownloadInfo, Fact, FactKey, Header, HomeSection, ImageRef, Item, ItemDetails,
     ItemKind, ItemPage, Look, LyricFormat, LyricPayload, Made, MakerNeed, MakerPlan, Place, PlaylistEntry,
-    PlaylistPage, RemoteDevice, RemoteState, Shelf, SpeechSegment, SpeechWord, StreamInfo, Transcript,
-    Unplayable, UnplayableReason,
+    PlaylistPage, RemoteDevice, RemoteState, Shelf, SortFacetPlan, SortNeed, SortSong, SortVerdict,
+    SorterPlan, SpeechSegment, SpeechWord, StreamInfo, Transcript, Unplayable, UnplayableReason,
 };
 
 const MAX_ID: usize = 1024;
@@ -727,6 +727,147 @@ pub fn download(info: DownloadInfo, checker: &Checker<'_>) -> Result<DownloadInf
         original: info.original,
         file_name,
     })
+}
+
+/// The most songs one `sorter.classify` call gets.
+pub const MAX_SORT_SONGS: usize = 64;
+/// The most text, in bytes, one `sorter.classify` call gets.
+pub const MAX_SORT_TEXT: usize = 1024 * 1024;
+/// The most bytes of one song's lyrics a `sorter.classify` call gets.
+pub const MAX_SORT_LYRICS: usize = 8 * 1024;
+
+/// A sorter's plan: the engine named and cut, each facet once.
+pub fn sorter_plan(plan: SorterPlan) -> SorterPlan {
+    let mut facets: Vec<SortFacetPlan> = Vec::new();
+    for f in plan.facets {
+        if facets.iter().any(|g| g.facet == f.facet) {
+            continue;
+        }
+        let need = match f.need {
+            SortNeed::Model(id) => SortNeed::Model(text(&id, 64)),
+            SortNeed::Unavailable(why) => SortNeed::Unavailable(text(&why, MAX_TEXT)),
+            SortNeed::Nothing => SortNeed::Nothing,
+        };
+        facets.push(SortFacetPlan { facet: f.facet, need });
+    }
+    let engine = text(&plan.engine, 128);
+    SorterPlan {
+        engine: if engine.is_empty() {
+            "AI Sorting".into()
+        } else {
+            engine
+        },
+        facets,
+        lyrics: plan.lyrics,
+    }
+}
+
+/// Songs for one `sorter.classify` call: texts cut (lyrics at 8 KiB on a
+/// character boundary), refused when there are too many or too much text.
+pub fn sort_songs(songs: Vec<SortSong>) -> Result<Vec<SortSong>, CallError> {
+    if songs.len() > MAX_SORT_SONGS {
+        return Err(CallError::InvalidResponse(format!(
+            "at most {MAX_SORT_SONGS} songs a call"
+        )));
+    }
+    let cut = |t: Option<String>, max: usize| t.map(|t| text(&t, max)).filter(|t| !t.is_empty());
+    let songs: Vec<SortSong> = songs
+        .into_iter()
+        .map(|s| SortSong {
+            key: s.key,
+            title: text(&s.title, MAX_TEXT),
+            artist: cut(s.artist, MAX_TEXT),
+            album: cut(s.album, MAX_TEXT),
+            genres: s
+                .genres
+                .iter()
+                .take(16)
+                .map(|g| text(g, 128))
+                .filter(|g| !g.is_empty())
+                .collect(),
+            language: cut(s.language, 64),
+            lyrics: s
+                .lyrics
+                .map(|l| cut_bytes(&l, MAX_SORT_LYRICS))
+                .filter(|l| !l.is_empty()),
+        })
+        .collect();
+    let size: usize = songs
+        .iter()
+        .map(|s| {
+            s.title.len()
+                + s.lyrics.as_ref().map_or(0, String::len)
+                + s.genres.iter().map(String::len).sum::<usize>()
+        })
+        .sum();
+    if size > MAX_SORT_TEXT {
+        return Err(CallError::InvalidResponse(
+            "more than 1 MiB of song text in one call".into(),
+        ));
+    }
+    Ok(songs)
+}
+
+/// The longest prefix of `value` within `max` bytes, on a character boundary.
+fn cut_bytes(value: &str, max: usize) -> String {
+    if value.len() <= max {
+        return value.to_owned();
+    }
+    let mut end = max;
+    while !value.is_char_boundary(end) {
+        end -= 1;
+    }
+    value[..end].to_owned()
+}
+
+/// A sorter's verdicts for `songs`: one per song, in order, with the song's
+/// key; groups cut to 128 characters (an empty one is `und`); confidence
+/// within 0–1 (NaN as 0).
+pub fn verdicts(answer: Vec<SortVerdict>, songs: &[SortSong]) -> Result<Vec<SortVerdict>, CallError> {
+    if answer.len() != songs.len() {
+        return Err(CallError::InvalidResponse(format!(
+            "{} verdicts for {} songs",
+            answer.len(),
+            songs.len()
+        )));
+    }
+    answer
+        .into_iter()
+        .zip(songs)
+        .map(|(v, song)| {
+            if v.key != song.key {
+                return Err(CallError::InvalidResponse(
+                    "the verdicts are not in the songs' order".into(),
+                ));
+            }
+            let group = text(&v.group, 128);
+            Ok(SortVerdict {
+                key: v.key,
+                group: if group.is_empty() { "und".into() } else { group },
+                basis: v.basis,
+                confidence: if v.confidence.is_nan() {
+                    0.0
+                } else {
+                    v.confidence.clamp(0.0, 1.0)
+                },
+            })
+        })
+        .collect()
+}
+
+/// Vectors from the app's text model for a plugin: one per text, every
+/// value finite, every vector as long as the first (at most 4 096).
+pub fn vectors(vectors: Vec<Vec<f32>>, texts: usize) -> Result<Vec<Vec<f32>>, String> {
+    let width = vectors.first().map_or(0, Vec::len);
+    if vectors.len() != texts
+        || width > 4096
+        || vectors
+            .iter()
+            .any(|v| v.len() != width || v.iter().any(|x| !x.is_finite()))
+    {
+        return Err("the text model answered unusable vectors".into());
+    }
+    Ok(vectors)
 }
 
 #[cfg(test)]

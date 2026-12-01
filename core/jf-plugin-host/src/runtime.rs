@@ -41,12 +41,14 @@ use crate::bindings::download::{DownloadPart, DownloadPartIndices};
 use crate::bindings::library::{LibraryPart, LibraryPartIndices};
 use crate::bindings::maker::{MakerPart, MakerPartIndices};
 use crate::bindings::remote::{RemoteControl, RemoteControlIndices};
+use crate::bindings::sorter::{SorterPart, SorterPartIndices};
 use crate::bindings::streaming::{StreamingPart, StreamingPartIndices};
 use crate::bindings::{Source, SourceIndices};
 use crate::error::{CallError, HostError};
 use crate::http::NetBudget;
 use crate::maker::{MakeStage, MakerAccess};
 use crate::services::Services;
+use crate::sorter::TextAccess;
 use crate::types::Capability;
 
 /// How often the epoch advances.
@@ -75,6 +77,12 @@ pub struct Limits {
     pub make_wall: Duration,
     /// Linear memory of a `maker.make` instance, in bytes.
     pub make_memory: usize,
+    /// CPU per `sorter.classify` call (time inside imports does not count).
+    pub sort_cpu: Duration,
+    /// Wall-clock time per `sorter.classify` call.
+    pub sort_wall: Duration,
+    /// Linear memory of a `sorter.classify` instance, in bytes.
+    pub sort_memory: usize,
 }
 
 impl Default for Limits {
@@ -90,6 +98,9 @@ impl Default for Limits {
             make_cpu: Duration::from_secs(10),
             make_wall: Duration::from_secs(30 * 60),
             make_memory: 128 * 1024 * 1024,
+            sort_cpu: Duration::from_secs(5),
+            sort_wall: Duration::from_secs(5 * 60),
+            sort_memory: 128 * 1024 * 1024,
         }
     }
 }
@@ -130,6 +141,12 @@ impl Budget {
         Budget {
             cpu: limits.make_cpu,
             wall: limits.make_wall,
+        }
+    }
+    pub(crate) fn sort(limits: &Limits) -> Budget {
+        Budget {
+            cpu: limits.sort_cpu,
+            wall: limits.sort_wall,
         }
     }
 }
@@ -184,6 +201,17 @@ impl MakerCall {
     }
 }
 
+/// The text model a `sorter.classify` call may use (ADR-0030).
+pub(crate) struct SortCall {
+    pub access: Arc<dyn TextAccess>,
+}
+
+impl std::fmt::Debug for SortCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SortCall").finish_non_exhaustive()
+    }
+}
+
 /// Values a login submit protects from storage and logs.
 #[derive(Debug, Default)]
 pub(crate) struct Protected {
@@ -207,6 +235,8 @@ pub(crate) struct CallState {
     pub violation: Option<Violation>,
     /// The song of a `maker.make` call (API 1.2).
     pub maker: Option<MakerCall>,
+    /// The text model of a `sorter.classify` call (API 1.4).
+    pub sorter: Option<SortCall>,
     /// Set by the caller to stop the call (`maker.make`).
     pub cancel: Option<Arc<AtomicBool>>,
 }
@@ -227,6 +257,7 @@ impl CallState {
             panic_message: None,
             violation: None,
             maker: None,
+            sorter: None,
             cancel: None,
         }
     }
@@ -365,7 +396,14 @@ impl Runtime {
                 |state| state,
             )
         })
-        .map_err(|e| HostError::Other(format!("linking the 1.2 host imports: {e}")))?;
+        .and_then(|()| {
+            // API 1.4's `text`, likewise for every plugin.
+            crate::bindings::sorter::jellyfesh::plugin::text::add_to_linker::<HostState, HasSelf<HostState>>(
+                &mut linker,
+                |state| state,
+            )
+        })
+        .map_err(|e| HostError::Other(format!("linking the 1.2 and 1.4 host imports: {e}")))?;
         let ticker = EpochTicker::start(engine.clone())?;
         Ok(Runtime {
             engine,
@@ -435,6 +473,9 @@ impl Runtime {
                         ))
                     })
                 })
+                .transpose()?,
+            sorter: declares(Capability::SortSongs)
+                .then(|| SorterPartIndices::new(&pre).map_err(|e| missing("sort_songs", e)))
                 .transpose()?,
             pre,
         })
@@ -534,6 +575,7 @@ pub(crate) struct Prepared {
     library: Option<LibraryPartIndices>,
     download: Option<DownloadPartIndices>,
     streaming: Option<StreamingPartIndices>,
+    sorter: Option<SorterPartIndices>,
 }
 
 impl Prepared {
@@ -559,6 +601,7 @@ impl Prepared {
             library: part!(library),
             download: part!(download),
             streaming: part!(streaming),
+            sorter: part!(sorter),
         })
     }
 }
@@ -580,6 +623,8 @@ pub(crate) struct Exports {
     /// API 1.4's `streaming`, for plugins whose manifest lists hi-res or
     /// master.
     pub streaming: Option<StreamingPart>,
+    /// API 1.4's `sorter`, for plugins that declare `sort_songs`.
+    pub sorter: Option<SorterPart>,
 }
 
 /// A live plugin instance.
@@ -640,6 +685,7 @@ impl Instance {
         // Wipe protected values now, not when the next call begins.
         self.store.data_mut().call.protected = Protected::default();
         self.store.data_mut().call.maker = None;
+        self.store.data_mut().call.sorter = None;
         result.map_err(|e| self.classify(e))
     }
 
@@ -647,6 +693,14 @@ impl Instance {
     pub(crate) fn make_call(budget: Budget, maker: MakerCall, cancel: Arc<AtomicBool>) -> CallState {
         let mut call = CallState::new(budget);
         call.maker = Some(maker);
+        call.cancel = Some(cancel);
+        call
+    }
+
+    /// A call for `sorter.classify`: its text model and cancellation.
+    pub(crate) fn sort_call(budget: Budget, sorter: SortCall, cancel: Arc<AtomicBool>) -> CallState {
+        let mut call = CallState::new(budget);
+        call.sorter = Some(sorter);
         call.cancel = Some(cancel);
         call
     }

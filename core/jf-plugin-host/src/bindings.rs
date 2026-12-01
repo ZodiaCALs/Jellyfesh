@@ -7,7 +7,8 @@
 //! `remote-control` (1.1), `maker-part`, `appearance-part`, `discover-part`,
 //! `details-part` and `comments-part` (1.2), `library-part` and
 //! `download-part` (1.3), `streaming-part` (1.4, looked up for plugins
-//! whose manifest lists `hi-res` or `master`). `maker-part` also imports
+//! whose manifest lists `hi-res` or `master`), `sorter-part` (1.4, for
+//! `sort_songs`; it imports `text`). `maker-part` also imports
 //! `audio` and `speech`, the imports 1.2 added; the runtime links them for
 //! every plugin.
 //!
@@ -119,6 +120,19 @@ pub mod download {
 pub mod streaming {
     wasmtime::component::bindgen!({
         world: "streaming-part",
+        path: "../../plugins/wit",
+        with: {
+            "jellyfesh:plugin/types": super::jellyfesh::plugin::types,
+        },
+    });
+}
+
+/// The `sorter` export of 1.4 plugins and the `text` import (world
+/// `sorter-part`, ADR-0030), looked up for plugins that declare
+/// `sort_songs`; `text` is linked for every plugin.
+pub mod sorter {
+    wasmtime::component::bindgen!({
+        world: "sorter-part",
         path: "../../plugins/wit",
         with: {
             "jellyfesh:plugin/types": super::jellyfesh::plugin::types,
