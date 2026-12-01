@@ -607,6 +607,21 @@ fn call(
                 json!({ "singerMid": param["singerMid"], "total": all.len(), "albumList": window(&all, begin, num) }),
             )
         }
+        ("music.recommend.RecommendFeed", "get_recommend_feed") if !signed_in => needs_session(),
+        // The recommend feed: shelves of niches of cards; the daily 30 is the
+        // playlist card with subtype 510.
+        ("music.recommend.RecommendFeed", "get_recommend_feed") => data(json!({
+            "retcode": 0,
+            "v_shelf": [
+                { "title_content": "mock songs", "v_niche": [ { "v_card": [
+                    { "type": 200, "subtype": 0, "id": 9301, "title": "Mock Song One" }
+                ] } ] },
+                { "title_content": "mock picks", "v_niche": [ { "v_card": [
+                    { "type": 500, "subtype": 0, "jumptype": 10014, "id": 8100001, "title": "Mock Rainy Day Picks" },
+                    { "type": 500, "subtype": 510, "jumptype": 10014, "id": library["daily_playlist"].clone(), "title": "每日30首" }
+                ] } ] }
+            ]
+        })),
         ("music.concern.RelationList", "GetFollowSingerList") if !signed_in => needs_session(),
         ("music.concern.RelationList", "GetFollowSingerList") => {
             if param["HostUin"] != account["encrypt_uin"] {
@@ -661,7 +676,7 @@ fn call(
                 .iter()
                 .find(|p| p["tid"] == param["disstid"]);
             match list {
-                Some(list) if list["own"] == true && !signed_in => needs_session(),
+                Some(list) if (list["own"] == true || list["daily"] == true) && !signed_in => needs_session(),
                 Some(list) => {
                     let all: Vec<Value> = mids(&list["songs"])
                         .iter()

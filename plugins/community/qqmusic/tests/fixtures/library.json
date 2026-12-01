@@ -4,6 +4,7 @@
   "saved_albums": ["0000MockAlbum2", "0000MockAlbum1"],
   "saved_playlists": [8000003],
   "followed_singers": ["0000MockGuest1", "0000MockSinger"],
+  "daily_playlist": 8000010,
   "new_songs": ["0000MockSong06", "0000MockSong02"],
   "new_albums": ["0000MockAlbum2", "0000MockAlbum1"],
   "comments": {
@@ -113,6 +114,11 @@
       "tid": 8000002, "dirId": 1, "dirName": "Mock Commute", "own": true,
       "picUrl": "http://qpic.y.qq.com/music_cover/mock-commute/300",
       "songs": ["0000MockSong01", "0000MockSong02", "0000MockSong03", "0000MockSong04", "0000MockSong05", "0000MockSong06", "0000MockSong07"]
+    },
+    {
+      "tid": 8000010, "dirId": 0, "dirName": "每日30首", "own": false, "daily": true, "owner": "QQ音乐",
+      "picUrl": "http://qpic.y.qq.com/music_cover/mock-daily/300",
+      "songs": ["0000MockSong06", "0000MockSong03", "0000MockSong01"]
     },
     {
       "tid": 8000003, "dirId": 0, "dirName": "Mock Public Mix", "own": false, "owner": "Someone Else (mock)",

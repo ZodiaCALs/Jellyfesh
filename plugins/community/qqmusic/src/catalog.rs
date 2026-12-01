@@ -449,7 +449,7 @@ fn own_playlists() -> Result<Vec<OwnPlaylist>> {
 }
 
 /// A page of a playlist's songs (the service pages them).
-fn playlist_page(id: &str, page: &PageRequest) -> Result<ItemPage> {
+pub(crate) fn playlist_page(id: &str, page: &PageRequest) -> Result<ItemPage> {
     let offset = paging::offset(page)?;
     let limit = paging::limit(page);
     let data = api::call(

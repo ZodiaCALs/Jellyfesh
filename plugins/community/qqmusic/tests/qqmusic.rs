@@ -103,13 +103,14 @@ fn installs_only_as_a_community_plugin() {
     assert_eq!(info.signature, SignatureStatus::Unsigned);
     assert!(!info.enabled, "community plugins start turned off");
     assert_eq!(info.auth_kinds, vec![AuthKind::Qr]);
-    assert_eq!(info.capabilities.len(), 11);
+    assert_eq!(info.capabilities.len(), 12);
     for capability in [
         Capability::Discover,
         Capability::Details,
         Capability::Comments,
         Capability::Library,
         Capability::Download,
+        Capability::Recommendations,
     ] {
         assert!(info.capabilities.contains(&capability), "{capability:?}");
     }
@@ -632,6 +633,32 @@ fn levels_map_to_the_files_asked_for() {
             .set_settings(ID, &json!({ "quality": "low" }).to_string())
             .is_err()
     );
+}
+
+/// For You (`recommendations.for-user`): the account's daily 30, the
+/// playlist the recommend feed names, in QQ Music's order, page by page.
+#[test]
+fn for_you_is_the_daily_30() {
+    let mock = quick_mock();
+    let env = env_for(&mock);
+    assert_eq!(
+        plugin_error(recv(env.host.recommendations_for_user(ID, page(20)))),
+        PluginError::AuthRequired
+    );
+    sign_in(&env);
+    let picks = recv(env.host.recommendations_for_user(ID, page(2))).unwrap();
+    assert_eq!(ids(&picks), ["qqm:tr:0000MockSong06", "qqm:tr:0000MockSong03"]);
+    assert_eq!(picks.total, Some(3));
+    assert_eq!(picks.next.as_deref(), Some("8000010:2"));
+    let rest = recv(env.host.recommendations_for_user(ID, next_page(picks.next, 2))).unwrap();
+    assert_eq!(ids(&rest), ["qqm:tr:0000MockSong01"]);
+    assert_eq!(rest.next, None);
+    assert_eq!(
+        mock.count("music.recommend.RecommendFeed", "get_recommend_feed"),
+        1,
+        "later pages go straight to the playlist"
+    );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
 }
 
 /// Downloads (ADR-0025, allowed for this plugin in v0.0.10): the whole,

@@ -21,6 +21,7 @@
 //!   translation as a track of its own ([`ttml`], [`lyrics`]); never the
 //!   app-encrypted QRC. Artwork from the picture service at the size asked
 //!   for.
+//! * For You (`recommendations.for-user`): the account's daily 30.
 //! * Discover (recommended playlists, new songs, new albums, charts),
 //!   details of songs, albums, singers, playlists and charts, and comments
 //!   on songs, albums and charts ([`discover`]).
@@ -81,6 +82,7 @@ impl Plugin for QqMusic {
             Capability::ResolveStream,
             Capability::Lyrics,
             Capability::Artwork,
+            Capability::Recommendations,
         ]
     }
 
@@ -147,6 +149,10 @@ impl Plugin for QqMusic {
 
     fn discover() -> Result<Vec<Shelf>> {
         discover::discover()
+    }
+
+    fn recommendations_for_user(page: PageRequest) -> Result<ItemPage> {
+        discover::for_user(&page)
     }
 
     fn details(item: Item) -> Result<ItemDetails> {

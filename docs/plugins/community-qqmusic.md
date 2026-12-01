@@ -72,6 +72,8 @@ but unusable until you allow them again.
 * **Artwork** from QQ Music's picture service, for its own items and,
   matched by title, artist and length, for songs and albums from your other
   sources (the same matching finds lyrics for them).
+* **For You** (version 0.1.4): your daily 30 (每日30首), the playlist QQ
+  Music makes for you every day.
 * **Discover** (version 0.1.2, with Jellyfesh v0.0.7): Recommended Playlists
   and the Charts, and from 0.1.4 New Songs and New Albums, each with See
   All; a chart opens to its current songs.

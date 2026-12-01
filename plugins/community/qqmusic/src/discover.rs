@@ -160,6 +160,60 @@ fn new_albums() -> Result<Vec<Item>> {
     Ok(list(&data, "albums").iter().filter_map(items::album).collect())
 }
 
+/// The card of the daily 30 (每日30首) in the recommend feed.
+const DAILY_CARD: u64 = 510;
+
+/// The account's daily 30 playlist in `get_recommend_feed`'s answer: the id
+/// of the card with subtype 510 among its shelves' niches' cards.
+pub fn daily_playlist(feed: &Value) -> Option<String> {
+    list(feed, "v_shelf")
+        .iter()
+        .flat_map(|shelf| list(shelf, "v_niche"))
+        .flat_map(|niche| list(niche, "v_card"))
+        .find(|card| number(card, &["subtype"]) == Some(DAILY_CARD))
+        .and_then(|card| text(card, &["id"]))
+        .filter(|id| id.bytes().all(|b| b.is_ascii_digit()) && id != "0")
+}
+
+/// `recommendations.for-user` (For You): the account's daily 30, the
+/// playlist QQ Music makes for it every day, which the recommend feed names
+/// (`music.recommend.RecommendFeed` `get_recommend_feed`, card subtype
+/// 510), in QQ Music's order. The cursor is `<playlist>:<offset>`.
+pub fn for_user(page: &PageRequest) -> Result<ItemPage> {
+    api::require_session()?;
+    let (id, offset) = match page.cursor.as_deref().filter(|c| !c.is_empty()) {
+        Some(cursor) => {
+            let (id, offset) = cursor
+                .split_once(':')
+                .filter(|(id, offset)| {
+                    !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && !offset.is_empty()
+                })
+                .ok_or_else(|| PluginError::invalid_input(format!("bad cursor {cursor:?}")))?;
+            (id.to_string(), offset.to_string())
+        }
+        None => {
+            let feed = api::call_signed_in(
+                "music.recommend.RecommendFeed",
+                "get_recommend_feed",
+                json!({ "direction": 0, "page": 1, "v_cache": [], "v_uniq": [], "s_num": 0 }),
+            )?;
+            match daily_playlist(&feed) {
+                Some(id) => (id, "0".to_string()),
+                None => return Ok(ItemPage::new(Vec::new())),
+            }
+        }
+    };
+    let mut songs = crate::catalog::playlist_page(
+        &id,
+        &PageRequest {
+            cursor: Some(offset),
+            limit: page.limit,
+        },
+    )?;
+    songs.next = songs.next.map(|next| format!("{id}:{next}"));
+    Ok(songs)
+}
+
 /// A page of a chart's songs, for its current period.
 pub fn chart_page(id: &str, page: &PageRequest) -> Result<ItemPage> {
     let chart = charts()?
@@ -622,6 +676,22 @@ mod tests {
         );
         assert_eq!(chart_of("qqm:top:62"), Some("62"));
         assert_eq!(chart_of("qqm:top:../x"), None);
+    }
+
+    #[test]
+    fn finds_the_daily_30() {
+        let feed = json!({ "v_shelf": [
+            { "v_niche": [ { "v_card": [ { "type": 200, "subtype": 0, "id": 9301 } ] } ] },
+            { "v_niche": [ { "v_card": [
+                { "type": 500, "subtype": 0, "jumptype": 10014, "id": 8100001 },
+                { "type": 500, "subtype": 510, "jumptype": 10014, "id": "8000010", "title": "每日30首" }
+            ] } ] }
+        ] });
+        assert_eq!(daily_playlist(&feed).as_deref(), Some("8000010"));
+        assert_eq!(daily_playlist(&json!({ "v_shelf": [] })), None);
+        let odd =
+            json!({ "v_shelf": [ { "v_niche": [ { "v_card": [ { "subtype": 510, "id": "x1" } ] } ] } ] });
+        assert_eq!(daily_playlist(&odd), None);
     }
 
     #[test]

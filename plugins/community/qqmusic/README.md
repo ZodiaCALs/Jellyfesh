@@ -61,6 +61,11 @@ on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusi
 * **Artwork** from QQ Music's picture service at the nearest size (90 to
   800 px), for its own items and, matched by title, artist and length, for
   tracks and albums from other sources (the same matching finds lyrics).
+* **For You** (from 0.1.4, `recommendations.for-user`): your daily 30
+  (每日30首), the playlist QQ Music makes for you every day, which the
+  recommend feed names (`music.recommend.RecommendFeed`
+  `get_recommend_feed`, the card with subtype 510), read like any playlist
+  and in QQ Music's order.
 * **Discover** (plugin API 1.2): Recommended Playlists
   (`playlist.HotRecommendServer` `get_hot_recommend`), from 0.1.4 New Songs
   (`newsong.NewSongServer` `get_new_song_info`, the latest of every region)
