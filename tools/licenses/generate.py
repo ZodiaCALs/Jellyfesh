@@ -32,7 +32,7 @@ OUT = os.path.join(ROOT, "THIRD_PARTY_NOTICES.md")
 DEFAULT_PACKAGES = [
     "jf-cli", "jellyfesh-gtk", "jf-ffi", "jf-plugin",
     "jf-subsonic", "jf-jellyfin", "jf-qqmusic", "jf-spotify", "jf-netease",
-    "jf-community-netease", "jf-community-qqmusic",
+    "jf-community-netease", "jf-community-qqmusic", "jf-ai-sorting",
 ]
 # C and C++ that a crate builds from sources it ships, which `cargo tree` cannot see:
 # per crate, each component's name, its version (read from a file in the crate's
@@ -229,6 +229,21 @@ def main():
             holders = "; ".join(re.sub(r"\s*<[^>]*>", "", a) for a in who) or "its authors"
             refs = f"standard text below; copyright {holders}"
         lines.append(f"| {name} | {version} | {licence} | {refs} |")
+    # The models the apps download when the person asks (ADR-0019, ADR-0030):
+    # not distributed with the apps, listed so their licences are in one place.
+    lines += [
+        "",
+        "## Models downloaded on request",
+        "",
+        "These are not part of the apps. An app downloads one only when you ask for it,",
+        "checks its checksum before use, and keeps it on the device.",
+        "",
+        "| Model | Used by | Licence | Downloaded from |",
+        "| --- | --- | --- | --- |",
+        "| Whisper, by OpenAI, converted to ggml by whisper.cpp | AI Lyrics | MIT | huggingface.co/ggerganov/whisper.cpp |",
+        "| Granite Embedding 107M multilingual, by IBM, quantised to 8 and 4 bits by Jellyfesh | AI Sorting "
+        "| Apache-2.0 (standard text below) | Jellyfesh's GitHub release `text-models-1`, with its licence |",
+    ]
     lines += ["", "## Licence texts", ""]
     for sha, text in sorted(texts.items()):
         lines += [f'<a id="t-{sha}"></a>', f"### {sha}", "", "```text", text, "```", ""]
