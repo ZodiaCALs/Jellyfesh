@@ -2877,6 +2877,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jf-sorting"
+version = "0.0.9"
+dependencies = [
+ "blake3",
+ "jf-plugin-model",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "jf-speech"
 version = "0.0.9"
 dependencies = [
