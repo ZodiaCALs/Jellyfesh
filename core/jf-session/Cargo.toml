@@ -1,6 +1,6 @@
 [package]
 name = "jf-session"
-description = "Playback session: queue, shuffle with history, repeat modes, persistence and restore."
+description = "Playback session: queue, shuffle with history, repeat modes, persistence and restore; CSV playlists."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

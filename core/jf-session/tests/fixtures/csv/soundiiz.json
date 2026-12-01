@@ -1,0 +1,20 @@
+[
+  {
+    "title": "Northern Lights",
+    "artist": "Aurora Example",
+    "album": "First Light",
+    "duration_ms": 215000,
+    "isrc": "XXA012600001",
+    "source": "spotify",
+    "link": "https://open.example/track/1"
+  },
+  {
+    "title": "Second Song",
+    "artist": "Aurora Example",
+    "album": "First Light",
+    "duration_ms": 187000,
+    "isrc": null,
+    "source": "deezer",
+    "link": "https://www.example.com/track/42"
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "title": "Northern Lights",
+    "artist": "Aurora Example",
+    "album": "First Light",
+    "duration_ms": null,
+    "isrc": "XXA012600001",
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "晴れの日",
+    "artist": "例のアーティスト",
+    "album": "季節",
+    "duration_ms": null,
+    "isrc": null,
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "Song, With Comma",
+    "artist": "Example One & Example Two",
+    "album": "Album \"Quoted\"",
+    "duration_ms": null,
+    "isrc": "XXA012600003",
+    "source": null,
+    "link": null
+  }
+]

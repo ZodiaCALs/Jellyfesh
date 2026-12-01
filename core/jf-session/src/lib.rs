@@ -7,7 +7,10 @@
 //! * [`SessionStore`] saves and restores the queue, the playback position
 //!   and small settings in SQLite (feature `sqlite`, on by default; without
 //!   it the crate builds for `wasm32-unknown-unknown`, as Jellyfesh Web uses it).
+//! * [`playlist_csv`] reads and writes CSV playlists (ADR-0031 §1) for the
+//!   core and Jellyfesh Web alike.
 
+pub mod playlist_csv;
 pub mod queue;
 #[cfg(feature = "sqlite")]
 pub mod store;

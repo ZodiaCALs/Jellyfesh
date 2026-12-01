@@ -1,0 +1,29 @@
+[
+  {
+    "title": "Northern Lights",
+    "artist": "Aurora Example",
+    "album": "First Light",
+    "duration_ms": 215000,
+    "isrc": "XXA012600001",
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "Duet (Live)",
+    "artist": "Example One, Example Two",
+    "album": "Together, Again",
+    "duration_ms": 187345,
+    "isrc": "XXA012600002",
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "Wind & Fire",
+    "artist": "Earth, Wind & Fire Example",
+    "album": "Elements",
+    "duration_ms": 240500,
+    "isrc": null,
+    "source": null,
+    "link": null
+  }
+]

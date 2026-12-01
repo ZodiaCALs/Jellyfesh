@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Spaced Out",
+    "artist": "Example One",
+    "album": null,
+    "duration_ms": 245000,
+    "isrc": null,
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "Two\r\nLines",
+    "artist": "Example Two",
+    "album": null,
+    "duration_ms": 3601000,
+    "isrc": null,
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "",
+    "artist": null,
+    "album": null,
+    "duration_ms": null,
+    "isrc": null,
+    "source": null,
+    "link": "https://open.example/track/9"
+  },
+  {
+    "title": "Short Row",
+    "artist": "Example Three",
+    "album": null,
+    "duration_ms": null,
+    "isrc": null,
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "=Not a formula",
+    "artist": "+44",
+    "album": null,
+    "duration_ms": null,
+    "isrc": null,
+    "source": null,
+    "link": null
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "title": "晴天",
+    "artist": "例の歌手",
+    "album": "季節",
+    "duration_ms": 269000,
+    "isrc": null,
+    "source": null,
+    "link": null
+  },
+  {
+    "title": "Northern Lights",
+    "artist": "Aurora Example",
+    "album": "First Light",
+    "duration_ms": 215000,
+    "isrc": null,
+    "source": null,
+    "link": null
+  }
+]

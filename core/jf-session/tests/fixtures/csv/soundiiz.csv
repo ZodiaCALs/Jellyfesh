@@ -1,0 +1,3 @@
+﻿title,artist,album,isrc,platform,trackId,duration,addedDate,addedBy,url
+Northern Lights,Aurora Example,First Light,XXA012600001,spotify,0000000000000000000001,215,2026-01-02,someone,https://open.example/track/1
+Second Song,Aurora Example,First Light,,deezer,42,3:07,,,https://www.example.com/track/42
