@@ -267,6 +267,34 @@ pub(crate) fn artist(conn: &Connection, id: i64) -> Result<Option<Artist>, Libra
         .optional()?)
 }
 
+/// The artist whose normalised name is `name_norm`.
+pub(crate) fn artist_named(conn: &Connection, name_norm: &str) -> Result<Option<Artist>, LibraryError> {
+    Ok(conn
+        .prepare_cached(&format!(
+            "{ARTIST_SELECT} WHERE ar.name_norm = ?1 ORDER BY ar.id LIMIT 1"
+        ))?
+        .query_row([name_norm], artist_from_row)
+        .optional()?)
+}
+
+/// Every track's names, ISRC and length, in id order.
+pub(crate) fn track_names(conn: &Connection) -> Result<Vec<crate::TrackNames>, LibraryError> {
+    let rows = conn
+        .prepare_cached("SELECT id, title, artist, album, duration_ms, isrc FROM tracks ORDER BY id")?
+        .query_map([], |row| {
+            Ok(crate::TrackNames {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                artist: row.get(2)?,
+                album: row.get(3)?,
+                duration_ms: row.get::<_, Option<i64>>(4)?.map(non_negative),
+                isrc: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 /// SQLite integers are signed; sizes and durations are stored non-negative.
 pub(crate) fn non_negative(value: i64) -> u64 {
     u64::try_from(value).unwrap_or(0)

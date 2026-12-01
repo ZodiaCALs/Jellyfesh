@@ -171,3 +171,33 @@ fn revision_bumps_on_every_change() {
     fx.scan();
     assert_eq!(fx.lib.revision().unwrap(), after_scan);
 }
+
+/// What a CSV import matches against (ADR-0031 §1) and Because You Played's
+/// artist lookup (ADR-0031 §2).
+#[test]
+fn track_names_and_artists_by_name() {
+    let fx = Fixture::new();
+    standard::build(&fx);
+    fx.scan();
+
+    let names = fx.lib.track_names().unwrap();
+    assert_eq!(names.len(), fx.all_tracks().len());
+    assert!(names.windows(2).all(|w| w[0].id < w[1].id), "in id order");
+    let gain = names.iter().find(|n| n.title == "Gain Check").unwrap();
+    assert_eq!(gain.artist.as_deref(), Some("Alpha feat. Beta"));
+    assert_eq!(gain.album.as_deref(), Some("Loud Album"));
+    assert_eq!(gain.isrc.as_deref(), Some("USRC17607839"));
+    assert!(gain.duration_ms.is_some_and(|ms| (200..=300).contains(&ms)));
+
+    let ludwig = fx.lib.artist_named("  LUDWIG ").unwrap().unwrap();
+    assert_eq!(ludwig.name, "Ludwig");
+    assert_eq!(ludwig.track_count, 2);
+    assert_eq!(
+        fx.lib.artist_named("Beta").unwrap().unwrap().name,
+        "Beta",
+        "a featured artist"
+    );
+    assert_eq!(fx.lib.artist_named("周杰伦").unwrap().unwrap().track_count, 1);
+    assert!(fx.lib.artist_named("Nobody").unwrap().is_none());
+    assert!(fx.lib.artist_named(" ").unwrap().is_none());
+}

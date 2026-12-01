@@ -146,6 +146,18 @@ pub struct Artist {
     pub track_count: u32,
 }
 
+/// A track's names, ISRC and length ([`Library::track_names`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrackNames {
+    pub id: TrackId,
+    pub title: String,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub duration_ms: Option<u64>,
+    /// As the file's tags give it.
+    pub isrc: Option<String>,
+}
+
 /// Reported once per audio file the scan visits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScanProgress {
@@ -575,6 +587,22 @@ impl Library {
     /// One artist by id.
     pub fn artist(&self, id: i64) -> Result<Option<Artist>, LibraryError> {
         query::artist(&self.conn, id)
+    }
+
+    /// The artist called `name`, compared as search compares (see
+    /// [`normalize::normalize`]): For You's Because You Played (ADR-0031 §2).
+    pub fn artist_named(&self, name: &str) -> Result<Option<Artist>, LibraryError> {
+        let norm = normalize::normalize(name);
+        if norm.is_empty() {
+            return Ok(None);
+        }
+        query::artist_named(&self.conn, &norm)
+    }
+
+    /// Every track's names, ISRC and length, in id order: what a CSV import
+    /// matches its rows against (ADR-0031 §1), in one pass over the table.
+    pub fn track_names(&self) -> Result<Vec<TrackNames>, LibraryError> {
+        query::track_names(&self.conn)
     }
 
     /// A counter that increases with every change to the catalogue, playlists,
