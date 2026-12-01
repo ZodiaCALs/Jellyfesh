@@ -10,6 +10,8 @@ use crate::CoreError;
 
 /// Bumped whenever the bake changes, so stale cached backdrops are not reused.
 const BACKDROP_VERSION: u32 = 1;
+/// The same for the Blurred Cover (ADR-0029 §6).
+const BLURRED_VERSION: u32 = 1;
 /// The baked backdrops go, least recently used first, down to three quarters
 /// of this when the folder grows past it. A light and dark pair takes about
 /// 33 KB, so over a thousand covers stay baked.
@@ -51,16 +53,41 @@ pub fn theme_for_artwork(bytes: Option<&[u8]>) -> ArtworkTheme {
 /// kept to [`BACKDROP_CACHE_BYTES`]: a backdrop gone is baked again when its
 /// cover plays.
 pub fn backdrops(bytes: &[u8], key: &str, cache_dir: &Path) -> Result<(PathBuf, PathBuf), CoreError> {
+    baked_pair(bytes, &format!("{key}-v{BACKDROP_VERSION}"), cache_dir, |b, a| {
+        Ok(jf_palette::bake_backdrop_png(b, a)?)
+    })
+}
+
+/// Bakes the light and dark Blurred Covers (ADR-0029 §6) for artwork whose
+/// content hash is `key`, kept beside the backdrops and trimmed with them.
+/// Returns `(light, dark)` paths.
+pub fn blurred_covers(bytes: &[u8], key: &str, cache_dir: &Path) -> Result<(PathBuf, PathBuf), CoreError> {
+    baked_pair(
+        bytes,
+        &format!("{key}-blur-v{BLURRED_VERSION}"),
+        cache_dir,
+        |b, a| Ok(jf_palette::bake_blurred_cover_png(b, a)?),
+    )
+}
+
+/// A light and dark bake of artwork, as `<cache>/backdrop/<name>-{light,dark}.png`,
+/// reusing files baked before.
+fn baked_pair(
+    bytes: &[u8],
+    name: &str,
+    cache_dir: &Path,
+    bake: impl Fn(&[u8], Appearance) -> Result<Vec<u8>, CoreError>,
+) -> Result<(PathBuf, PathBuf), CoreError> {
     let dir = cache_dir.join("backdrop");
     std::fs::create_dir_all(&dir)?;
     let mut paths = Vec::with_capacity(2);
     let mut baked = false;
-    for (appearance, name) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
-        let path = dir.join(format!("{key}-v{BACKDROP_VERSION}-{name}.png"));
+    for (appearance, suffix) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
+        let path = dir.join(format!("{name}-{suffix}.png"));
         if path.is_file() {
             crate::artwork::touch(&path);
         } else {
-            let png = jf_palette::bake_backdrop_png(bytes, appearance)?;
+            let png = bake(bytes, appearance)?;
             write_atomically(&path, &png)?;
             baked = true;
         }
@@ -217,5 +244,47 @@ mod tests {
         assert_eq!(folder_artwork(&audio), Some(dir.path().join("Front.PNG")));
         std::fs::write(dir.path().join("cover.jpg"), b"").unwrap();
         assert_eq!(folder_artwork(&audio), Some(dir.path().join("cover.jpg")));
+    }
+
+    #[test]
+    fn blurred_covers_are_baked_once_beside_the_backdrops() {
+        let cache = tempfile::tempdir().unwrap();
+        let img = image::RgbaImage::from_fn(300, 200, |x, y| {
+            image::Rgba([(x % 255) as u8, (y % 255) as u8, 90, 255])
+        });
+        let mut bytes = Vec::new();
+        image::DynamicImage::ImageRgba8(img)
+            .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
+            .unwrap();
+        let (light, dark) = blurred_covers(&bytes, "k9", cache.path()).unwrap();
+        assert_eq!(light.parent(), Some(cache.path().join("backdrop").as_path()));
+        for path in [&light, &dark] {
+            let baked = image::open(path).unwrap();
+            assert_eq!((baked.width(), baked.height()), (96, 64));
+        }
+        let (backdrop, _) = backdrops(&bytes, "k9", cache.path()).unwrap();
+        assert_ne!(backdrop, light, "a file of its own");
+        assert_eq!(blurred_covers(&bytes, "k9", cache.path()).unwrap(), (light, dark));
+    }
+
+    /// Misty 1.2 PRI-05 in automatic mode: a cover without a usable hue
+    /// (none, or grey) gives the default hue.
+    #[test]
+    fn a_cover_without_a_usable_hue_gives_the_default_one() {
+        let none = theme_for_artwork(None);
+        assert_eq!(
+            (none.pick.hue, none.pick.from_artwork),
+            (jf_tokens::DEFAULT_HUE, false)
+        );
+        let grey = image::RgbaImage::from_pixel(64, 64, image::Rgba([128, 128, 128, 255]));
+        let mut bytes = Vec::new();
+        image::DynamicImage::ImageRgba8(grey)
+            .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
+            .unwrap();
+        let theme = theme_for_artwork(Some(&bytes));
+        assert_eq!(
+            (theme.pick.hue, theme.pick.from_artwork),
+            (jf_tokens::DEFAULT_HUE, false)
+        );
     }
 }

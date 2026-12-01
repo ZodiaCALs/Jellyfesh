@@ -719,6 +719,37 @@ pub struct Settings {
     /// Settings › Appearance › Mini Player (ADR-0026 §4).
     #[serde(default)]
     pub mini_player: MiniPlayerSettings,
+    /// Now Playing Background (ADR-0029): Artwork (the backdrop, by default), Blurred Cover or
+    /// Misty. `style` is kept in step for apps that still read it.
+    #[serde(default)]
+    pub now_playing_background: NowPlayingBackground,
+    /// Panel Material (Misty 1.2 MAT-05): settings panels on solid Cloud (by default) or a 90%
+    /// frosted fill (`Tokens.Panel.frostedAlpha`).
+    #[serde(default)]
+    pub panel_material: PanelMaterial,
+}
+
+/// What Now Playing shows behind it (ADR-0029).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum NowPlayingBackground {
+    /// The baked artwork backdrop (`ThemeSnapshot::backdrop_light`/`backdrop_dark`).
+    #[default]
+    Artwork,
+    /// The Blurred Cover (`ThemeSnapshot::blurred_cover_light`/`blurred_cover_dark`), scaled up
+    /// smoothly.
+    BlurredCover,
+    /// Misty's field at the theme's hue.
+    Misty,
+}
+
+/// What settings panels are made of (Misty 1.2 MAT-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum PanelMaterial {
+    /// Solid Cloud.
+    #[default]
+    Solid,
+    /// A 90% frosted fill over the toolbar's blur.
+    Frosted,
 }
 
 fn yes() -> bool {
@@ -1849,6 +1880,14 @@ pub struct ThemeSnapshot {
     pub dark: Theme,
     pub backdrop_light: Option<String>,
     pub backdrop_dark: Option<String>,
+    /// The Blurred Cover (ADR-0029), baked for every cover: draw it scaled up smoothly when
+    /// `Settings::now_playing_background` is `BlurredCover`.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub blurred_cover_light: Option<String>,
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub blurred_cover_dark: Option<String>,
 }
 
 // ---- remote sessions ----------------------------------------------------------------------------

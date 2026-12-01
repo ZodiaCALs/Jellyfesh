@@ -867,6 +867,70 @@ pub struct Settings {
     pub downloads: DownloadSettings,
     /// Settings › Appearance › Mini Player (ADR-0026 §4).
     pub mini_player: MiniPlayerSettings,
+    /// Now Playing Background (Settings › Appearance; ADR-0029 §6): the
+    /// baked artwork backdrop, the Blurred Cover or Misty's field. `style`
+    /// is kept in step for apps that still read it.
+    pub now_playing_background: NowPlayingBackground,
+    /// Panel Material (Settings › Appearance; Misty 1.2 MAT-05): settings
+    /// panels on solid Cloud or a 90% frosted fill
+    /// (`jf_tokens::panel::FROSTED_ALPHA`). The apps apply it.
+    pub panel_material: PanelMaterial,
+}
+
+/// What Now Playing shows behind it (ADR-0029 §6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NowPlayingBackground {
+    /// The baked artwork backdrop (`ThemeSnapshot::backdrop_light`/`dark`).
+    #[default]
+    Artwork,
+    /// The cover blurred at 96 px under a scrim
+    /// (`ThemeSnapshot::blurred_cover_light`/`dark`), scaled up smoothly.
+    BlurredCover,
+    /// Misty's field at the theme's hue.
+    Misty,
+}
+
+/// What settings panels are made of (Misty 1.2 MAT-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelMaterial {
+    /// Solid Cloud.
+    #[default]
+    Solid,
+    /// A 90% frosted fill over the toolbar's blur.
+    Frosted,
+}
+
+impl Settings {
+    /// Keeps `style` and `now_playing_background` in step (ADR-0029 §6).
+    /// Against the settings `before` a change, the one that changed wins;
+    /// settings saved before `now_playing_background` existed (`None`) read
+    /// `style` Misty as Misty.
+    pub(crate) fn backdrop_in_step(&mut self, before: Option<&Settings>) {
+        let style = |background| match background {
+            NowPlayingBackground::Misty => BackdropStyle::Misty,
+            NowPlayingBackground::Artwork | NowPlayingBackground::BlurredCover => BackdropStyle::Artwork,
+        };
+        match before {
+            Some(before) if self.now_playing_background != before.now_playing_background => {
+                self.style = style(self.now_playing_background);
+            }
+            Some(before) if self.style != before.style => {
+                self.now_playing_background = match self.style {
+                    BackdropStyle::Misty => NowPlayingBackground::Misty,
+                    BackdropStyle::Artwork => NowPlayingBackground::Artwork,
+                };
+            }
+            Some(_) => {}
+            None => {
+                if self.style == BackdropStyle::Misty {
+                    self.now_playing_background = NowPlayingBackground::Misty;
+                }
+                self.style = style(self.now_playing_background);
+            }
+        }
+    }
 }
 
 /// The streaming level asked of sources (ADR-0026 §1).
@@ -1008,6 +1072,8 @@ impl Default for Settings {
             streaming_quality: StreamingQuality::Auto,
             downloads: DownloadSettings::default(),
             mini_player: MiniPlayerSettings::default(),
+            now_playing_background: NowPlayingBackground::Artwork,
+            panel_material: PanelMaterial::Solid,
         }
     }
 }
@@ -1753,6 +1819,11 @@ pub struct ThemeSnapshot {
     pub dark: Theme,
     pub backdrop_light: Option<PathBuf>,
     pub backdrop_dark: Option<PathBuf>,
+    /// The Blurred Cover (ADR-0029 §6), baked for every cover beside the
+    /// backdrop: draw it scaled up smoothly when `now_playing_background` is
+    /// `BlurredCover`.
+    pub blurred_cover_light: Option<PathBuf>,
+    pub blurred_cover_dark: Option<PathBuf>,
 }
 
 /// Library scan progress.
@@ -2661,5 +2732,45 @@ mod tests {
         assert_eq!(partial.downloads.at_once, 4);
         assert!(partial.downloads.wifi_only);
         assert!(!partial.mini_player.keep_on_top && partial.mini_player.show_lyrics_line);
+    }
+
+    #[test]
+    fn the_now_playing_background_and_style_stay_in_step() {
+        // Saved before the setting existed: style Misty reads as Misty.
+        let saved: Settings = serde_json::from_value(serde_json::json!({ "style": "misty" })).unwrap();
+        assert_eq!(saved.now_playing_background, NowPlayingBackground::Artwork);
+        assert_eq!(saved.panel_material, PanelMaterial::Solid);
+        let mut read = saved.clone();
+        read.backdrop_in_step(None);
+        assert_eq!(read.now_playing_background, NowPlayingBackground::Misty);
+
+        // A new app chooses Blurred Cover: style follows (Artwork).
+        let before = read.clone();
+        let mut chosen = Settings {
+            now_playing_background: NowPlayingBackground::BlurredCover,
+            ..before.clone()
+        };
+        chosen.backdrop_in_step(Some(&before));
+        assert_eq!(chosen.style, BackdropStyle::Artwork);
+        assert_eq!(chosen.now_playing_background, NowPlayingBackground::BlurredCover);
+
+        // An older app that only knows `style` turns Misty on: the background follows.
+        let mut older = Settings {
+            style: BackdropStyle::Misty,
+            ..chosen.clone()
+        };
+        older.backdrop_in_step(Some(&chosen));
+        assert_eq!(older.now_playing_background, NowPlayingBackground::Misty);
+        // And off again: Artwork.
+        let mut off = Settings {
+            style: BackdropStyle::Artwork,
+            ..older.clone()
+        };
+        off.backdrop_in_step(Some(&older));
+        assert_eq!(off.now_playing_background, NowPlayingBackground::Artwork);
+        assert_eq!(
+            serde_json::to_value(NowPlayingBackground::BlurredCover).unwrap(),
+            "blurred_cover"
+        );
     }
 }

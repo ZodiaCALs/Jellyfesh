@@ -467,7 +467,15 @@ mirror_struct!(jf::Settings => Settings {
     streaming_quality,
     downloads,
     mini_player,
+    now_playing_background,
+    panel_material,
 });
+
+use jf::NowPlayingBackground as CoreNowPlayingBackground;
+mirror_enum!(CoreNowPlayingBackground => NowPlayingBackground { Artwork, BlurredCover, Misty });
+
+use jf::PanelMaterial as CorePanelMaterial;
+mirror_enum!(CorePanelMaterial => PanelMaterial { Solid, Frosted });
 
 use jf::StreamingQuality as CoreStreamingQuality;
 mirror_enum!(CoreStreamingQuality => StreamingQuality { Auto, Master, HiRes, Lossless, High, Normal, Low });
@@ -956,6 +964,8 @@ mirror_struct!(jf::ThemeSnapshot => ThemeSnapshot {
     dark,
     backdrop_light,
     backdrop_dark,
+    blurred_cover_light,
+    blurred_cover_dark,
 });
 
 // ---- snapshot and events ------------------------------------------------------------------------

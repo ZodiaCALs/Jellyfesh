@@ -659,7 +659,26 @@ public sealed record Settings(
     bool DesktopLyrics = false,
     StreamingQuality StreamingQuality = StreamingQuality.Auto,
     DownloadSettings? Downloads = null,
-    MiniPlayerSettings? MiniPlayer = null);
+    MiniPlayerSettings? MiniPlayer = null,
+    NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
+    PanelMaterial PanelMaterial = PanelMaterial.Solid);
+
+/// <summary>What Now Playing shows behind it (ADR-0029): the backdrop, the Blurred Cover or Misty's field.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<NowPlayingBackground>))]
+public enum NowPlayingBackground
+{
+    Artwork,
+    BlurredCover,
+    Misty,
+}
+
+/// <summary>What settings panels are made of (Misty 1.2 MAT-05): solid Cloud or a 90% frosted fill.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<PanelMaterial>))]
+public enum PanelMaterial
+{
+    Solid,
+    Frosted,
+}
 
 /// <summary>The streaming level asked of sources (ADR-0026 §1).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<StreamingQuality>))]
@@ -1409,7 +1428,9 @@ public sealed record ThemeSnapshot(
     Theme Light,
     Theme Dark,
     string? BackdropLight,
-    string? BackdropDark);
+    string? BackdropDark,
+    string? BlurredCoverLight = null,
+    string? BlurredCoverDark = null);
 
 // ---- snapshot and events --------------------------------------------------------------------
 

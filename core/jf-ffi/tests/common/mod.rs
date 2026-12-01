@@ -171,6 +171,8 @@ pub fn settings() -> jf::Settings {
             show_lyrics_line: false,
             android_pip: true,
         },
+        now_playing_background: jf::NowPlayingBackground::BlurredCover,
+        panel_material: jf::PanelMaterial::Frosted,
     }
 }
 
@@ -1229,6 +1231,8 @@ pub fn theme_snapshot() -> jf::ThemeSnapshot {
         dark: theme(jf::Appearance::Dark),
         backdrop_light: Some("/cache/backdrop/ab12cd-light.png".into()),
         backdrop_dark: Some("/cache/backdrop/ab12cd-dark.png".into()),
+        blurred_cover_light: Some("/cache/backdrop/ab12cd-blur-v1-light.png".into()),
+        blurred_cover_dark: Some("/cache/backdrop/ab12cd-blur-v1-dark.png".into()),
     }
 }
 

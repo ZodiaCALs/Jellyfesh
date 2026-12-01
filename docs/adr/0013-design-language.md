@@ -2,6 +2,8 @@
 
 * Status: Proposed
 * Date: 2026-11-05 (Misty 1.1, commit `4e667a5` of github.com/ZodiaCALs/Misty)
+* Amended by: ADR-0029 §7 (Misty 1.2.0, commit `4300a00`: the tokens, PRI-04
+  to PRI-06 and the settings panel's material, MAT-05)
 
 ## Context
 

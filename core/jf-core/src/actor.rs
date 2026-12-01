@@ -464,7 +464,15 @@ impl Actor {
                 rg = r;
             }
             match store.setting::<Settings>("settings") {
-                Ok(found) => settings = found,
+                Ok(found) => {
+                    settings = found.map(|mut s| {
+                        // Saved before the Now Playing Background (ADR-0029 §6).
+                        if s.now_playing_background == crate::types::NowPlayingBackground::Artwork {
+                            s.backdrop_in_step(None);
+                        }
+                        s
+                    })
+                }
                 Err(e) => tracing::warn!("could not restore settings: {e}"),
             }
             match store.setting(DECLINED_BUNDLED_KEY) {
@@ -1607,6 +1615,7 @@ impl Actor {
             0.5
         };
         settings.downloads.at_once = settings.downloads.at_once.clamp(1, 4);
+        settings.backdrop_in_step(Some(&self.settings));
         let downloads_changed = settings.downloads != self.settings.downloads;
         if let Some(engine) = &self.engine {
             if settings.eq != self.settings.eq {
@@ -2951,6 +2960,8 @@ fn idle_theme(hue: f32) -> ThemeSnapshot {
         dark: jf_palette::resolve_theme(hue, jf_palette::Appearance::Dark),
         backdrop_light: None,
         backdrop_dark: None,
+        blurred_cover_light: None,
+        blurred_cover_dark: None,
     }
 }
 
@@ -4152,6 +4163,16 @@ fn spawn_media_worker(
                 },
                 _ => (None, None),
             };
+            let (blurred_cover_light, blurred_cover_dark) = match &bytes {
+                Some(b) if !b.is_empty() => match theme::blurred_covers(b, &theme::artwork_key(b), &cache) {
+                    Ok((l, d)) => (Some(l), Some(d)),
+                    Err(e) => {
+                        tracing::warn!("could not bake the blurred cover: {e}");
+                        (None, None)
+                    }
+                },
+                _ => (None, None),
+            };
             let snapshot = ThemeSnapshot {
                 uid: Some(uid),
                 hue: t.pick.hue,
@@ -4160,6 +4181,8 @@ fn spawn_media_worker(
                 dark: t.dark,
                 backdrop_light,
                 backdrop_dark,
+                blurred_cover_light,
+                blurred_cover_dark,
             };
             let _ = tx.send(Msg::Media(MediaMsg::Theme(Box::new(snapshot))));
         }

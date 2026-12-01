@@ -538,6 +538,12 @@ pub mod motion {
     pub const EASE_SPRING: [f32; 4] = [0.34, 1.36, 0.64, 1.0];
 }
 
+/// Settings panels (Misty 1.2 MAT-05, elevation 2): solid Cloud, or a frosted fill over the toolbar's blur, as Settings › Appearance › Panel Material chooses.
+pub mod panel {
+    /// Opacity of a settings panel's frosted fill (Panel Material: Frosted); the blur sits on a separate backing element behind it.
+    pub const FROSTED_ALPHA: f32 = 0.9;
+}
+
 /// The one parameter that every theme colour reads.
 pub mod parameter {
     pub const HUE: f32 = 250.0;

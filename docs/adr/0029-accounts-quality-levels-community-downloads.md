@@ -226,12 +226,18 @@ Jellyfesh", in this order:
   `style` is kept in step for apps that still read it: Misty is Misty;
   Artwork and Blurred Cover are Artwork. Settings saved with `style` Misty
   read as Misty.
-* **The bake.** Every cover is baked twice, beside the backdrop. Steps:
+* **The bake.** Every cover is baked twice, beside the backdrop, as
+  [`../ui.md`](../ui.md) describes it. Steps:
   * downscaled to 96 px on the long edge;
-  * a Gaussian blur in OKLab with σ = 12 px;
-  * a uniform scrim, black in the dark appearance and white in the light,
-    at the smallest opacity that keeps ink-90 at 4.5:1 (WCAG AA, the
-    backdrop's rule) over every pixel.
+  * a Gaussian blur in OKLab with σ at 8 % of the shorter side (about
+    7.7 px at 96 px: the same share of the window once scaled up);
+  * saturated 150 % (OKLCH chroma);
+  * a uniform layer of the field's `sky` at the cover's hue (it darkens in
+    the dark appearance and lightens in the light), at the smallest opacity
+    that keeps ink-90 at 4.5:1 (WCAG AA, the backdrop's rule) over every
+    pixel.
+  * *Amended 2026-12-01:* this replaces a first draft's σ of 12 px and black
+    or white scrim, so the apps and Jellyfesh Web show the same picture.
 * **Publishing.** `ThemeSnapshot.blurred_cover_light` and
   `blurred_cover_dark` (PNG paths, cached like the backdrop). With Blurred
   Cover the apps draw them under Now Playing, scaled up smoothly (bilinear or
@@ -314,7 +320,7 @@ Jellyfesh", in this order:
   lists; `update` for an older community plugin only; the download address.
 * **Blurred Cover:**
   * the bake's size (96 px, aspect kept);
-  * its blur (a checkerboard becomes nearly flat);
+  * its blur (a checkerboard becomes flat away from the edges);
   * its contrast band (every pixel keeps 4.5:1, and the scrim is the
     smallest that does);
   * the settings migration.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build design/tokens.json: Misty 1.1 base tokens plus Jellyfesh extensions.
+"""Build design/tokens.json: Misty 1.2 base tokens plus Jellyfesh extensions.
 
 Reads the Misty token file as data (Design Tokens Format Module 2025.10) and
 writes one self-contained token source for Jellyfesh. Re-run it when
@@ -25,7 +25,7 @@ def convert(node):
             if k == "$extensions" and isinstance(v, dict) and "org.misty" in v:
                 ext = copy.deepcopy(v["org.misty"])
                 ext.pop("css", None)  # CSS custom property names are Misty's, not ours
-                out["$extensions"] = {"org.jellyfesh": {"from": "misty-1.1", **ext}}
+                out["$extensions"] = {"org.jellyfesh": {"from": "misty-1.2", **ext}}
             else:
                 out[k] = convert(v)
         return out
@@ -172,14 +172,14 @@ def main(src, dst):
     misty = json.load(open(src, encoding="utf-8"))
     out = {
         "$description": "Jellyfesh design tokens: the single source for Swift, Kotlin, C#, Rust "
-                        "and GTK CSS codegen. Base values come from the Misty Design Language 1.1 "
+                        "and GTK CSS codegen. Base values come from the Misty Design Language 1.2 "
                         "token file (Apache-2.0, (c) 2026 ZodiaCALs); groups below “brand” are "
                         "Jellyfesh extensions. Everything marked status=proposed awaits approval. "
                         "Modified from Misty: the org.misty extension is renamed org.jellyfesh, "
                         "CSS custom-property names are removed, and Jellyfesh groups are added.",
         "$extensions": {"org.jellyfesh": {
             "version": "0.1.0-proposed",
-            "base": "Misty 1.1 tokens/misty.tokens.json",
+            "base": "Misty 1.2.0 tokens/misty.tokens.json",
             "colour-conversion": "OKLCH to sRGB with the CSS Color 4 OKLab matrices, "
                                  "each channel clipped to 0..1 (matches Misty packages).",
             "hue": "Theme colours are resolved at run time from one hue, derived from artwork "

@@ -141,7 +141,7 @@ fn band((a, b): (f32, f32)) -> (f32, f32) {
 /// backdrop (darkest in dark appearance, lightest in light), one 8-bit step further to cover hues
 /// between the whole degrees sampled. Contrast against this ink bounds contrast against ink-90
 /// at any hue, because the composite's luminance moves monotonically with each ink channel.
-fn least_readable_ink(appearance: Appearance) -> [u8; 4] {
+pub(crate) fn least_readable_ink(appearance: Appearance) -> [u8; 4] {
     let dark = appearance.is_dark();
     let mut ink = resolve_color(&jf_tokens::ink::INK_90, 0.0, appearance);
     for hue in 1..360 {
@@ -164,7 +164,7 @@ fn least_readable_ink(appearance: Appearance) -> [u8; 4] {
     ink
 }
 
-fn ink_reads(ink: &[u8; 4], px: [u8; 3]) -> bool {
+pub(crate) fn ink_reads(ink: &[u8; 4], px: [u8; 3]) -> bool {
     let bg = px.map(|v| f32::from(v) / 255.0);
     contrast_ratio(composite(*ink, bg), bg) >= BACKDROP_MIN_CONTRAST + CONTRAST_MARGIN
 }
@@ -192,7 +192,7 @@ fn safe_pixel(lab: [f32; 3], dither: f64, appearance: Appearance, ink: &[u8; 4])
     }
 }
 
-fn to_srgb8(l: f64, a: f64, b: f64, dither: f64) -> [u8; 3] {
+pub(crate) fn to_srgb8(l: f64, a: f64, b: f64, dither: f64) -> [u8; 3] {
     fit_gamut(l, a, b).map(|v| quantize(v + dither))
 }
 
@@ -260,7 +260,7 @@ impl ToneMap {
 }
 
 /// Separable Gaussian blur of each plane, edges clamped.
-fn gaussian_blur(planes: &mut [Vec<f32>; 3], w: usize, h: usize, sigma: f32) {
+pub(crate) fn gaussian_blur(planes: &mut [Vec<f32>; 3], w: usize, h: usize, sigma: f32) {
     if sigma.is_nan() || sigma < 0.3 {
         return;
     }

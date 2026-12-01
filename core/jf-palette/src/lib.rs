@@ -7,8 +7,11 @@
 //!   the artwork is nearly grey.
 //! * [`bake_backdrop`] turns the artwork into the blurred Now Playing backdrop, tone-mapped so
 //!   ink-90 keeps 4.5:1 on every pixel.
+//! * [`bake_blurred_cover`] makes the "Blurred Cover" background: the cover at 96 px, blurred,
+//!   under the smallest scrim that keeps the same contrast (ADR-0029 §6).
 
 mod backdrop;
+mod blurred;
 mod color;
 mod hue;
 mod scale;
@@ -16,6 +19,10 @@ mod theme;
 
 pub use backdrop::{
     BACKDROP_MAX_EDGE, BACKDROP_MIN_CONTRAST, BackdropParams, bake_backdrop, bake_backdrop_png,
+};
+pub use blurred::{
+    BLURRED_COVER_EDGE, BLURRED_COVER_SATURATION, BLURRED_COVER_SIGMA, BlurredCover, bake_blurred_cover,
+    bake_blurred_cover_png,
 };
 pub use color::{
     Oklch, composite, contrast_ratio, hex, oklch_to_srgb, relative_luminance, srgb_to_oklch, to_rgba8,

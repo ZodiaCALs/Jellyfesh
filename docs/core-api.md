@@ -42,7 +42,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `queue: QueueSnapshot` | `Queue` | length, position, current, shuffle, repeat, next 50 entries (`queue_window` pages the rest); each entry's `link` opens a source song in its service (ADR-0028) |
 | `now_playing` | `NowPlaying` | uid, track, title, artist, album, duration, artwork (`ArtworkRef::File` or `Url`), stream format, `link` (opens a source track in its service) |
 | `lyrics` | `Lyrics` | `LyricDoc` + `LyricTimeline` for the current track, or none |
-| `theme` | `Theme` | hue, light and dark Misty themes, baked backdrops (light, dark) |
+| `theme` | `Theme` | hue, light and dark Misty themes, baked backdrops (light, dark), and from v0.0.10 the Blurred Cover (light, dark; ADR-0029 §6) |
 | `settings: Settings` | `Settings` | all preferences (below) |
 | `devices: DevicesSnapshot` | `Devices` | output devices and the selected one (`None` = system default) |
 | `sources: SourcesSnapshot` | `Sources` | installed plugins (badge, signing key, capabilities, sign-in methods, accounts and the active one's name, settings schema and values, icon, why one is off, vendor or remote playback), the services offered in Add a Source (`presets`), community allowed, where sign-ins are kept, why sources are unavailable |
@@ -165,9 +165,17 @@ slice names), `quality` (`Original` by default, `High`, `Normal`, `Low`),
 `name_template` (default `{album_artist}/{album}/{track} {title}`),
 `add_missing_cover_and_lyrics` (off), `lyrics_in_tags` (on), `save_lrc_files`
 (off), `wifi_only` (on), `at_once` (1–4, 2; the core keeps it within them))
-and mini_player (`MiniPlayerSettings`: `keep_on_top` (on),
+mini_player (`MiniPlayerSettings`: `keep_on_top` (on),
 `open_when_window_closed` (off), `show_lyrics_line` (on), `android_pip`
-(off); the apps apply them). The core applies playback, library, source and
+(off); the apps apply them), and from v0.0.10 now_playing_background
+(`Artwork`, the default: the baked backdrop; `BlurredCover`: draw
+`ThemeSnapshot::blurred_cover_light`/`blurred_cover_dark`, the cover at
+96 px blurred under the smallest scrim that keeps ink-90 at 4.5:1, scaled up
+smoothly; `Misty`: the field. `style` is kept in step: Misty is Misty,
+Artwork and Blurred Cover are Artwork; ADR-0029 §6) and panel_material
+(`Solid`, the default: settings panels on Cloud; `Frosted`: a 90% fill,
+`jf_tokens::panel::FROSTED_ALPHA`, over the toolbar's blur; Misty 1.2
+MAT-05). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
 read with its default (nested objects field by field).

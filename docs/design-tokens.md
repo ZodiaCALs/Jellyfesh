@@ -2,13 +2,16 @@
 
 Status: **proposed (Step 0)**. Your token list was blank, so every value
 below is a default I propose. Items marked **⚑** need your decision; the rest
-follow Misty 1.1 unchanged.
+follow Misty unchanged (1.2.0 since v0.0.10, whose token values are 1.1's;
+ADR-0029 §7).
 
 Source of truth: [`design/tokens.json`](../design/tokens.json), built by
 [`design/tools/import_misty.py`](../design/tools/import_misty.py) from the
-Misty 1.1 token file (Apache-2.0; attribution in [`NOTICE`](../NOTICE)) plus
+Misty token file (1.2.0; Apache-2.0; attribution in [`NOTICE`](../NOTICE)) plus
 the Jellyfesh groups `brand`, `type-roles`, `lyrics`, `artwork`, `backdrop`,
-`edge-blur`, `glass-budget` and `player`.
+`edge-blur`, `glass-budget`, `player` and `panel` (the settings panel's 90%
+frosted fill, Misty 1.2 MAT-05). Later additions were made in the token file
+itself, so re-running the import needs them carried over by hand.
 
 ## How colour works
 
