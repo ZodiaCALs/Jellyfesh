@@ -35,21 +35,87 @@ impl Links {
         self.track.is_none() && self.album.is_none() && self.artist.is_none() && self.playlist.is_none()
     }
 
-    /// The link that opens the item `id` of `kind` in the service, if the
-    /// plugin has a template for that kind and `id` is not empty.
-    pub fn url_for(&self, kind: ItemKind, id: &str) -> Option<String> {
-        let template = match kind {
+    fn template(&self, kind: ItemKind) -> Option<&str> {
+        match kind {
             ItemKind::Track => self.track.as_deref(),
             ItemKind::Album => self.album.as_deref(),
             ItemKind::Artist => self.artist.as_deref(),
             ItemKind::Playlist => self.playlist.as_deref(),
             ItemKind::Folder => None,
-        }?;
+        }
+    }
+
+    /// The link that opens the item `id` of `kind` in the service, if the
+    /// plugin has a template for that kind and `id` is not empty.
+    pub fn url_for(&self, kind: ItemKind, id: &str) -> Option<String> {
+        let template = self.template(kind)?;
         if id.is_empty() {
             return None;
         }
         Some(template.replacen(PLACEHOLDER, &encode(id), 1))
     }
+
+    /// The id of the item of `kind` that `url` opens, when `url` fits the
+    /// plugin's template for that kind: what [`Links::url_for`] filled in,
+    /// for CSV playlists' links (ADR-0031 §1).
+    ///
+    /// The scheme and host compare without case, and `http` stands for
+    /// `https`. [`Links::url_for`] encodes every character of an id but
+    /// letters, digits and `-._~`, so the id ends at the first other one
+    /// (a share link's `?si=…`, say), or where the template's text after
+    /// `{id}` starts.
+    pub fn id_for(&self, kind: ItemKind, url: &str) -> Option<String> {
+        let template = self.template(kind)?;
+        let (prefix, suffix) = template.split_once(PLACEHOLDER)?;
+        let url = url.trim();
+        let url = match (url.get(..7), prefix.get(..8)) {
+            (Some(http), Some(https)) if http.eq_ignore_ascii_case("http://") && https == "https://" => {
+                format!("https://{}", &url[7..])
+            }
+            _ => url.to_owned(),
+        };
+        // Scheme and host without case; the rest of the prefix exactly.
+        let host_end = prefix
+            .find("://")
+            .and_then(|at| prefix[at + 3..].find('/').map(|slash| at + 3 + slash))
+            .unwrap_or(prefix.len());
+        let head = url.get(..prefix.len())?;
+        if !head[..host_end].eq_ignore_ascii_case(&prefix[..host_end])
+            || head[host_end..] != prefix[host_end..]
+        {
+            return None;
+        }
+        let rest = &url[prefix.len()..];
+        let encoded = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~' | '%');
+        let raw = if suffix.is_empty() {
+            rest.find(|c: char| !encoded(c)).map_or(rest, |end| &rest[..end])
+        } else {
+            let end = rest.find(suffix)?;
+            &rest[..end]
+        };
+        if raw.is_empty() || !raw.chars().all(encoded) {
+            return None;
+        }
+        decode(raw).filter(|id| !id.is_empty())
+    }
+}
+
+/// Undoes `%XX` escapes; `None` for a broken escape or bytes that are not UTF-8.
+fn decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let hex = text.get(index + 1..index + 3)?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            index += 3;
+        } else {
+            out.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(out).ok()
 }
 
 /// Percent-encodes everything but the unreserved characters, so an id is
@@ -123,6 +189,42 @@ mod tests {
         assert_eq!(l.url_for(ItemKind::Track, ""), None);
         assert!(!l.is_empty());
         assert!(Links::default().is_empty());
+    }
+
+    #[test]
+    fn links_give_back_their_ids() {
+        let l = links();
+        for id in ["003aBc", "a/b c&d", "晴天", "x.y_z~-"] {
+            let url = l.url_for(ItemKind::Track, id).unwrap();
+            assert_eq!(l.id_for(ItemKind::Track, &url).as_deref(), Some(id), "{url}");
+            let url = l.url_for(ItemKind::Artist, id).unwrap();
+            assert_eq!(l.id_for(ItemKind::Artist, &url).as_deref(), Some(id), "{url}");
+        }
+        let track = |url: &str| l.id_for(ItemKind::Track, url);
+        assert_eq!(
+            track("https://music.example.com/song/42?si=abc").as_deref(),
+            Some("42")
+        );
+        assert_eq!(track("HTTP://Music.Example.com/song/42").as_deref(), Some("42"));
+        assert_eq!(track("https://music.example.com/song/42/").as_deref(), Some("42"));
+        assert_eq!(
+            track("https://music.example.com/SONG/42"),
+            None,
+            "the path keeps its case"
+        );
+        assert_eq!(track("https://music.example.com/song/"), None);
+        assert_eq!(track("https://elsewhere.example/song/42"), None);
+        assert_eq!(track("https://music.example.com/song/%zz"), None);
+        assert_eq!(
+            l.id_for(ItemKind::Album, "https://music.example.com/song/42"),
+            None
+        );
+        let artist = |url: &str| l.id_for(ItemKind::Artist, url);
+        assert_eq!(
+            artist("https://music.example.com/a?id=7&from=jf").as_deref(),
+            Some("7")
+        );
+        assert_eq!(artist("https://music.example.com/a?id=7&from=elsewhere"), None);
     }
 
     #[test]

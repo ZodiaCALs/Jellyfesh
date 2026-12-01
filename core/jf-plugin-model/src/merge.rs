@@ -225,28 +225,31 @@ pub fn normalize_title(title: &str) -> String {
     words(&out)
 }
 
+/// What separates the primary artist from the others. Not "/": it belongs
+/// to names like AC/DC more often than it separates.
+const ARTIST_SEPARATORS: [&str; 15] = [
+    ",",
+    "&",
+    ";",
+    "、",
+    "，",
+    " x ",
+    " × ",
+    " feat.",
+    " feat ",
+    " ft.",
+    " ft ",
+    " featuring ",
+    " with ",
+    " vs.",
+    " vs ",
+];
+
 /// The primary artist, for matching: see the module docs.
 pub fn primary_artist(artist: &str) -> String {
     let folded = fold(artist);
     let mut cut = folded.len();
-    // Not "/": it belongs to names like AC/DC more often than it separates.
-    for separator in [
-        ",",
-        "&",
-        ";",
-        "、",
-        "，",
-        " x ",
-        " × ",
-        " feat.",
-        " feat ",
-        " ft.",
-        " ft ",
-        " featuring ",
-        " with ",
-        " vs.",
-        " vs ",
-    ] {
+    for separator in ARTIST_SEPARATORS {
         if let Some(at) = folded.find(separator) {
             cut = cut.min(at);
         }
@@ -254,9 +257,106 @@ pub fn primary_artist(artist: &str) -> String {
     words(&folded[..cut])
 }
 
+/// The primary artist as the text writes it ("Daft Punk" of "Daft Punk
+/// feat. Pharrell Williams"), for showing: the part before the first
+/// separator [`primary_artist`] knows, trimmed.
+pub fn primary_artist_name(artist: &str) -> &str {
+    let lower = artist.to_lowercase();
+    // Lowercasing can change byte lengths; cut only where both agree.
+    let mut cut = artist.len();
+    if lower.len() == artist.len() {
+        for separator in ARTIST_SEPARATORS {
+            if let Some(at) = lower.find(separator) {
+                cut = cut.min(at);
+            }
+        }
+    } else {
+        for separator in ARTIST_SEPARATORS
+            .iter()
+            .filter(|s| !s.chars().any(char::is_alphabetic))
+        {
+            if let Some(at) = artist.find(separator) {
+                cut = cut.min(at);
+            }
+        }
+    }
+    artist[..cut].trim()
+}
+
+/// Lengths closer than this are the same song when a playlist row is
+/// matched (ADR-0031 §1). Wider than [`DURATION_TOLERANCE_MS`]: a row's
+/// length comes from another service, and the title and the artist must
+/// already agree.
+pub const ROW_TOLERANCE_MS: u64 = 3000;
+
+/// A song as matching sees it (ADR-0031 §1): normalised title and primary
+/// artist, and its length when known.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SongKey {
+    pub title: String,
+    pub artist: String,
+    pub duration_ms: Option<u64>,
+}
+
+impl SongKey {
+    /// `None` when the title or the artist normalises to nothing: such a
+    /// song can only be found by its link or ISRC.
+    pub fn new(title: &str, artist: Option<&str>, duration_ms: Option<u64>) -> Option<SongKey> {
+        let title = normalize_title(title);
+        let artist = artist.map(primary_artist).unwrap_or_default();
+        (!title.is_empty() && !artist.is_empty()).then_some(SongKey {
+            title,
+            artist,
+            duration_ms,
+        })
+    }
+
+    /// The same title and primary artist, and lengths within
+    /// [`ROW_TOLERANCE_MS`] when both are known.
+    pub fn matches(&self, other: &SongKey) -> bool {
+        self.title == other.title
+            && self.artist == other.artist
+            && match (self.duration_ms, other.duration_ms) {
+                (Some(a), Some(b)) => a.abs_diff(b) <= ROW_TOLERANCE_MS,
+                _ => true,
+            }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rows_match_songs_by_title_artist_and_length() {
+        let row = SongKey::new(
+            "Song (Remastered 2011)",
+            Some("Main Artist feat. Guest"),
+            Some(200_000),
+        )
+        .unwrap();
+        let song =
+            |title: &str, artist: &str, ms: Option<u64>| SongKey::new(title, Some(artist), ms).unwrap();
+        assert!(row.matches(&song("song", "MAIN ARTIST, Other", Some(202_900))));
+        assert!(row.matches(&song("Song", "Main Artist", None)));
+        assert!(
+            !row.matches(&song("Song", "Main Artist", Some(203_500))),
+            "3.5 s apart"
+        );
+        assert!(!row.matches(&song("Song", "Other Artist", Some(200_000))));
+        assert!(!row.matches(&song("Song Two", "Main Artist", Some(200_000))));
+        assert_eq!(SongKey::new("Song", None, None), None);
+        assert_eq!(SongKey::new("()", Some("A"), None), None);
+        assert_eq!(
+            primary_artist_name("Daft Punk feat. Pharrell Williams"),
+            "Daft Punk"
+        );
+        assert_eq!(primary_artist_name("Simon & Garfunkel"), "Simon");
+        assert_eq!(primary_artist_name(" AC/DC "), "AC/DC");
+        assert_eq!(primary_artist_name("周杰伦、费玉清"), "周杰伦");
+        // Lowercasing "İ" changes its length: only the symbols separate then.
+        assert_eq!(primary_artist_name("İnci & B"), "İnci");
+    }
 
     fn track(id: &str, title: &str, artist: &str, duration_ms: u32, isrc: Option<&str>) -> Item {
         Item {
