@@ -23,5 +23,7 @@ unicode-normalization.workspace = true
 whatlang.workspace = true
 
 [dev-dependencies]
+# The mood evaluation with the real text model (src/eval.rs).
+jf-text.workspace = true
 jf-plugin-host.workspace = true
 jf-plugin-testkit.workspace = true

@@ -10,13 +10,13 @@
 //! * No lyrics: the title alone, with a stricter lead; otherwise
 //!   `no-lyrics`.
 //!
-//! The thresholds are first values: CI's evaluation passages set them
-//! (ADR-0030, Tests).
+//! The thresholds live in [`crate::tuning`].
 
 use serde::Deserialize;
 
 use crate::style::from_genres;
 use crate::text::{chunks, clean_lyrics, lyrics_say_instrumental, title_says_instrumental};
+use crate::tuning::{ENERGY, LYRICS_LEAD, MARGIN, TEMPERATURE, TITLE_LEAD};
 use crate::{Basis, Embed, EmbedError, Settings, Song, Verdict, dot, embed_all};
 
 /// A mood people group by.
@@ -42,17 +42,6 @@ impl Mood {
         }
     }
 }
-
-/// The softmax's temperature, in cosine units.
-const TEMPERATURE: f32 = 0.05;
-/// How far over an even share the top mood must be, from lyrics…
-const LYRICS_LEAD: f32 = 0.10;
-/// …and from a title alone.
-const TITLE_LEAD: f32 = 0.25;
-/// How far the top mood must lead the runner-up.
-const MARGIN: f32 = 0.05;
-/// What a tagged style adds to Upbeat or Calm, in cosine units.
-const ENERGY: f32 = 0.02;
 
 /// Anchor phrases, written for this plugin (not taken from any song).
 const ANCHORS: [(Mood, &[&str]); 4] = [

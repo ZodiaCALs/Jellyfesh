@@ -23,8 +23,14 @@ allowlist: it cannot send anything anywhere.
   into chunks of whole lines, embedded with the app's text model (the `text`
   import) and averaged; the vector is scored against prototypes made from
   anchor phrases written for this plugin in English, Chinese, Japanese and
-  Korean. Unclear, No Lyrics and Instrumental take the rest. The thresholds
-  are first values, to be set from CI's evaluation passages.
+  Korean. Unclear, No Lyrics and Instrumental take the rest.
+
+Every threshold is in `src/tuning.rs`. CI's text-model workflow runs
+`tests/eval/moods.json` (120 passages written for it: ten per mood in English,
+Chinese and Japanese) against the real model and prints each mood's accuracy,
+as configured and with the top score alone (`src/eval.rs`); tune from that
+output. Locally: `JF_TEXT_MODEL=<converted file> cargo test --release -p
+jf-ai-sorting --lib -- --ignored --nocapture mood_evaluation`.
 
 ## Settings
 

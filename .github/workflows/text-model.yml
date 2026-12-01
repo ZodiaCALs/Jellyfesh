@@ -101,6 +101,14 @@ jobs:
         env:
           OUTPUT: ${{ steps.pin.outputs.output }}
         run: target/release/jf-text-model check "dist/$OUTPUT"
+      # Informational: each mood's accuracy on passages written for it
+      # (plugins/ai-sorting/tests/eval/moods.json), to tune plugins/ai-sorting/src/tuning.rs.
+      - name: Evaluate moods on the evaluation passages
+        env:
+          OUTPUT: ${{ steps.pin.outputs.output }}
+        run: |
+          JF_TEXT_MODEL="$PWD/dist/$OUTPUT" cargo test --release --locked -p jf-ai-sorting --lib \
+            -- --ignored --nocapture mood_evaluation
       - name: Attach the model and its licence to the release
         if: steps.convert.outputs.pinned == 'true'
         env:

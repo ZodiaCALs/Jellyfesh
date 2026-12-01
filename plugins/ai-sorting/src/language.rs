@@ -16,19 +16,14 @@
 use whatlang::{Detector, Lang};
 
 use crate::text::{Scripts, clean_lyrics, fold, is_han, lyrics_say_instrumental, title_says_instrumental};
+use crate::tuning::{CANTONESE_MIN, CJK_SHARE, KANA_SHARE, MIN_LYRICS};
 use crate::{Basis, Settings, Song, Verdict};
 
-/// Lyrics shorter than this (weighted letters) say nothing.
-const MIN_LYRICS: usize = 20;
-/// The share of CJK that makes a text CJK.
-const CJK_SHARE: f32 = 0.25;
 /// Characters that only written Cantonese uses.
 const CANTONESE: &[char] = &[
     '嘅', '咗', '喺', '唔', '冇', '佢', '哋', '嘢', '啲', '嚟', '乜', '咁', '噉', '嗰', '冚', '攞', '揾',
     '睇', '咩', '嘞', '啱', '咪', '囉', '喎', '嘛', '畀',
 ];
-/// Distinct Cantonese characters that make Chinese lyrics Cantonese.
-const CANTONESE_MIN: usize = 3;
 
 /// The languages `whatlang` may answer, and their BCP 47 tags. Every
 /// language more makes short texts less certain, so languages rare in music
@@ -113,7 +108,7 @@ fn from_text(text: &str, cantonese: bool, min: usize, long: bool) -> Option<(Str
     if s.cjk_share() >= CJK_SHARE {
         let tag = if s.hangul >= s.han + s.kana {
             "ko"
-        } else if s.kana * 20 > s.han + s.kana {
+        } else if s.kana as f32 > KANA_SHARE * (s.han + s.kana) as f32 {
             "ja"
         } else if cantonese && cantonese_characters(text) >= CANTONESE_MIN {
             "yue"

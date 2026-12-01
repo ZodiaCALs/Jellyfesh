@@ -10,6 +10,7 @@
 
 use crate::mood::{Prototypes, choose, song_vectors};
 use crate::text::fold;
+use crate::tuning::STYLE_LEAD;
 use crate::{Basis, Embed, EmbedError, Settings, Song, Verdict};
 
 /// The styles, as keys the apps word.
@@ -402,9 +403,6 @@ pub(crate) fn classify(
         .map(|(s, v)| v.unwrap_or_else(|| Verdict::new(s.key, "und", Basis::Stated, 0.0)))
         .collect())
 }
-
-/// How far over an even share a guessed style must lead.
-const STYLE_LEAD: f32 = 0.2;
 
 #[cfg(test)]
 mod tests {

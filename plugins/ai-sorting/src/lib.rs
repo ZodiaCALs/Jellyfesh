@@ -21,7 +21,10 @@ pub mod language;
 pub mod mood;
 pub mod style;
 mod text;
+pub mod tuning;
 
+#[cfg(test)]
+mod eval;
 #[cfg(test)]
 mod golden;
 
