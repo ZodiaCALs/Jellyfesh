@@ -167,10 +167,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
     private bool _reduceEffects;
 
-    /// <summary>
-    /// Settings › Appearance › Transparency › Panel Material (v0.0.10): Solid (the default) or
-    /// Frosted, kept on this device until the core's settings hold it.
-    /// </summary>
+    /// <summary>Settings › Appearance › Transparency › Panel Material (v0.0.10): Solid (the default) or Frosted.</summary>
     [ObservableProperty]
     private PanelMaterial _panelMaterial;
 
@@ -301,7 +298,6 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
 
         Apply(services.Hub.State);
-        PanelMaterial = PanelMaterials.Parse(services.Device.Get(PanelMaterials.PreferenceKey));
     }
 
     /// <summary>Output devices live on the player (the same list as Now Playing's picker).</summary>
@@ -454,7 +450,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         },
     });
 
-    partial void OnStyleIndexChanged(int value) => Change(s => s with { Style = value == 1 ? BackdropStyle.Misty : BackdropStyle.Artwork });
+    /// <summary>Now Playing Backdrop: Artwork (0), Blurred Cover (1), Misty (2), with the style kept in step.</summary>
+    partial void OnStyleIndexChanged(int value) => Change(s => NowPlayingBackdrops.Choose(s, value switch
+    {
+        1 => NowPlayingBackground.BlurredCover,
+        2 => NowPlayingBackground.Misty,
+        _ => NowPlayingBackground.Artwork,
+    }));
 
     partial void OnHueFromArtworkChanged(bool value) => Change(s => s with
     {
@@ -509,8 +511,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnReduceEffectsChanged(bool value) => Change(s => s with { ReduceEffects = value });
 
-    partial void OnPanelMaterialChanged(PanelMaterial value) =>
-        S.Device.Set(PanelMaterials.PreferenceKey, PanelMaterials.Format(value));
+    partial void OnPanelMaterialChanged(PanelMaterial value) => Change(s => s with { PanelMaterial = value });
 
     partial void OnLyricsSizeIndexChanged(int value) => Change(s => s with
     {
@@ -879,7 +880,13 @@ public sealed partial class SettingsViewModel : PageViewModel
                 AppearancePreference.Dark => 2,
                 _ => 0,
             };
-            StyleIndex = s.Style == BackdropStyle.Misty ? 1 : 0;
+            StyleIndex = NowPlayingBackdrops.Of(s) switch
+            {
+                NowPlayingBackground.BlurredCover => 1,
+                NowPlayingBackground.Misty => 2,
+                _ => 0,
+            };
+            PanelMaterial = s.PanelMaterial;
             HueFromArtwork = s.HueSource is HueSource.Artwork;
             var lookEchoes = Environment.TickCount64 - _lastLookEditMs <= EchoGuard.TotalMilliseconds;
             if (s.HueSource is HueSource.Fixed f && !lookEchoes)

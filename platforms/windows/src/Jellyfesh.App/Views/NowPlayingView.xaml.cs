@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
+using Jellyfesh.Appearance;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
@@ -209,13 +210,16 @@ public sealed partial class NowPlayingView : UserControl
         Animate(opening: false, animate);
     }
 
-    /// <summary>The style (Artwork or Misty) and the backdrop for the current theme.</summary>
+    /// <summary>
+    /// The background (Artwork, Blurred Cover or Misty; v0.0.10) for the current theme: the core's
+    /// baked picture, scaled up to fill the window and crossfaded like Artwork, never blurred here;
+    /// none shows the Misty field behind it.
+    /// </summary>
     public void ApplyTheme()
     {
-        var misty = Shell.Settings.Style == BackdropStyle.Misty;
         ApplyFrame();
 
-        var path = misty ? null : Shell.BackdropPath;
+        var path = Shell.NowPlayingBackdropPath;
         if (path != _backdropPath)
         {
             _backdropPath = path;
@@ -487,7 +491,7 @@ public sealed partial class NowPlayingView : UserControl
     /// </summary>
     private void ApplyFrame()
     {
-        var misty = Shell.Settings.Style == BackdropStyle.Misty && !_widePane;
+        var misty = NowPlayingBackdrops.Of(Shell.Settings) == NowPlayingBackground.Misty && !_widePane;
         ArtFrame.Padding = new Thickness(misty ? 12 : 0);
         ArtFrame.BorderThickness = new Thickness(misty ? 1 : 0);
         ArtFrame.Background = misty ? (Brush)Application.Current.Resources["JfGlassClear"] : null;

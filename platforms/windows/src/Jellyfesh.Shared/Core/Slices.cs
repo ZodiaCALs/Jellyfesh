@@ -164,7 +164,10 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A)
     }
 }
 
-/// <summary>The <c>Theme</c> slice: Misty colours at the artwork hue and baked backdrops.</summary>
+/// <summary>
+/// The <c>Theme</c> slice: Misty colours at the artwork hue and baked backdrops, with the Blurred
+/// Cover baked beside them for each appearance (v0.0.10; null without a cover).
+/// </summary>
 public sealed record ThemeState(
     ulong? Uid,
     float Hue,
@@ -172,11 +175,15 @@ public sealed record ThemeState(
     ThemePalette Light,
     ThemePalette Dark,
     string? BackdropLight,
-    string? BackdropDark)
+    string? BackdropDark,
+    string? BlurredCoverLight = null,
+    string? BlurredCoverDark = null)
 {
     public ThemePalette For(Appearance appearance) => appearance == Appearance.Dark ? Dark : Light;
 
     public string? BackdropFor(Appearance appearance) => appearance == Appearance.Dark ? BackdropDark : BackdropLight;
+
+    public string? BlurredCoverFor(Appearance appearance) => appearance == Appearance.Dark ? BlurredCoverDark : BlurredCoverLight;
 }
 
 /// <summary>The <c>Devices</c> slice; <see cref="Selected"/> null follows the system default.</summary>

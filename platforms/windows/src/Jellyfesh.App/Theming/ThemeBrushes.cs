@@ -262,8 +262,9 @@ internal static class ThemeBrushes
 
         var c = cloud.Color;
         Panel.TintColor = Color.FromArgb(255, c.R, c.G, c.B);
-        Panel.TintOpacity = PanelMaterials.FrostedFill;
-        Panel.TintLuminosityOpacity = PanelMaterials.FrostedFill;
+        var fill = TokenValues.Number("Panel.FrostedAlpha");
+        Panel.TintOpacity = fill;
+        Panel.TintLuminosityOpacity = fill;
         Panel.FallbackColor = Color.FromArgb(255, c.R, c.G, c.B);
         Panel.AlwaysUseFallback = PanelMaterials.InUse(_panelMaterial, _solidGlass) == PanelMaterial.Solid;
     }

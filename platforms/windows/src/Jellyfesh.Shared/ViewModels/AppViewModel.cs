@@ -35,6 +35,16 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string? _backdropPath;
 
+    /// <summary>What Now Playing shows behind it now (NowPlayingBackdrops): the backdrop, the Blurred Cover, or null for the Misty field.</summary>
+    [ObservableProperty]
+    private string? _nowPlayingBackdropPath;
+
+    /// <summary>The Blurred Cover for the current appearance, for Settings' preview; null without a cover.</summary>
+    [ObservableProperty]
+    private string? _blurredCoverPath;
+
+    private bool _panelMaterialMoved;
+
     [ObservableProperty]
     private string _appIcon = AppIcons.DefaultLight;
 
@@ -111,6 +121,32 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Services.Hub.Changed += OnChanged;
         Services.Hub.Notification += OnNotification;
         Services.Hub.Start();
+    }
+
+    /// <summary>
+    /// Once, with the core's first settings: a Frosted Panel Material this device kept before the
+    /// core held it (v0.0.10) moves to the core's settings, and the device's copy goes.
+    /// </summary>
+    private void MovePanelMaterial(AppSettings settings)
+    {
+        if (_panelMaterialMoved)
+        {
+            return;
+        }
+
+        _panelMaterialMoved = true;
+        var kept = Services.Device.Get(PanelMaterials.PreferenceKey);
+        if (kept is null)
+        {
+            return;
+        }
+
+        if (PanelMaterials.Parse(kept) == PanelMaterial.Frosted && settings.PanelMaterial != PanelMaterial.Frosted)
+        {
+            Services.Send(new CoreCommand.SetSettings(settings with { PanelMaterial = PanelMaterial.Frosted }));
+        }
+
+        Services.Device.Set(PanelMaterials.PreferenceKey, null);
     }
 
     /// <summary>The system's light/dark choice and its animation setting (UISettings in the app).</summary>
@@ -209,6 +245,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
         if (changes.HasFlag(SliceChange.Settings))
         {
+            MovePanelMaterial(state.Settings);
             Settings = state.Settings;
             Lyrics.ShowTranslation = state.Settings.ShowTranslation;
             LyricsBar.ShowTranslation = state.Settings.ShowTranslation;
@@ -260,6 +297,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Appearance = appearance;
         Palette = AppearanceResolver.Palette(state.Theme, appearance);
         BackdropPath = state.Theme?.BackdropFor(appearance);
+        BlurredCoverPath = state.Theme?.BlurredCoverFor(appearance);
+        NowPlayingBackdropPath = NowPlayingBackdrops.PathFor(state.Settings, state.Theme, appearance);
         AppIcon = AppIcons.Resolve(state.Settings.AppIcon, appearance);
         ThemeChanged?.Invoke();
     }

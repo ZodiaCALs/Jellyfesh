@@ -155,33 +155,49 @@ public class MistyRowsTests
         Assert.Equal(PanelMaterial.Frosted, PanelMaterials.InUse(PanelMaterial.Frosted, solidOnly: false));
         Assert.Equal(PanelMaterial.Solid, PanelMaterials.InUse(PanelMaterial.Frosted, solidOnly: true));
         Assert.Equal(PanelMaterial.Solid, PanelMaterials.InUse(PanelMaterial.Solid, solidOnly: false));
-        Assert.Equal(0.9, PanelMaterials.FrostedFill);
     }
 
     [Fact]
-    public void Settings_keeps_the_panel_material_on_this_device()
+    public void Settings_keeps_the_panel_material_in_the_cores_settings()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var settings = h.App.CreateSettings(_ => null);
+        settings.Activate();
+        Assert.Equal(PanelMaterial.Solid, settings.PanelMaterial);
+
+        settings.PanelMaterial = PanelMaterial.Frosted;
+        var set = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]);
+        Assert.Equal(PanelMaterial.Frosted, set.Settings.PanelMaterial);
+
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { PanelMaterial = PanelMaterial.Frosted }));
+        Assert.Equal(PanelMaterial.Frosted, settings.PanelMaterial);
+
+        // Reduce Motion and Transparency, or the system, keeps menus solid.
+        Assert.False(settings.PanelMaterialSolidOnly);
+        settings.SystemSolidGlass = true;
+        Assert.True(settings.PanelMaterialSolidOnly);
+    }
+
+    [Fact]
+    public void A_frosted_choice_this_device_kept_moves_to_the_core_once()
     {
         var folder = Path.Combine(Path.GetTempPath(), "jf-device-" + Guid.NewGuid().ToString("N"));
-        var file = Path.Combine(folder, "preferences.json");
+        var file = Path.Combine(folder, "device-preferences.json");
         try
         {
+            new DevicePreferences(file).Set(PanelMaterials.PreferenceKey, "frosted");
+            Assert.True(File.Exists(file));
             using var h = new AppHarness(English.Instance);
-            var device = new DevicePreferences(file);
-            var changed = new List<string>();
-            device.Changed += changed.Add;
-            var services = new ShellServices(h.App.Services.Hub, h.Ui, English.Instance, h.Platform, h.App.Services.Time, h.App.Services.Ticker) { Device = device };
-            var settings = new SettingsViewModel(services, h.App.Player, _ => null);
-            Assert.Equal(PanelMaterial.Solid, settings.PanelMaterial);
+            var app = new AppViewModel(h.Core, h.Ui, English.Instance, h.Platform, Interop.PortDrawingTime.Instance, h.Clock, h.Timer, device: new DevicePreferences(file));
+            app.Start();
+            h.Ui.RunAll();
+            var set = Assert.Single(h.Core.Sent.OfType<CoreCommand.SetSettings>());
+            Assert.Equal(PanelMaterial.Frosted, set.Settings.PanelMaterial);
+            Assert.False(File.Exists(file)); // the device's copy is gone
 
-            settings.PanelMaterial = PanelMaterial.Frosted;
-            Assert.Equal([PanelMaterials.PreferenceKey], changed);
-            Assert.Equal(PanelMaterial.Frosted, PanelMaterials.Parse(new DevicePreferences(file).Get(PanelMaterials.PreferenceKey)));
-            Assert.Equal(PanelMaterial.Frosted, new SettingsViewModel(services, h.App.Player, _ => null).PanelMaterial);
-
-            // Reduce Motion and Transparency, or the system, keeps menus solid.
-            Assert.False(settings.PanelMaterialSolidOnly);
-            settings.SystemSolidGlass = true;
-            Assert.True(settings.PanelMaterialSolidOnly);
+            h.Emit(new CoreEvent.Settings(AppSettings.Default with { ShowLyricsBar = false }));
+            Assert.Single(h.Core.Sent.OfType<CoreCommand.SetSettings>()); // once
+            app.Dispose();
         }
         finally
         {
@@ -190,6 +206,33 @@ public class MistyRowsTests
                 Directory.Delete(folder, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void Now_playing_shows_the_chosen_background()
+    {
+        var theme = new ThemeState(1, 250, true, FallbackTheme.Value.Light, FallbackTheme.Value.Dark, "/b-light.png", "/b-dark.png", "/c-light.png", "/c-dark.png");
+        var settings = AppSettings.Default;
+        Assert.Equal("/b-dark.png", NowPlayingBackdrops.PathFor(settings, theme, Core.Appearance.Dark));
+        var blurred = NowPlayingBackdrops.Choose(settings, NowPlayingBackground.BlurredCover);
+        Assert.Equal((NowPlayingBackground.BlurredCover, BackdropStyle.Artwork), (blurred.NowPlayingBackground, blurred.Style));
+        Assert.Equal("/c-light.png", NowPlayingBackdrops.PathFor(blurred, theme, Core.Appearance.Light));
+        Assert.Null(NowPlayingBackdrops.PathFor(blurred, theme with { BlurredCoverLight = null }, Core.Appearance.Light)); // the Misty field
+        var misty = NowPlayingBackdrops.Choose(settings, NowPlayingBackground.Misty);
+        Assert.Equal(BackdropStyle.Misty, misty.Style);
+        Assert.Null(NowPlayingBackdrops.PathFor(misty, theme, Core.Appearance.Light));
+        // A Misty style kept before v0.0.10 reads as Misty.
+        Assert.Equal(NowPlayingBackground.Misty, NowPlayingBackdrops.Of(settings with { Style = BackdropStyle.Misty }));
+
+        // Settings › Appearance › Now Playing Backdrop: Artwork, Blurred Cover, Misty.
+        using var h = new AppHarness(English.Instance).Started();
+        var page = h.App.CreateSettings(_ => null);
+        page.Activate();
+        page.StyleIndex = 1;
+        var set = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]);
+        Assert.Equal((NowPlayingBackground.BlurredCover, BackdropStyle.Artwork), (set.Settings.NowPlayingBackground, set.Settings.Style));
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { NowPlayingBackground = NowPlayingBackground.Misty, Style = BackdropStyle.Misty }));
+        Assert.Equal(2, page.StyleIndex);
     }
 
     [Fact]

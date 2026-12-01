@@ -111,6 +111,17 @@ public sealed class DevicePreferences
                 writer.WriteEndObject();
             }
 
+            // Nothing left to keep: the file goes.
+            if (_values.Count == 0)
+            {
+                if (File.Exists(_path))
+                {
+                    File.Delete(_path);
+                }
+
+                return;
+            }
+
             if (Path.GetDirectoryName(_path) is { Length: > 0 } folder)
             {
                 Directory.CreateDirectory(folder);

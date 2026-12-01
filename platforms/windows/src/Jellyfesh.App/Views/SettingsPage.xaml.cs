@@ -172,7 +172,8 @@ public sealed partial class SettingsPage : JfPage
         try
         {
             ArtworkStyle.IsChecked = ViewModel.StyleIndex == 0;
-            MistyStyle.IsChecked = ViewModel.StyleIndex == 1;
+            BlurredCoverStyle.IsChecked = ViewModel.StyleIndex == 1;
+            MistyStyle.IsChecked = ViewModel.StyleIndex == 2;
             SystemMode.IsChecked = ViewModel.AppearanceIndex == 0;
             LightMode.IsChecked = ViewModel.AppearanceIndex == 1;
             DarkMode.IsChecked = ViewModel.AppearanceIndex == 2;
@@ -260,7 +261,7 @@ public sealed partial class SettingsPage : JfPage
     {
         if (!_syncing)
         {
-            ViewModel.StyleIndex = ReferenceEquals(sender, MistyStyle) ? 1 : 0;
+            ViewModel.StyleIndex = ReferenceEquals(sender, MistyStyle) ? 2 : ReferenceEquals(sender, BlurredCoverStyle) ? 1 : 0;
         }
     }
 
@@ -342,6 +343,10 @@ public sealed partial class SettingsPage : JfPage
         ShowHuePreview();
         var backdrop = AppHost.App.BackdropPath;
         ArtworkStylePreview.Source = backdrop is null ? null : new BitmapImage(new Uri(backdrop)) { DecodePixelWidth = 128 };
+
+        // The Blurred Cover as the core baked it for this appearance; the Misty field without a cover.
+        var blurred = AppHost.App.BlurredCoverPath;
+        BlurredCoverStylePreview.Source = blurred is null ? null : new BitmapImage(new Uri(blurred));
     }
 
     private void ShowHuePreview()

@@ -377,11 +377,17 @@
   <data name="Appearance_StyleArtworkLabel.Text" xml:space="preserve">
     <value>封面</value>
   </data>
+  <data name="Appearance_StyleBlurredCover.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>模糊封面</value>
+  </data>
+  <data name="Appearance_StyleBlurredCoverLabel.Text" xml:space="preserve">
+    <value>模糊封面</value>
+  </data>
   <data name="Appearance_StyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>正在播放背景</value>
   </data>
   <data name="Appearance_StyleHint.Text" xml:space="preserve">
-    <value>模糊的封面，或同一顏色的 Misty 背景。</value>
+    <value>「封面」在正在播放畫面後方鋪上封面的色調；「模糊封面」顯示模糊後的封面本身；「Misty」則使用同色調的 Misty 背景。</value>
   </data>
   <data name="Appearance_StyleMisty.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Misty</value>

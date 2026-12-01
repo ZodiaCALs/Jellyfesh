@@ -377,11 +377,17 @@
   <data name="Appearance_StyleArtworkLabel.Text" xml:space="preserve">
     <value>アートワーク</value>
   </data>
+  <data name="Appearance_StyleBlurredCover.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ぼかしジャケット</value>
+  </data>
+  <data name="Appearance_StyleBlurredCoverLabel.Text" xml:space="preserve">
+    <value>ぼかしジャケット</value>
+  </data>
   <data name="Appearance_StyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>再生中画面の背景</value>
   </data>
   <data name="Appearance_StyleHint.Text" xml:space="preserve">
-    <value>ぼかしたアートワーク、または同じ色の Misty の背景です。</value>
+    <value>「アートワーク」は再生画面の背後にジャケットの色合いを敷き、「ぼかしジャケット」はジャケットそのものをぼかして表示し、「Misty」は同じ色合いの Misty の背景を使います。</value>
   </data>
   <data name="Appearance_StyleMisty.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Misty</value>

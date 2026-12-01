@@ -14,17 +14,14 @@ public enum PanelMaterial
 }
 
 /// <summary>
-/// The Panel Material's rules. Until the core's settings hold it (Settings.panel_material) the
-/// choice is kept on this device (Services.DevicePreferences), as Jellyfesh Web keeps it in the
-/// browser. Either way menus are more opaque than the Veil bar they open over (MAT-06).
+/// The Panel Material's rules. The core's settings hold the choice (Settings.PanelMaterial, v0.0.10;
+/// its fill is the panel.frosted-alpha token); menus are more opaque than the Veil bar they open
+/// over (MAT-06).
 /// </summary>
 public static class PanelMaterials
 {
-    /// <summary>The device preference that keeps the choice.</summary>
+    /// <summary>Where this device kept the choice before the core held it: moved to the core once, then dropped.</summary>
     public const string PreferenceKey = "panel-material";
-
-    /// <summary>Frosted's Cloud fill over the blur.</summary>
-    public const double FrostedFill = 0.9;
 
     /// <summary>A kept choice: anything but "frosted" reads as the default, Solid.</summary>
     public static PanelMaterial Parse(string? value) =>

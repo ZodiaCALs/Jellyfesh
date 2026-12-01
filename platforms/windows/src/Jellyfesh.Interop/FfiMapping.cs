@@ -196,7 +196,7 @@ public static class FfiMapping
         t.WordOffsets.ToArray(), t.WordStarts.ToArray(), t.WordEnds.ToArray());
 
     public static M.ThemeState ToModel(F.ThemeSnapshot t) => new(
-        t.Uid, t.Hue, t.FromArtwork, ToModel(t.Light), ToModel(t.Dark), t.BackdropLight, t.BackdropDark);
+        t.Uid, t.Hue, t.FromArtwork, ToModel(t.Light), ToModel(t.Dark), t.BackdropLight, t.BackdropDark, t.BlurredCoverLight, t.BlurredCoverDark);
 
     public static M.ThemePalette ToModel(F.Theme t)
     {
@@ -243,7 +243,14 @@ public static class FfiMapping
         s.DesktopLyrics,
         ToModel(s.StreamingQuality),
         s.Downloads is null ? M.DownloadSettings.Default : ToModel(s.Downloads),
-        s.MiniPlayer is null ? M.MiniPlayerSettings.Default : ToModel(s.MiniPlayer));
+        s.MiniPlayer is null ? M.MiniPlayerSettings.Default : ToModel(s.MiniPlayer),
+        s.NowPlayingBackground switch
+        {
+            F.NowPlayingBackground.BlurredCover => M.NowPlayingBackground.BlurredCover,
+            F.NowPlayingBackground.Misty => M.NowPlayingBackground.Misty,
+            _ => M.NowPlayingBackground.Artwork,
+        },
+        s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid);
 
     public static M.DevicesState ToModel(F.DevicesSnapshot d) => new(d.Version, List(d.Devices, ToModel), d.Selected);
 
@@ -984,7 +991,14 @@ public static class FfiMapping
         ToFfi(s.StreamingQuality),
         // The core refuses a null here: a record built without them sends the core's defaults.
         ToFfi(s.Downloads ?? M.DownloadSettings.Default),
-        ToFfi(s.MiniPlayer ?? M.MiniPlayerSettings.Default));
+        ToFfi(s.MiniPlayer ?? M.MiniPlayerSettings.Default),
+        s.NowPlayingBackground switch
+        {
+            M.NowPlayingBackground.BlurredCover => F.NowPlayingBackground.BlurredCover,
+            M.NowPlayingBackground.Misty => F.NowPlayingBackground.Misty,
+            _ => F.NowPlayingBackground.Artwork,
+        },
+        s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid);
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 

@@ -7,10 +7,21 @@ public enum AppearancePreference
     Dark,
 }
 
-/// <summary>The Now Playing backdrop: baked artwork, or Misty's own field (ADR-0013).</summary>
+/// <summary>The Now Playing backdrop: baked artwork, or Misty's own field (ADR-0013); kept in step with <see cref="NowPlayingBackground"/>.</summary>
 public enum BackdropStyle
 {
     Artwork,
+    Misty,
+}
+
+/// <summary>
+/// What Now Playing shows behind it (docs/ui.md v0.0.10, ADR-0029 §6): the baked backdrop, the
+/// Blurred Cover the core bakes beside it, or Misty's field.
+/// </summary>
+public enum NowPlayingBackground
+{
+    Artwork,
+    BlurredCover,
     Misty,
 }
 
@@ -60,6 +71,8 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
 /// <param name="StreamingQuality">The level asked of sources (ADR-0026), also the bar's quality menu.</param>
 /// <param name="Downloads">Settings › Downloads (ADR-0025). The core always sends it; null (a record built without it) reads as <see cref="DownloadSettings.Default"/>.</param>
 /// <param name="MiniPlayer">Settings › Appearance › Mini Player (ADR-0026). Null (a record built without it) reads as <see cref="MiniPlayerSettings.Default"/>.</param>
+/// <param name="NowPlayingBackground">Settings › Appearance › Now Playing Backdrop (v0.0.10); the core keeps <see cref="Style"/> in step.</param>
+/// <param name="PanelMaterial">Settings › Appearance › Transparency › Panel Material (v0.0.10): what menus and popovers open on.</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
     BackdropStyle Style,
@@ -84,7 +97,9 @@ public sealed record AppSettings(
     bool DesktopLyrics = false,
     StreamingQuality StreamingQuality = StreamingQuality.Auto,
     DownloadSettings? Downloads = null,
-    MiniPlayerSettings? MiniPlayer = null)
+    MiniPlayerSettings? MiniPlayer = null,
+    NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
+    global::Jellyfesh.Appearance.PanelMaterial PanelMaterial = global::Jellyfesh.Appearance.PanelMaterial.Solid)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
     public const float DefaultTransparency = 0.5f;

@@ -365,7 +365,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Now Playing Backdrop: Artwork or Misty, with previews. -->
+                    <!-- Now Playing Backdrop: Artwork, Blurred Cover (v0.0.10) or Misty, with previews. -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <Grid ColumnSpacing="16" RowSpacing="12">
                             <Grid.ColumnDefinitions>
@@ -374,7 +374,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                 <TextBlock x:Uid="Appearance_Style" Style="{StaticResource CardHeading}" Text="Now Playing Backdrop" />
-                                <TextBlock x:Uid="Appearance_StyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="The artwork, blurred, or the Misty field in its colour." />
+                                <TextBlock x:Uid="Appearance_StyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour." TextWrapping="Wrap" />
                             </StackPanel>
                             <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSegmentGroupStyle}">
                                 <StackPanel x:Uid="Appearance_StyleChoice" AutomationProperties.Name="Now Playing Backdrop" Orientation="Horizontal">
@@ -384,6 +384,15 @@
                                                 <Image x:Name="ArtworkStylePreview" Stretch="UniformToFill" />
                                             </Grid>
                                             <TextBlock x:Uid="Appearance_StyleArtworkLabel" HorizontalAlignment="Center" Text="Artwork" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="BlurredCoverStyle" x:Uid="Appearance_StyleBlurredCover" Height="Auto" Padding="10,6" AutomationProperties.Name="Blurred Cover" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfSegmentStyle}">
+                                        <StackPanel Spacing="4">
+                                            <Grid Width="64" Height="40" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}">
+                                                <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
+                                                <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
+                                            </Grid>
+                                            <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" HorizontalAlignment="Center" Text="Blurred Cover" />
                                         </StackPanel>
                                     </RadioButton>
                                     <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" Height="Auto" Padding="10,6" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfSegmentStyle}">

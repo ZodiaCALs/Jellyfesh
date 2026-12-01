@@ -175,15 +175,6 @@ public sealed partial class MainWindow : Window
         Optional("the sidebar's shadow", () => Elevation.Cast(SidebarSurface, Elevation.Shadow1));
         Optional("the tab bar's shadow", () => Elevation.Cast(TabsSurface, Elevation.Shadow2));
 
-        // Menus and popovers open on the Panel Material chosen in Settings, kept on this device.
-        ApplyPanelMaterial();
-        _vm.Services.Device.Changed += key =>
-        {
-            if (key == global::Jellyfesh.Appearance.PanelMaterials.PreferenceKey)
-            {
-                ApplyPanelMaterial();
-            }
-        };
 
         Title = "Jellyfesh";
         Optional("the title bar", () =>
@@ -261,7 +252,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The system keeps glass solid (transparency effects off, battery saver, high contrast): Settings says menus stay solid.</summary>
     public bool SystemSolidGlass => _backdrop.IsSystemSolid;
 
-    /// <summary>Where this device's own choices are kept (the Panel Material until the core holds it); null keeps them in memory.</summary>
+    /// <summary>Where this device kept its own choices (the Panel Material before the core held it, moved to the core once); null keeps them in memory.</summary>
     private static string? DevicePreferencesFile()
     {
         try
@@ -275,9 +266,6 @@ public sealed partial class MainWindow : Window
             return null;
         }
     }
-
-    private void ApplyPanelMaterial() =>
-        ThemeBrushes.SetPanelMaterial(global::Jellyfesh.Appearance.PanelMaterials.Parse(_vm.Services.Device.Get(global::Jellyfesh.Appearance.PanelMaterials.PreferenceKey)));
 
     /// <summary>Opens a page in the content frame (detail pages pass what to show).</summary>
     public void Navigate(Type page, object? parameter = null)
@@ -837,6 +825,7 @@ public sealed partial class MainWindow : Window
 
         _themeApplied = true;
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(_vm.Look, _vm.Settings.Transparency));
+        ThemeBrushes.SetPanelMaterial(_vm.Settings.PanelMaterial); // menus and popovers (v0.0.10)
         _backdrop.SetReduceEffects(_vm.Settings.ReduceEffects);
         Optional("the window icon", () => _shell?.SetIcon(_vm.AppIcon));
         Optional("the title bar's icon", () => TitleIcon.ImageSource = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 32)));

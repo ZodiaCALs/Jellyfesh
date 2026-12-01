@@ -377,11 +377,17 @@
   <data name="Appearance_StyleArtworkLabel.Text" xml:space="preserve">
     <value>Artwork</value>
   </data>
+  <data name="Appearance_StyleBlurredCover.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Blurred Cover</value>
+  </data>
+  <data name="Appearance_StyleBlurredCoverLabel.Text" xml:space="preserve">
+    <value>Blurred Cover</value>
+  </data>
   <data name="Appearance_StyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Now Playing Backdrop</value>
   </data>
   <data name="Appearance_StyleHint.Text" xml:space="preserve">
-    <value>The artwork, blurred, or the Misty field in its colour.</value>
+    <value>Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.</value>
   </data>
   <data name="Appearance_StyleMisty.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Misty</value>
