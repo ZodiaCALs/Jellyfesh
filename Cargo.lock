@@ -3050,6 +3050,7 @@ dependencies = [
 name = "jf-text"
 version = "0.0.9"
 dependencies = [
+ "jf-models",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
