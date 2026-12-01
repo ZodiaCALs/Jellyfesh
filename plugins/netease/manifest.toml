@@ -10,8 +10,9 @@ official = true
 # not available to us; not yet tested against the live service). Discover
 # shows the account's own lists; details are a playlist's. Library: the liked
 # songs and the created and collected playlists. Lyrics: a song's LRC, on the
-# path independent clients call (song/lyric/get/v2).
-capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "discover", "details", "library"]
+# path independent clients call (song/lyric/get/v2). Recommendations: the
+# daily recommended songs (recommend/songlist/get/v2), for For You.
+capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "recommendations", "discover", "details", "library"]
 playback_mode = "stream"
 # A form for your App ID and private key, then a QR code for the app.
 auth = ["qr"]

@@ -18,9 +18,11 @@
 //!
 //! Lyrics (from 0.0.10): a song's LRC from `song/lyric/get/v2` (`songId`),
 //! the path and parameter several independent clients of the open platform
-//! use. Recommendations and comments wait for NetEase's API documentation:
-//! their paths were not in what the research could read (the official
-//! client gets them from a server-side list of commands).
+//! use. For You (`recommendations.for-user`, 0.0.10): the account's daily
+//! recommended songs (`recommend/songlist/get/v2`, whose parameters the
+//! platform's own table gives). Comments wait for NetEase's API
+//! documentation: their path was not in what the research could read (the
+//! official client gets them from a server-side list of commands).
 //! Tested only against a mock server written from the research, not yet
 //! against the live service.
 
@@ -73,6 +75,12 @@ const ARTIST_SONGS: &str = "/openapi/music/basic/artists/hotsong/list/get/v2";
 /// A song's lyrics, with `songId` (the encrypted id), as independent clients
 /// of the open platform call it.
 const LYRIC: &str = "/openapi/music/basic/song/lyric/get/v2";
+/// The account's daily recommended songs, with `limit` (at most 40) and
+/// `qualityFlag`, as the open platform's parameter table gives them and
+/// independent clients call them; `data` is the list of songs.
+const DAILY: &str = "/openapi/music/basic/recommend/songlist/get/v2";
+/// Most songs For You shows from one source.
+const FOR_YOU: u32 = 20;
 /// What Jellyfesh shows as the lyrics' source.
 const LYRICS_FROM: &str = "Lyrics from NetEase Cloud Music";
 /// Items on a Discover shelf.
@@ -395,6 +403,7 @@ impl Plugin for NetEase {
             Capability::Search,
             Capability::Browse,
             Capability::ResolveStream,
+            Capability::Recommendations,
         ]
     }
 
@@ -492,6 +501,22 @@ impl Plugin for NetEase {
 
     fn library_playlists(page: PageRequest) -> Result<PlaylistPage> {
         library_playlists(&page)
+    }
+
+    /// For You: the account's daily recommended songs, in NetEase's order,
+    /// one page of at most 20 (the list is made once a day).
+    fn recommendations_for_user(page: PageRequest) -> Result<ItemPage> {
+        if page.cursor.is_some() {
+            return Ok(ItemPage::new(Vec::new()));
+        }
+        let limit = page.limit.clamp(1, FOR_YOU);
+        let data = api::call(DAILY, &json!({ "limit": limit, "qualityFlag": false }))?;
+        let Some(list) = items::listing(&data) else {
+            return Err(unreadable("your daily recommendations", &data));
+        };
+        Ok(ItemPage::new(
+            list.iter().filter_map(items::song).take(limit as usize).collect(),
+        ))
     }
 
     fn lyrics(item: Item) -> Result<Option<LyricPayload>> {

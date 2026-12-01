@@ -897,3 +897,29 @@ fn lyrics_of_own_songs() {
         None
     );
 }
+
+/// For You (0.0.10): the account's daily recommended songs, in NetEase's
+/// order, one page of at most 20, with what the account may play.
+#[test]
+fn for_you_is_the_daily_recommendations() {
+    let mock = mock::start(&[803]);
+    let env = signed_in(&mock);
+    let picks = recv(env.host.recommendations_for_user(ID, page(50))).unwrap();
+    assert_eq!(picks.items[0].id, mock::FULL);
+    assert!(picks.items[0].playable);
+    assert!(!picks.items[1].playable, "a VIP song stays unplayable");
+    assert_eq!(picks.next, None, "one page");
+    let asked = mock
+        .server
+        .requests_to("/openapi/music/basic/recommend/songlist/get/v2")
+        .pop()
+        .unwrap();
+    let biz: serde_json::Value = serde_json::from_str(&asked.query("bizContent").unwrap()).unwrap();
+    assert_eq!(biz, json!({ "limit": 20, "qualityFlag": false }));
+    let more = recv(
+        env.host
+            .recommendations_for_user(ID, next_page(Some("20".into()), 20)),
+    )
+    .unwrap();
+    assert!(more.items.is_empty());
+}

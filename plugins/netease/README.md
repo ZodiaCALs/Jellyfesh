@@ -32,6 +32,10 @@ could read, and may differ.
   your account may play them.
 * **Library** (plugin API 1.3): your liked songs on Favourites, and your
   created and collected playlists on Playlists.
+* **For You** (from 0.0.10, `recommendations.for-user`): your daily
+  recommended songs (`recommend/songlist/get/v2` with `limit` and
+  `qualityFlag`, the parameters the open platform's own table gives and
+  independent clients send), at most 20, in NetEase's order.
 * **Lyrics** (from 0.0.10): a song's LRC from `song/lyric/get/v2` with
   `songId`, the path and parameter several independent clients of the open
   platform use (not documented anywhere we could read). Synced where the
@@ -42,8 +46,8 @@ could read, and may differ.
   songs of which only a preview is free are not played at all (Jellyfesh
   does not play previews). Free full listens play in full.
 
-Not yet: recommendations and comments, whose paths were not found, and
-details of albums and artists. There is no Open in NetEase Cloud
+Not yet: comments, whose path was not found, and details of albums and
+artists. There is no Open in NetEase Cloud
 Music either: a song has an encrypted id for the API and a numeric one for
 links, and Jellyfesh's links take one id.
 

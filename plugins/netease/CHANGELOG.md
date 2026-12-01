@@ -6,6 +6,9 @@
   (`songId`), the path independent clients use; synced where it has time
   stamps, nothing for instrumentals, no translation (its field is not
   known). Not yet tested against the live service.
+* **For You** (`recommendations.for-user`): the daily recommended songs
+  from `recommend/songlist/get/v2`, at most 20, in NetEase's order. Not
+  yet tested against the live service.
 * The tests find secrets under whichever keystore key the host gives them,
   so they hold with per-account keys (ADR-0029).
 

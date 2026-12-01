@@ -372,6 +372,20 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
             }
             data(json!(playlist_songs()))
         }
+        // The daily recommended songs: `data` is the list itself; `limit`
+        // is at most 40 in the platform's parameter table.
+        "/recommend/songlist/get/v2" => {
+            let limit = biz["limit"].as_u64().unwrap_or(0);
+            if limit == 0 || limit > 40 || biz["qualityFlag"] != false {
+                return code(400, "bad limit or qualityFlag (mock)");
+            }
+            data(json!(
+                playlist_songs()
+                    .into_iter()
+                    .take(limit as usize)
+                    .collect::<Vec<_>>()
+            ))
+        }
         // Invented lyrics: LRC for one song, an instrumental's marker for
         // another, nothing for the rest.
         "/song/lyric/get/v2" => match biz["songId"].as_str().unwrap_or_default() {
