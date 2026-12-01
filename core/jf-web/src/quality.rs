@@ -165,6 +165,11 @@ pub fn api_version(text: &str) -> (u64, u64) {
     parsed.unwrap_or((1, 0))
 }
 
+/// The best of a source's levels ("Streaming up to {level}").
+pub fn best(levels: &[Quality]) -> Option<Quality> {
+    levels.iter().copied().min_by_key(|q| rank(*q))
+}
+
 fn rank(quality: Quality) -> u8 {
     match quality {
         Quality::Master => 0,

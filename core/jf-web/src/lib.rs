@@ -35,6 +35,7 @@
 pub mod accounts;
 pub mod ai_lyrics;
 pub mod collections;
+pub mod community;
 pub mod details;
 pub mod discover;
 pub mod download;
@@ -690,6 +691,47 @@ pub fn stream_request(api_version: &str, qualities: &str, level: &str) -> Result
         quality::api_version(api_version),
         &offered,
     )))
+}
+
+// ---- what a source offers, community downloads and updates (ADR-0029 §3–§5) -----------------
+
+/// The lines of "What {Service} Gives Jellyfesh": `capabilities` and `qualities` from the
+/// manifest (JSON), whether it plays remotely, and the lists the source answered `unsupported` for
+/// (JSON parts). Answers `{"offers": […], "best": Quality | null}`, `best` for "Streaming up to".
+#[wasm_bindgen]
+pub fn source_offers(
+    capabilities: &str,
+    qualities: &str,
+    remote: bool,
+    unsupported: &str,
+) -> Result<String, JsError> {
+    let capabilities: Vec<jf_plugin_model::Capability> = parse(capabilities, "capabilities")?;
+    let qualities: Vec<Quality> = parse(qualities, "qualities")?;
+    let unsupported: Vec<source_library::Part> = parse(unsupported, "parts")?;
+    Ok(json(&serde_json::json!({
+        "offers": community::offers(&capabilities, &qualities, remote, &unsupported),
+        "best": quality::best(&qualities),
+    })))
+}
+
+/// Whether a downloaded file starts like plain audio Jellyfesh plays (its first 12 bytes or so); a
+/// community download that does not is protected and is not saved.
+#[wasm_bindgen]
+pub fn plain_audio(head: &[u8]) -> bool {
+    community::plain_audio(head)
+}
+
+/// Whether a downloaded song that plays `found_ms` is a preview of one listed at `listed_ms`.
+#[wasm_bindgen]
+pub fn is_preview(listed_ms: Option<f64>, found_ms: Option<f64>) -> bool {
+    community::is_preview(listed_ms.map(|ms| ms as u64), found_ms.map(|ms| ms as u64))
+}
+
+/// The version in this release's Community Plugins when it is newer than the installed `version`
+/// of community plugin `id` (the update notice), else nothing.
+#[wasm_bindgen]
+pub fn community_update(id: &str, version: &str) -> Option<String> {
+    community::newer(id, version).map(str::to_owned)
 }
 
 // ---- accounts --------------------------------------------------------------------------------
