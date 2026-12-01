@@ -39,6 +39,7 @@ pub const PLUGINS: &[&str] = &[
     "appearance",
     "discover",
     "library",
+    "sorter",
 ];
 
 /// The cargo target directory this test binary was built in.
