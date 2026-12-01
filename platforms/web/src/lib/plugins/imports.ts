@@ -667,9 +667,21 @@ export function createImports(deps: HostDeps): Record<string, Record<string, unk
     },
   };
 
+  // Sentence vectors from an on-device model (API 1.4, for AI Sorting, which stays in the apps):
+  // Jellyfesh Web has none, so a plugin that imports `text` still starts and hears why.
+  const text = {
+    models() {
+      return [];
+    },
+    embed(_model: string, _texts: string[]) {
+      if (!declared('text')) fail({ tag: 'not-declared' });
+      fail({ tag: 'unavailable', val: 'on-device text models are not available in Jellyfesh Web' });
+    },
+  };
+
   // jco's instantiation mode looks interfaces up without their version (`jellyfesh:plugin/http`);
   // the versioned names of API 1.0 to 1.4 are there too, for tools that use them.
-  const interfaces: Record<string, Record<string, unknown>> = { http, kv, crypto, clock, log, audio, speech, types: {} };
+  const interfaces: Record<string, Record<string, unknown>> = { http, kv, crypto, clock, log, audio, speech, text, types: {} };
   const imports: Record<string, Record<string, unknown>> = {};
   for (const [name, value] of Object.entries(interfaces)) {
     imports[`jellyfesh:plugin/${name}`] = value;
