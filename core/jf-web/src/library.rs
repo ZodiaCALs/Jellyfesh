@@ -149,6 +149,11 @@ pub struct LibTrack {
 }
 
 impl LibTrack {
+    /// The title, else the file name without its extension (as lists show it).
+    pub fn shown_title(&self) -> String {
+        self.display_title()
+    }
+
     /// The title, else the file name without its extension.
     fn display_title(&self) -> String {
         if let Some(title) = self.title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
@@ -323,6 +328,11 @@ impl Library {
     pub fn remove_folder(&mut self, folder: u32) {
         self.tracks.retain(|t| t.folder != folder);
         self.index = None;
+    }
+
+    /// Every track, in key order.
+    pub fn all(&self) -> &[LibTrack] {
+        &self.tracks
     }
 
     pub fn len(&self) -> usize {

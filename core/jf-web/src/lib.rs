@@ -17,6 +17,8 @@
 //! * [`quality`]: the streaming level and the quality menu;
 //! * [`download`]: the name of a song the browser saves;
 //! * [`m3u`]: Import Playlist… and Export Playlist… (M3U8);
+//! * [`playlist_csv`]: Import Playlist… and Export Playlist… (CSV, ADR-0031 §1);
+//! * [`for_you`]: For You (ADR-0031 §2);
 //! * [`lyrics`]: lyric documents and timelines (`jf-lyrics`) from plugins,
 //!   tags and lyrics files;
 //! * [`relay`]: which services refuse browsers, and the relay's address;
@@ -39,10 +41,12 @@ pub mod community;
 pub mod details;
 pub mod discover;
 pub mod download;
+pub mod for_you;
 pub mod library;
 pub mod look;
 pub mod lyrics;
 pub mod m3u;
+pub mod playlist_csv;
 pub mod pro;
 pub mod qr;
 pub mod quality;
@@ -1260,6 +1264,171 @@ pub fn m3u_export(songs: &str) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn m3u_file_name(name: &str) -> String {
     jf_plugin_model::filenames::file_name(name, "m3u8")
+}
+
+// ---- CSV playlists (ADR-0031 §1) ----------------------------------------------------------------
+
+/// The CSV import's bounds: `{"rows_at_once", "row_ms", "search_ms", "results"}`.
+#[wasm_bindgen]
+pub fn csv_limits() -> String {
+    json(&serde_json::json!({
+        "rows_at_once": playlist_csv::ROWS_AT_ONCE,
+        "row_ms": playlist_csv::ROW_MS,
+        "search_ms": playlist_csv::SEARCH_MS,
+        "results": playlist_csv::RESULTS,
+    }))
+}
+
+/// Import Playlist… (CSV): the file's rows, each found by its link or in `library`, and the
+/// rows left to search (`playlist_csv::Import`). `sources`: the ready sources that play here, in
+/// order (`playlist_csv::ImportSource` list: plugin, name, links, searches).
+#[wasm_bindgen]
+pub fn csv_import(bytes: &[u8], library: &Library, sources: &str) -> Result<String, JsError> {
+    let sources: Vec<playlist_csv::ImportSource> = parse(sources, "sources")?;
+    Ok(json(
+        &playlist_csv::import(bytes, &library.0, &sources).map_err(error)?,
+    ))
+}
+
+/// The song a searched row takes (`playlist_csv::Found`, or `null`): `song` is the row
+/// (`CsvSong`), `answers` each source's songs (`[[plugin, [Item…]]…]`).
+#[wasm_bindgen]
+pub fn csv_pick(song: &str, sources: &str, answers: &str) -> Result<String, JsError> {
+    let song: jf_session::playlist_csv::CsvSong = parse(song, "song")?;
+    let sources: Vec<playlist_csv::ImportSource> = parse(sources, "sources")?;
+    let answers: Vec<(String, Vec<jf_plugin_model::Item>)> = parse(answers, "answers")?;
+    Ok(json(&playlist_csv::pick(&song, &sources, &answers)))
+}
+
+/// Export Playlist… (CSV): the file for `songs` (`CsvSong` list).
+#[wasm_bindgen]
+pub fn csv_export(songs: &str) -> Result<Vec<u8>, JsError> {
+    let songs: Vec<jf_session::playlist_csv::CsvSong> = parse(songs, "songs")?;
+    Ok(playlist_csv::export(&songs))
+}
+
+/// The file name an exported playlist named `name` is saved as ("Road Songs.csv").
+#[wasm_bindgen]
+pub fn csv_file_name(name: &str) -> String {
+    playlist_csv::file_name(name)
+}
+
+// ---- For You (ADR-0031 §2) -----------------------------------------------------------------------
+
+/// For You's bounds: `{"source_items", "stale_ms", "call_ms", "plays", "shelf_items"}`.
+#[wasm_bindgen]
+pub fn for_you_limits() -> String {
+    json(&serde_json::json!({
+        "source_items": for_you::SOURCE_ITEMS,
+        "stale_ms": for_you::STALE_MS,
+        "call_ms": for_you::CALL_MS,
+        "plays": for_you::PLAYS,
+        "shelf_items": for_you::SHELF_ITEMS,
+    }))
+}
+
+/// The artists Because You Played tries, from the latest plays (`for_you::Seed` list); the page
+/// asks `catalog.browse` on each seed's `page` artist, then calls [`for_you_because`].
+#[wasm_bindgen]
+pub fn for_you_seeds(collections: &Collections) -> String {
+    json(&for_you::seeds(
+        &collections.inner.recently_played(for_you::PLAYS),
+    ))
+}
+
+/// The Because You Played shelves (`for_you::Shelf` list) for `seeds`, with the artist pages the
+/// page asked for (`pages`: `[[seed index, [Item…]]…]`).
+#[wasm_bindgen]
+pub fn for_you_because(seeds: &str, library: &mut Library, pages: &str) -> Result<String, JsError> {
+    let seeds: Vec<for_you::Seed> = parse(seeds, "seeds")?;
+    let pages: Vec<(usize, Vec<jf_plugin_model::Item>)> = parse(pages, "pages")?;
+    let pages = pages.into_iter().collect();
+    Ok(json(&for_you::because(&seeds, &mut library.0, &pages)))
+}
+
+/// For You's state, kept by the page.
+#[wasm_bindgen]
+#[derive(Debug, Default)]
+pub struct ForYou {
+    inner: for_you::ForYou,
+}
+
+#[wasm_bindgen]
+impl ForYou {
+    /// The page kept as `cache`, or an empty one.
+    #[wasm_bindgen(constructor)]
+    pub fn new(cache: Option<String>) -> ForYou {
+        ForYou {
+            inner: cache
+                .as_deref()
+                .map(for_you::ForYou::from_cache)
+                .unwrap_or_default(),
+        }
+    }
+
+    /// What to store.
+    pub fn cache(&self) -> String {
+        self.inner.cache()
+    }
+
+    /// What to ask now (`for_you::Start`): `plugin` for Try Again; `covered` the ready sources
+    /// that recommend (`for_you::Covered` list); `newest_play_ms` the latest play's time.
+    pub fn refresh(
+        &mut self,
+        plugin: Option<String>,
+        covered: &str,
+        newest_play_ms: Option<f64>,
+        now_ms: f64,
+    ) -> Result<String, JsError> {
+        let covered: Vec<for_you::Covered> = parse(covered, "covered")?;
+        let start = self.inner.refresh(
+            plugin.as_deref(),
+            &covered,
+            newest_play_ms.map(|ms| ms as i64),
+            now_ms as i64,
+        );
+        Ok(json(&start))
+    }
+
+    /// A source's recommendations (`items`: `Item` list), or why there are none (`error`), asked
+    /// for `account`; `active` is its account now.
+    pub fn on_source(
+        &mut self,
+        plugin: &str,
+        account: Option<String>,
+        items: Option<String>,
+        error: Option<String>,
+        active: Option<String>,
+        now_ms: f64,
+    ) -> Result<(), JsError> {
+        let result = match (items, error) {
+            (Some(items), _) => Ok(parse(&items, "items")?),
+            (None, error) => Err(error.unwrap_or_default()),
+        };
+        self.inner
+            .on_source(plugin, account, result, active.as_deref(), now_ms as i64);
+        Ok(())
+    }
+
+    /// Because You Played was made (`shelves`: from [`for_you_because`]), from plays up to
+    /// `from_ms`.
+    pub fn on_because(&mut self, shelves: &str, from_ms: Option<f64>, now_ms: f64) -> Result<(), JsError> {
+        let shelves: Vec<for_you::Shelf> = parse(shelves, "shelves")?;
+        self.inner
+            .on_because(shelves, from_ms.map(|ms| ms as i64), now_ms as i64);
+        Ok(())
+    }
+
+    /// A signed-out account's shelf goes.
+    pub fn forget(&mut self, plugin: &str, account: Option<String>) {
+        self.inner.forget(plugin, account.as_deref());
+    }
+
+    /// The page (`for_you::View`) for the sources covered now.
+    pub fn view(&self, covered: &str) -> Result<String, JsError> {
+        let covered: Vec<for_you::Covered> = parse(covered, "covered")?;
+        Ok(json(&self.inner.view(&covered)))
+    }
 }
 
 // ---- search ------------------------------------------------------------------------------------

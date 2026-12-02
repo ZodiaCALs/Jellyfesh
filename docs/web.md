@@ -65,6 +65,13 @@ secret).
   counted. Export Playlist… saves the library songs that way
   (`Music/Album/01 Song.flac`), so the file reads back in every app when
   kept beside the music folder; server songs have no file and are left out.
+  CSV files import and export too (ADR-0031 §1, `jf_web::playlist_csv`):
+  the page asks first, M3U8 or CSV; an import finds rows by link and by
+  title and artist in the library, then searches the signed-in sources
+  through its plugin workers ("Finding Songs… {done} of {total}", Cancel),
+  by the core's rules and bounds. For You (ADR-0031 §2, `jf_web::for_you`)
+  puts the sources' recommendations and Because You Played shelves together
+  from the plugin workers' answers, the library and the plays.
   After their own,
   Favourites and Playlists show each signed-in server's likes and playlists
   (plugin API 1.3), kept for the next visit and shown with their age
