@@ -51,6 +51,7 @@ extension View {
             .environment(model.miniPlayer)
             .environment(model.sourceLibrary)
             .environment(model.downloads)
+            .environment(model.forYou)
             .environment(\.artworkLoader, model.artwork)
     }
 }

@@ -103,6 +103,20 @@ private struct ShelfView: View {
                     .buttonStyle(.link)
                 }
             }
+            ShelfItems(shelf: shelf)
+        }
+    }
+}
+
+/// A shelf's items as its layout shows them: a row that scrolls sideways, a grid, or a numbered
+/// list (Discover, For You).
+struct ShelfItems: View {
+    var shelf: DiscoverShelf
+
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Group {
             switch shelf.layout {
             case .row:
                 ScrollView(.horizontal) {
@@ -198,14 +212,16 @@ private enum ShelfPlay {
     }
 }
 
-/// While the page loads: two shelves of grey covers.
-private struct ShelfPlaceholders: View {
+/// While a page loads: shelves of grey covers (two by default).
+struct ShelfPlaceholders: View {
+    var count = 2
+
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
 
     var body: some View {
         VStack(alignment: .leading, spacing: look.spacing(Tokens.Space.s7)) {
-            ForEach(0..<2, id: \.self) { _ in
+            ForEach(0..<count, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                     RoundedRectangle(cornerRadius: Tokens.Radius.rXs, style: .continuous)
                         .fill(palette[Tokens.Ink.ink06])

@@ -62,6 +62,7 @@ final class AppModel {
     let sourceLibrary: SourceLibraryStore
     /// Downloads from the person's servers (ADR-0025).
     let downloads: DownloadsStore
+    let forYou: ForYouStore
     /// Discover, details and comments answers, to whoever asked.
     let answers: CoreAnswers
     /// How this build reached the person (the build flags).
@@ -121,6 +122,7 @@ final class AppModel {
         // A community plugin's first download asks first (ADR-0029 §3).
         downloads.warningService = { [weak sources] plugin in sources?.downloadWarningService(plugin) }
         self.downloads = downloads
+        forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
@@ -350,6 +352,10 @@ final class AppModel {
                 sourceLibrary.apply(page: page)
             case .downloads(let state):
                 downloads.apply(state)
+            case .playlistImport(let progress):
+                library.apply(importProgress: progress)
+            case .forYou(let state):
+                forYou.apply(state)
             }
         }
         if mediaChanged {

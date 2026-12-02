@@ -12,6 +12,8 @@ struct HomeView: View {
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
+    /// The phone layout: For You is a section of Home, after the library's size (docs/ui.md).
+    @Environment(\.phoneRows) private var phoneLayout
 
     private var home: HomeModel { model.pages.home }
 
@@ -23,6 +25,9 @@ struct HomeView: View {
                 if home.loaded && library.isEmpty && !library.scanning && !sources.hasSignedInSource {
                     WelcomeCard()
                 }
+                if phoneLayout && !sections.contains(.summary) {
+                    forYouSection
+                }
                 ForEach(Array(sections.enumerated()), id: \.element) { index, section in
                     switch section {
                     case .summary:
@@ -31,6 +36,9 @@ struct HomeView: View {
                             Text(summary)
                                 .typography(Tokens.TypeRoles.listSecondary)
                                 .foregroundStyle(palette[Tokens.Ink.ink70])
+                        }
+                        if phoneLayout {
+                            forYouSection
                         }
                     case .recentlyAdded:
                         recentlyAdded
@@ -49,6 +57,14 @@ struct HomeView: View {
         .navigationTitle(Text("Home"))
         .task(id: library.revision) {
             await home.load(revision: library.revision)
+        }
+    }
+
+    /// For You's shelves under its title, in the phone layout (the sidebar has a page for it).
+    private var forYouSection: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            SectionTitle("For You")
+            ForYouShelves()
         }
     }
 

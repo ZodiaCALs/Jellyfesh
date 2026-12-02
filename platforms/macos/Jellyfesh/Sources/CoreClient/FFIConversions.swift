@@ -1399,7 +1399,31 @@ extension CoreEvent {
         case .sourceLibrary(let snapshot): self = .sourceLibrary(SourceLibraryState(snapshot))
         case .sourceLibraryPage(let page): self = .sourceLibraryPage(SourceLibraryPageBatch(page))
         case .downloads(let snapshot): self = .downloads(DownloadsState(snapshot))
+        case .playlistImport(let update): self = .playlistImport(PlaylistImportProgress(update))
+        case .forYou(let snapshot): self = .forYou(ForYouState(snapshot))
         }
+    }
+}
+
+extension PlaylistImportProgress {
+    init(_ u: PlaylistImportUpdate) {
+        self.init(request: u.request, name: u.name, total: u.total, done: u.done, found: u.found,
+                  searching: u.searching, finished: u.finished, playlist: u.playlist,
+                  missing: u.missing.map { MissingImportSong(title: $0.title, artist: $0.artist) })
+    }
+}
+
+extension ForYouState {
+    init(_ s: ForYouSnapshot) {
+        self.init(version: s.version,
+                  sources: s.sources.map { source in
+                      ForYouSourceShelf(plugin: source.plugin, name: source.name, attribution: source.attribution,
+                                        items: source.items.map(SourceResult.init),
+                                        refreshedAtMs: source.refreshedAtMs, loading: source.loading,
+                                        error: source.error)
+                  },
+                  because: s.because.map { BecauseYouPlayedShelf(artist: $0.artist, items: $0.items.map(SourceResult.init)) },
+                  becauseLoading: s.becauseLoading, becauseRefreshedAtMs: s.becauseRefreshedAtMs)
     }
 }
 
@@ -1445,6 +1469,7 @@ extension CoreCommand {
         case .removeFromPlaylist(let id, let entries): return .removeFromPlaylist(id: id, entries: entries)
         case .movePlaylistEntry(let id, let entry, let to): return .movePlaylistEntry(id: id, entry: entry, to: to)
         case .importPlaylist(let path): return .importPlaylist(path: path)
+        case .cancelPlaylistImport(let request): return .cancelPlaylistImport(request: request)
         case .setFavorite(let track, let favorite): return .setFavorite(track: track.ffi, favorite: favorite)
         case .installPlugin(let path): return .installPlugin(path: path)
         case .uninstallPlugin(let id): return .uninstallPlugin(id: id)
@@ -1482,6 +1507,7 @@ extension CoreCommand {
         case .searchMore(let plugin, let kind, let cursor):
             return .searchMore(plugin: plugin, kind: kind.ffi, cursor: cursor)
         case .refreshSourceLibrary(let plugin): return .refreshSourceLibrary(plugin: plugin)
+        case .refreshForYou(let plugin): return .refreshForYou(plugin: plugin)
         case .sourceLibraryMore(let plugin, let part, let cursor):
             return .sourceLibraryMore(plugin: plugin, part: part.ffi, cursor: cursor)
         case .savePlaylistCopy(let plugin, let id, let name): return .savePlaylistCopy(plugin: plugin, id: id, name: name)

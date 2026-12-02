@@ -129,14 +129,15 @@ final class LookStyleTests: XCTestCase {
 
     func testThePanelListsTheLooksPlacesInItsOrder() {
         XCTAssertEqual(SidebarItem.panelEntries(for: .luminous), [
-            .place(.home), .place(.albums), .place(.artists), .place(.songs), .place(.playlists),
+            .place(.home), .place(.forYou), .place(.albums), .place(.artists), .place(.songs), .place(.playlists),
             .place(.favorites), .place(.downloads), .separator, .place(.search), .place(.sources),
         ])
-        // A customized look lists its places without the line; Downloads follows its library places.
+        // A customized look lists its places without the line; Downloads follows its library places
+        // and For You follows Home (or leads, without it).
         XCTAssertEqual(SidebarItem.panelEntries(for: customized { $0.sidebar = [.sources, .songs, .home] }),
-                       [.place(.sources), .place(.songs), .place(.home), .place(.downloads)])
+                       [.place(.sources), .place(.songs), .place(.home), .place(.forYou), .place(.downloads)])
         XCTAssertEqual(SidebarItem.panelEntries(for: customized { $0.sidebar = [.albums, .search] }),
-                       [.place(.albums), .place(.downloads), .place(.search)])
+                       [.place(.forYou), .place(.albums), .place(.downloads), .place(.search)])
     }
 
     func testThePhoneTabsFollowTheLook() {

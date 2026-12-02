@@ -310,3 +310,71 @@ final class SourceAlbumsAndArtistsTests: XCTestCase {
         XCTAssertEqual(client.sent.count, 2, "each page asks once")
     }
 }
+
+@MainActor
+final class ForYouTests: XCTestCase {
+    private func shelf(_ plugin: String, items: Int = 0, loading: Bool = false, error: String? = nil) -> ForYouSourceShelf {
+        ForYouSourceShelf(plugin: plugin, name: plugin, attribution: nil,
+                          items: (0..<items).map { Fixture.result("\(plugin)\($0)", source: plugin, kind: .album) },
+                          refreshedAtMs: 1_000, loading: loading, error: error)
+    }
+
+    func testThePageAsksForWhatIsStaleAndTryAgainForOneSource() {
+        let client = FakeCoreClient()
+        let store = ForYouStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.appeared()
+        XCTAssertEqual(client.sent.last, .refreshForYou(plugin: nil))
+        store.retry("p")
+        XCTAssertEqual(client.sent.last, .refreshForYou(plugin: "p"))
+    }
+
+    func testShelvesPlaceholdersAndTheEmptyPage() {
+        let store = ForYouStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
+        XCTAssertFalse(store.isEmpty, "placeholders until the core answers")
+        store.apply(ForYouState(version: 1, sources: [shelf("a", items: 3), shelf("b"), shelf("c", loading: true),
+                                                      shelf("d", error: "Offline")],
+                                because: [], becauseLoading: true, becauseRefreshedAtMs: nil))
+        XCTAssertEqual(store.sourceShelves.map(\.plugin), ["a", "c", "d"], "a source with nothing is left out")
+        XCTAssertTrue(store.becausePlaceholders)
+        XCTAssertFalse(store.isEmpty)
+        store.apply(ForYouState(version: 2, sources: [shelf("b")], because: [], becauseLoading: false,
+                                becauseRefreshedAtMs: 2_000))
+        XCTAssertTrue(store.isEmpty, "Nothing for You Yet")
+        XCTAssertEqual(ForYouText.because("Glass Harbour"), "Because You Played Glass Harbour")
+    }
+
+    func testForYouFollowsHomeAndIsHomesOnPhones() {
+        let router = Router()
+        router.select(.forYou)
+        XCTAssertEqual(router.tab, .home, "a section of Home in the phone layout")
+        XCTAssertFalse(SidebarItem.forYou.isLibraryPlace)
+    }
+}
+
+@MainActor
+final class CSVPlaylistImportTests: XCTestCase {
+    private func progress(_ request: CommandID, done: UInt32, finished: Bool = false) -> PlaylistImportProgress {
+        PlaylistImportProgress(request: request, name: "Road Trip", total: 10, done: done, found: done,
+                               searching: !finished, finished: finished, playlist: finished ? 4 : nil,
+                               missing: finished ? [MissingImportSong(title: "Lost", artist: "Nobody")] : [])
+    }
+
+    func testTheImportStartedHereShowsItsProgressThenItsResult() {
+        let client = FakeCoreClient()
+        let store = LibraryStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.importPlaylist("/tmp/road-trip.csv")
+        XCTAssertEqual(client.sent.last, .importPlaylist(path: "/tmp/road-trip.csv"))
+        let request = client.lastCommandID
+        store.apply(importProgress: progress(999, done: 1))
+        XCTAssertNil(store.playlistImport, "another import is not this window's")
+        store.apply(importProgress: progress(request, done: 3))
+        XCTAssertEqual(store.playlistImport?.done, 3)
+
+        store.cancelPlaylistImport()
+        XCTAssertEqual(client.sent.last, .cancelPlaylistImport(request: request), "keeps what was found")
+        store.apply(importProgress: progress(request, done: 9, finished: true))
+        XCTAssertEqual(store.playlistImport?.missing.map(\.title), ["Lost"])
+        store.dismissPlaylistImport()
+        XCTAssertNil(store.playlistImport)
+    }
+}

@@ -6,7 +6,8 @@ import SwiftUI
 
 /// A place of the sidebar panel (docs/ui.md, "Navigation"), in its order.
 enum SidebarItem: Hashable, CaseIterable {
-    case home, albums, artists, songs, playlists, favorites, downloads, search, sources
+    /// For You (v0.0.10) follows Home in the sidebar; in the phone layout it is a section of Home.
+    case home, forYou, albums, artists, songs, playlists, favorites, downloads, search, sources
     /// Settings, a page in the main window (ADR-0023), at the panel's foot.
     case settings
 
@@ -19,6 +20,7 @@ enum SidebarItem: Hashable, CaseIterable {
     var title: LocalizedStringKey {
         switch self {
         case .home: return "Home"
+        case .forYou: return "For You"
         case .albums: return "Albums"
         case .artists: return "Artists"
         case .songs: return "Songs"
@@ -34,6 +36,7 @@ enum SidebarItem: Hashable, CaseIterable {
     var symbol: String {
         switch self {
         case .home: return "house"
+        case .forYou: return "sparkles"
         case .albums: return "square.stack"
         case .artists: return "music.mic"
         case .songs: return "music.note"
@@ -60,15 +63,16 @@ enum SidebarItem: Hashable, CaseIterable {
         }
     }
 
-    /// The sidebar panel's rows for the look (docs/ui.md, "Navigation"): Home and the library's
-    /// places, a line, then Search and Sources. A customized look (ADR-0020) lists the places it
-    /// shows in its order, without the line, as Jellyfesh Web does. Downloads, which the look does
-    /// not place, follows the last of the library's places. Open Files… and Settings stay at the
-    /// panel's foot.
+    /// The sidebar panel's rows for the look (docs/ui.md, "Navigation"): Home, For You and the
+    /// library's places, a line, then Search and Sources. A customized look (ADR-0020) lists the
+    /// places it shows in its order, without the line, as Jellyfesh Web does. Downloads, which the
+    /// look does not place, follows the last of the library's places; For You follows Home (or
+    /// leads, without it). Open Files… and Settings stay at the panel's foot.
     static func panelEntries(for look: LookStyle) -> [PanelEntry] {
         var items = look.sidebar.map(SidebarItem.init)
         let lastLibrary = items.lastIndex { $0 != .search && $0 != .sources }
         items.insert(.downloads, at: lastLibrary.map { $0 + 1 } ?? items.endIndex)
+        items.insert(.forYou, at: items.firstIndex(of: .home).map { $0 + 1 } ?? 0)
         var entries = items.map(PanelEntry.place)
         if !look.customized, let first = items.firstIndex(where: { $0 == .search || $0 == .sources }), first > 0 {
             entries.insert(.separator, at: first)
@@ -194,7 +198,7 @@ final class Router {
     /// The tab whose place shows (the phone layout).
     var tab: PhoneTab {
         switch selection {
-        case .home: return .home
+        case .home, .forYou: return .home
         case .search: return .search
         case .sources: return .sources
         case .settings: return .settings

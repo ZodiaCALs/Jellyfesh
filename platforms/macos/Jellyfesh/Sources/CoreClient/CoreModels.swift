@@ -1580,6 +1580,72 @@ enum CoreEvent: Equatable, Sendable {
     /// More of a source's list (`SourceLibraryMore`).
     case sourceLibraryPage(SourceLibraryPageBatch)
     case downloads(DownloadsState)
+    /// How a CSV playlist import goes, and how it ended.
+    case playlistImport(PlaylistImportProgress)
+    case forYou(ForYouState)
+}
+
+/// How a CSV playlist import goes (`PlaylistImportUpdate`, ADR-0031): while it searches, "Finding
+/// Songs… {done} of {total}" with Cancel; once finished, "{found} of {total} songs found" and the
+/// songs not found.
+struct PlaylistImportProgress: Identifiable, Hashable, Sendable {
+    /// The `ImportPlaylist` command's id.
+    var request: CommandID
+    /// The new playlist's name: the file's.
+    var name: String
+    var total: UInt32
+    var done: UInt32
+    var found: UInt32
+    var searching: Bool
+    var finished: Bool
+    /// The playlist made, once finished; nil when no song was found.
+    var playlist: Int64?
+    /// Once finished: the songs not found, in the file's order.
+    var missing: [MissingImportSong]
+
+    var id: CommandID { request }
+}
+
+/// A song a CSV import did not find, as the file names it (`MissingSong`).
+struct MissingImportSong: Hashable, Sendable {
+    var title: String
+    var artist: String?
+}
+
+/// The `ForYou` slice (ADR-0031): each ready source's recommendations, then Because You Played.
+struct ForYouState: Hashable, Sendable {
+    var version: UInt64
+    var sources: [ForYouSourceShelf]
+    var because: [BecauseYouPlayedShelf]
+    /// Being made (with no shelves yet: placeholder shelves).
+    var becauseLoading: Bool
+    var becauseRefreshedAtMs: Int64?
+
+    static let empty = ForYouState(version: 0, sources: [], because: [], becauseLoading: false,
+                                   becauseRefreshedAtMs: nil)
+}
+
+/// A source's shelf on For You (`ForYouSource`): its recommendations, titled with its name.
+struct ForYouSourceShelf: Identifiable, Hashable, Sendable {
+    var plugin: String
+    var name: String
+    var attribution: String?
+    var items: [SourceResult]
+    /// When they were loaded, in ms since the Unix epoch ("Updated {time} ago").
+    var refreshedAtMs: Int64?
+    var loading: Bool
+    /// Why the last load failed, with Try Again.
+    var error: String?
+
+    var id: String { plugin }
+}
+
+/// A "Because You Played {artist}" shelf (`BecauseYouPlayed`).
+struct BecauseYouPlayedShelf: Identifiable, Hashable, Sendable {
+    var artist: String
+    var items: [SourceResult]
+
+    var id: String { artist }
 }
 
 /// What a view can ask the core to do (`Command`). Failures come back as `.commandFailed`.
@@ -1621,6 +1687,9 @@ enum CoreCommand: Equatable, Sendable {
     case removeFromPlaylist(id: Int64, entries: [Int64])
     case movePlaylistEntry(id: Int64, entry: Int64, to: UInt32)
     case importPlaylist(path: String)
+    /// Stops a CSV import's search (`request`: its `importPlaylist` command's id); the songs found
+    /// so far make the playlist.
+    case cancelPlaylistImport(request: CommandID)
     case setFavorite(TrackReference, favorite: Bool)
     // Sources
     case installPlugin(path: String)
@@ -1673,6 +1742,9 @@ enum CoreCommand: Equatable, Sendable {
     case searchMore(plugin: String, kind: ResultKind, cursor: String)
     /// Reloads a source's likes and playlists (nil: every source's).
     case refreshSourceLibrary(plugin: String?)
+    /// Loads For You: with nil, what is stale (as the page appears); with a source, its shelf now
+    /// (Try Again).
+    case refreshForYou(plugin: String?)
     case sourceLibraryMore(plugin: String, part: SourceListPart, cursor: String)
     /// Save as Playlist…: a Jellyfesh playlist of a source playlist's songs.
     case savePlaylistCopy(plugin: String, id: String, name: String)

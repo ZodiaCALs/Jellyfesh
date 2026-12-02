@@ -61,6 +61,11 @@ struct RootView: View {
                 model.library.cancelNewPlaylist()
             }
         }
+        // A CSV playlist import: its progress, then what it found (ADR-0031).
+        .sheet(isPresented: Binding(get: { model.library.playlistImport != nil },
+                                    set: { if !$0 { model.library.dismissPlaylistImport() } })) {
+            PlaylistImportSheet()
+        }
         // A community plugin's first download asks first, once (ADR-0029 §3).
         .confirmationDialog(
             Text("Download from \(model.downloads.pendingWarning?.service ?? "")?"),
@@ -237,6 +242,7 @@ struct SectionPage: View {
     var body: some View {
         switch item {
         case .home: HomeView()
+        case .forYou: ForYouView()
         case .albums: AlbumsView()
         case .artists: ArtistsView()
         case .songs: SongsView()

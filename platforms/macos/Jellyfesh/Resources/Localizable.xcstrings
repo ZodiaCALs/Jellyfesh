@@ -621,6 +621,28 @@
         }
       }
     },
+    "%lld of %lld songs found": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 曲中 %1$lld 曲が見つかりました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找到 %1$lld 首歌曲（共 %2$lld 首）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找到 %1$lld 首歌曲（共 %2$lld 首）"
+          }
+        }
+      }
+    },
     "%lld playlists": {
       "localizations": {
         "en": {
@@ -2301,6 +2323,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "低音增強"
+          }
+        }
+      }
+    },
+    "Because You Played %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を聴いたあなたに"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "因为你听过 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "因為你聽過 %@"
           }
         }
       }
@@ -4439,6 +4483,28 @@
         }
       }
     },
+    "Finding Songs… %lld of %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲を探しています…（%2$lld 曲中 %1$lld 曲）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查找歌曲…（%1$lld/%2$lld）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在尋找歌曲…（%1$lld/%2$lld）"
+          }
+        }
+      }
+    },
     "Flat": {
       "localizations": {
         "ja": {
@@ -4567,6 +4633,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "格式"
+          }
+        }
+      }
+    },
+    "Format:": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォーマット:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格式："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格式："
           }
         }
       }
@@ -7167,6 +7255,28 @@
         }
       }
     },
+    "Nothing for You Yet": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだおすすめはありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无推荐"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫無推薦"
+          }
+        }
+      }
+    },
     "Nothing liked in %@ yet.": {
       "localizations": {
         "ja": {
@@ -8043,6 +8153,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放或暫停"
+          }
+        }
+      }
+    },
+    "Play some music or sign in to a source to see recommendations here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放一些音乐或登录音乐源，即可在这里看到推荐。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放一些音樂或登入音樂來源，即可在這裡看到推薦。"
           }
         }
       }

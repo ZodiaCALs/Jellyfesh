@@ -38,8 +38,13 @@ final class LibraryStore {
     private(set) var createdPlaylist: Int64?
     /// The New Playlist… whose name the window is asking for.
     private(set) var newPlaylist: NewPlaylistRequest?
+    /// The CSV import the import sheet follows (ADR-0031): "Finding Songs…" while it searches,
+    /// then what it found.
+    private(set) var playlistImport: PlaylistImportProgress?
 
     @ObservationIgnored private var pendingCreate: CommandID?
+    /// The import started here, whose progress the sheet shows.
+    @ObservationIgnored private var pendingImport: CommandID?
     /// What goes into a playlist being made once the core names it, by the command making it: a
     /// source's album or playlist (New Playlist… on its card or page), whose songs the core reads.
     @ObservationIgnored private var contentsToAdd: [CommandID: CollectionReference] = [:]
@@ -291,8 +296,38 @@ final class LibraryStore {
         send(.movePlaylistEntry(id: id, entry: rows[from].entryID, to: UInt32(clamping: destination)))
     }
 
+    /// Import Playlist…: an M3U, M3U8 or CSV file becomes a playlist, which opens once the core
+    /// names it. A CSV import reports its progress and result (`playlistImport`).
     func importPlaylist(_ path: String) {
-        pendingCreate = send(.importPlaylist(path: path))
+        let id = client.send(.importPlaylist(path: path))
+        tracker.watch(id) { [weak self] message in
+            guard let self else { return }
+            if self.playlistImport?.request == id {
+                self.playlistImport = nil
+            }
+            self.toasts.show(message)
+        }
+        pendingCreate = id
+        pendingImport = id
+    }
+
+    /// A CSV import's progress, for the import started here.
+    func apply(importProgress progress: PlaylistImportProgress) {
+        guard progress.request == pendingImport || progress.request == playlistImport?.request else { return }
+        playlistImport = progress
+    }
+
+    /// Cancel, while the import searches: the songs found so far make the playlist, and the result
+    /// follows.
+    func cancelPlaylistImport() {
+        guard let progress = playlistImport, !progress.finished else { return }
+        send(.cancelPlaylistImport(request: progress.request))
+    }
+
+    /// Done, after an import.
+    func dismissPlaylistImport() {
+        playlistImport = nil
+        pendingImport = nil
     }
 
     func exportPlaylist(_ id: Int64, to path: String) async {

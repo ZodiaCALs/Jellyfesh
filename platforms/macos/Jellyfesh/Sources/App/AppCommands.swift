@@ -131,13 +131,15 @@ private struct ViewMenuItems: View {
 
     private struct Shortcut: Identifiable {
         var item: SidebarItem
-        var key: KeyEquivalent
+        var key: KeyEquivalent?
         var id: SidebarItem { item }
     }
 
-    /// The places in the sidebar's order (Search has ⌘F).
+    /// The places in the sidebar's order (Search has ⌘F). For You (v0.0.10) keeps ⌘1–⌘8 as they
+    /// were and has no key of its own.
     private let shortcuts: [Shortcut] = [
-        Shortcut(item: .home, key: "1"), Shortcut(item: .albums, key: "2"), Shortcut(item: .artists, key: "3"),
+        Shortcut(item: .home, key: "1"), Shortcut(item: .forYou, key: nil),
+        Shortcut(item: .albums, key: "2"), Shortcut(item: .artists, key: "3"),
         Shortcut(item: .songs, key: "4"), Shortcut(item: .playlists, key: "5"), Shortcut(item: .favorites, key: "6"),
         Shortcut(item: .downloads, key: "7"), Shortcut(item: .sources, key: "8"),
     ]
@@ -149,7 +151,7 @@ private struct ViewMenuItems: View {
                 model.router.showNowPlaying(false, reduceMotion: true)
                 model.router.select(shortcut.item)
             }
-            .keyboardShortcut(shortcut.key)
+            .keyboardShortcut(shortcut.key.map { KeyboardShortcut($0) })
         }
 
         Divider()
