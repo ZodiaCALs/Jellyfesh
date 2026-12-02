@@ -9,7 +9,7 @@ import type { Capability, Item, Row, SourceLibrary, SourceLibraryList } from '..
 import { cardMenu, goToAlbum, goToArtist, heartOf, itemMenu, rowLinks } from '../../src/lib/items';
 import { pluginErrorText } from '../../src/lib/plugins/convert';
 import { LIBRARY } from '../../src/lib/state/library.svelte';
-import { shownOn } from '../../src/lib/state/sourceLibrary.svelte';
+import { shownFor, shownOn } from '../../src/lib/state/sourceLibrary.svelte';
 import { isReady, type ReadySource } from '../../src/lib/state/sources.svelte';
 
 function item(kind: Item['kind'], id: string, more: Partial<Item> = {}): Item {
@@ -90,6 +90,21 @@ describe('a source on Favourites', () => {
     const shown = shownOn('favourites', library([list('liked_songs', { entries: [liked] }), list('liked_albums'), list('playlists')]));
     expect(shown?.empty).toBe(false);
     expect(shown?.lists.map((l) => l.part)).toEqual(['liked_songs']);
+  });
+
+  it('gives Albums its liked albums and Artists its followed artists, when they have any (v0.0.10)', () => {
+    const album = { item: item('Album', 'al1'), owned: false, songs_listed: true };
+    const source = library([list('liked_songs', { entries: [liked] }), list('liked_albums', { entries: [album] }), list('liked_artists')]);
+    expect(shownFor('liked_albums', source)?.lists.map((l) => l.part)).toEqual(['liked_albums']);
+    expect(shownFor('liked_albums', source)?.name).toBe('Example Music');
+    // Empty or not kept: Artists shows nothing of it (only Favourites says it likes nothing yet).
+    expect(shownFor('liked_artists', source)).toBeNull();
+    expect(shownFor('liked_artists', library([list('liked_songs')]))).toBeNull();
+    // While it loads, or when it failed (with why), it shows.
+    expect(shownFor('liked_artists', library([list('liked_artists', { loading: true, refreshed_at_ms: null })]))).not.toBeNull();
+    expect(shownFor('liked_artists', library([list('liked_artists', { error: 'The server answered 500.' })]))?.lists[0].error).toBe(
+      'The server answered 500.',
+    );
   });
 
   it('still shows a source whose likes all came back empty, as empty', () => {

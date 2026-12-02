@@ -7,7 +7,16 @@
   import { toast } from '../lib/state/toast.svelte';
   import Icon from './Icon.svelte';
 
-  let { title, text }: { title: string; text: string } = $props();
+  let {
+    title,
+    text,
+    empty = true,
+  }: {
+    title: string;
+    text: string;
+    /** The page has nothing else to show (no source sections): the empty page may show. */
+    empty?: boolean;
+  } = $props();
   const app = useApp();
   const waiting = $derived(app.library.folders.filter((f) => f.access !== 'ready'));
 
@@ -28,7 +37,7 @@
   </p>
 {/each}
 
-{#if app.library.isEmpty && !app.library.progress}
+{#if empty && app.library.isEmpty && !app.library.progress}
   <div class="empty">
     <h2>{title}</h2>
     <p>{text}</p>

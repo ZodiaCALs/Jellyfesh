@@ -64,6 +64,16 @@ export function shownOn(page: SourceLibraryPage, source: SourceLibrary): ShownSo
   return null;
 }
 
+/**
+ * How Albums or Artists shows `source` (docs/ui.md, "Albums and Artists"): its liked albums or
+ * its followed artists, when the list has entries, is loading or failed (with why); nothing when
+ * it is empty or the source does not keep it. Read-only, as on Favourites.
+ */
+export function shownFor(part: 'liked_albums' | 'liked_artists', source: SourceLibrary): ShownSourceLibrary | null {
+  const lists = source.lists.filter((list) => list.part === part && shows(list));
+  return lists.length > 0 ? { ...source, lists, empty: false } : null;
+}
+
 export class SourceLibraries {
   /** Every covered source with its lists, in the order of the sources. */
   all = $state.raw<SourceLibrary[]>([]);
@@ -75,6 +85,9 @@ export class SourceLibraries {
   readonly anyLiked = $derived(this.likes.some((source) => !source.empty));
   /** The sources with playlists to show (Playlists). */
   readonly playlists = $derived(this.forPage('playlists'));
+  /** The sources' liked albums (Albums) and followed artists (Artists), kept and refreshed with the likes. */
+  readonly albums = $derived(this.all.map((source) => shownFor('liked_albums', source)).filter((s): s is ShownSourceLibrary => s !== null));
+  readonly artists = $derived(this.all.map((source) => shownFor('liked_artists', source)).filter((s): s is ShownSourceLibrary => s !== null));
   private inner: InstanceType<Jf['SourceLibraries']>;
   private readonly first: number;
   /** The pages opened in this visit. */

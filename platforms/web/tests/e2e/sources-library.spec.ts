@@ -37,6 +37,21 @@ test('shows the server’s starred songs, albums and artists on Favourites', asy
   await waitPlaying(page, 'Still Water');
 });
 
+test('Albums and Artists add the server’s liked albums and followed artists (v0.0.10)', async () => {
+  await nav(page, 'Albums').click();
+  const albums = page.getByRole('region', { name: 'Subsonic' });
+  await expect(albums.getByRole('button', { name: 'Open Paper Lanterns' })).toBeVisible();
+  await expect(albums.getByText(/^Updated /)).toBeVisible();
+  if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/albums-sources-light.png`, animations: 'disabled' });
+  await nav(page, 'Artists').click();
+  const artists = page.getByRole('region', { name: 'Subsonic' });
+  await expect(artists.getByRole('button', { name: 'Open Tidal Choir' })).toBeVisible();
+  if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/artists-sources-light.png`, animations: 'disabled' });
+  // Read-only, as on Favourites: the section's cards open their pages.
+  await artists.getByRole('button', { name: 'Open Tidal Choir' }).click();
+  await expect(page.getByRole('heading', { name: 'Tidal Choir', level: 1 })).toBeVisible();
+});
+
 test('shows the server’s playlists on Playlists, and saves one as a Jellyfesh playlist', async () => {
   await nav(page, 'Playlists').click();
   const section = page.getByRole('region', { name: 'Subsonic' });
