@@ -70,7 +70,7 @@ them. What changed, and why:
   Open When the Window Is Closed is on. The in-window capsule, which the look calls the
   mini-player, is now `CapsulePlayer`.
 * **Open Files…** (the panel's foot and File › Open Files…, ⌘O) plays audio files without adding
-  them to the library. View › ⌘1–⌘8 follow the panel's order (⌘7 Downloads, ⌘8 Sources).
+  them to the library. View › ⌘1–⌘8 follow the panel's order (⌘7 Downloads, ⌘8 Sources), leaving out For You (v0.0.10), which View lists after Home without a shortcut so the others keep theirs.
 * **Covers that failed** (`Support/ArtworkLoader.swift`). A source picture the core could not get
   used to be refused for the rest of the run. It is now asked for again after a back-off (30
   seconds, doubling to 10 minutes), at once when the core later sends it, and whenever a source
