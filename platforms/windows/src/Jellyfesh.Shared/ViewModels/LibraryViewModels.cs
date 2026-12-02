@@ -422,6 +422,21 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
 /// <summary>The album grid: every album as a placeholder at once, pages filled as they scroll in.</summary>
 public sealed partial class AlbumsViewModel(ShellServices services) : PageViewModel(services)
 {
+    /// <summary>After the library's albums, the sources' liked albums (v0.0.10), as Favourites shows their likes.</summary>
+    public SourceLibrarySections Sources { get; } = new(services, SourceLibraryPage.Albums);
+
+    protected override void OnActivated() => Sources.Activate();
+
+    protected override void OnSlices(SliceChange changes, CoreSnapshot state)
+    {
+        if (changes.HasFlag(SliceChange.SourceLibrary))
+        {
+            Sources.Update(state.SourceLibrary);
+        }
+    }
+
+    protected override void OnNotification(CoreEvent e) => Sources.OnNotification(e);
+
     private bool _choosing;
 
     [ObservableProperty]
@@ -627,6 +642,21 @@ public sealed partial class AlbumDetailViewModel : PageViewModel
 
 public sealed partial class ArtistsViewModel(ShellServices services) : PageViewModel(services)
 {
+    /// <summary>After the library's artists, the sources' followed artists (v0.0.10), as Favourites shows their likes.</summary>
+    public SourceLibrarySections Sources { get; } = new(services, SourceLibraryPage.Artists);
+
+    protected override void OnActivated() => Sources.Activate();
+
+    protected override void OnSlices(SliceChange changes, CoreSnapshot state)
+    {
+        if (changes.HasFlag(SliceChange.SourceLibrary))
+        {
+            Sources.Update(state.SourceLibrary);
+        }
+    }
+
+    protected override void OnNotification(CoreEvent e) => Sources.OnNotification(e);
+
     [ObservableProperty]
     private PagedList<ArtistItem, Artist>? _artists;
 

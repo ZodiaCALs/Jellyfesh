@@ -19,6 +19,7 @@ public sealed partial class AlbumsPage : JfPage
         _ = new SortMenu<AlbumSort>(SortButton, SortText, ViewModel.Sorts, () => ViewModel.Sort, s => ViewModel.Sort = s, () => ViewModel.Descending, d => ViewModel.Descending = d);
         var menu = new CollectionMenu(AppHost.Services, o => o is AlbumItem { IsLoaded: true } a ? new Collection.Album(a.Id) : null, goToArtist: true);
         Lists.Attach(AlbumGrid, () => _grid.Cover, i => ViewModel.Albums?.Realize(i), menu.Flyout);
+        SourceLists.Model = ViewModel.Sources; // then each source's liked albums (v0.0.10)
         AlbumGrid.ContainerContentChanging += (_, args) =>
         {
             if (!args.InRecycleQueue)
@@ -51,6 +52,7 @@ public sealed partial class AlbumsPage : JfPage
         _grid = grid;
         AlbumGrid.Margin = new Thickness(0, 0, -grid.Spacing, 0);
         HeaderRow.Margin = new Thickness(0, 0, grid.Spacing, 16);
+        SourceLists.Margin = new Thickness(0, 0, grid.Spacing, 0);
         if (AlbumGrid.ItemsPanelRoot is ItemsWrapGrid wrap)
         {
             wrap.ItemWidth = grid.Slot;

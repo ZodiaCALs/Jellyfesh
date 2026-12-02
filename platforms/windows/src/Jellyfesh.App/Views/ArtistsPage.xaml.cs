@@ -14,6 +14,7 @@ public sealed partial class ArtistsPage : JfPage
         InitializeComponent();
         var menu = new CollectionMenu(AppHost.Services, o => o is ArtistItem { IsLoaded: true } a ? new Collection.Artist(a.Id) : null);
         Lists.Attach(ArtistList, 0, i => ViewModel.Artists?.Realize(i), menu.Flyout);
+        SourceLists.Model = ViewModel.Sources;
     }
 
     public ArtistsViewModel ViewModel { get; }

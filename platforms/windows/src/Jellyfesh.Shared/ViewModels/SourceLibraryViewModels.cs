@@ -6,11 +6,16 @@ using Jellyfesh.Formatting;
 
 namespace Jellyfesh.ViewModels;
 
-/// <summary>The page that shows the sources' lists: their likes on Favourites, their playlists on Playlists.</summary>
+/// <summary>
+/// The page that shows the sources' lists: their likes on Favourites, their playlists on Playlists,
+/// their liked albums on Albums and their followed artists on Artists (v0.0.10).
+/// </summary>
 public enum SourceLibraryPage
 {
     Favourites,
     Playlists,
+    Albums,
+    Artists,
 }
 
 /// <summary>
@@ -21,7 +26,10 @@ public enum SourceLibraryPage
 /// Read-only: the heart marks songs in Jellyfesh only. On Favourites (v0.0.9), a source whose likes
 /// are loading says so and one whose likes failed says why; one whose likes all came back empty
 /// still shows its name, with "Nothing liked in {Service} yet.". Until each of its likes has come
-/// back once, nothing is known of them, and a source with none loading shows nothing.
+/// back once, nothing is known of them, and a source with none loading shows nothing. Albums and
+/// Artists (v0.0.10, docs/ui.md "Albums and Artists") add each source's liked albums or followed
+/// artists after the library's, the same way: one section per signed-in source in its own words,
+/// "Updated {time} ago" when kept, read-only.
 /// </summary>
 public sealed partial class SourceLibrarySections : ObservableObject
 {
@@ -157,8 +165,13 @@ public sealed partial class SourceLibrarySections : ObservableObject
         }
     }
 
-    private bool OnThisPage(SourceLibraryPart part) =>
-        _page == SourceLibraryPage.Playlists ? part == SourceLibraryPart.Playlists : part != SourceLibraryPart.Playlists;
+    private bool OnThisPage(SourceLibraryPart part) => _page switch
+    {
+        SourceLibraryPage.Playlists => part == SourceLibraryPart.Playlists,
+        SourceLibraryPage.Albums => part == SourceLibraryPart.LikedAlbums,
+        SourceLibraryPage.Artists => part == SourceLibraryPart.LikedArtists,
+        _ => part != SourceLibraryPart.Playlists,
+    };
 
     /// <summary>A list the page shows: it has entries, or something to say (it is loading, or why it failed).</summary>
     private static bool Shows(SourceLibraryList list) => list.Entries.Count > 0 || list.Loading || list.Error is not null;

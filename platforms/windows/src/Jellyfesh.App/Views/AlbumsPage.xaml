@@ -2,8 +2,8 @@
 <!--
     Every album, as a virtualised grid: placeholders for all at once, pages filled as they scroll in. The
     covers fill their columns as on Jellyfesh Web (four to a row on a 1280 epx window; Drawing.CoverGrid).
-    The sort menu: Title, Artist, Year, Recently Added, and Descending. Empty: No Albums Yet and Add Music
-    Folder….
+    The sort menu: Title, Artist, Year, Recently Added, and Descending. Then the sources' liked albums
+    (v0.0.10), as Favourites shows their likes. Empty: No Albums Yet and Add Music Folder….
 -->
 <shell:JfPage
     x:Class="Jellyfesh.App.Views.AlbumsPage"
@@ -11,6 +11,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Jellyfesh.App.Controls"
     xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:views="using:Jellyfesh.App.Views"
     NavigationCacheMode="Enabled">
 
     <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
@@ -46,6 +47,10 @@
                     </Button>
                 </Grid>
             </GridView.Header>
+            <!-- Then each signed-in source's liked albums, read-only. -->
+            <GridView.Footer>
+                <views:SourceSections x:Name="SourceLists" />
+            </GridView.Footer>
             <GridView.ItemsPanel>
                 <ItemsPanelTemplate>
                     <ItemsWrapGrid ItemHeight="240" ItemWidth="196" Orientation="Horizontal" />
@@ -53,7 +58,7 @@
             </GridView.ItemsPanel>
         </GridView>
         <ProgressRing Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
-        <StackPanel Grid.Row="1" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="{x:Bind shell:Bind.VisibleIfButNot(ViewModel.IsEmpty, ViewModel.IsLoading), Mode=OneWay}">
+        <StackPanel Grid.Row="1" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="{x:Bind shell:Bind.VisibleIfButNeither(ViewModel.IsEmpty, ViewModel.IsLoading, ViewModel.Sources.HasSections), Mode=OneWay}">
             <TextBlock x:Uid="Albums_EmptyTitle" HorizontalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="No Albums Yet" />
             <TextBlock x:Uid="Albums_Empty" HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="Add a music folder to see your albums here." TextAlignment="Center" />
             <Button x:Uid="Common_AddMusicFolder" HorizontalAlignment="Center" Command="{x:Bind ViewModel.AddFolderCommand}" Content="Add Music Folder…" Style="{StaticResource JfAccentPillStyle}" />

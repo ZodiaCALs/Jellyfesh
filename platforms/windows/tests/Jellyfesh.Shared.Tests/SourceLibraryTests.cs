@@ -73,6 +73,41 @@ public class SourceLibraryTests
         Assert.True(likes.HasSections && playlists.HasSections);
     }
 
+    /// <summary>v0.0.10 (docs/ui.md, "Albums and Artists"): each source's liked albums and followed artists after the library's.</summary>
+    [Fact]
+    public void Albums_and_Artists_show_each_sources_liked_albums_and_followed_artists()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var albums = new SourceLibrarySections(h.S, SourceLibraryPage.Albums, () => Now);
+        var artists = new SourceLibrarySections(h.S, SourceLibraryPage.Artists, () => Now);
+        var state = new SourceLibraryState(3, [
+            new SourceLibrary("org.spotify", "Spotify", "Spotify", [
+                List(SourceLibraryPart.LikedSongs, [Song("org.spotify", "s1")], refreshed: Now - 5 * 60_000),
+                List(SourceLibraryPart.LikedAlbums, [Album("org.spotify", "a1"), Album("org.spotify", "a2")], refreshed: Now - 5 * 60_000),
+                List(SourceLibraryPart.Playlists, [Playlist("org.spotify", "p1")], refreshed: Now - 20_000),
+            ]),
+            new SourceLibrary("org.jelly", "Jelly", null, [
+                List(SourceLibraryPart.LikedAlbums, []), // nothing yet: left out, and no "Nothing liked" here
+                List(SourceLibraryPart.LikedArtists, [Artist("org.jelly", "r1")], refreshed: Now - 60_000),
+            ]),
+        ]);
+        albums.Update(state);
+        artists.Update(state);
+
+        var spotify = Assert.Single(albums.Sections);
+        Assert.Equal(("Spotify", "Updated 5 minutes ago"), (spotify.Name, spotify.UpdatedText));
+        var liked = Assert.Single(spotify.Lists);
+        Assert.Equal(SourceLibraryPart.LikedAlbums, liked.Part);
+        Assert.False(liked.ShowsTitle); // the section's one list: the page says what it is
+        Assert.Equal(2, liked.Entries.Count);
+        Assert.Null(spotify.EmptyText);
+
+        var jelly = Assert.Single(artists.Sections);
+        Assert.Equal(("Jelly", "Updated 1 minute ago"), (jelly.Name, jelly.UpdatedText));
+        Assert.Equal(SourceLibraryPart.LikedArtists, Assert.Single(jelly.Lists).Part);
+        Assert.True(albums.HasSections && artists.HasSections);
+    }
+
     [Fact]
     public void A_source_whose_likes_came_back_empty_says_so_and_one_whose_likes_failed_says_why()
     {
@@ -215,6 +250,9 @@ public class SourceLibraryTests
 
     private static SourceItem Album(string source, string id) =>
         new(source, ItemKind.Album, id, "Album " + id, "Band", null, null, null, true, null, null, []);
+
+    private static SourceItem Artist(string source, string id) =>
+        new(source, ItemKind.Artist, id, "Artist " + id, null, null, null, null, true, null, null, []);
 
     private static SourceItem Playlist(string source, string id, bool listed = true) =>
         new(source, ItemKind.Playlist, id, "Playlist " + id, listed ? null : Unlisted, null, null, null, true, null, null, []);

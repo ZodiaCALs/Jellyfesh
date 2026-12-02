@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Every artist, as a virtualised list (docs/ui.md). Empty: No Artists Yet and Add Music Folder…. -->
+<!-- Every artist, as a virtualised list (docs/ui.md), then the sources' followed artists (v0.0.10). Empty: No Artists Yet and Add Music Folder…. -->
 <shell:JfPage
     x:Class="Jellyfesh.App.Views.ArtistsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:views="using:Jellyfesh.App.Views"
     NavigationCacheMode="Enabled">
 
     <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
@@ -27,9 +28,13 @@
             <ListView.Header>
                 <TextBlock Margin="0,0,0,16" x:Uid="Artists_Title" AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="Artists" />
             </ListView.Header>
+            <!-- Then each signed-in source's followed artists, read-only (as Favourites shows their likes). -->
+            <ListView.Footer>
+                <views:SourceSections x:Name="SourceLists" />
+            </ListView.Footer>
         </ListView>
         <ProgressRing Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
-        <StackPanel Grid.Row="1" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="{x:Bind shell:Bind.VisibleIfButNot(ViewModel.IsEmpty, ViewModel.IsLoading), Mode=OneWay}">
+        <StackPanel Grid.Row="1" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="{x:Bind shell:Bind.VisibleIfButNeither(ViewModel.IsEmpty, ViewModel.IsLoading, ViewModel.Sources.HasSections), Mode=OneWay}">
             <TextBlock x:Uid="Artists_EmptyTitle" HorizontalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="No Artists Yet" />
             <TextBlock x:Uid="Artists_Empty" HorizontalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="Add a music folder to see your artists here." TextAlignment="Center" />
             <Button x:Uid="Common_AddMusicFolder" HorizontalAlignment="Center" Command="{x:Bind ViewModel.AddFolderCommand}" Content="Add Music Folder…" Style="{StaticResource JfAccentPillStyle}" />
