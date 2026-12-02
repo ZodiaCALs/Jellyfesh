@@ -91,7 +91,7 @@
   ]);
   const BACKDROP_NAMES = $derived<Record<Backdrop, string>>({
     artwork: t('Artwork'),
-    'blurred-cover': t('Blurred Cover'),
+    blurred_cover: t('Blurred Cover'),
     misty: t('Misty'),
   });
   function set(change: (draft: WebSettings) => void) {
@@ -343,7 +343,7 @@
               />
               <span class="preview backdrop {id}" aria-hidden="true" style={previewStyle(app.theme.appearance)}>
                 {#if id === 'artwork' && app.theme.backdrop}<img src={app.theme.backdrop} alt="" />{/if}
-                {#if id === 'blurred-cover' && app.theme.artwork}<img class="blurred" src={app.theme.artwork} alt="" />{/if}
+                {#if id === 'blurred_cover' && app.theme.blurredCover}<img src={app.theme.blurredCover} alt="" />{/if}
                 <span class="pv-cover"></span>
               </span>
               <span class="name">{BACKDROP_NAMES[id]}</span>
@@ -904,13 +904,9 @@
     height: 100%;
     object-fit: cover;
   }
-  /* Blurred Cover: the cover itself, blurred and saturated (a stand-in gradient without one). */
-  .backdrop.blurred-cover {
+  /* Blurred Cover: the baked cover (a stand-in gradient without one). */
+  .backdrop.blurred_cover {
     background: radial-gradient(60% 70% at 30% 40%, var(--pv-accent), var(--pv-aurora-2));
-  }
-  .backdrop img.blurred {
-    scale: 1.3;
-    filter: blur(8px) saturate(1.5);
   }
   .pv-cover {
     position: absolute;

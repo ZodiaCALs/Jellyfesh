@@ -9,7 +9,7 @@
 // With JF_SHOTS=<folder>, it saves screenshots of each there.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, snapshot, waitPlaying } from './helpers';
+import { NEWCOMER, nav, openAlbum, openApp, PASSWORD, signInSubsonic, snapshot, sourceCard, USER, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -203,9 +203,7 @@ test('Blurred Cover shows the cover itself behind Now Playing, toned for each ap
   await nav(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Appearance' }).click();
   await page.getByRole('radio', { name: 'Blurred Cover' }).check();
-  // The core's settings keep Artwork; this browser keeps Blurred Cover beside them.
-  expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.value.style)).toBe('artwork');
-  expect(await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.backdrop)).toBe('blurred-cover');
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.value.style)).toBe('blurred_cover');
   await openAlbum(page, 'Subsonic', 'Paper Lanterns');
   await page.getByRole('button', { name: 'Play Night Ferry' }).click();
   await waitPlaying(page, 'Night Ferry');
@@ -215,12 +213,10 @@ test('Blurred Cover shows the cover itself behind Now Playing, toned for each ap
   await expect(nowPlaying).toBeVisible();
   const layer = nowPlaying.locator('.backdrop .layer.blurred').last();
   await expect(layer).toBeVisible();
-  expect(await css(layer, 'filter')).toContain('blur(');
-  await expect(nowPlaying.locator('.backdrop .tone')).toBeVisible();
-  // The cover is larger than the window, so the blur's soft edge stays outside it.
+  // Baked once per song (96 px on its long edge), drawn filling Now Playing.
+  await expect.poll(() => layer.evaluate((img: HTMLImageElement) => img.complete && Math.max(img.naturalWidth, img.naturalHeight))).toBeLessThanOrEqual(96);
   const box = (await layer.boundingBox())!;
-  expect(box.x).toBeLessThan(0);
-  expect(box.y).toBeLessThan(0);
+  expect(box.width).toBeGreaterThanOrEqual(1279);
   await page.waitForTimeout(800);
   await shot('np-blurred-cover-light');
   await setAppearance('dark');
@@ -231,7 +227,7 @@ test('Blurred Cover shows the cover itself behind Now Playing, toned for each ap
   // Kept across a visit.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
-  expect(await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.backdrop)).toBe('blurred-cover');
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.backdrop)).toBe('blurred_cover');
   // Misty and Artwork again.
   await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.chooseBackdrop('misty'));
   expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.value.style)).toBe('misty');
@@ -303,15 +299,21 @@ test('a resize keeps the page, the search text and playback (PRI-04)', async () 
 });
 
 test('the player bar takes the rows’ heart and links; the capsule its heart', async () => {
+  // Lanterns has no lyrics, so the line being sung never takes the second line's place.
   await openAlbum(page, 'Subsonic', 'Slow Tide');
-  await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
-  await waitPlaying(page, 'Morning Harbour');
+  await page.getByRole('button', { name: 'Play Lanterns' }).click();
+  await waitPlaying(page, 'Lanterns');
   await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
   const bar = page.getByRole('region', { name: 'Now Playing' });
-  await bar.getByRole('button', { name: 'Add Morning Harbour to Favourites' }).click();
-  await expect(bar.getByRole('button', { name: 'Remove Morning Harbour from Favourites' })).toBeVisible();
+  const add = 'Add Lanterns to Favourites';
+  const remove = 'Remove Lanterns from Favourites';
+  const heart = bar.getByRole('button', { name: new RegExp(`^(${add}|${remove})$`) });
+  const before = await heart.getAttribute('aria-label');
+  const after = before === add ? remove : add;
+  await heart.click();
+  await expect(bar.getByRole('button', { name: after })).toBeVisible();
   // The row agrees: it is the same heart.
-  await expect(rowOf(page, 'Morning Harbour').getByRole('button', { name: 'Remove Morning Harbour from Favourites' })).toBeVisible();
+  await expect(rowOf(page, 'Lanterns').getByRole('button', { name: after })).toBeVisible();
   // The names take no Tab stop, as in rows; both lines show their whole height.
   await expect(bar.locator('.names').getByRole('button', { name: 'Slow Tide' })).toHaveAttribute('tabindex', '-1');
   for (const line of [bar.locator('.first .title'), bar.locator('.first .names')]) {
@@ -340,16 +342,17 @@ test('the player bar takes the rows’ heart and links; the capsule its heart', 
   await page.setViewportSize({ width: 390, height: 844 });
   try {
     const capsule = page.getByRole('region', { name: 'Now Playing' });
-    const heart = capsule.getByRole('button', { name: 'Remove Morning Harbour from Favourites' });
-    await expect(heart).toBeVisible();
+    const capsuleHeart = capsule.getByRole('button', { name: after });
+    await expect(capsuleHeart).toBeVisible();
+    await expect(capsule.locator('.title')).toBeVisible();
     const title = (await capsule.locator('.title').boundingBox())!;
     const play = (await capsule.getByRole('button', { name: /^(Play|Pause)$/ }).boundingBox())!;
-    const box = (await heart.boundingBox())!;
+    const box = (await capsuleHeart.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(title.x + title.width - 0.5);
     expect(box.x + box.width).toBeLessThanOrEqual(play.x + 0.5);
     await shot('capsule-heart-light');
-    await heart.click();
-    await expect(capsule.getByRole('button', { name: 'Add Morning Harbour to Favourites' })).toBeVisible();
+    await capsuleHeart.click();
+    await expect(capsule.getByRole('button', { name: before! })).toBeVisible();
   } finally {
     await page.setViewportSize(DESKTOP);
   }
@@ -415,5 +418,90 @@ test('below 1,100 px of bar the volume folds into its button, which opens it on 
   } finally {
     await page.setViewportSize(DESKTOP);
   }
+});
+
+/** Signs in to the mock Subsonic server as `user` in an open sign-in sheet whose server is set. */
+async function signInAs(user: string) {
+  const sheet = page.getByRole('dialog', { name: 'Sign In to Subsonic' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await sheet.getByLabel('User Name').fill(user);
+  await sheet.getByLabel('Password').fill(PASSWORD);
+  await sheet.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(sheet.getByText(`Signed in as ${user}.`)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+}
+
+async function openSourcePage() {
+  await nav(page, 'Sources').click();
+  await page.getByRole('region', { name: 'Your Sources' }).getByRole('button', { name: /^Subsonic/ }).click();
+  await expect(page.getByRole('heading', { name: 'Subsonic', level: 1 })).toBeVisible();
+}
+
+async function accountMenu(): Promise<string[]> {
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  return menu.locator('button').evaluateAll((items) =>
+    items.map((item) => `${item.textContent?.trim()}${item.getAttribute('aria-checked') === 'true' ? ' ✓' : ''}`),
+  );
+}
+
+test('a source keeps several accounts: Add Account…, switching and signing out (ADR-0029 §1)', async () => {
+  await openSourcePage();
+  await expect(page.getByText(`Signed in as ${USER}`)).toBeVisible();
+  // The page ends with what the source gives Jellyfesh (ADR-0029 §4).
+  const offers = page.getByRole('region', { name: 'What Subsonic Gives Jellyfesh' });
+  await expect(offers.getByRole('listitem').first()).toHaveText('Songs, albums, artists and playlists in Search');
+  await expect(offers.getByRole('listitem', { name: 'Streaming up to Lossless' }).or(offers.getByText('Streaming up to Lossless'))).toBeVisible();
+  if (SHOTS) {
+    await offers.scrollIntoViewIfNeeded();
+    await shot('source-offers-light');
+  }
+  expect(await accountMenu()).toEqual([`${USER} ✓`, 'Add Account…', 'Sign Out']);
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Add Account…' }).click();
+  await signInAs(NEWCOMER);
+  // The new account is active: its (empty) likes show, the first one's are kept.
+  await expect(page.getByText(`Signed in as ${NEWCOMER}`)).toBeVisible();
+  expect(await accountMenu()).toEqual([USER, `${NEWCOMER} ✓`, 'Add Account…', 'Sign Out']);
+  await page.keyboard.press('Escape');
+  await nav(page, 'Favourites').click();
+  await expect(page.getByText('Nothing liked in Subsonic yet.')).toBeVisible();
+  if (SHOTS) await shot('accounts-favourites-newcomer-light');
+
+  // Switching back shows the first account's likes again.
+  await openSourcePage();
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  await page.getByRole('menu').getByRole('menuitemcheckbox', { name: USER }).click();
+  await expect(page.getByText(`Signed in as ${USER}`)).toBeVisible();
+  await nav(page, 'Favourites').click();
+  const songs = page.getByRole('region', { name: 'Subsonic' }).getByRole('group', { name: 'Songs' });
+  await expect(songs.getByRole('button', { name: 'Play Still Water', exact: true })).toBeVisible();
+
+  // Settings › Sources lists both, the active one marked; kept across a reload (which reopens
+  // Favourites, the place in the address).
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Favourites', level: 1 })).toBeVisible();
+  await nav(page, 'Settings').click();
+  await page.getByRole('tab', { name: 'Sources' }).click();
+  const card = sourceCard(page, 'Subsonic');
+  const accounts = card.getByRole('list', { name: 'Accounts' });
+  await expect(accounts.getByRole('button')).toHaveText([USER, NEWCOMER]);
+  await expect(accounts.getByRole('button', { name: USER })).toHaveAttribute('aria-pressed', 'true');
+  if (SHOTS) await shot('accounts-settings-light');
+  // Signing out the active account makes the next one active; then only one is left.
+  await card.getByRole('button', { name: 'Sign Out' }).click();
+  await expect(card.getByText(`Signed in as ${NEWCOMER}`)).toBeVisible();
+  await expect(card.getByRole('list', { name: 'Accounts' })).toHaveCount(0);
+  // Signing in again with the same name replaces the older entry; the new one is active.
+  await card.getByRole('button', { name: 'Add Account…' }).click();
+  await signInAs(USER);
+  await card.getByRole('button', { name: 'Add Account…' }).click();
+  await signInAs(NEWCOMER);
+  await expect(card.getByRole('list', { name: 'Accounts' }).getByRole('button')).toHaveText([USER, NEWCOMER]);
+  await expect(card.getByRole('list', { name: 'Accounts' }).getByRole('button', { name: NEWCOMER })).toHaveAttribute('aria-pressed', 'true');
+  // Signing it out leaves the first account, active.
+  await card.getByRole('button', { name: 'Sign Out' }).click();
+  await expect(card.getByText(`Signed in as ${USER}`)).toBeVisible();
 });
 

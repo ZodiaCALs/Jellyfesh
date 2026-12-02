@@ -31,6 +31,8 @@ interface Analysed {
   display: string | null;
   themes: Themes | null;
   backdrops: Map<string, string>;
+  /** The Blurred Covers by appearance (docs/ui.md, ADR-0029 §6). */
+  blurred: Map<string, string>;
   owned: string[];
 }
 
@@ -51,6 +53,8 @@ export class Theme {
   artwork = $state<string | null>(null);
   /** The baked backdrop of the current artwork for the appearance in use. */
   backdrop = $state<string | null>(null);
+  /** The baked Blurred Cover of the current artwork for the appearance in use. */
+  blurredCover = $state<string | null>(null);
 
   /** Motion is reduced (the system's preference, or Reduce motion and transparency). */
   reducedMotion = $state(false);
@@ -154,7 +158,7 @@ export class Theme {
   }
 
   private async analyse(source: ArtworkSource): Promise<Analysed> {
-    const result: Analysed = { display: null, themes: null, backdrops: new Map(), owned: [] };
+    const result: Analysed = { display: null, themes: null, backdrops: new Map(), blurred: new Map(), owned: [] };
     let blob: Blob | null = null;
     if (source.kind === 'bytes') {
       blob = new Blob([source.bytes as BlobPart], source.mime ? { type: source.mime } : {});
@@ -176,6 +180,11 @@ export class Theme {
         const url = URL.createObjectURL(png);
         result.owned.push(url);
         result.backdrops.set(appearance, url);
+      }
+      for (const [appearance, png] of analysed.blurred) {
+        const url = URL.createObjectURL(png);
+        result.owned.push(url);
+        result.blurred.set(appearance, url);
       }
     } catch {
       // Not an image the browser can decode: no colours from it.
@@ -237,6 +246,7 @@ export class Theme {
     root.style.colorScheme = this.appearance;
     const current = this.currentKey ? this.cache.get(this.currentKey) : undefined;
     this.backdrop = current?.backdrops.get(this.appearance) ?? null;
+    this.blurredCover = current?.blurred.get(this.appearance) ?? null;
     const sky = theme.colors['field.sky'];
     if (sky) {
       for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {

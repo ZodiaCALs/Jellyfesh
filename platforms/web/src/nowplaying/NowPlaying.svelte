@@ -1,8 +1,9 @@
 <script lang="ts">
   // Now Playing as a stage (Luminous, v0.0.6), in the person's backdrop style: Artwork (the core's
   // baked backdrop of the cover, tone-mapped for the appearance), Blurred Cover (the cover itself,
-  // blurred once by the browser and toned so text keeps AA; v0.0.10) or Misty (the Misty field in
-  // the theme's hue) behind everything. Library (⌄ on phones) and the segmented control (Lyrics, Queue,
+  // baked once per song by the media worker: 96 px, blurred, saturated, under the smallest layer
+  // of the sky that keeps ink-90 at 4.5:1; v0.0.10, ADR-0029 §6) or Misty (the Misty field in the
+  // theme's hue) behind everything. Library (⌄ on phones) and the segmented control (Lyrics, Queue,
   // Info) float at the top; the artwork (380 px, shadow-3) and the titles on one side and the
   // chosen pane on the other, or stacked on a phone; every control in one floating Veil dock
   // (radius 40, 80 px high; a rounded card on phones): shuffle, previous, play, next, repeat, the
@@ -38,7 +39,7 @@
 
   const app = useApp();
   const { player, theme, nav } = app;
-  /** The backdrop: Artwork, Blurred Cover or Misty (Blurred Cover is kept in this browser for now). */
+  /** The backdrop: Artwork, Blurred Cover or Misty. */
   const backdrop = $derived(app.surfaces.backdrop);
   const row = $derived(player.current);
   /** On a phone the pane replaces the artwork while one is chosen. */
@@ -63,8 +64,8 @@
   let layers = $state<{ id: number; url: string; blurred: boolean }[]>([]);
   let layerId = 0;
   $effect(() => {
-    const blurred = backdrop === 'blurred-cover';
-    const url = backdrop === 'artwork' ? theme.backdrop : blurred ? theme.artwork : null;
+    const blurred = backdrop === 'blurred_cover';
+    const url = backdrop === 'artwork' ? theme.backdrop : blurred ? theme.blurredCover : null;
     const top = layers[layers.length - 1];
     if ((top?.url ?? null) === url && (!url || top?.blurred === blurred)) return;
     if (!url) {
@@ -128,7 +129,6 @@
     {#each layers as layer (layer.id)}
       <img class="layer" class:blurred={layer.blurred} src={layer.url} alt="" />
     {/each}
-    {#if backdrop === 'blurred-cover' && layers.length > 0}<div class="tone"></div>{/if}
   </div>
 
   <header class="top">
@@ -278,30 +278,10 @@
   :global(:root[data-motion='reduced']) .layer {
     animation-duration: var(--jf-motion-dur-1);
   }
-  /* Blurred Cover (v0.0.10): the cover itself, larger than the window so the blur's soft edge stays
-     outside it, blurred by 8 % of the window's shorter side and saturated, then toned like the
-     Artwork bake (darker in dark appearance, lighter in light) under a layer of the sky, so text
-     keeps AA on any cover. A still picture: the browser blurs it once, never per frame. */
+  /* Blurred Cover (v0.0.10): the baked image is 96 px wide at most and already blurred; scaled up to
+     fill Now Playing, it stays smooth. */
   .layer.blurred {
-    inset: -24vmin;
-    width: calc(100% + 48vmin);
-    height: calc(100% + 48vmin);
-    filter: blur(8vmin) saturate(1.5) brightness(0.5);
-  }
-  :global(:root[data-appearance='light']) .layer.blurred {
-    filter: blur(8vmin) saturate(1.5) contrast(0.72) brightness(1.18);
-  }
-  .tone {
-    position: absolute;
-    inset: 0;
-    background: color-mix(in srgb, var(--jf-sky) 35%, transparent);
-    animation: jf-fade-in var(--jf-motion-dur-4) var(--jf-motion-ease-fluid);
-  }
-  :global(:root[data-appearance='light']) .tone {
-    background: color-mix(in srgb, var(--jf-sky) 60%, transparent);
-  }
-  :global(:root[data-motion='reduced']) .tone {
-    animation-duration: var(--jf-motion-dur-1);
+    image-rendering: auto;
   }
 
   /* Library and the segmented control, floating at the top. */

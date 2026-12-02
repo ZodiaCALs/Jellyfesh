@@ -17,3 +17,12 @@ export function remember<T>(key: string, value: T) {
     // Not kept: the default comes back next time.
   }
 }
+
+/** Drops a kept value (one that moved into the settings). */
+export function forget(key: string) {
+  try {
+    localStorage.removeItem(`jellyfesh:${key}`);
+  } catch {
+    // Nothing kept, or nothing to keep it in.
+  }
+}

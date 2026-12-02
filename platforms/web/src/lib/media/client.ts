@@ -41,6 +41,8 @@ export interface ArtworkResult {
   themes: Themes;
   /** Baked backdrops by appearance, as PNG blobs. */
   backdrops: Map<string, Blob>;
+  /** Baked Blurred Covers by appearance, as PNG blobs. */
+  blurred: Map<string, Blob>;
 }
 
 /** The theme of an image and its baked backdrops. */
@@ -50,6 +52,7 @@ export async function analyseArtwork(image: Blob, appearances: ('light' | 'dark'
   return {
     themes: JSON.parse(reply.themes) as Themes,
     backdrops: new Map(reply.backdrops.map((b) => [b.appearance, b.png])),
+    blurred: new Map(reply.blurred.map((b) => [b.appearance, b.png])),
   };
 }
 

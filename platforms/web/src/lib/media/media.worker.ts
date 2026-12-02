@@ -11,7 +11,7 @@ export type MediaRequest =
   | { type: 'tags'; id: number; file: Blob; name: string };
 
 export type MediaReply =
-  | { type: 'artwork'; id: number; themes: string; backdrops: { appearance: string; png: Blob }[] }
+  | { type: 'artwork'; id: number; themes: string; backdrops: { appearance: string; png: Blob }[]; blurred: { appearance: string; png: Blob }[] }
   | { type: 'tags'; id: number; tags: string; cover: Uint8Array | null }
   | { type: 'error'; id: number; message: string };
 
@@ -46,17 +46,22 @@ async function artwork(request: Extract<MediaRequest, { type: 'artwork' }>) {
   const pixels = context.getImageData(0, 0, width, height).data;
   const art = new Artwork(width, height, new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
   const themes = art.themes();
-  const backdrops: { appearance: string; png: Blob }[] = [];
-  for (const appearance of request.appearances) {
-    const baked = art.backdrop(appearance);
+  const png = async (baked: ReturnType<Artwork['backdrop']>): Promise<Blob> => {
     const out = new OffscreenCanvas(baked.width, baked.height);
     const image = new ImageData(new Uint8ClampedArray(baked.pixels()), baked.width, baked.height);
     out.getContext('2d')!.putImageData(image, 0, 0);
-    backdrops.push({ appearance, png: await out.convertToBlob({ type: 'image/png' }) });
     baked.free();
+    return out.convertToBlob({ type: 'image/png' });
+  };
+  // The Artwork backdrop and the Blurred Cover (docs/ui.md, ADR-0029 §6), baked once per song.
+  const backdrops: { appearance: string; png: Blob }[] = [];
+  const blurred: { appearance: string; png: Blob }[] = [];
+  for (const appearance of request.appearances) {
+    backdrops.push({ appearance, png: await png(art.backdrop(appearance)) });
+    blurred.push({ appearance, png: await png(art.blurred_cover(appearance)) });
   }
   art.free();
-  scope.postMessage({ type: 'artwork', id: request.id, themes, backdrops });
+  scope.postMessage({ type: 'artwork', id: request.id, themes, backdrops, blurred });
 }
 
 async function tags(request: Extract<MediaRequest, { type: 'tags' }>) {

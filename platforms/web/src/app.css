@@ -308,7 +308,7 @@ select {
 }
 
 /* Menus and popovers open on the Panel Material (docs/ui.md, v0.0.10; Misty 1.2 MAT-05): solid
- * Cloud, or with Frosted a 90 % Cloud fill over Veil's blur. Either way they are more opaque than
+ * Cloud, or with Frosted a Cloud fill at panel.frosted-alpha (0.9) over Veil's blur. Either way they are more opaque than
  * the Veil bar they open over (MAT-06), so a list behind them never shows through.
  * src/lib/state/surfaces.svelte.ts sets data-panel-material="frosted" only while Frosted is chosen
  * and glass may be translucent; browsers without backdrop-filter and forced colours stay solid. */
@@ -321,7 +321,7 @@ select {
 
 @supports (backdrop-filter: blur(1px)) {
   :root[data-panel-material='frosted'] .panel-surface {
-    background: color-mix(in srgb, var(--jf-cloud) 90%, transparent);
+    background: color-mix(in srgb, var(--jf-cloud) calc(var(--jf-panel-frosted-alpha, 0.9) * 100%), transparent);
     backdrop-filter: blur(var(--jf-glass-veil-blur)) saturate(var(--jf-glass-sat));
   }
 }
