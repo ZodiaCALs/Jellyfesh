@@ -52,7 +52,8 @@ class NavigatorTest {
 
     @Test
     fun thePhoneLayoutHasFiveTabsWithSettingsLast() {
-        assertEquals(listOf(Tab.Home, Tab.Library, Tab.Search, Tab.Sources, Tab.Settings), Tab.entries)
+        // For You is a section of Home on phones: the tab bar leaves it out (v0.0.10).
+        assertEquals(listOf(Tab.Home, Tab.Library, Tab.Search, Tab.Sources, Tab.Settings), PhoneTabs.tabs(org.jellyfesh.logic.theme.LookStyle.Luminous))
         assertEquals(Screen.Settings(SettingsSection.Appearance), NavState.root(Tab.Settings))
         val nav = Navigator.select(NavState(), Tab.Settings)
         assertEquals(Screen.Settings(), nav.screen)

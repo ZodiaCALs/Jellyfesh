@@ -90,4 +90,27 @@ class PlaylistFilesTest {
         assertNull(PlaylistFiles.pathOfDocument("primary:"))
         assertNull(PlaylistFiles.pathOfDocument("raw:relative/name"))
     }
+
+    @Test
+    fun csvPlaylistsImportAndExportBesideM3u8() {
+        assertEquals("Road Trip.csv", PlaylistFiles.exportName("Road Trip", PlaylistFormat.Csv))
+        assertEquals("Road Trip.m3u8", PlaylistFiles.exportName("Road Trip"))
+        assertEquals("text/csv", PlaylistFormat.Csv.mimeType)
+        assertTrue("text/csv" in PlaylistFiles.IMPORT_TYPES)
+        // A picked CSV keeps its name (the core reads the format from it).
+        assertEquals("Mix.csv", PlaylistFiles.importName("Mix.csv"))
+        assertEquals("Mix.m3u8", PlaylistFiles.importName("Mix"))
+    }
+
+    @Test
+    fun aCsvImportShowsItsProgressThenWhatWasNotFound() {
+        val update = org.jellyfesh.logic.core.PlaylistImportUpdate(
+            request = 42, name = "Mix", total = 8, done = 2, found = 1, searching = true, finished = false, playlist = null,
+            missing = listOf(org.jellyfesh.logic.core.MissingSong("Song", "Someone"), org.jellyfesh.logic.core.MissingSong("Other", null)),
+        )
+        assertEquals(org.jellyfesh.logic.core.Command.CancelPlaylistImport(42), PlaylistImports.cancel(update))
+        assertEquals(0.25f, PlaylistImports.fraction(update))
+        assertEquals(0f, PlaylistImports.fraction(update.copy(total = 0)))
+        assertEquals(listOf("Song · Someone", "Other"), update.missing.map(PlaylistImports::missingLine))
+    }
 }

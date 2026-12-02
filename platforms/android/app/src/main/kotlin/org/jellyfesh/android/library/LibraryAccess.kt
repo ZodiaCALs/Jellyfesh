@@ -22,6 +22,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.library.LibraryRoots
 import org.jellyfesh.logic.library.OpenedFiles
 import org.jellyfesh.logic.playlist.PlaylistFiles
+import org.jellyfesh.logic.playlist.PlaylistFormat
 
 /**
  * Android library access, option C (docs/step-0 "Android library access", implemented here for
@@ -130,13 +131,14 @@ class LibraryAccess(private val context: Context, private val graph: AppGraph) {
     }.getOrNull()
 
     /**
-     * Export Playlist…: the core writes playlist [id] as M3U8 (`export_playlist`) to the cache,
+     * Export Playlist…: the core writes playlist [id] as M3U8 or CSV ([format]; `export_playlist`) to the cache,
      * and the file is copied into the document the person created. Null when it is done, else why
      * it failed. Songs are written with their full paths (they are not below the cache).
      */
-    suspend fun exportPlaylist(id: Long, document: Uri): String? = withContext(Dispatchers.IO) {
+    suspend fun exportPlaylist(id: Long, document: Uri, format: PlaylistFormat = PlaylistFormat.M3u8): String? = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "playlists").apply { mkdirs() }
-        val temp = File(folder, "export-${System.currentTimeMillis()}.${PlaylistFiles.EXTENSION}")
+        // The core writes CSV for a path ending .csv, else M3U8 (v0.0.10).
+        val temp = File(folder, "export-${System.currentTimeMillis()}.${format.extension}")
         try {
             when (val written = graph.query { it.exportPlaylist(id, temp.path) }) {
                 is QueryResult.Ok -> Unit

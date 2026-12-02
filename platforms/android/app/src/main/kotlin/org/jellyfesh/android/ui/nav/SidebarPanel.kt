@@ -170,6 +170,7 @@ private fun ActionItem(icon: Int, label: String, onClick: () -> Unit) {
 
 fun placeLabel(place: SidebarPlace): Int = when (place) {
     SidebarPlace.Home -> R.string.tab_home
+    SidebarPlace.ForYou -> R.string.discover_for_you
     SidebarPlace.Albums -> R.string.section_albums
     SidebarPlace.Artists -> R.string.section_artists
     SidebarPlace.Songs -> R.string.section_songs
@@ -183,6 +184,7 @@ fun placeLabel(place: SidebarPlace): Int = when (place) {
 
 fun placeIcon(place: SidebarPlace): Int = when (place) {
     SidebarPlace.Home -> R.drawable.ic_home
+    SidebarPlace.ForYou -> R.drawable.ic_sparkle
     SidebarPlace.Albums -> R.drawable.ic_album
     SidebarPlace.Artists -> R.drawable.ic_artist
     SidebarPlace.Songs -> R.drawable.ic_song

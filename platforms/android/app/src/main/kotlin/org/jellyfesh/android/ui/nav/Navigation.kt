@@ -313,6 +313,7 @@ fun tabLabel(tab: Tab): Int = when (tab) {
     Tab.Search -> R.string.tab_search
     Tab.Sources -> R.string.tab_sources
     Tab.Settings -> R.string.settings_title
+    Tab.ForYou -> R.string.discover_for_you
 }
 
 private fun tabIcon(tab: Tab): Int = when (tab) {
@@ -321,6 +322,7 @@ private fun tabIcon(tab: Tab): Int = when (tab) {
     Tab.Search -> R.drawable.ic_search
     Tab.Sources -> R.drawable.ic_sources
     Tab.Settings -> R.drawable.ic_settings
+    Tab.ForYou -> R.drawable.ic_sparkle
 }
 
 /**

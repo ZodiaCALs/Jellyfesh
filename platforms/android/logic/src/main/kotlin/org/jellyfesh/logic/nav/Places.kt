@@ -13,7 +13,7 @@ object Layout {
 }
 
 /** A place of the sidebar panel (761 dp and wider), in the order every app lists them. */
-enum class SidebarPlace { Home, Albums, Artists, Songs, Playlists, Favourites, Downloads, Search, Sources, Settings }
+enum class SidebarPlace { Home, ForYou, Albums, Artists, Songs, Playlists, Favourites, Downloads, Search, Sources, Settings }
 
 /**
  * The sidebar panel (docs/ui.md, "Navigation"): the wordmark, the library's seven places, a
@@ -23,6 +23,7 @@ enum class SidebarPlace { Home, Albums, Artists, Songs, Playlists, Favourites, D
 object Sidebar {
     val LIBRARY = listOf(
         SidebarPlace.Home,
+        SidebarPlace.ForYou,
         SidebarPlace.Albums,
         SidebarPlace.Artists,
         SidebarPlace.Songs,
@@ -38,7 +39,10 @@ object Sidebar {
         val places = style.places.map(::place)
         // Downloads is newer than the look's places: it follows the look's last library place.
         val last = places.indexOfLast { it in LIBRARY }
-        return listOf(places.take(last + 1) + SidebarPlace.Downloads + places.drop(last + 1))
+        val withDownloads = places.take(last + 1) + SidebarPlace.Downloads + places.drop(last + 1)
+        // For You (v0.0.10) follows Home, wherever the look puts it (first without Home).
+        val home = withDownloads.indexOf(SidebarPlace.Home)
+        return listOf(withDownloads.take(home + 1) + SidebarPlace.ForYou + withDownloads.drop(home + 1))
     }
 
     fun place(place: Place): SidebarPlace = when (place) {
@@ -60,7 +64,7 @@ object Sidebar {
         SidebarPlace.Playlists -> LibrarySection.Playlists
         SidebarPlace.Favourites -> LibrarySection.Favorites
         SidebarPlace.Downloads -> LibrarySection.Downloads
-        SidebarPlace.Home, SidebarPlace.Search, SidebarPlace.Sources, SidebarPlace.Settings -> null
+        SidebarPlace.Home, SidebarPlace.ForYou, SidebarPlace.Search, SidebarPlace.Sources, SidebarPlace.Settings -> null
     }
 
     /** The place the panel marks for where the person is. */
@@ -77,6 +81,7 @@ object Sidebar {
         Tab.Search -> SidebarPlace.Search
         Tab.Sources -> SidebarPlace.Sources
         Tab.Settings -> SidebarPlace.Settings
+        Tab.ForYou -> SidebarPlace.ForYou
     }
 
     /** Choosing a place: its page, back at its top when it is the place already chosen. */
@@ -86,6 +91,7 @@ object Sidebar {
             SidebarPlace.Search -> Tab.Search
             SidebarPlace.Sources -> Tab.Sources
             SidebarPlace.Settings -> Tab.Settings
+            SidebarPlace.ForYou -> Tab.ForYou
             else -> Tab.Home
         }
         return Navigator.select(state, tab)
@@ -99,9 +105,12 @@ object Sidebar {
  */
 object PhoneTabs {
     fun tabs(style: LookStyle): List<Tab> {
-        if (!style.customized) return Tab.entries
+        if (!style.customized) return PHONE
         return style.places.map(::tab).distinct() + Tab.Settings
     }
+
+    /** The tab bar's tabs: For You is a section of Home on phones (v0.0.10). */
+    val PHONE: List<Tab> = listOf(Tab.Home, Tab.Library, Tab.Search, Tab.Sources, Tab.Settings)
 
     fun tab(place: Place): Tab = when (place) {
         Place.Home -> Tab.Home

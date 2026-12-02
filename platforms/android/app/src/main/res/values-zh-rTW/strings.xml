@@ -687,4 +687,10 @@
     <string name="offer_quality">最高 %1$s 的串流</string>
     <string name="offer_remote">在 %1$s 自己的 App 和裝置上播放</string>
     <string name="source_update_notice">Jellyfesh 的社群外掛中有較新的版本（%1$s）。</string>
+    <!-- v0.0.10: For You and CSV playlists -->
+    <string name="for_you_because">因為你播放了 %1$s</string>
+    <string name="for_you_empty_title">還沒有為你推薦的內容</string>
+    <string name="for_you_empty_body">播放一些音樂或登入音源，即可在這裡看到推薦。</string>
+    <string name="import_finding">正在尋找歌曲… %1$d / %2$d</string>
+    <string name="import_found">找到 %1$d 首，共 %2$d 首</string>
 </resources>

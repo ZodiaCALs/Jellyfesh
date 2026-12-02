@@ -78,6 +78,13 @@ object PlaylistReorder {
  * Framework). The core reads and writes M3U8 by path (`ImportPlaylist`, `export_playlist`); these
  * are the pure parts of handing it a picked document.
  */
+/** A playlist file's format (docs/ui.md, "CSV playlists", v0.0.10): M3U8, or CSV for sharing. */
+enum class PlaylistFormat(val extension: String, val mimeType: String) {
+    /** The type Android's type table maps `m3u8` to and back, so the picker keeps the name. */
+    M3u8("m3u8", "audio/x-mpegurl"),
+    Csv("csv", "text/csv"),
+}
+
 object PlaylistFiles {
     const val EXTENSION = "m3u8"
 
@@ -87,17 +94,20 @@ object PlaylistFiles {
      */
     const val EXPORT_TYPE = "audio/x-mpegurl"
 
-    /** The types Import Playlist… offers: every name M3U and M3U8 files go by, and untyped files. */
+    /** The types Import Playlist… offers: every name M3U, M3U8 and CSV files go by, and untyped files. */
     val IMPORT_TYPES: List<String> = listOf(
         "audio/x-mpegurl",
         "audio/mpegurl",
         "application/x-mpegurl",
         "application/vnd.apple.mpegurl",
+        "text/csv",
+        "text/comma-separated-values",
         "application/octet-stream",
     )
 
-    /** The name Export Playlist… suggests: the playlist's name, safe for any file system, with `.m3u8`. */
-    fun exportName(playlist: String): String = "${safeName(playlist).ifEmpty { "Playlist" }}.$EXTENSION"
+    /** The name Export Playlist… suggests: the playlist's name, safe for any file system, with the format's extension. */
+    fun exportName(playlist: String, format: PlaylistFormat = PlaylistFormat.M3u8): String =
+        "${safeName(playlist).ifEmpty { "Playlist" }}.${format.extension}"
 
     /**
      * The name a picked file is copied under when the core cannot read it where it is: its own
@@ -106,7 +116,7 @@ object PlaylistFiles {
     fun importName(displayName: String?): String {
         val name = safeName(displayName.orEmpty()).ifEmpty { "Playlist.$EXTENSION" }
         val lower = name.lowercase()
-        return if (lower.endsWith(".m3u8") || lower.endsWith(".m3u")) name else "$name.$EXTENSION"
+        return if (lower.endsWith(".m3u8") || lower.endsWith(".m3u") || lower.endsWith(".csv")) name else "$name.$EXTENSION"
     }
 
     /**
@@ -128,4 +138,23 @@ object PlaylistFiles {
         name.map { c -> if (c in FORBIDDEN || c.isISOControl()) '_' else c }.joinToString("").trim().trim('.').trim()
 
     private const val FORBIDDEN = "/\\:*?\"<>|"
+}
+
+/**
+ * A CSV import's sheets (docs/ui.md, "CSV playlists"): while it works, "Finding Songs… {done} of
+ * {total}" with Cancel, which keeps the songs found so far and goes on to the result; then "{n} of
+ * {m} songs found", the songs not found by title and artist, and Done.
+ */
+object PlaylistImports {
+    /** Cancel: what the core takes to stop searching (the import's own command id). */
+    fun cancel(update: org.jellyfesh.logic.core.PlaylistImportUpdate): org.jellyfesh.logic.core.Command =
+        org.jellyfesh.logic.core.Command.CancelPlaylistImport(update.request)
+
+    /** The progress, 0 to 1, for the sheet's bar. */
+    fun fraction(update: org.jellyfesh.logic.core.PlaylistImportUpdate): Float =
+        if (update.total <= 0) 0f else (update.done.toFloat() / update.total).coerceIn(0f, 1f)
+
+    /** A song not found as the result lists it: "Title · Artist", or the title alone. */
+    fun missingLine(song: org.jellyfesh.logic.core.MissingSong): String =
+        listOfNotNull(song.title, song.artist?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }

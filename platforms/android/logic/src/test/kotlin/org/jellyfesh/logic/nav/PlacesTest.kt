@@ -25,6 +25,7 @@ class PlacesTest {
             listOf(
                 listOf(
                     SidebarPlace.Home,
+                    SidebarPlace.ForYou,
                     SidebarPlace.Albums,
                     SidebarPlace.Artists,
                     SidebarPlace.Songs,
@@ -41,7 +42,7 @@ class PlacesTest {
     @Test
     fun aCustomizedLookOrdersTheSidebarInOneGroupWithDownloadsAfterItsLibraryPlaces() {
         assertEquals(
-            listOf(listOf(SidebarPlace.Search, SidebarPlace.Songs, SidebarPlace.Home, SidebarPlace.Downloads, SidebarPlace.Sources)),
+            listOf(listOf(SidebarPlace.Search, SidebarPlace.Songs, SidebarPlace.Home, SidebarPlace.ForYou, SidebarPlace.Downloads, SidebarPlace.Sources)),
             Sidebar.groups(custom(Place.Search, Place.Songs, Place.Home, Place.Sources)),
         )
     }
@@ -56,6 +57,11 @@ class PlacesTest {
         assertEquals(SidebarPlace.Favourites, Sidebar.selected(nav))
         assertEquals(SidebarPlace.Settings, Sidebar.selected(Sidebar.select(nav, SidebarPlace.Settings)))
         assertEquals(SidebarPlace.Search, Sidebar.selected(Sidebar.select(nav, SidebarPlace.Search)))
+        // For You (v0.0.10): a place of its own after Home; Back goes Home.
+        val forYou = Sidebar.select(nav, SidebarPlace.ForYou)
+        assertEquals(SidebarPlace.ForYou, Sidebar.selected(forYou))
+        assertEquals(Screen.ForYou, forYou.screen)
+        assertEquals(SidebarPlace.Home, Sidebar.selected(Navigator.back(forYou)!!))
     }
 
     @Test

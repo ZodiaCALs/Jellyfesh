@@ -730,4 +730,12 @@
     <string name="offer_quality">Streaming up to %1$s</string>
     <string name="offer_remote">Plays on %1$s\'s own apps and devices</string>
     <string name="source_update_notice">A newer version (%1$s) is in Jellyfesh\'s Community Plugins.</string>
+    <!-- v0.0.10: For You and CSV playlists -->
+    <string name="for_you_because">Because You Played %1$s</string>
+    <string name="for_you_empty_title">Nothing for You Yet</string>
+    <string name="for_you_empty_body">Play some music or sign in to a source to see recommendations here.</string>
+    <string name="import_finding">Finding Songs… %1$d of %2$d</string>
+    <string name="import_found">%1$d of %2$d songs found</string>
+    <string name="export_format_m3u8" translatable="false">M3U8</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
 </resources>

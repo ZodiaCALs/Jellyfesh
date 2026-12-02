@@ -156,6 +156,12 @@ sealed interface Command {
     /** Downloads a song, or every song of an album or playlist (ADR-0025). */
     data class Download(val target: DownloadTarget) : Command
 
+    /** Cancel during a CSV import's search: the songs found so far are kept, then the result (v0.0.10). */
+    data class CancelPlaylistImport(val request: Long) : Command
+
+    /** For You's shelves: every part ([plugin] null) as the page shows, or one source's again (Try Again). */
+    data class RefreshForYou(val plugin: String?) : Command
+
     /** The person accepted "Download from {Service}?": the plugin's downloads stop asking (v0.0.10). */
     data class AcknowledgeDownloads(val plugin: String) : Command
 

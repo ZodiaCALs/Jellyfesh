@@ -64,6 +64,8 @@ data class CoreState(
     val sourceLibrary: SourceLibrarySnapshot = SourceLibrarySnapshot.Empty,
     /** Downloads (ADR-0025). */
     val downloads: DownloadsSnapshot = DownloadsSnapshot.Empty,
+    /** For You's shelves (v0.0.10): events only, empty until the page asks for them. */
+    val forYou: org.jellyfesh.logic.core.ForYouSnapshot = org.jellyfesh.logic.core.ForYouSnapshot.Empty,
 ) {
     /** The lyrics of the track playing now (a slice for another track is not shown). */
     val currentLyrics: LyricsSnapshot?
@@ -113,10 +115,12 @@ object CoreReducer {
             if (event.snapshot.version >= state.sourceLibrary.version) state.copy(sourceLibrary = event.snapshot) else state
         is CoreEvent.Downloads ->
             if (event.snapshot.version >= state.downloads.version) state.copy(downloads = event.snapshot) else state
+        is CoreEvent.ForYou ->
+            if (event.snapshot.version >= state.forYou.version) state.copy(forYou = event.snapshot) else state
         is CoreEvent.Auth, is CoreEvent.SearchResults, is CoreEvent.BrowsePage, is CoreEvent.CommandFailed,
         is CoreEvent.Error, is CoreEvent.PlaylistCreated, is CoreEvent.Discover, is CoreEvent.Details,
         is CoreEvent.Comments, is CoreEvent.Artwork, is CoreEvent.SearchPage, is CoreEvent.SourceLibraryPage,
-        CoreEvent.NotShownYet -> state
+        is CoreEvent.PlaylistImport, CoreEvent.NotShownYet -> state
     }
 
     /**

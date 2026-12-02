@@ -225,6 +225,8 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     var requestedPanel by remember { mutableStateOf<NowPlayingPanel?>(null) }
     val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     SignalMessages(graph, overlays)
+    // A CSV import's progress and result (v0.0.10).
+    org.jellyfesh.android.ui.library.PlaylistImportSheets()
     val rise = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
     CompositionLocalProvider(
         LocalNav provides nav,
@@ -377,6 +379,7 @@ private fun ScreenContent(screen: Screen, state: CoreState) {
         is Screen.Library -> LibraryScreen(screen.section, state)
         Screen.Search -> SearchScreen(state)
         Screen.Sources -> SourcesScreen(state)
+        Screen.ForYou -> org.jellyfesh.android.ui.home.ForYouScreen(state)
         is Screen.Album -> AlbumScreen(screen.id, screen.title, state)
         is Screen.Artist -> ArtistScreen(screen.id, screen.name, state)
         is Screen.Playlist -> PlaylistScreen(screen.id, screen.name, state)

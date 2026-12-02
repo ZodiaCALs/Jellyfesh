@@ -1,5 +1,29 @@
 package org.jellyfesh.android.ui.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import org.jellyfesh.android.ui.components.JfText
+import org.jellyfesh.android.ui.theme.ButtonStyle
+import org.jellyfesh.android.ui.theme.Jf
+import org.jellyfesh.android.ui.theme.JfButton
+import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.logic.core.CoreEvent
+import org.jellyfesh.logic.core.PlaylistImportUpdate
+import org.jellyfesh.logic.playlist.PlaylistImports
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -20,11 +44,14 @@ import org.jellyfesh.android.ui.components.SheetAction
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.playlist.PlaylistFiles
+import androidx.compose.ui.res.stringResource
+import org.jellyfesh.logic.playlist.PlaylistFormat
 
 /**
- * Import Playlist… and Export Playlist… (M3U8) through the system's document picker: a picked
- * file goes to the core's `ImportPlaylist`, and `export_playlist` writes the file the person
- * created (docs/ui.md, "Playlists"; the copying is in [org.jellyfesh.android.library.LibraryAccess]).
+ * Import Playlist… and Export Playlist… (M3U8 or CSV, v0.0.10) through the system's document
+ * picker: a picked file goes to the core's `ImportPlaylist`, and `export_playlist` writes the file
+ * the person created, in the format chosen first (docs/ui.md, "Playlists" and "CSV playlists"; the
+ * copying is in [org.jellyfesh.android.library.LibraryAccess]).
  */
 @Stable
 class PlaylistTransfer internal constructor(
@@ -51,14 +78,17 @@ fun rememberPlaylistTransfer(): PlaylistTransfer {
             overlays.toast(context.getString(if (sent) R.string.toast_playlist_importing else R.string.toast_playlist_import_failed))
         }
     }
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFiles.EXPORT_TYPE)) { uri ->
+    // The format chosen first (Android's save dialog has no file types to choose from, docs/ui.md).
+    var exportingFormat by rememberSaveable { mutableStateOf(PlaylistFormat.M3u8) }
+    val onCreated: (android.net.Uri?) -> Unit = created@{ uri ->
         val id = exportingId
         val name = exportingName.orEmpty()
+        val format = exportingFormat
         exportingId = null
         exportingName = null
-        if (uri == null || id == null) return@rememberLauncherForActivityResult
+        if (uri == null || id == null) return@created
         scope.launch {
-            val failure = graph.library.exportPlaylist(id, uri)
+            val failure = graph.library.exportPlaylist(id, uri, format)
             overlays.toast(
                 if (failure == null) {
                     context.getString(R.string.toast_playlist_exported, name)
@@ -68,13 +98,29 @@ fun rememberPlaylistTransfer(): PlaylistTransfer {
             )
         }
     }
-    return remember(importer, exporter) {
+    val m3u8 = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFormat.M3u8.mimeType), onCreated)
+    val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFormat.Csv.mimeType), onCreated)
+    val m3u8Label = stringResource(R.string.export_format_m3u8)
+    val csvLabel = stringResource(R.string.export_format_csv)
+    return remember(importer, m3u8, csv) {
         PlaylistTransfer(
             import = { importer.launch(PlaylistFiles.IMPORT_TYPES.toTypedArray()) },
             export = { id, name ->
-                exportingId = id
-                exportingName = name
-                exporter.launch(PlaylistFiles.exportName(name))
+                fun start(format: PlaylistFormat) {
+                    exportingId = id
+                    exportingName = name
+                    exportingFormat = format
+                    (if (format == PlaylistFormat.Csv) csv else m3u8).launch(PlaylistFiles.exportName(name, format))
+                }
+                // M3U8 or CSV first, as Jellyfesh Web asks (docs/ui.md, "CSV playlists").
+                overlays.showActions(
+                    context.getString(R.string.action_export_playlist),
+                    name,
+                    listOf(
+                        SheetAction(m3u8Label, R.drawable.ic_export) { start(PlaylistFormat.M3u8) },
+                        SheetAction(csvLabel, R.drawable.ic_export) { start(PlaylistFormat.Csv) },
+                    ),
+                )
             },
         )
     }
@@ -123,4 +169,65 @@ fun rememberPlaylistActions(transfer: PlaylistTransfer = rememberPlaylistTransfe
     val overlays = LocalOverlays.current
     val context = LocalContext.current
     return remember(graph, overlays, transfer, context) { PlaylistActions(graph, overlays, transfer, context) }
+}
+
+/**
+ * A CSV import's sheets (docs/ui.md, "CSV playlists", v0.0.10), as the core reports it
+ * (`PlaylistImport`): "Finding Songs… {done} of {total}" with Cancel, which keeps the songs found so
+ * far and goes on to the result; then "{n} of {m} songs found", the songs not found by title and
+ * artist, and Done. One per window, from the main UI.
+ */
+@Composable
+fun PlaylistImportSheets() {
+    val graph = LocalGraph.current
+    val overlays = LocalOverlays.current
+    var current by remember { mutableStateOf<PlaylistImportUpdate?>(null) }
+    LaunchedEffect(graph, overlays) {
+        graph.store.signals.collect { event ->
+            if (event !is CoreEvent.PlaylistImport) return@collect
+            val update = event.update
+            val opens = current?.request != update.request
+            current = update
+            if (opens) overlays.showSheet(update.name) { dismiss -> current?.let { ImportProgress(it, graph::send, dismiss) } }
+        }
+    }
+}
+
+@Composable
+private fun ImportProgress(update: PlaylistImportUpdate, send: (Command) -> Long, dismiss: () -> Unit) {
+    val colors = Jf.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!update.finished) {
+            JfText(
+                stringResource(R.string.import_finding, update.done, update.total),
+                style = JfType.body,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            ImportBar(PlaylistImports.fraction(update))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                JfButton(stringResource(R.string.action_cancel), { send(PlaylistImports.cancel(update)) }, style = ButtonStyle.Quiet)
+            }
+        } else {
+            JfText(
+                stringResource(R.string.import_found, update.found, update.total),
+                style = JfType.heading,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            update.missing.forEach { song ->
+                JfText(PlaylistImports.missingLine(song), style = JfType.small, color = colors.ink70, maxLines = 2)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                JfButton(stringResource(R.string.action_done), dismiss, style = ButtonStyle.Accent)
+            }
+        }
+    }
+}
+
+/** The search's progress: a quiet track with the accent's fill. */
+@Composable
+private fun ImportBar(fraction: Float) {
+    val colors = Jf.colors
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(colors.ink06)) {
+        Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(colors.accent))
+    }
 }

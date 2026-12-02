@@ -176,7 +176,7 @@ private fun Shelf.titleText(plugin: PluginSummary?): String = when (val t = Disc
 
 /** A shelf as its style asks: a row of covers, a grid that wraps, or a numbered chart. */
 @Composable
-private fun ShelfContent(shelf: Shelf, state: CoreState) {
+internal fun ShelfContent(shelf: Shelf, state: CoreState) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
     val actions = rememberTrackActions()
@@ -236,11 +236,11 @@ private fun ShelfContent(shelf: Shelf, state: CoreState) {
 
 /** While the page loads: shelves' shapes, quiet. */
 @Composable
-private fun ShelfPlaceholders() {
+internal fun ShelfPlaceholders(shelves: Int = 3) {
     val fill = Jf.colors.ink06
     val label = stringResource(R.string.loading)
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = label }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        repeat(3) {
+        repeat(shelves) {
             Box(Modifier.width(140.dp).height(18.dp).background(fill, rounded(Tokens.Radius.rMd.dp)))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 repeat(3) { Box(Modifier.weight(1f).aspectRatio(1f).background(fill, rounded(Tokens.Artwork.radiusGrid.dp))) }

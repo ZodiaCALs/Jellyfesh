@@ -8,7 +8,16 @@ import org.jellyfesh.logic.core.ItemKind
  * ADR-0023): Home, Library, Search, Sources and Settings. From 761 dp the sidebar panel shows the
  * same places ([Sidebar]), with the library's sections as places of their own.
  */
-enum class Tab { Home, Library, Search, Sources, Settings }
+enum class Tab {
+    Home,
+    Library,
+    Search,
+    Sources,
+    Settings,
+
+    /** For You (v0.0.10): the sidebar's place after Home. Phones show it as a section of Home. */
+    ForYou,
+}
 
 /** The library's sections: the Library tab's switcher on phones, the sidebar's places on wider windows. */
 enum class LibrarySection { Albums, Artists, Songs, Playlists, Favorites, Downloads }
@@ -26,6 +35,9 @@ sealed interface Screen {
     data class Library(val section: LibrarySection = LibrarySection.Albums) : Screen
     data object Search : Screen
     data object Sources : Screen
+
+    /** For You's page (v0.0.10; wide windows: the sidebar's place after Home). */
+    data object ForYou : Screen
     data class Album(val id: Long, val title: String) : Screen
     data class Artist(val id: Long, val name: String) : Screen
     data class Playlist(val id: Long, val name: String) : Screen
@@ -73,6 +85,7 @@ data class NavState(
             Tab.Library -> Screen.Library()
             Tab.Search -> Screen.Search
             Tab.Sources -> Screen.Sources
+            Tab.ForYou -> Screen.ForYou
             Tab.Settings -> Screen.Settings()
         }
     }

@@ -687,4 +687,10 @@
     <string name="offer_quality">最高 %1$s までのストリーミング</string>
     <string name="offer_remote">%1$s のアプリやデバイスで再生</string>
     <string name="source_update_notice">新しいバージョン（%1$s）が Jellyfesh のコミュニティプラグインにあります。</string>
+    <!-- v0.0.10: For You and CSV playlists -->
+    <string name="for_you_because">%1$s を再生したあなたに</string>
+    <string name="for_you_empty_title">まだおすすめはありません</string>
+    <string name="for_you_empty_body">音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。</string>
+    <string name="import_finding">曲を検索中… %1$d / %2$d</string>
+    <string name="import_found">%2$d 曲中 %1$d 曲が見つかりました</string>
 </resources>

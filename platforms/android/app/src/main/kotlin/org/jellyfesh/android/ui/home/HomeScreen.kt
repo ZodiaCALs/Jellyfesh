@@ -86,6 +86,9 @@ fun HomeScreen(state: CoreState) {
     }
     val listState = rememberLazyListState()
     val cardPx = with(LocalDensity.current) { 148.dp.roundToPx() }
+    // Phones: For You is a section of Home, after the library's size (v0.0.10); wider windows have its place.
+    val forYouHere = !org.jellyfesh.logic.nav.Layout.usesSidebar(org.jellyfesh.android.ui.LocalWindowWidthDp.current)
+    if (forYouHere) RefreshForYouOnShow()
     val playingUid = state.nowPlaying?.track
     val chrome = LocalChromePadding.current
     val statusInset = WindowInsets.statusBars
@@ -116,6 +119,8 @@ fun HomeScreen(state: CoreState) {
         if (stats is QueryResult.Failed) {
             item(key = "failed") { Notice(stringResource(R.string.query_failed, (stats as QueryResult.Failed).message), warning = true) }
         }
+        // The library's size is under the title, or a section of its own (For You follows it there).
+        if (forYouHere && (summaryUnderTitle || HomeSection.Summary !in sections)) forYouSection(state)
         sections.forEach { section ->
             when (section) {
                 // The library's size, here when the look moves it from under the title.
@@ -125,6 +130,7 @@ fun HomeScreen(state: CoreState) {
                             JfText(it, style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                         }
                     }
+                    if (forYouHere) forYouSection(state)
                 }
                 HomeSection.RecentlyAdded -> {
                     val albums = (added as? QueryResult.Ok)?.value.orEmpty()

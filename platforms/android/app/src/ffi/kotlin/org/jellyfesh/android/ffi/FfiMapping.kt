@@ -220,6 +220,8 @@ object FfiMapping {
         is Command.SwitchAccount -> FCommand.SwitchAccount(plugin = command.plugin, account = command.account)
         is Command.SignOutAccount -> FCommand.SignOutAccount(plugin = command.plugin, account = command.account)
         is Command.AcknowledgeDownloads -> FCommand.AcknowledgeDownloads(plugin = command.plugin)
+        is Command.CancelPlaylistImport -> FCommand.CancelPlaylistImport(request = command.request.toULong())
+        is Command.RefreshForYou -> FCommand.RefreshForYou(plugin = command.plugin)
         is Command.Search -> FCommand.Search(query = command.query, scope = ffi(command.scope))
         is Command.Browse -> FCommand.Browse(plugin = command.plugin, node = command.node, page = command.page.u32())
         is Command.Remote -> FCommand.Remote(action = ffi(command.action))
@@ -460,11 +462,42 @@ object FfiMapping {
         is FEvent.SourceLibrary -> CoreEvent.SourceLibrary(snapshot.toLogic())
         is FEvent.SourceLibraryPage -> CoreEvent.SourceLibraryPage(page.toLogic())
         is FEvent.Downloads -> CoreEvent.Downloads(snapshot.toLogic())
-        // For You and playlist import arrive with their pages; until then any
-        // event this app doesn't show yet is ignored, whether or not the
-        // bindings it is built against have it.
+        is FEvent.ForYou -> CoreEvent.ForYou(snapshot.toLogic())
+        is FEvent.PlaylistImport -> CoreEvent.PlaylistImport(update.toLogic())
+        // Any event this app doesn't show yet is ignored, whether or not the bindings it is built
+        // against have it.
         else -> CoreEvent.NotShownYet
     }
+
+    fun org.jellyfesh.ffi.ForYouSnapshot.toLogic(): org.jellyfesh.logic.core.ForYouSnapshot = org.jellyfesh.logic.core.ForYouSnapshot(
+        version = version.toLong(),
+        sources = sources.map { source ->
+            org.jellyfesh.logic.core.ForYouSource(
+                plugin = source.plugin,
+                name = source.name,
+                attribution = source.attribution,
+                items = source.items.map { it.toLogic() },
+                refreshedAtMs = source.refreshedAtMs,
+                loading = source.loading,
+                error = source.error,
+            )
+        },
+        because = because.map { org.jellyfesh.logic.core.BecauseYouPlayed(it.artist, it.items.map { item -> item.toLogic() }) },
+        becauseLoading = becauseLoading,
+        becauseRefreshedAtMs = becauseRefreshedAtMs,
+    )
+
+    fun org.jellyfesh.ffi.PlaylistImportUpdate.toLogic(): org.jellyfesh.logic.core.PlaylistImportUpdate = org.jellyfesh.logic.core.PlaylistImportUpdate(
+        request = request.toLong(),
+        name = name,
+        total = total.toInt(),
+        done = done.toInt(),
+        found = found.toInt(),
+        searching = searching,
+        finished = finished,
+        playlist = playlist,
+        missing = missing.map { org.jellyfesh.logic.core.MissingSong(it.title, it.artist) },
+    )
 
     fun FSnapshot.toLogic(lyrics: (org.jellyfesh.ffi.LyricTimeline) -> org.jellyfesh.logic.time.LyricTimelineLookup): CoreSnapshot = CoreSnapshot(
         playback = playback.toLogic(),
