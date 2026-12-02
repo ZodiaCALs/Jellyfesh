@@ -178,8 +178,9 @@ public sealed partial class MainWindow : Window
         Optional("the library's shadows", () => Elevation.AddReceiver(Elevation.Library, Field));
 
         // Misty 1.2 glass: the sidebar is Mist (it carries text); Mist and Veil surfaces have the full
-        // glass edge. They cast no ThemeShadow for now: a projected shadow on an in-app acrylic surface
-        // is the likeliest cause of the v0.0.10 start-up crash CI found, so it waits for a safe caster.
+        // glass edge and one shadow each, drawn as an image behind them (Controls/GlassShadow): a
+        // projected ThemeShadow on an in-app acrylic surface was the likeliest cause of the v0.0.10
+        // start-up crash CI found.
 
 
         Title = "Jellyfesh";

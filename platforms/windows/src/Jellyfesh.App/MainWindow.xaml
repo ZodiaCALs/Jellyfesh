@@ -81,6 +81,7 @@
                 is scanned, Open Files… and Settings at its foot.
             -->
             <Grid x:Name="Sidebar" Margin="12,4,0,12">
+                <controls:GlassShadow Level="1" Radius="{th:Token Key=Radius.2xl}" />
                 <Border x:Name="SidebarSurface" Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" />
                 <Grid Padding="12,20,12,12">
                     <Grid.RowDefinitions>
@@ -167,6 +168,7 @@
                 Margin="14,0,14,24"
                 VerticalAlignment="Bottom"
                 Visibility="Collapsed">
+                <controls:GlassShadow Level="2" Radius="999" />
                 <Border x:Name="TabsSurface" CornerRadius="{StaticResource JfFullRadius}" Style="{StaticResource JfVeilCapsuleStyle}" />
                 <Grid x:Name="TabItems" x:Uid="Sidebar_Tabs" Padding="6,0" AutomationProperties.Name="Library Sections" />
             </Grid>
