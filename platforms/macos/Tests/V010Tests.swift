@@ -276,3 +276,37 @@ final class NowPlayingBackgroundTests: XCTestCase {
         XCTAssertEqual(AppSettings.defaults.nowPlayingBackground, .artwork)
     }
 }
+
+@MainActor
+final class SourceAlbumsAndArtistsTests: XCTestCase {
+    private func list(_ part: SourceListPart, _ ids: [String], kind: ResultKind) -> SourceList {
+        SourceList(part: part, entries: ids.map { SourceListEntry(item: Fixture.result($0, source: "p", kind: kind),
+                                                                  owned: false, songsListed: true) },
+                   total: nil, next: nil, refreshedAtMs: 1_000, loading: false, error: nil)
+    }
+
+    func testAlbumsAndArtistsShowEachSourcesOwnList() {
+        let store = SourceLibraryStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
+        store.apply(SourceLibraryState(version: 1, sources: [
+            SourceLibraryInfo(plugin: "p", name: "Jellyfin", attribution: nil, lists: [
+                list(.likedSongs, ["s1"], kind: .track), list(.likedAlbums, ["al1"], kind: .album),
+                list(.likedArtists, [], kind: .artist),
+            ]),
+            SourceLibraryInfo(plugin: "q", name: "Subsonic", attribution: nil, lists: [
+                list(.likedArtists, ["ar1"], kind: .artist),
+            ]),
+        ]))
+        XCTAssertEqual(store.sections(.likedAlbums).map(\.plugin), ["p"])
+        XCTAssertEqual(store.sections(.likedAlbums).first?.lists.map(\.part), [.likedAlbums], "that list alone")
+        XCTAssertEqual(store.sections(.likedArtists).map(\.plugin), ["q"], "an empty list is left out")
+    }
+
+    func testAlbumsAndArtistsRefreshTheListsWhenTheyOpen() {
+        let client = FakeCoreClient()
+        let store = SourceLibraryStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.pageOpened(.albums)
+        XCTAssertEqual(client.sent.last, .refreshSourceLibrary(plugin: nil))
+        store.pageOpened(.artists)
+        XCTAssertEqual(client.sent.count, 2, "each page asks once")
+    }
+}

@@ -1,4 +1,6 @@
-// Artists, a page at a time in the core's order, and an artist's page: their albums and songs.
+// Artists, a page at a time in the core's order, then each signed-in source's followed artists,
+// read-only, as Favourites shows its likes (docs/ui.md, "Albums and Artists"); and an artist's
+// page: their albums and songs.
 
 import SwiftUI
 
@@ -6,10 +8,13 @@ struct ArtistsView: View {
     @Environment(AppModel.self) private var model
     @Environment(LibraryStore.self) private var library
     @Environment(PlaybackStore.self) private var playback
+    @Environment(SourceLibraryStore.self) private var sourceLibrary
     @Environment(\.palette) private var palette
 
     var body: some View {
         let list = model.pages.artists
+        let followed = sourceLibrary.sections(.likedArtists)
+        let empty = list.items.isEmpty && (list.loadedRevision != nil || list.error != nil)
         List {
             PageHeader(title: String(localized: "Artists"), subtitle: subtitle)
                 .padding(.vertical, Tokens.Space.s4)
@@ -46,15 +51,26 @@ struct ArtistsView: View {
                 }
                 .onAppear { list.rowAppeared(artist) }
             }
+            // No artists in the library, above the sources' followed artists.
+            if empty && !followed.isEmpty {
+                emptyState(error: list.error)
+                    .trackListRow()
+                    .selectionDisabled()
+            }
+            ForEach(followed) { source in
+                SourceLibrarySection(source: source)
+                    .trackListRow()
+                    .selectionDisabled()
+            }
         }
         .fieldList()
         .overlay {
-            if list.items.isEmpty, list.loadedRevision != nil || list.error != nil {
-                EmptyState(title: "No Artists Yet", symbol: "music.mic",
-                           message: "Add a music folder to see your artists here.", error: list.error) {
-                    AddMusicFolderButton()
-                }
+            if empty && followed.isEmpty {
+                emptyState(error: list.error)
             }
+        }
+        .onAppear {
+            sourceLibrary.pageOpened(.artists)
         }
         .navigationTitle(Text("Artists"))
         .task(id: library.revision) {
@@ -65,6 +81,13 @@ struct ArtistsView: View {
     private var subtitle: String? {
         guard let count = library.stats?.artists, count > 0 else { return nil }
         return CountText.artists(Int(count))
+    }
+
+    private func emptyState(error: String?) -> some View {
+        EmptyState(title: "No Artists Yet", symbol: "music.mic",
+                   message: "Add a music folder to see your artists here.", error: error) {
+            AddMusicFolderButton()
+        }
     }
 }
 

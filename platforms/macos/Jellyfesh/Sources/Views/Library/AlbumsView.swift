@@ -1,10 +1,13 @@
-// Albums: a lazy grid, sorted by the core in the order the person picks, a page at a time.
+// Albums: a lazy grid, sorted by the core in the order the person picks, a page at a time; then
+// each signed-in source's liked albums, read-only, as Favourites shows its likes (docs/ui.md,
+// "Albums and Artists").
 
 import SwiftUI
 
 struct AlbumsView: View {
     @Environment(AppModel.self) private var model
     @Environment(LibraryStore.self) private var library
+    @Environment(SourceLibraryStore.self) private var sourceLibrary
     @Environment(\.look) private var look
 
     private var albums: AlbumsModel { model.pages.albums }
@@ -16,6 +19,8 @@ struct AlbumsView: View {
 
     var body: some View {
         let list = albums.list
+        let liked = sourceLibrary.sections(.likedAlbums)
+        let empty = list.items.isEmpty && (list.loadedRevision != nil || list.error != nil)
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s5) {
                 PageHeader(title: String(localized: "Albums"), subtitle: subtitle) {
@@ -29,20 +34,34 @@ struct AlbumsView: View {
                             .onAppear { list.rowAppeared(album) }
                     }
                 }
+                // No albums in the library, above the sources' liked albums.
+                if empty && !liked.isEmpty {
+                    emptyState(error: list.error)
+                }
+                ForEach(liked) { source in
+                    SourceLibrarySection(source: source)
+                }
             }
             .pagePadding()
         }
         .overlay {
-            if list.items.isEmpty, list.loadedRevision != nil || list.error != nil {
-                EmptyState(title: "No Albums Yet", symbol: "square.stack",
-                           message: "Add a music folder to see your albums here.", error: list.error) {
-                    AddMusicFolderButton()
-                }
+            if empty && liked.isEmpty {
+                emptyState(error: list.error)
             }
+        }
+        .onAppear {
+            sourceLibrary.pageOpened(.albums)
         }
         .navigationTitle(Text("Albums"))
         .task(id: library.revision) {
             await list.load(revision: library.revision)
+        }
+    }
+
+    private func emptyState(error: String?) -> some View {
+        EmptyState(title: "No Albums Yet", symbol: "square.stack",
+                   message: "Add a music folder to see your albums here.", error: error) {
+            AddMusicFolderButton()
         }
     }
 

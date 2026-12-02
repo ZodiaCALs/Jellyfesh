@@ -1,5 +1,6 @@
-// The sources' likes and playlists (ADR-0024, docs/ui.md "Favourites", "Playlists"): the core's
-// `SourceLibrary` slice, as Favourites and Playlists show it after the library's own. The lists
+// The sources' likes and playlists (ADR-0024, docs/ui.md "Favourites", "Playlists", "Albums and
+// Artists"): the core's `SourceLibrary` slice, as Favourites, Playlists, Albums and Artists show it
+// after the library's own. The lists
 // come from the core's cache at once; Favourites and Playlists ask for fresh ones when they open,
 // and again when they are returned to after ten minutes (the core never polls). More of a list
 // comes a page at a time; Save as Playlist… copies a source playlist into Jellyfesh.
@@ -12,7 +13,7 @@ import Observation
 final class SourceLibraryStore {
     /// The pages that refresh the lists when they open.
     enum Page: Hashable {
-        case favourites, playlists
+        case favourites, playlists, albums, artists
     }
 
     /// How long a refresh lasts before a page that opens asks again.
@@ -41,7 +42,8 @@ final class SourceLibraryStore {
         self.state = state
     }
 
-    /// Favourites or Playlists opened: fresh lists, unless that page asked less than ten minutes ago.
+    /// Favourites, Playlists, Albums or Artists opened: fresh lists, unless that page asked less
+    /// than ten minutes ago.
     func pageOpened(_ page: Page) {
         let time = now()
         if let last = refreshed[page], time.timeIntervalSince(last) < Self.refreshInterval { return }
@@ -79,9 +81,13 @@ final class SourceLibraryStore {
     }
 
     /// The sources with playlists to show (Playlists).
-    var playlists: [SourceLibraryInfo] {
+    var playlists: [SourceLibraryInfo] { sections(.playlists) }
+
+    /// The sources with a list of `part` to show, each with that list alone: Playlists' playlists,
+    /// Albums' liked albums and Artists' followed artists (docs/ui.md, "Albums and Artists").
+    func sections(_ part: SourceListPart) -> [SourceLibraryInfo] {
         state.sources.compactMap { source in
-            let lists = source.lists.filter { $0.part == .playlists && Self.shows($0) }
+            let lists = source.lists.filter { $0.part == part && Self.shows($0) }
             return lists.isEmpty ? nil : Self.source(source, lists: lists)
         }
     }
