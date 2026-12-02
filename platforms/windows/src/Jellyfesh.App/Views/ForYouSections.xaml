@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For You's shelves (docs/ui.md v0.0.10, "For You"; ADR-0031), on the desktop page and in the phones'
+    Home: each source's recommendations titled with its name, with its icon, "Content from {Service}"
+    when its terms ask for credit and how old they are ("Updated 5 minutes ago"), as a row of covers
+    like Discover's; a placeholder shelf while a source loads with nothing yet; a source's error with
+    Try Again; then the Because You Played {artist} shelves (two placeholder shelves while they are
+    being made). Nothing anywhere and nothing loading: "Nothing for You Yet".
+-->
+<UserControl
+    x:Class="Jellyfesh.App.Views.ForYouSections"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:vm="using:Jellyfesh.ViewModels">
+
+    <UserControl.Resources>
+        <shell:SourceTileTemplates x:Key="Tiles" />
+    </UserControl.Resources>
+
+    <StackPanel Spacing="28">
+        <ItemsRepeater x:Name="Repeater">
+            <ItemsRepeater.Layout>
+                <StackLayout Spacing="28" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="vm:ForYouShelf">
+                    <StackPanel Spacing="10">
+                        <!-- The shelf's title: the source's icon and name, or Because You Played {artist}. -->
+                        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.VisibleIf(Title)}">
+                            <Border Width="22" Height="22" VerticalAlignment="Center" CornerRadius="6" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}">
+                                <Image controls:Artwork.Uri="{x:Bind IconUri}" Stretch="UniformToFill" />
+                            </Border>
+                            <TextBlock VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Title}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind Attribution}" Visibility="{x:Bind shell:Bind.Visible(HasAttribution)}" />
+                        <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind UpdatedText}" Visibility="{x:Bind shell:Bind.Visible(HasUpdated)}" />
+                        <!-- Loading with nothing yet: placeholders the shape of the shelf. -->
+                        <StackPanel Spacing="12" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(IsPlaceholder)}">
+                            <Border Width="180" Height="22" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="6" Visibility="{x:Bind shell:Bind.VisibleIfEmpty(Title)}" />
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                            </StackPanel>
+                        </StackPanel>
+                        <!-- A source that failed: its reason and Try Again. -->
+                        <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(HasError)}">
+                            <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Error}" TextWrapping="Wrap" />
+                            <Button x:Uid="ForYou_TryAgain" HorizontalAlignment="Left" Click="OnTryAgainClick" Content="Try Again" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" />
+                        </StackPanel>
+                        <!-- Its items: one line of covers that scrolls sideways, as on Discover. -->
+                        <GridView
+                            Height="232"
+                            AutomationProperties.Name="{x:Bind Title}"
+                            IsItemClickEnabled="True"
+                            ItemClick="OnItemClick"
+                            ItemTemplateSelector="{StaticResource Tiles}"
+                            ItemsSource="{x:Bind Shelf.Items}"
+                            Loaded="OnListLoaded"
+                            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                            ScrollViewer.HorizontalScrollMode="Enabled"
+                            ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                            ScrollViewer.VerticalScrollMode="Disabled"
+                            SelectionMode="None"
+                            Tag="{x:Bind}"
+                            Visibility="{x:Bind shell:Bind.Visible(HasItems)}">
+                            <GridView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsStackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </GridView.ItemsPanel>
+                        </GridView>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+        <!-- Nothing anywhere and nothing loading. -->
+        <StackPanel x:Name="Empty" MaxWidth="440" HorizontalAlignment="Left" Spacing="8" Visibility="Collapsed">
+            <TextBlock x:Uid="ForYou_EmptyTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Nothing for You Yet" />
+            <TextBlock x:Uid="ForYou_Empty" Style="{StaticResource JfSecondaryBodyText}" Text="Play some music or sign in to a source to see recommendations here." TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

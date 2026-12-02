@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private static readonly Dictionary<string, Type> TopPages = new()
     {
         ["home"] = typeof(HomePage),
+        ["foryou"] = typeof(ForYouPage),
         ["albums"] = typeof(AlbumsPage),
         ["artists"] = typeof(ArtistsPage),
         ["songs"] = typeof(SongsPage),
@@ -55,6 +56,7 @@ public sealed partial class MainWindow : Window
     private static readonly Dictionary<string, (string Label, string Glyph)> PlaceLooks = new()
     {
         ["home"] = ("Place_Home", "IconHome"),
+        ["foryou"] = ("Place_ForYou", "IconForYou"),
         ["albums"] = ("Place_Albums", "IconAlbum"),
         ["artists"] = ("Place_Artists", "IconArtist"),
         ["songs"] = ("Place_Songs", "IconNote"),

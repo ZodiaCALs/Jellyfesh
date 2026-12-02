@@ -10,11 +10,13 @@ public class LookTests
     [Fact]
     public void The_navigation_pane_follows_the_slices_places_in_order()
     {
-        // Downloads, which the look does not place, follows the last of the library's places.
-        Assert.Equal(["home", "albums", "artists", "songs", "playlists", "favorites", "downloads", "search", "sources"], LookRules.SidebarTags(LookState.Default));
+        // Downloads, which the look does not place, follows the last of the library's places; For
+        // You (v0.0.10) follows Home, or leads without it.
+        Assert.Equal(["home", "foryou", "albums", "artists", "songs", "playlists", "favorites", "downloads", "search", "sources"], LookRules.SidebarTags(LookState.Default));
         var custom = LookState.Default with { Sidebar = [Place.Songs, Place.Home, Place.Search, Place.Songs] };
-        Assert.Equal(["songs", "home", "downloads", "search"], LookRules.SidebarTags(custom));
-        Assert.Equal(["search", "downloads"], LookRules.SidebarTags(LookState.Default with { Sidebar = [Place.Search] }));
+        Assert.Equal(["songs", "home", "foryou", "downloads", "search"], LookRules.SidebarTags(custom));
+        Assert.Equal(["foryou", "search", "downloads"], LookRules.SidebarTags(LookState.Default with { Sidebar = [Place.Search] }));
+        Assert.Equal("home", LookRules.PhoneTab("foryou")); // a section of Home on phones
         Assert.True(LookRules.IsLibraryTag("favorites"));
         Assert.False(LookRules.IsLibraryTag("sources"));
     }

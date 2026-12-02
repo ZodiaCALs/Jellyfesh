@@ -353,6 +353,8 @@ public class FfiMappingTests
         F.Command.SwitchAccount sw => new M.CoreCommand.SwitchAccount(sw.Plugin, sw.Account),
         F.Command.SignOutAccount so => new M.CoreCommand.SignOutAccount(so.Plugin, so.Account),
         F.Command.AcknowledgeDownloads ack => new M.CoreCommand.AcknowledgeDownloads(ack.Plugin),
+        F.Command.CancelPlaylistImport cpi => new M.CoreCommand.CancelPlaylistImport(cpi.Request),
+        F.Command.RefreshForYou rfy => new M.CoreCommand.RefreshForYou(rfy.Plugin),
         F.Command.Search s => new M.CoreCommand.Search(s.Query, s.Scope switch
         {
             F.SearchScope.Library => new M.SearchScope.Library(),

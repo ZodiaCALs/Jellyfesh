@@ -19,6 +19,7 @@ public sealed partial class PlaylistsPage : JfPage
             o => ViewModel.DeleteCommand.Execute(o as PlaylistItem));
         Lists.Attach(PlaylistGrid, 40, menu: menu.Flyout);
         SourceLists.Model = ViewModel.Sources;
+        ViewModel.ImportStarted += PlaylistImportDialog.Show; // a CSV import's progress, then its result (v0.0.10)
     }
 
     public PlaylistsViewModel ViewModel { get; }

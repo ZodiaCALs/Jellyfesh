@@ -908,6 +908,21 @@
   <data name="Format_WithBitrate" xml:space="preserve">
     <value>{0} · {1} kbps</value>
   </data>
+  <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
+    <value>{0} を聴いたあなたに</value>
+  </data>
+  <data name="ForYou_Empty.Text" xml:space="preserve">
+    <value>音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。</value>
+  </data>
+  <data name="ForYou_EmptyTitle.Text" xml:space="preserve">
+    <value>まだおすすめはありません</value>
+  </data>
+  <data name="ForYou_Title.Text" xml:space="preserve">
+    <value>あなたへのおすすめ</value>
+  </data>
+  <data name="ForYou_TryAgain.Content" xml:space="preserve">
+    <value>もう一度試す</value>
+  </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>ソースを追加</value>
   </data>
@@ -1434,7 +1449,10 @@
     <value>{0} が Jellyfesh にもたらすもの</value>
   </data>
   <data name="Picker_Playlist" xml:space="preserve">
-    <value>プレイリスト</value>
+    <value>プレイリスト (M3U8)</value>
+  </data>
+  <data name="Picker_PlaylistCsv" xml:space="preserve">
+    <value>プレイリスト (CSV)</value>
   </data>
   <data name="Place_Albums" xml:space="preserve">
     <value>アルバム</value>
@@ -1447,6 +1465,9 @@
   </data>
   <data name="Place_Favourites" xml:space="preserve">
     <value>お気に入り</value>
+  </data>
+  <data name="Place_ForYou" xml:space="preserve">
+    <value>あなたへのおすすめ</value>
   </data>
   <data name="Place_Home" xml:space="preserve">
     <value>ホーム</value>
@@ -1666,6 +1687,21 @@
   </data>
   <data name="Playlist_Summary" xml:space="preserve">
     <value>{0}、{1}</value>
+  </data>
+  <data name="PlaylistImport_Done" xml:space="preserve">
+    <value>完了</value>
+  </data>
+  <data name="PlaylistImport_Finding" xml:space="preserve">
+    <value>曲を探しています… {0} / {1}</value>
+  </data>
+  <data name="PlaylistImport_Found" xml:space="preserve">
+    <value>{1} 曲中 {0} 曲が見つかりました</value>
+  </data>
+  <data name="PlaylistImport_Missing" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="PlaylistImport_NotFound" xml:space="preserve">
+    <value>見つからなかった曲</value>
   </data>
   <data name="Playlists_Empty.Text" xml:space="preserve">
     <value>プレイリストを作って曲をまとめましょう。</value>

@@ -159,6 +159,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     public HomeViewModel CreateHome() => new(Services);
 
+    public ForYouViewModel CreateForYou() => new(Services);
+
     public AlbumsViewModel CreateAlbums() => new(Services);
 
     public AlbumDetailViewModel CreateAlbum(Album album) => new(Services, album);

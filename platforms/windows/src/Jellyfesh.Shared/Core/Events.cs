@@ -76,6 +76,12 @@ public abstract record CoreEvent
     /// <summary>More of a source's list (<see cref="CoreCommand.SourceLibraryMore"/>).</summary>
     public sealed record SourceLibraryPage(SourceLibraryMorePage Page) : CoreEvent;
 
+    /// <summary>How a CSV import goes (ADR-0031): progress, then the result.</summary>
+    public sealed record PlaylistImport(PlaylistImportUpdate Update) : CoreEvent;
+
+    /// <summary>The For You shelves changed (ADR-0031).</summary>
+    public sealed record ForYou(ForYouSnapshot Snapshot) : CoreEvent;
+
     /// <summary>The Downloads slice changed.</summary>
     public sealed record Downloads(DownloadsState State) : CoreEvent;
 }

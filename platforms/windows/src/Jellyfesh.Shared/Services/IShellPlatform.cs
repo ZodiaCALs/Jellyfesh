@@ -16,7 +16,7 @@ public interface IShellPlatform
     Task<IReadOnlyList<string>> PickFilesAsync(IReadOnlyList<string> extensions);
 
     /// <summary>A file to save, or null.</summary>
-    Task<string?> PickSaveFileAsync(string suggestedName, string extension);
+    Task<string?> PickSaveFileAsync(string suggestedName, IReadOnlyList<string> extensions);
 
     /// <summary>Opens a web address in the default browser (sign-in flows, links).</summary>
     void OpenUrl(string url);

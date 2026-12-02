@@ -328,6 +328,31 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
     [ObservableProperty]
     private bool _showWelcome;
 
+    /// <summary>Phones (v0.0.10): For You is a section of Home, after the library size; the page says when it shows.</summary>
+    [ObservableProperty]
+    private bool _showsForYou;
+
+    /// <summary>For You's shelves, while Home shows them.</summary>
+    public ForYouShelves ForYou { get; } = new(services);
+
+    protected override void OnActivated()
+    {
+        if (ShowsForYou)
+        {
+            ForYou.Activate();
+        }
+    }
+
+    protected override void OnNotification(CoreEvent e) => ForYou.OnNotification(e);
+
+    partial void OnShowsForYouChanged(bool value)
+    {
+        if (value)
+        {
+            ForYou.Activate();
+        }
+    }
+
     public ObservableCollection<AlbumItem> RecentlyAdded { get; } = [];
 
     public ObservableCollection<TrackItem> RecentlyPlayed { get; } = [];
@@ -856,7 +881,42 @@ public sealed partial class PlaylistsViewModel(ShellServices services) : PageVie
         }
     }
 
-    protected override void OnNotification(CoreEvent e) => Sources.OnNotification(e);
+    /// <summary>The CSV import running, while its sheet shows (v0.0.10).</summary>
+    private PlaylistImportViewModel? _import;
+    private ulong _importRequest;
+
+    /// <summary>A CSV import began: the page shows its sheet (progress, then the result).</summary>
+    public event Action<PlaylistImportViewModel>? ImportStarted;
+
+    protected override void OnNotification(CoreEvent e)
+    {
+        Sources.OnNotification(e);
+        switch (e)
+        {
+            case CoreEvent.PlaylistImport pi when _importRequest != 0 && pi.Update.Request == _importRequest:
+                if (_import is null)
+                {
+                    _import = new PlaylistImportViewModel(S, _importRequest);
+                    _import.Apply(pi.Update);
+                    ImportStarted?.Invoke(_import);
+                }
+                else
+                {
+                    _import.Apply(pi.Update);
+                }
+
+                if (pi.Update.Finished)
+                {
+                    _importRequest = 0;
+                }
+
+                break;
+            case CoreEvent.CommandFailed f when _importRequest != 0 && f.Id == _importRequest:
+                _importRequest = 0; // the app's notification says why
+                _import?.Abort();
+                break;
+        }
+    }
 
     protected override async Task LoadCoreAsync()
     {
@@ -876,13 +936,15 @@ public sealed partial class PlaylistsViewModel(ShellServices services) : PageVie
     [RelayCommand]
     private Task Create() => PlaylistActions.CreateAsync(S, []);
 
+    /// <summary>Import Playlist…: an M3U8 or a CSV file (v0.0.10); a CSV one reports in a sheet as it finds the songs.</summary>
     [RelayCommand]
     private async Task Import()
     {
-        var path = await S.Platform.PickFileAsync([".m3u", ".m3u8"]);
+        var path = await S.Platform.PickFileAsync([".m3u", ".m3u8", ".csv"]);
         if (path is not null)
         {
-            S.Send(new CoreCommand.ImportPlaylist(path));
+            _import = null;
+            _importRequest = S.Send(new CoreCommand.ImportPlaylist(path));
         }
     }
 
@@ -1030,7 +1092,8 @@ public sealed partial class PlaylistDetailViewModel : PageViewModel
     [RelayCommand]
     private async Task Export()
     {
-        var path = await S.Platform.PickSaveFileAsync(Name, ".m3u8");
+        // M3U8 or CSV, as the save dialog's file type says (the core writes CSV for a .csv path).
+        var path = await S.Platform.PickSaveFileAsync(Name, [".m3u8", ".csv"]);
         if (path is null)
         {
             return;

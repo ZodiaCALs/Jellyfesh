@@ -342,7 +342,8 @@ public static class LookRules
     /// <summary>
     /// The navigation pane's tags for the slice's places, in its order (Settings is always shown
     /// apart). Downloads (ADR-0025), which the look does not place, follows the last of the
-    /// library's places, as in the other apps.
+    /// library's places, as in the other apps; For You (v0.0.10, docs/ui.md "Navigation") follows
+    /// Home, or leads without it.
     /// </summary>
     public static IReadOnlyList<string> SidebarTags(LookState look)
     {
@@ -359,6 +360,7 @@ public static class LookRules
         }).Distinct().ToList();
         var lastLibrary = tags.FindLastIndex(IsLibraryTag);
         tags.Insert(lastLibrary >= 0 ? lastLibrary + 1 : tags.Count, "downloads");
+        tags.Insert(tags.IndexOf("home") + 1, "foryou");
         return tags;
     }
 
@@ -367,9 +369,15 @@ public static class LookRules
 
     /// <summary>
     /// The tab a place belongs to in the phone layout (docs/ui.md, "Navigation"): Home, Search,
-    /// Sources and Settings are tabs of their own; the library's places share the Library tab.
+    /// Sources and Settings are tabs of their own; For You is a section of Home; the library's places
+    /// share the Library tab.
     /// </summary>
-    public static string PhoneTab(string tag) => tag is "home" or "search" or "sources" or "settings" ? tag : "library";
+    public static string PhoneTab(string tag) => tag switch
+    {
+        "foryou" => "home",
+        "home" or "search" or "sources" or "settings" => tag,
+        _ => "library",
+    };
 
     /// <summary>The phone layout's tabs: the slice's places in its order, the library's places as one Library tab, then Settings.</summary>
     public static IReadOnlyList<string> PhoneTabs(LookState look) =>

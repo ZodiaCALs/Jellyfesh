@@ -908,6 +908,21 @@
   <data name="Format_WithBitrate" xml:space="preserve">
     <value>{0} · {1} kbps</value>
   </data>
+  <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
+    <value>Because You Played {0}</value>
+  </data>
+  <data name="ForYou_Empty.Text" xml:space="preserve">
+    <value>Play some music or sign in to a source to see recommendations here.</value>
+  </data>
+  <data name="ForYou_EmptyTitle.Text" xml:space="preserve">
+    <value>Nothing for You Yet</value>
+  </data>
+  <data name="ForYou_Title.Text" xml:space="preserve">
+    <value>For You</value>
+  </data>
+  <data name="ForYou_TryAgain.Content" xml:space="preserve">
+    <value>Try Again</value>
+  </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>Add a Source</value>
   </data>
@@ -1434,7 +1449,10 @@
     <value>What {0} Gives Jellyfesh</value>
   </data>
   <data name="Picker_Playlist" xml:space="preserve">
-    <value>Playlist</value>
+    <value>Playlist (M3U8)</value>
+  </data>
+  <data name="Picker_PlaylistCsv" xml:space="preserve">
+    <value>Playlist (CSV)</value>
   </data>
   <data name="Place_Albums" xml:space="preserve">
     <value>Albums</value>
@@ -1447,6 +1465,9 @@
   </data>
   <data name="Place_Favourites" xml:space="preserve">
     <value>Favourites</value>
+  </data>
+  <data name="Place_ForYou" xml:space="preserve">
+    <value>For You</value>
   </data>
   <data name="Place_Home" xml:space="preserve">
     <value>Home</value>
@@ -1666,6 +1687,21 @@
   </data>
   <data name="Playlist_Summary" xml:space="preserve">
     <value>{0}, {1}</value>
+  </data>
+  <data name="PlaylistImport_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="PlaylistImport_Finding" xml:space="preserve">
+    <value>Finding Songs… {0} of {1}</value>
+  </data>
+  <data name="PlaylistImport_Found" xml:space="preserve">
+    <value>{0} of {1} songs found</value>
+  </data>
+  <data name="PlaylistImport_Missing" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="PlaylistImport_NotFound" xml:space="preserve">
+    <value>Not found</value>
   </data>
   <data name="Playlists_Empty.Text" xml:space="preserve">
     <value>Make a playlist to keep songs together.</value>

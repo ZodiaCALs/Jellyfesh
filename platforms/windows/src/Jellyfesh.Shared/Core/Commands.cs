@@ -94,8 +94,17 @@ public abstract record CoreCommand
 
     public sealed record MovePlaylistEntry(long Id, long Entry, uint To) : CoreCommand;
 
-    /// <summary>Imports an M3U/M3U8 file as a new playlist (export is <see cref="ICoreClient.ExportPlaylist"/>).</summary>
+    /// <summary>
+    /// Imports an M3U/M3U8 or CSV file as a new playlist (export is <see cref="ICoreClient.ExportPlaylist"/>,
+    /// CSV for a .csv path). A CSV import reports as <see cref="CoreEvent.PlaylistImport"/> under this command's id.
+    /// </summary>
     public sealed record ImportPlaylist(string Path) : CoreCommand;
+
+    /// <summary>Stops a CSV import (the ImportPlaylist command's id); the songs found so far are kept (ADR-0031).</summary>
+    public sealed record CancelPlaylistImport(ulong Request) : CoreCommand;
+
+    /// <summary>For You opened: the kept shelves at once, then what was stale (null), or one source's shelf again (Try Again).</summary>
+    public sealed record RefreshForYou(string? Plugin) : CoreCommand;
 
     public sealed record SetFavorite(TrackRef Track, bool Favorite) : CoreCommand;
 

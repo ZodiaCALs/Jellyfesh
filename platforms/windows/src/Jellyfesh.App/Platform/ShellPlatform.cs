@@ -53,15 +53,20 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         return results is null ? [] : results.Select(r => r.Path).Where(p => !string.IsNullOrEmpty(p)).ToList();
     }
 
-    public async Task<string?> PickSaveFileAsync(string suggestedName, string extension)
+    /// <summary>A file to save as one of <paramref name="extensions"/> (a playlist as .m3u8 or .csv), the first by default.</summary>
+    public async Task<string?> PickSaveFileAsync(string suggestedName, IReadOnlyList<string> extensions)
     {
         var picker = new FileSavePicker(window.AppWindow.Id)
         {
             SuggestedFileName = suggestedName,
-            DefaultFileExtension = extension,
+            DefaultFileExtension = extensions.Count > 0 ? extensions[0] : string.Empty,
             SuggestedStartLocation = PickerLocationId.MusicLibrary,
         };
-        picker.FileTypeChoices.Add(l.Get("Picker_Playlist"), new List<string> { extension });
+        foreach (var extension in extensions)
+        {
+            picker.FileTypeChoices.Add(l.Get(extension == ".csv" ? "Picker_PlaylistCsv" : "Picker_Playlist"), new List<string> { extension });
+        }
+
         var result = await picker.PickSaveFileAsync();
         return result?.Path;
     }

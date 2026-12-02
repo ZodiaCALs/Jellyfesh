@@ -158,3 +158,51 @@ public sealed record DiscoverPage(ulong Request, string Source, IReadOnlyList<Sh
 
 /// <summary>A source picture fetched into the cache (<see cref="Path"/>), or one that cannot be had (null).</summary>
 public sealed record ArtworkReady(string Url, uint SizePx, string? Path);
+
+// ---- v0.0.10: CSV playlists and For You (ADR-0031) -------------------------------------------
+
+/// <summary>A song a CSV import did not find, as the file names it.</summary>
+public sealed record MissingSong(string Title, string? Artist);
+
+/// <summary>
+/// How a CSV import goes. While <see cref="Searching"/>: "Finding Songs… {Done} of {Total}" with
+/// Cancel. Once <see cref="Finished"/>: "{Found} of {Total} songs found", the songs in
+/// <see cref="Missing"/>, and Done.
+/// </summary>
+/// <param name="Request">The ImportPlaylist command's id.</param>
+/// <param name="Playlist">The playlist made, once finished; null when no song was found.</param>
+public sealed record PlaylistImportUpdate(
+    ulong Request,
+    string Name,
+    uint Total,
+    uint Done,
+    uint Found,
+    bool Searching,
+    bool Finished,
+    long? Playlist,
+    IReadOnlyList<MissingSong> Missing);
+
+/// <summary>A source's shelf on For You: its recommendations (at most 20), titled with its name.</summary>
+/// <param name="RefreshedAtMs">When they were loaded ("Updated {time} ago").</param>
+/// <param name="Loading">Being loaded (with no items: a placeholder shelf).</param>
+/// <param name="Error">Why the last load failed, with Try Again.</param>
+public sealed record ForYouSource(
+    string Plugin,
+    string Name,
+    string? Attribution,
+    IReadOnlyList<SourceItem> Items,
+    long? RefreshedAtMs,
+    bool Loading,
+    string? Error);
+
+/// <summary>A "Because You Played {Artist}" shelf.</summary>
+public sealed record BecauseYouPlayed(string Artist, IReadOnlyList<SourceItem> Items);
+
+/// <summary>The For You shelves: each ready source's recommendations, then Because You Played shelves.</summary>
+/// <param name="BecauseLoading">Being made (with no shelves: two placeholder shelves).</param>
+public sealed record ForYouSnapshot(
+    ulong Version,
+    IReadOnlyList<ForYouSource> Sources,
+    IReadOnlyList<BecauseYouPlayed> Because,
+    bool BecauseLoading,
+    long? BecauseRefreshedAtMs);

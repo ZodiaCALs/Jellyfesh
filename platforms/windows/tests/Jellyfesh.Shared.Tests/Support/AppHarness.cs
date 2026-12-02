@@ -39,7 +39,13 @@ internal sealed class FakePlatform : IShellPlatform
 
     public Task<IReadOnlyList<string>> PickFilesAsync(IReadOnlyList<string> extensions) => Task.FromResult<IReadOnlyList<string>>([.. Files]);
 
-    public Task<string?> PickSaveFileAsync(string suggestedName, string extension) => Task.FromResult(SavePath);
+    public List<IReadOnlyList<string>> SaveTypes { get; } = [];
+
+    public Task<string?> PickSaveFileAsync(string suggestedName, IReadOnlyList<string> extensions)
+    {
+        SaveTypes.Add(extensions);
+        return Task.FromResult(SavePath);
+    }
 
     public void OpenUrl(string url) => Opened.Add(url);
 

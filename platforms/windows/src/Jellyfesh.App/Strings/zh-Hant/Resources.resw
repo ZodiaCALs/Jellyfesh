@@ -908,6 +908,21 @@
   <data name="Format_WithBitrate" xml:space="preserve">
     <value>{0} · {1} kbps</value>
   </data>
+  <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
+    <value>因為你聽過 {0}</value>
+  </data>
+  <data name="ForYou_Empty.Text" xml:space="preserve">
+    <value>播放一些音樂或登入音樂來源後，推薦內容會顯示在這裡。</value>
+  </data>
+  <data name="ForYou_EmptyTitle.Text" xml:space="preserve">
+    <value>還沒有為你推薦的內容</value>
+  </data>
+  <data name="ForYou_Title.Text" xml:space="preserve">
+    <value>為你推薦</value>
+  </data>
+  <data name="ForYou_TryAgain.Content" xml:space="preserve">
+    <value>再試一次</value>
+  </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>新增來源</value>
   </data>
@@ -1434,7 +1449,10 @@
     <value>{0} 為 Jellyfesh 提供的內容</value>
   </data>
   <data name="Picker_Playlist" xml:space="preserve">
-    <value>播放清單</value>
+    <value>播放清單 (M3U8)</value>
+  </data>
+  <data name="Picker_PlaylistCsv" xml:space="preserve">
+    <value>播放清單 (CSV)</value>
   </data>
   <data name="Place_Albums" xml:space="preserve">
     <value>專輯</value>
@@ -1447,6 +1465,9 @@
   </data>
   <data name="Place_Favourites" xml:space="preserve">
     <value>最愛</value>
+  </data>
+  <data name="Place_ForYou" xml:space="preserve">
+    <value>為你推薦</value>
   </data>
   <data name="Place_Home" xml:space="preserve">
     <value>首頁</value>
@@ -1666,6 +1687,21 @@
   </data>
   <data name="Playlist_Summary" xml:space="preserve">
     <value>{0}，{1}</value>
+  </data>
+  <data name="PlaylistImport_Done" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="PlaylistImport_Finding" xml:space="preserve">
+    <value>正在尋找歌曲… {0} / {1}</value>
+  </data>
+  <data name="PlaylistImport_Found" xml:space="preserve">
+    <value>找到 {0} 首歌曲（共 {1} 首）</value>
+  </data>
+  <data name="PlaylistImport_Missing" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="PlaylistImport_NotFound" xml:space="preserve">
+    <value>未找到的歌曲</value>
   </data>
   <data name="Playlists_Empty.Text" xml:space="preserve">
     <value>建立播放清單，把歌曲收在一起。</value>

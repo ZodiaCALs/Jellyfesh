@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For You (docs/ui.md v0.0.10): the sources' recommendations and Because You Played shelves, after Home in the sidebar. -->
+<shell:JfPage
+    x:Class="Jellyfesh.App.Views.ForYouPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:views="using:Jellyfesh.App.Views"
+    NavigationCacheMode="Enabled">
+
+    <ScrollViewer>
+        <StackPanel Padding="{x:Bind Layout.ScrollPadding, Mode=OneWay}" Spacing="16">
+            <TextBlock x:Uid="ForYou_Title" AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="For You" />
+            <views:ForYouSections x:Name="Shelves" />
+        </StackPanel>
+    </ScrollViewer>
+</shell:JfPage>

@@ -66,6 +66,15 @@ public static class FfiMapping
         F.Event.SourceLibrary sl => new M.CoreEvent.SourceLibrary(ToModel(sl.Snapshot)),
         F.Event.SourceLibraryPage lp => new M.CoreEvent.SourceLibraryPage(ToModel(lp.Page)),
         F.Event.Downloads dl => new M.CoreEvent.Downloads(ToModel(dl.Snapshot)),
+        F.Event.PlaylistImport pi => new M.CoreEvent.PlaylistImport(new M.PlaylistImportUpdate(
+            pi.Update.Request, pi.Update.Name, pi.Update.Total, pi.Update.Done, pi.Update.Found, pi.Update.Searching, pi.Update.Finished,
+            pi.Update.Playlist, List(pi.Update.Missing, m => new M.MissingSong(m.Title, m.Artist)))),
+        F.Event.ForYou fy => new M.CoreEvent.ForYou(new M.ForYouSnapshot(
+            fy.Snapshot.Version,
+            List(fy.Snapshot.Sources, s => new M.ForYouSource(s.Plugin, s.Name, s.Attribution, List(s.Items, ToModel), s.RefreshedAtMs, s.Loading, s.Error)),
+            List(fy.Snapshot.Because, b => new M.BecauseYouPlayed(b.Artist, List(b.Items, ToModel))),
+            fy.Snapshot.BecauseLoading,
+            fy.Snapshot.BecauseRefreshedAtMs)),
         _ => new M.CoreEvent.Error($"unknown core event {e.GetType().Name}"),
     };
 
@@ -802,6 +811,8 @@ public static class FfiMapping
         M.CoreCommand.RemoveFromPlaylist r => new F.Command.RemoveFromPlaylist(r.Id, r.Entries.ToArray()),
         M.CoreCommand.MovePlaylistEntry m => new F.Command.MovePlaylistEntry(m.Id, m.Entry, m.To),
         M.CoreCommand.ImportPlaylist i => new F.Command.ImportPlaylist(i.Path),
+        M.CoreCommand.CancelPlaylistImport cancel => new F.Command.CancelPlaylistImport(cancel.Request),
+        M.CoreCommand.RefreshForYou r => new F.Command.RefreshForYou(r.Plugin),
         M.CoreCommand.SetFavorite f => new F.Command.SetFavorite(ToFfi(f.Track), f.Favorite),
         M.CoreCommand.InstallPlugin i => new F.Command.InstallPlugin(i.Path),
         M.CoreCommand.UninstallPlugin u => new F.Command.UninstallPlugin(u.Id),

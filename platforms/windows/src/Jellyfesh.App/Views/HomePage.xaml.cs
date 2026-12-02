@@ -23,7 +23,14 @@ public sealed partial class HomePage : JfPage
 
         ViewModel.SectionsChanged += OrderSections;
         OrderSections();
+
+        // Phones: For You is a section of Home (v0.0.10); the desktop has its own page.
+        ForYouSection.Model = ViewModel.ForYou;
+        AppHost.Metrics.PropertyChanged += (_, _) => ShowForYou();
+        Loaded += (_, _) => ShowForYou();
     }
+
+    private void ShowForYou() => ViewModel.ShowsForYou = !AppHost.Metrics.Layout.Sidebar;
 
     /// <summary>Home's sections in the look's order (ADR-0020); the ones it leaves out are collapsed by their bindings.</summary>
     private void OrderSections()
