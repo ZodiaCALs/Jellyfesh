@@ -1,4 +1,4 @@
-//! Jellyfesh Web's media worker: theme colours and baked backdrops from
+//! Jellyfesh Web's media worker: theme colours, baked backdrops and Blurred Covers from
 //! artwork (`jf-palette`), and the tags of files the person drags in
 //! (lofty). The page loads it on demand in a Web Worker, as the apps bake
 //! on their media thread (`docs/architecture.md`, section 4).
@@ -80,6 +80,20 @@ impl Artwork {
     /// The artwork's hue and themes: `{hue, from_artwork, light, dark}`.
     pub fn themes(&self) -> String {
         json(&theme::for_artwork(&self.image))
+    }
+
+    /// The baked Blurred Cover for `light` or `dark` (docs/ui.md, ADR-0029 §6): the cover at most
+    /// 96 px on its long edge, blurred at 8 % of its short side and saturated 150 %, under the
+    /// smallest layer of the field's sky, at the artwork's hue, that keeps ink-90 at 4.5:1.
+    pub fn blurred_cover(&self, appearance: &str) -> Result<Image, JsError> {
+        let appearance = theme::appearance(appearance).ok_or_else(|| error("appearance is light or dark"))?;
+        let hue = theme::for_artwork(&self.image).hue;
+        let baked = jf_palette::bake_blurred_cover(&self.image, appearance, hue).image;
+        Ok(Image {
+            width: baked.width(),
+            height: baked.height(),
+            pixels: baked.into_raw(),
+        })
     }
 
     /// The baked backdrop for `light` or `dark`.

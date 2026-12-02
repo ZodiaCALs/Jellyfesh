@@ -20,13 +20,25 @@ pub enum AppearancePref {
     Dark,
 }
 
-/// The Now Playing backdrop: the baked artwork, or Misty's own field.
+/// The Now Playing backdrop: the baked artwork, the cover itself blurred (v0.0.10, ADR-0029 §6),
+/// or Misty's own field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BackdropStyle {
     #[default]
     Artwork,
+    BlurredCover,
     Misty,
+}
+
+/// Settings › Appearance › Panel Material (Misty 1.2 MAT-05): menus and popovers on solid Cloud,
+/// or on a frosted fill (`jf_tokens::panel::FROSTED_ALPHA`) over Veil's blur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelMaterial {
+    #[default]
+    Solid,
+    Frosted,
 }
 
 /// Where the theme hue comes from.
@@ -90,6 +102,8 @@ impl Default for MiniPlayerSettings {
 pub struct WebSettings {
     pub appearance: AppearancePref,
     pub style: BackdropStyle,
+    /// Settings › Appearance › Transparency › Panel Material.
+    pub panel_material: PanelMaterial,
     pub hue_source: HueSource,
     /// Fewer translucent layers and shorter motion, beyond the system setting.
     pub reduce_effects: bool,
@@ -128,6 +142,7 @@ impl Default for WebSettings {
         WebSettings {
             appearance: AppearancePref::System,
             style: BackdropStyle::Artwork,
+            panel_material: PanelMaterial::Solid,
             hue_source: HueSource::Artwork,
             reduce_effects: false,
             transparency: 0.5,
@@ -253,5 +268,22 @@ mod tests {
         assert!(none.mini_player.show_lyrics_line);
         let saved = serde_json::to_value(&old).unwrap();
         assert!(saved.get("quality").is_none(), "only the new name is written");
+    }
+
+    #[test]
+    fn blurred_cover_and_the_panel_material_are_settings_too() {
+        let s: WebSettings =
+            serde_json::from_str(r#"{"style": "blurred_cover", "panel_material": "frosted"}"#).unwrap();
+        assert_eq!(s.style, BackdropStyle::BlurredCover);
+        assert_eq!(s.panel_material, PanelMaterial::Frosted);
+        let before: WebSettings = serde_json::from_str(r#"{"style": "artwork"}"#).unwrap();
+        assert_eq!(
+            before.panel_material,
+            PanelMaterial::Solid,
+            "settings saved before take the default"
+        );
+        let json = serde_json::to_value(WebSettings::default()).unwrap();
+        assert_eq!(json["style"], "artwork");
+        assert_eq!(json["panel_material"], "solid");
     }
 }
