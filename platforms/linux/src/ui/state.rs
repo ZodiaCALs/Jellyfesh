@@ -473,6 +473,9 @@ impl App {
             Event::SearchPage(page) => self.emit(&Change::SearchPage(&page)),
             // A list's next page: its first 100 entries show meanwhile.
             Event::SourceLibraryPage(_) => {}
+            // For You and Import Playlist…'s progress (core ef5419d): no
+            // view shows them yet.
+            Event::ForYou(_) | Event::PlaylistImport(_) => {}
         }
         // Muted is part of the snapshot; it only changes with SetMuted, which
         // republishes the playback slice.
