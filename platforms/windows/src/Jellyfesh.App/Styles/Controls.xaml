@@ -62,6 +62,11 @@
     <!-- Radii as resources for markup that cannot use {th:Token} (Misty r-full). -->
     <CornerRadius x:Key="JfFullRadius">999</CornerRadius>
 
+    <!-- Menus and popovers (the Panel Material, Theming/ThemeBrushes): one hairline edge and radius r-lg (12). -->
+    <Thickness x:Key="MenuFlyoutPresenterBorderThemeThickness">1</Thickness>
+    <Thickness x:Key="FlyoutBorderThemeThickness">1</Thickness>
+    <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+
     <!-- ===== Type (native face: Segoe UI Variable; CJK falls back by language, Misty TYP-01) ===== -->
 
     <Style x:Key="JfPageTitleText" TargetType="TextBlock">

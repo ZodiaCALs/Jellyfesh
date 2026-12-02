@@ -71,9 +71,7 @@ internal static class ThemeBrushes
         resources["FlyoutPresenterBackground"] = Panel;
         resources["MenuFlyoutPresenterBorderBrush"] = Solid["JfLineSoft"];
         resources["FlyoutBorderThemeBrush"] = Solid["JfLineSoft"];
-        resources["MenuFlyoutPresenterBorderThemeThickness"] = new Thickness(1);
-        resources["FlyoutBorderThemeThickness"] = new Thickness(1);
-        resources["OverlayCornerRadius"] = new CornerRadius(TokenValues.Number("Radius.Lg"));
+        // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
         ApplyPanel();
 
         // Content fades out just above the floating player bar and mini player (Luminous).

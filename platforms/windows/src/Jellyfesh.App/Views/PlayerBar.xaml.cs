@@ -39,10 +39,11 @@ public sealed partial class PlayerBar : UserControl
 
     public PlayerBar()
     {
+        Startup.Step("the player bar");
         Shell = AppHost.App;
         Player = Shell.Player;
         InitializeComponent();
-        Controls.Elevation.Cast(Surface, Controls.Elevation.Shadow2); // Veil: the full glass edge and shadow-2 (Misty 1.2)
+        Startup.Step("the player bar is built");
         Player.BarProgress.PropertyChanged += OnProgressChanged;
         Seek.SeekRequested += OnSeekRequested;
         Seek.ScrubMoved += OnScrubMoved;

@@ -68,8 +68,11 @@ public partial class App : Application
 
             // The Jf* brushes first: the style dictionaries below refer to them.
             Startup.EnterStage("loading the colours and styles");
+            Startup.Step("the theme's brushes");
             ThemeBrushes.Install(Resources);
+            Startup.Step("Styles/Controls.xaml");
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Styles/Controls.xaml") });
+            Startup.Step("Styles/Templates.xaml");
             Resources.MergedDictionaries.Add(new Styles.Templates());
 
             Startup.EnterStage("starting the core");

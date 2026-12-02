@@ -116,7 +116,9 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(ICoreClient core)
     {
-        // The view model exists before the XAML, so the controls it creates can bind to it.
+        // The view model exists before the XAML, so the controls it creates can bind to it. Each step
+        // is logged until the first frame is drawn (Startup.Step): a crash names its step.
+        Startup.Step("the view model");
         var queue = DispatcherQueue.GetForCurrentThread();
         var l = new ResourceLocalizer();
         _platform = new ShellPlatform(this, l);
@@ -138,7 +140,9 @@ public sealed partial class MainWindow : Window
             new DevicePreferences(DevicePreferencesFile()));
         AppHost.Set(_vm, _platform, this);
 
+        Startup.Step("loading MainWindow.xaml");
         InitializeComponent();
+        Startup.Step("MainWindow.xaml is loaded");
 
         // Open AI Lyrics Settings (the Lyrics pane): Settings › Extensions.
         _vm.AiLyrics.SettingsRequested += () =>
@@ -165,15 +169,15 @@ public sealed partial class MainWindow : Window
         // The places: the sidebar's and the phone tabs' from the look, Settings always at the sidebar's foot.
         _settingsItem = MakePlace("settings", "JfSidebarItemStyle", "Places");
         Foot.Children.Add(_settingsItem);
+        Startup.Step("the places");
         Optional("the places", BuildPlaces);
 
         // Shadows of the library (covers, groups, the player bar) fall on the field (ThemeShadow receivers).
         Optional("the library's shadows", () => Elevation.AddReceiver(Elevation.Library, Field));
 
-        // Misty 1.2 glass, one edge and one shadow each: the sidebar is Mist (it carries text) with
-        // shadow-1; the Veil bars (the player bar, the capsule, the phone tab bar) cast shadow-2.
-        Optional("the sidebar's shadow", () => Elevation.Cast(SidebarSurface, Elevation.Shadow1));
-        Optional("the tab bar's shadow", () => Elevation.Cast(TabsSurface, Elevation.Shadow2));
+        // Misty 1.2 glass: the sidebar is Mist (it carries text); Mist and Veil surfaces have the full
+        // glass edge. They cast no ThemeShadow for now: a projected shadow on an in-app acrylic surface
+        // is the likeliest cause of the v0.0.10 start-up crash CI found, so it waits for a safe caster.
 
 
         Title = "Jellyfesh";
@@ -186,6 +190,7 @@ public sealed partial class MainWindow : Window
         Optional("placing the window", PlaceWindow);
         ContentFrame.NavigationFailed += OnNavigationFailed;
 
+        Startup.Step("the window's material");
         _backdrop = new BackdropController(this);
         _backdrop.Changed += ApplyMaterial;
         _noticeTimer = queue.CreateTimer();
@@ -218,9 +223,13 @@ public sealed partial class MainWindow : Window
         Closed += OnClosed;
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
 
+        Startup.Step("the core's first state");
         _vm.Start();
+        Startup.Step("the system's colours and animation setting");
         Optional("the system's colours and animation setting", ReadSystemPreferences);
+        Startup.Step("the window's material and the theme");
         _backdrop.Refresh();
+        Startup.Step("the Windows parts");
 
         // The Windows parts: each that fails is logged and left out, and the window opens without it.
         _shell = Optional("the taskbar buttons and the window icon", () => new WindowShell(_hwnd, _vm.Player, l));
@@ -230,8 +239,29 @@ public sealed partial class MainWindow : Window
         _network = Optional("the network state", () => new NetworkStateReporter(queue, c => _vm.Services.Send(c)));
         _vm.Services.Send(new CoreCommand.RefreshDevices());
 
+        Startup.Step("opening Home");
         SelectSection("home");
+        Startup.Step("the layout");
         UpdateActivity();
+
+        // The first layout and the first frame come after the window shows: logged too, so a
+        // failure there names them.
+        void OnFirstLayout(object? sender, object e)
+        {
+            Root.LayoutUpdated -= OnFirstLayout;
+            Startup.Step("the first layout is done");
+        }
+
+        void OnFirstFrame(object? sender, object e)
+        {
+            CompositionTarget.Rendering -= OnFirstFrame;
+            Startup.MarkFirstFrame();
+        }
+
+        Root.Loaded += (_, _) => Startup.Step("the window's content is loaded");
+        Root.LayoutUpdated += OnFirstLayout;
+        CompositionTarget.Rendering += OnFirstFrame;
+        Startup.Step("the main window is built");
     }
 
     public AppViewModel ViewModel => _vm;

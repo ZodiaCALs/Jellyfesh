@@ -9,7 +9,8 @@ namespace Jellyfesh.App.Shell;
 
 /// <summary>
 /// Start-up's safety net (docs/windows.md, "When Jellyfesh does not start"). It writes the log's
-/// start record and each stage, logs first-chance exceptions until the window is open, and decides
+/// start record and each stage and step, logs first-chance exceptions until the first frame is drawn
+/// (so a failure in the first layout is logged too), and decides
 /// what a failure does: before the main window is open, the failure is logged and shown (the error
 /// window, or a message box when XAML itself could not start) and Jellyfesh then exits. It never
 /// stays alive without a window, which would also swallow every later start through the
@@ -63,6 +64,32 @@ internal static class Startup
     {
         Stage = stage;
         AppLog.Write($"start-up: {stage}");
+    }
+
+    /// <summary>The first frame is drawn: start-up's steps and first-chance exceptions are no longer logged (except in a smoke test).</summary>
+    public static bool FirstFrameDrawn { get; private set; }
+
+    /// <summary>
+    /// A step within the stage ("start-up: opening the main window: loading MainWindow.xaml"), logged
+    /// until the first frame is drawn, so a crash that no exception reports (a native fail-fast) still
+    /// names the step it happened in: the last line logged.
+    /// </summary>
+    public static void Step(string step)
+    {
+        if (!FirstFrameDrawn)
+        {
+            AppLog.Write($"start-up: {Stage}: {step}");
+        }
+    }
+
+    /// <summary>The window drew its first frame: the end of start-up's step log.</summary>
+    public static void MarkFirstFrame()
+    {
+        if (!FirstFrameDrawn)
+        {
+            AppLog.Write("start-up: the first frame is drawn");
+            FirstFrameDrawn = true;
+        }
     }
 
     /// <summary>The main window is open: first-chance exceptions are no longer logged (except in a smoke test).</summary>
@@ -160,7 +187,7 @@ internal static class Startup
 
     private static void OnFirstChance(object? sender, FirstChanceExceptionEventArgs e)
     {
-        if (_inFirstChance || AppLog.Busy || (WindowOpen && !SmokeTest))
+        if (_inFirstChance || AppLog.Busy || (FirstFrameDrawn && !SmokeTest))
         {
             return;
         }

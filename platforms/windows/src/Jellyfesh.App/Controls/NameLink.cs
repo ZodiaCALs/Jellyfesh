@@ -56,6 +56,16 @@ public sealed partial class NameLink : Button
     /// <summary>It opens a page now.</summary>
     public bool IsLink => HasPage && LinksShown;
 
+    /// <summary>The hand while the pointer is over a link: set as the pointer enters, when the element is live.</summary>
+    protected override void OnPointerEntered(PointerRoutedEventArgs e)
+    {
+        base.OnPointerEntered(e);
+        if (IsLink && e.Pointer.PointerDeviceType != PointerDeviceType.Touch)
+        {
+            ProtectedCursor ??= InputSystemCursor.Create(InputSystemCursorShape.Hand);
+        }
+    }
+
     protected override void OnPointerPressed(PointerRoutedEventArgs e)
     {
         // A tap on a touch screen is the row's (or the bar's): leave it unhandled for them.
@@ -72,6 +82,5 @@ public sealed partial class NameLink : Button
         var link = IsLink;
         IsHitTestVisible = link;
         IsEnabled = link;
-        ProtectedCursor = link ? InputSystemCursor.Create(InputSystemCursorShape.Hand) : null;
     }
 }

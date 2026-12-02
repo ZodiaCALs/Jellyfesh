@@ -50,6 +50,7 @@ public sealed partial class NowPlayingView : UserControl
 
     public NowPlayingView()
     {
+        Startup.Step("Now Playing");
         Shell = AppHost.App;
         Player = Shell.Player;
         Comments = Shell.Comments;
