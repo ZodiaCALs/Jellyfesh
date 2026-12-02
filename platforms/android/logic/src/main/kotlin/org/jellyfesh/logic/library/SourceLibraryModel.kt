@@ -74,8 +74,19 @@ object SourceLibraryModel {
     }
 
     /** Playlists: each source with its playlists, once they have entries, load or failed. */
-    fun playlists(snapshot: SourceLibrarySnapshot): List<SourceLibrarySection> = snapshot.sources.mapNotNull { source ->
-        val lists = shown(source.lists, listOf(SourceLibraryPart.Playlists))
+    fun playlists(snapshot: SourceLibrarySnapshot): List<SourceLibrarySection> = sectionsOf(snapshot, SourceLibraryPart.Playlists)
+
+    /**
+     * Albums and Artists (docs/ui.md, v0.0.10): after the library's, each signed-in source under
+     * its own name with its liked albums or its followed artists, once they have entries, load or
+     * failed, as Favourites shows them. Read-only.
+     */
+    fun likedAlbums(snapshot: SourceLibrarySnapshot): List<SourceLibrarySection> = sectionsOf(snapshot, SourceLibraryPart.LikedAlbums)
+
+    fun followedArtists(snapshot: SourceLibrarySnapshot): List<SourceLibrarySection> = sectionsOf(snapshot, SourceLibraryPart.LikedArtists)
+
+    private fun sectionsOf(snapshot: SourceLibrarySnapshot, part: SourceLibraryPart): List<SourceLibrarySection> = snapshot.sources.mapNotNull { source ->
+        val lists = shown(source.lists, listOf(part))
         if (lists.isEmpty()) null else SourceLibrarySection(source, lists)
     }
 

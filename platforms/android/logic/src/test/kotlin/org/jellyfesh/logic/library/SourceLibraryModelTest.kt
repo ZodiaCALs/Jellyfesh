@@ -152,4 +152,29 @@ class SourceLibraryModelTest {
         pages = SourceLibraryModel.onPage(pages, SourceLibraryPage(32, spotify, SourceLibraryPart.Playlists, emptyList(), null, "The service did not answer."))
         assertEquals("The service did not answer.", SourceLibraryModel.error(pages, spotify, SourceLibraryPart.Playlists))
     }
+
+    @Test
+    fun albumsAndArtistsAddEachSourcesLikedAlbumsAndFollowedArtists() {
+        val albums = list(SourceLibraryPart.LikedAlbums, listOf(entry("al1", ItemKind.Album)))
+        val artists = list(SourceLibraryPart.LikedArtists, listOf(entry("ar1", ItemKind.Artist)), refreshed = 2_000)
+        val songs = list(SourceLibraryPart.LikedSongs, listOf(entry("t1", ItemKind.Track)))
+        val snapshot = SourceLibrarySnapshot(
+            5,
+            listOf(
+                SourceLibrary("org.jellyfesh.netease", "NetEase Cloud Music", null, listOf(songs, albums, artists)),
+                // A source whose albums came back empty and that follows nobody is left out.
+                SourceLibrary("org.jellyfesh.qq", "QQ Music", null, listOf(list(SourceLibraryPart.LikedAlbums, emptyList()))),
+            ),
+        )
+        val onAlbums = SourceLibraryModel.likedAlbums(snapshot)
+        assertEquals(listOf("NetEase Cloud Music"), onAlbums.map { it.source.name })
+        assertEquals(listOf(albums), onAlbums.single().lists)
+        val onArtists = SourceLibraryModel.followedArtists(snapshot)
+        assertEquals(listOf(artists), onArtists.single().lists)
+        // "Updated {time} ago" from when the list was cached.
+        assertEquals(2_000L, onArtists.single().lists.single().refreshedAtMs)
+        // A list still loading shows, to say so.
+        val loading = SourceLibrarySnapshot(6, listOf(SourceLibrary("org.jellyfesh.qq", "QQ Music", null, listOf(list(SourceLibraryPart.LikedAlbums, emptyList(), loading = true)))))
+        assertEquals(1, SourceLibraryModel.likedAlbums(loading).size)
+    }
 }

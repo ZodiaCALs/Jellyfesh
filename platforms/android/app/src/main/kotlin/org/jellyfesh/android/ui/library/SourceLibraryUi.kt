@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import org.jellyfesh.android.ui.components.bleed
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -78,14 +82,45 @@ fun rememberSourceLibraryPages(): MutableState<SourceLibraryPages> {
 }
 
 /**
- * One section per source: its name, "Content from {Service}" when its terms ask for it, then each
- * list, named on Favourites ([titled]: Songs, Albums, Artists), with "Updated {time} ago" once
- * loaded, its rows (which play, browse or open in the service as anywhere else), Show More while
- * the source has more, and why the list or its last page failed. A source whose likes came back
- * empty says "Nothing liked in {Service} yet." instead ([SourceLibrarySection.nothingLiked]).
- * Read-only: the heart marks songs in Jellyfesh only.
+ * The sources' sections after the library's own rows (Favourites, Playlists, Albums, Artists): each
+ * source under its own name, then each list with "Updated {time} ago", its rows, why it failed and
+ * Show More. Rows play or open as in search; the sources' lists are read-only here.
  */
 internal fun LazyListScope.sourceLibrarySections(
+    sections: List<SourceLibrarySection>,
+    pages: SourceLibraryPages,
+    titled: Boolean,
+    playing: TrackRef?,
+    send: (Command) -> Long,
+    push: (Screen) -> Unit,
+    actions: TrackActions,
+    onShowMore: (String, SourceLibraryList) -> Unit,
+) = sourceLibraryItems({ key, content -> item(key = key) { content() } }, sections, pages, titled, playing, send, push, actions, onShowMore)
+
+/** [sourceLibrarySections] in a grid (Albums): each heading and row across the whole width. */
+internal fun LazyGridScope.sourceLibrarySections(
+    sections: List<SourceLibrarySection>,
+    pages: SourceLibraryPages,
+    titled: Boolean,
+    playing: TrackRef?,
+    send: (Command) -> Long,
+    push: (Screen) -> Unit,
+    actions: TrackActions,
+    onShowMore: (String, SourceLibraryList) -> Unit,
+    /** The grid's own side padding, which the rows reach past to line up with the list pages'. */
+    bleed: Dp = 0.dp,
+) = sourceLibraryItems(
+    { key, content -> item(key = key, span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(bleed)) { content() } } },
+    sections, pages, titled, playing, send, push, actions, onShowMore,
+)
+
+/** Emits one full-width item. */
+private fun interface FullWidthItem {
+    fun add(key: String, content: @Composable () -> Unit)
+}
+
+private fun sourceLibraryItems(
+    item: FullWidthItem,
     sections: List<SourceLibrarySection>,
     pages: SourceLibraryPages,
     titled: Boolean,
@@ -97,7 +132,7 @@ internal fun LazyListScope.sourceLibrarySections(
 ) {
     sections.forEach { section ->
         val source = section.source
-        item(key = "srclib-${source.plugin}") {
+        item.add("srclib-${source.plugin}") {
             Column {
                 SectionHeader(source.name)
                 source.attribution?.takeIf { it.isNotBlank() }?.let {
@@ -106,7 +141,7 @@ internal fun LazyListScope.sourceLibrarySections(
             }
         }
         section.nothingLikedAtMs?.let { at ->
-            item(key = "srclib-${source.plugin}-none") {
+            item.add("srclib-${source.plugin}-none") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     JfText(stringResource(R.string.source_library_nothing_liked, source.name), style = JfType.small, color = Jf.colors.ink70)
                     JfText(updatedText(at), style = JfType.caption, color = Jf.colors.ink50)
@@ -117,18 +152,20 @@ internal fun LazyListScope.sourceLibrarySections(
             val key = "srclib-${source.plugin}-${list.part}"
             val entries = SourceLibraryModel.entries(source.plugin, list, pages)
             val items = entries.map { it.item }
-            item(key = "$key-h") { SourceListHeading(list, titled) }
-            if (list.loading && entries.isEmpty()) item(key = "$key-loading") { LoadingRow() }
-            list.error?.let { error -> item(key = "$key-e") { Notice(error, warning = true) } }
-            items(entries, key = { "$key-${it.item.id}" }) { entry ->
-                val action = SourceItems.mainAction(entry.item, items)
-                SourceItemRow(entry.item, playing, action, onMore = sourceItemMenu(entry.item, actions)) {
-                    runItemAction(action, send, push, actions::openLink)
+            item.add("$key-h") { SourceListHeading(list, titled) }
+            if (list.loading && entries.isEmpty()) item.add("$key-loading") { LoadingRow() }
+            list.error?.let { error -> item.add("$key-e") { Notice(error, warning = true) } }
+            entries.forEach { entry ->
+                item.add("$key-${entry.item.id}") {
+                    val action = SourceItems.mainAction(entry.item, items)
+                    SourceItemRow(entry.item, playing, action, onMore = sourceItemMenu(entry.item, actions)) {
+                        runItemAction(action, send, push, actions::openLink)
+                    }
                 }
             }
-            SourceLibraryModel.error(pages, source.plugin, list.part)?.let { error -> item(key = "$key-more-e") { Notice(error, warning = true) } }
+            SourceLibraryModel.error(pages, source.plugin, list.part)?.let { error -> item.add("$key-more-e") { Notice(error, warning = true) } }
             if (SourceLibraryModel.next(source.plugin, list, pages) != null) {
-                item(key = "$key-more") {
+                item.add("$key-more") {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         JfButton(
                             stringResource(R.string.search_show_more),

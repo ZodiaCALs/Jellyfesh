@@ -313,6 +313,11 @@ private fun AlbumsGrid(state: CoreState, header: LibraryHeader) {
     }
     val sortTitle = stringResource(R.string.sort_albums)
     val cellPx = with(LocalDensity.current) { 180.dp.roundToPx() }
+    // The sources' liked albums after the library's (v0.0.10), as Favourites shows its likes.
+    val sourcePages = rememberSourceLibraryPages()
+    val showMore: (String, SourceLibraryList) -> Unit = { plugin, list ->
+        SourceLibraryModel.showMore(plugin, list, sourcePages.value)?.let { sourcePages.value = SourceLibraryModel.moreSent(sourcePages.value, plugin, list, graph.send(it)) }
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         state = gridState,
@@ -356,6 +361,17 @@ private fun AlbumsGrid(state: CoreState, header: LibraryHeader) {
                 )
             }
         }
+        sourceLibrarySections(
+            SourceLibraryModel.likedAlbums(state.sourceLibrary),
+            sourcePages.value,
+            titled = false,
+            playing = state.nowPlaying?.track,
+            send = graph::send,
+            push = nav::push,
+            actions = actions,
+            onShowMore = showMore,
+            bleed = 12.dp,
+        )
     }
 }
 
@@ -446,9 +462,15 @@ fun LazyListScope.pagedStates(source: PagedSource<*>, icon: Int, emptyTitle: Int
 @Composable
 private fun ArtistsList(state: CoreState, header: LibraryHeader) {
     val nav = LocalNav.current
+    val graph = LocalGraph.current
     val actions = rememberTrackActions()
     val listState = rememberLazyListState()
     val artists = rememberPagedSource(listState, state.libraryRevision, rowOffset = 1) { core, offset, limit -> core.artists(offset, limit) }
+    // The sources' followed artists after the library's (v0.0.10), as Favourites shows its likes.
+    val sourcePages = rememberSourceLibraryPages()
+    val showMore: (String, SourceLibraryList) -> Unit = { plugin, list ->
+        SourceLibraryModel.showMore(plugin, list, sourcePages.value)?.let { sourcePages.value = SourceLibraryModel.moreSent(sourcePages.value, plugin, list, graph.send(it)) }
+    }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
         item(key = "header") { header {} }
         pagedStates(artists, R.drawable.ic_artist, R.string.artists_empty_title, R.string.artists_empty_body) { LibraryAccessButtons() }
@@ -465,6 +487,16 @@ private fun ArtistsList(state: CoreState, header: LibraryHeader) {
                 )
             }
         }
+        sourceLibrarySections(
+            SourceLibraryModel.followedArtists(state.sourceLibrary),
+            sourcePages.value,
+            titled = false,
+            playing = state.nowPlaying?.track,
+            send = graph::send,
+            push = nav::push,
+            actions = actions,
+            onShowMore = showMore,
+        )
     }
 }
 
