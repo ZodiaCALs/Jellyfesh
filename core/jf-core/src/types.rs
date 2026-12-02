@@ -384,9 +384,16 @@ pub enum Command {
         entry: i64,
         to: usize,
     },
-    /// Import an M3U/M3U8 file as a new playlist.
+    /// Import an M3U, M3U8 or CSV file as a new playlist. A CSV file
+    /// (`.csv`) is imported on a thread of its own: `Event::PlaylistImport`
+    /// reports how it goes and how it ended (ADR-0031 §1).
     ImportPlaylist {
         path: PathBuf,
+    },
+    /// Stops a CSV import's search of the sources (`request`: its
+    /// `ImportPlaylist` command); the songs found so far make the playlist.
+    CancelPlaylistImport {
+        request: CommandId,
     },
     SetFavorite {
         track: TrackRef,
@@ -606,6 +613,14 @@ pub enum Command {
     /// Favourites or Playlists opens, or is returned to after ten minutes;
     /// the core never polls.
     RefreshSourceLibrary {
+        plugin: Option<String>,
+    },
+    /// Loads For You (ADR-0031 §2): with `None`, what is stale (send it
+    /// when the page, or the phone's Home section, appears); with a source,
+    /// that source's shelf at once (Try Again). The core answers with the
+    /// `ForYou` slice at once, then again as the sources answer; it never
+    /// polls.
+    RefreshForYou {
         plugin: Option<String>,
     },
     /// The next page of one of a source's lists (`cursor`: the list's
@@ -1933,6 +1948,10 @@ pub enum Event {
     SourceLibraryPage(Arc<SourceLibraryPage>),
     /// The `Downloads` slice changed.
     Downloads(Arc<DownloadsSnapshot>),
+    /// How a CSV import goes, and how it ended (`ImportPlaylist`).
+    PlaylistImport(Arc<PlaylistImportUpdate>),
+    /// The `ForYou` slice changed.
+    ForYou(Arc<ForYouSnapshot>),
 }
 
 // ---- AI Lyrics (ADR-0019) ------------------------------------------------------------------------
@@ -2589,6 +2608,91 @@ pub struct SourceLibraryPage {
     pub entries: Vec<SourceLibraryEntry>,
     pub next: Option<String>,
     pub error: Option<String>,
+}
+
+// ---- CSV playlists and For You (ADR-0031) ---------------------------------------------------------
+
+/// A song a CSV import did not find, as the file names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingSong {
+    pub title: String,
+    pub artist: Option<String>,
+}
+
+/// How a CSV import goes (`ImportPlaylist` of a `.csv` file).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaylistImportUpdate {
+    /// The `ImportPlaylist` command.
+    pub request: CommandId,
+    /// The new playlist's name: the file's.
+    pub name: String,
+    /// The songs the file lists.
+    pub total: u32,
+    /// The songs looked for so far, found or not.
+    pub done: u32,
+    /// The songs found so far.
+    pub found: u32,
+    /// The sources are being searched: "Finding Songs… {done} of {total}"
+    /// with Cancel (`CancelPlaylistImport { request }`).
+    pub searching: bool,
+    /// Over: "{found} of {total} songs found", the songs in `missing`, and
+    /// Done.
+    pub finished: bool,
+    /// The playlist made, once finished (`PlaylistCreated` named it too);
+    /// `None` when no song was found.
+    pub playlist: Option<i64>,
+    /// Once finished: the songs not found, in the file's order.
+    pub missing: Vec<MissingSong>,
+}
+
+/// A source's shelf on For You: its recommendations, titled with its name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ForYouSource {
+    pub plugin: String,
+    /// The source's name: the shelf's title.
+    pub name: String,
+    /// Attribution its views must show ("Content from Spotify"), if any.
+    pub attribution: Option<String>,
+    /// The first page of its recommendations (at most 20), in its order.
+    pub items: Vec<SourceItem>,
+    /// When they were loaded, in ms since the Unix epoch ("Updated {time}
+    /// ago"); `None` before the first load.
+    pub refreshed_at_ms: Option<i64>,
+    /// They are being loaded: the items are the kept ones meanwhile (with
+    /// none, the apps show a placeholder shelf).
+    pub loading: bool,
+    /// Why the last load failed, shown with Try Again
+    /// (`RefreshForYou { plugin }`).
+    pub error: Option<String>,
+}
+
+/// A "Because You Played {artist}" shelf.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BecauseYouPlayed {
+    /// The artist, as the song played names them.
+    pub artist: String,
+    /// The library's albums and songs by the artist, then the artist's page
+    /// in the source the song came from.
+    pub items: Vec<SourceItem>,
+}
+
+/// The `ForYou` slice (ADR-0031 §2): each ready source's recommendations,
+/// then Because You Played shelves from the latest plays. Nothing else is
+/// shown: with no items anywhere and nothing loading, the page says "Nothing
+/// for You Yet".
+#[derive(Debug, Clone, PartialEq)]
+pub struct ForYouSnapshot {
+    pub version: u64,
+    /// One for each source that is ready and recommends, in the `Sources`
+    /// slice's order.
+    pub sources: Vec<ForYouSource>,
+    /// Newest artist first; a shelf of fewer than three items is left out.
+    pub because: Vec<BecauseYouPlayed>,
+    /// Because You Played is being made (the shelves are the kept ones
+    /// meanwhile; with none, the apps show two placeholder shelves).
+    pub because_loading: bool,
+    /// When Because You Played was made, in ms since the Unix epoch.
+    pub because_refreshed_at_ms: Option<i64>,
 }
 
 // ---- downloads (ADR-0025) -------------------------------------------------------------------------

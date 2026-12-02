@@ -24,12 +24,14 @@ mod artwork;
 mod details;
 mod discover;
 mod downloads;
+mod for_you;
 mod items;
 mod look;
 pub mod lyrics;
 mod made;
 mod network;
 pub mod paths;
+mod playlist_import;
 mod pro;
 mod quality;
 mod remote;
@@ -378,9 +380,21 @@ impl Core {
             .collect()
     }
 
-    /// Writes a playlist to `path` as M3U8 (UTF-8, with `#EXTINF` lines),
-    /// replacing the file atomically. Source entries are left out.
+    /// Writes a playlist to `path`, replacing the file atomically: CSV for a
+    /// path ending `.csv` (ADR-0031 §1: every entry; a source's songs with
+    /// its name and link, library songs and files without), else M3U8
+    /// (UTF-8, with `#EXTINF` lines; source entries are left out).
     pub fn export_playlist(&self, id: i64, path: &std::path::Path) -> Result<(), CoreError> {
+        if playlist_import::is_csv(path) {
+            let host = self.shared.host();
+            let source = |plugin: &str| {
+                host.as_ref()
+                    .and_then(|h| h.plugin(plugin))
+                    .map(|info| (info.name, info.links))
+            };
+            let library = self.library()?;
+            return playlist_import::export(&library, id, path, &source);
+        }
         Ok(self.library()?.export_m3u(id, path)?)
     }
 

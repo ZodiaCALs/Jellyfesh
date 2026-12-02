@@ -1,0 +1,712 @@
+//! For You (ADR-0031 §2): the `ForYou` slice. One page of the sources'
+//! recommendations and the person's own listening, made only of what the
+//! sources and the library hold.
+//!
+//! * **The sources' shelves.** One for each source that is ready, on and
+//!   signed in, and declares `recommendations`, in the `Sources` order:
+//!   the first page of its `recommendations.for-user` (at most
+//!   [`SOURCE_ITEMS`]), in its order, titled with its name. Kept per
+//!   account, so switching accounts shows that account's at once.
+//! * **Because You Played {artist}.** From the latest plays
+//!   ([`PLAYS`]), the artists of the newest first ([`SEEDS`] of them, one
+//!   shelf each, at most [`SHELVES`]): the library's albums by the artist (newest first), then its
+//!   songs on none of those albums, then, when the song played came from a
+//!   source that can browse an artist, that artist's page in the source
+//!   (what the library already showed left out). The song played itself is
+//!   left out. A shelf with fewer than [`MIN_ITEMS`] is not shown: there
+//!   are fewer shelves, never padded ones.
+//! * **Kept on disk** (`<data_dir>/for-you.json`), so the page shows the
+//!   last shelves at once, offline too, with their age. Library items are
+//!   kept by id and looked up again; one that has gone is left out.
+//! * **Refreshing** (`RefreshForYou`): the apps send it when the page
+//!   opens. A source's shelf older than [`STALE_MS`] (or never loaded) is
+//!   loaded again, and so is Because You Played when there have been plays
+//!   since it was made, or it is older than [`STALE_MS`]. `RefreshForYou {
+//!   plugin }` (Try Again) loads that source's shelf at once. Switching
+//!   accounts loads the new account's.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use jf_library::{Library, PlaylistItem, TrackQuery};
+use jf_plugin_host::merge::{SongKey, normalize_title, primary_artist, primary_artist_name};
+use jf_plugin_host::{Capability, Item, ItemKind as HostKind, PageRequest};
+use jf_session::TrackRef;
+use serde::{Deserialize, Serialize};
+
+use crate::sources::{Ctx, source_item};
+use crate::types::{BecauseYouPlayed, ForYouSnapshot, ForYouSource, SourceItem};
+
+/// Items on a source's shelf.
+pub(crate) const SOURCE_ITEMS: u32 = 20;
+/// A shelf older than this is loaded again when the page opens.
+pub(crate) const STALE_MS: i64 = 30 * 60 * 1000;
+/// How long a source has for its recommendations, or an artist's page.
+const CALL_WAIT: Duration = Duration::from_secs(25);
+/// Latest plays Because You Played looks at.
+pub(crate) const PLAYS: usize = 50;
+/// Artists Because You Played tries, newest first.
+pub(crate) const SEEDS: usize = 8;
+/// Because You Played shelves at most.
+pub(crate) const SHELVES: usize = 4;
+/// Items a Because You Played shelf needs to be shown.
+pub(crate) const MIN_ITEMS: usize = 3;
+/// Items on a Because You Played shelf at most.
+pub(crate) const SHELF_ITEMS: usize = 20;
+
+/// An item of a Because You Played shelf, as kept.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum KeptItem {
+    LibraryAlbum { id: i64 },
+    LibraryTrack { id: i64 },
+    Source { plugin: String, item: Box<Item> },
+}
+
+/// A Because You Played shelf, as kept.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct KeptShelf {
+    pub artist: String,
+    pub items: Vec<KeptItem>,
+}
+
+/// A source's shelf, as kept, for one account (`None`: a source without
+/// accounts).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct KeptSource {
+    plugin: String,
+    account: Option<String>,
+    items: Vec<Item>,
+    refreshed_at_ms: i64,
+}
+
+/// What `for-you.json` holds.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+struct Kept {
+    #[serde(default)]
+    sources: Vec<KeptSource>,
+    #[serde(default)]
+    because: Vec<KeptShelf>,
+    /// When Because You Played was made.
+    #[serde(default)]
+    because_made_at_ms: Option<i64>,
+    /// The newest play it was made from.
+    #[serde(default)]
+    because_from_ms: Option<i64>,
+}
+
+/// A source the page covers: id, name, attribution and active account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Covered {
+    pub plugin: String,
+    pub name: String,
+    pub attribution: Option<String>,
+    pub account: Option<String>,
+}
+
+/// What a For You helper thread tells the actor.
+#[derive(Debug)]
+pub(crate) enum ForYouMsg {
+    Source {
+        plugin: String,
+        account: Option<String>,
+        result: Result<Vec<Item>, String>,
+    },
+    Because {
+        shelves: Vec<KeptShelf>,
+        from_ms: Option<i64>,
+    },
+}
+
+/// What a refresh should start.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Start {
+    /// Sources to ask, each with the account asked for.
+    pub sources: Vec<(String, Option<String>)>,
+    pub because: bool,
+}
+
+/// The slice's state, owned by the actor.
+#[derive(Debug)]
+pub(crate) struct ForYou {
+    file: PathBuf,
+    kept: Kept,
+    /// Sources being asked, with the account asked for.
+    loading: HashMap<String, Option<String>>,
+    /// Why a source's last refresh failed.
+    errors: HashMap<String, String>,
+    because_loading: bool,
+    version: u64,
+    /// The sources the slice last covered.
+    last: Vec<Covered>,
+}
+
+/// The sources For You covers: ready, declaring `recommendations`, in the
+/// `Sources` order, each with its active account.
+pub(crate) fn covered(ctx: &Ctx) -> Vec<Covered> {
+    let community = ctx.host.allow_community();
+    ctx.host
+        .plugins()
+        .into_iter()
+        .filter(|p| {
+            crate::sources::ready(p, community) && p.capabilities.contains(&Capability::Recommendations)
+        })
+        .map(|p| Covered {
+            account: p.accounts.iter().find(|a| a.active).map(|a| a.id.clone()),
+            attribution: p.content_policy.attribution.clone(),
+            plugin: p.id,
+            name: p.name,
+        })
+        .collect()
+}
+
+impl ForYou {
+    /// The page kept in `<data_dir>/for-you.json` (empty when there is none
+    /// or it cannot be read).
+    pub(crate) fn new(data_dir: &Path) -> ForYou {
+        let file = data_dir.join("for-you.json");
+        let kept = std::fs::read(&file)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        ForYou {
+            file,
+            kept,
+            loading: HashMap::new(),
+            errors: HashMap::new(),
+            because_loading: false,
+            version: 0,
+            last: Vec::new(),
+        }
+    }
+
+    /// Whether the slice has gone out: the apps asked for it.
+    pub(crate) fn shown(&self) -> bool {
+        self.version > 0
+    }
+
+    /// Whether the sources covered changed since the slice last went out,
+    /// and those whose active account changed.
+    pub(crate) fn covered_changed(&self, covered: &[Covered]) -> (bool, Vec<String>) {
+        let switched = covered
+            .iter()
+            .filter(|c| {
+                self.last
+                    .iter()
+                    .any(|l| l.plugin == c.plugin && l.account != c.account)
+            })
+            .map(|c| c.plugin.clone())
+            .collect();
+        (self.last != covered, switched)
+    }
+
+    fn save(&self) {
+        let write = || -> std::io::Result<()> {
+            if let Some(dir) = self.file.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let temp = self.file.with_extension("json.part");
+            std::fs::write(&temp, serde_json::to_vec(&self.kept).unwrap_or_default())?;
+            std::fs::rename(&temp, &self.file)
+        };
+        if let Err(e) = write() {
+            tracing::warn!(error = %e, "For You could not be kept");
+        }
+    }
+
+    fn kept_source(&self, plugin: &str, account: Option<&str>) -> Option<&KeptSource> {
+        self.kept
+            .sources
+            .iter()
+            .find(|s| s.plugin == plugin && s.account.as_deref() == account)
+    }
+
+    /// What `RefreshForYou { plugin }` starts: that source at once (Try
+    /// Again), or, for the whole page, what is stale. Marks it loading.
+    pub(crate) fn refresh(
+        &mut self,
+        plugin: Option<&str>,
+        covered: &[Covered],
+        newest_play_ms: Option<i64>,
+        now_ms: i64,
+    ) -> Start {
+        let mut start = Start::default();
+        for source in covered {
+            if plugin.is_some_and(|p| p != source.plugin) || self.loading.contains_key(&source.plugin) {
+                continue;
+            }
+            let fresh = self
+                .kept_source(&source.plugin, source.account.as_deref())
+                .is_some_and(|k| now_ms - k.refreshed_at_ms < STALE_MS);
+            let failed = self.errors.contains_key(&source.plugin);
+            if plugin.is_some() || !fresh || failed {
+                start
+                    .sources
+                    .push((source.plugin.clone(), source.account.clone()));
+            }
+        }
+        if plugin.is_none() && !self.because_loading {
+            let stale = self
+                .kept
+                .because_made_at_ms
+                .is_none_or(|made| now_ms - made >= STALE_MS);
+            let played = newest_play_ms != self.kept.because_from_ms;
+            start.because = stale || played;
+        }
+        for (plugin, account) in &start.sources {
+            self.loading.insert(plugin.clone(), account.clone());
+            self.errors.remove(plugin);
+        }
+        self.because_loading |= start.because;
+        start
+    }
+
+    /// A source answered. Kept only when it answered for the account still
+    /// shown (a switch meanwhile asks again).
+    pub(crate) fn on_source(
+        &mut self,
+        plugin: &str,
+        account: Option<String>,
+        result: Result<Vec<Item>, String>,
+        active: Option<&str>,
+        now_ms: i64,
+    ) {
+        if self.loading.get(plugin) == Some(&account) {
+            self.loading.remove(plugin);
+        }
+        if account.as_deref() != active {
+            return;
+        }
+        match result {
+            Ok(mut items) => {
+                items.truncate(SOURCE_ITEMS as usize);
+                self.errors.remove(plugin);
+                self.kept
+                    .sources
+                    .retain(|s| !(s.plugin == plugin && s.account == account));
+                self.kept.sources.push(KeptSource {
+                    plugin: plugin.to_owned(),
+                    account,
+                    items,
+                    refreshed_at_ms: now_ms,
+                });
+                self.save();
+            }
+            Err(error) => {
+                self.errors.insert(plugin.to_owned(), error);
+            }
+        }
+    }
+
+    /// Because You Played was made.
+    pub(crate) fn on_because(&mut self, shelves: Vec<KeptShelf>, from_ms: Option<i64>, now_ms: i64) {
+        self.because_loading = false;
+        self.kept.because = shelves;
+        self.kept.because_made_at_ms = Some(now_ms);
+        self.kept.because_from_ms = from_ms;
+        self.save();
+    }
+
+    /// A source switched accounts: forget its loading state, so the new
+    /// account's shelf is asked for.
+    pub(crate) fn account_switched(&mut self, plugin: &str) {
+        self.loading.remove(plugin);
+        self.errors.remove(plugin);
+    }
+
+    /// Drops what is kept for accounts (or sources) that are gone.
+    pub(crate) fn prune(&mut self, gone: &dyn Fn(&str, Option<&str>) -> bool) {
+        let before = self.kept.sources.len();
+        self.kept
+            .sources
+            .retain(|s| !gone(&s.plugin, s.account.as_deref()));
+        if self.kept.sources.len() != before {
+            self.save();
+        }
+    }
+
+    /// The slice, for the sources covered now. Remembers the source items
+    /// shown, so playing and browsing them pass them back whole.
+    pub(crate) fn snapshot(
+        &mut self,
+        covered: &[Covered],
+        library: &Library,
+        ctx: Option<&Ctx>,
+    ) -> ForYouSnapshot {
+        self.version += 1;
+        self.last = covered.to_vec();
+        let links = |plugin: &str| ctx.map(|c| c.links(plugin)).unwrap_or_default();
+        let rows = |plugin: &str, items: &[Item]| -> Vec<SourceItem> {
+            if let Some(ctx) = ctx {
+                ctx.remember(plugin, items);
+            }
+            let links = links(plugin);
+            items.iter().map(|i| source_item(plugin, i, &links)).collect()
+        };
+        let sources = covered
+            .iter()
+            .map(|source| {
+                let kept = self.kept_source(&source.plugin, source.account.as_deref());
+                ForYouSource {
+                    plugin: source.plugin.clone(),
+                    name: source.name.clone(),
+                    attribution: source.attribution.clone(),
+                    items: kept.map(|k| rows(&k.plugin, &k.items)).unwrap_or_default(),
+                    refreshed_at_ms: kept.map(|k| k.refreshed_at_ms),
+                    loading: self.loading.contains_key(&source.plugin),
+                    error: self.errors.get(&source.plugin).cloned(),
+                }
+            })
+            .collect();
+        let because = self
+            .kept
+            .because
+            .iter()
+            .filter_map(|shelf| {
+                let items: Vec<SourceItem> = shelf
+                    .items
+                    .iter()
+                    .filter_map(|item| match item {
+                        KeptItem::LibraryAlbum { id } => library
+                            .album(*id)
+                            .ok()
+                            .flatten()
+                            .map(|a| crate::discover::album_row(&a)),
+                        KeptItem::LibraryTrack { id } => library
+                            .track(*id)
+                            .ok()
+                            .flatten()
+                            .map(|t| crate::discover::track_row(&t)),
+                        KeptItem::Source { plugin, item } => {
+                            rows(plugin, std::slice::from_ref(item.as_ref())).pop()
+                        }
+                    })
+                    .collect();
+                (items.len() >= MIN_ITEMS).then(|| BecauseYouPlayed {
+                    artist: shelf.artist.clone(),
+                    items,
+                })
+            })
+            .collect();
+        ForYouSnapshot {
+            version: self.version,
+            sources,
+            because,
+            because_loading: self.because_loading,
+            because_refreshed_at_ms: self.kept.because_made_at_ms,
+        }
+    }
+}
+
+/// A source's recommendations: the first page of `recommendations.for-user`.
+/// Blocks on the plugin.
+pub(crate) fn fetch_source(ctx: &Ctx, plugin: &str) -> Result<Vec<Item>, String> {
+    let page = PageRequest {
+        cursor: None,
+        limit: SOURCE_ITEMS,
+    };
+    let answer = ctx
+        .host
+        .recommendations_for_user(plugin, page)
+        .recv_timeout(CALL_WAIT)
+        .unwrap_or(Err(jf_plugin_host::CallError::Timeout));
+    match answer {
+        Ok(found) => {
+            ctx.remember(plugin, &found.items);
+            Ok(found.items)
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The artist a play is by, and where its artist page may be.
+struct Seed {
+    name: String,
+    key: String,
+    played: Played,
+}
+
+enum Played {
+    Library(i64),
+    Source {
+        plugin: String,
+        id: String,
+        artist_id: Option<String>,
+    },
+}
+
+/// Makes the Because You Played shelves from the latest plays: see the
+/// module docs. Returns them with the newest play's time. Blocks on the
+/// sources' artist pages.
+pub(crate) fn make_because(library: &Library, ctx: Option<&Ctx>) -> (Vec<KeptShelf>, Option<i64>) {
+    let plays = match library.recently_played(PLAYS) {
+        Ok(plays) => plays,
+        Err(e) => {
+            tracing::warn!(error = %e, "Because You Played could not read the plays");
+            return (Vec::new(), None);
+        }
+    };
+    let from_ms = plays.first().and_then(|p| p.last_played_ms);
+    let mut seen = HashSet::new();
+    let mut shelves = Vec::new();
+    for stats in &plays {
+        if shelves.len() == SHELVES {
+            break;
+        }
+        let Some(seed) = seed(&stats.item, stats.track.as_ref()) else {
+            continue;
+        };
+        if !seen.insert(seed.key.clone()) {
+            continue;
+        }
+        if seen.len() > SEEDS {
+            break;
+        }
+        let items = shelf_items(library, ctx, &seed);
+        if items.len() >= MIN_ITEMS {
+            shelves.push(KeptShelf {
+                artist: seed.name,
+                items,
+            });
+        }
+    }
+    (shelves, from_ms)
+}
+
+fn seed(item: &PlaylistItem, track: Option<&jf_library::Track>) -> Option<Seed> {
+    let (artist, played) = match (item, track) {
+        (PlaylistItem::Source { plugin, id, .. }, _) => {
+            let TrackRef::Source(t) = crate::items::track_for(item, None) else {
+                return None;
+            };
+            (
+                t.artist?,
+                Played::Source {
+                    plugin: plugin.clone(),
+                    id: id.clone(),
+                    artist_id: t.artist_id,
+                },
+            )
+        }
+        (_, Some(track)) => (track.artist.clone()?, Played::Library(track.id)),
+        (_, None) => return None,
+    };
+    let name = primary_artist_name(&artist).to_owned();
+    let key = primary_artist(&name);
+    (!key.is_empty()).then_some(Seed { name, key, played })
+}
+
+/// A seed's shelf: the library's albums and songs by the artist, then the
+/// source's artist page.
+fn shelf_items(library: &Library, ctx: Option<&Ctx>, seed: &Seed) -> Vec<KeptItem> {
+    let mut items = Vec::new();
+    // Titles already on the shelf, so the source does not repeat them.
+    let mut albums_shown: HashSet<String> = HashSet::new();
+    let mut songs_shown: HashSet<SongKey> = HashSet::new();
+    let played_track = match seed.played {
+        Played::Library(id) => Some(id),
+        _ => None,
+    };
+    if let Ok(Some(artist)) = library.artist_named(&seed.name) {
+        let mut albums = library.artist_albums(artist.id).unwrap_or_default();
+        albums.reverse();
+        let album_ids: HashSet<i64> = albums.iter().map(|a| a.id).collect();
+        for album in albums.iter().take(SHELF_ITEMS) {
+            albums_shown.insert(normalize_title(&album.title));
+            items.push(KeptItem::LibraryAlbum { id: album.id });
+        }
+        let query = TrackQuery {
+            artist_id: Some(artist.id),
+            limit: 200,
+            ..TrackQuery::default()
+        };
+        for track in library.tracks(&query).unwrap_or_default() {
+            if items.len() >= SHELF_ITEMS {
+                break;
+            }
+            if Some(track.id) == played_track || track.album_id.is_some_and(|a| album_ids.contains(&a)) {
+                continue;
+            }
+            if let Some(key) = SongKey::new(&track.title, track.artist.as_deref(), None) {
+                songs_shown.insert(key);
+            }
+            items.push(KeptItem::LibraryTrack { id: track.id });
+        }
+    }
+    if let (
+        Some(ctx),
+        Played::Source {
+            plugin,
+            id,
+            artist_id: Some(artist_id),
+        },
+    ) = (ctx, &seed.played)
+        && items.len() < SHELF_ITEMS
+        && ctx
+            .host
+            .plugin(plugin)
+            .is_some_and(|info| info.enabled && info.capabilities.contains(&Capability::Browse))
+    {
+        let artist = ctx.item(plugin, artist_id, HostKind::Artist);
+        let page = PageRequest {
+            cursor: None,
+            limit: SHELF_ITEMS as u32,
+        };
+        let answer = ctx
+            .host
+            .browse(plugin, Some(artist), page)
+            .recv_timeout(CALL_WAIT)
+            .unwrap_or(Err(jf_plugin_host::CallError::Timeout));
+        match answer {
+            Ok(found) => {
+                ctx.remember(plugin, &found.items);
+                for item in found.items {
+                    if items.len() >= SHELF_ITEMS {
+                        break;
+                    }
+                    let repeated = match item.kind {
+                        HostKind::Track => {
+                            item.id == *id
+                                || SongKey::new(&item.title, item.artist.as_deref(), None)
+                                    .is_some_and(|k| songs_shown.contains(&k))
+                        }
+                        HostKind::Album => albums_shown.contains(&normalize_title(&item.title)),
+                        _ => false,
+                    };
+                    if !repeated {
+                        items.push(KeptItem::Source {
+                            plugin: plugin.clone(),
+                            item: Box::new(item),
+                        });
+                    }
+                }
+            }
+            Err(e) => tracing::info!(%plugin, error = %e, "no artist page for Because You Played"),
+        }
+    }
+    items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn covered(plugin: &str, account: Option<&str>) -> Covered {
+        Covered {
+            plugin: plugin.into(),
+            name: format!("Name of {plugin}"),
+            attribution: None,
+            account: account.map(str::to_owned),
+        }
+    }
+
+    fn item(id: &str) -> Item {
+        let mut item = crate::sources::bare_item(id, HostKind::Track);
+        item.title = format!("Song {id}");
+        item
+    }
+
+    #[test]
+    fn refreshes_what_is_stale_and_keeps_shelves_per_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(&dir.path().join("library.sqlite"), &dir.path().join("cache")).unwrap();
+        let mut page = ForYou::new(dir.path());
+        let sources = [covered("p", Some("a1")), covered("q", None)];
+        let start = page.refresh(None, &sources, None, 1_000);
+        assert_eq!(
+            start.sources,
+            vec![("p".into(), Some("a1".into())), ("q".into(), None)]
+        );
+        assert!(start.because, "never made");
+        let shown = page.snapshot(&sources, &library, None);
+        assert!(shown.sources.iter().all(|s| s.loading && s.items.is_empty()));
+        assert!(shown.because_loading);
+        // Asked again while loading: nothing new starts.
+        assert_eq!(page.refresh(None, &sources, None, 1_001), Start::default());
+
+        page.on_source(
+            "p",
+            Some("a1".into()),
+            Ok(vec![item("1"), item("2")]),
+            Some("a1"),
+            2_000,
+        );
+        page.on_source("q", None, Err("offline".into()), None, 2_000);
+        page.on_because(Vec::new(), None, 2_000);
+        let shown = page.snapshot(&sources, &library, None);
+        assert_eq!(shown.sources[0].items.len(), 2);
+        assert_eq!(shown.sources[0].refreshed_at_ms, Some(2_000));
+        assert_eq!(shown.sources[1].error.as_deref(), Some("offline"));
+        assert!(!shown.because_loading && shown.because.is_empty());
+
+        // Fresh: only the failed source is asked again; after 30 minutes both.
+        let start = page.refresh(None, &sources, None, 3_000);
+        assert_eq!(start.sources, vec![("q".into(), None)]);
+        assert!(!start.because);
+        page.on_source("q", None, Ok(vec![item("3")]), None, 3_000);
+        let start = page.refresh(None, &sources, None, 2_000 + STALE_MS);
+        assert_eq!(start.sources, vec![("p".into(), Some("a1".into()))]);
+        assert!(start.because);
+        page.on_source(
+            "p",
+            Some("a1".into()),
+            Ok(vec![item("1")]),
+            Some("a1"),
+            2_000 + STALE_MS,
+        );
+        page.on_because(Vec::new(), Some(5), 2_000 + STALE_MS);
+        // A play since: Because You Played again. Try Again: that source at once.
+        assert!(page.refresh(None, &sources, Some(6), 2_001 + STALE_MS).because);
+        page.on_because(Vec::new(), Some(6), 2_001 + STALE_MS);
+        let start = page.refresh(Some("q"), &sources, Some(6), 2_002 + STALE_MS);
+        assert_eq!(
+            start,
+            Start {
+                sources: vec![("q".into(), None)],
+                because: false
+            }
+        );
+
+        // Kept on disk, per account: another account shows nothing of a1's.
+        let again = ForYou::new(dir.path());
+        assert_eq!(again.kept_source("p", Some("a1")).unwrap().items.len(), 1);
+        let mut again = again;
+        let switched = [covered("p", Some("a2"))];
+        assert!(
+            again.snapshot(&switched, &library, None).sources[0]
+                .items
+                .is_empty()
+        );
+        // An answer for the account no longer shown is dropped.
+        again.on_source("p", Some("a1".into()), Ok(vec![item("9")]), Some("a2"), 9_000);
+        assert!(again.kept_source("p", Some("a2")).is_none());
+        again.prune(&|plugin, account| plugin == "p" && account == Some("a1"));
+        assert!(again.kept_source("p", Some("a1")).is_none());
+    }
+
+    #[test]
+    fn because_you_played_needs_real_plays() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(&dir.path().join("library.sqlite"), &dir.path().join("cache")).unwrap();
+        // A source song played, with no source to ask and nothing in the
+        // library by its artist: no shelf rather than a padded one.
+        let played = PlaylistItem::Source {
+            plugin: "org.example.source".into(),
+            id: "s1".into(),
+            meta_json:
+                r#"{"plugin":"org.example.source","id":"s1","title":"Song","artist":"Main Artist feat. Guest",
+                "album":null,"duration_ms":null,"artwork_url":null,"isrc":null,"artist_id":"ar1"}"#
+                    .into(),
+        };
+        library.record_play(&played, 1_000, true).unwrap();
+        let (shelves, from) = make_because(&library, None);
+        assert!(shelves.is_empty());
+        assert_eq!(from, Some(1_000));
+        let seed = seed(&played, None).unwrap();
+        assert_eq!(
+            (seed.name.as_str(), seed.key.as_str()),
+            ("Main Artist", "main artist")
+        );
+    }
+}

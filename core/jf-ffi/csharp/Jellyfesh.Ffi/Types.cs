@@ -131,6 +131,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.RemoveFromPlaylist), "RemoveFromPlaylist")]
 [JsonDerivedType(typeof(Command.MovePlaylistEntry), "MovePlaylistEntry")]
 [JsonDerivedType(typeof(Command.ImportPlaylist), "ImportPlaylist")]
+[JsonDerivedType(typeof(Command.CancelPlaylistImport), "CancelPlaylistImport")]
 [JsonDerivedType(typeof(Command.SetFavorite), "SetFavorite")]
 [JsonDerivedType(typeof(Command.InstallPlugin), "InstallPlugin")]
 [JsonDerivedType(typeof(Command.UninstallPlugin), "UninstallPlugin")]
@@ -167,6 +168,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.SetNetworkState), "SetNetworkState")]
 [JsonDerivedType(typeof(Command.SearchMore), "SearchMore")]
 [JsonDerivedType(typeof(Command.RefreshSourceLibrary), "RefreshSourceLibrary")]
+[JsonDerivedType(typeof(Command.RefreshForYou), "RefreshForYou")]
 [JsonDerivedType(typeof(Command.SourceLibraryMore), "SourceLibraryMore")]
 [JsonDerivedType(typeof(Command.SavePlaylistCopy), "SavePlaylistCopy")]
 [JsonDerivedType(typeof(Command.Download), "Download")]
@@ -267,6 +269,10 @@ public abstract record Command
 
     /// <summary>Import an M3U/M3U8 file as a new playlist (export is JellyfeshCore.ExportPlaylist).</summary>
     public sealed record ImportPlaylist(string Path) : Command;
+
+    /// <summary>Stops a CSV import's search of the sources (Request: the id Send returned for its
+    /// ImportPlaylist); the songs found so far make the playlist.</summary>
+    public sealed record CancelPlaylistImport(ulong Request) : Command;
 
     public sealed record SetFavorite(TrackRef Track, bool Favorite) : Command;
 
@@ -373,6 +379,10 @@ public abstract record Command
     /// <summary>Reloads a source's likes and playlists (null: every source), when Favourites or
     /// Playlists opens or is returned to after ten minutes.</summary>
     public sealed record RefreshSourceLibrary(string? Plugin) : Command;
+
+    /// <summary>Loads For You: with no plugin, what is stale (send it when the page appears); with
+    /// one, that source's shelf at once (Try Again). Answered by Event.ForYou.</summary>
+    public sealed record RefreshForYou(string? Plugin) : Command;
 
     /// <summary>The next page of a source's list; answered by Event.SourceLibraryPage.</summary>
     public sealed record SourceLibraryMore(string Plugin, SourceLibraryPart Part, string Cursor) : Command;
@@ -1487,6 +1497,8 @@ public sealed record Snapshot(
 [JsonDerivedType(typeof(Event.SourceLibrary), "SourceLibrary")]
 [JsonDerivedType(typeof(Event.SourceLibraryPage), "SourceLibraryPage")]
 [JsonDerivedType(typeof(Event.Downloads), "Downloads")]
+[JsonDerivedType(typeof(Event.PlaylistImport), "PlaylistImport")]
+[JsonDerivedType(typeof(Event.ForYou), "ForYou")]
 public abstract record Event
 {
     private Event() { }
@@ -1569,6 +1581,12 @@ public abstract record Event
 
     /// <summary>The Downloads slice changed.</summary>
     public sealed record Downloads(DownloadsSnapshot Snapshot) : Event;
+
+    /// <summary>How a CSV import goes, and how it ended (Command.ImportPlaylist).</summary>
+    public sealed record PlaylistImport(PlaylistImportUpdate Update) : Event;
+
+    /// <summary>The ForYou slice changed.</summary>
+    public sealed record ForYou(ForYouSnapshot Snapshot) : Event;
 }
 
 // ---- AI Lyrics (ADR-0019) -------------------------------------------------------------------
@@ -2050,6 +2068,53 @@ public sealed record SourceLibraryPage(
     IReadOnlyList<SourceLibraryEntry> Entries,
     string? Next,
     string? Error);
+
+// ---- v0.0.10: CSV playlists and For You (ADR-0031) -------------------------------------------
+
+/// <summary>A song a CSV import did not find, as the file names it.</summary>
+public sealed record MissingSong(string Title, string? Artist);
+
+/// <summary>How a CSV import goes. While Searching: "Finding Songs… {Done} of {Total}" with Cancel
+/// (Command.CancelPlaylistImport). Once Finished: "{Found} of {Total} songs found", the songs in
+/// Missing, and Done.</summary>
+/// <param name="Playlist">The playlist made, once finished; null when no song was found.</param>
+public sealed record PlaylistImportUpdate(
+    ulong Request,
+    string Name,
+    uint Total,
+    uint Done,
+    uint Found,
+    bool Searching,
+    bool Finished,
+    long? Playlist,
+    IReadOnlyList<MissingSong> Missing);
+
+/// <summary>A source's shelf on For You: its recommendations (at most 20), titled with its
+/// name.</summary>
+/// <param name="RefreshedAtMs">When they were loaded ("Updated {time} ago").</param>
+/// <param name="Loading">Being loaded (with no items: a placeholder shelf).</param>
+/// <param name="Error">Why the last load failed, with Try Again (Command.RefreshForYou).</param>
+public sealed record ForYouSource(
+    string Plugin,
+    string Name,
+    string? Attribution,
+    IReadOnlyList<SourceItem> Items,
+    long? RefreshedAtMs,
+    bool Loading,
+    string? Error);
+
+/// <summary>A "Because You Played {Artist}" shelf.</summary>
+public sealed record BecauseYouPlayed(string Artist, IReadOnlyList<SourceItem> Items);
+
+/// <summary>The ForYou slice: each ready source's recommendations, then Because You Played
+/// shelves. No items anywhere and nothing loading: "Nothing for You Yet".</summary>
+/// <param name="BecauseLoading">Being made (with no shelves: two placeholder shelves).</param>
+public sealed record ForYouSnapshot(
+    ulong Version,
+    IReadOnlyList<ForYouSource> Sources,
+    IReadOnlyList<BecauseYouPlayed> Because,
+    bool BecauseLoading,
+    long? BecauseRefreshedAtMs);
 
 /// <summary>Why downloads wait.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DownloadsPaused>))]

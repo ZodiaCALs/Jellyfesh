@@ -450,6 +450,13 @@ pub fn commands() -> Vec<jf::Command> {
             cursor: "20".into(),
         },
         RefreshSourceLibrary { plugin: None },
+        RefreshForYou { plugin: None },
+        RefreshForYou {
+            plugin: Some("org.x".into()),
+        },
+        CancelPlaylistImport {
+            request: jf::CommandId(31),
+        },
         RefreshSourceLibrary {
             plugin: Some("org.x".into()),
         },
@@ -481,6 +488,39 @@ pub fn commands() -> Vec<jf::Command> {
         RemoveAllDownloads,
     ]);
     out
+}
+
+/// For You with a loaded shelf, one loading after a failure, and a Because You Played shelf.
+pub fn for_you() -> jf::ForYouSnapshot {
+    jf::ForYouSnapshot {
+        version: 4,
+        sources: vec![
+            jf::ForYouSource {
+                plugin: "org.x".into(),
+                name: "Example Source".into(),
+                attribution: Some("Example".into()),
+                items: vec![source_item()],
+                refreshed_at_ms: Some(1_700_000_000_000),
+                loading: false,
+                error: None,
+            },
+            jf::ForYouSource {
+                plugin: "org.y".into(),
+                name: "Other Source".into(),
+                attribution: None,
+                items: Vec::new(),
+                refreshed_at_ms: None,
+                loading: true,
+                error: Some("the service did not answer".into()),
+            },
+        ],
+        because: vec![jf::BecauseYouPlayed {
+            artist: "Night Swim".into(),
+            items: vec![source_item()],
+        }],
+        because_loading: false,
+        because_refreshed_at_ms: Some(1_700_000_000_000),
+    }
 }
 
 /// Every kind of source library list, with a playlist the source lists only in its own app.
@@ -1467,6 +1507,38 @@ pub fn events() -> Vec<jf::Event> {
             error: Some("the service did not answer".into()),
         })),
         SourceLibrary(Arc::new(source_library())),
+        PlaylistImport(Arc::new(jf::PlaylistImportUpdate {
+            request: jf::CommandId(31),
+            name: "Road Songs".into(),
+            total: 120,
+            done: 42,
+            found: 40,
+            searching: true,
+            finished: false,
+            playlist: None,
+            missing: Vec::new(),
+        })),
+        PlaylistImport(Arc::new(jf::PlaylistImportUpdate {
+            request: jf::CommandId(31),
+            name: "Road Songs".into(),
+            total: 120,
+            done: 120,
+            found: 118,
+            searching: false,
+            finished: true,
+            playlist: Some(9),
+            missing: vec![
+                jf::MissingSong {
+                    title: "Harbor Lights".into(),
+                    artist: Some("Night Swim".into()),
+                },
+                jf::MissingSong {
+                    title: "Untitled".into(),
+                    artist: None,
+                },
+            ],
+        })),
+        ForYou(Arc::new(for_you())),
         SourceLibraryPage(Arc::new(jf::SourceLibraryPage {
             request: jf::CommandId(25),
             plugin: "org.x".into(),

@@ -2372,3 +2372,233 @@ fn pictures_of_items_listed_without_one_come_from_the_plugins_artwork() {
     );
     assert_eq!(server.count("/artwork"), 1);
 }
+
+// ---- CSV playlists and For You (ADR-0031) ---------------------------------------------------------
+
+fn import_events(env: &Env, path: PathBuf) -> (jf_core::CommandId, Vec<Event>) {
+    let request = env.core.send(Command::ImportPlaylist { path });
+    let events = wait_for(&env.events, Duration::from_secs(60), |e| {
+        if let Event::CommandFailed { id, error } = e
+            && *id == request
+        {
+            panic!("the import failed: {error}");
+        }
+        matches!(e, Event::PlaylistImport(u) if u.request == request && u.finished)
+    });
+    (request, events)
+}
+
+fn imports(events: &[Event]) -> Vec<Arc<jf_core::PlaylistImportUpdate>> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            Event::PlaylistImport(update) => Some(update.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// CSV playlists (ADR-0031 §1): rows found by ISRC, by title and artist in
+/// the library and by searching a source; the playlist of what was found,
+/// in the file's order; the rows not found; and the playlist exported back.
+#[test]
+fn csv_playlists_find_their_songs_and_export_them_back() {
+    let env = Env::new();
+    let music = env.dir.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    sine_wav(&music.join("blue.wav"), 440.0, 1.0);
+    tag_wav(&music.join("blue.wav"), "Blue Hour", "Test Artist", None);
+    sine_wav(&music.join("isrc.wav"), 550.0, 1.0);
+    tag_wav(
+        &music.join("isrc.wav"),
+        "Bluebird",
+        "Test Artist",
+        Some("USRC17607839"),
+    );
+    env.run(Command::AddRoot { path: music }, |e| {
+        matches!(e, Event::Scan(jf_core::ScanStatus::Finished(_)))
+    });
+    let server = catalog_server(Service {
+        hits: vec![
+            hit("c1", "Harbor Lights", "Night Swim", 200_000),
+            hit("c2", "Harbor Lights", "Someone Else", 200_000),
+        ],
+        ..Service::default()
+    });
+    env.plugin("catalog", &catalog_manifest(), CATALOG, &server.url());
+
+    let csv = env.dir.path().join("Road Songs.csv");
+    std::fs::write(
+        &csv,
+        "\u{FEFF}Title,Artist,Album,Duration,ISRC\r\n\
+         blue hour,TEST ARTIST,,0:01,\r\n\
+         Renamed,Nobody,,,US-RC1-76-07839\r\n\
+         Harbor Lights (Live),Night Swim feat. Guest,,3:21,\r\n\
+         Nowhere,Nobody,,,\r\n\
+         Untitled,,,,\r\n",
+    )
+    .unwrap();
+    let (request, events) = import_events(&env, csv);
+    let updates = imports(&events);
+    assert!(updates.iter().all(|u| u.name == "Road Songs" && u.total == 5));
+    assert!(updates.iter().any(|u| u.searching), "the sources were searched");
+    let last = updates.last().unwrap();
+    assert_eq!((last.found, last.done), (3, 5));
+    let missing: Vec<(&str, Option<&str>)> = last
+        .missing
+        .iter()
+        .map(|m| (m.title.as_str(), m.artist.as_deref()))
+        .collect();
+    assert_eq!(missing, vec![("Nowhere", Some("Nobody")), ("Untitled", None)]);
+    let playlist = last.playlist.expect("a playlist of the songs found");
+    assert!(
+        events.iter().any(
+            |e| matches!(e, Event::PlaylistCreated { request: r, id } if *r == request && *id == playlist)
+        )
+    );
+    let entries = env.core.playlist_entries(playlist, 0, 100).unwrap();
+    let titles: Vec<&str> = entries.iter().map(|e| e.row.title.as_str()).collect();
+    assert_eq!(titles, ["Blue Hour", "Bluebird", "Harbor Lights"]);
+    assert!(matches!(&entries[2].row.track, TrackRef::Source(t) if t.plugin == CATALOG && t.id == "c1"));
+
+    // Exported back: library songs without Source or Link, the source's song with its name.
+    let out = env.dir.path().join("out.csv");
+    env.core.export_playlist(playlist, &out).unwrap();
+    let text = String::from_utf8(std::fs::read(&out).unwrap()).unwrap();
+    let lines: Vec<&str> = text.trim_start_matches('\u{FEFF}').split("\r\n").collect();
+    assert_eq!(lines[0], "Title,Artist,Album,Duration,ISRC,Source,Link");
+    assert!(
+        lines[1].starts_with("Blue Hour,Test Artist,") && lines[1].ends_with(",,"),
+        "{}",
+        lines[1]
+    );
+    assert!(lines[2].contains(",USRC17607839,,"), "{}", lines[2]);
+    assert!(
+        lines[3].starts_with("Harbor Lights,Night Swim,")
+            && lines[3].ends_with(",Test org.jellyfesh.test.catalog,"),
+        "{}",
+        lines[3]
+    );
+    // And read in again: every song found, by title and artist or by searching.
+    let (_, events) = import_events(&env, out);
+    assert_eq!(imports(&events).last().unwrap().found, 3);
+
+    // A file with no Title column fails at once.
+    let bad = env.dir.path().join("bad.csv");
+    std::fs::write(&bad, "Artist\nSomeone\n").unwrap();
+    let error = env.fails(Command::ImportPlaylist { path: bad });
+    assert!(error.contains("Title column"), "{error}");
+}
+
+/// Cancel stops the search and keeps what was found; nothing found, no playlist.
+#[test]
+fn a_csv_import_can_be_cancelled() {
+    let env = Env::new();
+    let slow = TestServer::start(|request| {
+        if request.path() == "/search" {
+            std::thread::sleep(Duration::from_millis(400));
+        }
+        Response::json(json!({ "items": [], "next": null }))
+    });
+    env.plugin("catalog", &catalog_manifest(), CATALOG, &slow.url());
+    let csv = env.dir.path().join("Long.csv");
+    let mut text = String::from("Title,Artist\n");
+    for n in 0..40 {
+        text += &format!("Song {n},Somebody\n");
+    }
+    std::fs::write(&csv, text).unwrap();
+    let request = env.core.send(Command::ImportPlaylist { path: csv });
+    wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::PlaylistImport(u) if u.request == request && u.searching),
+    );
+    let cancelled = std::time::Instant::now();
+    env.core.send(Command::CancelPlaylistImport { request });
+    let events = wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::PlaylistImport(u) if u.request == request && u.finished),
+    );
+    assert!(
+        cancelled.elapsed() < Duration::from_secs(2),
+        "the search of 40 rows would take 4 s: {:?}",
+        cancelled.elapsed()
+    );
+    let last = imports(&events).pop().unwrap();
+    assert_eq!((last.found, last.playlist), (0, None));
+    assert_eq!(last.missing.len(), 40);
+    assert!(!events.iter().any(|e| matches!(e, Event::PlaylistCreated { .. })));
+    let error = env.fails(Command::CancelPlaylistImport { request });
+    assert!(error.contains("not running"), "{error}");
+}
+
+/// For You (ADR-0031 §2): a shelf for each ready source that recommends,
+/// titled with its name, kept on disk; Because You Played only from plays.
+#[test]
+fn for_you_shows_each_sources_recommendations_without_padding() {
+    let env = Env::new();
+    let server = echo_server();
+    env.plugin("echo", &echo_manifest(), ECHO, &server.url());
+    let page = |events: &[Event]| -> Arc<jf_core::ForYouSnapshot> {
+        events
+            .iter()
+            .rev()
+            .find_map(|e| match e {
+                Event::ForYou(page) => Some(page.clone()),
+                _ => None,
+            })
+            .unwrap()
+    };
+    // Signed out, the source is not ready: an empty page, and Try Again refused.
+    let events = env.run(Command::RefreshForYou { plugin: None }, |e| {
+        matches!(e, Event::ForYou(_))
+    });
+    assert!(page(&events).sources.is_empty());
+    let error = env.fails(Command::RefreshForYou {
+        plugin: Some(ECHO.into()),
+    });
+    assert!(error.contains("no recommendations"), "{error}");
+
+    qr_sign_in(&env, ECHO);
+    let events = env.run(Command::RefreshForYou { plugin: None }, |e| {
+        matches!(e, Event::ForYou(p)
+            if p.sources.first().is_some_and(|s| !s.loading && !s.items.is_empty()) && !p.because_loading)
+    });
+    let shown = page(&events);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::ForYou(p) if p.sources.first().is_some_and(|s| s.loading && s.items.is_empty()))),
+        "loading first, with no items: the apps' placeholder shelf"
+    );
+    let echo = &shown.sources[0];
+    assert_eq!(
+        (echo.plugin.as_str(), echo.name.as_str()),
+        (ECHO, "Test org.jellyfesh.test.echo")
+    );
+    let titles: Vec<&str> = echo.items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(titles, ["Daily mix"]);
+    assert!(echo.refreshed_at_ms.is_some() && echo.error.is_none());
+    assert!(
+        shown.because.is_empty(),
+        "nothing played: no Because You Played shelf"
+    );
+
+    // Kept on disk: after a restart the shelf shows at once, and is fresh.
+    let env = env.restart();
+    let events = env.run(Command::RefreshForYou { plugin: None }, |e| {
+        matches!(e, Event::ForYou(_))
+    });
+    let kept = page(&events);
+    assert_eq!(kept.sources[0].items.len(), 1);
+    assert!(!kept.sources[0].loading, "fresh: not asked again");
+    // Try Again asks at once.
+    let events = env.run(
+        Command::RefreshForYou {
+            plugin: Some(ECHO.into()),
+        },
+        |e| matches!(e, Event::ForYou(p) if p.sources[0].loading),
+    );
+    assert!(page(&events).sources[0].loading);
+}

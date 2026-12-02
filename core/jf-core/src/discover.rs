@@ -138,7 +138,7 @@ pub(crate) fn source_page(ctx: &Ctx, plugin: &str, request: CommandId) -> Discov
     page
 }
 
-fn track_row(track: &jf_library::Track) -> SourceItem {
+pub(crate) fn track_row(track: &jf_library::Track) -> SourceItem {
     SourceItem {
         source: LIBRARY.into(),
         kind: ItemKind::Track,
@@ -159,7 +159,7 @@ fn track_row(track: &jf_library::Track) -> SourceItem {
     }
 }
 
-fn album_row(album: &jf_library::Album) -> SourceItem {
+pub(crate) fn album_row(album: &jf_library::Album) -> SourceItem {
     SourceItem {
         source: LIBRARY.into(),
         kind: ItemKind::Album,

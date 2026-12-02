@@ -241,10 +241,16 @@ pub enum Command {
         entry: i64,
         to: u32,
     },
-    /// Import an M3U/M3U8 file as a new playlist (`Event::PlaylistCreated` names it). Export is
-    /// the `export_playlist` query.
+    /// Import an M3U, M3U8 or CSV file as a new playlist (`Event::PlaylistCreated` names it). A
+    /// CSV file is imported on a thread of its own: `Event::PlaylistImport` reports how it goes
+    /// and how it ended. Export is the `export_playlist` query (CSV for a `.csv` path).
     ImportPlaylist {
         path: String,
+    },
+    /// Stops a CSV import's search of the sources (`request`: the id `send` returned for its
+    /// `ImportPlaylist`); the songs found so far make the playlist.
+    CancelPlaylistImport {
+        request: u64,
     },
     SetFavorite {
         track: TrackRef,
@@ -415,6 +421,12 @@ pub enum Command {
     /// Reloads a source's likes and playlists (`None`: every source); send when Favourites or
     /// Playlists opens, or is returned to after ten minutes.
     RefreshSourceLibrary {
+        plugin: Option<String>,
+    },
+    /// Loads For You: with `None`, what is stale (send it when the page, or the phone's Home
+    /// section, appears); with a source, that source's shelf at once (Try Again). Answered by
+    /// `Event::ForYou` at once, then again as the sources answer.
+    RefreshForYou {
         plugin: Option<String>,
     },
     /// The next page of a source's list; answered by `Event::SourceLibraryPage`.
@@ -2088,6 +2100,78 @@ pub enum Event {
     Downloads {
         snapshot: DownloadsSnapshot,
     },
+    /// How a CSV import goes, and how it ended (`Command::ImportPlaylist`).
+    PlaylistImport {
+        update: PlaylistImportUpdate,
+    },
+    /// The `ForYou` slice changed.
+    ForYou {
+        snapshot: ForYouSnapshot,
+    },
+}
+
+// ---- v0.0.10: CSV playlists and For You (ADR-0031) ----------------------------------------------
+
+/// A song a CSV import did not find, as the file names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct MissingSong {
+    pub title: String,
+    pub artist: Option<String>,
+}
+
+/// How a CSV import goes. While `searching`: "Finding Songs… {done} of {total}" with Cancel
+/// (`Command::CancelPlaylistImport`). Once `finished`: "{found} of {total} songs found", the songs
+/// in `missing`, and Done.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct PlaylistImportUpdate {
+    /// The id `send` returned for the `ImportPlaylist` command.
+    pub request: u64,
+    /// The new playlist's name: the file's.
+    pub name: String,
+    pub total: u32,
+    pub done: u32,
+    pub found: u32,
+    pub searching: bool,
+    pub finished: bool,
+    /// The playlist made, once finished; `None` when no song was found.
+    pub playlist: Option<i64>,
+    /// Once finished: the songs not found, in the file's order.
+    pub missing: Vec<MissingSong>,
+}
+
+/// A source's shelf on For You: its recommendations (at most 20), titled with its name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct ForYouSource {
+    pub plugin: String,
+    pub name: String,
+    /// Attribution its views must show, if any.
+    pub attribution: Option<String>,
+    pub items: Vec<SourceItem>,
+    /// When they were loaded, ms since the Unix epoch ("Updated {time} ago").
+    pub refreshed_at_ms: Option<i64>,
+    /// Being loaded (with no items: a placeholder shelf).
+    pub loading: bool,
+    /// Why the last load failed, with Try Again (`Command::RefreshForYou { plugin }`).
+    pub error: Option<String>,
+}
+
+/// A "Because You Played {artist}" shelf.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct BecauseYouPlayed {
+    pub artist: String,
+    pub items: Vec<SourceItem>,
+}
+
+/// The `ForYou` slice: each ready source's recommendations, then Because You Played shelves.
+/// No items anywhere and nothing loading: "Nothing for You Yet".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct ForYouSnapshot {
+    pub version: u64,
+    pub sources: Vec<ForYouSource>,
+    pub because: Vec<BecauseYouPlayed>,
+    /// Being made (with no shelves: two placeholder shelves).
+    pub because_loading: bool,
+    pub because_refreshed_at_ms: Option<i64>,
 }
 
 // ---- v0.0.8: source libraries and downloads -----------------------------------------------------

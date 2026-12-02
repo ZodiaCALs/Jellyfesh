@@ -298,6 +298,7 @@ mirror_enum!(CoreCommand => Command {
     RemoveFromPlaylist { id, entries },
     MovePlaylistEntry { id, entry, to },
     ImportPlaylist { path },
+    CancelPlaylistImport { request },
     SetFavorite { track, favorite },
     InstallPlugin { path },
     UninstallPlugin { id },
@@ -334,6 +335,7 @@ mirror_enum!(CoreCommand => Command {
     SetNetworkState { online, metered },
     SearchMore { plugin, kind, cursor },
     RefreshSourceLibrary { plugin },
+    RefreshForYou { plugin },
     SourceLibraryMore { plugin, part, cursor },
     SavePlaylistCopy { plugin, id, name },
     Download { target },
@@ -992,6 +994,8 @@ into_arc!(
     SourceLibrarySnapshot => jf::SourceLibrarySnapshot,
     SourceLibraryPage => jf::SourceLibraryPage,
     DownloadsSnapshot => jf::DownloadsSnapshot,
+    PlaylistImportUpdate => jf::PlaylistImportUpdate,
+    ForYouSnapshot => jf::ForYouSnapshot,
 );
 
 // ---- AI Lyrics, the look, Pro and updates (ADR-0019 – ADR-0021) ---------------------------------
@@ -1204,6 +1208,38 @@ mirror_struct!(jf::SourceLibrary => SourceLibrary { plugin, name, attribution, l
 mirror_struct!(jf::SourceLibrarySnapshot => SourceLibrarySnapshot { version, sources });
 mirror_struct!(jf::SourceLibraryPage => SourceLibraryPage { request, plugin, part, entries, next, error });
 
+// ---- CSV playlists and For You (ADR-0031) -------------------------------------------------------
+
+mirror_struct!(jf::MissingSong => MissingSong { title, artist });
+mirror_struct!(jf::PlaylistImportUpdate => PlaylistImportUpdate {
+    request,
+    name,
+    total,
+    done,
+    found,
+    searching,
+    finished,
+    playlist,
+    missing,
+});
+mirror_struct!(jf::ForYouSource => ForYouSource {
+    plugin,
+    name,
+    attribution,
+    items,
+    refreshed_at_ms,
+    loading,
+    error,
+});
+mirror_struct!(jf::BecauseYouPlayed => BecauseYouPlayed { artist, items });
+mirror_struct!(jf::ForYouSnapshot => ForYouSnapshot {
+    version,
+    sources,
+    because,
+    because_loading,
+    because_refreshed_at_ms,
+});
+
 use jf::DownloadsPaused as CoreDownloadsPaused;
 mirror_enum!(CoreDownloadsPaused => DownloadsPaused { Offline, Metered });
 
@@ -1368,6 +1404,12 @@ impl From<jf::Event> for Event {
             jf::Event::Downloads(snapshot) => Event::Downloads {
                 snapshot: snapshot.conv(),
             },
+            jf::Event::PlaylistImport(update) => Event::PlaylistImport {
+                update: update.conv(),
+            },
+            jf::Event::ForYou(snapshot) => Event::ForYou {
+                snapshot: snapshot.conv(),
+            },
         }
     }
 }
@@ -1411,6 +1453,8 @@ impl From<Event> for jf::Event {
             Event::SourceLibrary { snapshot } => jf::Event::SourceLibrary(snapshot.conv()),
             Event::SourceLibraryPage { page } => jf::Event::SourceLibraryPage(page.conv()),
             Event::Downloads { snapshot } => jf::Event::Downloads(snapshot.conv()),
+            Event::PlaylistImport { update } => jf::Event::PlaylistImport(update.conv()),
+            Event::ForYou { snapshot } => jf::Event::ForYou(snapshot.conv()),
         }
     }
 }

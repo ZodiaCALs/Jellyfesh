@@ -47,8 +47,8 @@ use jf_plugin_host::{
 use jf_session::{SourceTrack, TrackRef};
 
 pub(crate) use convert::{
-    Answer, LIBRARY, http_source, library_answer, lyrics_format, source_item, source_track, track_item,
-    unplayable_reason,
+    Answer, LIBRARY, http_source, library_answer, lyrics_format, ready, source_item, source_track,
+    track_item, unplayable_reason,
 };
 pub(crate) use fetch::{agent as http_agent, image as fetch_image};
 

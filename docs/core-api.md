@@ -113,6 +113,8 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
   `SourceLibraryMore { plugin, part, cursor }`, `SavePlaylistCopy { plugin, id,
   name }`, `Download { target }`, `CancelDownload { id }`, `RetryDownload { id
   }`, `RemoveDownload { id }`, `RemoveAllDownloads`.
+* **CSV playlists and For You (ADR-0031):** `CancelPlaylistImport { request }`,
+  `RefreshForYou { plugin }`. See "CSV playlists" and "For You".
 
 ## Queries (synchronous, on the caller's thread)
 
@@ -815,3 +817,57 @@ thumbnails, folder watching, crossfade, output-device switching,
 `SetSettings`, `SetMuted`, `RefreshDevices`, and every source command
 (plugins, sign-ins, unified search, browsing, playing source tracks).
 Code UIs against the behaviour described here.
+
+## CSV playlists
+
+ADR-0031 §1. `ImportPlaylist { path }` with a `.csv` file, and
+`export_playlist(id, path)` with a path ending `.csv`.
+
+* **Export** writes UTF-8 with a byte-order mark (Excel needs it to read
+  UTF-8) and CRLF line ends: `Title,Artist,Album,Duration,ISRC,Source,Link`,
+  then every entry in order. A source's song fills Source (the source's
+  name) and Link (when the plugin has a link template). Library songs and
+  files leave both empty: no paths. Any other extension writes M3U8 as
+  before.
+* **Import** reads files from other apps too (Exportify, TuneMyMusic,
+  Soundiiz, spreadsheets saving `;`, UTF-16 text). Each row is found by its
+  link, then its ISRC in the library, then its title and artist in the
+  library, then by searching the ready sources that play in Jellyfesh (not
+  remote ones). A found song matches the title and the main artist, and the
+  length within 3 s when both are known. A row without an artist is found
+  only by link or ISRC.
+* **Events.** `Event::PlaylistImport(PlaylistImportUpdate { request, name,
+  total, done, found, searching, finished, playlist, missing })`:
+  * one at once (`done` 0);
+  * while `searching`: "Finding Songs… {done} of {total}" with Cancel
+    (`CancelPlaylistImport { request }`; the songs found so far are kept);
+  * once `finished`: "{found} of {total} songs found", `missing` (title and
+    artist, in the file's order) and Done. `playlist` is the new playlist
+    (also named by `PlaylistCreated`), or `None` when nothing was found.
+  A file without a Title (or Link) column, or without rows, fails at once
+  (`CommandFailed`).
+
+## For You
+
+ADR-0031 §2. `Event::ForYou(ForYouSnapshot { version, sources, because,
+because_loading, because_refreshed_at_ms })`.
+
+* Send `RefreshForYou { plugin: None }` whenever the page (desktops: the
+  sidebar after Home) or the phone's Home section appears. The slice comes
+  back at once with what is kept on disk, then again as each part loads.
+  `RefreshForYou { plugin: Some(id) }` is Try Again for one source. The core
+  never polls; staleness is 30 minutes.
+* `sources`: one `ForYouSource { plugin, name, attribution, items,
+  refreshed_at_ms, loading, error }` per ready source that recommends, in the
+  `Sources` order. Title the shelf with `name`; show the source's icon and
+  any `attribution`; "Updated {time} ago" from `refreshed_at_ms`; with
+  `loading` and no items, a placeholder shelf; with `error`, its text and Try
+  Again.
+* `because`: "Because You Played {artist}" shelves, `BecauseYouPlayed {
+  artist, items }`, newest artist first. While `because_loading` and there
+  are none, show two placeholder shelves.
+* Items are `SourceItem`s: play and browse them like Discover's.
+* No items anywhere and nothing loading: "Nothing for You Yet", "Play some
+  music or sign in to a source to see recommendations here."
+* Switching a source's account shows that account's kept shelf and loads
+  it; signing out drops it. For You is free, not Pro.

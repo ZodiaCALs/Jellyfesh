@@ -81,6 +81,10 @@ pub(crate) enum Msg {
     Artwork(crate::types::ArtworkReady),
     /// A download's thread (ADR-0025).
     Download(crate::downloads::DownloadMsg),
+    /// A CSV import's thread (ADR-0031 §1).
+    PlaylistImport(crate::playlist_import::ImportMsg),
+    /// For You's helper threads (ADR-0031 §2).
+    ForYou(crate::for_you::ForYouMsg),
     Shutdown,
 }
 
@@ -246,6 +250,10 @@ pub(crate) struct Actor {
     library_sources: Vec<String>,
     /// Downloads (ADR-0025), kept on disk.
     downloads: crate::downloads::Downloads,
+    /// CSV imports running (ADR-0031 §1).
+    imports: crate::playlist_import::Imports,
+    /// For You (ADR-0031 §2), kept on disk.
+    for_you: crate::for_you::ForYou,
     /// The downloads folder was made a library root in this run.
     downloads_root: Option<PathBuf>,
     downloads_version: u64,
@@ -579,6 +587,7 @@ impl Actor {
         )?;
 
         let source_lists = crate::source_library::Lists::new(config.data_dir.join("source-library"));
+        let for_you = crate::for_you::ForYou::new(&config.data_dir);
         let downloads = crate::downloads::Downloads::load(config.data_dir.join("downloads.json"));
         let mut actor = Actor {
             config,
@@ -628,6 +637,8 @@ impl Actor {
             source_lists,
             library_sources: Vec::new(),
             downloads,
+            imports: crate::playlist_import::Imports::default(),
+            for_you,
             downloads_root: None,
             downloads_version: 0,
             growing: None,
@@ -684,6 +695,8 @@ impl Actor {
                     Ok(Msg::Look { generation, plugin, result }) => self.on_look(generation, &plugin, result),
                     Ok(Msg::Artwork(ready)) => self.shared.emit(Event::Artwork(Arc::new(ready))),
                     Ok(Msg::Download(msg)) => self.on_download(msg),
+                    Ok(Msg::PlaylistImport(msg)) => self.on_import(msg),
+                    Ok(Msg::ForYou(msg)) => self.on_for_you(msg),
                     Ok(Msg::Shutdown) | Err(_) => break,
                 },
                 recv(engine_events) -> ev => match ev {
@@ -1096,6 +1109,10 @@ impl Actor {
                 self.library.move_playlist_entry(playlist, entry, to)?;
                 self.library_changed();
             }
+            Command::ImportPlaylist { path } if crate::playlist_import::is_csv(&path) => {
+                self.import_csv(id, path)?
+            }
+            Command::CancelPlaylistImport { request } => self.imports.cancel(request)?,
             Command::ImportPlaylist { path } => {
                 let name = items::file_title(&path);
                 let playlist = self.library.import_m3u(&path, &name)?;
@@ -1238,6 +1255,7 @@ impl Actor {
                 self.sources.search_more(id, plugin, kind, cursor)?;
             }
             Command::RefreshSourceLibrary { plugin } => self.refresh_source_library(plugin.as_deref())?,
+            Command::RefreshForYou { plugin } => self.refresh_for_you(plugin.as_deref())?,
             Command::SourceLibraryMore { plugin, part, cursor } => {
                 self.sources.library_more(id, plugin, part, cursor)?;
             }
@@ -2762,6 +2780,7 @@ impl Actor {
             &mut |plugin, account| lists.unsupported(plugin, account),
         );
         self.sync_source_library();
+        self.sync_for_you();
         // Plugins came, went, were turned on or off, signed in or out.
         if self.ai.plugins_changed(self.pro.active(), false) {
             self.ai.publish(&self.shared);
@@ -3235,6 +3254,275 @@ impl Actor {
         }
         if switched || covered != self.library_sources || self.source_library_version == 0 {
             self.publish_source_library();
+        }
+    }
+
+    // ---- CSV playlists and For You (ADR-0031) -----------------------------
+
+    /// `ImportPlaylist` of a CSV file: read here, its songs found on a
+    /// thread of its own (with its own library connection).
+    fn import_csv(&mut self, id: CommandId, path: PathBuf) -> Result<(), CoreError> {
+        let songs = crate::playlist_import::read_file(&path)?;
+        let name = items::file_title(&path);
+        let total = u32::try_from(songs.len()).unwrap_or(u32::MAX);
+        let cancel = self.imports.begin(id, name.clone(), total);
+        self.shared.emit(Event::PlaylistImport(Arc::new(
+            crate::types::PlaylistImportUpdate {
+                request: id,
+                name,
+                total,
+                done: 0,
+                found: 0,
+                searching: false,
+                finished: false,
+                playlist: None,
+                missing: Vec::new(),
+            },
+        )));
+        let ctx = self.sources.ctx();
+        let sources = ctx
+            .as_deref()
+            .map(crate::playlist_import::import_sources)
+            .unwrap_or_default();
+        let db = self.config.data_dir.join("library.sqlite");
+        let cache = self.config.cache_dir.clone();
+        let tx = self.tx.clone();
+        let spawned = std::thread::Builder::new()
+            .name("jf-import".into())
+            .spawn(move || {
+                let library = Library::open(&db, &cache)
+                    .inspect_err(|e| tracing::warn!(error = %e, "an import could not open the library"))
+                    .ok();
+                crate::playlist_import::run(
+                    id,
+                    &songs,
+                    library.as_ref(),
+                    &sources,
+                    ctx.as_ref(),
+                    &cancel,
+                    &|msg| {
+                        let _ = tx.send(Msg::PlaylistImport(msg));
+                    },
+                );
+            });
+        if let Err(e) = spawned {
+            self.imports.end(id);
+            return Err(e.into());
+        }
+        Ok(())
+    }
+
+    /// A CSV import's progress, or its end: the playlist is made of the
+    /// songs found (none when nothing was found).
+    fn on_import(&mut self, msg: crate::playlist_import::ImportMsg) {
+        use crate::playlist_import::ImportMsg;
+        match msg {
+            ImportMsg::Progress {
+                request,
+                done,
+                found,
+                searching,
+            } => {
+                if let Some((name, total)) = self.imports.get(request) {
+                    self.shared.emit(Event::PlaylistImport(Arc::new(
+                        crate::types::PlaylistImportUpdate {
+                            request,
+                            name,
+                            total,
+                            done,
+                            found,
+                            searching,
+                            finished: false,
+                            playlist: None,
+                            missing: Vec::new(),
+                        },
+                    )));
+                }
+            }
+            ImportMsg::Finished {
+                request,
+                found,
+                missing,
+            } => {
+                let Some((name, total)) = self.imports.end(request) else {
+                    return;
+                };
+                let playlist = if found.is_empty() {
+                    None
+                } else {
+                    match self.make_imported(&name, &found) {
+                        Ok(playlist) => Some(playlist),
+                        Err(e) => {
+                            self.shared.emit(Event::CommandFailed {
+                                id: request,
+                                error: e.to_string(),
+                            });
+                            return;
+                        }
+                    }
+                };
+                if let Some(playlist) = playlist {
+                    self.library_changed();
+                    self.shared.emit(Event::PlaylistCreated {
+                        request,
+                        id: playlist,
+                    });
+                }
+                self.shared.emit(Event::PlaylistImport(Arc::new(
+                    crate::types::PlaylistImportUpdate {
+                        request,
+                        name,
+                        total,
+                        done: total,
+                        found: u32::try_from(found.len()).unwrap_or(u32::MAX),
+                        searching: false,
+                        finished: true,
+                        playlist,
+                        missing,
+                    },
+                )));
+            }
+        }
+    }
+
+    /// A playlist named `name` of the songs an import found, all or nothing.
+    fn make_imported(&self, name: &str, found: &[TrackRef]) -> Result<i64, CoreError> {
+        let playlist = self.library.create_playlist(name)?;
+        let entries: Vec<_> = found.iter().map(items::item_for).collect();
+        if let Err(e) = self.library.add_to_playlist(playlist, &entries, None) {
+            let _ = self.library.delete_playlist(playlist);
+            return Err(e.into());
+        }
+        Ok(playlist)
+    }
+
+    /// The sources For You covers now.
+    fn for_you_covered(&self) -> Vec<crate::for_you::Covered> {
+        self.sources
+            .ctx()
+            .map(|ctx| crate::for_you::covered(&ctx))
+            .unwrap_or_default()
+    }
+
+    /// `RefreshForYou`: loads what is stale, or one source at once; the
+    /// slice goes out at once with what is kept.
+    fn refresh_for_you(&mut self, plugin: Option<&str>) -> Result<(), CoreError> {
+        let covered = self.for_you_covered();
+        if let Some(plugin) = plugin
+            && !covered.iter().any(|c| c.plugin == plugin)
+        {
+            return Err(CoreError::Other(format!(
+                "{} has no recommendations to show (it is off, signed out, or does not recommend)",
+                self.sources.display_name(plugin)
+            )));
+        }
+        let newest = self
+            .library
+            .recently_played(1)
+            .ok()
+            .and_then(|plays| plays.first().and_then(|p| p.last_played_ms));
+        let start = self.for_you.refresh(plugin, &covered, newest, unix_ms());
+        self.start_for_you(start);
+        self.publish_for_you();
+        Ok(())
+    }
+
+    /// Starts the helper threads a refresh asked for.
+    fn start_for_you(&mut self, start: crate::for_you::Start) {
+        use crate::for_you::ForYouMsg;
+        let ctx = self.sources.ctx();
+        for (plugin, account) in start.sources {
+            let Some(ctx) = ctx.clone() else {
+                let active = self.sources.active_account(&plugin);
+                let result = Err("online sources are not available".to_owned());
+                self.for_you
+                    .on_source(&plugin, account, result, active.as_deref(), unix_ms());
+                continue;
+            };
+            let tx = self.tx.clone();
+            let (name, asked) = (plugin.clone(), account.clone());
+            let spawned = std::thread::Builder::new()
+                .name("jf-for-you".into())
+                .spawn(move || {
+                    let result = crate::for_you::fetch_source(&ctx, &name);
+                    let _ = tx.send(Msg::ForYou(ForYouMsg::Source {
+                        plugin: name,
+                        account: asked,
+                        result,
+                    }));
+                });
+            if let Err(e) = spawned {
+                let active = self.sources.active_account(&plugin);
+                self.for_you
+                    .on_source(&plugin, account, Err(e.to_string()), active.as_deref(), unix_ms());
+            }
+        }
+        if start.because {
+            let db = self.config.data_dir.join("library.sqlite");
+            let cache = self.config.cache_dir.clone();
+            let tx = self.tx.clone();
+            let spawned = std::thread::Builder::new()
+                .name("jf-for-you".into())
+                .spawn(move || {
+                    let (shelves, from_ms) = match Library::open(&db, &cache) {
+                        Ok(library) => crate::for_you::make_because(&library, ctx.as_deref()),
+                        Err(e) => {
+                            tracing::warn!(error = %e, "Because You Played could not open the library");
+                            (Vec::new(), None)
+                        }
+                    };
+                    let _ = tx.send(Msg::ForYou(ForYouMsg::Because { shelves, from_ms }));
+                });
+            if spawned.is_err() {
+                self.for_you.on_because(Vec::new(), None, unix_ms());
+            }
+        }
+    }
+
+    /// A For You helper thread answered.
+    fn on_for_you(&mut self, msg: crate::for_you::ForYouMsg) {
+        use crate::for_you::ForYouMsg;
+        match msg {
+            ForYouMsg::Source {
+                plugin,
+                account,
+                result,
+            } => {
+                let active = self.sources.active_account(&plugin);
+                self.for_you
+                    .on_source(&plugin, account, result, active.as_deref(), unix_ms());
+            }
+            ForYouMsg::Because { shelves, from_ms } => self.for_you.on_because(shelves, from_ms, unix_ms()),
+        }
+        self.publish_for_you();
+    }
+
+    fn publish_for_you(&mut self) {
+        let covered = self.for_you_covered();
+        let ctx = self.sources.ctx();
+        let snapshot = self.for_you.snapshot(&covered, &self.library, ctx.as_deref());
+        self.shared.emit(Event::ForYou(Arc::new(snapshot)));
+    }
+
+    /// After the `Sources` slice, once For You has been asked for: a
+    /// signed-out account's shelf goes, and a source whose active account
+    /// changed shows that account's kept shelf and loads it again.
+    fn sync_for_you(&mut self) {
+        if !self.for_you.shown() {
+            return;
+        }
+        let sources = &self.sources;
+        self.for_you
+            .prune(&|plugin, account| sources.account_gone(plugin, account));
+        let covered = self.for_you_covered();
+        let (changed, switched) = self.for_you.covered_changed(&covered);
+        for plugin in &switched {
+            self.for_you.account_switched(plugin);
+            let start = self.for_you.refresh(Some(plugin), &covered, None, unix_ms());
+            self.start_for_you(start);
+        }
+        if changed {
+            self.publish_for_you();
         }
     }
 
