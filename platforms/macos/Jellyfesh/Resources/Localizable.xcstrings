@@ -869,6 +869,28 @@
         }
       }
     },
+    "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 歌詞はどの曲にも同期歌詞を作成します。AI 整理はプレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズで Jellyfesh を自分好みに：角の丸み、ガラス、文字、歌詞、レイアウト。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 歌词可为任何歌曲生成同步歌词。AI 整理可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 歌詞可為任何歌曲產生同步歌詞。AI 整理可按語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和版面配置。"
+          }
+        }
+      }
+    },
     "AI Lyrics makes synced lyrics for any song. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.": {
       "localizations": {
         "ja": {
@@ -909,6 +931,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 歌詞將把這首歌曲的音訊傳送到 %@ 以產生歌詞。服務提供者的條款和隱私權政策適用，且可能會向你的帳號收費。"
+          }
+        }
+      }
+    },
+    "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 歌詞、AI 整理、カスタマイズは Jellyfesh Pro の機能です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 歌词、AI 整理和自定义是 Jellyfesh Pro 的功能。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 歌詞、AI 整理和自訂是 Jellyfesh Pro 的功能。"
           }
         }
       }
@@ -2415,6 +2459,28 @@
         }
       }
     },
+    "Blues": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブルース"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布鲁斯"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "藍調"
+          }
+        }
+      }
+    },
     "Blurred Cover": {
       "localizations": {
         "ja": {
@@ -2477,6 +2543,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "購買 Jellyfesh Pro – %@"
+          }
+        }
+      }
+    },
+    "Calm": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "穏やか"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平静"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平靜"
           }
         }
       }
@@ -2679,6 +2767,28 @@
         }
       }
     },
+    "Classical": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラシック"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古典"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古典"
+          }
+        }
+      }
+    },
     "Clear Queue": {
       "localizations": {
         "ja": {
@@ -2719,6 +2829,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除搜尋"
+          }
+        }
+      }
+    },
+    "Clear Sorting Results": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理結果を消去"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除整理结果"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除整理結果"
           }
         }
       }
@@ -3093,6 +3225,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法產生歌詞：%@"
+          }
+        }
+      }
+    },
+    "Couldn't sort: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理できませんでした：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法整理：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法整理：%@"
+          }
+        }
+      }
+    },
+    "Country": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カントリー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "乡村"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鄉村"
           }
         }
       }
@@ -3779,6 +3955,28 @@
         }
       }
     },
+    "Download the %@ text model (%@) to sort on this device.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスで整理するには、%1$@ テキストモデル（%2$@）をダウンロードしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载 %1$@ 文本模型（%2$@）即可在此设备上整理。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載 %1$@ 文字模型（%2$@）即可在此裝置上整理。"
+          }
+        }
+      }
+    },
     "Downloaded": {
       "localizations": {
         "ja": {
@@ -3999,6 +4197,28 @@
         }
       }
     },
+    "Easy Listening": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "イージーリスニング"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻音乐"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輕音樂"
+          }
+        }
+      }
+    },
     "Electric": {
       "localizations": {
         "ja": {
@@ -4017,6 +4237,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "電光藍"
+          }
+        }
+      }
+    },
+    "Electronic": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エレクトロニック"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电子"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電子"
           }
         }
       }
@@ -4571,6 +4813,28 @@
         }
       }
     },
+    "Folk": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォーク"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "民谣"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "民謠"
+          }
+        }
+      }
+    },
     "Follow the Artwork": {
       "localizations": {
         "ja": {
@@ -4835,6 +5099,28 @@
         }
       }
     },
+    "Group By": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ分け"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组依据"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分組依據"
+          }
+        }
+      }
+    },
     "Hi-Res": {
       "localizations": {
         "ja": {
@@ -4919,6 +5205,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "高品質"
+          }
+        }
+      }
+    },
+    "Hip-Hop": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヒップホップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "嘻哈"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "嘻哈"
           }
         }
       }
@@ -5319,6 +5627,28 @@
         }
       }
     },
+    "Instrumental": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストゥルメンタル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纯音乐"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "純音樂"
+          }
+        }
+      }
+    },
     "Its own Discover page": {
       "localizations": {
         "ja": {
@@ -5381,6 +5711,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "其中的歌曲會從資料庫和播放清單中移除，檔案仍保留在原處。"
+          }
+        }
+      }
+    },
+    "Jazz": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ジャズ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "爵士"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "爵士"
           }
         }
       }
@@ -5799,6 +6151,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "最新"
+          }
+        }
+      }
+    },
+    "Latin": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ラテン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拉丁"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拉丁"
           }
         }
       }
@@ -6353,6 +6727,28 @@
         }
       }
     },
+    "Make a Playlist for Each Group": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループごとにプレイリストを作成"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为每个分组创建歌单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為每個分組建立播放清單"
+          }
+        }
+      }
+    },
     "Make a playlist to keep songs together.": {
       "localizations": {
         "ja": {
@@ -6463,6 +6859,28 @@
         }
       }
     },
+    "Metal": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メタル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金属"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金屬"
+          }
+        }
+      }
+    },
     "Mini Player": {
       "localizations": {
         "ja": {
@@ -6525,6 +6943,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "單聲道"
+          }
+        }
+      }
+    },
+    "Mood": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ムード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "情绪"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "情緒"
           }
         }
       }
@@ -8421,6 +8861,28 @@
         }
       }
     },
+    "Pop": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ポップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流行"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流行"
+          }
+        }
+      }
+    },
     "Popular": {
       "localizations": {
         "ja": {
@@ -8795,6 +9257,28 @@
         }
       }
     },
+    "R&B & Soul": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R&B／ソウル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R&B 与灵魂乐"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R&B 與靈魂樂"
+          }
+        }
+      }
+    },
     "Reading Audio…": {
       "localizations": {
         "ja": {
@@ -9011,6 +9495,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新整理裝置"
+          }
+        }
+      }
+    },
+    "Reggae": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レゲエ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雷鬼"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雷鬼"
           }
         }
       }
@@ -9631,6 +10137,50 @@
         }
       }
     },
+    "Rock": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロック"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摇滚"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搖滾"
+          }
+        }
+      }
+    },
+    "Romantic": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロマンチック"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浪漫"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浪漫"
+          }
+        }
+      }
+    },
     "Rose": {
       "localizations": {
         "ja": {
@@ -9671,6 +10221,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "皇家藍"
+          }
+        }
+      }
+    },
+    "Sad": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切ない"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忧伤"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "憂傷"
           }
         }
       }
@@ -10467,6 +11039,28 @@
         }
       }
     },
+    "Singer": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌手"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌手"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌手"
+          }
+        }
+      }
+    },
     "Size": {
       "localizations": {
         "ja": {
@@ -10819,6 +11413,28 @@
         }
       }
     },
+    "Sort Playlist": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレイリストを並べ替え"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理歌单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理播放清單"
+          }
+        }
+      }
+    },
     "Sort Songs": {
       "localizations": {
         "ja": {
@@ -10837,6 +11453,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌曲排序"
+          }
+        }
+      }
+    },
+    "Sort “%@”": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を整理"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理「%@」"
+          }
+        }
+      }
+    },
+    "Sorting… %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理しています… %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在整理… %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在整理… %@"
+          }
+        }
+      }
+    },
+    "Sort…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替え…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理…"
+          }
+        }
+      }
+    },
+    "Soundtrack": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンドトラック"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原声"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原聲"
           }
         }
       }
@@ -11233,6 +11937,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "最高 %@ 的串流播放"
+          }
+        }
+      }
+    },
+    "Style": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スタイル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "风格"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "風格"
           }
         }
       }
@@ -12161,6 +12887,28 @@
         }
       }
     },
+    "Unclear": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "判別不能"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明确"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明確"
+          }
+        }
+      }
+    },
     "Uninstall": {
       "localizations": {
         "ja": {
@@ -12267,6 +13015,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "未知藝人"
+          }
+        }
+      }
+    },
+    "Unknown Language": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明な言語"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知语言"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知語言"
+          }
+        }
+      }
+    },
+    "Unknown Singer": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明な歌手"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知歌手"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知歌手"
+          }
+        }
+      }
+    },
+    "Unknown Style": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明なスタイル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知风格"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知風格"
           }
         }
       }
@@ -12399,6 +13213,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "接下來播放的內容在 %@ 中。"
+          }
+        }
+      }
+    },
+    "Upbeat": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップビート"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "欢快"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歡快"
           }
         }
       }
@@ -12883,6 +13719,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "逐字同步"
+          }
+        }
+      }
+    },
+    "World": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワールド"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "世界音乐"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "世界音樂"
           }
         }
       }

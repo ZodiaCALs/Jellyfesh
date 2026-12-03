@@ -1541,6 +1541,7 @@ struct CoreState: Equatable, Sendable {
     var sourceLibrary: SourceLibraryState = .empty
     /// Downloads (ADR-0025).
     var downloads: DownloadsState = .empty
+    var aiSorting: AiSortingState = .empty
 }
 
 /// What the core reports (`Event`).
@@ -1583,6 +1584,102 @@ enum CoreEvent: Equatable, Sendable {
     /// How a CSV playlist import goes, and how it ended.
     case playlistImport(PlaylistImportProgress)
     case forYou(ForYouState)
+    case aiSorting(AiSortingState)
+}
+
+// MARK: - AI Sorting (ADR-0030)
+
+/// What AI Sorting groups a playlist by (`GroupBy`).
+enum SortingGroupBy: Hashable, Sendable, CaseIterable {
+    case language, singer, style, mood
+}
+
+/// What grouping by one facet needs first (`AiSortingNeed`).
+enum SortingNeed: Hashable, Sendable {
+    case nothing
+    case pro
+    /// The on-device text model, downloaded once.
+    case model(id: String, name: String, bytes: UInt64)
+    case unavailable(reason: String)
+}
+
+/// Where a text model is (`TextModelStatus`).
+enum TextModelProgress: Hashable, Sendable {
+    case notDownloaded
+    case downloading(fraction: Float)
+    case ready
+    case failed(String)
+}
+
+/// An on-device text model (`TextModelState`).
+struct TextModelInfo: Identifiable, Hashable, Sendable {
+    var id: String
+    var name: String
+    var bytes: UInt64
+    var progress: TextModelProgress
+}
+
+/// A song of a group (`GroupedSong`).
+struct SortedSong: Hashable, Sendable {
+    /// Its place in the playlist.
+    var position: UInt32
+    var track: TrackReference
+    /// A Jellyfesh playlist's entry.
+    var entry: Int64?
+    /// The text model guessed its group (`GroupBasis::Model`).
+    var guessed: Bool
+}
+
+/// A group (`SongGroup`): its key (a language code, a style, a mood, a singer), the name the plugin
+/// gave it, and its songs.
+struct SortedGroup: Identifiable, Hashable, Sendable {
+    var key: String
+    var name: String?
+    var songs: [SortedSong]
+
+    var id: String { key }
+}
+
+/// Where a grouping is (`GroupingState`).
+enum GroupingPhase: Hashable, Sendable {
+    case running(progress: Float)
+    case done
+    case failed(String)
+    case cancelled
+}
+
+/// A playlist's grouping (`Grouping`); groups may arrive while it runs.
+struct SongGrouping: Hashable, Sendable {
+    var id: UInt64
+    /// The playlist grouped; nil for a collection the app has no name for.
+    var collection: CollectionReference?
+    var by: SortingGroupBy
+    var phase: GroupingPhase
+    var canSortPlaylist: Bool
+    var canMakePlaylists: Bool
+    var groups: [SortedGroup]
+}
+
+/// The `AiSorting` slice.
+struct AiSortingState: Hashable, Sendable {
+    var version: UInt64
+    /// The AI Sorting plugin is installed and on: Sort… is offered.
+    var available: Bool
+    var plugin: String?
+    var engine: String?
+    /// What each facet needs first.
+    var needs: [SortingGroupBy: SortingNeed]
+    var models: [TextModelInfo]
+    var grouping: SongGrouping?
+
+    static let empty = AiSortingState(version: 0, available: false, plugin: nil, engine: nil, needs: [:], models: [],
+                                      grouping: nil)
+}
+
+/// A playlist made for one group (`GroupName`): the group's key and the playlist's name.
+struct GroupPlaylistName: Hashable, Sendable {
+    var group: String
+    var name: String
 }
 
 /// How a CSV playlist import goes (`PlaylistImportUpdate`, ADR-0031): while it searches, "Finding
@@ -1745,6 +1842,15 @@ enum CoreCommand: Equatable, Sendable {
     /// Loads For You: with nil, what is stale (as the page appears); with a source, its shelf now
     /// (Try Again).
     case refreshForYou(plugin: String?)
+    // AI Sorting (ADR-0030)
+    case groupSongs(CollectionReference, by: SortingGroupBy)
+    case cancelGrouping
+    case sortPlaylistByGroups(id: Int64)
+    case makeGroupPlaylists([GroupPlaylistName])
+    case downloadTextModel(id: String)
+    case cancelTextModelDownload(id: String)
+    case deleteTextModel(id: String)
+    case clearSortingResults
     case sourceLibraryMore(plugin: String, part: SourceListPart, cursor: String)
     /// Save as Playlist…: a Jellyfesh playlist of a source playlist's songs.
     case savePlaylistCopy(plugin: String, id: String, name: String)

@@ -378,3 +378,87 @@ final class CSVPlaylistImportTests: XCTestCase {
         XCTAssertNil(store.playlistImport)
     }
 }
+
+@MainActor
+final class AiSortingTests: XCTestCase {
+    private func group(_ key: String, name: String? = nil, songs: Int = 2) -> SortedGroup {
+        SortedGroup(key: key, name: name, songs: (0..<songs).map {
+            SortedSong(position: UInt32($0), track: .library(id: Int64($0)), entry: Int64($0), guessed: false)
+        })
+    }
+
+    private func state(phase: GroupingPhase, collection: CollectionReference = .playlist(id: 7),
+                       canSort: Bool = true) -> AiSortingState {
+        AiSortingState(version: 1, available: true, plugin: "org.jellyfesh.ai-sorting", engine: nil,
+                       needs: [.mood: .model(id: "granite", name: "Granite", bytes: 70_000_000)], models: [],
+                       grouping: SongGrouping(id: 1, collection: collection, by: .language, phase: phase,
+                                              canSortPlaylist: canSort, canMakePlaylists: true,
+                                              groups: [group("yue"), group("zxx")]))
+    }
+
+    func testSortIsOfferedForJellyfeshAndSourcePlaylists() {
+        let store = AiSortingStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
+        XCTAssertFalse(store.offers(.playlist(id: 1)), "not while AI Sorting is off")
+        store.apply(state(phase: .done))
+        XCTAssertTrue(store.offers(.playlist(id: 1)))
+        XCTAssertTrue(store.offers(.source(plugin: "p", id: "x", kind: .playlist)))
+        XCTAssertFalse(store.offers(.source(plugin: "p", id: "x", kind: .album)))
+        XCTAssertFalse(store.offers(.album(id: 1)))
+        XCTAssertEqual(store.need(.mood), .model(id: "granite", name: "Granite", bytes: 70_000_000))
+        XCTAssertEqual(store.need(.singer), .nothing)
+    }
+
+    func testTheSheetGroupsSortsAndMakesPlaylists() {
+        let client = FakeCoreClient()
+        let store = AiSortingStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.apply(state(phase: .running(progress: 0.4)))
+        store.open(.playlist(id: 7), name: "Road Trip")
+        store.group(by: .language)
+        XCTAssertEqual(client.sent.last, .groupSongs(.playlist(id: 7), by: .language))
+        XCTAssertNotNil(store.grouping, "the core's grouping is this playlist's")
+
+        store.apply(state(phase: .done))
+        store.sortPlaylist()
+        XCTAssertEqual(client.sent.last, .sortPlaylistByGroups(id: 7))
+        store.makePlaylists()
+        guard case .makeGroupPlaylists(let names)? = client.sent.last else { return XCTFail("no playlists asked for") }
+        XCTAssertEqual(names.map(\.group), ["yue", "zxx"])
+        XCTAssertEqual(names.last?.name, "Road Trip – Instrumental")
+    }
+
+    func testClosingStopsAGroupingStillRunning() {
+        let client = FakeCoreClient()
+        let store = AiSortingStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.apply(state(phase: .running(progress: 0.1)))
+        store.open(.playlist(id: 7), name: "Road Trip")
+        store.close()
+        XCTAssertEqual(client.sent.last, .cancelGrouping)
+        XCTAssertNil(store.request)
+    }
+
+    func testASourcePlaylistCannotBeSortedInPlace() {
+        let client = FakeCoreClient()
+        let store = AiSortingStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        let source = CollectionReference.source(plugin: "p", id: "x", kind: .playlist)
+        store.apply(state(phase: .done, collection: source, canSort: false))
+        store.open(source, name: "Mix")
+        store.sortPlaylist()
+        XCTAssertTrue(client.sent.isEmpty)
+    }
+
+    func testGroupsAreNamedInTheAppsWords() {
+        let english = Locale(identifier: "en")
+        XCTAssertEqual(AiSortingText.name(of: group("yue"), by: .language, locale: english), "Cantonese")
+        XCTAssertEqual(AiSortingText.name(of: group("zxx"), by: .language, locale: english), "Instrumental")
+        XCTAssertEqual(AiSortingText.name(of: group("und"), by: .language, locale: english), "Unknown Language")
+        XCTAssertEqual(AiSortingText.name(of: group("", name: nil), by: .singer), "Unknown Singer")
+        XCTAssertEqual(AiSortingText.name(of: group("s1", name: "Faye Wong"), by: .singer), "Faye Wong")
+        XCTAssertEqual(AiSortingText.name(of: group("rnb"), by: .style), "R&B & Soul")
+        XCTAssertEqual(AiSortingText.name(of: group("tag:city pop", name: "City Pop"), by: .style), "City Pop")
+        XCTAssertEqual(AiSortingText.name(of: group("und"), by: .style), "Unknown Style")
+        XCTAssertEqual(AiSortingText.name(of: group("no-lyrics"), by: .mood), "No Lyrics")
+        XCTAssertEqual(AiSortingText.name(of: group("calm"), by: .mood), "Calm")
+        XCTAssertEqual(AiSortingText.title("Road Trip"), "Sort “Road Trip”")
+        XCTAssertEqual(AiSortingText.playlistName("Road Trip", group: "Calm"), "Road Trip – Calm")
+    }
+}

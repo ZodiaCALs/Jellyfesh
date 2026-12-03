@@ -61,6 +61,11 @@ struct RootView: View {
                 model.library.cancelNewPlaylist()
             }
         }
+        // AI Sorting's sheet, from a playlist's Sort… (ADR-0030).
+        .sheet(item: Binding(get: { model.aiSorting.request },
+                             set: { if $0 == nil { model.aiSorting.close() } })) { request in
+            SortPlaylistSheet(request: request)
+        }
         // A CSV playlist import: its progress, then what it found (ADR-0031).
         .sheet(isPresented: Binding(get: { model.library.playlistImport != nil },
                                     set: { if !$0 { model.library.dismissPlaylistImport() } })) {

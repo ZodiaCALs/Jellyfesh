@@ -63,6 +63,7 @@ final class AppModel {
     /// Downloads from the person's servers (ADR-0025).
     let downloads: DownloadsStore
     let forYou: ForYouStore
+    let aiSorting: AiSortingStore
     /// Discover, details and comments answers, to whoever asked.
     let answers: CoreAnswers
     /// How this build reached the person (the build flags).
@@ -123,6 +124,7 @@ final class AppModel {
         downloads.warningService = { [weak sources] plugin in sources?.downloadWarningService(plugin) }
         self.downloads = downloads
         forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
+        aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
@@ -268,6 +270,7 @@ final class AppModel {
         updates.apply(state.update)
         sourceLibrary.apply(state.sourceLibrary)
         downloads.apply(state.downloads)
+        aiSorting.apply(state.aiSorting)
     }
 
     func handle(_ events: [CoreEvent]) {
@@ -356,6 +359,8 @@ final class AppModel {
                 library.apply(importProgress: progress)
             case .forYou(let state):
                 forYou.apply(state)
+            case .aiSorting(let state):
+                aiSorting.apply(state)
             }
         }
         if mediaChanged {

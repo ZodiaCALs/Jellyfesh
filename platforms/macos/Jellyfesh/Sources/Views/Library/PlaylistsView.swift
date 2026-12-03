@@ -194,6 +194,8 @@ struct PlaylistDetailView: View {
                         Task { @MainActor in await library.exportPlaylist(playlistID, to: url.path) }
                     }
                 }
+                // AI Sorting (ADR-0030).
+                SortMenuItem(collection: .playlist(id: playlistID), name: info?.name ?? String(localized: "Playlist"))
                 Divider()
                 Button("Delete Playlist…", role: .destructive) { confirmDelete = true }
             }

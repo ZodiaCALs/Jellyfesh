@@ -1362,7 +1362,7 @@ extension CoreState {
                   sources: SourcesState(s.sources), muted: s.muted, remote: RemoteSession(s.remote),
                   aiLyrics: AiLyricsState(s.aiLyrics), look: LookState(s.look), pro: ProState(s.pro),
                   update: UpdateState(s.update), sourceLibrary: SourceLibraryState(s.sourceLibrary),
-                  downloads: DownloadsState(s.downloads))
+                  downloads: DownloadsState(s.downloads), aiSorting: AiSortingState(s.aiSorting))
     }
 }
 
@@ -1401,7 +1401,88 @@ extension CoreEvent {
         case .downloads(let snapshot): self = .downloads(DownloadsState(snapshot))
         case .playlistImport(let update): self = .playlistImport(PlaylistImportProgress(update))
         case .forYou(let snapshot): self = .forYou(ForYouState(snapshot))
+        case .aiSorting(let snapshot): self = .aiSorting(AiSortingState(snapshot))
         }
+    }
+}
+
+extension SortingGroupBy {
+    init(_ g: GroupBy) {
+        switch g {
+        case .language: self = .language
+        case .singer: self = .singer
+        case .style: self = .style
+        case .mood: self = .mood
+        }
+    }
+
+    var ffi: GroupBy {
+        switch self {
+        case .language: return .language
+        case .singer: return .singer
+        case .style: return .style
+        case .mood: return .mood
+        }
+    }
+}
+
+extension CollectionReference {
+    /// A grouping's collection as the app names it; nil for one it has no name for.
+    init?(_ c: JellyfeshFFI.Collection) {
+        switch c {
+        case .playlist(let id): self = .playlist(id: id)
+        case .source(let plugin, let id, let kind): self = .source(plugin: plugin, id: id, kind: ResultKind(kind))
+        case .album(let id): self = .album(id: id)
+        case .artist(let id): self = .artist(id: id)
+        case .favorites: self = .favorites
+        case .tracks(let tracks): self = .tracks(tracks.map(TrackReference.init))
+        default: return nil
+        }
+    }
+}
+
+extension AiSortingState {
+    init(_ s: AiSortingSnapshot) {
+        var needs: [SortingGroupBy: SortingNeed] = [:]
+        for facet in s.facets {
+            let need: SortingNeed
+            switch facet.need {
+            case .nothing: need = .nothing
+            case .pro: need = .pro
+            case .model(let id, let name, let bytes): need = .model(id: id, name: name, bytes: bytes)
+            case .unavailable(let reason): need = .unavailable(reason: reason)
+            }
+            needs[SortingGroupBy(facet.by)] = need
+        }
+        let models = s.models.map { model -> TextModelInfo in
+            let progress: TextModelProgress
+            switch model.state {
+            case .notDownloaded: progress = .notDownloaded
+            case .downloading(let fraction): progress = .downloading(fraction: fraction)
+            case .ready: progress = .ready
+            case .failed(let message): progress = .failed(message)
+            }
+            return TextModelInfo(id: model.id, name: model.name, bytes: model.bytes, progress: progress)
+        }
+        let grouping = s.grouping.map { g -> SongGrouping in
+            let phase: GroupingPhase
+            switch g.state {
+            case .running(let progress): phase = .running(progress: progress)
+            case .done: phase = .done
+            case .failed(let message): phase = .failed(message)
+            case .cancelled: phase = .cancelled
+            }
+            return SongGrouping(id: g.id, collection: CollectionReference(g.collection), by: SortingGroupBy(g.by),
+                                phase: phase, canSortPlaylist: g.canSortPlaylist, canMakePlaylists: g.canMakePlaylists,
+                                groups: g.groups.map { group in
+                                    SortedGroup(key: group.key, name: group.name, songs: group.songs.map { song in
+                                        SortedSong(position: song.position, track: TrackReference(song.track),
+                                                   entry: song.entry, guessed: song.basis == .model)
+                                    })
+                                })
+        }
+        self.init(version: s.version, available: s.available, plugin: s.plugin, engine: s.engine, needs: needs,
+                  models: models, grouping: grouping)
     }
 }
 
@@ -1508,6 +1589,15 @@ extension CoreCommand {
             return .searchMore(plugin: plugin, kind: kind.ffi, cursor: cursor)
         case .refreshSourceLibrary(let plugin): return .refreshSourceLibrary(plugin: plugin)
         case .refreshForYou(let plugin): return .refreshForYou(plugin: plugin)
+        case .groupSongs(let collection, let by): return .groupSongs(collection: collection.ffi, by: by.ffi)
+        case .cancelGrouping: return .cancelGrouping
+        case .sortPlaylistByGroups(let id): return .sortPlaylistByGroups(id: id)
+        case .makeGroupPlaylists(let names):
+            return .makeGroupPlaylists(names: names.map { GroupName(group: $0.group, name: $0.name) })
+        case .downloadTextModel(let id): return .downloadTextModel(id: id)
+        case .cancelTextModelDownload(let id): return .cancelTextModelDownload(id: id)
+        case .deleteTextModel(let id): return .deleteTextModel(id: id)
+        case .clearSortingResults: return .clearSortingResults
         case .sourceLibraryMore(let plugin, let part, let cursor):
             return .sourceLibraryMore(plugin: plugin, part: part.ffi, cursor: cursor)
         case .savePlaylistCopy(let plugin, let id, let name): return .savePlaylistCopy(plugin: plugin, id: id, name: name)

@@ -23,7 +23,7 @@ enum EventBatch {
 
     private enum SliceKind: Hashable {
         case playback, queue, nowPlaying, lyrics, theme, settings, devices, sources, remote, scanProgress, library
-        case aiLyrics, look, pro, update, sourceLibrary, downloads, forYou
+        case aiLyrics, look, pro, update, sourceLibrary, downloads, forYou, aiSorting
 
         init?(_ event: CoreEvent) {
             switch event {
@@ -47,6 +47,7 @@ enum EventBatch {
             case .sourceLibrary: self = .sourceLibrary
             case .downloads: self = .downloads
             case .forYou: self = .forYou
+            case .aiSorting: self = .aiSorting
             // Each import's last update is the one that counts, but imports are kept apart.
             case .scan, .playlistCreated, .signIn, .searchResults, .browsePage, .buffering,
                  .commandFailed, .error, .discover, .details, .comments, .artwork, .searchPage,

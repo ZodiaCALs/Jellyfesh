@@ -57,7 +57,7 @@ final class ProStoreTests: XCTestCase {
 
     func testProIsWordedAsTheSpecSays() {
         var state = ProState.inactive
-        XCTAssertEqual(ProText.status(state), String(localized: "AI Lyrics and Customize are part of Jellyfesh Pro."))
+        XCTAssertEqual(ProText.status(state), String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."))
         state.origin = .licence(idSuffix: "ABCD", issuedAtMs: 0)
         XCTAssertEqual(ProText.status(state), String(localized: "Jellyfesh Pro · Licence …\("ABCD")"))
         XCTAssertEqual(ProText.problem(.unknownKey), ProText.problem(.badSignature))

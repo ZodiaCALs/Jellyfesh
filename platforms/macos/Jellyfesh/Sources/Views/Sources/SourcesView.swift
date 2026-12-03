@@ -228,6 +228,7 @@ struct BrowseView: View {
     /// says so, and Play and Shuffle start it there (ADR-0024 §1).
     var songsListed = true
 
+    @Environment(AiSortingStore.self) private var aiSorting
     @Environment(SourcesStore.self) private var sources
     @Environment(PlaybackStore.self) private var playback
     @Environment(SourceLibraryStore.self) private var sourceLibrary
@@ -414,11 +415,15 @@ struct BrowseView: View {
                                                   offered: sources.offersDownloads(plugin))
         let addsCollection = SourcePage.addsToPlaylist(kind: item.kind, playable: playable,
                                                        remote: sources.isRemote(plugin), songsListed: songsListed)
+        // Sort… for a source playlist while AI Sorting is on (ADR-0030).
+        let sort = item.kind == .playlist && aiSorting.offers(collection)
+            ? SortRequest(collection: collection, name: title) : nil
         if SourcePageMoreMenu.hasItems(remote: sources.isRemote(plugin), playable: playable, link: link)
-            || info != nil || savesCopy || download != nil {
+            || info != nil || savesCopy || download != nil || sort != nil {
             SourcePageMoreMenu(plugin: plugin, collection: playable ? collection : nil, tracks: tracks, link: link,
                                addsCollection: addsCollection, info: info,
-                               saveCopy: saveCopyAction(for: item, offered: savesCopy), download: download)
+                               saveCopy: saveCopyAction(for: item, offered: savesCopy), download: download,
+                               sort: sort)
         }
     }
 
@@ -577,6 +582,8 @@ private struct SourcePageMoreMenu: View {
     var saveCopy: (() -> Void)? = nil
     /// Download, for an album or playlist of a source that offers downloads.
     var download: DownloadRequest? = nil
+    /// Sort…, for a source playlist while AI Sorting is on.
+    var sort: SortRequest? = nil
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(DownloadsStore.self) private var downloads
@@ -609,6 +616,9 @@ private struct SourcePageMoreMenu: View {
                 Button("Download") {
                     downloads.download(download)
                 }
+            }
+            if let sort {
+                SortMenuItem(collection: sort.collection, name: sort.name)
             }
             OpenInServiceButton(link: link, source: plugin)
             if let info {

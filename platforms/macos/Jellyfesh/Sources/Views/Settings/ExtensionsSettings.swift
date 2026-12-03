@@ -136,10 +136,12 @@ private struct ExtensionRow: View {
     @Environment(SourcesStore.self) private var sources
     @Environment(ProStore.self) private var pro
     @Environment(AiLyricsStore.self) private var aiLyrics
+    @Environment(AiSortingStore.self) private var aiSorting
 
     var body: some View {
         let needsPro = plugin.requiresPro && !pro.isActive
         let makesLyrics = aiLyrics.state.plugin == plugin.id
+        let sorts = aiSorting.state.plugin == plugin.id
         DisclosureGroup(isExpanded: $expanded) {
             Toggle("Enabled", isOn: Binding(get: { plugin.enabled }, set: { sources.setEnabled(plugin.id, $0) }))
             if needsPro {
@@ -162,6 +164,22 @@ private struct ExtensionRow: View {
                 heading("On-Device Models")
                 ForEach(aiLyrics.state.models) { model in
                     SpeechModelRow(model: model)
+                }
+            }
+            // AI Sorting (ADR-0030): its text model, as AI Lyrics shows its models, and Clear
+            // Sorting Results.
+            if sorts, !aiSorting.state.models.isEmpty {
+                heading("On-Device Models")
+                ForEach(aiSorting.state.models) { model in
+                    TextModelRow(model: model)
+                }
+            }
+            if sorts {
+                HStack {
+                    Spacer()
+                    Button("Clear Sorting Results") {
+                        aiSorting.clearResults()
+                    }
                 }
             }
             if makesLyrics {
@@ -287,6 +305,62 @@ private struct SpeechModelRow: View {
                             titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 aiLyrics.delete(model: model.id)
+            }
+        } message: {
+            Text("You can download it again.")
+        }
+    }
+}
+
+/// AI Sorting's text model: "Name · Size" with Download, its download with Cancel, or Ready with
+/// Delete… (asked first), as AI Lyrics' models are.
+private struct TextModelRow: View {
+    var model: TextModelInfo
+
+    @Environment(AiSortingStore.self) private var aiSorting
+    @State private var confirmDelete = false
+
+    var body: some View {
+        LabeledContent {
+            switch model.progress {
+            case .notDownloaded:
+                Button("Download") {
+                    aiSorting.download(model: model.id)
+                }
+            case .downloading(let fraction):
+                HStack {
+                    Text("Downloading… \(AiLyricsText.percent(fraction))")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    Button("Cancel") {
+                        aiSorting.cancelDownload(model: model.id)
+                    }
+                }
+            case .ready:
+                HStack {
+                    Text("Ready")
+                        .foregroundStyle(.secondary)
+                    Button("Delete…") {
+                        confirmDelete = true
+                    }
+                }
+            case .failed(let message):
+                HStack {
+                    Text(message)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Button("Download") {
+                        aiSorting.download(model: model.id)
+                    }
+                }
+            }
+        } label: {
+            Text(verbatim: "\(model.name) · \(ByteCountFormatter.string(fromByteCount: Int64(clamping: model.bytes), countStyle: .file))")
+        }
+        .confirmationDialog(Text("Delete the \(model.name) Model?"), isPresented: $confirmDelete,
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                aiSorting.delete(model: model.id)
             }
         } message: {
             Text("You can download it again.")

@@ -52,6 +52,7 @@ extension View {
             .environment(model.sourceLibrary)
             .environment(model.downloads)
             .environment(model.forYou)
+            .environment(model.aiSorting)
             .environment(\.artworkLoader, model.artwork)
     }
 }

@@ -169,7 +169,7 @@ enum ProText {
         case .preview: return String(localized: "Pro features are free during the public beta.")
         case .store: return String(localized: "Jellyfesh Pro · Purchased")
         case .licence(let suffix, _): return String(localized: "Jellyfesh Pro · Licence …\(suffix)")
-        case .none: return String(localized: "AI Lyrics and Customize are part of Jellyfesh Pro.")
+        case .none: return String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.")
         }
     }
 
