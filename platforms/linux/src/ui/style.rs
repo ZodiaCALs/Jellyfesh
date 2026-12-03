@@ -14,8 +14,9 @@
 //!   and "Reduce motion and transparency" makes every glass grade opaque.
 //! * Menus and popovers open on the Panel Material (docs/ui.md, v0.0.10;
 //!   the core's `Settings::panel_material`): solid Cloud, or Frosted, a
-//!   90 % Cloud fill (`panel.frosted-alpha`, over Veil's blur with live
-//!   glass). The window carries `frosted-panels` while it is in use.
+//!   90 % Cloud fill over Veil's blur, so only with live glass (Solid stays
+//!   where the glass has no live blur). The window carries `frosted-panels`
+//!   while it is in use.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -106,12 +107,25 @@ pub fn move_kept_panel_material() {
     }
 }
 
-/// Whether menus and popovers stay solid now, whatever is chosen.
+/// Whether menus and popovers stay solid now, whatever is chosen: Frosted
+/// needs the glass's live blur (GTK 4.22).
 pub fn panels_solid() -> bool {
+    let high_contrast = adw::StyleManager::default().is_high_contrast();
     panels_solid_only(
         reduce_effects(),
-        adw::StyleManager::default().is_high_contrast(),
+        high_contrast,
         gdk::Display::default().is_some_and(|d| d.is_composited()),
+        glass_mode() == Glass::Live,
+    )
+}
+
+/// The glass the GTK version and the accessibility settings allow.
+fn glass_mode() -> Glass {
+    theme::glass(
+        gtk::minor_version(),
+        adw::StyleManager::default().is_high_contrast(),
+        reduce_effects(),
+        animations_enabled(),
     )
 }
 
@@ -309,13 +323,7 @@ pub fn apply_theme(animate: bool) {
 /// settings.
 pub fn apply_glass() {
     apply_panels();
-    let reduce = try_app().is_some_and(|a| a.settings.borrow().reduce_effects);
-    let mode = theme::glass(
-        gtk::minor_version(),
-        adw::StyleManager::default().is_high_contrast(),
-        reduce,
-        animations_enabled(),
-    );
+    let mode = glass_mode();
     let s = style();
     let on = mode == Glass::Live;
     if on == s.glass_on.get() {

@@ -186,10 +186,12 @@ pub fn panel_named(text: &str) -> PanelMaterial {
 }
 
 /// Whether menus and popovers stay solid whatever is chosen: under Reduce
-/// Motion and Transparency, the system's high contrast, or on a display
-/// that cannot show through a window (no compositing).
-pub fn panels_solid_only(reduce: bool, high_contrast: bool, composited: bool) -> bool {
-    reduce || high_contrast || !composited
+/// Motion and Transparency, the system's high contrast, on a display that
+/// cannot show through a window (no compositing), and where the glass has
+/// no live blur (GTK before 4.22, or glass turned solid): Frosted is a fill
+/// over Veil's blur, never the fill alone (docs/ui.md, "Panel Material").
+pub fn panels_solid_only(reduce: bool, high_contrast: bool, composited: bool, live_blur: bool) -> bool {
+    reduce || high_contrast || !composited || !live_blur
 }
 
 /// The material menus open on now.
@@ -210,15 +212,19 @@ mod tests {
         }
         let frosted = PanelMaterial::Frosted;
         assert_eq!(
-            panel_material_in_use(frosted, panels_solid_only(false, false, true)),
+            panel_material_in_use(frosted, panels_solid_only(false, false, true, true)),
             frosted
         );
-        // Reduce Motion and Transparency, high contrast, no compositing.
-        for (reduce, contrast, composited) in
-            [(true, false, true), (false, true, true), (false, false, false)]
-        {
+        // Reduce Motion and Transparency, high contrast, no compositing, no
+        // live blur (GTK before 4.22).
+        for (reduce, contrast, composited, live) in [
+            (true, false, true, true),
+            (false, true, true, true),
+            (false, false, false, true),
+            (false, false, true, false),
+        ] {
             assert_eq!(
-                panel_material_in_use(frosted, panels_solid_only(reduce, contrast, composited)),
+                panel_material_in_use(frosted, panels_solid_only(reduce, contrast, composited, live)),
                 PanelMaterial::Solid
             );
         }
