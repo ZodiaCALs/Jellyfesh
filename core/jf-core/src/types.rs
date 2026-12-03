@@ -69,6 +69,11 @@ pub struct Config {
     /// The speech-model store to use instead of `<data_dir>/speech-models`
     /// with the catalogue's models (tests bring their own models).
     pub speech_store: Option<jf_speech::ModelStore>,
+    /// The text-model store to use instead of `<data_dir>/text-models`
+    /// downloading from the release (ADR-0030; tests bring their own).
+    pub text_store: Option<jf_models::ModelStore<jf_text::TextModelInfo>>,
+    /// The text model AI Sorting uses instead of the downloaded one (tests).
+    pub text_access: Option<Arc<dyn jf_plugin_host::TextAccess>>,
     /// The platform's default downloads folder (ADR-0025 §2): the app passes
     /// `Jellyfesh` in the person's Music folder (`~/Music/Jellyfesh` on
     /// macOS, `Music\Jellyfesh` on Windows, `$XDG_MUSIC_DIR/Jellyfesh` on
@@ -148,6 +153,8 @@ impl Config {
             update_url: RELEASES_URL.to_owned(),
             pro: ProConfig::for_this_build(),
             speech_store: None,
+            text_store: None,
+            text_access: None,
             downloads_dir: None,
         }
     }
@@ -658,6 +665,41 @@ pub enum Command {
     },
     /// Remove All Downloads…: every download, finished or not (ask first).
     RemoveAllDownloads,
+
+    // ---- AI Sorting (ADR-0030) ------------------------------------------
+    /// Sort… › Group By: groups `collection`'s songs by `by`, on the device;
+    /// the `AiSorting` slice shows the grouping. A new grouping replaces the
+    /// running one. Refused without Jellyfesh Pro.
+    GroupSongs {
+        collection: Collection,
+        by: GroupBy,
+    },
+    /// Stops the running grouping.
+    CancelGrouping,
+    /// Sort Playlist: puts the Jellyfesh playlist `id` in the order of its
+    /// finished grouping. Refused without Pro, and when the playlist changed
+    /// after it was grouped.
+    SortPlaylistByGroups {
+        id: i64,
+    },
+    /// Make a Playlist for Each Group: one Jellyfesh playlist per group of
+    /// the finished grouping, named as the app words it ("{name} – {group}"),
+    /// each answered by `PlaylistCreated`. Refused without Pro.
+    MakeGroupPlaylists {
+        names: Vec<GroupName>,
+    },
+    /// Downloads a text model (`AiSortingSnapshot::models`).
+    DownloadTextModel {
+        id: String,
+    },
+    CancelTextModelDownload {
+        id: String,
+    },
+    DeleteTextModel {
+        id: String,
+    },
+    /// Clear Sorting Results: forgets every remembered group.
+    ClearSortingResults,
 }
 
 /// What [`Command::Download`] downloads.
@@ -1866,6 +1908,8 @@ pub struct Snapshot {
     pub muted: bool,
     /// AI Lyrics (ADR-0019).
     pub ai_lyrics: Arc<AiLyricsSnapshot>,
+    /// AI Sorting (ADR-0030).
+    pub ai_sorting: Arc<AiSortingSnapshot>,
     /// The look, every value resolved (ADR-0020).
     pub look: Arc<LookSnapshot>,
     /// Jellyfesh Pro (ADR-0021).
@@ -1925,6 +1969,8 @@ pub enum Event {
     },
     /// The `AiLyrics` slice changed.
     AiLyrics(Arc<AiLyricsSnapshot>),
+    /// The `AiSorting` slice changed (ADR-0030).
+    AiSorting(Arc<AiSortingSnapshot>),
     /// The `Look` slice changed.
     Look(Arc<LookSnapshot>),
     /// The `Pro` slice changed.
@@ -2090,6 +2136,156 @@ pub struct AiLyricsSnapshot {
     pub models: Vec<SpeechModelState>,
     /// Where audio may go (Settings › AI Lyrics › Sending Audio).
     pub consents: Vec<AudioConsent>,
+}
+
+// ---- AI Sorting (ADR-0030) ---------------------------------------------------------------------
+
+/// What songs are grouped by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum GroupBy {
+    Language,
+    Singer,
+    Style,
+    Mood,
+}
+
+/// What decided a song's group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum GroupBasis {
+    /// The file's tags.
+    Tag,
+    /// What the song's source states.
+    Source,
+    Lyrics,
+    Title,
+    /// A guess of the text model (shown as a guess).
+    Model,
+    /// The same singer's other songs.
+    Artist,
+    /// The song's artist (Singer).
+    Metadata,
+}
+
+/// One song of a group.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GroupedSong {
+    /// Its position in the collection.
+    pub position: u32,
+    pub track: TrackRef,
+    /// Its playlist entry, for a Jellyfesh playlist.
+    pub entry: Option<i64>,
+    pub basis: GroupBasis,
+    /// 0–1.
+    pub confidence: f32,
+}
+
+/// One group. The apps word `key`: a BCP 47 language (`zxx` Instrumental,
+/// `und` Unknown Language), a style key (`und` Unknown Style), a mood
+/// (`calm`, `upbeat`, `sad`, `romantic`, `unclear`, `zxx`, `no-lyrics`), or a
+/// singer (empty: Unknown Singer). Singers and tags as written come with
+/// `name`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SongGroup {
+    pub key: String,
+    pub name: Option<String>,
+    pub songs: Vec<GroupedSong>,
+}
+
+/// Where a grouping is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum GroupingState {
+    /// "Sorting… 42%".
+    Running {
+        progress: f32,
+    },
+    Done,
+    Failed {
+        message: String,
+    },
+    Cancelled,
+}
+
+/// The current grouping.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Grouping {
+    pub id: u64,
+    pub collection: Collection,
+    pub by: GroupBy,
+    pub state: GroupingState,
+    /// Offer Sort Playlist (a Jellyfesh playlist, once done).
+    pub can_sort_playlist: bool,
+    /// Offer Make a Playlist for Each Group (once done; not for remote sources).
+    pub can_make_playlists: bool,
+    /// Largest first, the special groups last; they grow while it runs.
+    pub groups: Vec<SongGroup>,
+}
+
+/// What grouping by one facet needs first.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum AiSortingNeed {
+    Nothing,
+    /// Jellyfesh Pro is inactive: show the Pro sheet.
+    Pro,
+    /// Download this text model first (`DownloadTextModel { id }`).
+    Model {
+        id: String,
+        name: String,
+        bytes: u64,
+    },
+    Unavailable {
+        reason: String,
+    },
+}
+
+/// One facet and what it needs.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AiSortingFacet {
+    pub by: GroupBy,
+    pub need: AiSortingNeed,
+}
+
+/// Where a text model is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum TextModelStatus {
+    NotDownloaded,
+    Downloading { fraction: f32 },
+    Ready,
+    Failed { message: String },
+}
+
+/// A text model ("Granite Multilingual · 70 MB").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TextModelState {
+    pub id: String,
+    pub name: String,
+    pub bytes: u64,
+    pub state: TextModelStatus,
+}
+
+/// A name the app worded for one group's playlist.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct GroupName {
+    pub group: String,
+    pub name: String,
+}
+
+/// The `AiSorting` slice.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AiSortingSnapshot {
+    pub version: u64,
+    /// Offer Sort…: the AI Sorting plugin is installed and on (Pro may still
+    /// be needed: see `facets`).
+    pub available: bool,
+    pub plugin: Option<String>,
+    /// "Granite Multilingual on this device".
+    pub engine: Option<String>,
+    /// Language, Singer, Style and Mood, each with what it needs.
+    pub facets: Vec<AiSortingFacet>,
+    pub models: Vec<TextModelState>,
+    pub grouping: Option<Arc<Grouping>>,
 }
 
 // ---- the look (ADR-0020) ------------------------------------------------------------------------

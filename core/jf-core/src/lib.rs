@@ -20,6 +20,7 @@
 
 mod actor;
 mod ai_lyrics;
+mod ai_sorting;
 mod artwork;
 mod details;
 mod discover;

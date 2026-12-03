@@ -487,7 +487,178 @@ pub fn commands() -> Vec<jf::Command> {
         RemoveDownload { id: 6 },
         RemoveAllDownloads,
     ]);
+    for by in [
+        jf::GroupBy::Language,
+        jf::GroupBy::Singer,
+        jf::GroupBy::Style,
+        jf::GroupBy::Mood,
+    ] {
+        out.push(GroupSongs {
+            collection: jf::Collection::Playlist { id: 5 },
+            by,
+        });
+    }
+    out.extend([
+        GroupSongs {
+            collection: jf::Collection::Source {
+                plugin: "org.jellyfesh.subsonic".into(),
+                id: "pl:7".into(),
+                item_kind: jf::ItemKind::Playlist,
+            },
+            by: jf::GroupBy::Mood,
+        },
+        CancelGrouping,
+        SortPlaylistByGroups { id: 5 },
+        MakeGroupPlaylists {
+            names: vec![
+                jf::GroupName {
+                    group: "ja".into(),
+                    name: "Drive – Japanese".into(),
+                },
+                jf::GroupName {
+                    group: "zxx".into(),
+                    name: "Drive – Instrumental".into(),
+                },
+            ],
+        },
+        DownloadTextModel {
+            id: "granite-107m-multilingual".into(),
+        },
+        CancelTextModelDownload {
+            id: "granite-107m-multilingual".into(),
+        },
+        DeleteTextModel {
+            id: "granite-107m-multilingual".into(),
+        },
+        ClearSortingResults,
+    ]);
     out
+}
+
+pub fn ai_sorting() -> jf::AiSortingSnapshot {
+    let song = |position, track: jf::TrackRef, entry, basis, confidence| jf::GroupedSong {
+        position,
+        track,
+        entry,
+        basis,
+        confidence,
+    };
+    let facet = |by, need| jf::AiSortingFacet { by, need };
+    jf::AiSortingSnapshot {
+        version: 4,
+        available: true,
+        plugin: Some("org.jellyfesh.ai-sorting".into()),
+        engine: Some("Granite Multilingual on this device".into()),
+        facets: vec![
+            facet(jf::GroupBy::Language, jf::AiSortingNeed::Nothing),
+            facet(jf::GroupBy::Singer, jf::AiSortingNeed::Pro),
+            facet(
+                jf::GroupBy::Style,
+                jf::AiSortingNeed::Unavailable {
+                    reason: "AI Sorting is not installed or is turned off".into(),
+                },
+            ),
+            facet(
+                jf::GroupBy::Mood,
+                jf::AiSortingNeed::Model {
+                    id: "granite-107m-multilingual".into(),
+                    name: "Granite Multilingual".into(),
+                    bytes: 73_400_320,
+                },
+            ),
+        ],
+        models: vec![
+            jf::TextModelState {
+                id: "granite-107m-multilingual".into(),
+                name: "Granite Multilingual".into(),
+                bytes: 73_400_320,
+                state: jf::TextModelStatus::Downloading { fraction: 0.35 },
+            },
+            jf::TextModelState {
+                id: "a".into(),
+                name: "A".into(),
+                bytes: 1,
+                state: jf::TextModelStatus::NotDownloaded,
+            },
+            jf::TextModelState {
+                id: "b".into(),
+                name: "B".into(),
+                bytes: 2,
+                state: jf::TextModelStatus::Ready,
+            },
+            jf::TextModelState {
+                id: "c".into(),
+                name: "C".into(),
+                bytes: 3,
+                state: jf::TextModelStatus::Failed {
+                    message: "the download was cut off".into(),
+                },
+            },
+        ],
+        grouping: Some(Arc::new(jf::Grouping {
+            id: 2,
+            collection: jf::Collection::Playlist { id: 5 },
+            by: jf::GroupBy::Language,
+            state: jf::GroupingState::Done,
+            can_sort_playlist: true,
+            can_make_playlists: true,
+            groups: vec![
+                jf::SongGroup {
+                    key: "ja".into(),
+                    name: None,
+                    songs: vec![
+                        song(
+                            0,
+                            jf::TrackRef::Library(42),
+                            Some(11),
+                            jf::GroupBasis::Lyrics,
+                            0.9,
+                        ),
+                        song(
+                            2,
+                            jf::TrackRef::Library(43),
+                            Some(13),
+                            jf::GroupBasis::Artist,
+                            0.6,
+                        ),
+                    ],
+                },
+                jf::SongGroup {
+                    key: "tag:City Pop".into(),
+                    name: Some("City Pop".into()),
+                    songs: vec![song(
+                        1,
+                        jf::TrackRef::Library(44),
+                        Some(12),
+                        jf::GroupBasis::Tag,
+                        1.0,
+                    )],
+                },
+                jf::SongGroup {
+                    key: "und".into(),
+                    name: None,
+                    songs: vec![song(
+                        3,
+                        jf::TrackRef::Library(45),
+                        Some(14),
+                        jf::GroupBasis::Title,
+                        0.0,
+                    )],
+                },
+            ],
+        })),
+    }
+}
+
+/// The grouping states, for the event samples.
+pub fn grouping_states() -> Vec<jf::GroupingState> {
+    vec![
+        jf::GroupingState::Running { progress: 0.42 },
+        jf::GroupingState::Failed {
+            message: "cancelled".into(),
+        },
+        jf::GroupingState::Cancelled,
+    ]
 }
 
 /// For You with a loaded shelf, one loading after a failure, and a Because You Played shelf.
@@ -1384,6 +1555,7 @@ pub fn snapshot() -> jf::Snapshot {
         remote: Arc::new(remote()),
         muted: true,
         ai_lyrics: Arc::new(ai_lyrics()),
+        ai_sorting: Arc::new(ai_sorting()),
         look: Arc::new(look()),
         pro: Arc::new(pro()),
         update: Arc::new(update()),
@@ -1595,6 +1767,43 @@ pub fn events() -> Vec<jf::Event> {
             ..lyrics()
         })),
         AiLyrics(Arc::new(ai_lyrics())),
+        AiSorting(Arc::new(ai_sorting())),
+        AiSorting(Arc::new(jf::AiSortingSnapshot {
+            grouping: ai_sorting().grouping.map(|g| {
+                Arc::new(jf::Grouping {
+                    state: grouping_states()[0].clone(),
+                    can_sort_playlist: false,
+                    can_make_playlists: false,
+                    groups: Vec::new(),
+                    ..(*g).clone()
+                })
+            }),
+            ..ai_sorting()
+        })),
+        AiSorting(Arc::new(jf::AiSortingSnapshot {
+            grouping: ai_sorting().grouping.map(|g| {
+                Arc::new(jf::Grouping {
+                    state: grouping_states()[1].clone(),
+                    can_sort_playlist: false,
+                    can_make_playlists: false,
+                    groups: Vec::new(),
+                    ..(*g).clone()
+                })
+            }),
+            ..ai_sorting()
+        })),
+        AiSorting(Arc::new(jf::AiSortingSnapshot {
+            grouping: ai_sorting().grouping.map(|g| {
+                Arc::new(jf::Grouping {
+                    state: grouping_states()[2].clone(),
+                    can_sort_playlist: false,
+                    can_make_playlists: false,
+                    groups: Vec::new(),
+                    ..(*g).clone()
+                })
+            }),
+            ..ai_sorting()
+        })),
         Look(Arc::new(look())),
         Look(Arc::new(jf::LookSnapshot::defaults(1))),
         Pro(Arc::new(pro())),

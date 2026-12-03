@@ -55,6 +55,7 @@ publish = false
 jf-lyrics = { path = "core/jf-lyrics" }
 jf-text = { path = "core/jf-text" }
 jf-models = { path = "core/jf-models" }
+jf-sorting = { path = "core/jf-sorting" }
 jf-palette = { path = "core/jf-palette" }
 jf-tokens = { path = "core/jf-tokens" }
 jf-library = { path = "core/jf-library" }

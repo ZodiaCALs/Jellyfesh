@@ -71,6 +71,8 @@ pub(crate) enum Msg {
     StoreEntitlement(crate::types::StoreEntitlement),
     /// AI Lyrics helpers: plans, job stages and ends, model downloads.
     AiLyrics(crate::ai_lyrics::AiMsg),
+    /// AI Sorting's helpers (ADR-0030).
+    Sorting(crate::ai_sorting::SortMsg),
     /// The appearance plugin's look, for the request `generation`.
     Look {
         generation: u64,
@@ -234,6 +236,7 @@ pub(crate) struct Actor {
     look: LookState,
     /// AI Lyrics: jobs, consents and speech models (ADR-0019).
     ai: crate::ai_lyrics::AiLyrics,
+    sorting: crate::ai_sorting::AiSorting,
     /// The update thread (it publishes the `Update` slice itself).
     update: Option<Sender<crate::update::UpdateMsg>>,
     /// The queue entry automatic AI Lyrics last considered.
@@ -338,6 +341,15 @@ impl Shared {
                     jobs: Vec::new(),
                     models: Vec::new(),
                     consents: Vec::new(),
+                }),
+                ai_sorting: Arc::new(crate::types::AiSortingSnapshot {
+                    version: 0,
+                    available: false,
+                    plugin: None,
+                    engine: None,
+                    facets: Vec::new(),
+                    models: Vec::new(),
+                    grouping: None,
                 }),
                 look: Arc::new(crate::types::LookSnapshot::defaults(0)),
                 pro: Arc::new(crate::types::ProSnapshot {
@@ -567,6 +579,17 @@ impl Actor {
             config.speech.clone(),
             shared.host(),
         );
+        let sorting = crate::ai_sorting::AiSorting::new(
+            tx.clone(),
+            &config.data_dir,
+            config
+                .text_store
+                .clone()
+                .unwrap_or_else(|| crate::ai_sorting::default_store(&config.data_dir, &config.update_url)),
+            config.text_access.clone(),
+            shared.host(),
+            ai.made().clone(),
+        );
         let update = crate::update::spawn(
             shared.clone(),
             config.update_url.clone(),
@@ -626,6 +649,7 @@ impl Actor {
             pro,
             look: LookState::default(),
             ai,
+            sorting,
             update,
             auto_lyrics: None,
             tx: actor_tx,
@@ -692,6 +716,10 @@ impl Actor {
                     Ok(Msg::Sources(msg)) => self.on_sources(msg),
                     Ok(Msg::StoreEntitlement(entitlement)) => self.on_store_entitlement(entitlement),
                     Ok(Msg::AiLyrics(msg)) => self.on_ai_lyrics(msg),
+                    Ok(Msg::Sorting(msg)) => {
+                        self.sorting.on_message(msg);
+                        self.sorting.publish(&self.shared);
+                    }
                     Ok(Msg::Look { generation, plugin, result }) => self.on_look(generation, &plugin, result),
                     Ok(Msg::Artwork(ready)) => self.shared.emit(Event::Artwork(Arc::new(ready))),
                     Ok(Msg::Download(msg)) => self.on_download(msg),
@@ -1237,6 +1265,25 @@ impl Actor {
                 self.ai.delete_model(&model).map_err(CoreError::Other)?;
                 self.ai.publish(&self.shared);
             }
+            Command::GroupSongs { collection, by } => self.group_songs(id, collection, by)?,
+            Command::CancelGrouping => {
+                self.sorting.cancel();
+                self.sorting.publish(&self.shared);
+            }
+            Command::SortPlaylistByGroups { id: playlist } => self.sort_playlist_by_groups(playlist)?,
+            Command::MakeGroupPlaylists { names } => self.make_group_playlists(id, names)?,
+            Command::DownloadTextModel { id: model } => {
+                self.sorting.download(&model).map_err(CoreError::Other)?;
+                self.sorting.publish(&self.shared);
+            }
+            Command::CancelTextModelDownload { id: model } => {
+                self.sorting.cancel_download(&model).map_err(CoreError::Other)?;
+            }
+            Command::DeleteTextModel { id: model } => {
+                self.sorting.delete_model(&model).map_err(CoreError::Other)?;
+                self.sorting.publish(&self.shared);
+            }
+            Command::ClearSortingResults => self.sorting.clear_results().map_err(CoreError::Other)?,
             Command::ActivateLicence { key } => self.activate_licence(&key)?,
             Command::RemoveLicence => self.remove_licence(),
             Command::CheckForUpdates => self.check_for_updates()?,
@@ -2652,6 +2699,197 @@ impl Actor {
         }
     }
 
+    // ---- AI Sorting (ADR-0030) --------------------------------------------
+
+    /// GroupSongs: a library collection is resolved here, a source's is
+    /// fetched through its plugin first (`Then::Group`).
+    fn group_songs(
+        &mut self,
+        id: CommandId,
+        collection: Collection,
+        by: crate::types::GroupBy,
+    ) -> Result<(), CoreError> {
+        self.sorting.require_pro().map_err(CoreError::Other)?;
+        if let Collection::Source {
+            plugin,
+            id: node,
+            item_kind,
+        } = &collection
+        {
+            self.sources.fetch_collection(
+                id,
+                plugin.clone(),
+                node.clone(),
+                *item_kind,
+                Then::Group { by },
+            )?;
+            self.sorting.set_pending(collection.clone());
+            return Ok(());
+        }
+        let playlist = matches!(collection, Collection::Playlist { .. });
+        let songs = self.sorting_songs(&collection)?;
+        self.sorting
+            .start(collection, by, songs, self.sources.ctx(), playlist, true)
+            .map_err(CoreError::Other)?;
+        self.sorting.publish(&self.shared);
+        Ok(())
+    }
+
+    /// The songs of a library collection as AI Sorting reads them.
+    fn sorting_songs(&self, collection: &Collection) -> Result<Vec<crate::ai_sorting::SongInput>, CoreError> {
+        let from_track = |track: TrackRef, entry: Option<i64>, catalogue: Option<&jf_library::Track>| match (
+            &track, catalogue,
+        ) {
+            (TrackRef::Source(t), _) => crate::ai_sorting::SongInput {
+                title: t.title.clone(),
+                artist: t.artist.clone(),
+                album: t.album.clone(),
+                track: track.clone(),
+                entry,
+                genres: Vec::new(),
+                path: None,
+            },
+            (_, Some(t)) => crate::ai_sorting::SongInput {
+                title: t.title.clone(),
+                artist: t.artist.clone(),
+                album: t.album.clone(),
+                genres: t.genre.iter().cloned().collect(),
+                path: Some(t.path.clone()),
+                track: track.clone(),
+                entry,
+            },
+            (TrackRef::File(path), None) => crate::ai_sorting::SongInput {
+                title: path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                artist: None,
+                album: None,
+                genres: Vec::new(),
+                path: Some(path.clone()),
+                track: track.clone(),
+                entry,
+            },
+            (TrackRef::Library(_), None) => crate::ai_sorting::SongInput {
+                title: String::new(),
+                artist: None,
+                album: None,
+                genres: Vec::new(),
+                path: None,
+                track: track.clone(),
+                entry,
+            },
+        };
+        if let Collection::Playlist { id } = collection {
+            let entries = self
+                .library
+                .playlist_entries(*id, 0, crate::ai_sorting::MAX_SONGS + 1)?;
+            return Ok(entries
+                .iter()
+                .map(|e| {
+                    from_track(
+                        items::track_for(&e.item, e.track.as_ref()),
+                        Some(e.entry_id),
+                        e.track.as_ref(),
+                    )
+                })
+                .collect());
+        }
+        let tracks = self.collection_tracks(collection)?;
+        Ok(tracks
+            .into_iter()
+            .map(|t| {
+                let catalogue = match &t {
+                    TrackRef::Library(id) => self.library.track(*id).ok().flatten(),
+                    _ => None,
+                };
+                from_track(t, None, catalogue.as_ref())
+            })
+            .collect())
+    }
+
+    /// Sort Playlist: the playlist's entries in the finished grouping's order.
+    fn sort_playlist_by_groups(&mut self, playlist: i64) -> Result<(), CoreError> {
+        self.sorting.require_pro().map_err(CoreError::Other)?;
+        let grouping = self.sorting.finished().map_err(CoreError::Other)?;
+        if grouping.collection != (Collection::Playlist { id: playlist }) || !grouping.can_sort_playlist {
+            return Err(CoreError::Other(
+                "the finished grouping is not of this playlist".into(),
+            ));
+        }
+        let order: Vec<i64> = grouping
+            .groups
+            .iter()
+            .flat_map(|g| g.songs.iter().filter_map(|s| s.entry))
+            .collect();
+        let mut now: Vec<i64> = self
+            .library
+            .playlist_entries(playlist, 0, usize::MAX)?
+            .iter()
+            .map(|e| e.entry_id)
+            .collect();
+        let mut wanted = order.clone();
+        wanted.sort_unstable();
+        now.sort_unstable();
+        if wanted != now {
+            return Err(CoreError::Other(
+                "The playlist changed after it was grouped.".into(),
+            ));
+        }
+        for (to, entry) in order.iter().enumerate() {
+            self.library.move_playlist_entry(playlist, *entry, to)?;
+        }
+        self.library_changed();
+        Ok(())
+    }
+
+    /// Make a Playlist for Each Group, with the names the app worded.
+    fn make_group_playlists(
+        &mut self,
+        id: CommandId,
+        names: Vec<crate::types::GroupName>,
+    ) -> Result<(), CoreError> {
+        self.sorting.require_pro().map_err(CoreError::Other)?;
+        let grouping = self.sorting.finished().map_err(CoreError::Other)?;
+        if !grouping.can_make_playlists {
+            return Err(CoreError::Other(
+                "these songs cannot be added to playlists".into(),
+            ));
+        }
+        let named: std::collections::HashMap<&str, &str> = names
+            .iter()
+            .map(|n| (n.group.as_str(), n.name.as_str()))
+            .collect();
+        let mut planned = Vec::new();
+        for group in &grouping.groups {
+            let name = named
+                .get(group.key.as_str())
+                .map(|n| n.trim())
+                .filter(|n| !n.is_empty())
+                .ok_or_else(|| CoreError::Other(format!("no name for the group {:?}", group.key)))?;
+            planned.push((
+                name.to_owned(),
+                group
+                    .songs
+                    .iter()
+                    .map(|s| items::item_for(&s.track))
+                    .collect::<Vec<_>>(),
+            ));
+        }
+        for (name, entries) in planned {
+            let playlist = self.library.create_playlist(&name)?;
+            if !entries.is_empty() {
+                self.library.add_to_playlist(playlist, &entries, None)?;
+            }
+            self.shared.emit(Event::PlaylistCreated {
+                request: id,
+                id: playlist,
+            });
+        }
+        self.library_changed();
+        Ok(())
+    }
+
     /// Queues a fetched source collection (to play, perhaps its first pages);
     /// returns its queue entries when it plays.
     fn queue_collection(
@@ -2705,6 +2943,33 @@ impl Actor {
                     .collect();
                 self.library.add_to_playlist(playlist, &entries, None)?;
                 self.library_changed();
+            }
+            Then::Group { by } => {
+                let songs: Vec<crate::ai_sorting::SongInput> = items
+                    .iter()
+                    .filter(|i| i.kind == jf_plugin_host::ItemKind::Track)
+                    .map(|i| {
+                        let track = sources::source_track(plugin, i);
+                        crate::ai_sorting::SongInput {
+                            title: track.title.clone(),
+                            artist: track.artist.clone(),
+                            album: track.album.clone(),
+                            track: TrackRef::Source(track),
+                            entry: None,
+                            genres: Vec::new(),
+                            path: None,
+                        }
+                    })
+                    .collect();
+                let remote = self.is_remote(plugin);
+                let collection = self
+                    .sorting
+                    .take_pending()
+                    .ok_or_else(|| CoreError::Other("the grouping was replaced".into()))?;
+                self.sorting
+                    .start(collection, by, songs, self.sources.ctx(), false, !remote)
+                    .map_err(CoreError::Other)?;
+                self.sorting.publish(&self.shared);
             }
             Then::Enqueue { play_next } => {
                 let (tracks, _) = sources::collection_queue(plugin, &items, 0)?;
@@ -2784,6 +3049,9 @@ impl Actor {
         // Plugins came, went, were turned on or off, signed in or out.
         if self.ai.plugins_changed(self.pro.active(), false) {
             self.ai.publish(&self.shared);
+        }
+        if self.sorting.plugins_changed(self.pro.active(), false) {
+            self.sorting.publish(&self.shared);
         }
         self.refresh_look(false);
     }
@@ -3605,6 +3873,9 @@ impl Actor {
         if self.ai.plugins_changed(active, false) {
             self.ai.publish(&self.shared);
         }
+        if self.sorting.plugins_changed(active, false) {
+            self.sorting.publish(&self.shared);
+        }
         self.refresh_look(false);
     }
 
@@ -3719,6 +3990,10 @@ impl Actor {
         if self.ai.plugin() == Some(plugin) {
             self.ai.refresh_plan();
             self.ai.publish(&self.shared);
+        }
+        if self.sorting.plugin() == Some(plugin) {
+            self.sorting.refresh_plan();
+            self.sorting.publish(&self.shared);
         }
         if self.look.plugin.as_ref().is_some_and(|(id, _)| id == plugin) {
             self.refresh_look(true);

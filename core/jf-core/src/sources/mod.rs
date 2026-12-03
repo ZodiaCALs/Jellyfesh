@@ -226,6 +226,11 @@ pub(crate) enum Then {
     AddToPlaylist {
         playlist: i64,
     },
+    /// Group its songs with AI Sorting (ADR-0030); the collection waits in
+    /// the AI Sorting state.
+    Group {
+        by: crate::types::GroupBy,
+    },
 }
 
 enum Job {
@@ -1683,7 +1688,7 @@ impl Sources {
             .spawn(move || match then {
                 // Playing starts with the first page (the one with `start`); the rest follows.
                 Then::Play { start, .. } => stream_collection(&ctx, id, &plugin, &item, start, then),
-                Then::Enqueue { .. } | Then::Download | Then::AddToPlaylist { .. } => {
+                Then::Enqueue { .. } | Then::Download | Then::AddToPlaylist { .. } | Then::Group { .. } => {
                     let result = collection_items(&ctx, &plugin, &item);
                     ctx.send(SourcesMsg::Collection {
                         id,

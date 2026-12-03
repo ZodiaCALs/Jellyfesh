@@ -7,7 +7,8 @@
 #   dist/plugins/org.jellyfesh.spotify.jfpkg
 #   dist/plugins/org.jellyfesh.netease.jfpkg
 #   dist/plugins/org.jellyfesh.ai-lyrics.jfpkg        (v0.0.7: AI Lyrics and Customize,
-#   dist/plugins/org.jellyfesh.customize.jfpkg         whose features need Jellyfesh Pro)
+#   dist/plugins/org.jellyfesh.customize.jfpkg         whose features need Jellyfesh Pro;
+#   dist/plugins/org.jellyfesh.ai-sorting.jfpkg        v0.0.10: AI Sorting, also Pro)
 #   dist/plugins/community.unofficial.netease.jfpkg   the community plugins of
 #   dist/plugins/community.unofficial.qqmusic.jfpkg   plugins/community, unsigned
 #
@@ -40,7 +41,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 out=dist/plugins
-plugins=(subsonic jellyfin qqmusic spotify netease ai-lyrics customize)
+plugins=(subsonic jellyfin qqmusic spotify netease ai-lyrics customize ai-sorting)
 edition="${JF_EDITION:-community}"
 case "$edition" in
     community) community_out="$out" ;;

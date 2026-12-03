@@ -176,6 +176,14 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.RetryDownload), "RetryDownload")]
 [JsonDerivedType(typeof(Command.RemoveDownload), "RemoveDownload")]
 [JsonDerivedType(typeof(Command.RemoveAllDownloads), "RemoveAllDownloads")]
+[JsonDerivedType(typeof(Command.GroupSongs), "GroupSongs")]
+[JsonDerivedType(typeof(Command.CancelGrouping), "CancelGrouping")]
+[JsonDerivedType(typeof(Command.SortPlaylistByGroups), "SortPlaylistByGroups")]
+[JsonDerivedType(typeof(Command.MakeGroupPlaylists), "MakeGroupPlaylists")]
+[JsonDerivedType(typeof(Command.DownloadTextModel), "DownloadTextModel")]
+[JsonDerivedType(typeof(Command.CancelTextModelDownload), "CancelTextModelDownload")]
+[JsonDerivedType(typeof(Command.DeleteTextModel), "DeleteTextModel")]
+[JsonDerivedType(typeof(Command.ClearSortingResults), "ClearSortingResults")]
 public abstract record Command
 {
     private Command() { }
@@ -405,6 +413,30 @@ public abstract record Command
 
     /// <summary>Remove All Downloads… (ask first).</summary>
     public sealed record RemoveAllDownloads : Command;
+
+    /// <summary>Sort… › Group By: groups a collection's songs on the device (the AiSorting slice shows it). Refused without Jellyfesh Pro.</summary>
+    public sealed record GroupSongs(Collection Collection, GroupBy By) : Command;
+
+    /// <summary>Stops the running grouping.</summary>
+    public sealed record CancelGrouping : Command;
+
+    /// <summary>Sort Playlist: the Jellyfesh playlist in the finished grouping's order.</summary>
+    public sealed record SortPlaylistByGroups(long Id) : Command;
+
+    /// <summary>Make a Playlist for Each Group, named as the app words them ("{name} – {group}"); each answered by PlaylistCreated.</summary>
+    public sealed record MakeGroupPlaylists(IReadOnlyList<GroupName> Names) : Command;
+
+    /// <summary>Downloads a text model.</summary>
+    public sealed record DownloadTextModel(string Id) : Command;
+
+    /// <summary>Stops a text model download.</summary>
+    public sealed record CancelTextModelDownload(string Id) : Command;
+
+    /// <summary>Deletes a downloaded text model.</summary>
+    public sealed record DeleteTextModel(string Id) : Command;
+
+    /// <summary>Clear Sorting Results.</summary>
+    public sealed record ClearSortingResults : Command;
 }
 
 /// <summary>What Command.Download downloads.</summary>
@@ -1459,6 +1491,7 @@ public sealed record Snapshot(
     bool Muted,
     RemoteSnapshot? Remote = null,
     AiLyricsSnapshot? AiLyrics = null,
+    AiSortingSnapshot? AiSorting = null,
     LookSnapshot? Look = null,
     ProSnapshot? Pro = null,
     UpdateSnapshot? Update = null,
@@ -1486,6 +1519,7 @@ public sealed record Snapshot(
 [JsonDerivedType(typeof(Event.CommandFailed), "CommandFailed")]
 [JsonDerivedType(typeof(Event.Error), "Error")]
 [JsonDerivedType(typeof(Event.AiLyrics), "AiLyrics")]
+[JsonDerivedType(typeof(Event.AiSorting), "AiSorting")]
 [JsonDerivedType(typeof(Event.Look), "Look")]
 [JsonDerivedType(typeof(Event.Pro), "Pro")]
 [JsonDerivedType(typeof(Event.UpdateStatus), "Update")]
@@ -1549,6 +1583,9 @@ public abstract record Event
     public sealed record Error(string Message) : Event;
 
     public sealed record AiLyrics(AiLyricsSnapshot Snapshot) : Event;
+
+    /// <summary>The AiSorting slice changed (ADR-0030).</summary>
+    public sealed record AiSorting(AiSortingSnapshot Snapshot) : Event;
 
     public sealed record Look(LookSnapshot Snapshot) : Event;
 
@@ -1709,6 +1746,140 @@ public sealed record AiLyricsSnapshot(
     IReadOnlyList<LyricsJob> Jobs,
     IReadOnlyList<SpeechModelState> Models,
     IReadOnlyList<AudioConsent> Consents);
+
+// ---- AI Sorting (ADR-0030) ------------------------------------------------------------------
+
+/// <summary>What songs are grouped by.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<GroupBy>))]
+public enum GroupBy
+{
+    Language,
+    Singer,
+    Style,
+    Mood,
+}
+
+/// <summary>What decided a song's group.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<GroupBasis>))]
+public enum GroupBasis
+{
+    /// <summary>The file's tags.</summary>
+    Tag,
+    /// <summary>What the song's source states.</summary>
+    Source,
+    Lyrics,
+    Title,
+    /// <summary>A guess of the text model: show it as a guess.</summary>
+    Model,
+    /// <summary>The same singer's other songs.</summary>
+    Artist,
+    /// <summary>The song's artist (Singer).</summary>
+    Metadata,
+}
+
+/// <summary>One song of a group.</summary>
+/// <param name="Position">Its position in the collection.</param>
+/// <param name="Entry">Its playlist entry, for a Jellyfesh playlist.</param>
+/// <param name="Confidence">0–1.</param>
+public sealed record GroupedSong(uint Position, TrackRef Track, long? Entry, GroupBasis Basis, float Confidence);
+
+/// <summary>One group. The apps word Key: a BCP 47 language (zxx Instrumental, und Unknown Language), a style key (und Unknown Style), a mood (calm, upbeat, sad, romantic, unclear, zxx, no-lyrics), or a singer (empty: Unknown Singer); Name for singers and tags as written.</summary>
+public sealed record SongGroup(string Key, string? Name, IReadOnlyList<GroupedSong> Songs);
+
+/// <summary>Where a grouping is.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(GroupingState.Running), "Running")]
+[JsonDerivedType(typeof(GroupingState.Done), "Done")]
+[JsonDerivedType(typeof(GroupingState.Failed), "Failed")]
+[JsonDerivedType(typeof(GroupingState.Cancelled), "Cancelled")]
+public abstract record GroupingState
+{
+    private GroupingState() { }
+
+    /// <summary>"Sorting… 42%".</summary>
+    public sealed record Running(float Progress) : GroupingState;
+
+    public sealed record Done : GroupingState;
+
+    public sealed record Failed(string Message) : GroupingState;
+
+    public sealed record Cancelled : GroupingState;
+}
+
+/// <summary>The current grouping.</summary>
+/// <param name="CanSortPlaylist">Offer Sort Playlist.</param>
+/// <param name="CanMakePlaylists">Offer Make a Playlist for Each Group.</param>
+/// <param name="Groups">Largest first, the special groups last.</param>
+public sealed record Grouping(
+    ulong Id,
+    Collection Collection,
+    GroupBy By,
+    GroupingState State,
+    bool CanSortPlaylist,
+    bool CanMakePlaylists,
+    IReadOnlyList<SongGroup> Groups);
+
+/// <summary>What grouping by one facet needs first.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(AiSortingNeed.Nothing), "Nothing")]
+[JsonDerivedType(typeof(AiSortingNeed.Pro), "Pro")]
+[JsonDerivedType(typeof(AiSortingNeed.Model), "Model")]
+[JsonDerivedType(typeof(AiSortingNeed.Unavailable), "Unavailable")]
+public abstract record AiSortingNeed
+{
+    private AiSortingNeed() { }
+
+    public sealed record Nothing : AiSortingNeed;
+
+    /// <summary>Jellyfesh Pro is inactive: show the Pro sheet.</summary>
+    public sealed record Pro : AiSortingNeed;
+
+    /// <summary>Download this text model first (DownloadTextModel).</summary>
+    public sealed record Model(string Id, string Name, ulong Bytes) : AiSortingNeed;
+
+    public sealed record Unavailable(string Reason) : AiSortingNeed;
+}
+
+/// <summary>One facet and what it needs.</summary>
+public sealed record AiSortingFacet(GroupBy By, AiSortingNeed Need);
+
+/// <summary>Where a text model is.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(TextModelStatus.NotDownloaded), "NotDownloaded")]
+[JsonDerivedType(typeof(TextModelStatus.Downloading), "Downloading")]
+[JsonDerivedType(typeof(TextModelStatus.Ready), "Ready")]
+[JsonDerivedType(typeof(TextModelStatus.Failed), "Failed")]
+public abstract record TextModelStatus
+{
+    private TextModelStatus() { }
+
+    public sealed record NotDownloaded : TextModelStatus;
+
+    public sealed record Downloading(float Fraction) : TextModelStatus;
+
+    public sealed record Ready : TextModelStatus;
+
+    public sealed record Failed(string Message) : TextModelStatus;
+}
+
+/// <summary>A text model ("Granite Multilingual · 70 MB").</summary>
+public sealed record TextModelState(string Id, string Name, ulong Bytes, TextModelStatus State);
+
+/// <summary>The name the app worded for one group's playlist.</summary>
+public sealed record GroupName(string Group, string Name);
+
+/// <summary>The AiSorting slice.</summary>
+/// <param name="Available">Offer Sort… (Pro may still be needed: see Facets).</param>
+/// <param name="Engine">"Granite Multilingual on this device".</param>
+/// <param name="Facets">Language, Singer, Style and Mood, each with what it needs.</param>
+public sealed record AiSortingSnapshot(
+    ulong Version,
+    bool Available,
+    string? Plugin,
+    string? Engine,
+    IReadOnlyList<AiSortingFacet> Facets,
+    IReadOnlyList<TextModelState> Models,
+    Grouping? Grouping);
 
 // ---- the look (ADR-0020) --------------------------------------------------------------------
 

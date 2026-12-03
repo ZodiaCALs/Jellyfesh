@@ -460,6 +460,39 @@ pub enum Command {
     },
     /// Remove All Downloads… (ask first).
     RemoveAllDownloads,
+
+    // ---- AI Sorting (ADR-0030) ------------------------------------------
+    /// Sort… › Group By: groups a collection's songs on the device (the
+    /// `AiSorting` slice shows it). Refused without Jellyfesh Pro.
+    GroupSongs {
+        collection: Collection,
+        by: GroupBy,
+    },
+    /// Stops the running grouping.
+    CancelGrouping,
+    /// Sort Playlist: the Jellyfesh playlist in the finished grouping's order.
+    SortPlaylistByGroups {
+        id: i64,
+    },
+    /// Make a Playlist for Each Group, named as the app words them
+    /// ("{name} – {group}"); each answered by `PlaylistCreated`.
+    MakeGroupPlaylists {
+        names: Vec<GroupName>,
+    },
+    /// Downloads a text model.
+    DownloadTextModel {
+        id: String,
+    },
+    /// Stops a text model download.
+    CancelTextModelDownload {
+        id: String,
+    },
+    /// Deletes a downloaded text model.
+    DeleteTextModel {
+        id: String,
+    },
+    /// Clear Sorting Results.
+    ClearSortingResults,
 }
 
 /// What `Command::Download` downloads.
@@ -1974,6 +2007,7 @@ pub struct Snapshot {
     pub remote: RemoteSnapshot,
     pub muted: bool,
     pub ai_lyrics: AiLyricsSnapshot,
+    pub ai_sorting: AiSortingSnapshot,
     pub look: LookSnapshot,
     pub pro: ProSnapshot,
     pub update: UpdateSnapshot,
@@ -2058,6 +2092,10 @@ pub enum Event {
     },
     AiLyrics {
         snapshot: AiLyricsSnapshot,
+    },
+    /// The `AiSorting` slice changed (ADR-0030).
+    AiSorting {
+        snapshot: AiSortingSnapshot,
     },
     Look {
         snapshot: LookSnapshot,
@@ -2448,6 +2486,154 @@ pub struct AiLyricsSnapshot {
     pub jobs: Vec<LyricsJob>,
     pub models: Vec<SpeechModelState>,
     pub consents: Vec<AudioConsent>,
+}
+
+// ---- AI Sorting (ADR-0030) ---------------------------------------------------------------------
+
+/// What songs are grouped by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum GroupBy {
+    Language,
+    Singer,
+    Style,
+    Mood,
+}
+
+/// What decided a song's group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum GroupBasis {
+    /// The file's tags.
+    Tag,
+    /// What the song's source states.
+    Source,
+    Lyrics,
+    Title,
+    /// A guess of the text model: show it as a guess.
+    Model,
+    /// The same singer's other songs.
+    Artist,
+    /// The song's artist (Singer).
+    Metadata,
+}
+
+/// One song of a group.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct GroupedSong {
+    /// Its position in the collection.
+    pub position: u32,
+    pub track: TrackRef,
+    /// Its playlist entry, for a Jellyfesh playlist.
+    pub entry: Option<i64>,
+    pub basis: GroupBasis,
+    /// 0–1.
+    pub confidence: f32,
+}
+
+/// One group. The apps word `key`: a BCP 47 language (`zxx` Instrumental,
+/// `und` Unknown Language), a style key (`und` Unknown Style), a mood
+/// (`calm`, `upbeat`, `sad`, `romantic`, `unclear`, `zxx`, `no-lyrics`), or a
+/// singer (empty: Unknown Singer); `name` for singers and tags as written.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct SongGroup {
+    pub key: String,
+    pub name: Option<String>,
+    pub songs: Vec<GroupedSong>,
+}
+
+/// Where a grouping is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum GroupingState {
+    /// "Sorting… 42%".
+    Running {
+        progress: f32,
+    },
+    Done,
+    Failed {
+        message: String,
+    },
+    Cancelled,
+}
+
+/// The current grouping.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Grouping {
+    pub id: u64,
+    pub collection: Collection,
+    pub by: GroupBy,
+    pub state: GroupingState,
+    /// Offer Sort Playlist.
+    pub can_sort_playlist: bool,
+    /// Offer Make a Playlist for Each Group.
+    pub can_make_playlists: bool,
+    /// Largest first, the special groups last.
+    pub groups: Vec<SongGroup>,
+}
+
+/// What grouping by one facet needs first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum AiSortingNeed {
+    Nothing,
+    /// Jellyfesh Pro is inactive: show the Pro sheet.
+    Pro,
+    /// Download this text model first (`DownloadTextModel`).
+    Model {
+        id: String,
+        name: String,
+        bytes: u64,
+    },
+    Unavailable {
+        reason: String,
+    },
+}
+
+/// One facet and what it needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct AiSortingFacet {
+    pub by: GroupBy,
+    pub need: AiSortingNeed,
+}
+
+/// Where a text model is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum TextModelStatus {
+    NotDownloaded,
+    Downloading { fraction: f32 },
+    Ready,
+    Failed { message: String },
+}
+
+/// A text model ("Granite Multilingual · 70 MB").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct TextModelState {
+    pub id: String,
+    pub name: String,
+    pub bytes: u64,
+    pub state: TextModelStatus,
+}
+
+/// The name the app worded for one group's playlist.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct GroupName {
+    pub group: String,
+    pub name: String,
+}
+
+/// The `AiSorting` slice.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct AiSortingSnapshot {
+    pub version: u64,
+    /// Offer Sort… (Pro may still be needed: see `facets`).
+    pub available: bool,
+    pub plugin: Option<String>,
+    /// "Granite Multilingual on this device".
+    pub engine: Option<String>,
+    /// Language, Singer, Style and Mood, each with what it needs.
+    pub facets: Vec<AiSortingFacet>,
+    pub models: Vec<TextModelState>,
+    pub grouping: Option<Grouping>,
 }
 
 // ---- the look (ADR-0020) ------------------------------------------------------------------------

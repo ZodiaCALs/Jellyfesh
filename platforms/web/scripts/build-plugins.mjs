@@ -26,7 +26,7 @@ const source = resolve(process.env.JF_PLUGIN_PACKAGES ?? join(root, 'dist/plugin
 const out = join(web, 'public/plugins');
 // The sources Jellyfesh Web offers, and the extensions (Settings › Extensions; Jellyfesh Pro):
 // AI Lyrics (its online mode; the on-device one needs the app) and Customize.
-const official = ['org.jellyfesh.subsonic', 'org.jellyfesh.jellyfin', 'org.jellyfesh.ai-lyrics', 'org.jellyfesh.customize'];
+const official = ['org.jellyfesh.subsonic', 'org.jellyfesh.jellyfin', 'org.jellyfesh.ai-lyrics', 'org.jellyfesh.customize', 'org.jellyfesh.ai-sorting'];
 
 const sandboxJs = join(web, 'generated/wasm/jf_web_sandbox.js');
 if (!existsSync(sandboxJs)) {

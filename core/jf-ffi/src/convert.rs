@@ -343,6 +343,14 @@ mirror_enum!(CoreCommand => Command {
     RetryDownload { id },
     RemoveDownload { id },
     RemoveAllDownloads,
+    GroupSongs { collection, by },
+    CancelGrouping,
+    SortPlaylistByGroups { id },
+    MakeGroupPlaylists { names },
+    DownloadTextModel { id },
+    CancelTextModelDownload { id },
+    DeleteTextModel { id },
+    ClearSortingResults,
 });
 
 use jf::DownloadTarget as CoreDownloadTarget;
@@ -983,6 +991,8 @@ into_arc!(
     SearchUpdate => jf::SearchUpdate,
     BrowseUpdate => jf::BrowseUpdate,
     AiLyricsSnapshot => jf::AiLyricsSnapshot,
+    AiSortingSnapshot => jf::AiSortingSnapshot,
+    Grouping => jf::Grouping,
     LookSnapshot => jf::LookSnapshot,
     ProSnapshot => jf::ProSnapshot,
     UpdateSnapshot => jf::UpdateSnapshot,
@@ -1045,6 +1055,55 @@ mirror_struct!(jf::AiLyricsSnapshot => AiLyricsSnapshot {
     jobs,
     models,
     consents,
+});
+
+use jf::GroupBy as CoreGroupBy;
+mirror_enum!(CoreGroupBy => GroupBy { Language, Singer, Style, Mood });
+use jf::GroupBasis as CoreGroupBasis;
+mirror_enum!(CoreGroupBasis => GroupBasis { Tag, Source, Lyrics, Title, Model, Artist, Metadata });
+mirror_struct!(jf::GroupedSong => GroupedSong { position, track, entry, basis, confidence });
+mirror_struct!(jf::SongGroup => SongGroup { key, name, songs });
+use jf::GroupingState as CoreGroupingState;
+mirror_enum!(CoreGroupingState => GroupingState {
+    Running { progress },
+    Done,
+    Failed { message },
+    Cancelled,
+});
+mirror_struct!(jf::Grouping => Grouping {
+    id,
+    collection,
+    by,
+    state,
+    can_sort_playlist,
+    can_make_playlists,
+    groups,
+});
+use jf::AiSortingNeed as CoreAiSortingNeed;
+mirror_enum!(CoreAiSortingNeed => AiSortingNeed {
+    Nothing,
+    Pro,
+    Model { id, name, bytes },
+    Unavailable { reason },
+});
+mirror_struct!(jf::AiSortingFacet => AiSortingFacet { by, need });
+use jf::TextModelStatus as CoreTextModelStatus;
+mirror_enum!(CoreTextModelStatus => TextModelStatus {
+    NotDownloaded,
+    Downloading { fraction },
+    Ready,
+    Failed { message },
+});
+mirror_struct!(jf::TextModelState => TextModelState { id, name, bytes, state });
+mirror_struct!(jf::GroupName => GroupName { group, name });
+mirror_struct!(jf::AiSortingSnapshot => AiSortingSnapshot {
+    version,
+    available,
+    plugin,
+    engine,
+    facets,
+    models,
+    grouping,
 });
 
 use jf::Typeface as CoreTypeface;
@@ -1296,6 +1355,7 @@ impl From<jf::Snapshot> for Snapshot {
             remote: value.remote.conv(),
             muted: value.muted,
             ai_lyrics: value.ai_lyrics.conv(),
+            ai_sorting: value.ai_sorting.conv(),
             look: value.look.conv(),
             pro: value.pro.conv(),
             update: value.update.conv(),
@@ -1321,6 +1381,7 @@ impl From<Snapshot> for jf::Snapshot {
             remote: value.remote.conv(),
             muted: value.muted,
             ai_lyrics: value.ai_lyrics.conv(),
+            ai_sorting: value.ai_sorting.conv(),
             look: value.look.conv(),
             pro: value.pro.conv(),
             update: value.update.conv(),
@@ -1383,6 +1444,9 @@ impl From<jf::Event> for Event {
             jf::Event::AiLyrics(snapshot) => Event::AiLyrics {
                 snapshot: snapshot.conv(),
             },
+            jf::Event::AiSorting(snapshot) => Event::AiSorting {
+                snapshot: snapshot.conv(),
+            },
             jf::Event::Look(snapshot) => Event::Look {
                 snapshot: snapshot.conv(),
             },
@@ -1442,6 +1506,7 @@ impl From<Event> for jf::Event {
             },
             Event::Error { message } => jf::Event::Error { message },
             Event::AiLyrics { snapshot } => jf::Event::AiLyrics(snapshot.conv()),
+            Event::AiSorting { snapshot } => jf::Event::AiSorting(snapshot.conv()),
             Event::Look { snapshot } => jf::Event::Look(snapshot.conv()),
             Event::Pro { snapshot } => jf::Event::Pro(snapshot.conv()),
             Event::Update { snapshot } => jf::Event::Update(snapshot.conv()),

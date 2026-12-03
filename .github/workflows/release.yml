@@ -178,7 +178,7 @@ jobs:
           JF_SPOTIFY_CLIENT_ID: ${{ secrets.JF_SPOTIFY_CLIENT_ID }}
         run: plugins/release.sh
       - name: Third-party notices of the Linux app and the plugins it bundles
-        run: python3 tools/licenses/generate.py jellyfesh-gtk jf-subsonic jf-jellyfin jf-qqmusic jf-spotify jf-netease
+        run: python3 tools/licenses/generate.py jellyfesh-gtk jf-subsonic jf-jellyfin jf-qqmusic jf-spotify jf-netease jf-ai-sorting
       - uses: actions/upload-artifact@v7
         with:
           name: notices-linux
