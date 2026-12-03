@@ -10,6 +10,9 @@
   // the content, which fades out just above them.
   import { MediaQuery } from 'svelte/reactivity';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
+  import ForYouView from './views/ForYou.svelte';
+  import CsvImportSheet from './components/CsvImportSheet.svelte';
+  import { csvImports } from './lib/csv.svelte';
   import ConsentSheet from './components/ConsentSheet.svelte';
   import GetInfoSheet from './components/GetInfoSheet.svelte';
   import LicenceSheet from './components/LicenceSheet.svelte';
@@ -81,6 +84,7 @@
   // no Downloads place (ADR-0025 §5).
   const DEFAULT_PLACES: ([Tab, string, string] | null)[] = [
     ['home', 'Home', 'home'],
+    ['foryou', 'For You', 'spark'],
     ['albums', 'Albums', 'album'],
     ['artists', 'Artists', 'artist'],
     ['songs', 'Songs', 'note'],
@@ -320,6 +324,8 @@
           </nav>
           {#if route.view === 'albums'}<Albums />{:else if route.view === 'artists'}<Artists />{:else if route.view === 'songs'}<Songs
             />{:else if route.view === 'playlists'}<Playlists />{:else}<Favourites />{/if}
+        {:else if route.view === 'foryou'}
+          <ForYouView />
         {:else if route.view === 'search'}
           <SearchView />
         {:else if route.view === 'sources'}
@@ -400,6 +406,9 @@
   {@const picking = sheets.picking}
   <PlaylistPicker {picking} onclose={() => (sheets.picking = null)} />
 {/if}
+{#if csvImports.view}
+  <CsvImportSheet view={csvImports.view} />
+{/if}
 {#if sheets.asking}
   {@const asking = sheets.asking}
   <ConfirmSheet
@@ -407,6 +416,7 @@
     message={asking.message}
     action={asking.action}
     destructive={false}
+    other={asking.other ? { label: asking.other, run: () => asking.answer('other') } : null}
     onconfirm={() => asking.answer(true)}
     oncancel={() => asking.answer(false)}
   />

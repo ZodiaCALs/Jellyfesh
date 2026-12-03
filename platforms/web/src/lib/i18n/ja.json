@@ -522,5 +522,14 @@
   "Streaming up to {level}": "最高 {level} でストリーミング",
   "Plays on {service}’s own apps and devices": "{service} のアプリやデバイスで再生",
   "What {service} Gives Jellyfesh": "{service} が Jellyfesh に提供するもの",
-  "A newer version ({update}) is in Jellyfesh’s Community Plugins.": "Jellyfesh のコミュニティプラグインに新しいバージョン（{update}）があります。"
+  "A newer version ({update}) is in Jellyfesh’s Community Plugins.": "Jellyfesh のコミュニティプラグインに新しいバージョン（{update}）があります。",
+  "Because You Played {artist}": "{artist} を再生したあなたへ",
+  "Nothing for You Yet": "おすすめはまだありません",
+  "Play some music or sign in to a source to see recommendations here.": "音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。",
+  "Import “{name}”": "「{name}」を読み込む",
+  "Finding Songs… {done} of {total}": "曲を探しています… {done}/{total}",
+  "{found} of {total} songs found": "{total} 曲中 {found} 曲が見つかりました",
+  "Not Found": "見つからなかった曲",
+  "Export “{name}”": "「{name}」を書き出す",
+  "M3U8 lists your library’s songs by their files. CSV lists every song, with its source and link.": "M3U8 はライブラリの曲をファイルで示します。CSV はすべての曲を、ソースとリンク付きで示します。"
 }

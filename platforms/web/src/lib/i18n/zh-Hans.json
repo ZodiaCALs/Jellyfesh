@@ -522,5 +522,14 @@
   "Streaming up to {level}": "最高 {level} 音质播放",
   "Plays on {service}’s own apps and devices": "在 {service} 自己的应用和设备上播放",
   "What {service} Gives Jellyfesh": "{service} 为 Jellyfesh 提供的内容",
-  "A newer version ({update}) is in Jellyfesh’s Community Plugins.": "Jellyfesh 社区插件中有更新的版本（{update}）。"
+  "A newer version ({update}) is in Jellyfesh’s Community Plugins.": "Jellyfesh 社区插件中有更新的版本（{update}）。",
+  "Because You Played {artist}": "因为你听过 {artist}",
+  "Nothing for You Yet": "暂无推荐",
+  "Play some music or sign in to a source to see recommendations here.": "播放一些音乐，或登录一个来源，即可在这里看到推荐。",
+  "Import “{name}”": "导入“{name}”",
+  "Finding Songs… {done} of {total}": "正在查找歌曲… {done}/{total}",
+  "{found} of {total} songs found": "找到 {found}/{total} 首歌曲",
+  "Not Found": "未找到",
+  "Export “{name}”": "导出“{name}”",
+  "M3U8 lists your library’s songs by their files. CSV lists every song, with its source and link.": "M3U8 按文件列出资料库中的歌曲。CSV 列出每一首歌曲及其来源和链接。"
 }

@@ -137,6 +137,11 @@ export class Collections {
   }
 
   /** A play that ended: counted or a skip, from when it started. */
+  /** The artists For You's Because You Played tries, from the latest plays (jf-web's for_you_seeds). */
+  forYouSeeds(): string {
+    return this.jf.for_you_seeds(this.inner);
+  }
+
   recordPlay(song: Saved, startedMs: number, counted: boolean) {
     this.change(() => this.inner.record_play(JSON.stringify(this.withCover(song)), startedMs, counted));
   }

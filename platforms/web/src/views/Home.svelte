@@ -4,6 +4,8 @@
   // the look's order; then each signed-in source's own start page (what its `browse` lists at the
   // top). With nothing at all, the welcome: add music folders or connect a server (or drop files,
   // which play without being kept).
+  import { MediaQuery } from 'svelte/reactivity';
+  import ForYouShelves from '../components/ForYouShelves.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -19,6 +21,8 @@
 
   let { onopenfiles }: { onopenfiles: () => void } = $props();
   const app = useApp();
+  /** Phones show For You as a section of Home, after the library's size (docs/ui.md, "For You"). */
+  const phone = new MediaQuery('max-width: 760px');
   // The look's Home sections (ADR-0020), in its order.
   const sections = $derived(homeSections(app.look.value.home));
   /** How many songs Recently Played, Most Played and Favourites show. */
@@ -104,6 +108,12 @@
 <section class="page" aria-labelledby="home-title">
   <h1 id="home-title" class="page-title">{t('Home')}</h1>
   {#if size && sections.includes('Summary')}<p class="size">{size}</p>{/if}
+  {#if phone.current}
+    <section class="for-you" aria-labelledby="home-for-you">
+      <h2 id="home-for-you" class="section">{t('For You')}</h2>
+      <ForYouShelves />
+    </section>
+  {/if}
   {#if shelves.length === 0 && library.isEmpty && library.folders.length === 0}
     <div class="welcome">
       <h2>{t('Welcome to Jellyfesh')}</h2>

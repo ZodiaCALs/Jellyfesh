@@ -14,6 +14,7 @@ import { AiLyrics } from './state/aiLyrics.svelte';
 import { Look } from './state/look.svelte';
 import { Pro } from './state/pro.svelte';
 import { Files } from './state/files';
+import { ForYou } from './state/forYou.svelte';
 import { Library } from './state/library.svelte';
 import { MiniPlayerWindow } from './state/miniPlayer.svelte';
 import { Nav } from './state/nav.svelte';
@@ -48,8 +49,10 @@ export interface App {
   pro: Pro;
   look: Look;
   aiLyrics: AiLyrics;
-  /** The Panel Material and the Blurred Cover backdrop, kept in this browser until the core has them. */
+  /** The Panel Material and the Now Playing backdrop (Misty 1.2 settings). */
   surfaces: Surfaces;
+  /** For You's shelves (ADR-0031 §2). */
+  forYou: ForYou;
 }
 
 const KEY = Symbol('jellyfesh');
@@ -117,7 +120,12 @@ export async function createApp(): Promise<App> {
   });
   await Promise.all([sources.init(), library.init().then(() => collections.init())]);
   await sourceLibraries.init();
-  sources.onAccountChange = (plugin, from, to, gone) => sourceLibraries.accountChanged(plugin, from, to, gone);
+  const forYou = new ForYou(jf, store, sources, library, collections);
+  await forYou.init();
+  sources.onAccountChange = (plugin, from, to, gone) => {
+    sourceLibraries.accountChanged(plugin, from, to, gone);
+    forYou.accountChanged(plugin.id, gone);
+  };
   player.restore(() => library.restoreQueue());
   const app: App = {
     jf,
@@ -140,6 +148,7 @@ export async function createApp(): Promise<App> {
     look,
     aiLyrics,
     surfaces,
+    forYou,
   };
   desktopLyrics.attach(app);
   miniPlayer.attach(app);

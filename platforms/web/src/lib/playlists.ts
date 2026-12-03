@@ -5,6 +5,7 @@
 import type { App } from './app';
 import type { Item, PlaylistSummary, Saved } from './core/types';
 import { saveFile } from './download';
+import { csvImports, exportCsv } from './csv.svelte';
 import { t, tn } from './i18n/index.svelte';
 import { type MenuEntry, savedEntries, savedOf, songsOf } from './items';
 import { LIBRARY, trackItem } from './state/library.svelte';
@@ -23,6 +24,11 @@ interface Imported {
  * the song whose path ends like it). Says how many were found; opens the playlist.
  */
 export async function importPlaylist(app: App, file: File) {
+  // A CSV file: its rows are found by link, in the library or by searching the sources.
+  if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
+    await csvImports.run(app, file);
+    return;
+  }
   const name = file.name.replace(/\.(m3u8?|txt)$/i, '').trim() || file.name;
   const library = app.library.paths();
   const keyOf = new Map(library.map(({ key, path }) => [path, key]));
@@ -61,7 +67,20 @@ export async function importPlaylist(app: App, file: File) {
  * below its folder's parent, so the file reads back in every app when kept beside the music
  * folder. A source's songs have no file and are left out, as in the apps.
  */
-export function exportPlaylist(app: App, playlist: PlaylistSummary) {
+export async function exportPlaylist(app: App, playlist: PlaylistSummary) {
+  // The web asks first: M3U8 or CSV (docs/ui.md, "CSV playlists").
+  const answer = await sheets.choose({
+    title: t('Export “{name}”', { name: playlist.name }),
+    message: t('M3U8 lists your library’s songs by their files. CSV lists every song, with its source and link.'),
+    action: 'CSV',
+    other: 'M3U8',
+  });
+  if (answer === true) exportCsv(app, playlist);
+  else if (answer === 'other') exportM3u(app, playlist);
+}
+
+/** Export Playlist… as M3U8. */
+function exportM3u(app: App, playlist: PlaylistSummary) {
   const entries = app.collections.entries(playlist.id);
   const songs = entries.flatMap((entry) => {
     const path = entry.plugin === LIBRARY ? app.library.pathOf(entry.item.id) : null;
@@ -127,7 +146,7 @@ export function playlistMenu(app: App, playlist: PlaylistSummary, then?: () => v
     { label: t('Play Next'), disabled: empty, action: () => queue(true) },
     { label: t('Play Last'), disabled: empty, action: () => queue(false) },
     { label: t('Rename…'), action: () => renamePlaylist(app, playlist) },
-    { label: t('Export Playlist…'), disabled: empty, action: () => exportPlaylist(app, playlist) },
+    { label: t('Export Playlist…'), disabled: empty, action: () => void exportPlaylist(app, playlist) },
     { label: t('Delete Playlist…'), action: () => (sheets.deleting = { id: playlist.id, name: playlist.name, then }) },
   ];
 }

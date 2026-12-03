@@ -118,3 +118,46 @@ test('downloads a song’s file, and says when the server refuses one', async ()
   await expect(page.getByText('Couldn’t download “海の灯”: Your Subsonic server doesn’t allow downloads for this account.')).toBeVisible();
   expect(saved).toBe(0);
 });
+
+test('imports a CSV playlist, finding songs in the sources, and exports it as CSV (v0.0.10)', async () => {
+  await nav(page, 'Playlists').click();
+  const csv = 'Title,Artist,Album,Duration,ISRC,Source,Link\nLanterns,Glass Harbour,Slow Tide,,,,\nAn Invented Missing Song,Nobody Known,Nowhere,,,,\n';
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: 'Road Songs.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const sheet = page.getByRole('dialog', { name: 'Import “Road Songs”' });
+  await expect(sheet.getByText('1 of 2 songs found')).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.getByText('An Invented Missing Song')).toBeVisible();
+  if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/csv-import-result-light.png`, animations: 'disabled' });
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'Road Songs', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play Lanterns' })).toBeVisible();
+
+  // Export asks first: M3U8 or CSV.
+  await page.getByRole('button', { name: 'More for Road Songs' }).click();
+  await page.getByRole('menuitem', { name: 'Export Playlist…' }).click();
+  const choice = page.getByRole('dialog', { name: 'Export “Road Songs”' });
+  await expect(choice.getByRole('button', { name: 'M3U8' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await choice.getByRole('button', { name: 'CSV' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Road Songs.csv');
+  const text = readFileSync((await file.path())!, 'utf8');
+  expect(text.replace(/^\uFEFF/, '').split(/\r?\n/)[0]).toMatch(/^Title,Artist,Album/);
+  expect(text).toContain('Lanterns');
+});
+
+test('For You shows each recommending source’s shelf, with its reason and Try Again when it fails (v0.0.10)', async () => {
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
+  await waitPlaying(page, 'Morning Harbour');
+  await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
+  await nav(page, 'For You').click();
+  await expect(page.getByRole('heading', { name: 'For You', level: 1 })).toBeVisible();
+  // The mock's Subsonic recommends for songs but not for the person: its shelf says why. (Because
+  // You Played needs three items an artist's page gives; the mock's artists have one album each.)
+  const shelf = page.getByRole('region', { name: 'Subsonic' });
+  await expect(shelf.getByRole('alert')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Nothing for You Yet')).toHaveCount(0);
+  if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/for-you-light.png`, animations: 'disabled' });
+  await shelf.getByRole('button', { name: 'Try Again' }).click();
+  await expect(shelf.getByRole('alert')).toBeVisible({ timeout: 30_000 });
+});

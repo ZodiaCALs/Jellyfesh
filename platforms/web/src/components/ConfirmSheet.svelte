@@ -9,6 +9,7 @@
     message,
     action,
     destructive = true,
+    other = null,
     onconfirm,
     oncancel,
   }: {
@@ -16,6 +17,8 @@
     message: string;
     action: string;
     destructive?: boolean;
+    /** A second action, before the main one (Export Playlist…'s M3U8 beside CSV). */
+    other?: { label: string; run: () => void } | null;
     onconfirm: () => void;
     oncancel: () => void;
   } = $props();
@@ -25,6 +28,7 @@
   <p class="message">{message}</p>
   <div class="actions">
     <button class="cancel" onclick={oncancel}>{t('Cancel')}</button>
+    {#if other}<button class="cancel" onclick={other.run}>{other.label}</button>{/if}
     <button class="confirm" class:destructive onclick={onconfirm}>{action}</button>
   </div>
 </Sheet>

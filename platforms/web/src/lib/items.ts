@@ -162,6 +162,11 @@ function stub(kind: 'Album' | 'Artist', id: string, title: string, artist: strin
   };
 }
 
+/** An artist known by its id and name, to browse (For You's Because You Played asks its page). */
+export function artistNamed(id: string, name: string): Item {
+  return stub('Artist', id, name, null);
+}
+
 export function albumOf(item: Item): Item | null {
   return item.album_id ? stub('Album', item.album_id, item.album ?? t('Unknown Album'), item.artist) : null;
 }

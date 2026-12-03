@@ -30,8 +30,10 @@ export interface Asking {
   title: string;
   message: string;
   action: string;
-  /** With the answer: true for the action, false for Cancel. */
-  answer: (yes: boolean) => void;
+  /** A second action (its label); answered as 'other'. */
+  other?: string;
+  /** With the answer: true for the action, false for Cancel, 'other' for the second action. */
+  answer: (yes: boolean | 'other') => void;
 }
 
 class Sheets {
@@ -40,14 +42,19 @@ class Sheets {
   deleting = $state.raw<Deleting | null>(null);
   asking = $state.raw<Asking | null>(null);
 
-  /** Asks `asking` in a sheet; resolves with the answer. */
-  ask(asking: Omit<Asking, 'answer'>): Promise<boolean> {
+  /** Asks `asking` in a sheet; resolves with the answer (true for its action, false for Cancel). */
+  ask(asking: Omit<Asking, 'answer' | 'other'>): Promise<boolean> {
+    return this.choose(asking).then((answer) => answer === true);
+  }
+
+  /** Asks with two actions: true for the main one, 'other' for the second, false for Cancel. */
+  choose(asking: Omit<Asking, 'answer'>): Promise<boolean | 'other'> {
     return new Promise((resolve) => {
       this.asking = {
         ...asking,
-        answer: (yes) => {
+        answer: (answer) => {
           this.asking = null;
-          resolve(yes);
+          resolve(answer);
         },
       };
     });

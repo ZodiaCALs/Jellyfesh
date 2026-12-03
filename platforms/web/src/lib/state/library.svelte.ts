@@ -487,6 +487,16 @@ export class Library {
   }
 
   /** The catalogue's rows for these keys, in order (null where the library no longer has the song). */
+  /** Import Playlist… (CSV): the file's rows, found by link or in the library, and those to search (jf-web's csv_import). */
+  csvImport(bytes: Uint8Array, sources: string): string {
+    return this.jf.csv_import(bytes, this.catalogue, sources);
+  }
+
+  /** For You's Because You Played shelves for the seeds and the artist pages asked for (jf-web's for_you_because). */
+  forYouBecause(seeds: string, pages: string): string {
+    return this.jf.for_you_because(seeds, this.catalogue, pages);
+  }
+
   tracksByKey(keys: string[]): (LibTrackView | null)[] {
     return JSON.parse(this.catalogue.tracks_by_key(JSON.stringify(keys))) as (LibTrackView | null)[];
   }

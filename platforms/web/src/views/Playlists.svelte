@@ -79,7 +79,7 @@
   <input
     bind:this={picker}
     type="file"
-    accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl,application/vnd.apple.mpegurl"
+    accept=".m3u,.m3u8,.csv,audio/x-mpegurl,audio/mpegurl,application/vnd.apple.mpegurl,text/csv"
     hidden
     data-role="playlist-picker"
     onchange={picked}

@@ -224,12 +224,18 @@ export function startSubsonic({ port = 0, cors = true, host = '127.0.0.1' } = {}
         case 'search3': {
           const query = (p('query') ?? '').toLowerCase().replace(/^"|"$/g, '');
           const has = (text) => text.toLowerCase().includes(query);
+          // Several words (a CSV row's "title artist"): each in the song's title or its artist's
+          // name, as servers match words; one word: in the title, as before.
+          const words = query.split(/\s+/).filter(Boolean);
+          const artistOf = (t) => ARTISTS.find((a) => a.id === t.album.artist)?.name ?? '';
+          const songMatches = (t) =>
+            words.length > 1 ? words.every((w) => t.title.toLowerCase().includes(w) || artistOf(t).toLowerCase().includes(w)) : has(t.title);
           const slice = (list, count, offset) => list.slice(Number(p(offset) ?? 0), Number(p(offset) ?? 0) + Number(p(count) ?? 20));
           return ok({
             searchResult3: {
               artist: slice(ARTISTS.filter((a) => has(a.name)).map(artistJson), 'artistCount', 'artistOffset'),
               album: slice(ALBUMS.filter((a) => has(a.title)).map((a) => album(a, false)), 'albumCount', 'albumOffset'),
-              song: slice(tracks().filter((t) => has(t.title)).map(song), 'songCount', 'songOffset'),
+              song: slice(tracks().filter(songMatches).map(song), 'songCount', 'songOffset'),
             },
           });
         }
