@@ -1,0 +1,226 @@
+# Translations
+
+Jellyfesh speaks English, Japanese (ja), Simplified Chinese (zh-Hans) and
+Traditional Chinese (zh-Hant, as written in Taiwan). The five apps name each
+place and feature with the same words; this page is the glossary they share.
+
+**Rules**
+* One translation for each English string, the same in every app.
+  Jellyfesh Web's is the reference: a string the web already has takes the
+  web's translation. The web follows the terms below like every app.
+* A term below keeps its translation wherever the English uses it, in
+  labels and in sentences.
+* A new term goes into this page in the same change that adds it to an app.
+* Placeholders keep each platform's syntax (`%@`, `%1$s`, `{0}`, `{name}`);
+  a translation may change their order (`%2$lld 曲中 %1$lld 曲`).
+* Writing:
+  * a space between Chinese or Japanese and Latin letters, numbers or a
+    placeholder: `AI 歌词`, `Jellyfesh Pro`, `{service} からダウンロード`;
+  * full-width punctuation: 、。，：？（）;
+  * quotes 「」 in ja and zh-Hant, “” in zh-Hans;
+  * the ellipsis is one character, …, as in the English;
+  * Jellyfesh, Jellyfesh Pro, Misty and ReplayGain stay in Latin letters.
+
+**Files.** Web: `platforms/web/src/lib/i18n/{ja,zh-Hans,zh-Hant}.json`.
+macOS: `platforms/macos/Jellyfesh/Resources/Localizable.xcstrings`. Windows:
+`platforms/windows/src/Jellyfesh.App/Strings/{ja,zh-Hans,zh-Hant}/Resources.resw`.
+Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.xml`
+(an apostrophe is `\'`). Linux: `platforms/linux/po/{ja,zh_CN,zh_TW}.po`.
+
+## Terms
+
+### Places
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Home | ホーム | 首页 | 首頁 |  |
+| For You | あなたへのおすすめ | 为你推荐 | 為你推薦 |  |
+| Albums | アルバム | 专辑 | 專輯 |  |
+| Artists | アーティスト | 艺人 | 藝人 |  |
+| Songs | 曲 | 歌曲 | 歌曲 |  |
+| Playlists | プレイリスト | 歌单 | 播放清單 |  |
+| Favourites | お気に入り | 收藏 | 最愛 | zh-Hans: Add to Favourites is 收藏, Remove from Favourites 取消收藏. |
+| Downloads | ダウンロード | 下载 | 下載 |  |
+| Library | ライブラリ | 资料库 | 資料庫 |  |
+| Search | 検索 | 搜索 | 搜尋 |  |
+| Sources | ソース | 来源 | 來源 |  |
+| Settings | 設定 | 设置 | 設定 |  |
+| Now Playing | 再生中 | 正在播放 | 正在播放 | In a sentence about the screen: 再生画面 / 正在播放画面 / 正在播放畫面. |
+| Up Next | 次に再生 | 接下来播放 | 接下來播放 | Nothing Up Next: 次に再生する曲はありません / 接下来没有歌曲 / 接下來沒有歌曲. |
+| Discover | 発見 | 发现 | 探索 | A source’s own Discover page. Not 見つける, ディスカバー. |
+| Open Files… | ファイルを開く… | 打开文件… | 開啟檔案… |  |
+
+### Features
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Lyrics | 歌詞 | 歌词 | 歌詞 |  |
+| AI Lyrics | AI 歌詞 | AI 歌词 | AI 歌詞 |  |
+| AI Sorting | AI 分類 | AI 分类 | AI 分類 | Classifies songs into groups. Not 整理, 並べ替え, 排序: those stay with the ordinary Sort, Sort By. |
+| Customize | カスタマイズ | 自定义 | 自訂 |  |
+| Jellyfesh Pro | Jellyfesh Pro | Jellyfesh Pro | Jellyfesh Pro |  |
+| Extensions | 拡張機能 | 扩展 | 延伸功能 | Not 擴充功能. |
+| Mini Player | ミニプレーヤー | 迷你播放器 | 迷你播放器 |  |
+| Equalizer | イコライザ | 均衡器 | 等化器 |  |
+| Crossfade | クロスフェード | 淡入淡出 | 淡入淡出 |  |
+| Volume Levelling | 音量の均一化 | 音量均衡 | 音量平衡 |  |
+| Comments | コメント | 评论 | 評論 | Not 留言. |
+
+### Playlists
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| New Playlist… | 新規プレイリスト… | 新建歌单… | 新增播放清單… |  |
+| Add to Playlist… | プレイリストに追加… | 添加到歌单… | 加入播放清單… |  |
+| Import Playlist… | プレイリストを読み込む… | 导入歌单… | 匯入播放清單… |  |
+| Export Playlist… | プレイリストを書き出す… | 导出歌单… | 匯出播放清單… |  |
+
+### Sources and accounts
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Add a Source | ソースを追加 | 添加来源 | 新增來源 |  |
+| Community Plugins | コミュニティプラグイン | 社区插件 | 社群外掛 |  |
+| Accounts | アカウント | 账号 | 帳號 |  |
+| Add Account… | アカウントを追加… | 添加账号… | 新增帳號… |  |
+| Sign In | サインイン | 登录 | 登入 |  |
+| Sign Out | サインアウト | 退出登录 | 登出 |  |
+| Signed in as {account} | {account} としてサインイン中 | 已登录为 {account} | 已登入為 {account} |  |
+| What {service} Gives Jellyfesh | {service} が Jellyfesh に提供するもの | {service} 为 Jellyfesh 提供的内容 | {service} 為 Jellyfesh 提供的內容 |  |
+
+### Streaming Quality
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Streaming Quality | ストリーミング品質 | 串流音质 | 串流音質 | Not ストリーミング音質, 流媒体音质. |
+| Auto | 自動 | 自动 | 自動 |  |
+| Master | マスター | 母带 | 母帶 |  |
+| Hi-Res | ハイレゾ | 高解析度 | 高解析度 | As in Hi-Res Lossless: ハイレゾロスレス / 高解析度无损 / 高解析度無損. Not Hi-Res in Chinese. |
+| Lossless | ロスレス | 无损 | 無損 | The established term; also in Hi-Res Lossless. |
+| High | 高 | 高 | 高 | A level, also as a song’s quality and in Downloads. Not 高音質, 高品质. |
+| Normal | 標準 | 标准 | 標準 | Not 普通. |
+| Low | 低 | 低 | 低 | Not 低音質. |
+
+### Appearance
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Now Playing Backdrop | 再生中の背景 | 正在播放背景 | 正在播放背景 | Not 再生画面の背景, 正在播放的背景. |
+| Artwork | アートワーク | 封面 | 封面 |  |
+| Blurred Cover | ぼかしジャケット | 模糊封面 | 模糊封面 |  |
+| Panel Material | パネルの素材 | 面板材质 | 面板材質 |  |
+| Solid | 不透明 | 不透明 | 不透明 |  |
+| Frosted | すりガラス | 磨砂 | 磨砂 |  |
+
+### AI Sorting
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Sort… | 分類… | 分类… | 分類… | The menu item that opens AI Sorting. Not 並べ替え…, 排序…, 整理…. |
+| Group By | グループ分け | 分组依据 | 分組依據 | Not グループ分けの基準, 分组方式. |
+| Language | 言語 | 语言 | 語言 |  |
+| Singer | 歌手 | 歌手 | 歌手 |  |
+| Style | スタイル | 风格 | 風格 | Also in Unknown Style. |
+| Mood | ムード | 情绪 | 情緒 |  |
+| Genre | ジャンル | 流派 | 類型 | A song’s genre (About This Song). Not 风格: that is Style. |
+| Sort Playlist | グループごとに並べ替え | 按分组排序 | 按分組排序 | Reorders the playlist group by group. Not プレイリストを並べ替え, 排序歌单, 整理歌单. |
+| Make a Playlist for Each Group | グループごとにプレイリストを作成 | 为每个分组创建歌单 | 為每個分組建立播放清單 |  |
+| Clear Sorting Results | 分類結果を消去 | 清除分类结果 | 清除分類結果 | Not 整理結果, 排序结果. |
+| Unknown Language | 不明な言語 | 未知语言 | 未知語言 |  |
+| Unknown Singer | 不明な歌手 | 未知歌手 | 未知歌手 |  |
+| Unknown Style | 不明なスタイル | 未知风格 | 未知風格 |  |
+| Cantonese | 広東語 | 粤语 | 粵語 |  |
+
+### Moods (AI Sorting)
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Calm | 穏やか | 平静 | 平靜 |  |
+| Upbeat | 明るい | 欢快 | 歡快 | Not アップビート. |
+| Sad | 切ない | 伤感 | 傷感 | Not 悲しい, 忧伤, 憂傷. |
+| Romantic | ロマンチック | 浪漫 | 浪漫 |  |
+| Unclear | 判別不能 | 不明确 | 不明確 | Lyrics without one clear mood. Not 判別できない, 难以判断. |
+| No Lyrics | 歌詞がありません | 没有歌词 | 沒有歌詞 | The same string as the lyrics pane’s title. Not 歌詞なし, 无歌词. |
+| Instrumental | インストゥルメンタル | 纯音乐 | 純音樂 |  |
+
+### Styles (AI Sorting)
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Pop | ポップ | 流行 | 流行 |  |
+| Rock | ロック | 摇滚 | 搖滾 |  |
+| Metal | メタル | 金属 | 金屬 |  |
+| Hip-Hop | ヒップホップ | 嘻哈 | 嘻哈 |  |
+| R&B & Soul | R&B・ソウル | R&B 与灵魂乐 | R&B 與靈魂樂 | Not R&B／ソウル. |
+| Electronic | エレクトロニック | 电子 | 電子 |  |
+| Jazz | ジャズ | 爵士 | 爵士 |  |
+| Blues | ブルース | 布鲁斯 | 藍調 |  |
+| Classical | クラシック | 古典 | 古典 |  |
+| Folk | フォーク | 民谣 | 民謠 |  |
+| Country | カントリー | 乡村 | 鄉村 |  |
+| Latin | ラテン | 拉丁 | 拉丁 |  |
+| Reggae | レゲエ | 雷鬼 | 雷鬼 |  |
+| Soundtrack | サウンドトラック | 原声 | 原聲 | Not 原聲帶. |
+| World | ワールド | 世界音乐 | 世界音樂 |  |
+| Easy Listening | イージーリスニング | 轻音乐 | 輕音樂 |  |
+
+## Sentences
+
+The v0.0.10 sentences, as every app words them. Placeholders are the web's.
+
+### For You
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Because You Played {artist} | {artist} を再生したあなたへ | 因为你听过 {artist} | 因為你聽過 {artist} |
+| Nothing for You Yet | おすすめはまだありません | 暂无推荐 | 尚無推薦 |
+| Play some music or sign in to a source to see recommendations here. | 音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。 | 播放一些音乐，或登录一个来源，即可在这里看到推荐。 | 播放一些音樂，或登入一個來源，即可在這裡看到推薦。 |
+
+### What {service} Gives Jellyfesh
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Songs, albums, artists and playlists in Search | 検索で曲、アルバム、アーティスト、プレイリスト | 在搜索中查找歌曲、专辑、艺人和歌单 | 在搜尋中尋找歌曲、專輯、藝人和播放清單 |
+| Your liked songs | お気に入りの曲 | 你喜欢的歌曲 | 你喜歡的歌曲 |
+| Your liked albums | お気に入りのアルバム | 你喜欢的专辑 | 你喜歡的專輯 |
+| Your followed artists | フォロー中のアーティスト | 你关注的艺人 | 你追蹤的藝人 |
+| Your playlists | あなたのプレイリスト | 你的歌单 | 你的播放清單 |
+| Recommendations in For You | 「あなたへのおすすめ」のおすすめ | “为你推荐”中的推荐 | 「為你推薦」中的推薦 |
+| Its own Discover page | 独自の発見ページ | 它自己的发现页面 | 它自己的探索頁面 |
+| Lyrics | 歌詞 | 歌词 | 歌詞 |
+| Comments | コメント | 评论 | 評論 |
+| Details about songs, albums and artists | 曲、アルバム、アーティストの詳細 | 歌曲、专辑和艺人的详细信息 | 歌曲、專輯和藝人的詳細資訊 |
+| Downloads | ダウンロード | 下载 | 下載 |
+| Streaming up to {level} | 最高 {level} でストリーミング | 最高 {level} 音质播放 | 最高 {level} 音質播放 |
+| Plays on {service}’s own apps and devices | {service} のアプリやデバイスで再生 | 在 {service} 自己的应用和设备上播放 | 在 {service} 自己的 App 和裝置上播放 |
+
+### Sources and downloads
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| A newer version ({update}) is in Jellyfesh’s Community Plugins. | Jellyfesh のコミュニティプラグインに新しいバージョン（{update}）があります。 | Jellyfesh 社区插件中有更新的版本（{update}）。 | Jellyfesh 社群外掛中有較新的版本（{update}）。 |
+| Download from {service}? | {service} からダウンロードしますか？ | 从 {service} 下载？ | 從 {service} 下載？ |
+| Downloading from {service} breaks its terms. Download only songs your account can already play, and keep them for yourself. | {service} からのダウンロードは利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。 | 从 {service} 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。 | 從 {service} 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。 |
+| {service} only lets your account play a preview of this song. | {service} では、このアカウントはこの曲の試聴しかできません。 | {service} 只允许你的账号试听这首歌。 | {service} 只允許你的帳號試聽這首歌。 |
+| {service} sent a protected file, which Jellyfesh doesn’t download. | {service} から保護されたファイルが届きました。Jellyfesh はダウンロードしません。 | {service} 发来的是受保护的文件，Jellyfesh 不会下载。 | {service} 傳來的是受保護的檔案，Jellyfesh 不會下載。 |
+| Sign Out of {account} | {account} からサインアウト | 退出登录 {account} | 登出 {account} |
+
+### Playlists
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Finding Songs… {done} of {total} | 曲を探しています… {done}/{total} | 正在查找歌曲… {done}/{total} | 正在尋找歌曲… {done}/{total} |
+| {found} of {total} songs found | {total} 曲中 {found} 曲が見つかりました | 找到 {found}/{total} 首歌曲 | 找到 {found}/{total} 首歌曲 |
+| Not Found (the songs an import didn’t find) | 見つからなかった曲 | 未找到 | 找不到 |
+
+### AI Sorting
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Sort “{playlist}” (the sheet’s title) | 「{playlist}」を分類 | 分类“{playlist}” | 分類「{playlist}」 |
+| Sorting… {percent}% | 分類中… {percent}% | 正在分类… {percent}% | 正在分類… {percent}% |
+| Couldn’t sort: {message} | 分類できませんでした：{message} | 无法分类：{message} | 無法分類：{message} |
+| Download the {model} text model ({size}) to sort on this device. | このデバイスで分類するには、{model} テキストモデル（{size}）をダウンロードしてください。 | 下载 {model} 文本模型（{size}）即可在此设备上分类。 | 下載 {model} 文字模型（{size}）即可在此裝置上分類。 |
+| Downloading {model}… {percent}% | {model} をダウンロード中… {percent}% | 正在下载 {model}… {percent}% | 正在下載 {model}… {percent}% |
+| AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro. | AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。 | AI 歌词、AI 分类和自定义是 Jellyfesh Pro 的一部分。 | AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。 |
+| AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout. | AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。 | AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。 | AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。 |
