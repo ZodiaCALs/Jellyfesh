@@ -661,7 +661,9 @@ device only. *(core)*
     text model ({size}) to sort on this device." and **Download** (about
     70 MB, once); then "Downloading {Model}… 35%" and **Cancel**. The file
     is verified before it is used;
-  * while the plugin works, "Sorting… 42%" and **Cancel**;
+  * while the plugin works, "Sorting… 42%" and **Cancel**. Closing the
+    sheet cancels too; the songs already sorted are remembered, so sorting
+    again is quicker;
   * then the groups, each with its name and number of songs.
 * The groups:
   * Language: one per language, Cantonese apart from Mandarin;
