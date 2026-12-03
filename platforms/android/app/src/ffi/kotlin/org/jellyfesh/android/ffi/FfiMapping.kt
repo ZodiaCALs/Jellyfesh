@@ -220,6 +220,14 @@ object FfiMapping {
         is Command.SwitchAccount -> FCommand.SwitchAccount(plugin = command.plugin, account = command.account)
         is Command.SignOutAccount -> FCommand.SignOutAccount(plugin = command.plugin, account = command.account)
         is Command.AcknowledgeDownloads -> FCommand.AcknowledgeDownloads(plugin = command.plugin)
+        is Command.GroupSongs -> FCommand.GroupSongs(collection = ffi(command.collection), by = FfiMappingV10.ffi(command.by))
+        Command.CancelGrouping -> FCommand.CancelGrouping
+        is Command.SortPlaylistByGroups -> FCommand.SortPlaylistByGroups(id = command.id)
+        is Command.MakeGroupPlaylists -> FCommand.MakeGroupPlaylists(names = command.names.map(FfiMappingV10::ffi))
+        is Command.DownloadTextModel -> FCommand.DownloadTextModel(id = command.id)
+        is Command.CancelTextModelDownload -> FCommand.CancelTextModelDownload(id = command.id)
+        is Command.DeleteTextModel -> FCommand.DeleteTextModel(id = command.id)
+        Command.ClearSortingResults -> FCommand.ClearSortingResults
         is Command.CancelPlaylistImport -> FCommand.CancelPlaylistImport(request = command.request.toULong())
         is Command.RefreshForYou -> FCommand.RefreshForYou(plugin = command.plugin)
         is Command.Search -> FCommand.Search(query = command.query, scope = ffi(command.scope))
@@ -462,6 +470,7 @@ object FfiMapping {
         is FEvent.SourceLibrary -> CoreEvent.SourceLibrary(snapshot.toLogic())
         is FEvent.SourceLibraryPage -> CoreEvent.SourceLibraryPage(page.toLogic())
         is FEvent.Downloads -> CoreEvent.Downloads(snapshot.toLogic())
+        is FEvent.AiSorting -> CoreEvent.AiSorting(with(FfiMappingV10) { snapshot.toLogic() })
         is FEvent.ForYou -> CoreEvent.ForYou(snapshot.toLogic())
         is FEvent.PlaylistImport -> CoreEvent.PlaylistImport(update.toLogic())
         // Any event this app doesn't show yet is ignored, whether or not the bindings it is built
@@ -518,6 +527,7 @@ object FfiMapping {
         update = update.toLogic(),
         sourceLibrary = sourceLibrary.toLogic(),
         downloads = downloads.toLogic(),
+        aiSorting = with(FfiMappingV10) { aiSorting.toLogic() },
     )
 
     fun FTrackRef.toLogic(): TrackRef = when (this) {

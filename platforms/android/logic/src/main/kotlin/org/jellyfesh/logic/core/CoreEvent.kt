@@ -5,6 +5,9 @@ sealed interface CoreEvent {
     /** An event this app does not show yet (a newer core's); nothing changes for it. */
     data object NotShownYet : CoreEvent
 
+    /** AI Sorting's slice changed (v0.0.10, ADR-0030). */
+    data class AiSorting(val snapshot: AiSortingSnapshot) : CoreEvent
+
     /** For You's shelves changed (v0.0.10). */
     data class ForYou(val snapshot: ForYouSnapshot) : CoreEvent
 

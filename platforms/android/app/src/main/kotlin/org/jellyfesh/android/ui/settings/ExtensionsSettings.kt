@@ -51,6 +51,8 @@ import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.topEdgeFade
 import org.jellyfesh.logic.core.AuthMethod
 import org.jellyfesh.logic.core.Command
+import org.jellyfesh.logic.core.TextModelStatus
+import org.jellyfesh.logic.core.TextModelState
 import org.jellyfesh.logic.core.PluginBadge
 import org.jellyfesh.logic.core.PluginSummary
 import org.jellyfesh.logic.core.SpeechModel
@@ -238,6 +240,28 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
                     }
                 }
             }
+            // AI Sorting (v0.0.10, ADR-0030): its text model, as AI Lyrics shows its models, and Clear Sorting Results.
+            if (plugin.id == state.aiSorting.plugin) {
+                val models = state.aiSorting.models
+                if (models.isNotEmpty()) {
+                    item(key = "text-models-h") { SectionHeader(stringResource(R.string.ai_models)) }
+                    item(key = "text-models") {
+                        Panel {
+                            models.forEachIndexed { i, model ->
+                                if (i > 0) Divider()
+                                TextModelRow(model)
+                            }
+                        }
+                    }
+                }
+                item(key = "clear-sorting") {
+                    Panel {
+                        SettingRow(stringResource(R.string.sort_clear_results)) {
+                            JfButton(stringResource(R.string.sort_clear_results), { graph.send(Command.ClearSortingResults) }, style = ButtonStyle.Quiet)
+                        }
+                    }
+                }
+            }
             item(key = "version") {
                 JfText(
                     stringResource(R.string.source_version, plugin.version, plugin.author),
@@ -271,6 +295,34 @@ private fun ExtensionAccount(plugin: PluginSummary) {
                 if (i > 0) Divider()
                 SettingRow(stringResource(signInLabel(method)), onClick = { signIn.start(plugin, method) })
             }
+        }
+    }
+}
+
+/** AI Sorting's text model: "Name · Size" with Download, "Downloading… 35%" with Cancel, or "Ready" with Delete…. */
+@Composable
+private fun TextModelRow(model: TextModelState) {
+    val graph = LocalGraph.current
+    val overlays = LocalOverlays.current
+    val context = LocalContext.current
+    val title = "${model.name} · ${Formatter.formatShortFileSize(context, model.bytes)}"
+    val deleteTitle = stringResource(R.string.ai_model_delete_title, model.name)
+    val deleteBody = stringResource(R.string.ai_model_delete_body)
+    val deleteLabel = stringResource(R.string.action_delete)
+    when (val status = model.state) {
+        TextModelStatus.NotDownloaded -> SettingRow(title) {
+            JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadTextModel(model.id)) })
+        }
+        is TextModelStatus.Downloading -> SettingRow(title, description = stringResource(R.string.ai_model_downloading, (status.fraction.coerceIn(0f, 1f) * 100).toInt())) {
+            JfButton(stringResource(R.string.action_cancel), { graph.send(Command.CancelTextModelDownload(model.id)) }, style = ButtonStyle.Quiet)
+        }
+        TextModelStatus.Ready -> SettingRow(title, description = stringResource(R.string.ai_model_ready)) {
+            JfButton(stringResource(R.string.ai_model_delete_ask), {
+                overlays.confirm(deleteTitle, deleteBody, deleteLabel, destructive = true) { graph.send(Command.DeleteTextModel(model.id)) }
+            }, style = ButtonStyle.Danger)
+        }
+        is TextModelStatus.Failed -> SettingRow(title, description = stringResource(R.string.ai_model_failed, status.message)) {
+            JfButton(stringResource(R.string.ai_model_download), { graph.send(Command.DownloadTextModel(model.id)) })
         }
     }
 }

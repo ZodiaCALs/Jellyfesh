@@ -47,6 +47,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.SongRef
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.core.TrackRow
+import org.jellyfesh.logic.library.AiSorting
 import org.jellyfesh.logic.library.ArtistMatch
 import org.jellyfesh.logic.library.CollectionMenu
 import org.jellyfesh.android.ui.library.LocalDownloadGate
@@ -141,6 +142,8 @@ class TrackActions internal constructor(
     private val context: android.content.Context,
     private val lyricsMaker: LyricsMaker,
     private val infoSheets: InfoSheets,
+    /** AI Sorting's sheet, for Sort… on playlists (v0.0.10). */
+    private val sorting: org.jellyfesh.android.ui.library.SortSheets,
     /** Sends a Download once storage allows it (Android 8 and 9 ask first; ADR-0025 §2). */
     private val download: (Command) -> Unit,
 ) {
@@ -252,6 +255,17 @@ class TrackActions internal constructor(
         overlays.showActions(target.title, target.subtitle, actions + extra)
     }
 
+    /**
+     * Sort… (AI Sorting, v0.0.10): on a Jellyfesh playlist and a source playlist while the core
+     * offers it; its sheet groups the playlist (ADR-0030).
+     */
+    fun sortAction(collection: CollectionRef, name: String): SheetAction? =
+        if (AiSorting.offers(graph.store.state.value.aiSorting, collection)) {
+            SheetAction(s(R.string.action_sort), R.drawable.ic_sort) { sorting.open(collection, name) }
+        } else {
+            null
+        }
+
     /** Get Info for an album or an artist (their pages' More menus). */
     fun getInfoAction(item: ItemRef, known: KnownInfo): SheetAction =
         SheetAction(s(R.string.action_get_info), R.drawable.ic_info) { infoSheets.show(item, known) }
@@ -349,7 +363,7 @@ class TrackActions internal constructor(
                 }
                 CollectionMenuItem.OpenLink -> linkAction
             }
-        } + extra
+        } + listOfNotNull(sortAction(collection, title)) + extra
         overlays.showActions(title, subtitle, actions)
     }
 
@@ -466,7 +480,8 @@ fun rememberTrackActions(): TrackActions {
     val lyricsMaker = rememberLyricsMaker()
     val infoSheets = rememberInfoSheets()
     val gate = LocalDownloadGate.current
-    return remember(graph, nav, overlays, context, lyricsMaker, infoSheets, gate) {
-        TrackActions(graph, nav, overlays, context, lyricsMaker, infoSheets) { command -> gate?.download(command) ?: graph.send(command) }
+    val sorting = org.jellyfesh.android.ui.library.rememberSortSheets()
+    return remember(graph, nav, overlays, context, lyricsMaker, infoSheets, sorting, gate) {
+        TrackActions(graph, nav, overlays, context, lyricsMaker, infoSheets, sorting) { command -> gate?.download(command) ?: graph.send(command) }
     }
 }

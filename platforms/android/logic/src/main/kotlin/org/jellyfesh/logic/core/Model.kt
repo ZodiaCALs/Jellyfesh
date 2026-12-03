@@ -768,4 +768,5 @@ data class CoreSnapshot(
     val update: UpdateSnapshot = UpdateSnapshot.Unsupported,
     val sourceLibrary: SourceLibrarySnapshot = SourceLibrarySnapshot.Empty,
     val downloads: DownloadsSnapshot = DownloadsSnapshot.Empty,
+    val aiSorting: AiSortingSnapshot = AiSortingSnapshot.Empty,
 )

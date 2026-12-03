@@ -156,6 +156,16 @@ sealed interface Command {
     /** Downloads a song, or every song of an album or playlist (ADR-0025). */
     data class Download(val target: DownloadTarget) : Command
 
+    // AI Sorting (ADR-0030): the core groups and keeps the results; the app words the groups.
+    data class GroupSongs(val collection: CollectionRef, val by: GroupBy) : Command
+    data object CancelGrouping : Command
+    data class SortPlaylistByGroups(val id: Long) : Command
+    data class MakeGroupPlaylists(val names: List<GroupName>) : Command
+    data class DownloadTextModel(val id: String) : Command
+    data class CancelTextModelDownload(val id: String) : Command
+    data class DeleteTextModel(val id: String) : Command
+    data object ClearSortingResults : Command
+
     /** Cancel during a CSV import's search: the songs found so far are kept, then the result (v0.0.10). */
     data class CancelPlaylistImport(val request: Long) : Command
 

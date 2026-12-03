@@ -498,10 +498,10 @@
     <string name="pro_preview">Pro features are free during the public beta.</string>
     <string name="pro_purchased">Jellyfesh Pro · Purchased</string>
     <string name="pro_licence">Jellyfesh Pro · Licence …%1$s</string>
-    <string name="pro_offer">AI Lyrics and Customize are part of Jellyfesh Pro.</string>
+    <string name="pro_offer">AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.</string>
     <string name="pro_part_of">Part of Jellyfesh Pro.</string>
     <string name="pro_learn_more">Learn More…</string>
-    <string name="pro_pitch">AI Lyrics makes synced lyrics for any song. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.</string>
+    <string name="pro_pitch">AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.</string>
     <string name="pro_buy">Buy Jellyfesh Pro – %1$s</string>
     <string name="pro_buy_plain">Buy Jellyfesh Pro</string>
     <string name="pro_restore">Restore Purchases</string>
@@ -738,4 +738,46 @@
     <string name="import_found">%1$d of %2$d songs found</string>
     <string name="export_format_m3u8" translatable="false">M3U8</string>
     <string name="export_format_csv" translatable="false">CSV</string>
+    <!-- v0.0.10: AI Sorting (ADR-0030) -->
+    <string name="action_sort">Sort…</string>
+    <string name="sort_title">Sort “%1$s”</string>
+    <string name="sort_group_by">Group By</string>
+    <string name="sort_by_language">Language</string>
+    <string name="sort_by_singer">Singer</string>
+    <string name="sort_by_style">Style</string>
+    <string name="sort_by_mood">Mood</string>
+    <string name="sort_model_download">Download the %1$s text model (%2$s) to sort on this device.</string>
+    <string name="sort_model_downloading">Downloading %1$s… %2$d%%</string>
+    <string name="sort_running">Sorting… %1$d%%</string>
+    <string name="sort_failed">Couldn\'t sort: %1$s</string>
+    <string name="sort_playlist">Sort Playlist</string>
+    <string name="sort_make_playlists">Make a Playlist for Each Group</string>
+    <string name="sort_clear_results">Clear Sorting Results</string>
+    <string name="group_cantonese">Cantonese</string>
+    <string name="group_instrumental">Instrumental</string>
+    <string name="group_unknown_language">Unknown Language</string>
+    <string name="group_unknown_singer">Unknown Singer</string>
+    <string name="group_unknown_style">Unknown Style</string>
+    <string name="group_pop">Pop</string>
+    <string name="group_rock">Rock</string>
+    <string name="group_metal">Metal</string>
+    <string name="group_hip_hop">Hip-Hop</string>
+    <string name="group_rnb_soul">R&amp;B &amp; Soul</string>
+    <string name="group_electronic">Electronic</string>
+    <string name="group_jazz">Jazz</string>
+    <string name="group_blues">Blues</string>
+    <string name="group_classical">Classical</string>
+    <string name="group_folk">Folk</string>
+    <string name="group_country">Country</string>
+    <string name="group_latin">Latin</string>
+    <string name="group_reggae">Reggae</string>
+    <string name="group_soundtrack">Soundtrack</string>
+    <string name="group_world">World</string>
+    <string name="group_easy_listening">Easy Listening</string>
+    <string name="group_calm">Calm</string>
+    <string name="group_upbeat">Upbeat</string>
+    <string name="group_sad">Sad</string>
+    <string name="group_romantic">Romantic</string>
+    <string name="group_unclear">Unclear</string>
+    <string name="group_no_lyrics">No Lyrics</string>
 </resources>

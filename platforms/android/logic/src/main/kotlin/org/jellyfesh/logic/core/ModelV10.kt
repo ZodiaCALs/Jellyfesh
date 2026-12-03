@@ -51,3 +51,70 @@ data class PlaylistImportUpdate(
     /** The rows not found, in the file's order. */
     val missing: List<MissingSong>,
 )
+
+// ---- AI Sorting (ADR-0030; docs/ui.md, "AI Sorting") ---------------------------------------------
+
+/** What a playlist is grouped by. */
+enum class GroupBy { Language, Singer, Style, Mood }
+
+/** Why a song is in its group: its tag, its source, its lyrics, its title, the model, its artist, other metadata. */
+enum class GroupBasis { Tag, Source, Lyrics, Title, Model, Artist, Metadata }
+
+data class GroupedSong(val position: Int, val track: TrackRef, val entry: Long?, val basis: GroupBasis, val confidence: Float)
+
+/** One group: the core's [key] (a language tag, a style or mood word, a singer), its [name] where the key is no word of the app's. */
+data class SongGroup(val key: String, val name: String?, val songs: List<GroupedSong>)
+
+sealed interface GroupingState {
+    data class Running(val progress: Float) : GroupingState
+    data object Done : GroupingState
+    data class Failed(val message: String) : GroupingState
+    data object Cancelled : GroupingState
+}
+
+data class Grouping(
+    val id: Long,
+    val collection: CollectionRef,
+    val by: GroupBy,
+    val state: GroupingState,
+    val canSortPlaylist: Boolean,
+    val canMakePlaylists: Boolean,
+    val groups: List<SongGroup>,
+)
+
+/** What grouping by one facet needs first. */
+sealed interface AiSortingNeed {
+    data object Nothing : AiSortingNeed
+    data object Pro : AiSortingNeed
+    data class Model(val id: String, val name: String, val bytes: Long) : AiSortingNeed
+    data class Unavailable(val reason: String) : AiSortingNeed
+}
+
+data class AiSortingFacet(val by: GroupBy, val need: AiSortingNeed)
+
+sealed interface TextModelStatus {
+    data object NotDownloaded : TextModelStatus
+    data class Downloading(val fraction: Float) : TextModelStatus
+    data object Ready : TextModelStatus
+    data class Failed(val message: String) : TextModelStatus
+}
+
+data class TextModelState(val id: String, val name: String, val bytes: Long, val state: TextModelStatus)
+
+/** A group's playlist name for Make a Playlist for Each Group: the app words it. */
+data class GroupName(val group: String, val name: String)
+
+/** The AiSorting slice: whether Sort… is offered, what each facet needs, the text models, the grouping. */
+data class AiSortingSnapshot(
+    val version: Long,
+    val available: Boolean,
+    val plugin: String?,
+    val engine: String?,
+    val facets: List<AiSortingFacet>,
+    val models: List<TextModelState>,
+    val grouping: Grouping?,
+) {
+    companion object {
+        val Empty = AiSortingSnapshot(0, available = false, plugin = null, engine = null, facets = emptyList(), models = emptyList(), grouping = null)
+    }
+}

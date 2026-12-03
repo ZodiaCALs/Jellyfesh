@@ -64,6 +64,8 @@ data class CoreState(
     val sourceLibrary: SourceLibrarySnapshot = SourceLibrarySnapshot.Empty,
     /** Downloads (ADR-0025). */
     val downloads: DownloadsSnapshot = DownloadsSnapshot.Empty,
+    /** AI Sorting (v0.0.10, ADR-0030). */
+    val aiSorting: org.jellyfesh.logic.core.AiSortingSnapshot = org.jellyfesh.logic.core.AiSortingSnapshot.Empty,
     /** For You's shelves (v0.0.10): events only, empty until the page asks for them. */
     val forYou: org.jellyfesh.logic.core.ForYouSnapshot = org.jellyfesh.logic.core.ForYouSnapshot.Empty,
 ) {
@@ -115,6 +117,8 @@ object CoreReducer {
             if (event.snapshot.version >= state.sourceLibrary.version) state.copy(sourceLibrary = event.snapshot) else state
         is CoreEvent.Downloads ->
             if (event.snapshot.version >= state.downloads.version) state.copy(downloads = event.snapshot) else state
+        is CoreEvent.AiSorting ->
+            if (event.snapshot.version >= state.aiSorting.version) state.copy(aiSorting = event.snapshot) else state
         is CoreEvent.ForYou ->
             if (event.snapshot.version >= state.forYou.version) state.copy(forYou = event.snapshot) else state
         is CoreEvent.Auth, is CoreEvent.SearchResults, is CoreEvent.BrowsePage, is CoreEvent.CommandFailed,
@@ -147,6 +151,7 @@ object CoreReducer {
         update = newer(state.update, snapshot.update) { it.version },
         sourceLibrary = newer(state.sourceLibrary, snapshot.sourceLibrary) { it.version },
         downloads = newer(state.downloads, snapshot.downloads) { it.version },
+        aiSorting = newer(state.aiSorting, snapshot.aiSorting) { it.version },
     )
 
     /**
