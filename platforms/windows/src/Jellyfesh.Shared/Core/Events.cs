@@ -82,6 +82,9 @@ public abstract record CoreEvent
     /// <summary>The For You shelves changed (ADR-0031).</summary>
     public sealed record ForYou(ForYouSnapshot Snapshot) : CoreEvent;
 
+    /// <summary>The AiSorting slice changed (ADR-0030).</summary>
+    public sealed record AiSorting(AiSortingState State) : CoreEvent;
+
     /// <summary>The Downloads slice changed.</summary>
     public sealed record Downloads(DownloadsState State) : CoreEvent;
 }

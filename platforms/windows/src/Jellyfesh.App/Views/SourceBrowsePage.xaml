@@ -84,6 +84,8 @@
                                         <MenuFlyoutItem x:Uid="More_PlayLast" Command="{x:Bind ViewModel.PlayLastCommand}" Text="Play Last" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanQueue), Mode=OneWay}" />
                                         <MenuFlyoutItem x:Uid="More_Download" Command="{x:Bind ViewModel.DownloadCommand}" Text="Download" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanDownload)}" />
                                         <MenuFlyoutItem x:Uid="More_SaveAsPlaylist" Command="{x:Bind ViewModel.SaveAsPlaylistCommand}" Text="Save as Playlist…" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanSaveCopy)}" />
+                                        <!-- AI Sorting (v0.0.10): a source playlist, while the core offers it. -->
+                                        <MenuFlyoutItem x:Uid="More_Sort" Click="OnSortClick" Text="Sort…" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanSort)}" />
                                         <MenuFlyoutItem Command="{x:Bind ViewModel.OpenLinkCommand}" Text="{x:Bind ViewModel.OpenInLabel}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasLink)}" />
                                         <MenuFlyoutItem x:Uid="More_GetInfo" Click="OnGetInfoClick" Text="Get Info" Visibility="{x:Bind shell:Bind.Visible(ViewModel.HasDetails)}" />
                                     </MenuFlyout>

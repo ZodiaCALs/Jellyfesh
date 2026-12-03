@@ -106,6 +106,9 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
     /// <summary>Save as Playlist… (ADR-0024 §2): a source playlist whose songs are listed can be copied into a Jellyfesh playlist.</summary>
     public bool CanSaveCopy => Target is { Kind: ItemKind.Playlist, SongsListed: true, Node: not null };
 
+    /// <summary>Sort… (AI Sorting, v0.0.10): a source playlist whose songs the service lists, while the core offers it.</summary>
+    public bool CanSort => Target is { Kind: ItemKind.Playlist, SongsListed: true, Node: not null } && S.Hub.State.AiSorting.Available;
+
     private ulong _saveRequest;
     private string _savedName = string.Empty;
 

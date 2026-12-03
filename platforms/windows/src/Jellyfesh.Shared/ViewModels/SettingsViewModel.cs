@@ -413,7 +413,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         {
             Downloads.Apply(state.Settings, state.Downloads);
         }
-        else if ((changes & (SliceChange.Pro | SliceChange.AiLyrics | SliceChange.Update)) != 0)
+        else if ((changes & (SliceChange.Pro | SliceChange.AiLyrics | SliceChange.AiSorting | SliceChange.Update)) != 0)
         {
             SyncPlugins(state);
             Updates.Update(state.Update, state.Settings);

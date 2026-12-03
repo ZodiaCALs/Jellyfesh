@@ -1165,6 +1165,9 @@
                                             </ItemsRepeater>
                                         </StackPanel>
 
+                                        <!-- AI Sorting (v0.0.10): its text model is listed above as AI Lyrics lists its models; then Clear Sorting Results. -->
+                                        <Button x:Uid="Extensions_ClearSorting" Command="{x:Bind ClearSortingResultsCommand}" Content="Clear Sorting Results" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsAiSorting), Mode=OneWay}" />
+
                                         <!-- AI Lyrics: Sending Audio, each allowed origin with Stop Allowing. -->
                                         <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(HasConsents), Mode=OneWay}">
                                             <TextBlock x:Uid="Consents_Title" Style="{StaticResource RowTitle}" Text="Sending Audio" />

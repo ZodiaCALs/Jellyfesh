@@ -31,6 +31,8 @@
                             <MenuFlyoutSeparator />
                             <MenuFlyoutItem x:Uid="More_Rename" Command="{x:Bind ViewModel.RenameCommand}" Text="Rename…" />
                             <MenuFlyoutItem x:Uid="More_Export" Command="{x:Bind ViewModel.ExportCommand}" Text="Export Playlist…" />
+                            <!-- AI Sorting (v0.0.10): shown while the core offers it. -->
+                            <MenuFlyoutItem x:Name="SortItem" x:Uid="More_Sort" Click="OnSortClick" Text="Sort…" />
                             <MenuFlyoutItem x:Uid="More_Delete" Command="{x:Bind ViewModel.DeleteCommand}" Text="Delete Playlist…" />
                         </MenuFlyout>
                     </Button.Flyout>

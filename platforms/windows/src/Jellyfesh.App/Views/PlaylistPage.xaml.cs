@@ -40,7 +40,16 @@ public sealed partial class PlaylistPage : JfPage
     private void OnEntryClick(object sender, ItemClickEventArgs e) => ViewModel.PlayTrackCommand.Execute(e.ClickedItem as TrackItem);
 
     /// <summary>More › Add to Playlist…: New Playlist… and the playlists, with this playlist's songs.</summary>
-    private async void OnMoreOpening(object? sender, object e) => await PlaylistMenu.FillAsync(AddToPlaylistItem, AppHost.Services, ViewModel.TracksAsync);
+    private async void OnMoreOpening(object? sender, object e)
+    {
+        // Sort… while the core offers AI Sorting (v0.0.10).
+        SortItem.Visibility = Bind.Visible(AppHost.Services.Hub.State.AiSorting.Available);
+        await PlaylistMenu.FillAsync(AddToPlaylistItem, AppHost.Services, ViewModel.TracksAsync);
+    }
+
+    /// <summary>Sort…: AI Sorting's sheet for this playlist (the Pro sheet while Pro is inactive).</summary>
+    private void OnSortClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) =>
+        SortDialog.Open(new Core.Collection.Playlist(ViewModel.Playlist.Id), ViewModel.Name);
 
     /// <summary>Delete Playlist… removed this playlist: back to where the person came from.</summary>
     private void OnDeleted()

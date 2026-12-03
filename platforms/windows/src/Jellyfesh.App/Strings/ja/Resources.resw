@@ -830,6 +830,9 @@
   <data name="Error_Query" xml:space="preserve">
     <value>読み込めませんでした</value>
   </data>
+  <data name="Extensions_ClearSorting.Content" xml:space="preserve">
+    <value>並べ替えの結果を消去</value>
+  </data>
   <data name="Extensions_Install.Content" xml:space="preserve">
     <value>ファイルからインストール…</value>
   </data>
@@ -1304,6 +1307,24 @@
   <data name="Models_Title.Text" xml:space="preserve">
     <value>デバイス上のモデル</value>
   </data>
+  <data name="Mood_Calm" xml:space="preserve">
+    <value>穏やか</value>
+  </data>
+  <data name="Mood_NoLyrics" xml:space="preserve">
+    <value>歌詞なし</value>
+  </data>
+  <data name="Mood_Romantic" xml:space="preserve">
+    <value>ロマンチック</value>
+  </data>
+  <data name="Mood_Sad" xml:space="preserve">
+    <value>切ない</value>
+  </data>
+  <data name="Mood_Unclear" xml:space="preserve">
+    <value>判別できない</value>
+  </data>
+  <data name="Mood_Upbeat" xml:space="preserve">
+    <value>明るい</value>
+  </data>
   <data name="More_AddToPlaylist.Text" xml:space="preserve">
     <value>プレイリストに追加…</value>
   </data>
@@ -1336,6 +1357,9 @@
   </data>
   <data name="More_SaveAsPlaylist.Text" xml:space="preserve">
     <value>プレイリストとして保存…</value>
+  </data>
+  <data name="More_Sort.Text" xml:space="preserve">
+    <value>並べ替え…</value>
   </data>
   <data name="NowPlaying_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ライブラリに戻る</value>
@@ -1743,7 +1767,7 @@
     <value>Jellyfesh Pro</value>
   </data>
   <data name="Pro_Inactive" xml:space="preserve">
-    <value>AI 歌詞とカスタマイズは Jellyfesh Pro の機能です。</value>
+    <value>AI 歌詞、AI 並べ替え、カスタマイズは Jellyfesh Pro の機能です。</value>
   </data>
   <data name="Pro_Licence" xml:space="preserve">
     <value>Jellyfesh Pro · ライセンス …{0}</value>
@@ -1752,7 +1776,7 @@
     <value>今はしない</value>
   </data>
   <data name="Pro_Pitch" xml:space="preserve">
-    <value>AI 歌詞は、どの曲にも同期歌詞を作成します。カスタマイズで Jellyfesh を自分好みに：角の丸み、ガラス、書体、歌詞、レイアウト。</value>
+    <value>AI 歌詞は、どの曲にも同期歌詞を作成します。AI 並べ替えは、プレイリストを言語・歌手・スタイル・ムードでグループ分けします。カスタマイズで Jellyfesh を自分好みに：角の丸み、ガラス、書体、歌詞、レイアウト。</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
     <value>パブリックベータ期間中は、Pro の機能を無料でお使いいただけます。</value>
@@ -2168,6 +2192,72 @@
   <data name="Sort_Year" xml:space="preserve">
     <value>年</value>
   </data>
+  <data name="Sorting_ByLanguage" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="Sorting_ByMood" xml:space="preserve">
+    <value>ムード</value>
+  </data>
+  <data name="Sorting_BySinger" xml:space="preserve">
+    <value>歌手</value>
+  </data>
+  <data name="Sorting_ByStyle" xml:space="preserve">
+    <value>スタイル</value>
+  </data>
+  <data name="Sorting_Cantonese" xml:space="preserve">
+    <value>広東語</value>
+  </data>
+  <data name="Sorting_Download" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
+  <data name="Sorting_Downloading" xml:space="preserve">
+    <value>{0} をダウンロード中… {1}%</value>
+  </data>
+  <data name="Sorting_Failed" xml:space="preserve">
+    <value>並べ替えできませんでした: {0}</value>
+  </data>
+  <data name="Sorting_GroupBy" xml:space="preserve">
+    <value>グループ分けの基準</value>
+  </data>
+  <data name="Sorting_GroupLine" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Sorting_GroupLineGuessed" xml:space="preserve">
+    <value>{0} · {1} · 推測</value>
+  </data>
+  <data name="Sorting_GroupPlaylist" xml:space="preserve">
+    <value>{0} – {1}</value>
+  </data>
+  <data name="Sorting_Instrumental" xml:space="preserve">
+    <value>インストゥルメンタル</value>
+  </data>
+  <data name="Sorting_MakePlaylists" xml:space="preserve">
+    <value>グループごとにプレイリストを作成</value>
+  </data>
+  <data name="Sorting_NeedsModel" xml:space="preserve">
+    <value>このデバイスで並べ替えるには、{0} テキストモデル（{1}）をダウンロードしてください。</value>
+  </data>
+  <data name="Sorting_Running" xml:space="preserve">
+    <value>並べ替え中… {0}%</value>
+  </data>
+  <data name="Sorting_SortPlaylist" xml:space="preserve">
+    <value>プレイリストを並べ替え</value>
+  </data>
+  <data name="Sorting_Title" xml:space="preserve">
+    <value>「{0}」を並べ替え</value>
+  </data>
+  <data name="Sorting_TryAgain" xml:space="preserve">
+    <value>もう一度試す</value>
+  </data>
+  <data name="Sorting_UnknownLanguage" xml:space="preserve">
+    <value>不明な言語</value>
+  </data>
+  <data name="Sorting_UnknownSinger" xml:space="preserve">
+    <value>不明な歌手</value>
+  </data>
+  <data name="Sorting_UnknownStyle" xml:space="preserve">
+    <value>不明なスタイル</value>
+  </data>
   <data name="Source_Accounts.Text" xml:space="preserve">
     <value>アカウント</value>
   </data>
@@ -2356,6 +2446,54 @@
   </data>
   <data name="StreamingQuality_Normal" xml:space="preserve">
     <value>標準</value>
+  </data>
+  <data name="Style_Blues" xml:space="preserve">
+    <value>ブルース</value>
+  </data>
+  <data name="Style_Classical" xml:space="preserve">
+    <value>クラシック</value>
+  </data>
+  <data name="Style_Country" xml:space="preserve">
+    <value>カントリー</value>
+  </data>
+  <data name="Style_EasyListening" xml:space="preserve">
+    <value>イージーリスニング</value>
+  </data>
+  <data name="Style_Electronic" xml:space="preserve">
+    <value>エレクトロニック</value>
+  </data>
+  <data name="Style_Folk" xml:space="preserve">
+    <value>フォーク</value>
+  </data>
+  <data name="Style_HipHop" xml:space="preserve">
+    <value>ヒップホップ</value>
+  </data>
+  <data name="Style_Jazz" xml:space="preserve">
+    <value>ジャズ</value>
+  </data>
+  <data name="Style_Latin" xml:space="preserve">
+    <value>ラテン</value>
+  </data>
+  <data name="Style_Metal" xml:space="preserve">
+    <value>メタル</value>
+  </data>
+  <data name="Style_Pop" xml:space="preserve">
+    <value>ポップ</value>
+  </data>
+  <data name="Style_Reggae" xml:space="preserve">
+    <value>レゲエ</value>
+  </data>
+  <data name="Style_RnB" xml:space="preserve">
+    <value>R&amp;B・ソウル</value>
+  </data>
+  <data name="Style_Rock" xml:space="preserve">
+    <value>ロック</value>
+  </data>
+  <data name="Style_Soundtrack" xml:space="preserve">
+    <value>サウンドトラック</value>
+  </data>
+  <data name="Style_World" xml:space="preserve">
+    <value>ワールド</value>
   </data>
   <data name="Time_HoursAndMinutes" xml:space="preserve">
     <value>{0} {1}</value>

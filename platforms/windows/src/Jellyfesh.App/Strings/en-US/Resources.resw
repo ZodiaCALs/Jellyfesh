@@ -830,6 +830,9 @@
   <data name="Error_Query" xml:space="preserve">
     <value>Couldn't Load This</value>
   </data>
+  <data name="Extensions_ClearSorting.Content" xml:space="preserve">
+    <value>Clear Sorting Results</value>
+  </data>
   <data name="Extensions_Install.Content" xml:space="preserve">
     <value>Install from File…</value>
   </data>
@@ -1304,6 +1307,24 @@
   <data name="Models_Title.Text" xml:space="preserve">
     <value>On-Device Models</value>
   </data>
+  <data name="Mood_Calm" xml:space="preserve">
+    <value>Calm</value>
+  </data>
+  <data name="Mood_NoLyrics" xml:space="preserve">
+    <value>No Lyrics</value>
+  </data>
+  <data name="Mood_Romantic" xml:space="preserve">
+    <value>Romantic</value>
+  </data>
+  <data name="Mood_Sad" xml:space="preserve">
+    <value>Sad</value>
+  </data>
+  <data name="Mood_Unclear" xml:space="preserve">
+    <value>Unclear</value>
+  </data>
+  <data name="Mood_Upbeat" xml:space="preserve">
+    <value>Upbeat</value>
+  </data>
   <data name="More_AddToPlaylist.Text" xml:space="preserve">
     <value>Add to Playlist…</value>
   </data>
@@ -1336,6 +1357,9 @@
   </data>
   <data name="More_SaveAsPlaylist.Text" xml:space="preserve">
     <value>Save as Playlist…</value>
+  </data>
+  <data name="More_Sort.Text" xml:space="preserve">
+    <value>Sort…</value>
   </data>
   <data name="NowPlaying_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Back to the Library</value>
@@ -1743,7 +1767,7 @@
     <value>Jellyfesh Pro</value>
   </data>
   <data name="Pro_Inactive" xml:space="preserve">
-    <value>AI Lyrics and Customize are part of Jellyfesh Pro.</value>
+    <value>AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.</value>
   </data>
   <data name="Pro_Licence" xml:space="preserve">
     <value>Jellyfesh Pro · Licence …{0}</value>
@@ -1752,7 +1776,7 @@
     <value>Not Now</value>
   </data>
   <data name="Pro_Pitch" xml:space="preserve">
-    <value>AI Lyrics makes synced lyrics for any song. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.</value>
+    <value>AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
     <value>Pro features are free during the public beta.</value>
@@ -2168,6 +2192,72 @@
   <data name="Sort_Year" xml:space="preserve">
     <value>Year</value>
   </data>
+  <data name="Sorting_ByLanguage" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Sorting_ByMood" xml:space="preserve">
+    <value>Mood</value>
+  </data>
+  <data name="Sorting_BySinger" xml:space="preserve">
+    <value>Singer</value>
+  </data>
+  <data name="Sorting_ByStyle" xml:space="preserve">
+    <value>Style</value>
+  </data>
+  <data name="Sorting_Cantonese" xml:space="preserve">
+    <value>Cantonese</value>
+  </data>
+  <data name="Sorting_Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Sorting_Downloading" xml:space="preserve">
+    <value>Downloading {0}… {1}%</value>
+  </data>
+  <data name="Sorting_Failed" xml:space="preserve">
+    <value>Couldn’t sort: {0}</value>
+  </data>
+  <data name="Sorting_GroupBy" xml:space="preserve">
+    <value>Group By</value>
+  </data>
+  <data name="Sorting_GroupLine" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Sorting_GroupLineGuessed" xml:space="preserve">
+    <value>{0} · {1} · Guessed</value>
+  </data>
+  <data name="Sorting_GroupPlaylist" xml:space="preserve">
+    <value>{0} – {1}</value>
+  </data>
+  <data name="Sorting_Instrumental" xml:space="preserve">
+    <value>Instrumental</value>
+  </data>
+  <data name="Sorting_MakePlaylists" xml:space="preserve">
+    <value>Make a Playlist for Each Group</value>
+  </data>
+  <data name="Sorting_NeedsModel" xml:space="preserve">
+    <value>Download the {0} text model ({1}) to sort on this device.</value>
+  </data>
+  <data name="Sorting_Running" xml:space="preserve">
+    <value>Sorting… {0}%</value>
+  </data>
+  <data name="Sorting_SortPlaylist" xml:space="preserve">
+    <value>Sort Playlist</value>
+  </data>
+  <data name="Sorting_Title" xml:space="preserve">
+    <value>Sort “{0}”</value>
+  </data>
+  <data name="Sorting_TryAgain" xml:space="preserve">
+    <value>Try Again</value>
+  </data>
+  <data name="Sorting_UnknownLanguage" xml:space="preserve">
+    <value>Unknown Language</value>
+  </data>
+  <data name="Sorting_UnknownSinger" xml:space="preserve">
+    <value>Unknown Singer</value>
+  </data>
+  <data name="Sorting_UnknownStyle" xml:space="preserve">
+    <value>Unknown Style</value>
+  </data>
   <data name="Source_Accounts.Text" xml:space="preserve">
     <value>Accounts</value>
   </data>
@@ -2356,6 +2446,54 @@
   </data>
   <data name="StreamingQuality_Normal" xml:space="preserve">
     <value>Normal</value>
+  </data>
+  <data name="Style_Blues" xml:space="preserve">
+    <value>Blues</value>
+  </data>
+  <data name="Style_Classical" xml:space="preserve">
+    <value>Classical</value>
+  </data>
+  <data name="Style_Country" xml:space="preserve">
+    <value>Country</value>
+  </data>
+  <data name="Style_EasyListening" xml:space="preserve">
+    <value>Easy Listening</value>
+  </data>
+  <data name="Style_Electronic" xml:space="preserve">
+    <value>Electronic</value>
+  </data>
+  <data name="Style_Folk" xml:space="preserve">
+    <value>Folk</value>
+  </data>
+  <data name="Style_HipHop" xml:space="preserve">
+    <value>Hip-Hop</value>
+  </data>
+  <data name="Style_Jazz" xml:space="preserve">
+    <value>Jazz</value>
+  </data>
+  <data name="Style_Latin" xml:space="preserve">
+    <value>Latin</value>
+  </data>
+  <data name="Style_Metal" xml:space="preserve">
+    <value>Metal</value>
+  </data>
+  <data name="Style_Pop" xml:space="preserve">
+    <value>Pop</value>
+  </data>
+  <data name="Style_Reggae" xml:space="preserve">
+    <value>Reggae</value>
+  </data>
+  <data name="Style_RnB" xml:space="preserve">
+    <value>R&amp;B &amp; Soul</value>
+  </data>
+  <data name="Style_Rock" xml:space="preserve">
+    <value>Rock</value>
+  </data>
+  <data name="Style_Soundtrack" xml:space="preserve">
+    <value>Soundtrack</value>
+  </data>
+  <data name="Style_World" xml:space="preserve">
+    <value>World</value>
   </data>
   <data name="Time_HoursAndMinutes" xml:space="preserve">
     <value>{0} {1}</value>

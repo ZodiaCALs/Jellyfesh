@@ -276,4 +276,7 @@ public sealed record CoreSnapshot(
         AppSettings.Default, DevicesState.Initial, SourcesState.Initial, false, RemoteState.Initial,
         AiLyricsState.Initial, LookState.Default, ProState.Initial, UpdateState.Initial,
         SourceLibraryState.Initial, DownloadsState.Initial);
+
+    /// <summary>The AiSorting slice (ADR-0030).</summary>
+    public AiSortingState AiSorting { get; init; } = AiSortingState.Initial;
 }

@@ -32,7 +32,76 @@ public static class FfiMapping
         s.Pro is null ? M.ProState.Initial : ToModel(s.Pro),
         s.Update is null ? M.UpdateState.Initial : ToModel(s.Update),
         s.SourceLibrary is null ? M.SourceLibraryState.Initial : ToModel(s.SourceLibrary),
-        s.Downloads is null ? M.DownloadsState.Initial : ToModel(s.Downloads));
+        s.Downloads is null ? M.DownloadsState.Initial : ToModel(s.Downloads))
+    {
+        AiSorting = s.AiSorting is null ? M.AiSortingState.Initial : ToModel(s.AiSorting),
+    };
+
+    // ---- AI Sorting (ADR-0030) ----
+
+    public static M.AiSortingState ToModel(F.AiSortingSnapshot a) => new(
+        a.Version,
+        a.Available,
+        a.Plugin,
+        a.Engine,
+        List(a.Facets, f => new M.AiSortingFacet(ToModel(f.By), f.Need switch
+        {
+            F.AiSortingNeed.Pro => new M.AiSortingNeed.Pro(),
+            F.AiSortingNeed.Model m => new M.AiSortingNeed.Model(m.Id, m.Name, m.Bytes),
+            F.AiSortingNeed.Unavailable u => new M.AiSortingNeed.Unavailable(u.Reason),
+            _ => new M.AiSortingNeed.Nothing(),
+        })),
+        List(a.Models, m => new M.TextModelState(m.Id, m.Name, m.Bytes, m.State switch
+        {
+            F.TextModelStatus.Downloading d => new M.TextModelStatus.Downloading(d.Fraction),
+            F.TextModelStatus.Ready => new M.TextModelStatus.Ready(),
+            F.TextModelStatus.Failed f => new M.TextModelStatus.Failed(f.Message),
+            _ => new M.TextModelStatus.NotDownloaded(),
+        })),
+        a.Grouping is not { } g ? null : new M.Grouping(
+            g.Id,
+            ToModel(g.Collection),
+            ToModel(g.By),
+            g.State switch
+            {
+                F.GroupingState.Running r => new M.GroupingState.Running(r.Progress),
+                F.GroupingState.Done => new M.GroupingState.Done(),
+                F.GroupingState.Failed f => new M.GroupingState.Failed(f.Message),
+                _ => new M.GroupingState.Cancelled(),
+            },
+            g.CanSortPlaylist,
+            g.CanMakePlaylists,
+            List(g.Groups, group => new M.SongGroup(group.Key, group.Name, List(group.Songs, song =>
+                new M.GroupedSong(song.Position, ToModel(song.Track), song.Entry, (M.GroupBasis)(int)song.Basis, song.Confidence))))));
+
+    public static M.GroupBy ToModel(F.GroupBy by) => by switch
+    {
+        F.GroupBy.Singer => M.GroupBy.Singer,
+        F.GroupBy.Style => M.GroupBy.Style,
+        F.GroupBy.Mood => M.GroupBy.Mood,
+        _ => M.GroupBy.Language,
+    };
+
+    public static F.GroupBy ToFfi(M.GroupBy by) => by switch
+    {
+        M.GroupBy.Singer => F.GroupBy.Singer,
+        M.GroupBy.Style => F.GroupBy.Style,
+        M.GroupBy.Mood => F.GroupBy.Mood,
+        _ => F.GroupBy.Language,
+    };
+
+    /// <summary>A collection the core names (a grouping's).</summary>
+    public static M.Collection ToModel(F.Collection c) => c switch
+    {
+        F.Collection.Album a => new M.Collection.Album(a.Id),
+        F.Collection.Artist a => new M.Collection.Artist(a.Id),
+        F.Collection.Playlist p => new M.Collection.Playlist(p.Id),
+        F.Collection.Favorites => new M.Collection.Favorites(),
+        F.Collection.Songs s => new M.Collection.Songs(ToModel(s.Sort), s.Descending),
+        F.Collection.Tracks t => new M.Collection.Tracks(List(t.Value, ToModel)),
+        F.Collection.Source s => new M.Collection.Source(s.Plugin, s.Id, ToModel(s.ItemKind)),
+        _ => new M.Collection.Tracks([]),
+    };
 
     public static M.CoreEvent ToModel(F.Event e) => e switch
     {
@@ -69,6 +138,7 @@ public static class FfiMapping
         F.Event.PlaylistImport pi => new M.CoreEvent.PlaylistImport(new M.PlaylistImportUpdate(
             pi.Update.Request, pi.Update.Name, pi.Update.Total, pi.Update.Done, pi.Update.Found, pi.Update.Searching, pi.Update.Finished,
             pi.Update.Playlist, List(pi.Update.Missing, m => new M.MissingSong(m.Title, m.Artist)))),
+        F.Event.AiSorting ais => new M.CoreEvent.AiSorting(ToModel(ais.Snapshot)),
         F.Event.ForYou fy => new M.CoreEvent.ForYou(new M.ForYouSnapshot(
             fy.Snapshot.Version,
             List(fy.Snapshot.Sources, s => new M.ForYouSource(s.Plugin, s.Name, s.Attribution, List(s.Items, ToModel), s.RefreshedAtMs, s.Loading, s.Error)),
@@ -813,6 +883,14 @@ public static class FfiMapping
         M.CoreCommand.ImportPlaylist i => new F.Command.ImportPlaylist(i.Path),
         M.CoreCommand.CancelPlaylistImport cancel => new F.Command.CancelPlaylistImport(cancel.Request),
         M.CoreCommand.RefreshForYou r => new F.Command.RefreshForYou(r.Plugin),
+        M.CoreCommand.GroupSongs gs => new F.Command.GroupSongs(ToFfi(gs.Collection), ToFfi(gs.By)),
+        M.CoreCommand.CancelGrouping => new F.Command.CancelGrouping(),
+        M.CoreCommand.SortPlaylistByGroups sp => new F.Command.SortPlaylistByGroups(sp.Id),
+        M.CoreCommand.MakeGroupPlaylists mg => new F.Command.MakeGroupPlaylists(List(mg.Names, n => new F.GroupName(n.Group, n.Name))),
+        M.CoreCommand.DownloadTextModel dt => new F.Command.DownloadTextModel(dt.Id),
+        M.CoreCommand.CancelTextModelDownload ct => new F.Command.CancelTextModelDownload(ct.Id),
+        M.CoreCommand.DeleteTextModel del => new F.Command.DeleteTextModel(del.Id),
+        M.CoreCommand.ClearSortingResults => new F.Command.ClearSortingResults(),
         M.CoreCommand.SetFavorite f => new F.Command.SetFavorite(ToFfi(f.Track), f.Favorite),
         M.CoreCommand.InstallPlugin i => new F.Command.InstallPlugin(i.Path),
         M.CoreCommand.UninstallPlugin u => new F.Command.UninstallPlugin(u.Id),

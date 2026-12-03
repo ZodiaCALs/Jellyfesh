@@ -830,6 +830,9 @@
   <data name="Error_Query" xml:space="preserve">
     <value>無法載入</value>
   </data>
+  <data name="Extensions_ClearSorting.Content" xml:space="preserve">
+    <value>清除排序結果</value>
+  </data>
   <data name="Extensions_Install.Content" xml:space="preserve">
     <value>從檔案安裝…</value>
   </data>
@@ -1304,6 +1307,24 @@
   <data name="Models_Title.Text" xml:space="preserve">
     <value>本機模型</value>
   </data>
+  <data name="Mood_Calm" xml:space="preserve">
+    <value>平靜</value>
+  </data>
+  <data name="Mood_NoLyrics" xml:space="preserve">
+    <value>無歌詞</value>
+  </data>
+  <data name="Mood_Romantic" xml:space="preserve">
+    <value>浪漫</value>
+  </data>
+  <data name="Mood_Sad" xml:space="preserve">
+    <value>傷感</value>
+  </data>
+  <data name="Mood_Unclear" xml:space="preserve">
+    <value>不明確</value>
+  </data>
+  <data name="Mood_Upbeat" xml:space="preserve">
+    <value>歡快</value>
+  </data>
   <data name="More_AddToPlaylist.Text" xml:space="preserve">
     <value>加入播放清單…</value>
   </data>
@@ -1336,6 +1357,9 @@
   </data>
   <data name="More_SaveAsPlaylist.Text" xml:space="preserve">
     <value>儲存為播放清單…</value>
+  </data>
+  <data name="More_Sort.Text" xml:space="preserve">
+    <value>排序…</value>
   </data>
   <data name="NowPlaying_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>返回資料庫</value>
@@ -1743,7 +1767,7 @@
     <value>Jellyfesh Pro</value>
   </data>
   <data name="Pro_Inactive" xml:space="preserve">
-    <value>AI 歌詞和自訂是 Jellyfesh Pro 的功能。</value>
+    <value>AI 歌詞、AI 排序和自訂是 Jellyfesh Pro 的功能。</value>
   </data>
   <data name="Pro_Licence" xml:space="preserve">
     <value>Jellyfesh Pro · 授權 …{0}</value>
@@ -1752,7 +1776,7 @@
     <value>以後再說</value>
   </data>
   <data name="Pro_Pitch" xml:space="preserve">
-    <value>AI 歌詞可為任何歌曲產生同步歌詞。自訂讓 Jellyfesh 由你做主：圓角、玻璃、字體、歌詞和版面配置。</value>
+    <value>AI 歌詞可為任何歌曲產生同步歌詞。AI 排序可依語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 由你做主：圓角、玻璃、字體、歌詞和版面配置。</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
     <value>公開測試期間，Pro 功能免費使用。</value>
@@ -2168,6 +2192,72 @@
   <data name="Sort_Year" xml:space="preserve">
     <value>年份</value>
   </data>
+  <data name="Sorting_ByLanguage" xml:space="preserve">
+    <value>語言</value>
+  </data>
+  <data name="Sorting_ByMood" xml:space="preserve">
+    <value>情緒</value>
+  </data>
+  <data name="Sorting_BySinger" xml:space="preserve">
+    <value>歌手</value>
+  </data>
+  <data name="Sorting_ByStyle" xml:space="preserve">
+    <value>風格</value>
+  </data>
+  <data name="Sorting_Cantonese" xml:space="preserve">
+    <value>粵語</value>
+  </data>
+  <data name="Sorting_Download" xml:space="preserve">
+    <value>下載</value>
+  </data>
+  <data name="Sorting_Downloading" xml:space="preserve">
+    <value>正在下載 {0}… {1}%</value>
+  </data>
+  <data name="Sorting_Failed" xml:space="preserve">
+    <value>無法排序：{0}</value>
+  </data>
+  <data name="Sorting_GroupBy" xml:space="preserve">
+    <value>分組依據</value>
+  </data>
+  <data name="Sorting_GroupLine" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Sorting_GroupLineGuessed" xml:space="preserve">
+    <value>{0} · {1} · 推測</value>
+  </data>
+  <data name="Sorting_GroupPlaylist" xml:space="preserve">
+    <value>{0} – {1}</value>
+  </data>
+  <data name="Sorting_Instrumental" xml:space="preserve">
+    <value>純音樂</value>
+  </data>
+  <data name="Sorting_MakePlaylists" xml:space="preserve">
+    <value>為每個分組建立播放清單</value>
+  </data>
+  <data name="Sorting_NeedsModel" xml:space="preserve">
+    <value>下載 {0} 文字模型（{1}），即可在此裝置上排序。</value>
+  </data>
+  <data name="Sorting_Running" xml:space="preserve">
+    <value>正在排序… {0}%</value>
+  </data>
+  <data name="Sorting_SortPlaylist" xml:space="preserve">
+    <value>排序播放清單</value>
+  </data>
+  <data name="Sorting_Title" xml:space="preserve">
+    <value>排序「{0}」</value>
+  </data>
+  <data name="Sorting_TryAgain" xml:space="preserve">
+    <value>再試一次</value>
+  </data>
+  <data name="Sorting_UnknownLanguage" xml:space="preserve">
+    <value>未知語言</value>
+  </data>
+  <data name="Sorting_UnknownSinger" xml:space="preserve">
+    <value>未知歌手</value>
+  </data>
+  <data name="Sorting_UnknownStyle" xml:space="preserve">
+    <value>未知風格</value>
+  </data>
   <data name="Source_Accounts.Text" xml:space="preserve">
     <value>帳號</value>
   </data>
@@ -2356,6 +2446,54 @@
   </data>
   <data name="StreamingQuality_Normal" xml:space="preserve">
     <value>標準</value>
+  </data>
+  <data name="Style_Blues" xml:space="preserve">
+    <value>藍調</value>
+  </data>
+  <data name="Style_Classical" xml:space="preserve">
+    <value>古典</value>
+  </data>
+  <data name="Style_Country" xml:space="preserve">
+    <value>鄉村</value>
+  </data>
+  <data name="Style_EasyListening" xml:space="preserve">
+    <value>輕音樂</value>
+  </data>
+  <data name="Style_Electronic" xml:space="preserve">
+    <value>電子</value>
+  </data>
+  <data name="Style_Folk" xml:space="preserve">
+    <value>民謠</value>
+  </data>
+  <data name="Style_HipHop" xml:space="preserve">
+    <value>嘻哈</value>
+  </data>
+  <data name="Style_Jazz" xml:space="preserve">
+    <value>爵士</value>
+  </data>
+  <data name="Style_Latin" xml:space="preserve">
+    <value>拉丁</value>
+  </data>
+  <data name="Style_Metal" xml:space="preserve">
+    <value>金屬</value>
+  </data>
+  <data name="Style_Pop" xml:space="preserve">
+    <value>流行</value>
+  </data>
+  <data name="Style_Reggae" xml:space="preserve">
+    <value>雷鬼</value>
+  </data>
+  <data name="Style_RnB" xml:space="preserve">
+    <value>R&amp;B 與靈魂樂</value>
+  </data>
+  <data name="Style_Rock" xml:space="preserve">
+    <value>搖滾</value>
+  </data>
+  <data name="Style_Soundtrack" xml:space="preserve">
+    <value>原聲</value>
+  </data>
+  <data name="Style_World" xml:space="preserve">
+    <value>世界音樂</value>
   </data>
   <data name="Time_HoursAndMinutes" xml:space="preserve">
     <value>{0} {1}</value>

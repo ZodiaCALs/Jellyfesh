@@ -68,6 +68,15 @@ public sealed partial class SourceBrowsePage : JfPage
 
     private static void OnOpenRequested(SourceTarget target) => AppHost.Window.Navigate(typeof(SourceBrowsePage), target);
 
+    /// <summary>Sort…: AI Sorting's sheet for this source playlist (the Pro sheet while Pro is inactive).</summary>
+    private void OnSortClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        if (ViewModel.Target.Node is { } id)
+        {
+            SortDialog.Open(new Core.Collection.Source(ViewModel.Target.Plugin, id, Core.ItemKind.Playlist), ViewModel.Title);
+        }
+    }
+
     /// <summary>
     /// Accounts (docs/ui.md v0.0.10): every account, the active one checked (choosing another switches
     /// to it), Add Account… (a menu of ways to sign in when there are several) and Sign Out for the

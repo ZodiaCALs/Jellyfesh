@@ -106,6 +106,27 @@ public abstract record CoreCommand
     /// <summary>For You opened: the kept shelves at once, then what was stale (null), or one source's shelf again (Try Again).</summary>
     public sealed record RefreshForYou(string? Plugin) : CoreCommand;
 
+    /// <summary>Sort… › Group By: groups a collection's songs on the device (the AiSorting slice shows it); Pro only.</summary>
+    public sealed record GroupSongs(Collection Collection, GroupBy By) : CoreCommand;
+
+    /// <summary>Stops the grouping running.</summary>
+    public sealed record CancelGrouping : CoreCommand;
+
+    /// <summary>Sort Playlist: a Jellyfesh playlist's songs in the finished grouping's order.</summary>
+    public sealed record SortPlaylistByGroups(long Id) : CoreCommand;
+
+    /// <summary>Make a Playlist for Each Group, with the names the app worded; each arrives as PlaylistCreated.</summary>
+    public sealed record MakeGroupPlaylists(IReadOnlyList<GroupName> Names) : CoreCommand;
+
+    public sealed record DownloadTextModel(string Id) : CoreCommand;
+
+    public sealed record CancelTextModelDownload(string Id) : CoreCommand;
+
+    public sealed record DeleteTextModel(string Id) : CoreCommand;
+
+    /// <summary>Settings › Extensions › AI Sorting › Clear Sorting Results.</summary>
+    public sealed record ClearSortingResults : CoreCommand;
+
     public sealed record SetFavorite(TrackRef Track, bool Favorite) : CoreCommand;
 
     // ---- sources ----

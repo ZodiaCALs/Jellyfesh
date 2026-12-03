@@ -7,11 +7,15 @@ using Jellyfesh.Formatting;
 namespace Jellyfesh.ViewModels;
 
 /// <summary>
-/// An on-device speech model in Settings › Extensions › AI Lyrics: "Name · Size", then Download,
-/// "Downloading… 35%" with Cancel, or "Ready" with Delete… (which asks first).
+/// An on-device model in Settings › Extensions: AI Lyrics' speech models, or AI Sorting's text model
+/// (<see cref="Text"/>, v0.0.10): "Name · Size", then Download, "Downloading… 35%" with Cancel, or
+/// "Ready" with Delete… (which asks first).
 /// </summary>
 public sealed partial class SpeechModelItem(ShellServices s) : ObservableObject
 {
+    /// <summary>A text model (AI Sorting): its commands are the text model's.</summary>
+    public bool Text { get; init; }
+
     [ObservableProperty]
     private SpeechModel? _model;
 
@@ -48,7 +52,7 @@ public sealed partial class SpeechModelItem(ShellServices s) : ObservableObject
     {
         if (Model is { } m)
         {
-            s.Send(new CoreCommand.DownloadSpeechModel(m.Id));
+            s.Send(Text ? new CoreCommand.DownloadTextModel(m.Id) : new CoreCommand.DownloadSpeechModel(m.Id));
         }
     }
 
@@ -57,7 +61,7 @@ public sealed partial class SpeechModelItem(ShellServices s) : ObservableObject
     {
         if (Model is { } m)
         {
-            s.Send(new CoreCommand.CancelSpeechModelDownload(m.Id));
+            s.Send(Text ? new CoreCommand.CancelTextModelDownload(m.Id) : new CoreCommand.CancelSpeechModelDownload(m.Id));
         }
     }
 
@@ -68,7 +72,7 @@ public sealed partial class SpeechModelItem(ShellServices s) : ObservableObject
         if (Model is { } m && await s.Platform.ConfirmAsync(
                 s.L.Format("Models_DeleteTitle", m.Name), s.L.Get("Models_DeleteBody"), s.L.Get("Action_Delete"), s.L.Get("Action_Cancel")))
         {
-            s.Send(new CoreCommand.DeleteSpeechModel(m.Id));
+            s.Send(Text ? new CoreCommand.DeleteTextModel(m.Id) : new CoreCommand.DeleteSpeechModel(m.Id));
         }
     }
 
@@ -102,6 +106,9 @@ public sealed partial class ExtensionViewModel(ShellServices s, PluginViewModel 
     /// <summary>The plugin that makes lyrics (capability make_lyrics).</summary>
     public bool IsAiLyrics => Info?.Capabilities.Contains("make_lyrics") ?? false;
 
+    /// <summary>The AI Sorting plugin (the AiSorting slice names it): its text model and Clear Sorting Results (v0.0.10).</summary>
+    public bool IsAiSorting { get; private set; }
+
     /// <summary>The plugin that changes the look (capability appearance).</summary>
     public bool IsCustomize => Info?.Capabilities.Contains("appearance") ?? false;
 
@@ -123,10 +130,23 @@ public sealed partial class ExtensionViewModel(ShellServices s, PluginViewModel 
     {
         Plugin.Update(info);
         ShowsProBadge = info.RequiresPro && !state.Pro.Active;
+        IsAiSorting = state.AiSorting.Plugin == info.Id;
         if (IsAiLyrics)
         {
             SyncModels(state.AiLyrics.Models);
             SyncConsents(state.AiLyrics.Consents.Where(c => c.Plugin == info.Id));
+        }
+        else if (IsAiSorting)
+        {
+            // The text model, shown as AI Lyrics shows its models.
+            SyncModels(state.AiSorting.Models.Select(m => new SpeechModel(m.Id, m.Name, m.Bytes, m.State switch
+            {
+                TextModelStatus.Downloading d => new SpeechModelStatus.Downloading(d.Fraction),
+                TextModelStatus.Ready => new SpeechModelStatus.Ready(),
+                TextModelStatus.Failed f => new SpeechModelStatus.Failed(f.Message),
+                _ => new SpeechModelStatus.NotDownloaded(),
+            })).ToArray(), text: true);
+            Consents.Clear();
         }
         else
         {
@@ -147,13 +167,17 @@ public sealed partial class ExtensionViewModel(ShellServices s, PluginViewModel 
         }
     }
 
-    private void SyncModels(IReadOnlyList<SpeechModel> models)
+    /// <summary>Clear Sorting Results: what AI Sorting kept on this device goes.</summary>
+    [RelayCommand]
+    private void ClearSortingResults() => s.Send(new CoreCommand.ClearSortingResults());
+
+    private void SyncModels(IReadOnlyList<SpeechModel> models, bool text = false)
     {
-        var byId = Models.ToDictionary(m => m.Id);
+        var byId = Models.Where(m => m.Text == text).ToDictionary(m => m.Id);
         Models.Clear();
         foreach (var model in models)
         {
-            var item = byId.TryGetValue(model.Id, out var existing) ? existing : new SpeechModelItem(s);
+            var item = byId.TryGetValue(model.Id, out var existing) ? existing : new SpeechModelItem(s) { Text = text };
             item.Update(model);
             Models.Add(item);
         }

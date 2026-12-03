@@ -355,6 +355,14 @@ public class FfiMappingTests
         F.Command.AcknowledgeDownloads ack => new M.CoreCommand.AcknowledgeDownloads(ack.Plugin),
         F.Command.CancelPlaylistImport cpi => new M.CoreCommand.CancelPlaylistImport(cpi.Request),
         F.Command.RefreshForYou rfy => new M.CoreCommand.RefreshForYou(rfy.Plugin),
+        F.Command.GroupSongs gs => new M.CoreCommand.GroupSongs(ToModel(gs.Collection), FfiMapping.ToModel(gs.By)),
+        F.Command.CancelGrouping => new M.CoreCommand.CancelGrouping(),
+        F.Command.SortPlaylistByGroups sp => new M.CoreCommand.SortPlaylistByGroups(sp.Id),
+        F.Command.MakeGroupPlaylists mg => new M.CoreCommand.MakeGroupPlaylists(mg.Names.Select(n => new M.GroupName(n.Group, n.Name)).ToArray()),
+        F.Command.DownloadTextModel dt => new M.CoreCommand.DownloadTextModel(dt.Id),
+        F.Command.CancelTextModelDownload ct => new M.CoreCommand.CancelTextModelDownload(ct.Id),
+        F.Command.DeleteTextModel del => new M.CoreCommand.DeleteTextModel(del.Id),
+        F.Command.ClearSortingResults => new M.CoreCommand.ClearSortingResults(),
         F.Command.Search s => new M.CoreCommand.Search(s.Query, s.Scope switch
         {
             F.SearchScope.Library => new M.SearchScope.Library(),
