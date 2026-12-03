@@ -856,15 +856,18 @@ fn sources_answer_side_by_side() {
          {four_after:?} with the default pool; two fast sources beside a slow one: \
          {slow_before:?} with 2 workers, {slow_after:?} with the default pool"
     );
-    // One source's four round trips, plus room for a loaded machine.
+    // Compared with each other rather than with the clock, so a slow or busy
+    // machine (CI's macOS runners) can't fail it: the default pool is clearly
+    // faster than two workers, and faster than every call one after another.
     assert!(
-        four_after < DELAY * 4 + Duration::from_millis(450),
-        "{four_after:?}"
+        four_after * 4 < four_before * 3,
+        "{four_after:?} with the default pool, {four_before:?} with 2 workers"
     );
     assert!(
-        slow_after < DELAY * 4 + Duration::from_millis(450),
-        "{slow_after:?}"
+        slow_after * 4 < slow_before * 3,
+        "{slow_after:?} with the default pool, {slow_before:?} with 2 workers"
     );
+    assert!(four_after < DELAY * 16, "{four_after:?}");
 }
 
 /// The same measurements for any build of the echo plugin, for example a
