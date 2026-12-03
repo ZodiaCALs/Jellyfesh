@@ -7,14 +7,26 @@
 #   current revision, prints the values to commit in the pin file, and attaches nothing.
 # * Once they are committed, a run converts exactly that revision and attaches the file only when
 #   every checksum matches. The conversion gives the same bytes every time.
+# * With `attach` off (gh workflow run text-model.yml -f attach=false), a run converts, checks and
+#   evaluates, attaches nothing, and prints the mood matrix for tuning (src/eval.rs in the plugin).
 #
-# release.yml calls this for every published release. It also runs on its own (Actions -> Text
-# model -> Run workflow), which is how the first, unpinned run is made.
+# release.yml calls this for every published release (`attach` stays on). It also runs on its own
+# (Actions -> Text model -> Run workflow), which is how the first, unpinned run is made.
 name: Text model
 
 on:
   workflow_call:
+    inputs:
+      attach:
+        description: Attach the model to its release when every checksum matches.
+        type: boolean
+        default: true
   workflow_dispatch:
+    inputs:
+      attach:
+        description: Attach the model to its release when every checksum matches. Off for an evaluation-only run.
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -102,15 +114,17 @@ jobs:
           OUTPUT: ${{ steps.pin.outputs.output }}
         run: target/release/jf-text-model check "dist/$OUTPUT"
       # Informational: each mood's accuracy on passages written for it
-      # (plugins/ai-sorting/tests/eval/moods.json), to tune plugins/ai-sorting/src/tuning.rs.
+      # (plugins/ai-sorting/tests/eval/moods.json), to tune plugins/ai-sorting/src/tuning.rs. A run
+      # that attaches nothing also prints the mood matrix: lines starting `mood-matrix `.
       - name: Evaluate moods on the evaluation passages
         env:
           OUTPUT: ${{ steps.pin.outputs.output }}
+          JF_MOOD_MATRIX: ${{ !inputs.attach && '1' || '0' }}
         run: |
           JF_TEXT_MODEL="$PWD/dist/$OUTPUT" cargo test --release --locked -p jf-ai-sorting --lib \
             -- --ignored --nocapture mood_evaluation
       - name: Attach the model and its licence to the release
-        if: steps.convert.outputs.pinned == 'true'
+        if: steps.convert.outputs.pinned == 'true' && inputs.attach
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ steps.pin.outputs.release }}
