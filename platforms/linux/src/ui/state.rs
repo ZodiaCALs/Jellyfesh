@@ -17,10 +17,10 @@ use std::sync::Arc;
 use adw::prelude::*;
 use gtk::glib;
 use jf_core::{
-    AiLyricsSnapshot, AuthUpdate, BrowseUpdate, Command, CommandId, CommentsPage, DetailsPage,
-    DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, ForYouSnapshot, LookSnapshot,
-    LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate, ProSnapshot, QueueSnapshot,
-    RemoteSnapshot, RepeatMode, ScanStatus, SearchPage, SearchUpdate, Settings, Snapshot,
+    AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, Command, CommandId, CommentsPage,
+    DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, ForYouSnapshot,
+    LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate, ProSnapshot,
+    QueueSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage, SearchUpdate, Settings, Snapshot,
     SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot, UpdateSnapshot, monotonic_now_ns,
 };
 
@@ -63,6 +63,8 @@ pub enum Change<'a> {
     Error,
     /// The AI Lyrics slice changed.
     AiLyrics,
+    /// The AI Sorting slice changed (ADR-0030).
+    AiSorting,
     /// The look changed.
     Look,
     /// Jellyfesh Pro changed.
@@ -102,6 +104,8 @@ pub struct App {
     pub sources: RefCell<Arc<SourcesSnapshot>>,
     pub remote: RefCell<Arc<RemoteSnapshot>>,
     pub ai_lyrics: RefCell<Arc<AiLyricsSnapshot>>,
+    /// The `AiSorting` slice (ADR-0030).
+    pub ai_sorting: RefCell<Arc<AiSortingSnapshot>>,
     pub look: RefCell<Arc<LookSnapshot>>,
     pub pro: RefCell<Arc<ProSnapshot>>,
     pub update: RefCell<Arc<UpdateSnapshot>>,
@@ -163,6 +167,7 @@ struct Dirty {
     library: bool,
     muted: bool,
     ai_lyrics: bool,
+    ai_sorting: bool,
     look: bool,
     pro: bool,
     update: bool,
@@ -194,6 +199,7 @@ impl App {
             sources: RefCell::new(snapshot.sources),
             remote: RefCell::new(snapshot.remote),
             ai_lyrics: RefCell::new(snapshot.ai_lyrics),
+            ai_sorting: RefCell::new(snapshot.ai_sorting),
             look: RefCell::new(snapshot.look),
             pro: RefCell::new(snapshot.pro),
             update: RefCell::new(snapshot.update),
@@ -307,6 +313,7 @@ impl App {
             library,
             muted,
             ai_lyrics,
+            ai_sorting,
             look,
             pro,
             update,
@@ -355,6 +362,9 @@ impl App {
         }
         if ai_lyrics {
             self.emit(&Change::AiLyrics);
+        }
+        if ai_sorting {
+            self.emit(&Change::AiSorting);
         }
         if update {
             self.emit(&Change::Update);
@@ -457,8 +467,10 @@ impl App {
                 *self.ai_lyrics.borrow_mut() = a;
                 dirty.ai_lyrics = true;
             }
-            // AI Sorting's screens come later; until then its slice is ignored.
-            Event::AiSorting(_) => {}
+            Event::AiSorting(s) => {
+                *self.ai_sorting.borrow_mut() = s;
+                dirty.ai_sorting = true;
+            }
             Event::Look(l) => {
                 *self.look.borrow_mut() = l;
                 dirty.look = true;

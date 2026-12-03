@@ -510,7 +510,9 @@ window.jf-window.wide .large-title {
   margin-top: {{space.s5}};
 }
 
-/* A CSV import's sheet (v0.0.10): progress, then the songs not found. */
+/* A CSV import's sheet (v0.0.10): progress, then the songs not found;
+ * AI Sorting's Sort sheet. */
+.sort-sheet,
 .import-sheet {
   padding: 0 {{space.s6}} {{space.s6}};
 }

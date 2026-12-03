@@ -10,6 +10,7 @@
 
 pub mod about;
 pub mod ailyrics;
+pub mod aisorting;
 pub mod appearance;
 pub mod browse;
 pub mod build;

@@ -16,6 +16,7 @@ mod fields;
 pub mod i18n;
 mod importsheet;
 mod keys;
+mod languages;
 mod lyricsbar;
 mod miniplayer;
 mod miniwindow;
@@ -31,6 +32,7 @@ mod pro;
 mod quality;
 mod rows;
 mod songheart;
+mod sortsheet;
 mod sources_ui;
 mod state;
 mod style;
@@ -512,7 +514,7 @@ fn run_command(spec: &str) {
 
 /// Screenshot runs of debug builds install and set up plugins through the
 /// core as Settings would (`install-plugin:<path>`, `add-root:<folder>`,
-/// `import-playlist:<file>`, `allow-community:on`,
+/// `import-playlist:<file>`, `sort-sheet:<playlist id>`, `allow-community:on`,
 /// `acknowledge:<id>`, `enable-plugin:<id>`, `plugin-settings:<id>=<json>`);
 /// release builds have none of these.
 #[cfg(debug_assertions)]
@@ -525,6 +527,20 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
         // A music folder, as Add Music Folder… adds it (screenshot runs).
         "add-root" => {
             a.send(Command::AddRoot { path: arg.into() });
+        }
+        // A Jellyfesh playlist's Sort sheet, as Sort… opens it (screenshot
+        // runs, Pro or not).
+        "sort-sheet" => {
+            if let Ok(id) = arg.parse::<i64>() {
+                state::spawn(async move {
+                    let name = app()
+                        .query(move |core| core.playlist(id).ok().flatten().map(|p| p.name))
+                        .await
+                        .flatten()
+                        .unwrap_or_default();
+                    sortsheet::show(jf_core::Collection::Playlist { id }, name);
+                });
+            }
         }
         // A playlist file, as Import Playlist… imports it (screenshot runs).
         "import-playlist" => {

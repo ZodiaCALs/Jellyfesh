@@ -14,6 +14,7 @@ src/ui/fields.rs
 src/ui/i18n.rs
 src/ui/importsheet.rs
 src/ui/keys.rs
+src/ui/languages.rs
 src/ui/lyricsbar.rs
 src/ui/miniplayer.rs
 src/ui/miniwindow.rs
@@ -47,6 +48,7 @@ src/ui/pro.rs
 src/ui/quality.rs
 src/ui/rows.rs
 src/ui/songheart.rs
+src/ui/sortsheet.rs
 src/ui/sources_ui.rs
 src/ui/state.rs
 src/ui/style.rs

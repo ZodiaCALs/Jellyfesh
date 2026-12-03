@@ -126,7 +126,7 @@ impl<T: Copy + 'static> Throttle<T> {
 }
 
 /// A segmented control: linked toggle buttons, one active.
-fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::ToggleButton>) {
+pub(crate) fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::ToggleButton>) {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     row.add_css_class("segmented");
     row.add_css_class("pref-segmented");

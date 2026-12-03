@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:23+0000\n"
+"POT-Creation-Date: 2026-12-03 23:57+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (simplified)\n"
@@ -56,7 +56,7 @@ msgstr "降低音量"
 msgid "Open Mini Player"
 msgstr "打开迷你播放器"
 
-#: src/ui/about.rs:86 src/ui/actions.rs:296 src/ui/pages/detail.rs:84
+#: src/ui/about.rs:86 src/ui/actions.rs:322 src/ui/pages/detail.rs:84
 #: src/ui/pages/mod.rs:370 src/ui/transport.rs:51
 #, no-c-format
 msgid "Shuffle"
@@ -124,7 +124,7 @@ msgstr "键盘快捷键"
 msgid "Jellyfesh icon"
 msgstr "Jellyfesh 图标"
 
-#: src/ui/about.rs:162 src/ui/extensions.rs:474 src/ui/sources_ui.rs:267
+#: src/ui/about.rs:162 src/ui/extensions.rs:572 src/ui/sources_ui.rs:267
 #, no-c-format
 msgid "Version {version}"
 msgstr "版本 {version}"
@@ -217,39 +217,40 @@ msgstr "将在下一首播放"
 msgid "Added to the queue"
 msgstr "已加入播放队列"
 
-#: src/ui/actions.rs:130
+#: src/ui/actions.rs:156
 #, no-c-format
 msgid "Save as Playlist"
 msgstr "存为歌单"
 
-#: src/ui/actions.rs:131 src/ui/actions.rs:241 src/ui/actions.rs:847
-#: src/ui/actions.rs:934 src/ui/actions.rs:965 src/ui/ailyrics.rs:31
-#: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:152 src/ui/extensions.rs:290
-#: src/ui/extensions.rs:310 src/ui/importsheet.rs:72
+#: src/ui/actions.rs:157 src/ui/actions.rs:267 src/ui/actions.rs:883
+#: src/ui/actions.rs:970 src/ui/actions.rs:1001 src/ui/ailyrics.rs:31
+#: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:152 src/ui/extensions.rs:352
+#: src/ui/extensions.rs:381 src/ui/importsheet.rs:70
 #: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
 #: src/ui/pages/playlists.rs:160 src/ui/prefs.rs:1382 src/ui/pro.rs:129
-#: src/ui/pro.rs:202 src/ui/sources_ui.rs:508 src/ui/sources_ui.rs:847
+#: src/ui/pro.rs:202 src/ui/sortsheet.rs:443 src/ui/sources_ui.rs:508
+#: src/ui/sources_ui.rs:847
 #, no-c-format
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/actions.rs:132
+#: src/ui/actions.rs:158
 #, no-c-format
 msgid "Save"
 msgstr "保存"
 
-#: src/ui/actions.rs:138 src/ui/pages/playlists.rs:166
+#: src/ui/actions.rs:164 src/ui/pages/playlists.rs:166
 #, no-c-format
 msgid "Name"
 msgstr "名称"
 
-#: src/ui/actions.rs:235
+#: src/ui/actions.rs:261
 #, no-c-format
 msgid "Download from {service}?"
 msgstr "从 {service} 下载？"
 
-#: src/ui/actions.rs:237
+#: src/ui/actions.rs:263
 #, no-c-format
 msgid ""
 "Downloading from {service} breaks its terms. Download only songs your "
@@ -258,18 +259,19 @@ msgstr ""
 "从 {service} 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自"
 "己使用。"
 
-#: src/ui/actions.rs:242 src/ui/actions.rs:357 src/ui/extensions.rs:289
+#: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:351
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
+#: src/ui/sortsheet.rs:442
 #, no-c-format
 msgid "Download"
 msgstr "下载"
 
-#: src/ui/actions.rs:264
+#: src/ui/actions.rs:290
 #, no-c-format
 msgid "Open in {service}"
 msgstr "在 {service} 中打开"
 
-#: src/ui/actions.rs:291 src/ui/miniplayer.rs:166 src/ui/miniplayer.rs:168
+#: src/ui/actions.rs:317 src/ui/miniplayer.rs:166 src/ui/miniplayer.rs:168
 #: src/ui/miniwindow.rs:234 src/ui/pages/detail.rs:83 src/ui/pages/mod.rs:369
 #: src/ui/rows.rs:580 src/ui/transport.rs:31 src/ui/transport.rs:32
 #: src/ui/transport.rs:43 src/ui/window.rs:490
@@ -277,146 +279,151 @@ msgstr "在 {service} 中打开"
 msgid "Play"
 msgstr "播放"
 
-#: src/ui/actions.rs:299
+#: src/ui/actions.rs:325
 #, no-c-format
 msgid "Play Next"
 msgstr "下一首播放"
 
-#: src/ui/actions.rs:300
+#: src/ui/actions.rs:326
 #, no-c-format
 msgid "Play Last"
 msgstr "最后播放"
 
-#: src/ui/actions.rs:305 src/ui/actions.rs:469
+#: src/ui/actions.rs:331 src/ui/actions.rs:500
 #, no-c-format
 msgid "Add to Playlist…"
 msgstr "添加到歌单…"
 
-#: src/ui/actions.rs:321 src/ui/nowplaying/mod.rs:1087 src/ui/rows.rs:723
+#: src/ui/actions.rs:347 src/ui/nowplaying/mod.rs:1087 src/ui/rows.rs:723
 #, no-c-format
 msgid "Remove from Favourites"
 msgstr "取消收藏"
 
-#: src/ui/actions.rs:323 src/ui/nowplaying/mod.rs:241
+#: src/ui/actions.rs:349 src/ui/nowplaying/mod.rs:241
 #: src/ui/nowplaying/mod.rs:1089 src/ui/rows.rs:358 src/ui/rows.rs:728
 #: src/ui/songheart.rs:36
 #, no-c-format
 msgid "Add to Favourites"
 msgstr "收藏"
 
-#: src/ui/actions.rs:331 src/ui/actions.rs:479 src/ui/actions.rs:498
+#: src/ui/actions.rs:357 src/ui/actions.rs:510 src/ui/actions.rs:529
 #, no-c-format
 msgid "Go to Album"
 msgstr "前往专辑"
 
-#: src/ui/actions.rs:334 src/ui/actions.rs:486 src/ui/actions.rs:506
+#: src/ui/actions.rs:360 src/ui/actions.rs:517 src/ui/actions.rs:537
 #, no-c-format
 msgid "Go to Artist"
 msgstr "前往艺人"
 
-#: src/ui/actions.rs:345 src/ui/nowplaying/making.rs:127
+#: src/ui/actions.rs:371 src/ui/nowplaying/making.rs:127
 #, no-c-format
 msgid "Create Synced Lyrics"
 msgstr "生成同步歌词"
 
-#: src/ui/actions.rs:384
+#: src/ui/actions.rs:410
 #, no-c-format
 msgid "Save as Playlist…"
 msgstr "存为歌单…"
 
-#: src/ui/actions.rs:390
+#: src/ui/actions.rs:418
+#, no-c-format
+msgid "Sort…"
+msgstr "排序…"
+
+#: src/ui/actions.rs:421
 #, no-c-format
 msgid "Rename…"
 msgstr "重命名…"
 
-#: src/ui/actions.rs:393
+#: src/ui/actions.rs:424
 #, no-c-format
 msgid "Delete Playlist…"
 msgstr "删除歌单…"
 
-#: src/ui/actions.rs:408 src/ui/actions.rs:528 src/ui/downloads_prefs.rs:53
+#: src/ui/actions.rs:439 src/ui/actions.rs:559 src/ui/downloads_prefs.rs:53
 #: src/ui/prefs.rs:1366 src/ui/prefs.rs:1367
 #, no-c-format
 msgid "Show in Files"
 msgstr "在“文件”中显示"
 
-#: src/ui/actions.rs:417 src/ui/details.rs:405 src/ui/nowplaying/info.rs:79
+#: src/ui/actions.rs:448 src/ui/details.rs:405 src/ui/nowplaying/info.rs:79
 #, no-c-format
 msgid "Get Info"
 msgstr "显示简介"
 
-#: src/ui/actions.rs:428 src/ui/desktoplyrics.rs:124 src/ui/prefs.rs:398
+#: src/ui/actions.rs:459 src/ui/desktoplyrics.rs:124 src/ui/prefs.rs:398
 #, no-c-format
 msgid "Desktop Lyrics"
 msgstr "桌面歌词"
 
-#: src/ui/actions.rs:430 src/ui/desktoplyrics.rs:101
+#: src/ui/actions.rs:461 src/ui/desktoplyrics.rs:101
 #: src/ui/desktoplyrics.rs:161
 #, no-c-format
 msgid "Lock Desktop Lyrics"
 msgstr "锁定桌面歌词"
 
-#: src/ui/actions.rs:450
+#: src/ui/actions.rs:481
 #, no-c-format
 msgid "Stop Controlling"
 msgstr "停止控制"
 
-#: src/ui/actions.rs:543
+#: src/ui/actions.rs:574
 #, no-c-format
 msgid "Make Again"
 msgstr "重新生成"
 
-#: src/ui/actions.rs:544
+#: src/ui/actions.rs:575
 #, no-c-format
 msgid "Delete Made Lyrics"
 msgstr "删除生成的歌词"
 
-#: src/ui/actions.rs:846
+#: src/ui/actions.rs:882
 #, no-c-format
 msgid "Add to Playlist"
 msgstr "添加到歌单"
 
-#: src/ui/actions.rs:848 src/ui/window.rs:461
+#: src/ui/actions.rs:884 src/ui/window.rs:461
 #, no-c-format
 msgid "Add"
 msgstr "添加"
 
-#: src/ui/actions.rs:855 src/ui/actions.rs:890 src/ui/pages/playlists.rs:159
+#: src/ui/actions.rs:891 src/ui/actions.rs:926 src/ui/pages/playlists.rs:159
 #: src/ui/pages/playlists.rs:173
 #, no-c-format
 msgid "New Playlist"
 msgstr "新建歌单"
 
-#: src/ui/actions.rs:861 src/ui/convert.rs:81 src/ui/convert.rs:165
+#: src/ui/actions.rs:897 src/ui/convert.rs:81 src/ui/convert.rs:165
 #: src/ui/nowplaying/queue.rs:239 src/ui/pages/detail.rs:194
 #: src/ui/pages/detail.rs:204 src/ui/pages/detail.rs:453
 #: src/ui/pages/downloads.rs:134 src/ui/pages/home.rs:326
-#: src/ui/pages/sources.rs:645
+#: src/ui/pages/sources.rs:645 src/ui/sortsheet.rs:471
 msgid "{n} song"
 msgid_plural "{n} songs"
 msgstr[0] "{n} 首歌曲"
 
-#: src/ui/actions.rs:933
+#: src/ui/actions.rs:969
 #, no-c-format
 msgid "Rename Playlist"
 msgstr "重命名歌单"
 
-#: src/ui/actions.rs:935
+#: src/ui/actions.rs:971
 #, no-c-format
 msgid "Rename"
 msgstr "重命名"
 
-#: src/ui/actions.rs:962
+#: src/ui/actions.rs:998
 #, no-c-format
 msgid "Delete “{name}”?"
 msgstr "要删除“{name}”吗？"
 
-#: src/ui/actions.rs:963
+#: src/ui/actions.rs:999
 #, no-c-format
 msgid "The songs stay in your library."
 msgstr "歌曲仍保留在资料库中。"
 
-#: src/ui/actions.rs:966
+#: src/ui/actions.rs:1002
 #, no-c-format
 msgid "Delete Playlist"
 msgstr "删除播放列表"
@@ -450,7 +457,7 @@ msgstr "要删除这些歌词吗？"
 msgid "You can make them again."
 msgstr "你可以重新生成。"
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:311
+#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:382
 #, no-c-format
 msgid "Delete"
 msgstr "删除"
@@ -589,7 +596,7 @@ msgstr "文件"
 msgid "Source"
 msgstr "来源"
 
-#: src/ui/details.rs:170
+#: src/ui/details.rs:170 src/ui/sortsheet.rs:41
 #, no-c-format
 msgid "Language"
 msgstr "语言"
@@ -881,138 +888,148 @@ msgstr "全部移除"
 msgid "{size} used"
 msgstr "已用 {size}"
 
-#: src/ui/extensions.rs:94 src/ui/pages/settings.rs:26
+#: src/ui/extensions.rs:100 src/ui/pages/settings.rs:26
 #, no-c-format
 msgid "Extensions"
 msgstr "扩展"
 
-#: src/ui/extensions.rs:96 src/ui/sources_ui.rs:34
+#: src/ui/extensions.rs:102 src/ui/sources_ui.rs:34
 #, no-c-format
 msgid "Install from File…"
 msgstr "从文件安装…"
 
-#: src/ui/extensions.rs:142
+#: src/ui/extensions.rs:148
 #, no-c-format
 msgid "No Extensions Installed"
 msgstr "未安装扩展"
 
-#: src/ui/extensions.rs:143
+#: src/ui/extensions.rs:149
 #, no-c-format
 msgid "Install an extension from a .jfpkg file."
 msgstr "从 .jfpkg 文件安装扩展。"
 
-#: src/ui/extensions.rs:193
+#: src/ui/extensions.rs:199
 #, no-c-format
 msgid "Pro features are free during the public beta."
 msgstr "公开测试期间，Pro 功能免费。"
 
-#: src/ui/extensions.rs:194
+#: src/ui/extensions.rs:200
 #, no-c-format
 msgid "Jellyfesh Pro · Purchased"
 msgstr "Jellyfesh Pro · 已购买"
 
-#: src/ui/extensions.rs:195
+#: src/ui/extensions.rs:201
 #, no-c-format
 msgid "Jellyfesh Pro · Licence …{suffix}"
 msgstr "Jellyfesh Pro · 许可证 …{suffix}"
 
-#: src/ui/extensions.rs:196
-#, no-c-format
-msgid "AI Lyrics and Customize are part of Jellyfesh Pro."
-msgstr "AI 歌词和自定义是 Jellyfesh Pro 的一部分。"
-
 #: src/ui/extensions.rs:202
+#, no-c-format
+msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
+msgstr "AI 歌词、AI 排序和自定义是 Jellyfesh Pro 的一部分。"
+
+#: src/ui/extensions.rs:208
 #, no-c-format
 msgid "Remove Licence…"
 msgstr "移除许可证…"
 
-#: src/ui/extensions.rs:210 src/ui/pro.rs:77
+#: src/ui/extensions.rs:216 src/ui/pro.rs:77
 #, no-c-format
 msgid "Enter Licence Key…"
 msgstr "输入许可证密钥…"
 
-#: src/ui/extensions.rs:243
+#: src/ui/extensions.rs:292
 #, no-c-format
 msgid "Downloading… {percent}%"
 msgstr "正在下载… {percent}%"
 
-#: src/ui/extensions.rs:250
+#: src/ui/extensions.rs:299
 #, no-c-format
 msgid "Ready"
 msgstr "已就绪"
 
-#: src/ui/extensions.rs:291
+#: src/ui/extensions.rs:353
 #, no-c-format
 msgid "Delete…"
 msgstr "删除…"
 
-#: src/ui/extensions.rs:307
+#: src/ui/extensions.rs:378
 #, no-c-format
 msgid "Delete the {model} Model?"
 msgstr "要删除 {model} 模型吗？"
 
-#: src/ui/extensions.rs:308
+#: src/ui/extensions.rs:379
 #, no-c-format
 msgid "You can download it again."
 msgstr "你可以重新下载。"
 
-#: src/ui/extensions.rs:367 src/ui/sources_ui.rs:165
+#: src/ui/extensions.rs:442 src/ui/sources_ui.rs:165
 #, no-c-format
 msgid "Enabled"
 msgstr "已启用"
 
-#: src/ui/extensions.rs:391
+#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:394
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro 的一部分。"
 
-#: src/ui/extensions.rs:393
+#: src/ui/extensions.rs:468
 #, no-c-format
 msgid "Learn More…"
 msgstr "了解更多…"
 
-#: src/ui/extensions.rs:441
+#: src/ui/extensions.rs:516 src/ui/extensions.rs:528
 #, no-c-format
 msgid "On-Device Models"
 msgstr "设备上的模型"
 
-#: src/ui/extensions.rs:456
+#: src/ui/extensions.rs:536
+#, no-c-format
+msgid "Clear Sorting Results"
+msgstr "清除排序结果"
+
+#: src/ui/extensions.rs:542
+#, no-c-format
+msgid "Sorting Results Cleared"
+msgstr "已清除排序结果"
+
+#: src/ui/extensions.rs:554
 #, no-c-format
 msgid "Sending Audio"
 msgstr "发送音频"
 
-#: src/ui/extensions.rs:461
+#: src/ui/extensions.rs:559
 #, no-c-format
 msgid "Stop Allowing"
 msgstr "停止允许"
 
-#: src/ui/extensions.rs:481
+#: src/ui/extensions.rs:579
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "恢复默认设置"
 
-#: src/ui/extensions.rs:492 src/ui/extensions.rs:493 src/ui/sources_ui.rs:274
+#: src/ui/extensions.rs:590 src/ui/extensions.rs:591 src/ui/sources_ui.rs:274
 #: src/ui/sources_ui.rs:275
 #, no-c-format
 msgid "Uninstall…"
 msgstr "卸载…"
 
-#: src/ui/extensions.rs:514 src/ui/sources_ui.rs:208
+#: src/ui/extensions.rs:612 src/ui/sources_ui.rs:208
 #, no-c-format
 msgid "Account"
 msgstr "账号"
 
-#: src/ui/extensions.rs:517
+#: src/ui/extensions.rs:615
 #, no-c-format
 msgid "API Key Added"
 msgstr "已添加 API 密钥"
 
-#: src/ui/extensions.rs:519 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:530
+#: src/ui/extensions.rs:617 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:530
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr "已登录为 {account}"
 
-#: src/ui/extensions.rs:522 src/ui/sources_ui.rs:217 src/ui/sources_ui.rs:327
+#: src/ui/extensions.rs:620 src/ui/sources_ui.rs:217 src/ui/sources_ui.rs:327
 #: src/ui/sources_ui.rs:440
 #, no-c-format
 msgid "Sign Out"
@@ -1043,17 +1060,17 @@ msgstr "导入“{name}”"
 msgid "Not Found"
 msgstr "未找到"
 
-#: src/ui/importsheet.rs:74 src/ui/sources_ui.rs:1034
+#: src/ui/importsheet.rs:72 src/ui/sortsheet.rs:193 src/ui/sources_ui.rs:1034
 #, no-c-format
 msgid "Done"
 msgstr "完成"
 
-#: src/ui/importsheet.rs:150
+#: src/ui/importsheet.rs:148
 #, no-c-format
 msgid "Finding Songs… {done} of {total}"
 msgstr "正在查找歌曲… {done}/{total}"
 
-#: src/ui/importsheet.rs:160
+#: src/ui/importsheet.rs:158
 #, no-c-format
 msgid "{found} of {total} songs found"
 msgstr "找到 {found}/{total} 首歌曲"
@@ -1186,6 +1203,7 @@ msgid "Line by line"
 msgstr "逐行同步"
 
 #: src/ui/nowplaying/lyrics.rs:134 src/ui/nowplaying/lyrics.rs:415
+#: src/ui/sortsheet.rs:98
 #, no-c-format
 msgid "No Lyrics"
 msgstr "没有歌词"
@@ -1241,6 +1259,7 @@ msgstr "无法生成歌词：{message}"
 
 #: src/ui/nowplaying/making.rs:137 src/ui/pages/discover.rs:86
 #: src/ui/pages/downloads.rs:197 src/ui/pages/foryou.rs:273
+#: src/ui/sortsheet.rs:444
 #, no-c-format
 msgid "Try Again"
 msgstr "重试"
@@ -1250,7 +1269,7 @@ msgstr "重试"
 msgid "Download the {model} model ({size}) to make lyrics on this device."
 msgstr "下载 {model} 模型（{size}）即可在此设备上生成歌词。"
 
-#: src/ui/nowplaying/making.rs:152
+#: src/ui/nowplaying/making.rs:152 src/ui/sortsheet.rs:414
 #, no-c-format
 msgid "Downloading {model}… {percent}%"
 msgstr "正在下载 {model}… {percent}%"
@@ -2534,11 +2553,12 @@ msgstr "Jellyfesh Pro"
 #: src/ui/pro.rs:67
 #, no-c-format
 msgid ""
-"AI Lyrics makes synced lyrics for any song. Customize makes Jellyfesh yours: "
-"corners, glass, type, lyrics and layout."
+"AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by "
+"language, singer, style and mood. Customize makes Jellyfesh yours: corners, "
+"glass, type, lyrics and layout."
 msgstr ""
-"AI 歌词可以为任何歌曲生成同步歌词。自定义让 Jellyfesh 成为你的风格：圆角、玻"
-"璃效果、字体、歌词和布局。"
+"AI 歌词可以为任何歌曲生成同步歌词。AI 排序可按语言、歌手、风格和情绪为歌单分"
+"组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃效果、字体、歌词和布局。"
 
 #: src/ui/pro.rs:89
 #, no-c-format
@@ -2644,6 +2664,196 @@ msgstr "取消收藏 {title}"
 #, no-c-format
 msgid "Add {title} to Favourites"
 msgstr "收藏 {title}"
+
+#: src/ui/sortsheet.rs:42
+#, no-c-format
+msgid "Singer"
+msgstr "歌手"
+
+#: src/ui/sortsheet.rs:43
+#, no-c-format
+msgid "Style"
+msgstr "风格"
+
+#: src/ui/sortsheet.rs:44
+#, no-c-format
+msgid "Mood"
+msgstr "情绪"
+
+#: src/ui/sortsheet.rs:52
+#, no-c-format
+msgid "Cantonese"
+msgstr "粤语"
+
+#: src/ui/sortsheet.rs:53
+#, no-c-format
+msgid "Instrumental"
+msgstr "纯音乐"
+
+#: src/ui/sortsheet.rs:54
+#, no-c-format
+msgid "Unknown Language"
+msgstr "未知语言"
+
+#: src/ui/sortsheet.rs:62
+#, no-c-format
+msgid "Unknown Singer"
+msgstr "未知歌手"
+
+#: src/ui/sortsheet.rs:63
+#, no-c-format
+msgid "Unknown Style"
+msgstr "未知风格"
+
+#: src/ui/sortsheet.rs:72
+#, no-c-format
+msgid "Pop"
+msgstr "流行"
+
+#: src/ui/sortsheet.rs:73
+#, no-c-format
+msgid "Rock"
+msgstr "摇滚"
+
+#: src/ui/sortsheet.rs:74
+#, no-c-format
+msgid "Metal"
+msgstr "金属"
+
+#: src/ui/sortsheet.rs:75
+#, no-c-format
+msgid "Hip-Hop"
+msgstr "嘻哈"
+
+#: src/ui/sortsheet.rs:76
+#, no-c-format
+msgid "R&B & Soul"
+msgstr "R&B 与灵魂乐"
+
+#: src/ui/sortsheet.rs:77
+#, no-c-format
+msgid "Electronic"
+msgstr "电子"
+
+#: src/ui/sortsheet.rs:78
+#, no-c-format
+msgid "Jazz"
+msgstr "爵士"
+
+#: src/ui/sortsheet.rs:79
+#, no-c-format
+msgid "Blues"
+msgstr "蓝调"
+
+#: src/ui/sortsheet.rs:80
+#, no-c-format
+msgid "Classical"
+msgstr "古典"
+
+#: src/ui/sortsheet.rs:81
+#, no-c-format
+msgid "Folk"
+msgstr "民谣"
+
+#: src/ui/sortsheet.rs:82
+#, no-c-format
+msgid "Country"
+msgstr "乡村"
+
+#: src/ui/sortsheet.rs:83
+#, no-c-format
+msgid "Latin"
+msgstr "拉丁"
+
+#: src/ui/sortsheet.rs:84
+#, no-c-format
+msgid "Reggae"
+msgstr "雷鬼"
+
+#: src/ui/sortsheet.rs:85
+#, no-c-format
+msgid "Soundtrack"
+msgstr "原声"
+
+#: src/ui/sortsheet.rs:86
+#, no-c-format
+msgid "World"
+msgstr "世界音乐"
+
+#: src/ui/sortsheet.rs:87
+#, no-c-format
+msgid "Easy Listening"
+msgstr "轻音乐"
+
+#: src/ui/sortsheet.rs:93
+#, no-c-format
+msgid "Calm"
+msgstr "平静"
+
+#: src/ui/sortsheet.rs:94
+#, no-c-format
+msgid "Upbeat"
+msgstr "欢快"
+
+#: src/ui/sortsheet.rs:95
+#, no-c-format
+msgid "Sad"
+msgstr "伤感"
+
+#: src/ui/sortsheet.rs:96
+#, no-c-format
+msgid "Romantic"
+msgstr "浪漫"
+
+#: src/ui/sortsheet.rs:97
+#, no-c-format
+msgid "Unclear"
+msgstr "不明确"
+
+#: src/ui/sortsheet.rs:137
+#, no-c-format
+msgid "Sort “{name}”"
+msgstr "排序“{name}”"
+
+#: src/ui/sortsheet.rs:144 src/ui/sortsheet.rs:146
+#, no-c-format
+msgid "Group By"
+msgstr "分组依据"
+
+#: src/ui/sortsheet.rs:174
+#, no-c-format
+msgid "Groups"
+msgstr "分组"
+
+#: src/ui/sortsheet.rs:186
+#, no-c-format
+msgid "Make a Playlist for Each Group"
+msgstr "为每个分组创建歌单"
+
+#: src/ui/sortsheet.rs:189
+#, no-c-format
+msgid "Sort Playlist"
+msgstr "排序歌单"
+
+#: src/ui/sortsheet.rs:402
+#, no-c-format
+msgid "Download the {model} text model ({size}) to sort on this device."
+msgstr "下载 {model} 文本模型（{size}），即可在此设备上排序。"
+
+#: src/ui/sortsheet.rs:422
+#, no-c-format
+msgid "Sorting… {percent}%"
+msgstr "正在排序… {percent}%"
+
+#: src/ui/sortsheet.rs:428
+#, no-c-format
+msgid "Couldn’t sort: {message}"
+msgstr "无法排序：{message}"
+
+#: src/ui/sortsheet.rs:473
+#, no-c-format
+msgid "Guessed"
+msgstr "推测"
 
 #: src/ui/sources_ui.rs:33
 #, no-c-format

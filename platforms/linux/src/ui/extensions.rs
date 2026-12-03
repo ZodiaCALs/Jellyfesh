@@ -6,7 +6,8 @@
 //! under their headings, and its version. AI Lyrics adds its On-Device
 //! Models and the origins it may send audio to; Customize and other
 //! appearance plugins add Reset to Defaults. Each ends with "Version ·
-//! Author" and Uninstall…, which asks as for sources. A Pro extension says
+//! Author" and Uninstall…, which asks as for sources. AI Sorting adds its
+//! text models and Clear Sorting Results (ADR-0030). A Pro extension says
 //! so while Pro is inactive. Install from File… is in the Extensions
 //! heading where the build may install plugins.
 
@@ -17,7 +18,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 use jf_core::{
-    AuthMethod, Command, PluginBadge, PluginKind, PluginSummary, SpeechModelState, SpeechModelStatus,
+    AuthMethod, Command, PluginBadge, PluginKind, PluginSummary, SpeechModelStatus, TextModelStatus,
 };
 
 use crate::logic::format;
@@ -67,7 +68,12 @@ fn shape(plugins: &[PluginSummary]) -> String {
             )
         })
         .collect();
-    format!("{pro_active} {:?} {models:?} {consents:?} {plugins:?}", ai.plugin)
+    let sorting = a.ai_sorting.borrow().clone();
+    let text_models: Vec<&str> = sorting.models.iter().map(|m| m.id.as_str()).collect();
+    format!(
+        "{pro_active} {:?} {models:?} {consents:?} {plugins:?} {:?} {text_models:?}",
+        ai.plugin, sorting.plugin
+    )
 }
 
 pub fn page() -> gtk::Box {
@@ -174,7 +180,7 @@ pub fn page() -> gtk::Box {
         }))
     });
     app().listen_for(&p, move |c| match c {
-        Change::Sources | Change::AiLyrics => rebuild(),
+        Change::Sources | Change::AiLyrics | Change::AiSorting => rebuild(),
         Change::Pro => {
             fill_pro();
             rebuild();
@@ -193,7 +199,7 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
         Status::Preview => tr("Pro features are free during the public beta."),
         Status::Purchased => tr("Jellyfesh Pro · Purchased"),
         Status::Licence { id_suffix } => trf("Jellyfesh Pro · Licence …{suffix}", &[("suffix", id_suffix)]),
-        Status::Inactive => tr("AI Lyrics and Customize are part of Jellyfesh Pro."),
+        Status::Inactive => tr("AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."),
     };
     let row = adw::ActionRow::builder()
         .title(glib::markup_escape_text(&line).as_str())
@@ -225,9 +231,52 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
     out
 }
 
-/// An on-device speech model's row, kept to follow its download.
+/// Where an on-device model is: AI Lyrics' speech models and AI Sorting's
+/// text models alike.
+enum Shown {
+    NotDownloaded,
+    Downloading { fraction: f32 },
+    Ready,
+    Failed { message: String },
+}
+
+impl From<&SpeechModelStatus> for Shown {
+    fn from(s: &SpeechModelStatus) -> Shown {
+        match s {
+            SpeechModelStatus::NotDownloaded => Shown::NotDownloaded,
+            SpeechModelStatus::Downloading { fraction } => Shown::Downloading { fraction: *fraction },
+            SpeechModelStatus::Ready => Shown::Ready,
+            SpeechModelStatus::Failed { message } => Shown::Failed {
+                message: message.clone(),
+            },
+        }
+    }
+}
+
+impl From<&TextModelStatus> for Shown {
+    fn from(s: &TextModelStatus) -> Shown {
+        match s {
+            TextModelStatus::NotDownloaded => Shown::NotDownloaded,
+            TextModelStatus::Downloading { fraction } => Shown::Downloading { fraction: *fraction },
+            TextModelStatus::Ready => Shown::Ready,
+            TextModelStatus::Failed { message } => Shown::Failed {
+                message: message.clone(),
+            },
+        }
+    }
+}
+
+/// A speech model (AI Lyrics) or a text model (AI Sorting).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Model {
+    Speech,
+    Text,
+}
+
+/// An on-device model's row, kept to follow its download.
 struct ModelRow {
     id: String,
+    model: Model,
     status: gtk::Label,
     download: gtk::Button,
     cancel: gtk::Button,
@@ -235,10 +284,10 @@ struct ModelRow {
 }
 
 impl ModelRow {
-    fn show(&self, state: &SpeechModelStatus) {
+    fn show(&self, state: &Shown) {
         let (text, download, cancel, delete) = match state {
-            SpeechModelStatus::NotDownloaded => (String::new(), true, false, false),
-            SpeechModelStatus::Downloading { fraction } => (
+            Shown::NotDownloaded => (String::new(), true, false, false),
+            Shown::Downloading { fraction } => (
                 trf(
                     "Downloading… {percent}%",
                     &[("percent", &format!("{:.0}", (fraction * 100.0).clamp(0.0, 100.0)))],
@@ -247,8 +296,8 @@ impl ModelRow {
                 true,
                 false,
             ),
-            SpeechModelStatus::Ready => (tr("Ready"), false, false, true),
-            SpeechModelStatus::Failed { message } => (message.clone(), true, false, false),
+            Shown::Ready => (tr("Ready"), false, false, true),
+            Shown::Failed { message } => (message.clone(), true, false, false),
         };
         self.status.set_label(&text);
         self.status.set_visible(!text.is_empty());
@@ -260,22 +309,35 @@ impl ModelRow {
 
 fn update_models(rows: &[ModelRow]) {
     let ai = app().ai_lyrics.borrow().clone();
+    let sorting = app().ai_sorting.borrow().clone();
     for row in rows {
-        if let Some(m) = ai.models.iter().find(|m| m.id == row.id) {
-            row.show(&m.state);
+        let state: Option<Shown> = match row.model {
+            Model::Speech => ai
+                .models
+                .iter()
+                .find(|m| m.id == row.id)
+                .map(|m| (&m.state).into()),
+            Model::Text => sorting
+                .models
+                .iter()
+                .find(|m| m.id == row.id)
+                .map(|m| (&m.state).into()),
+        };
+        if let Some(state) = state {
+            row.show(&state);
         }
     }
 }
 
 /// "Base · 142 MB".
-fn model_line(model: &SpeechModelState) -> String {
-    let size = format::size(model.bytes);
-    format::dot_join([Some(model.name.as_str()), Some(size.as_str())])
+fn model_line(name: &str, bytes: u64) -> String {
+    let size = format::size(bytes);
+    format::dot_join([Some(name), Some(size.as_str())])
 }
 
-fn model_row(model: &SpeechModelState) -> (adw::ActionRow, ModelRow) {
+fn model_row(model: Model, id: &str, name: &str, bytes: u64, state: &Shown) -> (adw::ActionRow, ModelRow) {
     let row = adw::ActionRow::builder()
-        .title(glib::markup_escape_text(&model_line(model)).as_str())
+        .title(glib::markup_escape_text(&model_line(name, bytes)).as_str())
         .build();
     let status = gtk::Label::new(None);
     status.add_css_class("dim-label");
@@ -290,17 +352,26 @@ fn model_row(model: &SpeechModelState) -> (adw::ActionRow, ModelRow) {
         button(&tr("Cancel")),
         button(&tr("Delete…")),
     );
-    let id = model.id.clone();
+    let id_ = id.to_owned();
     download.connect_clicked(move |_| {
-        app().send(Command::DownloadSpeechModel { id: id.clone() });
+        let id = id_.clone();
+        app().send(match model {
+            Model::Speech => Command::DownloadSpeechModel { id },
+            Model::Text => Command::DownloadTextModel { id },
+        });
     });
-    let id = model.id.clone();
+    let id_ = id.to_owned();
     cancel.connect_clicked(move |_| {
-        app().send(Command::CancelSpeechModelDownload { id: id.clone() });
+        let id = id_.clone();
+        app().send(match model {
+            Model::Speech => Command::CancelSpeechModelDownload { id },
+            Model::Text => Command::CancelTextModelDownload { id },
+        });
     });
-    let (id, name) = (model.id.clone(), model.name.clone());
+    let (id_, name) = (id.to_owned(), name.to_owned());
     delete.connect_clicked(move |_| {
-        let (id, name) = (id.clone(), name.clone());
+        let id = id_.clone();
+        let name = name.clone();
         spawn(async move {
             let a = app();
             let dialog = adw::AlertDialog::new(
@@ -313,7 +384,10 @@ fn model_row(model: &SpeechModelState) -> (adw::ActionRow, ModelRow) {
             dialog.set_close_response("cancel");
             let parent = a.window.borrow().upgrade();
             if dialog.choose_future(parent.as_ref()).await == "delete" {
-                a.send(Command::DeleteSpeechModel { id });
+                a.send(match model {
+                    Model::Speech => Command::DeleteSpeechModel { id },
+                    Model::Text => Command::DeleteTextModel { id },
+                });
             }
         });
     });
@@ -322,13 +396,14 @@ fn model_row(model: &SpeechModelState) -> (adw::ActionRow, ModelRow) {
     row.add_suffix(&cancel);
     row.add_suffix(&delete);
     let kept = ModelRow {
-        id: model.id.clone(),
+        id: id.to_owned(),
+        model,
         status,
         download,
         cancel,
         delete,
     };
-    kept.show(&model.state);
+    kept.show(state);
     (row, kept)
 }
 
@@ -440,10 +515,33 @@ fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::Expan
     if makes_lyrics && !ai.models.is_empty() {
         add_tail(heading(&tr("On-Device Models")));
         for m in &ai.models {
-            let (r, kept) = model_row(m);
+            let (r, kept) = model_row(Model::Speech, &m.id, &m.name, m.bytes, &(&m.state).into());
             add_tail(r.upcast());
             model_rows.push(kept);
         }
+    }
+    // AI Sorting: its text models, and Clear Sorting Results (the results
+    // stay on this device).
+    let sorting = a.ai_sorting.borrow().clone();
+    if sorting.plugin.as_deref() == Some(plugin.id.as_str()) {
+        if !sorting.models.is_empty() {
+            add_tail(heading(&tr("On-Device Models")));
+            for m in &sorting.models {
+                let (r, kept) = model_row(Model::Text, &m.id, &m.name, m.bytes, &(&m.state).into());
+                add_tail(r.upcast());
+                model_rows.push(kept);
+            }
+        }
+        let clear = adw::ActionRow::builder()
+            .title(tr("Clear Sorting Results"))
+            .activatable(true)
+            .build();
+        clear.connect_activated(|_| {
+            let a = app();
+            a.send(Command::ClearSortingResults);
+            a.toast(&tr("Sorting Results Cleared"));
+        });
+        add_tail(clear.upcast());
     }
     if makes_lyrics {
         let consents: Vec<_> = ai

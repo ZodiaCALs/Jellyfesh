@@ -113,6 +113,32 @@ pub fn more_menu_for(data: &ItemData) -> gio::Menu {
     build_menu(data, true)
 }
 
+/// Sort…: the playlist and its name.
+#[derive(Serialize, Deserialize)]
+struct SortArgs {
+    collection: Collection,
+    name: String,
+}
+
+impl SortArgs {
+    /// A Jellyfesh playlist, or a source's playlist, while AI Sorting is on.
+    fn of(data: &ItemData) -> Option<SortArgs> {
+        let collection = match data.source.as_deref() {
+            Some(s) if s.source != crate::logic::search::LIBRARY => Collection::Source {
+                plugin: s.source.clone(),
+                id: s.id.clone(),
+                item_kind: s.kind,
+            },
+            _ if data.kind == Kind::Playlist => Collection::Playlist { id: data.id },
+            _ => return None,
+        };
+        crate::logic::aisorting::offers_sort(&app().ai_sorting.borrow(), &collection).then(|| SortArgs {
+            collection,
+            name: data.title.clone(),
+        })
+    }
+}
+
 /// Save as Playlist…: a source's playlist, and the name it starts with.
 #[derive(Serialize, Deserialize)]
 struct SaveCopyArgs {
@@ -386,6 +412,11 @@ fn build_menu(data: &ItemData, own_page: bool) -> gio::Menu {
             json_target(&args),
         );
     }
+    // Sort… (AI Sorting, ADR-0030) on a playlist's own page, while the
+    // plugin is on; Pro is asked for when it is chosen.
+    if own_page && let Some(args) = SortArgs::of(data) {
+        entry(&more, &tr("Sort…"), "win.sort-playlist", json_target(&args));
+    }
     if data.kind == Kind::Playlist {
         entry(&more, &tr("Rename…"), "win.rename-playlist", data.id.to_variant());
         entry(
@@ -621,6 +652,11 @@ pub fn install(window: &adw::ApplicationWindow) {
     window.add_action(&string_action("save-playlist-copy", |json| {
         if let Ok(args) = serde_json::from_str::<SaveCopyArgs>(json) {
             save_playlist_copy(args);
+        }
+    }));
+    window.add_action(&string_action("sort-playlist", |json| {
+        if let Ok(args) = serde_json::from_str::<SortArgs>(json) {
+            crate::ui::sortsheet::open(args.collection, args.name);
         }
     }));
     window.add_action(&string_action("download", |json| {

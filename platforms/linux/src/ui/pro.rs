@@ -64,7 +64,7 @@ pub fn present_sheet() {
     body.append(&title);
     let pitch = gtk::Label::builder()
         .label(tr(
-            "AI Lyrics makes synced lyrics for any song. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.",
+            "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.",
         ))
         .wrap(true)
         .justify(gtk::Justification::Center)
