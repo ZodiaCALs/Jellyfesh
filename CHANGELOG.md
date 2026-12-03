@@ -12,10 +12,42 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
-Fixes for the gaps left in v0.0.9 (ADR-0028).
+The owner's v0.0.10 list (ADR-0029, ADR-0030, ADR-0031; docs/ui.md
+v0.0.10), and fixes for the gaps left in v0.0.9 (ADR-0028).
 
 ### Added
 
+- **Several accounts per source.** Add Account…, switch between them and
+  sign out of each, on the source's page and in Settings › Sources. Each
+  account keeps its own likes, playlists and sign-in; settings stay per
+  source.
+- **Master and Hi-Res** in the quality menu and Settings › Playback, where
+  a source offers them (plugin API 1.4, whose new `streaming` export older
+  plugins don't need). QQ Music (Unofficial) and NetEase Cloud Music
+  (Unofficial) map them to their own tiers.
+- **Downloads from community plugins**, of songs the account can already
+  play, after a one-time warning per plugin. Previews and protected files
+  are refused, and nothing is ever decrypted.
+- **For You**: each signed-in source's recommendations (QQ Music, NetEase
+  Cloud Music and the unofficial NetEase and QQ Music plugins), then
+  "Because You Played {artist}" from your recent plays.
+- **CSV playlists**: Import Playlist… reads CSV files, including other
+  services' exports, and finds each song by its link, ISRC, title and
+  artist, or a search of your sources; Export Playlist… writes CSV.
+- **AI Sorting** (Pro): group a playlist by language, singer, style or
+  mood on the device, then sort it or make a playlist for each group. The
+  text model is downloaded once and checked.
+- **What {Service} Gives Jellyfesh** at the end of each source's page.
+- **The sources' liked albums and followed artists** on Albums and
+  Artists, as on Favourites.
+- **Now Playing Backdrop: Blurred Cover**, the cover blurred and kept
+  readable, drawn once per song.
+- **Panel Material** (Settings › Appearance): menus and popovers on a solid
+  or frosted surface.
+- **A community plugin update notice** when the release's Community
+  Plugins hold a newer version.
+- The player bar keeps the **heart**, and its **artist and album open their
+  pages**; every song row shows the heart.
 - **Add to Playlist… on a source's albums and playlists** in every app
   (macOS, Linux and Android gain it; Windows now asks the core instead of
   paging through the source itself). One core command adds a whole
@@ -28,6 +60,16 @@ Fixes for the gaps left in v0.0.9 (ADR-0028).
 
 ### Changed
 
+- **Misty 1.2**: the sidebar is Mist glass, menus open on the Panel
+  Material, each surface has one edge and one shadow, the current place and
+  the playing row take the artwork's accent, and going back focuses what
+  opened the page.
+- **The player bar makes room for the title**: below 1,100 px the volume
+  folds into its button, then the mini player button moves into More,
+  before Lyrics and Queue fold.
+- **Searching several sources is about twice as fast**: the plugin host
+  runs 8 calls at once instead of 2, so a slow source no longer holds back
+  the others.
 - **Which sources a search asks** is now one rule in the core
   (`PluginSummary.searchable`), which Windows reads instead of keeping its
   own copy.
