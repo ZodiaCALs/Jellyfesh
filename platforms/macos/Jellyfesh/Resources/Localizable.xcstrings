@@ -138,19 +138,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ では、お使いのアカウントはこの曲の試聴しか再生できません。"
+            "value": "%@ では、このアカウントはこの曲の試聴しかできません。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 只允许你的账号试听这首歌曲。"
+            "value": "%@ 只允许你的账号试听这首歌。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 只允許你的帳號試聽這首歌曲。"
+            "value": "%@ 只允許你的帳號試聽這首歌。"
           }
         }
       }
@@ -160,19 +160,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ から保護されたファイルが送られてきました。Jellyfesh はこのようなファイルをダウンロードしません。"
+            "value": "%@ から保護されたファイルが届きました。Jellyfesh はダウンロードしません。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 发送了受保护的文件，Jellyfesh 不下载此类文件。"
+            "value": "%@ 发来的是受保护的文件，Jellyfesh 不会下载。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 傳送了受保護的檔案，Jellyfesh 不下載此類檔案。"
+            "value": "%@ 傳來的是受保護的檔案，Jellyfesh 不會下載。"
           }
         }
       }
@@ -632,13 +632,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "找到 %1$lld 首歌曲（共 %2$lld 首）"
+            "value": "找到 %1$lld/%2$lld 首歌曲"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "找到 %1$lld 首歌曲（共 %2$lld 首）"
+            "value": "找到 %1$lld/%2$lld 首歌曲"
           }
         }
       }
@@ -842,7 +842,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jellyfesh 社群外掛中有更新的版本（%@）。"
+            "value": "Jellyfesh 社群外掛中有較新的版本（%@）。"
           }
         }
       }
@@ -874,19 +874,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 歌詞はどの曲にも同期歌詞を作成します。AI 整理はプレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズで Jellyfesh を自分好みに：角の丸み、ガラス、文字、歌詞、レイアウト。"
+            "value": "AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 歌词可为任何歌曲生成同步歌词。AI 整理可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。"
+            "value": "AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 歌詞可為任何歌曲產生同步歌詞。AI 整理可按語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和版面配置。"
+            "value": "AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。"
           }
         }
       }
@@ -940,19 +940,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 歌詞、AI 整理、カスタマイズは Jellyfesh Pro の機能です。"
+            "value": "AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 歌词、AI 整理和自定义是 Jellyfesh Pro 的功能。"
+            "value": "AI 歌词、AI 分类和自定义是 Jellyfesh Pro 的一部分。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 歌詞、AI 整理和自訂是 Jellyfesh Pro 的功能。"
+            "value": "AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。"
           }
         }
       }
@@ -2376,7 +2376,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ を聴いたあなたに"
+            "value": "%@ を再生したあなたへ"
           }
         },
         "zh-Hans": {
@@ -2838,19 +2838,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理結果を消去"
+            "value": "分類結果を消去"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除整理结果"
+            "value": "清除分类结果"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除整理結果"
+            "value": "清除分類結果"
           }
         }
       }
@@ -2960,7 +2960,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "留言"
+            "value": "評論"
           }
         }
       }
@@ -2982,7 +2982,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "來自 %@ 的留言"
+            "value": "來自 %@ 的評論"
           }
         }
       }
@@ -3234,19 +3234,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理できませんでした：%@"
+            "value": "分類できませんでした：%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法整理：%@"
+            "value": "无法分类：%@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法整理：%@"
+            "value": "無法分類：%@"
           }
         }
       }
@@ -3806,7 +3806,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "見つける"
+            "value": "発見"
           }
         },
         "zh-Hans": {
@@ -3922,13 +3922,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要从 %@ 下载吗？"
+            "value": "从 %@ 下载？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要從 %@ 下載嗎？"
+            "value": "從 %@ 下載？"
           }
         }
       }
@@ -3960,19 +3960,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このデバイスで整理するには、%1$@ テキストモデル（%2$@）をダウンロードしてください。"
+            "value": "このデバイスで分類するには、%1$@ テキストモデル（%2$@）をダウンロードしてください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下载 %1$@ 文本模型（%2$@）即可在此设备上整理。"
+            "value": "下载 %1$@ 文本模型（%2$@）即可在此设备上分类。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "下載 %1$@ 文字模型（%2$@）即可在此裝置上整理。"
+            "value": "下載 %1$@ 文字模型（%2$@）即可在此裝置上分類。"
           }
         }
       }
@@ -4026,7 +4026,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ からのダウンロードは、その利用規約に反します。お使いのアカウントですでに再生できる曲だけをダウンロードし、自分だけで楽しんでください。"
+            "value": "%@ からのダウンロードは利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。"
           }
         },
         "zh-Hans": {
@@ -4730,19 +4730,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "曲を探しています…（%2$lld 曲中 %1$lld 曲）"
+            "value": "曲を探しています… %1$lld/%2$lld"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在查找歌曲…（%1$lld/%2$lld）"
+            "value": "正在查找歌曲… %1$lld/%2$lld"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在尋找歌曲…（%1$lld/%2$lld）"
+            "value": "正在尋找歌曲… %1$lld/%2$lld"
           }
         }
       }
@@ -4978,7 +4978,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "风格"
+            "value": "流派"
           }
         },
         "zh-Hant": {
@@ -5192,19 +5192,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "高音質"
+            "value": "高"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "高品质"
+            "value": "高"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "高品質"
+            "value": "高"
           }
         }
       }
@@ -5654,19 +5654,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "独自の「見つける」ページ"
+            "value": "独自の発見ページ"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自己的“发现”页面"
+            "value": "它自己的发现页面"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "自己的「探索」頁面"
+            "value": "它自己的探索頁面"
           }
         }
       }
@@ -7360,7 +7360,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚無留言"
+            "value": "還沒有評論"
           }
         }
       }
@@ -7700,7 +7700,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まだおすすめはありません"
+            "value": "おすすめはまだありません"
           }
         },
         "zh-Hans": {
@@ -7712,7 +7712,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "暫無推薦"
+            "value": "尚無推薦"
           }
         }
       }
@@ -7766,19 +7766,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "再生画面の背景"
+            "value": "再生中の背景"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在播放的背景"
+            "value": "正在播放背景"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在播放的背景"
+            "value": "正在播放背景"
           }
         }
       }
@@ -8608,13 +8608,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "播放一些音乐或登录音乐源，即可在这里看到推荐。"
+            "value": "播放一些音乐，或登录一个来源，即可在这里看到推荐。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "播放一些音樂或登入音樂來源，即可在這裡看到推薦。"
+            "value": "播放一些音樂，或登入一個來源，即可在這裡看到推薦。"
           }
         }
       }
@@ -8778,7 +8778,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ の公式アプリとデバイスで再生"
+            "value": "%@ のアプリやデバイスで再生"
           }
         },
         "zh-Hans": {
@@ -9262,7 +9262,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "R&B／ソウル"
+            "value": "R&B・ソウル"
           }
         },
         "zh-Hans": {
@@ -9400,13 +9400,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“为你推荐”中的推荐内容"
+            "value": "“为你推荐”中的推荐"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "「為你推薦」中的推薦內容"
+            "value": "「為你推薦」中的推薦"
           }
         }
       }
@@ -10236,13 +10236,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "忧伤"
+            "value": "伤感"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "憂傷"
+            "value": "傷感"
           }
         }
       }
@@ -11330,19 +11330,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "検索で見つかる曲、アルバム、アーティスト、プレイリスト"
+            "value": "検索で曲、アルバム、アーティスト、プレイリスト"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索中的歌曲、专辑、艺人和歌单"
+            "value": "在搜索中查找歌曲、专辑、艺人和歌单"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜尋中的歌曲、專輯、藝人和播放清單"
+            "value": "在搜尋中尋找歌曲、專輯、藝人和播放清單"
           }
         }
       }
@@ -11418,19 +11418,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレイリストを並べ替え"
+            "value": "グループごとに並べ替え"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理歌单"
+            "value": "按分组排序"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理播放清單"
+            "value": "按分組排序"
           }
         }
       }
@@ -11462,19 +11462,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」を整理"
+            "value": "「%@」を分類"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理“%@”"
+            "value": "分类“%@”"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理「%@」"
+            "value": "分類「%@」"
           }
         }
       }
@@ -11484,19 +11484,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理しています… %@"
+            "value": "分類中… %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在整理… %@"
+            "value": "正在分类… %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在整理… %@"
+            "value": "正在分類… %@"
           }
         }
       }
@@ -11506,19 +11506,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "並べ替え…"
+            "value": "分類…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理…"
+            "value": "分类…"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "整理…"
+            "value": "分類…"
           }
         }
       }
@@ -11924,19 +11924,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "最高 %@ でのストリーミング"
+            "value": "最高 %@ でストリーミング"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最高 %@ 的串流播放"
+            "value": "最高 %@ 音质播放"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "最高 %@ 的串流播放"
+            "value": "最高 %@ 音質播放"
           }
         }
       }
@@ -13222,7 +13222,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アップビート"
+            "value": "明るい"
           }
         },
         "zh-Hans": {
@@ -13662,7 +13662,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ が Jellyfesh にもたらすもの"
+            "value": "%@ が Jellyfesh に提供するもの"
           }
         },
         "zh-Hans": {
@@ -13992,7 +13992,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フォローしているアーティスト"
+            "value": "フォロー中のアーティスト"
           }
         },
         "zh-Hans": {
@@ -14014,7 +14014,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「いいね」したアルバム"
+            "value": "お気に入りのアルバム"
           }
         },
         "zh-Hans": {
@@ -14036,7 +14036,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「いいね」した曲"
+            "value": "お気に入りの曲"
           }
         },
         "zh-Hans": {
