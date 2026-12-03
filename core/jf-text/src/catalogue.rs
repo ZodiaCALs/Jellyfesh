@@ -36,9 +36,9 @@ static CATALOGUE: [TextModelInfo; 1] = [TextModelInfo {
     name: "Granite Multilingual",
     file: "granite-embedding-107m-multilingual-jf1.safetensors",
     release: "text-models-1",
-    approx_bytes: 70 * 1024 * 1024,
-    // Copy [result] sha256 from the pin file after CI's first run.
-    sha256: None,
+    approx_bytes: 70_208_641,
+    // [result] in the pin file, from CI's first conversion (run 47222621803).
+    sha256: Some("2e309a4b8de80c5ab2a5ae710447665293066fe5f10362bac9feb365c32b051c"),
     dimensions: 384,
     max_tokens: 256,
 }];

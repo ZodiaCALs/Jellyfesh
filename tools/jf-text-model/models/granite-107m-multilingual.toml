@@ -8,7 +8,7 @@
 id = "granite-107m-multilingual"
 repository = "ibm-granite/granite-embedding-107m-multilingual"
 # A commit of the repository (40 hex characters).
-revision = ""
+revision = "d6cffd338414d6a1c1f5decfad5fec62eebc90d5"
 files = ["config.json", "model.safetensors", "tokenizer.json", "1_Pooling/config.json"]
 output = "granite-embedding-107m-multilingual-jf1.safetensors"
 max_tokens = 256
@@ -17,6 +17,12 @@ release = "text-models-1"
 
 # The SHA-256 of each published file at `revision`.
 [inputs]
+"1_Pooling/config.json" = "7fae3727656cff4a760964a58f1e4b31695c97c75d2e26346df32a87d494bbca"
+"config.json" = "aa3b6a5d1d6efeacdb844fb8ba773556463af2195003ad5e70a6f014d11be9cf"
+"model.safetensors" = "ae6f20cc5dc433041118c900b652d87532e1335dade78c37765f0b94d1161283"
+"tokenizer.json" = "7fc9e475f2ac473f070052d92b0c46ec2b91d9cd672935feb6fd837a65d33f78"
 
 # The SHA-256 and size of the converted file.
 [result]
+sha256 = "2e309a4b8de80c5ab2a5ae710447665293066fe5f10362bac9feb365c32b051c"
+bytes = 70208641
