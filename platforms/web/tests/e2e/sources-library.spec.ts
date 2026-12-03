@@ -145,19 +145,23 @@ test('imports a CSV playlist, finding songs in the sources, and exports it as CS
   expect(text).toContain('Lanterns');
 });
 
-test('For You shows each recommending source’s shelf, with its reason and Try Again when it fails (v0.0.10)', async () => {
+test('For You leaves out a source that doesn’t recommend for the person (v0.0.10)', async () => {
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
   await waitPlaying(page, 'Morning Harbour');
   await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
   await nav(page, 'For You').click();
   await expect(page.getByRole('heading', { name: 'For You', level: 1 })).toBeVisible();
-  // The mock's Subsonic recommends for songs but not for the person: its shelf says why. (Because
-  // You Played needs three items an artist's page gives; the mock's artists have one album each.)
-  const shelf = page.getByRole('region', { name: 'Subsonic' });
-  await expect(shelf.getByRole('alert')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Nothing for You Yet')).toHaveCount(0);
+  // Subsonic recommends for songs but not for the person: its for-user answers `unsupported`, so it
+  // gets no shelf, no error and no Try Again (ADR-0031 §2). Because You Played needs three items an
+  // artist's page gives, and the mock's artists have one album each, so the page has nothing yet.
+  await expect(page.getByText('Nothing for You Yet')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: 'Subsonic' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try Again' })).toHaveCount(0);
   if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/for-you-light.png`, animations: 'disabled' });
-  await shelf.getByRole('button', { name: 'Try Again' }).click();
-  await expect(shelf.getByRole('alert')).toBeVisible({ timeout: 30_000 });
+  // Showing the page again doesn't ask it again: still no shelf, not even a loading one.
+  await nav(page, 'Home').click();
+  await nav(page, 'For You').click();
+  await expect(page.getByText('Nothing for You Yet')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Subsonic' })).toHaveCount(0);
 });

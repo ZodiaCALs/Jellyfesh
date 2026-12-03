@@ -628,7 +628,10 @@ one page. *(core)*
 * Desktops: in the sidebar after Home. Phones: a For You section on Home,
   after the library size.
 * While loading, placeholders the shape of the shelves; a source that fails
-  shows its reason and **Try Again**.
+  shows its reason and **Try Again**. A source that recommends only for
+  songs (its `for-user` answers `unsupported`, as Jellyfin's and Subsonic's
+  do) gets no shelf at all, and isn't asked again until its plugin's
+  version changes.
 * Empty: "Nothing for You Yet", "Play some music or sign in to a source to
   see recommendations here."
 

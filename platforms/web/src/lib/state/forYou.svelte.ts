@@ -2,12 +2,14 @@
 // ready source that recommends (its first page, up to 20 items, in its order), titled with its
 // name, with "Updated {time} ago"; then Because You Played {artist} shelves from recent plays, from
 // the library and the song's source. What was kept shows at once, then each part refreshes when the
-// page shows (after 30 minutes; nothing polls). A source that fails says why, with Try Again.
+// page shows (after 30 minutes; nothing polls). A source that fails says why, with Try Again; one
+// whose for-user answers `unsupported` gets no shelf and is not asked again until its version changes.
 // Switching a source's account reloads its shelf; signing out drops it. Free, not Pro.
 
 import type { Jf } from '../core/wasm';
 import type { Item } from '../core/types';
 import { artistNamed } from '../items';
+import { CallError } from '../plugins/host';
 import type { Store } from '../plugins/storage';
 import type { Collections } from './collections.svelte';
 import type { Library } from './library.svelte';
@@ -71,13 +73,19 @@ export class ForYou {
     this.publish();
   }
 
-  /** The ready sources that recommend, with their active accounts. */
+  /** The ready sources that recommend, with their active accounts and versions. */
   private covered(): string {
     return JSON.stringify(
       this.sources
         .usable('Recommendations')
         .filter((p) => p.info?.playback_mode !== 'Remote')
-        .map((p) => ({ plugin: p.id, name: p.name, attribution: p.info?.content_policy.attribution ?? null, account: p.state.accounts?.active ?? null })),
+        .map((p) => ({
+          plugin: p.id,
+          name: p.name,
+          attribution: p.info?.content_policy.attribution ?? null,
+          account: p.state.accounts?.active ?? null,
+          version: p.info?.version ?? p.entry.version,
+        })),
     );
   }
 
@@ -106,6 +114,13 @@ export class ForYou {
     try {
       items = JSON.stringify((await source.forUser(this.limits.source_items)).items);
     } catch (problem) {
+      if (problem instanceof CallError && problem.plugin === 'Unsupported') {
+        // It doesn't recommend for the person (Jellyfin, Subsonic): no shelf.
+        this.inner.on_unsupported(id, account, source.state.accounts?.active ?? undefined);
+        this.save();
+        this.publish();
+        return;
+      }
       error = await explain(problem, source);
     }
     this.inner.on_source(id, account, items, error, source.state.accounts?.active ?? undefined, Date.now());
