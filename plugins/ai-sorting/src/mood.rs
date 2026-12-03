@@ -44,7 +44,7 @@ impl Mood {
 }
 
 /// Anchor phrases, written for this plugin (not taken from any song).
-const ANCHORS: [(Mood, &[&str]); 4] = [
+pub(crate) const ANCHORS: [(Mood, &[&str]); 4] = [
     (
         Mood::Calm,
         &[
