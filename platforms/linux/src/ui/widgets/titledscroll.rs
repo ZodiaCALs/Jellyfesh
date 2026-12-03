@@ -19,6 +19,10 @@ mod imp {
     pub struct TitledScroll {
         pub title: RefCell<Option<gtk::Widget>>,
         pub child: RefCell<Option<gtk::Widget>>,
+        /// Below the child's last row, scrolling in once the child has
+        /// scrolled to its end (the sources' sections on Albums and
+        /// Artists).
+        pub footer: RefCell<Option<gtk::Widget>>,
         /// The scrolled window's vertical adjustment, and the child's own.
         pub outer: RefCell<Option<gtk::Adjustment>>,
         pub outer_handler: RefCell<Option<glib::SignalHandlerId>>,
@@ -36,6 +40,7 @@ mod imp {
             TitledScroll {
                 title: RefCell::new(None),
                 child: RefCell::new(None),
+                footer: RefCell::new(None),
                 outer: RefCell::new(None),
                 outer_handler: RefCell::new(None),
                 inner: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
@@ -127,6 +132,9 @@ mod imp {
             if let Some(c) = self.child.borrow_mut().take() {
                 c.unparent();
             }
+            if let Some(f) = self.footer.borrow_mut().take() {
+                f.unparent();
+            }
         }
     }
 
@@ -137,7 +145,8 @@ mod imp {
 
         fn measure(&self, orientation: gtk::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
             let (mut min, mut nat) = (0, 0);
-            for w in [self.title.borrow().clone(), self.child.borrow().clone()]
+            let footer = self.footer.borrow().clone().filter(|f| f.is_visible());
+            for w in [self.title.borrow().clone(), self.child.borrow().clone(), footer]
                 .into_iter()
                 .flatten()
             {
@@ -160,11 +169,18 @@ mod imp {
             };
             let title_h = title.measure(gtk::Orientation::Vertical, width).1.max(0);
             self.title_height.set(f64::from(title_h));
+            let footer = self.footer.borrow().clone().filter(|f| f.is_visible());
+            let footer_h = footer
+                .as_ref()
+                .map_or(0, |f| f.measure(gtk::Orientation::Vertical, width).1.max(0));
             let outer = self.outer.borrow().clone();
             let v = outer.as_ref().map_or(0.0, |a| a.value()).max(0.0);
-            // The child scrolls only once the title is gone.
+            // The child scrolls only once the title is gone, and only to its
+            // end; then the footer scrolls in.
+            let inner_max = (self.inner.upper() - f64::from(height)).max(0.0);
+            let inner_value = (v - f64::from(title_h)).clamp(0.0, inner_max);
             self.guard.set(true);
-            self.inner.set_value((v - f64::from(title_h)).max(0.0));
+            self.inner.set_value(inner_value);
             self.guard.set(false);
             title.allocate(
                 width,
@@ -172,15 +188,25 @@ mod imp {
                 -1,
                 Some(gsk::Transform::new().translate(&graphene::Point::new(0.0, -v as f32))),
             );
-            let child_y = (f64::from(title_h) - v).max(0.0) as f32;
+            let child_y = (f64::from(title_h) - v + inner_value) as f32;
             child.allocate(
                 width,
                 height,
                 -1,
                 Some(gsk::Transform::new().translate(&graphene::Point::new(0.0, child_y))),
             );
+            if let Some(footer) = &footer {
+                let footer_y = (f64::from(title_h) + self.inner.upper() - v) as f32;
+                let _ = footer.measure(gtk::Orientation::Horizontal, -1);
+                footer.allocate(
+                    width,
+                    footer_h,
+                    -1,
+                    Some(gsk::Transform::new().translate(&graphene::Point::new(0.0, footer_y))),
+                );
+            }
             if let Some(outer) = outer {
-                let upper = f64::from(title_h) + self.inner.upper();
+                let upper = f64::from(title_h) + self.inner.upper() + f64::from(footer_h);
                 let page = f64::from(height);
                 let value = v.clamp(0.0, (upper - page).max(0.0));
                 self.guard.set(true);
@@ -258,6 +284,17 @@ impl TitledScroll {
         }
         *imp.outer.borrow_mut() = adj;
         self.queue_allocate();
+    }
+
+    /// Puts `footer` below the child's last row.
+    pub fn set_footer(&self, footer: &impl IsA<gtk::Widget>) {
+        let imp = self.imp();
+        if let Some(old) = imp.footer.borrow_mut().take() {
+            old.unparent();
+        }
+        footer.set_parent(self);
+        *imp.footer.borrow_mut() = Some(footer.clone().upcast());
+        self.queue_resize();
     }
 
     /// The title's height as last laid out.

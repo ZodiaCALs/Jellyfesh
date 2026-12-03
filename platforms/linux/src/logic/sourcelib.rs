@@ -84,13 +84,32 @@ pub fn any_liked(sections: &[Section<'_>]) -> bool {
 /// Playlists: each source with its playlists that have entries, are
 /// loading or failed.
 pub fn playlists(s: &SourceLibrarySnapshot) -> Vec<Section<'_>> {
+    of_part(s, SourceLibraryPart::Playlists)
+}
+
+/// Albums and Artists (docs/ui.md, v0.0.10): each source with its liked
+/// albums, or its followed artists, that have entries, are loading or
+/// failed, after the library's own.
+pub fn liked(s: &SourceLibrarySnapshot, artists: bool) -> Vec<Section<'_>> {
+    of_part(
+        s,
+        if artists {
+            SourceLibraryPart::LikedArtists
+        } else {
+            SourceLibraryPart::LikedAlbums
+        },
+    )
+}
+
+/// Each source with its `part` list, where it shows.
+fn of_part(s: &SourceLibrarySnapshot, part: SourceLibraryPart) -> Vec<Section<'_>> {
     s.sources
         .iter()
         .filter_map(|source| {
             let lists: Vec<&SourceLibraryList> = source
                 .lists
                 .iter()
-                .filter(|l| l.part == SourceLibraryPart::Playlists && shows(l))
+                .filter(|l| l.part == part && shows(l))
                 .collect();
             (!lists.is_empty()).then_some(Section {
                 source,
@@ -228,6 +247,15 @@ mod tests {
         let playlists = playlists(&s);
         let plugins: Vec<&str> = playlists.iter().map(|s| s.source.plugin.as_str()).collect();
         assert_eq!(plugins, ["a"]);
+        // Albums: "a"'s liked albums came back empty, so no section; Artists:
+        // its followed artists failed, so its section says why.
+        assert!(liked(&s, false).is_empty());
+        let artists = liked(&s, true);
+        assert_eq!(artists.len(), 1);
+        let Shown::Lists(lists) = &artists[0].shown else {
+            panic!("a's artists: {:?}", artists[0].shown);
+        };
+        assert_eq!(lists[0].part, SourceLibraryPart::LikedArtists);
     }
 
     #[test]

@@ -51,12 +51,24 @@ pub fn keep_counted(
     stack: &gtk::Stack,
     count: impl Fn(&LibraryStats) -> u64 + Send + Sync + Copy + 'static,
 ) {
+    keep_counted_or(model, stack, count, Rc::new(Cell::new(false)));
+}
+
+/// [`keep_counted`], with the list kept while `more` is set (the sources'
+/// sections show under an empty library).
+fn keep_counted_or(
+    model: &PagedModel,
+    stack: &gtk::Stack,
+    count: impl Fn(&LibraryStats) -> u64 + Send + Sync + Copy + 'static,
+    more: Rc<Cell<bool>>,
+) {
     let refresh = {
         let model = model.downgrade();
         let stack = stack.downgrade();
         move || {
             let model = model.clone();
             let stack = stack.clone();
+            let more = more.clone();
             spawn(async move {
                 let stats = app().query(|core| core.stats()).await;
                 let (Some(model), Some(stack)) = (model.upgrade(), stack.upgrade()) else {
@@ -67,7 +79,7 @@ pub fn keep_counted(
                     _ => 0,
                 };
                 model.reload(n);
-                stack.set_visible_child_name(if n == 0 { "empty" } else { "list" });
+                stack.set_visible_child_name(if n == 0 && !more.get() { "empty" } else { "list" });
             });
         }
     };
@@ -77,6 +89,65 @@ pub fn keep_counted(
             refresh();
         }
     });
+}
+
+/// The sources' liked albums or followed artists after the library's
+/// (docs/ui.md, "Albums and Artists", v0.0.10), as on Favourites: one
+/// section per signed-in source, "Updated {time} ago" when cached,
+/// read-only. They scroll in under the library's last card or row, and
+/// keep the page from saying the library is empty while they show.
+fn source_sections(
+    page: &adw::NavigationPage,
+    scroll: &gtk::ScrolledWindow,
+    stack: &gtk::Stack,
+    artists: bool,
+) -> Rc<Cell<bool>> {
+    let shown = Rc::new(Cell::new(false));
+    let sources = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    sources.add_css_class("source-sections");
+    sources.add_css_class("library-sources");
+    sources.set_visible(false);
+    // Artists keep to the list's width.
+    let footer: gtk::Widget = if artists {
+        adw::Clamp::builder()
+            .child(&sources)
+            .maximum_size(LIST_WIDTH)
+            .tightening_threshold(LIST_WIDTH)
+            .build()
+            .upcast()
+    } else {
+        sources.clone().upcast()
+    };
+    if let Some(titled) = scroll
+        .child()
+        .and_downcast::<crate::ui::widgets::titledscroll::TitledScroll>()
+    {
+        titled.set_footer(&footer);
+    }
+    let fill = {
+        let (sources, stack, shown) = (sources.downgrade(), stack.downgrade(), shown.clone());
+        move || {
+            let (Some(sources), Some(stack)) = (sources.upgrade(), stack.upgrade()) else {
+                return;
+            };
+            let library = app().source_library.borrow().clone();
+            crate::ui::pages::sourcelib::fill(&sources, &crate::logic::sourcelib::liked(&library, artists));
+            shown.set(sources.is_visible());
+            if sources.is_visible() && stack.visible_child_name().as_deref() == Some("empty") {
+                stack.set_visible_child_name("list");
+            }
+        }
+    };
+    fill();
+    page.connect_showing(move |_| {
+        crate::ui::pages::sourcelib::page_shown(if artists { "artists" } else { "albums" });
+    });
+    app().listen_for(page, move |change| {
+        if matches!(change, Change::SourceLibrary) {
+            fill();
+        }
+    });
+    shown
 }
 
 fn empty_library(title: &str, description: &str) -> adw::StatusPage {
@@ -230,8 +301,9 @@ pub fn albums() -> adw::NavigationPage {
         ),
         Some("empty"),
     );
-    keep_counted(&model, &stack, |s| s.albums);
     let (page, header) = frame(&tr("Albums"), "albums", &stack);
+    let more = source_sections(&page, &scroll, &stack, false);
+    keep_counted_or(&model, &stack, |s| s.albums, more);
     show_small_title(&header, &small);
     let choices: Vec<(String, &'static str)> = library::ALBUM_SORTS
         .iter()
@@ -276,8 +348,9 @@ pub fn artists() -> adw::NavigationPage {
         ),
         Some("empty"),
     );
-    keep_counted(&model, &stack, |s| s.artists);
     let (page, header) = frame(&tr("Artists"), "artists", &stack);
+    let more = source_sections(&page, &scroll, &stack, true);
+    keep_counted_or(&model, &stack, |s| s.artists, more);
     show_small_title(&header, &small);
     page
 }
