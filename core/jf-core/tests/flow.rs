@@ -128,7 +128,9 @@ fn lyrics_and_theme_follow_the_current_track() {
     let dir = tempfile::tempdir().unwrap();
     let album = dir.path().join("album");
     std::fs::create_dir_all(&album).unwrap();
-    let music = files(&album, &[("01 Tone.wav", 440.0)], 0.4);
+    // Long enough that the theme comes while the song still plays: the core drops a late
+    // answer for a song that has ended, and baking the backdrops can outlast a short tone.
+    let music = files(&album, &[("01 Tone.wav", 440.0)], 5.0);
     // Original test lines, not from any song.
     std::fs::write(
         album.join("01 Tone.lrc"),
