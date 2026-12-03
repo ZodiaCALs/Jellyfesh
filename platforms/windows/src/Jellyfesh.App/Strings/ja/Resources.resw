@@ -369,7 +369,7 @@
     <value>ローマ字を表示</value>
   </data>
   <data name="Appearance_Style.Text" xml:space="preserve">
-    <value>再生中画面の背景</value>
+    <value>再生中の背景</value>
   </data>
   <data name="Appearance_StyleArtwork.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>アートワーク</value>
@@ -384,7 +384,7 @@
     <value>ぼかしジャケット</value>
   </data>
   <data name="Appearance_StyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>再生中画面の背景</value>
+    <value>再生中の背景</value>
   </data>
   <data name="Appearance_StyleHint.Text" xml:space="preserve">
     <value>「アートワーク」は再生画面の背後にジャケットの色合いを敷き、「ぼかしジャケット」はジャケットそのものをぼかして表示し、「Misty」は同じ色合いの Misty の背景を使います。</value>
@@ -663,7 +663,7 @@
     <value>フォルダ</value>
   </data>
   <data name="Downloads_High.Content" xml:space="preserve">
-    <value>高音質</value>
+    <value>高</value>
   </data>
   <data name="Downloads_InProgress.Text" xml:space="preserve">
     <value>進行中</value>
@@ -729,10 +729,10 @@
     <value>プレビュー: {0}</value>
   </data>
   <data name="Downloads_PreviewOnly" xml:space="preserve">
-    <value>{0} では、あなたのアカウントはこの曲の試聴しか再生できません。</value>
+    <value>{0} では、このアカウントはこの曲の試聴しかできません。</value>
   </data>
   <data name="Downloads_Protected" xml:space="preserve">
-    <value>{0} から保護されたファイルが届きました。Jellyfesh は保護されたファイルをダウンロードしません。</value>
+    <value>{0} から保護されたファイルが届きました。Jellyfesh はダウンロードしません。</value>
   </data>
   <data name="Downloads_Quality.Text" xml:space="preserve">
     <value>音質</value>
@@ -801,7 +801,7 @@
     <value>待機中</value>
   </data>
   <data name="Downloads_Warning" xml:space="preserve">
-    <value>{0} からのダウンロードは利用規約に反します。あなたのアカウントですでに再生できる曲だけをダウンロードし、自分だけで使ってください。</value>
+    <value>{0} からのダウンロードは利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。</value>
   </data>
   <data name="Downloads_WarningTitle" xml:space="preserve">
     <value>{0} からダウンロードしますか？</value>
@@ -831,7 +831,7 @@
     <value>読み込めませんでした</value>
   </data>
   <data name="Extensions_ClearSorting.Content" xml:space="preserve">
-    <value>並べ替えの結果を消去</value>
+    <value>分類結果を消去</value>
   </data>
   <data name="Extensions_Install.Content" xml:space="preserve">
     <value>ファイルからインストール…</value>
@@ -912,13 +912,13 @@
     <value>{0} · {1} kbps</value>
   </data>
   <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
-    <value>{0} を聴いたあなたに</value>
+    <value>{0} を再生したあなたへ</value>
   </data>
   <data name="ForYou_Empty.Text" xml:space="preserve">
     <value>音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。</value>
   </data>
   <data name="ForYou_EmptyTitle.Text" xml:space="preserve">
-    <value>まだおすすめはありません</value>
+    <value>おすすめはまだありません</value>
   </data>
   <data name="ForYou_Title.Text" xml:space="preserve">
     <value>あなたへのおすすめ</value>
@@ -1311,7 +1311,7 @@
     <value>穏やか</value>
   </data>
   <data name="Mood_NoLyrics" xml:space="preserve">
-    <value>歌詞なし</value>
+    <value>歌詞がありません</value>
   </data>
   <data name="Mood_Romantic" xml:space="preserve">
     <value>ロマンチック</value>
@@ -1320,7 +1320,7 @@
     <value>切ない</value>
   </data>
   <data name="Mood_Unclear" xml:space="preserve">
-    <value>判別できない</value>
+    <value>判別不能</value>
   </data>
   <data name="Mood_Upbeat" xml:space="preserve">
     <value>明るい</value>
@@ -1359,7 +1359,7 @@
     <value>プレイリストとして保存…</value>
   </data>
   <data name="More_Sort.Text" xml:space="preserve">
-    <value>並べ替え…</value>
+    <value>分類…</value>
   </data>
   <data name="NowPlaying_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ライブラリに戻る</value>
@@ -1437,7 +1437,7 @@
     <value>曲、アルバム、アーティストの詳細</value>
   </data>
   <data name="Offer_Discover" xml:space="preserve">
-    <value>独自のディスカバーページ</value>
+    <value>独自の発見ページ</value>
   </data>
   <data name="Offer_Downloads" xml:space="preserve">
     <value>ダウンロード</value>
@@ -1458,19 +1458,19 @@
     <value>あなたのプレイリスト</value>
   </data>
   <data name="Offer_QualityLevels" xml:space="preserve">
-    <value>最高 {0} でのストリーミング</value>
+    <value>最高 {0} でストリーミング</value>
   </data>
   <data name="Offer_Recommendations" xml:space="preserve">
-    <value>「あなたへのおすすめ」に並ぶおすすめ</value>
+    <value>「あなたへのおすすめ」のおすすめ</value>
   </data>
   <data name="Offer_RemotePlayback" xml:space="preserve">
     <value>{0} のアプリやデバイスで再生</value>
   </data>
   <data name="Offer_Search" xml:space="preserve">
-    <value>検索での曲、アルバム、アーティスト、プレイリスト</value>
+    <value>検索で曲、アルバム、アーティスト、プレイリスト</value>
   </data>
   <data name="Offers_Title" xml:space="preserve">
-    <value>{0} が Jellyfesh にもたらすもの</value>
+    <value>{0} が Jellyfesh に提供するもの</value>
   </data>
   <data name="Picker_Playlist" xml:space="preserve">
     <value>プレイリスト (M3U8)</value>
@@ -1716,7 +1716,7 @@
     <value>完了</value>
   </data>
   <data name="PlaylistImport_Finding" xml:space="preserve">
-    <value>曲を探しています… {0} / {1}</value>
+    <value>曲を探しています… {0}/{1}</value>
   </data>
   <data name="PlaylistImport_Found" xml:space="preserve">
     <value>{1} 曲中 {0} 曲が見つかりました</value>
@@ -1767,7 +1767,7 @@
     <value>Jellyfesh Pro</value>
   </data>
   <data name="Pro_Inactive" xml:space="preserve">
-    <value>AI 歌詞、AI 並べ替え、カスタマイズは Jellyfesh Pro の機能です。</value>
+    <value>AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。</value>
   </data>
   <data name="Pro_Licence" xml:space="preserve">
     <value>Jellyfesh Pro · ライセンス …{0}</value>
@@ -1776,7 +1776,7 @@
     <value>今はしない</value>
   </data>
   <data name="Pro_Pitch" xml:space="preserve">
-    <value>AI 歌詞は、どの曲にも同期歌詞を作成します。AI 並べ替えは、プレイリストを言語・歌手・スタイル・ムードでグループ分けします。カスタマイズで Jellyfesh を自分好みに：角の丸み、ガラス、書体、歌詞、レイアウト。</value>
+    <value>AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
     <value>パブリックベータ期間中は、Pro の機能を無料でお使いいただけます。</value>
@@ -1815,7 +1815,7 @@
     <value>ファイルはそのまま再生されます。</value>
   </data>
   <data name="Quality_High" xml:space="preserve">
-    <value>高音質</value>
+    <value>高</value>
   </data>
   <data name="Quality_HiResLossless" xml:space="preserve">
     <value>ハイレゾロスレス</value>
@@ -2214,10 +2214,10 @@
     <value>{0} をダウンロード中… {1}%</value>
   </data>
   <data name="Sorting_Failed" xml:space="preserve">
-    <value>並べ替えできませんでした: {0}</value>
+    <value>分類できませんでした：{0}</value>
   </data>
   <data name="Sorting_GroupBy" xml:space="preserve">
-    <value>グループ分けの基準</value>
+    <value>グループ分け</value>
   </data>
   <data name="Sorting_GroupLine" xml:space="preserve">
     <value>{0} · {1}</value>
@@ -2235,16 +2235,16 @@
     <value>グループごとにプレイリストを作成</value>
   </data>
   <data name="Sorting_NeedsModel" xml:space="preserve">
-    <value>このデバイスで並べ替えるには、{0} テキストモデル（{1}）をダウンロードしてください。</value>
+    <value>このデバイスで分類するには、{0} テキストモデル（{1}）をダウンロードしてください。</value>
   </data>
   <data name="Sorting_Running" xml:space="preserve">
-    <value>並べ替え中… {0}%</value>
+    <value>分類中… {0}%</value>
   </data>
   <data name="Sorting_SortPlaylist" xml:space="preserve">
-    <value>プレイリストを並べ替え</value>
+    <value>グループごとに並べ替え</value>
   </data>
   <data name="Sorting_Title" xml:space="preserve">
-    <value>「{0}」を並べ替え</value>
+    <value>「{0}」を分類</value>
   </data>
   <data name="Sorting_TryAgain" xml:space="preserve">
     <value>もう一度試す</value>
@@ -2277,7 +2277,7 @@
     <value>{0} からサインアウト</value>
   </data>
   <data name="Source_UpdateNotice" xml:space="preserve">
-    <value>新しいバージョン（{0}）が Jellyfesh のコミュニティプラグインにあります。</value>
+    <value>Jellyfesh のコミュニティプラグインに新しいバージョン（{0}）があります。</value>
   </data>
   <data name="SourceLibrary_Loading.Text" xml:space="preserve">
     <value>読み込み中…</value>
@@ -2430,7 +2430,7 @@
     <value>自動</value>
   </data>
   <data name="StreamingQuality_High" xml:space="preserve">
-    <value>高音質</value>
+    <value>高</value>
   </data>
   <data name="StreamingQuality_HiRes" xml:space="preserve">
     <value>ハイレゾ</value>

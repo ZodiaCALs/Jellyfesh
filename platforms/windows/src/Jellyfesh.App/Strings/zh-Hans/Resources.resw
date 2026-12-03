@@ -663,7 +663,7 @@
     <value>文件夹</value>
   </data>
   <data name="Downloads_High.Content" xml:space="preserve">
-    <value>高品质</value>
+    <value>高</value>
   </data>
   <data name="Downloads_InProgress.Text" xml:space="preserve">
     <value>进行中</value>
@@ -732,7 +732,7 @@
     <value>{0} 只允许你的账号试听这首歌。</value>
   </data>
   <data name="Downloads_Protected" xml:space="preserve">
-    <value>{0} 发来了受保护的文件，Jellyfesh 不下载这类文件。</value>
+    <value>{0} 发来的是受保护的文件，Jellyfesh 不会下载。</value>
   </data>
   <data name="Downloads_Quality.Text" xml:space="preserve">
     <value>音质</value>
@@ -831,7 +831,7 @@
     <value>无法载入</value>
   </data>
   <data name="Extensions_ClearSorting.Content" xml:space="preserve">
-    <value>清除排序结果</value>
+    <value>清除分类结果</value>
   </data>
   <data name="Extensions_Install.Content" xml:space="preserve">
     <value>从文件安装…</value>
@@ -915,10 +915,10 @@
     <value>因为你听过 {0}</value>
   </data>
   <data name="ForYou_Empty.Text" xml:space="preserve">
-    <value>播放一些音乐或登录音乐源后，推荐内容会显示在这里。</value>
+    <value>播放一些音乐，或登录一个来源，即可在这里看到推荐。</value>
   </data>
   <data name="ForYou_EmptyTitle.Text" xml:space="preserve">
-    <value>还没有为你推荐的内容</value>
+    <value>暂无推荐</value>
   </data>
   <data name="ForYou_Title.Text" xml:space="preserve">
     <value>为你推荐</value>
@@ -1311,7 +1311,7 @@
     <value>平静</value>
   </data>
   <data name="Mood_NoLyrics" xml:space="preserve">
-    <value>无歌词</value>
+    <value>没有歌词</value>
   </data>
   <data name="Mood_Romantic" xml:space="preserve">
     <value>浪漫</value>
@@ -1359,7 +1359,7 @@
     <value>存储为歌单…</value>
   </data>
   <data name="More_Sort.Text" xml:space="preserve">
-    <value>排序…</value>
+    <value>分类…</value>
   </data>
   <data name="NowPlaying_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>返回资料库</value>
@@ -1437,7 +1437,7 @@
     <value>歌曲、专辑和艺人的详细信息</value>
   </data>
   <data name="Offer_Discover" xml:space="preserve">
-    <value>自己的“发现”页面</value>
+    <value>它自己的发现页面</value>
   </data>
   <data name="Offer_Downloads" xml:space="preserve">
     <value>下载</value>
@@ -1458,7 +1458,7 @@
     <value>你的歌单</value>
   </data>
   <data name="Offer_QualityLevels" xml:space="preserve">
-    <value>最高 {0} 的在线播放</value>
+    <value>最高 {0} 音质播放</value>
   </data>
   <data name="Offer_Recommendations" xml:space="preserve">
     <value>“为你推荐”中的推荐</value>
@@ -1467,7 +1467,7 @@
     <value>在 {0} 自己的应用和设备上播放</value>
   </data>
   <data name="Offer_Search" xml:space="preserve">
-    <value>在搜索中找到歌曲、专辑、艺人和歌单</value>
+    <value>在搜索中查找歌曲、专辑、艺人和歌单</value>
   </data>
   <data name="Offers_Title" xml:space="preserve">
     <value>{0} 为 Jellyfesh 提供的内容</value>
@@ -1716,16 +1716,16 @@
     <value>完成</value>
   </data>
   <data name="PlaylistImport_Finding" xml:space="preserve">
-    <value>正在查找歌曲… {0} / {1}</value>
+    <value>正在查找歌曲… {0}/{1}</value>
   </data>
   <data name="PlaylistImport_Found" xml:space="preserve">
-    <value>找到 {0} 首歌曲（共 {1} 首）</value>
+    <value>找到 {0}/{1} 首歌曲</value>
   </data>
   <data name="PlaylistImport_Missing" xml:space="preserve">
     <value>{0} — {1}</value>
   </data>
   <data name="PlaylistImport_NotFound" xml:space="preserve">
-    <value>未找到的歌曲</value>
+    <value>未找到</value>
   </data>
   <data name="Playlists_Empty.Text" xml:space="preserve">
     <value>创建歌单，把歌曲收在一起。</value>
@@ -1767,7 +1767,7 @@
     <value>Jellyfesh Pro</value>
   </data>
   <data name="Pro_Inactive" xml:space="preserve">
-    <value>AI 歌词、AI 排序和自定义是 Jellyfesh Pro 的功能。</value>
+    <value>AI 歌词、AI 分类和自定义是 Jellyfesh Pro 的一部分。</value>
   </data>
   <data name="Pro_Licence" xml:space="preserve">
     <value>Jellyfesh Pro · 许可证 …{0}</value>
@@ -1776,7 +1776,7 @@
     <value>以后再说</value>
   </data>
   <data name="Pro_Pitch" xml:space="preserve">
-    <value>AI 歌词可为任何歌曲生成同步歌词。AI 排序可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 由你做主：圆角、玻璃、字体、歌词和布局。</value>
+    <value>AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
     <value>公开测试期间，Pro 功能免费使用。</value>
@@ -1815,7 +1815,7 @@
     <value>文件按原样播放。</value>
   </data>
   <data name="Quality_High" xml:space="preserve">
-    <value>高品质</value>
+    <value>高</value>
   </data>
   <data name="Quality_HiResLossless" xml:space="preserve">
     <value>高解析度无损</value>
@@ -2214,7 +2214,7 @@
     <value>正在下载 {0}… {1}%</value>
   </data>
   <data name="Sorting_Failed" xml:space="preserve">
-    <value>无法排序：{0}</value>
+    <value>无法分类：{0}</value>
   </data>
   <data name="Sorting_GroupBy" xml:space="preserve">
     <value>分组依据</value>
@@ -2235,16 +2235,16 @@
     <value>为每个分组创建歌单</value>
   </data>
   <data name="Sorting_NeedsModel" xml:space="preserve">
-    <value>下载 {0} 文本模型（{1}），即可在此设备上排序。</value>
+    <value>下载 {0} 文本模型（{1}）即可在此设备上分类。</value>
   </data>
   <data name="Sorting_Running" xml:space="preserve">
-    <value>正在排序… {0}%</value>
+    <value>正在分类… {0}%</value>
   </data>
   <data name="Sorting_SortPlaylist" xml:space="preserve">
-    <value>排序歌单</value>
+    <value>按分组排序</value>
   </data>
   <data name="Sorting_Title" xml:space="preserve">
-    <value>排序“{0}”</value>
+    <value>分类“{0}”</value>
   </data>
   <data name="Sorting_TryAgain" xml:space="preserve">
     <value>重试</value>
@@ -2277,7 +2277,7 @@
     <value>退出登录 {0}</value>
   </data>
   <data name="Source_UpdateNotice" xml:space="preserve">
-    <value>Jellyfesh 的社区插件中有更新的版本（{0}）。</value>
+    <value>Jellyfesh 社区插件中有更新的版本（{0}）。</value>
   </data>
   <data name="SourceLibrary_Loading.Text" xml:space="preserve">
     <value>正在载入…</value>
@@ -2430,7 +2430,7 @@
     <value>自动</value>
   </data>
   <data name="StreamingQuality_High" xml:space="preserve">
-    <value>高品质</value>
+    <value>高</value>
   </data>
   <data name="StreamingQuality_HiRes" xml:space="preserve">
     <value>高解析度</value>
@@ -2448,7 +2448,7 @@
     <value>标准</value>
   </data>
   <data name="Style_Blues" xml:space="preserve">
-    <value>蓝调</value>
+    <value>布鲁斯</value>
   </data>
   <data name="Style_Classical" xml:space="preserve">
     <value>古典</value>
