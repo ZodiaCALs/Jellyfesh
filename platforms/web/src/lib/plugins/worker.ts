@@ -174,6 +174,19 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** What a trap says: an error's name and message, or what was thrown, as JSON when it is an object. */
+function trapText(error: unknown): string {
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  if (error && typeof error === 'object') {
+    try {
+      return JSON.stringify(error, (_key, value) => (typeof value === 'bigint' ? value.toString() : value));
+    } catch {
+      // Not serialisable: the generic form below.
+    }
+  }
+  return String(error);
+}
+
 function run(message: Extract<ToWorker, { type: 'call' }>) {
   const [iface, name] = message.method.split('.');
   call.deadline = performance.now() + message.wallMs;
@@ -191,8 +204,7 @@ function run(message: Extract<ToWorker, { type: 'call' }>) {
       post({ type: 'result', seq: message.seq, ok: false, error: { kind: 'plugin', payload: (error as any).payload }, memory: memoryBytes() });
     } else {
       // A trap (panic, unreachable, bad access): the instance cannot be used again.
-      const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-      post({ type: 'result', seq: message.seq, ok: false, error: { kind: 'trap', message: text }, memory: memoryBytes() });
+      post({ type: 'result', seq: message.seq, ok: false, error: { kind: 'trap', message: trapText(error) }, memory: memoryBytes() });
     }
   } finally {
     call.protect = [];

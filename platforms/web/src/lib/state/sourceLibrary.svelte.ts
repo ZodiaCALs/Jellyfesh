@@ -128,15 +128,16 @@ export class SourceLibraries {
   }
 
   /**
-   * A source's active account changed (ADR-0029 §1): the lists kept for `to` show at once, then
-   * refresh; signed-out accounts' lists (`gone`) are forgotten.
+   * A source's active account changed (ADR-0029 §1): the lists kept for `to` show at once and, on
+   * a switch from another account, refresh; signed-out accounts' lists (`gone`) are forgotten. A
+   * first sign-in leaves the lists to the pages that show them, which refresh as they open.
    */
   accountChanged(plugin: Plugin, from: string | null, to: string | null, gone: string[]) {
     for (const id of gone) this.inner.forget_account(plugin.id, id);
     if (to && to !== from) this.inner.switch_account(plugin.id, from !== null && !gone.includes(from) ? from : undefined, to);
     this.save();
     this.cover();
-    if (!to) return;
+    if (!to || from === null || from === to) return;
     for (const part of JSON.parse(this.inner.stale(plugin.id, Date.now(), true)) as SourceLibraryPart[]) void this.load(plugin, part);
   }
 

@@ -6,7 +6,7 @@
 // published plugin's, so Jellyfesh Web treats it as the QQ Music it is.
 
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { swap, zip } from './packages';
@@ -15,22 +15,33 @@ const WEB = fileURLToPath(new URL('../..', import.meta.url));
 const ROOT = resolve(WEB, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_TARGET_DIR) : join(ROOT, 'target');
 
+/**
+ * Builds with cargo, unless JF_PREBUILT is set and `artifact` is there already (built beforehand
+ * with the same command): cargo waits for its build lock, which other builds in the same tree can
+ * hold longer than the tests' setup may take.
+ */
+function build(artifact: string, args: string[], env: Record<string, string> = {}) {
+  if (process.env.JF_PREBUILT && existsSync(artifact)) return;
+  cargo(args, env);
+}
+
 function cargo(args: string[], env: Record<string, string> = {}) {
   execFileSync('cargo', args, { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, CARGO_INCREMENTAL: '0', ...env } });
 }
 
 /** The relay binary, built (debug) if needed. */
 export function relayBinary(): string {
-  cargo(['build', '--quiet', '--package', 'jf-relay']);
-  return join(TARGET, 'debug', process.platform === 'win32' ? 'jf-relay.exe' : 'jf-relay');
+  const binary = join(TARGET, 'debug', process.platform === 'win32' ? 'jf-relay.exe' : 'jf-relay');
+  build(binary, ['build', '--quiet', '--package', 'jf-relay']);
+  return binary;
 }
 
 /** The mock-service build of the unofficial QQ Music plugin as a `.jfpkg`, unsigned. */
 export function mockQqMusicPackage(scratch: string): Buffer {
-  cargo(['build', '--quiet', '--package', 'jf-community-qqmusic', '--target', 'wasm32-unknown-unknown', '--features', 'mock-service'], {
+  const module = join(TARGET, 'wasm32-unknown-unknown', 'debug', 'jf_community_qqmusic.wasm');
+  build(module, ['build', '--quiet', '--package', 'jf-community-qqmusic', '--target', 'wasm32-unknown-unknown', '--features', 'mock-service'], {
     CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: '--cfg getrandom_backend="custom"',
   });
-  const module = join(TARGET, 'wasm32-unknown-unknown', 'debug', 'jf_community_qqmusic.wasm');
   const component = join(scratch, 'qqmusic-mock.wasm');
   // A core module made with wit-bindgen becomes a component as `jf-plugin build` makes one.
   execFileSync(join(WEB, 'node_modules', '.bin', 'jco'), ['new', module, '-o', component], { stdio: 'inherit' });

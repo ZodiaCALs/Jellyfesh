@@ -60,6 +60,10 @@ test('lists the account’s favourites, and downloads a song with its Authorizat
   const download = page.waitForEvent('download');
   await section.getByRole('button', { name: 'More for Still Water' }).click();
   await page.getByRole('menuitem', { name: 'Download' }).click();
+  // A build whose packages are unsigned counts its plugins as community plugins: the first download
+  // asks once (ADR-0029 §3).
+  const accept = page.getByRole('button', { name: 'Download', exact: true });
+  if (await accept.waitFor({ timeout: 3000 }).then(() => true, () => false)) await accept.click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('04 Still Water.wav');
   expect(readFileSync((await file.path())!).subarray(0, 4).toString('latin1')).toBe('RIFF');
