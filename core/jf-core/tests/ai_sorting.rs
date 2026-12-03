@@ -420,12 +420,14 @@ fn mood_needs_the_text_model_then_sorts_with_it() {
     let keywords = Arc::new(Keywords::default());
     let env = sorting_env(&server, keywords.clone(), true);
     install(&env);
+    // The size the app's catalogue states (the pin file's once CI made the model).
+    let granite = jf_text::model(DEFAULT_MODEL).expect("the default text model");
     assert_eq!(
         need(&env, GroupBy::Mood),
         AiSortingNeed::Model {
             id: DEFAULT_MODEL.into(),
             name: "Granite Multilingual".into(),
-            bytes: 70 << 20,
+            bytes: granite.approx_bytes,
         }
     );
     let songs = mood_songs(&env);
