@@ -128,6 +128,42 @@ pub(crate) fn default_store(
     }
 }
 
+/// The remembered verdicts, read from their file by the first grouping
+/// rather than when the core starts: the file holds up to 100,000 of them,
+/// and `Core::start` runs on the app's thread.
+struct Verdicts {
+    path: PathBuf,
+    cache: Mutex<Option<VerdictCache>>,
+}
+
+impl Verdicts {
+    fn new(path: PathBuf) -> Verdicts {
+        Verdicts {
+            path,
+            cache: Mutex::new(None),
+        }
+    }
+
+    /// Runs `f` on the verdicts, reading the file on first use.
+    fn with<T>(&self, f: impl FnOnce(&mut VerdictCache) -> T) -> T {
+        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        f(cache.get_or_insert_with(|| VerdictCache::open(&self.path)))
+    }
+
+    /// Clear Sorting Results: forgets the verdicts and deletes the file,
+    /// without reading it first.
+    fn clear(&self) -> std::io::Result<()> {
+        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(cache) = cache.as_mut() {
+            return cache.clear();
+        }
+        match std::fs::remove_file(&self.path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+}
+
 /// The AI Sorting state the actor keeps.
 pub(crate) struct AiSorting {
     tx: Sender<Msg>,
@@ -142,7 +178,7 @@ pub(crate) struct AiSorting {
     models: Vec<TextModelState>,
     downloads: HashMap<String, Arc<AtomicBool>>,
     access: Arc<dyn TextAccess>,
-    cache: Arc<Mutex<VerdictCache>>,
+    cache: Arc<Verdicts>,
     made: MadeLyrics,
     grouping: Option<Arc<Grouping>>,
     running: Option<(u64, Arc<AtomicBool>)>,
@@ -213,7 +249,7 @@ impl AiSorting {
             models,
             downloads: HashMap::new(),
             access,
-            cache: Arc::new(Mutex::new(VerdictCache::open(&data_dir.join(VERDICTS)))),
+            cache: Arc::new(Verdicts::new(data_dir.join(VERDICTS))),
             made,
             grouping: None,
             running: None,
@@ -547,11 +583,7 @@ impl AiSorting {
 
     /// Clear Sorting Results.
     pub(crate) fn clear_results(&mut self) -> Result<(), String> {
-        self.cache
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear()
-            .map_err(|e| e.to_string())
+        self.cache.clear().map_err(|e| e.to_string())
     }
 
     /// Publishes the slice.
@@ -590,7 +622,7 @@ struct Run {
     made: MadeLyrics,
     host: Option<PluginHost>,
     access: Arc<dyn TextAccess>,
-    cache: Arc<Mutex<VerdictCache>>,
+    cache: Arc<Verdicts>,
     cancel: Arc<AtomicBool>,
     tx: Sender<Msg>,
 }
@@ -758,12 +790,9 @@ impl Run {
                 language.as_deref().unwrap_or(""),
                 lyrics.as_deref().unwrap_or(""),
             ]);
-            let cached = self.cache.lock().unwrap_or_else(PoisonError::into_inner).get(
-                &id,
-                facet,
-                &fingerprint,
-                stamp,
-            );
+            let cached = self
+                .cache
+                .with(|cache| cache.get(&id, facet, &fingerprint, stamp));
             let singer = jf_sorting::singer(song.artist.as_deref());
             match cached {
                 Some((group, basis, confidence)) => sorted.push(Sorted {
@@ -820,38 +849,38 @@ impl Run {
                 CallError::Cancelled => "cancelled".to_owned(),
                 other => other.to_string(),
             })?;
-            let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-            for (p, v) in batch.iter().zip(verdicts) {
-                let source = matches!(self.songs[p.0].track, TrackRef::Source(_));
-                let basis = match v.basis {
-                    host::SortBasis::Stated if source => Basis::Source,
-                    host::SortBasis::Stated => Basis::Tag,
-                    host::SortBasis::Lyrics => Basis::Lyrics,
-                    host::SortBasis::Title => Basis::Title,
-                    host::SortBasis::Model => Basis::Model,
-                };
-                cache.put(
-                    &p.2,
-                    facet,
-                    &p.3,
-                    (&v.group, basis, v.confidence),
-                    p.4,
-                    p.5,
-                    stamp,
-                );
-                sorted.push(Sorted {
-                    position: p.0,
-                    item: p.0,
-                    singer: jf_sorting::singer(self.songs[p.0].artist.as_deref()),
-                    group: v.group,
-                    basis,
-                    confidence: v.confidence,
-                });
-            }
-            drop(cache);
+            self.cache.with(|cache| {
+                for (p, v) in batch.iter().zip(verdicts) {
+                    let source = matches!(self.songs[p.0].track, TrackRef::Source(_));
+                    let basis = match v.basis {
+                        host::SortBasis::Stated if source => Basis::Source,
+                        host::SortBasis::Stated => Basis::Tag,
+                        host::SortBasis::Lyrics => Basis::Lyrics,
+                        host::SortBasis::Title => Basis::Title,
+                        host::SortBasis::Model => Basis::Model,
+                    };
+                    cache.put(
+                        &p.2,
+                        facet,
+                        &p.3,
+                        (&v.group, basis, v.confidence),
+                        p.4,
+                        p.5,
+                        stamp,
+                    );
+                    sorted.push(Sorted {
+                        position: p.0,
+                        item: p.0,
+                        singer: jf_sorting::singer(self.songs[p.0].artist.as_deref()),
+                        group: v.group,
+                        basis,
+                        confidence: v.confidence,
+                    });
+                }
+            });
             self.progress(0.5 + 0.5 * ((done + 1) * BATCH) as f32 / asked);
         }
-        if let Err(error) = self.cache.lock().unwrap_or_else(PoisonError::into_inner).save() {
+        if let Err(error) = self.cache.with(|cache| cache.save()) {
             tracing::warn!(%error, "could not keep the sorting results");
         }
         jf_sorting::consensus(facet, &mut sorted);
@@ -875,5 +904,34 @@ mod tests {
         );
         assert_eq!(release_folder("http://127.0.0.1:9/releases", "x"), None);
         assert_eq!(release_folder("https://api.github.com/repos/someone", "x"), None);
+    }
+
+    #[test]
+    fn verdicts_are_read_on_first_use_and_cleared_unread() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ai-sorting").join("verdicts.json");
+        let mut kept = VerdictCache::open(&path);
+        let verdict = ("sad", Basis::Lyrics, 0.5);
+        kept.put("song:1", Facet::Mood, "f1", verdict, Keep::Disk, None, 100);
+        kept.save().unwrap();
+        let unread = |v: &Verdicts| v.cache.lock().unwrap().is_none();
+
+        // Read by the first grouping, not when the core starts.
+        let verdicts = Verdicts::new(path.clone());
+        assert!(unread(&verdicts));
+        assert_eq!(
+            verdicts.with(|c| c.get("song:1", Facet::Mood, "f1", 100)),
+            Some(("sad".to_owned(), Basis::Lyrics, 0.5))
+        );
+        verdicts.clear().unwrap();
+        assert!(!path.exists());
+        assert!(verdicts.with(|c| c.is_empty()));
+
+        // Clear Sorting Results deletes the file without reading it.
+        kept.save().unwrap();
+        let verdicts = Verdicts::new(path.clone());
+        verdicts.clear().unwrap();
+        assert!(unread(&verdicts) && !path.exists());
+        assert!(verdicts.with(|c| c.is_empty()));
     }
 }
