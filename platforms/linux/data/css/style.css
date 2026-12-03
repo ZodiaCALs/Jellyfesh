@@ -124,7 +124,7 @@ popover.background > arrow {
 
 window.frosted-panels popover.background > contents,
 window.frosted-panels popover.background > arrow {
-  background-color: alpha({{glass.cloud}}, 0.9);
+  background-color: alpha({{glass.cloud}}, {{panel.frosted-alpha}});
 }
 
 /* The phone tabs (up to 760 px): a floating Veil capsule (the full glass
@@ -638,8 +638,9 @@ statuspage.compact {
   color: {{ink.ink-70}};
 }
 
-/* v0.0.10: the artist and the album link to their pages, underlined only
- * while the pointer is over them; phones and touch leave them as text. */
+/* v0.0.10: the artist and the album link to their pages, in the line's
+ * ink, underlined only while the pointer is over them (rows.rs underlines
+ * the hovered one); phones and touch leave them as text. */
 label.row-names link,
 label.row-names link:visited,
 label.row-album link,
@@ -652,6 +653,12 @@ label.row-names link:hover,
 label.row-album link:hover {
   color: {{ink.ink-90}};
   text-decoration-line: underline;
+}
+
+/* A display without compositing cannot show a popover's shadow: the
+ * Panel Material keeps its edge alone there. */
+window.no-compositing popover.background > contents {
+  box-shadow: inset 0 0 0 1px {{line.line-soft}};
 }
 
 /* The length: tabular figures, end-aligned in its 48 px column. */
@@ -1552,4 +1559,10 @@ qrcode {
 button.accounts-item {
   padding: 6px 10px;
   border-radius: {{radius.r-md}};
+}
+
+/* The sources' liked albums and followed artists under the library's own
+ * on Albums and Artists (v0.0.10). */
+.library-sources {
+  padding: {{space.s4}} {{space.s5}} {{space.s6}};
 }

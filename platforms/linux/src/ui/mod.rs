@@ -418,7 +418,7 @@ fn show_view(spec: &str) {
 /// `play-album:<id>`, `play-playlist:<id>`, `seek:<ms>`, `play`, `pause`,
 /// `appearance:system|light|dark`, `style:artwork|misty`,
 /// `hue:artwork|<degrees>`, `transparency:<0 to 1>`, `reduce-effects:on|off`,
-/// `panel-material:solid|frosted`,
+/// `panel-material:solid|frosted`, `background:artwork|blurred-cover|misty`,
 /// `lyrics-size:small|medium|large`, `lyrics-align:start|center`.
 fn run_command(spec: &str) {
     let (kind, arg) = spec.split_once(':').unwrap_or((spec, ""));
@@ -482,7 +482,14 @@ fn run_command(spec: &str) {
             }
         }
         "reduce-effects" => a.update_settings(|s| s.reduce_effects = arg == "on"),
-        "panel-material" => style::set_panel_material(crate::logic::appearance::PanelMaterial::parse(arg)),
+        "panel-material" => style::set_panel_material(crate::logic::appearance::panel_named(arg)),
+        "background" => a.update_settings(|s| {
+            s.now_playing_background = match arg {
+                "blurred-cover" => jf_core::NowPlayingBackground::BlurredCover,
+                "misty" => jf_core::NowPlayingBackground::Misty,
+                _ => jf_core::NowPlayingBackground::Artwork,
+            }
+        }),
         "lyrics-size" => a.update_settings(|s| {
             s.lyrics_size = match arg {
                 "small" => jf_core::LyricsSize::Small,
@@ -503,7 +510,8 @@ fn run_command(spec: &str) {
 }
 
 /// Screenshot runs of debug builds install and set up plugins through the
-/// core as Settings would (`install-plugin:<path>`, `allow-community:on`,
+/// core as Settings would (`install-plugin:<path>`, `add-root:<folder>`,
+/// `allow-community:on`,
 /// `acknowledge:<id>`, `enable-plugin:<id>`, `plugin-settings:<id>=<json>`);
 /// release builds have none of these.
 #[cfg(debug_assertions)]
@@ -512,6 +520,10 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
     match kind {
         "install-plugin" => {
             a.send(Command::InstallPlugin { path: arg.into() });
+        }
+        // A music folder, as Add Music Folder… adds it (screenshot runs).
+        "add-root" => {
+            a.send(Command::AddRoot { path: arg.into() });
         }
         "allow-community" => a.update_settings(|s| s.allow_community_plugins = arg == "on"),
         "acknowledge" => {

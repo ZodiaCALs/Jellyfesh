@@ -371,6 +371,9 @@ pub enum Picture {
     Theme(bool),
     /// Now Playing over the artwork's backdrop.
     Artwork,
+    /// Now Playing over the cover itself, blurred and toned for the
+    /// appearance (v0.0.10).
+    BlurredCover,
     /// Now Playing over the Misty field.
     Misty,
     /// A glass panel over colour, at the preview's transparency.
@@ -472,7 +475,7 @@ impl Preview {
                 snapshot.pop();
             }
             Picture::Theme(dark) => self.app_window(snapshot, &colors(dark, None), w, h),
-            Picture::Artwork | Picture::Misty => self.now_playing(snapshot, w, h),
+            Picture::Artwork | Picture::BlurredCover | Picture::Misty => self.now_playing(snapshot, w, h),
             Picture::Glass => self.glass(snapshot, w, h),
         }
         snapshot.pop();
@@ -544,6 +547,24 @@ impl Preview {
             );
             let veil = pick(&c, "elevation.scrim");
             snapshot.append_color(&veil, &full);
+        } else if self.imp().picture.get() == Picture::BlurredCover {
+            // The cover itself, filling the room, soft, under a layer of
+            // the field's sky that keeps the text readable.
+            let stops = [
+                gsk::ColorStop::new(0.0, pick(&c, "accent.accent-hover")),
+                gsk::ColorStop::new(1.0, pick(&c, "accent.accent")),
+            ];
+            snapshot.append_radial_gradient(
+                &full,
+                &graphene::Point::new(w * 0.3, h * 0.4),
+                w * 0.9,
+                h * 1.1,
+                0.0,
+                1.0,
+                &stops,
+            );
+            let sky = pick(&c, "field.sky");
+            snapshot.append_color(&gdk::RGBA::new(sky.red(), sky.green(), sky.blue(), 0.45), &full);
         } else {
             snapshot.append_color(&pick(&c, "field.sky"), &full);
             for (name, x, y, r) in [

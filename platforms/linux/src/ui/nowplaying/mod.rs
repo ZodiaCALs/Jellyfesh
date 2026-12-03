@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{BackdropStyle, Command, ThemeSnapshot};
+use jf_core::{BackdropStyle, Command, NowPlayingBackground, ThemeSnapshot};
 
 use crate::logic::format;
 use crate::logic::layout;
@@ -1114,18 +1114,28 @@ fn update_art_scale(inner: &Inner) {
     );
 }
 
-/// The backdrop for the current style and theme.
+/// The backdrop for Now Playing Backdrop and the theme: the baked artwork
+/// backdrop, the Blurred Cover (v0.0.10: the core's bake, filling the
+/// window, scaled smoothly, never blurred here), or the Misty field, which
+/// also shows while a picture is missing. Pictures crossfade.
 fn update_backdrop(inner: &Inner) {
     let a = app();
-    let style = a.settings.borrow().style;
+    let background = a.settings.borrow().now_playing_background;
     let theme = a.theme.borrow().clone();
     let dark = adw::StyleManager::default().is_dark();
-    let path = match (style, theme.as_deref()) {
-        (BackdropStyle::Artwork, Some(t)) => backdrop_path(t, dark),
+    let path = match (background, theme.as_deref()) {
+        (NowPlayingBackground::Artwork, Some(t)) => backdrop_path(t, dark),
+        (NowPlayingBackground::BlurredCover, Some(t)) => {
+            if dark {
+                t.blurred_cover_dark.clone()
+            } else {
+                t.blurred_cover_light.clone()
+            }
+        }
         _ => None,
     };
     inner.backdrop.set_image(path);
-    if style == BackdropStyle::Misty {
+    if background == NowPlayingBackground::Misty {
         inner.root.add_css_class("style-misty");
         inner.root.remove_css_class("style-artwork");
     } else {

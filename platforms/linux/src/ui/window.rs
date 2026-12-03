@@ -358,6 +358,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
 
     *state.window.borrow_mut() = window.downgrade();
     *state.toasts.borrow_mut() = toasts.downgrade();
+    crate::ui::style::move_kept_panel_material();
     crate::ui::style::apply_panels();
 
     let s = Rc::new(Shell {

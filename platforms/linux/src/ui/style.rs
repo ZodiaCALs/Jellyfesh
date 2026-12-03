@@ -12,11 +12,10 @@
 //! * Live glass (`backdrop-filter`) needs GTK 4.22; older GTK, high contrast
 //!   and reduced effects get solid Cloud surfaces (ADR-0006, Misty MAT-08),
 //!   and "Reduce motion and transparency" makes every glass grade opaque.
-//! * Menus and popovers open on the Panel Material (docs/ui.md, v0.0.10):
-//!   solid Cloud, or Frosted, a 90 % Cloud fill (over Veil's blur with live
-//!   glass). The choice is kept in `<data dir>/panel-material` until the
-//!   core's settings have it; the window carries `frosted-panels` while it
-//!   is in use.
+//! * Menus and popovers open on the Panel Material (docs/ui.md, v0.0.10;
+//!   the core's `Settings::panel_material`): solid Cloud, or Frosted, a
+//!   90 % Cloud fill (`panel.frosted-alpha`, over Veil's blur with live
+//!   glass). The window carries `frosted-panels` while it is in use.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -25,7 +24,9 @@ use adw::prelude::*;
 use gtk::gdk;
 use jf_core::AppearancePref;
 
-use crate::logic::appearance::{PanelMaterial, glass_transparency, panel_material_in_use, panels_solid_only};
+use jf_core::PanelMaterial;
+
+use crate::logic::appearance::{glass_transparency, panel_material_in_use, panel_named, panels_solid_only};
 use crate::logic::easing::CubicBezier;
 use crate::logic::motion::{self, Allowed};
 use crate::logic::theme::{self, Colors, Glass};
@@ -73,39 +74,36 @@ impl std::fmt::Debug for Style {
 
 thread_local! {
     static STYLE: RefCell<Option<Rc<Style>>> = const { RefCell::new(None) };
-    static PANEL: Cell<Option<PanelMaterial>> = const { Cell::new(None) };
-}
-
-/// Where this device keeps the Panel Material.
-fn panel_file() -> Option<std::path::PathBuf> {
-    Some(jf_core::paths::default_data_dir()?.join("panel-material"))
 }
 
 /// The Panel Material chosen in Settings › Appearance › Transparency.
 pub fn panel_material() -> PanelMaterial {
-    if let Some(m) = PANEL.with(Cell::get) {
-        return m;
-    }
-    let m = panel_file()
-        .and_then(|f| std::fs::read_to_string(f).ok())
-        .map_or_else(PanelMaterial::default, |t| PanelMaterial::parse(&t));
-    PANEL.with(|p| p.set(Some(m)));
-    m
+    try_app().map_or(PanelMaterial::Solid, |a| a.settings.borrow().panel_material)
 }
 
-/// Chooses the Panel Material, keeps it on this device and applies it.
+/// Chooses the Panel Material (the core keeps it; it applies when the
+/// settings come back).
 pub fn set_panel_material(material: PanelMaterial) {
-    PANEL.with(|p| p.set(Some(material)));
-    if let Some(file) = panel_file() {
-        let written = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(&file, material.name()));
-        if let Err(e) = written {
-            tracing::warn!("cannot keep the panel material: {e}");
-        }
+    if let Some(a) = try_app() {
+        a.update_settings(|s| s.panel_material = material);
     }
-    apply_panels();
+}
+
+/// Moves the Panel Material this device kept before the core's settings
+/// had it (`<data dir>/panel-material`) into the core, once.
+pub fn move_kept_panel_material() {
+    let Some(file) = jf_core::paths::default_data_dir().map(|d| d.join("panel-material")) else {
+        return;
+    };
+    let Ok(kept) = std::fs::read_to_string(&file) else {
+        return;
+    };
+    if panel_named(&kept) == PanelMaterial::Frosted {
+        set_panel_material(PanelMaterial::Frosted);
+    }
+    if let Err(e) = std::fs::remove_file(&file) {
+        tracing::warn!("cannot remove the kept panel material: {e}");
+    }
 }
 
 /// Whether menus and popovers stay solid now, whatever is chosen.
@@ -122,6 +120,12 @@ pub fn apply_panels() {
     let Some(window) = try_app().and_then(|a| a.window.borrow().upgrade()) else {
         return;
     };
+    // Without compositing a popover's shadow would draw black around it.
+    if gdk::Display::default().is_some_and(|d| d.is_composited()) {
+        window.remove_css_class("no-compositing");
+    } else {
+        window.add_css_class("no-compositing");
+    }
     if panel_material_in_use(panel_material(), panels_solid()) == PanelMaterial::Frosted {
         window.add_css_class("frosted-panels");
     } else {

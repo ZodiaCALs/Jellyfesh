@@ -4,7 +4,7 @@
 //! core keeps every value (`SetSettings`); these functions only map
 //! controls to settings and back.
 
-use jf_core::{AppearancePref, BackdropStyle, HueSource, LyricsAlign, LyricsSize};
+use jf_core::{AppearancePref, HueSource, LyricsAlign, LyricsSize, NowPlayingBackground, PanelMaterial};
 
 /// The accent swatches' hues in the order shown: blue, sky, teal, green,
 /// lime, amber, orange, red, pink, violet.
@@ -107,19 +107,20 @@ pub fn appearance_at(index: u32) -> AppearancePref {
     }
 }
 
-/// Now Playing background: Artwork · Misty.
-pub fn style_index(style: BackdropStyle) -> u32 {
-    match style {
-        BackdropStyle::Artwork => 0,
-        BackdropStyle::Misty => 1,
+/// Now Playing Backdrop (v0.0.10): Artwork · Blurred Cover · Misty.
+pub fn background_index(background: NowPlayingBackground) -> u32 {
+    match background {
+        NowPlayingBackground::Artwork => 0,
+        NowPlayingBackground::BlurredCover => 1,
+        NowPlayingBackground::Misty => 2,
     }
 }
 
-pub fn style_at(index: u32) -> BackdropStyle {
-    if index == 1 {
-        BackdropStyle::Misty
-    } else {
-        BackdropStyle::Artwork
+pub fn background_at(index: u32) -> NowPlayingBackground {
+    match index {
+        1 => NowPlayingBackground::BlurredCover,
+        2 => NowPlayingBackground::Misty,
+        _ => NowPlayingBackground::Artwork,
     }
 }
 
@@ -156,50 +157,31 @@ pub fn lyrics_align_at(index: u32) -> LyricsAlign {
     }
 }
 
-/// The material menus and popovers open on (docs/ui.md, v0.0.10, Settings
-/// › Appearance › Transparency › Panel Material). This device keeps it
-/// until the core's settings have it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum PanelMaterial {
-    /// Solid Cloud.
-    #[default]
-    Solid,
-    /// A 90 % Cloud fill, over Veil's blur where GTK has live glass.
-    Frosted,
+/// Panel Material (Settings › Appearance › Transparency, the core's
+/// `Settings::panel_material`): Solid, Frosted, in the segmented control's
+/// order.
+pub fn panel_index(material: PanelMaterial) -> u32 {
+    match material {
+        PanelMaterial::Solid => 0,
+        PanelMaterial::Frosted => 1,
+    }
 }
 
-impl PanelMaterial {
-    /// The kept choice: anything but "frosted" reads as the default, Solid.
-    pub fn parse(text: &str) -> PanelMaterial {
-        if text.trim() == "frosted" {
-            PanelMaterial::Frosted
-        } else {
-            PanelMaterial::Solid
-        }
+pub fn panel_at(index: u32) -> PanelMaterial {
+    if index == 1 {
+        PanelMaterial::Frosted
+    } else {
+        PanelMaterial::Solid
     }
+}
 
-    /// The word it is kept as.
-    pub fn name(self) -> &'static str {
-        match self {
-            PanelMaterial::Solid => "solid",
-            PanelMaterial::Frosted => "frosted",
-        }
-    }
-
-    /// Its place in the segmented control (Solid, Frosted).
-    pub fn index(self) -> u32 {
-        match self {
-            PanelMaterial::Solid => 0,
-            PanelMaterial::Frosted => 1,
-        }
-    }
-
-    pub fn at(index: u32) -> PanelMaterial {
-        if index == 1 {
-            PanelMaterial::Frosted
-        } else {
-            PanelMaterial::Solid
-        }
+/// A Panel Material in words ("solid", "frosted"), as this device kept it
+/// before the core's settings had it, and as scripted runs name it.
+pub fn panel_named(text: &str) -> PanelMaterial {
+    if text.trim() == "frosted" {
+        PanelMaterial::Frosted
+    } else {
+        PanelMaterial::Solid
     }
 }
 
@@ -221,12 +203,10 @@ mod tests {
 
     #[test]
     fn panels_are_solid_unless_frosted_is_chosen_and_allowed() {
-        assert_eq!(PanelMaterial::default(), PanelMaterial::Solid);
-        assert_eq!(PanelMaterial::parse("frosted\n"), PanelMaterial::Frosted);
-        assert_eq!(PanelMaterial::parse("glass"), PanelMaterial::Solid);
+        assert_eq!(panel_named("frosted\n"), PanelMaterial::Frosted);
+        assert_eq!(panel_named("glass"), PanelMaterial::Solid);
         for m in [PanelMaterial::Solid, PanelMaterial::Frosted] {
-            assert_eq!(PanelMaterial::parse(m.name()), m);
-            assert_eq!(PanelMaterial::at(m.index()), m);
+            assert_eq!(panel_at(panel_index(m)), m);
         }
         let frosted = PanelMaterial::Frosted;
         assert_eq!(
@@ -242,6 +222,15 @@ mod tests {
                 PanelMaterial::Solid
             );
         }
+    }
+
+    #[test]
+    fn the_backdrop_choices_in_order() {
+        for i in 0..3 {
+            assert_eq!(background_index(background_at(i)), i);
+        }
+        assert_eq!(background_at(1), NowPlayingBackground::BlurredCover);
+        assert_eq!(background_at(9), NowPlayingBackground::Artwork);
     }
 
     #[test]
@@ -305,7 +294,6 @@ mod tests {
             assert_eq!(lyrics_size_index(lyrics_size_at(i)), i);
         }
         for i in 0..2 {
-            assert_eq!(style_index(style_at(i)), i);
             assert_eq!(lyrics_align_index(lyrics_align_at(i)), i);
         }
         assert_eq!(appearance_at(9), AppearancePref::System);

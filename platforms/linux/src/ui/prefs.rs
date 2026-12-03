@@ -306,8 +306,7 @@ pub fn appearance_page() -> gtk::Box {
     line.set_hexpand(true);
     glass_box.append(&line);
     let transparency_row = block_row(&tr("Transparency"), false, &glass_box);
-    // Panel Material (v0.0.10): menus and popovers solid or frosted; this
-    // device keeps the choice until the core's settings have it.
+    // Panel Material (v0.0.10): menus and popovers solid or frosted.
     let (panel_row, panels) = segmented_row(
         &tr("Panel Material"),
         &[trc("panel material", "Solid"), tr("Frosted")],
@@ -324,7 +323,7 @@ pub fn appearance_page() -> gtk::Box {
                 tr("Menus and popovers open on a solid surface. Frosted lets the page show faintly through them.")
             });
             let chosen = crate::ui::style::panel_material();
-            if let Some(b) = panels.get(chosen.index() as usize) {
+            if let Some(b) = panels.get(look::panel_index(chosen) as usize) {
                 b.set_active(true);
             }
         }
@@ -332,7 +331,7 @@ pub fn appearance_page() -> gtk::Box {
     show_panels();
     for (i, b) in panels.iter().enumerate() {
         b.connect_toggled(move |b| {
-            let chosen = crate::logic::appearance::PanelMaterial::at(i as u32);
+            let chosen = look::panel_at(i as u32);
             if b.is_active() && crate::ui::style::panel_material() != chosen {
                 crate::ui::style::set_panel_material(chosen);
             }
@@ -352,10 +351,16 @@ pub fn appearance_page() -> gtk::Box {
     // Now Playing Backdrop: Artwork or Misty, with previews.
     let backdrop_group = group(
         &tr("Now Playing Backdrop"),
-        Some(&tr("The artwork, blurred, or the Misty field in its colour.")),
+        Some(&tr(
+            "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.",
+        )),
     );
     let (style_box, styles, style_previews) = picture_choices(
-        &[(Picture::Artwork, tr("Artwork")), (Picture::Misty, tr("Misty"))],
+        &[
+            (Picture::Artwork, tr("Artwork")),
+            (Picture::BlurredCover, tr("Blurred Cover")),
+            (Picture::Misty, tr("Misty")),
+        ],
         &tr("Now Playing Backdrop"),
     );
     backdrop_group.add(&block_row(&tr("Now Playing Backdrop"), false, &style_box));
@@ -570,8 +575,8 @@ pub fn appearance_page() -> gtk::Box {
             if g.get() || !b.is_active() {
                 return;
             }
-            let style = look::style_at(i as u32);
-            app().update_settings(|s| s.style = style);
+            let background = look::background_at(i as u32);
+            app().update_settings(|s| s.now_playing_background = background);
         });
     }
     for (i, b) in sizes.iter().enumerate() {
@@ -736,7 +741,7 @@ pub fn appearance_page() -> gtk::Box {
         }
         reduce.set_active(s.reduce_effects);
         show_panels();
-        if let Some(b) = styles.get(look::style_index(s.style) as usize) {
+        if let Some(b) = styles.get(look::background_index(s.now_playing_background) as usize) {
             b.set_active(true);
         }
         if let Some(b) = sizes.get(look::lyrics_size_index(s.lyrics_size) as usize) {
