@@ -279,7 +279,7 @@
     <string name="appearance_system">跟随系统</string>
     <string name="appearance_light">浅色</string>
     <string name="appearance_dark">深色</string>
-    <string name="style_title">正在播放的背景</string>
+    <string name="style_title">正在播放背景</string>
     <string name="style_desc">“封面”在正在播放画面后铺上封面的色调；“模糊封面”显示模糊后的封面本身；“Misty”则使用同一色调的 Misty 背景。</string>
     <string name="style_artwork">封面</string>
     <string name="style_misty">Misty</string>
@@ -455,10 +455,10 @@
     <string name="pro_preview">公开测试期间，Pro 功能免费。</string>
     <string name="pro_purchased">Jellyfesh Pro · 已购买</string>
     <string name="pro_licence">Jellyfesh Pro · 许可证 …%1$s</string>
-    <string name="pro_offer">AI 歌词、AI 排序和自定义是 Jellyfesh Pro 的一部分。</string>
+    <string name="pro_offer">AI 歌词、AI 分类和自定义是 Jellyfesh Pro 的一部分。</string>
     <string name="pro_part_of">Jellyfesh Pro 的一部分。</string>
     <string name="pro_learn_more">了解更多…</string>
-    <string name="pro_pitch">AI 歌词可以为任何歌曲生成同步歌词。AI 排序按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃效果、字体、歌词和布局。</string>
+    <string name="pro_pitch">AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。</string>
     <string name="pro_buy">购买 Jellyfesh Pro – %1$s</string>
     <string name="pro_buy_plain">购买 Jellyfesh Pro</string>
     <string name="pro_restore">恢复购买</string>
@@ -520,7 +520,7 @@
     <!-- v0.0.7: details, Get Info and comments -->
     <string name="action_get_info">显示简介</string>
     <string name="info_version">版本</string>
-    <string name="info_genre">风格</string>
+    <string name="info_genre">流派</string>
     <string name="info_language">语言</string>
     <string name="info_label">唱片公司</string>
     <string name="info_composer">作曲</string>
@@ -546,7 +546,7 @@
     <string name="info_channels">%1$d 声道</string>
     <string name="quality_hires">高解析度无损</string>
     <string name="quality_lossless">无损</string>
-    <string name="quality_high">高品质</string>
+    <string name="quality_high">高</string>
     <string name="quality_standard">标准</string>
     <string name="np_comments">评论</string>
     <string name="comments_from">来自 %1$s 的评论</string>
@@ -663,15 +663,15 @@
     <string name="panel_material_solid_only">减少透明度时，菜单和弹出面板保持不透明。</string>
     <!-- v0.0.10: sources, accounts and streaming levels -->
     <string name="streaming_master">母带</string>
-    <string name="streaming_hi_res">Hi-Res</string>
+    <string name="streaming_hi_res">高解析度</string>
     <string name="accounts_title">账号</string>
     <string name="account_add">添加账号…</string>
     <string name="account_sign_out_a11y">退出登录 %1$s</string>
-    <string name="download_error_preview">%1$s 只允许你的账号试听这首歌的片段。</string>
-    <string name="download_error_protected">%1$s 发送了受保护的文件，Jellyfesh 不下载此类文件。</string>
+    <string name="download_error_preview">%1$s 只允许你的账号试听这首歌。</string>
+    <string name="download_error_protected">%1$s 发来的是受保护的文件，Jellyfesh 不会下载。</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
-    <string name="download_warning_title">要从 %1$s 下载吗？</string>
-    <string name="download_warning_body">从 %1$s 下载违反其条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。</string>
+    <string name="download_warning_title">从 %1$s 下载？</string>
+    <string name="download_warning_body">从 %1$s 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。</string>
     <string name="offers_title">%1$s 为 Jellyfesh 提供的内容</string>
     <string name="offer_search">在搜索中查找歌曲、专辑、艺人和歌单</string>
     <string name="offer_liked_songs">你喜欢的歌曲</string>
@@ -679,35 +679,35 @@
     <string name="offer_liked_artists">你关注的艺人</string>
     <string name="offer_playlists">你的歌单</string>
     <string name="offer_recommendations">“为你推荐”中的推荐</string>
-    <string name="offer_discover">自己的发现页面</string>
+    <string name="offer_discover">它自己的发现页面</string>
     <string name="offer_lyrics">歌词</string>
     <string name="offer_comments">评论</string>
     <string name="offer_details">歌曲、专辑和艺人的详细信息</string>
     <string name="offer_downloads">下载</string>
-    <string name="offer_quality">最高 %1$s 的串流</string>
+    <string name="offer_quality">最高 %1$s 音质播放</string>
     <string name="offer_remote">在 %1$s 自己的应用和设备上播放</string>
-    <string name="source_update_notice">Jellyfesh 的社区插件中有更新的版本（%1$s）。</string>
+    <string name="source_update_notice">Jellyfesh 社区插件中有更新的版本（%1$s）。</string>
     <!-- v0.0.10: For You and CSV playlists -->
-    <string name="for_you_because">因为你播放了 %1$s</string>
-    <string name="for_you_empty_title">还没有为你推荐的内容</string>
-    <string name="for_you_empty_body">播放一些音乐或登录音源，即可在这里看到推荐。</string>
-    <string name="import_finding">正在查找歌曲… %1$d / %2$d</string>
-    <string name="import_found">找到 %1$d 首，共 %2$d 首</string>
+    <string name="for_you_because">因为你听过 %1$s</string>
+    <string name="for_you_empty_title">暂无推荐</string>
+    <string name="for_you_empty_body">播放一些音乐，或登录一个来源，即可在这里看到推荐。</string>
+    <string name="import_finding">正在查找歌曲… %1$d/%2$d</string>
+    <string name="import_found">找到 %1$d/%2$d 首歌曲</string>
     <!-- v0.0.10: AI Sorting (ADR-0030) -->
-    <string name="action_sort">排序…</string>
-    <string name="sort_title">为“%1$s”排序</string>
-    <string name="sort_group_by">分组方式</string>
+    <string name="action_sort">分类…</string>
+    <string name="sort_title">分类“%1$s”</string>
+    <string name="sort_group_by">分组依据</string>
     <string name="sort_by_language">语言</string>
     <string name="sort_by_singer">歌手</string>
     <string name="sort_by_style">风格</string>
     <string name="sort_by_mood">情绪</string>
-    <string name="sort_model_download">下载 %1$s 文本模型（%2$s）即可在此设备上排序。</string>
+    <string name="sort_model_download">下载 %1$s 文本模型（%2$s）即可在此设备上分类。</string>
     <string name="sort_model_downloading">正在下载 %1$s… %2$d%%</string>
-    <string name="sort_running">正在排序… %1$d%%</string>
-    <string name="sort_failed">无法排序：%1$s</string>
-    <string name="sort_playlist">按分组排序歌单</string>
+    <string name="sort_running">正在分类… %1$d%%</string>
+    <string name="sort_failed">无法分类：%1$s</string>
+    <string name="sort_playlist">按分组排序</string>
     <string name="sort_make_playlists">为每个分组创建歌单</string>
-    <string name="sort_clear_results">清除排序结果</string>
+    <string name="sort_clear_results">清除分类结果</string>
     <string name="group_cantonese">粤语</string>
     <string name="group_instrumental">纯音乐</string>
     <string name="group_unknown_language">未知语言</string>
@@ -733,6 +733,6 @@
     <string name="group_upbeat">欢快</string>
     <string name="group_sad">伤感</string>
     <string name="group_romantic">浪漫</string>
-    <string name="group_unclear">难以判断</string>
-    <string name="group_no_lyrics">无歌词</string>
+    <string name="group_unclear">不明确</string>
+    <string name="group_no_lyrics">没有歌词</string>
 </resources>
