@@ -14,6 +14,7 @@ mod downloads_prefs;
 mod extensions;
 mod fields;
 pub mod i18n;
+mod importsheet;
 mod keys;
 mod lyricsbar;
 mod miniplayer;
@@ -511,7 +512,7 @@ fn run_command(spec: &str) {
 
 /// Screenshot runs of debug builds install and set up plugins through the
 /// core as Settings would (`install-plugin:<path>`, `add-root:<folder>`,
-/// `allow-community:on`,
+/// `import-playlist:<file>`, `allow-community:on`,
 /// `acknowledge:<id>`, `enable-plugin:<id>`, `plugin-settings:<id>=<json>`);
 /// release builds have none of these.
 #[cfg(debug_assertions)]
@@ -524,6 +525,11 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
         // A music folder, as Add Music Folder… adds it (screenshot runs).
         "add-root" => {
             a.send(Command::AddRoot { path: arg.into() });
+        }
+        // A playlist file, as Import Playlist… imports it (screenshot runs).
+        "import-playlist" => {
+            let request = a.send(Command::ImportPlaylist { path: arg.into() });
+            pages::playlists::follow_import(request);
         }
         "allow-community" => a.update_settings(|s| s.allow_community_plugins = arg == "on"),
         "acknowledge" => {

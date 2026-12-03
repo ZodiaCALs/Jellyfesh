@@ -19,9 +19,9 @@ use gtk::glib;
 use jf_core::{
     AiLyricsSnapshot, AuthUpdate, BrowseUpdate, Command, CommandId, CommentsPage, DetailsPage,
     DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, ForYouSnapshot, LookSnapshot,
-    LyricsSnapshot, NowPlaying, PlaybackSnapshot, ProSnapshot, QueueSnapshot, RemoteSnapshot, RepeatMode,
-    ScanStatus, SearchPage, SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status,
-    ThemeSnapshot, UpdateSnapshot, monotonic_now_ns,
+    LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate, ProSnapshot, QueueSnapshot,
+    RemoteSnapshot, RepeatMode, ScanStatus, SearchPage, SearchUpdate, Settings, Snapshot,
+    SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot, UpdateSnapshot, monotonic_now_ns,
 };
 
 use crate::logic::remote::{self, RemoteView};
@@ -75,6 +75,8 @@ pub enum Change<'a> {
     SourceLibrary,
     /// The `ForYou` slice changed (ADR-0031 §2).
     ForYou,
+    /// How a CSV import goes, and how it ended (ADR-0031 §1).
+    PlaylistImport(&'a Arc<PlaylistImportUpdate>),
     /// The window switched between the phone layout and the sidebar panel.
     Layout,
 }
@@ -490,8 +492,7 @@ impl App {
                 *self.for_you.borrow_mut() = Some(f);
                 dirty.for_you = true;
             }
-            // Import Playlist…'s progress (core ef5419d): no view shows it yet.
-            Event::PlaylistImport(_) => {}
+            Event::PlaylistImport(update) => self.emit(&Change::PlaylistImport(&update)),
         }
         // Muted is part of the snapshot; it only changes with SetMuted, which
         // republishes the playback slice.

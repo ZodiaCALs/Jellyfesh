@@ -12,6 +12,7 @@ src/ui/downloads_prefs.rs
 src/ui/extensions.rs
 src/ui/fields.rs
 src/ui/i18n.rs
+src/ui/importsheet.rs
 src/ui/keys.rs
 src/ui/lyricsbar.rs
 src/ui/miniplayer.rs

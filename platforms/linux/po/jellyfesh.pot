@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 16:40+0000\n"
+"POT-Creation-Date: 2026-12-03 23:23+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -227,11 +227,11 @@ msgstr ""
 #: src/ui/actions.rs:131 src/ui/actions.rs:241 src/ui/actions.rs:847
 #: src/ui/actions.rs:934 src/ui/actions.rs:965 src/ui/ailyrics.rs:31
 #: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:152 src/ui/extensions.rs:290
-#: src/ui/extensions.rs:310 src/ui/nowplaying/making.rs:69
-#: src/ui/nowplaying/queue.rs:259 src/ui/pages/downloads.rs:225
-#: src/ui/pages/downloads.rs:308 src/ui/pages/playlists.rs:159
-#: src/ui/prefs.rs:1382 src/ui/pro.rs:129 src/ui/pro.rs:202
-#: src/ui/sources_ui.rs:508 src/ui/sources_ui.rs:847
+#: src/ui/extensions.rs:310 src/ui/importsheet.rs:72
+#: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
+#: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
+#: src/ui/pages/playlists.rs:160 src/ui/prefs.rs:1382 src/ui/pro.rs:129
+#: src/ui/pro.rs:202 src/ui/sources_ui.rs:508 src/ui/sources_ui.rs:847
 #, no-c-format
 msgid "Cancel"
 msgstr ""
@@ -241,7 +241,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: src/ui/actions.rs:138 src/ui/pages/playlists.rs:165
+#: src/ui/actions.rs:138 src/ui/pages/playlists.rs:166
 #, no-c-format
 msgid "Name"
 msgstr ""
@@ -381,8 +381,8 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: src/ui/actions.rs:855 src/ui/actions.rs:890 src/ui/pages/playlists.rs:158
-#: src/ui/pages/playlists.rs:172
+#: src/ui/actions.rs:855 src/ui/actions.rs:890 src/ui/pages/playlists.rs:159
+#: src/ui/pages/playlists.rs:173
 #, no-c-format
 msgid "New Playlist"
 msgstr ""
@@ -1032,6 +1032,31 @@ msgstr ""
 msgid "This plugin's settings could not be read: {error}"
 msgstr ""
 
+#: src/ui/importsheet.rs:40
+#, no-c-format
+msgid "Import “{name}”"
+msgstr ""
+
+#: src/ui/importsheet.rs:53
+#, no-c-format
+msgid "Not Found"
+msgstr ""
+
+#: src/ui/importsheet.rs:74 src/ui/sources_ui.rs:1034
+#, no-c-format
+msgid "Done"
+msgstr ""
+
+#: src/ui/importsheet.rs:150
+#, no-c-format
+msgid "Finding Songs… {done} of {total}"
+msgstr ""
+
+#: src/ui/importsheet.rs:160
+#, no-c-format
+msgid "{found} of {total} songs found"
+msgstr ""
+
 #: src/ui/miniplayer.rs:63 src/ui/miniwindow.rs:108 src/ui/playerbar.rs:208
 #: src/ui/playerbar.rs:515
 #, no-c-format
@@ -1651,80 +1676,90 @@ msgctxt "sidebar"
 msgid "Library"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:26 src/ui/pages/playlists.rs:32
-#: src/ui/pages/playlists.rs:73 src/ui/pages/playlists.rs:74
+#: src/ui/pages/playlists.rs:27 src/ui/pages/playlists.rs:33
+#: src/ui/pages/playlists.rs:74 src/ui/pages/playlists.rs:75
 #: src/ui/pages/search.rs:249
 #, no-c-format
 msgid "Playlists"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:36 src/ui/pages/playlists.rs:63
+#: src/ui/pages/playlists.rs:37 src/ui/pages/playlists.rs:64
 #, no-c-format
 msgid "New Playlist…"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:39
+#: src/ui/pages/playlists.rs:40
 #, no-c-format
 msgid "Import Playlist…"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:60
+#: src/ui/pages/playlists.rs:61
 #, no-c-format
 msgid "No Playlists Yet"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:61
+#: src/ui/pages/playlists.rs:62
 #, no-c-format
 msgid "Make a playlist to keep songs together."
 msgstr ""
 
-#: src/ui/pages/playlists.rs:70
+#: src/ui/pages/playlists.rs:71
 #, no-c-format
 msgid "Could Not Load Playlists"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:160
+#: src/ui/pages/playlists.rs:161
 #, no-c-format
 msgid "Create"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:224
+#: src/ui/pages/playlists.rs:228
 #, no-c-format
-msgid "Playlists (M3U8)"
+msgid "Playlists (M3U8, CSV)"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:230
+#: src/ui/pages/playlists.rs:235
 #, no-c-format
 msgid "Import Playlist"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:247
+#: src/ui/pages/playlists.rs:292
+#, no-c-format
+msgid "Playlist (M3U8)"
+msgstr ""
+
+#: src/ui/pages/playlists.rs:292
+#, no-c-format
+msgid "Playlist (CSV)"
+msgstr ""
+
+#: src/ui/pages/playlists.rs:299
 #, no-c-format
 msgid "Export Playlist"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:261
+#: src/ui/pages/playlists.rs:314
 #, no-c-format
 msgid "Saved to {path}"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:296 src/ui/pages/playlists.rs:309
+#: src/ui/pages/playlists.rs:349 src/ui/pages/playlists.rs:362
 #: src/ui/pages/sources.rs:518
 #, no-c-format
 msgid "Playlist"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:320
+#: src/ui/pages/playlists.rs:373
 #, no-c-format
 msgid "Export Playlist…"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:387
+#: src/ui/pages/playlists.rs:440
 #, no-c-format
 msgid "This Playlist Is Empty"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:388
+#: src/ui/pages/playlists.rs:441
 #, no-c-format
 msgid "Add songs from their menu with Add to Playlist."
 msgstr ""
@@ -2827,11 +2862,6 @@ msgstr ""
 #: src/ui/sources_ui.rs:1031
 #, no-c-format
 msgid "Signed in as {account}."
-msgstr ""
-
-#: src/ui/sources_ui.rs:1034
-#, no-c-format
-msgid "Done"
 msgstr ""
 
 #: src/ui/sources_ui.rs:1105

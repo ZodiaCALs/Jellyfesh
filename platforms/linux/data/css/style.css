@@ -510,6 +510,26 @@ window.jf-window.wide .large-title {
   margin-top: {{space.s5}};
 }
 
+/* A CSV import's sheet (v0.0.10): progress, then the songs not found. */
+.import-sheet {
+  padding: 0 {{space.s6}} {{space.s6}};
+}
+
+.import-result {
+  {{type-roles.list-title}};
+}
+
+.import-missing-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: {{ink.ink-70}};
+}
+
+.import-missing-row {
+  padding: {{space.s2}} 0;
+  border-bottom: 1px solid {{line.line-soft}};
+}
+
 /* On the phones' Home, under the section's own heading. */
 .home-for-you .for-you-empty {
   margin-top: 0;

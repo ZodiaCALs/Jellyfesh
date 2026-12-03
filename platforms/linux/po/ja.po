@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 16:40+0000\n"
+"POT-Creation-Date: 2026-12-03 23:23+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Japanese\n"
@@ -226,11 +226,11 @@ msgstr "プレイリストとして保存"
 #: src/ui/actions.rs:131 src/ui/actions.rs:241 src/ui/actions.rs:847
 #: src/ui/actions.rs:934 src/ui/actions.rs:965 src/ui/ailyrics.rs:31
 #: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:152 src/ui/extensions.rs:290
-#: src/ui/extensions.rs:310 src/ui/nowplaying/making.rs:69
-#: src/ui/nowplaying/queue.rs:259 src/ui/pages/downloads.rs:225
-#: src/ui/pages/downloads.rs:308 src/ui/pages/playlists.rs:159
-#: src/ui/prefs.rs:1382 src/ui/pro.rs:129 src/ui/pro.rs:202
-#: src/ui/sources_ui.rs:508 src/ui/sources_ui.rs:847
+#: src/ui/extensions.rs:310 src/ui/importsheet.rs:72
+#: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
+#: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
+#: src/ui/pages/playlists.rs:160 src/ui/prefs.rs:1382 src/ui/pro.rs:129
+#: src/ui/pro.rs:202 src/ui/sources_ui.rs:508 src/ui/sources_ui.rs:847
 #, no-c-format
 msgid "Cancel"
 msgstr "キャンセル"
@@ -240,7 +240,7 @@ msgstr "キャンセル"
 msgid "Save"
 msgstr "保存"
 
-#: src/ui/actions.rs:138 src/ui/pages/playlists.rs:165
+#: src/ui/actions.rs:138 src/ui/pages/playlists.rs:166
 #, no-c-format
 msgid "Name"
 msgstr "名前"
@@ -382,8 +382,8 @@ msgstr "プレイリストに追加"
 msgid "Add"
 msgstr "追加"
 
-#: src/ui/actions.rs:855 src/ui/actions.rs:890 src/ui/pages/playlists.rs:158
-#: src/ui/pages/playlists.rs:172
+#: src/ui/actions.rs:855 src/ui/actions.rs:890 src/ui/pages/playlists.rs:159
+#: src/ui/pages/playlists.rs:173
 #, no-c-format
 msgid "New Playlist"
 msgstr "新規プレイリスト"
@@ -1036,6 +1036,31 @@ msgstr "下へ移動"
 msgid "This plugin's settings could not be read: {error}"
 msgstr "このプラグインの設定を読み込めません：{error}"
 
+#: src/ui/importsheet.rs:40
+#, no-c-format
+msgid "Import “{name}”"
+msgstr "「{name}」を読み込む"
+
+#: src/ui/importsheet.rs:53
+#, no-c-format
+msgid "Not Found"
+msgstr "見つからなかった曲"
+
+#: src/ui/importsheet.rs:74 src/ui/sources_ui.rs:1034
+#, no-c-format
+msgid "Done"
+msgstr "完了"
+
+#: src/ui/importsheet.rs:150
+#, no-c-format
+msgid "Finding Songs… {done} of {total}"
+msgstr "曲を探しています… {done}/{total}"
+
+#: src/ui/importsheet.rs:160
+#, no-c-format
+msgid "{found} of {total} songs found"
+msgstr "{total} 曲中 {found} 曲が見つかりました"
+
 #: src/ui/miniplayer.rs:63 src/ui/miniwindow.rs:108 src/ui/playerbar.rs:208
 #: src/ui/playerbar.rs:515
 #, no-c-format
@@ -1660,80 +1685,90 @@ msgctxt "sidebar"
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/ui/pages/playlists.rs:26 src/ui/pages/playlists.rs:32
-#: src/ui/pages/playlists.rs:73 src/ui/pages/playlists.rs:74
+#: src/ui/pages/playlists.rs:27 src/ui/pages/playlists.rs:33
+#: src/ui/pages/playlists.rs:74 src/ui/pages/playlists.rs:75
 #: src/ui/pages/search.rs:249
 #, no-c-format
 msgid "Playlists"
 msgstr "プレイリスト"
 
-#: src/ui/pages/playlists.rs:36 src/ui/pages/playlists.rs:63
+#: src/ui/pages/playlists.rs:37 src/ui/pages/playlists.rs:64
 #, no-c-format
 msgid "New Playlist…"
 msgstr "新規プレイリスト…"
 
-#: src/ui/pages/playlists.rs:39
+#: src/ui/pages/playlists.rs:40
 #, no-c-format
 msgid "Import Playlist…"
 msgstr "プレイリストを読み込む…"
 
-#: src/ui/pages/playlists.rs:60
+#: src/ui/pages/playlists.rs:61
 #, no-c-format
 msgid "No Playlists Yet"
 msgstr "プレイリストはまだありません"
 
-#: src/ui/pages/playlists.rs:61
+#: src/ui/pages/playlists.rs:62
 #, no-c-format
 msgid "Make a playlist to keep songs together."
 msgstr "プレイリストを作って曲をまとめましょう。"
 
-#: src/ui/pages/playlists.rs:70
+#: src/ui/pages/playlists.rs:71
 #, no-c-format
 msgid "Could Not Load Playlists"
 msgstr "プレイリストを読み込めません"
 
-#: src/ui/pages/playlists.rs:160
+#: src/ui/pages/playlists.rs:161
 #, no-c-format
 msgid "Create"
 msgstr "作成"
 
-#: src/ui/pages/playlists.rs:224
+#: src/ui/pages/playlists.rs:228
 #, no-c-format
-msgid "Playlists (M3U8)"
-msgstr "プレイリスト（M3U8）"
+msgid "Playlists (M3U8, CSV)"
+msgstr "プレイリスト（M3U8、CSV）"
 
-#: src/ui/pages/playlists.rs:230
+#: src/ui/pages/playlists.rs:235
 #, no-c-format
 msgid "Import Playlist"
 msgstr "プレイリストを読み込む"
 
-#: src/ui/pages/playlists.rs:247
+#: src/ui/pages/playlists.rs:292
+#, no-c-format
+msgid "Playlist (M3U8)"
+msgstr "プレイリスト（M3U8）"
+
+#: src/ui/pages/playlists.rs:292
+#, no-c-format
+msgid "Playlist (CSV)"
+msgstr "プレイリスト（CSV）"
+
+#: src/ui/pages/playlists.rs:299
 #, no-c-format
 msgid "Export Playlist"
 msgstr "プレイリストを書き出す"
 
-#: src/ui/pages/playlists.rs:261
+#: src/ui/pages/playlists.rs:314
 #, no-c-format
 msgid "Saved to {path}"
 msgstr "{path} に保存しました"
 
-#: src/ui/pages/playlists.rs:296 src/ui/pages/playlists.rs:309
+#: src/ui/pages/playlists.rs:349 src/ui/pages/playlists.rs:362
 #: src/ui/pages/sources.rs:518
 #, no-c-format
 msgid "Playlist"
 msgstr "プレイリスト"
 
-#: src/ui/pages/playlists.rs:320
+#: src/ui/pages/playlists.rs:373
 #, no-c-format
 msgid "Export Playlist…"
 msgstr "プレイリストを書き出す…"
 
-#: src/ui/pages/playlists.rs:387
+#: src/ui/pages/playlists.rs:440
 #, no-c-format
 msgid "This Playlist Is Empty"
 msgstr "このプレイリストは空です"
 
-#: src/ui/pages/playlists.rs:388
+#: src/ui/pages/playlists.rs:441
 #, no-c-format
 msgid "Add songs from their menu with Add to Playlist."
 msgstr "曲のメニューから「プレイリストに追加…」を選んでください。"
@@ -2853,11 +2888,6 @@ msgstr "ブラウザをもう一度開く"
 #, no-c-format
 msgid "Signed in as {account}."
 msgstr "{account} としてサインインしました。"
-
-#: src/ui/sources_ui.rs:1034
-#, no-c-format
-msgid "Done"
-msgstr "完了"
 
 #: src/ui/sources_ui.rs:1105
 #, no-c-format

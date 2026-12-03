@@ -9,6 +9,7 @@ use jf_core::{Collection, Command};
 use crate::logic::queue::move_target;
 use crate::ui::convert;
 use crate::ui::i18n::tr;
+use crate::ui::importsheet::ImportSheet;
 use crate::ui::models::{Item, ItemData, Kind};
 use crate::ui::pages::detail::Header;
 use crate::ui::pages::library::{clamped, paged};
@@ -219,11 +220,15 @@ fn when_created(request: jf_core::CommandId, then: impl FnOnce(i64) + 'static) {
     }));
 }
 
+/// Import Playlist…: an M3U8 or a CSV file (v0.0.10). An M3U8 playlist
+/// opens once made; a CSV import reports in its sheet as the core finds
+/// the songs (`Event::PlaylistImport`), and its Done opens the playlist.
 fn import_playlist() {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some(&tr("Playlists (M3U8)")));
+    filter.set_name(Some(&tr("Playlists (M3U8, CSV)")));
     filter.add_suffix("m3u");
     filter.add_suffix("m3u8");
+    filter.add_suffix("csv");
     let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
     filters.append(&filter);
     let dialog = gtk::FileDialog::builder()
@@ -237,15 +242,63 @@ fn import_playlist() {
             && let Some(path) = file.path()
         {
             let request = app().send(Command::ImportPlaylist { path });
-            open_when_created(request);
+            follow_import(request);
         }
     });
 }
 
+/// Follows an import: the sheet from its first progress report (a CSV
+/// file), or the playlist page once made (an M3U8 file); a failure is the
+/// core's toast and closes the sheet.
+pub(crate) fn follow_import(request: jf_core::CommandId) {
+    let sheet: std::rc::Rc<std::cell::RefCell<Option<std::rc::Rc<ImportSheet>>>> = Default::default();
+    let listener = std::rc::Rc::new(std::cell::Cell::new(0u64));
+    let id = listener.clone();
+    listener.set(app().listen(move |change| {
+        let over = match change {
+            Change::PlaylistImport(u) if u.request == request => {
+                let shown = sheet
+                    .borrow_mut()
+                    .get_or_insert_with(|| ImportSheet::present(request, &u.name))
+                    .clone();
+                shown.update(u);
+                u.finished
+            }
+            Change::PlaylistCreated(r, playlist) if *r == request => {
+                if sheet.borrow().is_none() {
+                    window::show_playlist(*playlist, None);
+                }
+                sheet.borrow().is_none()
+            }
+            Change::Failed(r, _) if *r == request => {
+                if let Some(s) = sheet.borrow().as_ref() {
+                    s.close();
+                }
+                true
+            }
+            _ => false,
+        };
+        if over {
+            let id = id.get();
+            glib::idle_add_local_once(move || app().unlisten(id));
+        }
+    }));
+}
+
+/// Export Playlist…: M3U8 or CSV, offered as the save dialog's file types;
+/// the core writes CSV to a `.csv` file and M3U8 otherwise.
 fn export_playlist(id: i64, name: &str) {
+    let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
+    for (label, suffix) in [(tr("Playlist (M3U8)"), "m3u8"), (tr("Playlist (CSV)"), "csv")] {
+        let filter = gtk::FileFilter::new();
+        filter.set_name(Some(&label));
+        filter.add_suffix(suffix);
+        filters.append(&filter);
+    }
     let dialog = gtk::FileDialog::builder()
         .title(tr("Export Playlist"))
         .initial_name(format!("{name}.m3u8"))
+        .filters(&filters)
         .modal(true)
         .build();
     let parent = app().window.borrow().upgrade();
