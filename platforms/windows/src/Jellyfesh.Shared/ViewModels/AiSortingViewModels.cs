@@ -237,6 +237,20 @@ public sealed partial class SortSheetViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// The sheet closed (Done, Esc or its close button): a grouping still running is cancelled, as
+    /// on macOS; the verdicts already made are kept per song.
+    /// </summary>
+    public void Close()
+    {
+        if (IsRunning)
+        {
+            _s.Send(new CoreCommand.CancelGrouping());
+        }
+
+        Dispose();
+    }
+
     public void Dispose() => _s.Hub.Changed -= OnChanged;
 
     private void OnChanged(SliceChange changes)

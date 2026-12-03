@@ -95,7 +95,7 @@ internal static class SortDialog
             };
             Follow();
             await AppHost.Platform.ShowAsync(dialog);
-            sheet.Dispose();
+            sheet.Close(); // a grouping still running is cancelled
         }
         catch (Exception e)
         {

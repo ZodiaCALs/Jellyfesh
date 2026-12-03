@@ -66,6 +66,16 @@ public class AiSortingTests
         sheet.Cancel();
         Assert.IsType<CoreCommand.CancelGrouping>(h.Core.Sent[^1]);
 
+        // Closing the sheet while it runs cancels the grouping too (a finished one is left alone).
+        using (var other = new SortSheetViewModel(h.App.Services, Playlist, "Road Trip"))
+        {
+            other.Choose(GroupBy.Mood);
+            h.Emit(new CoreEvent.AiSorting(State(new AiSortingNeed.Nothing(), new TextModelStatus.Ready(), running, 4)));
+            var sent = h.Core.Sent.Count;
+            other.Close();
+            Assert.IsType<CoreCommand.CancelGrouping>(Assert.Single(h.Core.Sent.Skip(sent)));
+        }
+
         var done = running with { State = new GroupingState.Done(), Groups = [Group("calm", 2), Group("upbeat", 1)] };
         h.Emit(new CoreEvent.AiSorting(State(new AiSortingNeed.Nothing(), new TextModelStatus.Ready(), done, 5)));
         Assert.True(sheet.IsDone && sheet.CanSortPlaylist && sheet.CanMakePlaylists);
