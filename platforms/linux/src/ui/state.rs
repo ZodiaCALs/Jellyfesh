@@ -444,6 +444,8 @@ impl App {
                 *self.ai_lyrics.borrow_mut() = a;
                 dirty.ai_lyrics = true;
             }
+            // AI Sorting's screens come later; until then its slice is ignored.
+            Event::AiSorting(_) => {}
             Event::Look(l) => {
                 *self.look.borrow_mut() = l;
                 dirty.look = true;
