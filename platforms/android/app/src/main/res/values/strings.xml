@@ -740,7 +740,7 @@
     <string name="export_format_csv" translatable="false">CSV</string>
     <!-- v0.0.10: AI Sorting (ADR-0030) -->
     <string name="action_sort">Sort…</string>
-    <string name="sort_title">Sort “%1$s”</string>
+    <string name="ai_sort_title">Sort “%1$s”</string>
     <string name="sort_group_by">Group By</string>
     <string name="sort_by_language">Language</string>
     <string name="sort_by_singer">Singer</string>

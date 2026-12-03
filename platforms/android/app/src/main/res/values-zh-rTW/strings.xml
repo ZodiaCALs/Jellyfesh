@@ -695,7 +695,7 @@
     <string name="import_found">找到 %1$d/%2$d 首歌曲</string>
     <!-- v0.0.10: AI Sorting (ADR-0030) -->
     <string name="action_sort">分類…</string>
-    <string name="sort_title">分類「%1$s」</string>
+    <string name="ai_sort_title">分類「%1$s」</string>
     <string name="sort_group_by">分組依據</string>
     <string name="sort_by_language">語言</string>
     <string name="sort_by_singer">歌手</string>

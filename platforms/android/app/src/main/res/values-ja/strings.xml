@@ -695,7 +695,7 @@
     <string name="import_found">%2$d 曲中 %1$d 曲が見つかりました</string>
     <!-- v0.0.10: AI Sorting (ADR-0030) -->
     <string name="action_sort">分類…</string>
-    <string name="sort_title">「%1$s」を分類</string>
+    <string name="ai_sort_title">「%1$s」を分類</string>
     <string name="sort_group_by">グループ分け</string>
     <string name="sort_by_language">言語</string>
     <string name="sort_by_singer">歌手</string>

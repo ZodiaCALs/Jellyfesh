@@ -66,7 +66,7 @@ import org.jellyfesh.logic.library.SortStep
 @Stable
 class SortSheets internal constructor(private val overlays: Overlays, private val context: Context, private val pro: ProSheets) {
     fun open(collection: CollectionRef, name: String) {
-        overlays.showSheet(context.getString(R.string.sort_title, name)) { _ -> SortContent(collection, name, pro) }
+        overlays.showSheet(context.getString(R.string.ai_sort_title, name)) { _ -> SortContent(collection, name, pro) }
     }
 }
 
