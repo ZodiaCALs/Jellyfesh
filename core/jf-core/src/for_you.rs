@@ -81,11 +81,24 @@ struct KeptSource {
     refreshed_at_ms: i64,
 }
 
+/// A source whose `for-user` answered `unsupported` (it declares
+/// `recommendations` for `for-item` only), for one account and plugin
+/// version: it is not asked again, and has no shelf, until the plugin's
+/// version changes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Unsupported {
+    plugin: String,
+    account: Option<String>,
+    version: String,
+}
+
 /// What `for-you.json` holds.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 struct Kept {
     #[serde(default)]
     sources: Vec<KeptSource>,
+    #[serde(default)]
+    unsupported: Vec<Unsupported>,
     #[serde(default)]
     because: Vec<KeptShelf>,
     /// When Because You Played was made.
@@ -103,6 +116,24 @@ pub(crate) struct Covered {
     pub name: String,
     pub attribution: Option<String>,
     pub account: Option<String>,
+    /// The plugin's version: a source that does not recommend is asked
+    /// again once it changes.
+    pub version: String,
+}
+
+/// Why a source's recommendations could not be had.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Failure {
+    /// Its `for-user` answered `unsupported`: no shelf.
+    Unsupported,
+    /// Any other failure: an error shelf with Try Again.
+    Error(String),
+}
+
+impl From<String> for Failure {
+    fn from(error: String) -> Failure {
+        Failure::Error(error)
+    }
 }
 
 /// What a For You helper thread tells the actor.
@@ -111,7 +142,7 @@ pub(crate) enum ForYouMsg {
     Source {
         plugin: String,
         account: Option<String>,
-        result: Result<Vec<Item>, String>,
+        result: Result<Vec<Item>, Failure>,
     },
     Because {
         shelves: Vec<KeptShelf>,
@@ -132,8 +163,9 @@ pub(crate) struct Start {
 pub(crate) struct ForYou {
     file: PathBuf,
     kept: Kept,
-    /// Sources being asked, with the account asked for.
-    loading: HashMap<String, Option<String>>,
+    /// Sources being asked, with the account asked for and the plugin's
+    /// version.
+    loading: HashMap<String, (Option<String>, String)>,
     /// Why a source's last refresh failed.
     errors: HashMap<String, String>,
     because_loading: bool,
@@ -155,6 +187,7 @@ pub(crate) fn covered(ctx: &Ctx) -> Vec<Covered> {
         .map(|p| Covered {
             account: p.accounts.iter().find(|a| a.active).map(|a| a.id.clone()),
             attribution: p.content_policy.attribution.clone(),
+            version: p.version.clone(),
             plugin: p.id,
             name: p.name,
         })
@@ -215,6 +248,15 @@ impl ForYou {
         }
     }
 
+    /// Whether the source answered `unsupported` for this account and
+    /// version of the plugin.
+    fn unsupported(&self, source: &Covered) -> bool {
+        self.kept
+            .unsupported
+            .iter()
+            .any(|u| u.plugin == source.plugin && u.account == source.account && u.version == source.version)
+    }
+
     fn kept_source(&self, plugin: &str, account: Option<&str>) -> Option<&KeptSource> {
         self.kept
             .sources
@@ -233,7 +275,10 @@ impl ForYou {
     ) -> Start {
         let mut start = Start::default();
         for source in covered {
-            if plugin.is_some_and(|p| p != source.plugin) || self.loading.contains_key(&source.plugin) {
+            if plugin.is_some_and(|p| p != source.plugin)
+                || self.loading.contains_key(&source.plugin)
+                || self.unsupported(source)
+            {
                 continue;
             }
             let fresh = self
@@ -244,6 +289,10 @@ impl ForYou {
                 start
                     .sources
                     .push((source.plugin.clone(), source.account.clone()));
+                self.loading.insert(
+                    source.plugin.clone(),
+                    (source.account.clone(), source.version.clone()),
+                );
             }
         }
         if plugin.is_none() && !self.because_loading {
@@ -254,8 +303,7 @@ impl ForYou {
             let played = newest_play_ms != self.kept.because_from_ms;
             start.because = stale || played;
         }
-        for (plugin, account) in &start.sources {
-            self.loading.insert(plugin.clone(), account.clone());
+        for (plugin, _) in &start.sources {
             self.errors.remove(plugin);
         }
         self.because_loading |= start.because;
@@ -263,22 +311,29 @@ impl ForYou {
     }
 
     /// A source answered. Kept only when it answered for the account still
-    /// shown (a switch meanwhile asks again).
-    pub(crate) fn on_source(
+    /// shown (a switch meanwhile asks again). `unsupported` is remembered
+    /// for the account and the plugin's version asked for: no shelf, and
+    /// no asking again until the version changes.
+    pub(crate) fn on_source<E: Into<Failure>>(
         &mut self,
         plugin: &str,
         account: Option<String>,
-        result: Result<Vec<Item>, String>,
+        result: Result<Vec<Item>, E>,
         active: Option<&str>,
         now_ms: i64,
     ) {
-        if self.loading.get(plugin) == Some(&account) {
-            self.loading.remove(plugin);
-        }
+        let version = match self.loading.get(plugin) {
+            Some((asked, version)) if *asked == account => {
+                let version = version.clone();
+                self.loading.remove(plugin);
+                Some(version)
+            }
+            _ => None,
+        };
         if account.as_deref() != active {
             return;
         }
-        match result {
+        match result.map_err(Into::into) {
             Ok(mut items) => {
                 items.truncate(SOURCE_ITEMS as usize);
                 self.errors.remove(plugin);
@@ -293,7 +348,25 @@ impl ForYou {
                 });
                 self.save();
             }
-            Err(error) => {
+            Err(Failure::Unsupported) => {
+                self.errors.remove(plugin);
+                let Some(version) = version else {
+                    return;
+                };
+                self.kept
+                    .sources
+                    .retain(|s| !(s.plugin == plugin && s.account == account));
+                self.kept
+                    .unsupported
+                    .retain(|u| !(u.plugin == plugin && u.account == account));
+                self.kept.unsupported.push(Unsupported {
+                    plugin: plugin.to_owned(),
+                    account,
+                    version,
+                });
+                self.save();
+            }
+            Err(Failure::Error(error)) => {
                 self.errors.insert(plugin.to_owned(), error);
             }
         }
@@ -317,11 +390,14 @@ impl ForYou {
 
     /// Drops what is kept for accounts (or sources) that are gone.
     pub(crate) fn prune(&mut self, gone: &dyn Fn(&str, Option<&str>) -> bool) {
-        let before = self.kept.sources.len();
+        let before = (self.kept.sources.len(), self.kept.unsupported.len());
         self.kept
             .sources
             .retain(|s| !gone(&s.plugin, s.account.as_deref()));
-        if self.kept.sources.len() != before {
+        self.kept
+            .unsupported
+            .retain(|u| !gone(&u.plugin, u.account.as_deref()));
+        if (self.kept.sources.len(), self.kept.unsupported.len()) != before {
             self.save();
         }
     }
@@ -346,6 +422,7 @@ impl ForYou {
         };
         let sources = covered
             .iter()
+            .filter(|source| !self.unsupported(source))
             .map(|source| {
                 let kept = self.kept_source(&source.plugin, source.account.as_deref());
                 ForYouSource {
@@ -401,7 +478,7 @@ impl ForYou {
 
 /// A source's recommendations: the first page of `recommendations.for-user`.
 /// Blocks on the plugin.
-pub(crate) fn fetch_source(ctx: &Ctx, plugin: &str) -> Result<Vec<Item>, String> {
+pub(crate) fn fetch_source(ctx: &Ctx, plugin: &str) -> Result<Vec<Item>, Failure> {
     let page = PageRequest {
         cursor: None,
         limit: SOURCE_ITEMS,
@@ -416,7 +493,10 @@ pub(crate) fn fetch_source(ctx: &Ctx, plugin: &str) -> Result<Vec<Item>, String>
             ctx.remember(plugin, &found.items);
             Ok(found.items)
         }
-        Err(e) => Err(e.to_string()),
+        Err(jf_plugin_host::CallError::Plugin(jf_plugin_host::PluginError::Unsupported)) => {
+            Err(Failure::Unsupported)
+        }
+        Err(e) => Err(Failure::Error(e.to_string())),
     }
 }
 
@@ -598,7 +678,58 @@ mod tests {
             name: format!("Name of {plugin}"),
             attribution: None,
             account: account.map(str::to_owned),
+            version: "1.0.0".into(),
         }
+    }
+
+    #[test]
+    fn a_source_that_does_not_recommend_has_no_shelf_until_it_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(&dir.path().join("library.sqlite"), &dir.path().join("cache")).unwrap();
+        let mut page = ForYou::new(dir.path());
+        let sources = [covered("jellyfin", Some("a1")), covered("other", None)];
+        assert_eq!(page.refresh(None, &sources, None, 1_000).sources.len(), 2);
+        page.on_source(
+            "jellyfin",
+            Some("a1".into()),
+            Err(Failure::Unsupported),
+            Some("a1"),
+            1_000,
+        );
+        page.on_source("other", None, Err(Failure::Error("offline".into())), None, 1_000);
+        let shown = page.snapshot(&sources, &library, None);
+        let plugins: Vec<&str> = shown.sources.iter().map(|s| s.plugin.as_str()).collect();
+        assert_eq!(
+            plugins,
+            ["other"],
+            "no shelf for the source that does not recommend"
+        );
+        assert_eq!(
+            shown.sources[0].error.as_deref(),
+            Some("offline"),
+            "other errors keep Try Again"
+        );
+        // Not asked again, later or after a restart; another account is asked.
+        let mut page = ForYou::new(dir.path());
+        let start = page.refresh(None, &sources, None, 1_000 + STALE_MS);
+        assert_eq!(start.sources, vec![("other".into(), None)]);
+        let other_account = [covered("jellyfin", Some("a2"))];
+        assert_eq!(page.refresh(None, &other_account, None, 1_000).sources.len(), 1);
+        page.account_switched("jellyfin");
+        // A new version of the plugin is asked again, and shows its shelf.
+        let mut updated = covered("jellyfin", Some("a1"));
+        updated.version = "1.1.0".into();
+        let start = page.refresh(None, std::slice::from_ref(&updated), None, 2_000);
+        assert_eq!(start.sources, vec![("jellyfin".into(), Some("a1".into()))]);
+        page.on_source(
+            "jellyfin",
+            Some("a1".into()),
+            Ok::<_, Failure>(vec![item("1")]),
+            Some("a1"),
+            2_000,
+        );
+        let shown = page.snapshot(std::slice::from_ref(&updated), &library, None);
+        assert_eq!(shown.sources[0].items.len(), 1);
     }
 
     fn item(id: &str) -> Item {
@@ -628,11 +759,11 @@ mod tests {
         page.on_source(
             "p",
             Some("a1".into()),
-            Ok(vec![item("1"), item("2")]),
+            Ok::<_, Failure>(vec![item("1"), item("2")]),
             Some("a1"),
             2_000,
         );
-        page.on_source("q", None, Err("offline".into()), None, 2_000);
+        page.on_source("q", None, Err(Failure::Error("offline".into())), None, 2_000);
         page.on_because(Vec::new(), None, 2_000);
         let shown = page.snapshot(&sources, &library, None);
         assert_eq!(shown.sources[0].items.len(), 2);
@@ -644,14 +775,14 @@ mod tests {
         let start = page.refresh(None, &sources, None, 3_000);
         assert_eq!(start.sources, vec![("q".into(), None)]);
         assert!(!start.because);
-        page.on_source("q", None, Ok(vec![item("3")]), None, 3_000);
+        page.on_source("q", None, Ok::<_, Failure>(vec![item("3")]), None, 3_000);
         let start = page.refresh(None, &sources, None, 2_000 + STALE_MS);
         assert_eq!(start.sources, vec![("p".into(), Some("a1".into()))]);
         assert!(start.because);
         page.on_source(
             "p",
             Some("a1".into()),
-            Ok(vec![item("1")]),
+            Ok::<_, Failure>(vec![item("1")]),
             Some("a1"),
             2_000 + STALE_MS,
         );
@@ -679,7 +810,13 @@ mod tests {
                 .is_empty()
         );
         // An answer for the account no longer shown is dropped.
-        again.on_source("p", Some("a1".into()), Ok(vec![item("9")]), Some("a2"), 9_000);
+        again.on_source(
+            "p",
+            Some("a1".into()),
+            Ok::<_, Failure>(vec![item("9")]),
+            Some("a2"),
+            9_000,
+        );
         assert!(again.kept_source("p", Some("a2")).is_none());
         again.prune(&|plugin, account| plugin == "p" && account == Some("a1"));
         assert!(again.kept_source("p", Some("a1")).is_none());

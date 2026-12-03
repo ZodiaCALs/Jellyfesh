@@ -181,6 +181,10 @@ For v0.0.10 the owner asked (2026-11-29) for:
     `error` with Try Again (`RefreshForYou { plugin: Some(id) }`);
   * `because`: the **Because You Played {artist}** shelves (`artist`,
     `items`), with `because_loading` and `because_refreshed_at_ms`.
+* **A source whose `for-user` answers `unsupported`** gets no shelf; this
+  is remembered per account until the plugin's version changes. Jellyfin
+  and Subsonic declare `recommendations` for `for-item` only. Other errors
+  keep their shelf with Try Again.
 * **Because You Played**, from what we have and nothing else:
   * The artists of the latest 50 plays, newest first (at most 8 tried),
     one shelf each, at most 4. The artist is the primary one, as the play

@@ -189,6 +189,19 @@ pub struct Covered {
     pub attribution: Option<String>,
     #[serde(default)]
     pub account: Option<String>,
+    /// The plugin's version: a source that does not recommend is asked
+    /// again once it changes.
+    #[serde(default)]
+    pub version: String,
+}
+
+/// A source whose `for-user` answered `unsupported`, for one account and
+/// plugin version: no shelf and no asking until the version changes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Unsupported {
+    plugin: String,
+    account: Option<String>,
+    version: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -240,8 +253,11 @@ pub struct ForYou {
     because_made_at_ms: Option<i64>,
     #[serde(default)]
     because_from_ms: Option<i64>,
+    #[serde(default)]
+    unsupported: Vec<Unsupported>,
+    /// Sources being asked, with the account and the plugin's version.
     #[serde(skip)]
-    loading: HashMap<String, Option<String>>,
+    loading: HashMap<String, (Option<String>, String)>,
     #[serde(skip)]
     errors: HashMap<String, String>,
     #[serde(skip)]
@@ -257,6 +273,12 @@ impl ForYou {
     /// What to store.
     pub fn cache(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
+    }
+
+    fn unsupported(&self, source: &Covered) -> bool {
+        self.unsupported
+            .iter()
+            .any(|u| u.plugin == source.plugin && u.account == source.account && u.version == source.version)
     }
 
     fn kept(&self, plugin: &str, account: Option<&str>) -> Option<&KeptSource> {
@@ -275,7 +297,10 @@ impl ForYou {
     ) -> Start {
         let mut start = Start::default();
         for source in covered {
-            if plugin.is_some_and(|p| p != source.plugin) || self.loading.contains_key(&source.plugin) {
+            if plugin.is_some_and(|p| p != source.plugin)
+                || self.loading.contains_key(&source.plugin)
+                || self.unsupported(source)
+            {
                 continue;
             }
             let fresh = self
@@ -283,7 +308,10 @@ impl ForYou {
                 .is_some_and(|k| now_ms - k.refreshed_at_ms < STALE_MS);
             if plugin.is_some() || !fresh || self.errors.contains_key(&source.plugin) {
                 start.sources.push(source.plugin.clone());
-                self.loading.insert(source.plugin.clone(), source.account.clone());
+                self.loading.insert(
+                    source.plugin.clone(),
+                    (source.account.clone(), source.version.clone()),
+                );
                 self.errors.remove(&source.plugin);
             }
         }
@@ -307,7 +335,11 @@ impl ForYou {
         active: Option<&str>,
         now_ms: i64,
     ) {
-        if self.loading.get(plugin) == Some(&account) {
+        if self
+            .loading
+            .get(plugin)
+            .is_some_and(|(asked, _)| *asked == account)
+        {
             self.loading.remove(plugin);
         }
         if account.as_deref() != active {
@@ -332,6 +364,29 @@ impl ForYou {
         }
     }
 
+    /// A source's `for-user` answered `unsupported` for `account`: it has no
+    /// shelf, and is not asked again until its plugin's version changes.
+    pub fn on_unsupported(&mut self, plugin: &str, account: Option<String>, active: Option<&str>) {
+        let version = match self.loading.get(plugin) {
+            Some((asked, version)) if *asked == account => version.clone(),
+            _ => return,
+        };
+        self.loading.remove(plugin);
+        self.errors.remove(plugin);
+        if account.as_deref() != active {
+            return;
+        }
+        self.sources
+            .retain(|s| !(s.plugin == plugin && s.account == account));
+        self.unsupported
+            .retain(|u| !(u.plugin == plugin && u.account == account));
+        self.unsupported.push(Unsupported {
+            plugin: plugin.to_owned(),
+            account,
+            version,
+        });
+    }
+
     /// Because You Played was made from plays up to `from_ms`.
     pub fn on_because(&mut self, shelves: Vec<Shelf>, from_ms: Option<i64>, now_ms: i64) {
         self.because_loading = false;
@@ -344,6 +399,8 @@ impl ForYou {
     pub fn forget(&mut self, plugin: &str, account: Option<&str>) {
         self.sources
             .retain(|s| !(s.plugin == plugin && s.account.as_deref() == account));
+        self.unsupported
+            .retain(|u| !(u.plugin == plugin && u.account.as_deref() == account));
     }
 
     /// The page for the sources covered now.
@@ -351,6 +408,7 @@ impl ForYou {
         View {
             sources: covered
                 .iter()
+                .filter(|source| !self.unsupported(source))
                 .map(|source| {
                     let kept = self.kept(&source.plugin, source.account.as_deref());
                     SourceShelf {
@@ -472,12 +530,49 @@ mod tests {
     }
 
     #[test]
+    fn a_source_that_does_not_recommend_has_no_shelf_until_it_changes() {
+        let covered = |version: &str| Covered {
+            plugin: "jellyfin".into(),
+            name: "Jellyfin".into(),
+            attribution: None,
+            account: Some("a1".into()),
+            version: version.into(),
+        };
+        let mut page = ForYou::default();
+        assert_eq!(
+            page.refresh(None, &[covered("1.0.0")], None, 1_000).sources.len(),
+            1
+        );
+        page.on_unsupported("jellyfin", Some("a1".into()), Some("a1"));
+        assert!(page.view(&[covered("1.0.0")]).sources.is_empty(), "no shelf");
+        let mut kept = ForYou::from_cache(&page.cache());
+        assert!(
+            kept.refresh(None, &[covered("1.0.0")], None, 1_000 + STALE_MS)
+                .sources
+                .is_empty()
+        );
+        // A new version is asked again, and another error keeps its shelf with Try Again.
+        let start = kept.refresh(None, &[covered("1.1.0")], None, 2_000);
+        assert_eq!(start.sources, vec!["jellyfin".to_owned()]);
+        kept.on_source(
+            "jellyfin",
+            Some("a1".into()),
+            Err("offline".into()),
+            Some("a1"),
+            2_000,
+        );
+        let view = kept.view(&[covered("1.1.0")]);
+        assert_eq!(view.sources[0].error.as_deref(), Some("offline"));
+    }
+
+    #[test]
     fn refreshes_what_is_stale_per_account() {
         let covered = vec![Covered {
             plugin: "p".into(),
             name: "P".into(),
             attribution: None,
             account: Some("a1".into()),
+            version: "1.0.0".into(),
         }];
         let mut page = ForYou::default();
         let start = page.refresh(None, &covered, None, 1_000);

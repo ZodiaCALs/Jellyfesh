@@ -1410,6 +1410,12 @@ impl ForYou {
         Ok(())
     }
 
+    /// A source's `recommendations.for-user` answered `unsupported` for `account` (`active`: its
+    /// account now): it has no shelf, and is not asked again until its plugin's version changes.
+    pub fn on_unsupported(&mut self, plugin: &str, account: Option<String>, active: Option<String>) {
+        self.inner.on_unsupported(plugin, account, active.as_deref());
+    }
+
     /// Because You Played was made (`shelves`: from [`for_you_because`]), from plays up to
     /// `from_ms`.
     pub fn on_because(&mut self, shelves: &str, from_ms: Option<f64>, now_ms: f64) -> Result<(), JsError> {
