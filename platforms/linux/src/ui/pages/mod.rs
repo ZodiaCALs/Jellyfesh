@@ -4,6 +4,7 @@ pub mod detail;
 pub mod discover;
 pub mod downloads;
 pub mod favourites;
+pub mod foryou;
 pub mod home;
 pub mod library;
 pub mod playlists;
@@ -32,6 +33,7 @@ use crate::ui::window::{self, Section};
 pub fn section_page(section: Section) -> adw::NavigationPage {
     match section {
         Section::Home => home::page(),
+        Section::ForYou => foryou::page(),
         Section::Albums => library::albums(),
         Section::Artists => library::artists(),
         Section::Songs => library::songs(),

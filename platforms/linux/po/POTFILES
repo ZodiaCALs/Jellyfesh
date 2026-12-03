@@ -31,6 +31,7 @@ src/ui/pages/detail.rs
 src/ui/pages/discover.rs
 src/ui/pages/downloads.rs
 src/ui/pages/favourites.rs
+src/ui/pages/foryou.rs
 src/ui/pages/home.rs
 src/ui/pages/library.rs
 src/ui/pages/mod.rs

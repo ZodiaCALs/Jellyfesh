@@ -38,6 +38,7 @@ pub use crate::logic::nav::Section;
 pub fn title(section: Section) -> String {
     match section {
         Section::Home => trc("sidebar", "Home"),
+        Section::ForYou => trc("sidebar", "For You"),
         Section::Albums => trc("sidebar", "Albums"),
         Section::Artists => trc("sidebar", "Artists"),
         Section::Songs => trc("sidebar", "Songs"),

@@ -148,12 +148,17 @@ pub fn age(list: &SourceLibraryList, now_ms: i64) -> Option<Age> {
     if list.loading {
         return None;
     }
-    let minutes = (now_ms - list.refreshed_at_ms?).max(0) as u64 / 60_000;
-    Some(match minutes {
+    Some(age_since(list.refreshed_at_ms?, now_ms))
+}
+
+/// How long ago `then_ms` was (ms since the epoch), at least a minute.
+pub fn age_since(then_ms: i64, now_ms: i64) -> Age {
+    let minutes = (now_ms - then_ms).max(0) as u64 / 60_000;
+    match minutes {
         0..60 => Age::Minutes(minutes.max(1)),
         60..1440 => Age::Hours(minutes / 60),
         _ => Age::Days(minutes / 1440),
-    })
+    }
 }
 
 #[cfg(test)]

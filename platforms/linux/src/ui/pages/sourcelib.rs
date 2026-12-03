@@ -55,7 +55,8 @@ fn kind_of(part: SourceLibraryPart) -> ItemKind {
     }
 }
 
-fn updated(age: Age) -> String {
+/// "Updated {time} ago".
+pub(crate) fn updated(age: Age) -> String {
     match age {
         Age::Minutes(n) => trn("Updated {n} minute ago", "Updated {n} minutes ago", n),
         Age::Hours(n) => trn("Updated {n} hour ago", "Updated {n} hours ago", n),

@@ -177,22 +177,36 @@ fn placeholders() -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 12);
     b.update_property(&[gtk::accessible::Property::Label(&tr("Loading"))]);
     for _ in 0..2 {
-        let line = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        line.add_css_class("placeholder");
-        line.add_css_class("placeholder-heading");
-        line.set_size_request(180, 22);
-        line.set_halign(gtk::Align::Start);
-        b.append(&line);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-        for _ in 0..5 {
-            let cover = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            cover.add_css_class("placeholder");
-            cover.set_size_request(CARD, CARD);
-            row.append(&cover);
-        }
-        b.append(&row);
+        b.append(&placeholder_heading());
+        b.append(&placeholder_row());
     }
     b
+}
+
+/// The grey shape of a shelf's heading.
+pub(crate) fn placeholder_heading() -> gtk::Box {
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    line.add_css_class("placeholder");
+    line.add_css_class("placeholder-heading");
+    line.set_size_request(180, 22);
+    line.set_halign(gtk::Align::Start);
+    line
+}
+
+/// Grey covers the shape of a shelf's row, clipped at the page's edge.
+pub(crate) fn placeholder_row() -> gtk::ScrolledWindow {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    for _ in 0..6 {
+        let cover = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        cover.add_css_class("placeholder");
+        cover.set_size_request(CARD, CARD);
+        row.append(&cover);
+    }
+    gtk::ScrolledWindow::builder()
+        .child(&row)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .build()
 }
 
 impl Discover {
@@ -263,20 +277,7 @@ fn shelf_view(plugin: &str, shelf: &Shelf) -> gtk::Box {
     b.append(&top);
     let items: Rc<Vec<ItemData>> = Rc::new(shelf.items.iter().map(convert::source_item).collect());
     match shelf.style {
-        ShelfStyle::Row => {
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-            row.add_css_class("shelf");
-            for (i, data) in items.iter().enumerate() {
-                row.append(&card(&items, i, data));
-            }
-            let scroll = gtk::ScrolledWindow::builder()
-                .child(&row)
-                .vscrollbar_policy(gtk::PolicyType::Never)
-                .hscrollbar_policy(gtk::PolicyType::Automatic)
-                .build();
-            scroll.add_css_class("shelf-scroll");
-            b.append(&scroll);
-        }
+        ShelfStyle::Row => b.append(&card_row(&items)),
         ShelfStyle::Grid => {
             let grid = gtk::FlowBox::builder()
                 .selection_mode(gtk::SelectionMode::None)
@@ -309,6 +310,22 @@ fn shelf_view(plugin: &str, shelf: &Shelf) -> gtk::Box {
         }
     }
     b
+}
+
+/// A row shelf's covers, scrolling sideways (For You's shelves too).
+pub(crate) fn card_row(items: &Rc<Vec<ItemData>>) -> gtk::ScrolledWindow {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    row.add_css_class("shelf");
+    for (i, data) in items.iter().enumerate() {
+        row.append(&card(items, i, data));
+    }
+    let scroll = gtk::ScrolledWindow::builder()
+        .child(&row)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .hscrollbar_policy(gtk::PolicyType::Automatic)
+        .build();
+    scroll.add_css_class("shelf-scroll");
+    scroll
 }
 
 /// A cover: songs play the shelf from them; albums, artists and playlists

@@ -23,6 +23,7 @@ pub mod downloads;
 pub mod easing;
 pub mod eq;
 pub mod format;
+pub mod foryou;
 pub mod hue;
 pub mod layout;
 pub mod library;

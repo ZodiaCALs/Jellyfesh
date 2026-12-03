@@ -5,7 +5,9 @@
 //! Settings, where Library switches between the library's places.
 //!
 //! The order of the places is the look's (ADR-0020), from the core; this
-//! module only says which section each tab and row stands for.
+//! module only says which section each tab and row stands for. For You
+//! (v0.0.10), which the look does not place, follows Home in the sidebar;
+//! on phones it is a section of Home.
 
 use jf_core::Place;
 
@@ -23,6 +25,7 @@ pub fn phone_condition() -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Section {
     Home,
+    ForYou,
     Albums,
     Artists,
     Songs,
@@ -35,8 +38,9 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Section; 10] = [
+    pub const ALL: [Section; 11] = [
         Section::Home,
+        Section::ForYou,
         Section::Albums,
         Section::Artists,
         Section::Songs,
@@ -52,6 +56,7 @@ impl Section {
     pub fn tag(self) -> &'static str {
         match self {
             Section::Home => "home",
+            Section::ForYou => "foryou",
             Section::Albums => "albums",
             Section::Artists => "artists",
             Section::Songs => "songs",
@@ -72,6 +77,7 @@ impl Section {
     pub fn glyph(self) -> &'static str {
         match self {
             Section::Home => "home",
+            Section::ForYou => "spark",
             Section::Albums => "album",
             Section::Artists => "artist",
             Section::Songs => "song",
@@ -120,9 +126,10 @@ pub const LIBRARY_SWITCHER: [Section; 6] = [
 ];
 
 /// The sidebar's rows above its foot, in order: the look's places (each
-/// once), with Downloads after the last of the library's (the look has no
-/// place for it), and a separator before Search or Sources where one
-/// follows a library place (`true` at that index).
+/// once), with For You after Home (first without it) and Downloads after
+/// the last of the library's (the look has no place for either), and a
+/// separator before Search or Sources where one follows a library place
+/// (`true` at that index).
 pub fn sidebar(places: &[Place]) -> Vec<(Section, bool)> {
     let mut sections: Vec<Section> = Vec::new();
     for p in places {
@@ -131,6 +138,8 @@ pub fn sidebar(places: &[Place]) -> Vec<(Section, bool)> {
             sections.push(s);
         }
     }
+    let home = sections.iter().position(|s| *s == Section::Home);
+    sections.insert(home.map_or(0, |i| i + 1), Section::ForYou);
     let last_library = sections.iter().rposition(|s| s.is_library());
     match last_library {
         Some(i) => sections.insert(i + 1, Section::Downloads),
@@ -176,10 +185,11 @@ impl Tab {
     }
 }
 
-/// The tab a section shows under: the library's places are under Library.
+/// The tab a section shows under: the library's places are under Library;
+/// For You is a section of Home on phones.
 pub fn tab_of(section: Section) -> Tab {
     match section {
-        Section::Home => Tab::Home,
+        Section::Home | Section::ForYou => Tab::Home,
         Section::Search => Tab::Search,
         Section::Sources => Tab::Sources,
         Section::Settings => Tab::Settings,
@@ -263,6 +273,7 @@ mod tests {
             sections,
             vec![
                 Section::Home,
+                Section::ForYou,
                 Section::Albums,
                 Section::Artists,
                 Section::Songs,
@@ -285,6 +296,7 @@ mod tests {
         assert_eq!(
             sections,
             vec![
+                Section::ForYou,
                 Section::Songs,
                 Section::Search,
                 Section::Albums,
@@ -292,10 +304,37 @@ mod tests {
             ]
         );
         let separated: Vec<bool> = rows.iter().map(|(_, sep)| *sep).collect();
-        assert_eq!(separated, vec![false, true, false, false]);
-        // No library place listed: Downloads first.
+        assert_eq!(separated, vec![false, false, true, false, false]);
+        // No library place listed: For You, then Downloads.
         let rows = sidebar(&[Place::Search]);
-        assert_eq!(rows, vec![(Section::Downloads, false), (Section::Search, true)]);
+        assert_eq!(
+            rows,
+            vec![
+                (Section::ForYou, false),
+                (Section::Downloads, false),
+                (Section::Search, true)
+            ]
+        );
+    }
+
+    #[test]
+    fn for_you_follows_home_wherever_the_look_puts_it() {
+        let rows = sidebar(&[Place::Songs, Place::Home, Place::Search]);
+        let sections: Vec<Section> = rows.iter().map(|(s, _)| *s).collect();
+        assert_eq!(
+            sections,
+            vec![
+                Section::Songs,
+                Section::Home,
+                Section::ForYou,
+                Section::Downloads,
+                Section::Search
+            ]
+        );
+        // On phones it is a section of Home, not a library place.
+        assert_eq!(tab_of(Section::ForYou), Tab::Home);
+        assert!(!Section::ForYou.in_library_tab());
+        assert_eq!(library_tab_target(Some(Section::ForYou)), Section::Albums);
     }
 
     #[test]

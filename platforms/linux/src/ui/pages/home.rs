@@ -1,7 +1,8 @@
 //! Home (docs/ui.md, "Home"): the library's size, then Recently Added
 //! (albums), Recently Played and Most Played (songs), in the look's order
 //! with Favourites when it lists them (ADR-0020); a welcome instead while
-//! the library is empty and no source is signed in.
+//! the library is empty and no source is signed in. On phones For You is a
+//! section of Home, after the library's size (v0.0.10).
 
 use std::collections::HashSet;
 
@@ -92,6 +93,9 @@ struct Home {
     played: std::rc::Rc<Shelf>,
     most: std::rc::Rc<Shelf>,
     favourites: std::rc::Rc<Shelf>,
+    /// For You, shown on phones (the sidebar has its own page).
+    for_you: gtk::Box,
+    _for_you_shelves: std::rc::Rc<crate::ui::pages::foryou::Shelves>,
     /// The order the sections were last put in.
     order: std::cell::RefCell<Vec<jf_core::HomeSection>>,
 }
@@ -126,6 +130,8 @@ pub fn page() -> adw::NavigationPage {
     let favourites = Shelf::new(&trc("sidebar", "Favourites"));
     let sections = gtk::Box::new(gtk::Orientation::Vertical, 12);
     body.append(&sections);
+    let (for_you, for_you_shelves) = crate::ui::pages::foryou::home_section();
+    for_you.set_visible(window::is_phone());
 
     // At most 1,100 px wide, lined up with the page's start (the web's).
     let clamp = MaxWidth::new(&body, 1100);
@@ -145,6 +151,8 @@ pub fn page() -> adw::NavigationPage {
         played,
         most,
         favourites,
+        for_you,
+        _for_you_shelves: for_you_shelves,
         order: std::cell::RefCell::new(Vec::new()),
     });
     arrange(&home);
@@ -158,6 +166,7 @@ pub fn page() -> adw::NavigationPage {
                 arrange(&home);
                 refresh(&home);
             }
+            Change::Layout => home.for_you.set_visible(window::is_phone()),
             _ => {}
         }
     });
@@ -230,15 +239,19 @@ fn recent_albums(tracks: &[Track]) -> Vec<ItemData> {
 
 /// The sections in the look's order (Luminous's while it is not
 /// customized): the library's size, Recently Added, Recently Played, Most
-/// Played and Favourites, each where the look lists it.
+/// Played and Favourites, each where the look lists it; For You follows the
+/// library's size, or comes first without it.
 fn arrange(home: &Home) {
     use jf_core::HomeSection;
     let order = crate::logic::look::home(&app().look.borrow());
-    if *home.order.borrow() == order {
+    if *home.order.borrow() == order && home.for_you.parent().is_some() {
         return;
     }
     while let Some(child) = home.sections.first_child() {
         home.sections.remove(&child);
+    }
+    if !order.contains(&HomeSection::Summary) {
+        home.sections.append(&home.for_you);
     }
     for section in &order {
         let widget: gtk::Widget = match section {
@@ -249,6 +262,9 @@ fn arrange(home: &Home) {
             HomeSection::Favourites => home.favourites.section.clone().upcast(),
         };
         home.sections.append(&widget);
+        if *section == HomeSection::Summary {
+            home.sections.append(&home.for_you);
+        }
     }
     *home.order.borrow_mut() = order;
 }

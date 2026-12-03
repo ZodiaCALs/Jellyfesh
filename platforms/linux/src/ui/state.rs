@@ -18,9 +18,9 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{
     AiLyricsSnapshot, AuthUpdate, BrowseUpdate, Command, CommandId, CommentsPage, DetailsPage,
-    DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, LookSnapshot, LyricsSnapshot,
-    NowPlaying, PlaybackSnapshot, ProSnapshot, QueueSnapshot, RemoteSnapshot, RepeatMode, ScanStatus,
-    SearchPage, SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status,
+    DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, ForYouSnapshot, LookSnapshot,
+    LyricsSnapshot, NowPlaying, PlaybackSnapshot, ProSnapshot, QueueSnapshot, RemoteSnapshot, RepeatMode,
+    ScanStatus, SearchPage, SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status,
     ThemeSnapshot, UpdateSnapshot, monotonic_now_ns,
 };
 
@@ -73,6 +73,8 @@ pub enum Change<'a> {
     Downloads,
     /// The sources' likes and playlists changed (ADR-0024).
     SourceLibrary,
+    /// The `ForYou` slice changed (ADR-0031 §2).
+    ForYou,
     /// The window switched between the phone layout and the sidebar panel.
     Layout,
 }
@@ -105,6 +107,9 @@ pub struct App {
     pub downloads: RefCell<Arc<DownloadsSnapshot>>,
     /// The `SourceLibrary` slice (ADR-0024): the sources' likes and playlists.
     pub source_library: RefCell<Arc<SourceLibrarySnapshot>>,
+    /// The `ForYou` slice (ADR-0031 §2), once the core has sent it: it is
+    /// not in the snapshot, and comes when For You first asks.
+    pub for_you: RefCell<Option<Arc<ForYouSnapshot>>>,
     pub muted: Cell<bool>,
     pub library_revision: Cell<u64>,
     pub scanning: Cell<bool>,
@@ -161,6 +166,7 @@ struct Dirty {
     update: bool,
     downloads: bool,
     source_library: bool,
+    for_you: bool,
 }
 
 impl App {
@@ -191,6 +197,7 @@ impl App {
             update: RefCell::new(snapshot.update),
             downloads: RefCell::new(snapshot.downloads),
             source_library: RefCell::new(snapshot.source_library),
+            for_you: RefCell::new(None),
             muted: Cell::new(snapshot.muted),
             library_revision: Cell::new(snapshot.library_revision),
             scanning: Cell::new(snapshot.scanning),
@@ -303,6 +310,7 @@ impl App {
             update,
             downloads,
             source_library,
+            for_you,
         } = dirty;
         if settings {
             self.emit(&Change::Settings);
@@ -354,6 +362,9 @@ impl App {
         }
         if source_library {
             self.emit(&Change::SourceLibrary);
+        }
+        if for_you {
+            self.emit(&Change::ForYou);
         }
         if playback || now || lyrics || remote {
             self.scheduler.refresh();
@@ -475,9 +486,12 @@ impl App {
             Event::SearchPage(page) => self.emit(&Change::SearchPage(&page)),
             // A list's next page: its first 100 entries show meanwhile.
             Event::SourceLibraryPage(_) => {}
-            // For You and Import Playlist…'s progress (core ef5419d): no
-            // view shows them yet.
-            Event::ForYou(_) | Event::PlaylistImport(_) => {}
+            Event::ForYou(f) => {
+                *self.for_you.borrow_mut() = Some(f);
+                dirty.for_you = true;
+            }
+            // Import Playlist…'s progress (core ef5419d): no view shows it yet.
+            Event::PlaylistImport(_) => {}
         }
         // Muted is part of the snapshot; it only changes with SetMuted, which
         // republishes the playback slice.

@@ -470,9 +470,54 @@ window.jf-window.wide .large-title {
 /* ---- Pages ------------------------------------------------------------- */
 
 .home,
+.for-you,
 .detail,
 .search-results {
   padding: {{space.s4}} {{space.s7}} {{space.s7}};
+}
+
+/* For You (v0.0.10): Discover's shelves, each titled with its source's
+ * icon and name, its credit and age under it (the web's notes). */
+.for-you-shelf {
+  margin-bottom: {{space.s5}};
+}
+
+.for-you-heading {
+  margin-top: {{space.s5}};
+}
+
+.for-you-heading > .section-heading {
+  margin-top: 0;
+}
+
+.for-you-icon {
+  border-radius: {{radius.r-sm}};
+}
+
+.for-you-notes {
+  margin-bottom: {{space.s1}};
+}
+
+.for-you-placeholder-heading {
+  margin-top: {{space.s5}};
+}
+
+.for-you-problem {
+  color: {{ink.ink-70}};
+}
+
+.for-you-empty {
+  margin-top: {{space.s5}};
+}
+
+/* On the phones' Home, under the section's own heading. */
+.home-for-you .for-you-empty {
+  margin-top: 0;
+}
+
+.home-for-you .for-you-empty > .welcome-title {
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .welcome {

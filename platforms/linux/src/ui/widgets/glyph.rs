@@ -64,6 +64,12 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
             Stroke,
             "M4 11.5L12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z",
         ),
+        // For You: a four-point spark (the web's).
+        "spark" => (
+            Stroke,
+            "M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5z \
+             M18.5 15.5c.3 1.7.8 2.2 2.5 2.5-1.7.3-2.2.8-2.5 2.5-.3-1.7-.8-2.2-2.5-2.5 1.7-.3 2.2-.8 2.5-2.5z",
+        ),
         "album" => (
             Stroke,
             "M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M12 9.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z",
@@ -381,6 +387,15 @@ mod tests {
             "download",
             "mini-player",
         ] {
+            let (_, d) = data(name).unwrap_or_else(|| panic!("{name}"));
+            assert!(gsk::Path::parse(d).is_ok(), "{name}");
+        }
+    }
+
+    #[test]
+    fn every_section_has_a_glyph_that_parses() {
+        for section in crate::logic::nav::Section::ALL {
+            let name = section.glyph();
             let (_, d) = data(name).unwrap_or_else(|| panic!("{name}"));
             assert!(gsk::Path::parse(d).is_ok(), "{name}");
         }
