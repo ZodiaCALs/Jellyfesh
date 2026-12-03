@@ -66,6 +66,10 @@ mod imp {
             }
             self.line_wide.set_child_visible(false);
             self.album.set_child_visible(false);
+            // A name is underlined while the pointer is over it.
+            for label in [&self.line, &self.line_wide, &self.album] {
+                crate::ui::rows::underline_hovered(label);
+            }
         }
 
         fn dispose(&self) {
@@ -211,8 +215,9 @@ impl RowText {
 
     fn set_lines(&self, has_line: bool, has_album: bool) {
         let imp = self.imp();
-        let changed =
-            imp.has_line.replace(has_line) != has_line || imp.has_album.replace(has_album) != has_album;
+        // Both are kept, whichever changed.
+        let line_changed = imp.has_line.replace(has_line) != has_line;
+        let changed = imp.has_album.replace(has_album) != has_album || line_changed;
         if !has_line {
             imp.line.set_child_visible(false);
             imp.line_wide.set_child_visible(false);

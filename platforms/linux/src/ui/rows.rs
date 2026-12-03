@@ -738,6 +738,38 @@ pub fn show_heart(heart: &gtk::Button, favorite: bool, title: &str) {
     }
 }
 
+/// Underlines the link under the pointer in `label` (CSS: `link:hover`).
+/// GTK takes a link's underline from CSS only when it lays the text out, so
+/// the label lays it out again once it has marked the link it is over.
+pub fn underline_hovered(label: &gtk::Label) {
+    let hovered: Rc<RefCell<Option<String>>> = Rc::default();
+    let weak = label.downgrade();
+    let show: Rc<dyn Fn(bool)> = Rc::new(move |inside| {
+        let Some(label) = weak.upgrade() else { return };
+        let uri = inside
+            .then(|| label.current_uri().map(|u| u.to_string()))
+            .flatten();
+        if *hovered.borrow() == uri {
+            return;
+        }
+        *hovered.borrow_mut() = uri;
+        // A fresh (empty) list: GTK lays the text out again only when the
+        // attributes change.
+        label.set_attributes(Some(&gtk::pango::AttrList::new()));
+    });
+    let motion = gtk::EventControllerMotion::new();
+    let moved = show.clone();
+    motion.connect_motion(move |_, _, _| {
+        let moved = moved.clone();
+        glib::idle_add_local_once(move || moved(true));
+    });
+    motion.connect_leave(move |_| {
+        let show = show.clone();
+        glib::idle_add_local_once(move || show(false));
+    });
+    label.add_controller(motion);
+}
+
 /// Makes the links in `label` (a song's artist and album) open their pages
 /// through `open`, given the key in the link's `href`. A click on a link is
 /// the link's alone: the row or button around it doesn't take it too. A

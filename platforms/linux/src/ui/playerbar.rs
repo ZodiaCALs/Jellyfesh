@@ -163,6 +163,7 @@ pub fn build() -> PlayerBar {
     // The song playing as a row's item, for its names' pages.
     let song: Rc<RefCell<Option<ItemData>>> = Rc::new(RefCell::new(None));
     let linked = song.clone();
+    crate::ui::rows::underline_hovered(&artist);
     connect_name_links(&artist, move |key| {
         let Some(data) = linked.borrow().clone() else {
             return;
