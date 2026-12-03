@@ -343,10 +343,13 @@ test('the player bar takes the rows’ heart and links; the capsule its heart', 
   try {
     const capsule = page.getByRole('region', { name: 'Now Playing' });
     const capsuleHeart = capsule.getByRole('button', { name: after });
+    const playButton = capsule.locator('button.play');
+    // Measured once the capsule has replaced the bar and laid itself out.
     await expect(capsuleHeart).toBeVisible();
     await expect(capsule.locator('.title')).toBeVisible();
+    await expect(playButton).toBeVisible();
     const title = (await capsule.locator('.title').boundingBox())!;
-    const play = (await capsule.getByRole('button', { name: /^(Play|Pause)$/ }).boundingBox())!;
+    const play = (await playButton.boundingBox())!;
     const box = (await capsuleHeart.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(title.x + title.width - 0.5);
     expect(box.x + box.width).toBeLessThanOrEqual(play.x + 0.5);

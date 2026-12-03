@@ -153,6 +153,8 @@ test('imports a playlist file of library songs, and exports it again', async ({ 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'More for Road Trip' }).click();
   await page.getByRole('menuitem', { name: 'Export Playlist…' }).click();
+  // The web asks first, M3U8 or CSV (v0.0.10).
+  await page.getByRole('dialog', { name: 'Export “Road Trip”' }).getByRole('button', { name: 'M3U8' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('Road Trip.m3u8');
   expect(readFileSync((await file.path())!, 'utf8')).toBe(
