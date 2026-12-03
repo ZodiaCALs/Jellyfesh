@@ -245,10 +245,19 @@ impl Env {
     }
 
     pub fn with_limits(limits: Limits) -> Env {
+        Env::with_options(limits, HostOptions::default().workers)
+    }
+
+    /// A host whose pool has `workers` threads (the timing tests compare sizes).
+    pub fn with_workers(workers: usize) -> Env {
+        Env::with_options(test_limits(), workers)
+    }
+
+    fn with_options(limits: Limits, workers: usize) -> Env {
         let dir = tempfile::tempdir().unwrap();
         let secrets = Arc::new(MemorySecretStore::new());
         let resolver = Arc::new(TestResolver::default());
-        let host = Env::open(dir.path(), &secrets, &resolver, limits);
+        let host = Env::open(dir.path(), &secrets, &resolver, limits, workers);
         Env {
             dir,
             host,
@@ -259,7 +268,13 @@ impl Env {
 
     /// Opens another host on the same directory and secret store.
     pub fn reopen(&self) -> PluginHost {
-        Env::open(self.dir.path(), &self.secrets, &self.resolver, test_limits())
+        Env::open(
+            self.dir.path(),
+            &self.secrets,
+            &self.resolver,
+            test_limits(),
+            HostOptions::default().workers,
+        )
     }
 
     fn open(
@@ -267,6 +282,7 @@ impl Env {
         secrets: &Arc<MemorySecretStore>,
         resolver: &Arc<TestResolver>,
         limits: Limits,
+        workers: usize,
     ) -> PluginHost {
         let config = HostConfig {
             dir: dir.join("plugins"),
@@ -278,7 +294,7 @@ impl Env {
             trust: TrustList::builtin().with_test_key(),
             resolver: resolver.clone(),
             limits,
-            ..HostOptions::default()
+            workers,
         };
         PluginHost::with_options(config, options).unwrap()
     }

@@ -82,7 +82,7 @@ pub struct HostOptions {
     pub resolver: Arc<dyn Resolve>,
     /// Sandbox limits. Default: ADR-0004's.
     pub limits: Limits,
-    /// Worker threads. Default: [`WORKERS`] (2).
+    /// Worker threads. Default: [`WORKERS`] (8).
     pub workers: usize,
 }
 

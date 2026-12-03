@@ -91,7 +91,7 @@ Supporting crates: `jf-plugin-sdk` (guest-side Rust SDK), `jf-plugin-cli`
 | Audio callback (cpal, real-time) | Pulls from a lock-free SPSC ring and applies volume | No allocation, no locks, no syscalls, no logging |
 | Decoder (1 per live stream, at most 2) | Decode, resample, DSP, write to ring; prepares the next track for gapless and crossfade | Bounded ring (about 2 s at device rate) |
 | I/O runtime (tokio, 2 workers) | HTTP streaming, plugin HTTP imports, artwork fetch | Per-plugin rate limits and timeouts |
-| Plugin workers (pool of 2) | Run plugin calls with fuel/epoch and memory limits | A call never runs on the actor or audio thread |
+| Plugin workers (pool of 8; ADR-0031 §3) | Run plugin calls with fuel/epoch and memory limits; a plugin runs one call at a time, on one worker at most | A call never runs on the actor or audio thread |
 | Plugin epoch ticker (1) | Advances wasmtime's epoch every 5 ms while plugin code runs | Parks while no call is in progress |
 | Source helpers (`jf-sources`, `jf-search`; one per browse, collection, stream URL, login) | Wait for plugin answers: installs, uninstalls and logouts in order, the search fan-out and merge, catalogue pages, stream URLs, sign-in steps | Report to the actor with messages; never block it |
 | Library worker (1, low priority) | Scan, tag read, watcher events, artwork thumbnails, palette bake | Single SQLite writer; readers use WAL snapshots |

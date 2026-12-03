@@ -19,8 +19,12 @@ use parking_lot::{Condvar, Mutex};
 use crate::plugin::{Job, JobContext, Plugin};
 use crate::runtime::Runtime;
 
-/// Workers in the pool (desktop and mobile alike for now).
-pub const WORKERS: usize = 2;
+/// Workers in the pool (desktop and mobile alike). A plugin takes one at
+/// most, so up to eight plugins run side by side: a search of everything,
+/// or a refresh of several sources, no longer waits in line for a worker
+/// while the others wait on the network (ADR-0031 §3: with two workers,
+/// four sources took twice as long as one).
+pub const WORKERS: usize = 8;
 
 #[derive(Debug, Default)]
 struct Ready {

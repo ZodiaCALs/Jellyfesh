@@ -169,8 +169,8 @@ fn three_strikes_turn_a_plugin_off() {
     assert!(recv(env.host.recommendations_for_user(SPIN, page(10))).is_ok());
 }
 
-/// Calls return at once; a stuck plugin holds at most one of the two
-/// workers, so another plugin keeps answering while it spins or waits.
+/// Calls return at once; a stuck plugin holds at most one of the workers,
+/// so another plugin keeps answering while it spins or waits.
 #[test]
 fn one_plugin_cannot_block_another_or_the_caller() {
     let env = Env::new();

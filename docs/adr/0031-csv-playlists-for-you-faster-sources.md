@@ -1,6 +1,6 @@
 # ADR-0031: CSV playlists, For You, and sources that answer side by side
 
-* Status: **Proposed**
+* Status: **Accepted**
 * Date: 2026-11-30
 * Amends: ADR-0024 §2 and §4 (how the sources' calls are run), ADR-0022 §2
   (the library's Discover rows, now shared with For You)
@@ -171,7 +171,8 @@ For v0.0.10 the owner asked (2026-11-29) for:
 
 ### 2. For You
 
-* **The `ForYou` slice** (`Event::ForYou`, `Core::for_you()`):
+* **The `ForYou` slice** (`Event::ForYou`, sent in answer to every
+  `RefreshForYou` and when its sources change once it has been asked for):
   * `sources`: one shelf for each source that is ready and declares
     `recommendations`, in the `Sources` order. Each holds the first page of
     its `for-user` (at most 20 items, in its order) and is titled with the
@@ -181,8 +182,9 @@ For v0.0.10 the owner asked (2026-11-29) for:
   * `because`: the **Because You Played {artist}** shelves (`artist`,
     `items`), with `because_loading` and `because_refreshed_at_ms`.
 * **Because You Played**, from what we have and nothing else:
-  * The artists of the latest 50 plays, newest first, one shelf each, at
-    most 4. The artist is the primary one, as the play names it.
+  * The artists of the latest 50 plays, newest first (at most 8 tried),
+    one shelf each, at most 4. The artist is the primary one, as the play
+    names it.
   * Each shelf holds:
     * the library's albums by that artist, newest first;
     * then the artist's library songs that are on none of those albums;
@@ -225,8 +227,16 @@ For v0.0.10 the owner asked (2026-11-29) for:
   | --- | --- | --- |
   | Library search, 50,000 tracks (release): typical queries | 0.5–2 ms | unchanged |
   | Library search, 50,000 tracks (release): worst (a short miss, a full scan) | 31 ms | unchanged |
-  | Four sources, four searches each, 150 ms per request | TBD | TBD |
-  | Two fast sources beside one that takes 1.5 s per call | TBD | TBD |
+  | Four sources, four searches each, 150 ms per request (host, debug) | 1.24 s | 0.63 s |
+  | Two fast sources' searches beside one that takes 1.5 s per call (host, debug) | 1.23 s | 0.62 s |
+
+  * The library was 50,000 generated tracks
+    (`jf-library` `search_stays_fast_on_50k_tracks`, release).
+  * The sources are copies of the echo test plugin answering from a local
+    server that waits 150 ms per request, four kinds each, as a search of
+    everything asks them (`jf-plugin-host` `sources_answer_side_by_side`).
+    One source's four round trips take about 0.6 s, so with eight workers
+    four sources answer in about the time one does.
 
 * **The plugin host's pool grows from 2 to 8 workers** (`WORKERS`).
   * A plugin still runs one call at a time, on one worker at most. Each

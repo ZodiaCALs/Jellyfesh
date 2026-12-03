@@ -786,6 +786,87 @@ fn timings() {
     );
 }
 
+/// Sources answer side by side (ADR-0031 §3). A plugin runs its calls one at
+/// a time, so four searches of one source take four round trips; four
+/// sources asked at once should take about as long as one, which needs a
+/// worker for each. Two workers made the four sources wait in line. Also,
+/// a slow source holds one worker and the fast ones keep answering at their
+/// own pace. The times are printed (run with `--nocapture`).
+#[test]
+fn sources_answer_side_by_side() {
+    const DELAY: Duration = Duration::from_millis(150);
+    const SLOW: Duration = Duration::from_millis(1500);
+    let fast = TestServer::start(|_| {
+        std::thread::sleep(DELAY);
+        Response::json(json!([{ "id": "1", "title": "hit" }]))
+    });
+    let slow = TestServer::start(|_| {
+        std::thread::sleep(SLOW);
+        Response::json(json!([{ "id": "1", "title": "late" }]))
+    });
+    let install = |env: &Env, id: &str, server: &TestServer| {
+        // The echo plugin under another id: it reports every capability echo declares.
+        let manifest = echo_manifest().replace(ECHO, id);
+        env.install("echo", &manifest, id, Some(&server.url()));
+        // Compiled and started before anything is timed.
+        recv(env.host.search(id, "warm", any(), page(5))).unwrap();
+    };
+    // Four searches (songs, albums, artists, playlists) of each source at once,
+    // as a search of everything asks them; the time until the last answers.
+    let ask = |env: &Env, ids: &[String]| -> Duration {
+        let (replies, _) = timed(|| {
+            ids.iter()
+                .flat_map(|id| (0..4).map(move |_| (id, env.host.search(id, "q", any(), page(5)))))
+                .collect::<Vec<_>>()
+        });
+        let started = std::time::Instant::now();
+        for (id, reply) in replies {
+            assert!(recv(reply).is_ok(), "{id}");
+        }
+        started.elapsed()
+    };
+    let four = |env: &Env| {
+        let ids: Vec<String> = (1..=4).map(|n| format!("org.jellyfesh.test.side{n}")).collect();
+        for id in &ids {
+            install(env, id, &fast);
+        }
+        ask(env, &ids)
+    };
+    // One slow source and two fast ones: how long the fast ones take.
+    let beside_slow = |env: &Env| {
+        install(env, "org.jellyfesh.test.slow", &slow);
+        let ids: Vec<String> = (1..=2).map(|n| format!("org.jellyfesh.test.quick{n}")).collect();
+        for id in &ids {
+            install(env, id, &fast);
+        }
+        let stuck: Vec<_> = (0..4)
+            .map(|_| env.host.search("org.jellyfesh.test.slow", "q", any(), page(5)))
+            .collect();
+        let took = ask(env, &ids);
+        drop(stuck);
+        took
+    };
+    let (before, after) = (Env::with_workers(2), Env::new());
+    let four_before = four(&before);
+    let four_after = four(&after);
+    let slow_before = beside_slow(&before);
+    let slow_after = beside_slow(&after);
+    eprintln!(
+        "four sources x four searches at {DELAY:?} each: {four_before:?} with 2 workers, \
+         {four_after:?} with the default pool; two fast sources beside a slow one: \
+         {slow_before:?} with 2 workers, {slow_after:?} with the default pool"
+    );
+    // One source's four round trips, plus room for a loaded machine.
+    assert!(
+        four_after < DELAY * 4 + Duration::from_millis(450),
+        "{four_after:?}"
+    );
+    assert!(
+        slow_after < DELAY * 4 + Duration::from_millis(450),
+        "{slow_after:?}"
+    );
+}
+
 /// The same measurements for any build of the echo plugin, for example a
 /// release build: `cargo xtask plugin build jf-test-echo --release --out
 /// /tmp/echo.wasm`, then `JF_TIMING_COMPONENT=/tmp/echo.wasm cargo test -p
