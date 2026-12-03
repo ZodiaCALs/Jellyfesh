@@ -247,7 +247,7 @@ msgstr "名稱"
 #: src/ui/actions.rs:235
 #, no-c-format
 msgid "Download from {service}?"
-msgstr "要從 {service} 下載嗎？"
+msgstr "從 {service} 下載？"
 
 #: src/ui/actions.rs:237
 #, no-c-format
@@ -642,7 +642,7 @@ msgstr "無損"
 #: src/ui/details.rs:191 src/ui/downloads_prefs.rs:29 src/ui/quality.rs:32
 #, no-c-format
 msgid "High"
-msgstr "高品質"
+msgstr "高"
 
 #: src/ui/details.rs:192
 #, no-c-format
@@ -733,12 +733,12 @@ msgstr "原始"
 #: src/ui/downloads_prefs.rs:30 src/ui/quality.rs:33
 #, no-c-format
 msgid "Normal"
-msgstr "普通"
+msgstr "標準"
 
 #: src/ui/downloads_prefs.rs:31 src/ui/quality.rs:34
 #, no-c-format
 msgid "Low"
-msgstr "低品質"
+msgstr "低"
 
 #: src/ui/downloads_prefs.rs:37
 #, no-c-format
@@ -1113,7 +1113,7 @@ msgstr "關閉迷你播放器"
 #: src/ui/nowplaying/comments.rs:193
 #, no-c-format
 msgid "Comments from {service}"
-msgstr "來自 {service} 的留言"
+msgstr "來自 {service} 的評論"
 
 #: src/ui/nowplaying/comments.rs:199
 #, no-c-format
@@ -1128,7 +1128,7 @@ msgstr "最新"
 #: src/ui/nowplaying/comments.rs:211
 #, no-c-format
 msgid "No Comments Yet"
-msgstr "還沒有留言"
+msgstr "還沒有評論"
 
 #: src/ui/nowplaying/comments.rs:239
 #, no-c-format
@@ -1289,7 +1289,7 @@ msgstr "資訊"
 #: src/ui/nowplaying/mod.rs:177 src/ui/pages/sources.rs:61
 #, no-c-format
 msgid "Comments"
-msgstr "留言"
+msgstr "評論"
 
 #: src/ui/nowplaying/mod.rs:284 src/ui/playerbar.rs:232
 #, no-c-format
@@ -1449,12 +1449,12 @@ msgstr "{service} 不提供下載。"
 #: src/ui/pages/downloads.rs:38
 #, no-c-format
 msgid "{service} only lets your account play a preview of this song."
-msgstr "{service} 只允許你的帳號試聽這首歌的片段。"
+msgstr "{service} 只允許你的帳號試聽這首歌。"
 
 #: src/ui/pages/downloads.rs:42
 #, no-c-format
 msgid "{service} sent a protected file, which Jellyfesh doesn't download."
-msgstr "{service} 傳來的是受保護的檔案，Jellyfesh 不下載這類檔案。"
+msgstr "{service} 傳來的是受保護的檔案，Jellyfesh 不會下載。"
 
 #: src/ui/pages/downloads.rs:58 src/ui/pages/downloads.rs:90
 #: src/ui/pages/downloads.rs:91 src/ui/pages/settings.rs:24
@@ -1875,7 +1875,7 @@ msgstr "未登入"
 #: src/ui/pages/sources.rs:53
 #, no-c-format
 msgid "Songs, albums, artists and playlists in Search"
-msgstr "搜尋中的歌曲、專輯、藝人和播放清單"
+msgstr "在搜尋中尋找歌曲、專輯、藝人和播放清單"
 
 #: src/ui/pages/sources.rs:54
 #, no-c-format
@@ -1905,7 +1905,7 @@ msgstr "「為你推薦」中的推薦"
 #: src/ui/pages/sources.rs:59
 #, no-c-format
 msgid "Its own Discover page"
-msgstr "它自己的探索頁"
+msgstr "它自己的探索頁面"
 
 #: src/ui/pages/sources.rs:62
 #, no-c-format
@@ -1915,12 +1915,12 @@ msgstr "歌曲、專輯和藝人的詳細資訊"
 #: src/ui/pages/sources.rs:68
 #, no-c-format
 msgid "Streaming up to {level}"
-msgstr "最高 {level} 音質的串流"
+msgstr "最高 {level} 音質播放"
 
 #: src/ui/pages/sources.rs:73
 #, no-c-format
 msgid "Plays on {service}'s own apps and devices"
-msgstr "在 {service} 自己的應用程式和裝置上播放"
+msgstr "在 {service} 自己的 App 和裝置上播放"
 
 #: src/ui/pages/sources.rs:89
 #, no-c-format
@@ -1930,7 +1930,7 @@ msgstr "{service} 為 Jellyfesh 提供的內容"
 #: src/ui/pages/sources.rs:117
 #, no-c-format
 msgid "A newer version ({update}) is in Jellyfesh's Community Plugins."
-msgstr "Jellyfesh 的社群外掛中有更新的版本（{update}）。"
+msgstr "Jellyfesh 社群外掛中有較新的版本（{update}）。"
 
 #: src/ui/pages/sources.rs:148
 #, no-c-format
@@ -2410,7 +2410,7 @@ msgstr "串流音質"
 #: src/ui/prefs.rs:914
 #, no-c-format
 msgid "Auto plays lossless, or High on a metered connection."
-msgstr "自動模式會播放無損音質，在計量付費連線時播放高品質。"
+msgstr "「自動」以無損播放，在計量制連線上以「高」播放。"
 
 #: src/ui/prefs.rs:957
 #, no-c-format
@@ -2595,7 +2595,7 @@ msgstr "母帶"
 #: src/ui/quality.rs:30
 #, no-c-format
 msgid "Hi-Res"
-msgstr "Hi-Res"
+msgstr "高解析度"
 
 #: src/ui/quality.rs:44
 #, no-c-format

@@ -255,9 +255,7 @@ msgstr "{service} からダウンロードしますか？"
 msgid ""
 "Downloading from {service} breaks its terms. Download only songs your "
 "account can already play, and keep them for yourself."
-msgstr ""
-"{service} からのダウンロードは同サービスの規約に反します。このアカウントです"
-"でに再生できる曲だけをダウンロードし、自分だけで使ってください。"
+msgstr "{service} からのダウンロードは利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。"
 
 #: src/ui/actions.rs:242 src/ui/actions.rs:357 src/ui/extensions.rs:289
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
@@ -644,7 +642,7 @@ msgstr "ロスレス"
 #: src/ui/details.rs:191 src/ui/downloads_prefs.rs:29 src/ui/quality.rs:32
 #, no-c-format
 msgid "High"
-msgstr "高音質"
+msgstr "高"
 
 #: src/ui/details.rs:192
 #, no-c-format
@@ -735,12 +733,12 @@ msgstr "オリジナル"
 #: src/ui/downloads_prefs.rs:30 src/ui/quality.rs:33
 #, no-c-format
 msgid "Normal"
-msgstr "普通"
+msgstr "標準"
 
 #: src/ui/downloads_prefs.rs:31 src/ui/quality.rs:34
 #, no-c-format
 msgid "Low"
-msgstr "低音質"
+msgstr "低"
 
 #: src/ui/downloads_prefs.rs:37
 #, no-c-format
@@ -1462,9 +1460,7 @@ msgstr "{service} では、このアカウントはこの曲の試聴しかで�
 #: src/ui/pages/downloads.rs:42
 #, no-c-format
 msgid "{service} sent a protected file, which Jellyfesh doesn't download."
-msgstr ""
-"{service} から保護されたファイルが届きました。Jellyfesh はこのようなファイル"
-"をダウンロードしません。"
+msgstr "{service} から保護されたファイルが届きました。Jellyfesh はダウンロードしません。"
 
 #: src/ui/pages/downloads.rs:58 src/ui/pages/downloads.rs:90
 #: src/ui/pages/downloads.rs:91 src/ui/pages/settings.rs:24
@@ -1903,7 +1899,7 @@ msgstr "お気に入りのアルバム"
 #: src/ui/pages/sources.rs:56
 #, no-c-format
 msgid "Your followed artists"
-msgstr "フォローしているアーティスト"
+msgstr "フォロー中のアーティスト"
 
 #: src/ui/pages/sources.rs:57
 #, no-c-format
@@ -1918,7 +1914,7 @@ msgstr "「あなたへのおすすめ」のおすすめ"
 #: src/ui/pages/sources.rs:59
 #, no-c-format
 msgid "Its own Discover page"
-msgstr "独自の「見つける」ページ"
+msgstr "独自の発見ページ"
 
 #: src/ui/pages/sources.rs:62
 #, no-c-format
@@ -1928,7 +1924,7 @@ msgstr "曲、アルバム、アーティストの詳細"
 #: src/ui/pages/sources.rs:68
 #, no-c-format
 msgid "Streaming up to {level}"
-msgstr "最高 {level} のストリーミング"
+msgstr "最高 {level} でストリーミング"
 
 #: src/ui/pages/sources.rs:73
 #, no-c-format
@@ -2164,7 +2160,7 @@ msgstr "ガラスの代わりに不透明な面を使い、動きの代わりに
 #: src/ui/prefs.rs:353 src/ui/prefs.rs:364 src/ui/prefs.rs:366
 #, no-c-format
 msgid "Now Playing Backdrop"
-msgstr "再生中画面の背景"
+msgstr "再生中の背景"
 
 #: src/ui/prefs.rs:355
 #, no-c-format
@@ -2423,12 +2419,12 @@ msgstr "ストリーミング"
 #: src/ui/prefs.rs:913
 #, no-c-format
 msgid "Streaming Quality"
-msgstr "ストリーミング音質"
+msgstr "ストリーミング品質"
 
 #: src/ui/prefs.rs:914
 #, no-c-format
 msgid "Auto plays lossless, or High on a metered connection."
-msgstr "自動ではロスレスで、従量制の接続では高音質で再生します。"
+msgstr "「自動」はロスレスで再生し、従量制の接続では「高」で再生します。"
 
 #: src/ui/prefs.rs:957
 #, no-c-format
