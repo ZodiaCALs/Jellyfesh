@@ -12,7 +12,7 @@
 //!
 //! The thresholds live in [`crate::tuning`].
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::style::from_genres;
 use crate::text::{chunks, clean_lyrics, lyrics_say_instrumental, title_says_instrumental};
@@ -131,12 +131,41 @@ const STYLE_ANCHORS: [(&str, &[&str]); 8] = [
     ),
 ];
 
-/// The prototypes, made with one model and kept while it stays the same.
-#[derive(Debug, Default)]
+/// Where built prototypes are kept between calls: the plugin's `kv`, since
+/// every `sorter.classify` call runs in an instance of its own.
+pub(crate) trait Store {
+    fn load(&self, key: &str) -> Option<Vec<u8>>;
+    fn save(&self, key: &str, value: &[u8]);
+}
+
+/// The prototypes, made with one model and kept while it stays the same: in
+/// memory, and in the [`Store`] when there is one, so that a grouping embeds
+/// the anchors once per model rather than with every batch.
+#[derive(Default)]
 pub struct Prototypes {
     model: String,
     moods: Vec<(String, Vec<f32>)>,
     styles: Vec<(String, Vec<f32>)>,
+    store: Option<Box<dyn Store>>,
+}
+
+impl std::fmt::Debug for Prototypes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Prototypes")
+            .field("model", &self.model)
+            .field("moods", &self.moods.len())
+            .field("styles", &self.styles.len())
+            .field("store", &self.store.is_some())
+            .finish()
+    }
+}
+
+/// Prototypes as the store keeps them.
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    /// The [`anchors_hash`] of the anchors they were made from.
+    anchors: String,
+    groups: Vec<(String, Vec<f32>)>,
 }
 
 impl Prototypes {
@@ -144,12 +173,19 @@ impl Prototypes {
         Prototypes::default()
     }
 
+    /// Prototypes kept in `store` too.
+    pub(crate) fn with_store(store: Box<dyn Store>) -> Prototypes {
+        Prototypes {
+            store: Some(store),
+            ..Prototypes::default()
+        }
+    }
+
     fn reset_for(&mut self, model: &dyn Embed) {
         if self.model != model.model() {
-            *self = Prototypes {
-                model: model.model().to_owned(),
-                ..Prototypes::default()
-            };
+            model.model().clone_into(&mut self.model);
+            self.moods.clear();
+            self.styles.clear();
         }
     }
 
@@ -159,7 +195,7 @@ impl Prototypes {
         if self.moods.is_empty() {
             let groups: Vec<(String, &[&str])> =
                 ANCHORS.iter().map(|(m, a)| (m.key().to_owned(), *a)).collect();
-            self.moods = build(model, &groups)?;
+            self.moods = self.kept_or_built("mood", model, &groups)?;
         }
         Ok(self.moods.clone())
     }
@@ -170,10 +206,77 @@ impl Prototypes {
         if self.styles.is_empty() {
             let groups: Vec<(String, &[&str])> =
                 STYLE_ANCHORS.iter().map(|(s, a)| ((*s).to_owned(), *a)).collect();
-            self.styles = build(model, &groups)?;
+            self.styles = self.kept_or_built("style", model, &groups)?;
         }
         Ok(self.styles.clone())
     }
+
+    /// The prototypes the store keeps for this model and these anchors, or
+    /// built and then kept. One entry per kind and model: new anchors
+    /// replace it.
+    fn kept_or_built(
+        &self,
+        kind: &str,
+        model: &mut dyn Embed,
+        groups: &[(String, &[&str])],
+    ) -> Result<Vec<(String, Vec<f32>)>, EmbedError> {
+        let key = format!("prototypes/{kind}/{}", model.model());
+        let anchors = anchors_hash(groups);
+        let kept = self
+            .store
+            .as_ref()
+            .and_then(|store| store.load(&key))
+            .and_then(|bytes| serde_json::from_slice::<Kept>(&bytes).ok())
+            .filter(|kept| kept.anchors == anchors && fits(&kept.groups, groups));
+        if let Some(kept) = kept {
+            return Ok(kept.groups);
+        }
+        let built = build(model, groups)?;
+        if let Some(store) = &self.store
+            && let Ok(bytes) = serde_json::to_vec(&Kept {
+                anchors,
+                groups: built.clone(),
+            })
+        {
+            store.save(&key, &bytes);
+        }
+        Ok(built)
+    }
+}
+
+/// A hash of the anchors (FNV-1a, 64 bits, in hex): kept prototypes made from
+/// other anchors are made again.
+fn anchors_hash(groups: &[(String, &[&str])]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut eat = |bytes: &[u8]| {
+        for b in bytes {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    eat(b"prototypes 1\0");
+    for (key, anchors) in groups {
+        eat(key.as_bytes());
+        eat(&[0xff]);
+        for anchor in *anchors {
+            eat(anchor.as_bytes());
+            eat(&[0]);
+        }
+        eat(&[0xfe]);
+    }
+    format!("{hash:016x}")
+}
+
+/// Whether kept prototypes are one finite vector of a shared length for each
+/// group, in order.
+fn fits(kept: &[(String, Vec<f32>)], groups: &[(String, &[&str])]) -> bool {
+    let len = kept.first().map_or(0, |(_, v)| v.len());
+    kept.len() == groups.len()
+        && len > 0
+        && kept
+            .iter()
+            .zip(groups)
+            .all(|((key, v), (want, _))| key == want && v.len() == len && v.iter().all(|x| x.is_finite()))
 }
 
 /// Each group's mean anchor vector, normalised.
@@ -528,6 +631,57 @@ pub(crate) mod tests {
         assert_eq!(groups(&plain, &Settings::default()), ["unclear"]);
         assert_eq!(groups(&metal, &Settings::default()), ["upbeat"]);
         assert_eq!(groups(&classical, &Settings::default()), ["calm"]);
+    }
+
+    /// A store in memory, shared by the instances of one test.
+    #[derive(Clone, Default)]
+    struct Memory(std::rc::Rc<std::cell::RefCell<std::collections::HashMap<String, Vec<u8>>>>);
+
+    impl Store for Memory {
+        fn load(&self, key: &str) -> Option<Vec<u8>> {
+            self.0.borrow().get(key).cloned()
+        }
+
+        fn save(&self, key: &str, value: &[u8]) {
+            self.0.borrow_mut().insert(key.to_owned(), value.to_vec());
+        }
+    }
+
+    #[test]
+    fn prototypes_are_kept_per_model_and_anchors() {
+        let memory = Memory::default();
+        let songs = [song(1, "Rain", Some("tears fall and I cry"), &[])];
+        let mut model = Keywords {
+            calls: 0,
+            missing: false,
+        };
+        // Each run in new prototypes, as each `sorter.classify` call is in an
+        // instance of its own.
+        let run = |model: &mut Keywords| {
+            let mut prototypes = Prototypes::with_store(Box::new(memory.clone()));
+            classify(&songs, &Settings::default(), model, &mut prototypes).unwrap()[0]
+                .group
+                .clone()
+        };
+        // The first builds them: 300 anchors in five calls, then the song.
+        assert_eq!(run(&mut model), "sad");
+        assert_eq!(model.calls, 5 + 1);
+        // The next finds them kept, and embeds the song alone.
+        assert_eq!(run(&mut model), "sad");
+        assert_eq!(model.calls, 6 + 1);
+        // Kept prototypes of other anchors are built again, and so are
+        // unreadable ones.
+        let key = "prototypes/mood/keywords";
+        let mut kept: serde_json::Value = serde_json::from_slice(&memory.load(key).unwrap()).unwrap();
+        kept["anchors"] = "0".into();
+        memory.save(key, &serde_json::to_vec(&kept).unwrap());
+        assert_eq!(run(&mut model), "sad");
+        assert_eq!(model.calls, 7 + 6);
+        memory.save(key, b"not json");
+        assert_eq!(run(&mut model), "sad");
+        assert_eq!(model.calls, 13 + 6);
+        assert_eq!(run(&mut model), "sad");
+        assert_eq!(model.calls, 19 + 1);
     }
 
     #[test]

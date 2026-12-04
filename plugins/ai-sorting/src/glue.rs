@@ -7,7 +7,7 @@ use jf_plugin_sdk::{
     Capability, FacetPlan, Plugin, PluginError, SortBasis, SortFacet, SortNeed, SortSong, SorterPlan, Verdict,
 };
 
-use crate::mood::Prototypes;
+use crate::mood::{Prototypes, Store};
 use crate::{Basis, Embed, EmbedError, Facet, Settings, Song};
 
 /// The text model this plugin uses (`jf_text::DEFAULT_MODEL` in the app).
@@ -15,7 +15,23 @@ pub const MODEL: &str = "granite-107m-multilingual";
 
 thread_local! {
     static SETTINGS: RefCell<Settings> = RefCell::new(Settings::default());
-    static PROTOTYPES: RefCell<Prototypes> = RefCell::new(Prototypes::new());
+    static PROTOTYPES: RefCell<Prototypes> = RefCell::new(Prototypes::with_store(Box::new(Kv)));
+}
+
+/// The plugin's `kv`, where the prototypes are kept between calls
+/// (ADR-0030): each `sorter.classify` call runs in an instance of its own.
+#[derive(Debug)]
+struct Kv;
+
+impl Store for Kv {
+    fn load(&self, key: &str) -> Option<Vec<u8>> {
+        jf_plugin_sdk::kv::get(key).ok().flatten()
+    }
+
+    fn save(&self, key: &str, value: &[u8]) {
+        // Not kept, the next call builds them again.
+        let _ = jf_plugin_sdk::kv::set(key, value);
+    }
 }
 
 /// The plugin.

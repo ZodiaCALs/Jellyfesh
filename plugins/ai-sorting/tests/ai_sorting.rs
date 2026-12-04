@@ -60,6 +60,22 @@ impl TextAccess for Keywords {
     }
 }
 
+/// [`Keywords`], counting the texts it embeds.
+#[derive(Default)]
+struct Counting(std::sync::Mutex<usize>);
+
+impl TextAccess for Counting {
+    fn embed(
+        &self,
+        model: &str,
+        texts: &[String],
+        cancel: &AtomicBool,
+    ) -> Result<Vec<Vec<f32>>, TextFailure> {
+        *self.0.lock().unwrap() += texts.len();
+        Keywords.embed(model, texts, cancel)
+    }
+}
+
 struct Missing;
 
 impl TextAccess for Missing {
@@ -170,6 +186,30 @@ fn moods_through_the_text_model_and_the_plan() {
         ),
     ));
     assert!(matches!(missing, Err(CallError::Plugin(_))), "{missing:?}");
+}
+
+#[test]
+fn a_second_batch_does_not_embed_the_anchors_again() {
+    let (env, id) = env();
+    env.host.set_text_models(vec![granite(true)]);
+    let counting = Arc::new(Counting::default());
+    let embedded = || *counting.0.lock().unwrap();
+    let batch = |key| {
+        let songs = vec![song(key, "Rain", Some("tears fall and I cry\nso lonely tonight"))];
+        recv(
+            env.host
+                .sort_songs(&id, job(SortFacet::Mood, songs, counting.clone())),
+        )
+        .unwrap()
+    };
+    // The first batch embeds the anchors and its song.
+    assert_eq!(batch(1)[0].group, "sad");
+    let first = embedded();
+    assert!(first > 100, "{first}");
+    // The next runs in an instance of its own and finds the prototypes in
+    // kv: it embeds its song alone.
+    assert_eq!(batch(2)[0].group, "sad");
+    assert_eq!(embedded() - first, 1);
 }
 
 #[test]
