@@ -521,7 +521,7 @@ fn container_header(item: &SourceItem, facts: browse::PageFacts) -> Header {
     };
     let header = Header::new(&kind, false);
     header.title.set_label(&item.title);
-    header.art.set_art(convert::art_of(item.artwork.as_ref()));
+    header.art.set_art(convert::source_art(item));
     // The artist, in accent text: Go to Artist when the source says who
     // they are.
     match item.subtitle.as_deref().filter(|_| facts.artist_line) {

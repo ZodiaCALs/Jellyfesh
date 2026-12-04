@@ -64,6 +64,7 @@ pub fn row_source(row: &TrackRow) -> Option<SourceItem> {
         album: row.album.clone().or(item.album),
         duration_ms: row.duration_ms.or(item.duration_ms),
         artwork: row.artwork.clone(),
+        artwork_hash: row.artwork_hash.clone(),
         playable: !row.missing,
         artist_id: row.artist_id.clone().or(item.artist_id),
         album_id: row.album_id.clone().or(item.album_id),
@@ -338,6 +339,17 @@ mod tests {
         );
         // It plays from its row.
         assert!(row_plays(true, true, Some(&item)));
+    }
+
+    #[test]
+    fn a_rows_cover_goes_with_its_source_item() {
+        let mut r = row(TrackRef::Source(queued(None, None)));
+        assert_eq!(row_source(&r).expect("a source song").artwork_hash, None);
+        r.artwork_hash = Some("c0ffee".into());
+        assert_eq!(
+            row_source(&r).expect("a source song").artwork_hash.as_deref(),
+            Some("c0ffee")
+        );
     }
 
     #[test]

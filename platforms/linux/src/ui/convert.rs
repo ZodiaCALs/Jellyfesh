@@ -50,6 +50,16 @@ fn source_name(id: &str) -> String {
 
 /// The artwork to load for a core `ArtworkRef`: a file, or a source's
 /// picture the core fetches (never the app).
+/// A search, browse or shelf item's picture: the library's cover by its
+/// hash (as library albums and songs draw theirs), preferred to `artwork`,
+/// which a library song in merged results can have from a source's copy.
+pub fn source_art(s: &SourceItem) -> Option<ArtKey> {
+    s.artwork_hash
+        .clone()
+        .map(ArtKey::Hash)
+        .or_else(|| art_of(s.artwork.as_ref()))
+}
+
 pub fn art_of(artwork: Option<&ArtworkRef>) -> Option<ArtKey> {
     match artwork? {
         ArtworkRef::File(path) => Some(ArtKey::File(path.clone())),
@@ -213,7 +223,7 @@ pub fn source_item(s: &SourceItem) -> ItemData {
         title: s.title.clone(),
         subtitle,
         detail,
-        art: art_of(s.artwork.as_ref()),
+        art: source_art(s),
         track: s.track.clone(),
         album_id: (kind == Kind::Album).then_some(id),
         artist_id: (kind == Kind::Artist).then_some(id),
@@ -267,5 +277,46 @@ pub fn queue_track(uid: u64, t: &Track) -> ItemData {
         kind: Kind::QueueEntry,
         uid,
         ..track(t)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(artwork: Option<ArtworkRef>, artwork_hash: Option<&str>) -> SourceItem {
+        SourceItem {
+            source: crate::logic::search::LIBRARY.into(),
+            kind: ItemKind::Album,
+            id: "3".into(),
+            title: "Example Album".into(),
+            subtitle: None,
+            album: None,
+            duration_ms: None,
+            artwork,
+            artwork_hash: artwork_hash.map(str::to_owned),
+            playable: true,
+            unplayable_reason: None,
+            track: None,
+            also_in: Vec::new(),
+            link: None,
+            artist_id: None,
+            album_id: None,
+            downloaded: false,
+        }
+    }
+
+    #[test]
+    fn a_library_rows_cover_comes_from_its_hash_first() {
+        let url = ArtworkRef::Url("https://img.example.com/a.jpg".into());
+        assert_eq!(
+            source_art(&item(Some(url.clone()), Some("c0ffee"))),
+            Some(ArtKey::Hash("c0ffee".into()))
+        );
+        assert_eq!(
+            source_art(&item(Some(url), None)),
+            Some(ArtKey::Url("https://img.example.com/a.jpg".into()))
+        );
+        assert_eq!(source_art(&item(None, None)), None);
     }
 }

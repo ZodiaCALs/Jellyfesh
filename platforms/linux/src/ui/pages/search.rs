@@ -51,9 +51,9 @@ pub fn focus() {
     });
 }
 
-/// Artwork hash and favourite state of the library's items, by kind and
-/// id, and the search they belong to.
-type Extra = (CommandId, HashMap<(ItemKind, String), (Option<String>, bool)>);
+/// The favourite state of the library's songs, by kind and id, and the
+/// search they belong to.
+type Extra = (CommandId, ExtraMap);
 
 struct Search {
     state: RefCell<SearchState>,
@@ -168,8 +168,9 @@ pub fn page() -> adw::NavigationPage {
     page
 }
 
-/// The core's search results carry no artwork for library items: look it
-/// up (and the favourite state) on the query thread, then redraw.
+/// The core's search results carry no favourite state for library songs
+/// (their covers come with them): look it up on the query thread, then
+/// redraw.
 fn enrich(search: &Rc<Search>, request: CommandId) {
     let items: Vec<SourceItem> = search
         .state
@@ -191,23 +192,12 @@ fn enrich(search: &Rc<Search>, request: CommandId) {
                     if found.contains_key(&key) {
                         continue;
                     }
+                    if item.kind != ItemKind::Track {
+                        continue;
+                    }
                     let id: i64 = item.id.parse().unwrap_or(0);
-                    let looked_up = match item.kind {
-                        ItemKind::Track => {
-                            let hash = core.track(id).ok().flatten().and_then(|t| t.artwork_hash);
-                            let favorite = core.is_favorite(&jf_core::TrackRef::Library(id)).unwrap_or(false);
-                            (hash, favorite)
-                        }
-                        ItemKind::Album => {
-                            let hash = core
-                                .album_tracks(id)
-                                .ok()
-                                .and_then(|t| t.into_iter().find_map(|t| t.artwork_hash));
-                            (hash, false)
-                        }
-                        _ => (None, false),
-                    };
-                    found.insert(key, looked_up);
+                    let favorite = core.is_favorite(&jf_core::TrackRef::Library(id)).unwrap_or(false);
+                    found.insert(key, favorite);
                 }
                 found
             })
@@ -442,7 +432,7 @@ fn render_source_tab(search: &Rc<Search>, state: &SearchState, source: &str) {
     }
 }
 
-type ExtraMap = HashMap<(ItemKind, String), (Option<String>, bool)>;
+type ExtraMap = HashMap<(ItemKind, String), bool>;
 
 /// A section's rows of one kind, as a group (no Show More).
 fn rows_of(section: &Section, kind: ItemKind) -> SearchGroup {
@@ -478,13 +468,10 @@ pub(crate) fn render_group(into: &gtk::Box, group: &SearchGroup, extra: Option<&
     if group.items.is_empty() {
         return;
     }
-    // Artwork and favourites found for library items.
+    // The hearts found for library songs.
     let looked_up = |item: &SourceItem| {
         let mut data = convert::source_item(item);
-        if let Some((hash, favorite)) = extra.and_then(|e| e.get(&(item.kind, item.id.clone()))) {
-            if data.art.is_none() {
-                data.art = hash.clone().map(crate::ui::thumbs::ArtKey::Hash);
-            }
+        if let Some(favorite) = extra.and_then(|e| e.get(&(item.kind, item.id.clone()))) {
             data.favorite = *favorite;
         }
         data

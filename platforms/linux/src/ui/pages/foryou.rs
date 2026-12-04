@@ -11,24 +11,21 @@
 //! alone. Its items play and open as on Discover.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{Command, ForYouSnapshot, ForYouSource, ItemKind, SourceItem};
+use jf_core::{Command, ForYouSnapshot, ForYouSource, SourceItem};
 
 use crate::logic::foryou::{self, Body, Shelf};
-use crate::logic::search::LIBRARY;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trc, trf};
 use crate::ui::models::ItemData;
 use crate::ui::pages::discover::{card_row, placeholder_heading, placeholder_row};
 use crate::ui::pages::sourcelib::updated;
 use crate::ui::pages::{follow_title, frame, heading, keep_alive, large_title, scroller, small_title};
-use crate::ui::state::{Change, app, spawn};
-use crate::ui::thumbs::ArtKey;
+use crate::ui::state::{Change, app};
 use crate::ui::widgets::glyph::Glyph;
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::window::Section;
@@ -69,9 +66,6 @@ pub struct Shelves {
     shown: RefCell<Option<Arc<ForYouSnapshot>>>,
     /// The "Updated {time} ago" lines, with when their source was loaded.
     ages: RefCell<Vec<(gtk::Label, i64)>>,
-    /// The library's covers by album or song, looked up once (the core's
-    /// library rows carry none); `None` while looked up, or without one.
-    covers: RefCell<HashMap<(ItemKind, String), Option<String>>>,
 }
 
 impl Shelves {
@@ -82,7 +76,6 @@ impl Shelves {
             root,
             shown: RefCell::new(None),
             ages: RefCell::new(Vec::new()),
-            covers: RefCell::new(HashMap::new()),
         });
         // Each time it appears: what is stale loads, and the ages move on.
         let weak = Rc::downgrade(&shelves);
@@ -105,13 +98,11 @@ impl Shelves {
     }
 
     /// Shows the slice; the same shelves again (a new version alone) only
-    /// move the ages on, unless `rebuild` (the sources' icons, or the
-    /// library's covers, came).
-    fn fill(self: &Rc<Self>, rebuild: bool) {
+    /// move the ages on, unless `rebuild` (the sources' icons came).
+    fn fill(&self, rebuild: bool) {
         let Some(snapshot) = app().for_you.borrow().clone() else {
             return;
         };
-        self.look_up_covers(&snapshot);
         let same = self
             .shown
             .borrow()
@@ -144,72 +135,11 @@ impl Shelves {
         }
     }
 
-    /// Looks up the covers of the library's albums and songs on the
-    /// shelves that are not known yet, and shows them once found.
-    fn look_up_covers(self: &Rc<Self>, snapshot: &ForYouSnapshot) {
-        let wanted: Vec<(ItemKind, String)> = {
-            let mut covers = self.covers.borrow_mut();
-            snapshot
-                .sources
-                .iter()
-                .flat_map(|s| s.items.iter())
-                .chain(snapshot.because.iter().flat_map(|b| b.items.iter()))
-                .filter(|i| i.source == LIBRARY && matches!(i.kind, ItemKind::Album | ItemKind::Track))
-                .map(|i| (i.kind, i.id.clone()))
-                .filter(|key| covers.insert(key.clone(), None).is_none())
-                .collect()
-        };
-        if wanted.is_empty() {
-            return;
-        }
-        let weak = Rc::downgrade(self);
-        spawn(async move {
-            let found = app()
-                .query(move |core| {
-                    wanted
-                        .into_iter()
-                        .map(|(kind, id)| {
-                            let n: i64 = id.parse().unwrap_or(0);
-                            let hash = match kind {
-                                ItemKind::Album => core
-                                    .album_tracks(n)
-                                    .ok()
-                                    .and_then(|t| t.into_iter().find_map(|t| t.artwork_hash)),
-                                _ => core.track(n).ok().flatten().and_then(|t| t.artwork_hash),
-                            };
-                            ((kind, id), hash)
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .await;
-            let (Some(s), Some(found)) = (weak.upgrade(), found) else {
-                return;
-            };
-            let any = found.iter().any(|(_, hash)| hash.is_some());
-            s.covers.borrow_mut().extend(found);
-            if any {
-                s.fill(true);
-            }
-        });
-    }
-
-    /// An item as a card shows it, with the library's cover where known.
-    fn item_data(&self, item: &SourceItem) -> ItemData {
-        let mut data = convert::source_item(item);
-        if data.art.is_none()
-            && item.source == LIBRARY
-            && let Some(Some(hash)) = self.covers.borrow().get(&(item.kind, item.id.clone()))
-        {
-            data.art = Some(ArtKey::Hash(hash.clone()));
-        }
-        data
-    }
-
     /// A shelf of covers under its title (Because You Played).
     fn items_shelf(&self, title: &str, items: &[SourceItem]) -> gtk::Box {
         let b = shelf_box();
         b.append(&heading(title));
-        let items: Rc<Vec<ItemData>> = Rc::new(items.iter().map(|i| self.item_data(i)).collect());
+        let items: Rc<Vec<ItemData>> = Rc::new(items.iter().map(convert::source_item).collect());
         b.append(&card_row(&items));
         b
     }
@@ -254,7 +184,7 @@ impl Shelves {
         match body {
             Body::Items => {
                 let items: Rc<Vec<ItemData>> =
-                    Rc::new(source.items.iter().map(|i| self.item_data(i)).collect());
+                    Rc::new(source.items.iter().map(convert::source_item).collect());
                 b.append(&card_row(&items));
             }
             Body::Placeholder => {
