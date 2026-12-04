@@ -11,6 +11,17 @@ namespace Jellyfesh.Tests;
 public class FfiMappingTests
 {
     [Fact]
+    public void A_library_items_cover_hash_maps_and_a_sources_item_has_none()
+    {
+        static F.SourceItem Item(string source, string? hash) =>
+            new(source, F.ItemKind.Album, "7", "Night Swim", null, null, null, null, true, null, null, [], ArtworkHash: hash);
+
+        Assert.Equal("c0ffee", FfiMapping.ToModel(Item("library", "c0ffee")).ArtworkHash);
+        Assert.Null(FfiMapping.ToModel(Item("org.x", null)).ArtworkHash);
+        Assert.Null(FfiMapping.ToModel(Item("library", "")).ArtworkHash);
+    }
+
+    [Fact]
     public void Every_contract_sample_maps_to_the_model()
     {
         using var contract = Contract.Read("ffi-types.json");

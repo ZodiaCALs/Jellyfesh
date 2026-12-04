@@ -423,7 +423,8 @@ public static class FfiMapping
         i.Link,
         string.IsNullOrEmpty(i.ArtistId) ? null : i.ArtistId,
         string.IsNullOrEmpty(i.AlbumId) ? null : i.AlbumId,
-        i.Downloaded);
+        i.Downloaded,
+        string.IsNullOrEmpty(i.ArtworkHash) ? null : i.ArtworkHash);
 
     public static M.ItemKind ToModel(F.ItemKind k) => k switch
     {

@@ -459,6 +459,10 @@ public enum ItemKind
 /// its source declares one; the main action for an item that cannot play here.</param>
 /// <param name="ArtistId">The source's id of a track's or album's artist: Go to Artist.</param>
 /// <param name="AlbumId">The source's id of a track's album: Go to Album.</param>
+/// <param name="ArtworkHash">The library's items (source "library": its search results, its Discover
+/// page, For You's Because You Played shelves): the song's or album's cover hash, for
+/// ArtworkThumbnail as library albums have it, and drawn before <paramref name="Artwork"/>; null for
+/// sources' items (docs/core-api.md, "Covers").</param>
 public sealed record SourceItem(
     string Source,
     ItemKind Kind,
@@ -475,7 +479,8 @@ public sealed record SourceItem(
     string? Link = null,
     string? ArtistId = null,
     string? AlbumId = null,
-    bool Downloaded = false);
+    bool Downloaded = false,
+    string? ArtworkHash = null);
 
 /// <summary>Results from one source for one search.</summary>
 /// <param name="Items">The section for the All tab: with Merged, less what earlier sections show; otherwise all its results.</param>

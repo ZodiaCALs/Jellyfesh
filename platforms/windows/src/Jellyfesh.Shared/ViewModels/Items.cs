@@ -117,6 +117,14 @@ public abstract partial class ArtworkItem : ObservableObject
         ArtworkHash = hash;
         SourceArtworkUrl = hash is null && artwork is ArtworkRef.Url u ? u.Address : null;
     }
+
+    /// <summary>
+    /// A search or browse result's picture: a library item's cover by its hash, as library albums
+    /// load theirs, before the item's own picture (a library song in merged search results can also
+    /// carry a source's); without a hash, its own picture (docs/core-api.md, "Covers").
+    /// </summary>
+    protected void SetArtwork(SourceItem item) =>
+        SetArtwork(item.ArtworkHash is null ? item.Artwork : null, item.ArtworkHash);
 }
 
 public sealed partial class AlbumItem : ArtworkItem, IPagedItem<Album>
@@ -405,7 +413,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         SourceAlbum = item.Album;
         AlbumName = item.Album;
         IsDownloaded = item.Downloaded;
-        SetArtwork(item.Artwork, null);
+        SetArtwork(item);
         Done();
     }
 
@@ -503,7 +511,7 @@ public sealed class SourceEntryItem : ArtworkItem
         Subtitle = item.Subtitle ?? string.Empty;
         KindLabel = l.Get("Kind_" + item.Kind);
         Link = ItemLinks.Usable(item.Link);
-        SetArtwork(item.Artwork, null);
+        SetArtwork(item);
     }
 
     /// <summary>Opens the album, artist, playlist or folder in its service (Open in {Service}).</summary>

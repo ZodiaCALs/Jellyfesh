@@ -96,6 +96,41 @@ public class CoversTests
     }
 
     [Fact]
+    public async Task A_library_item_draws_its_cover_by_hash_before_its_own_picture()
+    {
+        using var h = new AppHarness().Started();
+
+        // A library song in merged search results that also has a source's copy of a picture.
+        var song = new TrackItem(0) { Localizer = h.S.L };
+        song.Load(new SourceItem("library", ItemKind.Track, "42", "Lantern", "Sample Artist", "Night Swim", 184_000,
+            new ArtworkRef.Url(Url), true, null, new TrackRef.Library(42), [], ArtworkHash: "c0ffee"));
+        Assert.Equal("c0ffee", song.ArtworkHash);
+        Assert.Null(song.SourceArtworkUrl);
+        song.RequestArtwork(h.S.Thumbnails, 40 * 1.5);
+        await Poll(() => song.ArtworkUri is not null);
+        Assert.Equal(FileUris.From("/cache/c0ffee/64.jpg"), song.ArtworkUri); // as library albums load theirs
+        Assert.Empty(h.Core.ArtworkRequests); // the source's copy is not fetched
+
+        // A library album (Discover, For You's Because You Played): the hash before a file picture too.
+        var album = new SourceEntryItem(new SourceItem("library", ItemKind.Album, "7", "Night Swim", "Sample Artist", null, null,
+            new ArtworkRef.File("/music/Night Swim/cover.jpg"), true, null, null, [], ArtworkHash: "beef"), h.S.L);
+        Assert.Null(album.ArtworkUri);
+        album.RequestArtwork(h.S.Thumbnails, 160);
+        await Poll(() => album.ArtworkUri is not null);
+        Assert.Equal(FileUris.From("/cache/beef/256.jpg"), album.ArtworkUri);
+
+        // Without a hash, nothing changes: a source's picture by URL, a file as it is.
+        var sourceSong = new TrackItem(1) { Localizer = h.S.L };
+        sourceSong.Load(new SourceItem("org.x", ItemKind.Track, "t1", "Lantern", "Sample Artist", null, 184_000,
+            new ArtworkRef.Url(Url), true, null, null, []));
+        Assert.Null(sourceSong.ArtworkHash);
+        Assert.Equal(Url, sourceSong.SourceArtworkUrl);
+        var file = new SourceEntryItem(new SourceItem("org.x", ItemKind.Album, "al:2", "Night Swim", null, null, null,
+            new ArtworkRef.File("/music/cover.jpg"), false, null, null, []), h.S.L);
+        Assert.Equal(FileUris.From("/music/cover.jpg"), file.ArtworkUri);
+    }
+
+    [Fact]
     public async Task Now_playing_shows_a_source_picture_from_the_cache_and_hands_its_file_to_the_media_controls()
     {
         using var h = new AppHarness().Started();
