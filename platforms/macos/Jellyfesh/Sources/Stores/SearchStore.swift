@@ -243,8 +243,12 @@ final class SearchStore {
         sections[index].groups[group].next = page.next
     }
 
-    /// The artwork of a library result.
+    /// The artwork of a result: the library's by the hash the core gives, else by the library's own
+    /// search, else the item's picture.
     func artwork(for item: SourceResult) -> ArtworkSource? {
+        if let hash = item.artworkHash {
+            return .hash(hash)
+        }
         if item.source == Self.library, let hash = libraryArtwork[Self.key(item.kind, item.itemID)] {
             return .hash(hash)
         }

@@ -965,8 +965,17 @@ struct SourceResult: Identifiable, Hashable, Sendable {
     var albumID: String? = nil
     /// A source track with a finished download (it plays the file): the Downloaded mark.
     var downloaded = false
+    /// A library item's artwork, by its content hash (the library's Discover page, Because You
+    /// Played, library search results): drawn from the library's thumbnails.
+    var artworkHash: String? = nil
 
     var id: String { "\(source)\u{1F}\(kind)\u{1F}\(itemID)" }
+
+    /// The picture to draw: the library's by its hash first (a library song in merged search may
+    /// also carry a source's picture), else the item's own.
+    var artworkSource: ArtworkSource? {
+        ArtworkSource(hash: artworkHash, location: artwork)
+    }
 
     /// What `Details` and `Comments` name it by.
     var itemReference: ItemReference? {

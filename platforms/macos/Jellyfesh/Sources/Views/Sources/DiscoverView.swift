@@ -159,7 +159,7 @@ private struct ShelfItemCard: View {
     @Environment(PlaybackStore.self) private var playback
 
     var body: some View {
-        let artwork = item.artwork.flatMap { ArtworkSource(hash: nil, location: $0) }
+        let artwork = item.artworkSource
         if item.kind == .track {
             CoverCard(artwork: artwork, placeholder: SourcePage.placeholder(.track), title: item.title,
                       subtitle: item.subtitle, accessibilityText: CountText.joined([item.title, item.subtitle]),
@@ -181,7 +181,7 @@ private struct ChartRow: View {
     @Environment(PlaybackStore.self) private var playback
 
     var body: some View {
-        let artwork = item.artwork.flatMap { ArtworkSource(hash: nil, location: $0) }
+        let artwork = item.artworkSource
         if item.kind == .track {
             let shown = SourcePage.trackItem(item, artwork: artwork, number: UInt32(number))
             TrackRowView(item: shown, style: .ranked,

@@ -364,7 +364,8 @@ struct BrowseView: View {
     @ViewBuilder private func header(songs: [SourceResult]) -> some View {
         if let item, let kind = collectionKind {
             CollectionHeader(
-                artwork: (item.artwork ?? details?.image).flatMap { ArtworkSource(hash: nil, location: $0) },
+                artwork: item.artworkHash.map(ArtworkSource.hash)
+                    ?? (item.artwork ?? details?.image).flatMap { ArtworkSource(hash: nil, location: $0) },
                 placeholder: SourcePage.placeholder(kind),
                 round: kind == .artist,
                 kind: SourcePage.kindName(kind),
@@ -452,7 +453,7 @@ struct BrowseView: View {
     }
 
     @ViewBuilder private func row(for entry: SourceResult, number: UInt32?) -> some View {
-        let artwork = entry.artwork.flatMap { ArtworkSource(hash: nil, location: $0) }
+        let artwork = entry.artworkSource
         if entry.kind == .track {
             let shown = SourcePage.trackItem(entry, artwork: artwork, number: number)
             TrackRowView(item: shown, style: number == nil ? .full : .album,

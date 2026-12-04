@@ -462,3 +462,26 @@ final class AiSortingTests: XCTestCase {
         XCTAssertEqual(AiSortingText.playlistName("Road Trip", group: "Calm"), "Road Trip – Calm")
     }
 }
+
+@MainActor
+final class LibraryArtworkHashTests: XCTestCase {
+    func testALibraryItemsHashComesBeforeItsPicture() {
+        var item = Fixture.result("1", source: "library", kind: .album)
+        item.artwork = .url("https://example.com/cover.jpg")
+        XCTAssertEqual(item.artworkSource, .url("https://example.com/cover.jpg"), "as before without a hash")
+        item.artworkHash = "abc123"
+        XCTAssertEqual(item.artworkSource, .hash("abc123"), "the library's thumbnail first")
+        var bare = Fixture.result("2", source: "p", kind: .track)
+        bare.artwork = nil
+        XCTAssertNil(bare.artworkSource)
+    }
+
+    func testSearchDrawsTheHashTheCoreGives() {
+        let search = SearchStore(client: FakeCoreClient(), tracker: CommandTracker())
+        var song = Fixture.result("7", source: "p", kind: .track)
+        song.artwork = .url("https://example.com/source.jpg")
+        XCTAssertEqual(search.artwork(for: song), .url("https://example.com/source.jpg"))
+        song.artworkHash = "feed"
+        XCTAssertEqual(search.artwork(for: song), .hash("feed"), "a library song in merged search")
+    }
+}

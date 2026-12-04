@@ -841,7 +841,7 @@ extension SourceResult {
                   artwork: i.artwork.map(ArtworkLocation.init), playable: i.playable,
                   unplayableReason: i.unplayableReason, track: i.track.map(TrackReference.init),
                   alsoIn: i.alsoIn, link: i.link, artistID: i.artistId, albumID: i.albumId,
-                  downloaded: i.downloaded)
+                  downloaded: i.downloaded, artworkHash: i.artworkHash)
     }
 }
 

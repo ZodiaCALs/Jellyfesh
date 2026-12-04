@@ -129,7 +129,7 @@ private struct SourceListView: View {
     }
 
     private static func artwork(_ item: SourceResult) -> ArtworkSource? {
-        item.artwork.flatMap { ArtworkSource(hash: nil, location: $0) }
+        item.artworkSource
     }
 
     static func title(of part: SourceListPart) -> LocalizedStringKey {
