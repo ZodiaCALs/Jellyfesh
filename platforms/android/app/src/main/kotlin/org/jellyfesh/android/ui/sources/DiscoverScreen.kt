@@ -190,7 +190,7 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState) {
                 AlbumCard(
                     title = item.title,
                     subtitle = item.subtitle,
-                    art = ArtKey.of(item.artwork),
+                    art = ArtKey.of(item),
                     sizePx = ArtworkSizes.bucket(cardPx),
                     onClick = { open(item) },
                     returnKey = ReturnFocus.item(item),
@@ -210,7 +210,7 @@ internal fun ShelfContent(shelf: Shelf, state: CoreState) {
                             AlbumCard(
                                 title = item.title,
                                 subtitle = item.subtitle,
-                                art = ArtKey.of(item.artwork),
+                                art = ArtKey.of(item),
                                 sizePx = ArtworkSizes.bucket(px),
                                 onClick = { open(item) },
                                 returnKey = ReturnFocus.item(item),

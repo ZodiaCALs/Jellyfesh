@@ -919,6 +919,7 @@ object FfiMapping {
         artistId = artistId,
         albumId = albumId,
         downloaded = downloaded,
+        artworkHash = artworkHash,
     )
 
     fun FRemoteDevice.toLogic(): RemoteDevice = RemoteDevice(

@@ -515,7 +515,7 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
             names = target?.let { rememberNames(actions, it, showAlbum = number == null, note = note) },
             title = item.title,
             subtitle = subtitle,
-            art = ArtKey.of(item.artwork),
+            art = ArtKey.of(item),
             showArt = number == null,
             number = number,
             durationMs = item.durationMs,
@@ -528,7 +528,7 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
             trailing = openIn?.let { label -> { JfIcon(R.drawable.ic_external, Jf.colors.ink50, size = 18.dp, description = label) } },
         )
     } else {
-        val art = ArtKey.of(item.artwork)
+        val art = ArtKey.of(item)
         NavRow(
             item.title,
             subtitle,

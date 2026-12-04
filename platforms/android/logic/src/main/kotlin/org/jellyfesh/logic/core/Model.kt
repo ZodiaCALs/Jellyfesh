@@ -380,6 +380,11 @@ data class SourceItem(
     val albumId: String? = null,
     /** A source track with a finished download (it plays the file): the Downloaded mark. */
     val downloaded: Boolean = false,
+    /**
+     * A library item's artwork by content hash (the library's Discover page, Because You Played,
+     * library search results), drawn as library albums are; it wins over [artwork] (v0.0.10).
+     */
+    val artworkHash: String? = null,
 )
 
 data class SearchUpdate(

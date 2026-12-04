@@ -46,6 +46,13 @@ sealed interface ArtKey {
         fun ofUrl(url: String?): ArtKey? = url?.takeIf { it.isNotBlank() }?.let(::Url)
 
         fun ofHash(hash: String?): ArtKey? = hash?.takeIf { it.isNotEmpty() }?.let(::Hash)
+
+        /** A source item's cover ([ItemCovers]): its library thumbnail by hash first, else its artwork. */
+        fun of(item: org.jellyfesh.logic.core.SourceItem): ArtKey? = when (val cover = org.jellyfesh.logic.images.ItemCovers.of(item)) {
+            is org.jellyfesh.logic.images.ItemCover.Library -> Hash(cover.hash)
+            is org.jellyfesh.logic.images.ItemCover.Ref -> of(cover.ref)
+            null -> null
+        }
     }
 }
 

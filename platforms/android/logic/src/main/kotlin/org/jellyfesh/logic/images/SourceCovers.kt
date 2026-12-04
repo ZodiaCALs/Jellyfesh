@@ -53,3 +53,22 @@ class SourceCovers(private val maxMissing: Int = 1_000) {
 
     private fun key(url: String, sizePx: Int): String = "$sizePx@$url"
 }
+
+/** Where an item's cover comes from. */
+sealed interface ItemCover {
+    /** The library's thumbnail of this content hash (`artworkThumbnail`), as for library albums. */
+    data class Library(val hash: String) : ItemCover
+
+    /** The core's artwork reference: a file, or a source's picture the core fetches. */
+    data class Ref(val ref: org.jellyfesh.logic.core.ArtworkRef) : ItemCover
+}
+
+object ItemCovers {
+    /**
+     * A source item's cover (v0.0.10): its library artwork by hash when the core gives one, which
+     * wins over its picture (a library song in merged search can have a source's picture too),
+     * else its artwork reference; none without either.
+     */
+    fun of(item: org.jellyfesh.logic.core.SourceItem): ItemCover? =
+        item.artworkHash?.takeIf { it.isNotEmpty() }?.let { ItemCover.Library(it) } ?: item.artwork?.let { ItemCover.Ref(it) }
+}
