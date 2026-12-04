@@ -54,6 +54,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `update: UpdateSnapshot` | `Update` | update checks for direct downloads; see "Updates" |
 | `source_library: SourceLibrarySnapshot` | `SourceLibrary` | each signed-in source's likes and playlists (ADR-0024); see "Sources' likes and playlists" |
 | `downloads: DownloadsSnapshot` | `Downloads` | the downloads folder, downloads in progress and finished, why they wait (ADR-0025); see "Downloads" |
+| `ai_sorting: AiSortingSnapshot` | `AiSorting` | AI Sorting (ADR-0030): whether to offer Sort…, what each of Language, Singer, Style and Mood needs, the text models, the current grouping; see "AI Sorting" |
 
 Other events: `PlaylistCreated { request, id }` (after `CreatePlaylist` and
 `ImportPlaylist`), `Auth(AuthUpdate)` (sign-in steps),
@@ -801,8 +802,13 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 ## Status in this release's development
 
-v0.0.8 (in progress): the types and commands of the sections above are the
-contract. Working now: the settings, `SetNetworkState`, `Collection::Source`
+v0.0.10 (in development): the types and commands of the sections above are
+the contract, and all of them are implemented: several accounts per source,
+Master and Hi-Res (plugin API 1.4), downloads from community plugins after
+their warning, Blurred Cover and Panel Material, the community plugin update
+notice, library rows' `artwork_hash`, CSV playlists, For You and AI Sorting.
+
+v0.0.8: the settings, `SetNetworkState`, `Collection::Source`
 with its kind, search sections (`merged`, `groups` with
 per-kind cursors from 20-per-kind queries), `SearchMore`, the quality menu's fields and the
 level asked of sources, the local-network flag and the downloads folder.
@@ -875,3 +881,52 @@ because_loading, because_refreshed_at_ms })`.
   music or sign in to a source to see recommendations here."
 * Switching a source's account shows that account's kept shelf and loads
   it; signing out drops it. For You is free, not Pro.
+
+## AI Sorting (ADR-0030)
+
+Sort… groups a collection's songs by Language, Singer, Style or Mood, on
+the device, through the AI Sorting plugin; the sheet and its words are in
+docs/ui.md, "AI Sorting". `Event::AiSorting(AiSortingSnapshot { version,
+available, plugin, engine, facets, models, grouping })`.
+
+* `available`: offer Sort… (in the More menu of a Jellyfesh playlist and of
+  a source's playlist). The plugin is installed and on; Pro may still be
+  needed, which `facets` says.
+* `engine`: what runs the text model ("Granite Multilingual on this
+  device").
+* `facets`: one `AiSortingFacet { by, need }` for each `GroupBy` (`Language`,
+  `Singer`, `Style`, `Mood`). `need` is `Nothing`; `Pro` (Jellyfesh Pro is
+  inactive: open the Pro sheet); `Model { id, name, bytes }` (offer to
+  download that text model first); or `Unavailable { reason }` (that
+  choice can't run here, and `reason` says why).
+* `models`: `TextModelState { id, name, bytes, state }` with `state`
+  `NotDownloaded`, `Downloading { fraction }`, `Ready` or `Failed { message
+  }`. `DownloadTextModel { id }`, `CancelTextModelDownload { id }` and
+  `DeleteTextModel { id }` act on them; a download is verified before it is
+  used.
+* `GroupSongs { collection, by }` starts a grouping (a source's collection
+  is fetched through its plugin first) and replaces a running one;
+  `CancelGrouping` stops it. Refused without Pro ("AI Sorting needs
+  Jellyfesh Pro").
+* `grouping`: the current `Grouping { id, collection, by, state,
+  can_sort_playlist, can_make_playlists, groups }`. `state` is `Running {
+  progress }` ("Sorting… 42%"), `Done`, `Failed { message }` or `Cancelled`.
+  `groups` are largest first with the special groups last, and grow while it
+  runs. Closing the sheet cancels (docs/ui.md); the songs already sorted are
+  remembered, so sorting again is quicker.
+* A `SongGroup { key, name, songs }`'s `key` is worded by the app: a BCP 47
+  language (`zxx` Instrumental, `und` Unknown Language), a style key (`und`
+  Unknown Style), a mood (`calm`, `upbeat`, `sad`, `romantic`, `unclear`,
+  `zxx`, `no-lyrics`), or a singer (empty: Unknown Singer); singers and tags
+  as written come with `name`. Each `GroupedSong { position, track, entry,
+  basis, confidence }` says what decided its group: `Tag`, `Source`,
+  `Lyrics`, `Title`, `Model` (show it as a guess), `Artist` (the same
+  singer's other songs) or `Metadata`.
+* Once `Done`: `SortPlaylistByGroups { id }` (Sort Playlist, while
+  `can_sort_playlist`: a Jellyfesh playlist, refused when it changed after
+  it was grouped) and `MakeGroupPlaylists { names }` (Make a Playlist for
+  Each Group, while `can_make_playlists`: not for remote sources). The app
+  words each `GroupName { group, name }` ("{name} – {group}"), and each new
+  playlist is answered by `PlaylistCreated`. Both are refused without Pro.
+* `ClearSortingResults` forgets every remembered group (Settings ›
+  Extensions › AI Sorting). Groups are remembered on the device only.
