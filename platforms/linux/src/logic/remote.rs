@@ -184,6 +184,7 @@ mod tests {
             album: Some("Sample Album".into()),
             duration_ms: Some(90_000),
             artwork: Some(ArtworkRef::Url("https://img.example.com/b.jpg".into())),
+            artwork_hash: None,
             playable: true,
             unplayable_reason: None,
             track: None,

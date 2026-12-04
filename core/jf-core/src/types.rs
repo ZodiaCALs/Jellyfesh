@@ -1460,6 +1460,10 @@ pub struct SourceItem {
     pub album: Option<String>,
     pub duration_ms: Option<u64>,
     pub artwork: Option<ArtworkRef>,
+    /// Library items: the cover's hash, for [`crate::Core::artwork_thumbnail`]
+    /// (as `TrackRow` and `Album` have it). `None` for sources' items, which
+    /// have `artwork`.
+    pub artwork_hash: Option<String>,
     /// False for items the service will not play here (region, paywall);
     /// they are never bypassed.
     pub playable: bool,

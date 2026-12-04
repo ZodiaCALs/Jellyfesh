@@ -271,6 +271,7 @@ mod tests {
             album: None,
             duration_ms: None,
             artwork: None,
+            artwork_hash: None,
             playable: true,
             unplayable_reason: None,
             track,

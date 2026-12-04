@@ -1273,6 +1273,11 @@ pub struct SourceItem {
     /// A source track with a finished download (it plays the file): the Downloaded mark.
     #[serde(default)]
     pub downloaded: bool,
+    /// Library items: the cover's hash, for `artwork_thumbnail`, as `TrackRow` and `Album`
+    /// have it (from v0.0.10). `None` for sources' items, which have `artwork`.
+    #[serde(default)]
+    #[uniffi(default = None)]
+    pub artwork_hash: Option<String>,
 }
 
 /// Results from one source for one search.

@@ -103,6 +103,7 @@ pub(crate) fn source_item(plugin: &str, item: &Item, links: &Links, finished: &F
         album: item.album.clone(),
         duration_ms: item.duration_ms.map(u64::from),
         artwork: artwork.map(ArtworkRef::Url),
+        artwork_hash: None,
         playable: item.playable,
         unplayable_reason: unplayable_reason(item),
         track,
@@ -183,6 +184,7 @@ pub(crate) fn library_answer(results: &SearchResults) -> (Vec<Item>, Vec<SourceI
             album: t.album.clone(),
             duration_ms: t.duration_ms,
             artwork: None,
+            artwork_hash: t.artwork_hash.clone(),
             playable: true,
             unplayable_reason: None,
             track: Some(TrackRef::Library(t.id)),
@@ -206,6 +208,7 @@ pub(crate) fn library_answer(results: &SearchResults) -> (Vec<Item>, Vec<SourceI
             album: None,
             duration_ms: None,
             artwork: None,
+            artwork_hash: a.artwork_hash.clone(),
             playable: true,
             unplayable_reason: None,
             track: None,
@@ -227,6 +230,7 @@ pub(crate) fn library_answer(results: &SearchResults) -> (Vec<Item>, Vec<SourceI
             album: None,
             duration_ms: None,
             artwork: None,
+            artwork_hash: None,
             playable: true,
             unplayable_reason: None,
             track: None,
@@ -691,6 +695,52 @@ mod tests {
 
     fn tracks_of(section: &[SourceItem]) -> Vec<&SourceItem> {
         section.iter().filter(|r| r.kind == ItemKind::Track).collect()
+    }
+
+    #[test]
+    fn library_rows_carry_their_covers_hash() {
+        // Search results, the library's Discover page and For You's Because You Played shelves
+        // show the library's covers through `artwork_thumbnail`, as its albums and track lists.
+        let covered = Track {
+            artwork_hash: Some("ab12cd".into()),
+            ..library_track(7, "Lantern", "Someone", 184_000, None)
+        };
+        let album = Album {
+            id: 1,
+            title: "Album".into(),
+            album_artist: Some("Someone".into()),
+            year: None,
+            track_count: 2,
+            artwork_hash: Some("ef34ab".into()),
+        };
+        let results = SearchResults {
+            tracks: vec![covered.clone(), library_track(8, "Bare", "Someone", 1_000, None)],
+            albums: vec![album.clone()],
+            artists: vec![Artist {
+                id: 1,
+                name: "Someone".into(),
+                track_count: 2,
+            }],
+        };
+        let (_, rows) = library_answer(&results);
+        let hashes: Vec<_> = rows.iter().map(|r| (r.kind, r.artwork_hash.as_deref())).collect();
+        assert_eq!(
+            hashes,
+            [
+                (ItemKind::Track, Some("ab12cd")),
+                (ItemKind::Track, None),
+                (ItemKind::Album, Some("ef34ab")),
+                (ItemKind::Artist, None),
+            ]
+        );
+        let track_row = crate::discover::track_row(&covered);
+        assert_eq!(track_row.artwork_hash.as_deref(), Some("ab12cd"));
+        let album_row = crate::discover::album_row(&album);
+        assert_eq!(album_row.artwork_hash.as_deref(), Some("ef34ab"));
+        // A source's rows have their pictures in `artwork`.
+        let song = track("t1", "Song", "Someone", 1_000, None);
+        let row = source_item("p", &song, &Links::default(), &Finished::default());
+        assert_eq!(row.artwork_hash, None);
     }
 
     #[test]

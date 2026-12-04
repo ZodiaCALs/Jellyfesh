@@ -67,6 +67,7 @@ mod tests {
             album: None,
             duration_ms: None,
             artwork: None,
+            artwork_hash: None,
             playable,
             unplayable_reason: (!playable).then(|| "Not available in your region".into()),
             track: track.then(|| {

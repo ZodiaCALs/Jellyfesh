@@ -474,7 +474,11 @@ Calling it for every list row as it appears is fine: requests for the same
 picture are made once, a few run at a time, and the newest requests go first
 while scrolling; the cache (`<cache>/source-artwork/`) is bounded and evicts
 the least recently used files. Library rows keep `artwork_hash` and
-`artwork_thumbnail`.
+`artwork_thumbnail`, and from v0.0.10 so do the library's `SourceItem`s
+(`source: "library"`: its search results, its Discover page and For You's
+Because You Played shelves): `artwork_hash` is the album's or song's cover,
+`None` without one. Prefer it to `artwork`, which a library song in merged
+search results can have from a source's copy.
 
 Items a source lists without a picture, from a plugin that answers
 `artwork`, carry a reference of the core's own instead,

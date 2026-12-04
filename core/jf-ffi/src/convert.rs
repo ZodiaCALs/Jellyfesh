@@ -672,6 +672,7 @@ mirror_struct!(jf::SourceItem => SourceItem {
     artist_id,
     album_id,
     downloaded,
+    artwork_hash,
 });
 
 impl Conv<u64> for jf::CommandId {

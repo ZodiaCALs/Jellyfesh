@@ -1007,6 +1007,8 @@ public abstract record ArtworkRef
 /// <summary>A search or browse result from the library or a source.</summary>
 /// <param name="Link">An https link that opens the item in its service ("Open in {Service}"),
 /// when its source declares one; the main action for items that cannot play here.</param>
+/// <param name="ArtworkHash">Library items: the cover's hash, for ArtworkThumbnail, as TrackRow
+/// and Album have it (from v0.0.10); null for sources' items, which have Artwork.</param>
 public sealed record SourceItem(
     string Source,
     ItemKind Kind,
@@ -1023,7 +1025,8 @@ public sealed record SourceItem(
     string? Link = null,
     string? ArtistId = null,
     string? AlbumId = null,
-    bool Downloaded = false);
+    bool Downloaded = false,
+    string? ArtworkHash = null);
 
 /// <summary>Results from one source for one search; Done on the last.</summary>
 /// <param name="Items">The section for the All tab: with Merged, less what earlier sections show;

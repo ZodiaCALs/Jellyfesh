@@ -1230,6 +1230,7 @@ pub fn source_item() -> jf::SourceItem {
         artist_id: Some("ar:1".into()),
         album_id: Some("al:1".into()),
         downloaded: true,
+        artwork_hash: Some("ab12cd".into()),
     }
 }
 
