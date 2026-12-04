@@ -158,3 +158,38 @@ object PlaylistImports {
     fun missingLine(song: org.jellyfesh.logic.core.MissingSong): String =
         listOfNotNull(song.title, song.artist?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }
+
+/**
+ * Which import's sheet is open, so that no import ends unseen. A new import opens its sheet, whose
+ * updates then show in it. Closing the sheet (Back, a tap outside) before the result is closing
+ * it with Cancel: the search stops, keeping the songs found so far, and the result opens a sheet
+ * of its own, as in the other apps. Closed once the result shows, it is Done.
+ */
+class PlaylistImportSheet {
+    private var shown: Long? = null
+    private var closedEarly: Long? = null
+
+    /** Whether [update] opens a sheet (and is then the one shown). */
+    fun opens(update: org.jellyfesh.logic.core.PlaylistImportUpdate): Boolean {
+        val opens = when (update.request) {
+            shown -> false
+            // Closed while it searched: only its result opens a sheet again.
+            closedEarly -> update.finished
+            else -> true
+        }
+        if (opens) {
+            shown = update.request
+            if (closedEarly == update.request) closedEarly = null
+        }
+        return opens
+    }
+
+    /** The person closed the sheet showing [latest]: Cancel while it searches, nothing after. */
+    fun closed(latest: org.jellyfesh.logic.core.PlaylistImportUpdate): org.jellyfesh.logic.core.Command? {
+        if (shown != latest.request) return null
+        shown = null
+        if (latest.finished) return null
+        closedEarly = latest.request
+        return PlaylistImports.cancel(latest)
+    }
+}

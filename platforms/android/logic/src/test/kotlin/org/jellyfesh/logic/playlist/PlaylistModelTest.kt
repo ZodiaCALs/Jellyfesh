@@ -114,3 +114,41 @@ class PlaylistFilesTest {
         assertEquals(listOf("Song · Someone", "Other"), update.missing.map(PlaylistImports::missingLine))
     }
 }
+
+class PlaylistImportSheetTest {
+    private fun update(request: Long, done: Int, finished: Boolean = false) = org.jellyfesh.logic.core.PlaylistImportUpdate(
+        request = request, name = "Mix", total = 4, done = done, found = done, searching = !finished, finished = finished,
+        playlist = if (finished) 7 else null, missing = emptyList(),
+    )
+
+    @Test
+    fun `an import opens one sheet, which shows its updates and closes as Done at the end`() {
+        val sheet = PlaylistImportSheet()
+        assertTrue(sheet.opens(update(1, 0)))
+        assertEquals(false, sheet.opens(update(1, 2)))
+        assertEquals(false, sheet.opens(update(1, 4, finished = true)))
+        assertNull(sheet.closed(update(1, 4, finished = true)))
+        // The next import opens its own.
+        assertTrue(sheet.opens(update(2, 0)))
+    }
+
+    @Test
+    fun `closing the sheet while it searches cancels, and the result opens a sheet again`() {
+        val sheet = PlaylistImportSheet()
+        assertTrue(sheet.opens(update(1, 1)))
+        assertEquals(Command.CancelPlaylistImport(1), sheet.closed(update(1, 1)))
+        // Updates sent before the core stopped don't reopen it; the result does, once.
+        assertEquals(false, sheet.opens(update(1, 2)))
+        assertTrue(sheet.opens(update(1, 2, finished = true)))
+        assertEquals(false, sheet.opens(update(1, 2, finished = true)))
+        assertNull(sheet.closed(update(1, 2, finished = true)))
+        assertTrue(sheet.opens(update(2, 0)))
+    }
+
+    @Test
+    fun `a close for a sheet no longer shown does nothing`() {
+        val sheet = PlaylistImportSheet()
+        assertNull(sheet.closed(update(3, 1)))
+        assertTrue(sheet.opens(update(3, 1)))
+    }
+}

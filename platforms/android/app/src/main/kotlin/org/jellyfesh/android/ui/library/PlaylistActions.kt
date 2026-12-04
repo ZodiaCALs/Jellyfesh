@@ -23,6 +23,7 @@ import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.PlaylistImportUpdate
+import org.jellyfesh.logic.playlist.PlaylistImportSheet
 import org.jellyfesh.logic.playlist.PlaylistImports
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -175,20 +176,25 @@ fun rememberPlaylistActions(transfer: PlaylistTransfer = rememberPlaylistTransfe
  * A CSV import's sheets (docs/ui.md, "CSV playlists", v0.0.10), as the core reports it
  * (`PlaylistImport`): "Finding Songs… {done} of {total}" with Cancel, which keeps the songs found so
  * far and goes on to the result; then "{n} of {m} songs found", the songs not found by title and
- * artist, and Done. One per window, from the main UI.
+ * artist, and Done. Closed with Back or a tap outside while it searches, it is Cancel, and the
+ * result opens again ([PlaylistImportSheet]). One per window, from the main UI.
  */
 @Composable
 fun PlaylistImportSheets() {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
     var current by remember { mutableStateOf<PlaylistImportUpdate?>(null) }
+    val sheet = remember { PlaylistImportSheet() }
     LaunchedEffect(graph, overlays) {
         graph.store.signals.collect { event ->
             if (event !is CoreEvent.PlaylistImport) return@collect
             val update = event.update
-            val opens = current?.request != update.request
             current = update
-            if (opens) overlays.showSheet(update.name) { dismiss -> current?.let { ImportProgress(it, graph::send, dismiss) } }
+            if (sheet.opens(update)) {
+                overlays.showSheet(update.name, onClose = { current?.let(sheet::closed)?.let(graph::send) }) { dismiss ->
+                    current?.let { ImportProgress(it, graph::send, dismiss) }
+                }
+            }
         }
     }
 }

@@ -87,13 +87,20 @@ class Overlays {
 
     val isOpen: Boolean get() = sheet != null || dialog != null
 
-    fun showSheet(title: String?, content: SheetContent) {
+    /** What closing the shown sheet tells its owner: Back, a tap outside, or its own Done. */
+    private var sheetClosed: (() -> Unit)? = null
+
+    fun showSheet(title: String?, onClose: (() -> Unit)? = null, content: SheetContent) {
         sheetTitle = title
         sheet = content
+        sheetClosed = onClose
     }
 
     fun dismissSheet() {
+        val closed = sheetClosed
+        sheetClosed = null
         sheet = null
+        closed?.invoke()
     }
 
     /** An action sheet: a title, an optional subtitle and a list of actions. */
