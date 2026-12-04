@@ -12,6 +12,7 @@
   import { entryOf } from '../lib/items';
   import { LIBRARY, trackItem } from '../lib/state/library.svelte';
   import type { BecauseItem } from '../lib/state/forYou.svelte';
+  import EmptyState from './EmptyState.svelte';
   import ItemCard from './ItemCard.svelte';
   import ItemList from './ItemList.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -95,10 +96,9 @@
   <Skeleton kind="cards" count={6} />
 {/if}
 {#if nothing}
-  <div class="empty">
-    <h2>{t('Nothing for You Yet')}</h2>
-    <p>{t('Play some music or sign in to a source to see recommendations here.')}</p>
-  </div>
+  <!-- As the other empty pages, and as For You's in the other apps: on a phone's Home it sits under
+       the For You heading, no bigger than it, with room before what follows. -->
+  <EmptyState title={t('Nothing for You Yet')} text={t('Play some music or sign in to a source to see recommendations here.')} />
 {/if}
 
 <style>
@@ -145,12 +145,5 @@
   .secondary:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
-  }
-  .empty h2 {
-    margin: 0 0 var(--jf-space-s2);
-  }
-  .empty p {
-    margin: 0;
-    color: var(--jf-ink-70);
   }
 </style>

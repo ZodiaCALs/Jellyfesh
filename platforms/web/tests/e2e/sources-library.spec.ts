@@ -211,3 +211,29 @@ test('For You leaves out a source that doesn’t recommend for the person (v0.0.
   await expect(page.getByText('Nothing for You Yet')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Subsonic' })).toHaveCount(0);
 });
+
+test('on a phone, Home’s empty For You is no bigger than its heading, with room after it (v0.0.10)', async () => {
+  await nav(page, 'Home').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    const forYou = page.getByRole('region', { name: 'For You' });
+    await expect(forYou.getByRole('heading', { name: 'Nothing for You Yet' })).toBeVisible({ timeout: 30_000 });
+    const layout = await forYou.evaluate((region) => {
+      const title = region.querySelector('#home-for-you')!;
+      const heading = [...region.querySelectorAll('h2')].find((h) => h.textContent === 'Nothing for You Yet')!;
+      const text = heading.nextElementSibling!;
+      let next = region.nextElementSibling;
+      while (next && next.getBoundingClientRect().height === 0) next = next.nextElementSibling;
+      return {
+        title: parseFloat(getComputedStyle(title).fontSize),
+        heading: parseFloat(getComputedStyle(heading).fontSize),
+        room: next ? next.getBoundingClientRect().top - text.getBoundingClientRect().bottom : null,
+      };
+    });
+    expect(layout.heading).toBeLessThanOrEqual(layout.title);
+    expect(layout.room).not.toBeNull();
+    expect(layout.room!).toBeGreaterThanOrEqual(16);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
