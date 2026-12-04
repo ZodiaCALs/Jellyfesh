@@ -453,6 +453,11 @@ async function accountMenu(): Promise<string[]> {
 test('a source keeps several accounts: Add Account…, switching and signing out (ADR-0029 §1)', async () => {
   await openSourcePage();
   await expect(page.getByText(`Signed in as ${USER}`)).toBeVisible();
+  // Accounts sits with Browse at the header's end, not on its own between them and the title.
+  const menuBox = (await page.getByRole('button', { name: 'Accounts' }).boundingBox())!;
+  const browseBox = (await page.getByRole('button', { name: 'Browse', exact: true }).boundingBox())!;
+  expect(browseBox.x - (menuBox.x + menuBox.width)).toBeGreaterThanOrEqual(0);
+  expect(browseBox.x - (menuBox.x + menuBox.width)).toBeLessThan(16);
   // The page ends with what the source gives Jellyfesh (ADR-0029 §4).
   const offers = page.getByRole('region', { name: 'What Subsonic Gives Jellyfesh' });
   await expect(offers.getByRole('listitem').first()).toHaveText('Songs, albums, artists and playlists in Search');

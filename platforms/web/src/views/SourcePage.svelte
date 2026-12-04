@@ -1,10 +1,10 @@
 <script lang="ts">
   // A source's Discover page (docs/ui.md "Discover"; ADR-0022 §2), opened from Your Sources: its
-  // name and status, Browse (its own folders) in the header, then its shelves, each with its title
-  // and See All when it has more (which browses it). Row shelves scroll sideways, grid shelves
-  // wrap, chart shelves are numbered lists. While loading: placeholders the shape of the shelves;
-  // on failure: the error and Try Again. What the page holds comes from jf-web's discover rules
-  // (src/lib/state/discover.ts).
+  // name and status, with Accounts and Browse (its own folders) at the header's end, then its
+  // shelves, each with its title and See All when it has more (which browses it). Row shelves
+  // scroll sideways, grid shelves wrap, chart shelves are numbered lists. While loading:
+  // placeholders the shape of the shelves; on failure: the error and Try Again. What the page holds
+  // comes from jf-web's discover rules (src/lib/state/discover.ts).
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import Menu from '../components/Menu.svelte';
@@ -85,13 +85,18 @@
       {#if status}<p class="status">{status}</p>{/if}
       {#if update}<p class="update">{update}</p>{/if}
     </div>
-    {#if view?.account}
-      <Menu items={() => accountEntries(app.sources, app.sources.get(plugin)!, () => (adding = true))} label={t('Accounts')} icon="artist" />
-    {/if}
-    {#if canBrowse}
-      <button class="browse" onclick={() => app.nav.open({ view: 'root', plugin })}>
-        <Icon name="folder" size={18} />{t('Browse')}
-      </button>
+    <!-- Accounts and Browse together at the header's end (the menu is a button and its popup). -->
+    {#if view?.account || canBrowse}
+      <div class="actions">
+        {#if view?.account}
+          <Menu items={() => accountEntries(app.sources, app.sources.get(plugin)!, () => (adding = true))} label={t('Accounts')} icon="artist" />
+        {/if}
+        {#if canBrowse}
+          <button class="browse" onclick={() => app.nav.open({ view: 'root', plugin })}>
+            <Icon name="folder" size={18} />{t('Browse')}
+          </button>
+        {/if}
+      </div>
     {/if}
   </header>
   {#if adding && app.sources.get(plugin)}
@@ -176,6 +181,11 @@
   }
   .who .page-title {
     margin-bottom: 0;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
   }
   .status {
     margin: 4px 0 0;
