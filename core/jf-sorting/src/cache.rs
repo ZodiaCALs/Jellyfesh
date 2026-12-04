@@ -1,5 +1,7 @@
 //! Verdicts per song and facet, kept on the device
-//! (`<data>/ai-sorting/verdicts.json`).
+//! (`<data>/ai-sorting/verdicts.json`; Jellyfesh Web keeps the same JSON in
+//! the browser, through [`VerdictCache::from_json`] and
+//! [`VerdictCache::to_json`]).
 //!
 //! A verdict is reused while its fingerprint matches: the song's text, the
 //! plugin's id, version and settings, and the model. Songs from sources
@@ -68,14 +70,28 @@ impl VerdictCache {
     /// The cache in the file at `path`; an unreadable or missing file is an
     /// empty cache.
     pub fn open(path: &Path) -> VerdictCache {
-        let entries = std::fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<HashMap<String, Entry>>(&bytes).ok())
+        let mut cache = std::fs::read(path)
+            .map(|bytes| VerdictCache::from_json(&bytes))
             .unwrap_or_default();
+        cache.path = Some(path.to_owned());
+        cache
+    }
+
+    /// The cache in `bytes`, as [`VerdictCache::to_json`] wrote them, kept in
+    /// no file: for an app that stores it itself (Jellyfesh Web, in the
+    /// browser). Unreadable bytes are an empty cache.
+    pub fn from_json(bytes: &[u8]) -> VerdictCache {
         VerdictCache {
-            path: Some(path.to_owned()),
-            entries,
+            path: None,
+            entries: serde_json::from_slice(bytes).unwrap_or_default(),
         }
+    }
+
+    /// The verdicts that may be kept on the device (not the memory-only
+    /// ones), as the file holds them.
+    pub fn to_json(&self) -> Vec<u8> {
+        let disk: HashMap<&String, &Entry> = self.entries.iter().filter(|(_, e)| !e.memory).collect();
+        serde_json::to_vec(&disk).unwrap_or_else(|_| b"{}".to_vec())
     }
 
     /// A cache that keeps nothing on disk.
@@ -135,12 +151,11 @@ impl VerdictCache {
     /// file next to it).
     pub fn save(&self) -> io::Result<()> {
         let Some(path) = &self.path else { return Ok(()) };
-        let disk: HashMap<&String, &Entry> = self.entries.iter().filter(|(_, e)| !e.memory).collect();
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("json.partial");
-        std::fs::write(&tmp, serde_json::to_vec(&disk)?)?;
+        std::fs::write(&tmp, self.to_json())?;
         std::fs::rename(&tmp, path)
     }
 
@@ -240,5 +255,62 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, b"not json").unwrap();
         assert!(VerdictCache::open(&path).is_empty());
+    }
+
+    #[test]
+    fn json_round_trips_without_a_file() {
+        let mut cache = VerdictCache::from_json(b"");
+        assert!(cache.is_empty(), "nothing kept yet");
+        cache.put(
+            "song:1",
+            Facet::Language,
+            "f1",
+            ("ja", Basis::Title, 0.6),
+            Keep::Disk,
+            Some(60),
+            100,
+        );
+        cache.put(
+            "song:2",
+            Facet::Language,
+            "f2",
+            ("en", Basis::Lyrics, 0.9),
+            Keep::Memory,
+            None,
+            100,
+        );
+        let kept = VerdictCache::from_json(&cache.to_json());
+        assert_eq!(kept.len(), 1, "memory-only verdicts are not kept");
+        assert_eq!(
+            kept.get("song:1", Facet::Language, "f1", 150),
+            Some(("ja".into(), Basis::Title, 0.6))
+        );
+        assert_eq!(
+            kept.get("song:1", Facet::Language, "f1", 160),
+            None,
+            "it still expires"
+        );
+
+        // The same bytes as the file.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("verdicts.json");
+        let mut file = VerdictCache::open(&path);
+        file.put(
+            "song:1",
+            Facet::Language,
+            "f1",
+            ("ja", Basis::Title, 0.6),
+            Keep::Disk,
+            Some(60),
+            100,
+        );
+        file.save().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), kept.to_json());
+        assert!(VerdictCache::from_json(b"not json").is_empty());
+        // No file: saving and clearing do nothing on disk.
+        let mut kept = kept;
+        kept.save().unwrap();
+        kept.clear().unwrap();
+        assert!(kept.is_empty());
     }
 }
