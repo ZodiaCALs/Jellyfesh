@@ -57,7 +57,10 @@ pub(crate) fn source_page(ctx: &Ctx, plugin: &str, request: CommandId) -> Discov
     };
     let rows = |items: &[host::Item]| -> Vec<SourceItem> {
         ctx.remember(plugin, items);
-        items.iter().map(|i| source_item(plugin, i, &links)).collect()
+        items
+            .iter()
+            .map(|i| source_item(plugin, i, &links, ctx.finished()))
+            .collect()
     };
     if info.capabilities.contains(&Capability::Discover) {
         match wait(&host.discover(plugin)) {

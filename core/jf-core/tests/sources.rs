@@ -1365,6 +1365,9 @@ fn songs_download_from_a_source_that_offers_it_and_play_offline() {
         matches!(e, Event::Downloads(s)
             if s.items.iter().any(|i| i.track.id == "tr:1" && i.library_id.is_some()))
     });
+    // Each core has its own downloads: one starting meanwhile, as other tests' cores do in this
+    // process, does not make this one stream the song instead of playing its file.
+    let _other = Env::new();
 
     // The song plays its file. The note is read from the event, not from a
     // snapshot afterwards: the test song lasts less than a second and may

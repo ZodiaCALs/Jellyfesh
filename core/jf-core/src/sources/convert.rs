@@ -9,6 +9,7 @@ use jf_plugin_host::{
 };
 use jf_session::{SourceTrack, TrackRef};
 
+use crate::downloads::Finished;
 use crate::types::{
     ArtworkRef, AuthField, AuthFieldKind, AuthMethod, AuthStep, ItemKind, PluginBadge, PluginKind,
     PluginSummary, SourceItem, SourcePreset,
@@ -87,8 +88,9 @@ pub(crate) fn source_track(plugin: &str, item: &Item) -> SourceTrack {
     }
 }
 
-/// A plugin's item as a list row; `links` are the plugin's (ADR-0018).
-pub(crate) fn source_item(plugin: &str, item: &Item, links: &Links) -> SourceItem {
+/// A plugin's item as a list row; `links` are the plugin's (ADR-0018), and
+/// `finished` the core's finished downloads (the Downloaded mark).
+pub(crate) fn source_item(plugin: &str, item: &Item, links: &Links, finished: &Finished) -> SourceItem {
     let artwork = crate::artwork::row_picture(plugin, item.kind, &item.id, item.artwork.as_ref());
     let track =
         (item.kind == HostKind::Track && item.playable).then(|| TrackRef::Source(source_track(plugin, item)));
@@ -108,7 +110,7 @@ pub(crate) fn source_item(plugin: &str, item: &Item, links: &Links) -> SourceIte
         link: links.url_for(item.kind, &item.id),
         artist_id: item.artist_id.clone(),
         album_id: item.album_id.clone(),
-        downloaded: item.kind == HostKind::Track && crate::downloads::is_downloaded(plugin, &item.id),
+        downloaded: item.kind == HostKind::Track && finished.has(plugin, &item.id),
     }
 }
 
@@ -248,8 +250,11 @@ pub(crate) struct Answer {
 
 impl Answer {
     /// A plugin's answer; `links` are the plugin's.
-    pub(crate) fn plugin(plugin: &str, items: Vec<Item>, links: &Links) -> Answer {
-        let rows = items.iter().map(|i| source_item(plugin, i, links)).collect();
+    pub(crate) fn plugin(plugin: &str, items: Vec<Item>, links: &Links, finished: &Finished) -> Answer {
+        let rows = items
+            .iter()
+            .map(|i| source_item(plugin, i, links, finished))
+            .collect();
         Answer {
             source: plugin.to_owned(),
             items,
@@ -621,7 +626,7 @@ mod tests {
 
     /// A plugin's answer, without links.
     fn answer(plugin: &str, items: Vec<Item>) -> Answer {
-        Answer::plugin(plugin, items, &Links::default())
+        Answer::plugin(plugin, items, &Links::default(), &Finished::default())
     }
 
     fn track(id: &str, title: &str, artist: &str, duration_ms: u32, isrc: Option<&str>) -> Item {
@@ -847,7 +852,7 @@ mod tests {
             track: Some("https://music.example.com/song/{id}".into()),
             ..Links::default()
         };
-        let row = source_item("p", &item, &links);
+        let row = source_item("p", &item, &links, &Finished::default());
         let Some(TrackRef::Source(t)) = &row.track else {
             panic!("a source track: {row:?}")
         };

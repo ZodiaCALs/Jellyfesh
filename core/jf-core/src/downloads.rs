@@ -11,7 +11,7 @@
 //!   stays byte for byte unless Add Missing Cover and Lyrics is on.
 //! * Finished files join the library (the downloads folder is a library
 //!   root), linked to their source songs: those play the file, offline too,
-//!   and rows show the Downloaded mark ([`downloaded`]).
+//!   and rows show the Downloaded mark ([`Finished`]).
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -43,28 +43,32 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 /// Redirect hops followed (same origin only, so the headers stay there).
 const MAX_REDIRECTS: usize = 3;
 
-/// Finished downloads by (plugin, item id), with their files.
-static FINISHED: RwLock<Option<HashMap<(String, String), PathBuf>>> = RwLock::new(None);
+/// One core's finished downloads by (plugin, item id), with their files, for
+/// playback and for the threads that make rows. Each core has its own: in a
+/// process with several (the tests), one core starting must not make another
+/// forget its downloads and stream them instead.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Finished(Arc<RwLock<HashMap<(String, String), PathBuf>>>);
 
-/// The file of a source song's finished download, when it is still there:
-/// the song plays it (offline too).
-pub(crate) fn downloaded(plugin: &str, id: &str) -> Option<PathBuf> {
-    FINISHED
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()?
-        .get(&(plugin.to_owned(), id.to_owned()))
-        .filter(|path| path.is_file())
-        .cloned()
-}
+impl Finished {
+    /// The file of a source song's finished download, when it is still
+    /// there: the song plays it (offline too).
+    pub(crate) fn file(&self, plugin: &str, id: &str) -> Option<PathBuf> {
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&(plugin.to_owned(), id.to_owned()))
+            .filter(|path| path.is_file())
+            .cloned()
+    }
 
-/// Whether a source song has a finished download (the Downloaded mark).
-pub(crate) fn is_downloaded(plugin: &str, id: &str) -> bool {
-    FINISHED
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .is_some_and(|map| map.contains_key(&(plugin.to_owned(), id.to_owned())))
+    /// Whether a source song has a finished download (the Downloaded mark).
+    pub(crate) fn has(&self, plugin: &str, id: &str) -> bool {
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(&(plugin.to_owned(), id.to_owned()))
+    }
 }
 
 /// Why a download failed, as kept on disk.
@@ -184,12 +188,15 @@ pub(crate) struct Downloads {
     items: Vec<Entry>,
     /// Running downloads' stop flags.
     running: HashMap<u64, Arc<AtomicBool>>,
+    /// The finished ones, as playback and rows see them.
+    finished: Finished,
 }
 
 impl Downloads {
-    /// The queue kept in `file`; downloads that were running are queued
-    /// again (they resume).
-    pub(crate) fn load(file: PathBuf) -> Downloads {
+    /// The queue kept in `file`, noting its finished downloads in
+    /// `finished`; downloads that were running are queued again (they
+    /// resume).
+    pub(crate) fn load(file: PathBuf, finished: Finished) -> Downloads {
         let stored: Stored = std::fs::read(&file)
             .ok()
             .and_then(|bytes| match serde_json::from_slice(&bytes) {
@@ -211,6 +218,7 @@ impl Downloads {
             next_id: stored.next_id.max(1),
             items,
             running: HashMap::new(),
+            finished,
         };
         downloads.note_finished();
         downloads
@@ -237,7 +245,7 @@ impl Downloads {
             .filter(|e| e.status == Status::Done)
             .filter_map(|e| Some(((e.track.plugin.clone(), e.track.id.clone()), e.path.clone()?)))
             .collect();
-        *FINISHED.write().unwrap_or_else(|e| e.into_inner()) = Some(map);
+        *self.finished.0.write().unwrap_or_else(|e| e.into_inner()) = map;
     }
 
     /// Queues songs; one already queued, running or done is left as it is.
@@ -990,7 +998,8 @@ mod tests {
     fn the_queue_survives_a_restart_and_running_downloads_resume() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("downloads.json");
-        let mut queue = Downloads::load(file.clone());
+        let finished = Finished::default();
+        let mut queue = Downloads::load(file.clone(), finished.clone());
         assert_eq!(queue.add(vec![song("a"), song("b")], "Server".into()), 2);
         assert_eq!(queue.add(vec![song("a")], "Server".into()), 0, "once");
         queue.items[0].status = Status::Downloading;
@@ -1000,10 +1009,13 @@ mod tests {
         queue.items[1].path = Some(done.clone());
         queue.save();
         queue.note_finished();
-        assert!(is_downloaded("org.example.server", "b"));
-        assert_eq!(downloaded("org.example.server", "b"), Some(done.clone()));
+        // Another core's queue has its own: loading it forgets none of these.
+        let _other = Downloads::load(dir.path().join("other.json"), Finished::default());
+        assert!(finished.has("org.example.server", "b"));
+        assert!(!finished.has("org.example.server", "a"), "not finished");
+        assert_eq!(finished.file("org.example.server", "b"), Some(done.clone()));
 
-        let mut again = Downloads::load(file);
+        let mut again = Downloads::load(file, Finished::default());
         assert_eq!(again.items[0].status, Status::Queued, "resumes");
         let (items, used) = again.items(|plugin| format!("{plugin}?"));
         assert_eq!(items.len(), 2);

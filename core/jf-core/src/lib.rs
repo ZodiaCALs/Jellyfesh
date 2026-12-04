@@ -445,7 +445,7 @@ impl Core {
 
     /// The plugins' links, for the source rows of one list.
     fn row_links(&self) -> items::RowLinks {
-        items::RowLinks::new(self.shared.host())
+        items::RowLinks::new(self.shared.host(), self.shared.finished.clone())
     }
 }
 

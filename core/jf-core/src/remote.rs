@@ -27,6 +27,7 @@ use jf_plugin_host::{
 use jf_session::RepeatMode;
 
 use crate::actor::Shared;
+use crate::downloads::Finished;
 use crate::sources::source_item;
 use crate::types::{
     Event, ExternalItem, ExternalPlayer, ExternalState, ItemKind, RemoteDevice, RemoteDeviceKind,
@@ -821,7 +822,10 @@ impl Worker {
     fn publish(&self) {
         let model = &self.model;
         let source = &self.source;
-        publish(&self.shared, self.id, |version| snapshot(version, source, model));
+        let finished = &self.shared.finished;
+        publish(&self.shared, self.id, |version| {
+            snapshot(version, source, model, finished)
+        });
     }
 
     /// The device to play on: the active one, else the one chosen last (in
@@ -903,8 +907,8 @@ fn chosen_device(shared: &Shared, source: &str) -> Option<String> {
         .cloned()
 }
 
-/// The slice for `model`.
-fn snapshot(version: u64, source: &Source, model: &Model) -> RemoteSnapshot {
+/// The slice for `model`; `finished` gives its song the Downloaded mark.
+fn snapshot(version: u64, source: &Source, model: &Model, finished: &Finished) -> RemoteSnapshot {
     let state = model.state.as_ref();
     let item = state.and_then(|s| s.item.as_ref());
     RemoteSnapshot {
@@ -916,10 +920,10 @@ fn snapshot(version: u64, source: &Source, model: &Model) -> RemoteSnapshot {
             Some(_) => Status::Paused,
             None => Status::Stopped,
         },
-        item: item.map(|i| source_item(&source.id, i, &source.links)),
+        item: item.map(|i| source_item(&source.id, i, &source.links, finished)),
         context: state
             .and_then(|s| s.context.as_ref())
-            .map(|c| source_item(&source.id, c, &source.links)),
+            .map(|c| source_item(&source.id, c, &source.links, finished)),
         anchor: PlaybackAnchor {
             track_generation: model.generation,
             position_us: state.map_or(0, |s| i64::from(s.position_ms) * 1_000),

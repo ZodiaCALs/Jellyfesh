@@ -94,19 +94,24 @@ pub(crate) fn queue_entries<'a>(
 }
 
 /// The link templates of the plugins whose songs a list shows (ADR-0018),
-/// each plugin looked up once per list.
+/// each plugin looked up once per list, and the core's finished downloads.
 pub(crate) struct RowLinks {
     host: Option<jf_plugin_host::PluginHost>,
     known: HashMap<String, Links>,
+    finished: crate::downloads::Finished,
 }
 
 impl RowLinks {
     /// The links of the plugins `host` has installed; none without a host
     /// (sources are off).
-    pub(crate) fn new(host: Option<jf_plugin_host::PluginHost>) -> RowLinks {
+    pub(crate) fn new(
+        host: Option<jf_plugin_host::PluginHost>,
+        finished: crate::downloads::Finished,
+    ) -> RowLinks {
         RowLinks {
             host,
             known: HashMap::new(),
+            finished,
         }
     }
 
@@ -162,7 +167,7 @@ pub(crate) fn row(
             artwork_hash: None,
             favorite,
             missing: false,
-            downloaded: crate::downloads::is_downloaded(&t.plugin, &t.id),
+            downloaded: links.finished.has(&t.plugin, &t.id),
             artist_id: t.artist_id.clone(),
             album_id: t.album_id.clone(),
             link: links.track(t),
@@ -263,7 +268,7 @@ mod tests {
 
     /// No plugin is installed: rows have no links.
     fn no_links() -> RowLinks {
-        RowLinks::new(None)
+        RowLinks::new(None, crate::downloads::Finished::default())
     }
 
     /// `org.example.source` with a template for tracks.

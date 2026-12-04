@@ -299,6 +299,11 @@ impl Ctx {
         self.node(plugin, id, &[kind], kind)
     }
 
+    /// The core's finished downloads, for the Downloaded mark on rows.
+    pub(crate) fn finished(&self) -> &crate::downloads::Finished {
+        &self.shared.finished
+    }
+
     /// The item to pass back for a source track.
     pub(crate) fn track_item(&self, track: &SourceTrack) -> Item {
         lock(&self.items)
@@ -597,6 +602,8 @@ pub(crate) struct Sources {
     resolving: HashSet<u64>,
     version: u64,
     published: Option<Arc<SourcesSnapshot>>,
+    /// The core's finished downloads, for rows made without a plugin host.
+    finished: crate::downloads::Finished,
     /// The "sign-ins last for this session" error went out.
     warned_secrets: bool,
     /// Installs, uninstalls and logouts sent to the sources thread and not
@@ -661,6 +668,7 @@ impl Sources {
             resolving: HashSet::new(),
             version: 0,
             published: None,
+            finished: shared.finished.clone(),
             warned_secrets: false,
             jobs_in_flight: 0,
             bundled: BTreeSet::new(),
@@ -1386,13 +1394,14 @@ impl Sources {
     /// A plugin's item as a row; the core knows it from now on (to play and
     /// browse it).
     pub(crate) fn known_item(&self, plugin: &str, item: &Item) -> crate::types::SourceItem {
-        match &self.ctx {
+        let links = match &self.ctx {
             Some(ctx) => {
                 ctx.remember(plugin, std::slice::from_ref(item));
-                convert::source_item(plugin, item, &ctx.links(plugin))
+                ctx.links(plugin)
             }
-            None => convert::source_item(plugin, item, &jf_plugin_host::links::Links::default()),
-        }
+            None => jf_plugin_host::links::Links::default(),
+        };
+        convert::source_item(plugin, item, &links, &self.finished)
     }
 
     /// Whether a source's kept likes and playlists must go: it is
@@ -1466,7 +1475,7 @@ impl Sources {
                             .entries
                             .iter()
                             .map(|e| crate::types::SourceLibraryEntry {
-                                item: convert::source_item(&plugin, &e.item, &links),
+                                item: convert::source_item(&plugin, &e.item, &links, ctx.finished()),
                                 owned: e.owned,
                                 songs_listed: e.songs_listed,
                             })
@@ -1607,7 +1616,7 @@ impl Sources {
                             .items
                             .iter()
                             .filter(|i| convert::kind(i.kind) == kind)
-                            .map(|i| convert::source_item(&plugin, i, &links))
+                            .map(|i| convert::source_item(&plugin, i, &links, ctx.finished()))
                             .collect();
                         (items, page.next, None)
                     }
@@ -2060,7 +2069,7 @@ fn browse_page(
                 items: answer
                     .items
                     .iter()
-                    .map(|i| convert::source_item(&plugin, i, &links))
+                    .map(|i| convert::source_item(&plugin, i, &links, ctx.finished()))
                     .collect(),
                 next_page: answer.next.map(|_| page.saturating_add(1)),
                 error: None,

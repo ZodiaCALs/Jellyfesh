@@ -175,6 +175,9 @@ pub(crate) struct Shared {
     /// The device each remote source last played on in this run (the next
     /// session plays there when no device is active).
     pub(crate) remote_devices: Mutex<HashMap<String, String>>,
+    /// This core's finished downloads: their songs play the files, and rows
+    /// show the Downloaded mark.
+    pub(crate) finished: crate::downloads::Finished,
 }
 
 /// A player the app registered, with the name its source shows.
@@ -389,6 +392,7 @@ impl Shared {
             host: RwLock::new(None),
             artwork: std::sync::OnceLock::new(),
             remote_devices: Mutex::new(HashMap::new()),
+            finished: crate::downloads::Finished::default(),
         }
     }
 
@@ -611,7 +615,10 @@ impl Actor {
 
         let source_lists = crate::source_library::Lists::new(config.data_dir.join("source-library"));
         let for_you = crate::for_you::ForYou::new(&config.data_dir);
-        let downloads = crate::downloads::Downloads::load(config.data_dir.join("downloads.json"));
+        let downloads = crate::downloads::Downloads::load(
+            config.data_dir.join("downloads.json"),
+            shared.finished.clone(),
+        );
         let mut actor = Actor {
             config,
             shared: shared.clone(),
@@ -2333,7 +2340,7 @@ impl Actor {
     fn resolve(&mut self, item: &QueueItem) -> Result<Resolution, CoreError> {
         match &item.track {
             TrackRef::Source(track) => {
-                if let Some(path) = crate::downloads::downloaded(&track.plugin, &track.id) {
+                if let Some(path) = self.shared.finished.file(&track.plugin, &track.id) {
                     // A finished download plays its file, offline too.
                     let file = QueueItem {
                         uid: item.uid,
@@ -2359,7 +2366,7 @@ impl Actor {
                         .url_for(jf_plugin_host::ItemKind::Track, &track.id)
                 });
                 let mut now = source_now_playing(item, track, link);
-                if let Some(path) = crate::downloads::downloaded(&track.plugin, &track.id) {
+                if let Some(path) = self.shared.finished.file(&track.plugin, &track.id) {
                     // Its download plays: a file plays as it is.
                     now.path = Some(path);
                     now.quality_note = Some(crate::types::QualityNote::FilesPlayAsTheyAre);
@@ -3082,7 +3089,7 @@ impl Actor {
     fn publish_queue(&mut self) {
         self.queue_version += 1;
         // Source songs show their links (ADR-0028 §3), each plugin looked up once.
-        let mut links = items::RowLinks::new(self.shared.host());
+        let mut links = items::RowLinks::new(self.shared.host(), self.shared.finished.clone());
         let snap = {
             let q = self.shared.read_queue();
             QueueSnapshot {

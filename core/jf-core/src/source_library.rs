@@ -357,7 +357,12 @@ mod tests {
     }
 
     fn row(item: &Item) -> SourceItem {
-        crate::sources::source_item("org.example.likes", item, &Default::default())
+        crate::sources::source_item(
+            "org.example.likes",
+            item,
+            &Default::default(),
+            &Default::default(),
+        )
     }
 
     fn page(entries: Vec<Entry>, next: Option<&str>) -> Page {

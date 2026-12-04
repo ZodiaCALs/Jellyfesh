@@ -413,12 +413,16 @@ impl ForYou {
         self.version += 1;
         self.last = covered.to_vec();
         let links = |plugin: &str| ctx.map(|c| c.links(plugin)).unwrap_or_default();
+        let finished = ctx.map(|c| c.finished().clone()).unwrap_or_default();
         let rows = |plugin: &str, items: &[Item]| -> Vec<SourceItem> {
             if let Some(ctx) = ctx {
                 ctx.remember(plugin, items);
             }
             let links = links(plugin);
-            items.iter().map(|i| source_item(plugin, i, &links)).collect()
+            items
+                .iter()
+                .map(|i| source_item(plugin, i, &links, &finished))
+                .collect()
         };
         let sources = covered
             .iter()

@@ -232,7 +232,7 @@ fn publish(ctx: &Ctx, job: &SearchJob, asked: &mut Asked, merged: &mut Merged, d
         items.extend(page.items.into_iter().filter(|i| convert::kind(i.kind) == kind));
         cursors.push((kind, page.next, page.total));
     }
-    let answer = Answer::plugin(&plugin, items, &ctx.links(&plugin));
+    let answer = Answer::plugin(&plugin, items, &ctx.links(&plugin), ctx.finished());
     let groups: Vec<SearchGroup> = cursors
         .into_iter()
         .filter_map(|(kind, next, total)| {
