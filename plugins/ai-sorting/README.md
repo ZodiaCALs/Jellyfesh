@@ -41,6 +41,14 @@ unclear: 81 % balanced over moods, neutral and languages, cross-validated.
 Locally: `JF_TEXT_MODEL=<converted file> cargo test --release -p jf-ai-sorting
 --lib -- --ignored --nocapture mood_evaluation`.
 
+To choose the anchors again, save the job log of a run started with `attach`
+off and run `python3 tools/tune_moods.py job.log --lead 0.10 --seeds
+7,1,2,3,4 --rust` (Python 3 and numpy; no model). It checks that today's
+prototypes rebuilt from the matrix score as the run printed, makes the choice
+by cross-validation, estimates it on passages that had no say, and prints the
+anchors as `src/tuning.rs` constants. The script's opening comment says how to
+fetch the log with `gh`.
+
 ## Settings
 
 | Setting | Values |
