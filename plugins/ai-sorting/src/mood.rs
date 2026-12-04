@@ -550,11 +550,11 @@ pub(crate) mod tests {
             verdicts.iter().map(|v| v.key).collect::<Vec<_>>(),
             (0..150).collect::<Vec<_>>()
         );
-        // 240 anchors in four calls, then 150 chunks in three.
-        assert_eq!(model.calls, 4 + 3);
+        // 300 anchors in five calls, then 150 chunks in three.
+        assert_eq!(model.calls, 5 + 3);
         // The prototypes are kept for the same model.
         classify(&many[..1], &Settings::default(), &mut model, &mut prototypes).unwrap();
-        assert_eq!(model.calls, 8);
+        assert_eq!(model.calls, 9);
         let mut missing = Keywords {
             calls: 0,
             missing: true,

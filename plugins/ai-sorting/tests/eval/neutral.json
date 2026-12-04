@@ -30,6 +30,16 @@
     { "mood": "unclear", "lang": "ja", "text": "郵便番号ごとに手紙を分ける\n青いトレーは小包用" },
     { "mood": "unclear", "lang": "ja", "text": "小麦粉を二カップと塩を一さじ量る\n水を入れる前にボウルで混ぜる" },
     { "mood": "unclear", "lang": "ja", "text": "新しい道は五月五日に開通する\n古い橋は修理のため通行止めになる" },
-    { "mood": "unclear", "lang": "ja", "text": "バッテリーを一時間充電する\nケーブルは机の下の引き出しにある" }
+    { "mood": "unclear", "lang": "ja", "text": "バッテリーを一時間充電する\nケーブルは机の下の引き出しにある" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "八點半的公車開往車站\n從第二個出口出去向左轉" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "三盒釘子和一桶白色油漆\n街角的商店六點關門" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "把水壺裝滿，插上電源\n濾網放在最上面的架子上" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "第四頁是價格表\n合計寫在最後一行" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "把旋鈕轉到四十度\n等指示燈變成綠色" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "圖書館在二樓\n看完的書請還到門邊的櫃檯" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "電池要充一個小時\n傳輸線在桌子下面的抽屜裡" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "啲信按郵編分好\n藍色嗰個盤放包裹" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "量兩杯麵粉同一羹鹽\n落水之前喺碗度撈勻佢" },
+    { "mood": "unclear", "lang": "zh-Hant", "text": "新路五月五號開通\n舊橋要封咗嚟維修" }
   ]
 }

@@ -329,9 +329,10 @@ interface sorter {
      * The chunks are embedded, and the song's vector is their mean,
        weighted by length and normalised.
   4. **Anchors.** Each mood has 15 short ideas written for this plugin, each
-     in English, Chinese, Japanese and Korean (60 anchor phrases), chosen
-     with the evaluation (Tests) from a larger pool. Their mean vector is the
-     mood's prototype, embedded once per model and kept in `kv`.
+     in English, Simplified and Traditional Chinese, Japanese and Korean (75
+     anchor phrases), chosen with the evaluation (Tests) from a larger pool.
+     Their mean vector is the mood's prototype, embedded once per model and
+     kept in `kv`.
   5. **Choosing.**
      * Scores are `softmax(cos(song, prototype) / τ)`.
      * The top mood wins if it scores at least θ and leads the next by δ;
@@ -594,9 +595,10 @@ interface sorter {
     runs the mood evaluation. It is skipped locally unless `JF_TEXT_MODEL`
     is set.
 * **The mood evaluation** (`plugins/ai-sorting/tests/eval/`):
-  * passages written for it: ten per mood per language, in English, Chinese
-    and Japanese, labelled by their writer, and ten per language that say
-    nothing about a mood, to be left unclear;
+  * passages written for it: ten per mood per language, in English,
+    Simplified and Traditional Chinese (some of it Cantonese) and Japanese,
+    labelled by their writer, and ten per language that say nothing about a
+    mood, to be left unclear;
   * candidate anchors written for it, and a matrix of their similarities to
     the passages, from which the anchors and the lead are chosen offline;
   * accuracy reported in the README as measured on these invented

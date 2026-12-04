@@ -51,7 +51,7 @@ fn the_passages_cover_every_mood_and_language() {
         assert!(!p.text.trim().is_empty());
         *counts.entry((p.mood, p.lang)).or_default() += 1;
     }
-    assert_eq!(counts.len(), 4 * 3);
+    assert_eq!(counts.len(), 4 * 4);
     assert!(counts.values().all(|&n| n == 10), "{counts:?}");
 }
 
@@ -63,7 +63,7 @@ fn neutral() -> Vec<Passage> {
 }
 
 #[test]
-fn the_neutral_passages_cover_three_languages() {
+fn the_neutral_passages_cover_four_languages() {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for p in neutral() {
         assert_eq!(p.mood, "unclear");
@@ -71,11 +71,20 @@ fn the_neutral_passages_cover_three_languages() {
         *counts.entry(p.lang).or_default() += 1;
     }
     let counts: Vec<(String, usize)> = counts.into_iter().collect();
-    assert_eq!(counts, [("en".into(), 10), ("ja".into(), 10), ("zh".into(), 10)]);
+    assert_eq!(
+        counts,
+        [
+            ("en".into(), 10),
+            ("ja".into(), 10),
+            ("zh".into(), 10),
+            ("zh-Hant".into(), 10)
+        ]
+    );
 }
 
 /// `tests/eval/mood-candidates.json`: ideas for a mood's prototype, each
-/// written in four languages.
+/// written in English, Simplified and Traditional Chinese, Japanese and
+/// Korean.
 #[derive(Debug, Deserialize)]
 struct CandidateFile {
     candidates: Vec<Idea>,
@@ -86,6 +95,8 @@ struct Idea {
     mood: String,
     en: String,
     zh: String,
+    #[serde(rename = "zh-Hant")]
+    zh_hant: String,
     ja: String,
     ko: String,
 }
@@ -103,7 +114,7 @@ struct Candidate {
     current: bool,
 }
 
-/// Every idea in its four languages, then today's anchors.
+/// Every idea in its five languages, then today's anchors.
 fn candidates() -> Vec<Candidate> {
     let file: CandidateFile =
         serde_json::from_str(include_str!("../tests/eval/mood-candidates.json")).unwrap();
@@ -118,7 +129,14 @@ fn candidates() -> Vec<Candidate> {
         let n = counts.entry(idea.mood.clone()).or_default();
         *n += 1;
         let id = format!("{}-{n:02}", idea.mood);
-        for (lang, text) in [("en", idea.en), ("zh", idea.zh), ("ja", idea.ja), ("ko", idea.ko)] {
+        let languages = [
+            ("en", idea.en),
+            ("zh", idea.zh),
+            ("zh-Hant", idea.zh_hant),
+            ("ja", idea.ja),
+            ("ko", idea.ko),
+        ];
+        for (lang, text) in languages {
             out.push(Candidate {
                 current: today(&idea.mood, &text),
                 mood: idea.mood.clone(),
@@ -161,13 +179,14 @@ fn script(text: &str) -> &'static str {
 }
 
 #[test]
-fn the_candidates_cover_every_mood_in_four_languages() {
+fn the_candidates_cover_every_mood_in_five_languages() {
     let all = candidates();
     let passages = passages();
     let mut ideas: BTreeMap<String, usize> = BTreeMap::new();
     for c in all.iter().filter(|c| !c.idea.starts_with("current-")) {
         assert!(Mood::ALL.iter().any(|m| m.key() == c.mood), "{}", c.mood);
-        assert_eq!(script(&c.text), c.lang, "{}", c.text);
+        // Simplified and Traditional Chinese share the script `script` sees.
+        assert_eq!(script(&c.text), c.lang.trim_end_matches("-Hant"), "{}", c.text);
         assert!(
             !passages.iter().any(|p| p.text.contains(&c.text)),
             "from a passage: {}",
@@ -177,7 +196,7 @@ fn the_candidates_cover_every_mood_in_four_languages() {
     }
     assert_eq!(ideas.len(), 4);
     assert!(
-        ideas.values().all(|&n| (15 * 4..=20 * 4).contains(&n)),
+        ideas.values().all(|&n| (15 * 5..=20 * 5).contains(&n)),
         "{ideas:?}"
     );
     let mut texts: Vec<&str> = all.iter().map(|c| c.text.as_str()).collect();
@@ -417,15 +436,28 @@ fn mood_evaluation() {
         top_right: a.top_right + t.top_right,
     });
     row("all", &all);
-    let left = verdicts[passages.len()..]
+    // The neutral passages left unclear, in all and by language.
+    let mut left: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for (p, v) in neutral.iter().zip(&verdicts[passages.len()..]) {
+        let unclear = usize::from(v.group == "unclear");
+        for key in ["", p.lang.as_str()] {
+            let (n, u) = left.entry(key).or_default();
+            *n += 1;
+            *u += unclear;
+        }
+    }
+    let pct = |(n, u): (usize, usize)| 100.0 * u as f32 / n.max(1) as f32;
+    let by_language: Vec<String> = left
         .iter()
-        .filter(|v| v.group == "unclear")
-        .count();
+        .filter(|(lang, _)| !lang.is_empty())
+        .map(|(lang, &counts)| format!("{lang} {:.1}", pct(counts)))
+        .collect();
     println!(
-        "{:>9}  {:>3} passages  left unclear  {:>5.1} %",
+        "{:>9}  {:>3} passages  left unclear  {:>5.1} %  ({})",
         "neutral",
         neutral.len(),
-        100.0 * left as f32 / neutral.len().max(1) as f32
+        pct(left[""]),
+        by_language.join(", ")
     );
     if std::env::var("JF_MOOD_MATRIX").as_deref() == Ok("1") {
         let lines = matrix(&every, &vectors, &moods, &candidates(), &mut model).expect("the mood matrix");
