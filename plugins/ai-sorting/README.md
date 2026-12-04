@@ -34,10 +34,11 @@ unclear) against the real model and prints each mood's accuracy, as configured
 and with the top score alone, by mood and by language (`src/eval.rs`). Started
 with `attach` off, it also prints the mood matrix: every passage against every
 candidate anchor in `tests/eval/mood-candidates.json`, from which the anchors
-were chosen offline. Before the Traditional Chinese anchors and passages were
-added, the moods came out right 82.5 % of the time on these invented passages
-and wrong 3.3 % (the rest unclear), and 83 % of the neutral passages were left
-unclear: 81 % balanced over moods, neutral and languages, cross-validated.
+were chosen offline. On these invented passages (run 47357712067) the moods
+come out right 81.9 % of the time and wrong 3.1 %, the rest unclear: English
+90.0 %, Simplified Chinese 85.0 %, Japanese 77.5 %, Traditional Chinese 75.0 %
+(its misses mostly unclear, above all in Cantonese). 85 % of the neutral
+passages are left unclear: 82.5 % balanced over moods, neutral and languages.
 Locally: `JF_TEXT_MODEL=<converted file> cargo test --release -p jf-ai-sorting
 --lib -- --ignored --nocapture mood_evaluation`.
 

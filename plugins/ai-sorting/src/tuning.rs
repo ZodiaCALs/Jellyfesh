@@ -32,13 +32,16 @@ pub const ENERGY: f32 = 0.02;
 // 47236751963. The prototypes grew one idea a round, the one that most helped on the evaluation
 // passages, for as many rounds as cross-validation chose.
 //
-// Measured with that matrix, before the Traditional Chinese phrasings joined the anchors and the
-// evaluation, with the thresholds above: moods right 82.5 % (calm 80.0, upbeat 90.0, sad 76.7,
-// romantic 83.3; English 87.5, Chinese 85.0, Japanese 75.0), a wrong mood 3.3 %, unclear 14.2 %;
-// 83.3 % of the neutral passages left unclear. Balanced over the four moods, neutral and the
-// three languages: 82.7 %, and 80.8 % cross-validated (nested, so the passages scored had no say
-// in the ideas or their number; mean of five fold seeds, 79.3–82.0 %). The anchors before scored
-// 58.0 % (moods right 62.5 %, wrong 18.3 %; neutral left unclear 40.0 %).
+// Measured by text-model run 47357712067 on those invented passages, with the thresholds above:
+// moods right 81.9 % (calm 80.0, upbeat 87.5, sad 75.0, romantic 85.0; English 90.0, Simplified
+// Chinese 85.0, Japanese 77.5, Traditional Chinese 75.0), a wrong mood 3.1 %, unclear 15.0 %;
+// 85.0 % of the neutral passages left unclear. Balanced over the four moods, neutral and the four
+// languages: 82.5 %. The ideas were chosen on the English, Simplified Chinese and Japanese
+// passages, 80.8 % cross-validated there (nested, so the passages scored had no say in the ideas
+// or their number; mean of five fold seeds, 79.3–82.0 %). The Traditional Chinese passages had
+// no say at all; their misses are mostly unclear (22.5 %, one wrong mood in 40), above all in
+// Cantonese. The anchors before scored 58.0 % on the three languages (moods right 62.5 %, wrong
+// 18.3 %; neutral left unclear 40.0 %).
 
 /// Calm: 15 ideas.
 pub const CALM_ANCHORS: &[&str] = &[
