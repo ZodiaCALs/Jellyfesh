@@ -434,15 +434,19 @@ fn library_details_discover_and_quality() {
         .contains("not in the library")
     );
 
-    // Now Playing says what is decoded: the engine's format and the label.
-    env.run(
+    // Now Playing says what is decoded: the engine's format and the label. It is read from the
+    // event, not from a snapshot afterwards: the tone lasts a second, rendered faster than real
+    // time, and may already have ended by then.
+    let events = env.run(
         Command::PlayTracks {
             tracks: vec![TrackRef::File(hi_res.clone())],
             start: 0,
         },
         |e| matches!(e, Event::NowPlaying(Some(n)) if n.quality.is_some()),
     );
-    let now = env.core.snapshot().now_playing.clone().unwrap();
+    let Some(Event::NowPlaying(Some(now))) = events.last() else {
+        panic!("the last event is the one that matched");
+    };
     let quality = now.quality.clone().unwrap();
     assert_eq!(quality.quality, Some(QualityLabel::HiResLossless));
     assert_eq!(quality.sample_rate_hz, Some(96_000));
