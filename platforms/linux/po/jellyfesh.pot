@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:57+0000\n"
+"POT-Creation-Date: 2026-12-03 23:59+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -231,7 +231,7 @@ msgstr ""
 #: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
 #: src/ui/pages/playlists.rs:160 src/ui/prefs.rs:1382 src/ui/pro.rs:129
-#: src/ui/pro.rs:202 src/ui/sortsheet.rs:443 src/ui/sources_ui.rs:508
+#: src/ui/pro.rs:202 src/ui/sortsheet.rs:453 src/ui/sources_ui.rs:508
 #: src/ui/sources_ui.rs:847
 #, no-c-format
 msgid "Cancel"
@@ -261,7 +261,7 @@ msgstr ""
 
 #: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:351
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
-#: src/ui/sortsheet.rs:442
+#: src/ui/sortsheet.rs:452
 #, no-c-format
 msgid "Download"
 msgstr ""
@@ -398,7 +398,7 @@ msgstr ""
 #: src/ui/nowplaying/queue.rs:239 src/ui/pages/detail.rs:194
 #: src/ui/pages/detail.rs:204 src/ui/pages/detail.rs:453
 #: src/ui/pages/downloads.rs:134 src/ui/pages/home.rs:326
-#: src/ui/pages/sources.rs:645 src/ui/sortsheet.rs:471
+#: src/ui/pages/sources.rs:645 src/ui/sortsheet.rs:481
 msgid "{n} song"
 msgid_plural "{n} songs"
 msgstr[0] ""
@@ -596,7 +596,7 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
-#: src/ui/details.rs:170 src/ui/sortsheet.rs:41
+#: src/ui/details.rs:170 src/ui/sortsheet.rs:51
 #, no-c-format
 msgid "Language"
 msgstr ""
@@ -967,7 +967,7 @@ msgstr ""
 msgid "Enabled"
 msgstr ""
 
-#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:394
+#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:404
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr ""
@@ -1059,7 +1059,7 @@ msgstr ""
 msgid "Not Found"
 msgstr ""
 
-#: src/ui/importsheet.rs:72 src/ui/sortsheet.rs:193 src/ui/sources_ui.rs:1034
+#: src/ui/importsheet.rs:72 src/ui/sortsheet.rs:203 src/ui/sources_ui.rs:1034
 #, no-c-format
 msgid "Done"
 msgstr ""
@@ -1206,7 +1206,7 @@ msgid "Line by line"
 msgstr ""
 
 #: src/ui/nowplaying/lyrics.rs:134 src/ui/nowplaying/lyrics.rs:415
-#: src/ui/sortsheet.rs:98
+#: src/ui/sortsheet.rs:108
 #, no-c-format
 msgid "No Lyrics"
 msgstr ""
@@ -1260,7 +1260,7 @@ msgstr ""
 
 #: src/ui/nowplaying/making.rs:137 src/ui/pages/discover.rs:86
 #: src/ui/pages/downloads.rs:197 src/ui/pages/foryou.rs:273
-#: src/ui/sortsheet.rs:444
+#: src/ui/sortsheet.rs:454
 #, no-c-format
 msgid "Try Again"
 msgstr ""
@@ -1270,7 +1270,7 @@ msgstr ""
 msgid "Download the {model} model ({size}) to make lyrics on this device."
 msgstr ""
 
-#: src/ui/nowplaying/making.rs:152 src/ui/sortsheet.rs:414
+#: src/ui/nowplaying/making.rs:152 src/ui/sortsheet.rs:424
 #, no-c-format
 msgid "Downloading {model}… {percent}%"
 msgstr ""
@@ -1773,12 +1773,12 @@ msgstr ""
 msgid "Export Playlist…"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:440
+#: src/ui/pages/playlists.rs:445
 #, no-c-format
 msgid "This Playlist Is Empty"
 msgstr ""
 
-#: src/ui/pages/playlists.rs:441
+#: src/ui/pages/playlists.rs:446
 #, no-c-format
 msgid "Add songs from their menu with Add to Playlist."
 msgstr ""
@@ -2667,192 +2667,192 @@ msgstr ""
 msgid "Add {title} to Favourites"
 msgstr ""
 
-#: src/ui/sortsheet.rs:42
+#: src/ui/sortsheet.rs:52
 #, no-c-format
 msgid "Singer"
 msgstr ""
 
-#: src/ui/sortsheet.rs:43
+#: src/ui/sortsheet.rs:53
 #, no-c-format
 msgid "Style"
 msgstr ""
 
-#: src/ui/sortsheet.rs:44
+#: src/ui/sortsheet.rs:54
 #, no-c-format
 msgid "Mood"
 msgstr ""
 
-#: src/ui/sortsheet.rs:52
+#: src/ui/sortsheet.rs:62
 #, no-c-format
 msgid "Cantonese"
 msgstr ""
 
-#: src/ui/sortsheet.rs:53
+#: src/ui/sortsheet.rs:63
 #, no-c-format
 msgid "Instrumental"
 msgstr ""
 
-#: src/ui/sortsheet.rs:54
+#: src/ui/sortsheet.rs:64
 #, no-c-format
 msgid "Unknown Language"
 msgstr ""
 
-#: src/ui/sortsheet.rs:62
+#: src/ui/sortsheet.rs:72
 #, no-c-format
 msgid "Unknown Singer"
 msgstr ""
 
-#: src/ui/sortsheet.rs:63
+#: src/ui/sortsheet.rs:73
 #, no-c-format
 msgid "Unknown Style"
 msgstr ""
 
-#: src/ui/sortsheet.rs:72
+#: src/ui/sortsheet.rs:82
 #, no-c-format
 msgid "Pop"
 msgstr ""
 
-#: src/ui/sortsheet.rs:73
+#: src/ui/sortsheet.rs:83
 #, no-c-format
 msgid "Rock"
 msgstr ""
 
-#: src/ui/sortsheet.rs:74
+#: src/ui/sortsheet.rs:84
 #, no-c-format
 msgid "Metal"
 msgstr ""
 
-#: src/ui/sortsheet.rs:75
+#: src/ui/sortsheet.rs:85
 #, no-c-format
 msgid "Hip-Hop"
 msgstr ""
 
-#: src/ui/sortsheet.rs:76
+#: src/ui/sortsheet.rs:86
 #, no-c-format
 msgid "R&B & Soul"
 msgstr ""
 
-#: src/ui/sortsheet.rs:77
+#: src/ui/sortsheet.rs:87
 #, no-c-format
 msgid "Electronic"
 msgstr ""
 
-#: src/ui/sortsheet.rs:78
+#: src/ui/sortsheet.rs:88
 #, no-c-format
 msgid "Jazz"
 msgstr ""
 
-#: src/ui/sortsheet.rs:79
+#: src/ui/sortsheet.rs:89
 #, no-c-format
 msgid "Blues"
 msgstr ""
 
-#: src/ui/sortsheet.rs:80
+#: src/ui/sortsheet.rs:90
 #, no-c-format
 msgid "Classical"
 msgstr ""
 
-#: src/ui/sortsheet.rs:81
+#: src/ui/sortsheet.rs:91
 #, no-c-format
 msgid "Folk"
 msgstr ""
 
-#: src/ui/sortsheet.rs:82
+#: src/ui/sortsheet.rs:92
 #, no-c-format
 msgid "Country"
 msgstr ""
 
-#: src/ui/sortsheet.rs:83
+#: src/ui/sortsheet.rs:93
 #, no-c-format
 msgid "Latin"
 msgstr ""
 
-#: src/ui/sortsheet.rs:84
+#: src/ui/sortsheet.rs:94
 #, no-c-format
 msgid "Reggae"
 msgstr ""
 
-#: src/ui/sortsheet.rs:85
+#: src/ui/sortsheet.rs:95
 #, no-c-format
 msgid "Soundtrack"
 msgstr ""
 
-#: src/ui/sortsheet.rs:86
+#: src/ui/sortsheet.rs:96
 #, no-c-format
 msgid "World"
 msgstr ""
 
-#: src/ui/sortsheet.rs:87
+#: src/ui/sortsheet.rs:97
 #, no-c-format
 msgid "Easy Listening"
 msgstr ""
 
-#: src/ui/sortsheet.rs:93
+#: src/ui/sortsheet.rs:103
 #, no-c-format
 msgid "Calm"
 msgstr ""
 
-#: src/ui/sortsheet.rs:94
+#: src/ui/sortsheet.rs:104
 #, no-c-format
 msgid "Upbeat"
 msgstr ""
 
-#: src/ui/sortsheet.rs:95
+#: src/ui/sortsheet.rs:105
 #, no-c-format
 msgid "Sad"
 msgstr ""
 
-#: src/ui/sortsheet.rs:96
+#: src/ui/sortsheet.rs:106
 #, no-c-format
 msgid "Romantic"
 msgstr ""
 
-#: src/ui/sortsheet.rs:97
+#: src/ui/sortsheet.rs:107
 #, no-c-format
 msgid "Unclear"
 msgstr ""
 
-#: src/ui/sortsheet.rs:137
+#: src/ui/sortsheet.rs:147
 #, no-c-format
 msgid "Sort “{name}”"
 msgstr ""
 
-#: src/ui/sortsheet.rs:144 src/ui/sortsheet.rs:146
+#: src/ui/sortsheet.rs:154 src/ui/sortsheet.rs:156
 #, no-c-format
 msgid "Group By"
 msgstr ""
 
-#: src/ui/sortsheet.rs:174
+#: src/ui/sortsheet.rs:184
 #, no-c-format
 msgid "Groups"
 msgstr ""
 
-#: src/ui/sortsheet.rs:186
+#: src/ui/sortsheet.rs:196
 #, no-c-format
 msgid "Make a Playlist for Each Group"
 msgstr ""
 
-#: src/ui/sortsheet.rs:189
+#: src/ui/sortsheet.rs:199
 #, no-c-format
 msgid "Sort Playlist"
 msgstr ""
 
-#: src/ui/sortsheet.rs:402
+#: src/ui/sortsheet.rs:412
 #, no-c-format
 msgid "Download the {model} text model ({size}) to sort on this device."
 msgstr ""
 
-#: src/ui/sortsheet.rs:422
+#: src/ui/sortsheet.rs:432
 #, no-c-format
 msgid "Sorting… {percent}%"
 msgstr ""
 
-#: src/ui/sortsheet.rs:428
+#: src/ui/sortsheet.rs:438
 #, no-c-format
 msgid "Couldn’t sort: {message}"
 msgstr ""
 
-#: src/ui/sortsheet.rs:473
+#: src/ui/sortsheet.rs:483
 #, no-c-format
 msgid "Guessed"
 msgstr ""

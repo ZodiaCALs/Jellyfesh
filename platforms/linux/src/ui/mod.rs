@@ -532,14 +532,7 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
         // runs, Pro or not).
         "sort-sheet" => {
             if let Ok(id) = arg.parse::<i64>() {
-                state::spawn(async move {
-                    let name = app()
-                        .query(move |core| core.playlist(id).ok().flatten().map(|p| p.name))
-                        .await
-                        .flatten()
-                        .unwrap_or_default();
-                    sortsheet::show(jf_core::Collection::Playlist { id }, name);
-                });
+                sortsheet::show(jf_core::Collection::Playlist { id }, String::new());
             }
         }
         // A playlist file, as Import Playlist… imports it (screenshot runs).

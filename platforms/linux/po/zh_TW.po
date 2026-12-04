@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:57+0000\n"
+"POT-Creation-Date: 2026-12-03 23:59+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (traditional)\n"
@@ -229,7 +229,7 @@ msgstr "儲存為播放清單"
 #: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
 #: src/ui/pages/playlists.rs:160 src/ui/prefs.rs:1382 src/ui/pro.rs:129
-#: src/ui/pro.rs:202 src/ui/sortsheet.rs:443 src/ui/sources_ui.rs:508
+#: src/ui/pro.rs:202 src/ui/sortsheet.rs:453 src/ui/sources_ui.rs:508
 #: src/ui/sources_ui.rs:847
 #, no-c-format
 msgid "Cancel"
@@ -261,7 +261,7 @@ msgstr ""
 
 #: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:351
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
-#: src/ui/sortsheet.rs:442
+#: src/ui/sortsheet.rs:452
 #, no-c-format
 msgid "Download"
 msgstr "下載"
@@ -329,7 +329,7 @@ msgstr "儲存為播放清單…"
 #: src/ui/actions.rs:418
 #, no-c-format
 msgid "Sort…"
-msgstr "排序…"
+msgstr "分類…"
 
 #: src/ui/actions.rs:421
 #, no-c-format
@@ -398,7 +398,7 @@ msgstr "新增播放清單"
 #: src/ui/nowplaying/queue.rs:239 src/ui/pages/detail.rs:194
 #: src/ui/pages/detail.rs:204 src/ui/pages/detail.rs:453
 #: src/ui/pages/downloads.rs:134 src/ui/pages/home.rs:326
-#: src/ui/pages/sources.rs:645 src/ui/sortsheet.rs:471
+#: src/ui/pages/sources.rs:645 src/ui/sortsheet.rs:481
 msgid "{n} song"
 msgid_plural "{n} songs"
 msgstr[0] "{n} 首歌曲"
@@ -596,7 +596,7 @@ msgstr "檔案"
 msgid "Source"
 msgstr "來源"
 
-#: src/ui/details.rs:170 src/ui/sortsheet.rs:41
+#: src/ui/details.rs:170 src/ui/sortsheet.rs:51
 #, no-c-format
 msgid "Language"
 msgstr "語言"
@@ -926,7 +926,7 @@ msgstr "Jellyfesh Pro · 授權 …{suffix}"
 #: src/ui/extensions.rs:202
 #, no-c-format
 msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
-msgstr "AI 歌詞、AI 排序和自訂是 Jellyfesh Pro 的一部分。"
+msgstr "AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。"
 
 #: src/ui/extensions.rs:208
 #, no-c-format
@@ -968,7 +968,7 @@ msgstr "你可以重新下載。"
 msgid "Enabled"
 msgstr "已啟用"
 
-#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:394
+#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:404
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro 的一部分。"
@@ -986,12 +986,12 @@ msgstr "裝置上的模型"
 #: src/ui/extensions.rs:536
 #, no-c-format
 msgid "Clear Sorting Results"
-msgstr "清除排序結果"
+msgstr "清除分類結果"
 
 #: src/ui/extensions.rs:542
 #, no-c-format
 msgid "Sorting Results Cleared"
-msgstr "已清除排序結果"
+msgstr "已清除分類結果"
 
 #: src/ui/extensions.rs:554
 #, no-c-format
@@ -1060,7 +1060,7 @@ msgstr "匯入「{name}」"
 msgid "Not Found"
 msgstr "找不到"
 
-#: src/ui/importsheet.rs:72 src/ui/sortsheet.rs:193 src/ui/sources_ui.rs:1034
+#: src/ui/importsheet.rs:72 src/ui/sortsheet.rs:203 src/ui/sources_ui.rs:1034
 #, no-c-format
 msgid "Done"
 msgstr "完成"
@@ -1203,7 +1203,7 @@ msgid "Line by line"
 msgstr "逐行同步"
 
 #: src/ui/nowplaying/lyrics.rs:134 src/ui/nowplaying/lyrics.rs:415
-#: src/ui/sortsheet.rs:98
+#: src/ui/sortsheet.rs:108
 #, no-c-format
 msgid "No Lyrics"
 msgstr "沒有歌詞"
@@ -1259,7 +1259,7 @@ msgstr "無法製作歌詞：{message}"
 
 #: src/ui/nowplaying/making.rs:137 src/ui/pages/discover.rs:86
 #: src/ui/pages/downloads.rs:197 src/ui/pages/foryou.rs:273
-#: src/ui/sortsheet.rs:444
+#: src/ui/sortsheet.rs:454
 #, no-c-format
 msgid "Try Again"
 msgstr "再試一次"
@@ -1269,7 +1269,7 @@ msgstr "再試一次"
 msgid "Download the {model} model ({size}) to make lyrics on this device."
 msgstr "下載 {model} 模型（{size}）即可在這部裝置上製作歌詞。"
 
-#: src/ui/nowplaying/making.rs:152 src/ui/sortsheet.rs:414
+#: src/ui/nowplaying/making.rs:152 src/ui/sortsheet.rs:424
 #, no-c-format
 msgid "Downloading {model}… {percent}%"
 msgstr "正在下載 {model}… {percent}%"
@@ -1769,12 +1769,12 @@ msgstr "播放清單"
 msgid "Export Playlist…"
 msgstr "匯出播放清單…"
 
-#: src/ui/pages/playlists.rs:440
+#: src/ui/pages/playlists.rs:445
 #, no-c-format
 msgid "This Playlist Is Empty"
 msgstr "這個播放清單是空的"
 
-#: src/ui/pages/playlists.rs:441
+#: src/ui/pages/playlists.rs:446
 #, no-c-format
 msgid "Add songs from their menu with Add to Playlist."
 msgstr "在歌曲的選單中選擇「加入播放清單…」即可加入。"
@@ -2559,8 +2559,8 @@ msgid ""
 "language, singer, style and mood. Customize makes Jellyfesh yours: corners, "
 "glass, type, lyrics and layout."
 msgstr ""
-"AI 歌詞可以為任何歌曲製作同步歌詞。AI 排序可依語言、歌手、風格和情緒為播放清"
-"單分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃效果、字體、歌詞和版面。"
+"AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單"
+"分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。"
 
 #: src/ui/pro.rs:89
 #, no-c-format
@@ -2667,192 +2667,192 @@ msgstr "將 {title} 從最愛移除"
 msgid "Add {title} to Favourites"
 msgstr "將 {title} 加入最愛"
 
-#: src/ui/sortsheet.rs:42
+#: src/ui/sortsheet.rs:52
 #, no-c-format
 msgid "Singer"
 msgstr "歌手"
 
-#: src/ui/sortsheet.rs:43
+#: src/ui/sortsheet.rs:53
 #, no-c-format
 msgid "Style"
 msgstr "風格"
 
-#: src/ui/sortsheet.rs:44
+#: src/ui/sortsheet.rs:54
 #, no-c-format
 msgid "Mood"
 msgstr "情緒"
 
-#: src/ui/sortsheet.rs:52
+#: src/ui/sortsheet.rs:62
 #, no-c-format
 msgid "Cantonese"
 msgstr "粵語"
 
-#: src/ui/sortsheet.rs:53
+#: src/ui/sortsheet.rs:63
 #, no-c-format
 msgid "Instrumental"
 msgstr "純音樂"
 
-#: src/ui/sortsheet.rs:54
+#: src/ui/sortsheet.rs:64
 #, no-c-format
 msgid "Unknown Language"
 msgstr "未知語言"
 
-#: src/ui/sortsheet.rs:62
+#: src/ui/sortsheet.rs:72
 #, no-c-format
 msgid "Unknown Singer"
 msgstr "未知歌手"
 
-#: src/ui/sortsheet.rs:63
+#: src/ui/sortsheet.rs:73
 #, no-c-format
 msgid "Unknown Style"
 msgstr "未知風格"
 
-#: src/ui/sortsheet.rs:72
+#: src/ui/sortsheet.rs:82
 #, no-c-format
 msgid "Pop"
 msgstr "流行"
 
-#: src/ui/sortsheet.rs:73
+#: src/ui/sortsheet.rs:83
 #, no-c-format
 msgid "Rock"
 msgstr "搖滾"
 
-#: src/ui/sortsheet.rs:74
+#: src/ui/sortsheet.rs:84
 #, no-c-format
 msgid "Metal"
 msgstr "金屬"
 
-#: src/ui/sortsheet.rs:75
+#: src/ui/sortsheet.rs:85
 #, no-c-format
 msgid "Hip-Hop"
 msgstr "嘻哈"
 
-#: src/ui/sortsheet.rs:76
+#: src/ui/sortsheet.rs:86
 #, no-c-format
 msgid "R&B & Soul"
 msgstr "R&B 與靈魂樂"
 
-#: src/ui/sortsheet.rs:77
+#: src/ui/sortsheet.rs:87
 #, no-c-format
 msgid "Electronic"
 msgstr "電子"
 
-#: src/ui/sortsheet.rs:78
+#: src/ui/sortsheet.rs:88
 #, no-c-format
 msgid "Jazz"
 msgstr "爵士"
 
-#: src/ui/sortsheet.rs:79
+#: src/ui/sortsheet.rs:89
 #, no-c-format
 msgid "Blues"
 msgstr "藍調"
 
-#: src/ui/sortsheet.rs:80
+#: src/ui/sortsheet.rs:90
 #, no-c-format
 msgid "Classical"
 msgstr "古典"
 
-#: src/ui/sortsheet.rs:81
+#: src/ui/sortsheet.rs:91
 #, no-c-format
 msgid "Folk"
 msgstr "民謠"
 
-#: src/ui/sortsheet.rs:82
+#: src/ui/sortsheet.rs:92
 #, no-c-format
 msgid "Country"
 msgstr "鄉村"
 
-#: src/ui/sortsheet.rs:83
+#: src/ui/sortsheet.rs:93
 #, no-c-format
 msgid "Latin"
 msgstr "拉丁"
 
-#: src/ui/sortsheet.rs:84
+#: src/ui/sortsheet.rs:94
 #, no-c-format
 msgid "Reggae"
 msgstr "雷鬼"
 
-#: src/ui/sortsheet.rs:85
+#: src/ui/sortsheet.rs:95
 #, no-c-format
 msgid "Soundtrack"
 msgstr "原聲"
 
-#: src/ui/sortsheet.rs:86
+#: src/ui/sortsheet.rs:96
 #, no-c-format
 msgid "World"
 msgstr "世界音樂"
 
-#: src/ui/sortsheet.rs:87
+#: src/ui/sortsheet.rs:97
 #, no-c-format
 msgid "Easy Listening"
 msgstr "輕音樂"
 
-#: src/ui/sortsheet.rs:93
+#: src/ui/sortsheet.rs:103
 #, no-c-format
 msgid "Calm"
 msgstr "平靜"
 
-#: src/ui/sortsheet.rs:94
+#: src/ui/sortsheet.rs:104
 #, no-c-format
 msgid "Upbeat"
 msgstr "歡快"
 
-#: src/ui/sortsheet.rs:95
+#: src/ui/sortsheet.rs:105
 #, no-c-format
 msgid "Sad"
 msgstr "傷感"
 
-#: src/ui/sortsheet.rs:96
+#: src/ui/sortsheet.rs:106
 #, no-c-format
 msgid "Romantic"
 msgstr "浪漫"
 
-#: src/ui/sortsheet.rs:97
+#: src/ui/sortsheet.rs:107
 #, no-c-format
 msgid "Unclear"
 msgstr "不明確"
 
-#: src/ui/sortsheet.rs:137
+#: src/ui/sortsheet.rs:147
 #, no-c-format
 msgid "Sort “{name}”"
-msgstr "排序「{name}」"
+msgstr "分類「{name}」"
 
-#: src/ui/sortsheet.rs:144 src/ui/sortsheet.rs:146
+#: src/ui/sortsheet.rs:154 src/ui/sortsheet.rs:156
 #, no-c-format
 msgid "Group By"
 msgstr "分組依據"
 
-#: src/ui/sortsheet.rs:174
+#: src/ui/sortsheet.rs:184
 #, no-c-format
 msgid "Groups"
 msgstr "分組"
 
-#: src/ui/sortsheet.rs:186
+#: src/ui/sortsheet.rs:196
 #, no-c-format
 msgid "Make a Playlist for Each Group"
 msgstr "為每個分組建立播放清單"
 
-#: src/ui/sortsheet.rs:189
+#: src/ui/sortsheet.rs:199
 #, no-c-format
 msgid "Sort Playlist"
-msgstr "排序播放清單"
+msgstr "按分組排序"
 
-#: src/ui/sortsheet.rs:402
+#: src/ui/sortsheet.rs:412
 #, no-c-format
 msgid "Download the {model} text model ({size}) to sort on this device."
-msgstr "下載 {model} 文字模型（{size}），即可在此裝置上排序。"
+msgstr "下載 {model} 文字模型（{size}）即可在此裝置上分類。"
 
-#: src/ui/sortsheet.rs:422
+#: src/ui/sortsheet.rs:432
 #, no-c-format
 msgid "Sorting… {percent}%"
-msgstr "正在排序… {percent}%"
+msgstr "正在分類… {percent}%"
 
-#: src/ui/sortsheet.rs:428
+#: src/ui/sortsheet.rs:438
 #, no-c-format
 msgid "Couldn’t sort: {message}"
-msgstr "無法排序：{message}"
+msgstr "無法分類：{message}"
 
-#: src/ui/sortsheet.rs:473
+#: src/ui/sortsheet.rs:483
 #, no-c-format
 msgid "Guessed"
 msgstr "推測"

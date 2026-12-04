@@ -30,9 +30,19 @@ pub fn open(collection: Collection, name: String) {
 }
 
 /// The sheet itself (screenshot runs show it without Pro, whose facets then
-/// open the Pro sheet).
+/// open the Pro sheet); a Jellyfesh playlist by the name the core has now.
 pub fn show(collection: Collection, name: String) {
-    SortSheet::present(collection, name);
+    let Collection::Playlist { id } = collection else {
+        SortSheet::present(collection, name);
+        return;
+    };
+    crate::ui::state::spawn(async move {
+        let current = app()
+            .query(move |core| core.playlist(id).ok().flatten().map(|p| p.name))
+            .await
+            .flatten();
+        SortSheet::present(Collection::Playlist { id }, current.unwrap_or(name));
+    });
 }
 
 /// Group By's words.

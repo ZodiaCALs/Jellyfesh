@@ -376,8 +376,13 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     header.more.set_menu_model(Some(&menu));
     let group = gtk::gio::SimpleActionGroup::new();
     let export_action = gtk::gio::SimpleAction::new("export", None);
-    let export_name = name.clone();
-    export_action.connect_activate(move |_, _| export_playlist(id, &export_name));
+    // The name the page shows now (the core's, once it has answered).
+    let shown_name = header.title.downgrade();
+    export_action.connect_activate(move |_, _| {
+        if let Some(title) = shown_name.upgrade() {
+            export_playlist(id, &title.label());
+        }
+    });
     group.add_action(&export_action);
     header.root.insert_action_group("playlist", Some(&group));
     header.title.set_label(&name);

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:57+0000\n"
+"POT-Creation-Date: 2026-12-03 23:59+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Japanese\n"
@@ -230,7 +230,7 @@ msgstr "プレイリストとして保存"
 #: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
 #: src/ui/pages/playlists.rs:160 src/ui/prefs.rs:1382 src/ui/pro.rs:129
-#: src/ui/pro.rs:202 src/ui/sortsheet.rs:443 src/ui/sources_ui.rs:508
+#: src/ui/pro.rs:202 src/ui/sortsheet.rs:453 src/ui/sources_ui.rs:508
 #: src/ui/sources_ui.rs:847
 #, no-c-format
 msgid "Cancel"
@@ -262,7 +262,7 @@ msgstr ""
 
 #: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:351
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
-#: src/ui/sortsheet.rs:442
+#: src/ui/sortsheet.rs:452
 #, no-c-format
 msgid "Download"
 msgstr "ダウンロード"
@@ -330,7 +330,7 @@ msgstr "プレイリストとして保存…"
 #: src/ui/actions.rs:418
 #, no-c-format
 msgid "Sort…"
-msgstr "並べ替え…"
+msgstr "分類…"
 
 #: src/ui/actions.rs:421
 #, no-c-format
@@ -399,7 +399,7 @@ msgstr "新規プレイリスト"
 #: src/ui/nowplaying/queue.rs:239 src/ui/pages/detail.rs:194
 #: src/ui/pages/detail.rs:204 src/ui/pages/detail.rs:453
 #: src/ui/pages/downloads.rs:134 src/ui/pages/home.rs:326
-#: src/ui/pages/sources.rs:645 src/ui/sortsheet.rs:471
+#: src/ui/pages/sources.rs:645 src/ui/sortsheet.rs:481
 msgid "{n} song"
 msgid_plural "{n} songs"
 msgstr[0] "{n} 曲"
@@ -598,7 +598,7 @@ msgstr "ファイル"
 msgid "Source"
 msgstr "ソース"
 
-#: src/ui/details.rs:170 src/ui/sortsheet.rs:41
+#: src/ui/details.rs:170 src/ui/sortsheet.rs:51
 #, no-c-format
 msgid "Language"
 msgstr "言語"
@@ -929,7 +929,7 @@ msgstr "Jellyfesh Pro · ライセンス …{suffix}"
 #: src/ui/extensions.rs:202
 #, no-c-format
 msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
-msgstr "AI 歌詞、AI 並べ替え、カスタマイズは Jellyfesh Pro に含まれます。"
+msgstr "AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。"
 
 #: src/ui/extensions.rs:208
 #, no-c-format
@@ -971,7 +971,7 @@ msgstr "もう一度ダウンロードできます。"
 msgid "Enabled"
 msgstr "有効"
 
-#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:394
+#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:404
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro に含まれます。"
@@ -989,12 +989,12 @@ msgstr "デバイス上のモデル"
 #: src/ui/extensions.rs:536
 #, no-c-format
 msgid "Clear Sorting Results"
-msgstr "並べ替えの結果を消去"
+msgstr "分類結果を消去"
 
 #: src/ui/extensions.rs:542
 #, no-c-format
 msgid "Sorting Results Cleared"
-msgstr "並べ替えの結果を消去しました"
+msgstr "分類結果を消去しました"
 
 #: src/ui/extensions.rs:554
 #, no-c-format
@@ -1063,7 +1063,7 @@ msgstr "「{name}」を読み込む"
 msgid "Not Found"
 msgstr "見つからなかった曲"
 
-#: src/ui/importsheet.rs:72 src/ui/sortsheet.rs:193 src/ui/sources_ui.rs:1034
+#: src/ui/importsheet.rs:72 src/ui/sortsheet.rs:203 src/ui/sources_ui.rs:1034
 #, no-c-format
 msgid "Done"
 msgstr "完了"
@@ -1206,7 +1206,7 @@ msgid "Line by line"
 msgstr "行ごと"
 
 #: src/ui/nowplaying/lyrics.rs:134 src/ui/nowplaying/lyrics.rs:415
-#: src/ui/sortsheet.rs:98
+#: src/ui/sortsheet.rs:108
 #, no-c-format
 msgid "No Lyrics"
 msgstr "歌詞がありません"
@@ -1262,7 +1262,7 @@ msgstr "歌詞を作成できませんでした：{message}"
 
 #: src/ui/nowplaying/making.rs:137 src/ui/pages/discover.rs:86
 #: src/ui/pages/downloads.rs:197 src/ui/pages/foryou.rs:273
-#: src/ui/sortsheet.rs:444
+#: src/ui/sortsheet.rs:454
 #, no-c-format
 msgid "Try Again"
 msgstr "もう一度試す"
@@ -1274,7 +1274,7 @@ msgstr ""
 "このデバイスで歌詞を作成するには、{model} モデル（{size}）をダウンロードして"
 "ください。"
 
-#: src/ui/nowplaying/making.rs:152 src/ui/sortsheet.rs:414
+#: src/ui/nowplaying/making.rs:152 src/ui/sortsheet.rs:424
 #, no-c-format
 msgid "Downloading {model}… {percent}%"
 msgstr "{model} をダウンロード中… {percent}%"
@@ -1782,12 +1782,12 @@ msgstr "プレイリスト"
 msgid "Export Playlist…"
 msgstr "プレイリストを書き出す…"
 
-#: src/ui/pages/playlists.rs:440
+#: src/ui/pages/playlists.rs:445
 #, no-c-format
 msgid "This Playlist Is Empty"
 msgstr "このプレイリストは空です"
 
-#: src/ui/pages/playlists.rs:441
+#: src/ui/pages/playlists.rs:446
 #, no-c-format
 msgid "Add songs from their menu with Add to Playlist."
 msgstr "曲のメニューから「プレイリストに追加…」を選んでください。"
@@ -2580,9 +2580,9 @@ msgid ""
 "language, singer, style and mood. Customize makes Jellyfesh yours: corners, "
 "glass, type, lyrics and layout."
 msgstr ""
-"AI 歌詞はどんな曲にも同期歌詞を作成します。AI 並べ替えはプレイリストを言語・"
-"歌手・スタイル・ムードでグループ分けします。カスタマイズで Jellyfesh をあなた"
-"好みに：角、ガラス、文字、歌詞、レイアウト。"
+"AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌"
+"手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書"
+"体、歌詞、レイアウトを自分好みにできます。"
 
 #: src/ui/pro.rs:89
 #, no-c-format
@@ -2690,194 +2690,194 @@ msgstr "{title} をお気に入りから外す"
 msgid "Add {title} to Favourites"
 msgstr "{title} をお気に入りに追加"
 
-#: src/ui/sortsheet.rs:42
+#: src/ui/sortsheet.rs:52
 #, no-c-format
 msgid "Singer"
 msgstr "歌手"
 
-#: src/ui/sortsheet.rs:43
+#: src/ui/sortsheet.rs:53
 #, no-c-format
 msgid "Style"
 msgstr "スタイル"
 
-#: src/ui/sortsheet.rs:44
+#: src/ui/sortsheet.rs:54
 #, no-c-format
 msgid "Mood"
 msgstr "ムード"
 
-#: src/ui/sortsheet.rs:52
+#: src/ui/sortsheet.rs:62
 #, no-c-format
 msgid "Cantonese"
 msgstr "広東語"
 
-#: src/ui/sortsheet.rs:53
+#: src/ui/sortsheet.rs:63
 #, no-c-format
 msgid "Instrumental"
 msgstr "インストゥルメンタル"
 
-#: src/ui/sortsheet.rs:54
+#: src/ui/sortsheet.rs:64
 #, no-c-format
 msgid "Unknown Language"
 msgstr "不明な言語"
 
-#: src/ui/sortsheet.rs:62
+#: src/ui/sortsheet.rs:72
 #, no-c-format
 msgid "Unknown Singer"
 msgstr "不明な歌手"
 
-#: src/ui/sortsheet.rs:63
+#: src/ui/sortsheet.rs:73
 #, no-c-format
 msgid "Unknown Style"
 msgstr "不明なスタイル"
 
-#: src/ui/sortsheet.rs:72
+#: src/ui/sortsheet.rs:82
 #, no-c-format
 msgid "Pop"
 msgstr "ポップ"
 
-#: src/ui/sortsheet.rs:73
+#: src/ui/sortsheet.rs:83
 #, no-c-format
 msgid "Rock"
 msgstr "ロック"
 
-#: src/ui/sortsheet.rs:74
+#: src/ui/sortsheet.rs:84
 #, no-c-format
 msgid "Metal"
 msgstr "メタル"
 
-#: src/ui/sortsheet.rs:75
+#: src/ui/sortsheet.rs:85
 #, no-c-format
 msgid "Hip-Hop"
 msgstr "ヒップホップ"
 
-#: src/ui/sortsheet.rs:76
+#: src/ui/sortsheet.rs:86
 #, no-c-format
 msgid "R&B & Soul"
 msgstr "R&B・ソウル"
 
-#: src/ui/sortsheet.rs:77
+#: src/ui/sortsheet.rs:87
 #, no-c-format
 msgid "Electronic"
 msgstr "エレクトロニック"
 
-#: src/ui/sortsheet.rs:78
+#: src/ui/sortsheet.rs:88
 #, no-c-format
 msgid "Jazz"
 msgstr "ジャズ"
 
-#: src/ui/sortsheet.rs:79
+#: src/ui/sortsheet.rs:89
 #, no-c-format
 msgid "Blues"
 msgstr "ブルース"
 
-#: src/ui/sortsheet.rs:80
+#: src/ui/sortsheet.rs:90
 #, no-c-format
 msgid "Classical"
 msgstr "クラシック"
 
-#: src/ui/sortsheet.rs:81
+#: src/ui/sortsheet.rs:91
 #, no-c-format
 msgid "Folk"
 msgstr "フォーク"
 
-#: src/ui/sortsheet.rs:82
+#: src/ui/sortsheet.rs:92
 #, no-c-format
 msgid "Country"
 msgstr "カントリー"
 
-#: src/ui/sortsheet.rs:83
+#: src/ui/sortsheet.rs:93
 #, no-c-format
 msgid "Latin"
 msgstr "ラテン"
 
-#: src/ui/sortsheet.rs:84
+#: src/ui/sortsheet.rs:94
 #, no-c-format
 msgid "Reggae"
 msgstr "レゲエ"
 
-#: src/ui/sortsheet.rs:85
+#: src/ui/sortsheet.rs:95
 #, no-c-format
 msgid "Soundtrack"
 msgstr "サウンドトラック"
 
-#: src/ui/sortsheet.rs:86
+#: src/ui/sortsheet.rs:96
 #, no-c-format
 msgid "World"
 msgstr "ワールド"
 
-#: src/ui/sortsheet.rs:87
+#: src/ui/sortsheet.rs:97
 #, no-c-format
 msgid "Easy Listening"
 msgstr "イージーリスニング"
 
-#: src/ui/sortsheet.rs:93
+#: src/ui/sortsheet.rs:103
 #, no-c-format
 msgid "Calm"
 msgstr "穏やか"
 
-#: src/ui/sortsheet.rs:94
+#: src/ui/sortsheet.rs:104
 #, no-c-format
 msgid "Upbeat"
 msgstr "明るい"
 
-#: src/ui/sortsheet.rs:95
+#: src/ui/sortsheet.rs:105
 #, no-c-format
 msgid "Sad"
 msgstr "切ない"
 
-#: src/ui/sortsheet.rs:96
+#: src/ui/sortsheet.rs:106
 #, no-c-format
 msgid "Romantic"
 msgstr "ロマンチック"
 
-#: src/ui/sortsheet.rs:97
+#: src/ui/sortsheet.rs:107
 #, no-c-format
 msgid "Unclear"
-msgstr "判別できない"
+msgstr "判別不能"
 
-#: src/ui/sortsheet.rs:137
+#: src/ui/sortsheet.rs:147
 #, no-c-format
 msgid "Sort “{name}”"
-msgstr "「{name}」を並べ替え"
+msgstr "「{name}」を分類"
 
-#: src/ui/sortsheet.rs:144 src/ui/sortsheet.rs:146
+#: src/ui/sortsheet.rs:154 src/ui/sortsheet.rs:156
 #, no-c-format
 msgid "Group By"
-msgstr "グループ分けの基準"
+msgstr "グループ分け"
 
-#: src/ui/sortsheet.rs:174
+#: src/ui/sortsheet.rs:184
 #, no-c-format
 msgid "Groups"
 msgstr "グループ"
 
-#: src/ui/sortsheet.rs:186
+#: src/ui/sortsheet.rs:196
 #, no-c-format
 msgid "Make a Playlist for Each Group"
 msgstr "グループごとにプレイリストを作成"
 
-#: src/ui/sortsheet.rs:189
+#: src/ui/sortsheet.rs:199
 #, no-c-format
 msgid "Sort Playlist"
-msgstr "プレイリストを並べ替え"
+msgstr "グループごとに並べ替え"
 
-#: src/ui/sortsheet.rs:402
+#: src/ui/sortsheet.rs:412
 #, no-c-format
 msgid "Download the {model} text model ({size}) to sort on this device."
 msgstr ""
-"このデバイスで並べ替えるには、{model} テキストモデル（{size}）をダウンロード"
-"してください。"
+"このデバイスで分類するには、{model} テキストモデル（{size}）をダウンロードし"
+"てください。"
 
-#: src/ui/sortsheet.rs:422
+#: src/ui/sortsheet.rs:432
 #, no-c-format
 msgid "Sorting… {percent}%"
-msgstr "並べ替え中… {percent}%"
+msgstr "分類中… {percent}%"
 
-#: src/ui/sortsheet.rs:428
+#: src/ui/sortsheet.rs:438
 #, no-c-format
 msgid "Couldn’t sort: {message}"
-msgstr "並べ替えできませんでした: {message}"
+msgstr "分類できませんでした：{message}"
 
-#: src/ui/sortsheet.rs:473
+#: src/ui/sortsheet.rs:483
 #, no-c-format
 msgid "Guessed"
 msgstr "推測"
