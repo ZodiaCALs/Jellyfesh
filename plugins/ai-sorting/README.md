@@ -25,12 +25,19 @@ allowlist: it cannot send anything anywhere.
   anchor phrases written for this plugin in English, Chinese, Japanese and
   Korean. Unclear, No Lyrics and Instrumental take the rest.
 
-Every threshold is in `src/tuning.rs`. CI's text-model workflow runs
-`tests/eval/moods.json` (120 passages written for it: ten per mood in English,
-Chinese and Japanese) against the real model and prints each mood's accuracy,
-as configured and with the top score alone (`src/eval.rs`); tune from that
-output. Locally: `JF_TEXT_MODEL=<converted file> cargo test --release -p
-jf-ai-sorting --lib -- --ignored --nocapture mood_evaluation`.
+Every threshold is in `src/tuning.rs`, and so are each mood's anchor phrases.
+CI's text-model workflow runs `tests/eval/moods.json` (120 passages written for it:
+ten per mood in English, Chinese and Japanese) and `tests/eval/neutral.json`
+(30 that say nothing about a mood, to be left unclear) against the real model
+and prints each mood's accuracy, as configured and with the top score alone
+(`src/eval.rs`). Started with `attach` off, it also prints the mood matrix:
+every passage against every candidate anchor in
+`tests/eval/mood-candidates.json`, from which the anchors were chosen offline.
+On these invented passages the moods come out right 82.5 % of the time and
+wrong 3.3 % (the rest unclear), and 83 % of the neutral passages are left
+unclear: 81 % balanced over moods, neutral and languages, cross-validated.
+Locally: `JF_TEXT_MODEL=<converted file> cargo test --release -p jf-ai-sorting
+--lib -- --ignored --nocapture mood_evaluation`.
 
 ## Settings
 

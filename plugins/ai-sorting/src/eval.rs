@@ -94,7 +94,8 @@ struct Idea {
 #[derive(Debug, Clone)]
 struct Candidate {
     mood: String,
-    /// The idea it writes: `calm-01`, or `current-calm-01` for today's anchors.
+    /// The idea it writes: `calm-01`, or `current-calm-01` for one of today's
+    /// anchors that is not among the ideas.
     idea: String,
     lang: &'static str,
     text: String,
@@ -106,24 +107,33 @@ struct Candidate {
 fn candidates() -> Vec<Candidate> {
     let file: CandidateFile =
         serde_json::from_str(include_str!("../tests/eval/mood-candidates.json")).unwrap();
+    let today = |mood: &str, text: &str| {
+        crate::mood::ANCHORS
+            .iter()
+            .any(|(m, anchors)| m.key() == mood && anchors.contains(&text))
+    };
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-    let mut out = Vec::new();
+    let mut out: Vec<Candidate> = Vec::new();
     for idea in file.candidates {
         let n = counts.entry(idea.mood.clone()).or_default();
         *n += 1;
         let id = format!("{}-{n:02}", idea.mood);
         for (lang, text) in [("en", idea.en), ("zh", idea.zh), ("ja", idea.ja), ("ko", idea.ko)] {
             out.push(Candidate {
+                current: today(&idea.mood, &text),
                 mood: idea.mood.clone(),
                 idea: id.clone(),
                 lang,
                 text,
-                current: false,
             });
         }
     }
+    // Today's anchors that are not among the ideas.
     for (mood, anchors) in crate::mood::ANCHORS {
         for (n, text) in anchors.iter().enumerate() {
+            if out.iter().any(|c| c.mood == mood.key() && c.text == *text) {
+                continue;
+            }
             out.push(Candidate {
                 mood: mood.key().to_owned(),
                 idea: format!("current-{}-{:02}", mood.key(), n + 1),
@@ -155,7 +165,7 @@ fn the_candidates_cover_every_mood_in_four_languages() {
     let all = candidates();
     let passages = passages();
     let mut ideas: BTreeMap<String, usize> = BTreeMap::new();
-    for c in all.iter().filter(|c| !c.current) {
+    for c in all.iter().filter(|c| !c.idea.starts_with("current-")) {
         assert!(Mood::ALL.iter().any(|m| m.key() == c.mood), "{}", c.mood);
         assert_eq!(script(&c.text), c.lang, "{}", c.text);
         assert!(
@@ -174,6 +184,9 @@ fn the_candidates_cover_every_mood_in_four_languages() {
     texts.sort_unstable();
     texts.dedup();
     assert_eq!(texts.len(), all.len(), "every sentence once");
+    // Every one of today's anchors is a candidate, so the matrix covers them.
+    let anchors: usize = crate::mood::ANCHORS.iter().map(|(_, a)| a.len()).sum();
+    assert_eq!(all.iter().filter(|c| c.current).count(), anchors);
 }
 
 /// Rounds to four decimals, as the matrix prints them.

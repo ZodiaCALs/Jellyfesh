@@ -16,7 +16,10 @@ use serde::Deserialize;
 
 use crate::style::from_genres;
 use crate::text::{chunks, clean_lyrics, lyrics_say_instrumental, title_says_instrumental};
-use crate::tuning::{ENERGY, LYRICS_LEAD, MARGIN, TEMPERATURE, TITLE_LEAD};
+use crate::tuning::{
+    CALM_ANCHORS, ENERGY, LYRICS_LEAD, MARGIN, ROMANTIC_ANCHORS, SAD_ANCHORS, TEMPERATURE, TITLE_LEAD,
+    UPBEAT_ANCHORS,
+};
 use crate::{Basis, Embed, EmbedError, Settings, Song, Verdict, dot, embed_all};
 
 /// A mood people group by.
@@ -43,68 +46,13 @@ impl Mood {
     }
 }
 
-/// Anchor phrases, written for this plugin (not taken from any song).
+/// Each mood's anchor phrases, written for this plugin (not taken from any
+/// song) and chosen with the evaluation ([`crate::tuning`]).
 pub(crate) const ANCHORS: [(Mood, &[&str]); 4] = [
-    (
-        Mood::Calm,
-        &[
-            "a calm and peaceful song",
-            "gentle, quiet and relaxing",
-            "slow and soothing, like a lullaby",
-            "安静、平和、让人放松的歌",
-            "温柔而宁静的旋律",
-            "安靜、平和、讓人放鬆的歌",
-            "穏やかで静かな、心が落ち着く歌",
-            "ゆったりとした優しい歌",
-            "잔잔하고 평화로운 노래",
-            "조용하고 편안한 노래",
-        ],
-    ),
-    (
-        Mood::Upbeat,
-        &[
-            "a happy, upbeat song full of energy",
-            "let's dance and party all night",
-            "cheerful, bright and powerful, turn it up",
-            "快乐、充满活力的歌",
-            "一起跳舞，嗨起来",
-            "快樂、充滿活力的歌",
-            "明るくて元気が出る歌",
-            "ノリノリで踊りたくなる曲",
-            "신나고 밝은 노래",
-            "에너지 넘치는 댄스곡",
-        ],
-    ),
-    (
-        Mood::Sad,
-        &[
-            "a sad song about loss and tears",
-            "heartbroken, lonely and missing you",
-            "a painful goodbye, crying alone",
-            "悲伤、心碎、流泪的歌",
-            "失恋以后一个人哭",
-            "悲傷、心碎、流淚的歌",
-            "悲しくて涙が止まらない歌",
-            "失恋の痛みと寂しさ",
-            "슬프고 눈물 나는 노래",
-            "이별의 아픔과 외로움",
-        ],
-    ),
-    (
-        Mood::Romantic,
-        &[
-            "a romantic love song",
-            "I love you, hold me close tonight",
-            "sweet love and tender feelings",
-            "浪漫的情歌",
-            "我爱你，想永远和你在一起",
-            "我愛你，想永遠和你在一起",
-            "ロマンチックなラブソング",
-            "君が好き、ずっとそばにいたい",
-            "달콤하고 로맨틱한 사랑 노래",
-            "사랑해, 영원히 함께하고 싶어",
-        ],
-    ),
+    (Mood::Calm, CALM_ANCHORS),
+    (Mood::Upbeat, UPBEAT_ANCHORS),
+    (Mood::Sad, SAD_ANCHORS),
+    (Mood::Romantic, ROMANTIC_ANCHORS),
 ];
 
 /// Anchors for the styles whose lyrics say something about them.
@@ -602,11 +550,11 @@ pub(crate) mod tests {
             verdicts.iter().map(|v| v.key).collect::<Vec<_>>(),
             (0..150).collect::<Vec<_>>()
         );
-        // 40 anchors in one call, then 150 chunks in three.
-        assert_eq!(model.calls, 1 + 3);
+        // 240 anchors in four calls, then 150 chunks in three.
+        assert_eq!(model.calls, 4 + 3);
         // The prototypes are kept for the same model.
         classify(&many[..1], &Settings::default(), &mut model, &mut prototypes).unwrap();
-        assert_eq!(model.calls, 5);
+        assert_eq!(model.calls, 8);
         let mut missing = Keywords {
             calls: 0,
             missing: true,
