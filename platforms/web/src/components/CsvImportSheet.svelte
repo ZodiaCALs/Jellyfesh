@@ -16,9 +16,25 @@
     csvImports.close();
     if (id !== null) app.nav.open({ view: 'playlist', id });
   }
+
+  // The dialog closed. After Done the import is already closed (this sheet is going, and its dialog
+  // reports closing as it goes), so there is nothing left to do. Closed any other way (Esc, the
+  // close button, a click outside), it is Done once the result shows, and Cancel before: the
+  // search stops, and the result, which keeps the songs found so far, opens in a new sheet. The
+  // import's view goes either way, so no import is left behind a closed dialog.
+  function closed() {
+    const current = csvImports.view;
+    if (current === null) return;
+    if (current.finished) {
+      done();
+    } else {
+      csvImports.cancel();
+      csvImports.close();
+    }
+  }
 </script>
 
-<Sheet title={t('Import “{name}”', { name: view.name })} onclose={() => (view.finished ? done() : csvImports.cancel())}>
+<Sheet title={t('Import “{name}”', { name: view.name })} onclose={closed}>
   {#if !view.finished}
     <p class="line" aria-live="polite">{t('Finding Songs… {done} of {total}', { done: view.done, total: view.total })}</p>
     <progress max={Math.max(1, view.total)} value={view.done}></progress>

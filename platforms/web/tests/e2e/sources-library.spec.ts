@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, waitPlaying } from './helpers';
+import { nav, openAlbum, openApp, signInSubsonic, SUBSONIC, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -127,9 +127,18 @@ test('imports a CSV playlist, finding songs in the sources, and exports it as CS
   await expect(sheet.getByText('1 of 2 songs found')).toBeVisible({ timeout: 30_000 });
   await expect(sheet.getByText('An Invented Missing Song')).toBeVisible();
   if (process.env.JF_SHOTS) await page.screenshot({ path: `${process.env.JF_SHOTS}/csv-import-result-light.png`, animations: 'disabled' });
+  // Done closes the import, and the sheet's dialog reports closing as the sheet goes: that must
+  // not throw.
+  const errors: string[] = [];
+  const onError = (error: Error) => errors.push(error.message);
+  page.on('pageerror', onError);
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { name: 'Road Songs', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play Lanterns' })).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  page.off('pageerror', onError);
+  expect(errors).toEqual([]);
 
   // Export asks first: M3U8 or CSV.
   await page.getByRole('button', { name: 'More for Road Songs' }).click();
@@ -143,6 +152,43 @@ test('imports a CSV playlist, finding songs in the sources, and exports it as CS
   const text = readFileSync((await file.path())!, 'utf8');
   expect(text.replace(/^\uFEFF/, '').split(/\r?\n/)[0]).toMatch(/^Title,Artist,Album/);
   expect(text).toContain('Lanterns');
+});
+
+test('closing the CSV import while it searches goes on to the result, and the next import shows (v0.0.10)', async () => {
+  const errors: string[] = [];
+  const onError = (error: Error) => errors.push(error.message);
+  page.on('pageerror', onError);
+  // The server answers searches slowly here, so the sheet can be closed while they run.
+  let searches = 0;
+  const slow = (url: URL) => url.origin === SUBSONIC && url.pathname.startsWith('/rest/search3');
+  await page.route(slow, async (route) => {
+    searches += 1;
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue().catch(() => {});
+  });
+  await nav(page, 'Playlists').click();
+  const csv = 'Title,Artist,Album,Duration,ISRC,Source,Link\nLanterns,Glass Harbour,Slow Tide,,,,\nAn Invented Missing Song,Nobody Known,Nowhere,,,,\n';
+  const input = page.locator('input[type=file][accept*=".csv"]');
+  await input.setInputFiles({ name: 'Closed Early.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const first = page.getByRole('dialog', { name: 'Import “Closed Early”' });
+  await expect(first.getByText(/^Finding Songs… \d of 2$/)).toBeVisible();
+  await expect.poll(() => searches).toBeGreaterThan(0);
+  // Esc is Cancel while it searches: the search stops, and the result opens in a new sheet.
+  await page.keyboard.press('Escape');
+  await expect(first.getByText('0 of 2 songs found')).toBeVisible({ timeout: 30_000 });
+  await first.getByRole('button', { name: 'Done' }).click();
+  await expect(first).toBeHidden();
+  await page.unroute(slow);
+
+  // The next import shows its own sheet and ends as usual.
+  await input.setInputFiles({ name: 'After Closing.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const next = page.getByRole('dialog', { name: 'Import “After Closing”' });
+  await expect(next.getByText('1 of 2 songs found')).toBeVisible({ timeout: 30_000 });
+  await next.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'After Closing', level: 1 })).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  page.off('pageerror', onError);
+  expect(errors).toEqual([]);
 });
 
 test('For You leaves out a source that doesn’t recommend for the person (v0.0.10)', async () => {
