@@ -2,7 +2,8 @@
 // server's invented library: Sort… on a Jellyfesh playlist and on a source playlist, the Pro sheet
 // while Pro is off, Group By Language and Singer, Mood unavailable with the plugin's reason (the
 // browser has no text model), Make a Playlist for Each Group, Sort Playlist, and Clear Sorting
-// Results in Settings › Extensions › AI Sorting.
+// Results in Settings › Extensions › AI Sorting. With JF_SHOTS=<folder>, it saves screenshots of the
+// sheet and the card there.
 //
 // Pro comes from a licence key entered here. It is signed with the secret jf-web's Pro tests use
 // ([7; 32], key id 3), so it is valid only in a build made with that key's public key:
@@ -16,6 +17,7 @@ const TEST_LICENCE =
   'JFP1-041G206H-K15G8DBZ-DZ551Q00-027GMPAK-R7TM0PRH-2GFH5QRA-K26A0QNG-G70MXPV0-X5AJ08P5-1YMJF4ND-X4W1E3G4-R8SQ37PN-KVCR8PMT-W25FVS80-WJF8PCD6-Z0D88P84';
 /** The mock's playlist has Lanterns, Night Ferry and Still Water; 海の灯 is added to the copy. */
 const MIX = 'Walk Mix';
+const SHOTS = process.env.JF_SHOTS;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -91,6 +93,7 @@ test('Settings › Extensions › AI Sorting: no text model in the browser; Sort
     card.getByText('The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.'),
   ).toBeVisible();
   await expect(card.getByRole('button', { name: 'Clear Sorting Results' })).toBeVisible();
+  if (SHOTS) await card.screenshot({ path: `${SHOTS}/ai-sorting-card.png`, animations: 'disabled' });
   // Its settings: the plugin's own schema.
   await card.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'AI Sorting' });
@@ -149,6 +152,7 @@ test('groups a Jellyfesh playlist by Language and by Singer; Mood is unavailable
   // Language: 海の灯 by its title and lyrics; the other titles say too little, and no lyrics.
   await by.getByRole('radio', { name: 'Language' }).check();
   await expect(groups.getByRole('listitem')).toHaveText([row('Japanese', '1 song'), row('Unknown Language', '3 songs')], { timeout: 30_000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sort-sheet-language.png`, animations: 'disabled' });
   await expect(sheet.getByRole('button', { name: 'Sort Playlist' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Make a Playlist for Each Group' })).toBeVisible();
 
@@ -159,6 +163,7 @@ test('groups a Jellyfesh playlist by Language and by Singer; Mood is unavailable
   // Mood needs a text model: the plugin's reason, no groups, nothing to make.
   await by.getByRole('radio', { name: 'Mood' }).check();
   await expect(sheet.getByText('there is no text model on this device')).toBeVisible();
+  if (SHOTS) await sheet.screenshot({ path: `${SHOTS}/sort-sheet-mood.png`, animations: 'disabled' });
   await expect(groups).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Make a Playlist for Each Group' })).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Sort Playlist' })).toHaveCount(0);
