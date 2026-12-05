@@ -1,8 +1,8 @@
 <script lang="ts">
-  // Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021): Jellyfesh Pro, then the
-  // extensions installed (AI Lyrics, Customize and others), each as the sources are, with Install
-  // from File… in the heading. Jellyfesh Web is sold in no store: Pro comes from a licence key (or
-  // a Pro Preview build).
+  // Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021, ADR-0030): Jellyfesh Pro,
+  // then the extensions installed (AI Lyrics, AI Sorting, Customize and others), each as the
+  // sources are, with Install from File… in the heading. Jellyfesh Web is sold in no store: Pro
+  // comes from a licence key (or a Pro Preview build).
   import ConfirmSheet from '../components/ConfirmSheet.svelte';
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
@@ -25,7 +25,7 @@
       <p class="status">{t('Jellyfesh Pro · Licence …{suffix}', { suffix: licence.id_suffix })}</p>
       <div class="actions"><button class="secondary danger" onclick={() => (removing = true)}>{t('Remove Licence…')}</button></div>
     {:else}
-      <p class="status">{t('AI Lyrics and Customize are part of Jellyfesh Pro.')}</p>
+      <p class="status">{t('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.')}</p>
       {#if pro.snapshot.licence_error}
         <p class="problem" role="alert">{licenceErrorText(pro.snapshot.licence_error, t)}</p>
       {/if}

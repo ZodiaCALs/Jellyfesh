@@ -73,8 +73,9 @@ test('Settings › Extensions: Jellyfesh Pro, its licence key, and the extension
   await nav(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Extensions' }).click();
   await expect(page.getByRole('heading', { name: 'Jellyfesh Pro' })).toBeVisible();
-  // This build has no Pro Preview and no release keys: Pro is off, and a key is refused.
-  await expect(page.getByText('AI Lyrics and Customize are part of Jellyfesh Pro.')).toBeVisible();
+  // This build has no Pro Preview, and only the test licence key's public key (sorting.spec.ts
+  // enters that key in a page of its own): Pro is off here, and a malformed key is refused.
+  await expect(page.getByText('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.')).toBeVisible();
   await page.getByRole('button', { name: 'Enter Licence Key…' }).click();
   const sheet = page.getByRole('dialog', { name: 'Enter Licence Key' });
   await sheet.getByLabel('Licence Key').fill('not a key');
@@ -84,6 +85,7 @@ test('Settings › Extensions: Jellyfesh Pro, its licence key, and the extension
   // The bundled extensions, each with its version and author and Uninstall….
   const list = page.getByRole('tabpanel', { name: 'Extensions' });
   await expect(list.getByRole('heading', { name: 'AI Lyrics' })).toBeVisible();
+  await expect(list.getByRole('heading', { name: 'AI Sorting' })).toBeVisible();
   await expect(list.getByRole('heading', { name: 'Customize' })).toBeVisible();
   await expect(list.getByText(/Version 0\.0\.7 · Jellyfesh/).first()).toBeVisible();
   await expect(list.getByRole('button', { name: 'Uninstall…' }).first()).toBeVisible();

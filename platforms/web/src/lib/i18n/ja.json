@@ -375,7 +375,6 @@
   "Less": "閉じる",
   "{n} like": "{n} 件のいいね",
   "Jellyfesh Pro": "Jellyfesh Pro",
-  "AI Lyrics makes synced lyrics for any song. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.": "AI 歌詞は、どんな曲にも同期歌詞を作ります。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。",
   "Enter Licence Key…": "ライセンスキーを入力…",
   "Enter Licence Key": "ライセンスキーを入力",
   "Licence Key": "ライセンスキー",
@@ -396,7 +395,6 @@
   "Remove Licence": "ライセンスを削除",
   "Remove the Licence Key?": "ライセンスキーを削除しますか？",
   "Pro features stop until you enter a key or buy Jellyfesh Pro.": "キーを入力するか Jellyfesh Pro を購入するまで、Pro の機能は使えなくなります。",
-  "AI Lyrics and Customize are part of Jellyfesh Pro.": "AI 歌詞とカスタマイズは Jellyfesh Pro の機能です。",
   "Extensions": "拡張機能",
   "Install an extension from a .jfpkg file.": ".jfpkg ファイルから拡張機能をインストールします。",
   "Create Synced Lyrics": "同期歌詞を作成",
@@ -570,5 +568,10 @@
   "Groups": "グループ",
   "Guessed": "推測",
   "Make a Playlist for Each Group": "グループごとにプレイリストを作成",
-  "Sort Playlist": "グループごとに並べ替え"
+  "Sort Playlist": "グループごとに並べ替え",
+  "Clear Sorting Results": "分類結果を消去",
+  "Sorting Results Cleared": "分類結果を消去しました",
+  "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.": "AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。",
+  "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.": "AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。",
+  "The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.": "Jellyfesh Web ではテキストモデルを使えません。ムードでのグループ分けと不明なスタイルの推測には、Jellyfesh アプリが必要です。"
 }

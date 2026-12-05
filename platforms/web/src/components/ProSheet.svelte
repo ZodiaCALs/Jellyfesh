@@ -12,7 +12,7 @@
 </script>
 
 <Sheet title={t('Jellyfesh Pro')} {onclose}>
-  <p class="lede">{t('AI Lyrics makes synced lyrics for any song. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.')}</p>
+  <p class="lede">{t('AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.')}</p>
   <div class="actions">
     <button
       class="primary"

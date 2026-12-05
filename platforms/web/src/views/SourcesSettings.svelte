@@ -18,10 +18,18 @@
   import { toast } from '../lib/state/toast.svelte';
 
   // With `extensions`, the same list for Settings › Extensions: the extensions installed (AI Lyrics,
-  // Customize, others), each the same way, and Install from File… in the heading.
+  // AI Sorting, Customize, others), each the same way, and Install from File… in the heading. An
+  // extension without a sign-in shows none. The one AI Sorting uses says that the browser has no
+  // text model (where the apps list theirs) and has Clear Sorting Results (ADR-0030 §10).
   let { extensions = false }: { extensions?: boolean } = $props();
   const app = useApp();
   const shown = $derived(app.sources.list.filter((source) => source.extension === extensions));
+  const sorter = $derived(app.aiSorting.available ? app.aiSorting.plugin()?.id : undefined);
+
+  function clearSortingResults() {
+    app.aiSorting.clearResults();
+    toast(t('Sorting Results Cleared'));
+  }
   let signingIn = $state<Plugin | null>(null);
   /** The sign-in adds an account (Add Account…, ADR-0029 §1). */
   let addingAccount = $state(false);
@@ -184,13 +192,15 @@
         <p class="facts">
           {source.author ? t('Version {version} · {author}', { version: source.version, author: source.author }) : t('Version {version}', { version: source.version })}
         </p>
-        <p class="status">
-          {#if source.account}
-            <Icon name="check" size={16} />{t('Signed in as {account}', { account: source.account })}
-          {:else}
-            {t('Not signed in')}
-          {/if}
-        </p>
+        {#if !extensions || source.account || source.authKinds.length > 0}
+          <p class="status">
+            {#if source.account}
+              <Icon name="check" size={16} />{t('Signed in as {account}', { account: source.account })}
+            {:else}
+              {t('Not signed in')}
+            {/if}
+          </p>
+        {/if}
         {#if source.accounts.length > 1}
           <ul class="accounts" aria-label={t('Accounts')}>
             {#each source.accounts as account (account.id)}
@@ -213,8 +223,13 @@
         {#if source.blocked && !source.communityOff && source.enabled}
           <p class="problem" role="alert"><Icon name="alert" size={16} />{source.blocked}</p>
         {/if}
+        {#if extensions && source.id === sorter}
+          <p class="model">{t('The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.')}</p>
+        {/if}
         <div class="actions">
-          {#if source.account}
+          {#if extensions && !source.account && source.authKinds.length === 0}
+            <!-- No sign-in. -->
+          {:else if source.account}
             <button
               class="secondary"
               onclick={() => {
@@ -229,6 +244,9 @@
             <button class="primary" onclick={() => signIn(source)}>{t('Sign In')}</button>
           {/if}
           <button class="secondary" onclick={() => openSettings(source)}><Icon name="settings" size={18} />{t('Settings')}</button>
+          {#if extensions && source.id === sorter}
+            <button class="secondary" onclick={clearSortingResults}>{t('Clear Sorting Results')}</button>
+          {/if}
           <button class="secondary danger" onclick={() => (uninstalling = source)}>{t('Uninstall…')}</button>
         </div>
       </li>
@@ -523,7 +541,8 @@
     place-items: center;
     width: 16px;
   }
-  .server {
+  .server,
+  .model {
     margin: 0;
     font-size: calc(13px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
