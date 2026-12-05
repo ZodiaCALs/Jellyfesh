@@ -116,15 +116,18 @@ impl Header {
     }
 
     /// Phones (the phone layout, up to 760 px): the artwork above the text
-    /// at the full width; wider windows: side by side at 240 px.
+    /// at the full width, an artist's round initials at their own size;
+    /// wider windows: side by side at 240 px.
     fn follow_width(&self) {
-        let (root, art, texts) = (
+        let (root, art, texts, avatar) = (
             self.root.downgrade(),
             self.art.downgrade(),
             self.texts.downgrade(),
+            self.avatar.downgrade(),
         );
         let apply = move || {
-            let (Some(root), Some(art), Some(texts)) = (root.upgrade(), art.upgrade(), texts.upgrade())
+            let (Some(root), Some(art), Some(texts), Some(avatar)) =
+                (root.upgrade(), art.upgrade(), texts.upgrade(), avatar.upgrade())
             else {
                 return;
             };
@@ -134,6 +137,7 @@ impl Header {
                 art.set_size_request(-1, -1);
                 art.set_fixed(false);
                 art.set_halign(gtk::Align::Fill);
+                avatar.set_halign(gtk::Align::Start);
                 texts.set_halign(gtk::Align::Fill);
             } else {
                 root.set_orientation(gtk::Orientation::Horizontal);
@@ -141,6 +145,7 @@ impl Header {
                 art.set_size_request(HERO_ART, HERO_ART);
                 art.set_fixed(true);
                 art.set_halign(gtk::Align::Start);
+                avatar.set_halign(gtk::Align::Fill);
             }
         };
         apply();
