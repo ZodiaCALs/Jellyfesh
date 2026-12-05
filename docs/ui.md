@@ -787,7 +787,8 @@ Groups and rows in this order:
    each allowed origin with **Stop Allowing**; "Version 1.2.0 · Author".
 3. **AI Sorting** (v0.0.10, ADR-0030): Enabled; its settings (Cantonese:
    "Group Cantonese apart from Mandarin when the lyrics are written in
-   Cantonese", on); the text model as AI Lyrics shows its models;
+   Cantonese", on); the text model as AI Lyrics shows its models (Jellyfesh
+   Web instead says it has none: see Allowed differences);
    **Clear Sorting Results**; "Version 1.2.0 · Author".
 4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout);
    **Reset to Defaults**.
@@ -855,6 +856,13 @@ own conventions and must not reuse these keys.
     before their songs play, with no Watch Folders. **Open Files…** plays
     files for one visit without adding them.
   * Language is its own setting.
+  * AI Sorting has no text model (ADR-0030 §10):
+    * Group By Mood shows the plugin's reason ("there is no text model on
+      this device") instead of the download, and no groups.
+    * Style groups songs by their tags only and guesses nothing.
+    * Settings › Extensions › AI Sorting says "The text model isn’t
+      available in Jellyfesh Web: grouping by mood and guessing missing
+      styles need the Jellyfesh app." where the apps list the model.
 * **Linux:**
   * No App Icon: GNOME takes the icon from the installed files; a note says
     so.

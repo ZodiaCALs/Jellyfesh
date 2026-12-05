@@ -36,7 +36,9 @@ v0.0.10), and fixes for the gaps left in v0.0.9 (ADR-0028).
   artist, or a search of your sources; Export Playlist… writes CSV.
 - **AI Sorting** (Pro): group a playlist by language, singer, style or
   mood on the device, then sort it or make a playlist for each group. The
-  text model is downloaded once and checked.
+  text model is downloaded once and checked. Jellyfesh Web groups by
+  language, singer and tagged style; it has no text model, so mood and
+  style guesses need the apps.
 - **What {Service} Gives Jellyfesh** at the end of each source's page.
 - **The sources' liked albums and followed artists** on Albums and
   Artists, as on Favourites.

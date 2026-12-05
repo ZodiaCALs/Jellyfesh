@@ -420,6 +420,7 @@ URL in it is relative. Notes:
 | Desktop Lyrics | A floating window that can be locked so clicks pass through | A Document Picture-in-Picture window where the browser offers one (Chromium on computers); no Lock (no page can pass clicks through a window). A page that opens with it on waits for a click: the player bar offers Show Desktop Lyrics |
 | Jellyfesh Pro | Store purchases, licence keys or Pro Preview | Licence keys (checked offline against the release's keys, kept in this browser) or Pro Preview; no store |
 | AI Lyrics | On the device (Whisper) or online | Online only: the page decodes the song with the browser's decoders; speech models and on-device recognition need the apps |
+| AI Sorting | Language, Singer, Style and Mood on the device; a text model decides moods and guesses missing styles | Language, Singer and Style from tags: the browser has no text model, so Mood shows unavailable (the plugin's reason) and Style guesses nothing; the remembered verdicts are kept in this browser (IndexedDB) |
 | Made lyrics | Kept in the data folder | Kept in this browser (`localStorage`, the newest 60) |
 | Comments, Discover, details | From the core | The same rules in `jf_web` (`discover`, `details`), the calls from the page |
 
@@ -597,13 +598,25 @@ allows them:
   and is asynchronous. Random bytes from `crypto.getRandomValues`.
 * **clock, log**: `Date.now` and `performance.now`; log lines rate-limited,
   cut and masked as natively.
+* **text** (API 1.4): answers `unavailable`, as `speech` does: there is no
+  text model in the browser. AI Sorting's plan therefore says Mood is
+  unavailable, and Style groups by tags only (ADR-0030 §10).
 * **Limits**: each call has the native wall-clock budget (10 s, 30 s for
-  sign-in steps, 8 s for search); when it runs out, the page terminates the
+  sign-in steps, 8 s for search, 5 minutes for AI Sorting's `classify`);
+  when it runs out, the page terminates the
   worker and starts a fresh one for the next call. There is no separate CPU
   budget (a browser cannot interrupt WebAssembly except by terminating its
   worker), and memory is checked after each call (64 MiB). A timeout, crash
   or memory overrun is a strike; three in a row turn the plugin off with the
   reason, as natively.
+
+AI Sorting (ADR-0030 §10) groups as the core does: `jf_web::AiSorting`
+mirrors `jf-core`'s grouping on `jf-sorting` (what a grouping needs, Pro,
+the batches of at most 64 songs, the remembered verdicts, the artist
+consensus, the groups, Sort Playlist and Make a Playlist for Each Group).
+The page only carries out the steps it asks for: it reads a song's lyrics
+(a library song's files, the source's `lyrics` export, lyrics AI Lyrics
+made) and calls the plugin's `sorter` export (API 1.4) in its worker.
 
 ## Privacy and storage
 
@@ -617,7 +630,10 @@ settings, plain values and encrypted secrets, and the packages you installed
 (IndexedDB `jellyfesh`), with the cookies of sources that go through a relay
 encrypted like the secrets, and the relay's address and token (the token
 encrypted); a Jellyfesh Pro licence key, the origins you allowed AI Lyrics to
-send songs to, and the lyrics it made (`localStorage`); and your library: the folders' names, what the songs' tags say and their
+send songs to, and the lyrics it made (`localStorage`); AI Sorting's
+remembered verdicts, the language, style or mood of each song it sorted
+(IndexedDB `jellyfesh`; it sends nothing anywhere, and Settings ›
+Extensions › AI Sorting › Clear Sorting Results forgets them); and your library: the folders' names, what the songs' tags say and their
 covers (IndexedDB `jellyfesh-library`). The music files themselves are never
 copied. Clearing the site's data in the browser removes all of it.
 
@@ -693,13 +709,17 @@ npm run mock                       # the mock servers alone, to try the app by h
 `npm run build` runs `cargo xtask tokens --target css` (the Misty tokens as
 CSS custom properties), `scripts/build-wasm.mjs`, `scripts/build-plugins.mjs`
 (jco), `vite build` and `scripts/postbuild.mjs` (the service worker and the
-first-load size).
+first-load size). For the end-to-end tests, build with
+`JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c`:
+`sorting.spec.ts` turns Pro on with a test licence key, signed with the
+secret jf-web's Pro tests use. Never deploy such a build.
 
 Tests:
 
 * **Rust**: `cargo test -p jf-web -p jf-web-media -p jf-web-sandbox
-  -p jf-plugin-model` (rules mirrored from `jf-core` and `jf-engine` are
-  compared with the originals; backdrops baked from RGBA pixels are compared
+  -p jf-plugin-model -p jf-sorting` (rules mirrored from `jf-core` and
+  `jf-engine` are compared with the originals, AI Sorting's grouping
+  included; backdrops baked from RGBA pixels are compared
   byte for byte with the native bake; the cookie jar and redirects of relayed
   requests; which services refuse browsers), and `cargo test -p jf-relay`
   (the relay: [web-relay.md](web-relay.md)).
@@ -711,8 +731,12 @@ Tests:
   for each transparency (with the core's real `glass_alpha`), the lyric inks
   as opacities, the cascade's order, the motion curves read from the tokens
   and the songs-and-minutes footer; item links and the remote-source refusal
-  through the core's real exports; and the age line of the sources' kept
-  lists and the API 1.3 answers' conversion.
+  through the core's real exports; the age line of the sources' kept
+  lists and the API 1.3 answers' conversion; and AI Sorting
+  (`sorting.test.ts`): the API 1.4 answers' conversion, and groupings run
+  step by step through the real core with fake plugins (Mood unavailable,
+  the groups, the remembered verdicts reused, Sort Playlist, Make a Playlist
+  for Each Group, a source playlist, Clear Sorting Results, the Pro sheet).
 * **End to end** (`tests/e2e`): the built app in Chromium against
   `tests/mock`, a mock OpenSubsonic server and a mock Jellyfin server
   serving an invented library, generated sine tones and gradient covers:
@@ -746,7 +770,11 @@ Tests:
   then signs in with WeChat's QR flow through `jf-relay` (built and started
   by the test) against `tests/mock/qqmusic.mjs`, a mock without CORS headers
   that wants the web player's `Referer`, a browser's `User-Agent` and the
-  session in `Cookie`, and shows its covers through the relay. `JF_APP_URL`
+  session in `Cookie`, and shows its covers through the relay; and AI
+  Sorting (`sorting.spec.ts`): Sort… on a Jellyfesh playlist and on a
+  source playlist, the Pro sheet while Pro is off, Group By Language and
+  Singer, Mood unavailable with the plugin's reason, Make a Playlist for
+  Each Group, Sort Playlist and Clear Sorting Results. `JF_APP_URL`
   points them at a copy served elsewhere (for example the website build at
   `/app/`).
 * **Screenshots**: `JF_SCREENSHOTS=1 npx playwright test screenshots
