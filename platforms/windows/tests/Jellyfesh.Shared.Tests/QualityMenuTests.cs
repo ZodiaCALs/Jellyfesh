@@ -108,7 +108,7 @@ public class QualityMenuTests
         using var h = new AppHarness().Started();
         var settings = h.App.CreateSettings(_ => null);
         settings.Activate();
-        h.Ui.RunAll();
+        h.Ui.RunUntil(() => !settings.IsLoading); // its load runs off the test's thread
         Assert.Equal(0, settings.StreamingQualityIndex);
 
         h.Emit(new CoreEvent.Settings(AppSettings.Default with { StreamingQuality = StreamingQuality.Normal }));
@@ -140,7 +140,7 @@ public class QualityMenuTests
         using var h = new AppHarness(English.Instance).Started();
         var settings = h.App.CreateSettings(_ => null);
         settings.Activate();
-        h.Ui.RunAll();
+        h.Ui.RunUntil(() => !settings.IsLoading); // its load runs off the test's thread
         Assert.Equal(["Auto", "Lossless", "High", "Normal", "Low"], settings.StreamingLevelNames);
         static PluginInfo Plugin(string id, bool enabled, params StreamingQuality[] qualities) =>
             new(id, id, "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [], enabled, "ana", false, "{}", "{}", null, Qualities: qualities);

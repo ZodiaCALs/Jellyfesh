@@ -372,13 +372,16 @@ public sealed partial class SettingsViewModel : PageViewModel
             var presets = await S.QueryAsync(c => c.EqPresets());
             if (presets.IsOk && presets.Value!.Count > 0)
             {
-                _eqPresets = presets.Value!;
+                // The menu first, then the presets UpdatePresetChoice waits for: without a UI thread
+                // (in tests) a slice change can run it meanwhile, and it must not read a menu still
+                // being filled.
                 Presets.Clear();
-                foreach (var preset in _eqPresets)
+                foreach (var preset in presets.Value!)
                 {
                     Presets.Add(EqPresetChoice.For(preset, S.L));
                 }
 
+                Volatile.Write(ref _eqPresets, presets.Value!);
                 UpdatePresetChoice();
             }
         }
