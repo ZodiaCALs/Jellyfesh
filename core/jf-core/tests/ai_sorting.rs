@@ -4,8 +4,10 @@
 //! group; Mood, which needs the text model (a few invented bytes downloaded
 //! from a local server and verified by their SHA-256 like the real file, read
 //! by a stand-in that counts each mood's words); cancelling; Clear Sorting
-//! Results; and the refusals without Pro. The songs are short generated tones
-//! named after their titles, with their lyrics beside them.
+//! Results; the refusals without Pro; and a change in the plugin's settings
+//! (Cantonese), after which its remembered verdicts no longer count. The songs
+//! are short generated tones named after their titles, with their lyrics
+//! beside them.
 
 mod common;
 
@@ -514,6 +516,44 @@ fn a_grouping_can_be_cancelled() {
     keywords.stall.store(false, Ordering::SeqCst);
     let grouping = group(&env, collection, GroupBy::Mood);
     assert_eq!(grouping.groups.len(), 5);
+}
+
+/// Changes the plugin's settings and waits until the core shows them.
+fn set_settings(env: &Env, settings: serde_json::Value) {
+    let wanted = settings.as_object().unwrap().clone();
+    env.run(
+        Command::SetPluginSettings {
+            id: PLUGIN.into(),
+            settings_json: settings.to_string(),
+        },
+        |e| {
+            plugin_in(e, PLUGIN).is_some_and(|p| {
+                let now: serde_json::Value = serde_json::from_str(&p.settings_json).unwrap();
+                wanted.iter().all(|(name, value)| now.get(name) == Some(value))
+            })
+        },
+    );
+}
+
+#[test]
+fn a_change_in_the_plugins_settings_sorts_again() {
+    let server = model_server();
+    let env = sorting_env(&server, Arc::new(Keywords::default()), true);
+    install(&env);
+    // Invented lyrics, written in Cantonese.
+    let shore = song(&env, "海邊", &["佢哋喺海邊唱緊歌", "我哋唔使返屋企"]);
+    let id = playlist(&env, "Shore", std::slice::from_ref(&shore));
+
+    // Cantonese off: the song is Chinese.
+    set_settings(&env, serde_json::json!({ "cantonese": false }));
+    let grouping = group(&env, Collection::Playlist { id }, GroupBy::Language);
+    assert_eq!(groups(&grouping), [("zh", vec![file(&shore)])]);
+
+    // On: the verdict remembered with the setting off no longer counts, so the
+    // song is sorted again and goes apart from Mandarin.
+    set_settings(&env, serde_json::json!({ "cantonese": true }));
+    let grouping = group(&env, Collection::Playlist { id }, GroupBy::Language);
+    assert_eq!(groups(&grouping), [("yue", vec![file(&shore)])]);
 }
 
 #[test]

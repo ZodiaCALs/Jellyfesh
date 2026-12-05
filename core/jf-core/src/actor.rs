@@ -3991,15 +3991,19 @@ impl Actor {
         self.shared.emit(Event::Look(snapshot));
     }
 
-    /// A plugin's settings changed: AI Lyrics asks for its plan again, the
-    /// look for the look.
+    /// A plugin's settings changed: AI Lyrics asks for its plan again, AI
+    /// Sorting takes its new key (and asks for its plan again), the look for
+    /// the look.
     fn plugin_settings_changed(&mut self, plugin: &str) {
         if self.ai.plugin() == Some(plugin) {
             self.ai.refresh_plan();
             self.ai.publish(&self.shared);
         }
-        if self.sorting.plugin() == Some(plugin) {
-            self.sorting.refresh_plan();
+        // AI Sorting's settings are part of the key its verdicts are
+        // remembered under, so the key is taken again (asking for the plan
+        // too); the commands that change settings publish the sources first,
+        // which has usually done it already.
+        if self.sorting.plugin() == Some(plugin) && self.sorting.plugins_changed(self.pro.active(), false) {
             self.sorting.publish(&self.shared);
         }
         if self.look.plugin.as_ref().is_some_and(|(id, _)| id == plugin) {

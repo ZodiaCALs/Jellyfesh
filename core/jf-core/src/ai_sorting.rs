@@ -168,7 +168,8 @@ impl Verdicts {
 pub(crate) struct AiSorting {
     tx: Sender<Msg>,
     host: Option<PluginHost>,
-    /// The plugin and what identifies its build and settings for the cache.
+    /// The plugin, and what identifies its build and settings in the remembered
+    /// verdicts' fingerprints (`jf_sorting::plugin_key`).
     plugin: Option<(String, String)>,
     pro: bool,
     plan: Option<host::SorterPlan>,
@@ -264,13 +265,18 @@ impl AiSorting {
         self.plugin.as_ref().map(|(id, _)| id.as_str())
     }
 
-    /// Looks for the plugin again and follows Pro; true when something changed.
+    /// Looks for the plugin again and follows Pro; true when something changed,
+    /// its settings included (they change its answers, so they are part of
+    /// the key its verdicts are remembered under).
     pub(crate) fn plugins_changed(&mut self, pro: bool, force: bool) -> bool {
         let found = self.host.as_ref().and_then(|host| {
             host.plugins()
                 .into_iter()
                 .find(|p| p.enabled && p.capabilities.contains(&host::Capability::SortSongs))
-                .map(|p| (p.id, format!("{}\n{}", p.version, p.api_version)))
+                .map(|p| {
+                    let key = jf_sorting::plugin_key(&p.version, &p.api_version, &p.settings);
+                    (p.id, key)
+                })
         });
         if !force && found == self.plugin && pro == self.pro {
             return false;

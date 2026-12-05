@@ -62,6 +62,53 @@ pub fn fingerprint(parts: &[&str]) -> String {
     hasher.finalize().to_hex().to_string()
 }
 
+/// What identifies the plugin in a verdict's [`fingerprint`]: its version, its plugin API version
+/// and its settings (defaults filled in), since a setting such as Cantonese changes its answers.
+/// The settings are written in one form, whatever order their keys come in and however a number
+/// is written (`1` or `1.0`), so the key stays put while they do: the core reads them from the
+/// plugin host, and Jellyfesh Web from the page.
+pub fn plugin_key(version: &str, api_version: &str, settings: &serde_json::Value) -> String {
+    let mut key = format!("{version}\n{api_version}\n");
+    canonical(settings, &mut key);
+    key
+}
+
+/// `value` as JSON, its objects' keys sorted and its numbers as `f64` writes them.
+fn canonical(value: &serde_json::Value, out: &mut String) {
+    use serde_json::Value;
+    match value {
+        Value::Object(map) => {
+            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+            entries.sort_unstable_by(|a, b| a.0.cmp(b.0));
+            out.push('{');
+            for (i, (name, value)) in entries.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(&Value::String(name.clone()).to_string());
+                out.push(':');
+                canonical(value, out);
+            }
+            out.push('}');
+        }
+        Value::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                canonical(item, out);
+            }
+            out.push(']');
+        }
+        Value::Number(number) => match number.as_f64() {
+            Some(n) => out.push_str(&n.to_string()),
+            None => out.push_str(&number.to_string()),
+        },
+        other => out.push_str(&other.to_string()),
+    }
+}
+
 fn key(identity: &str, facet: Facet) -> String {
     format!("{}\u{0}{identity}", facet.key())
 }
@@ -190,6 +237,40 @@ mod tests {
         assert_eq!(fingerprint(&["a", "b"]), fingerprint(&["a", "b"]));
         assert_ne!(fingerprint(&["ab", ""]), fingerprint(&["a", "b"]));
         assert_eq!(fingerprint(&[]).len(), 64);
+    }
+
+    #[test]
+    fn the_plugin_key_changes_with_the_settings_only() {
+        let settings = serde_json::json!({
+            "cantonese": true,
+            "guess_styles": true,
+            "moods": ["calm", "upbeat", "sad", "romantic"],
+            "use_lyrics": true,
+        });
+        let key = plugin_key("0.0.10", "1.4", &settings);
+        assert_eq!(plugin_key("0.0.10", "1.4", &settings), key, "nothing changed");
+        // The same settings as the page sends them: another key order, the same key.
+        let page: serde_json::Value = serde_json::from_str(
+            r#"{"use_lyrics":true,"moods":["calm","upbeat","sad","romantic"],"guess_styles":true,"cantonese":true}"#,
+        )
+        .unwrap();
+        assert_eq!(plugin_key("0.0.10", "1.4", &page), key);
+        // A number is one number however it is written (JavaScript writes 1.0 as 1).
+        assert_eq!(
+            plugin_key("1", "1.4", &serde_json::json!({ "scale": 1.0, "n": [2.5] })),
+            plugin_key("1", "1.4", &serde_json::json!({ "n": [2.5], "scale": 1 }))
+        );
+
+        // Cantonese off, the moods in another order, another version or plugin API: another key.
+        let mut changed = settings.clone();
+        changed["cantonese"] = false.into();
+        assert_ne!(plugin_key("0.0.10", "1.4", &changed), key);
+        let mut reordered = settings.clone();
+        reordered["moods"] = serde_json::json!(["sad", "calm", "upbeat", "romantic"]);
+        assert_ne!(plugin_key("0.0.10", "1.4", &reordered), key);
+        assert_ne!(plugin_key("0.0.11", "1.4", &settings), key);
+        assert_ne!(plugin_key("0.0.10", "1.5", &settings), key);
+        assert_ne!(plugin_key("0.0.10", "1.4", &serde_json::json!({})), key);
     }
 
     #[test]

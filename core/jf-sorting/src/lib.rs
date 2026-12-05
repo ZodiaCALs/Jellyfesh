@@ -11,7 +11,8 @@
 //!   lines once, at most 8 KiB of whole lines.
 //! * [`VerdictCache`]: verdicts per song and facet in
 //!   `<data>/ai-sorting/verdicts.json`, valid while their fingerprint
-//!   matches; memory only for sources that keep nothing.
+//!   matches (the song's text and [`plugin_key`]: the plugin's version and
+//!   settings); memory only for sources that keep nothing.
 
 use std::collections::HashMap;
 
@@ -19,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 mod cache;
 
-pub use cache::{Keep, VerdictCache, fingerprint};
+pub use cache::{Keep, VerdictCache, fingerprint, plugin_key};
 
 /// What songs are grouped by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
