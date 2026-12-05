@@ -1,0 +1,232 @@
+// AI Sorting in Jellyfesh Web (ADR-0030 §10; docs/ui.md, "AI Sorting"), against the mock Subsonic
+// server's invented library: Sort… on a Jellyfesh playlist and on a source playlist, the Pro sheet
+// while Pro is off, Group By Language and Singer, Mood unavailable with the plugin's reason (the
+// browser has no text model), Make a Playlist for Each Group, Sort Playlist, and Clear Sorting
+// Results in Settings › Extensions › AI Sorting.
+//
+// Pro comes from a licence key entered here. It is signed with the secret jf-web's Pro tests use
+// ([7; 32], key id 3), so it is valid only in a build made with that key's public key:
+// JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c when
+// the WebAssembly is built (.github/workflows/web.yml does so for the tests; docs/web.md).
+
+import { expect, type Page, test } from '@playwright/test';
+import { nav, openAlbum, openApp, signInSubsonic, sourceCard } from './helpers';
+
+const TEST_LICENCE =
+  'JFP1-041G206H-K15G8DBZ-DZ551Q00-027GMPAK-R7TM0PRH-2GFH5QRA-K26A0QNG-G70MXPV0-X5AJ08P5-1YMJF4ND-X4W1E3G4-R8SQ37PN-KVCR8PMT-W25FVS80-WJF8PCD6-Z0D88P84';
+/** The mock's playlist has Lanterns, Night Ferry and Still Water; 海の灯 is added to the copy. */
+const MIX = 'Walk Mix';
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  await openApp(page);
+  await signInSubsonic(page);
+});
+
+test.afterAll(async () => {
+  await page.close();
+});
+
+async function openExtensions() {
+  await nav(page, 'Settings').click();
+  await page.getByRole('tab', { name: 'Extensions' }).click();
+  return sourceCard(page, 'AI Sorting');
+}
+
+async function openPlaylist(name: string) {
+  await nav(page, 'Playlists').click();
+  await page.getByRole('button', { name: `Open ${name}`, exact: true }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+async function openSourcePlaylist() {
+  await nav(page, 'Playlists').click();
+  await page.getByRole('region', { name: 'Subsonic' }).getByRole('button', { name: 'Open Evening Walk' }).click();
+  await expect(page.getByRole('heading', { name: 'Evening Walk', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play Night Ferry' })).toBeVisible();
+}
+
+/** A group's row: its name and number of songs. */
+function row(name: string, songs: string) {
+  return new RegExp(`^\\s*${name}\\s*${songs}\\s*$`);
+}
+
+/** Sort… in a playlist's More menu: its sheet. */
+async function openSort(name: string) {
+  await page.getByRole('button', { name: `More for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Sort…' }).click();
+  const sheet = page.getByRole('dialog', { name: `Sort “${name}”` });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+test('Settings › Extensions › AI Sorting: no text model in the browser; Sort… needs AI Sorting on', async () => {
+  // Off, Sort… is not offered.
+  await openSourcePlaylist();
+  await page.getByRole('button', { name: 'More for Evening Walk' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Save as Playlist…' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Sort…' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  const card = await openExtensions();
+  await expect(card.getByText(/^Version 0\.0\.10 · Jellyfesh$/)).toBeVisible();
+  // No sign-in, and where the apps list the text model, a line saying the browser has none.
+  await expect(card.getByText('Not signed in')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Sign In', exact: true })).toHaveCount(0);
+  await expect(
+    card.getByText('The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.'),
+  ).toBeVisible();
+  // The build's packages are unsigned here: AI Sorting runs once the community disclosure is accepted.
+  const enabled = card.getByRole('switch', { name: 'Enabled' });
+  if (!(await enabled.isChecked())) {
+    await enabled.click();
+    const allow = page.getByRole('button', { name: 'I Understand, Allow' });
+    if (await allow.isVisible()) await allow.click();
+  }
+  await expect(enabled).toBeChecked();
+  await expect(card.getByRole('button', { name: 'Clear Sorting Results' })).toBeVisible();
+  // Its settings: the plugin's own schema.
+  await card.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'AI Sorting' });
+  await expect(settings.getByText('Group Cantonese songs apart from Mandarin', { exact: false })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+});
+
+test('Sort… opens the Pro sheet while Pro is off', async () => {
+  // A Jellyfesh playlist from the server's: Lanterns, Night Ferry, Still Water; then 海の灯.
+  await openSourcePlaylist();
+  await page.getByRole('button', { name: 'More for Evening Walk' }).click();
+  await page.getByRole('menuitem', { name: 'Save as Playlist…' }).click();
+  const naming = page.getByRole('dialog', { name: 'Save as Playlist' });
+  await naming.getByLabel('Name').fill(MIX);
+  await naming.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(`Saved as “${MIX}”`)).toBeVisible();
+  await openAlbum(page, 'Subsonic', 'Paper Lanterns');
+  await page.getByRole('button', { name: 'More for 海の灯' }).click();
+  await page.getByRole('menuitem', { name: 'Add to Playlist…' }).click();
+  await page.getByRole('dialog', { name: 'Add to Playlist' }).getByRole('button', { name: new RegExp(`^${MIX}`) }).click();
+
+  for (const [open, name] of [
+    [() => openPlaylist(MIX), MIX],
+    [openSourcePlaylist, 'Evening Walk'],
+  ] as const) {
+    await open();
+    await page.getByRole('button', { name: `More for ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Sort…' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Jellyfesh Pro' });
+    await expect(sheet.getByText('AI Sorting groups a playlist by language, singer, style and mood.', { exact: false })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Not Now' }).click();
+    await expect(sheet).toBeHidden();
+  }
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.aiSorting.remembered)).toBe(0);
+});
+
+test('a licence key turns Pro on', async () => {
+  await openExtensions();
+  await page.getByRole('button', { name: 'Enter Licence Key…' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Enter Licence Key' });
+  await sheet.getByLabel('Licence Key').fill(TEST_LICENCE);
+  await sheet.getByRole('button', { name: 'Activate' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText('Jellyfesh Pro · Licence …YVYA')).toBeVisible();
+});
+
+test('groups a Jellyfesh playlist by Language and by Singer; Mood is unavailable', async () => {
+  await openPlaylist(MIX);
+  const sheet = await openSort(MIX);
+  const by = sheet.getByRole('radiogroup', { name: 'Group By' });
+  await expect(by.getByRole('radio')).toHaveCount(4);
+  await expect(by.getByRole('radio', { checked: true })).toHaveCount(0);
+  const groups = sheet.getByRole('list', { name: 'Groups' });
+
+  // Language: 海の灯 by its title and lyrics; the other titles say too little, and no lyrics.
+  await by.getByRole('radio', { name: 'Language' }).check();
+  await expect(groups.getByRole('listitem')).toHaveText([row('Japanese', '1 song'), row('Unknown Language', '3 songs')], { timeout: 30_000 });
+  await expect(sheet.getByRole('button', { name: 'Sort Playlist' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Make a Playlist for Each Group' })).toBeVisible();
+
+  // Singer: the core decides it from the artists, without the plugin.
+  await by.getByRole('radio', { name: 'Singer' }).check();
+  await expect(groups.getByRole('listitem')).toHaveText([row('Glass Harbour', '2 songs'), row('Tidal Choir', '2 songs')]);
+
+  // Mood needs a text model: the plugin's reason, no groups, nothing to make.
+  await by.getByRole('radio', { name: 'Mood' }).check();
+  await expect(sheet.getByText('there is no text model on this device')).toBeVisible();
+  await expect(groups).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Make a Playlist for Each Group' })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Sort Playlist' })).toHaveCount(0);
+
+  // Closing keeps what was sorted: the language verdicts are remembered.
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.aiSorting.remembered)).toBeGreaterThan(0);
+});
+
+test('Make a Playlist for Each Group makes “{name} – {group}” and leaves the playlist', async () => {
+  const sheet = await openSort(MIX);
+  await sheet.getByRole('radio', { name: 'Singer' }).check();
+  await expect(sheet.getByRole('list', { name: 'Groups' }).getByRole('listitem')).toHaveCount(2);
+  await sheet.getByRole('button', { name: 'Make a Playlist for Each Group' }).click();
+  await expect(sheet).toBeHidden();
+
+  await openPlaylist(`${MIX} – Glass Harbour`);
+  await expect(page.getByRole('list', { name: `${MIX} – Glass Harbour` }).getByRole('button', { name: /^Play / })).toHaveText([
+    /Lanterns/,
+    /Still Water/,
+  ]);
+  await openPlaylist(`${MIX} – Tidal Choir`);
+  await expect(page.getByRole('list', { name: `${MIX} – Tidal Choir` }).getByRole('button', { name: /^Play / })).toHaveText([
+    /Night Ferry/,
+    /海の灯/,
+  ]);
+  await openPlaylist(MIX);
+  await expect(page.getByRole('list', { name: MIX }).getByRole('button', { name: /^Play / })).toHaveText([
+    /Lanterns/,
+    /Night Ferry/,
+    /Still Water/,
+    /海の灯/,
+  ]);
+});
+
+test('Sort Playlist puts the songs in group order', async () => {
+  await openPlaylist(MIX);
+  const sheet = await openSort(MIX);
+  // The grouping last chosen shows again.
+  await expect(sheet.getByRole('radio', { name: 'Singer' })).toBeChecked();
+  await expect(sheet.getByRole('list', { name: 'Groups' }).getByRole('listitem')).toHaveCount(2);
+  await sheet.getByRole('button', { name: 'Sort Playlist' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('list', { name: MIX }).getByRole('button', { name: /^Play / })).toHaveText([
+    /Lanterns/,
+    /Still Water/,
+    /Night Ferry/,
+    /海の灯/,
+  ]);
+});
+
+test('a source playlist offers the grouping and Make a Playlist for Each Group, not Sort Playlist', async () => {
+  await openSourcePlaylist();
+  const sheet = await openSort('Evening Walk');
+  await sheet.getByRole('radio', { name: 'Singer' }).check();
+  await expect(sheet.getByRole('list', { name: 'Groups' }).getByRole('listitem')).toHaveText(
+    [row('Glass Harbour', '2 songs'), row('Tidal Choir', '1 song')],
+    { timeout: 30_000 },
+  );
+  await expect(sheet.getByRole('button', { name: 'Make a Playlist for Each Group' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Sort Playlist' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+});
+
+test('Clear Sorting Results forgets the remembered verdicts', async () => {
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.aiSorting.remembered)).toBeGreaterThan(0);
+  const card = await openExtensions();
+  await card.getByRole('button', { name: 'Clear Sorting Results' }).click();
+  await expect(page.getByText('Sorting Results Cleared')).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.aiSorting.remembered)).toBe(0);
+});

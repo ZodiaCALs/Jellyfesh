@@ -43,7 +43,7 @@ jobs:
       - name: Rust tests of the web crates and what they build on
         run: >-
           cargo test --locked -p jf-web -p jf-web-media -p jf-web-sandbox
-          -p jf-plugin-model -p jf-session
+          -p jf-plugin-model -p jf-session -p jf-sorting
       - name: wasm-bindgen CLI (the version in Cargo.lock)
         run: >-
           cargo install wasm-bindgen-cli --locked
@@ -55,6 +55,11 @@ jobs:
         run: npm ci
       - name: Build (tokens, WebAssembly, plugins, app)
         working-directory: platforms/web
+        env:
+          # The public key of the test licence keys (jf-web's Pro tests, secret [7; 32], key id 3),
+          # for this test build only: tests/e2e/sorting.spec.ts turns Pro on with such a key. The
+          # deployed build below takes its keys from the JF_LICENCE_PUBLIC_KEYS variable.
+          JF_LICENCE_PUBLIC_KEYS: "3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
         run: npm run build
       - name: Type check
         working-directory: platforms/web
