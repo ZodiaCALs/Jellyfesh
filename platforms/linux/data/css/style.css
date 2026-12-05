@@ -473,6 +473,7 @@ window.jf-window.wide .large-title {
  * the last row (`layout::page_end`, the web's `.content` padding). */
 .home,
 .for-you,
+.discover,
 .detail,
 .search-results {
   padding: {{space.s4}} {{space.s7}} 0;

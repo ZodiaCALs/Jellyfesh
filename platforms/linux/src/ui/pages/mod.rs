@@ -380,9 +380,13 @@ pub fn status(icon: &str, title: &str, description: &str) -> adw::StatusPage {
 
 /// A section heading inside a page.
 pub fn heading(text: &str) -> gtk::Label {
+    // It wraps rather than widen a phone's page ("What {service} Gives
+    // Jellyfesh" is wider than a 360 px window's column).
     let l = gtk::Label::builder()
         .label(text)
         .xalign(0.0)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
         .accessible_role(gtk::AccessibleRole::Heading)
         .build();
     l.add_css_class("section-heading");

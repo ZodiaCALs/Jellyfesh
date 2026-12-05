@@ -25,6 +25,7 @@ use crate::ui::pages::{
 };
 use crate::ui::rows::{Card, RowStyle};
 use crate::ui::state::{Change, app};
+use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::{actions, window};
 
 /// The cover size on shelves.
@@ -94,7 +95,8 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
         body.append(&offers);
     }
 
-    let clamp = adw::Clamp::builder().child(&body).maximum_size(1100).build();
+    // At the page's start, as Home's and For You's columns are.
+    let clamp = MaxWidth::new(&body, 1100);
     let scroll = scroller(&clamp);
     let (page, header) = frame(&name, &format!("discover-{plugin}"), &scroll);
     let small = small_title(&header, &name);
