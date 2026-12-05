@@ -478,9 +478,10 @@ window.jf-window.wide .large-title {
   padding: {{space.s4}} {{space.s7}} 0;
 }
 
-/* A playlist's header stays put over its songs, s7 above them. */
+/* A playlist's header scrolls away over its songs, s7 and s3 above them. */
 .detail.playlist-head {
   padding-bottom: {{space.s7}};
+  margin-bottom: {{space.s3}};
 }
 
 /* For You (v0.0.10): Discover's shelves, each titled with its source's

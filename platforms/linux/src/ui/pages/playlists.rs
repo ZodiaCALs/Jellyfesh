@@ -18,6 +18,7 @@ use crate::ui::rows::{ListRow, RowStyle};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::maxwidth::MaxWidth;
+use crate::ui::widgets::titledscroll::TitledScroll;
 use crate::ui::{actions, dnd, window};
 
 pub fn page() -> adw::NavigationPage {
@@ -433,32 +434,32 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     list.connect_activate(move |_, position| {
         actions::play(Collection::Playlist { id }, position as usize, false);
     });
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    // The header scrolls away with the songs, as on the web (on a phone it
+    // is taller than the window can spare), and the list still recycles
+    // its rows under it.
     let header_clamp = MaxWidth::new(&header.root, 1000);
     header_clamp.add_css_class("detail");
     header_clamp.add_css_class("playlist-head");
-    body.append(&header_clamp);
-    let list_scroll = scroller(&clamped(&list));
-    body.append(&list_scroll);
-    // A playlist without songs says how to add some.
+    let titled = TitledScroll::new(&header_clamp, &clamped(&list));
+    // A playlist without songs says how to add some, under its header.
     let empty = status(
         "view-list-symbolic",
         &tr("This Playlist Is Empty"),
         &tr("Add songs from their menu with Add to Playlist."),
     );
     empty.set_visible(false);
-    body.append(&empty);
-    let (page, _) = frame(&name, &format!("playlist-{id}"), &body);
+    titled.set_footer(&empty);
+    let (page, _) = frame(&name, &format!("playlist-{id}"), &scroller(&titled));
 
     let header = Rc::new(header);
     let refresh = {
         let header = Rc::downgrade(&header);
         let model = model.downgrade();
         let page = page.downgrade();
-        let (list_scroll, empty) = (list_scroll.downgrade(), empty.downgrade());
+        let empty = empty.downgrade();
         move || {
             let (header, model, page) = (header.clone(), model.clone(), page.clone());
-            let (list_scroll, empty) = (list_scroll.clone(), empty.clone());
+            let empty = empty.clone();
             spawn(async move {
                 let result = app()
                     .query(move |core| core.playlist(id).map_err(|e| e.to_string()))
@@ -484,8 +485,7 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
                         ]));
                         header.art.set_art(p.artwork_hash.clone().map(ArtKey::Hash));
                         model.reload(p.entry_count);
-                        if let (Some(list), Some(empty)) = (list_scroll.upgrade(), empty.upgrade()) {
-                            list.set_visible(p.entry_count > 0);
+                        if let Some(empty) = empty.upgrade() {
                             empty.set_visible(p.entry_count == 0);
                         }
                     }
