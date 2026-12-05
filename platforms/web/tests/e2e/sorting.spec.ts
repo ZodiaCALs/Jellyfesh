@@ -74,12 +74,9 @@ test('Settings › Extensions › AI Sorting: no text model in the browser; Sort
 
   const card = await openExtensions();
   await expect(card.getByText(/^Version 0\.0\.10 · Jellyfesh$/)).toBeVisible();
-  // No sign-in, and where the apps list the text model, a line saying the browser has none.
+  // No sign-in.
   await expect(card.getByText('Not signed in')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Sign In', exact: true })).toHaveCount(0);
-  await expect(
-    card.getByText('The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.'),
-  ).toBeVisible();
   // The build's packages are unsigned here: AI Sorting runs once the community disclosure is accepted.
   const enabled = card.getByRole('switch', { name: 'Enabled' });
   if (!(await enabled.isChecked())) {
@@ -88,6 +85,11 @@ test('Settings › Extensions › AI Sorting: no text model in the browser; Sort
     if (await allow.isVisible()) await allow.click();
   }
   await expect(enabled).toBeChecked();
+  // On, as in the apps: where they list the text model, a line saying the browser has none; and
+  // Clear Sorting Results.
+  await expect(
+    card.getByText('The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.'),
+  ).toBeVisible();
   await expect(card.getByRole('button', { name: 'Clear Sorting Results' })).toBeVisible();
   // Its settings: the plugin's own schema.
   await card.getByRole('button', { name: 'Settings' }).click();
