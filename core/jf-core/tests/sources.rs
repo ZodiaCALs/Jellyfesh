@@ -1934,8 +1934,10 @@ fn presets_offer_ready_services_and_connecting_signs_in() {
     env.core.send(connect("navidrome", Some(&server.url())));
     let steps = auth_steps(&env, SUBSONIC, |s| matches!(s, AuthStep::AskFields { .. }));
     assert!(matches!(steps.last().unwrap().1, AuthStep::AskFields { .. }));
+    // The sign-in runs on its own thread, so its first step can come before the Sources slice
+    // that has the plugin on and the address set.
+    assert!(until(Duration::from_secs(10), || env.summary(SUBSONIC).enabled));
     let summary = env.summary(SUBSONIC);
-    assert!(summary.enabled);
     assert!(
         summary.settings_json.contains(&server.url()),
         "{}",
