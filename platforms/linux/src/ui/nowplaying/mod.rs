@@ -159,6 +159,8 @@ impl NowPlaying {
         // capsule floating on the stage.
         let back = gtk::Button::builder().build();
         let back_box = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        // The glyph alone (phone widths) sits in the middle of the button.
+        back_box.set_halign(gtk::Align::Center);
         back_box.append(&Glyph::new("back", 20));
         let back_label = gtk::Label::new(Some(&tr("Library")));
         back_box.append(&back_label);

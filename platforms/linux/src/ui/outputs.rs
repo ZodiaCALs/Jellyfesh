@@ -51,6 +51,8 @@ impl DeviceButton {
     pub fn new(with_label: bool) -> Rc<DeviceButton> {
         let glyph = Glyph::new("device-speaker", 18);
         let face = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        // In the middle of the button, which is wider than the glyph alone.
+        face.set_halign(gtk::Align::Center);
         face.append(&glyph);
         let label = with_label.then(|| {
             let l = gtk::Label::new(None);
