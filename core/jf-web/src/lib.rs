@@ -19,6 +19,9 @@
 //! * [`m3u`]: Import Playlist… and Export Playlist… (M3U8);
 //! * [`playlist_csv`]: Import Playlist… and Export Playlist… (CSV, ADR-0031 §1);
 //! * [`for_you`]: For You (ADR-0031 §2);
+//! * [`ai_sorting`]: AI Sorting (ADR-0030 §10): what each facet needs, the songs of a playlist,
+//!   the remembered verdicts, the groups (`jf-sorting`), Sort Playlist and Make a Playlist for
+//!   Each Group;
 //! * [`lyrics`]: lyric documents and timelines (`jf-lyrics`) from plugins,
 //!   tags and lyrics files;
 //! * [`relay`]: which services refuse browsers, and the relay's address;
@@ -36,6 +39,7 @@
 
 pub mod accounts;
 pub mod ai_lyrics;
+pub mod ai_sorting;
 pub mod collections;
 pub mod community;
 pub mod details;
@@ -924,6 +928,252 @@ pub fn ai_lyrics_need(
     let plan: ai_lyrics::PlanState = parse(plan, "plan")?;
     let consents: Vec<ai_lyrics::AudioConsent> = parse(consents, "consents")?;
     Ok(json(&ai_lyrics::need(plugin.as_deref(), pro, &plan, &consents)))
+}
+
+// ---- AI Sorting (ADR-0030 §10) ---------------------------------------------------------------
+
+/// The AI Sorting plugin the page found (`{plugin, version, api_version, plan}`, the plan
+/// `"asking"`, `{"failed": "…"}` or `{"ready": SorterPlan}`), or none.
+fn sorter_of(sorter: Option<String>) -> Result<Option<ai_sorting::Sorter>, JsError> {
+    sorter.as_deref().map(|text| parse(text, "sorter")).transpose()
+}
+
+/// Group By's facets, each with what it needs (`ai_sorting::AiSortingFacet` list).
+#[wasm_bindgen]
+pub fn ai_sorting_facets(sorter: Option<String>, pro: bool) -> Result<String, JsError> {
+    Ok(json(&ai_sorting::facets(sorter_of(sorter)?.as_ref(), pro)))
+}
+
+/// A sorter's plan (`SorterPlan`), checked.
+#[wasm_bindgen]
+pub fn check_sorter_plan(plan: &str) -> Result<String, JsError> {
+    let plan: jf_plugin_model::SorterPlan = parse(plan, "plan")?;
+    Ok(json(&jf_plugin_model::sanitize::sorter_plan(plan)))
+}
+
+/// AI Sorting's state: the remembered verdicts, which the page keeps (`take_cache`), and the
+/// current grouping, which the page runs one step at a time (`step`, `ai_sorting::Step`). Groupings
+/// refuse with the core's words; Sort Playlist and Make a Playlist for Each Group too.
+#[wasm_bindgen]
+#[derive(Debug, Default)]
+pub struct AiSorting {
+    inner: ai_sorting::AiSorting,
+}
+
+#[wasm_bindgen]
+impl AiSorting {
+    /// With the verdicts the page kept (`take_cache`), or none.
+    #[wasm_bindgen(constructor)]
+    pub fn new(cache: Option<String>) -> AiSorting {
+        AiSorting {
+            inner: cache
+                .map(|text| ai_sorting::AiSorting::with_cache(text.as_bytes()))
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The verdicts to keep, when they changed since the last call.
+    pub fn take_cache(&mut self) -> Option<String> {
+        self.inner
+            .take_cache()
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// How many verdicts are remembered.
+    pub fn remembered(&self) -> usize {
+        self.inner.remembered()
+    }
+
+    /// Clear Sorting Results.
+    pub fn clear_results(&mut self) {
+        self.inner.clear_results();
+    }
+
+    /// Starts grouping the Jellyfesh playlist `id` by `by` (`"Language"`, `"Singer"`, `"Style"`
+    /// or `"Mood"`); returns the grouping's id. `policies`: the content policies of the enabled
+    /// sources (`{plugin: ContentPolicy}`).
+    #[allow(clippy::too_many_arguments, reason = "one grouping's parts")]
+    pub fn group_playlist(
+        &mut self,
+        collections: &Collections,
+        library: &Library,
+        id: f64,
+        by: &str,
+        sorter: Option<String>,
+        pro: bool,
+        policies: &str,
+        now_ms: f64,
+    ) -> Result<f64, JsError> {
+        let by: ai_sorting::GroupBy = parse(&json(&by), "by")?;
+        let sorter = sorter_of(sorter)?;
+        let policies: std::collections::HashMap<String, ContentPolicy> = parse(policies, "policies")?;
+        ai_sorting::require_pro(pro).map_err(error)?;
+        let songs = ai_sorting::playlist_songs(&collections.inner, &library.0, id as i64).map_err(error)?;
+        let job = self
+            .inner
+            .start(
+                ai_sorting::Collection::Playlist { id: id as i64 },
+                by,
+                songs,
+                sorter.as_ref(),
+                pro,
+                policies,
+                (now_ms / 1000.0) as u64,
+            )
+            .map_err(error)?;
+        Ok(job as f64)
+    }
+
+    /// Starts grouping a source's collection (`item_kind` of `id`), whose songs the page fetched
+    /// (`items`: `Item` list); returns the grouping's id.
+    #[allow(clippy::too_many_arguments, reason = "one grouping's parts")]
+    pub fn group_source(
+        &mut self,
+        plugin: &str,
+        id: &str,
+        item_kind: &str,
+        items: &str,
+        by: &str,
+        sorter: Option<String>,
+        pro: bool,
+        policies: &str,
+        now_ms: f64,
+    ) -> Result<f64, JsError> {
+        let by: ai_sorting::GroupBy = parse(&json(&by), "by")?;
+        let item_kind: ItemKind = parse(&json(&item_kind), "item kind")?;
+        let items: Vec<Item> = parse(items, "items")?;
+        let policies: std::collections::HashMap<String, ContentPolicy> = parse(policies, "policies")?;
+        let job = self
+            .inner
+            .start(
+                ai_sorting::Collection::Source {
+                    plugin: plugin.to_owned(),
+                    id: id.to_owned(),
+                    item_kind,
+                },
+                by,
+                ai_sorting::source_songs(plugin, items),
+                sorter_of(sorter)?.as_ref(),
+                pro,
+                policies,
+                (now_ms / 1000.0) as u64,
+            )
+            .map_err(error)?;
+        Ok(job as f64)
+    }
+
+    /// What the page does next for the running grouping (`ai_sorting::Step`).
+    pub fn step(&mut self) -> String {
+        json(&self.inner.step())
+    }
+
+    /// The lyrics read for a song a `Lyrics` step asked for: its own and those AI Lyrics made
+    /// (`{doc: {lines: [{text}]}}` each, or none).
+    pub fn lyrics(
+        &mut self,
+        job: f64,
+        index: usize,
+        own: Option<String>,
+        made: Option<String>,
+    ) -> Result<(), JsError> {
+        let read = |text: Option<String>, what| -> Result<Option<ai_sorting::LyricsText>, JsError> {
+            text.as_deref().map(|text| parse(text, what)).transpose()
+        };
+        let own = read(own, "lyrics")?;
+        let made = read(made, "made lyrics")?;
+        self.inner.lyrics(job as u64, index, own, made);
+        Ok(())
+    }
+
+    /// The plugin's answer to a `Classify` step (`SortVerdict` list), checked against the songs
+    /// sent.
+    pub fn classified(&mut self, job: f64, verdicts: &str) -> Result<(), JsError> {
+        match serde_json::from_str::<Vec<jf_plugin_model::SortVerdict>>(verdicts) {
+            Ok(verdicts) => self.inner.classified(job as u64, verdicts),
+            Err(e) => self.inner.failed(
+                job as u64,
+                &jf_plugin_model::CallError::InvalidResponse(e.to_string()).to_string(),
+            ),
+        }
+        Ok(())
+    }
+
+    /// A `Classify` step's call failed (`message`).
+    pub fn failed(&mut self, job: f64, message: &str) {
+        self.inner.failed(job as u64, message);
+    }
+
+    /// Stops the running grouping; the verdicts it got stay remembered.
+    pub fn cancel(&mut self) {
+        self.inner.cancel();
+    }
+
+    pub fn running(&self) -> bool {
+        self.inner.running()
+    }
+
+    /// The current grouping (`ai_sorting::Grouping`) or `null`.
+    pub fn grouping(&self) -> String {
+        json(&self.inner.grouping())
+    }
+
+    /// The facet of the grouping kept for `collection` (`ai_sorting::Collection`), or none.
+    pub fn kept_by(&self, collection: &str) -> Result<Option<String>, JsError> {
+        let collection: ai_sorting::Collection = parse(collection, "collection")?;
+        Ok(self.inner.kept_by(&collection).map(|by| json(&by)))
+    }
+
+    /// Where the sheet of `collection` is with `by` chosen (`ai_sorting::SheetStep`).
+    pub fn sheet(
+        &self,
+        collection: &str,
+        by: Option<String>,
+        sorter: Option<String>,
+        pro: bool,
+    ) -> Result<String, JsError> {
+        let collection: ai_sorting::Collection = parse(collection, "collection")?;
+        let by: Option<ai_sorting::GroupBy> = match by {
+            Some(by) => Some(parse(&json(&by), "by")?),
+            None => None,
+        };
+        Ok(json(&self.inner.sheet(
+            &collection,
+            by,
+            sorter_of(sorter)?.as_ref(),
+            pro,
+        )))
+    }
+
+    /// Sort Playlist.
+    pub fn sort_playlist(
+        &self,
+        collections: &mut Collections,
+        id: f64,
+        pro: bool,
+        now_ms: f64,
+    ) -> Result<(), JsError> {
+        self.inner
+            .sort_playlist(&mut collections.inner, id as i64, pro, now_ms as i64)
+            .map_err(error)
+    }
+
+    /// Make a Playlist for Each Group, named as the page worded them (`GroupName` list); returns
+    /// the new playlists' ids.
+    pub fn make_playlists(
+        &self,
+        collections: &mut Collections,
+        names: &str,
+        pro: bool,
+        now_ms: f64,
+    ) -> Result<String, JsError> {
+        let names: Vec<ai_sorting::GroupName> = parse(names, "names")?;
+        Ok(json(
+            &self
+                .inner
+                .make_playlists(&mut collections.inner, &names, pro, now_ms as i64)
+                .map_err(error)?,
+        ))
+    }
 }
 
 // ---- the look --------------------------------------------------------------------------------

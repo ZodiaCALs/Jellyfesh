@@ -22,6 +22,8 @@ jf-lyrics.workspace = true
 jf-palette.workspace = true
 jf-tokens.workspace = true
 jf-plugin-model.workspace = true
+# AI Sorting's grouping and verdict cache, as the core groups (ADR-0030 §10).
+jf-sorting.workspace = true
 # Jellyfesh Pro licence keys, checked offline in the browser as the core checks them.
 jf-licence = { path = "../jf-licence" }
 qrcode.workspace = true
@@ -47,3 +49,9 @@ jf-core.workspace = true
 jf-licence = { path = "../jf-licence", features = ["issue"] }
 jf-engine.workspace = true
 jf-library.workspace = true
+# AI Sorting is compared with the core's with the real plugin: built into a component, packed and
+# signed with the test key, on library files tagged for the test and read as the page reads them.
+jf-plugin-host.workspace = true
+wit-component.workspace = true
+lofty.workspace = true
+jf-web-media = { path = "media" }

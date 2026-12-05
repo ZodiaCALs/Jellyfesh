@@ -604,7 +604,11 @@ mod tests {
         assert_eq!(titles(&c.entries(id, 0, 10)), ["C", "A", "B"]);
         assert_eq!(c.playlist(id).unwrap().updated_at_ms, 4);
         // Not every entry, an entry twice or one of another playlist: refused, nothing moves.
-        for order in [vec![ids[0], ids[1]], vec![ids[0], ids[0], ids[1]], vec![ids[0], ids[1], 99]] {
+        for order in [
+            vec![ids[0], ids[1]],
+            vec![ids[0], ids[0], ids[1]],
+            vec![ids[0], ids[1], 99],
+        ] {
             assert_eq!(c.reorder_playlist(id, &order, 5), Err(CollectionError::Changed));
         }
         assert_eq!(titles(&c.entries(id, 0, 10)), ["C", "A", "B"]);
