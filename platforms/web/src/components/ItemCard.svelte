@@ -252,8 +252,9 @@
     font-weight: 600;
     color: var(--jf-ink-90);
   }
+  /* A line high even when empty (an artist with no albums has no count), so the cards line up. */
   .second {
-    min-height: 1.3em;
+    min-height: 1lh;
     font-size: calc(13px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
   }

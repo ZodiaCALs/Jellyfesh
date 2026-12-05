@@ -113,7 +113,8 @@ export function secondary(item: Item): string {
     case 'Album':
       return [item.artist, item.year?.toString()].filter(Boolean).join(' · ');
     case 'Artist':
-      return item.child_count !== null ? tn('{n} album', '{n} albums', item.child_count) : '';
+      // None for an artist with no albums, only songs: not "0 albums".
+      return item.child_count ? tn('{n} album', '{n} albums', item.child_count) : '';
     case 'Playlist':
       return item.child_count !== null ? tn('{n} song', '{n} songs', item.child_count) : '';
     default:
