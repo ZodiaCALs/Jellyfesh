@@ -4,8 +4,9 @@
 //! Singer. The page's side then groups the same songs, read as the page reads them (their tags
 //! with `jf-web-media`, their lyrics files with `jf_web::lyrics`), from the verdicts the core
 //! remembered: it must find every one (the same fingerprints: the same title, artist, album,
-//! genre, language and lyrics, and the same plugin build) and make the same groups, sort the
-//! playlist the same way and make the same playlists. What each facet needs and the refusals
+//! genre, language and lyrics, and the same plugin build and settings) and make the same groups,
+//! sort the playlist the same way and make the same playlists; with Cantonese turned off as
+//! well, when both sort the Cantonese song as Chinese. What each facet needs and the refusals
 //! must read the same too. Runs on the host only.
 
 #![cfg(not(target_arch = "wasm32"))]
@@ -491,18 +492,30 @@ fn saved(library: &Library, song: &Song) -> Saved {
     }
 }
 
-/// The plugin as the page has it in the browser: its version, and its plan with no text model
-/// (Mood unavailable).
+/// The plugin as the page has it in the browser: its version, its settings with the defaults
+/// filled in, and its plan with no text model (Mood unavailable).
 fn sorter() -> Sorter {
+    sorter_with(None)
+}
+
+/// The same with `stored` settings, fitted to the schema as the page fits them.
+fn sorter_with(stored: Option<Value>) -> Sorter {
     let manifest = jf_plugin_model::manifest::parse(
         &std::fs::read_to_string(plugin_dir().join("manifest.toml")).unwrap(),
     )
     .unwrap();
+    let schema: Value =
+        serde_json::from_str(&std::fs::read_to_string(plugin_dir().join("settings.schema.json")).unwrap())
+            .unwrap();
+    let api_version = manifest.api_version.to_string();
+    let profile = jf_web::sources::profile(Some(&api_version));
+    let settings = jf_web::sources::effective_settings(&schema, stored.as_ref(), profile).unwrap();
     let facet = |facet, need| SortFacetPlan { facet, need };
     Sorter {
         plugin: PLUGIN.into(),
         version: manifest.version.to_string(),
-        api_version: manifest.api_version.to_string(),
+        api_version,
+        settings,
         plan: PlanState::Ready(SorterPlan {
             engine: "AI Sorting".into(),
             facets: vec![
@@ -580,8 +593,8 @@ fn web_groups(grouping: &ai_sorting::Grouping) -> Vec<Compared> {
         .collect()
 }
 
-/// Runs the page's grouping, reading lyrics as the page reads lyrics files; every verdict must
-/// be one the core remembered.
+/// Runs the page's grouping with the plugin as `sorter` has it, reading lyrics as the page reads
+/// lyrics files; every verdict must be one the core remembered.
 fn web_group(
     sorting: &mut AiSorting,
     collections: &Collections,
@@ -589,6 +602,7 @@ fn web_group(
     lyrics: &HashMap<String, PathBuf>,
     playlist: i64,
     by: ai_sorting::GroupBy,
+    sorter: &Sorter,
 ) -> ai_sorting::Grouping {
     let songs = ai_sorting::playlist_songs(collections, library, playlist).unwrap();
     sorting
@@ -596,7 +610,7 @@ fn web_group(
             ai_sorting::Collection::Playlist { id: playlist },
             by,
             songs,
-            Some(&sorter()),
+            Some(sorter),
             true,
             HashMap::new(),
             0,
@@ -715,7 +729,7 @@ fn the_page_groups_as_the_core_groups() {
         (&style, ai_sorting::GroupBy::Style),
         (&singer, ai_sorting::GroupBy::Singer),
     ] {
-        let ours = web_group(&mut sorting, &collections, &library, &lyrics, mine, by);
+        let ours = web_group(&mut sorting, &collections, &library, &lyrics, mine, by, &sorter());
         assert_eq!(web_groups(&ours), native_groups(grouping, &names), "{by:?}");
         assert_eq!(
             (ours.can_sort_playlist, ours.can_make_playlists),
@@ -809,6 +823,41 @@ fn the_page_groups_as_the_core_groups() {
         })
         .collect();
     assert_eq!(web_made, native_made);
+
+    // Cantonese off: the setting is part of what verdicts are remembered under, so the core sorts
+    // the Cantonese song again, now as Chinese, and the page, with the same settings, finds that
+    // verdict and makes the same groups.
+    native.run(
+        Command::SetPluginSettings {
+            id: PLUGIN.into(),
+            settings_json: json!({ "cantonese": false }).to_string(),
+        },
+        |e| {
+            matches!(e, Event::Sources(s) if s.plugins.iter().any(|p| p.id == PLUGIN
+                && p.settings_json.contains(r#""cantonese":false"#)))
+        },
+    );
+    let chinese = native.group(playlist, GroupBy::Language);
+    assert!(!keys(&chinese).iter().any(|k| k == "yue"), "{:?}", keys(&chinese));
+    let wait = |g: &Grouping| {
+        g.groups
+            .iter()
+            .find(|g| g.songs.iter().any(|s| file_of(&s.track, &names) == "Wait.wav"))
+            .map(|g| g.key.clone())
+    };
+    assert_eq!(wait(&chinese).as_deref(), Some("zh"));
+    let mut sorting = AiSorting::with_cache(&remembered(&native.dir));
+    let off = sorter_with(Some(json!({ "cantonese": false })));
+    let ours = web_group(
+        &mut sorting,
+        &collections,
+        &library,
+        &lyrics,
+        mine,
+        ai_sorting::GroupBy::Language,
+        &off,
+    );
+    assert_eq!(web_groups(&ours), native_groups(&chinese, &names));
     native.core.shutdown();
 }
 

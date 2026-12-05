@@ -932,8 +932,9 @@ pub fn ai_lyrics_need(
 
 // ---- AI Sorting (ADR-0030 §10) ---------------------------------------------------------------
 
-/// The AI Sorting plugin the page found (`{plugin, version, api_version, plan}`, the plan
-/// `"asking"`, `{"failed": "…"}` or `{"ready": SorterPlan}`), or none.
+/// The AI Sorting plugin the page found (`{plugin, version, api_version, settings, plan}`: its
+/// settings with defaults filled in, the plan `"asking"`, `{"failed": "…"}` or
+/// `{"ready": SorterPlan}`), or none.
 fn sorter_of(sorter: Option<String>) -> Result<Option<ai_sorting::Sorter>, JsError> {
     sorter.as_deref().map(|text| parse(text, "sorter")).transpose()
 }

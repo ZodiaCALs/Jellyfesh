@@ -110,6 +110,8 @@ function sorterPlugin(asked: SortSong[][]) {
   return {
     id: SORTER,
     state: { enabled: true, settings: null },
+    /** The settings in use, defaults filled in. */
+    settings: { cantonese: true, use_lyrics: true } as Record<string, unknown>,
     blocked: null,
     entry: { version: '0.0.10' },
     info: { version: '0.0.10', api_version: '1.4', content_policy: POLICY },
@@ -161,7 +163,8 @@ function memoryStore() {
 
 function setUp(kept = memoryStore()) {
   const asked: SortSong[][] = [];
-  const plugins = [sorterPlugin(asked), source];
+  const sorter = sorterPlugin(asked);
+  const plugins = [sorter, source];
   const host = { plugins, onChange: () => () => {}, get: (id: string) => plugins.find((p) => p.id === id) } as unknown as PluginHost;
   const pro = { active: true, sheet: false, onChange: () => () => {} };
   const inner = new jf.Collections();
@@ -174,7 +177,7 @@ function setUp(kept = memoryStore()) {
   const files = { libraryLyrics: async () => null } as unknown as Files;
   const aiLyrics = { madeFor: () => null } as unknown as AiLyrics;
   const sorting = new AiSorting(jf as unknown as Jf, host, pro as unknown as Pro, kept.store, collections, library, files, aiLyrics);
-  return { sorting, asked, inner, pro, kept };
+  return { sorting, asked, inner, pro, kept, sorter };
 }
 
 /** Waits for the grouping's steps to run out. */
@@ -266,6 +269,29 @@ describe('AI Sorting on the page', () => {
     sorting.clearResults();
     expect(sorting.remembered).toBe(0);
     expect(new jf.AiSorting(kept.kept.get('ai-sorting-verdicts') as string).remembered()).toBe(0);
+  });
+
+  it('asks the plugin again once its settings change, as the core does', async () => {
+    const { sorting, asked, inner, sorter } = setUp();
+    await sorting.refresh();
+    const songs = [{ plugin: SOURCE, item: song('s1', 'Night Ferry', 'Tidal Choir') }];
+    // Each time a playlist of its own, so each is a new grouping.
+    const group = async () => {
+      const id = inner.create_playlist('Mix', 1);
+      inner.add_to_playlist(id, JSON.stringify(songs), undefined, 2);
+      const target: SortTarget = { collection: { kind: 'playlist', id }, name: 'Mix', item: null };
+      await sorting.group(target, 'Language');
+      expect((await settled(sorting, target, 'Language')).type).toBe('Done');
+    };
+    await group();
+    expect(asked).toHaveLength(1);
+    // The same settings: remembered.
+    await group();
+    expect(asked).toHaveLength(1);
+    // Cantonese off: what was remembered with it on no longer counts.
+    sorter.settings = { ...sorter.settings, cantonese: false };
+    await group();
+    expect(asked).toHaveLength(2);
   });
 
   it('opens the Pro sheet while Pro is inactive', () => {

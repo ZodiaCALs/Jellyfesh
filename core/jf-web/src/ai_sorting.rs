@@ -204,17 +204,18 @@ pub enum PlanState {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Sorter {
     pub plugin: String,
-    /// Its version and plugin API version, which remembered verdicts are fingerprinted with (as
-    /// the core fingerprints them).
+    /// Its version, plugin API version and settings (defaults filled in, as the page's plugin
+    /// has them), which remembered verdicts are fingerprinted with, as the core fingerprints them.
     pub version: String,
     pub api_version: String,
+    pub settings: serde_json::Value,
     pub plan: PlanState,
 }
 
 impl Sorter {
-    /// What identifies the plugin's build in a verdict's fingerprint.
+    /// What identifies the plugin's build and settings in a verdict's fingerprint.
     fn key(&self) -> String {
-        format!("{}\n{}", self.version, self.api_version)
+        jf_sorting::plugin_key(&self.version, &self.api_version, &self.settings)
     }
 
     /// Whether the plugin wants the songs' lyrics (yes until its plan says otherwise).
@@ -1253,6 +1254,7 @@ mod tests {
             plugin: "org.jellyfesh.ai-sorting".into(),
             version: "0.0.10".into(),
             api_version: "1.4".into(),
+            settings: serde_json::json!({ "cantonese": true, "use_lyrics": true }),
             plan: PlanState::Ready(plan(
                 SortNeed::Unavailable("there is no text model on this device".into()),
                 true,
@@ -1540,6 +1542,64 @@ mod tests {
         again.clear_results();
         assert_eq!(again.remembered(), 0);
         assert!(again.take_cache().is_some());
+    }
+
+    #[test]
+    fn a_change_in_the_plugins_settings_asks_again() {
+        // Invented lyrics, written in Cantonese.
+        const CANTONESE: &str = "佢哋喺海邊唱緊歌\n我哋唔使返屋企";
+        let mut sorting = AiSorting::new();
+        let mut policies = HashMap::new();
+        policies.insert("p".to_owned(), ContentPolicy::default());
+        let songs = vec![source("p", "1", "海邊", None)];
+        let with = |cantonese: bool| Sorter {
+            settings: serde_json::json!({ "cantonese": cantonese, "use_lyrics": true }),
+            ..sorter()
+        };
+        // Groups the song as the plugin would: Cantonese apart from Mandarin only with the
+        // setting on. Returns the plugin's calls and the groups.
+        let group = |sorting: &mut AiSorting, sorter: &Sorter| {
+            sorting
+                .start(
+                    SOURCE,
+                    GroupBy::Language,
+                    songs.clone(),
+                    Some(sorter),
+                    true,
+                    policies.clone(),
+                    100,
+                )
+                .unwrap();
+            let cantonese = sorter.settings["cantonese"] == true;
+            let (_, calls) = drive(
+                sorting,
+                |_| Some(CANTONESE),
+                |_, songs| {
+                    let group = if cantonese { "yue" } else { "zh" };
+                    songs
+                        .iter()
+                        .map(|s| verdict(s.key, group, SortBasis::Lyrics, 0.7))
+                        .collect()
+                },
+            );
+            let keys: Vec<String> = sorting
+                .grouping()
+                .unwrap()
+                .groups
+                .iter()
+                .map(|g| g.key.clone())
+                .collect();
+            (calls, keys)
+        };
+        assert_eq!(group(&mut sorting, &with(false)), (1, vec!["zh".to_owned()]));
+        // The same settings, as the page may write them: remembered.
+        let same = Sorter {
+            settings: serde_json::from_str(r#"{"use_lyrics":true,"cantonese":false}"#).unwrap(),
+            ..sorter()
+        };
+        assert_eq!(group(&mut sorting, &same), (0, vec!["zh".to_owned()]));
+        // Cantonese on: the remembered verdict no longer counts.
+        assert_eq!(group(&mut sorting, &with(true)), (1, vec!["yue".to_owned()]));
     }
 
     #[test]
@@ -1958,15 +2018,17 @@ mod tests {
     fn sorters_read_from_the_pages_json() {
         let s: Sorter = serde_json::from_value(serde_json::json!({
             "plugin": "org.jellyfesh.ai-sorting", "version": "0.0.10", "api_version": "1.4",
+            "settings": {"use_lyrics": false, "cantonese": true},
             "plan": {"ready": {"engine": "AI Sorting", "lyrics": false, "facets": [
                 {"facet": "Mood", "need": {"Unavailable": "there is no text model on this device"}}
             ]}}
         }))
         .unwrap();
         assert!(!s.wants_lyrics());
-        assert_eq!(s.key(), "0.0.10\n1.4");
+        // Its build and its settings, written as the core writes them.
+        assert_eq!(s.key(), "0.0.10\n1.4\n{\"cantonese\":true,\"use_lyrics\":false}");
         let asking: Sorter = serde_json::from_value(serde_json::json!({
-            "plugin": "x", "version": "1", "api_version": "1.4", "plan": "asking"
+            "plugin": "x", "version": "1", "api_version": "1.4", "settings": {}, "plan": "asking"
         }))
         .unwrap();
         assert!(asking.wants_lyrics());

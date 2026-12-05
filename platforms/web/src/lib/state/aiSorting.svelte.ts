@@ -213,7 +213,8 @@ export class AiSorting {
     return this.inner.remembered();
   }
 
-  /** The plugin as jf-web takes it: its build and its plan. */
+  /** The plugin as jf-web takes it: its build, its settings in use (a change in them means its
+   *  remembered verdicts no longer count, as in the core) and its plan. */
   private sorter(): string | undefined {
     const plugin = this.plugin();
     if (!plugin) return undefined;
@@ -221,6 +222,7 @@ export class AiSorting {
       plugin: plugin.id,
       version: plugin.info?.version ?? plugin.entry.version,
       api_version: plugin.info?.api_version ?? '',
+      settings: plugin.settings,
       plan: this.plan,
     };
     return JSON.stringify(sorter);

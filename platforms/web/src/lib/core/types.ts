@@ -881,11 +881,13 @@ export type AiSortingNeed = { type: 'Nothing' } | { type: 'Pro' } | { type: 'Una
 /** What is grouped: a Jellyfesh playlist, or a source's playlist. */
 export type SortCollection = { kind: 'playlist'; id: number } | { kind: 'source'; plugin: string; id: string; item_kind: ItemKind };
 
-/** The AI Sorting plugin as the page hands it to jf-web: its build, and its plan as asked. */
+/** The AI Sorting plugin as the page hands it to jf-web: its build, its settings (defaults filled
+ *  in; with the build, what its remembered verdicts are kept under), and its plan as asked. */
 export interface Sorter {
   plugin: string;
   version: string;
   api_version: string;
+  settings: Record<string, unknown>;
   plan: 'asking' | { failed: string } | { ready: SorterPlan };
 }
 
