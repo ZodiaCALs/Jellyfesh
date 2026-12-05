@@ -396,6 +396,15 @@ pub fn build() -> PlayerBar {
         (b, under - 1)
     })
     .collect();
+    // Narrower than the bar ever shows (only while the window switches to
+    // the capsule or the tabs), it goes rather than be laid out short.
+    let gone = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+        adw::BreakpointConditionLengthType::MaxWidth,
+        f64::from(layout::BAR_HIDES_UNDER - 1),
+        adw::LengthUnit::Px,
+    ));
+    gone.add_setter(&bar, "visible", Some(&false.to_value()));
+    fit.add_breakpoint(gone);
     let shown = (
         slider_holder.downgrade(),
         lyrics.downgrade(),

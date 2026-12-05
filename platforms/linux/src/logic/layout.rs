@@ -37,6 +37,13 @@ pub const BAR_MINI_FOLDS_UNDER: i32 = 900;
 pub const BAR_PANES_FOLD_UNDER: i32 = 760;
 pub const BAR_VOLUME_FOLDS_UNDER: i32 = 640;
 
+/// Narrower than this, the player bar goes. It shows from a 900 px window,
+/// where the sidebar and the gutters leave it 588 px, so it is only this
+/// narrow while a narrowing window switches to the capsule or the phone
+/// tabs (the switch comes after the allocation that crossed the
+/// breakpoint): hidden, it is never laid out short of its least width.
+pub const BAR_HIDES_UNDER: i32 = 560;
+
 /// What a bar `width` px wide has folded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BarFolds {
@@ -469,6 +476,20 @@ mod tests {
         assert_eq!(bottom_room(None, true), 108);
         assert_eq!(gutter(false), 32);
         assert_eq!(gutter(true), 16);
+    }
+
+    #[test]
+    fn the_bar_hides_only_where_it_cannot_show() {
+        // The narrowest bar: a 900 px window less the sidebar (236 px and
+        // 12 px from the edge) and the gutters.
+        let narrowest = PLAYER_BAR_MIN_WIDTH as i32 - (236 + 12) - 2 * gutter(false);
+        assert_eq!(narrowest, 588);
+        assert!(BAR_HIDES_UNDER < narrowest);
+        // Its least width with everything folded: 24 px of padding, the
+        // artwork and the space around it, the heart, the transport's
+        // controls, the badge and More 2 px apart, the columns 8 px apart.
+        let least = 24 + 48 + 26 + BAR_HEART + BAR_TRANSPORT_MIN + (117 + 2 + 40) + 2 * 8;
+        assert!(least < BAR_HIDES_UNDER, "{least}");
     }
 
     #[test]
