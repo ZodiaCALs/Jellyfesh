@@ -627,6 +627,9 @@ one page. *(core)*
     else.
 * Desktops: in the sidebar after Home. Phones: a For You section on Home,
   after the library size.
+* On a phone's Home the shelves' titles are one step below its For You
+  heading, as subsections of it: 16 px at weight 600, under the section
+  heading's 20 px bold. The For You page keeps them as sections.
 * While loading, placeholders the shape of the shelves; a source that fails
   shows its reason and **Try Again**. A source that recommends only for
   songs (its `for-user` answers `unsupported`, as Jellyfin's and Subsonic's
