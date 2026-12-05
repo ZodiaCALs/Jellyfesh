@@ -786,8 +786,8 @@ Groups and rows in this order:
    35%" with **Cancel**, or "Ready" with **Delete…**; **Sending Audio**,
    each allowed origin with **Stop Allowing**; "Version 1.2.0 · Author".
 3. **AI Sorting** (v0.0.10, ADR-0030): Enabled; its settings (Cantonese:
-   "Group Cantonese apart from Mandarin when the lyrics are written in
-   Cantonese", on); the text model as AI Lyrics shows its models (Jellyfesh
+   "Group Cantonese songs apart from Mandarin when their lyrics are written
+   in Cantonese.", on); the text model as AI Lyrics shows its models (Jellyfesh
    Web instead says it has none: see Allowed differences);
    **Clear Sorting Results**; "Version 1.2.0 · Author".
 4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout);

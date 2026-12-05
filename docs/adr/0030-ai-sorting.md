@@ -345,8 +345,8 @@ interface sorter {
   * **Moods**: an ordered checklist of the four, all on;
   * **Use Lyrics**: on;
   * **Guess Missing Styles**: on;
-  * **Cantonese** ("Group Cantonese apart from Mandarin when the lyrics are
-    written in Cantonese"): on.
+  * **Cantonese** ("Group Cantonese songs apart from Mandarin when their
+    lyrics are written in Cantonese."): on.
   * In English, Simplified Chinese, Traditional Chinese and Japanese.
 
 ### 5. `jf-text`: the model on the device
