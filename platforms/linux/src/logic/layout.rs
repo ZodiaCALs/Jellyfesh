@@ -44,6 +44,47 @@ pub const BAR_VOLUME_FOLDS_UNDER: i32 = 640;
 /// breakpoint): hidden, it is never laid out short of its least width.
 pub const BAR_HIDES_UNDER: i32 = 560;
 
+/// Jellyfesh Web's settings rows (`.row` and its `.text`): the text has a
+/// basis of 220 px beside the row's control.
+pub const ROW_TEXT_BASIS: i32 = 220;
+
+/// Whether a settings row `width` px wide puts its control (`control` px
+/// wide, `gap` px from the text) under its text, as the web's rows wrap
+/// once the text would have less than its basis beside the control.
+pub fn row_wraps(width: i32, control: i32, gap: i32) -> bool {
+    width < ROW_TEXT_BASIS + gap + control
+}
+
+/// An equaliser band's least column: its frequency label at 11 px ("16k").
+/// The web's bands are `repeat(10, minmax(0, 1fr))`, its sliders
+/// overflowing their cells; here the slider overflows its column alike.
+pub const EQ_BAND_LEAST: i32 = 20;
+
+/// Where columns `gap` px apart go across `width` px, one for each entry of
+/// `least` (its child's least width), as `(x, width)`: equal shares, as a
+/// homogeneous GTK box gives them (the first columns take the odd pixels),
+/// and a child wider than its share centred on it at its least width.
+pub fn even_columns(width: i32, gap: i32, least: &[i32]) -> Vec<(i32, i32)> {
+    let n = least.len() as i32;
+    if n == 0 {
+        return Vec::new();
+    }
+    let free = (width - gap * (n - 1)).max(0);
+    let (share, extra) = (free / n, free % n);
+    let mut x = 0;
+    least
+        .iter()
+        .enumerate()
+        .map(|(i, &child)| {
+            let column = share + i32::from((i as i32) < extra);
+            let w = column.max(child);
+            let at = x + (column - w) / 2;
+            x += column + gap;
+            (at, w)
+        })
+        .collect()
+}
+
 /// What a bar `width` px wide has folded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BarFolds {
@@ -476,6 +517,49 @@ mod tests {
         assert_eq!(bottom_room(None, true), 108);
         assert_eq!(gutter(false), 32);
         assert_eq!(gutter(true), 16);
+    }
+
+    #[test]
+    fn settings_rows_wrap_their_control_as_the_webs_rows_do() {
+        // Lyrics Size's three segments (221 px), 6 px from the title.
+        assert!(!row_wraps(447, 221, 6));
+        assert!(row_wraps(446, 221, 6));
+        // A 360 px window leaves a row 270 px: the segments go under the
+        // title, and so do the downloads folder's two buttons (222 px).
+        assert!(row_wraps(270, 221, 6));
+        assert!(row_wraps(270, 222, 6));
+        // Settings at its widest (`layout.reading`, 704 px, less the
+        // gutters, the card's and the row's padding) keeps them beside it.
+        let widest = jf_tokens::layout::READING as i32 - 2 * 32 - 2 * 12 - 2 * 12;
+        assert_eq!(widest, 592);
+        assert!(!row_wraps(widest, 222, 6));
+    }
+
+    #[test]
+    fn equaliser_bands_share_the_row_as_a_box_and_overflow_as_the_webs_do() {
+        // Wide: what a homogeneous box gives ten columns 4 px apart, the
+        // odd pixels to the first.
+        let wide = even_columns(528, 4, &[34; 10]);
+        assert_eq!(wide[0], (0, 50));
+        assert_eq!(wide[1], (54, 50));
+        assert_eq!(wide[2], (108, 49));
+        assert_eq!(wide[9], (528 - 49, 49));
+        // A 360 px window's row (270 px) leaves 23 or 24 px a column: the
+        // sliders keep their 34 px, centred on their columns.
+        let narrow = even_columns(270, 4, &[34; 10]);
+        assert_eq!(narrow[0], (-5, 34));
+        assert_eq!(narrow[1], (23, 34));
+        for (i, (x, w)) in narrow.iter().enumerate() {
+            let column = if i < 4 { 24 } else { 23 };
+            let start = 28 * i.min(4) as i32 + 27 * i.saturating_sub(4) as i32;
+            let off_centre = (2 * x + w) - (2 * start + column);
+            assert!(off_centre.abs() <= 1, "band {i} is centred ({off_centre})");
+        }
+        // The least: ten labels' columns and the gaps, inside the row's
+        // padding.
+        let least = 10 * EQ_BAND_LEAST + 9 * 4;
+        assert!(least <= 270 - 2 * 12, "{least}");
+        assert!(even_columns(100, 4, &[]).is_empty());
     }
 
     #[test]

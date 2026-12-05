@@ -12,7 +12,7 @@ use jf_core::{Command, DownloadQuality};
 use crate::logic::format;
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
-use crate::ui::prefs::{combo, follow_settings, group, section};
+use crate::ui::prefs::{WrapRow, combo, follow_settings, group, section};
 use crate::ui::state::{Change, app, spawn};
 
 /// The qualities in the menu's order.
@@ -47,8 +47,6 @@ pub fn page() -> gtk::Box {
 
     // Folder: where downloads go, with Change… and Show in Files.
     let folder_group = group(&tr("Folder"), None);
-    let folder = adw::ActionRow::builder().title(tr("Downloads Folder")).build();
-    folder.add_css_class("property");
     let show = gtk::Button::builder()
         .label(tr("Show in Files"))
         .valign(gtk::Align::Center)
@@ -77,9 +75,13 @@ pub fn page() -> gtk::Box {
             }
         });
     });
-    folder.add_suffix(&show);
-    folder.add_suffix(&change);
-    folder_group.add(&folder);
+    // The buttons go under the folder when the row is narrow (a phone).
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    buttons.append(&show);
+    buttons.append(&change);
+    let folder = WrapRow::new(&tr("Downloads Folder"), &buttons);
+    folder.row.add_css_class("property");
+    folder_group.add(&folder.row);
     p.append(&folder_group);
 
     // Quality.
@@ -244,12 +246,10 @@ pub fn page() -> gtk::Box {
     });
 
     // The folder in use and the space used come with the Downloads slice.
-    let shown = (folder.downgrade(), space.downgrade());
+    let shown = (folder, space.downgrade());
     let follow_downloads = move || {
         let d = app().downloads.borrow().clone();
-        if let Some(f) = shown.0.upgrade() {
-            f.set_subtitle(&gtk::glib::markup_escape_text(&d.folder.display().to_string()));
-        }
+        shown.0.set_subtitle(&d.folder.display().to_string());
         if let Some(s) = shown.1.upgrade() {
             s.set_subtitle(&trf("{size} used", &[("size", &format::size(d.bytes_used))]));
         }

@@ -1512,7 +1512,12 @@ list.np-info row {
   margin: 0 {{space.s1}};
 }
 
-/* Theme and Now Playing background: pictures as a segmented choice. */
+/* Theme and Now Playing background: pictures as a segmented choice, in a
+ * flow box that wraps them as the web's tiles wrap. */
+.picture-choices > flowboxchild {
+  padding: 0;
+}
+
 button.picture-choice {
   padding: {{space.s2}};
   border-radius: {{radius.r-lg}};

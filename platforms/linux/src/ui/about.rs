@@ -174,6 +174,33 @@ fn identity() -> gtk::Box {
     row.add_css_class("about-identity");
     row.append(&icon);
     row.append(&texts);
+    // Phones: the icon above the wordmark, which needs its 200 px beside
+    // nothing in a 360 px window.
+    let lay_out = {
+        let (row, icon) = (row.downgrade(), icon.downgrade());
+        move || {
+            let (Some(row), Some(icon)) = (row.upgrade(), icon.upgrade()) else {
+                return;
+            };
+            let phone = crate::ui::window::is_phone();
+            row.set_orientation(if phone {
+                gtk::Orientation::Vertical
+            } else {
+                gtk::Orientation::Horizontal
+            });
+            icon.set_halign(if phone {
+                gtk::Align::Start
+            } else {
+                gtk::Align::Fill
+            });
+        }
+    };
+    lay_out();
+    app().listen_for(&row, move |change| {
+        if matches!(change, Change::Layout) {
+            lay_out();
+        }
+    });
     row
 }
 

@@ -17,12 +17,14 @@ use gtk::glib;
 use jf_core::{Command, EqSettings, ReplayGainMode, ScanStatus, Settings};
 
 use crate::logic::appearance::{self as look, ACCENT_HUES};
-use crate::logic::{eq, format, playback, quality};
+use crate::logic::{eq, format, layout, playback, quality};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trc, trf, trn};
 use crate::ui::state::{Change, app, spawn};
+use crate::ui::widgets::evencolumns::EvenColumns;
 use crate::ui::widgets::glyph;
 use crate::ui::widgets::preview::{ColorDot, HueSlider, Picture, Preview};
+use crate::ui::widgets::wrap::Wrap;
 use crate::ui::window;
 
 /// A section of Settings: its groups in a column (the page shows one
@@ -147,13 +149,22 @@ pub(crate) fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::T
 
 /// A row of picture choices (theme, Now Playing background): toggle
 /// buttons each with a preview over its label.
+/// They share the row in equal parts and wrap, as the web's tiles do, when
+/// the row is too narrow for them all: two to a line on a phone, where the
+/// previews give up a little of their width.
 fn picture_choices(
     choices: &[(Picture, String)],
     label: &str,
-) -> (gtk::Box, Vec<gtk::ToggleButton>, Vec<Preview>) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+) -> (gtk::FlowBox, Vec<gtk::ToggleButton>, Vec<Preview>) {
+    let row = gtk::FlowBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .homogeneous(true)
+        .min_children_per_line(choices.len().clamp(1, 2) as u32)
+        .max_children_per_line(choices.len().max(1) as u32)
+        .column_spacing(12)
+        .row_spacing(12)
+        .build();
     row.add_css_class("picture-choices");
-    row.set_homogeneous(true);
     row.update_property(&[gtk::accessible::Property::Label(label)]);
     let mut buttons: Vec<gtk::ToggleButton> = Vec::new();
     let mut previews = Vec::new();
@@ -171,7 +182,9 @@ fn picture_choices(
         if let Some(first) = buttons.first() {
             b.set_group(Some(first));
         }
-        row.append(&b);
+        // The buttons take the focus, as they did in a box.
+        let cell = gtk::FlowBoxChild::builder().child(&b).can_focus(false).build();
+        row.append(&cell);
         buttons.push(b);
         previews.push(preview);
     }
@@ -196,12 +209,57 @@ fn block_row(title: &str, heading: bool, child: &impl IsA<gtk::Widget>) -> adw::
         .build()
 }
 
-/// An action row with a segmented control as its suffix.
-fn segmented_row(title: &str, labels: &[String]) -> (adw::ActionRow, Vec<gtk::ToggleButton>) {
+/// A row with its title (and a subtitle, once set) and a control: beside
+/// the title as an action row's suffix, or under it when the row is too
+/// narrow for both, as Jellyfesh Web's rows wrap (`widgets::wrap`).
+#[derive(Clone)]
+pub(crate) struct WrapRow {
+    pub row: adw::PreferencesRow,
+    subtitle: gtk::Label,
+}
+
+impl WrapRow {
+    pub(crate) fn new(title: &str, control: &impl IsA<gtk::Widget>) -> WrapRow {
+        // An action row's title and subtitle, so its styles apply.
+        let label = |text: &str, class: &str| {
+            let l = gtk::Label::builder()
+                .label(text)
+                .xalign(0.0)
+                .wrap(true)
+                .wrap_mode(gtk::pango::WrapMode::WordChar)
+                .build();
+            l.add_css_class(class);
+            l
+        };
+        let subtitle = label("", "subtitle");
+        subtitle.set_visible(false);
+        let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        texts.add_css_class("title");
+        texts.append(&label(title, "title"));
+        texts.append(&subtitle);
+        let header = Wrap::new(&texts, control);
+        header.add_css_class("header");
+        let row = adw::PreferencesRow::builder()
+            .title(title)
+            .activatable(false)
+            .child(&header)
+            .build();
+        row.update_property(&[gtk::accessible::Property::Label(title)]);
+        WrapRow { row, subtitle }
+    }
+
+    pub(crate) fn set_subtitle(&self, text: &str) {
+        self.subtitle.set_label(text);
+        self.subtitle.set_visible(!text.is_empty());
+        self.row
+            .update_property(&[gtk::accessible::Property::Description(text)]);
+    }
+}
+
+/// A row with a segmented control (`WrapRow`).
+fn segmented_row(title: &str, labels: &[String]) -> (WrapRow, Vec<gtk::ToggleButton>) {
     let (control, buttons) = segmented(labels, title);
-    let row = adw::ActionRow::builder().title(title).build();
-    row.add_suffix(&control);
-    (row, buttons)
+    (WrapRow::new(title, &control), buttons)
 }
 
 /// The accent swatches' names, in [`ACCENT_HUES`] order.
@@ -312,11 +370,10 @@ pub fn appearance_page() -> gtk::Box {
         &[trc("panel material", "Solid"), tr("Frosted")],
     );
     let show_panels = {
-        let (row, panels) = (panel_row.downgrade(), panels.clone());
+        let (row, panels) = (panel_row.clone(), panels.clone());
         move || {
-            let Some(row) = row.upgrade() else { return };
             let solid = crate::ui::style::panels_solid();
-            row.set_sensitive(!solid);
+            row.row.set_sensitive(!solid);
             row.set_subtitle(&if solid {
                 tr("Menus and popovers stay solid while transparency is reduced.")
             } else {
@@ -344,7 +401,7 @@ pub fn appearance_page() -> gtk::Box {
         ))
         .build();
     glass_group.add(&transparency_row);
-    glass_group.add(&panel_row);
+    glass_group.add(&panel_row.row);
     glass_group.add(&reduce);
     p.append(&glass_group);
 
@@ -398,8 +455,8 @@ pub fn appearance_page() -> gtk::Box {
         .title(tr("Desktop Lyrics"))
         .subtitle(tr("The current and next line in a small window of their own."))
         .build();
-    lyrics_group.add(&size_row);
-    lyrics_group.add(&align_row);
+    lyrics_group.add(&size_row.row);
+    lyrics_group.add(&align_row.row);
     lyrics_group.add(&translation);
     lyrics_group.add(&romanization);
     lyrics_group.add(&lyrics_bar);
@@ -842,9 +899,10 @@ pub fn playback_page() -> gtk::Box {
     eq_preamp.set_title(&tr("Preamp"));
     eq_preamp.set_subtitle(&tr("Decibels added before the bands"));
     eq_preamp.set_digits(1);
-    let bands_box = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    // The bands share the row and narrow past their sliders on a phone,
+    // as the web's do.
+    let bands_box = EvenColumns::new(4, layout::EQ_BAND_LEAST);
     bands_box.add_css_class("eq-bands");
-    bands_box.set_homogeneous(true);
     let mut sliders = Vec::new();
     for band in &EqSettings::flat().bands {
         let freq = band.freq_hz;
