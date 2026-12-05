@@ -12,7 +12,9 @@
 //!   and peaks (0 to 64);
 //! * lyrics: text lyrics with LRC stamps first, then ID3v2 SYLT frames with
 //!   millisecond stamps as (enhanced) LRC, then plain text;
-//! * the front cover, else a picture typed "other", else any picture.
+//! * the front cover, else a picture typed "other", else any picture;
+//! * the genre: the GENRE values of the first tag that has any, joined with
+//!   "; "; the language: the first LANGUAGE value (AI Sorting, ADR-0030).
 
 use std::io::Cursor;
 
@@ -57,6 +59,10 @@ pub struct FileTags {
     pub replaygain: Option<ReplayGainInfo>,
     /// Embedded lyrics as text (LRC when they are timed).
     pub lyrics: Option<String>,
+    /// The GENRE values, as the library keeps a song's genre.
+    pub genre: Option<String>,
+    /// The LANGUAGE tag as written (ISO 639 or BCP 47), for AI Sorting.
+    pub language: Option<String>,
     /// MIME type of the embedded cover, when there is one.
     pub cover_mime: Option<String>,
     /// The embedded cover's bytes (not serialised; handed over separately).
@@ -139,6 +145,9 @@ fn tags_of(file: &TaggedFile, file_type: Option<FileType>, synced: &[Vec<(u32, S
         bitrate_kbps: properties.audio_bitrate(),
         replaygain: has_gain.then_some(replaygain),
         lyrics,
+        // Joined as jf-library joins them (its `Track::genre`).
+        genre: Some(texts(&tags, ItemKey::Genre).join("; ")).filter(|g| !g.is_empty()),
+        language: text(&tags, ItemKey::Language),
         cover_mime: cover.and_then(|p| p.mime_type().map(|m| m.as_str().to_owned())),
         cover: cover.map(|p| p.data().to_vec()),
     }

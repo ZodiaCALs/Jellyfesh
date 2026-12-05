@@ -76,6 +76,8 @@ export class Files {
         bitrate_kbps: t.bitrate_kbps,
         replaygain: t.replaygain,
         lyrics: null,
+        genre: t.genre ?? null,
+        language: t.language ?? null,
         cover_mime: opened.cover?.mime ?? null,
       },
       cover: opened.cover,

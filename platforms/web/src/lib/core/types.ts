@@ -574,6 +574,9 @@ export interface FileTags {
   bitrate_kbps: number | null;
   replaygain: ReplayGainInfo | null;
   lyrics: string | null;
+  /** The GENRE tags joined as the library keeps them, and the LANGUAGE tag (AI Sorting). */
+  genre: string | null;
+  language: string | null;
   cover_mime: string | null;
 }
 
@@ -730,6 +733,12 @@ export interface LibTrack {
   codec: string | null;
   sample_rate: number | null;
   bitrate_kbps: number | null;
+  /**
+   * For AI Sorting: the GENRE tags (joined as the library keeps them) and the LANGUAGE tag.
+   * Songs read before v0.0.10 lack them until a scan reads them again.
+   */
+  genre?: string | null;
+  language?: string | null;
 }
 
 export interface LibTrackView {

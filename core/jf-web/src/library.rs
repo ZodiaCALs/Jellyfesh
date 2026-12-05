@@ -146,6 +146,12 @@ pub struct LibTrack {
     pub modified_ms: f64,
     /// When it was first added (ms since the epoch).
     pub added_ms: f64,
+    /// The GENRE tags, joined as jf-library keeps them (AI Sorting's Style).
+    #[serde(default)]
+    pub genre: Option<String>,
+    /// The LANGUAGE tag as written (AI Sorting's Language).
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 impl LibTrack {
@@ -333,6 +339,12 @@ impl Library {
     /// Every track, in key order.
     pub fn all(&self) -> &[LibTrack] {
         &self.tracks
+    }
+
+    /// The track with this key.
+    pub fn track(&self, key: &str) -> Option<&LibTrack> {
+        let i = self.tracks.binary_search_by(|t| t.key.as_str().cmp(key)).ok()?;
+        self.tracks.get(i)
     }
 
     pub fn len(&self) -> usize {
@@ -848,6 +860,8 @@ mod tests {
             size: 1.0,
             modified_ms: 0.0,
             added_ms: 0.0,
+            genre: None,
+            language: None,
         }
     }
 

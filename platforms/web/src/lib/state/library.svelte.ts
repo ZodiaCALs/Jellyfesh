@@ -350,7 +350,8 @@ export class Library {
       progress.seen += 1;
       const known = this.tracks.get(key);
       const lyricsPath = sidecars.get(entry.path) ?? null;
-      if (known && known.size === entry.file.size && known.modified_ms === entry.file.lastModified) {
+      // A song read before v0.0.10 is read again once, for the genre and language AI Sorting uses.
+      if (known && known.size === entry.file.size && known.modified_ms === entry.file.lastModified && 'genre' in known) {
         if (known.lyrics_path !== lyricsPath) {
           const changed = { ...known, lyrics_path: lyricsPath };
           this.tracks.set(key, changed);
@@ -415,6 +416,8 @@ export class Library {
         codec: tags.codec ?? null,
         sample_rate: tags.sample_rate ?? null,
         bitrate_kbps: tags.bitrate_kbps ?? null,
+        genre: tags.genre ?? null,
+        language: tags.language ?? null,
       };
     } catch {
       return null;
