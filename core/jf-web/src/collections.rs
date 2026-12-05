@@ -60,6 +60,8 @@ pub enum CollectionError {
     NoEntry,
     /// Only songs go into playlists and Favourites.
     NotASong,
+    /// A new order that is not the playlist's entries (they changed meanwhile).
+    Changed,
 }
 
 impl std::fmt::Display for CollectionError {
@@ -69,6 +71,7 @@ impl std::fmt::Display for CollectionError {
             CollectionError::NoPlaylist => "no-playlist",
             CollectionError::NoEntry => "no-entry",
             CollectionError::NotASong => "not-a-song",
+            CollectionError::Changed => "changed",
         })
     }
 }
@@ -360,6 +363,26 @@ impl Collections {
         Ok(())
     }
 
+    /// Puts the entries in `order` (their ids) at once; refused unless
+    /// `order` holds each entry exactly once (AI Sorting's Sort Playlist).
+    pub fn reorder_playlist(&mut self, id: i64, order: &[i64], now_ms: i64) -> Result<(), CollectionError> {
+        let playlist = self.playlist_mut(id)?;
+        let mut wanted = order.to_vec();
+        let mut now: Vec<i64> = playlist.entries.iter().map(|e| e.id).collect();
+        wanted.sort_unstable();
+        now.sort_unstable();
+        if wanted != now {
+            return Err(CollectionError::Changed);
+        }
+        if playlist.entries.iter().map(|e| e.id).ne(order.iter().copied()) {
+            let rank: std::collections::HashMap<i64, usize> =
+                order.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+            playlist.entries.sort_by_key(|e| rank.get(&e.id).copied());
+            playlist.updated_at_ms = now_ms;
+        }
+        Ok(())
+    }
+
     fn playlist_mut(&mut self, id: i64) -> Result<&mut StoredPlaylist, CollectionError> {
         self.playlists
             .iter_mut()
@@ -560,6 +583,32 @@ mod tests {
         assert_eq!(c.playlist(b).unwrap().name, "Calm");
         assert_eq!(c.playlist(b).unwrap().updated_at_ms, 9);
         assert_eq!(c.rename_playlist(99, "x", 9), Err(CollectionError::NoPlaylist));
+    }
+
+    #[test]
+    fn a_playlist_reorders_at_once_only_with_all_its_entries() {
+        let mut c = Collections::new();
+        let id = c.create_playlist("Walk", 1).unwrap();
+        let ids = c
+            .add_to_playlist(
+                id,
+                vec![track("p", "1", "A"), track("p", "2", "B"), track("p", "3", "C")],
+                None,
+                2,
+            )
+            .unwrap();
+        // The same order changes nothing, not even the time.
+        c.reorder_playlist(id, &ids, 3).unwrap();
+        assert_eq!(c.playlist(id).unwrap().updated_at_ms, 2);
+        c.reorder_playlist(id, &[ids[2], ids[0], ids[1]], 4).unwrap();
+        assert_eq!(titles(&c.entries(id, 0, 10)), ["C", "A", "B"]);
+        assert_eq!(c.playlist(id).unwrap().updated_at_ms, 4);
+        // Not every entry, an entry twice or one of another playlist: refused, nothing moves.
+        for order in [vec![ids[0], ids[1]], vec![ids[0], ids[0], ids[1]], vec![ids[0], ids[1], 99]] {
+            assert_eq!(c.reorder_playlist(id, &order, 5), Err(CollectionError::Changed));
+        }
+        assert_eq!(titles(&c.entries(id, 0, 10)), ["C", "A", "B"]);
+        assert_eq!(c.reorder_playlist(99, &[], 5), Err(CollectionError::NoPlaylist));
     }
 
     #[test]
