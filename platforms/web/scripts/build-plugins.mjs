@@ -1,7 +1,7 @@
 // Prepares the official plugins for Jellyfesh Web:
 //
 //   dist/plugins/<id>.jfpkg (from plugins/release.sh; unsigned is fine in development): the
-//   Subsonic and Jellyfin sources, and the AI Lyrics and Customize extensions
+//   Subsonic and Jellyfin sources, and the AI Lyrics, AI Sorting and Customize extensions
 //     -> public/plugins/<id>.jfpkg            the package itself; each plugin worker reads and
 //                                             verifies it at run time (core/jf-web/sandbox)
 //     -> public/plugins/<id>/plugin.js + *.core.wasm
@@ -25,9 +25,15 @@ const root = resolve(web, '../..');
 const source = resolve(process.env.JF_PLUGIN_PACKAGES ?? join(root, 'dist/plugins'));
 const out = join(web, 'public/plugins');
 // The sources Jellyfesh Web offers, and the extensions (Settings › Extensions; Jellyfesh Pro):
-// AI Lyrics (its online mode; the on-device one needs the app) and Customize. AI Sorting
-// works on the device only (ADR-0030), so the web leaves it out.
-const official = ['org.jellyfesh.subsonic', 'org.jellyfesh.jellyfin', 'org.jellyfesh.ai-lyrics', 'org.jellyfesh.customize'];
+// AI Lyrics (its online mode; the on-device one needs the app), AI Sorting (in the browser, as
+// on the device; with no text model here, Mood is unavailable: ADR-0030 §10) and Customize.
+const official = [
+  'org.jellyfesh.subsonic',
+  'org.jellyfesh.jellyfin',
+  'org.jellyfesh.ai-lyrics',
+  'org.jellyfesh.ai-sorting',
+  'org.jellyfesh.customize',
+];
 
 const sandboxJs = join(web, 'generated/wasm/jf_web_sandbox.js');
 if (!existsSync(sandboxJs)) {
