@@ -79,15 +79,20 @@
   const link = $derived((void app.sources.revision, linkOf(app, plugin, item)));
   const opensLink = $derived(link !== null && complete && (!songsListed || (tracks.length > 0 && !playable)));
   const service = $derived((void app.sources.revision, app.sources.get(plugin)?.name ?? plugin));
-  // A source's playlist can be kept as a Jellyfesh playlist (ADR-0024: Save as Playlist…).
-  const menu = () =>
-    itemMenu(app, plugin, item, toast, {
+  // A source's playlist can be kept as a Jellyfesh playlist (ADR-0024: Save as Playlist…), and
+  // grouped by AI Sorting while it is on (ADR-0030: Sort…; Pro is asked for when it is chosen).
+  const sort = () =>
+    app.aiSorting.open({ collection: { kind: 'source', plugin, id: item.id, item_kind: 'Playlist' }, name: item.title, item });
+  const menu = () => {
+    const songs = item.kind === 'Playlist' && plugin !== LIBRARY && tracks.length > 0;
+    return itemMenu(app, plugin, item, toast, {
       queue: playable,
-      extra:
-        item.kind === 'Playlist' && plugin !== LIBRARY && tracks.length > 0
-          ? [{ label: t('Save as Playlist…'), action: () => saveAsPlaylist(app, plugin, item) }]
-          : [],
+      extra: [
+        ...(songs ? [{ label: t('Save as Playlist…'), action: () => saveAsPlaylist(app, plugin, item) }] : []),
+        ...(songs && app.aiSorting.available ? [{ label: t('Sort…'), action: sort }] : []),
+      ],
     });
+  };
   /** Albums and playlists get the large header. */
   const collection = $derived(item.kind === 'Album' || item.kind === 'Playlist');
   const artist = $derived(item.kind === 'Album' ? artistOf(item) : null);

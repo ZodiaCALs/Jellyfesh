@@ -134,7 +134,8 @@ export function renamePlaylist(app: App, playlist: PlaylistSummary) {
   };
 }
 
-/** A playlist's More menu; `then` runs after Delete Playlist… (its own page goes back). */
+/** A playlist's More menu. On its own page (`then` runs after Delete Playlist…, and the page goes
+ *  back) it also has Sort… while AI Sorting is on (ADR-0030; Pro is asked for when it is chosen). */
 export function playlistMenu(app: App, playlist: PlaylistSummary, then?: () => void): MenuEntry[] {
   const queue = (next: boolean) => {
     const { entries } = savedEntries(playlistSongs(app, playlist.id));
@@ -142,9 +143,12 @@ export function playlistMenu(app: App, playlist: PlaylistSummary, then?: () => v
     toast(next ? t('Plays next') : t('Added to the queue'));
   };
   const empty = playlist.entry_count === 0;
+  const target = { collection: { kind: 'playlist', id: playlist.id } as const, name: playlist.name, item: null };
+  const sort: MenuEntry[] = then && app.aiSorting.available ? [{ label: t('Sort…'), action: () => app.aiSorting.open(target) }] : [];
   return [
     { label: t('Play Next'), disabled: empty, action: () => queue(true) },
     { label: t('Play Last'), disabled: empty, action: () => queue(false) },
+    ...sort,
     { label: t('Rename…'), action: () => renamePlaylist(app, playlist) },
     { label: t('Export Playlist…'), disabled: empty, action: () => void exportPlaylist(app, playlist) },
     { label: t('Delete Playlist…'), action: () => (sheets.deleting = { id: playlist.id, name: playlist.name, then }) },

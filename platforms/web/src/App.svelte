@@ -19,6 +19,7 @@
   import NameSheet from './components/NameSheet.svelte';
   import PlaylistPicker from './components/PlaylistPicker.svelte';
   import ProSheet from './components/ProSheet.svelte';
+  import SortSheet from './components/SortSheet.svelte';
   import Icon from './components/Icon.svelte';
   import Capsule from './components/Capsule.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
@@ -376,6 +377,12 @@
 {/if}
 {#if app.pro.entering}
   <LicenceSheet onclose={() => (app.pro.entering = false)} />
+{/if}
+
+{#if app.aiSorting.sheet}
+  {#key app.aiSorting.sheet}
+    <SortSheet target={app.aiSorting.sheet} />
+  {/key}
 {/if}
 
 {#if app.aiLyrics.asking}

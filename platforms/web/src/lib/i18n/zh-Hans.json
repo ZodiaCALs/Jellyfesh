@@ -560,5 +560,15 @@
   "Reggae": "雷鬼",
   "Soundtrack": "原声",
   "World": "世界音乐",
-  "Easy Listening": "轻音乐"
+  "Easy Listening": "轻音乐",
+  "Sort…": "分类…",
+  "Sort “{playlist}”": "分类“{playlist}”",
+  "Group By": "分组依据",
+  "Part of Jellyfesh Pro.": "Jellyfesh Pro 的一部分。",
+  "Sorting… {percent}%": "正在分类… {percent}%",
+  "Couldn’t sort: {message}": "无法分类：{message}",
+  "Groups": "分组",
+  "Guessed": "推测",
+  "Make a Playlist for Each Group": "为每个分组创建歌单",
+  "Sort Playlist": "按分组排序"
 }

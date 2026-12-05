@@ -560,5 +560,15 @@
   "Reggae": "レゲエ",
   "Soundtrack": "サウンドトラック",
   "World": "ワールド",
-  "Easy Listening": "イージーリスニング"
+  "Easy Listening": "イージーリスニング",
+  "Sort…": "分類…",
+  "Sort “{playlist}”": "「{playlist}」を分類",
+  "Group By": "グループ分け",
+  "Part of Jellyfesh Pro.": "Jellyfesh Pro に含まれます。",
+  "Sorting… {percent}%": "分類中… {percent}%",
+  "Couldn’t sort: {message}": "分類できませんでした：{message}",
+  "Groups": "グループ",
+  "Guessed": "推測",
+  "Make a Playlist for Each Group": "グループごとにプレイリストを作成",
+  "Sort Playlist": "グループごとに並べ替え"
 }
