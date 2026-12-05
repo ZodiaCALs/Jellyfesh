@@ -78,6 +78,12 @@ v0.0.10), and fixes for the gaps left in v0.0.9 (ADR-0028).
 - Linux: the player bar's buttons take the web's sizes, so the title keeps
   its room; right-click no longer prints a GTK warning.
 
+### Security
+
+- wasmtime 48.0.11, which fixes 14 advisories in the engine that runs
+  plugins (RUSTSEC-2026-0633 to -0643 and -0646 to -0648), such as ways
+  for a plugin to crash the host, overflow its stack or outrun its fuel.
+
 ## [0.0.9] - 2026-11-29
 
 A short public beta that fixes what v0.0.8's first days showed: the player
