@@ -102,10 +102,12 @@ export type Capability =
   | 'Comments'
   /** API 1.3 (manifest capabilities): the person's likes and playlists, and downloads. */
   | 'Library'
-  | 'Download';
+  | 'Download'
+  /** API 1.4 (a manifest capability): grouping songs (Pro, ADR-0030). */
+  | 'SortSongs';
 
-/** API 1.2: a host import the manifest declares. */
-export type Permission = 'Audio' | 'Speech';
+/** API 1.2: a host import the manifest declares (`Text` from API 1.4). */
+export type Permission = 'Audio' | 'Speech' | 'Text';
 export type AuthKind = 'Qr' | 'Oauth' | 'CookieImport' | 'PasswordExchange' | 'ApiKey';
 export type FieldKind = 'Text' | 'Email' | 'Url' | 'Number' | 'CookieHeader';
 
@@ -432,6 +434,41 @@ export interface MakeSong {
 export interface Made {
   lyrics: LyricPayload;
   engine: string;
+}
+
+// ---- API 1.4 answers: AI Sorting (jf_plugin_model's types, as serde writes them) ----------------
+
+/** What songs are grouped by in `sorter.classify` (the core decides Singer). */
+export type SortFacet = 'Language' | 'Style' | 'Mood';
+
+/** What `sorter.classify` needs first for a facet. */
+export type SortNeed = 'Nothing' | { Model: string } | { Unavailable: string };
+
+/** What `sorter.classify` would do now (`sorter.plan`). */
+export interface SorterPlan {
+  engine: string;
+  facets: { facet: SortFacet; need: SortNeed }[];
+  /** Whether the plugin wants the songs' lyrics. */
+  lyrics: boolean;
+}
+
+/** A song as `sorter.classify` gets it: text only. */
+export interface SortSong {
+  key: number;
+  title: string;
+  artist: string | null;
+  album: string | null;
+  genres: string[];
+  language: string | null;
+  lyrics: string | null;
+}
+
+/** The group a plugin put one song in. */
+export interface SortVerdict {
+  key: number;
+  group: string;
+  basis: 'Stated' | 'Lyrics' | 'Title' | 'Model';
+  confidence: number;
 }
 
 export type Typeface = 'System' | 'Rounded' | 'Serif' | 'Mono';
@@ -794,7 +831,7 @@ export interface Saved {
 }
 
 /** Why the core refused a change to hearts or playlists (the error's message). */
-export type CollectionError = 'empty-name' | 'no-playlist' | 'no-entry' | 'not-a-song';
+export type CollectionError = 'empty-name' | 'no-playlist' | 'no-entry' | 'not-a-song' | 'changed';
 
 export interface PlaylistSummary {
   id: number;
@@ -832,6 +869,83 @@ export interface FinishedPlay {
   /** What the entry is for hearts and plays; null for a dropped file. */
   saved: Saved | null;
 }
+
+// ---- AI Sorting (jf_web::ai_sorting) --------------------------------------------------------------
+
+/** What songs are grouped by (Group By). */
+export type GroupBy = 'Language' | 'Singer' | 'Style' | 'Mood';
+
+/** What grouping by a facet needs first. */
+export type AiSortingNeed = { type: 'Nothing' } | { type: 'Pro' } | { type: 'Unavailable'; reason: string };
+
+/** What is grouped: a Jellyfesh playlist, or a source's playlist. */
+export type SortCollection = { kind: 'playlist'; id: number } | { kind: 'source'; plugin: string; id: string; item_kind: ItemKind };
+
+/** The AI Sorting plugin as the page hands it to jf-web: its build, and its plan as asked. */
+export interface Sorter {
+  plugin: string;
+  version: string;
+  api_version: string;
+  plan: 'asking' | { failed: string } | { ready: SorterPlan };
+}
+
+/** What the page does next for the running grouping. */
+export type SortingStep =
+  | { type: 'Lyrics'; job: number; index: number; song: Saved }
+  | { type: 'Classify'; job: number; facet: SortFacet; songs: SortSong[] }
+  | { type: 'Idle' };
+
+export type StyleWord =
+  | 'pop'
+  | 'rock'
+  | 'metal'
+  | 'hip-hop'
+  | 'rnb'
+  | 'electronic'
+  | 'jazz'
+  | 'blues'
+  | 'classical'
+  | 'folk'
+  | 'country'
+  | 'latin'
+  | 'reggae'
+  | 'soundtrack'
+  | 'world'
+  | 'easy-listening';
+
+export type MoodWord = 'calm' | 'upbeat' | 'sad' | 'romantic' | 'unclear' | 'no-lyrics';
+
+/** What a group is called: a word of the app's, a language by its tag, or a name as written. */
+export type GroupWord =
+  | { type: 'Cantonese' }
+  | { type: 'Instrumental' }
+  | { type: 'UnknownLanguage' }
+  | { type: 'Language'; tag: string }
+  | { type: 'UnknownSinger' }
+  | { type: 'UnknownStyle' }
+  | { type: 'Style'; style: StyleWord }
+  | { type: 'Mood'; mood: MoodWord }
+  | { type: 'Name'; name: string };
+
+/** A group as the sheet lists it. */
+export interface GroupView {
+  key: string;
+  word: GroupWord;
+  songs: number;
+  /** The text model placed some of its songs ("Guessed"). */
+  guessed: boolean;
+}
+
+/** Where the sheet "Sort “{playlist}”" is, for the facet chosen. */
+export type SheetStep =
+  | { type: 'Choose' }
+  | { type: 'Pro' }
+  | { type: 'Unavailable'; reason: string }
+  | { type: 'Starting' }
+  | { type: 'Running'; percent: number }
+  | { type: 'Failed'; message: string }
+  | { type: 'Cancelled' }
+  | { type: 'Done'; groups: GroupView[]; can_sort_playlist: boolean; can_make_playlists: boolean };
 
 // ---- search by source (jf_web::search) ------------------------------------------------------------
 

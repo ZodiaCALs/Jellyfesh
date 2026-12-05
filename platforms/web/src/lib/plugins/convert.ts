@@ -26,6 +26,10 @@ import type {
   PluginError,
   Quality,
   Shelf,
+  SortFacet,
+  SorterPlan,
+  SortSong,
+  SortVerdict,
   Step,
   StreamInfo,
 } from '../core/types';
@@ -320,6 +324,44 @@ export function songToJco(song: MakeSong, track: bigint): Jco {
 
 export function madeFromJco(m: Jco): Made {
   return { lyrics: lyricsFromJco(m.lyrics), engine: m.engine };
+}
+
+// ---- API 1.4: sorter ------------------------------------------------------------------------
+
+export function sorterPlanFromJco(p: Jco): SorterPlan {
+  const need = (n: Jco) =>
+    n.tag === 'model' ? { Model: String(n.val) } : n.tag === 'unavailable' ? { Unavailable: String(n.val) } : pascal(n.tag);
+  return {
+    engine: p.engine,
+    facets: p.facets.map((f: Jco) => ({ facet: pascal(f.facet) as SortFacet, need: need(f.need) as SorterPlan['facets'][number]['need'] })),
+    lyrics: p.lyrics,
+  };
+}
+
+/** `Language` → the WIT enum `language`. */
+export function facetToJco(facet: SortFacet): string {
+  return kebab(facet);
+}
+
+export function sortSongToJco(song: SortSong): Jco {
+  return {
+    key: song.key,
+    title: song.title,
+    artist: und(song.artist),
+    album: und(song.album),
+    genres: song.genres,
+    language: und(song.language),
+    lyrics: und(song.lyrics),
+  };
+}
+
+export function verdictsFromJco(verdicts: Jco[]): SortVerdict[] {
+  return verdicts.map((v) => ({
+    key: Number(v.key),
+    group: v.group,
+    basis: pascal(v.basis) as SortVerdict['basis'],
+    confidence: Number(v.confidence),
+  }));
 }
 
 export function lookFromJco(l: Jco): Look {

@@ -667,8 +667,9 @@ export function createImports(deps: HostDeps): Record<string, Record<string, unk
     },
   };
 
-  // Sentence vectors from an on-device model (API 1.4, for AI Sorting, which stays in the apps):
-  // Jellyfesh Web has none, so a plugin that imports `text` still starts and hears why.
+  // Sentence vectors from an on-device model (API 1.4, for AI Sorting): Jellyfesh Web has no text
+  // model, so a plugin that imports `text` still starts and hears why. AI Sorting's plan then says
+  // Mood is unavailable, and Style groups by tags only (ADR-0030 §10).
   const text = {
     models() {
       return [];

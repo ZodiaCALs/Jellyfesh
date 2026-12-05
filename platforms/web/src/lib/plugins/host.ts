@@ -3,8 +3,9 @@
 // differences in docs/web.md):
 //
 // * a plugin's calls run one at a time, in order;
-// * every call has a wall-clock budget (10 s, 30 s for login steps, 8 s for search): when it runs
-//   out, the worker is terminated and started afresh on the next call. A trap (crash) or more than
+// * every call has a wall-clock budget (10 s, 30 s for login steps, 8 s for search, 5 minutes for
+//   AI Sorting's `sorter.classify`): when it runs out, the worker is terminated and started afresh
+//   on the next call. A trap (crash) or more than
 //   64 MiB of memory after a call restarts it too. Each is a strike; three in a row turn the plugin
 //   off with a visible reason. (There is no separate CPU budget: a browser cannot interrupt
 //   WebAssembly except by terminating its worker.)
@@ -42,6 +43,10 @@ import type {
   PluginError,
   Quality,
   Shelf,
+  SortFacet,
+  SorterPlan,
+  SortSong,
+  SortVerdict,
   StreamInfo,
 } from '../core/types';
 import {
@@ -49,6 +54,7 @@ import {
   commentsFromJco,
   detailsFromJco,
   downloadFromJco,
+  facetToJco,
   imageFromJco,
   itemToJco,
   kebab,
@@ -64,7 +70,10 @@ import {
   qualityToJco,
   shelvesFromJco,
   songToJco,
+  sorterPlanFromJco,
+  sortSongToJco,
   streamFromJco,
+  verdictsFromJco,
 } from './convert';
 import type { MakeAudio } from './imports';
 import { preparePackage } from './install';
@@ -77,6 +86,8 @@ export const CALL_MS = 10_000;
 export const LOGIN_MS = 30_000;
 export const SEARCH_MS = 8_000;
 export const MAKE_MS = 30 * 60_000;
+/** AI Sorting's `sorter.classify` (ADR-0030: 5 minutes of wall-clock time a call). */
+export const CLASSIFY_MS = 5 * 60_000;
 const START_MS = 30_000;
 /** The page waits this much longer than the worker's own deadline before terminating it. */
 const GRACE_MS = 1_000;
@@ -909,10 +920,35 @@ export class Plugin {
     const look = await this.call('appearance.look', []);
     return JSON.parse(this.host.jf.check_look(JSON.stringify(lookFromJco(look))));
   }
+
+  // ---- API 1.4 ------------------------------------------------------------------------------
+
+  /** What grouping songs would do now (AI Sorting's `sorter.plan`), checked. */
+  async sorterPlan(): Promise<SorterPlan> {
+    const plan = await this.call('sorter.plan', []);
+    try {
+      return JSON.parse(this.host.jf.check_sorter_plan(JSON.stringify(sorterPlanFromJco(plan))));
+    } catch (error) {
+      throw new CallError('invalid-response', (error as Error).message);
+    }
+  }
+
+  /** One group per song for `facet` (`sorter.classify`, at most 64 songs a call). jf-web checks
+   *  the answer against the songs sent. */
+  async classify(facet: SortFacet, songs: SortSong[]): Promise<SortVerdict[]> {
+    const verdicts = await this.call<unknown[]>('sorter.classify', [facetToJco(facet), songs.map(sortSongToJco)], {
+      wallMs: CLASSIFY_MS,
+    });
+    try {
+      return verdictsFromJco(verdicts);
+    } catch (error) {
+      throw new CallError('invalid-response', (error as Error).message);
+    }
+  }
 }
 
 /** Capabilities that need Jellyfesh Pro, as in the core's host. */
-const PRO_CAPABILITIES = ['MakeLyrics', 'Appearance'];
+const PRO_CAPABILITIES = ['MakeLyrics', 'Appearance', 'SortSongs'];
 
 /** The capability a method needs (`catalog.search` needs Search). */
 function capabilityOf(method: string): string | null {
@@ -952,6 +988,9 @@ function capabilityOf(method: string): string | null {
       return 'Library';
     case 'download.download':
       return 'Download';
+    case 'sorter.plan':
+    case 'sorter.classify':
+      return 'SortSongs';
     default:
       return null;
   }
