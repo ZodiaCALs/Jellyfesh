@@ -6,9 +6,10 @@
 // what the plugin made in this browser, shown when a song has no synced lyrics of its own.
 
 import type { Jf } from '../core/wasm';
-import type { Lyrics, MakeSong, MakerPlan, Row } from '../core/types';
+import type { Lyrics, MakeSong, MakerPlan, Row, Saved } from '../core/types';
 import { SPEECH_RATE, type MakeAudio } from '../plugins/imports';
 import type { Plugin, PluginHost } from '../plugins/host';
+import { LIBRARY, LIBRARY_ID } from './library.svelte';
 import type { Player } from './player.svelte';
 import type { Pro } from './pro.svelte';
 
@@ -52,6 +53,11 @@ interface MadeEntry {
 /** What identifies a song's made lyrics: the source and item, or the file. */
 export function songKey(row: Row): string {
   return row.plugin ? `${row.plugin}\u0000${row.id}` : row.id;
+}
+
+/** The same for a song as playlists keep it (a library song is its file). */
+export function savedKey(song: Saved): string {
+  return song.plugin === LIBRARY ? `${LIBRARY_ID}${song.item.id}` : `${song.plugin}\u0000${song.item.id}`;
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -163,6 +169,12 @@ export class AiLyrics {
   revoke(consent: Consent) {
     this.consents = this.consents.filter((c) => !(c.plugin === consent.plugin && c.origin === consent.origin));
     write(CONSENTS, this.consents);
+  }
+
+  /** The lyrics AI Lyrics made for a song, for AI Sorting to read. */
+  madeFor(song: Saved): Lyrics | null {
+    const key = savedKey(song);
+    return this.made.find((m) => m.key === key)?.lyrics ?? null;
   }
 
   /** Whether `row`'s song has lyrics AI Lyrics made. */

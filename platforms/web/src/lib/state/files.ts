@@ -158,17 +158,40 @@ export class Files {
         // No readable tags.
       }
     }
-    if (dropped.sidecar) {
+    return this.parseLyrics(dropped.sidecar, dropped.tags?.lyrics ?? null);
+  }
+
+  /**
+   * A library song's lyrics, as `lyrics` reads them, for AI Sorting: the song is not opened for
+   * playing, so reading many songs leaves the ones open for playing as they are.
+   */
+  async libraryLyrics(key: string): Promise<Lyrics | null> {
+    const files = await this.library?.songFiles(key);
+    if (!files) return null;
+    let tags: string | null = null;
+    if (!files.sidecar) {
       try {
-        const bytes = new Uint8Array(await dropped.sidecar.arrayBuffer());
-        return JSON.parse(this.jf.lyrics_from_file(bytes, dropped.sidecar.name)) as Lyrics;
+        tags = (await readTags(files.file, files.file.name)).tags.lyrics;
+      } catch {
+        // No readable tags.
+      }
+    }
+    return this.parseLyrics(files.sidecar, tags);
+  }
+
+  /** Lyrics from a lyrics file, else from the tags' lyrics. */
+  private async parseLyrics(sidecar: File | null, tags: string | null): Promise<Lyrics | null> {
+    if (sidecar) {
+      try {
+        const bytes = new Uint8Array(await sidecar.arrayBuffer());
+        return JSON.parse(this.jf.lyrics_from_file(bytes, sidecar.name)) as Lyrics;
       } catch {
         // Unreadable lyrics file: try the tags.
       }
     }
-    if (dropped.tags?.lyrics) {
+    if (tags) {
       try {
-        return JSON.parse(this.jf.lyrics_from_tags(dropped.tags.lyrics)) as Lyrics;
+        return JSON.parse(this.jf.lyrics_from_tags(tags)) as Lyrics;
       } catch {
         return null;
       }

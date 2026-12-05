@@ -11,6 +11,7 @@ import { Artworks } from './state/artwork';
 import { Collections } from './state/collections.svelte';
 import { DesktopLyricsWindow } from './state/desktopLyrics.svelte';
 import { AiLyrics } from './state/aiLyrics.svelte';
+import { AiSorting } from './state/aiSorting.svelte';
 import { Look } from './state/look.svelte';
 import { Pro } from './state/pro.svelte';
 import { Files } from './state/files';
@@ -49,6 +50,8 @@ export interface App {
   pro: Pro;
   look: Look;
   aiLyrics: AiLyrics;
+  /** AI Sorting's groupings and the verdicts it remembers, kept in this browser (ADR-0030 §10). */
+  aiSorting: AiSorting;
   /** The Panel Material and the Now Playing backdrop (Misty 1.2 settings). */
   surfaces: Surfaces;
   /** For You's shelves (ADR-0031 §2). */
@@ -111,6 +114,7 @@ export async function createApp(): Promise<App> {
   });
   const look = new Look(jf, host, pro);
   const aiLyrics = new AiLyrics(jf, host, pro, player);
+  const aiSorting = new AiSorting(jf, host, pro, store, collections, library, files, aiLyrics);
   look.onChange((value) => theme.setGlass(value.glass));
   settings.onChange((value) => {
     theme.setSettings(value);
@@ -118,7 +122,7 @@ export async function createApp(): Promise<App> {
     void setLanguage(value.language);
     desktopLyrics.follow(value.desktop_lyrics);
   });
-  await Promise.all([sources.init(), library.init().then(() => collections.init())]);
+  await Promise.all([sources.init(), library.init().then(() => collections.init()), aiSorting.init()]);
   await sourceLibraries.init();
   const forYou = new ForYou(jf, store, sources, library, collections);
   await forYou.init();
@@ -147,6 +151,7 @@ export async function createApp(): Promise<App> {
     pro,
     look,
     aiLyrics,
+    aiSorting,
     surfaces,
     forYou,
   };
@@ -154,6 +159,7 @@ export async function createApp(): Promise<App> {
   miniPlayer.attach(app);
   void look.refresh();
   void aiLyrics.refresh();
+  void aiSorting.refresh();
   if (new URLSearchParams(location.search).has('e2e')) {
     // A handle for the end-to-end tests (gap measurement, state checks); only with ?e2e. The
     // aurora's drift stands still there, so screenshots and motion counts do not depend on time.

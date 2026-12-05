@@ -146,6 +146,17 @@ export class Collections {
     this.change(() => this.inner.record_play(JSON.stringify(this.withCover(song)), startedMs, counted));
   }
 
+  /** The core's collections, for jf-web functions that read them (AI Sorting). */
+  get core(): InstanceType<Jf['Collections']> {
+    return this.inner;
+  }
+
+  /** A change jf-web makes to the collections (AI Sorting's Sort Playlist and Make a Playlist for
+   *  Each Group); throws its refusal. */
+  update<T>(run: (inner: InstanceType<Jf['Collections']>) => T): T {
+    return this.change(() => run(this.inner));
+  }
+
   // ---- internals ------------------------------------------------------------------------------
 
   private change<T>(run: () => T): T {

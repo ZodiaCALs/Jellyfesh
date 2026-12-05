@@ -156,7 +156,8 @@ export class Library {
   stats = $state.raw<LibStats>({ tracks: 0, albums: 0, artists: 0, duration_ms: 0 });
   /** The last scan's problem, if it could not run. */
   problem = $state<string | null>(null);
-  private catalogue: InstanceType<Jf['Library']>;
+  /** jf-web's catalogue, which the views ask, and jf-web's AI Sorting reads. */
+  readonly catalogue: InstanceType<Jf['Library']>;
   private tracks = new Map<string, LibTrack>();
   private records = new Map<number, Folder>();
   /** Folders picked this visit with the browser's folder picker: their handles. */
@@ -189,6 +190,7 @@ export class Library {
   get isEmpty(): boolean {
     return this.tracks.size === 0;
   }
+
 
   /** Whether a folder was picked this visit. */
   private isReady(id: number): boolean {
@@ -548,6 +550,15 @@ export class Library {
   /** Opens a song's file (and its lyrics file and cover) through the browser; null when the
    *  folder cannot be read now. */
   async open(key: string): Promise<OpenedTrack | null> {
+    const files = await this.songFiles(key);
+    if (!files) return null;
+    const cover = files.track.artwork ? await this.store.cover(files.track.artwork) : null;
+    return { ...files, cover };
+  }
+
+  /** A song's file and its lyrics file, through the browser; null when the folder cannot be read
+   *  now. */
+  async songFiles(key: string): Promise<Omit<OpenedTrack, 'cover'> | null> {
     const track = this.tracks.get(key);
     if (!track) return null;
     const folder = this.records.get(track.folder);
@@ -563,9 +574,7 @@ export class Library {
       file = await fileAt(handle, track.path);
       sidecar = track.lyrics_path ? await fileAt(handle, track.lyrics_path) : null;
     }
-    if (!file) return null;
-    const cover = track.artwork ? await this.store.cover(track.artwork) : null;
-    return { track, file, sidecar, cover };
+    return file ? { track, file, sidecar } : null;
   }
 
   /** Why a song cannot be opened, for people. */
