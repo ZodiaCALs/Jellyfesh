@@ -220,13 +220,13 @@ window.jf-window button.back-button:hover {
 }
 
 /* A page's column (Settings, Downloads): the web's gutters, 32 px from
- * the sidebar, 16 px on phones. */
+ * the sidebar, 16 px on phones. Its end is the page's (`page_end`). */
 .page-column {
-  padding: {{space.s2}} 32px {{space.s7}};
+  padding: {{space.s2}} 32px 0;
 }
 
 window.jf-window.phone .page-column {
-  padding: 0 {{space.s4}} {{space.s5}};
+  padding: 0 {{space.s4}};
 }
 
 .page-column > .large-title,
@@ -377,9 +377,9 @@ window.jf-window.wide .large-title {
   letter-spacing: -0.024em;
 }
 
-/* Over the album grid: in line with its covers. */
+/* Over the album grid: in line with its covers, s4 above them. */
 .large-title.title-wide {
-  margin: {{space.s2}} {{space.s6}} 0;
+  margin: {{space.s2}} {{space.s6}} {{space.s4}};
   padding: 0 {{space.s2}};
 }
 
@@ -409,7 +409,7 @@ window.jf-window.wide .large-title {
 }
 
 .titled-list {
-  padding: 0 {{space.s5}} {{space.s7}};
+  padding: 0 {{space.s5}};
 }
 
 .page-subtitle,
@@ -469,11 +469,18 @@ window.jf-window.wide .large-title {
 
 /* ---- Pages ------------------------------------------------------------- */
 
+/* A page's body; its end is the page's: the space its scroller leaves after
+ * the last row (`layout::page_end`, the web's `.content` padding). */
 .home,
 .for-you,
 .detail,
 .search-results {
-  padding: {{space.s4}} {{space.s7}} {{space.s7}};
+  padding: {{space.s4}} {{space.s7}} 0;
+}
+
+/* A playlist's header stays put over its songs, s7 above them. */
+.detail.playlist-head {
+  padding-bottom: {{space.s7}};
 }
 
 /* For You (v0.0.10): Discover's shelves, each titled with its source's
@@ -561,8 +568,10 @@ window.jf-window.wide .large-title {
   padding: {{space.s1}} 2px {{space.s3}};
 }
 
+/* The grid's rows fill its height: the title holds the space above them
+ * and the page's end the space below (`TitledScroll`). */
 .album-grid {
-  padding: {{space.s4}} {{space.s6}} {{space.s7}};
+  padding: 0 {{space.s6}};
   background: transparent;
 }
 

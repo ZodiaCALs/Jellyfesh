@@ -4,7 +4,9 @@
 //! would build every row; so this widget is itself scrollable: it puts the
 //! title above its scrollable child and maps the scrolled window's
 //! adjustment onto the child's own, which starts once the title has
-//! scrolled away. Every scroll step only moves the two by transform.
+//! scrolled away. Every scroll step only moves the two by transform. After
+//! the child's last row (and the footer, if any) it can leave an end space,
+//! as a page's end does.
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
@@ -23,6 +25,8 @@ mod imp {
         /// scrolled to its end (the sources' sections on Albums and
         /// Artists).
         pub footer: RefCell<Option<gtk::Widget>>,
+        /// Empty space after the last row and the footer (px).
+        pub end_space: Cell<i32>,
         /// The scrolled window's vertical adjustment, and the child's own.
         pub outer: RefCell<Option<gtk::Adjustment>>,
         pub outer_handler: RefCell<Option<glib::SignalHandlerId>>,
@@ -41,6 +45,7 @@ mod imp {
                 title: RefCell::new(None),
                 child: RefCell::new(None),
                 footer: RefCell::new(None),
+                end_space: Cell::new(0),
                 outer: RefCell::new(None),
                 outer_handler: RefCell::new(None),
                 inner: gtk::Adjustment::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
@@ -176,7 +181,7 @@ mod imp {
             let outer = self.outer.borrow().clone();
             let v = outer.as_ref().map_or(0.0, |a| a.value()).max(0.0);
             // The child scrolls only once the title is gone, and only to its
-            // end; then the footer scrolls in.
+            // end; then the footer and the end space scroll in.
             let inner_max = (self.inner.upper() - f64::from(height)).max(0.0);
             let inner_value = (v - f64::from(title_h)).clamp(0.0, inner_max);
             self.guard.set(true);
@@ -195,8 +200,9 @@ mod imp {
                 -1,
                 Some(gsk::Transform::new().translate(&graphene::Point::new(0.0, child_y))),
             );
+            let rows = self.rows_height(&child);
             if let Some(footer) = &footer {
-                let footer_y = (f64::from(title_h) + self.inner.upper() - v) as f32;
+                let footer_y = (f64::from(title_h) + rows - v) as f32;
                 let _ = footer.measure(gtk::Orientation::Horizontal, -1);
                 footer.allocate(
                     width,
@@ -206,7 +212,7 @@ mod imp {
                 );
             }
             if let Some(outer) = outer {
-                let upper = f64::from(title_h) + self.inner.upper() + f64::from(footer_h);
+                let upper = f64::from(title_h) + rows + f64::from(footer_h) + f64::from(self.end_space.get());
                 let page = f64::from(height);
                 let value = v.clamp(0.0, (upper - page).max(0.0));
                 self.guard.set(true);
@@ -220,6 +226,34 @@ mod imp {
                 );
                 self.guard.set(false);
             }
+        }
+    }
+
+    impl TitledScroll {
+        /// How tall the child's rows are: its adjustment's upper, which a
+        /// list pads to its page when its rows are fewer; then where its
+        /// lowest row ends (all of a short list's rows are laid out).
+        fn rows_height(&self, child: &gtk::Widget) -> f64 {
+            let upper = self.inner.upper();
+            if upper > self.inner.page_size() + 0.5 {
+                return upper;
+            }
+            // The list itself, inside a clamp around it.
+            let mut list = child.clone();
+            while let Some(inner) = list.first_child().filter(|c| c.is::<gtk::Scrollable>()) {
+                list = inner;
+            }
+            let mut bottom: f64 = 0.0;
+            let mut row = list.first_child();
+            while let Some(r) = row {
+                if r.is_visible()
+                    && let Some(bounds) = r.compute_bounds(child)
+                {
+                    bottom = bottom.max(f64::from(bounds.y() + bounds.height()));
+                }
+                row = r.next_sibling();
+            }
+            bottom.min(upper)
         }
     }
 
@@ -240,14 +274,26 @@ impl TitledScroll {
         title: &impl IsA<gtk::Widget>,
         child: &(impl IsA<gtk::Scrollable> + IsA<gtk::Widget>),
     ) -> TitledScroll {
+        Self::build(title.upcast_ref(), child.upcast_ref(), child.upcast_ref())
+    }
+
+    /// `child` without a title, for its end space; `None` if `child` is
+    /// not scrollable.
+    pub fn untitled(child: &gtk::Widget) -> Option<TitledScroll> {
+        let scrollable = child.dynamic_cast_ref::<gtk::Scrollable>()?;
+        let nothing = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        Some(Self::build(nothing.upcast_ref(), child, scrollable))
+    }
+
+    fn build(title: &gtk::Widget, child: &gtk::Widget, scrollable: &gtk::Scrollable) -> TitledScroll {
         let w: TitledScroll = glib::Object::new();
         w.set_overflow(gtk::Overflow::Hidden);
         let imp = w.imp();
         title.set_parent(&w);
         child.set_parent(&w);
-        child.set_vadjustment(Some(&imp.inner));
-        *imp.title.borrow_mut() = Some(title.clone().upcast());
-        *imp.child.borrow_mut() = Some(child.clone().upcast::<gtk::Widget>());
+        scrollable.set_vadjustment(Some(&imp.inner));
+        *imp.title.borrow_mut() = Some(title.clone());
+        *imp.child.borrow_mut() = Some(child.clone());
         // The child scrolled itself (to show a focused row): follow it.
         let weak = w.downgrade();
         imp.inner.connect_value_changed(move |inner| {
@@ -295,6 +341,13 @@ impl TitledScroll {
         footer.set_parent(self);
         *imp.footer.borrow_mut() = Some(footer.clone().upcast());
         self.queue_resize();
+    }
+
+    /// Leaves `space` px empty after the last row and the footer.
+    pub fn set_end_space(&self, space: i32) {
+        if self.imp().end_space.replace(space.max(0)) != space.max(0) {
+            self.queue_allocate();
+        }
     }
 
     /// The title's height as last laid out.

@@ -328,14 +328,41 @@ pub fn show_small_title(header: &adw::HeaderBar, small: &adw::WindowTitle) {
     header.set_title_widget(Some(small));
 }
 
-/// A scrolled area for a page's content, leaving room for the mini-player.
+/// A scrolled area for a page's content. It ends with the space Jellyfesh
+/// Web's pages leave after their last row ([`window::page_end`]), so that
+/// row can scroll clear of the fade above the floating player.
 pub fn scroller(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
+    let child = child.upcast_ref::<gtk::Widget>();
+    // A list or a grid scrolls itself: its end space follows its last row
+    // in a titled scroll (one without a title, if it had none).
+    let titled = child
+        .downcast_ref::<TitledScroll>()
+        .cloned()
+        .or_else(|| TitledScroll::untitled(child));
+    let content = titled
+        .as_ref()
+        .map_or_else(|| child.clone(), |t| t.clone().upcast());
     let s = gtk::ScrolledWindow::builder()
-        .child(child)
+        .child(&content)
         .hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true)
         .build();
     s.add_css_class("page-scroll");
+    let weak = content.downgrade();
+    let end = move || {
+        let Some(content) = weak.upgrade() else { return };
+        let space = window::page_end();
+        match content.downcast_ref::<TitledScroll>() {
+            Some(titled) => titled.set_end_space(space),
+            None => content.set_margin_bottom(space),
+        }
+    };
+    end();
+    app().listen_for(&s, move |c| {
+        if matches!(c, Change::PageEnd) {
+            end();
+        }
+    });
     s
 }
 

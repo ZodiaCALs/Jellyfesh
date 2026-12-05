@@ -208,6 +208,8 @@ pub struct Shell {
     wide: adw::Breakpoint,
     chrome: Cell<Chrome>,
     phone: Cell<bool>,
+    /// The space pages leave after their last row (`layout::page_end`).
+    page_end: Cell<i32>,
     pages: RefCell<HashMap<Section, adw::NavigationPage>>,
     current: Cell<Section>,
     /// The library place shown last, which the Library tab returns to.
@@ -379,6 +381,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         wide,
         chrome: Cell::new(Chrome::Mini),
         phone: Cell::new(false),
+        page_end: Cell::new(layout::page_end(0, false)),
         pages: RefCell::new(HashMap::new()),
         current: Cell::new(Section::Home),
         last_library: Cell::new(None),
@@ -756,16 +759,30 @@ fn update_chrome() {
     s.mini.set_visible(has_current && chrome == Chrome::Mini);
     s.bar.root.set_visible(has_current && chrome == Chrome::Bar);
     // Pages end above the floating player and tabs, so they never cover a
-    // last row, and fade out just above them.
+    // last row, and fade out just above them; their last row can scroll
+    // clear of the fade.
     let room = layout::bottom_room(has_current.then_some(chrome), phone);
     s.fade.set_margin_bottom(room);
     s.fade
         .set_fades(0.0, if room > 0 { layout::PLAYER_FADE } else { 0.0 });
-    if s.phone.replace(phone) != phone
-        && let Some(a) = try_app()
-    {
-        a.announce(&Change::Layout);
+    let end = layout::page_end(room, phone);
+    let end_changed = s.page_end.replace(end) != end;
+    let phone_changed = s.phone.replace(phone) != phone;
+    if let Some(a) = try_app() {
+        if end_changed {
+            a.announce(&Change::PageEnd);
+        }
+        if phone_changed {
+            a.announce(&Change::Layout);
+        }
     }
+}
+
+/// The space a scrolled page leaves after its last row, for the player and
+/// the tabs on screen now (`layout::page_end`; `Change::PageEnd` says when
+/// it changes).
+pub fn page_end() -> i32 {
+    shell().map_or_else(|| layout::page_end(0, false), |s| s.page_end.get())
 }
 
 /// Brings back the main window on Now Playing (the mini player's cover and

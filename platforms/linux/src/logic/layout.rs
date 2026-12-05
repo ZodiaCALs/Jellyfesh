@@ -6,7 +6,7 @@
 //! the floating player; the lyrics fade at their ends).
 
 use jf_core::{MiniPlayerStyle, NowPlayingLayout};
-use jf_tokens::{player, space};
+use jf_tokens::{edge_blur, player, space};
 
 use crate::logic::seek::Line;
 
@@ -136,6 +136,19 @@ pub fn bottom_room(chrome: Option<Chrome>, phone: bool) -> i32 {
         None if phone => TABS_HEIGHT + TABS_BOTTOM + gap,
         None => 0,
     }
+}
+
+/// The space a scrolled page leaves after its last row, inside the room
+/// [`bottom_room`] leaves under the page: Jellyfesh Web's `.content` ends
+/// `edge-blur.bottom-height` and `space.s7` (`space.s4` on phones) above
+/// the floating player, the phone tabs or, with neither, the window's
+/// bottom edge. So the last row can scroll clear of the fade above the
+/// player, with that much to spare.
+pub fn page_end(room: i32, phone: bool) -> i32 {
+    // The top of the player or the tabs: the room less its `space.s4`.
+    let floor = if room > 0 { room - space::S4 as i32 } else { 0 };
+    let gap = if phone { space::S4 } else { space::S7 } as i32;
+    floor + edge_blur::BOTTOM_HEIGHT as i32 + gap - room
 }
 
 /// The content's side gutters (the web's `layout.gutter-fluid`, at most
@@ -456,6 +469,25 @@ mod tests {
         assert_eq!(bottom_room(None, true), 108);
         assert_eq!(gutter(false), 32);
         assert_eq!(gutter(true), 16);
+    }
+
+    #[test]
+    fn a_page_ends_where_the_web_ends_its_content() {
+        // With the player bar: 64 px (the 32 px fade and s7) after the last
+        // row, which ends 176 px above the window's edge as on the web
+        // (80 + 16 + 48 + 32), clear of the fade by s7.
+        let room = bottom_room(Some(Chrome::Bar), false);
+        assert_eq!(page_end(room, false), 64);
+        assert_eq!(room + page_end(room, false), 176);
+        assert_eq!(room + page_end(room, false) - (room + PLAYER_FADE as i32), 32);
+        assert_eq!(page_end(bottom_room(Some(Chrome::Mini), false), false), 64);
+        // Nothing queued: the web's 48 + 32 above the window's edge.
+        assert_eq!(page_end(bottom_room(None, false), false), 80);
+        // Phones: s4 to spare above the fade, over the capsule or the tabs.
+        let room = bottom_room(Some(Chrome::Mini), true);
+        assert_eq!(page_end(room, true), 48);
+        assert_eq!(room + page_end(room, true), 232);
+        assert_eq!(page_end(bottom_room(None, true), true), 48);
     }
 
     #[test]

@@ -436,6 +436,7 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
     let header_clamp = MaxWidth::new(&header.root, 1000);
     header_clamp.add_css_class("detail");
+    header_clamp.add_css_class("playlist-head");
     body.append(&header_clamp);
     let list_scroll = scroller(&clamped(&list));
     body.append(&list_scroll);

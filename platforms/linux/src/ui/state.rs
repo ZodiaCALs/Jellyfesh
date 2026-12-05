@@ -81,6 +81,9 @@ pub enum Change<'a> {
     PlaylistImport(&'a Arc<PlaylistImportUpdate>),
     /// The window switched between the phone layout and the sidebar panel.
     Layout,
+    /// The space pages leave after their last row changed
+    /// (`window::page_end`).
+    PageEnd,
 }
 
 type Listener = Rc<dyn Fn(&Change)>;
@@ -282,7 +285,7 @@ impl App {
     }
 
     /// Tells the listeners about a change that is the window's, not the
-    /// core's (`Change::Layout`).
+    /// core's (`Change::Layout`, `Change::PageEnd`).
     pub fn announce(&self, change: &Change) {
         self.emit(change);
     }
