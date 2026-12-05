@@ -3,8 +3,9 @@
 //! the browser, through [`VerdictCache::from_json`] and
 //! [`VerdictCache::to_json`]).
 //!
-//! A verdict is reused while its fingerprint matches: the song's text, the
-//! plugin's id, version and settings, and the model. Songs from sources
+//! A verdict is reused while its fingerprint matches ([`verdict_fingerprint`]):
+//! the song's text, the plugin's id, version and settings, and, for Mood and
+//! Style, the text model (none in Jellyfesh Web). Songs from sources
 //! whose content policy keeps nothing (`library_storage = "none"`) are kept
 //! in memory only; `metadata_ttl` expires entries. Lyrics are never stored,
 //! only within the fingerprint's hash. At most [`MAX_ENTRIES`] are kept, the
@@ -60,6 +61,49 @@ pub fn fingerprint(parts: &[&str]) -> String {
         hasher.update(part.as_bytes());
     }
     hasher.finalize().to_hex().to_string()
+}
+
+/// A song's text, as a verdict's fingerprint covers it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SongText<'a> {
+    pub title: &'a str,
+    pub artist: &'a str,
+    pub album: &'a str,
+    pub genres: &'a [String],
+    /// The file's language tag (Language only).
+    pub language: &'a str,
+    /// The lyrics the plugin is given.
+    pub lyrics: &'a str,
+}
+
+/// The fingerprint a song's verdict for `facet` is remembered under, written alike by the core and
+/// Jellyfesh Web: the facet; the plugin's id and [`plugin_key`]; for Mood and Style (whose missing
+/// styles the plugin guesses), the text model the device has, by its id and checksum (`model`,
+/// none in Jellyfesh Web), so that a verdict made without a model, or with another one, is made
+/// again; and the song's text.
+pub fn verdict_fingerprint(
+    facet: Facet,
+    plugin: &str,
+    plugin_key: &str,
+    model: Option<&str>,
+    song: &SongText<'_>,
+) -> String {
+    let model = match facet {
+        Facet::Mood | Facet::Style => model.unwrap_or(""),
+        Facet::Language | Facet::Singer => "",
+    };
+    fingerprint(&[
+        facet.key(),
+        plugin,
+        plugin_key,
+        model,
+        song.title,
+        song.artist,
+        song.album,
+        &song.genres.join("\u{1}"),
+        song.language,
+        song.lyrics,
+    ])
 }
 
 /// What identifies the plugin in a verdict's [`fingerprint`]: its version, its plugin API version
@@ -237,6 +281,51 @@ mod tests {
         assert_eq!(fingerprint(&["a", "b"]), fingerprint(&["a", "b"]));
         assert_ne!(fingerprint(&["ab", ""]), fingerprint(&["a", "b"]));
         assert_eq!(fingerprint(&[]).len(), 64);
+    }
+
+    #[test]
+    fn the_text_model_counts_where_the_plugin_may_use_it() {
+        let genres = vec!["Ballad".to_owned()];
+        let song = SongText {
+            title: "Rain",
+            artist: "Lin Yue",
+            genres: &genres,
+            lyrics: "tears fall and I cry",
+            ..SongText::default()
+        };
+        let print = |facet, model| {
+            verdict_fingerprint(facet, "org.jellyfesh.ai-sorting", "0.0.10\n1.4\n{}", model, &song)
+        };
+        let granite = Some("granite-107m-multilingual\n0f3a");
+        let other = Some("granite-107m-multilingual\n9c1d");
+        for facet in [Facet::Mood, Facet::Style] {
+            assert_eq!(
+                print(facet, granite),
+                print(facet, granite),
+                "{facet:?}: the same model"
+            );
+            assert_ne!(
+                print(facet, granite),
+                print(facet, other),
+                "{facet:?}: another model"
+            );
+            assert_ne!(
+                print(facet, granite),
+                print(facet, None),
+                "{facet:?}: made without one"
+            );
+        }
+        // Language never uses it.
+        assert_eq!(print(Facet::Language, granite), print(Facet::Language, None));
+        // The song's text counts too.
+        let changed = SongText {
+            lyrics: "other words",
+            ..song
+        };
+        assert_ne!(
+            verdict_fingerprint(Facet::Mood, "p", "k", granite, &changed),
+            verdict_fingerprint(Facet::Mood, "p", "k", granite, &song)
+        );
     }
 
     #[test]

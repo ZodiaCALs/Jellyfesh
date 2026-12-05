@@ -265,6 +265,22 @@ impl AiSorting {
         self.plugin.as_ref().map(|(id, _)| id.as_str())
     }
 
+    /// The text model the plugin can use now (`text` offers it once it is downloaded and
+    /// verified), by its id and checksum: verdicts for Mood and Style are fingerprinted with it,
+    /// so that a new or different model sorts those songs again.
+    fn ready_model(&self) -> Option<String> {
+        let ready = |id: &str| {
+            self.models
+                .iter()
+                .any(|m| m.id == id && m.state == TextModelStatus::Ready)
+        };
+        self.store
+            .models()
+            .iter()
+            .find(|m| m.id == jf_text::DEFAULT_MODEL && ready(m.id))
+            .map(|m| format!("{}\n{}", m.id, m.sha256.unwrap_or(m.release)))
+    }
+
     /// Looks for the plugin again and follows Pro; true when something changed,
     /// its settings included (they change its answers, so they are part of
     /// the key its verdicts are remembered under).
@@ -378,6 +394,7 @@ impl AiSorting {
             by,
             plugin,
             key,
+            model: self.ready_model(),
             wants_lyrics: self.plan.as_ref().is_none_or(|p| p.lyrics),
             songs,
             ctx,
@@ -622,6 +639,8 @@ struct Run {
     by: GroupBy,
     plugin: String,
     key: String,
+    /// The text model the plugin can use, as verdicts are fingerprinted with it.
+    model: Option<String>,
     wants_lyrics: bool,
     songs: Vec<SongInput>,
     ctx: Option<Arc<crate::sources::Ctx>>,
@@ -785,17 +804,20 @@ impl Run {
                 })
                 .flatten();
             let id = identity(song);
-            let fingerprint = jf_sorting::fingerprint(&[
-                facet.key(),
+            let fingerprint = jf_sorting::verdict_fingerprint(
+                facet,
                 &self.plugin,
                 &self.key,
-                &song.title,
-                song.artist.as_deref().unwrap_or(""),
-                song.album.as_deref().unwrap_or(""),
-                &song.genres.join("\u{1}"),
-                language.as_deref().unwrap_or(""),
-                lyrics.as_deref().unwrap_or(""),
-            ]);
+                self.model.as_deref(),
+                &jf_sorting::SongText {
+                    title: &song.title,
+                    artist: song.artist.as_deref().unwrap_or(""),
+                    album: song.album.as_deref().unwrap_or(""),
+                    genres: &song.genres,
+                    language: language.as_deref().unwrap_or(""),
+                    lyrics: lyrics.as_deref().unwrap_or(""),
+                },
+            );
             let cached = self
                 .cache
                 .with(|cache| cache.get(&id, facet, &fingerprint, stamp));

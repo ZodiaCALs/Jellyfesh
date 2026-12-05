@@ -464,7 +464,8 @@ interface sorter {
   * keyed by the song's identity (as `made-lyrics` keys songs) and the
     facet;
   * it holds the verdict, and a blake3 fingerprint of the song's text, the
-    plugin's id, version and settings, and the model;
+    plugin's id, version and settings, and, for Mood and Style, the text
+    model (its id and checksum; none in Jellyfesh Web);
   * a song whose fingerprint changed is classified again;
   * songs from sources with `library_storage = "none"` are cached in memory
     only, and `metadata_ttl` expires entries;

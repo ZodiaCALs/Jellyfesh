@@ -488,17 +488,21 @@ impl Run {
             None
         };
         let identity = identity(song);
-        let fingerprint = jf_sorting::fingerprint(&[
-            facet.key(),
+        // As the core fingerprints verdicts, with no text model: the browser has none.
+        let fingerprint = jf_sorting::verdict_fingerprint(
+            facet,
             &self.plugin,
             &self.key,
-            &song.title,
-            song.artist.as_deref().unwrap_or(""),
-            song.album.as_deref().unwrap_or(""),
-            &song.genres.join("\u{1}"),
-            language.as_deref().unwrap_or(""),
-            lyrics.as_deref().unwrap_or(""),
-        ]);
+            None,
+            &jf_sorting::SongText {
+                title: &song.title,
+                artist: song.artist.as_deref().unwrap_or(""),
+                album: song.album.as_deref().unwrap_or(""),
+                genres: &song.genres,
+                language: language.as_deref().unwrap_or(""),
+                lyrics: lyrics.as_deref().unwrap_or(""),
+            },
+        );
         let singer = jf_sorting::singer(song.artist.as_deref());
         match cache.get(&identity, facet, &fingerprint, self.stamp) {
             Some((group, basis, confidence)) => self.sorted.push(Sorted {

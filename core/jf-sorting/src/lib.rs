@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 mod cache;
 
-pub use cache::{Keep, VerdictCache, fingerprint, plugin_key};
+pub use cache::{Keep, SongText, VerdictCache, fingerprint, plugin_key, verdict_fingerprint};
 
 /// What songs are grouped by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
