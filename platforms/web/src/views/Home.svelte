@@ -111,7 +111,7 @@
   {#if phone.current}
     <section class="for-you" aria-labelledby="home-for-you">
       <h2 id="home-for-you" class="section">{t('For You')}</h2>
-      <ForYouShelves />
+      <ForYouShelves nested />
     </section>
   {/if}
   {#if shelves.length === 0 && library.isEmpty && library.folders.length === 0}

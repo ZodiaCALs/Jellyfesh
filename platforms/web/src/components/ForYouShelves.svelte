@@ -4,7 +4,8 @@
   // {time} ago" (placeholders while it loads with nothing kept, its reason and Try Again when it
   // fails); then Because You Played {artist}, from the library and the songs' sources (two
   // placeholder shelves while the first ones are made). With nothing at all: "Nothing for You Yet".
-  // Albums and playlists open their pages; songs play the shelf's songs from the one chosen.
+  // Albums and playlists open their pages; songs play the shelf's songs from the one chosen. On a
+  // phone's Home (`nested`), under its For You heading, the shelves' titles are a step below it.
   import { untrack } from 'svelte';
   import { useApp } from '../lib/app';
   import type { Item } from '../lib/core/types';
@@ -17,6 +18,9 @@
   import ItemList from './ItemList.svelte';
   import Skeleton from './Skeleton.svelte';
 
+  let { nested = false }: { nested?: boolean } = $props();
+  const heading = $derived(nested ? 'h3' : 'h2');
+  const headingClass = $derived(nested ? 'subsection' : 'section');
   const app = useApp();
   // Shown: what is stale refreshes, and again when the sources change.
   $effect(() => {
@@ -62,7 +66,7 @@
 {#each view.sources as shelf (shelf.plugin)}
   <section class="shelf" aria-labelledby="for-you-{shelf.plugin}">
     <div class="head">
-      <h2 id="for-you-{shelf.plugin}" class="section">{shelf.name}</h2>
+      <svelte:element this={heading} id="for-you-{shelf.plugin}" class={headingClass}>{shelf.name}</svelte:element>
       {#if shelf.attribution}<p class="note">{shelf.attribution}</p>{/if}
       {#if shelf.refreshed_at_ms && !shelf.loading}<p class="note">{updatedText(shelf.refreshed_at_ms, now)}</p>{/if}
     </div>
@@ -82,7 +86,7 @@
   {@const entries = shelf.items.map(resolve).filter((entry): entry is { plugin: string; item: Item } => entry !== null)}
   {#if entries.length > 0}
     <section class="shelf" aria-labelledby="because-{index}">
-      <h2 id="because-{index}" class="section">{t('Because You Played {artist}', { artist: shelf.artist })}</h2>
+      <svelte:element this={heading} id="because-{index}" class={headingClass}>{t('Because You Played {artist}', { artist: shelf.artist })}</svelte:element>
       <div class="row">
         {#each entries as entry, at (`${entry.plugin}\u001f${entry.item.id}`)}
           <ItemCard plugin={entry.plugin} item={entry.item} onactivate={(origin) => open(entries, at, origin)} />
@@ -104,6 +108,15 @@
 <style>
   .shelf {
     margin: 0 0 var(--jf-space-s6);
+  }
+  /* Under Home's For You heading (type-roles.section, 20/700) on a phone: one step below it, in
+     the 16/600 of type-roles.now-playing-artist. */
+  .subsection {
+    margin: 0 0 var(--jf-space-s3);
+    font-size: calc(var(--jf-type-roles-now-playing-artist-size) * var(--jf-text-scale, 1));
+    line-height: var(--jf-type-roles-now-playing-artist-line-height);
+    font-weight: var(--jf-type-roles-now-playing-artist-weight);
+    color: var(--jf-ink-90);
   }
   .head {
     display: flex;

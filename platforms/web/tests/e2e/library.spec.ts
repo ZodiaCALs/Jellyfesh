@@ -1,7 +1,8 @@
 // The music library: a folder of generated, tagged sine tones (invented titles) added with the
 // folder picker of browsers without a native one, then browsed, searched, played, kept across a
 // reload (picked again to play) and removed; a playlist file imported against it and exported
-// again; and a folder read through a folder handle, as Chrome and Edge's picker gives.
+// again; a folder read through a folder handle, as Chrome and Edge's picker gives; and the titles
+// of For You's shelves on a phone's Home.
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -199,4 +200,41 @@ test('reads and plays a folder through a folder handle', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove Folder…' }).click();
   await page.getByRole('button', { name: 'Remove Folder', exact: true }).click();
   await expect(page.getByText('No folders yet')).toBeVisible();
+});
+
+test('on a phone, Home titles For You’s shelves a step below its heading; the For You page keeps them as sections (v0.0.10)', async ({ page }) => {
+  // Four songs by an invented artist and a play of one: Because You Played needs three things by
+  // the artist besides the song played. The play comes first: For You keeps what it made for half
+  // an hour.
+  const songs = join(root, 'Paper Moth');
+  mkdirSync(songs, { recursive: true });
+  ['Driftwood Radio', 'Salt Lamp', 'Low Clouds', 'Harbour Bells'].forEach((title, n) =>
+    writeFileSync(join(songs, `${title}.wav`), taggedWav(4, 392 + 40 * n, { title, artist: 'Paper Moth' })),
+  );
+  await useInputPicker(page);
+  await openApp(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add Music Folder…' }).click();
+  await (await chooser).setFiles(songs);
+  await expect.poll(() => page.evaluate(() => (globalThis as any).jellyfesh.library.stats.tracks), { timeout: 30_000 }).toBe(4);
+  await page.evaluate(() => {
+    const app = (globalThis as any).jellyfesh;
+    const item = app.library.songs('title', false).find((song: any) => song.title === 'Salt Lamp');
+    app.collections.recordPlay({ plugin: 'library', item }, Date.now(), true);
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const forYou = page.getByRole('region', { name: 'For You' });
+  await expect(forYou.getByRole('heading', { name: 'Because You Played Paper Moth', level: 3 })).toBeVisible({ timeout: 30_000 });
+  const sizes = await forYou.evaluate((region) => ({
+    heading: parseFloat(getComputedStyle(region.querySelector('#home-for-you')!).fontSize),
+    shelves: [...region.querySelectorAll('h3')].map((title) => parseFloat(getComputedStyle(title).fontSize)),
+  }));
+  expect(sizes.shelves.length).toBeGreaterThan(0);
+  for (const size of sizes.shelves) expect(size).toBeLessThan(sizes.heading);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await nav(page, 'For You').click();
+  await expect(page.getByRole('heading', { name: 'For You', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Because You Played Paper Moth', level: 2 })).toBeVisible();
 });
