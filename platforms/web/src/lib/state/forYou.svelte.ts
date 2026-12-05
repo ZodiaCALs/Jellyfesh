@@ -2,7 +2,7 @@
 // ready source that recommends (its first page, up to 20 items, in its order), titled with its
 // name, with "Updated {time} ago"; then Because You Played {artist} shelves from recent plays, from
 // the library and the song's source. What was kept shows at once, then each part refreshes when the
-// page shows (after 30 minutes; nothing polls). A source that fails says why, with Try Again; one
+// page shows: after 30 minutes, and Because You Played also after a newer play (nothing polls). A source that fails says why, with Try Again; one
 // whose for-user answers `unsupported` gets no shelf and is not asked again until its version changes.
 // Switching a source's account reloads its shelf; signing out drops it. Free, not Pro.
 
@@ -97,9 +97,14 @@ export class ForYou {
     void this.store.setGlobal(CACHE, this.inner.cache()).catch(() => undefined);
   }
 
+  /** The latest counted play's time: Because You Played is made again once it changes (ADR-0031 §2). */
+  private newestPlay(): number | undefined {
+    return this.collections.recentlyPlayed(1)[0]?.last_played_ms ?? undefined;
+  }
+
   /** The page (or the phones' Home section) showed, or Try Again for `plugin`: what is stale refreshes. */
   refresh(plugin: string | null = null) {
-    const start = JSON.parse(this.inner.refresh(plugin ?? undefined, this.covered(), undefined, Date.now())) as { sources: string[]; because: boolean };
+    const start = JSON.parse(this.inner.refresh(plugin ?? undefined, this.covered(), this.newestPlay(), Date.now())) as { sources: string[]; because: boolean };
     this.publish();
     for (const id of start.sources) void this.loadSource(id);
     if (start.because) void this.loadBecause();
@@ -130,6 +135,7 @@ export class ForYou {
 
   private async loadBecause() {
     const seeds = JSON.parse(this.collections.forYouSeeds()) as Seed[];
+    const from = this.newestPlay();
     const pages: [number, Item[]][] = [];
     await Promise.all(
       seeds.map(async (seed, index) => {
@@ -142,7 +148,7 @@ export class ForYou {
         }
       }),
     );
-    this.inner.on_because(this.library.forYouBecause(JSON.stringify(seeds), JSON.stringify(pages)), undefined, Date.now());
+    this.inner.on_because(this.library.forYouBecause(JSON.stringify(seeds), JSON.stringify(pages)), from, Date.now());
     this.save();
     this.publish();
   }

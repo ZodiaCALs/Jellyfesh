@@ -238,3 +238,38 @@ test('on a phone, Home titles For You’s shelves a step below its heading; the 
   await expect(page.getByRole('heading', { name: 'For You', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Because You Played Paper Moth', level: 2 })).toBeVisible();
 });
+
+test('Because You Played is made again after a newer play, not half an hour later (v0.0.10)', async ({ page }) => {
+  // Two invented artists with four songs each: Because You Played needs three things by the artist
+  // besides the song played. A play of the first makes its shelf; after a play of the second, For
+  // You has a shelf for it the next time it shows (ADR-0031 §2), though it keeps what it made for
+  // half an hour otherwise.
+  const songs = join(root, 'Two Artists');
+  mkdirSync(songs, { recursive: true });
+  const artists = { 'Night Ferry': ['Pier Lights', 'Tin Compass', 'Fog Signal', 'Rope Swing'], 'Glass Orchard': ['Pressed Flowers', 'Copper Rain', 'Attic Window', 'Slow Kite'] };
+  Object.entries(artists).forEach(([artist, titles], a) =>
+    titles.forEach((title, n) => writeFileSync(join(songs, `${title}.wav`), taggedWav(4, 330 + 120 * a + 30 * n, { title, artist }))),
+  );
+  await useInputPicker(page);
+  await openApp(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add Music Folder…' }).click();
+  await (await chooser).setFiles(songs);
+  await expect.poll(() => page.evaluate(() => (globalThis as any).jellyfesh.library.stats.tracks), { timeout: 30_000 }).toBe(8);
+  const play = (title: string) =>
+    page.evaluate((title) => {
+      const app = (globalThis as any).jellyfesh;
+      const item = app.library.songs('title', false).find((song: any) => song.title === title);
+      app.collections.recordPlay({ plugin: 'library', item }, Date.now(), true);
+    }, title);
+
+  await play('Tin Compass');
+  await nav(page, 'For You').click();
+  await expect(page.getByRole('heading', { name: 'Because You Played Night Ferry', level: 2 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Because You Played Glass Orchard' })).toHaveCount(0);
+
+  await nav(page, 'Home').click();
+  await play('Copper Rain');
+  await nav(page, 'For You').click();
+  await expect(page.getByRole('heading', { name: 'Because You Played Glass Orchard', level: 2 })).toBeVisible({ timeout: 30_000 });
+});
