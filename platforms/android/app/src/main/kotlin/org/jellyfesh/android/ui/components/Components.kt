@@ -585,14 +585,17 @@ fun AlbumCard(
     }
 }
 
-/** A section heading (Misty Heading, 20/700), marked as a heading for TalkBack. */
+/**
+ * A section heading (Misty Heading, 20/700, or [style] for a subsection), marked as a heading for
+ * TalkBack.
+ */
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+fun SectionHeader(text: String, modifier: Modifier = Modifier, style: TextStyle = JfType.section, action: (@Composable () -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = spaced(20.dp), bottom = spaced(8.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        JfText(text, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
+        JfText(text, style = style, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
         action?.invoke()
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -81,9 +82,11 @@ fun RefreshForYouOnShow() {
  * For You's shelves ([ForYouModel]): each recommending source under its name and icon with
  * "Updated {time} ago" (and "Content from {Service}" where its terms ask), its placeholder while
  * it loads, or its reason with Try Again; then Because You Played; or "Nothing for You Yet". Items
- * play and open as on Discover.
+ * play and open as on Discover. [nested] on Home, under its For You heading: the shelves' titles
+ * are a step below it, 16/600 (type-roles.now-playing-artist) instead of the section's 20/700.
  */
-fun LazyListScope.forYouShelves(state: CoreState) {
+fun LazyListScope.forYouShelves(state: CoreState, nested: Boolean = false) {
+    val titleStyle = if (nested) JfType.nowPlayingArtist else JfType.section
     val shelves = ForYouModel.shelves(state.forYou)
     if (shelves.isEmpty()) {
         item(key = "fy-empty") {
@@ -94,7 +97,7 @@ fun LazyListScope.forYouShelves(state: CoreState) {
     shelves.forEach { shelf ->
         when (shelf) {
             is ForYouShelf.Source -> {
-                item(key = "${shelf.key}-h") { SourceShelfHeader(shelf, state) }
+                item(key = "${shelf.key}-h") { SourceShelfHeader(shelf, state, titleStyle) }
                 item(key = shelf.key) {
                     val failed = shelf.failed
                     when {
@@ -108,7 +111,7 @@ fun LazyListScope.forYouShelves(state: CoreState) {
                 }
             }
             is ForYouShelf.Because -> {
-                item(key = "${shelf.key}-h") { SectionHeader(stringResource(R.string.for_you_because, shelf.because.artist)) }
+                item(key = "${shelf.key}-h") { SectionHeader(stringResource(R.string.for_you_because, shelf.because.artist), style = titleStyle) }
                 item(key = shelf.key) { ShelfContent(Shelf(shelf.key, shelf.because.artist, ShelfStyle.Row, shelf.because.items, null), state) }
             }
             is ForYouShelf.BecausePlaceholder -> item(key = shelf.key) { ShelfPlaceholders(shelves = 1) }
@@ -116,9 +119,9 @@ fun LazyListScope.forYouShelves(state: CoreState) {
     }
 }
 
-/** A source's shelf heading: its icon and name, then when it was updated and its credit. */
+/** A source's shelf heading: its icon and name (in [titleStyle]), then when it was updated and its credit. */
 @Composable
-private fun SourceShelfHeader(shelf: ForYouShelf.Source, state: CoreState) {
+private fun SourceShelfHeader(shelf: ForYouShelf.Source, state: CoreState, titleStyle: TextStyle) {
     val source = shelf.source
     val colors = Jf.colors
     val icon = state.sources.plugins.firstOrNull { it.id == source.plugin }?.icon
@@ -129,7 +132,7 @@ private fun SourceShelfHeader(shelf: ForYouShelf.Source, state: CoreState) {
     ) {
         PluginIcon(source.name, icon)
         Column(Modifier.weight(1f)) {
-            JfText(source.name, style = JfType.section, maxLines = 1, modifier = Modifier.semantics { heading() })
+            JfText(source.name, style = titleStyle, maxLines = 1, modifier = Modifier.semantics { heading() })
             val updated = source.refreshedAtMs?.let {
                 stringResource(R.string.source_library_updated, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
             }
@@ -139,8 +142,8 @@ private fun SourceShelfHeader(shelf: ForYouShelf.Source, state: CoreState) {
     }
 }
 
-/** Home's For You section on phones (v0.0.10): its heading, then the shelves. */
+/** Home's For You section on phones (v0.0.10): its heading, then the shelves, titled a step below it. */
 fun LazyListScope.forYouSection(state: CoreState) {
     item(key = "fy-section") { Box { SectionHeader(stringResource(R.string.discover_for_you)) } }
-    forYouShelves(state)
+    forYouShelves(state, nested = true)
 }
