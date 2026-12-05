@@ -196,6 +196,12 @@ volumebar:focus-visible {
   margin-left: {{space.s2}};
 }
 
+/* The card's last row keeps to its gaps, so a 360 px window still has the
+ * whole badge (see `lay_out_dock`). */
+.np-dock.dock-card .np-volume {
+  margin-left: 0;
+}
+
 button.np-skip {
   min-width: 44px;
   min-height: 44px;

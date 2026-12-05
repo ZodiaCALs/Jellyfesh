@@ -3,7 +3,9 @@
 //! lyrics, the queue or track info on the right (one column when the window
 //! is narrow), and every control in one floating Veil dock: shuffle,
 //! previous, play, next, repeat, the seek bar with its times, the volume,
-//! the device button and More (a rounded card in narrow windows). The
+//! the device button and More (a rounded card in narrow windows). Short of
+//! room, the dock keeps the quality badge whole and lets the volume line go
+//! (the mute button stays), as Jellyfesh Web's does. The
 //! backdrop is the core's baked artwork backdrop, crossfaded on track change
 //! (style Artwork), or the Misty field at the artwork hue (style Misty). The
 //! artwork scales to 0.88 while paused and springs back when playing; play
@@ -47,6 +49,7 @@ use crate::ui::thumbs::ArtKey;
 use crate::ui::transport::{self, Volume, set_on};
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::fade::FadeBin;
+use crate::ui::widgets::fold::Fold;
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::motion::MotionBin;
 use crate::ui::widgets::playpause::PlayPause;
@@ -304,19 +307,23 @@ impl NowPlaying {
             .build();
         more.add_css_class("np-dock-button");
         more.update_property(&[gtk::accessible::Property::Label(&tr("More"))]);
-        let dock_extras = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        let dock_extras = gtk::Box::new(gtk::Orientation::Horizontal, EXTRAS_GAP);
         dock_extras.add_css_class("np-dock-extras");
         dock_extras.append(&quality.button);
         dock_extras.append(&volume.row);
         dock_extras.append(&devices.button);
         dock_extras.append(&more);
+        // Short of room the badge stays whole and the volume line goes, as
+        // on the web (whose narrower dock drops the line and keeps the mute
+        // button; Ctrl+Up and Ctrl+Down still change the volume).
+        let dock_fold = Fold::new(&dock_extras, &volume.line);
         let dock = gtk::Box::new(gtk::Orientation::Horizontal, 20);
         dock.add_css_class("np-dock");
         dock.add_css_class("veil");
         dock.update_property(&[gtk::accessible::Property::Label(&tr("Player"))]);
         dock.append(&dock_transport);
         dock.append(&seek);
-        dock.append(&dock_extras);
+        dock.append(&dock_fold);
         let dock_clamp = adw::Clamp::builder()
             .child(&dock)
             .maximum_size(DOCK_MAX)
@@ -792,8 +799,10 @@ fn set_more(inner: &Inner, key: String, build: impl FnOnce() -> Option<gtk::gio:
 }
 
 /// The dock in a row (wide windows: transport, seek bar with its times
-/// beside it, then volume, device and More) or as a card (narrow: the seek
-/// bar with its times under it, the transport, then the rest).
+/// beside it, then volume, device and More, at the end) or as a card
+/// (narrow: the seek bar with its times under it, the transport, then the
+/// rest, centred and as close as the web's badge and More, so a 360 px
+/// window still has the whole badge, the mute button, device and More).
 fn lay_out_dock(inner: &Inner, narrow: bool) {
     let dock = &inner.dock;
     if narrow {
@@ -804,6 +813,7 @@ fn lay_out_dock(inner: &Inner, narrow: bool) {
         inner.seek.set_times(Times::Below);
         inner.dock_transport.set_halign(gtk::Align::Center);
         inner.dock_extras.set_halign(gtk::Align::Center);
+        inner.dock_extras.set_spacing(EXTRAS_GAP_NARROW);
         inner.volume.bar.set_hexpand(true);
         dock.add_css_class("dock-card");
     } else {
@@ -813,11 +823,17 @@ fn lay_out_dock(inner: &Inner, narrow: bool) {
         dock.reorder_child_after(&inner.seek, Some(&inner.dock_transport));
         inner.seek.set_times(Times::Beside);
         inner.dock_transport.set_halign(gtk::Align::Fill);
-        inner.dock_extras.set_halign(gtk::Align::Fill);
+        inner.dock_extras.set_halign(gtk::Align::End);
+        inner.dock_extras.set_spacing(EXTRAS_GAP);
         inner.volume.bar.set_hexpand(false);
         dock.remove_css_class("dock-card");
     }
 }
+
+/// Between the badge, the volume, the device button and More: 12 px in the
+/// row, the web's `space.s2` in the card.
+const EXTRAS_GAP: i32 = 12;
+const EXTRAS_GAP_NARROW: i32 = 8;
 
 /// The widest the dock gets (the stage's width less its side margins).
 const DOCK_MAX: i32 = 1088;

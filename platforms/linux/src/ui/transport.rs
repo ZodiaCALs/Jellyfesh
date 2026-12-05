@@ -125,6 +125,9 @@ pub struct Volume {
     /// The quiet speaker in place of the mute button while a remote session
     /// runs (the service has no mute).
     quiet: Glyph,
+    /// The slider, with the louder speaker after it if any: what a dock
+    /// short of room lets go, keeping the mute button.
+    pub line: gtk::Box,
     pub bar: VolumeBar,
     pending: Rc<Cell<Option<f64>>>,
     timer: Rc<RefCell<Option<glib::SourceId>>>,
@@ -153,16 +156,20 @@ impl Volume {
         let bar = VolumeBar::new();
         bar.add_css_class("volume");
         bar.update_property(&[gtk::accessible::Property::Label(&tr("Volume"))]);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        row.add_css_class("volume-row");
-        row.append(&mute);
-        row.append(&quiet);
-        row.append(&bar);
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        line.set_margin_start(8);
+        line.append(&bar);
         if loud_glyph {
             let loud = Glyph::new("volume-high", glyph_size);
             loud.add_css_class("np-volume-glyph");
-            row.append(&loud);
+            line.append(&loud);
         }
+        // The line keeps its gap to the speaker, so it takes the gap with it.
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        row.add_css_class("volume-row");
+        row.append(&mute);
+        row.append(&quiet);
+        row.append(&line);
         let pending: Rc<Cell<Option<f64>>> = Rc::new(Cell::new(None));
         let timer: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
         let (p, t) = (pending.clone(), timer.clone());
@@ -188,6 +195,7 @@ impl Volume {
             row,
             mute,
             quiet,
+            line,
             bar,
             pending,
             timer,

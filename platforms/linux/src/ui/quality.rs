@@ -21,6 +21,7 @@ use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{Change, app};
 use crate::ui::style;
 use crate::ui::widgets::glyph::Glyph;
+use crate::ui::widgets::whole::Whole;
 
 /// A level's name, as the menu and Settings › Playback › Streaming show it.
 pub fn level_name(level: StreamingQuality) -> String {
@@ -70,7 +71,8 @@ impl QualityButton {
     pub fn new() -> Rc<QualityButton> {
         // At most the web's 132 px with its padding: 14 characters of the
         // 12 px bold type (GTK counts 8 px each), then "…"; the accessible
-        // label keeps the whole name.
+        // label keeps the whole name. Short of that, the badge never
+        // shrinks (the web's `flex: none`): what is beside it gives way.
         let label = gtk::Label::builder()
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .max_width_chars(14)
@@ -78,7 +80,7 @@ impl QualityButton {
             .build();
         label.add_css_class("quality-badge-text");
         let button = gtk::MenuButton::builder()
-            .child(&label)
+            .child(&Whole::new(&label))
             .valign(gtk::Align::Center)
             .tooltip_text(tr("Quality"))
             .build();
