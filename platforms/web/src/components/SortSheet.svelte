@@ -8,6 +8,8 @@
   // where jf-web's grouping is (app.aiSorting) and only asks it to act. Its footer has Done at the
   // start and the grouping's actions at the end, together: on a narrow sheet they take a row of
   // their own above Done, and on a phone every button takes the whole width, the primary first.
+  // The buttons are in the page in the order they are shown, so Tab follows the screen.
+  import { MediaQuery } from 'svelte/reactivity';
   import { useApp } from '../lib/app';
   import type { GroupBy } from '../lib/core/types';
   import { t, tn } from '../lib/i18n/index.svelte';
@@ -56,6 +58,26 @@
   function sortPlaylist() {
     if (sorting.sortPlaylist(target)) sorting.close();
   }
+
+  // The footer's layout, which its buttons' order in the page follows. A phone stacks them; a wider
+  // sheet has Done and the grouping's actions in one row when they fit beside each other (the
+  // buttons keep their own width, so whether they do is the same in either order).
+  const phone = new MediaQuery('max-width: 760px');
+  const actions = $derived(
+    step.type === 'Done' ? { make: step.can_make_playlists, sort: step.can_sort_playlist } : { make: false, sort: false },
+  );
+  let footer: HTMLDivElement | undefined = $state();
+  let footerWidth = $state(0);
+  let doneWidth = $state(0);
+  let makeWidth = $state(0);
+  let sortWidth = $state(0);
+  const wrapped = $derived.by(() => {
+    if (!footer || footerWidth === 0) return false;
+    const widths = [doneWidth, actions.make ? makeWidth : 0, actions.sort ? sortWidth : 0].filter((w) => w > 0);
+    const gap = parseFloat(getComputedStyle(footer).columnGap) || 0;
+    // A pixel to spare for the widths' rounding.
+    return widths.reduce((sum, w) => sum + w, 0) + gap * (widths.length - 1) + 1 > footerWidth;
+  });
 
   // Closed any way (Done, Esc, the close button, a click outside): a grouping still running stops.
   // The dialog reports closing again as the sheet goes; by then there is nothing left to do.
@@ -110,20 +132,37 @@
     </ul>
   {/if}
 
-  <div class="footer">
-    <button class="secondary" onclick={() => sorting.close()}>{t('Done')}</button>
-    {#if step.type === 'Done' && (step.can_make_playlists || step.can_sort_playlist)}
-      <div class="grouping">
-        {#if step.can_make_playlists}
-          <button class="secondary" onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>
-        {/if}
-        {#if step.can_sort_playlist}
-          <button class="primary" onclick={sortPlaylist}>{t('Sort Playlist')}</button>
-        {/if}
-      </div>
+  <!-- On a phone: Sort Playlist, Make a Playlist for Each Group, Done, one under another. Wider: Done,
+       then the actions; or, when they don't fit beside Done, the actions' row, then Done under it. -->
+  <div class="footer" class:phone={phone.current} class:wrapped bind:this={footer} bind:clientWidth={footerWidth}>
+    {#if phone.current}
+      {#if actions.sort}<button class="primary" onclick={sortPlaylist}>{t('Sort Playlist')}</button>{/if}
+      {#if actions.make}<button class="secondary" onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>{/if}
+      <button class="secondary" onclick={() => sorting.close()}>{t('Done')}</button>
+    {:else if wrapped}
+      {@render grouping()}
+      {@render done()}
+    {:else}
+      {@render done()}
+      {#if actions.make || actions.sort}{@render grouping()}{/if}
     {/if}
   </div>
 </Sheet>
+
+{#snippet done()}
+  <button class="secondary" bind:offsetWidth={doneWidth} onclick={() => sorting.close()}>{t('Done')}</button>
+{/snippet}
+
+{#snippet grouping()}
+  <div class="grouping">
+    {#if actions.make}
+      <button class="secondary" bind:offsetWidth={makeWidth} onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>
+    {/if}
+    {#if actions.sort}
+      <button class="primary" bind:offsetWidth={sortWidth} onclick={sortPlaylist}>{t('Sort Playlist')}</button>
+    {/if}
+  </div>
+{/snippet}
 
 <style>
   .by {
@@ -220,10 +259,11 @@
     color: var(--jf-ink-70);
   }
   /* Done at the start, the grouping's actions at the end. When they don't fit beside Done, the
-     actions take the row above it (wrap-reverse), still together and at the end. */
+     actions take a row of their own above it (they come first in the page then), still together
+     and at the end. */
   .footer {
     display: flex;
-    flex-wrap: wrap-reverse;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--jf-space-s2);
   }
@@ -234,8 +274,15 @@
     gap: var(--jf-space-s2);
     margin-inline-start: auto;
   }
-  /* A phone: Group By's four choices share the width, and the footer has one button a row, the whole
-     width, the grouping's primary action first and Done last. */
+  .footer.wrapped .grouping {
+    flex-basis: 100%;
+  }
+  /* A phone: one button a row, the whole width, in the page's order. */
+  .footer.phone {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  /* A phone: Group By's four choices share the width. */
   @media (max-width: 760px) {
     .segmented {
       display: flex;
@@ -247,14 +294,6 @@
       min-width: 0;
       padding: 0 var(--jf-space-s1);
       text-align: center;
-    }
-    .footer,
-    .grouping {
-      flex-direction: column-reverse;
-      align-items: stretch;
-    }
-    .grouping {
-      margin-inline-start: 0;
     }
   }
   button {

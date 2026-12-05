@@ -10,7 +10,7 @@
 // JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c when
 // the WebAssembly is built (.github/workflows/web.yml does so for the tests; docs/web.md).
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { nav, openAlbum, openApp, signInSubsonic, sourceCard } from './helpers';
 
 const TEST_LICENCE =
@@ -55,6 +55,26 @@ async function openSourcePlaylist() {
 /** A group's row: its name and number of songs. */
 function row(name: string, songs: string) {
   return new RegExp(`^\\s*${name}\\s*${songs}\\s*$`);
+}
+
+/**
+ * The sheet's footer buttons in the order they are shown (by rows, top to bottom, then left to
+ * right), after checking that Tab goes from one to the next in that order.
+ */
+async function tabOrder(sheet: Locator): Promise<string[]> {
+  const footer = sheet.locator('.footer');
+  const shown: { name: string; x: number; y: number }[] = [];
+  for (const button of await footer.getByRole('button').all()) {
+    const box = (await button.boundingBox())!;
+    shown.push({ name: (await button.textContent())!.trim(), x: box.x, y: box.y });
+  }
+  shown.sort((a, b) => (Math.abs(a.y - b.y) > 4 ? a.y - b.y : a.x - b.x));
+  await footer.getByRole('button', { name: shown[0].name, exact: true }).focus();
+  for (const next of shown.slice(1)) {
+    await page.keyboard.press('Tab');
+    await expect(footer.getByRole('button', { name: next.name, exact: true })).toBeFocused();
+  }
+  return shown.map((s) => s.name);
 }
 
 /** Sort… in a playlist's More menu: its sheet. */
@@ -172,6 +192,28 @@ test('groups a Jellyfesh playlist by Language and by Singer; Mood is unavailable
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
   expect(await page.evaluate(() => (globalThis as any).jellyfesh.aiSorting.remembered)).toBeGreaterThan(0);
+});
+
+test('Tab reaches the footer’s buttons in the order they are shown', async () => {
+  await openSort(MIX);
+  // Found by its role here, as its title changes with the language below.
+  const sheet = page.locator('dialog[open]');
+  await expect(sheet.getByRole('list').getByRole('listitem')).toHaveCount(2);
+  // Wider than a phone: Done, then the grouping's actions.
+  expect(await tabOrder(sheet)).toEqual(['Done', 'Make a Playlist for Each Group', 'Sort Playlist']);
+  // In Japanese the actions are longer and may take a row of their own above Done: Tab follows.
+  await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.language = 'ja')));
+  await expect(sheet.getByRole('button', { name: '完了' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await tabOrder(sheet)).toHaveLength(3);
+  await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.language = null)));
+  // A phone: one under another, Sort Playlist first and Done last.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  expect(await tabOrder(sheet)).toEqual(['Sort Playlist', 'Make a Playlist for Each Group', 'Done']);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
 });
 
 test('Make a Playlist for Each Group makes “{name} – {group}” and leaves the playlist', async () => {
