@@ -5,7 +5,9 @@
   // Make a Playlist for Each Group and Sort Playlist (a Jellyfesh playlist). A facet that cannot be
   // grouped by here says why: in the browser, Mood, which needs a text model. Closing the sheet
   // cancels a grouping still running; the songs already sorted are remembered. The sheet shows
-  // where jf-web's grouping is (app.aiSorting) and only asks it to act.
+  // where jf-web's grouping is (app.aiSorting) and only asks it to act. Its footer has Done at the
+  // start and the grouping's actions at the end, together: on a narrow sheet they take a row of
+  // their own above Done, and on a phone every button takes the whole width, the primary first.
   import { useApp } from '../lib/app';
   import type { GroupBy } from '../lib/core/types';
   import { t, tn } from '../lib/i18n/index.svelte';
@@ -62,7 +64,7 @@
   }
 </script>
 
-<Sheet title={t('Sort “{playlist}”', { playlist: name })} onclose={closed}>
+<Sheet title={t('Sort “{playlist}”', { playlist: name })} onclose={closed} wide>
   <div class="by">
     <span class="label" id="sort-by">{t('Group By')}</span>
     <div class="segmented" role="radiogroup" aria-labelledby="sort-by">
@@ -108,14 +110,18 @@
     </ul>
   {/if}
 
-  <div class="actions">
-    {#if step.type === 'Done' && step.can_make_playlists}
-      <button class="secondary" onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>
-    {/if}
-    {#if step.type === 'Done' && step.can_sort_playlist}
-      <button class="primary" onclick={sortPlaylist}>{t('Sort Playlist')}</button>
-    {/if}
+  <div class="footer">
     <button class="secondary" onclick={() => sorting.close()}>{t('Done')}</button>
+    {#if step.type === 'Done' && (step.can_make_playlists || step.can_sort_playlist)}
+      <div class="grouping">
+        {#if step.can_make_playlists}
+          <button class="secondary" onclick={makePlaylists}>{t('Make a Playlist for Each Group')}</button>
+        {/if}
+        {#if step.can_sort_playlist}
+          <button class="primary" onclick={sortPlaylist}>{t('Sort Playlist')}</button>
+        {/if}
+      </div>
+    {/if}
   </div>
 </Sheet>
 
@@ -213,11 +219,43 @@
     font-size: calc(13px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
   }
-  .actions {
+  /* Done at the start, the grouping's actions at the end. When they don't fit beside Done, the
+     actions take the row above it (wrap-reverse), still together and at the end. */
+  .footer {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    gap: var(--jf-space-s2);
+  }
+  .grouping {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--jf-space-s2);
+    margin-inline-start: auto;
+  }
+  /* A phone: Group By's four choices share the width, and the footer has one button a row, the whole
+     width, the grouping's primary action first and Done last. */
+  @media (max-width: 760px) {
+    .segmented {
+      display: flex;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+    .segmented label {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 0 var(--jf-space-s1);
+      text-align: center;
+    }
+    .footer,
+    .grouping {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+    .grouping {
+      margin-inline-start: 0;
+    }
   }
   button {
     min-height: 44px;

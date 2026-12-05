@@ -1,11 +1,17 @@
 <script lang="ts">
   // A modal sheet on <dialog>: the browser keeps focus inside, makes the page behind inert, and
-  // closes it with Esc. It scales from 96 % and fades in.
+  // closes it with Esc. It scales from 96 % and fades in. `wide` makes it 600 px instead of 520 px,
+  // for a sheet whose footer needs the room (AI Sorting's three buttons).
   import type { Snippet } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
   import Icon from './Icon.svelte';
 
-  let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
+  let {
+    title,
+    onclose,
+    children,
+    wide = false,
+  }: { title: string; onclose: () => void; children: Snippet; wide?: boolean } = $props();
   let dialog: HTMLDialogElement | undefined = $state();
   const id = `sheet-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -17,6 +23,7 @@
 
 <dialog
   bind:this={dialog}
+  class:wide
   aria-labelledby={id}
   onclose={onclose}
   onclick={(event) => event.target === dialog && dialog?.close()}
@@ -44,6 +51,9 @@
     box-shadow:
       inset 0 0 0 1px var(--jf-line-soft),
       var(--jf-elevation-shadow-3);
+  }
+  dialog.wide {
+    width: min(600px, calc(100vw - 32px));
   }
   dialog::backdrop {
     background: var(--jf-scrim);
