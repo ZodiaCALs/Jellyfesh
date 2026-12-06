@@ -245,16 +245,26 @@
     <section class="feature offline" id="offline" aria-labelledby="offline-title">
       <span class="glow" aria-hidden="true"></span>
       <div class="wrap">
-        <header class="head reveal">
-          <p class="eyebrow" data-i18n="off.eyebrow">Offline</p>
-          <h2 class="title" id="offline-title" data-i18n="off.title">Take your server with you</h2>
-          <p class="lead" data-i18n="off.lead">Download songs, albums and playlists from your own Jellyfin or Navidrome server, when it allows downloads, and play them offline.</p>
-        </header>
+        <div class="row">
+          <div class="text reveal">
+            <p class="eyebrow" data-i18n="off.eyebrow">Offline</p>
+            <h2 class="title" id="offline-title" data-i18n="off.title">Take your server with you</h2>
+            <p class="lead" data-i18n="off.lead">Download songs, albums and playlists from your own Jellyfin or Navidrome server, when it allows downloads, and play them offline.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-download" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/download-menu-dark-desktop-mock-server.webp"><img src="assets/shots/download-menu-light-desktop-mock-server.webp" data-tint="g-download" data-i18n-alt="alt.download" alt="A song’s More menu on a server’s album: Play Next, Play Last, Add to Playlist…, Add to Favourites, Download, Go to Album, Go to Artist and Get Info" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="off.cap">Download in a song’s menu in Jellyfesh Web, with sample music.</figcaption>
+          </figure>
+        </div>
         <div class="grid cards">
           <article class="card reveal"><h3 data-i18n="off.files.t">Your folder, your names</h3><p data-i18n="off.files.d">Choose the folder, how files are named and whether cover, lyrics and tags are added. Original keeps the file byte for byte; High, Normal and Low are your server’s conversion.</p></article>
           <article class="card reveal"><h3 data-i18n="off.queue.t">Downloads that keep going</h3><p data-i18n="off.queue.d">They resume where they stopped, retry after network errors, wait while you’re offline and can pause on metered connections. A downloaded song plays its file and carries the Downloaded mark.</p></article>
+          <article class="card reveal"><h3 data-i18n="off.community.t">From community plugins too</h3><p data-i18n="off.community.d">The unofficial QQ Music and NetEase Cloud Music plugins can download songs your account can already play, after a one-time warning for each plugin. Previews and protected files are refused, and nothing is ever decrypted.</p></article>
         </div>
-        <p class="note reveal" data-i18n="off.note">Spotify, QQ Music and NetEase Cloud Music offer no downloads. Jellyfesh Web saves a song’s file through your browser instead.</p>
+        <p class="note reveal" data-i18n="off.note">Spotify and the official QQ Music and NetEase Cloud Music plugins offer no downloads. Jellyfesh Web saves a song’s file through your browser instead.</p>
       </div>
     </section>
 
