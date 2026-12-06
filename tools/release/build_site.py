@@ -94,7 +94,8 @@ PAGE_SHOTS = [
 # Words for the parts of the Linux screenshots' file names.
 SHOT_WORDS = {
     "now-playing": "Now Playing", "player-bar": "Player bar", "preferences": "Settings",
-    "artwork": "Artwork backdrop", "misty": "Misty backdrop", "narrow": "narrow window",
+    "artwork": "Artwork backdrop", "blurred-cover": "Blurred Cover backdrop",
+    "misty": "Misty backdrop", "narrow": "narrow window",
     "queue": "queue", "zh-cn": "in Chinese", "light": "light", "dark": "dark",
     "album": "An album", "albums": "Albums", "playlist": "A playlist", "search": "Search",
     "appearance": "Appearance", "playback": "Playback",
