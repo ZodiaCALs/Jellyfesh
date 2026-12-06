@@ -89,8 +89,7 @@ PAGE_SHOTS = [
       for look in ("light", "dark")],
     ("now-playing-artwork-light-desktop", "now-playing-artwork-light-desktop", None),
     ("now-playing-misty-dark-desktop", "now-playing-misty-dark-desktop", None),
-    ("home-light-phone", "home-light-phone", None),
-    ("home-dark-phone", "home-dark-phone", None),
+    *[(f"{page}-{look}-phone", f"{page}-{look}-phone", None) for page in ("home", "album") for look in ("light", "dark")],
 ]
 
 # Words for the parts of the Linux screenshots' file names.
