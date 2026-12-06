@@ -22,7 +22,8 @@
   SHA-256 and URL, and web_app when the site has Jellyfesh Web) for the
   download page, shots.json (the Linux app's screenshots from
   docs/screenshots/linux/ and a few of Jellyfesh Web's from
-  docs/screenshots/web/, captioned as sample music, each with its size), the
+  docs/screenshots/web/, all of invented music and captioned as sample
+  music, each with its size), the
   release notes as releases/latest.html and THIRD_PARTY_NOTICES.html.
 
 The home page's pictures are in website/assets/shots/ (WebP, PAGE_SHOTS),
@@ -97,7 +98,7 @@ SHOT_WORDS = {
     "artwork": "Artwork backdrop", "misty": "Misty backdrop", "narrow": "narrow window",
     "queue": "queue", "zh-cn": "in Chinese", "light": "light", "dark": "dark",
     "album": "An album", "albums": "Albums", "playlist": "A playlist", "search": "Search",
-    "appearance": "Appearance", "playback": "Playback",
+    "appearance": "Appearance", "playback": "Playback", "blurred-cover": "Blurred Cover backdrop",
 }
 
 
@@ -357,7 +358,8 @@ def main():
         for name in sorted(os.listdir(shot_dir)):
             if name.endswith(".png"):
                 caption = shot_caption(os.path.splitext(name)[0])
-                add_shot(shots, site, os.path.join(shot_dir, name), f"Jellyfesh on Linux: {caption}", f"Linux: {caption}")
+                add_shot(shots, site, os.path.join(shot_dir, name), f"Jellyfesh on Linux with sample music: {caption}",
+                         f"Linux: {caption} (sample music)")
     web_dir = os.path.join(ROOT, "docs", "screenshots", "web")
     for stem, caption in WEB_SHOTS:
         path = os.path.join(web_dir, f"{stem}-mock-server.png")
