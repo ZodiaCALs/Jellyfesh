@@ -287,10 +287,26 @@
             <figcaption data-i18n="des.misty">Misty backdrop, dark</figcaption>
           </figure>
         </div>
+        <div class="row">
+          <div class="text reveal">
+            <h3 class="subtitle" data-i18n="des.blur.t">Blurred Cover</h3>
+            <p class="lead" data-i18n="des.blur.d">A third Now Playing backdrop: the cover itself fills the window, blurred and toned so the words stay readable on any cover. It is drawn once per song, never frame by frame.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-blur" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/now-playing-blurred-cover-dark-desktop-mock-server.webp"><img src="assets/shots/now-playing-blurred-cover-light-desktop-mock-server.webp" data-tint="g-blur" data-i18n-alt="alt.blur" alt="Now Playing with the Blurred Cover backdrop: the cover, blurred, fills the window behind the lyrics" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="des.blur.cap">The Blurred Cover backdrop in Jellyfesh Web, with sample music.</figcaption>
+          </figure>
+        </div>
         <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="des.panel.t">Panel Material</h3><p data-i18n="des.panel.d">Menus and popovers open on a solid surface, so nothing behind them shows through. Choose Frosted in Settings › Appearance, and the page shows faintly through them.</p></article>
+          <article class="card reveal"><h3 data-i18n="des.m12.t">Misty 1.2</h3><p data-i18n="des.m12.d">The sidebar is Mist glass, each surface has one edge and one shadow, the current place and the playing song take the artwork’s colour, and going back returns you to the card or row you came from.</p></article>
           <article class="card reveal"><h3><span data-i18n="des.cz.t">Customize</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.cz.d">Corners, glass, aurora, typeface, text size and density; the lyrics’ weight, glow and colour; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.</p></article>
           <article class="card reveal"><h3 data-i18n="pro.t">Jellyfesh Pro</h3><p data-i18n="pro.d">Jellyfesh is free. Pro adds AI Lyrics, AI Sorting and Customize, and is free for everyone during the public beta.</p></article>
         </div>
+        <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
       </div>
     </section>
 
