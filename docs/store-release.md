@@ -158,8 +158,8 @@ a starting point:
 > Jellyfesh plays the music in folders the reviewer chooses and from
 > servers and services the person sets up (Jellyfin, Subsonic, Spotify
 > remote control, QQ Music and NetEase Cloud Music through their official
-> APIs). Jellyfesh Pro (AI Lyrics and Customize) is the in-app purchase
-> org.jellyfesh.pro. AI Lyrics works on the device by default: choose
+> APIs). Jellyfesh Pro (AI Lyrics, AI Sorting and Customize) is the in-app
+> purchase org.jellyfesh.pro. AI Lyrics works on the device by default: choose
 > Download for the Tiny model in Settings › Extensions › AI Lyrics, then
 > Create Synced Lyrics on a song without lyrics. Its online mode sends the
 > song's audio to a speech recognition provider only with the person's own
