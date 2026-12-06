@@ -75,13 +75,13 @@ WEB_SHOTS = [
 ]
 
 # The home page's pictures, as (name in website/assets/shots/, Jellyfesh Web screenshot, crop box or
-# None). Each becomes <name>-mock-server.webp. discover-* and now-playing-info-* are not reference
-# screenshots yet: they were taken the same way, against the mock servers.
+# None). Each becomes <name>-mock-server.webp. The screenshots are all taken by
+# platforms/web/tests/e2e/screenshots.spec.ts, against the mock servers.
 PAGE_SHOTS = [
     ("now-playing-artwork-dark-desktop", "now-playing-artwork-dark-desktop", None),
     ("now-playing-lyrics-artwork-dark-phone", "now-playing-lyrics-artwork-dark-phone", None),
-    ("lyrics-bar-light-desktop", "player-bar-light-desktop", (262, 688, 1278, 800)),
-    ("lyrics-bar-dark-desktop", "player-bar-dark-desktop", (262, 688, 1278, 800)),
+    ("lyrics-bar-light-desktop", "player-bar-light-desktop", (256, 688, 1272, 800)),
+    ("lyrics-bar-dark-desktop", "player-bar-dark-desktop", (256, 688, 1272, 800)),
     *[(f"{page}-{look}-desktop", f"{page}-{look}-desktop", None)
       for page in ("home", "sources", "discover", "search-source", "favourites", "quality-menu",
                    "now-playing-info", "album")
