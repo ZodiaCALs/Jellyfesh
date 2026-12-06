@@ -199,8 +199,13 @@ test('Tab reaches the footer’s buttons in the order they are shown', async () 
   // Found by its role here, as its title changes with the language below.
   const sheet = page.locator('dialog[open]');
   await expect(sheet.getByRole('list').getByRole('listitem')).toHaveCount(2);
-  // Wider than a phone: Done, then the grouping's actions.
-  expect(await tabOrder(sheet)).toEqual(['Done', 'Make a Playlist for Each Group', 'Sort Playlist']);
+  // Wider than a phone: Done, then the grouping's actions, on one row; or, where the fonts make the
+  // actions too wide to sit beside Done (as on CI's runner), the actions on a row of their own above
+  // it. Either way Tab follows what is shown, which tabOrder checks.
+  expect([
+    ['Done', 'Make a Playlist for Each Group', 'Sort Playlist'],
+    ['Make a Playlist for Each Group', 'Sort Playlist', 'Done'],
+  ]).toContainEqual(await tabOrder(sheet));
   // In Japanese the actions are longer and may take a row of their own above Done: Tab follows.
   await page.evaluate(() => (globalThis as any).jellyfesh.settings.update((d: any) => (d.language = 'ja')));
   await expect(sheet.getByRole('button', { name: '完了' })).toBeVisible();
