@@ -412,7 +412,9 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
   .shots { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 82%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: 8px; }
   .shots figure { scroll-snap-align: start; }
   .design .pair { grid-template-columns: 1fr; }
-  .design .pair figure:nth-child(2) { margin-top: 0; }
+  /* Stacked, the second frame drifts up to 48 px (.drift.deep): room enough that it never covers
+     the first one's caption. */
+  .design .pair figure:nth-child(2) { margin-top: 40px; }
   .lyrics .pin { border-radius: 20px; }
   .feature, .tour { padding: 72px 0; }
   .device { padding: 5px; border-radius: 14px; }
