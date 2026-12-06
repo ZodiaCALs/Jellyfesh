@@ -114,14 +114,19 @@
               <p data-i18n="tour.disc.d">Each source opens on its own Discover page: daily picks, charts, new and recent albums and your playlists, whatever the service offers. Your library’s Discover page is Home.</p>
               <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/discover-dark-desktop-mock-server.webp"><img src="assets/shots/discover-light-desktop-mock-server.webp" data-i18n-alt="alt.discover" alt="A server’s Discover page: Recently Added and Most Played" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
             </article>
+            <article class="step" data-step="accounts">
+              <h3 data-i18n="tour.acc.t">Several accounts per source</h3>
+              <p data-i18n="tour.acc.d">Keep more than one account on a source and switch between them from Accounts, beside Browse on its page, or in Settings › Sources. Each account keeps its own likes, playlists and sign-in. The page ends with what the source gives Jellyfesh.</p>
+              <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/source-accounts-dark-desktop-mock-server.webp"><img src="assets/shots/source-accounts-light-desktop-mock-server.webp" data-i18n-alt="alt.accounts" alt="A server’s page with its Accounts menu open: two accounts, Add Account… and Sign Out" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+            </article>
             <article class="step" data-step="search">
               <h3 data-i18n="tour.search.t">Search by source</h3>
-              <p data-i18n="tour.search.d">One search asks your library and every source you have set up: All, Library and a tab for each source, with Songs, Albums, Artists and Playlists and Show More. Services whose terms forbid mixing results keep a tab of their own.</p>
+              <p data-i18n="tour.search.d">One search asks your library and every source you have set up: All, Library and a tab for each source, with Songs, Albums, Artists and Playlists and Show More. Your sources answer side by side, so searching several of them is about twice as fast as in earlier versions, and a slow one no longer holds back the others. Services whose terms forbid mixing results keep a tab of their own.</p>
               <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/search-source-dark-desktop-mock-server.webp"><img src="assets/shots/search-source-light-desktop-mock-server.webp" data-i18n-alt="alt.search" alt="Search results from one source, in its own tab" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
             </article>
             <article class="step" data-step="likes">
               <h3 data-i18n="tour.likes.t">Likes and playlists from your sources</h3>
-              <p data-i18n="tour.likes.d">Favourites and Playlists show each signed-in source’s liked songs, albums and artists and its playlists, kept on your device to view offline. Save as Playlist… makes a Jellyfesh copy.</p>
+              <p data-i18n="tour.likes.d">Favourites shows each signed-in source’s liked songs, albums and artists; Albums and Artists add its liked albums and followed artists after your own, and Playlists its playlists. All are kept on your device to view offline, and Save as Playlist… makes a Jellyfesh copy.</p>
               <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/favourites-dark-desktop-mock-server.webp"><img src="assets/shots/favourites-light-desktop-mock-server.webp" data-i18n-alt="alt.favs" alt="Favourites, with a server’s liked songs under your own" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
             </article>
           </div>
@@ -130,6 +135,7 @@
               <span class="glow" id="g-home" data-slide="home" aria-hidden="true"></span>
               <span class="glow" id="g-sources" data-slide="sources" aria-hidden="true"></span>
               <span class="glow" id="g-discover" data-slide="discover" aria-hidden="true"></span>
+              <span class="glow" id="g-accounts" data-slide="accounts" aria-hidden="true"></span>
               <span class="glow" id="g-search" data-slide="search" aria-hidden="true"></span>
               <span class="glow" id="g-likes" data-slide="likes" aria-hidden="true"></span>
               <div class="device desk">
@@ -137,6 +143,7 @@
                   <picture data-slide="home"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark-desktop-mock-server.webp"><img src="assets/shots/home-light-desktop-mock-server.webp" data-tint="g-home" data-i18n-alt="alt.home" alt="Home: recently added albums and recently played songs" width="1280" height="800" loading="lazy" decoding="async"></picture>
                   <picture data-slide="sources"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/sources-dark-desktop-mock-server.webp"><img src="assets/shots/sources-light-desktop-mock-server.webp" data-tint="g-sources" data-i18n-alt="alt.sources" alt="Sources, with two signed-in servers" width="1280" height="800" loading="lazy" decoding="async"></picture>
                   <picture data-slide="discover"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/discover-dark-desktop-mock-server.webp"><img src="assets/shots/discover-light-desktop-mock-server.webp" data-tint="g-discover" data-i18n-alt="alt.discover" alt="A server’s Discover page: Recently Added and Most Played" width="1280" height="800" loading="lazy" decoding="async"></picture>
+                  <picture data-slide="accounts"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/source-accounts-dark-desktop-mock-server.webp"><img src="assets/shots/source-accounts-light-desktop-mock-server.webp" data-tint="g-accounts" data-i18n-alt="alt.accounts" alt="A server’s page with its Accounts menu open: two accounts, Add Account… and Sign Out" width="1280" height="800" loading="lazy" decoding="async"></picture>
                   <picture data-slide="search"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/search-source-dark-desktop-mock-server.webp"><img src="assets/shots/search-source-light-desktop-mock-server.webp" data-tint="g-search" data-i18n-alt="alt.search" alt="Search results from one source, in its own tab" width="1280" height="800" loading="lazy" decoding="async"></picture>
                   <picture data-slide="likes"><source media="(prefers-color-scheme: dark)" srcset="assets/shots/favourites-dark-desktop-mock-server.webp"><img src="assets/shots/favourites-light-desktop-mock-server.webp" data-tint="g-likes" data-i18n-alt="alt.favs" alt="Favourites, with a server’s liked songs under your own" width="1280" height="800" loading="lazy" decoding="async"></picture>
                 </div>
