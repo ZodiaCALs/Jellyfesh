@@ -166,6 +166,39 @@
       </div>
     </section>
 
+    <!-- Playlists (v0.0.10): CSV import and export, and AI Sorting (Pro). -->
+    <section class="feature playlists" id="playlists" aria-labelledby="playlists-title">
+      <div class="wrap">
+        <div class="row">
+          <div class="text reveal">
+            <p class="eyebrow" data-i18n="pl.eyebrow">Playlists</p>
+            <h2 class="title" id="playlists-title" data-i18n="pl.title">Your playlists, from anywhere</h2>
+            <p class="lead" data-i18n="pl.lead">Import Playlist… reads CSV files, other services’ exports included, and finds each song by its link, its ISRC, its title and artist, or a search of your sources. It lists the songs it couldn’t find.</p>
+            <article class="card follow"><h3 data-i18n="pl.export.t">Export Playlist…</h3><p data-i18n="pl.export.d">Writes a playlist as CSV, every song in order, with the source and link of those from your sources.</p></article>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-csv" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/csv-import-dark-desktop-mock-server.webp"><img src="assets/shots/csv-import-light-desktop-mock-server.webp" data-tint="g-csv" data-i18n-alt="alt.csv" alt="The import of a CSV playlist: 6 of 8 songs found, and the two not found" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="pl.csv.cap">A CSV playlist imported in Jellyfesh Web, with sample music.</figcaption>
+          </figure>
+        </div>
+        <div class="row flip">
+          <div class="text reveal">
+            <article class="card"><h3><span data-i18n="pl.ai.t">AI Sorting</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pl.ai.d">Groups a playlist by language, singer, style or mood, then sorts it group by group or makes a playlist for each group. It all happens on your device; its text model is downloaded once, when you ask, and checked.</p><p class="fine" data-i18n="pl.ai.web">Jellyfesh Web groups by language, singer and tagged style; grouping by mood and guessing styles need the apps.</p></article>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-sort" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/ai-sorting-dark-desktop-mock-server.webp"><img src="assets/shots/ai-sorting-light-desktop-mock-server.webp" data-tint="g-sort" data-i18n-alt="alt.sort" alt="A playlist’s Sort sheet, grouped by Language: English, Japanese, Korean, Chinese and Unknown Language" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="pl.ai.cap">A playlist grouped by language in Jellyfesh Web, with sample music.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
     <section class="feature sound" id="sound" aria-labelledby="sound-title">
       <div class="wrap">
         <div class="row">

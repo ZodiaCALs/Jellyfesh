@@ -84,7 +84,7 @@ PAGE_SHOTS = [
     ("lyrics-bar-dark-desktop", "player-bar-dark-desktop", (256, 688, 1272, 800)),
     *[(f"{page}-{look}-desktop", f"{page}-{look}-desktop", None)
       for page in ("home", "sources", "discover", "search-source", "favourites", "for-you",
-                   "quality-menu", "now-playing-info", "album")
+                   "csv-import", "ai-sorting", "quality-menu", "now-playing-info", "album")
       for look in ("light", "dark")],
     ("now-playing-artwork-light-desktop", "now-playing-artwork-light-desktop", None),
     ("now-playing-misty-dark-desktop", "now-playing-misty-dark-desktop", None),
