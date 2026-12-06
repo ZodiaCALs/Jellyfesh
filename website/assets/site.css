@@ -331,7 +331,7 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 /* A caption under a framed screen: the frame drifts up to 20 px (.drift), so it stands above it. */
 .feature .art figcaption { position: relative; z-index: 1; margin-top: 28px; }
 .offline { overflow: hidden; }
-.offline .glow { opacity: 1; inset: -20% -30% 0 30%; --h1: 190; --h2: 262; }
+.offline > .glow { opacity: 1; inset: -20% -30% 0 30%; --h1: 190; --h2: 262; }
 .offline .note { max-width: 70ch; }
 .design .pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 3vw, 40px); align-items: start; margin: 8px 0 48px; }
 .design .pair figure { position: relative; margin: 0; }

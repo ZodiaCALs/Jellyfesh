@@ -85,7 +85,7 @@ PAGE_SHOTS = [
     *[(f"{page}-{look}-desktop", f"{page}-{look}-desktop", None)
       for page in ("home", "sources", "discover", "source-accounts", "search-source", "favourites",
                    "for-you", "csv-import", "ai-sorting", "quality-menu", "now-playing-info",
-                   "album")
+                   "download-menu", "album")
       for look in ("light", "dark")],
     ("now-playing-artwork-light-desktop", "now-playing-artwork-light-desktop", None),
     ("now-playing-misty-dark-desktop", "now-playing-misty-dark-desktop", None),
