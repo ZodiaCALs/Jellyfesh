@@ -2423,7 +2423,7 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "jellyfesh-gtk"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "async-channel",
  "crossbeam-channel",
@@ -2473,7 +2473,7 @@ dependencies = [
 
 [[package]]
 name = "jf-cli"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "anyhow",
  "clap",
@@ -2535,7 +2535,7 @@ dependencies = [
 
 [[package]]
 name = "jf-core"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "blake3",
  "crossbeam-channel",
@@ -2571,7 +2571,7 @@ dependencies = [
 
 [[package]]
 name = "jf-core-test-catalog"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-sdk",
  "serde",
@@ -2591,7 +2591,7 @@ dependencies = [
 
 [[package]]
 name = "jf-engine"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "cpal",
  "crossbeam-channel",
@@ -2614,7 +2614,7 @@ dependencies = [
 
 [[package]]
 name = "jf-ffi"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "hound",
  "jf-core",
@@ -2634,7 +2634,7 @@ dependencies = [
 
 [[package]]
 name = "jf-ffi-bindgen"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "uniffi",
 ]
@@ -2652,7 +2652,7 @@ dependencies = [
 
 [[package]]
 name = "jf-library"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "blake3",
  "fast_image_resize",
@@ -2672,7 +2672,7 @@ dependencies = [
 
 [[package]]
 name = "jf-licence"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.3",
@@ -2681,7 +2681,7 @@ dependencies = [
 
 [[package]]
 name = "jf-licence-tool"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "anyhow",
  "clap",
@@ -2691,7 +2691,7 @@ dependencies = [
 
 [[package]]
 name = "jf-lyrics"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "proptest",
  "quick-xml",
@@ -2703,7 +2703,7 @@ dependencies = [
 
 [[package]]
 name = "jf-models"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "rustls",
  "rustls-native-certs",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "jf-palette"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "fast_image_resize",
  "image",
@@ -2746,7 +2746,7 @@ dependencies = [
 
 [[package]]
 name = "jf-plugin"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "anyhow",
  "clap",
@@ -2761,7 +2761,7 @@ dependencies = [
 
 [[package]]
 name = "jf-plugin-build"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "anyhow",
  "serde_json",
@@ -2770,7 +2770,7 @@ dependencies = [
 
 [[package]]
 name = "jf-plugin-host"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "aes-gcm",
  "base64",
@@ -2798,7 +2798,7 @@ dependencies = [
 
 [[package]]
 name = "jf-plugin-model"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2826,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "jf-plugin-sdk"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -2836,7 +2836,7 @@ dependencies = [
 
 [[package]]
 name = "jf-plugin-testkit"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-build",
  "jf-plugin-host",
@@ -2858,7 +2858,7 @@ dependencies = [
 
 [[package]]
 name = "jf-relay"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "clap",
  "getrandom 0.4.3",
@@ -2872,7 +2872,7 @@ dependencies = [
 
 [[package]]
 name = "jf-session"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "proptest",
  "rand",
@@ -2885,7 +2885,7 @@ dependencies = [
 
 [[package]]
 name = "jf-sorting"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "blake3",
  "jf-plugin-model",
@@ -2896,7 +2896,7 @@ dependencies = [
 
 [[package]]
 name = "jf-speech"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "hound",
  "jf-models",
@@ -2933,14 +2933,14 @@ dependencies = [
 
 [[package]]
 name = "jf-test-api-mismatch"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "wit-bindgen",
 ]
 
 [[package]]
 name = "jf-test-appearance"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-plugin-sdk",
@@ -2950,35 +2950,35 @@ dependencies = [
 
 [[package]]
 name = "jf-test-compat-1-0"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "wit-bindgen",
 ]
 
 [[package]]
 name = "jf-test-compat-1-1"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "wit-bindgen",
 ]
 
 [[package]]
 name = "jf-test-compat-1-2"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "wit-bindgen",
 ]
 
 [[package]]
 name = "jf-test-compat-1-3"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "wit-bindgen",
 ]
 
 [[package]]
 name = "jf-test-discover"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-plugin-sdk",
@@ -2988,7 +2988,7 @@ dependencies = [
 
 [[package]]
 name = "jf-test-echo"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-plugin-sdk",
@@ -2998,7 +2998,7 @@ dependencies = [
 
 [[package]]
 name = "jf-test-library"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-plugin-sdk",
@@ -3008,7 +3008,7 @@ dependencies = [
 
 [[package]]
 name = "jf-test-maker"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-plugin-sdk",
@@ -3018,14 +3018,14 @@ dependencies = [
 
 [[package]]
 name = "jf-test-memory-bomb"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-sdk",
 ]
 
 [[package]]
 name = "jf-test-net-attacker"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-sdk",
  "serde_json",
@@ -3033,14 +3033,14 @@ dependencies = [
 
 [[package]]
 name = "jf-test-panicker"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-sdk",
 ]
 
 [[package]]
 name = "jf-test-remote"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-plugin-sdk",
@@ -3050,7 +3050,7 @@ dependencies = [
 
 [[package]]
 name = "jf-test-secret-thief"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-sdk",
  "serde_json",
@@ -3058,7 +3058,7 @@ dependencies = [
 
 [[package]]
 name = "jf-test-sorter"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-plugin-sdk",
@@ -3068,7 +3068,7 @@ dependencies = [
 
 [[package]]
 name = "jf-test-spin"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-plugin-sdk",
  "serde_json",
@@ -3076,7 +3076,7 @@ dependencies = [
 
 [[package]]
 name = "jf-text"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "jf-models",
  "serde_json",
@@ -3087,7 +3087,7 @@ dependencies = [
 
 [[package]]
 name = "jf-text-model"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "anyhow",
  "clap",
@@ -3099,11 +3099,11 @@ dependencies = [
 
 [[package]]
 name = "jf-tokens"
-version = "0.0.9"
+version = "0.0.10"
 
 [[package]]
 name = "jf-web"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.4.3",
  "jf-core",
@@ -3132,7 +3132,7 @@ dependencies = [
 
 [[package]]
 name = "jf-web-media"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "image",
  "jf-library",
@@ -3146,7 +3146,7 @@ dependencies = [
 
 [[package]]
 name = "jf-web-sandbox"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "getrandom 0.2.17",
  "getrandom 0.4.3",
@@ -6620,7 +6620,7 @@ checksum = "acf4d1bc32aa46eec18caa634ec3cf4c05bfa151f12b93b510b15190f69a1ca8"
 
 [[package]]
 name = "xtask"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "anyhow",
  "jf-plugin-build",
