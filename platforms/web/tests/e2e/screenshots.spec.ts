@@ -60,14 +60,17 @@ async function go(tab: string) {
   await page.waitForTimeout(300);
 }
 
-/** Plays Morning Harbour and stops on the second lyric line, two words sung. */
+/**
+ * Plays Morning Harbour and holds it 4.5 s in, on the second lyric line with its third word being
+ * sung: paused first, then sought, so every run stops at the same moment.
+ */
 async function holdOnLyrics() {
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   await page.getByRole('button', { name: 'Play Morning Harbour' }).click();
   await waitPlaying(page, 'Morning Harbour');
-  await page.evaluate(() => (globalThis as any).jellyfesh.player.seek(4600));
-  await page.waitForTimeout(300);
   await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
+  await page.evaluate(() => (globalThis as any).jellyfesh.player.seek(4500));
+  await expect.poll(() => page.evaluate(() => Math.abs((globalThis as any).jellyfesh.player.positionMs - 4500) < 50)).toBe(true);
   await page.waitForTimeout(500);
 }
 
