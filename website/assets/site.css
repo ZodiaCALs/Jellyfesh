@@ -335,9 +335,12 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .every .platforms { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 44px; }
 .every .platforms li { padding: 8px 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); font-weight: 600; font-size: 15px; }
 .every .platforms small { margin-left: 4px; color: var(--ink-50); font-size: 13px; font-weight: 500; }
-.every .duo { position: relative; display: grid; grid-template-columns: 100%; margin: 0 0 72px; }
-.every .duo .desk { grid-area: 1 / 1; width: 86%; }
-.every .duo .phone { grid-area: 1 / 1; justify-self: end; align-self: end; width: 22%; margin-bottom: -6%; z-index: 2; }
+/* A computer and a phone together: the phone stands in front, at the end, and reaches below. */
+.duo { position: relative; display: grid; grid-template-columns: 100%; margin: 0 0 72px; }
+.duo .desk { grid-area: 1 / 1; width: 86%; }
+.duo .phone { grid-area: 1 / 1; justify-self: end; align-self: end; width: 22%; margin-bottom: -6%; z-index: 2; }
+.home .duo figcaption { grid-area: 2 / 1; position: relative; z-index: 2; margin-top: calc(6% + 24px); }
+.foryou .duo { margin-bottom: 0; }
 
 /* Download: a tile per platform; the visitor's own is ringed in the accent. */
 .get { position: relative; overflow: hidden; padding: 112px 0 96px; text-align: center; }
