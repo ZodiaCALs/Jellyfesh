@@ -43,7 +43,7 @@ members = [
 default-members = ["core/*", "apps/cli", "xtask", "tools/jf-plugin", "tools/jf-plugin/plugin-build", "tools/jf-relay", "tools/jf-licence"]
 
 [workspace.package]
-version = "0.0.9"
+version = "0.0.10"
 edition = "2024"
 rust-version = "1.92"
 authors = ["the Jellyfesh authors"]

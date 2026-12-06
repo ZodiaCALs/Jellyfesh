@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music plugin
 
-## 0.0.10 — unreleased
+## 0.0.10 (Jellyfesh v0.0.10, 2026-12-06)
 
 * **Lyrics**: a song's LRC from the open platform's `song/lyric/get/v2`
   (`songId`), the path independent clients use; synced where it has time
