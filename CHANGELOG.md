@@ -12,8 +12,14 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
-The owner's v0.0.10 list (ADR-0029, ADR-0030, ADR-0031; docs/ui.md
-v0.0.10), and fixes for the gaps left in v0.0.9 (ADR-0028).
+## [0.0.10] - 2026-12-06
+
+A public beta with several accounts per source, For You, CSV playlists, AI
+Sorting (Pro), Master and Hi-Res, downloads from community plugins, the
+Blurred Cover backdrop, Misty 1.2 and faster searches across sources, and
+fixes for the gaps left in v0.0.9
+([release notes](docs/releases/v0.0.10.md); ADR-0028, ADR-0029, ADR-0030,
+ADR-0031, docs/ui.md v0.0.10).
 
 ### Added
 
@@ -79,6 +85,15 @@ v0.0.10), and fixes for the gaps left in v0.0.9 (ADR-0028).
   tab.
 - Linux: the player bar's buttons take the web's sizes, so the title keeps
   its room; right-click no longer prints a GTK warning.
+
+### Fixed
+
+- Linux: a page's last row scrolls clear of the fade above the player; the
+  quality badge stays whole in a narrow Now Playing, where the volume slider
+  steps aside first; at phone sizes a playlist's header scrolls away with
+  its songs, Settings fits a 360 px window, Discover pages have the other
+  pages' padding and an artist's initials stay round; icon-only buttons are
+  centred.
 
 ### Security
 
@@ -530,7 +545,8 @@ First code release: the Rust core and `jf`, a command-line player
   online sources report, risk register, milestone plan, repository layout,
   lyrics model, proposed design tokens on Misty 1.1 and five icon concepts.
 
-[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.0.9...HEAD
+[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.0.10...HEAD
+[0.0.10]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.10
 [0.0.9]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.9
 [0.0.8]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.8
 [0.0.7]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.7

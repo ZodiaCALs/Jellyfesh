@@ -14,13 +14,13 @@
   <a href="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml"><img src="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml/badge.svg?branch=main" alt="Jellyfesh Web status"></a>
 </p>
 
-> **Public Beta: v0.0.9 "Bridge".** A player bar that never overlaps,
-> play buttons and right-click menus on every row and card, Go to Album
-> and Go to Artist for your sources' songs everywhere, and search in
-> NetEase Cloud Music, on top of v0.0.8's one layout, sound quality in the
-> bar, mini player, search by source, likes and playlists, and downloads.
+> **Public Beta: v0.0.10 "Lantern".** Several accounts for each source,
+> For You with your sources' recommendations, playlists imported from and
+> exported to CSV, AI Sorting (Pro), Master and Hi-Res, downloads from
+> community plugins, Now Playing on its blurred cover and Misty 1.2, on top
+> of v0.0.9's player bar, row menus and Go to Album and Go to Artist.
 > Jellyfesh is ready for daily listening and still changing quickly: read
-> the [release notes](docs/releases/v0.0.9.md) for what is new, what has
+> the [release notes](docs/releases/v0.0.10.md) for what is new, what has
 > been tested and what is known not to work yet.
 
 ## Highlights
@@ -28,7 +28,8 @@
 - **Your music, beautifully.** A library of your own folders, with albums,
   artists, songs, playlists, favourites and play history, fast search
   (including short Chinese and Japanese queries) and folders that stay up to
-  date by themselves.
+  date by themselves. Playlists import from other services' CSV exports and
+  export to CSV.
 - **Lyrics that follow every word.** Word-timed lyrics from LRC, enhanced
   LRC, TTML and WebVTT, with translations and romanization, synchronised to
   within about 10 ms of what you hear, in Now Playing, a lyrics bar and a
@@ -36,6 +37,8 @@
 - **AI Lyrics** (Pro). Synced lyrics for songs that have none, and timing
   for plain lyrics: on your device with an open Whisper model, or online
   with your own OpenAI, Groq or self-hosted key, only after you agree.
+- **AI Sorting** (Pro). Group a playlist by language, singer, style or
+  mood on your device, then sort it or make a playlist for each group.
 - **Customize** (Pro). Corners, glass, aurora, typeface, text size,
   density, lyrics style and layout, applied live in every app.
 - **Servers and services in one place.** Jellyfin, Navidrome and other
@@ -43,12 +46,15 @@
   official plugins; Apple Music on macOS. Every source opens on its own
   Discover page; Get Info shows the sound's real quality; your library and
   servers answer one search together, with a tab for each source; your
-  sources' likes and playlists sit beside your own; each service keeps its
-  own view where its terms ask for it.
+  sources' likes, albums, artists and playlists sit beside your own; For You
+  gathers their recommendations; each source can hold several accounts; each
+  service keeps its own view where its terms ask for it.
 - **Offline and in your control.** Download albums and playlists from your
   own Jellyfin or Navidrome server to play offline, with the folder, file
-  names, quality and tags you choose. Pick the streaming quality from the
-  player bar, and keep a mini player above your other windows.
+  names, quality and tags you choose, and songs your account can already play
+  from community plugins. Pick the streaming quality from the player bar, up
+  to Master and Hi-Res where a source offers them, and keep a mini player
+  above your other windows.
 - **Luminous design.** The colour of the cover fills the room: an aurora at
   the artwork's hue, glass where it helps, and a Now Playing stage with
   large lyrics and every control in one floating dock. Light and dark, with
@@ -67,7 +73,7 @@
 
 ## Platforms
 
-| App | Requirements | Status in v0.0.9 |
+| App | Requirements | Status in v0.0.10 |
 | --- | --- | --- |
 | **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Beta. Built and tested by CI; not yet signed or notarized. |
 | **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Beta. One installer; built, tested and started by CI on every change; not yet signed. |
@@ -79,7 +85,8 @@ The macOS, Windows and Android apps are built and tested by continuous
 integration on every change (the Windows app is also started there) but
 have not yet been run on physical devices by the project; see the release
 notes' known limitations. Jellyfesh is free; **Jellyfesh Pro** adds AI
-Lyrics and Customize and is free for everyone during the public beta
+Lyrics, AI Sorting and Customize and is free for everyone during the public
+beta
 ([ADR-0021](docs/adr/0021-jellyfesh-pro.md)).
 
 ## Sources
