@@ -700,6 +700,11 @@ button.card-more:active {
   border-radius: {{artwork.radius-grid}};
 }
 
+/* A Discover grid shelf's cells are its cards: two fit a 360 px window. */
+.shelf-grid > flowboxchild {
+  padding: 0;
+}
+
 .card-button {
   border-radius: {{artwork.radius-grid}};
 }

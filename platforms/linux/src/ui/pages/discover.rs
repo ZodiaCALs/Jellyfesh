@@ -348,7 +348,10 @@ pub(crate) fn card_row(items: &Rc<Vec<ItemData>>) -> gtk::ScrolledWindow {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
     row.add_css_class("shelf");
     for (i, data) in items.iter().enumerate() {
-        row.append(&card(items, i, data));
+        // Each keeps its width in the row, which scrolls.
+        let c = card(items, i, data);
+        c.set_size_request(CARD, -1);
+        row.append(&c);
     }
     let scroll = gtk::ScrolledWindow::builder()
         .child(&row)
@@ -360,10 +363,10 @@ pub(crate) fn card_row(items: &Rc<Vec<ItemData>>) -> gtk::ScrolledWindow {
 }
 
 /// A cover: songs play the shelf from them; albums, artists and playlists
-/// open their page.
+/// open their page. In a grid it may narrow to the card's least, so two
+/// still fit a 360 px window, as the web's grid shelves do.
 fn card(items: &Rc<Vec<ItemData>>, index: usize, data: &ItemData) -> Card {
     let c = Card::new(CARD);
-    c.set_size_request(CARD, -1);
     c.bind(&Item::new(Some(data.clone())));
     let items = items.clone();
     c.set_open(move |_| actions::activate_in_list(&items, index));
