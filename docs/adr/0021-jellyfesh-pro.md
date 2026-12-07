@@ -3,6 +3,8 @@
 * Status: **Accepted**
 * Date: 2026-11-17
 * Amends: ADR-0012 (community plugins), ADR-0016 (distribution, licence and versions)
+* Amended by: ADR-0032 (v0.1.0: codes checked against a signed list replace
+  licence keys in the apps; §2, §4, §6)
 
 ## Context
 
