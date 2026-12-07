@@ -220,13 +220,23 @@ fn picture_choices(
         if let Some(first) = buttons.first() {
             b.set_group(Some(first));
         }
-        // The buttons take the focus, as they did in a box.
-        let cell = gtk::FlowBoxChild::builder().child(&b).can_focus(false).build();
-        row.append(&cell);
+        row.append(&choice_cell(&b));
         buttons.push(b);
         previews.push(preview);
     }
     (row, buttons, previews)
+}
+
+/// A flow box cell for a choice's button that takes no focus itself, so
+/// the keyboard goes straight to the button: one Tab stop per choice, as
+/// in a box. (With `can-focus` off instead, the button could not take the
+/// focus either, and the flow box still took the Tab, so the focus stayed
+/// where it was.)
+fn choice_cell(button: &impl IsA<gtk::Widget>) -> gtk::FlowBoxChild {
+    gtk::FlowBoxChild::builder()
+        .child(button)
+        .focusable(false)
+        .build()
 }
 
 /// A preferences row that holds `child`, under its title when `heading`
