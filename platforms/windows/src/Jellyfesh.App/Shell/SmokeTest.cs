@@ -1,3 +1,4 @@
+using Jellyfesh.Core;
 using Jellyfesh.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -12,7 +13,9 @@ namespace Jellyfesh.App.Shell;
 /// window, which shuts the core down, and exit with
 /// <see cref="ExitCodes.Ok"/>. A failure anywhere, including one WinUI only reports through
 /// UnhandledException or a failed navigation, exits with <see cref="ExitCodes.StartupFailed"/>, and
-/// the watchdog ends a test that hangs (Startup). CI runs it on the published app.
+/// the watchdog ends a test that hangs (Startup). CI runs it on the published app. With
+/// JF_SMOKE_SCREENSHOTS set it also saves a picture after each step (<see cref="SmokeScreenshots"/>),
+/// with sample music playing when JF_SMOKE_MUSIC names a folder of it.
 /// </summary>
 internal static class SmokeTest
 {
@@ -23,19 +26,55 @@ internal static class SmokeTest
     {
         try
         {
+            var shots = SmokeScreenshots.FromEnvironment();
+            if (shots is not null)
+            {
+                Startup.ArmWatchdog(SmokeScreenshots.Budget, ExitCodes.TimedOut, "the smoke test with screenshots");
+            }
+
             Startup.EnterStage("smoke test: drawing the main window");
             await LoadedAsync(window.ContentRoot);
             await FramesAsync(Frames);
+            if (shots is not null)
+            {
+                await shots.LoadSampleMusicAsync();
+            }
 
             foreach (var section in MainWindow.SmokeSections)
             {
                 await OpenAsync(window, section);
+                if (shots is not null)
+                {
+                    await shots.CaptureAsync(window, section);
+                }
             }
 
-            // The mini player opens and closes (nothing plays, so it is empty).
+            if (shots is not null)
+            {
+                // The player bar over a page, an album with its playing row, and Now Playing, in
+                // the light appearance and then the dark one.
+                await shots.PlayAsync();
+                await OpenAsync(window, "albums");
+                await shots.CaptureAsync(window, "albums-player-bar");
+                await shots.AlbumAsync(window, "album");
+                await shots.NowPlayingAsync(window, string.Empty);
+                await shots.SetAppearanceAsync(AppearancePreference.Dark);
+                await OpenAsync(window, "albums");
+                await shots.CaptureAsync(window, "albums-dark");
+                await shots.AlbumAsync(window, "album-dark");
+                await shots.NowPlayingAsync(window, "dark-");
+                await shots.SetAppearanceAsync(AppearancePreference.Light);
+            }
+
+            // The mini player opens and closes (empty unless the screenshots' sample music plays).
             Startup.EnterStage("smoke test: opening and closing the mini player");
             window.EnterCompact(evenWithoutTrack: true);
             await FramesAsync(Frames);
+            if (shots is not null)
+            {
+                await shots.CaptureAsync(window, "mini-player");
+            }
+
             window.ExitCompact();
             await FramesAsync(Frames);
 
@@ -53,6 +92,15 @@ internal static class SmokeTest
                 foreach (var section in MainWindow.SmokePhoneSections)
                 {
                     await OpenAsync(window, section);
+                    if (shots is not null)
+                    {
+                        await shots.CaptureAsync(window, "phone-" + section);
+                    }
+                }
+
+                if (shots is not null)
+                {
+                    await shots.NowPlayingAsync(window, "phone-", allPanes: false);
                 }
             }
             else

@@ -134,7 +134,7 @@ public sealed partial class NowPlayingView : UserControl
         LyricsPanel.Refresh();
     }
 
-    /// <summary>Shows the lyrics or the queue beside the player (the player bar's buttons).</summary>
+    /// <summary>Shows the lyrics, the queue or the info beside the player (the player bar's buttons).</summary>
     public void ShowPanel(NowPlayingPanel panel)
     {
         switch (panel)
@@ -144,6 +144,9 @@ public sealed partial class NowPlayingView : UserControl
                 break;
             case NowPlayingPanel.Queue:
                 QueueTab.IsChecked = true;
+                break;
+            case NowPlayingPanel.Info:
+                InfoTab.IsChecked = true;
                 break;
         }
     }

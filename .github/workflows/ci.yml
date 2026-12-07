@@ -298,7 +298,9 @@ jobs:
   # Jellyfesh.exe --smoke-test starts the core and the main window, opens every page and closes,
   # from the publish folder with the default folders, then from a path with spaces and non-ASCII
   # characters with its data, cache and log there too. The app's log is printed after each run,
-  # and the event log's entries after a failed one; the logs are kept as an artifact.
+  # and the event log's entries after a failed one; the logs are kept as an artifact. The first
+  # run plays an invented library to a null output and pictures every step; the pictures are kept
+  # too (docs/testing.md, "Screenshots").
   windows-smoke:
     name: Windows app starts
     runs-on: windows-latest
@@ -320,10 +322,15 @@ jobs:
       - name: Build for x64 (platforms/windows/scripts/build.ps1)
         shell: pwsh
         run: platforms/windows/scripts/build.ps1 -Architectures x64
+      - name: Sample music for the screenshots (invented, tools/screenshots/sample-music.mjs)
+        shell: pwsh
+        run: node tools/screenshots/sample-music.mjs "$env:RUNNER_TEMP\sample-music"
       - name: Start it (platforms/windows/scripts/smoke-test.ps1)
         shell: pwsh
-        timeout-minutes: 20
-        run: platforms/windows/scripts/smoke-test.ps1 -DefaultFolders -WorkDir "$env:RUNNER_TEMP\jellyfesh-smoke"
+        timeout-minutes: 25
+        run: >-
+          platforms/windows/scripts/smoke-test.ps1 -DefaultFolders -WorkDir "$env:RUNNER_TEMP\jellyfesh-smoke"
+          -Screenshots "$env:RUNNER_TEMP\windows-screenshots" -SampleMusic "$env:RUNNER_TEMP\sample-music"
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@v7
@@ -331,6 +338,13 @@ jobs:
           name: windows-smoke-logs
           path: ${{ runner.temp }}/jellyfesh-smoke/logs/
           if-no-files-found: ignore
+      - name: Keep the screenshots (sample data)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-screenshots-sample-data
+          path: ${{ runner.temp }}/windows-screenshots/
+          if-no-files-found: warn
 
   # The Android app: logic tests on the JVM, then the APK (docs/android.md).
   android-app:

@@ -9,12 +9,13 @@ using Microsoft.UI.Xaml.Input;
 
 namespace Jellyfesh.App.Views;
 
-/// <summary>Which Now Playing panel the player bar asked for.</summary>
+/// <summary>Which Now Playing panel the player bar (or the smoke test's screenshots) asked for.</summary>
 public enum NowPlayingPanel
 {
     Default,
     Lyrics,
     Queue,
+    Info,
 }
 
 public sealed partial class PlayerBar : UserControl
