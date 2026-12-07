@@ -67,6 +67,25 @@ community plugins, against mocks of the services' web interfaces written
 from the author's understanding of them, with invented data
 (`plugins/community/README.md`).
 
+### Screenshots
+
+CI keeps pictures of the apps it cannot show anywhere else, as artifacts of
+the `CI` workflow; `gh run download <run id> -n <artifact>` fetches one.
+Every picture whose name ends in `-sample-data` shows an invented library
+(the web mock servers' artists, albums and lyrics and four more albums;
+generated tones and gradient covers), never anyone's music, and each folder
+has a README that says so.
+
+| Artifact | Made by | What it shows |
+| --- | --- | --- |
+| `macos-screenshots-sample-data` | `platforms/macos/Tests/ScreenshotTests.swift` (the unit tests, with `TEST_RUNNER_JF_SNAPSHOT_DIR` set) | The main window's RootView in a window styled as the app's: Now Playing with every pane, backdrop and appearance, short and narrow windows; the pages under the player bar and the capsule. The window server draws them, materials included. `real-window*.png` is the test host's own window; `diagnostics.txt` has both windows' title bars and safe areas and where Now Playing's Library button and dock landed. |
+| `windows-screenshots-sample-data` | `Jellyfesh.exe --smoke-test` with `JF_SMOKE_SCREENSHOTS` and `JF_SMOKE_MUSIC` (`platforms/windows/scripts/smoke-test.ps1 -Screenshots -SampleMusic`) | Every place, the player bar, an album, Now Playing's panes light and dark, the mini player and the phone layout, as RenderTargetBitmap draws the window's XAML (without Mica, flyouts and tooltips). The sample music comes from `tools/screenshots/sample-music.mjs` and plays to a null output (`JELLYFESH_NULL_OUTPUT=1`). |
+| `android-screenshots-sample-data` | `platforms/android/app/src/test/kotlin/org/jellyfesh/android/ScreenshotTest.kt` (`./gradlew :app:testDebugUnitTest -Pjellyfesh.screenshots=<folder>`) | The whole app on a phone and on a wide window, light and dark, drawn by Robolectric's native graphics (Roborazzi) on the JVM. |
+
+The Linux app and Jellyfesh Web run here: the web's own screenshots are
+`JF_SCREENSHOTS=1 npx playwright test screenshots` (`docs/web.md`), and the
+Linux app runs under Xvfb.
+
 ## 2. The real audio-device path without a sound card (cloud, CI)
 
 ```bash
