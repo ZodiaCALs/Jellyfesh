@@ -188,8 +188,8 @@ impl Lyrics {
             remote_service: RefCell::new(None),
         });
         *lyrics.weak_self.borrow_mut() = Rc::downgrade(&lyrics);
-        // Scrolling by hand (wheel, touchpad, scrollbar) pauses following for
-        // a few seconds; layout changes do not.
+        // Scrolling by hand (wheel, touchpad, scrollbar, touch, keys) pauses
+        // following for a few seconds; layout changes do not.
         let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
         wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(&lyrics);
@@ -211,6 +211,49 @@ impl Lyrics {
             }
         });
         lyrics.scroll.vscrollbar().add_controller(drag);
+        // A finger moving the lines, and the keys that scroll them, pause
+        // it too, as on the web. Both watch from the panel, ahead of the
+        // scrolled window, which takes a touch as its own once it moves.
+        let touch = gtk::GestureDrag::new();
+        touch.set_touch_only(true);
+        touch.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(&lyrics);
+        touch.connect_drag_update(move |_, _, dy| {
+            if dy.abs() > 4.0
+                && let Some(l) = weak.upgrade()
+            {
+                l.manual();
+            }
+        });
+        lyrics.root.add_controller(touch);
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(&lyrics);
+        keys.connect_key_pressed(move |_, key, _, modifiers| {
+            use gtk::gdk::{Key, ModifierType};
+            // Not with Ctrl: Ctrl+Up and Ctrl+Down set the volume.
+            let plain = !modifiers
+                .intersects(ModifierType::CONTROL_MASK | ModifierType::ALT_MASK | ModifierType::SUPER_MASK);
+            let scrolls = matches!(
+                key,
+                Key::Up
+                    | Key::Down
+                    | Key::Page_Up
+                    | Key::Page_Down
+                    | Key::KP_Up
+                    | Key::KP_Down
+                    | Key::KP_Page_Up
+                    | Key::KP_Page_Down
+            );
+            if plain
+                && scrolls
+                && let Some(l) = weak.upgrade()
+            {
+                l.manual();
+            }
+            glib::Propagation::Proceed
+        });
+        lyrics.root.add_controller(keys);
         let weak = Rc::downgrade(&lyrics);
         // The size arrives during layout; the padding and type size follow
         // right after it, so a frame never lays itself out again and again.
