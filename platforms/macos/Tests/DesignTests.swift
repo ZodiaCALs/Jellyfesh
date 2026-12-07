@@ -63,9 +63,10 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(SeekGeometry.keyTarget(.end, positionUs: 60 * s, durationUs: 225 * s), 225 * s)
     }
 
-    func testTheMiniLineRunsBetweenTheCornersAndTheBarTakesOverAt900() {
-        XCTAssertEqual(SeekGeometry.miniTrackLength(width: 360), 328)
-        XCTAssertEqual(SeekGeometry.miniTrackLength(width: 20), 0)
+    func testTheMiniLineRunsBetweenTheRoundEndsAndTheBarTakesOverAt900() {
+        XCTAssertEqual(SeekGeometry.capsuleRadius, Tokens.Player.miniHeight / 2, "the capsule has round ends")
+        XCTAssertEqual(SeekGeometry.miniTrackLength(width: 360), 296)
+        XCTAssertEqual(SeekGeometry.miniTrackLength(width: 60), 0)
         XCTAssertFalse(SeekGeometry.usesPlayerBar(width: 899))
         XCTAssertTrue(SeekGeometry.usesPlayerBar(width: 900))
     }
