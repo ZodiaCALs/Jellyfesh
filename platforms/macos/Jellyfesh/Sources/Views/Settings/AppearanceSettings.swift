@@ -495,7 +495,7 @@ private struct TransparencyPreview: View {
             }
             .padding(.horizontal, 10)
             .frame(width: 240, height: 48)
-            .glass(.veil, in: RoundedRectangle(cornerRadius: SeekGeometry.miniRadius, style: .continuous))
+            .glass(.veil, in: Capsule(style: .continuous))
             .elevation(Tokens.Elevation.shadow1)
             .environment(\.effects, preview)
         }

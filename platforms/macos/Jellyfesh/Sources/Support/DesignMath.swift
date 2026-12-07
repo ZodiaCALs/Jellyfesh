@@ -30,9 +30,12 @@ enum SeekGeometry {
     static let trackHover: CGFloat = 6
     static let trackDrag: CGFloat = 8
     static let thumb: CGFloat = 14
-    /// `player.mini-progress` and `player.mini-radius`.
+    /// `player.mini-progress` and `player.mini-radius` (the mini player window's corners).
     static let miniProgress: CGFloat = 2
     static let miniRadius: CGFloat = 16
+    /// The capsule's round ends (`r-full` on its `player.mini-height`), as on the web and in the
+    /// other apps.
+    static let capsuleRadius: CGFloat = Tokens.Player.miniHeight / 2
     /// `player.bar-height`.
     static let barHeight: CGFloat = 80
     /// Windows this wide and wider show the player bar instead of the capsule (as the web's viewport).
@@ -89,7 +92,7 @@ enum SeekGeometry {
     }
 
     /// The mini player's line runs along the capsule's bottom edge between its corners.
-    static func miniTrackLength(width: CGFloat) -> CGFloat { max(0, width - 2 * miniRadius) }
+    static func miniTrackLength(width: CGFloat) -> CGFloat { max(0, width - 2 * capsuleRadius) }
 
     static func usesPlayerBar(width: CGFloat) -> Bool { width >= playerBarMinWidth }
 

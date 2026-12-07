@@ -1,10 +1,11 @@
 // The capsule player for windows under 900 pt (docs/ui.md, "The player bar and the mini player";
 // the look calls it the mini-player, which is not the mini player window, MiniPlayerView):
-// a floating Veil capsule with `player.mini-radius` corners, the artwork, two lines of type, play
-// and next (never accent-filled, COL-04). Its progress is a straight 2 pt line along the bottom
-// edge, inset by the corners, redrawn only when it grows by a pixel. Clicking it opens Now Playing.
-// While a remote session runs it shows the session's track with "Playing on {Device}" (ADR-0018).
-// The look's Floating style makes it a smaller capsule (ADR-0020).
+// a floating Veil capsule with round ends and a round artwork, as on the web, Windows, Linux and
+// Android, two lines of type, play and next (never accent-filled, COL-04). Its progress is a
+// straight 2 pt line along the bottom edge, inset by the round ends, redrawn only when it grows by
+// a pixel. Clicking it opens Now Playing. While a remote session runs it shows the session's track
+// with "Playing on {Device}" (ADR-0018). The look's Floating style makes it a smaller capsule
+// (ADR-0020).
 
 import SwiftUI
 
@@ -25,7 +26,7 @@ struct CapsulePlayer: View {
                         router.showNowPlaying(true, reduceMotion: !effects.animates)
                     } label: {
                         HStack(spacing: Tokens.Space.s3) {
-                            ArtworkView(source: item.artwork, size: 44, cornerRadius: Tokens.Radius.rMd)
+                            ArtworkView(source: item.artwork, size: 44, cornerRadius: 44 / 2)
                             NowPlayingLines(item: item)
                             Spacer(minLength: 0)
                         }
@@ -68,9 +69,9 @@ struct CapsulePlayer: View {
         }
     }
 
-    /// The capsule's corners: `player.mini-radius`, or round ends when floating.
+    /// The capsule's round ends (`r-full`), floating or not.
     private var radius: CGFloat {
-        floating ? Tokens.Player.miniHeight / 2 : SeekGeometry.miniRadius
+        SeekGeometry.capsuleRadius
     }
 
     static func label(for item: PlayingItem) -> String {
