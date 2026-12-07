@@ -10,6 +10,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Jellyfesh.App.Controls"
     xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:vm="using:Jellyfesh.ViewModels"
     NavigationCacheMode="Enabled">
 
@@ -40,7 +41,7 @@
                                     AutomationProperties.Name="{x:Bind Name}"
                                     Background="{ThemeResource JfCloudSoft}"
                                     Click="OnPresetClick"
-                                    CornerRadius="10"
+                                    CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
                                     Style="{StaticResource JfBareButtonStyle}"
                                     Tag="{x:Bind}">
                                     <Grid ColumnSpacing="12">
@@ -75,7 +76,7 @@
                                     AutomationProperties.Name="{x:Bind AccessibleName}"
                                     Background="{ThemeResource JfCloudSoft}"
                                     Click="OnSourceClick"
-                                    CornerRadius="10"
+                                    CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
                                     IsEnabled="{x:Bind CanBrowse}"
                                     Style="{StaticResource JfBareButtonStyle}"
                                     Tag="{x:Bind}">

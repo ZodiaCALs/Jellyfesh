@@ -923,7 +923,7 @@
                                             AutomationProperties.Name="{x:Bind Name}"
                                             Background="{ThemeResource JfCloudSoft}"
                                             Click="OnSourcePresetClick"
-                                            CornerRadius="10"
+                                            CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
                                             Style="{StaticResource JfBareButtonStyle}"
                                             Tag="{x:Bind}">
                                             <Grid ColumnSpacing="12">
@@ -965,7 +965,7 @@
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PluginViewModel">
-                                        <Border Padding="16" Background="{ThemeResource JfCloudSoft}" BorderBrush="{ThemeResource JfLineSoft}" BorderThickness="1" CornerRadius="10">
+                                        <Border Padding="16" Background="{ThemeResource JfCloudSoft}" BorderBrush="{ThemeResource JfLineSoft}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.Xl, Kind=Corner}">
                                             <StackPanel Spacing="10">
                                                 <StackPanel Spacing="2">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
