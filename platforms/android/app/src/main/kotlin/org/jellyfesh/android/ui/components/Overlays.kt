@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -156,9 +157,10 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(bottom = bottomInset + 12.dp, start = 16.dp, end = 16.dp)
                     .widthIn(max = 560.dp)
-                    .shadow(8.dp, rounded(Tokens.Radius.rXl.dp))
-                    .background(colors.cloud, rounded(Tokens.Radius.rXl.dp))
-                    .border(1.dp, colors.line, rounded(Tokens.Radius.rXl.dp))
+                    // A capsule, as the other apps' notices.
+                    .shadow(8.dp, CircleShape)
+                    .background(colors.cloud, CircleShape)
+                    .border(1.dp, colors.line, CircleShape)
                     .clickable { overlays.messages.remove(message) }
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .padding(horizontal = 18.dp, vertical = 12.dp),
