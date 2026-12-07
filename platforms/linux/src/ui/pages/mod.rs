@@ -148,7 +148,59 @@ pub fn pill_tabs<K: Copy + 'static>(
         .propagate_natural_height(true)
         .build();
     scroll.add_css_class("pill-tabs-scroll");
+    keep_chosen_tab_in_view(&scroll, &row, &buttons);
     (scroll, buttons)
+}
+
+/// Scrolls a row of pill tabs too wide for its window (a phone's) so the
+/// chosen tab shows whole: when a tab is chosen, by a click or by the page
+/// (Settings opened on Sources), and when the row's width changes.
+fn keep_chosen_tab_in_view<K>(
+    scroll: &gtk::ScrolledWindow,
+    row: &gtk::Box,
+    buttons: &[(K, gtk::ToggleButton)],
+) {
+    let (scroll_w, row_w) = (scroll.downgrade(), row.downgrade());
+    let tabs: Vec<glib::WeakRef<gtk::ToggleButton>> = buttons.iter().map(|(_, b)| b.downgrade()).collect();
+    let reveal = move || {
+        let (Some(scroll), Some(row)) = (scroll_w.upgrade(), row_w.upgrade()) else {
+            return;
+        };
+        let Some(chosen) = tabs.iter().filter_map(|t| t.upgrade()).find(|t| t.is_active()) else {
+            return;
+        };
+        let Some(bounds) = chosen.compute_bounds(&row) else {
+            return;
+        };
+        let adj = scroll.hadjustment();
+        let value = layout::reveal(
+            adj.value(),
+            adj.page_size(),
+            adj.upper(),
+            f64::from(bounds.x()),
+            f64::from(bounds.width()),
+            layout::TAB_REVEAL_PADDING,
+        );
+        if (value - adj.value()).abs() >= 1.0 {
+            adj.set_value(value);
+        }
+    };
+    let reveal = std::rc::Rc::new(reveal);
+    // After the layout that placed the tab or changed the row's width.
+    let later = move |reveal: &std::rc::Rc<dyn Fn()>| {
+        let reveal = reveal.clone();
+        glib::idle_add_local_once(move || reveal());
+    };
+    let reveal: std::rc::Rc<dyn Fn()> = reveal;
+    for (_, b) in buttons {
+        let reveal = reveal.clone();
+        b.connect_toggled(move |b| {
+            if b.is_active() {
+                later(&reveal);
+            }
+        });
+    }
+    scroll.hadjustment().connect_changed(move |_| later(&reveal));
 }
 
 /// The phone layout's Library switcher (Albums, Artists, Songs, Playlists,
