@@ -53,6 +53,31 @@ pub fn minutes(ms: u64) -> u64 {
     }
 }
 
+/// A list's length as the web's footers say it (its `minutesText`): whole
+/// minutes, at least one, with hours from an hour on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Length {
+    /// "48 minutes".
+    Minutes(u64),
+    /// "2 hours".
+    Hours(u64),
+    /// "1 hour 5 minutes".
+    HoursAndMinutes(u64, u64),
+}
+
+/// The [`Length`] of `ms` ([`minutes`] of it), or `None` for none at all:
+/// no length is known.
+pub fn length(ms: u64) -> Option<Length> {
+    let total = minutes(ms);
+    let (hours, rest) = (total / 60, total % 60);
+    match (hours, rest) {
+        (0, 0) => None,
+        (0, m) => Some(Length::Minutes(m)),
+        (h, 0) => Some(Length::Hours(h)),
+        (h, m) => Some(Length::HoursAndMinutes(h, m)),
+    }
+}
+
 /// A sample rate for people: `44.1 kHz`, `48 kHz`, `192 kHz`.
 pub fn sample_rate(hz: u32) -> String {
     let khz = f64::from(hz) / 1_000.0;
@@ -181,6 +206,23 @@ mod tests {
         assert_eq!(minutes(2_520_000), 42);
         assert_eq!(minutes(2_549_000), 42);
         assert_eq!(minutes(2_551_000), 43);
+    }
+
+    #[test]
+    fn a_length_counts_minutes_then_hours_as_the_webs_footer_does() {
+        use Length::*;
+        // Nothing known: no length at all, not "0 minutes".
+        assert_eq!(length(0), None);
+        // At least a minute for anything with a length.
+        assert_eq!(length(10_000), Some(Minutes(1)));
+        assert_eq!(length(2_520_000), Some(Minutes(42)));
+        assert_eq!(length(3_569_999), Some(Minutes(59)));
+        // From an hour on, hours, and the minutes left over if any.
+        assert_eq!(length(3_570_000), Some(Hours(1)));
+        assert_eq!(length(3_900_000), Some(HoursAndMinutes(1, 5)));
+        assert_eq!(length(7_229_999), Some(Hours(2)));
+        assert_eq!(length(7_230_000), Some(HoursAndMinutes(2, 1)));
+        assert_eq!(length(36_000_000), Some(Hours(10)));
     }
 
     #[test]

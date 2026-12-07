@@ -57,20 +57,37 @@ pub fn starts_descending(key: &str) -> bool {
     matches!(key, "year" | "added")
 }
 
-/// Songs and whole minutes of a track list, for "12 songs, 48 minutes".
-pub fn totals(durations: impl IntoIterator<Item = Option<u64>>) -> (u64, u64) {
-    let (mut count, mut total_ms) = (0u64, 0u64);
+/// What the footer under a list of songs says, as the web's `summary`:
+/// "12 songs, 48 minutes", "14 songs, 1 hour 5 minutes", or "3 songs"
+/// alone when none of their lengths is known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Totals {
+    pub songs: u64,
+    /// The songs' lengths added up; `None` when that is nothing.
+    pub length: Option<format::Length>,
+}
+
+/// The [`Totals`] of a list of songs from their lengths (`None`: not
+/// known, which adds nothing).
+pub fn totals(durations: impl IntoIterator<Item = Option<u64>>) -> Totals {
+    let (mut songs, mut total_ms) = (0u64, 0u64);
     for d in durations {
-        count += 1;
+        songs += 1;
         total_ms = total_ms.saturating_add(d.unwrap_or(0));
     }
-    (count, format::minutes(total_ms))
+    Totals {
+        songs,
+        length: format::length(total_ms),
+    }
 }
 
 /// [`totals`] for a playlist from the core's summary: its number of
 /// entries and their lengths added up (the ones the core knows).
-pub fn playlist_totals(entries: u32, duration_ms: u64) -> (u64, u64) {
-    (u64::from(entries), format::minutes(duration_ms))
+pub fn playlist_totals(entries: u32, duration_ms: u64) -> Totals {
+    Totals {
+        songs: u64::from(entries),
+        length: format::length(duration_ms),
+    }
 }
 
 /// The genre an album page names: the one most of its songs have (the
@@ -113,6 +130,7 @@ pub fn level_bars(t: f64) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::format::Length;
 
     #[test]
     fn sort_keys_name_the_cores_orders() {
@@ -147,12 +165,36 @@ mod tests {
         assert!(!starts_descending("album"));
     }
 
+    fn songs(songs: u64, length: Option<Length>) -> Totals {
+        Totals { songs, length }
+    }
+
     #[test]
     fn totals_count_songs_and_round_minutes() {
-        assert_eq!(totals([Some(64_000), Some(32_000), None]), (3, 2));
-        assert_eq!(totals(Vec::<Option<u64>>::new()), (0, 0));
-        assert_eq!(totals([Some(10_000)]), (1, 1));
-        assert_eq!(totals([Some(u64::MAX), Some(5)]).0, 2);
+        assert_eq!(
+            totals([Some(64_000), Some(32_000), None]),
+            songs(3, Some(Length::Minutes(2)))
+        );
+        assert_eq!(totals([Some(10_000)]), songs(1, Some(Length::Minutes(1))));
+        assert_eq!(totals([Some(u64::MAX), Some(5)]).songs, 2);
+    }
+
+    #[test]
+    fn totals_without_a_known_length_give_the_count_alone() {
+        // "3 songs", never "3 songs, 0 minutes".
+        assert_eq!(totals([None, None, None]), songs(3, None));
+        assert_eq!(totals([Some(0)]), songs(1, None));
+        assert_eq!(totals(Vec::<Option<u64>>::new()), songs(0, None));
+    }
+
+    #[test]
+    fn totals_give_hours_from_an_hour_on() {
+        // Thirteen five-minute songs: "13 songs, 1 hour 5 minutes".
+        assert_eq!(
+            totals([Some(300_000); 13]),
+            songs(13, Some(Length::HoursAndMinutes(1, 5)))
+        );
+        assert_eq!(totals([Some(300_000); 12]), songs(12, Some(Length::Hours(1))));
     }
 
     #[test]
@@ -162,8 +204,9 @@ mod tests {
         let lengths = [Some(64_000), Some(32_000), None];
         let known: u64 = lengths.iter().flatten().sum();
         assert_eq!(playlist_totals(3, known), totals(lengths));
-        assert_eq!(playlist_totals(10, 361_000), (10, 6));
-        assert_eq!(playlist_totals(0, 0), (0, 0));
+        assert_eq!(playlist_totals(10, 361_000), songs(10, Some(Length::Minutes(6))));
+        assert_eq!(playlist_totals(4, 0), songs(4, None));
+        assert_eq!(playlist_totals(0, 0), songs(0, None));
     }
 
     #[test]
