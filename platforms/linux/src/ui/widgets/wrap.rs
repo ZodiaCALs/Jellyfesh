@@ -1,13 +1,15 @@
 //! A settings row's text with its control beside it, or under it when the
 //! row is too narrow for both, as Jellyfesh Web's rows wrap
 //! (`layout::row_wraps`). Beside the text, the control keeps its natural
-//! width at the row's end, centred on the text; under it, the control
-//! starts where the text does.
+//! width at the row's end, centred in the row's height; under it, the
+//! control starts where the text does.
 //!
 //! Its CSS name is `box`: given the class `header` inside a row, and with
 //! the text a box of class `title`, libadwaita's action row styles (the
 //! margins, the 50 px height, the title and subtitle) apply to it as to an
-//! `AdwActionRow`'s header, so the row looks like its neighbours.
+//! `AdwActionRow`'s header, so the row looks like its neighbours. A combo
+//! row's own title box and drop-down are laid out in one too
+//! (`prefs::wrap_combo`).
 
 use std::cell::RefCell;
 
@@ -107,18 +109,11 @@ mod imp {
             } else {
                 let text_w = (width - GAP - control_nat).max(0);
                 let text_h = text.measure(gtk::Orientation::Vertical, text_w).1.min(height);
-                let control_h = control
-                    .measure(gtk::Orientation::Vertical, control_nat)
-                    .1
-                    .min(height);
                 place(&text, 0, (height - text_h) / 2, text_w, text_h);
-                place(
-                    &control,
-                    width - control_nat,
-                    (height - control_h) / 2,
-                    control_nat,
-                    control_h,
-                );
+                // The row's height, as an action row's box gives its
+                // suffixes: the control's own alignment centres it (or, for
+                // a combo row's suffixes, each of their parts).
+                place(&control, width - control_nat, 0, control_nat, height);
             }
         }
     }
