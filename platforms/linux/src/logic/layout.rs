@@ -48,11 +48,13 @@ pub const BAR_HIDES_UNDER: i32 = 560;
 /// basis of 220 px beside the row's control.
 pub const ROW_TEXT_BASIS: i32 = 220;
 
-/// Whether a settings row `width` px wide puts its control (`control` px
-/// wide, `gap` px from the text) under its text, as the web's rows wrap
-/// once the text would have less than its basis beside the control.
-pub fn row_wraps(width: i32, control: i32, gap: i32) -> bool {
-    width < ROW_TEXT_BASIS + gap + control
+/// Whether a line `width` px wide puts its control (`control` px wide,
+/// `gap` px after the text) under its text, as the web's wrapping rows do
+/// once the text would have less than `basis` px beside it: a settings
+/// row's [`ROW_TEXT_BASIS`], or the text's own width in a page's head (a
+/// source's name with Accounts and Browse after it).
+pub fn wraps(width: i32, basis: i32, gap: i32, control: i32) -> bool {
+    width < basis + gap + control
 }
 
 /// An equaliser band's least column: its frequency label at 11 px ("16k").
@@ -544,18 +546,29 @@ mod tests {
 
     #[test]
     fn settings_rows_wrap_their_control_as_the_webs_rows_do() {
+        let row_wraps = |width, control| wraps(width, ROW_TEXT_BASIS, 6, control);
         // Lyrics Size's three segments (221 px), 6 px from the title.
-        assert!(!row_wraps(447, 221, 6));
-        assert!(row_wraps(446, 221, 6));
+        assert!(!row_wraps(447, 221));
+        assert!(row_wraps(446, 221));
         // A 360 px window leaves a row 270 px: the segments go under the
         // title, and so do the downloads folder's two buttons (222 px).
-        assert!(row_wraps(270, 221, 6));
-        assert!(row_wraps(270, 222, 6));
+        assert!(row_wraps(270, 221));
+        assert!(row_wraps(270, 222));
         // Settings at its widest (`layout.reading`, 704 px, less the
         // gutters, the card's and the row's padding) keeps them beside it.
         let widest = jf_tokens::layout::READING as i32 - 2 * 32 - 2 * 12 - 2 * 12;
         assert_eq!(widest, 592);
-        assert!(!row_wraps(widest, 222, 6));
+        assert!(!row_wraps(widest, 222));
+    }
+
+    #[test]
+    fn a_pages_head_wraps_once_its_title_leaves_no_room() {
+        // A source's name with Accounts and Browse 12 px after it, in a
+        // 360 px window's 328 px: beside a short name...
+        assert!(!wraps(328, 140, 12, 160));
+        // ...under a longer one, as the web's head wraps.
+        assert!(wraps(328, 160, 12, 160));
+        assert!(!wraps(328, 156, 12, 160));
     }
 
     #[test]

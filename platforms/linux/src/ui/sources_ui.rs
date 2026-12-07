@@ -341,16 +341,23 @@ fn account_row(plugin: &PluginSummary, account: &jf_core::SourceAccount) -> adw:
     row
 }
 
-/// A source page's Accounts button (docs/ui.md, v0.0.10): every account,
-/// the active one checked (choosing another switches to it); Add Account…,
-/// the source's sign-in steps; and Sign Out for the active account, after
-/// which the next one is active. `None` for a source without a sign-in.
+/// A source page's Accounts button (docs/ui.md, v0.0.10), the web's round
+/// one with a person in it: every account, the active one checked (choosing
+/// another switches to it); Add Account…, the source's sign-in steps; and
+/// Sign Out for the active account, after which the next one is active.
+/// `None` for a source without a sign-in.
 pub fn accounts_button(plugin: &PluginSummary) -> Option<gtk::MenuButton> {
     if plugin.auth_methods.is_empty() && plugin.accounts.is_empty() {
         return None;
     }
-    let button = gtk::MenuButton::builder().label(tr("Accounts")).build();
+    let button = gtk::MenuButton::builder()
+        .child(&crate::ui::widgets::glyph::Glyph::new("artist", 20))
+        .tooltip_text(tr("Accounts"))
+        .valign(gtk::Align::Center)
+        .build();
+    button.add_css_class("circular");
     button.add_css_class("flat");
+    button.update_property(&[gtk::accessible::Property::Label(&tr("Accounts"))]);
     let popover = gtk::Popover::new();
     popover.add_css_class("accounts-popover");
     crate::ui::style::animate_popup(&popover);

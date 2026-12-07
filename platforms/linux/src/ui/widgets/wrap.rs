@@ -1,8 +1,9 @@
-//! A settings row's text with its control beside it, or under it when the
-//! row is too narrow for both, as Jellyfesh Web's rows wrap
-//! (`layout::row_wraps`). Beside the text, the control keeps its natural
-//! width at the row's end, centred in the row's height; under it, the
-//! control starts where the text does.
+//! A text with a control beside it, or under it when the line is too
+//! narrow for both, as Jellyfesh Web's rows wrap (`layout::wraps`): a
+//! settings row's text and control ([`Wrap::new`]), or a page's head and
+//! its buttons ([`Wrap::head`]). Beside the text, the control keeps its
+//! natural width at the line's end and the line's height, where its own
+//! alignment places it; under it, the control starts where the text does.
 //!
 //! Its CSS name is `box`: given the class `header` inside a row, and with
 //! the text a box of class `title`, libadwaita's action row styles (the
@@ -11,26 +12,62 @@
 //! row's own title box and drop-down are laid out in one too
 //! (`prefs::wrap_combo`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use gtk::subclass::prelude::*;
 use gtk::{glib, graphene, gsk, prelude::*};
+use jf_tokens::space;
 
 use crate::logic::layout;
 
-/// Between the text and the control beside it (an action row's 6 px).
-const GAP: i32 = 6;
-/// Between the text and the control under it, and under the control.
-const GAP_UNDER: i32 = 4;
-const END_UNDER: i32 = 12;
+/// How a wrap shares its line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Spacing {
+    /// The text's least width beside the control; `None`: its own width.
+    basis: Option<i32>,
+    /// Between the text and the control beside it.
+    gap: i32,
+    /// Between the text and the control under it, and under the control.
+    under: i32,
+    end: i32,
+}
+
+/// A settings row's: the web's 220 px for the text, an action row's 6 px
+/// beside the control, 4 above it and 12 under it.
+const ROW: Spacing = Spacing {
+    basis: Some(layout::ROW_TEXT_BASIS),
+    gap: 6,
+    under: 4,
+    end: 12,
+};
+
+/// A page's head (the web's `.head`, a flex row that wraps, `space.s3`
+/// apart): the text keeps its own width.
+const HEAD: Spacing = Spacing {
+    basis: None,
+    gap: space::S3 as i32,
+    under: space::S3 as i32,
+    end: 0,
+};
 
 mod imp {
     use super::*;
 
-    #[derive(Debug, Default)]
+    #[derive(Debug)]
     pub struct Wrap {
         pub text: RefCell<Option<gtk::Widget>>,
         pub control: RefCell<Option<gtk::Widget>>,
+        pub spacing: Cell<Spacing>,
+    }
+
+    impl Default for Wrap {
+        fn default() -> Self {
+            Wrap {
+                text: RefCell::new(None),
+                control: RefCell::new(None),
+                spacing: Cell::new(ROW),
+            }
+        }
     }
 
     #[glib::object_subclass]
@@ -64,25 +101,26 @@ mod imp {
             let Some((text, control)) = self.children() else {
                 return (0, 0, -1, -1);
             };
+            let s = self.spacing.get();
             let (control_min, control_nat, _, _) = control.measure(gtk::Orientation::Horizontal, -1);
+            let (text_min, text_nat, _, _) = text.measure(gtk::Orientation::Horizontal, -1);
             if orientation == gtk::Orientation::Horizontal {
                 // At least the wider of the two, one under the other.
-                let (text_min, text_nat, _, _) = text.measure(orientation, -1);
-                return (text_min.max(control_min), text_nat + GAP + control_nat, -1, -1);
+                return (text_min.max(control_min), text_nat + s.gap + control_nat, -1, -1);
             }
             let width = if for_size < 0 {
-                text.measure(gtk::Orientation::Horizontal, -1).1 + GAP + control_nat
+                text_nat + s.gap + control_nat
             } else {
                 for_size
             };
-            let (min, nat) = if layout::row_wraps(width, control_nat, GAP) {
+            let (min, nat) = if self.wraps(width, text_nat, control_nat) {
                 let (text_min, text_nat, _, _) = text.measure(orientation, width);
                 let (control_h, control_nat_h, _, _) = control.measure(orientation, control_nat.min(width));
-                let under = GAP_UNDER + END_UNDER;
+                let under = s.under + s.end;
                 (text_min + under + control_h, text_nat + under + control_nat_h)
             } else {
                 let (text_min, text_nat, _, _) =
-                    text.measure(orientation, (width - GAP - control_nat).max(0));
+                    text.measure(orientation, (width - s.gap - control_nat).max(0));
                 let (control_h, control_nat_h, _, _) = control.measure(orientation, control_nat);
                 (text_min.max(control_h), text_nat.max(control_nat_h))
             };
@@ -93,25 +131,27 @@ mod imp {
             let Some((text, control)) = self.children() else {
                 return;
             };
+            let s = self.spacing.get();
             let rtl = self.obj().direction() == gtk::TextDirection::Rtl;
             let (_, control_nat, _, _) = control.measure(gtk::Orientation::Horizontal, -1);
+            let (_, text_nat, _, _) = text.measure(gtk::Orientation::Horizontal, -1);
             let place = |child: &gtk::Widget, x: i32, y: i32, w: i32, h: i32| {
                 let x = if rtl { width - x - w } else { x };
                 let at = gsk::Transform::new().translate(&graphene::Point::new(x as f32, y as f32));
                 child.allocate(w, h, -1, Some(at));
             };
-            if layout::row_wraps(width, control_nat, GAP) {
+            if self.wraps(width, text_nat, control_nat) {
                 let text_h = text.measure(gtk::Orientation::Vertical, width).1;
                 let control_w = control_nat.min(width);
                 let control_h = control.measure(gtk::Orientation::Vertical, control_w).1;
                 place(&text, 0, 0, width, text_h);
-                place(&control, 0, text_h + GAP_UNDER, control_w, control_h);
+                place(&control, 0, text_h + s.under, control_w, control_h);
             } else {
-                let text_w = (width - GAP - control_nat).max(0);
+                let text_w = (width - s.gap - control_nat).max(0);
                 let text_h = text.measure(gtk::Orientation::Vertical, text_w).1.min(height);
                 place(&text, 0, (height - text_h) / 2, text_w, text_h);
-                // The row's height, as an action row's box gives its
-                // suffixes: the control's own alignment centres it (or, for
+                // The line's height, as an action row's box gives its
+                // suffixes: the control's own alignment places it (or, for
                 // a combo row's suffixes, each of their parts).
                 place(&control, width - control_nat, 0, control_nat, height);
             }
@@ -121,6 +161,13 @@ mod imp {
     impl Wrap {
         fn children(&self) -> Option<(gtk::Widget, gtk::Widget)> {
             Some((self.text.borrow().clone()?, self.control.borrow().clone()?))
+        }
+
+        /// Whether the control goes under the text in a line `width` px
+        /// wide.
+        fn wraps(&self, width: i32, text: i32, control: i32) -> bool {
+            let s = self.spacing.get();
+            layout::wraps(width, s.basis.unwrap_or(text), s.gap, control)
         }
     }
 }
@@ -132,13 +179,26 @@ glib::wrapper! {
 }
 
 impl Wrap {
-    /// `text` with `control` beside it, or under it when short of room.
+    /// A settings row's `text` with `control` beside it, or under it when
+    /// the text would have less than the web's 220 px beside it.
     pub fn new(text: &impl IsA<gtk::Widget>, control: &impl IsA<gtk::Widget>) -> Wrap {
+        Self::build(text.upcast_ref(), control.upcast_ref(), ROW)
+    }
+
+    /// A page's head: its `text` (a title) with `control` (its buttons)
+    /// at the end of the line, or under it when the two don't fit side by
+    /// side.
+    pub fn head(text: &impl IsA<gtk::Widget>, control: &impl IsA<gtk::Widget>) -> Wrap {
+        Self::build(text.upcast_ref(), control.upcast_ref(), HEAD)
+    }
+
+    fn build(text: &gtk::Widget, control: &gtk::Widget, spacing: Spacing) -> Wrap {
         let w: Wrap = glib::Object::new();
-        text.as_ref().set_parent(&w);
-        control.as_ref().set_parent(&w);
-        *w.imp().text.borrow_mut() = Some(text.clone().upcast());
-        *w.imp().control.borrow_mut() = Some(control.clone().upcast());
+        w.imp().spacing.set(spacing);
+        text.set_parent(&w);
+        control.set_parent(&w);
+        *w.imp().text.borrow_mut() = Some(text.clone());
+        *w.imp().control.borrow_mut() = Some(control.clone());
         w
     }
 }
