@@ -260,7 +260,7 @@ private fun TopControls(panel: NowPlayingPanel?, compact: Boolean, onPanel: (Now
         if (compact) {
             PanelButtons(panel, onPanel, panels)
         } else {
-            GlassSurface(grade = GlassGrade.Veil, shape = rounded(14.dp), blur = false) {
+            GlassSurface(grade = GlassGrade.Veil, shape = CircleShape, blur = false) {
                 SegmentedControl(
                     options = panels,
                     selected = panel,

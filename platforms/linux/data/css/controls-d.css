@@ -12,10 +12,12 @@
  * COL-04: play/pause is the only accent-filled control on Now Playing and
  * in the player bar; the mini-player's play button is never accent-filled. */
 
-/* Top bar: Misty's segmented control and the output device chip. */
+/* Top bar: Misty's segmented control and the output device chip. A capsule
+ * with capsule segments 3 px inside it, as on the web: the corners nest and
+ * stay on the radius scale (Misty SHP-01, SHP-03). */
 .segmented {
   padding: 3px;
-  border-radius: 10px;
+  border-radius: {{radius.r-full}};
   background-color: alpha({{ink.ink-90}}, 0.06);
   box-shadow: inset 0 0 0 1px alpha({{ink.ink-90}}, 0.07);
 }
@@ -23,7 +25,7 @@
 .segmented > button.segment {
   min-height: 32px;
   padding: 0 {{space.s4}};
-  border-radius: 7px;
+  border-radius: {{radius.r-full}};
   background: transparent;
   box-shadow: none;
   color: {{ink.ink-70}};

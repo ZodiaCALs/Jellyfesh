@@ -191,7 +191,7 @@ struct SegmentedControl<Value: Hashable>: View {
                         .frame(height: 30)
                         .background {
                             if selected {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                Capsule(style: .continuous)
                                     .fill(palette[Tokens.Glass.cloud])
                                     .elevation(Tokens.Elevation.shadow1)
                                     .matchedGeometryEffect(id: "selection", in: namespace)
@@ -204,8 +204,10 @@ struct SegmentedControl<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette[Tokens.Ink.ink06]))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
+        // A capsule with capsule chips, 3 pt inside it, as on the web: the corners nest and stay on
+        // the radius scale (Misty SHP-01, SHP-03), also inside Now Playing's glass capsule.
+        .background(Capsule(style: .continuous).fill(palette[Tokens.Ink.ink06]))
+        .overlay(Capsule(style: .continuous).strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(label))
     }
