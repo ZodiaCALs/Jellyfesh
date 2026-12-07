@@ -150,7 +150,7 @@ pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widge
                 .title(&title)
                 .model(&gtk::StringList::new(&labels))
                 .build();
-            crate::ui::prefs::wrap_combo(&row);
+            crate::ui::prefs::wrap_row(&row);
             if let Some(v) = &current
                 && let Some(i) = options.iter().position(|(o, _)| o == v)
             {

@@ -236,6 +236,8 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
             account.add_suffix(&b);
         }
     }
+    // Its buttons go under "Not signed in" when the row is narrow.
+    crate::ui::prefs::wrap_row(&account);
     row.add_row(&account);
 
     // Settings from the schema, under their headings, in the app's language
@@ -504,6 +506,8 @@ fn add_account_row(plugin: &PluginSummary) -> adw::ActionRow {
         });
         row.add_suffix(&b);
     }
+    // The buttons go under the title when the row is narrow.
+    crate::ui::prefs::wrap_row(&row);
     row
 }
 

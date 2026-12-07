@@ -10,9 +10,9 @@
 //! Its CSS name is `box`: given the class `header` inside a row, and with
 //! the text a box of class `title`, libadwaita's action row styles (the
 //! margins, the 50 px height, the title and subtitle) apply to it as to an
-//! `AdwActionRow`'s header, so the row looks like its neighbours. A combo
-//! row's own title box and drop-down are laid out in one too
-//! (`prefs::wrap_combo`).
+//! `AdwActionRow`'s header, so the row looks like its neighbours. An action
+//! row's own title box and suffixes (a combo row's drop-down, a row's
+//! buttons) are laid out in one too (`prefs::wrap_row`).
 
 use std::cell::{Cell, RefCell};
 
