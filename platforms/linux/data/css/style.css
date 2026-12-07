@@ -479,6 +479,16 @@ window.jf-window.wide .large-title {
   padding: {{space.s4}} {{space.s7}} 0;
 }
 
+/* Phones: the web's gutters there (`layout::gutter`), as Settings has. */
+window.jf-window.phone .home,
+window.jf-window.phone .for-you,
+window.jf-window.phone .discover,
+window.jf-window.phone .detail,
+window.jf-window.phone .search-results {
+  padding-left: {{space.s4}};
+  padding-right: {{space.s4}};
+}
+
 /* A playlist's header scrolls away over its songs, s7 and s3 above them. */
 .detail.playlist-head {
   padding-bottom: {{space.s7}};
