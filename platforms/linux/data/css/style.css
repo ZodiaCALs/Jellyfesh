@@ -412,6 +412,29 @@ window.jf-window.wide .large-title {
   padding: 0 {{space.s5}};
 }
 
+/* Phones: a list, its title and its buttons in the web's 16 px gutters,
+ * where its rows' surface starts (their art 12 px in, as the web's); a
+ * playlist's songs and their footer under its header, which starts there
+ * too. */
+window.jf-window.phone .title-clamp,
+window.jf-window.phone .titled-list,
+window.jf-window.phone .list-clamp {
+  padding-left: {{space.s4}};
+  padding-right: {{space.s4}};
+}
+
+window.jf-window.phone .title-clamp > .large-title,
+window.jf-window.phone .title-clamp > .title-block > .large-title,
+window.jf-window.phone .title-block > .page-actions {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+window.jf-window.phone .playlist-foot {
+  padding-left: {{space.s4}};
+  padding-right: {{space.s4}};
+}
+
 .page-subtitle,
 .detail-meta {
   {{type-roles.list-secondary}};
