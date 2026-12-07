@@ -378,9 +378,11 @@ button.mini-play:active {
   min-height: {{player.bar-height}};
 }
 
+/* r-xl, as the web's and the other apps' bars; the artwork's r-lg sits 4 px
+ * inside it. */
 button.bar-open {
   padding: 4px 10px 4px 4px;
-  border-radius: {{radius.r-md}};
+  border-radius: {{radius.r-xl}};
   background: transparent;
 }
 

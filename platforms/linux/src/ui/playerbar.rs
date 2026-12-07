@@ -144,7 +144,9 @@ impl std::fmt::Debug for PlayerBar {
 
 pub fn build() -> PlayerBar {
     // Start: artwork and titles, which open Now Playing.
-    let art = Art::new(48, jf_tokens::artwork::RADIUS_LIST);
+    // r-lg, as the web's, the other apps' and the album page's 12 px inside the
+    // bar's r-xl open area (4 px of padding: the corners nest).
+    let art = Art::new(48, jf_tokens::radius::R_LG);
     art.set_size_request(48, 48);
     art.set_valign(gtk::Align::Center);
     let title = gtk::Label::builder()
