@@ -356,7 +356,8 @@ button.mini-play:active {
 /* The player bar (900 px and wider): a floating Veil capsule, 80 px high,
  * r-2xl corners (Luminous); art and titles, the transport capsule above
  * the seek bar, then Lyrics, Queue, Devices (remote sessions) and the
- * volume. Solid Cloud without live glass. */
+ * volume. Solid Cloud without live glass. Veil's one edge and one shadow
+ * (Misty 1.2, as the web's bar), which falls outside it (`playerbar.rs`). */
 .bar-holder {
   margin: 0;
 }
@@ -366,7 +367,7 @@ button.mini-play:active {
   padding: 0 {{space.s3}};
   border-radius: {{radius.r-2xl}};
   background-color: {{glass.cloud}};
-  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, 0 2px 6px alpha(black, 0.12), {{elevation.shadow-2}};
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-2}};
 }
 
 .player-bar > box,

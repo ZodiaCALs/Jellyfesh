@@ -379,6 +379,10 @@ pub fn build() -> PlayerBar {
         .width_request(320)
         .height_request(jf_tokens::player::BAR_HEIGHT as i32)
         .build();
+    // A breakpoint bin clips what it holds to itself, and the bar fills it:
+    // its shadow falls outside it, as the web's bar's does (Misty 1.2). The
+    // bar never overflows the bin: it goes rather than be laid out short.
+    fit.set_overflow(gtk::Overflow::Visible);
     let narrower: Vec<(adw::Breakpoint, i32)> = [
         layout::BAR_SLIDER_FOLDS_UNDER,
         layout::BAR_MINI_FOLDS_UNDER,
