@@ -45,7 +45,7 @@ pub(crate) fn group(title: &str, description: Option<&str>) -> adw::PreferencesG
 }
 
 /// A combo row over fixed choices, its drop-down under its title when the
-/// row is narrow ([`wrap_combo`]).
+/// row is narrow ([`wrap_row`]).
 pub(crate) fn combo(title: &str, subtitle: Option<&str>, choices: &[String]) -> adw::ComboRow {
     let names: Vec<&str> = choices.iter().map(String::as_str).collect();
     let row = adw::ComboRow::builder()
@@ -55,20 +55,22 @@ pub(crate) fn combo(title: &str, subtitle: Option<&str>, choices: &[String]) -> 
     if let Some(s) = subtitle {
         row.set_subtitle(s);
     }
-    wrap_combo(&row);
+    wrap_row(&row);
     row
 }
 
-/// Lays a combo row out as a [`WrapRow`]: its drop-down (the value and the
-/// arrow) beside its title, or under it when the row is too narrow for
-/// both, as Jellyfesh Web's rows wrap, instead of cutting the value short
-/// ("Ori…" in a 360 px window). The row keeps its own parts: its title box
-/// and suffixes move out of its header box (an action row's prefixes,
-/// icon, title box and suffixes) into a [`Wrap`] that takes the header's
-/// place and class. The row still refers to that header box (and the
-/// prefixes and icon in it), so the box is kept for as long as the row.
-/// A row laid out some other way is left as it is.
-pub(crate) fn wrap_combo(row: &adw::ComboRow) {
+/// Lays an action row out as a [`WrapRow`]: its suffixes (a combo row's
+/// drop-down, a row's buttons) beside its title, or under it when the row
+/// is too narrow for both, as Jellyfesh Web's rows wrap, instead of
+/// cutting a value short ("Ori…" in a 360 px window) or squeezing the
+/// title. The row keeps its own parts: its title box and suffixes move out
+/// of its header box (an action row's prefixes, icon, title box and
+/// suffixes) into a [`Wrap`] that takes the header's place and class. The
+/// row still refers to that header box (and the prefixes and icon in it),
+/// so the box is kept for as long as the row. A row without suffixes, or
+/// laid out some other way, is left as it is.
+pub(crate) fn wrap_row(row: &impl IsA<adw::ActionRow>) {
+    let row: &adw::ActionRow = row.as_ref();
     let Some(header) = row.child().and_downcast::<gtk::Box>() else {
         return;
     };
@@ -82,7 +84,7 @@ pub(crate) fn wrap_combo(row: &adw::ComboRow) {
         }
         None
     };
-    let (Some(texts), Some(suffixes)) = (part("title"), part("suffixes")) else {
+    let (Some(texts), Some(suffixes)) = (part("title"), part("suffixes").filter(|s| s.is_visible())) else {
         return;
     };
     header.remove(&texts);
@@ -899,7 +901,7 @@ pub fn playback_page() -> gtk::Box {
         .title(tr("Output Device"))
         .subtitle(tr("Where the sound goes."))
         .build();
-    wrap_combo(&device);
+    wrap_row(&device);
     out_group.add(&device);
     p.append(&out_group);
 
