@@ -21,8 +21,18 @@
 //! time; none are committed) and the revocation list shipped with it
 //! ([`REVOKED`]). With the `issue` feature, [`generate_keypair`] makes a key
 //! pair and [`issue`] signs keys (tools and tests only).
+//!
+//! Since v0.1.0 the apps take Pro codes instead of licence keys (ADR-0032):
+//! [`codes`] reads and hashes them, [`list`] checks the signed list of
+//! valid codes the owner publishes (signed by the same keys, in another
+//! domain), and [`check`] holds the launch check's rules, which the core and
+//! Jellyfesh Web share.
 
 #![forbid(unsafe_code)]
+
+pub mod check;
+pub mod codes;
+pub mod list;
 
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 
@@ -260,6 +270,28 @@ fn decode(text: &str) -> Option<Vec<u8>> {
     (buffer == 0).then_some(out)
 }
 
+/// Lower-case hex.
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// `N` bytes from `2 × N` hex digits (either case), or `None`.
+pub(crate) fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
+    let text = text.as_bytes();
+    if text.len() != 2 * N {
+        return None;
+    }
+    let mut out = [0u8; N];
+    for (i, byte) in out.iter_mut().enumerate() {
+        let pair = std::str::from_utf8(&text[2 * i..2 * i + 2]).ok()?;
+        if !pair.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        *byte = u8::from_str_radix(pair, 16).ok()?;
+    }
+    Some(out)
+}
+
 // ---- the keys built into this release ---------------------------------------------------------
 
 /// `JF_LICENCE_PUBLIC_KEYS` at build time: `id:hex,id:hex` (ids 0–255, 64
@@ -389,8 +421,7 @@ pub fn parse_public_keys(text: &str) -> Result<Vec<PublicKey>, String> {
 
 /// `id:hex` for a public key, as `JF_LICENCE_PUBLIC_KEYS` takes it.
 pub fn public_key_text(key: &PublicKey) -> String {
-    let hex: String = key.bytes.iter().map(|b| format!("{b:02x}")).collect();
-    format!("{}:{hex}", key.id)
+    format!("{}:{}", key.id, hex(&key.bytes))
 }
 
 // ---- issuing (tools and tests) ----------------------------------------------------------------

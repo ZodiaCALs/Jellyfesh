@@ -1,0 +1,66 @@
+{
+  "about": "Golden vectors of Jellyfesh Pro codes and the code list (ADR-0032), for the Rust side (core/jf-licence/tests/codes.rs, which writes this file with UPDATE_GOLDEN=1) and the controller's (website/admin, platforms/web/tests/unit/proAdmin.test.ts). The signing key is a fixed TEST SEED, [7; 32], never a release key.",
+  "codes": [
+    {
+      "code": "7K3QF-9XH2M-R4TWZ-0CBND",
+      "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+      "typed": "7K3QF-9XH2M-R4TWZ-0CBND"
+    },
+    {
+      "code": "7K3QF-9XH2M-R4TWZ-0CBND",
+      "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+      "typed": "7k3qf 9xh2m r4twz ocbnd"
+    },
+    {
+      "code": "7K3QF-9XH2M-R4TWZ-0CBND",
+      "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+      "typed": "７Ｋ３ＱＦ－９ＸＨ２Ｍ－Ｒ４ＴＷＺ－０ＣＢＮＤ"
+    },
+    {
+      "code": "7K3QF-9XH2M-R4TWZ-0CBND",
+      "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+      "typed": "7K3QFー9XH2M—R4TWZ​0CBND"
+    },
+    {
+      "code": "A1B2C-D3E4F-G5H6J-K7M8N",
+      "hash": "c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c",
+      "typed": "A1B2C-D3E4F-G5H6J-K7M8N"
+    },
+    {
+      "code": "A1BZC-D3E4F-G5H6J-K7M8N",
+      "hash": "52113ec2486781629fbc67179b15f3c7e11a8bab6af7987e9aff5db30b89cfc9",
+      "typed": "aibzc-d3e4f-g5h6j-k7m8n"
+    },
+    {
+      "code": "ZZZZZ-YYYYY-XXXXX-WWWWW",
+      "hash": "725627142489d18002fb459d7266afae2cafc08500c1f9734d2033e13491c5cc",
+      "typed": "ZZZZZ-YYYYY-XXXXX-WWWWW"
+    }
+  ],
+  "list": "{\n  \"format\": 1,\n  \"key_id\": 3,\n  \"payload\": \"{\\\"version\\\":7,\\\"updated_ms\\\":1796688000000,\\\"check_at_launch\\\":true,\\\"codes\\\":[{\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\",\\\"added\\\":\\\"2026-12-05\\\",\\\"note\\\":\\\"AQEBAQEBAQEBAQEB5XxRuxrmhSyyPHnolMYCdBTw8lllq/tfAo+wx49Dpiag+9K/Bo2e\\\"},{\\\"hash\\\":\\\"c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c\\\",\\\"added\\\":\\\"2026-12-06\\\",\\\"note\\\":\\\"AgICAgICAgICAgICMKzsWNFVJ9XQ7OlpdAhd6cfVlPNzhbjKz7alTvwfGzuwSe6qyHjf13SA\\\"},{\\\"hash\\\":\\\"725627142489d18002fb459d7266afae2cafc08500c1f9734d2033e13491c5cc\\\",\\\"added\\\":\\\"2026-12-07\\\"}]}\",\n  \"signature\": \"1baa776e9ce25f0abaa61da23e8ee189cdd5766e0006425661b3cd35442c4a9ed74c9aa0d8a7f3dcbac1a91ff6b5010f03e927d31c141b0f006d045f4f097402\"\n}\n",
+  "malformed": [
+    "",
+    "7K3QF-9XH2M-R4TWZ-0CBN",
+    "7K3QF-9XH2M-R4TWZ-0CBNDQ",
+    "UUUUU-UUUUU-UUUUU-UUUUU",
+    "7K3QF_9XH2M_R4TWZ_0CBND"
+  ],
+  "note_key": "d0a35e0aec12b8d1a9de8ad9ba63b772653b5888342644d958e0165024bf1c2d",
+  "notes": [
+    {
+      "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+      "nonce": "010101010101010101010101",
+      "note": "Kim, Kickstarter backer",
+      "sealed": "AQEBAQEBAQEBAQEB5XxRuxrmhSyyPHnolMYCdBTw8lllq/tfAo+wx49Dpiag+9K/Bo2e"
+    },
+    {
+      "hash": "c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c",
+      "nonce": "020202020202020202020202",
+      "note": "佐藤さん · 2026-12-07",
+      "sealed": "AgICAgICAgICAgICMKzsWNFVJ9XQ7OlpdAhd6cfVlPNzhbjKz7alTvwfGzuwSe6qyHjf13SA"
+    }
+  ],
+  "payload": "{\"version\":7,\"updated_ms\":1796688000000,\"check_at_launch\":true,\"codes\":[{\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"added\":\"2026-12-05\",\"note\":\"AQEBAQEBAQEBAQEB5XxRuxrmhSyyPHnolMYCdBTw8lllq/tfAo+wx49Dpiag+9K/Bo2e\"},{\"hash\":\"c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c\",\"added\":\"2026-12-06\",\"note\":\"AgICAgICAgICAgICMKzsWNFVJ9XQ7OlpdAhd6cfVlPNzhbjKz7alTvwfGzuwSe6qyHjf13SA\"},{\"hash\":\"725627142489d18002fb459d7266afae2cafc08500c1f9734d2033e13491c5cc\",\"added\":\"2026-12-07\"}]}",
+  "public_key": "3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "test_seed": "0707070707070707070707070707070707070707070707070707070707070707"
+}

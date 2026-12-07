@@ -134,6 +134,9 @@ md-5 = "0.11.0"
 hmac = "0.13.0"
 aes = "0.9.4"
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
+# The Pro code list's notes (core/jf-licence, ADR-0032): checked against crates.io on 2026-12-07,
+# 0.13.0 (2026-03-30) is the newest release, MIT OR Apache-2.0, on the digest 0.11 line.
+hkdf = "0.13.0"
 cbc = { version = "0.2.1", features = ["alloc"] }
 ecb = { version = "0.2.1", features = ["alloc"] }
 # The plugin `crypto` import: public-key encryption and PKCS #1 v1.5 signing with a key from the
