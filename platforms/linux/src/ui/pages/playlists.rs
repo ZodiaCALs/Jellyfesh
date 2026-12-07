@@ -20,6 +20,7 @@ use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::widgets::titledscroll::TitledScroll;
+use crate::ui::widgets::wrap::Wrap;
 use crate::ui::{actions, dnd, window};
 
 pub fn page() -> adw::NavigationPage {
@@ -33,17 +34,16 @@ pub fn page() -> adw::NavigationPage {
         }
     });
     let title = large_title(&tr("Playlists"));
-    // New Playlist… and Import Playlist… under the title, as in every app.
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    buttons.add_css_class("page-actions");
+    // New Playlist… and Import Playlist… under the title, as in every app;
+    // the second goes under the first in a narrow window, as on the web.
     let add = pill(&tr("New Playlist…"), "plus", false);
     add.add_css_class("glass-pill");
     add.connect_clicked(|_| new_playlist());
     let import = pill(&tr("Import Playlist…"), "folder", false);
     import.add_css_class("glass-pill");
     import.connect_clicked(|_| import_playlist());
-    buttons.append(&add);
-    buttons.append(&import);
+    let buttons = Wrap::actions(&add, &import);
+    buttons.add_css_class("page-actions");
     let column = gtk::Box::new(gtk::Orientation::Vertical, 8);
     column.add_css_class("titled-list");
     column.append(&title);
