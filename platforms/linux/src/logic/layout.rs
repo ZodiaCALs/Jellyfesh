@@ -330,6 +330,16 @@ pub fn cover_side(width: i32, height: i32) -> i32 {
     520.min(width / 2).min(height - 480).max(180)
 }
 
+/// The artwork's side in a narrow Now Playing showing the player alone:
+/// `side` (what the view's size leaves it with titles of usual length), or
+/// less when the player's other parts, as laid out (`chrome`: the top bar,
+/// the gaps, the titles, the dock and any frame round the artwork), would
+/// otherwise take the player past the view's `height` and push the dock
+/// down from where it is beside the panels; never under `least`.
+pub fn art_within(side: i32, height: i32, chrome: i32, least: i32) -> i32 {
+    side.min(height - chrome).max(least)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -496,6 +506,19 @@ mod tests {
         assert_eq!(cover_side(1200, 780), 300);
         assert_eq!(cover_side(700, 1000), 350);
         assert_eq!(cover_side(1200, 500), 180);
+    }
+
+    #[test]
+    fn a_narrow_players_artwork_leaves_the_dock_its_place() {
+        // 400 × 760: the usual allowance gives the artwork 320 px; with the
+        // title on two lines the rest of the player takes 445 px, so the
+        // artwork gives up 5 and the player fills the view exactly.
+        assert_eq!(art_within(320, 760, 445, 160), 315);
+        assert_eq!(art_within(320, 760, 445, 160) + 445, 760);
+        // With the title on one line there is room to spare: no change.
+        assert_eq!(art_within(320, 760, 407, 160), 320);
+        // However short the view, never under the least.
+        assert_eq!(art_within(320, 480, 445, 160), 160);
     }
 
     #[test]

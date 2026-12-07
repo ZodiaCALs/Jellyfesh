@@ -558,6 +558,7 @@ impl NowPlaying {
                     }
                     lay_out_dock(&inner, narrow);
                     fit_art(&inner);
+                    refit_after_layout(&inner);
                     NowPlaying(inner).layout(&pc, &nc);
                 }
             });
@@ -643,6 +644,7 @@ impl NowPlaying {
                 Change::Look => {
                     inner.lyrics.apply_look();
                     relayout(&inner);
+                    refit_after_layout(&inner);
                 }
                 Change::Failed(id, message) => inner.comments.failed(*id, message),
                 Change::Sources => {
@@ -655,6 +657,7 @@ impl NowPlaying {
                         update_more(&inner);
                         // The Misty frame takes room from the artwork.
                         fit_art(&inner);
+                        refit_after_layout(&inner);
                         inner.lyrics.apply_settings();
                         update_art_scale(&inner);
                     }
@@ -886,6 +889,11 @@ fn fit_art(inner: &Inner) {
     } else {
         art_side(width, height, inner.narrow.get(), misty)
     };
+    // A narrow view's player never grows taller than the view, so the dock
+    // stays where the panels leave it: a title on two lines (or larger
+    // type) takes its room from the artwork.
+    let side =
+        player_chrome(inner, width).map_or(side, |chrome| layout::art_within(side, height, chrome, ART_MIN));
     inner.art.set_size(side);
     inner.art.set_size_request(side, side);
     // The column is as wide as the artwork, the cover's up to 520 px.
@@ -894,10 +902,46 @@ fn fit_art(inner: &Inner) {
     }
 }
 
+/// Fits the artwork again once the view has been laid out anew: styles
+/// changed a moment ago (narrow or wide, the look, the Misty frame) apply
+/// only then, and `fit_art` measures the player as it is laid out.
+fn refit_after_layout(inner: &Rc<Inner>) {
+    let weak = Rc::downgrade(inner);
+    // A frame lays the view out; the next one fits the artwork.
+    let frames = Cell::new(0);
+    inner.root.add_tick_callback(move |_, _| {
+        frames.set(frames.get() + 1);
+        if frames.get() < 2 {
+            return glib::ControlFlow::Continue;
+        }
+        if let Some(inner) = weak.upgrade() {
+            fit_art(&inner);
+        }
+        glib::ControlFlow::Break
+    });
+}
+
+/// What a narrow view's player takes besides the artwork, as laid out now
+/// (the top bar, the gaps, the titles, the dock, and the frame round the
+/// artwork), while it shows alone; `None` otherwise.
+fn player_chrome(inner: &Inner, width: i32) -> Option<i32> {
+    if !inner.narrow.get() {
+        return None;
+    }
+    // The player's clamp, in the stage's row, in the view's column.
+    let clamp = inner.player.parent().filter(|c| c.is_visible())?;
+    let view = clamp.parent()?.parent()?;
+    let (all, _, _, _) = view.measure(gtk::Orientation::Vertical, width);
+    let (art, _, _, _) = inner.art.measure(gtk::Orientation::Vertical, -1);
+    Some(all - art)
+}
+
 fn update_track(inner: &Inner) {
     let a = app();
     if let Some(view) = a.remote_view() {
         show_remote(inner, &view);
+        // Its titles may take more lines or fewer.
+        fit_art(inner);
         return;
     }
     inner.device_line.set_visible(false);
@@ -941,6 +985,8 @@ fn update_track(inner: &Inner) {
     inner.lyrics.update_making();
     update_favorite(inner);
     update_more(inner);
+    // The titles may take more lines or fewer.
+    fit_art(inner);
 }
 
 /// The remote session's track on the stage, with "Playing on {Device}"
