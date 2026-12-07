@@ -128,6 +128,10 @@ impl Lyrics {
             .vexpand(true)
             .build();
         scroll.add_css_class("lyrics-scroll");
+        // The lines follow the song, scrolling by themselves: the
+        // scrollbar shows for scrolling by hand, not at each new line
+        // (style.css).
+        scroll.add_css_class("following");
         let stack = gtk::Stack::new();
         stack.add_named(&scroll, Some("lines"));
         let empty = adw::StatusPage::builder()
@@ -228,6 +232,8 @@ impl Lyrics {
 
     fn manual(&self) {
         self.paused_until.set(Some(Instant::now() + FOLLOW_PAUSE));
+        // Scrolling by hand shows the scrollbar, as anywhere else.
+        self.scroll.remove_css_class("following");
         self.settle();
     }
 
@@ -713,6 +719,10 @@ impl Lyrics {
             }
             _ => from,
         };
+        if following {
+            // Following again: the scroll moves by itself, out of sight.
+            self.scroll.add_css_class("following");
+        }
         let scales = self.states();
         let plan = motion::lyrics_cascade(style::allowed()).filter(|_| cascade);
         let Some((duration_ms, stagger_ms)) = plan.filter(|_| self.scroll.is_mapped()) else {

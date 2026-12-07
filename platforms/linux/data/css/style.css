@@ -1419,6 +1419,13 @@ list.np-info row {
   background: transparent;
 }
 
+/* While the lines follow the song they scroll by themselves: the overlay
+ * scrollbar stays out of sight unless pointed at, so it shows for scrolling
+ * by hand and not at each new line (lyrics.rs). */
+scrolledwindow.lyrics-scroll.following > scrollbar.overlay-indicator:not(.hovering) {
+  opacity: 0;
+}
+
 .lyrics-column {
   padding: 0 {{space.s2}};
 }
