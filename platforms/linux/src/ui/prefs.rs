@@ -369,7 +369,7 @@ pub fn appearance_page() -> gtk::Box {
             .build();
         b.add_css_class("swatch");
         b.update_property(&[gtk::accessible::Property::Label(&name)]);
-        swatch_box.append(&b);
+        swatch_box.append(&choice_cell(&b));
         swatches.push(b);
     }
     let swatch_row = block_row(&tr("Colour"), true, &swatch_box);
