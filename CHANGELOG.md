@@ -25,10 +25,9 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Security
 
-- serde_json 1.0.157 (RUSTSEC-2026-0649 and -0650): JSON from a plugin or a
-  server could overflow the stack past the parser's nesting limit and close
-  the app. Jellyfesh never makes a raw JSON value from a parsed map, so the
-  other advisory did not affect it.
+- serde_json 1.0.157 (RUSTSEC-2026-0649 and -0650). Both advisories need
+  serde_json's raw JSON values, which only Jellyfesh Web's plugin workers
+  build in; the apps were not affected.
 
 ## [0.0.10] - 2026-12-06
 
