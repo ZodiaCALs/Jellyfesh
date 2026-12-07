@@ -1,9 +1,11 @@
 //! A text with a control beside it, or under it when the line is too
 //! narrow for both, as Jellyfesh Web's rows wrap (`layout::wraps`): a
-//! settings row's text and control ([`Wrap::new`]), or a page's head and
-//! its buttons ([`Wrap::head`]). Beside the text, the control keeps its
-//! natural width at the line's end and the line's height, where its own
-//! alignment places it; under it, the control starts where the text does.
+//! settings row's text and control ([`Wrap::new`]), a page's head and its
+//! buttons ([`Wrap::head`]), or a page's two buttons ([`Wrap::actions`]).
+//! Beside the text, the control keeps its natural width and the line's
+//! height, where its own alignment places it: at the line's end, or right
+//! after the text for buttons; under it, the control starts where the text
+//! does.
 //!
 //! Its CSS name is `box`: given the class `header` inside a row, and with
 //! the text a box of class `title`, libadwaita's action row styles (the
@@ -30,6 +32,9 @@ pub struct Spacing {
     /// Between the text and the control under it, and under the control.
     under: i32,
     end: i32,
+    /// Beside the text, the control is at the line's end (else right after
+    /// the text).
+    at_end: bool,
 }
 
 /// A settings row's: the web's 220 px for the text, an action row's 6 px
@@ -39,6 +44,7 @@ const ROW: Spacing = Spacing {
     gap: 6,
     under: 4,
     end: 12,
+    at_end: true,
 };
 
 /// A page's head (the web's `.head`, a flex row that wraps, `space.s3`
@@ -48,6 +54,17 @@ const HEAD: Spacing = Spacing {
     gap: space::S3 as i32,
     under: space::S3 as i32,
     end: 0,
+    at_end: true,
+};
+
+/// A page's buttons (the web's `.page-actions`, a flex row that wraps,
+/// `space.s2` apart): side by side from the line's start.
+const ACTIONS: Spacing = Spacing {
+    basis: None,
+    gap: space::S2 as i32,
+    under: space::S2 as i32,
+    end: 0,
+    at_end: false,
 };
 
 mod imp {
@@ -114,13 +131,15 @@ mod imp {
                 for_size
             };
             let (min, nat) = if self.wraps(width, text_nat, control_nat) {
-                let (text_min, text_nat, _, _) = text.measure(orientation, width);
+                let text_w = if s.at_end { width } else { text_nat.min(width) };
+                let (text_min, text_nat, _, _) = text.measure(orientation, text_w);
                 let (control_h, control_nat_h, _, _) = control.measure(orientation, control_nat.min(width));
                 let under = s.under + s.end;
                 (text_min + under + control_h, text_nat + under + control_nat_h)
             } else {
-                let (text_min, text_nat, _, _) =
-                    text.measure(orientation, (width - s.gap - control_nat).max(0));
+                let room = (width - s.gap - control_nat).max(0);
+                let text_w = if s.at_end { room } else { text_nat.min(room) };
+                let (text_min, text_nat, _, _) = text.measure(orientation, text_w);
                 let (control_h, control_nat_h, _, _) = control.measure(orientation, control_nat);
                 (text_min.max(control_h), text_nat.max(control_nat_h))
             };
@@ -141,19 +160,27 @@ mod imp {
                 child.allocate(w, h, -1, Some(at));
             };
             if self.wraps(width, text_nat, control_nat) {
-                let text_h = text.measure(gtk::Orientation::Vertical, width).1;
+                // A text takes the line; a button keeps its own width.
+                let text_w = if s.at_end { width } else { text_nat.min(width) };
+                let text_h = text.measure(gtk::Orientation::Vertical, text_w).1;
                 let control_w = control_nat.min(width);
                 let control_h = control.measure(gtk::Orientation::Vertical, control_w).1;
-                place(&text, 0, 0, width, text_h);
+                place(&text, 0, 0, text_w, text_h);
                 place(&control, 0, text_h + s.under, control_w, control_h);
             } else {
-                let text_w = (width - s.gap - control_nat).max(0);
+                let room = (width - s.gap - control_nat).max(0);
+                let text_w = if s.at_end { room } else { text_nat.min(room) };
                 let text_h = text.measure(gtk::Orientation::Vertical, text_w).1.min(height);
                 place(&text, 0, (height - text_h) / 2, text_w, text_h);
                 // The line's height, as an action row's box gives its
                 // suffixes: the control's own alignment places it (or, for
                 // a combo row's suffixes, each of their parts).
-                place(&control, width - control_nat, 0, control_nat, height);
+                let x = if s.at_end {
+                    width - control_nat
+                } else {
+                    text_w + s.gap
+                };
+                place(&control, x, 0, control_nat, height);
             }
         }
     }
@@ -190,6 +217,13 @@ impl Wrap {
     /// side.
     pub fn head(text: &impl IsA<gtk::Widget>, control: &impl IsA<gtk::Widget>) -> Wrap {
         Self::build(text.upcast_ref(), control.upcast_ref(), HEAD)
+    }
+
+    /// A page's two buttons side by side, the second under the first when
+    /// the line is too narrow for both (New Playlist… and Import
+    /// Playlist… in a 360 px window).
+    pub fn actions(first: &impl IsA<gtk::Widget>, second: &impl IsA<gtk::Widget>) -> Wrap {
+        Self::build(first.upcast_ref(), second.upcast_ref(), ACTIONS)
     }
 
     fn build(text: &gtk::Widget, control: &gtk::Widget, spacing: Spacing) -> Wrap {
