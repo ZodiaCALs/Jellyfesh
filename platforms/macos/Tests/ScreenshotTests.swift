@@ -60,6 +60,7 @@ final class ScreenshotTests: XCTestCase {
             ("now-playing-blurred-cover-dark", CGSize(width: 1180, height: 760), true, .blurredCover, .lyrics),
             ("now-playing-wide-light", CGSize(width: 1440, height: 900), false, .artwork, .lyrics),
             ("now-playing-short-light", CGSize(width: 1180, height: 600), false, .artwork, .lyrics),
+            ("now-playing-smallest-light", CGSize(width: 600, height: 600), false, .artwork, .lyrics),
             ("now-playing-narrow-light", CGSize(width: 700, height: 760), false, .artwork, .queue),
         ]
         for (name, size, dark, backdrop, panel) in nowPlaying {
@@ -68,8 +69,14 @@ final class ScreenshotTests: XCTestCase {
             model.router.showNowPlaying(true, panel: panel, reduceMotion: true)
             await shoot(name, window: stage, size: size, dark: dark, folder: folder, probe: true)
         }
-        model.router.showNowPlaying(false, reduceMotion: true)
+        // A title and names long enough to take two lines each, in a short window.
         sample.use(backdrop: .artwork, in: model)
+        model.router.panel = .lyrics
+        model.handle([.nowPlaying(sample.longNamesNowPlaying)])
+        await shoot("now-playing-long-names-light", window: stage, size: CGSize(width: 1180, height: 640), dark: false,
+                    folder: folder, probe: true)
+        model.handle(sample.events(backdrop: .artwork))
+        model.router.showNowPlaying(false, reduceMotion: true)
 
         // The pages under the floating player: covers, rows, the playing row, cards and the bar.
         let pages: [(String, CGSize, Bool, SidebarItem, Route?)] = [
@@ -171,14 +178,22 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: Diagnostics
 
+    /// A line of diagnostics.txt, also in the test's output (the CI log).
     private func note(_ line: String) {
         log.append(line)
+        print("[screenshots] \(line)")
     }
 
     /// Where Now Playing's top bar and dock are, in the window (points from its top left), found
     /// through the accessibility tree SwiftUI makes for them.
     private func probeNowPlaying(in window: NSWindow) {
         guard let root = window.contentView else { return }
+        // The traffic lights, in the window's own coordinates.
+        let lights = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { type -> NSRect? in
+            guard let button = window.standardWindowButton(type), let superview = button.superview else { return nil }
+            return superview.convert(button.frame, to: nil)
+        }.reduce(NSRect.null) { $0.union($1) }
+        let titleBar = window.frame.height - window.contentLayoutRect.height
         for label in ["Back to Library", "Now Playing views", "Previous", "More Actions"] {
             guard let screen = Self.accessibilityFrame(labelled: label, in: root) else {
                 note("element \"\(label)\": not found")
@@ -186,10 +201,16 @@ final class ScreenshotTests: XCTestCase {
             }
             let inWindow = window.convertFromScreen(screen)
             let top = window.frame.height - inWindow.maxY
-            let visible = top >= 0 && top + inWindow.height <= window.frame.height
-                && inWindow.minX >= 0 && inWindow.maxX <= window.frame.width
+            var problems: [String] = []
+            if top < 0 || top + inWindow.height > window.frame.height || inWindow.minX < 0
+                || inWindow.maxX > window.frame.width {
+                problems.append("outside the window")
+            }
+            if top < titleBar { problems.append("under the title bar") }
+            if !lights.isNull, inWindow.intersects(lights) { problems.append("under the traffic lights") }
             note(String(format: "element \"%@\": x %.0f, y %.0f from the top, %.0f×%.0f%@", label, inWindow.minX, top,
-                        inWindow.width, inWindow.height, visible ? "" : " (outside the window)"))
+                        inWindow.width, inWindow.height,
+                        problems.isEmpty ? "" : " (\(problems.joined(separator: ", ")))"))
         }
     }
 
@@ -500,6 +521,15 @@ private final class SampleLibrary {
         if let lyrics = state.lyrics { events.append(.lyrics(lyrics)) }
         if let theme = state.theme { events.append(.theme(theme)) }
         return events
+    }
+
+    /// The song playing with a title and names long enough for two lines each (invented).
+    var longNamesNowPlaying: NowPlayingInfo? {
+        var info = state(backdrop: .artwork).nowPlaying
+        info?.title = "Every Rope and Mast Remembers the Night the Harbour Lights Went Out"
+        info?.artist = "Glass Harbour with the Tidal Choir and the Weathervane Strings"
+        info?.album = "Slow Tide (Extended Harbour Edition, Remastered)"
+        return info
     }
 
     private var upNext: [QueueEntry] {
