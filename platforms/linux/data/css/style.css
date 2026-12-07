@@ -495,6 +495,12 @@ window.jf-window.phone .search-results {
   margin-bottom: {{space.s3}};
 }
 
+/* "12 songs, 48 minutes" under them, in line with the rows (the list's
+ * s5) and as far under the last one as an album page's (its column's s5). */
+.playlist-foot {
+  padding: {{space.s5}} {{space.s5}} 0;
+}
+
 /* For You (v0.0.10): Discover's shelves, each titled with its source's
  * icon and name, its credit and age under it (the web's notes). */
 .for-you-shelf {

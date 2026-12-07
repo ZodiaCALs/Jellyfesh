@@ -202,7 +202,12 @@ fn album_meta(tracks: &[Track]) -> String {
 
 /// "12 songs, 48 minutes" under the songs.
 pub fn songs_and_minutes(durations: impl IntoIterator<Item = Option<u64>>) -> String {
-    let (songs, minutes) = library::totals(durations);
+    totals_text(library::totals(durations))
+}
+
+/// "12 songs, 48 minutes" for songs and minutes counted already
+/// (`library::totals`, `library::playlist_totals`).
+pub fn totals_text((songs, minutes): (u64, u64)) -> String {
     trf(
         "{songs}, {minutes}",
         &[
@@ -213,7 +218,7 @@ pub fn songs_and_minutes(durations: impl IntoIterator<Item = Option<u64>>) -> St
 }
 
 /// The footer label under a list of songs.
-fn footer() -> gtk::Label {
+pub fn footer() -> gtk::Label {
     let l = gtk::Label::builder().xalign(0.0).build();
     l.add_css_class("detail-footer");
     l.add_css_class("numeric");

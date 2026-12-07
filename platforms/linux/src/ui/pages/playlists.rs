@@ -6,13 +6,14 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{Collection, Command};
 
+use crate::logic::library::playlist_totals;
 use crate::logic::queue::move_target;
 use crate::ui::convert;
 use crate::ui::i18n::tr;
 use crate::ui::importsheet::ImportSheet;
 use crate::ui::models::{Item, ItemData, Kind};
-use crate::ui::pages::detail::Header;
-use crate::ui::pages::library::{clamped, paged};
+use crate::ui::pages::detail::{Header, footer, totals_text};
+use crate::ui::pages::library::{LIST_WIDTH, clamped, paged};
 use crate::ui::pages::{follow_title, frame, keep_alive, large_title, pill, scroller, small_title, status};
 use crate::ui::rows::{ListRow, RowStyle};
 use crate::ui::state::{Change, app, spawn};
@@ -441,14 +442,27 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     header_clamp.add_css_class("detail");
     header_clamp.add_css_class("playlist-head");
     let titled = TitledScroll::new(&header_clamp, &clamped(&list));
-    // A playlist without songs says how to add some, under its header.
+    // Under the songs, in line with them, "12 songs, 48 minutes", as an
+    // album's page ends; a playlist without songs says how to add some,
+    // under its header.
+    let foot = footer();
+    let foot_clamp = adw::Clamp::builder()
+        .child(&foot)
+        .maximum_size(LIST_WIDTH)
+        .tightening_threshold(LIST_WIDTH)
+        .visible(false)
+        .build();
+    foot_clamp.add_css_class("playlist-foot");
     let empty = status(
         "view-list-symbolic",
         &tr("This Playlist Is Empty"),
         &tr("Add songs from their menu with Add to Playlist."),
     );
     empty.set_visible(false);
-    titled.set_footer(&empty);
+    let below = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    below.append(&foot_clamp);
+    below.append(&empty);
+    titled.set_footer(&below);
     let (page, _) = frame(&name, &format!("playlist-{id}"), &scroller(&titled));
 
     let header = Rc::new(header);
@@ -457,9 +471,10 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         let model = model.downgrade();
         let page = page.downgrade();
         let empty = empty.downgrade();
+        let foot = (foot.downgrade(), foot_clamp.downgrade());
         move || {
             let (header, model, page) = (header.clone(), model.clone(), page.clone());
-            let empty = empty.clone();
+            let (empty, foot) = (empty.clone(), foot.clone());
             spawn(async move {
                 let result = app()
                     .query(move |core| core.playlist(id).map_err(|e| e.to_string()))
@@ -487,6 +502,10 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
                         model.reload(p.entry_count);
                         if let Some(empty) = empty.upgrade() {
                             empty.set_visible(p.entry_count == 0);
+                        }
+                        if let (Some(label), Some(clamp)) = (foot.0.upgrade(), foot.1.upgrade()) {
+                            label.set_label(&totals_text(playlist_totals(p.entry_count, p.duration_ms)));
+                            clamp.set_visible(p.entry_count > 0);
                         }
                     }
                     Some(Err(e)) => header.meta.set_label(&e),

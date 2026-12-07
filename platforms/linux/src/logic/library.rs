@@ -1,8 +1,9 @@
 //! Library view decisions (design-controls.md, "Library"): the sort menus'
-//! choices, the album page's facts and footer, and the level glyph on the
-//! playing row. Nothing here sorts or filters library data: the menus name
-//! one of the core's orders (`AlbumSort`, `TrackSort` with `descending`),
-//! and the rest only shows what the core returned.
+//! choices, the album page's facts, the footer under an album's or a
+//! playlist's songs, and the level glyph on the playing row. Nothing here
+//! sorts or filters library data: the menus name one of the core's orders
+//! (`AlbumSort`, `TrackSort` with `descending`), and the rest only shows
+//! what the core returned.
 
 use std::f64::consts::TAU;
 
@@ -64,6 +65,12 @@ pub fn totals(durations: impl IntoIterator<Item = Option<u64>>) -> (u64, u64) {
         total_ms = total_ms.saturating_add(d.unwrap_or(0));
     }
     (count, format::minutes(total_ms))
+}
+
+/// [`totals`] for a playlist from the core's summary: its number of
+/// entries and their lengths added up (the ones the core knows).
+pub fn playlist_totals(entries: u32, duration_ms: u64) -> (u64, u64) {
+    (u64::from(entries), format::minutes(duration_ms))
 }
 
 /// The genre an album page names: the one most of its songs have (the
@@ -146,6 +153,17 @@ mod tests {
         assert_eq!(totals(Vec::<Option<u64>>::new()), (0, 0));
         assert_eq!(totals([Some(10_000)]), (1, 1));
         assert_eq!(totals([Some(u64::MAX), Some(5)]).0, 2);
+    }
+
+    #[test]
+    fn a_playlist_counts_as_an_album_does() {
+        // The core adds up the lengths it knows; an entry without one
+        // counts as a song of no length, as on an album page.
+        let lengths = [Some(64_000), Some(32_000), None];
+        let known: u64 = lengths.iter().flatten().sum();
+        assert_eq!(playlist_totals(3, known), totals(lengths));
+        assert_eq!(playlist_totals(10, 361_000), (10, 6));
+        assert_eq!(playlist_totals(0, 0), (0, 0));
     }
 
     #[test]
