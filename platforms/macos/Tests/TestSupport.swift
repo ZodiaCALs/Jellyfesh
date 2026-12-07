@@ -27,6 +27,11 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     var playlistEntriesResult: [Int64: [PlaylistRow]] = [:]
     var equalizerPresetsResult: [EqualizerPreset] = []
     var mutedResult = false
+    var recentlyPlayedResult: [SongRow] = []
+    var mostPlayedResult: [SongRow] = []
+    var favoritesResult: [SongRow] = []
+    /// Thumbnail files by artwork hash (others answer nil: no picture).
+    var thumbnailPaths: [String: String] = [:]
     /// Source pictures the core has cached, by URL (others answer nil: the core is fetching).
     var cachedSourceArtwork: [String: String] = [:]
     /// Plugins' settings schemas by plugin id and language.
@@ -122,8 +127,8 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     }
 
     func recentlyAdded(limit: Int) async throws -> [Song] { try check(); return [] }
-    func recentlyPlayed(limit: Int) async throws -> [SongRow] { try check(); return [] }
-    func mostPlayed(limit: Int) async throws -> [SongRow] { try check(); return [] }
+    func recentlyPlayed(limit: Int) async throws -> [SongRow] { try check(); return Array(recentlyPlayedResult.prefix(limit)) }
+    func mostPlayed(limit: Int) async throws -> [SongRow] { try check(); return Array(mostPlayedResult.prefix(limit)) }
     func playlists() async throws -> [PlaylistInfo] { try check(); return playlistsResult }
     func playlist(id: Int64) async throws -> PlaylistInfo? { try check(); return playlistsResult.first { $0.id == id } }
     func playlistEntries(id: Int64, offset: Int, limit: Int) async throws -> [PlaylistRow] {
@@ -132,7 +137,10 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     }
 
     func exportPlaylist(id: Int64, to path: String) async throws { try check() }
-    func favorites(offset: Int, limit: Int) async throws -> [SongRow] { try check(); return [] }
+    func favorites(offset: Int, limit: Int) async throws -> [SongRow] {
+        try check()
+        return Array(favoritesResult.dropFirst(offset).prefix(limit))
+    }
 
     func isFavorite(_ track: TrackReference) async throws -> Bool {
         try check()
@@ -144,7 +152,7 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
         return favoriteSet.intersection(tracks)
     }
 
-    func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? { try check(); return nil }
+    func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? { try check(); return thumbnailPaths[hash] }
 
     func queueWindow(offset: Int, limit: Int) async throws -> [QueueEntry] {
         try check()

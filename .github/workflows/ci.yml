@@ -225,17 +225,30 @@ jobs:
           cargo build -p jf-ffi && cargo xtask tokens --target csharp &&
           dotnet test --project platforms/shared/csharp/Jellyfesh.Tests
 
-  # The macOS app has no other compiler than this job (docs/macos.md).
+  # The macOS app has no other compiler than this job (docs/macos.md). The unit tests include
+  # Tests/ScreenshotTests.swift, which draws the main window with an invented library into the
+  # folder xcodebuild hands the test host (TEST_RUNNER_ variables reach it without the prefix);
+  # the pictures are kept as an artifact (docs/testing.md, "Screenshots").
   macos-app:
     name: macOS app
     runs-on: macos-15
+    env:
+      TEST_RUNNER_JF_SNAPSHOT_DIR: /tmp/jellyfesh-snapshots
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
+      - run: mkdir -p /tmp/jellyfesh-snapshots
       - run: platforms/macos/scripts/build.sh --test
+      - name: Keep the screenshots (sample data)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-screenshots-sample-data
+          path: /tmp/jellyfesh-snapshots/
+          if-no-files-found: warn
 
   # The WinUI app compiles only on Windows; its portable projects are tested too.
   windows-app:
