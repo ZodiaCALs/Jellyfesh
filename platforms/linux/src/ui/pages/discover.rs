@@ -3,7 +3,8 @@
 //! its shelves from the core (`Command::Discover`, `Event::Discover`), each
 //! with its title and See All when it has more (which browses it): row
 //! shelves scroll sideways, grid shelves wrap, chart shelves are numbered
-//! lists. Browse (the source's own folders) is a button in the header.
+//! lists. Accounts and Browse (the source's own folders) follow its name,
+//! or go under it when the line is narrow, as on the web.
 //! While loading, placeholders the shape of the shelves; on failure, the
 //! error and Try Again.
 
@@ -21,11 +22,12 @@ use crate::ui::models::{Item, ItemData};
 use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::sources::{account_text, attribution_text, badge_text};
 use crate::ui::pages::{
-    follow_title, frame, heading, keep_alive, large_title, scroller, small_title, status,
+    follow_title, frame, heading, keep_alive, large_title, pill, scroller, small_title, status,
 };
 use crate::ui::rows::{Card, RowStyle};
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::maxwidth::MaxWidth;
+use crate::ui::widgets::wrap::Wrap;
 use crate::ui::{actions, window};
 
 /// The cover size on shelves.
@@ -61,9 +63,25 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
     let top = gtk::Box::new(gtk::Orientation::Vertical, 6);
     top.append(&title);
     top.append(&line);
+    // Accounts and Browse at the end of the name's line, or under it when
+    // the two don't fit side by side, as on the web (a phone's header bar
+    // has no room for them beside Back and the window's buttons).
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.set_valign(gtk::Align::End);
+    // Accounts (v0.0.10): the source's accounts, Add Account… and Sign Out;
+    // the line under the title says which one is active.
+    let accounts = summary.as_ref().and_then(crate::ui::sources_ui::accounts_button);
+    if let Some(b) = &accounts {
+        actions.append(b);
+    }
+    // Browse: the source's own folders.
+    let browse = pill(&tr("Browse"), "folder", false);
+    let (id, shown_name) = (plugin.to_owned(), name.clone());
+    browse.connect_clicked(move |_| window::show_source(&id, None, &shown_name));
+    actions.append(&browse);
     let body = gtk::Box::new(gtk::Orientation::Vertical, 20);
     body.add_css_class("discover");
-    body.append(&top);
+    body.append(&Wrap::head(&top, &actions));
     if let Some(text) = attribution_text(plugin) {
         let note = gtk::Label::builder().label(text).xalign(0.0).wrap(true).build();
         note.add_css_class("attribution");
@@ -101,18 +119,6 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
     let (page, header) = frame(&name, &format!("discover-{plugin}"), &scroll);
     let small = small_title(&header, &name);
     follow_title(&scroll, &title, &small);
-    // Browse: the source's own folders.
-    let browse = gtk::Button::with_label(&tr("Browse"));
-    browse.add_css_class("flat");
-    let (id, shown_name) = (plugin.to_owned(), name.clone());
-    browse.connect_clicked(move |_| window::show_source(&id, None, &shown_name));
-    header.pack_end(&browse);
-    // Accounts (v0.0.10): the source's accounts, Add Account… and Sign Out;
-    // the line under the title says which one is active.
-    let accounts = summary.as_ref().and_then(crate::ui::sources_ui::accounts_button);
-    if let Some(b) = &accounts {
-        header.pack_end(b);
-    }
     let (id, weak_line, weak_accounts) = (
         plugin.to_owned(),
         line.downgrade(),
