@@ -326,8 +326,9 @@ mirror_enum!(CoreCommand => Command {
     CancelSpeechModelDownload { id },
     DeleteSpeechModel { id },
     ResetPluginSettings { plugin },
-    ActivateLicence { key },
-    RemoveLicence,
+    EnterCode { code },
+    RemoveCode,
+    CheckCode,
     CheckForUpdates,
     Discover { source },
     Details { item },
@@ -1147,18 +1148,32 @@ mirror_enum!(CoreProSource => ProSource {
     None,
     Preview,
     Store { store },
-    Licence { id_suffix, issued_at_ms },
+    Code { suffix },
 });
-use jf::LicenceError as CoreLicenceError;
-mirror_enum!(CoreLicenceError => LicenceError { Malformed, UnknownKey, BadSignature, WrongProduct, Revoked });
+use jf::CodeState as CoreCodeState;
+mirror_enum!(CoreCodeState => CodeState { On, Checking, Unchecked, Paused, Removed });
+use jf::CodeProblem as CoreCodeProblem;
+mirror_enum!(CoreCodeProblem => CodeProblem { Offline, Unavailable, Invalid });
+use jf::CodeError as CoreCodeError;
+mirror_enum!(CoreCodeError => CodeError { Malformed, NotListed, Offline, Unavailable, Invalid });
+mirror_struct!(jf::ProCodeStatus => ProCodeStatus {
+    suffix,
+    state,
+    checked_at_ms,
+    until_ms,
+    problem,
+    check_at_launch,
+});
 mirror_struct!(jf::ProSnapshot => ProSnapshot {
     version,
     active,
     source,
     preview,
-    licence_error,
     stores,
-    licence_keys,
+    codes,
+    code,
+    entering,
+    code_error,
 });
 
 mirror_struct!(jf::UpdateInfo => UpdateInfo { version, url });

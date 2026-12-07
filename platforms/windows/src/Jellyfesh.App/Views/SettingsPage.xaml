@@ -1061,8 +1061,9 @@
                 <!-- ===== Extensions (v0.0.7): Jellyfesh Pro, then AI Lyrics, Customize and any other extension,
                      with Install from File… in the heading (not in store builds). ===== -->
                 <StackPanel x:Name="ExtensionsPanel" Spacing="16" Visibility="Collapsed">
-                    <!-- Jellyfesh Pro: where Pro comes from; Remove Licence… (asks first); Buy and Restore Purchases
-                         where this build's store sells it; Enter Licence Key… where keys are taken; the legal pages. -->
+                    <!-- Jellyfesh Pro: where Pro comes from or what the code's checks said; Check Again and Remove
+                         Code… (asks first) for a code; Buy and Restore Purchases where this build's store sells it;
+                         Enter Code… where codes are taken; the legal pages (ADR-0032). -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
@@ -1072,8 +1073,9 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Command="{x:Bind ViewModel.Pro.BuyCommand}" Content="{x:Bind ViewModel.Pro.BuyLabel, Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />
                                 <Button x:Uid="Pro_Restore" Command="{x:Bind ViewModel.Pro.RestoreCommand}" Content="Restore Purchases" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />
-                                <Button x:Uid="Pro_EnterKey" Command="{x:Bind ViewModel.Pro.EnterLicenceKeyCommand}" Content="Enter Licence Key…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanEnterKey), Mode=OneWay}" />
-                                <Button x:Uid="Pro_RemoveLicence" Command="{x:Bind ViewModel.Pro.RemoveLicenceCommand}" Content="Remove Licence…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanRemoveLicence), Mode=OneWay}" />
+                                <Button x:Uid="Pro_EnterCode" Command="{x:Bind ViewModel.Pro.EnterCodeCommand}" Content="Enter Code…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanEnterCode), Mode=OneWay}" />
+                                <Button Command="{x:Bind ViewModel.Pro.CheckAgainCommand}" Content="{x:Bind ViewModel.Pro.CheckAgainLabel, Mode=OneWay}" IsEnabled="{x:Bind shell:Bind.Not(ViewModel.Pro.IsChecking), Mode=OneWay}" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanCheckAgain), Mode=OneWay}" />
+                                <Button x:Uid="Pro_RemoveCode" Command="{x:Bind ViewModel.Pro.RemoveCodeCommand}" Content="Remove Code…" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanRemoveCode), Mode=OneWay}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasLinks)}">
                                 <HyperlinkButton x:Uid="Legal_LicenceAgreement" Command="{x:Bind ViewModel.Pro.OpenLicenceAgreementCommand}" Content="Licence Agreement" />

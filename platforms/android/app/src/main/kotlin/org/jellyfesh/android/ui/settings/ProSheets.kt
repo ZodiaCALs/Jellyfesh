@@ -33,19 +33,19 @@ import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreEvent
-import org.jellyfesh.logic.core.LicenceError
+import org.jellyfesh.logic.core.CodeError
 import org.jellyfesh.logic.core.ProSnapshot
 import org.jellyfesh.logic.settings.AboutInfo
-import org.jellyfesh.logic.settings.LicenceAnswer
-import org.jellyfesh.logic.settings.LicenceEntries
-import org.jellyfesh.logic.settings.LicenceEntry
+import org.jellyfesh.logic.settings.CodeAnswer
+import org.jellyfesh.logic.settings.CodeEntries
+import org.jellyfesh.logic.settings.CodeEntry
 import org.jellyfesh.logic.settings.ProModel
 
 /**
- * Jellyfesh Pro's sheets (docs/ui.md "The Pro sheet", ADR-0021): the Pro sheet any Pro action
- * opens while Pro is inactive, Enter Licence Key and Remove Licence…. The core decides whether
- * Pro is on; these send what the person asks (`ActivateLicence`, `RemoveLicence`) or start the
- * store's purchase.
+ * Jellyfesh Pro's sheets (docs/ui.md "The Pro sheet", ADR-0021, ADR-0032): the Pro sheet any Pro
+ * action opens while Pro is inactive, Enter Code and Remove Code…. The core decides whether Pro is
+ * on and checks codes against the owner's list; these send what the person asks (`EnterCode`,
+ * `RemoveCode`, `CheckCode`) or start the store's purchase.
  */
 @Stable
 class ProSheets internal constructor(private val overlays: Overlays, private val context: android.content.Context) {
@@ -54,19 +54,19 @@ class ProSheets internal constructor(private val overlays: Overlays, private val
         overlays.showSheet(context.getString(R.string.pro_title)) { dismiss -> ProSheetContent(this@ProSheets, dismiss) }
     }
 
-    /** Enter Licence Key: the key, Cancel and Activate, and the core's answer. */
-    fun enterLicence() {
-        overlays.showSheet(context.getString(R.string.licence_title)) { dismiss -> LicenceEntryContent(dismiss) }
+    /** Enter Code: the code, Cancel and Activate, and the core's answer. */
+    fun enterCode() {
+        overlays.showSheet(context.getString(R.string.code_title)) { dismiss -> CodeEntryContent(dismiss) }
     }
 
-    /** Remove Licence…, which asks first. */
-    fun removeLicence(send: (Command) -> Unit) {
+    /** Remove Code…, which asks first. */
+    fun removeCode(send: (Command) -> Unit) {
         overlays.confirm(
-            context.getString(R.string.pro_remove_licence_title),
-            context.getString(R.string.pro_remove_licence_body),
-            context.getString(R.string.pro_remove_licence),
+            context.getString(R.string.pro_remove_code_title),
+            context.getString(R.string.pro_remove_code_body),
+            context.getString(R.string.pro_remove_code),
             destructive = true,
-        ) { send(Command.RemoveLicence) }
+        ) { send(Command.RemoveCode) }
     }
 
     /** For a Pro action: true when Pro is on and the action can go ahead; otherwise the Pro sheet opens. */
@@ -86,16 +86,16 @@ fun rememberProSheets(): ProSheets {
 
 /**
  * The ways to get Pro, for the Pro group and the Pro sheet: Buy Jellyfesh Pro – {price} and
- * Restore Purchases where this build's store sells it, Enter Licence Key… where keys work.
- * [beforeLicence] runs before Enter Licence Key opens (the Pro sheet closes first).
+ * Restore Purchases where this build's store sells it, Enter Code… where codes work.
+ * [beforeCode] runs before Enter Code opens (the Pro sheet closes first).
  */
 @Composable
-internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier = Modifier, beforeLicence: () -> Unit = {}) {
+internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier = Modifier, beforeCode: () -> Unit = {}) {
     val purchases = LocalGraph.current.purchases
     val context = LocalContext.current
     val sells = purchases != null && ProModel.sellsIn(pro, purchases.store)
-    val keys = ProModel.takesLicenceKeys(pro)
-    if (!sells && !keys) return
+    val codes = ProModel.takesCodes(pro)
+    if (!sells && !codes) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (sells && purchases != null) {
             val price by purchases.price.collectAsState()
@@ -107,12 +107,12 @@ internal fun ProOffers(pro: ProSnapshot, sheets: ProSheets, modifier: Modifier =
             )
             JfButton(stringResource(R.string.pro_restore), purchases::restore, Modifier.fillMaxWidth())
         }
-        if (keys) {
+        if (codes) {
             JfButton(
-                stringResource(R.string.pro_enter_key),
+                stringResource(R.string.pro_enter_code),
                 {
-                    beforeLicence()
-                    sheets.enterLicence()
+                    beforeCode()
+                    sheets.enterCode()
                 },
                 Modifier.fillMaxWidth(),
                 style = if (sells) ButtonStyle.Tonal else ButtonStyle.Accent,
@@ -133,7 +133,7 @@ private fun ProSheetContent(sheets: ProSheets, dismiss: () -> Unit) {
     val links = remember { AboutInfo.links(BuildConfig.WEBSITE) }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         JfText(stringResource(R.string.pro_pitch), style = JfType.body, color = Jf.colors.ink90)
-        ProOffers(pro, sheets, beforeLicence = dismiss)
+        ProOffers(pro, sheets, beforeCode = dismiss)
         JfButton(stringResource(R.string.pro_not_now), dismiss, Modifier.fillMaxWidth(), style = ButtonStyle.Quiet)
         if (links != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
@@ -145,57 +145,58 @@ private fun ProSheetContent(sheets: ProSheets, dismiss: () -> Unit) {
 }
 
 /**
- * Enter Licence Key: the key goes to the core as typed; the sheet stays until the core answers,
- * closing once Pro is on from the key, or saying why the key was refused.
+ * Enter Code: the code goes to the core as typed; the sheet stays while the core reads the code
+ * list (Activate reads "Checking…"), closing once the code is kept, or saying why it was refused.
  */
 @Composable
-private fun LicenceEntryContent(dismiss: () -> Unit) {
+private fun CodeEntryContent(dismiss: () -> Unit) {
     val graph = LocalGraph.current
     val context = LocalContext.current
     val state by graph.store.state.collectAsState()
-    var key by remember { mutableStateOf("") }
-    var entry by remember { mutableStateOf(LicenceEntry()) }
-    val answer = LicenceEntries.answer(entry, state.pro)
+    var code by remember { mutableStateOf("") }
+    var entry by remember { mutableStateOf(CodeEntry()) }
+    val answer = CodeEntries.answer(entry, state.pro)
     LaunchedEffect(Unit) {
         graph.store.signals.collect { event ->
-            if (event is CoreEvent.CommandFailed) entry = LicenceEntries.failed(entry, event.id, describeFailure(context, event.error))
+            if (event is CoreEvent.CommandFailed) entry = CodeEntries.failed(entry, event.id, describeFailure(context, event.error))
         }
     }
-    LaunchedEffect(answer) { if (answer == LicenceAnswer.Accepted) dismiss() }
+    LaunchedEffect(answer) { if (answer == CodeAnswer.Accepted) dismiss() }
     val error = when (answer) {
-        is LicenceAnswer.Refused -> stringResource(licenceErrorText(answer.error))
-        is LicenceAnswer.Failed -> answer.message
+        is CodeAnswer.Refused -> stringResource(codeErrorText(answer.error))
+        is CodeAnswer.Failed -> answer.message
         else -> null
     }
-    val waiting = answer == LicenceAnswer.Waiting
+    val waiting = answer == CodeAnswer.Waiting
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         JfTextField(
-            value = key,
+            value = code,
             onValueChange = {
-                key = it
-                // A new key: the last one's answer no longer applies.
-                if (!waiting) entry = LicenceEntry()
+                code = it
+                // A new code: the last one's answer no longer applies.
+                if (!waiting) entry = CodeEntry()
             },
-            label = stringResource(R.string.licence_field),
-            placeholder = "JFP1-…",
+            label = stringResource(R.string.code_field),
+            placeholder = "XXXXX-XXXXX-XXXXX-XXXXX",
             error = error,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             JfButton(stringResource(R.string.action_cancel), dismiss, style = ButtonStyle.Quiet)
-            JfButton(stringResource(R.string.licence_activate), {
-                LicenceEntries.send(state.pro, key)?.let { (sent, command) ->
+            JfButton(stringResource(if (waiting) R.string.code_checking else R.string.code_activate), {
+                CodeEntries.send(state.pro, code)?.let { (sent, command) ->
                     entry = sent
-                    entry = LicenceEntries.sent(entry, graph.send(command))
+                    entry = CodeEntries.sent(entry, graph.send(command))
                 }
-            }, style = ButtonStyle.Accent, enabled = key.isNotBlank() && !waiting)
+            }, style = ButtonStyle.Accent, enabled = code.isNotBlank() && !waiting)
         }
     }
 }
 
-/** Why a key was refused, in the words every app uses (docs/ui.md). */
-internal fun licenceErrorText(error: LicenceError): Int = when (error) {
-    LicenceError.Malformed -> R.string.licence_malformed
-    LicenceError.UnknownKey, LicenceError.BadSignature -> R.string.licence_invalid
-    LicenceError.WrongProduct -> R.string.licence_wrong_product
-    LicenceError.Revoked -> R.string.licence_revoked
+/** Why a code was refused, in the words every app uses (docs/ui.md). */
+internal fun codeErrorText(error: CodeError): Int = when (error) {
+    CodeError.Malformed -> R.string.code_malformed
+    CodeError.NotListed -> R.string.code_not_listed
+    CodeError.Offline -> R.string.code_offline
+    CodeError.Unavailable -> R.string.code_unavailable
+    CodeError.Invalid -> R.string.code_invalid
 }

@@ -39,10 +39,72 @@ public interface IProStore
 }
 
 /// <summary>
-/// Jellyfesh Pro as the Pro slice says (docs/ui.md, "AI Lyrics, Customize and Pro"): the status
-/// line, Remove Licence… (asks first), Buy and Restore Purchases where this build's store sells it,
-/// Enter Licence Key… where keys are taken, and the legal links. One per window: Settings ›
-/// Extensions and the Pro sheet show the same.
+/// Pro's words (docs/ui.md "Settings"; ADR-0032 §5): the status line for the Pro slice, and why Enter
+/// Code refused a code. "Today" is the calendar day of <c>now</c> in <c>zone</c>; dates are the
+/// localizer's culture's short date.
+/// </summary>
+public static class ProWords
+{
+    public static string Status(ProState state, ILocalizer l, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        switch (state.Source)
+        {
+            case ProSource.Preview:
+                return l.Get("Pro_Preview");
+            case ProSource.Purchased:
+                return l.Get("Pro_Purchased");
+        }
+
+        if (state.Preview)
+        {
+            return l.Get("Pro_Preview");
+        }
+
+        if (state.Code is not { } code)
+        {
+            return l.Get("Pro_Inactive");
+        }
+
+        return code.State switch
+        {
+            CodeState.On when SameDay(code.CheckedAtMs, now, zone) => l.Format("Pro_CodeOnToday", code.Suffix),
+            CodeState.On => l.Format("Pro_CodeOn", code.Suffix, Date(code.CheckedAtMs, l, zone)),
+            CodeState.Checking => l.Get("Pro_CodeChecking"),
+            CodeState.Unchecked => l.Format("Pro_CodeUnchecked", Date(code.UntilMs ?? code.CheckedAtMs, l, zone)),
+            CodeState.Paused => code.Problem switch
+            {
+                CodeProblem.Unavailable => l.Get("Pro_PausedUnavailable"),
+                CodeProblem.Invalid => l.Get("Pro_PausedInvalid"),
+                _ => l.Get("Pro_PausedOffline"),
+            },
+            _ => l.Get("Pro_CodeRemoved"),
+        };
+    }
+
+    /// <summary>The words for why Enter Code refused a code (docs/ui.md).</summary>
+    public static string? CodeErrorText(CodeError? error, ILocalizer l) => error switch
+    {
+        CodeError.Malformed => l.Get("Code_Malformed"),
+        CodeError.NotListed => l.Get("Code_NotListed"),
+        CodeError.Offline => l.Get("Code_Offline"),
+        CodeError.Unavailable => l.Get("Code_Unavailable"),
+        CodeError.Invalid => l.Get("Code_Invalid"),
+        _ => null,
+    };
+
+    /// <summary>Whether a moment falls on the calendar day of <paramref name="now"/> in <paramref name="zone"/>.</summary>
+    public static bool SameDay(long ms, DateTimeOffset now, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), zone).Date == TimeZoneInfo.ConvertTime(now, zone).Date;
+
+    private static string Date(long ms, ILocalizer l, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), zone).ToString("d", l.Culture);
+}
+
+/// <summary>
+/// Jellyfesh Pro as the Pro slice says (docs/ui.md, "AI Lyrics, Customize and Pro"; ADR-0032): the
+/// status line, Check Again and Remove Code… (asks first) for a code, Buy and Restore Purchases where
+/// this build's store sells it, Enter Code… where codes are taken, and the legal links. One per
+/// window: Settings › Extensions and the Pro sheet show the same.
 /// </summary>
 public sealed partial class ProViewModel : ObservableObject
 {
@@ -74,45 +136,35 @@ public sealed partial class ProViewModel : ObservableObject
     /// <summary>Raised when the Pro sheet should open (the app shows it as a dialog).</summary>
     public event Action? SheetRequested;
 
-    /// <summary>Raised when Enter Licence Key should open, with its dialog's model.</summary>
-    public event Action<LicenceKeyViewModel>? LicenceKeyRequested;
+    /// <summary>Raised when Enter Code should open, with its dialog's model.</summary>
+    public event Action<CodeEntryViewModel>? CodeEntryRequested;
 
     public bool IsActive => State.Active;
 
-    /// <summary>
-    /// The status line: "Pro features are free during the public beta.", "Jellyfesh Pro ·
-    /// Purchased", "Jellyfesh Pro · Licence …ABCD", or without Pro "AI Lyrics and Customize are
-    /// part of Jellyfesh Pro."
-    /// </summary>
-    public string Status => State switch
-    {
-        { Source: ProSource.Preview } or { Preview: true } => _s.L.Get("Pro_Preview"),
-        { Active: true, Source: ProSource.Purchased } => _s.L.Get("Pro_Purchased"),
-        { Active: true, Source: ProSource.Licence l } => _s.L.Format("Pro_Licence", l.IdSuffix),
-        _ => _s.L.Get("Pro_Inactive"),
-    };
+    /// <summary>The status line (ProWords.Status), for today in this PC's time zone.</summary>
+    public string Status => ProWords.Status(State, _s.L, DateTimeOffset.Now, TimeZoneInfo.Local);
 
-    /// <summary>Remove Licence…, for Pro from a licence key.</summary>
-    public bool CanRemoveLicence => State.Source is ProSource.Licence;
+    /// <summary>Remove Code…, while a code is kept.</summary>
+    public bool CanRemoveCode => State.Codes && State.Code is not null;
+
+    /// <summary>Check Again: the status line is about a code whose last check failed.</summary>
+    public bool CanCheckAgain =>
+        State.Codes && !State.Preview && State.Source is not ProSource.Purchased && State.Code?.State is CodeState.Unchecked or CodeState.Paused or CodeState.Checking;
+
+    /// <summary>A check is running: Check Again reads "Checking…" and is dimmed.</summary>
+    public bool IsChecking => CanCheckAgain && State.Code?.State == CodeState.Checking;
+
+    /// <summary>"Check Again", or "Checking…" while one runs.</summary>
+    public string CheckAgainLabel => IsChecking ? _s.L.Get("Pro_Checking") : _s.L.Get("Pro_CheckAgain");
 
     /// <summary>Buy and Restore Purchases: this build's store sells Pro and Pro is not active.</summary>
     public bool CanBuy => !State.Active && _store is not null && State.Stores.Contains(ProStore.MicrosoftStore);
 
-    /// <summary>Enter Licence Key…, where this build takes keys and Pro is not active.</summary>
-    public bool CanEnterKey => !State.Active && State.LicenceKeys;
+    /// <summary>Enter Code…, where this build takes codes and Pro is not active.</summary>
+    public bool CanEnterCode => !State.Active && State.Codes;
 
     /// <summary>"Buy Jellyfesh Pro – 4,99 €", or without a price from the Store "Buy Jellyfesh Pro".</summary>
     public string BuyLabel => Price is { Length: > 0 } price ? _s.L.Format("Pro_Buy", price) : _s.L.Get("Pro_BuyNoPrice");
-
-    /// <summary>The words for why the last licence key was refused (docs/ui.md).</summary>
-    public static string? LicenceErrorText(LicenceError? error, ILocalizer l) => error switch
-    {
-        LicenceError.Malformed => l.Get("Licence_Malformed"),
-        LicenceError.UnknownKey or LicenceError.BadSignature => l.Get("Licence_Invalid"),
-        LicenceError.WrongProduct => l.Get("Licence_WrongProduct"),
-        LicenceError.Revoked => l.Get("Licence_Revoked"),
-        _ => null,
-    };
 
     public void Update(ProState state)
     {
@@ -144,18 +196,28 @@ public sealed partial class ProViewModel : ObservableObject
     [RelayCommand]
     private void OpenSheet() => SheetRequested?.Invoke();
 
-    /// <summary>Remove Licence… asks "Remove the Licence Key?" first.</summary>
+    /// <summary>Remove Code… asks "Remove the Code?" first.</summary>
     [RelayCommand]
-    private async Task RemoveLicence()
+    private async Task RemoveCode()
     {
         if (await _s.Platform.ConfirmAsync(_s.L.Get("Pro_RemoveTitle"), _s.L.Get("Pro_RemoveBody"), _s.L.Get("Pro_RemoveAction"), _s.L.Get("Action_Cancel")))
         {
-            _s.Send(new CoreCommand.RemoveLicence());
+            _s.Send(new CoreCommand.RemoveCode());
+        }
+    }
+
+    /// <summary>Check Again.</summary>
+    [RelayCommand]
+    private void CheckAgain()
+    {
+        if (!IsChecking)
+        {
+            _s.Send(new CoreCommand.CheckCode());
         }
     }
 
     [RelayCommand]
-    private void EnterLicenceKey() => LicenceKeyRequested?.Invoke(new LicenceKeyViewModel(_s));
+    private void EnterCode() => CodeEntryRequested?.Invoke(new CodeEntryViewModel(_s));
 
     [RelayCommand]
     private async Task Buy()
@@ -222,10 +284,11 @@ public sealed partial class ProViewModel : ObservableObject
 }
 
 /// <summary>
-/// Enter Licence Key: the key ("JFP1-…"), Activate, and why the core refused it in the app's words.
-/// The dialog closes once the Pro slice says a licence is active; the core decides everything.
+/// Enter Code: the code, Activate (which reads "Checking…" while the core reads the code list), and
+/// why the core refused it in the app's words. The dialog closes once the Pro slice says the code
+/// was kept; the core decides everything.
 /// </summary>
-public sealed partial class LicenceKeyViewModel : ObservableObject
+public sealed partial class CodeEntryViewModel : ObservableObject
 {
     private readonly ShellServices _s;
     private ulong? _sentAt;
@@ -233,26 +296,30 @@ public sealed partial class LicenceKeyViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
-    private string _key = string.Empty;
+    private string _code = string.Empty;
 
     [ObservableProperty]
     private string? _error;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
+    [NotifyPropertyChangedFor(nameof(ActivateLabel))]
     private bool _isWorking;
 
-    public LicenceKeyViewModel(ShellServices services)
+    public CodeEntryViewModel(ShellServices services)
     {
         _s = services;
         _s.Hub.Changed += OnChanged;
         _s.Hub.Notification += OnNotification;
     }
 
-    /// <summary>Raised when the key was accepted: the dialog closes.</summary>
+    /// <summary>Raised when the code was kept: the dialog closes.</summary>
     public event Action? Activated;
 
-    public bool CanActivate => Key.Trim().Length > 0 && !IsWorking;
+    public bool CanActivate => Code.Trim().Length > 0 && !IsWorking;
+
+    /// <summary>"Activate", or "Checking…" while the core reads the list.</summary>
+    public string ActivateLabel => IsWorking ? _s.L.Get("Code_Checking") : _s.L.Get("Code_Activate");
 
     /// <summary>Stops listening (the dialog closed).</summary>
     public void Close()
@@ -267,7 +334,7 @@ public sealed partial class LicenceKeyViewModel : ObservableObject
         Error = null;
         IsWorking = true;
         _sentAt = _s.Hub.State.Pro.Version;
-        _request = _s.SendHandled(new CoreCommand.ActivateLicence(Key.Trim()));
+        _request = _s.SendHandled(new CoreCommand.EnterCode(Code.Trim()));
     }
 
     private void OnChanged(SliceChange changes)
@@ -278,22 +345,22 @@ public sealed partial class LicenceKeyViewModel : ObservableObject
         }
 
         var pro = _s.Hub.State.Pro;
-        if (pro.Version <= before)
+        if (pro.Version <= before || pro.Entering)
         {
             return;
         }
 
-        if (pro.Active && pro.Source is ProSource.Licence)
-        {
-            IsWorking = false;
-            _sentAt = null;
-            Activated?.Invoke();
-        }
-        else if (ProViewModel.LicenceErrorText(pro.LicenceError, _s.L) is { } text)
+        if (ProWords.CodeErrorText(pro.CodeError, _s.L) is { } text)
         {
             IsWorking = false;
             _sentAt = null;
             Error = text;
+        }
+        else if (pro.Code is not null)
+        {
+            IsWorking = false;
+            _sentAt = null;
+            Activated?.Invoke();
         }
     }
 
@@ -301,7 +368,8 @@ public sealed partial class LicenceKeyViewModel : ObservableObject
     {
         if (e is CoreEvent.CommandFailed f && f.Id == _request && _sentAt is not null)
         {
-            // The core could not take the key at all (in this release, maybe "not yet"): say so.
+            // The core could not take the code at all: say so (a refused code is worded from the
+            // slice, which comes first).
             IsWorking = false;
             _sentAt = null;
             Error = f.Message;

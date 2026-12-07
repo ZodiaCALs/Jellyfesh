@@ -1,7 +1,7 @@
 // How this build reached the person (ADR-0021 §4): the build flag JF_DISTRIBUTION (project.yml,
 // scripts/build.sh) as the Info.plist key JFDistribution: `source` (built from source, the
 // default), `direct` (the release page's download) or `app-store`. The core takes it in its
-// config (`CoreConfig.distribution`) and decides from it where Pro is sold, whether licence keys,
+// config (`CoreConfig.distribution`) and decides from it where Pro is sold, whether codes,
 // updates and installing plugins from files are offered; the app uses it only to know whether
 // StoreKit sells Pro here.
 

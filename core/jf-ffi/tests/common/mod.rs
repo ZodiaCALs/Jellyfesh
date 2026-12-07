@@ -416,10 +416,11 @@ pub fn commands() -> Vec<jf::Command> {
         ResetPluginSettings {
             plugin: "org.jellyfesh.customize".into(),
         },
-        ActivateLicence {
-            key: "JFP1-INVENTED-TEST-KEY".into(),
+        EnterCode {
+            code: "INVNT-EDTST-C0DE0-00000".into(),
         },
-        RemoveLicence,
+        RemoveCode,
+        CheckCode,
         CheckForUpdates,
         Discover {
             source: "library".into(),
@@ -968,18 +969,31 @@ pub fn look() -> jf::LookSnapshot {
     }
 }
 
+/// A code checked on 2026-12-08 whose last check failed: Pro stays on until 2026-12-22.
+pub fn pro_code(state: jf::CodeState) -> jf::ProCodeStatus {
+    jf::ProCodeStatus {
+        suffix: "ABCDE".into(),
+        state,
+        checked_at_ms: 1_796_688_000_000,
+        until_ms: Some(1_797_897_600_000),
+        problem: Some(jf::CodeProblem::Offline),
+        check_at_launch: true,
+    }
+}
+
 pub fn pro() -> jf::ProSnapshot {
     jf::ProSnapshot {
         version: 4,
         active: true,
-        source: jf::ProSource::Licence {
-            id_suffix: "ABCD".into(),
-            issued_at_ms: 1_763_337_600_000,
+        source: jf::ProSource::Code {
+            suffix: "ABCDE".into(),
         },
         preview: false,
-        licence_error: Some(jf::LicenceError::Revoked),
         stores: vec![jf::Store::MicrosoftStore],
-        licence_keys: false,
+        codes: true,
+        code: Some(pro_code(jf::CodeState::Unchecked)),
+        entering: false,
+        code_error: Some(jf::CodeError::NotListed),
     }
 }
 
@@ -1812,21 +1826,57 @@ pub fn events() -> Vec<jf::Event> {
             source: jf::ProSource::Store {
                 store: jf::Store::AppStore,
             },
-            licence_error: None,
             stores: vec![jf::Store::AppStore, jf::Store::GooglePlay],
+            codes: false,
+            code: None,
+            code_error: None,
             ..pro()
         })),
         Pro(Arc::new(jf::ProSnapshot {
             active: true,
             source: jf::ProSource::Preview,
             preview: true,
-            licence_error: Some(jf::LicenceError::Malformed),
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                ..pro_code(jf::CodeState::On)
+            }),
+            entering: true,
+            code_error: Some(jf::CodeError::Malformed),
             ..pro()
         })),
         Pro(Arc::new(jf::ProSnapshot {
             active: false,
             source: jf::ProSource::None,
-            licence_error: Some(jf::LicenceError::BadSignature),
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: Some(jf::CodeProblem::Invalid),
+                ..pro_code(jf::CodeState::Paused)
+            }),
+            code_error: Some(jf::CodeError::Offline),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                check_at_launch: false,
+                ..pro_code(jf::CodeState::Removed)
+            }),
+            code_error: Some(jf::CodeError::Unavailable),
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            source: jf::ProSource::Code {
+                suffix: "ABCDE".into(),
+            },
+            code: Some(jf::ProCodeStatus {
+                problem: Some(jf::CodeProblem::Unavailable),
+                ..pro_code(jf::CodeState::Checking)
+            }),
+            code_error: Some(jf::CodeError::Invalid),
             ..pro()
         })),
         Update(Arc::new(update())),

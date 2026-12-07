@@ -786,3 +786,141 @@ fn serve(stream: TcpStream, log: &Mutex<Vec<Request>>, handler: &Handler) {
     }
     let _ = stream.flush();
 }
+
+// ---- a Pro code list (ADR-0032) -----------------------------------------------------------------
+
+/// What the code list server answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ListMode {
+    /// The list as last published.
+    Serve,
+    /// This HTTP status and no list.
+    Status(u16),
+    /// The list signed by another key pair with the same key id.
+    BadSignature,
+}
+
+#[derive(Debug)]
+struct ListState {
+    codes: Vec<String>,
+    check_at_launch: bool,
+    updated_ms: i64,
+    version: u64,
+    mode: ListMode,
+}
+
+/// The owner's code list on a local server, signed with a key pair made for the test (never a
+/// release key): what the controller publishes to GitHub.
+pub struct CodeList {
+    pub server: TestServer,
+    pub public: jf_licence::PublicKey,
+    state: Arc<Mutex<ListState>>,
+}
+
+impl CodeList {
+    /// A list of `codes` with the switch as given.
+    pub fn start(codes: &[&jf_licence::codes::Code], check_at_launch: bool) -> CodeList {
+        let (secret, public) = jf_licence::generate_keypair_with_id(4);
+        let (other, _) = jf_licence::generate_keypair_with_id(4);
+        let state = Arc::new(Mutex::new(ListState {
+            codes: codes.iter().map(|c| c.hash().to_hex()).collect(),
+            check_at_launch,
+            updated_ms: 1_796_688_000_000,
+            version: 1,
+            mode: ListMode::Serve,
+        }));
+        let served = state.clone();
+        let server = TestServer::start(move |req| {
+            if req.path() != "/pro-codes/pro-codes.json" {
+                return Response::new(404, "");
+            }
+            let state = served.lock().unwrap();
+            let entries: Vec<jf_licence::list::Entry> = state
+                .codes
+                .iter()
+                .map(|hash| jf_licence::list::Entry {
+                    hash: hash.clone(),
+                    added: "2026-12-07".into(),
+                    note: None,
+                })
+                .collect();
+            let payload =
+                jf_licence::list::payload(state.version, state.updated_ms, state.check_at_launch, &entries);
+            match state.mode {
+                ListMode::Serve => Response::new(200, jf_licence::list::sign(&payload, &secret, 4)),
+                ListMode::BadSignature => Response::new(200, jf_licence::list::sign(&payload, &other, 4)),
+                ListMode::Status(status) => Response::new(status, "404: Not Found"),
+            }
+            .header("content-type", "text/plain; charset=utf-8")
+            .header("access-control-allow-origin", "*")
+        });
+        CodeList {
+            server,
+            public,
+            state,
+        }
+    }
+
+    /// The list's address.
+    pub fn url(&self) -> String {
+        format!("{}/pro-codes/pro-codes.json", self.server.url())
+    }
+
+    /// Publishes `codes` with the switch as given: a newer list.
+    pub fn publish(&self, codes: &[&jf_licence::codes::Code], check_at_launch: bool) {
+        let mut state = self.state.lock().unwrap();
+        state.codes = codes.iter().map(|c| c.hash().to_hex()).collect();
+        state.check_at_launch = check_at_launch;
+        state.updated_ms += 60_000;
+        state.version += 1;
+        state.mode = ListMode::Serve;
+    }
+
+    /// How the server answers from now on.
+    pub fn answer(&self, mode: ListMode) {
+        self.state.lock().unwrap().mode = mode;
+    }
+
+    /// How many times the list was asked for.
+    pub fn reads(&self) -> usize {
+        self.server.count("/pro-codes/")
+    }
+
+    /// A direct download that reads this list at `now_ms` and keeps its session.
+    pub fn direct(&self, now_ms: i64) -> impl FnOnce(&mut Config) + use<> {
+        let (public, url) = (self.public, self.url());
+        move |c: &mut Config| {
+            c.distribution = jf_core::Distribution::Direct;
+            c.pro = jf_core::ProConfig {
+                preview: false,
+                keys: vec![public],
+                codes_url: url,
+                clock: jf_core::ProClock::manual(now_ms),
+            };
+            c.persist_session = true;
+            c.restore_session = true;
+            // No update check against GitHub from the tests.
+            c.update_url = "http://127.0.0.1:9/releases".into();
+        }
+    }
+}
+
+/// A Pro config whose list can't be reached (a closed port), at `now_ms`.
+pub fn unreachable_pro(public: jf_licence::PublicKey, now_ms: i64) -> jf_core::ProConfig {
+    jf_core::ProConfig {
+        preview: false,
+        keys: vec![public],
+        codes_url: "http://127.0.0.1:9/pro-codes/pro-codes.json".into(),
+        clock: jf_core::ProClock::manual(now_ms),
+    }
+}
+
+/// A Pro config without Preview, codes or keys: Pro is off.
+pub fn no_pro() -> jf_core::ProConfig {
+    jf_core::ProConfig {
+        preview: false,
+        keys: Vec::new(),
+        codes_url: "http://127.0.0.1:9/pro-codes/pro-codes.json".into(),
+        clock: jf_core::ProClock::system(),
+    }
+}

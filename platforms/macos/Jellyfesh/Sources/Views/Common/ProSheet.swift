@@ -1,14 +1,14 @@
 // The Pro sheet (docs/ui.md "AI Lyrics, Customize and Pro"): opened by any Pro action while Pro is
 // inactive. What Pro holds, Buy Jellyfesh Pro – {price} and Restore Purchases where this build sells
-// Pro in the App Store, Enter Licence Key… where keys work, Not Now, and the Licence Agreement and
-// Privacy Policy where the build knows the website. Enter Licence Key asks for the key and shows
-// why the core refused one. Both windows that offer Pro actions attach them (`proSheet(in:)`), and
-// they show in the window that asked.
+// Pro in the App Store, Enter Code… where codes work, Not Now, and the Licence Agreement and Privacy
+// Policy where the build knows the website. Enter Code asks for the code and shows why the core
+// refused one (ADR-0032). Both windows that offer Pro actions attach them (`proSheet(in:)`), and they
+// show in the window that asked.
 
 import SwiftUI
 
 extension View {
-    /// The Pro sheet and Enter Licence Key, for a window with Pro actions.
+    /// The Pro sheet and Enter Code, for a window with Pro actions.
     func proSheet(in window: ProStore.SheetWindow) -> some View {
         modifier(ProSheetPresenter(window: window))
     }
@@ -24,9 +24,9 @@ private struct ProSheetPresenter: ViewModifier {
                                         set: { if !$0 { pro.sheetShown = false } })) {
                 ProSheet()
             }
-            .sheet(isPresented: Binding(get: { pro.licenceEntryShown && !pro.sheetShown && pro.sheetWindow == window },
-                                        set: { if !$0 { pro.licenceEntryShown = false } })) {
-                LicenceKeySheet()
+            .sheet(isPresented: Binding(get: { pro.codeEntryShown && !pro.sheetShown && pro.sheetWindow == window },
+                                        set: { if !$0 { pro.codeEntryShown = false } })) {
+                CodeEntrySheet()
             }
     }
 }
@@ -72,9 +72,9 @@ struct ProSheet: View {
                     }
                     .disabled(pro.buying)
                 }
-                if pro.state.licenceKeys {
-                    Button("Enter Licence Key…") {
-                        pro.startLicenceEntry()
+                if pro.state.codes {
+                    Button("Enter Code…") {
+                        pro.startCodeEntry()
                     }
                 }
                 if let failure = pro.storeFailure {
@@ -100,26 +100,27 @@ struct ProSheet: View {
         .padding(Tokens.Space.s6)
         .frame(width: 420)
         // Over the Pro sheet; Pro turning on closes both.
-        .sheet(isPresented: Binding(get: { pro.licenceEntryShown }, set: { pro.licenceEntryShown = $0 })) {
-            LicenceKeySheet()
+        .sheet(isPresented: Binding(get: { pro.codeEntryShown }, set: { pro.codeEntryShown = $0 })) {
+            CodeEntrySheet()
         }
     }
 }
 
-/// Enter Licence Key: the key ("JFP1-…"), Cancel and Activate, and why the core refused a key.
-struct LicenceKeySheet: View {
+/// Enter Code: the code (XXXXX-XXXXX-XXXXX-XXXXX), Cancel and Activate, which reads "Checking…" while
+/// the core reads the code list, and why the core refused a code.
+struct CodeEntrySheet: View {
     @Environment(ProStore.self) private var pro
     @Environment(\.palette) private var palette
-    @State private var key = ""
-    /// A key was sent from this sheet: the core's answer about it shows.
+    @State private var code = ""
+    /// A code was sent from this sheet: the core's answer about it shows.
     @State private var sent = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            Text("Enter Licence Key")
+            Text("Enter Code")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            TextField("Licence Key", text: $key, prompt: Text(verbatim: "JFP1-…"))
+            TextField("Code", text: $code, prompt: Text(verbatim: "XXXXX-XXXXX-XXXXX-XXXXX"))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
                 .autocorrectionDisabled()
@@ -137,28 +138,30 @@ struct LicenceKeySheet: View {
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) {
-                    pro.licenceEntryShown = false
+                    pro.codeEntryShown = false
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Activate", action: activate)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pro.activating)
+                Button(action: activate) {
+                    Text(pro.activating ? String(localized: "Checking…") : String(localized: "Activate"))
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pro.activating)
             }
         }
         .padding(Tokens.Space.s5)
         .frame(width: 380)
     }
 
-    /// Why the key sent did not work: the core's reason, or the command's failure.
+    /// Why the code sent did not work: the core's reason, or the command's failure.
     private var problem: String? {
         guard sent, !pro.activating else { return nil }
-        if let refused = pro.state.licenceProblem { return ProText.problem(refused) }
+        if let refused = pro.state.codeRefusal { return ProText.problem(refused) }
         return pro.failure
     }
 
     private func activate() {
-        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !pro.activating else { return }
         sent = true
-        pro.activate(key: key)
+        pro.activate(code: code)
     }
 }

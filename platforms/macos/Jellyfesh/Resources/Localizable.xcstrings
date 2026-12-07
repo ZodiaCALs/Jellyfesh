@@ -2635,6 +2635,28 @@
         }
       }
     },
+    "Check Again": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新檢查"
+          }
+        }
+      }
+    },
     "Check for Updates": {
       "localizations": {
         "ja": {
@@ -2675,6 +2697,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動檢查更新"
+          }
+        }
+      }
+    },
+    "Checking your code…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを確認しています…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查你的激活码…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在檢查你的啟用碼…"
           }
         }
       }
@@ -2917,6 +2961,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "關閉迷你播放器"
+          }
+        }
+      }
+    },
+    "Code": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "激活码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用碼"
           }
         }
       }
@@ -3203,6 +3269,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "圓角、玻璃、字體、歌詞樣式和版面配置。"
+          }
+        }
+      }
+    },
+    "Couldn't check the code: Jellyfesh couldn't get the code list. Try again later.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを確認できませんでした。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查激活码：Jellyfesh 无法获取激活码列表。请稍后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法檢查啟用碼：Jellyfesh 無法取得啟用碼清單。請稍後再試。"
+          }
+        }
+      }
+    },
+    "Couldn't check the code: connect to the internet and try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを確認できませんでした。インターネットに接続して、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查激活码：请连接互联网后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法檢查啟用碼：請連上網際網路後再試。"
+          }
+        }
+      }
+    },
+    "Couldn't check the code: the code list couldn't be verified. Update Jellyfesh, then try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを確認できませんでした。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查激活码：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法檢查啟用碼：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't check your code; Pro stays on until %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを確認できませんでした。Pro は %@ までオンのままです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查你的激活码；Pro 将保持开启至 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法檢查你的啟用碼；Pro 將保持開啟至 %@。"
           }
         }
       }
@@ -4307,46 +4461,46 @@
         }
       }
     },
-    "Enter Licence Key": {
+    "Enter Code": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライセンスキーを入力"
+            "value": "コードを入力"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入许可证密钥"
+            "value": "输入激活码"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "輸入授權金鑰"
+            "value": "輸入啟用碼"
           }
         }
       }
     },
-    "Enter Licence Key…": {
+    "Enter Code…": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライセンスキーを入力…"
+            "value": "コードを入力…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入许可证密钥…"
+            "value": "输入激活码…"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "輸入授權金鑰…"
+            "value": "輸入啟用碼…"
           }
         }
       }
@@ -5825,28 +5979,6 @@
         }
       }
     },
-    "Jellyfesh Pro · Licence …%@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jellyfesh Pro · ライセンス …%@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jellyfesh Pro · 许可证 …%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jellyfesh Pro · 授權 …%@"
-          }
-        }
-      }
-    },
     "Jellyfesh Pro · Purchased": {
       "localizations": {
         "ja": {
@@ -6283,28 +6415,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "授權合約"
-          }
-        }
-      }
-    },
-    "Licence Key": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライセンスキー"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "许可证密钥"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授權金鑰"
           }
         }
       }
@@ -9103,24 +9213,134 @@
         }
       }
     },
-    "Pro features stop until you enter a key or buy Jellyfesh Pro.": {
+    "Pro features stop until you enter a code or buy Jellyfesh Pro.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "キーを入力するか Jellyfesh Pro を購入するまで、Pro の機能は使えなくなります。"
+            "value": "コードを入力するか Jellyfesh Pro を購入するまで、Pro の機能は使えなくなります。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在你输入密钥或购买 Jellyfesh Pro 之前，Pro 功能将无法使用。"
+            "value": "在你输入激活码或购买 Jellyfesh Pro 之前，Pro 功能将停止。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在你輸入金鑰或購買 Jellyfesh Pro 之前，Pro 功能將無法使用。"
+            "value": "在你輸入啟用碼或購買 Jellyfesh Pro 之前，Pro 功能將停止。"
+          }
+        }
+      }
+    },
+    "Pro is on · code …-%@ · checked %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro はオン · コード …-%1$@ · %2$@ に確認済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已开启 · 激活码 …-%1$@ · %2$@ 已检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已開啟 · 啟用碼 …-%1$@ · %2$@ 已檢查"
+          }
+        }
+      }
+    },
+    "Pro is on · code …-%@ · checked today": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro はオン · コード …-%@ · 今日確認済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已开启 · 激活码 …-%@ · 今天已检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已開啟 · 啟用碼 …-%@ · 今天已檢查"
+          }
+        }
+      }
+    },
+    "Pro is paused: Jellyfesh couldn't get the code list. Try again later.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro は一時停止中です。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暂停：Jellyfesh 无法获取激活码列表。请稍后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暫停：Jellyfesh 無法取得啟用碼清單。請稍後再試。"
+          }
+        }
+      }
+    },
+    "Pro is paused: connect to the internet so Jellyfesh can check your code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro は一時停止中です。Jellyfesh がコードを確認できるよう、インターネットに接続してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暂停：请连接互联网，以便 Jellyfesh 检查你的激活码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的啟用碼。"
+          }
+        }
+      }
+    },
+    "Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro は一時停止中です。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暂停：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已暫停：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。"
           }
         }
       }
@@ -9631,6 +9851,50 @@
         }
       }
     },
+    "Remove Code": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除激活码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除啟用碼"
+          }
+        }
+      }
+    },
+    "Remove Code…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを削除…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除激活码…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除啟用碼…"
+          }
+        }
+      }
+    },
     "Remove Download": {
       "localizations": {
         "ja": {
@@ -9719,50 +9983,6 @@
         }
       }
     },
-    "Remove Licence": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライセンスを削除"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除许可证"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除授權"
-          }
-        }
-      }
-    },
-    "Remove Licence…": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライセンスを削除…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除许可证…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除授權…"
-          }
-        }
-      }
-    },
     "Remove from Favourites": {
       "localizations": {
         "ja": {
@@ -9807,6 +10027,28 @@
         }
       }
     },
+    "Remove the Code?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除激活码？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除啟用碼？"
+          }
+        }
+      }
+    },
     "Remove the Download of “%@”?": {
       "localizations": {
         "ja": {
@@ -9825,28 +10067,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "要移除「%@」的下載嗎？"
-          }
-        }
-      }
-    },
-    "Remove the Licence Key?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライセンスキーを削除しますか？"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除许可证密钥？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除授權金鑰？"
           }
         }
       }
@@ -12095,24 +12315,24 @@
         }
       }
     },
-    "That doesn't look like a Jellyfesh licence key.": {
+    "That doesn't look like a Jellyfesh code.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jellyfesh のライセンスキーではないようです。"
+            "value": "Jellyfesh のコードではないようです。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这看起来不像 Jellyfesh 许可证密钥。"
+            "value": "这看起来不像 Jellyfesh 激活码。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這看起來不像 Jellyfesh 授權金鑰。"
+            "value": "這看起來不像 Jellyfesh 啟用碼。"
           }
         }
       }
@@ -12469,68 +12689,46 @@
         }
       }
     },
-    "This key is for another product.": {
+    "This code isn't valid. If you just got it, try again in a few minutes.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このキーは別の製品用です。"
+            "value": "このコードは有効ではありません。受け取ったばかりの場合は、数分後にもう一度お試しください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此密钥属于其他产品。"
+            "value": "此激活码无效。如果你刚刚拿到它，请过几分钟再试。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此金鑰屬於其他產品。"
+            "value": "此啟用碼無效。如果你剛拿到它，請過幾分鐘再試。"
           }
         }
       }
     },
-    "This licence key has been withdrawn.": {
+    "This code was removed, so Pro is off.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このライセンスキーは取り消されています。"
+            "value": "このコードは削除されたため、Pro はオフです。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此许可证密钥已被撤销。"
+            "value": "此激活码已被移除，因此 Pro 已关闭。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此授權金鑰已被撤銷。"
-          }
-        }
-      }
-    },
-    "This licence key isn't valid.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このライセンスキーは有効ではありません。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此许可证密钥无效。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此授權金鑰無效。"
+            "value": "此啟用碼已被移除，因此 Pro 已關閉。"
           }
         }
       }

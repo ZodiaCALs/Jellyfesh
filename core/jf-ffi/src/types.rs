@@ -382,12 +382,15 @@ pub enum Command {
     ResetPluginSettings {
         plugin: String,
     },
-    /// Activates Jellyfesh Pro with a licence key (`JFP1-…`).
-    ActivateLicence {
-        key: String,
+    /// Enter Code (ADR-0032): reads the code list and keeps the code when it is listed
+    /// (`ProSnapshot.entering` meanwhile); a refused code sets `code_error` and fails the command.
+    EnterCode {
+        code: String,
     },
-    /// Removes the licence key.
-    RemoveLicence,
+    /// Remove Code: forgets the code and what its checks said.
+    RemoveCode,
+    /// Check Again: checks the code now (only reads the controller's switch while it is off).
+    CheckCode,
     /// Checks for a newer release now (direct downloads only).
     CheckForUpdates,
     /// A source's Discover page (`library` for the library's); answered by `Event::Discover`.
@@ -2736,7 +2739,7 @@ pub struct LookSnapshot {
     pub plugin: Option<String>,
 }
 
-// ---- Jellyfesh Pro (ADR-0021) -------------------------------------------------------------------
+// ---- Jellyfesh Pro (ADR-0021, ADR-0032) -------------------------------------------------------
 
 /// Where Pro comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
@@ -2749,21 +2752,63 @@ pub enum ProSource {
     Store {
         store: Store,
     },
-    /// "Jellyfesh Pro · Licence …ABCD".
-    Licence {
-        id_suffix: String,
-        issued_at_ms: i64,
+    /// A code (`ProSnapshot.code` has its status).
+    Code {
+        /// The code's last group ("ABCDE").
+        suffix: String,
     },
 }
 
-/// Why a licence key was not accepted.
+/// What the apps show about the code kept on this device (ADR-0032 §5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
-pub enum LicenceError {
+pub enum CodeState {
+    /// "Pro is on · code …-{suffix} · checked today" (or "checked {date}").
+    On,
+    /// "Checking your code…".
+    Checking,
+    /// "Couldn't check your code; Pro stays on until {date}." (`until_ms`).
+    Unchecked,
+    /// Pro is paused, saying why (`problem`).
+    Paused,
+    /// "This code was removed, so Pro is off."
+    Removed,
+}
+
+/// Why a check of the code could not answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum CodeProblem {
+    /// "Pro is paused: connect to the internet so Jellyfesh can check your code."
+    Offline,
+    /// "Pro is paused: Jellyfesh couldn't get the code list. Try again later."
+    Unavailable,
+    /// "Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again."
+    Invalid,
+}
+
+/// The code kept on this device, and what its checks said.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct ProCodeStatus {
+    /// The code's last group: "code …-ABCDE".
+    pub suffix: String,
+    pub state: CodeState,
+    /// The last successful check, ms since the Unix epoch.
+    pub checked_at_ms: i64,
+    /// While Unchecked (or Checking after it): when Pro pauses.
+    pub until_ms: Option<i64>,
+    /// While Unchecked or Paused (or Checking after them): why.
+    pub problem: Option<CodeProblem>,
+    /// The controller's switch: codes are checked at every launch.
+    pub check_at_launch: bool,
+}
+
+/// Why Enter Code refused a code (the apps word them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum CodeError {
     Malformed,
-    UnknownKey,
-    BadSignature,
-    WrongProduct,
-    Revoked,
+    NotListed,
+    Offline,
+    Unavailable,
+    Invalid,
 }
 
 /// The `Pro` slice.
@@ -2773,13 +2818,16 @@ pub struct ProSnapshot {
     pub active: bool,
     pub source: ProSource,
     pub preview: bool,
-    pub licence_error: Option<LicenceError>,
     /// The stores this build can sell Pro in.
     pub stores: Vec<Store>,
-    /// Licence keys work in this build: show Enter Licence Key… (false in App Store and
-    /// Google Play builds).
-    #[serde(default = "yes")]
-    pub licence_keys: bool,
+    /// Codes work in this build: show Enter Code… (false in App Store and Google Play builds).
+    pub codes: bool,
+    /// The code kept on this device, if one was entered.
+    pub code: Option<ProCodeStatus>,
+    /// Enter Code is reading the list: Activate reads "Checking…".
+    pub entering: bool,
+    /// Why the last code entered was refused.
+    pub code_error: Option<CodeError>,
 }
 
 // ---- updates (ADR-0021 §5) ----------------------------------------------------------------------

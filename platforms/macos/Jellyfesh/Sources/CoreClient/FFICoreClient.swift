@@ -16,7 +16,7 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
     /// Opens the library and session in `dataDirectory` and starts the core; audio opens on first
     /// playback. `bundledPlugins` are the official `.jfpkg` packages inside the app, which the core
     /// installs on first start and updates with the app; `distribution` is how this build reached
-    /// the person (it decides where Pro is sold, licence keys, updates and installing plugins).
+    /// the person (it decides where Pro is sold, codes, updates and installing plugins).
     init(dataDirectory: String, cacheDirectory: String, bundledPlugins: [String] = [],
          distribution: AppDistribution = .source) throws {
         var config = CoreConfig(dataDir: dataDirectory, cacheDir: cacheDirectory, output: .device(name: nil),

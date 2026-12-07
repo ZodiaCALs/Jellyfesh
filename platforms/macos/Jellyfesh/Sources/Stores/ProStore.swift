@@ -1,7 +1,8 @@
-// Jellyfesh Pro (ADR-0021, docs/ui.md "The Pro sheet"): the `Pro` slice, the Pro sheet that any
-// Pro action opens while Pro is inactive, licence keys, and in the Mac App Store build Buy and
-// Restore Purchases. Where Pro comes from is the core's decision: the app reports what the App
-// Store says (StoreKitPurchases, behind ProPurchasing) and sends the keys typed.
+// Jellyfesh Pro (ADR-0021, ADR-0032; docs/ui.md "The Pro sheet"): the `Pro` slice, the Pro sheet that
+// any Pro action opens while Pro is inactive, codes, and in the Mac App Store build Buy and Restore
+// Purchases. Where Pro comes from is the core's decision: the app reports what the App Store says
+// (StoreKitPurchases, behind ProPurchasing) and sends the codes typed; the core checks them against
+// the owner's list.
 
 import Foundation
 import Observation
@@ -12,7 +13,7 @@ final class ProStore {
     let client: CoreClient
     private let tracker: CommandTracker
 
-    /// The window whose sheets show the Pro sheet and Enter Licence Key.
+    /// The window whose sheets show the Pro sheet and Enter Code.
     enum SheetWindow {
         case main, settings
     }
@@ -20,14 +21,14 @@ final class ProStore {
     private(set) var state: ProState = .inactive
     /// The Pro sheet is open.
     var sheetShown = false
-    /// Where the Pro sheet and Enter Licence Key show.
+    /// Where the Pro sheet and Enter Code show.
     private(set) var sheetWindow: SheetWindow = .main
-    /// Enter Licence Key… is open.
-    var licenceEntryShown = false
-    /// A key was sent and the core has not answered yet.
+    /// Enter Code… is open.
+    var codeEntryShown = false
+    /// A code was sent and the core has not answered yet: Activate reads "Checking…".
     private(set) var activating = false
-    /// Why the last licence command failed, when it failed as a command (the core words a refused
-    /// key as `licenceProblem` instead).
+    /// Why the last code command failed, when it failed as a command (the core words a refused
+    /// code as `codeRefusal` instead).
     private(set) var failure: String?
     /// Buy's price from the App Store, once it is known (App Store builds).
     private(set) var price: String?
@@ -36,7 +37,7 @@ final class ProStore {
     /// Why the last purchase or restore did not go through.
     private(set) var storeFailure: String?
 
-    @ObservationIgnored private var sentKeyVersion: UInt64?
+    @ObservationIgnored private var sentCodeVersion: UInt64?
     @ObservationIgnored private var purchasing: ProPurchasing?
 
     init(client: CoreClient, tracker: CommandTracker) {
@@ -50,11 +51,11 @@ final class ProStore {
             // Nothing is left to sell.
             sheetShown = false
         }
-        if let sent = sentKeyVersion, state.version > sent {
-            // The core answered the key: active, or with the reason it was refused.
+        if let sent = sentCodeVersion, state.version > sent, !state.entering {
+            // The core answered the code: kept, or with the reason it was refused.
             activating = false
-            sentKeyVersion = nil
-            if state.active, state.licenceProblem == nil { licenceEntryShown = false }
+            sentCodeVersion = nil
+            if state.codeRefusal == nil, state.code != nil { codeEntryShown = false }
         }
     }
 
@@ -70,38 +71,47 @@ final class ProStore {
         return false
     }
 
-    /// Activate: sends the key as typed (the core ignores case, spaces and dashes).
-    func activate(key: String) {
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Activate: sends the code as typed (the core ignores case, spaces and dashes) and waits for
+    /// the core to read the list.
+    func activate(code: String) {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         failure = nil
         activating = true
-        sentKeyVersion = state.version
-        let id = client.send(.activateLicence(key: trimmed))
+        sentCodeVersion = state.version
+        let id = client.send(.enterCode(code: trimmed))
         tracker.watch(id) { [weak self] message in
             self?.activating = false
-            self?.sentKeyVersion = nil
+            self?.sentCodeVersion = nil
             self?.failure = message
         }
     }
 
-    /// Remove Licence (asked first by the view).
-    func removeLicence() {
+    /// Remove Code (asked first by the view).
+    func removeCode() {
         failure = nil
-        let id = client.send(.removeLicence)
+        let id = client.send(.removeCode)
         tracker.watch(id) { [weak self] message in
             self?.failure = message
         }
     }
 
-    /// Opens Enter Licence Key, clearing what the last key's answer said: in `window`, or where
-    /// the Pro sheet is when it is asked from there.
-    func startLicenceEntry(in window: SheetWindow? = nil) {
+    /// Check Again: the core checks the code now.
+    func checkAgain() {
+        let id = client.send(.checkCode)
+        tracker.watch(id) { [weak self] message in
+            self?.failure = message
+        }
+    }
+
+    /// Opens Enter Code, clearing what the last code's answer said: in `window`, or where the Pro
+    /// sheet is when it is asked from there.
+    func startCodeEntry(in window: SheetWindow? = nil) {
         failure = nil
         if let window {
             sheetWindow = window
         }
-        licenceEntryShown = true
+        codeEntryShown = true
     }
 
     // MARK: The App Store
@@ -161,31 +171,86 @@ final class ProStore {
     }
 }
 
-/// Pro's words (docs/ui.md "AI Lyrics, Customize and Pro", "Settings › Extensions").
+/// Pro's words (docs/ui.md "AI Lyrics, Customize and Pro", "Settings › Extensions"; ADR-0032 §5).
 enum ProText {
-    /// The line under Jellyfesh Pro in Settings: where Pro comes from, or what it holds.
-    static func status(_ state: ProState) -> String {
+    /// The line under Jellyfesh Pro in Settings: where Pro comes from, what the code's checks said,
+    /// or what Pro holds. "Today" is `calendar`'s day of `now`.
+    static func status(_ state: ProState, now: Date = Date(), calendar: Calendar = .current) -> String {
         switch state.origin {
         case .preview: return String(localized: "Pro features are free during the public beta.")
         case .store: return String(localized: "Jellyfesh Pro · Purchased")
-        case .licence(let suffix, _): return String(localized: "Jellyfesh Pro · Licence …\(suffix)")
-        case .none: return String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.")
+        case .code, .none: break
+        }
+        guard let code = state.code else {
+            return String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.")
+        }
+        switch code.state {
+        case .on:
+            let checked = date(code.checkedAtMs)
+            if calendar.isDate(checked, inSameDayAs: now) {
+                return String(localized: "Pro is on · code …-\(code.suffix) · checked today")
+            }
+            return String(localized: "Pro is on · code …-\(code.suffix) · checked \(medium(checked))")
+        case .checking:
+            return String(localized: "Checking your code…")
+        case .unchecked:
+            let until = medium(date(code.untilMs ?? code.checkedAtMs))
+            return String(localized: "Couldn't check your code; Pro stays on until \(until).")
+        case .paused:
+            switch code.problem ?? .offline {
+            case .offline:
+                return String(localized: "Pro is paused: connect to the internet so Jellyfesh can check your code.")
+            case .unavailable:
+                return String(localized: "Pro is paused: Jellyfesh couldn't get the code list. Try again later.")
+            case .invalid:
+                return String(localized: "Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again.")
+            }
+        case .removed:
+            return String(localized: "This code was removed, so Pro is off.")
         }
     }
 
-    /// Why a key was not accepted.
-    static func problem(_ problem: LicenceProblem) -> String {
-        switch problem {
-        case .malformed: return String(localized: "That doesn't look like a Jellyfesh licence key.")
-        case .unknownKey, .badSignature: return String(localized: "This licence key isn't valid.")
-        case .wrongProduct: return String(localized: "This key is for another product.")
-        case .revoked: return String(localized: "This licence key has been withdrawn.")
+    /// Why Enter Code refused a code.
+    static func problem(_ refusal: CodeRefusal) -> String {
+        switch refusal {
+        case .malformed: return String(localized: "That doesn't look like a Jellyfesh code.")
+        case .notListed: return String(localized: "This code isn't valid. If you just got it, try again in a few minutes.")
+        case .offline: return String(localized: "Couldn't check the code: connect to the internet and try again.")
+        case .unavailable:
+            return String(localized: "Couldn't check the code: Jellyfesh couldn't get the code list. Try again later.")
+        case .invalid:
+            return String(localized: "Couldn't check the code: the code list couldn't be verified. Update Jellyfesh, then try again.")
         }
     }
 
-    /// Whether the licence can be removed: a key gave Pro.
-    static func hasLicence(_ state: ProState) -> Bool {
-        if case .licence = state.origin { return true }
-        return false
+    /// Enter Code…: Pro is inactive in a build that takes codes.
+    static func canEnterCode(_ state: ProState) -> Bool {
+        state.codes && !state.active
+    }
+
+    /// Remove Code…: a code is kept.
+    static func hasCode(_ state: ProState) -> Bool {
+        state.codes && state.code != nil
+    }
+
+    /// Check Again: the status line is about a code whose last check failed.
+    static func canCheckAgain(_ state: ProState) -> Bool {
+        guard state.codes, !state.preview, let code = state.code else { return false }
+        if case .store = state.origin { return false }
+        return [.unchecked, .paused, .checking].contains(code.state)
+    }
+
+    /// A check is running: Check Again reads "Checking…" and is dimmed.
+    static func isChecking(_ state: ProState) -> Bool {
+        canCheckAgain(state) && state.code?.state == .checking
+    }
+
+    private static func date(_ ms: Int64) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+    }
+
+    /// The medium date in the person's locale.
+    private static func medium(_ date: Date) -> String {
+        date.formatted(date: .abbreviated, time: .omitted)
     }
 }

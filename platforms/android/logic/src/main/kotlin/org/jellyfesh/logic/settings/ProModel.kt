@@ -1,12 +1,16 @@
 package org.jellyfesh.logic.settings
 
+import java.time.Instant
+import java.time.ZoneId
+import org.jellyfesh.logic.core.CodeError
+import org.jellyfesh.logic.core.CodeProblem
+import org.jellyfesh.logic.core.CodeState
 import org.jellyfesh.logic.core.Command
-import org.jellyfesh.logic.core.LicenceError
 import org.jellyfesh.logic.core.ProSnapshot
 import org.jellyfesh.logic.core.ProSource
 import org.jellyfesh.logic.core.Store
 
-/** The line Settings › Extensions › Jellyfesh Pro starts with (docs/ui.md). */
+/** The line Settings › Extensions › Jellyfesh Pro starts with (docs/ui.md, ADR-0032 §5). */
 sealed interface ProLine {
     /** "Pro features are free during the public beta." */
     data object Preview : ProLine
@@ -14,24 +18,51 @@ sealed interface ProLine {
     /** "Jellyfesh Pro · Purchased". */
     data object Purchased : ProLine
 
-    /** "Jellyfesh Pro · Licence …ABCD". */
-    data class Licence(val suffix: String) : ProLine
+    /** "Pro is on · code …-ABCDE · checked today", or "· checked {date}" when not [today]. */
+    data class On(val suffix: String, val today: Boolean, val checkedAtMs: Long) : ProLine
 
-    /** "AI Lyrics and Customize are part of Jellyfesh Pro.", and the ways to get it. */
+    /** "Checking your code…". */
+    data object Checking : ProLine
+
+    /** "Couldn't check your code; Pro stays on until {date}." */
+    data class Unchecked(val untilMs: Long) : ProLine
+
+    /** "Pro is paused: …", saying why. */
+    data class Paused(val problem: CodeProblem) : ProLine
+
+    /** "This code was removed, so Pro is off." */
+    data object Removed : ProLine
+
+    /** "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.", and the ways to get it. */
     data object Offer : ProLine
 }
 
 /**
- * Jellyfesh Pro as the app shows it (ADR-0021): the core decides whether Pro is active and where
- * it comes from (the `Pro` slice); this only reads the slice for the Pro group and the Pro sheet.
+ * Jellyfesh Pro as the app shows it (ADR-0021, ADR-0032): the core decides whether Pro is active,
+ * where it comes from and what the code's checks said (the `Pro` slice); this only reads the slice
+ * for the Pro group and the Pro sheet.
  */
 object ProModel {
-    fun line(pro: ProSnapshot): ProLine = when (val source = pro.source) {
-        ProSource.Preview -> ProLine.Preview
-        is ProSource.Purchased -> ProLine.Purchased
-        is ProSource.Licence -> ProLine.Licence(source.idSuffix)
-        ProSource.None -> ProLine.Offer
+    /** The line at [nowMs]: "today" is the calendar day in [zone] (the device's time zone). */
+    fun line(pro: ProSnapshot, nowMs: Long, zone: ZoneId): ProLine {
+        when (pro.source) {
+            ProSource.Preview -> return ProLine.Preview
+            is ProSource.Purchased -> return ProLine.Purchased
+            ProSource.None, is ProSource.Code -> Unit
+        }
+        val code = pro.code ?: return ProLine.Offer
+        return when (code.state) {
+            CodeState.On -> ProLine.On(code.suffix, sameDay(code.checkedAtMs, nowMs, zone), code.checkedAtMs)
+            CodeState.Checking -> ProLine.Checking
+            CodeState.Unchecked -> ProLine.Unchecked(code.untilMs ?: code.checkedAtMs)
+            CodeState.Paused -> ProLine.Paused(code.problem ?: CodeProblem.Offline)
+            CodeState.Removed -> ProLine.Removed
+        }
     }
+
+    /** Whether two moments fall on the same calendar day in [zone]. */
+    fun sameDay(aMs: Long, bMs: Long, zone: ZoneId): Boolean =
+        Instant.ofEpochMilli(aMs).atZone(zone).toLocalDate() == Instant.ofEpochMilli(bMs).atZone(zone).toLocalDate()
 
     /**
      * Buy Jellyfesh Pro and Restore Purchases: while Pro is inactive, when [store] (the store this
@@ -39,62 +70,74 @@ object ProModel {
      */
     fun sellsIn(pro: ProSnapshot, store: Store?): Boolean = !pro.active && store != null && store in pro.stores
 
-    /** Enter Licence Key…: while Pro is inactive, in builds that take keys (not Google Play's). */
-    fun takesLicenceKeys(pro: ProSnapshot): Boolean = !pro.active && pro.licenceKeys
+    /** Enter Code…: while Pro is inactive, in builds that take codes (not Google Play's). */
+    fun takesCodes(pro: ProSnapshot): Boolean = !pro.active && pro.codes
 
-    /** Remove Licence…: Pro comes from a licence key. */
-    fun canRemoveLicence(pro: ProSnapshot): Boolean = pro.source is ProSource.Licence
+    /** Remove Code…: a code is kept. */
+    fun canRemoveCode(pro: ProSnapshot): Boolean = pro.codes && pro.code != null
+
+    /** Check Again: the line is about a code whose last check failed. */
+    fun canCheckAgain(pro: ProSnapshot): Boolean {
+        if (!pro.codes || pro.preview || pro.source is ProSource.Purchased) return false
+        val state = pro.code?.state
+        return state == CodeState.Unchecked || state == CodeState.Paused || state == CodeState.Checking
+    }
+
+    /** A check is running: Check Again reads "Checking…" and is dimmed. */
+    fun isChecking(pro: ProSnapshot): Boolean = canCheckAgain(pro) && pro.code?.state == CodeState.Checking
 
     /** Whether a Pro action goes ahead; while Pro is inactive it opens the Pro sheet instead. */
     fun allows(pro: ProSnapshot): Boolean = pro.active
 }
 
-/** The core's answer to a licence key sent from Enter Licence Key. */
-sealed interface LicenceAnswer {
+/** The core's answer to a code sent from Enter Code. */
+sealed interface CodeAnswer {
     /** Nothing sent yet. */
-    data object Idle : LicenceAnswer
+    data object Idle : CodeAnswer
 
-    /** Sent; the core has not answered. */
-    data object Waiting : LicenceAnswer
+    /** Sent; the core is reading the list: "Checking…". */
+    data object Waiting : CodeAnswer
 
-    /** Pro is on, from the key. */
-    data object Accepted : LicenceAnswer
+    /** The code was kept. */
+    data object Accepted : CodeAnswer
 
-    /** The key was refused (the core's `licence_error`). */
-    data class Refused(val error: LicenceError) : LicenceAnswer
+    /** The code was refused (the core's `code_error`). */
+    data class Refused(val error: CodeError) : CodeAnswer
 
     /** The command failed (its message, as the app words failures). */
-    data class Failed(val message: String) : LicenceAnswer
+    data class Failed(val message: String) : CodeAnswer
 }
 
 /**
- * Enter Licence Key: the key goes to the core as typed (`ActivateLicence`; it ignores case, spaces
- * and dashes) and the answer arrives as a newer `Pro` slice: active from a licence, or with the
- * reason it was refused. [sentAt] is the slice's version when the key was sent, [commandId] the
- * command's id for a `CommandFailed`.
+ * Enter Code: the code goes to the core as typed (`EnterCode`; it ignores case, spaces and dashes)
+ * and the answer arrives as a newer `Pro` slice once the core has read the list (`entering` false):
+ * with the code kept, or with the reason it was refused. [sentAt] is the slice's version when the
+ * code was sent, [commandId] the command's id for a `CommandFailed`.
  */
-data class LicenceEntry(val sentAt: Long? = null, val commandId: Long? = null, val failure: String? = null)
+data class CodeEntry(val sentAt: Long? = null, val commandId: Long? = null, val failure: String? = null)
 
-object LicenceEntries {
-    /** The entry after sending [key] (blank: nothing to send), and the command to send. */
-    fun send(pro: ProSnapshot, key: String): Pair<LicenceEntry, Command>? {
-        val trimmed = key.trim()
+object CodeEntries {
+    /** The entry after sending [code] (blank: nothing to send), and the command to send. */
+    fun send(pro: ProSnapshot, code: String): Pair<CodeEntry, Command>? {
+        val trimmed = code.trim()
         if (trimmed.isEmpty()) return null
-        return LicenceEntry(sentAt = pro.version) to Command.ActivateLicence(trimmed)
+        return CodeEntry(sentAt = pro.version) to Command.EnterCode(trimmed)
     }
 
     /** The entry once the command has its id. */
-    fun sent(entry: LicenceEntry, commandId: Long): LicenceEntry = entry.copy(commandId = commandId)
+    fun sent(entry: CodeEntry, commandId: Long): CodeEntry = entry.copy(commandId = commandId)
 
-    /** A `CommandFailed` for [id]: the entry's failure when it is the key's command. */
-    fun failed(entry: LicenceEntry, id: Long, message: String): LicenceEntry =
+    /** A `CommandFailed` for [id]: the entry's failure when it is the code's command. */
+    fun failed(entry: CodeEntry, id: Long, message: String): CodeEntry =
         if (entry.commandId != null && entry.commandId == id) entry.copy(failure = message) else entry
 
-    fun answer(entry: LicenceEntry, pro: ProSnapshot): LicenceAnswer {
-        entry.failure?.let { return LicenceAnswer.Failed(it) }
-        val sentAt = entry.sentAt ?: return LicenceAnswer.Idle
-        if (pro.version <= sentAt) return LicenceAnswer.Waiting
-        if (pro.active && pro.source is ProSource.Licence) return LicenceAnswer.Accepted
-        return pro.licenceError?.let { LicenceAnswer.Refused(it) } ?: LicenceAnswer.Waiting
+    fun answer(entry: CodeEntry, pro: ProSnapshot): CodeAnswer {
+        val sentAt = entry.sentAt ?: return entry.failure?.let { CodeAnswer.Failed(it) } ?: CodeAnswer.Idle
+        if (pro.version > sentAt && !pro.entering) {
+            pro.codeError?.let { return CodeAnswer.Refused(it) }
+            if (pro.code != null) return CodeAnswer.Accepted
+        }
+        entry.failure?.let { return CodeAnswer.Failed(it) }
+        return CodeAnswer.Waiting
     }
 }

@@ -131,7 +131,7 @@ fn ai_env(server: &TestServer, hears: Arc<Hears>) -> Env {
     Env::with(move |c: &mut Config| {
         c.pro = ProConfig {
             preview: true,
-            licence_keys: Vec::new(),
+            ..no_pro()
         };
         c.speech = Some(hears as Arc<dyn Recognizer>);
         c.speech_store = Some(ModelStore::with_models(
@@ -462,7 +462,7 @@ fn songs_without_synced_lyrics_get_them_by_themselves() {
     let env = env.restart_with(|c| {
         c.pro = ProConfig {
             preview: false,
-            licence_keys: Vec::new(),
+            ..no_pro()
         };
         c.update_url = "http://127.0.0.1:9/releases".into();
     });
@@ -474,15 +474,13 @@ fn songs_without_synced_lyrics_get_them_by_themselves() {
 fn turning_pro_off_stops_the_jobs() {
     let server = model_server();
     let hears = Arc::new(Hears::default());
-    let (secret, public) = jf_licence::generate_keypair_with_id(5);
-    let key = jf_licence::issue(&secret, 5, &jf_licence::new_licence(20_409));
+    let code = jf_licence::codes::Code::generate();
+    let list = CodeList::start(&[&code], true);
+    let direct = list.direct(1_796_688_000_000);
     let base = format!("{}/models", server.url());
     let recogniser = hears.clone();
     let env = Env::with(move |c: &mut Config| {
-        c.pro = ProConfig {
-            preview: false,
-            licence_keys: vec![public],
-        };
+        direct(c);
         c.speech = Some(recogniser as Arc<dyn Recognizer>);
         c.speech_store = Some(ModelStore::with_models(
             c.data_dir.join("speech-models"),
@@ -492,7 +490,7 @@ fn turning_pro_off_stops_the_jobs() {
         c.update_url = "http://127.0.0.1:9/releases".into();
     });
     env.run(
-        Command::ActivateLicence { key },
+        Command::EnterCode { code: code.display() },
         |e| matches!(e, Event::Pro(p) if p.active),
     );
     env.install_with_schema("maker", &maker_manifest(), MAKER, MAKER_SCHEMA);
@@ -516,7 +514,7 @@ fn turning_pro_off_stops_the_jobs() {
         |e| matches!(e, Event::AiLyrics(a) if a.jobs.iter().any(|j| matches!(j.stage, LyricsJobStage::Recognising { .. }))),
     );
     env.run(
-        Command::RemoveLicence,
+        Command::RemoveCode,
         |e| matches!(e, Event::AiLyrics(a) if a.jobs.iter().all(|j| j.stage == LyricsJobStage::Cancelled)),
     );
     assert_eq!(need(&env), AiLyricsNeed::Pro);

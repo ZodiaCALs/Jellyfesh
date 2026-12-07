@@ -226,7 +226,9 @@ impl Native {
         };
         c.pro = ProConfig {
             preview: pro,
-            licence_keys: Vec::new(),
+            keys: Vec::new(),
+            codes_url: "http://127.0.0.1:9/pro-codes.json".into(),
+            clock: jf_core::ProClock::system(),
         };
         c.update_url = "http://127.0.0.1:9/releases".into();
         let core = Core::start(c).unwrap();

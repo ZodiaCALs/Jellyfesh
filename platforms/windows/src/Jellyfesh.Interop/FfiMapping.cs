@@ -615,21 +615,44 @@ public static class FfiMapping
         {
             F.ProSource.Preview => new M.ProSource.Preview(),
             F.ProSource.Store s => new M.ProSource.Purchased(ToModel(s.Value)),
-            F.ProSource.Licence l => new M.ProSource.Licence(l.IdSuffix, l.IssuedAtMs),
+            F.ProSource.Code c => new M.ProSource.Code(c.Suffix),
             _ => new M.ProSource.None(),
         },
         p.Preview,
-        p.LicenceError switch
+        List(p.Stores, ToModel),
+        p.Codes,
+        p.Code is { } code ? ToModel(code) : null,
+        p.Entering,
+        p.CodeError switch
         {
             null => null,
-            F.LicenceError.Malformed => M.LicenceError.Malformed,
-            F.LicenceError.UnknownKey => M.LicenceError.UnknownKey,
-            F.LicenceError.BadSignature => M.LicenceError.BadSignature,
-            F.LicenceError.WrongProduct => M.LicenceError.WrongProduct,
-            _ => M.LicenceError.Revoked,
+            F.CodeError.Malformed => M.CodeError.Malformed,
+            F.CodeError.NotListed => M.CodeError.NotListed,
+            F.CodeError.Offline => M.CodeError.Offline,
+            F.CodeError.Unavailable => M.CodeError.Unavailable,
+            _ => M.CodeError.Invalid,
+        });
+
+    public static M.ProCodeStatus ToModel(F.ProCodeStatus c) => new(
+        c.Suffix,
+        c.State switch
+        {
+            F.CodeState.On => M.CodeState.On,
+            F.CodeState.Checking => M.CodeState.Checking,
+            F.CodeState.Unchecked => M.CodeState.Unchecked,
+            F.CodeState.Paused => M.CodeState.Paused,
+            _ => M.CodeState.Removed,
         },
-        List(p.Stores, ToModel),
-        p.LicenceKeys);
+        c.CheckedAtMs,
+        c.UntilMs,
+        c.Problem switch
+        {
+            null => null,
+            F.CodeProblem.Offline => M.CodeProblem.Offline,
+            F.CodeProblem.Unavailable => M.CodeProblem.Unavailable,
+            _ => M.CodeProblem.Invalid,
+        },
+        c.CheckAtLaunch);
 
     public static M.ProStore ToModel(F.Store s) => s switch
     {
@@ -920,8 +943,9 @@ public static class FfiMapping
         M.CoreCommand.DownloadSpeechModel d => new F.Command.DownloadSpeechModel(d.Id),
         M.CoreCommand.CancelSpeechModelDownload x => new F.Command.CancelSpeechModelDownload(x.Id),
         M.CoreCommand.DeleteSpeechModel d => new F.Command.DeleteSpeechModel(d.Id),
-        M.CoreCommand.ActivateLicence a => new F.Command.ActivateLicence(a.Key),
-        M.CoreCommand.RemoveLicence => new F.Command.RemoveLicence(),
+        M.CoreCommand.EnterCode e => new F.Command.EnterCode(e.Code),
+        M.CoreCommand.RemoveCode => new F.Command.RemoveCode(),
+        M.CoreCommand.CheckCode => new F.Command.CheckCode(),
         M.CoreCommand.CheckForUpdates => new F.Command.CheckForUpdates(),
         M.CoreCommand.Discover d => new F.Command.Discover(d.Source),
         M.CoreCommand.Details d => new F.Command.Details(ToFfi(d.Item)),

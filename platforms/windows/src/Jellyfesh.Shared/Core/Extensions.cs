@@ -278,35 +278,74 @@ public abstract record ProSource
     /// <summary>"Jellyfesh Pro · Purchased".</summary>
     public sealed record Purchased(ProStore Store) : ProSource;
 
-    /// <summary>"Jellyfesh Pro · Licence …{IdSuffix}"; issued at midnight UTC, ms since the epoch.</summary>
-    public sealed record Licence(string IdSuffix, long IssuedAtMs) : ProSource;
+    /// <summary>A code whose last group is Suffix; ProState.Code has its status (ADR-0032).</summary>
+    public sealed record Code(string Suffix) : ProSource;
 }
 
-/// <summary>Why a licence key was not accepted (the app words it).</summary>
-public enum LicenceError
+/// <summary>What the code's checks said (ADR-0032 §5).</summary>
+public enum CodeState
+{
+    /// <summary>"Pro is on · code …-{suffix} · checked today" (or "checked {date}").</summary>
+    On,
+
+    /// <summary>"Checking your code…".</summary>
+    Checking,
+
+    /// <summary>"Couldn't check your code; Pro stays on until {date}." (UntilMs).</summary>
+    Unchecked,
+
+    /// <summary>Pro is paused, saying why (Problem).</summary>
+    Paused,
+
+    /// <summary>"This code was removed, so Pro is off."</summary>
+    Removed,
+}
+
+/// <summary>Why a check of the code could not answer.</summary>
+public enum CodeProblem
+{
+    Offline,
+    Unavailable,
+    Invalid,
+}
+
+/// <summary>Why Enter Code refused a code (the app words it).</summary>
+public enum CodeError
 {
     Malformed,
-    UnknownKey,
-    BadSignature,
-    WrongProduct,
-    Revoked,
+    NotListed,
+    Offline,
+    Unavailable,
+    Invalid,
 }
+
+/// <summary>The code kept on this device and what its checks said.</summary>
+/// <param name="Suffix">The code's last group: "code …-ABCDE".</param>
+/// <param name="CheckedAtMs">The last successful check, ms since the epoch.</param>
+/// <param name="UntilMs">While Unchecked: when Pro pauses.</param>
+/// <param name="Problem">While Unchecked or Paused: why.</param>
+/// <param name="CheckAtLaunch">The controller's switch: codes are checked at every launch.</param>
+public sealed record ProCodeStatus(string Suffix, CodeState State, long CheckedAtMs, long? UntilMs, CodeProblem? Problem, bool CheckAtLaunch);
 
 /// <summary>The <c>Pro</c> slice.</summary>
 /// <param name="Preview">A Pro Preview build.</param>
-/// <param name="LicenceError">Why the last key was refused.</param>
 /// <param name="Stores">Where this build can sell Pro: Buy and Restore Purchases only for these.</param>
-/// <param name="LicenceKeys">Offer Enter Licence Key…</param>
+/// <param name="Codes">Offer Enter Code… (false in App Store and Google Play builds).</param>
+/// <param name="Code">The code kept on this device, if one was entered.</param>
+/// <param name="Entering">Enter Code is reading the list: Activate reads "Checking…".</param>
+/// <param name="CodeError">Why the last code entered was refused.</param>
 public sealed record ProState(
     ulong Version,
     bool Active,
     ProSource Source,
     bool Preview,
-    LicenceError? LicenceError,
     IReadOnlyList<ProStore> Stores,
-    bool LicenceKeys)
+    bool Codes,
+    ProCodeStatus? Code,
+    bool Entering,
+    CodeError? CodeError)
 {
-    public static ProState Initial { get; } = new(0, false, new ProSource.None(), false, null, [], true);
+    public static ProState Initial { get; } = new(0, false, new ProSource.None(), false, [], true, null, false, null);
 }
 
 /// <summary>What a store says about Jellyfesh Pro, as the app's store glue verified it.</summary>

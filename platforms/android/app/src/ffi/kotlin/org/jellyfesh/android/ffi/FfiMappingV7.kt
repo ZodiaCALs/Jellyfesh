@@ -9,6 +9,9 @@ import org.jellyfesh.ffi.AiLyricsNeed as FAiLyricsNeed
 import org.jellyfesh.ffi.AiLyricsSnapshot as FAiLyricsSnapshot
 import org.jellyfesh.ffi.ArtworkReady as FArtworkReady
 import org.jellyfesh.ffi.AudioFormat as FAudioFormat
+import org.jellyfesh.ffi.CodeError as FCodeError
+import org.jellyfesh.ffi.CodeProblem as FCodeProblem
+import org.jellyfesh.ffi.CodeState as FCodeState
 import org.jellyfesh.ffi.CommentEntry as FCommentEntry
 import org.jellyfesh.ffi.CommentsPage as FCommentsPage
 import org.jellyfesh.ffi.Density as FDensity
@@ -19,7 +22,6 @@ import org.jellyfesh.ffi.FactKey as FFactKey
 import org.jellyfesh.ffi.HomeSection as FHomeSection
 import org.jellyfesh.ffi.ItemKind as FItemKind
 import org.jellyfesh.ffi.ItemRef as FItemRef
-import org.jellyfesh.ffi.LicenceError as FLicenceError
 import org.jellyfesh.ffi.LookSnapshot as FLookSnapshot
 import org.jellyfesh.ffi.LyricsHighlight as FLyricsHighlight
 import org.jellyfesh.ffi.LyricsJobStage as FLyricsJobStage
@@ -28,6 +30,7 @@ import org.jellyfesh.ffi.MiniPlayerStyle as FMiniPlayerStyle
 import org.jellyfesh.ffi.NowPlayingLayout as FNowPlayingLayout
 import org.jellyfesh.ffi.Place as FPlace
 import org.jellyfesh.ffi.PluginKind as FPluginKind
+import org.jellyfesh.ffi.ProCodeStatus as FProCodeStatus
 import org.jellyfesh.ffi.ProSnapshot as FProSnapshot
 import org.jellyfesh.ffi.ProSource as FProSource
 import org.jellyfesh.ffi.QualityLabel as FQualityLabel
@@ -47,6 +50,9 @@ import org.jellyfesh.logic.core.AiLyricsSnapshot
 import org.jellyfesh.logic.core.ArtworkReady
 import org.jellyfesh.logic.core.AudioConsent
 import org.jellyfesh.logic.core.AudioFormat
+import org.jellyfesh.logic.core.CodeError
+import org.jellyfesh.logic.core.CodeProblem
+import org.jellyfesh.logic.core.CodeState
 import org.jellyfesh.logic.core.CommentEntry
 import org.jellyfesh.logic.core.CommentsPage
 import org.jellyfesh.logic.core.Density
@@ -58,7 +64,6 @@ import org.jellyfesh.logic.core.FactKey
 import org.jellyfesh.logic.core.HomeSection
 import org.jellyfesh.logic.core.ItemKind
 import org.jellyfesh.logic.core.ItemRef
-import org.jellyfesh.logic.core.LicenceError
 import org.jellyfesh.logic.core.LookSnapshot
 import org.jellyfesh.logic.core.LyricsHighlight
 import org.jellyfesh.logic.core.LyricsJob
@@ -68,6 +73,7 @@ import org.jellyfesh.logic.core.MiniPlayerStyle
 import org.jellyfesh.logic.core.NowPlayingLayout
 import org.jellyfesh.logic.core.Place
 import org.jellyfesh.logic.core.PluginKind
+import org.jellyfesh.logic.core.ProCodeStatus
 import org.jellyfesh.logic.core.ProSnapshot
 import org.jellyfesh.logic.core.ProSource
 import org.jellyfesh.logic.core.QualityLabel
@@ -311,20 +317,43 @@ object FfiMappingV7 {
             is FProSource.None -> ProSource.None
             is FProSource.Preview -> ProSource.Preview
             is FProSource.Store -> ProSource.Purchased(s.store.toLogic())
-            is FProSource.Licence -> ProSource.Licence(s.idSuffix, s.issuedAtMs)
+            is FProSource.Code -> ProSource.Code(s.suffix)
         },
         preview = preview,
-        licenceError = licenceError?.let {
+        stores = stores.map { it.toLogic() },
+        codes = codes,
+        code = code?.toLogic(),
+        entering = entering,
+        codeError = codeError?.let {
             when (it) {
-                FLicenceError.MALFORMED -> LicenceError.Malformed
-                FLicenceError.UNKNOWN_KEY -> LicenceError.UnknownKey
-                FLicenceError.BAD_SIGNATURE -> LicenceError.BadSignature
-                FLicenceError.WRONG_PRODUCT -> LicenceError.WrongProduct
-                FLicenceError.REVOKED -> LicenceError.Revoked
+                FCodeError.MALFORMED -> CodeError.Malformed
+                FCodeError.NOT_LISTED -> CodeError.NotListed
+                FCodeError.OFFLINE -> CodeError.Offline
+                FCodeError.UNAVAILABLE -> CodeError.Unavailable
+                FCodeError.INVALID -> CodeError.Invalid
             }
         },
-        stores = stores.map { it.toLogic() },
-        licenceKeys = licenceKeys,
+    )
+
+    fun FProCodeStatus.toLogic(): ProCodeStatus = ProCodeStatus(
+        suffix = suffix,
+        state = when (state) {
+            FCodeState.ON -> CodeState.On
+            FCodeState.CHECKING -> CodeState.Checking
+            FCodeState.UNCHECKED -> CodeState.Unchecked
+            FCodeState.PAUSED -> CodeState.Paused
+            FCodeState.REMOVED -> CodeState.Removed
+        },
+        checkedAtMs = checkedAtMs,
+        untilMs = untilMs,
+        problem = problem?.let {
+            when (it) {
+                FCodeProblem.OFFLINE -> CodeProblem.Offline
+                FCodeProblem.UNAVAILABLE -> CodeProblem.Unavailable
+                FCodeProblem.INVALID -> CodeProblem.Invalid
+            }
+        },
+        checkAtLaunch = checkAtLaunch,
     )
 
     fun FUpdateSnapshot.toLogic(): UpdateSnapshot = UpdateSnapshot(

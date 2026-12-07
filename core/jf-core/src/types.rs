@@ -63,8 +63,9 @@ pub struct Config {
     /// GitHub's list for the project by default; tests point it at a local
     /// server.
     pub update_url: String,
-    /// Jellyfesh Pro in this build: Preview, and the public keys licence
-    /// keys are checked against ([`ProConfig::for_this_build`] by default).
+    /// Jellyfesh Pro in this build: Preview, the public keys the code list
+    /// is checked against and where it is read ([`ProConfig::for_this_build`]
+    /// by default).
     pub pro: ProConfig,
     /// The speech-model store to use instead of `<data_dir>/speech-models`
     /// with the catalogue's models (tests bring their own models).
@@ -84,25 +85,88 @@ pub struct Config {
     pub downloads_dir: Option<PathBuf>,
 }
 
-/// Jellyfesh Pro in this build (ADR-0021).
+/// Jellyfesh Pro in this build (ADR-0021, ADR-0032).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProConfig {
     /// Pro features work for everyone (a Pro Preview build).
     pub preview: bool,
-    /// The public keys licence keys are checked against.
-    pub licence_keys: Vec<jf_licence::PublicKey>,
+    /// The public keys the code list's signature is checked against.
+    pub keys: Vec<jf_licence::PublicKey>,
+    /// Where the code list is read (ADR-0032 §2).
+    pub codes_url: String,
+    /// The time the code check reads: the system's, or a test's.
+    pub clock: ProClock,
 }
 
 impl ProConfig {
-    /// What this build was made with: Preview when `JF_PRO_PREVIEW=1` and
-    /// the keys from `JF_LICENCE_PUBLIC_KEYS` at build time.
+    /// What this build was made with: Preview when `JF_PRO_PREVIEW=1`, the
+    /// keys from `JF_LICENCE_PUBLIC_KEYS` and the list at `JF_PRO_CODES_URL`
+    /// (else the repository's `pro-codes` branch) at build time.
     pub fn for_this_build() -> ProConfig {
         ProConfig {
             preview: crate::pro::preview_build(),
-            licence_keys: jf_licence::release_keys(),
+            keys: jf_licence::release_keys(),
+            codes_url: jf_licence::list::release_url(),
+            clock: ProClock::system(),
         }
     }
 }
+
+/// The time as Jellyfesh Pro's code check sees it (ADR-0032 §3): the
+/// system clock, or one a test sets, in ms since the Unix epoch.
+#[derive(Clone, Default)]
+pub struct ProClock(Option<Arc<std::sync::atomic::AtomicI64>>);
+
+impl ProClock {
+    /// The system clock.
+    pub fn system() -> ProClock {
+        ProClock(None)
+    }
+
+    /// A clock that reads `ms` until [`ProClock::set`] moves it.
+    pub fn manual(ms: i64) -> ProClock {
+        ProClock(Some(Arc::new(std::sync::atomic::AtomicI64::new(ms))))
+    }
+
+    /// Moves a manual clock; the system clock ignores it.
+    pub fn set(&self, ms: i64) {
+        if let Some(clock) = &self.0 {
+            clock.store(ms, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    /// The time now.
+    pub fn now_ms(&self) -> i64 {
+        match &self.0 {
+            Some(clock) => clock.load(std::sync::atomic::Ordering::SeqCst),
+            None => std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
+        }
+    }
+}
+
+impl std::fmt::Debug for ProClock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.0 {
+            None => f.write_str("ProClock::System"),
+            Some(_) => write!(f, "ProClock::Manual({})", self.now_ms()),
+        }
+    }
+}
+
+/// Two clocks are the same clock.
+impl PartialEq for ProClock {
+    fn eq(&self, other: &ProClock) -> bool {
+        match (&self.0, &other.0) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
+impl Eq for ProClock {}
 
 /// The releases the update check reads (ADR-0021 §5).
 pub const RELEASES_URL: &str = "https://api.github.com/repos/ZodiaCALs/Jellyfesh/releases?per_page=10";
@@ -567,13 +631,17 @@ pub enum Command {
     ResetPluginSettings {
         plugin: String,
     },
-    /// Activates Jellyfesh Pro with a licence key (`JFP1-…`); a bad key
-    /// leaves `ProSnapshot::licence_error` set.
-    ActivateLicence {
-        key: String,
+    /// Enter Code (ADR-0032): reads the code list and keeps the code when it
+    /// is listed (`ProSnapshot::entering` meanwhile). A refused code leaves
+    /// `ProSnapshot::code_error` set and fails the command.
+    EnterCode {
+        code: String,
     },
-    /// Removes the licence key.
-    RemoveLicence,
+    /// Remove Code: forgets the code and what its checks said.
+    RemoveCode,
+    /// Check Again: checks the code now (while the controller's switch is
+    /// off, only reads the switch).
+    CheckCode,
     /// Checks for a newer release now (direct downloads only).
     CheckForUpdates,
 
@@ -2453,7 +2521,7 @@ impl LookSnapshot {
     }
 }
 
-// ---- Jellyfesh Pro (ADR-0021) ----------------------------------------------------------------------
+// ---- Jellyfesh Pro (ADR-0021, ADR-0032) -------------------------------------------------------------
 
 /// Where Pro comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2464,27 +2532,81 @@ pub enum ProSource {
     Preview,
     /// Bought in a store: "Jellyfesh Pro · Purchased".
     Store { store: Store },
-    /// A licence key: "Jellyfesh Pro · Licence …ABCD".
-    Licence {
-        /// The last four characters of the licence id ("ABCD").
-        id_suffix: String,
-        /// When the key was issued, midnight UTC, in ms since the Unix epoch.
-        issued_at_ms: i64,
+    /// A code: "Pro is on · code …-ABCDE · checked today" (`ProSnapshot::code`).
+    Code {
+        /// The code's last group ("ABCDE").
+        suffix: String,
     },
 }
 
-/// Why a licence key was not accepted. The apps word them: "That doesn't
-/// look like a Jellyfesh licence key." (malformed), "This licence key isn't
-/// valid." (unknown key, bad signature), "This key is for another product."
-/// and "This licence key has been withdrawn."
+/// What the apps show about the code kept on this device (ADR-0032 §5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum LicenceError {
+pub enum CodeState {
+    /// Listed at the last check, or the controller's switch is off: "Pro is
+    /// on · code …-{suffix} · checked today" (or "checked {date}").
+    On,
+    /// A check is running and the code is not On: "Checking your code…".
+    Checking,
+    /// The last check failed: "Couldn't check your code; Pro stays on until
+    /// {date}." (`until_ms`).
+    Unchecked,
+    /// Checks have failed for 14 days: Pro is paused, saying why (`problem`).
+    Paused,
+    /// No longer listed: "This code was removed, so Pro is off."
+    Removed,
+}
+
+/// Why a check of the code could not answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodeProblem {
+    /// The list could not be reached: "connect to the internet so Jellyfesh
+    /// can check your code".
+    Offline,
+    /// GitHub answered without the list: "Jellyfesh couldn't get the code
+    /// list".
+    Unavailable,
+    /// The list did not verify: "the code list couldn't be verified. Update
+    /// Jellyfesh".
+    Invalid,
+}
+
+/// The code kept on this device, and what its checks said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProCodeStatus {
+    /// The code's last group: "code …-ABCDE".
+    pub suffix: String,
+    pub state: CodeState,
+    /// When the list last answered for it (the last successful check), ms
+    /// since the Unix epoch: "checked today".
+    pub checked_at_ms: i64,
+    /// While Unchecked (or Checking after it): when Pro pauses.
+    pub until_ms: Option<i64>,
+    /// While Unchecked or Paused (or Checking after them): why.
+    pub problem: Option<CodeProblem>,
+    /// The controller's switch as the newest list said: codes are checked
+    /// at every launch.
+    pub check_at_launch: bool,
+}
+
+/// Why Enter Code refused a code. The apps word them (ADR-0032 §5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodeError {
+    /// "That doesn't look like a Jellyfesh code."
     Malformed,
-    UnknownKey,
-    BadSignature,
-    WrongProduct,
-    Revoked,
+    /// "This code isn't valid. If you just got it, try again in a few
+    /// minutes."
+    NotListed,
+    /// "Couldn't check the code: connect to the internet and try again."
+    Offline,
+    /// "Couldn't check the code: Jellyfesh couldn't get the code list. Try
+    /// again later."
+    Unavailable,
+    /// "Couldn't check the code: the code list couldn't be verified. Update
+    /// Jellyfesh, then try again."
+    Invalid,
 }
 
 /// The `Pro` slice.
@@ -2496,16 +2618,20 @@ pub struct ProSnapshot {
     pub source: ProSource,
     /// This build treats Pro as active for the public beta.
     pub preview: bool,
-    /// Why the last licence key was refused, until a key is accepted or the
-    /// licence removed.
-    pub licence_error: Option<LicenceError>,
     /// The stores this build can sell Pro in (show Buy and Restore
     /// Purchases only for these).
     pub stores: Vec<Store>,
-    /// Licence keys work in this build: show Enter Licence Key…. False in
-    /// App Store and Google Play builds, which sell Pro only through their
-    /// store (`ActivateLicence` fails there).
-    pub licence_keys: bool,
+    /// Codes work in this build: show Enter Code…. False in App Store and
+    /// Google Play builds, which sell Pro only through their store
+    /// (`EnterCode` fails there).
+    pub codes: bool,
+    /// The code kept on this device, if one was entered.
+    pub code: Option<ProCodeStatus>,
+    /// Enter Code is reading the list: Activate reads "Checking…".
+    pub entering: bool,
+    /// Why the last code entered was refused, until a code is accepted or
+    /// removed, or another is entered.
+    pub code_error: Option<CodeError>,
 }
 
 // ---- updates (ADR-0021 §5) -------------------------------------------------------------------------

@@ -255,6 +255,46 @@ fn json_shapes_for_csharp() {
         r#"{"type":"NowPlaying","snapshot":null}"#
     );
     assert_eq!(json(&Status::Playing), r#""Playing""#);
+    // Pro codes (ADR-0032): the commands, and the slice's code as every app reads it.
+    assert_eq!(
+        json(&Command::EnterCode {
+            code: "ABCDE-FGHJK-MNPQR-STVWX".into()
+        }),
+        r#"{"type":"EnterCode","code":"ABCDE-FGHJK-MNPQR-STVWX"}"#
+    );
+    assert_eq!(json(&Command::RemoveCode), r#"{"type":"RemoveCode"}"#);
+    assert_eq!(json(&Command::CheckCode), r#"{"type":"CheckCode"}"#);
+    assert_eq!(
+        json(&ProSource::Code {
+            suffix: "STVWX".into()
+        }),
+        r#"{"type":"Code","suffix":"STVWX"}"#
+    );
+    assert_eq!(
+        json(&ProCodeStatus::from(common::pro_code(jf::CodeState::Unchecked))),
+        r#"{"suffix":"ABCDE","state":"Unchecked","checked_at_ms":1796688000000,"until_ms":1797897600000,"problem":"Offline","check_at_launch":true}"#
+    );
+    assert_eq!(json(&CodeError::NotListed), r#""NotListed""#);
+    assert_eq!(json(&CodeProblem::Invalid), r#""Invalid""#);
+    // Every state and every refusal crosses both ways.
+    for state in [
+        jf::CodeState::On,
+        jf::CodeState::Checking,
+        jf::CodeState::Unchecked,
+        jf::CodeState::Paused,
+        jf::CodeState::Removed,
+    ] {
+        check::<jf::ProCodeStatus, ProCodeStatus>(common::pro_code(state));
+    }
+    for error in [
+        jf::CodeError::Malformed,
+        jf::CodeError::NotListed,
+        jf::CodeError::Offline,
+        jf::CodeError::Unavailable,
+        jf::CodeError::Invalid,
+    ] {
+        check::<jf::CodeError, CodeError>(error);
+    }
 }
 
 mod erased {

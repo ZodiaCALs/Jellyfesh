@@ -1,6 +1,7 @@
 //! Settings › Extensions (docs/ui.md "Settings"; ADR-0019, ADR-0020,
-//! ADR-0021): Jellyfesh Pro (where it comes from, Enter Licence Key… where
-//! the build takes keys, Remove Licence… for a key, and the legal pages),
+//! ADR-0021, ADR-0032): Jellyfesh Pro (where it comes from or what the code's
+//! check said, Enter Code… where the build takes codes, Check Again and
+//! Remove Code… for a code, and the legal pages),
 //! then every extension (plugins that make lyrics or set the look and offer
 //! no music): its switch, its account, its settings in the app's language
 //! under their headings, and its version. AI Lyrics adds its On-Device
@@ -22,7 +23,7 @@ use jf_core::{
 };
 
 use crate::logic::format;
-use crate::logic::pro::{self as pro_words, Status};
+use crate::logic::pro as pro_words;
 use crate::ui::fields;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::pro;
@@ -194,30 +195,39 @@ pub fn page() -> gtk::Box {
 fn pro_rows_now() -> Vec<gtk::Widget> {
     let state = app().pro.borrow().clone();
     let mut out: Vec<gtk::Widget> = Vec::new();
-    let status = pro_words::status(&state);
-    let line = match &status {
-        Status::Preview => tr("Pro features are free during the public beta."),
-        Status::Purchased => tr("Jellyfesh Pro · Purchased"),
-        Status::Licence { id_suffix } => trf("Jellyfesh Pro · Licence …{suffix}", &[("suffix", id_suffix)]),
-        Status::Inactive => tr("AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."),
-    };
+    let now = glib::real_time() / 1_000;
+    let status = pro_words::status(&state, now, pro::utc_offset_s());
+    let actions = pro_words::actions(&state);
     let row = adw::ActionRow::builder()
-        .title(glib::markup_escape_text(&line).as_str())
+        .title(glib::markup_escape_text(&pro::status_text(&status)).as_str())
+        .title_lines(0)
         .build();
-    if matches!(status, Status::Licence { .. }) {
-        let remove = gtk::Button::with_label(&tr("Remove Licence…"));
+    if actions.check_again {
+        let label = if actions.checking {
+            tr("Checking…")
+        } else {
+            tr("Check Again")
+        };
+        let check = gtk::Button::with_label(&label);
+        check.set_valign(gtk::Align::Center);
+        check.set_sensitive(!actions.checking);
+        check.connect_clicked(|_| pro::check_again());
+        row.add_suffix(&check);
+    }
+    if actions.remove_code {
+        let remove = gtk::Button::with_label(&tr("Remove Code…"));
         remove.set_valign(gtk::Align::Center);
-        remove.connect_clicked(|_| pro::remove_licence());
+        remove.connect_clicked(|_| pro::remove_code());
         row.add_suffix(&remove);
     }
     out.push(row.upcast());
-    if !state.active && state.licence_keys {
+    if actions.enter_code {
         let enter = adw::ActionRow::builder()
-            .title(tr("Enter Licence Key…"))
+            .title(tr("Enter Code…"))
             .activatable(true)
             .build();
         enter.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-        enter.connect_activated(|_| pro::enter_licence_key());
+        enter.connect_activated(|_| pro::enter_code());
         out.push(enter.upcast());
     }
     if let Some(links) = pro::legal_links(true) {

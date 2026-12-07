@@ -1,6 +1,7 @@
-//! Jellyfesh Pro (licence keys from a key pair made in the test, store entitlements, Preview,
-//! store builds), the look from an appearance plugin, the update check against a local server,
-//! and resuming playback on launch. The plugins, releases and keys are made up here.
+//! Jellyfesh Pro (codes checked against a list signed with a key pair made in the test, store
+//! entitlements, Preview, store builds), the look from an appearance plugin, the update check
+//! against a local server, and resuming playback on launch. The plugins, releases, lists and codes
+//! are made up here.
 
 mod common;
 
@@ -8,9 +9,11 @@ use std::time::Duration;
 
 use common::*;
 use jf_core::{
-    Command, Config, Distribution, Event, LicenceError, ProConfig, ProSource, Settings, Status, Store,
-    StoreEntitlement, Typeface,
+    CodeError, CodeProblem, CodeState, Command, Config, Distribution, Event, ProClock, ProCodeStatus,
+    ProConfig, ProSource, SecretStore, Settings, Status, Store, StoreEntitlement, Typeface,
 };
+use jf_licence::check::{DAY_MS, GRACE_MS};
+use jf_licence::codes::Code;
 use serde_json::json;
 
 const LOOK: &str = "org.jellyfesh.test.look";
@@ -31,108 +34,303 @@ fn look_manifest() -> String {
     )
 }
 
-/// A key pair made for the test and a key it signed (issued on day 20409).
-fn licence() -> (jf_licence::PublicKey, String) {
-    let (secret, public) = jf_licence::generate_keypair_with_id(3);
-    let key = jf_licence::issue(&secret, 3, &jf_licence::new_licence(20_409));
-    (public, key)
+/// 2026-12-08T00:00:00Z: when the tests' days start.
+const T0: i64 = 1_796_688_000_000;
+
+/// The code the tests enter, as it is printed.
+const CODE: &str = "7K3QF-9XH2M-R4TWZ-0CBND";
+
+fn code() -> Code {
+    Code::parse(CODE).unwrap()
 }
 
-/// A direct download that knows `public` and keeps its session.
-fn direct(public: jf_licence::PublicKey) -> impl Fn(&mut Config) {
-    move |c: &mut Config| {
-        c.distribution = Distribution::Direct;
-        c.pro = ProConfig {
-            preview: false,
-            licence_keys: vec![public],
-        };
-        c.persist_session = true;
-        c.restore_session = true;
-        // No update check against GitHub from the tests.
-        c.update_url = "http://127.0.0.1:9/releases".into();
-    }
+/// Enters `typed` and waits for Pro to come from it.
+fn enter(env: &Env, typed: &str) {
+    env.run(
+        Command::EnterCode { code: typed.into() },
+        |e| matches!(e, Event::Pro(p) if p.active && !p.entering),
+    );
+}
+
+/// Waits until the code's status passes `check` (a launch check runs in the background), and
+/// returns it.
+fn code_until(env: &Env, check: impl Fn(&ProCodeStatus) -> bool) -> ProCodeStatus {
+    assert!(
+        until(Duration::from_secs(30), || {
+            let pro = env.core.snapshot().pro;
+            !pro.entering && pro.code.as_ref().is_some_and(&check)
+        }),
+        "the code never got there: {:?}",
+        env.core.snapshot().pro
+    );
+    env.core.snapshot().pro.code.clone().unwrap()
+}
+
+/// Waits for the code to be in `state`, and says whether Pro is on.
+fn settled(env: &Env, state: CodeState) -> bool {
+    code_until(env, |c| c.state == state);
+    env.core.snapshot().pro.active
+}
+
+/// Waits for a check at `at` to have answered.
+fn checked(env: &Env, at: i64) -> ProCodeStatus {
+    code_until(env, |c| c.checked_at_ms == at && c.state != CodeState::Checking)
+}
+
+/// What the core keeps about the code, as saved.
+fn saved_state(env: &Env) -> jf_licence::check::Kept {
+    std::fs::read(env.dir.path().join("data/pro-code.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+/// Waits until the code thread has read the list `n` times.
+fn reads(list: &CodeList, n: usize) {
+    assert!(
+        until(Duration::from_secs(30), || list.reads() >= n),
+        "the list was read {} times, not {n}",
+        list.reads()
+    );
 }
 
 #[test]
-fn licence_keys_turn_pro_on_and_are_kept() {
-    let (public, key) = licence();
-    let env = Env::with(direct(public));
+fn a_listed_code_turns_pro_on_and_every_launch_checks_it() {
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
     let pro = env.core.snapshot().pro;
     assert!(!pro.active);
-    assert!(pro.licence_keys, "direct downloads take licence keys");
+    assert!(pro.codes, "direct downloads take codes");
     assert!(pro.stores.is_empty());
+    assert_eq!(pro.code, None);
 
-    let error = env.fails(Command::ActivateLicence {
-        key: "JFP1-NOT-A-KEY".into(),
+    let error = env.fails(Command::EnterCode {
+        code: "JFP1-NOT-A-CODE".into(),
     });
     assert!(error.contains("does not look like"), "{error}");
+    assert_eq!(env.core.snapshot().pro.code_error, Some(CodeError::Malformed));
     assert_eq!(
-        env.core.snapshot().pro.licence_error,
-        Some(LicenceError::Malformed)
+        list.reads(),
+        0,
+        "a text that is not a code is refused without the list"
     );
-    // A key another key pair signed.
-    let (other, _) = jf_licence::generate_keypair_with_id(3);
-    let forged = jf_licence::issue(&other, 3, &jf_licence::new_licence(20_409));
-    env.fails(Command::ActivateLicence { key: forged });
-    assert_eq!(
-        env.core.snapshot().pro.licence_error,
-        Some(LicenceError::BadSignature)
-    );
-
-    // The real one, typed in lower case with spaces.
-    let typed = key.to_ascii_lowercase().replace('-', " ");
-    env.run(
-        Command::ActivateLicence { key: typed },
-        |e| matches!(e, Event::Pro(p) if p.active),
-    );
+    // A code the list doesn't list.
+    let error = env.fails(Command::EnterCode {
+        code: "A1B2C-D3E4F-G5H6J-K7M8N".into(),
+    });
+    assert!(error.contains("not valid"), "{error}");
     let pro = env.core.snapshot().pro;
-    assert_eq!(pro.licence_error, None);
-    match &pro.source {
-        ProSource::Licence {
-            id_suffix,
-            issued_at_ms,
-        } => {
-            assert_eq!(id_suffix.len(), 4);
-            assert_eq!(*issued_at_ms, 20_409 * 86_400_000);
+    assert_eq!(pro.code_error, Some(CodeError::NotListed));
+    assert!(!pro.active && pro.code.is_none());
+
+    // The listed one, typed in lower case with spaces and an O for the zero.
+    enter(&env, "7k3qf 9xh2m r4twz ocbnd");
+    let pro = env.core.snapshot().pro;
+    assert_eq!(pro.code_error, None);
+    assert_eq!(
+        pro.source,
+        ProSource::Code {
+            suffix: "0CBND".into()
         }
-        other => panic!("{other:?}"),
-    }
-
-    // Kept with the settings, and checked again at start.
-    let env = env.restart_with(direct(public));
-    assert!(env.core.snapshot().pro.active);
-    // A build that no longer knows the key: Pro is off and says why.
-    let (_, stranger) = jf_licence::generate_keypair_with_id(9);
-    let env = env.restart_with(direct(stranger));
-    let pro = env.core.snapshot().pro;
-    assert!(!pro.active);
-    assert_eq!(pro.licence_error, Some(LicenceError::UnknownKey));
-
-    let env = env.restart_with(direct(public));
-    env.run(
-        Command::RemoveLicence,
-        |e| matches!(e, Event::Pro(p) if !p.active),
     );
-    let env = env.restart_with(direct(public));
-    assert!(!env.core.snapshot().pro.active, "removed for good");
+    let status = pro.code.clone().unwrap();
+    assert_eq!(status.state, CodeState::On);
+    assert_eq!(status.checked_at_ms, T0);
+    assert!(status.check_at_launch);
+    // The code goes where the core keeps secrets; the list was asked for with a plain GET.
+    assert!(until(Duration::from_secs(10), || {
+        env.secrets.get("jellyfesh/~pro-code").unwrap().as_deref() == Some("7K3QF9XH2MR4TWZ0CBND")
+    }));
+    for request in list.server.with_path("/pro-codes/") {
+        assert_eq!(request.method, "GET");
+        assert_eq!(request.target, "/pro-codes/pro-codes.json", "no query");
+        assert!(request.body.is_empty());
+        for (name, value) in &request.headers {
+            assert!(!value.to_uppercase().contains("7K3QF"), "{name}: {value}");
+            assert!(!value.contains(&code().hash().to_hex()), "{name}: {value}");
+            assert!(name != "cookie" && name != "authorization", "{name}");
+        }
+    }
+    let file = std::fs::read_to_string(env.dir.path().join("data/pro-code.json")).unwrap();
+    assert!(
+        !file.contains("7K3QF"),
+        "only the hash is kept in the file: {file}"
+    );
+
+    // The next launch checks again, in the background.
+    let before = list.reads();
+    let env = env.restart_with(list.direct(T0 + DAY_MS));
+    reads(&list, before + 1);
+    assert_eq!(checked(&env, T0 + DAY_MS).state, CodeState::On);
+    assert!(env.core.snapshot().pro.active);
+    // The owner removes it: the next launch turns Pro off.
+    list.publish(&[], true);
+    let env = env.restart_with(list.direct(T0 + 2 * DAY_MS));
+    assert!(!settled(&env, CodeState::Removed));
+    assert_eq!(env.core.snapshot().pro.source, ProSource::None);
+    // Listed again: back on.
+    list.publish(&[&code()], true);
+    let env = env.restart_with(list.direct(T0 + 3 * DAY_MS));
+    assert_eq!(checked(&env, T0 + 3 * DAY_MS).state, CodeState::On);
+    assert!(env.core.snapshot().pro.active);
+
+    // Remove Code forgets it, in the keystore too, and the next launch reads nothing.
+    env.run(
+        Command::RemoveCode,
+        |e| matches!(e, Event::Pro(p) if !p.active && p.code.is_none()),
+    );
+    assert!(until(Duration::from_secs(10), || {
+        env.secrets.get("jellyfesh/~pro-code").unwrap().is_none()
+    }));
+    let before = list.reads();
+    let env = env.restart_with(list.direct(T0 + 4 * DAY_MS));
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        list.reads(),
+        before,
+        "people without a code never contact the list"
+    );
+    assert!(env.core.snapshot().pro.code.is_none());
+}
+
+#[test]
+fn failed_checks_keep_pro_for_fourteen_days_then_pause_it() {
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    enter(&env, CODE);
+    // Unreachable three days later: Pro stays on until 14 days after the last check.
+    let env = env.restart_with(|c| {
+        list.direct(T0 + 3 * DAY_MS)(c);
+        c.pro = unreachable_pro(list.public, T0 + 3 * DAY_MS);
+    });
+    assert!(settled(&env, CodeState::Unchecked));
+    let status = env.core.snapshot().pro.code.clone().unwrap();
+    assert_eq!(status.until_ms, Some(T0 + GRACE_MS));
+    assert_eq!(status.problem, Some(CodeProblem::Offline));
+    assert_eq!(status.checked_at_ms, T0);
+    // Past 14 days: paused until a check succeeds.
+    let env = env.restart_with(|c| {
+        list.direct(T0 + 15 * DAY_MS)(c);
+        c.pro = unreachable_pro(list.public, T0 + 15 * DAY_MS);
+    });
+    assert!(!settled(&env, CodeState::Paused));
+    let pro = env.core.snapshot().pro;
+    assert_eq!(pro.code.clone().unwrap().problem, Some(CodeProblem::Offline));
+    assert_eq!(pro.source, ProSource::None);
+    // Reachable again: on, checked today.
+    let env = env.restart_with(list.direct(T0 + 16 * DAY_MS));
+    assert_eq!(checked(&env, T0 + 16 * DAY_MS).state, CodeState::On);
+    assert!(env.core.snapshot().pro.active);
+    // A list signed by another key does not verify; a missing list is unavailable.
+    list.answer(ListMode::BadSignature);
+    let env = env.restart_with(list.direct(T0 + 17 * DAY_MS));
+    assert!(settled(&env, CodeState::Unchecked));
+    let status = env.core.snapshot().pro.code.clone().unwrap();
+    assert_eq!(status.problem, Some(CodeProblem::Invalid));
+    assert_eq!(status.until_ms, Some(T0 + 16 * DAY_MS + GRACE_MS));
+    list.answer(ListMode::Status(404));
+    let env = env.restart_with(list.direct(T0 + 31 * DAY_MS));
+    let status = code_until(&env, |c| c.problem == Some(CodeProblem::Unavailable));
+    assert_eq!(status.state, CodeState::Paused);
+    assert!(!env.core.snapshot().pro.active);
+    // Check Again, once the list is back.
+    list.answer(ListMode::Serve);
+    env.run(Command::CheckCode, |e| matches!(e, Event::Pro(p) if p.active));
+    assert_eq!(checked(&env, T0 + 31 * DAY_MS).state, CodeState::On);
+}
+
+#[test]
+fn a_failed_check_is_tried_again_when_the_network_comes_back() {
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    enter(&env, CODE);
+    list.answer(ListMode::Status(503));
+    let env = env.restart_with(list.direct(T0 + DAY_MS));
+    assert!(settled(&env, CodeState::Unchecked));
+    list.answer(ListMode::Serve);
+    let before = list.reads();
+    env.core.send(Command::SetNetworkState {
+        online: false,
+        metered: false,
+    });
+    env.core.send(Command::SetNetworkState {
+        online: true,
+        metered: false,
+    });
+    reads(&list, before + 1);
+    assert_eq!(checked(&env, T0 + DAY_MS).state, CodeState::On);
+}
+
+#[test]
+fn with_the_switch_off_nothing_is_revoked_and_the_switch_is_read_once_a_day() {
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    enter(&env, CODE);
+    // The owner turns the check off and the code is no longer listed: nothing is revoked.
+    list.publish(&[], false);
+    let env = env.restart_with(list.direct(T0 + 3_600_000));
+    let status = code_until(&env, |c| !c.check_at_launch);
+    assert_eq!(
+        (status.state, status.checked_at_ms),
+        (CodeState::On, T0),
+        "no check"
+    );
+    assert!(env.core.snapshot().pro.active);
+    // Launches read the list once a day, only to see the switch.
+    let read = list.reads();
+    let env = env.restart_with(list.direct(T0 + 2 * 3_600_000));
+    reads(&list, read + 1);
+    assert!(until(Duration::from_secs(30), || saved_state(&env)
+        .switch_read_ms
+        == Some(T0 + 2 * 3_600_000)));
+    let env = env.restart_with(list.direct(T0 + 3 * 3_600_000));
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(list.reads(), read + 1, "not twice in a day");
+    assert!(settled(&env, CodeState::On));
+    let env = env.restart_with(list.direct(T0 + DAY_MS + 2 * 3_600_000));
+    reads(&list, read + 2);
+    assert!(until(Duration::from_secs(30), || {
+        saved_state(&env).switch_read_ms == Some(T0 + DAY_MS + 2 * 3_600_000)
+    }));
+    assert!(settled(&env, CodeState::On));
+    // Even unreachable for months, nothing pauses while the switch is off.
+    let env = env.restart_with(|c| {
+        list.direct(T0 + 90 * DAY_MS)(c);
+        c.pro = unreachable_pro(list.public, T0 + 90 * DAY_MS);
+    });
+    assert!(until(Duration::from_secs(30), || saved_state(&env)
+        .switch_read_ms
+        == Some(T0 + 90 * DAY_MS)));
+    assert!(settled(&env, CodeState::On));
+    // The switch on again: the read that sees it checks the code at once.
+    list.publish(&[], true);
+    let env = env.restart_with(list.direct(T0 + 92 * DAY_MS));
+    assert!(!settled(&env, CodeState::Removed));
+    // Entering a code still needs the list.
+    let env = env.restart_with(|c| {
+        list.direct(T0 + 93 * DAY_MS)(c);
+        c.pro = unreachable_pro(list.public, T0 + 93 * DAY_MS);
+    });
+    let error = env.fails(Command::EnterCode { code: CODE.into() });
+    assert!(error.contains("could not be reached"), "{error}");
+    assert_eq!(env.core.snapshot().pro.code_error, Some(CodeError::Offline));
 }
 
 #[test]
 fn store_builds_take_pro_from_their_store_only() {
-    let (public, key) = licence();
+    let list = CodeList::start(&[&code()], true);
     let env = Env::with(|c| {
+        list.direct(T0)(c);
         c.distribution = Distribution::AppStore;
-        c.pro = ProConfig {
-            preview: false,
-            licence_keys: vec![public],
-        };
     });
     let snapshot = env.core.snapshot();
-    assert!(!snapshot.pro.licence_keys);
+    assert!(!snapshot.pro.codes);
     assert_eq!(snapshot.pro.stores, vec![Store::AppStore]);
     assert!(!snapshot.sources.can_install_plugins);
-    let error = env.fails(Command::ActivateLicence { key });
+    let error = env.fails(Command::EnterCode { code: CODE.into() });
     assert!(error.contains("store"), "{error}");
+    assert!(env.fails(Command::CheckCode).contains("store"));
+    assert_eq!(list.reads(), 0);
     assert!(env.fails(Command::CheckForUpdates).contains("store"));
 
     // Another store's entitlement and another product are ignored; this
@@ -194,27 +392,33 @@ fn preview_builds_have_pro_for_everyone() {
     let env = Env::with(|c| {
         c.pro = ProConfig {
             preview: true,
-            licence_keys: Vec::new(),
+            ..no_pro()
         };
     });
     let pro = env.core.snapshot().pro;
     assert!(pro.active && pro.preview);
     assert_eq!(pro.source, ProSource::Preview);
-    // Builds from source know no release keys unless they were given some.
+    // Builds from source know no release keys unless they were given some, and read the list
+    // from GitHub.
+    let build = ProConfig::for_this_build();
     if option_env!("JF_LICENCE_PUBLIC_KEYS").is_none_or(str::is_empty) {
-        assert!(ProConfig::for_this_build().licence_keys.is_empty());
+        assert!(build.keys.is_empty());
     }
+    if option_env!("JF_PRO_CODES_URL").is_none_or(str::is_empty) {
+        assert!(
+            build.codes_url.starts_with("https://raw.githubusercontent.com/")
+                && build.codes_url.ends_with("/pro-codes/pro-codes.json"),
+            "{}",
+            build.codes_url
+        );
+    }
+    assert_eq!(build.clock, ProClock::system());
 }
 
 #[test]
 fn the_look_comes_from_the_appearance_plugin_while_pro_is_active() {
-    let (public, key) = licence();
-    let env = Env::with(|c| {
-        c.pro = ProConfig {
-            preview: false,
-            licence_keys: vec![public],
-        };
-    });
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
     env.install_with_schema("appearance", &look_manifest(), LOOK, LOOK_SCHEMA);
     let look = json!({ "corner_scale": 1.5, "typeface": "Serif", "sidebar": ["Songs", "Home"] });
     env.settings(LOOK, json!({ "look": look.to_string() }));
@@ -224,7 +428,7 @@ fn the_look_comes_from_the_appearance_plugin_while_pro_is_active() {
     );
 
     env.run(
-        Command::ActivateLicence { key },
+        Command::EnterCode { code: CODE.into() },
         |e| matches!(e, Event::Look(l) if l.customized),
     );
     let look = env.core.snapshot().look;
@@ -264,7 +468,7 @@ fn the_look_comes_from_the_appearance_plugin_while_pro_is_active() {
     );
     // Without Pro, back to the defaults.
     env.run(
-        Command::RemoveLicence,
+        Command::RemoveCode,
         |e| matches!(e, Event::Look(l) if !l.customized),
     );
     assert_eq!(env.core.snapshot().look.plugin, None);

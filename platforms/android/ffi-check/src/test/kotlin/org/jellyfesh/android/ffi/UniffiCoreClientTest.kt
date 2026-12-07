@@ -423,19 +423,19 @@ class UniffiCoreClientTest {
                 events.put(event)
             }
             val first = store.state.value
-            // A build from source: no store sells Pro, keys work, no update check, the Luminous look.
+            // A build from source: no store sells Pro, codes work, no update check, the Luminous look.
             assertEquals(false, first.pro.active)
             assertEquals(emptyList(), first.pro.stores)
-            assertTrue(first.pro.licenceKeys)
+            assertTrue(first.pro.codes)
             assertEquals(false, first.update.supported)
             assertEquals(false, first.look.customized)
             assertEquals(org.jellyfesh.logic.core.LookSnapshot.Default.copy(version = first.look.version), first.look)
             assertTrue(first.sources.canInstallPlugins)
 
-            // A key that is not one: the Pro slice says why, and Pro stays off.
-            client.send(Command.ActivateLicence("not a licence key"))
-            val refused = waitFor(events) { it is CoreEvent.Pro && it.snapshot.licenceError != null } as CoreEvent.Pro
-            assertEquals(org.jellyfesh.logic.core.LicenceError.Malformed, refused.snapshot.licenceError)
+            // A code that is not one: the Pro slice says why without reading the list, and Pro stays off.
+            client.send(Command.EnterCode("not a code"))
+            val refused = waitFor(events) { it is CoreEvent.Pro && it.snapshot.codeError != null } as CoreEvent.Pro
+            assertEquals(org.jellyfesh.logic.core.CodeError.Malformed, refused.snapshot.codeError)
             assertEquals(false, refused.snapshot.active)
 
             client.send(Command.AddRoot(music.path))

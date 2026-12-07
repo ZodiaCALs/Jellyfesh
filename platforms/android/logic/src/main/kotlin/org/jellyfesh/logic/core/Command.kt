@@ -119,9 +119,15 @@ sealed interface Command {
     data class CancelSpeechModelDownload(val id: String) : Command
     data class DeleteSpeechModel(val id: String) : Command
 
-    // ---- Jellyfesh Pro and updates (ADR-0021)
-    data class ActivateLicence(val key: String) : Command
-    data object RemoveLicence : Command
+    // ---- Jellyfesh Pro and updates (ADR-0021, ADR-0032)
+    /** Enter Code: the core reads the code list and keeps the code when it is listed. */
+    data class EnterCode(val code: String) : Command
+
+    /** Remove Code: forgets the code and what its checks said. */
+    data object RemoveCode : Command
+
+    /** Check Again: the core checks the code now. */
+    data object CheckCode : Command
     data object CheckForUpdates : Command
 
     // ---- Discover, details and comments (ADR-0022)

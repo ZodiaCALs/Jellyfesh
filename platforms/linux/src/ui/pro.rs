@@ -1,23 +1,85 @@
-//! Jellyfesh Pro (ADR-0021; docs/ui.md "AI Lyrics, Customize and Pro"):
-//! the Pro sheet, which any Pro action opens while Pro is inactive, Enter
-//! Licence Key… and Remove Licence…. Linux sells nothing through a store:
-//! Pro comes from a licence key, or a Pro Preview build. The core checks
-//! keys and says whether Pro is active (the `Pro` slice).
+//! Jellyfesh Pro (ADR-0021, ADR-0032; docs/ui.md "AI Lyrics, Customize and
+//! Pro"): the Pro sheet, which any Pro action opens while Pro is inactive,
+//! Enter Code…, Check Again and Remove Code…. Linux sells nothing through a
+//! store: Pro comes from a code, or a Pro Preview build. The core checks
+//! codes against the owner's list and says whether Pro is active (the `Pro`
+//! slice); `logic::pro` picks the words.
 
 use adw::prelude::*;
-use jf_core::{Command, ProSource};
+use jf_core::{CodeProblem, Command};
 
-use crate::logic::pro::{self, KeyProblem};
-use crate::ui::i18n::tr;
+use crate::logic::pro::{self, Checked, CodeProblemWords, Entry, Status};
+use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{Change, app, spawn};
 
-/// A refused key's message.
-pub fn key_problem_text(problem: KeyProblem) -> String {
+/// A refused code's message.
+pub fn code_problem_text(problem: CodeProblemWords) -> String {
     match problem {
-        KeyProblem::Malformed => tr("That doesn’t look like a Jellyfesh licence key."),
-        KeyProblem::Invalid => tr("This licence key isn’t valid."),
-        KeyProblem::OtherProduct => tr("This key is for another product."),
-        KeyProblem::Withdrawn => tr("This licence key has been withdrawn."),
+        CodeProblemWords::Malformed => tr("That doesn’t look like a Jellyfesh code."),
+        CodeProblemWords::NotListed => {
+            tr("This code isn’t valid. If you just got it, try again in a few minutes.")
+        }
+        CodeProblemWords::Offline => tr("Couldn’t check the code: connect to the internet and try again."),
+        CodeProblemWords::Unavailable => {
+            tr("Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again later.")
+        }
+        CodeProblemWords::Invalid => tr(
+            "Couldn’t check the code: the code list couldn’t be verified. Update Jellyfesh, then try again.",
+        ),
+    }
+}
+
+/// A date as the device's locale writes it.
+fn date(ms: i64) -> String {
+    gtk::glib::DateTime::from_unix_local(ms.div_euclid(1_000))
+        .ok()
+        .and_then(|d| d.format("%x").ok())
+        .map(|s| s.to_string())
+        .unwrap_or_default()
+}
+
+/// The device's offset from UTC, in seconds.
+pub fn utc_offset_s() -> i64 {
+    gtk::glib::DateTime::now_local()
+        .map(|d| d.utc_offset().as_seconds())
+        .unwrap_or(0)
+}
+
+/// The Jellyfesh Pro group's status line.
+pub fn status_text(status: &Status) -> String {
+    match status {
+        Status::Preview => tr("Pro features are free during the public beta."),
+        Status::Purchased => tr("Jellyfesh Pro · Purchased"),
+        Status::On {
+            suffix,
+            checked: Checked::Today,
+        } => trf(
+            "Pro is on · code …-{suffix} · checked today",
+            &[("suffix", suffix)],
+        ),
+        Status::On {
+            suffix,
+            checked: Checked::On(at),
+        } => trf(
+            "Pro is on · code …-{suffix} · checked {date}",
+            &[("suffix", suffix), ("date", &date(*at))],
+        ),
+        Status::Checking => tr("Checking your code…"),
+        Status::Unchecked { until_ms } => trf(
+            "Couldn’t check your code; Pro stays on until {date}.",
+            &[("date", &date(*until_ms))],
+        ),
+        Status::Paused(CodeProblem::Offline) => {
+            tr("Pro is paused: connect to the internet so Jellyfesh can check your code.")
+        }
+        Status::Paused(CodeProblem::Unavailable) => {
+            tr("Pro is paused: Jellyfesh couldn’t get the code list. Try again later.")
+        }
+        Status::Paused(CodeProblem::Invalid) => {
+            tr("Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then try again.")
+        }
+        Status::Removed => tr("This code was removed, so Pro is off."),
+        Status::Inactive => tr("AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."),
     }
 }
 
@@ -46,8 +108,8 @@ pub fn legal_links(terms_of_sale: bool) -> Option<gtk::Box> {
     Some(row)
 }
 
-/// The Pro sheet: what Pro adds, Enter Licence Key… where the build takes
-/// keys, Not Now, and the legal pages. It closes itself once Pro is active.
+/// The Pro sheet: what Pro adds, Enter Code… where the build takes codes,
+/// Not Now, and the legal pages. It closes itself once Pro is active.
 pub fn present_sheet() {
     let a = app();
     let dialog = adw::Dialog::builder()
@@ -73,8 +135,8 @@ pub fn present_sheet() {
     body.append(&pitch);
     let buttons = gtk::Box::new(gtk::Orientation::Vertical, 8);
     buttons.set_halign(gtk::Align::Center);
-    if a.pro.borrow().licence_keys {
-        let enter = gtk::Button::with_label(&tr("Enter Licence Key…"));
+    if a.pro.borrow().codes {
+        let enter = gtk::Button::with_label(&tr("Enter Code…"));
         enter.add_css_class("pill");
         enter.add_css_class("suggested-action");
         let weak = dialog.downgrade();
@@ -82,7 +144,7 @@ pub fn present_sheet() {
             if let Some(d) = weak.upgrade() {
                 d.close();
             }
-            enter_licence_key();
+            enter_code();
         });
         buttons.append(&enter);
     }
@@ -118,94 +180,148 @@ pub fn present_sheet() {
     dialog.present(parent.as_ref());
 }
 
-/// Asks for a licence key ("JFP1-…") and activates it; a refused key asks
-/// again, saying why.
-pub fn enter_licence_key() {
-    spawn(async {
-        let mut key = String::new();
-        let mut problem: Option<String> = None;
-        loop {
-            let dialog = adw::AlertDialog::new(Some(&tr("Enter Licence Key")), problem.as_deref());
-            dialog.add_response("cancel", &tr("Cancel"));
-            dialog.add_response("activate", &tr("Activate"));
-            dialog.set_response_appearance("activate", adw::ResponseAppearance::Suggested);
-            dialog.set_default_response(Some("activate"));
-            dialog.set_close_response("cancel");
-            let entry = gtk::Entry::builder()
-                .text(&key)
-                .placeholder_text("JFP1-…")
-                .activates_default(true)
-                .build();
-            entry.update_property(&[gtk::accessible::Property::Label(&tr("Licence Key"))]);
-            dialog.set_response_enabled("activate", pro::can_activate(&key));
-            let weak = dialog.downgrade();
-            entry.connect_changed(move |e| {
-                if let Some(d) = weak.upgrade() {
-                    d.set_response_enabled("activate", pro::can_activate(&e.text()));
-                }
-            });
-            dialog.set_extra_child(Some(&entry));
-            let parent = app().window.borrow().upgrade();
-            if dialog.choose_future(parent.as_ref()).await != "activate" {
+/// Enter Code: the code, Cancel and Activate. Activate reads "Checking…"
+/// while the core reads the list; a refused code says why and stays open; an
+/// accepted one closes it with "Jellyfesh Pro is on."
+pub fn enter_code() {
+    let a = app();
+    let dialog = adw::Dialog::builder()
+        .title(tr("Enter Code"))
+        .content_width(420)
+        .build();
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    body.add_css_class("sign-in");
+    let label = gtk::Label::builder().label(tr("Code")).xalign(0.0).build();
+    label.add_css_class("heading");
+    let entry = gtk::Entry::builder()
+        .placeholder_text("XXXXX-XXXXX-XXXXX-XXXXX")
+        .input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::UPPERCASE_CHARS)
+        .activates_default(true)
+        .build();
+    entry.update_relation(&[gtk::accessible::Relation::LabelledBy(&[label.upcast_ref()])]);
+    let problem = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .visible(false)
+        .accessible_role(gtk::AccessibleRole::Alert)
+        .build();
+    problem.add_css_class("error");
+    body.append(&label);
+    body.append(&entry);
+    body.append(&problem);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    buttons.set_halign(gtk::Align::End);
+    let cancel = gtk::Button::with_label(&tr("Cancel"));
+    cancel.add_css_class("pill");
+    let activate = gtk::Button::with_label(&tr("Activate"));
+    activate.add_css_class("pill");
+    activate.add_css_class("suggested-action");
+    activate.set_sensitive(false);
+    buttons.append(&cancel);
+    buttons.append(&activate);
+    body.append(&buttons);
+    let view = adw::ToolbarView::new();
+    view.add_top_bar(&adw::HeaderBar::new());
+    view.set_content(Some(&body));
+    dialog.set_child(Some(&view));
+    dialog.set_default_widget(Some(&activate));
+
+    let weak = dialog.downgrade();
+    cancel.connect_clicked(move |_| {
+        if let Some(d) = weak.upgrade() {
+            d.close();
+        }
+    });
+    {
+        let activate = activate.downgrade();
+        entry.connect_changed(move |e| {
+            if let Some(b) = activate.upgrade() {
+                b.set_sensitive(pro::can_activate(&e.text()) && !app().pro.borrow().entering);
+            }
+        });
+    }
+    // The slice's version when the code was sent, while the core reads the list.
+    let sent: std::rc::Rc<std::cell::Cell<Option<u64>>> = Default::default();
+    {
+        let (entry_weak, problem, sent) = (entry.downgrade(), problem.downgrade(), sent.clone());
+        activate.connect_clicked(move |b| {
+            let Some(entry) = entry_weak.upgrade() else { return };
+            let text = entry.text().trim().to_owned();
+            if !pro::can_activate(&text) {
                 return;
             }
-            key = entry.text().trim().to_owned();
-            match activate(&key).await {
-                Ok(()) => {
-                    app().toast(&tr("Jellyfesh Pro is active."));
-                    return;
+            let a = app();
+            sent.set(Some(a.pro.borrow().version));
+            b.set_label(&tr("Checking…"));
+            b.set_sensitive(false);
+            if let Some(p) = problem.upgrade() {
+                p.set_visible(false);
+            }
+            a.send_quiet(Command::EnterCode { code: text });
+        });
+    }
+    let (weak, entry_weak, activate_weak, problem_weak) = (
+        dialog.downgrade(),
+        entry.downgrade(),
+        activate.downgrade(),
+        problem.downgrade(),
+    );
+    a.listen_for(&dialog, move |change| {
+        if !matches!(change, Change::Pro) {
+            return;
+        }
+        let Some(at) = sent.get() else { return };
+        let state = app().pro.borrow().clone();
+        match pro::entry(&state, at) {
+            Entry::Waiting => {}
+            Entry::Accepted => {
+                sent.set(None);
+                app().toast(&tr("Jellyfesh Pro is on."));
+                if let Some(d) = weak.upgrade() {
+                    d.close();
                 }
-                Err(message) => problem = Some(message),
+            }
+            Entry::Refused(error) => {
+                sent.set(None);
+                if let Some(p) = problem_weak.upgrade() {
+                    p.set_label(&code_problem_text(pro::code_problem(error)));
+                    p.set_visible(true);
+                }
+                if let (Some(b), Some(e)) = (activate_weak.upgrade(), entry_weak.upgrade()) {
+                    b.set_label(&tr("Activate"));
+                    b.set_sensitive(pro::can_activate(&e.text()));
+                    e.grab_focus();
+                }
             }
         }
     });
+    let parent = a.window.borrow().upgrade();
+    dialog.present(parent.as_ref());
+    entry.grab_focus();
 }
 
-/// Sends the key; `Ok` once Pro comes from it, else the problem in words.
-async fn activate(key: &str) -> Result<(), String> {
-    let a = app();
-    let (tx, rx) = async_channel::bounded::<Result<(), String>>(1);
-    let request = a.send_quiet(Command::ActivateLicence { key: key.to_owned() });
-    let id = a.listen(move |change| match change {
-        Change::Pro => {
-            let pro = app().pro.borrow().clone();
-            if pro.licence_error.is_none() && matches!(pro.source, ProSource::Licence { .. }) {
-                let _ = tx.try_send(Ok(()));
-            }
-        }
-        Change::Failed(id, error) if *id == request => {
-            // The core's reason, worded by the app when it is the key's.
-            let refused = app().pro.borrow().licence_error;
-            let text = refused.map_or_else(|| (*error).to_owned(), |e| key_problem_text(pro::key_problem(e)));
-            let _ = tx.try_send(Err(text));
-        }
-        _ => {}
-    });
-    let answer = rx
-        .recv()
-        .await
-        .unwrap_or_else(|_| Err(tr("This licence key isn’t valid.")));
-    a.unlisten(id);
-    answer
+/// Check Again.
+pub fn check_again() {
+    app().send(Command::CheckCode);
 }
 
-/// Remove Licence… asks first (docs/ui.md, "Steps that ask first").
-pub fn remove_licence() {
+/// Remove Code… asks first (docs/ui.md, "Steps that ask first").
+pub fn remove_code() {
     spawn(async {
         let a = app();
         let dialog = adw::AlertDialog::new(
-            Some(&tr("Remove the Licence Key?")),
+            Some(&tr("Remove the Code?")),
             Some(&tr(
-                "Pro features stop until you enter a key or buy Jellyfesh Pro.",
+                "Pro features stop until you enter a code or buy Jellyfesh Pro.",
             )),
         );
         dialog.add_response("cancel", &tr("Cancel"));
-        dialog.add_response("remove", &tr("Remove Licence"));
+        dialog.add_response("remove", &tr("Remove Code"));
         dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
         dialog.set_close_response("cancel");
         let parent = a.window.borrow().upgrade();
         if dialog.choose_future(parent.as_ref()).await == "remove" {
-            a.send(Command::RemoveLicence);
+            a.send(Command::RemoveCode);
         }
     });
 }

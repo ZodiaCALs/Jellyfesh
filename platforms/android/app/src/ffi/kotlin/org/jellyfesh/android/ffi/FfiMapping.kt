@@ -242,8 +242,9 @@ object FfiMapping {
         is Command.DownloadSpeechModel -> FCommand.DownloadSpeechModel(id = command.id)
         is Command.CancelSpeechModelDownload -> FCommand.CancelSpeechModelDownload(id = command.id)
         is Command.DeleteSpeechModel -> FCommand.DeleteSpeechModel(id = command.id)
-        is Command.ActivateLicence -> FCommand.ActivateLicence(key = command.key)
-        Command.RemoveLicence -> FCommand.RemoveLicence
+        is Command.EnterCode -> FCommand.EnterCode(code = command.code)
+        Command.RemoveCode -> FCommand.RemoveCode
+        Command.CheckCode -> FCommand.CheckCode
         Command.CheckForUpdates -> FCommand.CheckForUpdates
         is Command.Discover -> FCommand.Discover(source = command.source)
         is Command.Details -> FCommand.Details(item = FfiMappingV7.ffi(command.item))

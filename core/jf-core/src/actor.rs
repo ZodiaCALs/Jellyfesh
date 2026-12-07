@@ -52,7 +52,8 @@ const PLAY_COUNTS_AFTER_MS: u64 = 4 * 60 * 1_000;
 const WATCH_DEBOUNCE: Duration = Duration::from_secs(2);
 /// The settings key of the bundled plugins the person uninstalled.
 const DECLINED_BUNDLED_KEY: &str = "uninstalled_bundled_plugins";
-/// The settings key of the Jellyfesh Pro licence key the person entered.
+/// The settings key where a beta kept a Jellyfesh Pro licence key: forgotten
+/// at start, since the apps take codes (ADR-0032).
 const LICENCE_KEY: &str = "pro_licence_key";
 /// The plugins' own quality settings were carried over (ADR-0026 §2).
 const QUALITY_CARRIED_KEY: &str = "quality_carried_over";
@@ -87,6 +88,8 @@ pub(crate) enum Msg {
     PlaylistImport(crate::playlist_import::ImportMsg),
     /// For You's helper threads (ADR-0031 §2).
     ForYou(crate::for_you::ForYouMsg),
+    /// The Pro code list, as the code thread read it (ADR-0032).
+    ProCode(crate::pro::CodeRead),
     Shutdown,
 }
 
@@ -360,9 +363,11 @@ impl Shared {
                     active: false,
                     source: crate::types::ProSource::None,
                     preview: false,
-                    licence_error: None,
                     stores: Vec::new(),
-                    licence_keys: true,
+                    codes: true,
+                    code: None,
+                    entering: false,
+                    code_error: None,
                 }),
                 update: Arc::new(crate::types::UpdateSnapshot {
                     version: 0,
@@ -556,11 +561,30 @@ impl Actor {
         sources.install_bundled(config.bundled_plugins.clone(), declined_bundled);
         *shared.host.write().unwrap_or_else(|e| e.into_inner()) = sources.ctx().map(|ctx| ctx.host.clone());
 
-        // Jellyfesh Pro: a licence key kept from an earlier run is checked again.
-        let licence: Option<String> = store
-            .as_ref()
-            .and_then(|s| s.setting::<String>(LICENCE_KEY).ok().flatten());
-        let pro = crate::pro::Pro::new(&config.pro, config.distribution, licence.as_deref());
+        // Jellyfesh Pro: what was kept about a code; its launch check starts once the actor
+        // runs. A licence key a beta kept is forgotten (ADR-0032 §1).
+        if config.persist_session
+            && let Some(store) = &store
+            && store.setting::<String>(LICENCE_KEY).ok().flatten().is_some()
+            && let Err(e) = store.remove_setting(LICENCE_KEY)
+        {
+            tracing::warn!("could not forget the old licence key: {e}");
+        }
+        let code_jobs = crate::pro::spawn(
+            config.pro.codes_url.clone(),
+            config.pro.keys.clone(),
+            sources.secret_store(),
+            tx.clone(),
+        )
+        .map_err(|e| tracing::warn!("could not start the Pro code check: {e}"))
+        .ok();
+        let pro = crate::pro::Pro::new(
+            &config.pro,
+            config.distribution,
+            config.data_dir.join("pro-code.json"),
+            config.persist_session,
+            code_jobs,
+        );
         if let Some(host) = shared.host() {
             host.set_pro(pro.active());
         }
@@ -688,6 +712,10 @@ impl Actor {
         });
         actor.publish_playback();
         actor.publish_queue();
+        // The launch check (ADR-0032 §3): in the background, never waited for.
+        if let Some(read) = actor.pro.launch() {
+            actor.on_pro_read(read);
+        }
         actor.publish_pro();
         actor.publish_sources(true);
         actor.ai.publish(&actor.shared);
@@ -714,6 +742,10 @@ impl Actor {
                 Some(due) => after(due.saturating_duration_since(Instant::now())),
                 None => never(),
             };
+            let pro_timer = match self.pro.next_wake() {
+                Some(wait) => after(wait),
+                None => never(),
+            };
             let engine_events = self.engine_events.clone();
             select! {
                 recv(rx) -> msg => match msg {
@@ -732,6 +764,7 @@ impl Actor {
                     Ok(Msg::Download(msg)) => self.on_download(msg),
                     Ok(Msg::PlaylistImport(msg)) => self.on_import(msg),
                     Ok(Msg::ForYou(msg)) => self.on_for_you(msg),
+                    Ok(Msg::ProCode(read)) => self.on_pro_read(read),
                     Ok(Msg::Shutdown) | Err(_) => break,
                 },
                 recv(engine_events) -> ev => match ev {
@@ -739,6 +772,10 @@ impl Actor {
                     Err(_) => self.engine_events = never(),
                 },
                 recv(save_timer) -> _ => self.save_queue(),
+                recv(pro_timer) -> _ => {
+                    let read = self.pro.wake();
+                    self.pro_settled(read);
+                }
                 recv(position_timer) -> _ => {
                     self.position_save_due = None;
                     self.save_playback();
@@ -1291,14 +1328,27 @@ impl Actor {
                 self.sorting.publish(&self.shared);
             }
             Command::ClearSortingResults => self.sorting.clear_results().map_err(CoreError::Other)?,
-            Command::ActivateLicence { key } => self.activate_licence(&key)?,
-            Command::RemoveLicence => self.remove_licence(),
+            Command::EnterCode { code } => self.enter_code(id, &code)?,
+            Command::RemoveCode => {
+                self.pro.remove_code();
+                self.pro_changed();
+            }
+            Command::CheckCode => {
+                let read = self.pro.check_now().map_err(|e| CoreError::Other(e.into()))?;
+                self.pro_settled(read);
+            }
             Command::CheckForUpdates => self.check_for_updates()?,
             Command::Discover { source } => self.discover(id, source)?,
             Command::Details { item } => self.details(id, item)?,
             Command::Comments { item, page } => self.comments(id, item, page)?,
             Command::SetNetworkState { online, metered } => {
+                let back = online && !self.network.online;
                 self.network = Network { online, metered };
+                // A Pro code check that failed is tried again (ADR-0032 §3).
+                if back {
+                    let read = self.pro.network_back();
+                    self.pro_settled(read);
+                }
                 // Downloads wait while the network is off (or metered, with Wi-Fi Only).
                 self.downloads_follow_network();
                 self.publish_downloads();
@@ -3886,32 +3936,37 @@ impl Actor {
         self.refresh_look(false);
     }
 
-    fn activate_licence(&mut self, key: &str) -> Result<(), CoreError> {
-        if !self.pro.licence_keys() {
-            return Err(CoreError::Other(
-                "licence keys are not used in this edition of Jellyfesh: Jellyfesh Pro comes from its store"
-                    .into(),
-            ));
+    /// Enter Code (ADR-0032): a text that is not a code fails at once; a code
+    /// waits for the list, and a refusal fails the command then.
+    fn enter_code(&mut self, id: CommandId, text: &str) -> Result<(), CoreError> {
+        match self.pro.enter(id, text) {
+            Ok(read) => {
+                self.pro_settled(read);
+                Ok(())
+            }
+            Err(error) => {
+                self.publish_pro();
+                Err(CoreError::Other(error))
+            }
         }
-        let result = self.pro.activate(key);
-        if let Ok(text) = &result {
-            self.save_setting(LICENCE_KEY, text);
-        }
-        self.pro_changed();
-        result
-            .map(|_| ())
-            .map_err(|e| CoreError::Other(crate::pro::licence_error_text(e).into()))
     }
 
-    fn remove_licence(&mut self) {
-        self.pro.remove_licence();
-        if self.config.persist_session
-            && let Some(store) = &self.store
-            && let Err(e) = store.remove_setting(LICENCE_KEY)
-        {
-            tracing::warn!("could not forget the licence key: {e}");
-        }
+    /// The code thread's answer, or one made at once when it cannot run.
+    fn on_pro_read(&mut self, read: crate::pro::CodeRead) {
+        let refused = self.pro.on_read(read);
         self.pro_changed();
+        if let Some((id, error)) = refused {
+            self.shared.emit(Event::CommandFailed { id, error });
+        }
+    }
+
+    /// After a Pro step that may have started a read: publishes, and applies
+    /// an answer that came at once.
+    fn pro_settled(&mut self, read: Option<crate::pro::CodeRead>) {
+        match read {
+            Some(read) => self.on_pro_read(read),
+            None => self.pro_changed(),
+        }
     }
 
     fn check_for_updates(&mut self) -> Result<(), CoreError> {

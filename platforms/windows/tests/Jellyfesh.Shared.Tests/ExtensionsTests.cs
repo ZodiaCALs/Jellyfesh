@@ -32,6 +32,20 @@ public class ExtensionsTests
         Assert.True(done());
     }
 
+    private static readonly ProCodeStatus CodeOn = new("ABCDE", CodeState.On, 1_796_688_000_000, null, null, true);
+
+    private static ProState WithCode(CodeState state, CodeProblem? problem = null)
+    {
+        var active = state is CodeState.On or CodeState.Unchecked;
+        return ProState.Initial with
+        {
+            Version = 5,
+            Active = active,
+            Source = active ? new ProSource.Code("ABCDE") : new ProSource.None(),
+            Code = CodeOn with { State = state, UntilMs = state == CodeState.Unchecked ? 1_797_897_600_000 : null, Problem = problem },
+        };
+    }
+
     [Fact]
     public void Pro_says_where_it_comes_from_and_offers_what_this_build_allows()
     {
@@ -39,23 +53,65 @@ public class ExtensionsTests
         var pro = h.App.Pro;
         pro.Update(ProState.Initial);
         Assert.Equal("Pro_Inactive", pro.Status);
-        Assert.True(pro.CanEnterKey);
+        Assert.True(pro.CanEnterCode);
         Assert.False(pro.CanBuy); // no store glue in this build
-        Assert.False(pro.CanRemoveLicence);
+        Assert.False(pro.CanRemoveCode);
+        Assert.False(pro.CanCheckAgain);
 
-        pro.Update(ProState.Initial with { Active = true, Source = new ProSource.Licence("ABCD", 0) });
-        Assert.Equal("Pro_Licence", pro.Status);
-        Assert.True(pro.CanRemoveLicence);
-        Assert.False(pro.CanEnterKey);
+        pro.Update(WithCode(CodeState.On));
+        Assert.True(pro.CanRemoveCode);
+        Assert.False(pro.CanEnterCode);
+        Assert.False(pro.CanCheckAgain);
 
-        pro.Update(ProState.Initial with { Active = true, Source = new ProSource.Purchased(ProStore.MicrosoftStore) });
+        pro.Update(WithCode(CodeState.Unchecked, CodeProblem.Offline));
+        Assert.Equal("Pro_CodeUnchecked", pro.Status);
+        Assert.True(pro.CanCheckAgain);
+        Assert.Equal("Pro_CheckAgain", pro.CheckAgainLabel);
+        pro.CheckAgainCommand.Execute(null);
+        Assert.IsType<CoreCommand.CheckCode>(h.Core.Sent[^1]);
+        pro.Update(WithCode(CodeState.Checking, CodeProblem.Offline));
+        Assert.Equal(("Pro_CodeChecking", "Pro_Checking", true), (pro.Status, pro.CheckAgainLabel, pro.IsChecking));
+        var sent = h.Core.Sent.Count;
+        pro.CheckAgainCommand.Execute(null);
+        Assert.Equal(sent, h.Core.Sent.Count); // not twice
+        pro.Update(WithCode(CodeState.Paused, CodeProblem.Unavailable));
+        Assert.Equal("Pro_PausedUnavailable", pro.Status);
+        Assert.True(pro.CanEnterCode && pro.CanRemoveCode && pro.CanCheckAgain);
+        pro.Update(WithCode(CodeState.Removed));
+        Assert.Equal("Pro_CodeRemoved", pro.Status);
+        Assert.False(pro.CanCheckAgain);
+
+        pro.Update(ProState.Initial with { Active = true, Source = new ProSource.Purchased(ProStore.MicrosoftStore), Code = CodeOn with { State = CodeState.Paused } });
         Assert.Equal("Pro_Purchased", pro.Status);
+        Assert.False(pro.CanCheckAgain);
         pro.Update(ProState.Initial with { Active = true, Preview = true, Source = new ProSource.Preview() });
         Assert.Equal("Pro_Preview", pro.Status);
 
-        // App Store and Google Play builds take no keys.
-        pro.Update(ProState.Initial with { LicenceKeys = false });
-        Assert.False(pro.CanEnterKey);
+        // App Store and Google Play builds take no codes.
+        pro.Update(ProState.Initial with { Codes = false });
+        Assert.False(pro.CanEnterCode);
+    }
+
+    [Fact]
+    public void The_status_line_says_when_the_code_was_checked_in_the_apps_words()
+    {
+        var utc = TimeZoneInfo.Utc;
+        var morning = DateTimeOffset.FromUnixTimeMilliseconds(1_796_688_000_000 + (10 * 3_600_000));
+        var l = English.Instance;
+        Assert.Equal("Pro is on · code …-ABCDE · checked today", ProWords.Status(WithCode(CodeState.On), l, morning, utc));
+        Assert.Equal("Pro is on · code …-ABCDE · checked 12/8/2026", ProWords.Status(WithCode(CodeState.On), l, morning.AddDays(1), utc));
+        Assert.Equal("Couldn't check your code; Pro stays on until 12/22/2026.", ProWords.Status(WithCode(CodeState.Unchecked, CodeProblem.Offline), l, morning, utc));
+        Assert.Equal("Checking your code…", ProWords.Status(WithCode(CodeState.Checking), l, morning, utc));
+        Assert.Equal("Pro is paused: connect to the internet so Jellyfesh can check your code.", ProWords.Status(WithCode(CodeState.Paused, CodeProblem.Offline), l, morning, utc));
+        Assert.Equal("Pro is paused: Jellyfesh couldn't get the code list. Try again later.", ProWords.Status(WithCode(CodeState.Paused, CodeProblem.Unavailable), l, morning, utc));
+        Assert.Equal("Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again.", ProWords.Status(WithCode(CodeState.Paused, CodeProblem.Invalid), l, morning, utc));
+        Assert.Equal("This code was removed, so Pro is off.", ProWords.Status(WithCode(CodeState.Removed), l, morning, utc));
+        Assert.Equal("AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.", ProWords.Status(ProState.Initial, l, morning, utc));
+
+        // Today is the PC's calendar day: 2026-12-08 01:00 UTC is still the 7th in Los Angeles.
+        var la = TimeZoneInfo.CreateCustomTimeZone("UTC-8", TimeSpan.FromHours(-8), "UTC-8", "UTC-8");
+        Assert.False(ProWords.SameDay(1_796_688_000_000 + 3_600_000, morning, la));
+        Assert.True(ProWords.SameDay(1_796_688_000_000 + 3_600_000, morning, utc));
     }
 
     [Fact]
@@ -64,7 +120,7 @@ public class ExtensionsTests
         using var h = new AppHarness();
         var store = new FakeStore { Price = "4,99 €" };
         var app = new AppViewModel(h.Core, h.Ui, KeyLocalizer.Instance, h.Platform, Interop.PortDrawingTime.Instance, h.Clock, h.Timer, store, Site);
-        app.Pro.Update(ProState.Initial with { Stores = [ProStore.MicrosoftStore], LicenceKeys = true });
+        app.Pro.Update(ProState.Initial with { Stores = [ProStore.MicrosoftStore], Codes = true });
         Assert.True(app.Pro.CanBuy);
         await Poll(() => app.Pro.Price is not null);
         Assert.Equal("Pro_Buy", app.Pro.BuyLabel);
@@ -81,18 +137,18 @@ public class ExtensionsTests
     }
 
     [Fact]
-    public async Task Removing_the_licence_asks_first_and_pro_actions_open_the_sheet_without_pro()
+    public async Task Removing_the_code_asks_first_and_pro_actions_open_the_sheet_without_pro()
     {
         using var h = new AppHarness().Started();
         var pro = h.App.Pro;
-        pro.Update(ProState.Initial with { Active = true, Source = new ProSource.Licence("ABCD", 0) });
+        pro.Update(WithCode(CodeState.On));
         h.Platform.Confirm = false;
-        await pro.RemoveLicenceCommand.ExecuteAsync(null);
-        Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.RemoveLicence);
+        await pro.RemoveCodeCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.RemoveCode);
         h.Platform.Confirm = true;
-        await pro.RemoveLicenceCommand.ExecuteAsync(null);
+        await pro.RemoveCodeCommand.ExecuteAsync(null);
         Assert.Equal(("Pro_RemoveTitle", "Pro_RemoveBody", "Pro_RemoveAction"), h.Platform.Asked[^1]);
-        Assert.IsType<CoreCommand.RemoveLicence>(h.Core.Sent[^1]);
+        Assert.IsType<CoreCommand.RemoveCode>(h.Core.Sent[^1]);
 
         var sheets = 0;
         pro.SheetRequested += () => sheets++;
@@ -104,41 +160,47 @@ public class ExtensionsTests
     }
 
     [Fact]
-    public void A_licence_key_is_activated_by_the_core_and_its_refusal_worded()
+    public void A_code_is_checked_by_the_core_and_its_refusal_worded()
     {
         using var h = new AppHarness().Started();
-        LicenceKeyViewModel? dialog = null;
-        h.App.Pro.LicenceKeyRequested += d => dialog = d;
-        h.App.Pro.EnterLicenceKeyCommand.Execute(null);
+        CodeEntryViewModel? dialog = null;
+        h.App.Pro.CodeEntryRequested += d => dialog = d;
+        h.App.Pro.EnterCodeCommand.Execute(null);
         Assert.NotNull(dialog);
         Assert.False(dialog.ActivateCommand.CanExecute(null));
-        dialog.Key = "  JFP1-AAAA-BBBB  ";
+        Assert.Equal("Code_Activate", dialog.ActivateLabel);
+        dialog.Code = "  abcde-fghjk-mnpqr-stvwx  ";
         dialog.ActivateCommand.Execute(null);
-        Assert.Equal(new CoreCommand.ActivateLicence("JFP1-AAAA-BBBB"), h.Core.Sent[^1]);
+        Assert.Equal(new CoreCommand.EnterCode("abcde-fghjk-mnpqr-stvwx"), h.Core.Sent[^1]);
         Assert.True(dialog.IsWorking);
+        Assert.Equal("Code_Checking", dialog.ActivateLabel);
 
-        h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 1, LicenceError = LicenceError.BadSignature }));
-        Assert.Equal("Licence_Invalid", dialog.Error);
+        // The core reads the list first.
+        h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 1, Entering = true }));
+        Assert.True(dialog.IsWorking);
+        h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 2, CodeError = CodeError.NotListed }));
+        Assert.Equal("Code_NotListed", dialog.Error);
         Assert.False(dialog.IsWorking);
 
         var closed = false;
         dialog.Activated += () => closed = true;
         dialog.ActivateCommand.Execute(null);
-        h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 2, Active = true, Source = new ProSource.Licence("BBBB", 0) }));
+        h.Emit(new CoreEvent.Pro(WithCode(CodeState.On) with { Version = 4 }));
         Assert.True(closed);
 
-        // A core that cannot take keys yet says so in the dialog.
+        // A core that cannot take the code at all says so in the dialog.
         dialog.ActivateCommand.Execute(null);
         var id = (ulong)h.Core.Sent.Count;
-        h.Emit(new CoreEvent.CommandFailed(id, "not yet"));
-        Assert.Equal("not yet", dialog.Error);
+        h.Emit(new CoreEvent.CommandFailed(id, "codes are not used in this edition"));
+        Assert.Equal("codes are not used in this edition", dialog.Error);
         Assert.Empty(h.App.Notifications.Items); // shown in the dialog, not as a notice
         dialog.Close();
 
-        Assert.Equal("Licence_Malformed", ProViewModel.LicenceErrorText(LicenceError.Malformed, KeyLocalizer.Instance));
-        Assert.Equal("Licence_Invalid", ProViewModel.LicenceErrorText(LicenceError.UnknownKey, KeyLocalizer.Instance));
-        Assert.Equal("Licence_WrongProduct", ProViewModel.LicenceErrorText(LicenceError.WrongProduct, KeyLocalizer.Instance));
-        Assert.Equal("Licence_Revoked", ProViewModel.LicenceErrorText(LicenceError.Revoked, KeyLocalizer.Instance));
+        Assert.Equal("Code_Malformed", ProWords.CodeErrorText(CodeError.Malformed, KeyLocalizer.Instance));
+        Assert.Equal("Code_Offline", ProWords.CodeErrorText(CodeError.Offline, KeyLocalizer.Instance));
+        Assert.Equal("Code_Unavailable", ProWords.CodeErrorText(CodeError.Unavailable, KeyLocalizer.Instance));
+        Assert.Equal("Code_Invalid", ProWords.CodeErrorText(CodeError.Invalid, KeyLocalizer.Instance));
+        Assert.Null(ProWords.CodeErrorText(null, KeyLocalizer.Instance));
     }
 
     [Fact]

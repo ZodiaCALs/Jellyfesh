@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 17:12+0000\n"
+"POT-Creation-Date: 2026-12-07 21:06+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -127,7 +127,7 @@ msgstr ""
 msgid "Jellyfesh icon"
 msgstr ""
 
-#: src/ui/about.rs:162 src/ui/extensions.rs:572 src/ui/sources_ui.rs:269
+#: src/ui/about.rs:162 src/ui/extensions.rs:582 src/ui/sources_ui.rs:269
 #, no-c-format
 msgid "Version {version}"
 msgstr ""
@@ -152,12 +152,12 @@ msgstr ""
 msgid "Third-Party Licences"
 msgstr ""
 
-#: src/ui/about.rs:242 src/ui/pro.rs:32
+#: src/ui/about.rs:242 src/ui/pro.rs:89
 #, no-c-format
 msgid "Licence Agreement"
 msgstr ""
 
-#: src/ui/about.rs:243 src/ui/pro.rs:33
+#: src/ui/about.rs:243 src/ui/pro.rs:90
 #, no-c-format
 msgid "Privacy Policy"
 msgstr ""
@@ -199,7 +199,7 @@ msgstr ""
 msgid "Check for Updates Automatically"
 msgstr ""
 
-#: src/ui/about.rs:330
+#: src/ui/about.rs:330 src/ui/extensions.rs:207 src/ui/pro.rs:250
 #, no-c-format
 msgid "Checking…"
 msgstr ""
@@ -226,12 +226,12 @@ msgstr ""
 
 #: src/ui/actions.rs:157 src/ui/actions.rs:267 src/ui/actions.rs:883
 #: src/ui/actions.rs:970 src/ui/actions.rs:1001 src/ui/ailyrics.rs:31
-#: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:154 src/ui/extensions.rs:352
-#: src/ui/extensions.rs:381 src/ui/importsheet.rs:70
+#: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:154 src/ui/extensions.rs:362
+#: src/ui/extensions.rs:391 src/ui/importsheet.rs:70
 #: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
-#: src/ui/pages/playlists.rs:162 src/ui/prefs.rs:1511 src/ui/pro.rs:129
-#: src/ui/pro.rs:202 src/ui/sortsheet.rs:453 src/ui/sources_ui.rs:519
+#: src/ui/pages/playlists.rs:162 src/ui/prefs.rs:1511 src/ui/pro.rs:209
+#: src/ui/pro.rs:313 src/ui/sortsheet.rs:453 src/ui/sources_ui.rs:519
 #: src/ui/sources_ui.rs:858
 #, no-c-format
 msgid "Cancel"
@@ -259,7 +259,7 @@ msgid ""
 "account can already play, and keep them for yourself."
 msgstr ""
 
-#: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:351
+#: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:361
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
 #: src/ui/sortsheet.rs:452
 #, no-c-format
@@ -456,7 +456,7 @@ msgstr ""
 msgid "You can make them again."
 msgstr ""
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:382
+#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:392
 #, no-c-format
 msgid "Delete"
 msgstr ""
@@ -887,148 +887,133 @@ msgstr ""
 msgid "{size} used"
 msgstr ""
 
-#: src/ui/extensions.rs:100 src/ui/pages/settings.rs:26
+#: src/ui/extensions.rs:101 src/ui/pages/settings.rs:26
 #, no-c-format
 msgid "Extensions"
 msgstr ""
 
-#: src/ui/extensions.rs:102 src/ui/sources_ui.rs:34
+#: src/ui/extensions.rs:103 src/ui/sources_ui.rs:34
 #, no-c-format
 msgid "Install from File…"
 msgstr ""
 
-#: src/ui/extensions.rs:148
+#: src/ui/extensions.rs:149
 #, no-c-format
 msgid "No Extensions Installed"
 msgstr ""
 
-#: src/ui/extensions.rs:149
+#: src/ui/extensions.rs:150
 #, no-c-format
 msgid "Install an extension from a .jfpkg file."
 msgstr ""
 
-#: src/ui/extensions.rs:199
+#: src/ui/extensions.rs:209
 #, no-c-format
-msgid "Pro features are free during the public beta."
+msgid "Check Again"
 msgstr ""
 
-#: src/ui/extensions.rs:200
+#: src/ui/extensions.rs:218
 #, no-c-format
-msgid "Jellyfesh Pro · Purchased"
+msgid "Remove Code…"
 msgstr ""
 
-#: src/ui/extensions.rs:201
+#: src/ui/extensions.rs:226 src/ui/pro.rs:134
 #, no-c-format
-msgid "Jellyfesh Pro · Licence …{suffix}"
+msgid "Enter Code…"
 msgstr ""
 
-#: src/ui/extensions.rs:202
-#, no-c-format
-msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
-msgstr ""
-
-#: src/ui/extensions.rs:208
-#, no-c-format
-msgid "Remove Licence…"
-msgstr ""
-
-#: src/ui/extensions.rs:216 src/ui/pro.rs:77
-#, no-c-format
-msgid "Enter Licence Key…"
-msgstr ""
-
-#: src/ui/extensions.rs:292
+#: src/ui/extensions.rs:302
 #, no-c-format
 msgid "Downloading… {percent}%"
 msgstr ""
 
-#: src/ui/extensions.rs:299
+#: src/ui/extensions.rs:309
 #, no-c-format
 msgid "Ready"
 msgstr ""
 
-#: src/ui/extensions.rs:353
+#: src/ui/extensions.rs:363
 #, no-c-format
 msgid "Delete…"
 msgstr ""
 
-#: src/ui/extensions.rs:378
+#: src/ui/extensions.rs:388
 #, no-c-format
 msgid "Delete the {model} Model?"
 msgstr ""
 
-#: src/ui/extensions.rs:379
+#: src/ui/extensions.rs:389
 #, no-c-format
 msgid "You can download it again."
 msgstr ""
 
-#: src/ui/extensions.rs:442 src/ui/sources_ui.rs:165
+#: src/ui/extensions.rs:452 src/ui/sources_ui.rs:165
 #, no-c-format
 msgid "Enabled"
 msgstr ""
 
-#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:404
+#: src/ui/extensions.rs:476 src/ui/sortsheet.rs:404
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr ""
 
-#: src/ui/extensions.rs:468
+#: src/ui/extensions.rs:478
 #, no-c-format
 msgid "Learn More…"
 msgstr ""
 
-#: src/ui/extensions.rs:516 src/ui/extensions.rs:528
+#: src/ui/extensions.rs:526 src/ui/extensions.rs:538
 #, no-c-format
 msgid "On-Device Models"
 msgstr ""
 
-#: src/ui/extensions.rs:536
+#: src/ui/extensions.rs:546
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr ""
 
-#: src/ui/extensions.rs:542
+#: src/ui/extensions.rs:552
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr ""
 
-#: src/ui/extensions.rs:554
+#: src/ui/extensions.rs:564
 #, no-c-format
 msgid "Sending Audio"
 msgstr ""
 
-#: src/ui/extensions.rs:559
+#: src/ui/extensions.rs:569
 #, no-c-format
 msgid "Stop Allowing"
 msgstr ""
 
-#: src/ui/extensions.rs:579
+#: src/ui/extensions.rs:589
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr ""
 
-#: src/ui/extensions.rs:590 src/ui/extensions.rs:591 src/ui/sources_ui.rs:276
+#: src/ui/extensions.rs:600 src/ui/extensions.rs:601 src/ui/sources_ui.rs:276
 #: src/ui/sources_ui.rs:277
 #, no-c-format
 msgid "Uninstall…"
 msgstr ""
 
-#: src/ui/extensions.rs:612 src/ui/sources_ui.rs:208
+#: src/ui/extensions.rs:622 src/ui/sources_ui.rs:208
 #, no-c-format
 msgid "Account"
 msgstr ""
 
-#: src/ui/extensions.rs:615
+#: src/ui/extensions.rs:625
 #, no-c-format
 msgid "API Key Added"
 msgstr ""
 
-#: src/ui/extensions.rs:617 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:541
+#: src/ui/extensions.rs:627 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:541
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr ""
 
-#: src/ui/extensions.rs:620 src/ui/sources_ui.rs:217 src/ui/sources_ui.rs:329
+#: src/ui/extensions.rs:630 src/ui/sources_ui.rs:217 src/ui/sources_ui.rs:329
 #: src/ui/sources_ui.rs:449
 #, no-c-format
 msgid "Sign Out"
@@ -1205,20 +1190,20 @@ msgstr ""
 msgid "Line by line"
 msgstr ""
 
-#: src/ui/nowplaying/lyrics.rs:138 src/ui/nowplaying/lyrics.rs:421
+#: src/ui/nowplaying/lyrics.rs:138 src/ui/nowplaying/lyrics.rs:464
 #: src/ui/sortsheet.rs:108
 #, no-c-format
 msgid "No Lyrics"
 msgstr ""
 
-#: src/ui/nowplaying/lyrics.rs:140 src/ui/nowplaying/lyrics.rs:418
+#: src/ui/nowplaying/lyrics.rs:140 src/ui/nowplaying/lyrics.rs:461
 #, no-c-format
 msgid ""
 "Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or "
 "from its tags."
 msgstr ""
 
-#: src/ui/nowplaying/lyrics.rs:337
+#: src/ui/nowplaying/lyrics.rs:380
 #, no-c-format
 msgid "Lyrics aren't shown while {service} plays."
 msgstr ""
@@ -2540,37 +2525,104 @@ msgstr ""
 msgid "Remove Folder"
 msgstr ""
 
-#: src/ui/pro.rs:17
+#: src/ui/pro.rs:18
 #, no-c-format
-msgid "That doesn’t look like a Jellyfesh licence key."
-msgstr ""
-
-#: src/ui/pro.rs:18 src/ui/pro.rs:187
-#, no-c-format
-msgid "This licence key isn’t valid."
+msgid "That doesn’t look like a Jellyfesh code."
 msgstr ""
 
 #: src/ui/pro.rs:19
 #, no-c-format
-msgid "This key is for another product."
+msgid "This code isn’t valid. If you just got it, try again in a few minutes."
 msgstr ""
 
 #: src/ui/pro.rs:20
 #, no-c-format
-msgid "This licence key has been withdrawn."
+msgid "Couldn’t check the code: connect to the internet and try again."
 msgstr ""
 
-#: src/ui/pro.rs:36
+#: src/ui/pro.rs:22
+#, no-c-format
+msgid ""
+"Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again "
+"later."
+msgstr ""
+
+#: src/ui/pro.rs:25
+#, no-c-format
+msgid ""
+"Couldn’t check the code: the code list couldn’t be verified. Update "
+"Jellyfesh, then try again."
+msgstr ""
+
+#: src/ui/pro.rs:49
+#, no-c-format
+msgid "Pro features are free during the public beta."
+msgstr ""
+
+#: src/ui/pro.rs:50
+#, no-c-format
+msgid "Jellyfesh Pro · Purchased"
+msgstr ""
+
+#: src/ui/pro.rs:54
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · checked today"
+msgstr ""
+
+#: src/ui/pro.rs:59
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · checked {date}"
+msgstr ""
+
+#: src/ui/pro.rs:62
+#, no-c-format
+msgid "Checking your code…"
+msgstr ""
+
+#: src/ui/pro.rs:64
+#, no-c-format
+msgid "Couldn’t check your code; Pro stays on until {date}."
+msgstr ""
+
+#: src/ui/pro.rs:68
+#, no-c-format
+msgid ""
+"Pro is paused: connect to the internet so Jellyfesh can check your code."
+msgstr ""
+
+#: src/ui/pro.rs:71
+#, no-c-format
+msgid "Pro is paused: Jellyfesh couldn’t get the code list. Try again later."
+msgstr ""
+
+#: src/ui/pro.rs:74
+#, no-c-format
+msgid ""
+"Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then "
+"try again."
+msgstr ""
+
+#: src/ui/pro.rs:76
+#, no-c-format
+msgid "This code was removed, so Pro is off."
+msgstr ""
+
+#: src/ui/pro.rs:77
+#, no-c-format
+msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
+msgstr ""
+
+#: src/ui/pro.rs:93
 #, no-c-format
 msgid "Terms of Sale"
 msgstr ""
 
-#: src/ui/pro.rs:54 src/ui/pro.rs:60
+#: src/ui/pro.rs:111 src/ui/pro.rs:117
 #, no-c-format
 msgid "Jellyfesh Pro"
 msgstr ""
 
-#: src/ui/pro.rs:67
+#: src/ui/pro.rs:124
 #, no-c-format
 msgid ""
 "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by "
@@ -2578,44 +2630,44 @@ msgid ""
 "glass, type, lyrics and layout."
 msgstr ""
 
-#: src/ui/pro.rs:89
+#: src/ui/pro.rs:146
 #, no-c-format
 msgid "Not Now"
 msgstr ""
 
-#: src/ui/pro.rs:128
+#: src/ui/pro.rs:184
 #, no-c-format
-msgid "Enter Licence Key"
+msgid "Enter Code"
 msgstr ""
 
-#: src/ui/pro.rs:130
+#: src/ui/pro.rs:189
+#, no-c-format
+msgid "Code"
+msgstr ""
+
+#: src/ui/pro.rs:211 src/ui/pro.rs:286
 #, no-c-format
 msgid "Activate"
 msgstr ""
 
-#: src/ui/pro.rs:139
+#: src/ui/pro.rs:274
 #, no-c-format
-msgid "Licence Key"
+msgid "Jellyfesh Pro is on."
 msgstr ""
 
-#: src/ui/pro.rs:155
+#: src/ui/pro.rs:308
 #, no-c-format
-msgid "Jellyfesh Pro is active."
+msgid "Remove the Code?"
 msgstr ""
 
-#: src/ui/pro.rs:197
+#: src/ui/pro.rs:310
 #, no-c-format
-msgid "Remove the Licence Key?"
+msgid "Pro features stop until you enter a code or buy Jellyfesh Pro."
 msgstr ""
 
-#: src/ui/pro.rs:199
+#: src/ui/pro.rs:314
 #, no-c-format
-msgid "Pro features stop until you enter a key or buy Jellyfesh Pro."
-msgstr ""
-
-#: src/ui/pro.rs:203
-#, no-c-format
-msgid "Remove Licence"
+msgid "Remove Code"
 msgstr ""
 
 #: src/ui/quality.rs:29

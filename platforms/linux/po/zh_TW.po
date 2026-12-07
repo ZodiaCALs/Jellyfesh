@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 17:12+0000\n"
+"POT-Creation-Date: 2026-12-07 21:06+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (traditional)\n"
@@ -124,7 +124,7 @@ msgstr "鍵盤快捷鍵"
 msgid "Jellyfesh icon"
 msgstr "Jellyfesh 圖示"
 
-#: src/ui/about.rs:162 src/ui/extensions.rs:572 src/ui/sources_ui.rs:269
+#: src/ui/about.rs:162 src/ui/extensions.rs:582 src/ui/sources_ui.rs:269
 #, no-c-format
 msgid "Version {version}"
 msgstr "版本 {version}"
@@ -149,12 +149,12 @@ msgstr "網站"
 msgid "Third-Party Licences"
 msgstr "第三方授權"
 
-#: src/ui/about.rs:242 src/ui/pro.rs:32
+#: src/ui/about.rs:242 src/ui/pro.rs:89
 #, no-c-format
 msgid "Licence Agreement"
 msgstr "授權合約"
 
-#: src/ui/about.rs:243 src/ui/pro.rs:33
+#: src/ui/about.rs:243 src/ui/pro.rs:90
 #, no-c-format
 msgid "Privacy Policy"
 msgstr "隱私權政策"
@@ -197,7 +197,7 @@ msgstr "檢視版本"
 msgid "Check for Updates Automatically"
 msgstr "自動檢查更新"
 
-#: src/ui/about.rs:330
+#: src/ui/about.rs:330 src/ui/extensions.rs:207 src/ui/pro.rs:250
 #, no-c-format
 msgid "Checking…"
 msgstr "正在檢查…"
@@ -224,12 +224,12 @@ msgstr "儲存為播放清單"
 
 #: src/ui/actions.rs:157 src/ui/actions.rs:267 src/ui/actions.rs:883
 #: src/ui/actions.rs:970 src/ui/actions.rs:1001 src/ui/ailyrics.rs:31
-#: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:154 src/ui/extensions.rs:352
-#: src/ui/extensions.rs:381 src/ui/importsheet.rs:70
+#: src/ui/ailyrics.rs:55 src/ui/downloads_prefs.rs:154 src/ui/extensions.rs:362
+#: src/ui/extensions.rs:391 src/ui/importsheet.rs:70
 #: src/ui/nowplaying/making.rs:69 src/ui/nowplaying/queue.rs:259
 #: src/ui/pages/downloads.rs:225 src/ui/pages/downloads.rs:308
-#: src/ui/pages/playlists.rs:162 src/ui/prefs.rs:1511 src/ui/pro.rs:129
-#: src/ui/pro.rs:202 src/ui/sortsheet.rs:453 src/ui/sources_ui.rs:519
+#: src/ui/pages/playlists.rs:162 src/ui/prefs.rs:1511 src/ui/pro.rs:209
+#: src/ui/pro.rs:313 src/ui/sortsheet.rs:453 src/ui/sources_ui.rs:519
 #: src/ui/sources_ui.rs:858
 #, no-c-format
 msgid "Cancel"
@@ -259,7 +259,7 @@ msgstr ""
 "從 {service} 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自"
 "己使用。"
 
-#: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:351
+#: src/ui/actions.rs:268 src/ui/actions.rs:383 src/ui/extensions.rs:361
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
 #: src/ui/sortsheet.rs:452
 #, no-c-format
@@ -457,7 +457,7 @@ msgstr "要刪除這些歌詞嗎？"
 msgid "You can make them again."
 msgstr "你可以重新製作。"
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:382
+#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:392
 #, no-c-format
 msgid "Delete"
 msgstr "刪除"
@@ -888,148 +888,133 @@ msgstr "全部移除"
 msgid "{size} used"
 msgstr "已用 {size}"
 
-#: src/ui/extensions.rs:100 src/ui/pages/settings.rs:26
+#: src/ui/extensions.rs:101 src/ui/pages/settings.rs:26
 #, no-c-format
 msgid "Extensions"
 msgstr "延伸功能"
 
-#: src/ui/extensions.rs:102 src/ui/sources_ui.rs:34
+#: src/ui/extensions.rs:103 src/ui/sources_ui.rs:34
 #, no-c-format
 msgid "Install from File…"
 msgstr "從檔案安裝…"
 
-#: src/ui/extensions.rs:148
+#: src/ui/extensions.rs:149
 #, no-c-format
 msgid "No Extensions Installed"
 msgstr "未安裝延伸功能"
 
-#: src/ui/extensions.rs:149
+#: src/ui/extensions.rs:150
 #, no-c-format
 msgid "Install an extension from a .jfpkg file."
 msgstr "從 .jfpkg 檔案安裝延伸功能。"
 
-#: src/ui/extensions.rs:199
+#: src/ui/extensions.rs:209
 #, no-c-format
-msgid "Pro features are free during the public beta."
-msgstr "公開測試期間，Pro 功能免費。"
+msgid "Check Again"
+msgstr "重新檢查"
 
-#: src/ui/extensions.rs:200
+#: src/ui/extensions.rs:218
 #, no-c-format
-msgid "Jellyfesh Pro · Purchased"
-msgstr "Jellyfesh Pro · 已購買"
+msgid "Remove Code…"
+msgstr "移除啟用碼…"
 
-#: src/ui/extensions.rs:201
+#: src/ui/extensions.rs:226 src/ui/pro.rs:134
 #, no-c-format
-msgid "Jellyfesh Pro · Licence …{suffix}"
-msgstr "Jellyfesh Pro · 授權 …{suffix}"
+msgid "Enter Code…"
+msgstr "輸入啟用碼…"
 
-#: src/ui/extensions.rs:202
-#, no-c-format
-msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
-msgstr "AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。"
-
-#: src/ui/extensions.rs:208
-#, no-c-format
-msgid "Remove Licence…"
-msgstr "移除授權…"
-
-#: src/ui/extensions.rs:216 src/ui/pro.rs:77
-#, no-c-format
-msgid "Enter Licence Key…"
-msgstr "輸入授權金鑰…"
-
-#: src/ui/extensions.rs:292
+#: src/ui/extensions.rs:302
 #, no-c-format
 msgid "Downloading… {percent}%"
 msgstr "正在下載… {percent}%"
 
-#: src/ui/extensions.rs:299
+#: src/ui/extensions.rs:309
 #, no-c-format
 msgid "Ready"
 msgstr "已就緒"
 
-#: src/ui/extensions.rs:353
+#: src/ui/extensions.rs:363
 #, no-c-format
 msgid "Delete…"
 msgstr "刪除…"
 
-#: src/ui/extensions.rs:378
+#: src/ui/extensions.rs:388
 #, no-c-format
 msgid "Delete the {model} Model?"
 msgstr "要刪除 {model} 模型嗎？"
 
-#: src/ui/extensions.rs:379
+#: src/ui/extensions.rs:389
 #, no-c-format
 msgid "You can download it again."
 msgstr "你可以重新下載。"
 
-#: src/ui/extensions.rs:442 src/ui/sources_ui.rs:165
+#: src/ui/extensions.rs:452 src/ui/sources_ui.rs:165
 #, no-c-format
 msgid "Enabled"
 msgstr "已啟用"
 
-#: src/ui/extensions.rs:466 src/ui/sortsheet.rs:404
+#: src/ui/extensions.rs:476 src/ui/sortsheet.rs:404
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro 的一部分。"
 
-#: src/ui/extensions.rs:468
+#: src/ui/extensions.rs:478
 #, no-c-format
 msgid "Learn More…"
 msgstr "瞭解更多…"
 
-#: src/ui/extensions.rs:516 src/ui/extensions.rs:528
+#: src/ui/extensions.rs:526 src/ui/extensions.rs:538
 #, no-c-format
 msgid "On-Device Models"
 msgstr "裝置上的模型"
 
-#: src/ui/extensions.rs:536
+#: src/ui/extensions.rs:546
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr "清除分類結果"
 
-#: src/ui/extensions.rs:542
+#: src/ui/extensions.rs:552
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr "已清除分類結果"
 
-#: src/ui/extensions.rs:554
+#: src/ui/extensions.rs:564
 #, no-c-format
 msgid "Sending Audio"
 msgstr "傳送音訊"
 
-#: src/ui/extensions.rs:559
+#: src/ui/extensions.rs:569
 #, no-c-format
 msgid "Stop Allowing"
 msgstr "停止允許"
 
-#: src/ui/extensions.rs:579
+#: src/ui/extensions.rs:589
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "回復預設值"
 
-#: src/ui/extensions.rs:590 src/ui/extensions.rs:591 src/ui/sources_ui.rs:276
+#: src/ui/extensions.rs:600 src/ui/extensions.rs:601 src/ui/sources_ui.rs:276
 #: src/ui/sources_ui.rs:277
 #, no-c-format
 msgid "Uninstall…"
 msgstr "解除安裝…"
 
-#: src/ui/extensions.rs:612 src/ui/sources_ui.rs:208
+#: src/ui/extensions.rs:622 src/ui/sources_ui.rs:208
 #, no-c-format
 msgid "Account"
 msgstr "帳號"
 
-#: src/ui/extensions.rs:615
+#: src/ui/extensions.rs:625
 #, no-c-format
 msgid "API Key Added"
 msgstr "已加入 API 金鑰"
 
-#: src/ui/extensions.rs:617 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:541
+#: src/ui/extensions.rs:627 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:541
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr "已登入為 {account}"
 
-#: src/ui/extensions.rs:620 src/ui/sources_ui.rs:217 src/ui/sources_ui.rs:329
+#: src/ui/extensions.rs:630 src/ui/sources_ui.rs:217 src/ui/sources_ui.rs:329
 #: src/ui/sources_ui.rs:449
 #, no-c-format
 msgid "Sign Out"
@@ -1202,13 +1187,13 @@ msgstr "逐字同步"
 msgid "Line by line"
 msgstr "逐行同步"
 
-#: src/ui/nowplaying/lyrics.rs:138 src/ui/nowplaying/lyrics.rs:421
+#: src/ui/nowplaying/lyrics.rs:138 src/ui/nowplaying/lyrics.rs:464
 #: src/ui/sortsheet.rs:108
 #, no-c-format
 msgid "No Lyrics"
 msgstr "沒有歌詞"
 
-#: src/ui/nowplaying/lyrics.rs:140 src/ui/nowplaying/lyrics.rs:418
+#: src/ui/nowplaying/lyrics.rs:140 src/ui/nowplaying/lyrics.rs:461
 #, no-c-format
 msgid ""
 "Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or "
@@ -1217,7 +1202,7 @@ msgstr ""
 "Jellyfesh 會顯示歌曲旁的 .lrc、.ttml 或 .vtt 檔案中的歌詞，或檔案標籤中的歌"
 "詞。"
 
-#: src/ui/nowplaying/lyrics.rs:337
+#: src/ui/nowplaying/lyrics.rs:380
 #, no-c-format
 msgid "Lyrics aren't shown while {service} plays."
 msgstr "{service} 播放時不顯示歌詞。"
@@ -2537,37 +2522,104 @@ msgstr "其中的歌曲將離開資料庫及其播放清單。檔案仍保留在
 msgid "Remove Folder"
 msgstr "移除資料夾"
 
-#: src/ui/pro.rs:17
+#: src/ui/pro.rs:18
 #, no-c-format
-msgid "That doesn’t look like a Jellyfesh licence key."
-msgstr "這看起來不像 Jellyfesh 授權金鑰。"
-
-#: src/ui/pro.rs:18 src/ui/pro.rs:187
-#, no-c-format
-msgid "This licence key isn’t valid."
-msgstr "此授權金鑰無效。"
+msgid "That doesn’t look like a Jellyfesh code."
+msgstr "這看起來不像 Jellyfesh 啟用碼。"
 
 #: src/ui/pro.rs:19
 #, no-c-format
-msgid "This key is for another product."
-msgstr "此金鑰適用於其他產品。"
+msgid "This code isn’t valid. If you just got it, try again in a few minutes."
+msgstr "此啟用碼無效。如果你剛拿到它，請過幾分鐘再試。"
 
 #: src/ui/pro.rs:20
 #, no-c-format
-msgid "This licence key has been withdrawn."
-msgstr "此授權金鑰已被撤銷。"
+msgid "Couldn’t check the code: connect to the internet and try again."
+msgstr "無法檢查啟用碼：請連上網際網路後再試。"
 
-#: src/ui/pro.rs:36
+#: src/ui/pro.rs:22
+#, no-c-format
+msgid ""
+"Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again "
+"later."
+msgstr "無法檢查啟用碼：Jellyfesh 無法取得啟用碼清單。請稍後再試。"
+
+#: src/ui/pro.rs:25
+#, no-c-format
+msgid ""
+"Couldn’t check the code: the code list couldn’t be verified. Update "
+"Jellyfesh, then try again."
+msgstr "無法檢查啟用碼：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。"
+
+#: src/ui/pro.rs:49
+#, no-c-format
+msgid "Pro features are free during the public beta."
+msgstr "公開測試期間，Pro 功能免費。"
+
+#: src/ui/pro.rs:50
+#, no-c-format
+msgid "Jellyfesh Pro · Purchased"
+msgstr "Jellyfesh Pro · 已購買"
+
+#: src/ui/pro.rs:54
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · checked today"
+msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · 今天已檢查"
+
+#: src/ui/pro.rs:59
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · checked {date}"
+msgstr "Pro 已開啟 · 啟用碼 …-{suffix} · {date} 已檢查"
+
+#: src/ui/pro.rs:62
+#, no-c-format
+msgid "Checking your code…"
+msgstr "正在檢查你的啟用碼…"
+
+#: src/ui/pro.rs:64
+#, no-c-format
+msgid "Couldn’t check your code; Pro stays on until {date}."
+msgstr "無法檢查你的啟用碼；Pro 將保持開啟至 {date}。"
+
+#: src/ui/pro.rs:68
+#, no-c-format
+msgid ""
+"Pro is paused: connect to the internet so Jellyfesh can check your code."
+msgstr "Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的啟用碼。"
+
+#: src/ui/pro.rs:71
+#, no-c-format
+msgid "Pro is paused: Jellyfesh couldn’t get the code list. Try again later."
+msgstr "Pro 已暫停：Jellyfesh 無法取得啟用碼清單。請稍後再試。"
+
+#: src/ui/pro.rs:74
+#, no-c-format
+msgid ""
+"Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then "
+"try again."
+msgstr "Pro 已暫停：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。"
+
+#: src/ui/pro.rs:76
+#, no-c-format
+msgid "This code was removed, so Pro is off."
+msgstr "此啟用碼已被移除，因此 Pro 已關閉。"
+
+#: src/ui/pro.rs:77
+#, no-c-format
+msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
+msgstr "AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。"
+
+#: src/ui/pro.rs:93
 #, no-c-format
 msgid "Terms of Sale"
 msgstr "銷售條款"
 
-#: src/ui/pro.rs:54 src/ui/pro.rs:60
+#: src/ui/pro.rs:111 src/ui/pro.rs:117
 #, no-c-format
 msgid "Jellyfesh Pro"
 msgstr "Jellyfesh Pro"
 
-#: src/ui/pro.rs:67
+#: src/ui/pro.rs:124
 #, no-c-format
 msgid ""
 "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by "
@@ -2577,45 +2629,45 @@ msgstr ""
 "AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單"
 "分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。"
 
-#: src/ui/pro.rs:89
+#: src/ui/pro.rs:146
 #, no-c-format
 msgid "Not Now"
 msgstr "以後再說"
 
-#: src/ui/pro.rs:128
+#: src/ui/pro.rs:184
 #, no-c-format
-msgid "Enter Licence Key"
-msgstr "輸入授權金鑰"
+msgid "Enter Code"
+msgstr "輸入啟用碼"
 
-#: src/ui/pro.rs:130
+#: src/ui/pro.rs:189
+#, no-c-format
+msgid "Code"
+msgstr "啟用碼"
+
+#: src/ui/pro.rs:211 src/ui/pro.rs:286
 #, no-c-format
 msgid "Activate"
 msgstr "啟用"
 
-#: src/ui/pro.rs:139
+#: src/ui/pro.rs:274
 #, no-c-format
-msgid "Licence Key"
-msgstr "授權金鑰"
+msgid "Jellyfesh Pro is on."
+msgstr "Jellyfesh Pro 已開啟。"
 
-#: src/ui/pro.rs:155
+#: src/ui/pro.rs:308
 #, no-c-format
-msgid "Jellyfesh Pro is active."
-msgstr "Jellyfesh Pro 已啟用。"
+msgid "Remove the Code?"
+msgstr "移除啟用碼？"
 
-#: src/ui/pro.rs:197
+#: src/ui/pro.rs:310
 #, no-c-format
-msgid "Remove the Licence Key?"
-msgstr "要移除授權金鑰嗎？"
+msgid "Pro features stop until you enter a code or buy Jellyfesh Pro."
+msgstr "在你輸入啟用碼或購買 Jellyfesh Pro 之前，Pro 功能將停止。"
 
-#: src/ui/pro.rs:199
+#: src/ui/pro.rs:314
 #, no-c-format
-msgid "Pro features stop until you enter a key or buy Jellyfesh Pro."
-msgstr "在你輸入金鑰或購買 Jellyfesh Pro 之前，Pro 功能將會停止。"
-
-#: src/ui/pro.rs:203
-#, no-c-format
-msgid "Remove Licence"
-msgstr "移除授權"
+msgid "Remove Code"
+msgstr "移除啟用碼"
 
 #: src/ui/quality.rs:29
 #, no-c-format
@@ -3214,6 +3266,42 @@ msgstr "音訊檔案"
 #, no-c-format
 msgid "Open Files"
 msgstr "開啟檔案"
+
+#, no-c-format
+#~ msgid "Jellyfesh Pro · Licence …{suffix}"
+#~ msgstr "Jellyfesh Pro · 授權 …{suffix}"
+
+#, no-c-format
+#~ msgid "Remove Licence…"
+#~ msgstr "移除授權…"
+
+#, no-c-format
+#~ msgid "This licence key isn’t valid."
+#~ msgstr "此授權金鑰無效。"
+
+#, no-c-format
+#~ msgid "This key is for another product."
+#~ msgstr "此金鑰適用於其他產品。"
+
+#, no-c-format
+#~ msgid "This licence key has been withdrawn."
+#~ msgstr "此授權金鑰已被撤銷。"
+
+#, no-c-format
+#~ msgid "Enter Licence Key"
+#~ msgstr "輸入授權金鑰"
+
+#, no-c-format
+#~ msgid "Licence Key"
+#~ msgstr "授權金鑰"
+
+#, no-c-format
+#~ msgid "Remove the Licence Key?"
+#~ msgstr "要移除授權金鑰嗎？"
+
+#, no-c-format
+#~ msgid "Remove Licence"
+#~ msgstr "移除授權"
 
 #, no-c-format
 #~ msgid "The artwork, blurred, or the Misty field in its colour."

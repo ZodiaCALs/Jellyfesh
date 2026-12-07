@@ -153,9 +153,9 @@ public sealed partial class MainWindow : Window
             Navigate(typeof(SettingsPage), SettingsSection.Extensions);
         };
 
-        // The Pro sheet and Enter Licence Key, from any Pro action (docs/ui.md).
+        // The Pro sheet and Enter Code, from any Pro action (docs/ui.md).
         _vm.Pro.SheetRequested += () => _ = ProDialogs.ShowSheetAsync(_platform, _vm.Pro, l);
-        _vm.Pro.LicenceKeyRequested += key => _ = ProDialogs.ShowLicenceKeyAsync(_platform, key, l);
+        _vm.Pro.CodeEntryRequested += entry => _ = ProDialogs.ShowCodeEntryAsync(_platform, entry, l);
 
         // The keyboard's Back key. In code because WinUI's XAML parser has no name for it: its table
         // of VirtualKey values (EnumValueTable) stops at the original keys, so Key="GoBack" fails to load.

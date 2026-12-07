@@ -20,6 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.time.ZoneId
+import java.util.Date
 import org.jellyfesh.android.BuildConfig
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.BackBar
@@ -50,6 +53,7 @@ import org.jellyfesh.android.ui.theme.JfSwitch
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.topEdgeFade
 import org.jellyfesh.logic.core.AuthMethod
+import org.jellyfesh.logic.core.CodeProblem
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.TextModelStatus
 import org.jellyfesh.logic.core.TextModelState
@@ -65,27 +69,37 @@ import org.jellyfesh.logic.settings.ProModel
 import org.jellyfesh.logic.sources.Disclosure
 import org.jellyfesh.logic.state.CoreState
 
-// ---- Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021) ---------------------------
+// ---- Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021, ADR-0032) ------------------
 
 /**
- * Jellyfesh Pro: where Pro comes from (Pro Preview, a purchase, a licence key with Remove
- * Licence…), or what it holds with the ways to get it; then the Licence Agreement, the Privacy
- * Policy and the Terms of Sale.
+ * Jellyfesh Pro (ADR-0032): where Pro comes from (Pro Preview, a purchase, a code) or what the
+ * code's checks said, with Check Again and Remove Code… for a code, or what Pro holds with the ways
+ * to get it; then the Licence Agreement, the Privacy Policy and the Terms of Sale.
  */
 internal fun LazyListScope.jellyfeshPro(state: CoreState) {
     item(key = "pro") {
         val graph = LocalGraph.current
         val sheets = rememberProSheets()
         val pro = state.pro
+        val line = ProModel.line(pro, System.currentTimeMillis(), ZoneId.systemDefault())
         SettingsCard(stringResource(R.string.pro_title)) {
-            when (val line = ProModel.line(pro)) {
-                ProLine.Preview -> SettingRow(stringResource(R.string.pro_preview))
-                ProLine.Purchased -> SettingRow(stringResource(R.string.pro_purchased))
-                is ProLine.Licence -> SettingRow(stringResource(R.string.pro_licence, line.suffix)) {
-                    JfButton(stringResource(R.string.pro_remove_licence_ask), { sheets.removeLicence(graph::send) }, style = ButtonStyle.Danger)
+            Column {
+                SettingRow(proLineText(line)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (ProModel.canCheckAgain(pro)) {
+                            val checking = ProModel.isChecking(pro)
+                            JfButton(
+                                stringResource(if (checking) R.string.pro_checking else R.string.pro_check_again),
+                                { graph.send(Command.CheckCode) },
+                                enabled = !checking,
+                            )
+                        }
+                        if (ProModel.canRemoveCode(pro)) {
+                            JfButton(stringResource(R.string.pro_remove_code_ask), { sheets.removeCode(graph::send) }, style = ButtonStyle.Danger)
+                        }
+                    }
                 }
-                ProLine.Offer -> Column {
-                    SettingRow(stringResource(R.string.pro_offer))
+                if (!pro.active) {
                     ProOffers(pro, sheets, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
             }
@@ -103,6 +117,33 @@ internal fun LazyListScope.jellyfeshPro(state: CoreState) {
         }
     }
 }
+
+/** The Pro group's line in the words every app uses (docs/ui.md, ADR-0032 §5). */
+@Composable
+private fun proLineText(line: ProLine): String = when (line) {
+    ProLine.Preview -> stringResource(R.string.pro_preview)
+    ProLine.Purchased -> stringResource(R.string.pro_purchased)
+    is ProLine.On ->
+        if (line.today) {
+            stringResource(R.string.pro_code_on_today, line.suffix)
+        } else {
+            stringResource(R.string.pro_code_on, line.suffix, mediumDate(line.checkedAtMs))
+        }
+    ProLine.Checking -> stringResource(R.string.pro_code_checking)
+    is ProLine.Unchecked -> stringResource(R.string.pro_code_unchecked, mediumDate(line.untilMs))
+    is ProLine.Paused -> stringResource(
+        when (line.problem) {
+            CodeProblem.Offline -> R.string.pro_paused_offline
+            CodeProblem.Unavailable -> R.string.pro_paused_unavailable
+            CodeProblem.Invalid -> R.string.pro_paused_invalid
+        },
+    )
+    ProLine.Removed -> stringResource(R.string.pro_code_removed)
+    ProLine.Offer -> stringResource(R.string.pro_offer)
+}
+
+/** A date as the device's locale writes it (medium style). */
+private fun mediumDate(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
 
 /**
  * The installed extensions, each opening its page, with Install from File… in the heading where

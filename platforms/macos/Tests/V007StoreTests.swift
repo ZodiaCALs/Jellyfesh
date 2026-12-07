@@ -1,4 +1,4 @@
-// The v0.0.7 stores on FakeCoreClient: Pro and licence keys, AI Lyrics' steps before a job, update
+// The v0.0.7 stores on FakeCoreClient: Pro and its codes, AI Lyrics' steps before a job, update
 // checks, answers by request id, covers through the core, the distribution from the build flags
 // and the new slices in an event batch.
 
@@ -24,44 +24,94 @@ final class ProStoreTests: XCTestCase {
         XCTAssertFalse(store.sheetShown)
     }
 
-    func testAKeyWaitsForTheCoresAnswer() {
+    func testACodeWaitsForTheCoresAnswer() {
         let client = FakeCoreClient()
         let store = ProStore(client: client, tracker: CommandTracker())
-        store.startLicenceEntry()
-        store.activate(key: "  JFP1-ABCD-EFGH \n")
-        XCTAssertEqual(client.sent.last, .activateLicence(key: "JFP1-ABCD-EFGH"))
+        store.startCodeEntry()
+        store.activate(code: "  abcde-fghjk-mnpqr-stvwx \n")
+        XCTAssertEqual(client.sent.last, .enterCode(code: "abcde-fghjk-mnpqr-stvwx"))
+        XCTAssertTrue(store.activating)
+        // The core reads the list first: still "Checking…".
+        var checking = ProState.inactive
+        checking.version = 1
+        checking.entering = true
+        store.apply(checking)
         XCTAssertTrue(store.activating)
         var refused = ProState.inactive
-        refused.version = 1
-        refused.licenceProblem = .badSignature
+        refused.version = 2
+        refused.codeRefusal = .notListed
         store.apply(refused)
         XCTAssertFalse(store.activating)
-        XCTAssertTrue(store.licenceEntryShown, "a refused key keeps the sheet open with the reason")
+        XCTAssertTrue(store.codeEntryShown, "a refused code keeps the sheet open with the reason")
 
-        store.activate(key: "JFP1-GOOD")
+        store.activate(code: "ABCDE-FGHJK-MNPQR-STVWX")
         var accepted = ProState.inactive
-        accepted.version = 2
+        accepted.version = 4
         accepted.active = true
-        accepted.origin = .licence(idSuffix: "ABCD", issuedAtMs: 0)
+        accepted.origin = .code(suffix: "STVWX")
+        accepted.code = ProCodeInfo(suffix: "STVWX", state: .on, checkedAtMs: 0, untilMs: nil, problem: nil,
+                                    checkAtLaunch: true)
         store.apply(accepted)
-        XCTAssertFalse(store.licenceEntryShown)
-        XCTAssertTrue(ProText.hasLicence(store.state))
+        XCTAssertFalse(store.codeEntryShown)
+        XCTAssertFalse(store.activating)
+        XCTAssertTrue(ProText.hasCode(store.state))
+        store.removeCode()
+        XCTAssertEqual(client.sent.last, .removeCode)
+        store.checkAgain()
+        XCTAssertEqual(client.sent.last, .checkCode)
     }
 
-    func testABlankKeyIsNotSent() {
+    func testABlankCodeIsNotSent() {
         let client = FakeCoreClient()
         let store = ProStore(client: client, tracker: CommandTracker())
-        store.activate(key: "   ")
+        store.activate(code: "   ")
         XCTAssertTrue(client.sent.isEmpty)
     }
 
     func testProIsWordedAsTheSpecSays() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        // 2026-12-08T00:00:00Z, and a check at 01:00 that day.
+        let day: Int64 = 1_796_688_000_000
+        let now = Date(timeIntervalSince1970: TimeInterval(day) / 1000 + 10 * 3600)
         var state = ProState.inactive
-        XCTAssertEqual(ProText.status(state), String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."))
-        state.origin = .licence(idSuffix: "ABCD", issuedAtMs: 0)
-        XCTAssertEqual(ProText.status(state), String(localized: "Jellyfesh Pro · Licence …\("ABCD")"))
-        XCTAssertEqual(ProText.problem(.unknownKey), ProText.problem(.badSignature))
-        XCTAssertEqual(ProText.problem(.revoked), String(localized: "This licence key has been withdrawn."))
+        XCTAssertEqual(ProText.status(state, now: now, calendar: utc),
+                       String(localized: "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."))
+        state.origin = .code(suffix: "STVWX")
+        state.code = ProCodeInfo(suffix: "STVWX", state: .on, checkedAtMs: day + 3_600_000, untilMs: nil, problem: nil,
+                                 checkAtLaunch: true)
+        XCTAssertEqual(ProText.status(state, now: now, calendar: utc),
+                       String(localized: "Pro is on · code …-\("STVWX") · checked today"))
+        let tomorrow = now.addingTimeInterval(24 * 3600)
+        XCTAssertNotEqual(ProText.status(state, now: tomorrow, calendar: utc),
+                          String(localized: "Pro is on · code …-\("STVWX") · checked today"))
+        XCTAssertFalse(ProText.canCheckAgain(state))
+        state.code?.state = .unchecked
+        state.code?.untilMs = day + 14 * 86_400_000
+        state.code?.problem = .offline
+        XCTAssertTrue(ProText.status(state, now: now, calendar: utc).hasSuffix("."))
+        XCTAssertTrue(ProText.canCheckAgain(state))
+        XCTAssertFalse(ProText.isChecking(state))
+        state.code?.state = .checking
+        XCTAssertEqual(ProText.status(state), String(localized: "Checking your code…"))
+        XCTAssertTrue(ProText.isChecking(state))
+        state.origin = .none
+        state.code?.state = .paused
+        state.code?.problem = .invalid
+        XCTAssertEqual(ProText.status(state),
+                       String(localized: "Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again."))
+        XCTAssertTrue(ProText.canEnterCode(state))
+        state.code?.state = .removed
+        XCTAssertEqual(ProText.status(state), String(localized: "This code was removed, so Pro is off."))
+        XCTAssertEqual(ProText.problem(.notListed),
+                       String(localized: "This code isn't valid. If you just got it, try again in a few minutes."))
+        XCTAssertEqual(ProText.problem(.malformed), String(localized: "That doesn't look like a Jellyfesh code."))
+        // Preview and purchases say so, whatever a code kept says.
+        state.origin = .preview
+        state.preview = true
+        XCTAssertEqual(ProText.status(state), String(localized: "Pro features are free during the public beta."))
+        XCTAssertFalse(ProText.canCheckAgain(state))
+        XCTAssertTrue(ProText.hasCode(state))
     }
 }
 
@@ -386,7 +436,7 @@ final class ProPurchaseTests: XCTestCase {
         var state = ProState.inactive
         state.version = 1
         state.stores = [.appStore]
-        state.licenceKeys = false
+        state.codes = false
         return state
     }
 

@@ -1125,13 +1125,47 @@ enum ProOrigin: Hashable, Sendable {
     case preview
     /// "Jellyfesh Pro · Purchased".
     case store(ProShop)
-    /// "Jellyfesh Pro · Licence …ABCD".
-    case licence(idSuffix: String, issuedAtMs: Int64)
+    /// A code whose last group is `suffix`; `ProState.code` has its status.
+    case code(suffix: String)
 }
 
-/// Why a licence key was not accepted (`LicenceError`).
-enum LicenceProblem: Hashable, Sendable {
-    case malformed, unknownKey, badSignature, wrongProduct, revoked
+/// What the code's checks said (`CodeState`, ADR-0032 §5).
+enum CodeCheckState: Hashable, Sendable {
+    /// "Pro is on · code …-ABCDE · checked today".
+    case on
+    /// "Checking your code…".
+    case checking
+    /// "Couldn't check your code; Pro stays on until {date}."
+    case unchecked
+    /// Pro is paused, saying why.
+    case paused
+    /// "This code was removed, so Pro is off."
+    case removed
+}
+
+/// Why a check of the code could not answer (`CodeProblem`).
+enum CodeCheckProblem: Hashable, Sendable {
+    case offline, unavailable, invalid
+}
+
+/// Why Enter Code refused a code (`CodeError`).
+enum CodeRefusal: Hashable, Sendable {
+    case malformed, notListed, offline, unavailable, invalid
+}
+
+/// The code kept on this device (`ProCodeStatus`).
+struct ProCodeInfo: Hashable, Sendable {
+    /// The code's last group: "code …-ABCDE".
+    var suffix: String
+    var state: CodeCheckState
+    /// The last successful check, ms since the epoch.
+    var checkedAtMs: Int64
+    /// While unchecked: when Pro pauses.
+    var untilMs: Int64?
+    /// While unchecked or paused: why.
+    var problem: CodeCheckProblem?
+    /// The controller's switch: codes are checked at every launch.
+    var checkAtLaunch: Bool
 }
 
 /// The `Pro` slice.
@@ -1140,14 +1174,19 @@ struct ProState: Hashable, Sendable {
     var active: Bool
     var origin: ProOrigin
     var preview: Bool
-    var licenceProblem: LicenceProblem?
     /// The stores this build can sell Pro in: Buy and Restore Purchases only for these.
     var stores: [ProShop]
-    /// Enter Licence Key… works in this build (false in App Store builds).
-    var licenceKeys: Bool
+    /// Enter Code… works in this build (false in App Store builds).
+    var codes: Bool
+    /// The code kept on this device, if one was entered.
+    var code: ProCodeInfo?
+    /// Enter Code is reading the list: Activate reads "Checking…".
+    var entering: Bool
+    /// Why the last code entered was refused.
+    var codeRefusal: CodeRefusal?
 
-    static let inactive = ProState(version: 0, active: false, origin: .none, preview: false, licenceProblem: nil,
-                                   stores: [], licenceKeys: true)
+    static let inactive = ProState(version: 0, active: false, origin: .none, preview: false, stores: [], codes: true,
+                                   code: nil, entering: false, codeRefusal: nil)
 }
 
 // MARK: - Updates (ADR-0021 §5)
@@ -1833,8 +1872,11 @@ enum CoreCommand: Equatable, Sendable {
     case cancelSpeechModelDownload(id: String)
     case deleteSpeechModel(id: String)
     // Pro and updates
-    case activateLicence(key: String)
-    case removeLicence
+    /// Enter Code: the core reads the list and keeps the code when it is listed.
+    case enterCode(code: String)
+    case removeCode
+    /// Check Again.
+    case checkCode
     case checkForUpdates
     // Discover, details, comments
     case discover(source: String)

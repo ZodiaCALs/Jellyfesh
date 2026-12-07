@@ -1,5 +1,7 @@
 package org.jellyfesh.logic.settings
 
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,78 +9,119 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jellyfesh.logic.core.AiLyricsSnapshot
 import org.jellyfesh.logic.core.AudioConsent
+import org.jellyfesh.logic.core.CodeError
+import org.jellyfesh.logic.core.CodeProblem
+import org.jellyfesh.logic.core.CodeState
 import org.jellyfesh.logic.core.Command
-import org.jellyfesh.logic.core.LicenceError
 import org.jellyfesh.logic.core.LookSnapshot
 import org.jellyfesh.logic.core.PluginBadge
 import org.jellyfesh.logic.core.PluginKind
 import org.jellyfesh.logic.core.PluginSummary
+import org.jellyfesh.logic.core.ProCodeStatus
 import org.jellyfesh.logic.core.ProSnapshot
 import org.jellyfesh.logic.core.ProSource
 import org.jellyfesh.logic.core.Store
 
 class ProModelTest {
     private val inactive = ProSnapshot.Inactive.copy(version = 3)
-    private val googlePlay = inactive.copy(stores = listOf(Store.GooglePlay), licenceKeys = false)
+    private val googlePlay = inactive.copy(stores = listOf(Store.GooglePlay), codes = false)
 
-    @Test
-    fun theProGroupSaysWherePreComesFrom() {
-        assertEquals(ProLine.Offer, ProModel.line(inactive))
-        assertEquals(ProLine.Preview, ProModel.line(inactive.copy(active = true, source = ProSource.Preview, preview = true)))
-        assertEquals(ProLine.Purchased, ProModel.line(inactive.copy(active = true, source = ProSource.Purchased(Store.GooglePlay))))
-        assertEquals(ProLine.Licence("ABCD"), ProModel.line(inactive.copy(active = true, source = ProSource.Licence("ABCD", 1L))))
+    /** 2026-12-08T00:00:00Z. */
+    private val day = 1_796_688_000_000L
+    private val utc: ZoneId = ZoneOffset.UTC
+
+    private fun withCode(state: CodeState, problem: CodeProblem? = null): ProSnapshot {
+        val active = state == CodeState.On || state == CodeState.Unchecked
+        return inactive.copy(
+            active = active,
+            source = if (active) ProSource.Code("ABCDE") else ProSource.None,
+            code = ProCodeStatus("ABCDE", state, day, if (state == CodeState.Unchecked) day + 14 * 86_400_000L else null, problem, true),
+        )
     }
 
     @Test
-    fun storeBuildsSellThroughTheStoreAndGooglePlayTakesNoKeys() {
-        // Google Play: Buy and Restore Purchases, no Enter Licence Key….
+    fun theProGroupSaysWhereProComesFromAndWhatTheChecksSaid() {
+        val morning = day + 10 * 3_600_000L
+        assertEquals(ProLine.Offer, ProModel.line(inactive, morning, utc))
+        assertEquals(ProLine.Preview, ProModel.line(withCode(CodeState.On).copy(source = ProSource.Preview, preview = true), morning, utc))
+        assertEquals(ProLine.Purchased, ProModel.line(inactive.copy(active = true, source = ProSource.Purchased(Store.GooglePlay)), morning, utc))
+        assertEquals(ProLine.On("ABCDE", today = true, checkedAtMs = day), ProModel.line(withCode(CodeState.On), morning, utc))
+        assertEquals(ProLine.On("ABCDE", today = false, checkedAtMs = day), ProModel.line(withCode(CodeState.On), morning + 86_400_000L, utc))
+        assertEquals(ProLine.Checking, ProModel.line(withCode(CodeState.Checking), morning, utc))
+        assertEquals(ProLine.Unchecked(day + 14 * 86_400_000L), ProModel.line(withCode(CodeState.Unchecked, CodeProblem.Offline), morning, utc))
+        assertEquals(ProLine.Paused(CodeProblem.Invalid), ProModel.line(withCode(CodeState.Paused, CodeProblem.Invalid), morning, utc))
+        assertEquals(ProLine.Removed, ProModel.line(withCode(CodeState.Removed), morning, utc))
+    }
+
+    @Test
+    fun todayIsTheDevicesCalendarDay() {
+        // 01:00 UTC on the 8th is still the 7th in Los Angeles.
+        assertTrue(ProModel.sameDay(day + 3_600_000L, day + 10 * 3_600_000L, utc))
+        assertFalse(ProModel.sameDay(day + 3_600_000L, day + 10 * 3_600_000L, ZoneId.of("America/Los_Angeles")))
+    }
+
+    @Test
+    fun storeBuildsSellThroughTheStoreAndGooglePlayTakesNoCodes() {
+        // Google Play: Buy and Restore Purchases, no Enter Code….
         assertTrue(ProModel.sellsIn(googlePlay, Store.GooglePlay))
-        assertFalse(ProModel.takesLicenceKeys(googlePlay))
-        // The direct download: keys only.
+        assertFalse(ProModel.takesCodes(googlePlay))
+        // The direct download: codes only.
         assertFalse(ProModel.sellsIn(inactive, null))
         assertFalse(ProModel.sellsIn(inactive, Store.GooglePlay))
-        assertTrue(ProModel.takesLicenceKeys(inactive))
+        assertTrue(ProModel.takesCodes(inactive))
         // Nothing to buy or enter once Pro is on.
         val on = googlePlay.copy(active = true, source = ProSource.Purchased(Store.GooglePlay))
         assertFalse(ProModel.sellsIn(on, Store.GooglePlay))
-        assertFalse(ProModel.takesLicenceKeys(on.copy(licenceKeys = true)))
+        assertFalse(ProModel.takesCodes(on.copy(codes = true)))
         assertTrue(ProModel.allows(on))
         assertFalse(ProModel.allows(googlePlay))
     }
 
     @Test
-    fun onlyAKeyCanBeRemoved() {
-        assertTrue(ProModel.canRemoveLicence(inactive.copy(active = true, source = ProSource.Licence("ABCD", 1L))))
-        assertFalse(ProModel.canRemoveLicence(inactive.copy(active = true, source = ProSource.Purchased(Store.GooglePlay))))
-        assertFalse(ProModel.canRemoveLicence(inactive))
+    fun aKeptCodeCanBeRemovedAndCheckedAgainWhenItsCheckFailed() {
+        assertFalse(ProModel.canRemoveCode(inactive))
+        assertTrue(ProModel.canRemoveCode(withCode(CodeState.On)))
+        assertFalse(ProModel.canCheckAgain(withCode(CodeState.On)))
+        assertTrue(ProModel.canCheckAgain(withCode(CodeState.Unchecked, CodeProblem.Offline)))
+        assertTrue(ProModel.canCheckAgain(withCode(CodeState.Paused, CodeProblem.Unavailable)))
+        assertTrue(ProModel.isChecking(withCode(CodeState.Checking)))
+        assertFalse(ProModel.canCheckAgain(withCode(CodeState.Removed)))
+        assertTrue(ProModel.takesCodes(withCode(CodeState.Removed)))
+        // A purchase or Preview says so: the code is not checked from here.
+        assertFalse(ProModel.canCheckAgain(withCode(CodeState.Paused).copy(active = true, source = ProSource.Purchased(Store.GooglePlay))))
+        assertFalse(ProModel.canRemoveCode(withCode(CodeState.On).copy(codes = false)))
     }
 
     @Test
-    fun aKeyIsSentAsTypedAndTheNextSliceAnswersIt() {
-        assertNull(LicenceEntries.send(inactive, "   "))
-        val (entry, command) = LicenceEntries.send(inactive, "  jfp1-abcd-efgh ")!!
-        assertEquals(Command.ActivateLicence("jfp1-abcd-efgh"), command)
-        val sent = LicenceEntries.sent(entry, 41)
-        assertEquals(LicenceAnswer.Idle, LicenceEntries.answer(LicenceEntry(), inactive))
-        assertEquals(LicenceAnswer.Waiting, LicenceEntries.answer(sent, inactive))
+    fun aCodeIsSentAsTypedAndTheSliceAfterTheListAnswersIt() {
+        assertNull(CodeEntries.send(inactive, "   "))
+        val (entry, command) = CodeEntries.send(inactive, "  abcde-fghjk-mnpqr-stvwx ")!!
+        assertEquals(Command.EnterCode("abcde-fghjk-mnpqr-stvwx"), command)
+        val sent = CodeEntries.sent(entry, 41)
+        assertEquals(CodeAnswer.Idle, CodeEntries.answer(CodeEntry(), inactive))
+        assertEquals(CodeAnswer.Waiting, CodeEntries.answer(sent, inactive))
+        // The core reads the list first.
+        assertEquals(CodeAnswer.Waiting, CodeEntries.answer(sent, inactive.copy(version = 4, entering = true)))
+        assertEquals(CodeAnswer.Accepted, CodeEntries.answer(sent, withCode(CodeState.On).copy(version = 5)))
         assertEquals(
-            LicenceAnswer.Accepted,
-            LicenceEntries.answer(sent, inactive.copy(version = 4, active = true, source = ProSource.Licence("EFGH", 2L))),
+            CodeAnswer.Refused(CodeError.NotListed),
+            CodeEntries.answer(sent, inactive.copy(version = 5, codeError = CodeError.NotListed)),
         )
-        assertEquals(
-            LicenceAnswer.Refused(LicenceError.Malformed),
-            LicenceEntries.answer(sent, inactive.copy(version = 4, licenceError = LicenceError.Malformed)),
-        )
-        // A newer slice that says nothing about the key: still waiting.
-        assertEquals(LicenceAnswer.Waiting, LicenceEntries.answer(sent, inactive.copy(version = 4)))
+        // A newer slice that says nothing about the code: still waiting.
+        assertEquals(CodeAnswer.Waiting, CodeEntries.answer(sent, inactive.copy(version = 5)))
     }
 
     @Test
-    fun aFailedCommandIsTheKeysOnlyWhenItIsItsCommand() {
-        val sent = LicenceEntries.sent(LicenceEntries.send(inactive, "JFP1-X")!!.first, 41)
-        assertEquals(sent, LicenceEntries.failed(sent, 40, "not yet"))
-        val failed = LicenceEntries.failed(sent, 41, "Licence keys are not taken in this build.")
-        assertEquals(LicenceAnswer.Failed("Licence keys are not taken in this build."), LicenceEntries.answer(failed, inactive))
+    fun aFailedCommandIsTheCodesOnlyWhenItIsItsCommand() {
+        val sent = CodeEntries.sent(CodeEntries.send(inactive, "ABCDE-FGHJK-MNPQR-STVWX")!!.first, 41)
+        assertEquals(sent, CodeEntries.failed(sent, 40, "not yet"))
+        val failed = CodeEntries.failed(sent, 41, "Codes are not taken in this build.")
+        assertEquals(CodeAnswer.Failed("Codes are not taken in this build."), CodeEntries.answer(failed, inactive))
+        // A refusal the slice words wins over the command's message.
+        assertEquals(
+            CodeAnswer.Refused(CodeError.Malformed),
+            CodeEntries.answer(failed, inactive.copy(version = 4, codeError = CodeError.Malformed)),
+        )
     }
 }
 

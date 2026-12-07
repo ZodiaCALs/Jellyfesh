@@ -488,6 +488,36 @@
   <data name="Card_Play" xml:space="preserve">
     <value>播放 {0}</value>
   </data>
+  <data name="Code_Activate" xml:space="preserve">
+    <value>激活</value>
+  </data>
+  <data name="Code_Checking" xml:space="preserve">
+    <value>正在检查…</value>
+  </data>
+  <data name="Code_Invalid" xml:space="preserve">
+    <value>无法检查激活码：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。</value>
+  </data>
+  <data name="Code_Label" xml:space="preserve">
+    <value>激活码</value>
+  </data>
+  <data name="Code_Malformed" xml:space="preserve">
+    <value>这看起来不像 Jellyfesh 激活码。</value>
+  </data>
+  <data name="Code_NotListed" xml:space="preserve">
+    <value>此激活码无效。如果你刚刚拿到它，请过几分钟再试。</value>
+  </data>
+  <data name="Code_Offline" xml:space="preserve">
+    <value>无法检查激活码：请连接互联网后再试。</value>
+  </data>
+  <data name="Code_Placeholder" xml:space="preserve">
+    <value>XXXXX-XXXXX-XXXXX-XXXXX</value>
+  </data>
+  <data name="Code_Title" xml:space="preserve">
+    <value>输入激活码</value>
+  </data>
+  <data name="Code_Unavailable" xml:space="preserve">
+    <value>无法检查激活码：Jellyfesh 无法获取激活码列表。请稍后再试。</value>
+  </data>
   <data name="Comments_Days_One" xml:space="preserve">
     <value>{0} 天前</value>
   </data>
@@ -1166,27 +1196,6 @@
   <data name="Library_WatchTitle.Text" xml:space="preserve">
     <value>监视文件夹</value>
   </data>
-  <data name="Licence_Activate" xml:space="preserve">
-    <value>激活</value>
-  </data>
-  <data name="Licence_Invalid" xml:space="preserve">
-    <value>此许可证密钥无效。</value>
-  </data>
-  <data name="Licence_Malformed" xml:space="preserve">
-    <value>这看起来不像 Jellyfesh 许可证密钥。</value>
-  </data>
-  <data name="Licence_Placeholder" xml:space="preserve">
-    <value>JFP1-…</value>
-  </data>
-  <data name="Licence_Revoked" xml:space="preserve">
-    <value>此许可证密钥已被撤销。</value>
-  </data>
-  <data name="Licence_Title" xml:space="preserve">
-    <value>输入许可证密钥</value>
-  </data>
-  <data name="Licence_WrongProduct" xml:space="preserve">
-    <value>此密钥属于其他产品。</value>
-  </data>
   <data name="Link_OpenIn" xml:space="preserve">
     <value>在 {0} 中打开</value>
   </data>
@@ -1757,11 +1766,32 @@
   <data name="Pro_BuyNoPrice" xml:space="preserve">
     <value>购买 Jellyfesh Pro</value>
   </data>
-  <data name="Pro_EnterKey.Content" xml:space="preserve">
-    <value>输入许可证密钥…</value>
+  <data name="Pro_CheckAgain" xml:space="preserve">
+    <value>重新检查</value>
   </data>
-  <data name="Pro_EnterKeyLabel" xml:space="preserve">
-    <value>输入许可证密钥…</value>
+  <data name="Pro_Checking" xml:space="preserve">
+    <value>正在检查…</value>
+  </data>
+  <data name="Pro_CodeChecking" xml:space="preserve">
+    <value>正在检查你的激活码…</value>
+  </data>
+  <data name="Pro_CodeOn" xml:space="preserve">
+    <value>Pro 已开启 · 激活码 …-{0} · {1} 已检查</value>
+  </data>
+  <data name="Pro_CodeOnToday" xml:space="preserve">
+    <value>Pro 已开启 · 激活码 …-{0} · 今天已检查</value>
+  </data>
+  <data name="Pro_CodeRemoved" xml:space="preserve">
+    <value>此激活码已被移除，因此 Pro 已关闭。</value>
+  </data>
+  <data name="Pro_CodeUnchecked" xml:space="preserve">
+    <value>无法检查你的激活码；Pro 将保持开启至 {0}。</value>
+  </data>
+  <data name="Pro_EnterCode.Content" xml:space="preserve">
+    <value>输入激活码…</value>
+  </data>
+  <data name="Pro_EnterCodeLabel" xml:space="preserve">
+    <value>输入激活码…</value>
   </data>
   <data name="Pro_Heading.Text" xml:space="preserve">
     <value>Jellyfesh Pro</value>
@@ -1769,11 +1799,17 @@
   <data name="Pro_Inactive" xml:space="preserve">
     <value>AI 歌词、AI 分类和自定义是 Jellyfesh Pro 的一部分。</value>
   </data>
-  <data name="Pro_Licence" xml:space="preserve">
-    <value>Jellyfesh Pro · 许可证 …{0}</value>
-  </data>
   <data name="Pro_NotNow" xml:space="preserve">
     <value>以后再说</value>
+  </data>
+  <data name="Pro_PausedInvalid" xml:space="preserve">
+    <value>Pro 已暂停：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。</value>
+  </data>
+  <data name="Pro_PausedOffline" xml:space="preserve">
+    <value>Pro 已暂停：请连接互联网，以便 Jellyfesh 检查你的激活码。</value>
+  </data>
+  <data name="Pro_PausedUnavailable" xml:space="preserve">
+    <value>Pro 已暂停：Jellyfesh 无法获取激活码列表。请稍后再试。</value>
   </data>
   <data name="Pro_Pitch" xml:space="preserve">
     <value>AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。</value>
@@ -1785,16 +1821,16 @@
     <value>Jellyfesh Pro · 已购买</value>
   </data>
   <data name="Pro_RemoveAction" xml:space="preserve">
-    <value>移除许可证</value>
+    <value>移除激活码</value>
   </data>
   <data name="Pro_RemoveBody" xml:space="preserve">
-    <value>在你输入密钥或购买 Jellyfesh Pro 之前，Pro 功能将停止。</value>
+    <value>在你输入激活码或购买 Jellyfesh Pro 之前，Pro 功能将停止。</value>
   </data>
-  <data name="Pro_RemoveLicence.Content" xml:space="preserve">
-    <value>移除许可证…</value>
+  <data name="Pro_RemoveCode.Content" xml:space="preserve">
+    <value>移除激活码…</value>
   </data>
   <data name="Pro_RemoveTitle" xml:space="preserve">
-    <value>移除许可证密钥？</value>
+    <value>移除激活码？</value>
   </data>
   <data name="Pro_Restore.Content" xml:space="preserve">
     <value>恢复购买</value>

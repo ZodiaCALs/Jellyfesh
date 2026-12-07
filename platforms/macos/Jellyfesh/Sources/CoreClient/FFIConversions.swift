@@ -1100,19 +1100,42 @@ extension ProState {
         case .none: origin = .none
         case .preview: origin = .preview
         case .store(let store): origin = .store(ProShop(store))
-        case .licence(let idSuffix, let issuedAtMs): origin = .licence(idSuffix: idSuffix, issuedAtMs: issuedAtMs)
+        case .code(let suffix): origin = .code(suffix: suffix)
         }
-        let problem: LicenceProblem?
-        switch p.licenceError {
-        case .malformed?: problem = .malformed
-        case .unknownKey?: problem = .unknownKey
-        case .badSignature?: problem = .badSignature
-        case .wrongProduct?: problem = .wrongProduct
-        case .revoked?: problem = .revoked
+        let refusal: CodeRefusal?
+        switch p.codeError {
+        case .malformed?: refusal = .malformed
+        case .notListed?: refusal = .notListed
+        case .offline?: refusal = .offline
+        case .unavailable?: refusal = .unavailable
+        case .invalid?: refusal = .invalid
+        case nil: refusal = nil
+        }
+        self.init(version: p.version, active: p.active, origin: origin, preview: p.preview,
+                  stores: p.stores.map(ProShop.init), codes: p.codes, code: p.code.map(ProCodeInfo.init),
+                  entering: p.entering, codeRefusal: refusal)
+    }
+}
+
+extension ProCodeInfo {
+    init(_ c: ProCodeStatus) {
+        let state: CodeCheckState
+        switch c.state {
+        case .on: state = .on
+        case .checking: state = .checking
+        case .unchecked: state = .unchecked
+        case .paused: state = .paused
+        case .removed: state = .removed
+        }
+        let problem: CodeCheckProblem?
+        switch c.problem {
+        case .offline?: problem = .offline
+        case .unavailable?: problem = .unavailable
+        case .invalid?: problem = .invalid
         case nil: problem = nil
         }
-        self.init(version: p.version, active: p.active, origin: origin, preview: p.preview, licenceProblem: problem,
-                  stores: p.stores.map(ProShop.init), licenceKeys: p.licenceKeys)
+        self.init(suffix: c.suffix, state: state, checkedAtMs: c.checkedAtMs, untilMs: c.untilMs, problem: problem,
+                  checkAtLaunch: c.checkAtLaunch)
     }
 }
 
@@ -1578,8 +1601,9 @@ extension CoreCommand {
         case .downloadSpeechModel(let id): return .downloadSpeechModel(id: id)
         case .cancelSpeechModelDownload(let id): return .cancelSpeechModelDownload(id: id)
         case .deleteSpeechModel(let id): return .deleteSpeechModel(id: id)
-        case .activateLicence(let key): return .activateLicence(key: key)
-        case .removeLicence: return .removeLicence
+        case .enterCode(let code): return .enterCode(code: code)
+        case .removeCode: return .removeCode
+        case .checkCode: return .checkCode
         case .checkForUpdates: return .checkForUpdates
         case .discover(let source): return .discover(source: source)
         case .details(let item): return .details(item: item.ffi)

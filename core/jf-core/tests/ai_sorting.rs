@@ -113,7 +113,7 @@ fn sorting_env(server: &TestServer, text: Arc<Keywords>, pro: bool) -> Env {
     Env::with(move |c: &mut Config| {
         c.pro = ProConfig {
             preview: pro,
-            licence_keys: Vec::new(),
+            ..no_pro()
         };
         c.text_store = Some(ModelStore::with_base_url(
             c.data_dir.join("text-models"),

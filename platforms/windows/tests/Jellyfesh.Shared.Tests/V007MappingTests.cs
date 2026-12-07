@@ -66,15 +66,19 @@ public class V007MappingTests
     }
 
     [Fact]
-    public void Pro_maps_every_source_and_its_licence_error()
+    public void Pro_maps_every_source_code_state_and_refusal()
     {
         var pro = Events("Pro").Cast<M.CoreEvent.Pro>().Select(p => p.State).ToList();
-        Assert.Contains(pro, p => p.Source == new M.ProSource.Licence("ABCD", 1_763_337_600_000) && p.LicenceError == M.LicenceError.Revoked);
-        Assert.Contains(pro, p => p.Source == new M.ProSource.Purchased(M.ProStore.AppStore) && p.Stores.SequenceEqual([M.ProStore.AppStore, M.ProStore.GooglePlay]));
-        Assert.Contains(pro, p => p.Source is M.ProSource.Preview && p.Preview && p.LicenceError == M.LicenceError.Malformed);
-        Assert.Contains(pro, p => p.Source is M.ProSource.None && !p.Active && p.LicenceError == M.LicenceError.BadSignature);
-        Assert.All(pro, p => Assert.False(p.LicenceKeys));
-        Assert.True(M.ProState.Initial.LicenceKeys);
+        var unchecked = pro.First(p => p.Source == new M.ProSource.Code("ABCDE") && p.Code?.State == M.CodeState.Unchecked);
+        Assert.Equal(new M.ProCodeStatus("ABCDE", M.CodeState.Unchecked, 1_796_688_000_000, 1_797_897_600_000, M.CodeProblem.Offline, true), unchecked.Code);
+        Assert.Equal(M.CodeError.NotListed, unchecked.CodeError);
+        Assert.True(unchecked.Codes);
+        Assert.Contains(pro, p => p.Source == new M.ProSource.Purchased(M.ProStore.AppStore) && p.Stores.SequenceEqual([M.ProStore.AppStore, M.ProStore.GooglePlay]) && !p.Codes && p.Code is null);
+        Assert.Contains(pro, p => p.Source is M.ProSource.Preview && p.Preview && p.Entering && p.CodeError == M.CodeError.Malformed && p.Code?.State == M.CodeState.On);
+        Assert.Contains(pro, p => p.Source is M.ProSource.None && !p.Active && p.Code?.State == M.CodeState.Paused && p.Code.Problem == M.CodeProblem.Invalid && p.CodeError == M.CodeError.Offline);
+        Assert.Contains(pro, p => p.Code?.State == M.CodeState.Removed && !p.Code.CheckAtLaunch && p.CodeError == M.CodeError.Unavailable);
+        Assert.Contains(pro, p => p.Code?.State == M.CodeState.Checking && p.CodeError == M.CodeError.Invalid);
+        Assert.True(M.ProState.Initial.Codes);
     }
 
     [Fact]
@@ -150,7 +154,9 @@ public class V007MappingTests
     {
         Assert.Equal("""{"type":"MakeLyrics","song":{"type":"Current"}}""", Json(new M.CoreCommand.MakeLyrics(new M.SongRef.Current())));
         Assert.Equal("""{"type":"DeleteMadeLyrics","song":{"type":"Library","id":7}}""", Json(new M.CoreCommand.DeleteMadeLyrics(new M.SongRef.Library(7))));
-        Assert.Equal("""{"type":"ActivateLicence","key":"JFP1-AAAA"}""", Json(new M.CoreCommand.ActivateLicence("JFP1-AAAA")));
+        Assert.Equal("""{"type":"EnterCode","code":"ABCDE-FGHJK-MNPQR-STVWX"}""", Json(new M.CoreCommand.EnterCode("ABCDE-FGHJK-MNPQR-STVWX")));
+        Assert.Equal("""{"type":"RemoveCode"}""", Json(new M.CoreCommand.RemoveCode()));
+        Assert.Equal("""{"type":"CheckCode"}""", Json(new M.CoreCommand.CheckCode()));
         Assert.Equal("""{"type":"Discover","source":"library"}""", Json(new M.CoreCommand.Discover("library")));
         Assert.Equal(
             """{"type":"Details","item":{"type":"Source","plugin":"org.x","item_kind":"Artist","id":"ar:1"}}""",

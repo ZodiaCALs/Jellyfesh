@@ -9,19 +9,19 @@ using Microsoft.UI.Xaml.Media;
 namespace Jellyfesh.App.Shell;
 
 /// <summary>
-/// The Pro sheet and Enter Licence Key (docs/ui.md, "AI Lyrics, Customize and Pro"), as content
+/// The Pro sheet and Enter Code (docs/ui.md, "AI Lyrics, Customize and Pro"; ADR-0032), as content
 /// dialogs over the window. What they offer and what the core answered come from ProViewModel and
-/// LicenceKeyViewModel; these only lay them out.
+/// CodeEntryViewModel; these only lay them out.
 /// </summary>
 internal static class ProDialogs
 {
     /// <summary>
-    /// "Jellyfesh Pro": what Pro is, Buy and Restore Purchases (store builds), Enter Licence Key…,
-    /// Not Now, and the Licence Agreement and Privacy Policy.
+    /// "Jellyfesh Pro": what Pro is, Buy and Restore Purchases (store builds), Enter Code…, Not Now,
+    /// and the Licence Agreement and Privacy Policy.
     /// </summary>
     public static async Task ShowSheetAsync(ShellPlatform platform, ProViewModel pro, ILocalizer l)
     {
-        var enterKey = false;
+        var enterCode = false;
         var panel = new StackPanel { Spacing = 12, MaxWidth = 440 };
         panel.Children.Add(new TextBlock { Text = l.Get("Pro_Pitch"), TextWrapping = TextWrapping.Wrap });
         var dialog = new ContentDialog
@@ -39,12 +39,12 @@ internal static class ProDialogs
             actions.Children.Add(Button(l.Get("Pro_RestoreLabel"), accent: false, async () => await pro.RestoreCommand.ExecuteAsync(null)));
         }
 
-        if (pro.CanEnterKey)
+        if (pro.CanEnterCode)
         {
-            // One dialog at a time: the sheet closes, then Enter Licence Key opens.
-            actions.Children.Add(Button(l.Get("Pro_EnterKeyLabel"), accent: !pro.CanBuy, () =>
+            // One dialog at a time: the sheet closes, then Enter Code opens.
+            actions.Children.Add(Button(l.Get("Pro_EnterCodeLabel"), accent: !pro.CanBuy, () =>
             {
-                enterKey = true;
+                enterCode = true;
                 dialog.Hide();
                 return Task.CompletedTask;
             }));
@@ -82,26 +82,34 @@ internal static class ProDialogs
             pro.PropertyChanged -= OnPro;
         }
 
-        if (enterKey)
+        if (enterCode)
         {
-            pro.EnterLicenceKeyCommand.Execute(null);
+            pro.EnterCodeCommand.Execute(null);
         }
     }
 
     /// <summary>
-    /// Enter Licence Key: the key ("JFP1-…"), Cancel and Activate. The dialog stays open until the
-    /// core accepted the key, and says why it did not in the app's words.
+    /// Enter Code: the code (XXXXX-XXXXX-XXXXX-XXXXX), Cancel and Activate, which reads "Checking…"
+    /// while the core reads the code list. The dialog stays open until the core kept the code, and
+    /// says why it did not in the app's words.
     /// </summary>
-    public static async Task ShowLicenceKeyAsync(ShellPlatform platform, LicenceKeyViewModel key, ILocalizer l)
+    public static async Task ShowCodeEntryAsync(ShellPlatform platform, CodeEntryViewModel entry, ILocalizer l)
     {
-        var box = new TextBox { PlaceholderText = l.Get("Licence_Placeholder"), MinWidth = 320 };
-        AutomationProperties.SetName(box, l.Get("Licence_Title"));
+        var box = new TextBox
+        {
+            Header = l.Get("Code_Label"),
+            PlaceholderText = l.Get("Code_Placeholder"),
+            MinWidth = 320,
+            CharacterCasing = CharacterCasing.Upper,
+            IsSpellCheckEnabled = false,
+        };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         if (Application.Current.Resources.TryGetValue("JfDanger", out var danger) && danger is Brush brush)
         {
             error.Foreground = brush;
         }
 
+        AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
         var working = new ProgressRing { Width = 20, Height = 20, IsActive = false, HorizontalAlignment = HorizontalAlignment.Left };
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(box);
@@ -109,9 +117,9 @@ internal static class ProDialogs
         panel.Children.Add(working);
         var dialog = new ContentDialog
         {
-            Title = l.Get("Licence_Title"),
+            Title = l.Get("Code_Title"),
             Content = panel,
-            PrimaryButtonText = l.Get("Licence_Activate"),
+            PrimaryButtonText = entry.ActivateLabel,
             CloseButtonText = l.Get("Action_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
@@ -119,32 +127,33 @@ internal static class ProDialogs
 
         void Refresh()
         {
-            dialog.IsPrimaryButtonEnabled = key.CanActivate;
-            working.IsActive = key.IsWorking;
-            error.Text = key.Error ?? string.Empty;
-            error.Visibility = string.IsNullOrEmpty(key.Error) ? Visibility.Collapsed : Visibility.Visible;
+            dialog.IsPrimaryButtonEnabled = entry.CanActivate;
+            dialog.PrimaryButtonText = entry.ActivateLabel;
+            working.IsActive = entry.IsWorking;
+            error.Text = entry.Error ?? string.Empty;
+            error.Visibility = string.IsNullOrEmpty(entry.Error) ? Visibility.Collapsed : Visibility.Visible;
         }
 
         box.TextChanged += (_, _) =>
         {
-            key.Key = box.Text;
+            entry.Code = box.Text;
             Refresh();
         };
         dialog.PrimaryButtonClick += (_, e) =>
         {
             e.Cancel = true; // open until the core answers
-            key.ActivateCommand.Execute(null);
+            entry.ActivateCommand.Execute(null);
             Refresh();
         };
-        key.PropertyChanged += (_, _) => Refresh();
-        key.Activated += dialog.Hide;
+        entry.PropertyChanged += (_, _) => Refresh();
+        entry.Activated += dialog.Hide;
         try
         {
             await platform.ShowAsync(dialog);
         }
         finally
         {
-            key.Close();
+            entry.Close();
         }
     }
 

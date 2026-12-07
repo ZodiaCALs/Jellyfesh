@@ -159,8 +159,9 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.CancelSpeechModelDownload), "CancelSpeechModelDownload")]
 [JsonDerivedType(typeof(Command.DeleteSpeechModel), "DeleteSpeechModel")]
 [JsonDerivedType(typeof(Command.ResetPluginSettings), "ResetPluginSettings")]
-[JsonDerivedType(typeof(Command.ActivateLicence), "ActivateLicence")]
-[JsonDerivedType(typeof(Command.RemoveLicence), "RemoveLicence")]
+[JsonDerivedType(typeof(Command.EnterCode), "EnterCode")]
+[JsonDerivedType(typeof(Command.RemoveCode), "RemoveCode")]
+[JsonDerivedType(typeof(Command.CheckCode), "CheckCode")]
 [JsonDerivedType(typeof(Command.CheckForUpdates), "CheckForUpdates")]
 [JsonDerivedType(typeof(Command.Discover), "Discover")]
 [JsonDerivedType(typeof(Command.Details), "Details")]
@@ -359,10 +360,15 @@ public abstract record Command
     /// <summary>Restores a plugin's settings to the schema's defaults (Reset to Defaults).</summary>
     public sealed record ResetPluginSettings(string Plugin) : Command;
 
-    /// <summary>Activates Jellyfesh Pro with a licence key (JFP1-…).</summary>
-    public sealed record ActivateLicence(string Key) : Command;
+    /// <summary>Enter Code (ADR-0032): reads the code list and keeps the code when it is listed
+    /// (ProSnapshot.Entering meanwhile); a refused code sets CodeError and fails the command.</summary>
+    public sealed record EnterCode(string Code) : Command;
 
-    public sealed record RemoveLicence : Command;
+    /// <summary>Remove Code: forgets the code and what its checks said.</summary>
+    public sealed record RemoveCode : Command;
+
+    /// <summary>Check Again: checks the code now (only reads the switch while it is off).</summary>
+    public sealed record CheckCode : Command;
 
     /// <summary>Checks for a newer release now (direct downloads only).</summary>
     public sealed record CheckForUpdates : Command;
@@ -1989,14 +1995,14 @@ public sealed record LookSnapshot(
     bool Customized,
     string? Plugin);
 
-// ---- Jellyfesh Pro (ADR-0021) ---------------------------------------------------------------
+// ---- Jellyfesh Pro (ADR-0021, ADR-0032) -----------------------------------------------------
 
 /// <summary>Where Pro comes from.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(ProSource.None), "None")]
 [JsonDerivedType(typeof(ProSource.Preview), "Preview")]
 [JsonDerivedType(typeof(ProSource.Store), "Store")]
-[JsonDerivedType(typeof(ProSource.Licence), "Licence")]
+[JsonDerivedType(typeof(ProSource.Code), "Code")]
 public abstract record ProSource
 {
     private ProSource() { }
@@ -2009,30 +2015,80 @@ public abstract record ProSource
     /// <summary>"Jellyfesh Pro · Purchased" (the Rust field is `store`).</summary>
     public sealed record Store([property: JsonPropertyName("store")] global::Jellyfesh.Ffi.Store Value) : ProSource;
 
-    /// <summary>"Jellyfesh Pro · Licence …{IdSuffix}"; issued at midnight UTC, in ms since the epoch.</summary>
-    public sealed record Licence(string IdSuffix, long IssuedAtMs) : ProSource;
+    /// <summary>A code, whose last group is Suffix; ProSnapshot.Code has its status.</summary>
+    public sealed record Code(string Suffix) : ProSource;
 }
 
-/// <summary>Why a licence key was not accepted (the apps word it).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<LicenceError>))]
-public enum LicenceError
+/// <summary>What the apps show about the code kept on this device (ADR-0032 §5).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CodeState>))]
+public enum CodeState
+{
+    /// <summary>"Pro is on · code …-{suffix} · checked today" (or "checked {date}").</summary>
+    On,
+
+    /// <summary>"Checking your code…".</summary>
+    Checking,
+
+    /// <summary>"Couldn't check your code; Pro stays on until {date}." (UntilMs).</summary>
+    Unchecked,
+
+    /// <summary>Pro is paused, saying why (Problem).</summary>
+    Paused,
+
+    /// <summary>"This code was removed, so Pro is off."</summary>
+    Removed,
+}
+
+/// <summary>Why a check of the code could not answer.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CodeProblem>))]
+public enum CodeProblem
+{
+    Offline,
+    Unavailable,
+    Invalid,
+}
+
+/// <summary>The code kept on this device and what its checks said.</summary>
+/// <param name="Suffix">The code's last group: "code …-ABCDE".</param>
+/// <param name="CheckedAtMs">The last successful check, ms since the epoch.</param>
+/// <param name="UntilMs">While Unchecked (or Checking after it): when Pro pauses.</param>
+/// <param name="Problem">While Unchecked or Paused (or Checking after them): why.</param>
+/// <param name="CheckAtLaunch">The controller's switch: codes are checked at every launch.</param>
+public sealed record ProCodeStatus(
+    string Suffix,
+    CodeState State,
+    long CheckedAtMs,
+    long? UntilMs,
+    CodeProblem? Problem,
+    bool CheckAtLaunch);
+
+/// <summary>Why Enter Code refused a code (the apps word it).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CodeError>))]
+public enum CodeError
 {
     Malformed,
-    UnknownKey,
-    BadSignature,
-    WrongProduct,
-    Revoked,
+    NotListed,
+    Offline,
+    Unavailable,
+    Invalid,
 }
 
 /// <summary>The Pro slice; Stores are the stores this build can sell Pro in.</summary>
+/// <param name="Codes">Codes work in this build: show Enter Code… (false in App Store and Google
+/// Play builds).</param>
+/// <param name="Code">The code kept on this device, if one was entered.</param>
+/// <param name="Entering">Enter Code is reading the list: Activate reads "Checking…".</param>
+/// <param name="CodeError">Why the last code entered was refused.</param>
 public sealed record ProSnapshot(
     ulong Version,
     bool Active,
     ProSource Source,
     bool Preview,
-    LicenceError? LicenceError,
     IReadOnlyList<Store> Stores,
-    bool LicenceKeys = true);
+    bool Codes,
+    ProCodeStatus? Code,
+    bool Entering,
+    CodeError? CodeError);
 
 // ---- updates (ADR-0021 §5) ------------------------------------------------------------------
 

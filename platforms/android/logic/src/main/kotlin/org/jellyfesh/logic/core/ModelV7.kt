@@ -34,12 +34,48 @@ sealed interface ProSource {
     /** "Jellyfesh Pro · Purchased". */
     data class Purchased(val store: Store) : ProSource
 
-    /** "Jellyfesh Pro · Licence …ABCD". */
-    data class Licence(val idSuffix: String, val issuedAtMs: Long) : ProSource
+    /** A code whose last group is [suffix]; [ProSnapshot.code] has its status (ADR-0032). */
+    data class Code(val suffix: String) : ProSource
 }
 
-/** Why a licence key was not accepted (the apps word them, docs/ui.md). */
-enum class LicenceError { Malformed, UnknownKey, BadSignature, WrongProduct, Revoked }
+/** What the code's checks said (ADR-0032 §5). */
+enum class CodeState {
+    /** "Pro is on · code …-ABCDE · checked today" (or "checked {date}"). */
+    On,
+
+    /** "Checking your code…". */
+    Checking,
+
+    /** "Couldn't check your code; Pro stays on until {date}." */
+    Unchecked,
+
+    /** Pro is paused, saying why. */
+    Paused,
+
+    /** "This code was removed, so Pro is off." */
+    Removed,
+}
+
+/** Why a check of the code could not answer. */
+enum class CodeProblem { Offline, Unavailable, Invalid }
+
+/** Why Enter Code refused a code (the apps word them, docs/ui.md). */
+enum class CodeError { Malformed, NotListed, Offline, Unavailable, Invalid }
+
+/** The code kept on this device, and what its checks said. */
+data class ProCodeStatus(
+    /** The code's last group: "code …-ABCDE". */
+    val suffix: String,
+    val state: CodeState,
+    /** The last successful check, ms since the epoch. */
+    val checkedAtMs: Long,
+    /** While unchecked: when Pro pauses. */
+    val untilMs: Long?,
+    /** While unchecked or paused: why. */
+    val problem: CodeProblem?,
+    /** The controller's switch: codes are checked at every launch. */
+    val checkAtLaunch: Boolean,
+)
 
 /** The Pro slice. */
 data class ProSnapshot(
@@ -48,14 +84,19 @@ data class ProSnapshot(
     val source: ProSource,
     /** A Pro Preview build. */
     val preview: Boolean,
-    val licenceError: LicenceError?,
     /** The stores this build sells Pro in: Buy and Restore Purchases only for these. */
     val stores: List<Store>,
-    /** Licence keys work in this build: Enter Licence Key… (false in App Store and Google Play builds). */
-    val licenceKeys: Boolean,
+    /** Codes work in this build: Enter Code… (false in App Store and Google Play builds). */
+    val codes: Boolean,
+    /** The code kept on this device, if one was entered. */
+    val code: ProCodeStatus?,
+    /** Enter Code is reading the list: Activate reads "Checking…". */
+    val entering: Boolean,
+    /** Why the last code entered was refused. */
+    val codeError: CodeError?,
 ) {
     companion object {
-        val Inactive = ProSnapshot(0, false, ProSource.None, false, null, emptyList(), true)
+        val Inactive = ProSnapshot(0, false, ProSource.None, false, emptyList(), true, null, false, null)
     }
 }
 

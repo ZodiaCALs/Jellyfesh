@@ -740,6 +740,14 @@ impl Sources {
         sources
     }
 
+    /// Where the core keeps secrets: the keystore, or memory when it cannot
+    /// be reached (`None` while online sources are off).
+    pub(crate) fn secret_store(&self) -> Option<Arc<dyn jf_plugin_host::SecretStore>> {
+        self.secrets
+            .clone()
+            .map(|s| s as Arc<dyn jf_plugin_host::SecretStore>)
+    }
+
     /// The shared context, for the media worker.
     pub(crate) fn ctx(&self) -> Option<Arc<Ctx>> {
         self.ctx.clone()

@@ -1,12 +1,12 @@
-// Settings › Extensions (docs/ui.md "Settings"; ADR-0019, ADR-0020, ADR-0021): Jellyfesh Pro (where
-// it comes from, Buy and Restore Purchases in the App Store build, Enter Licence Key… where keys
-// work, Remove Licence… for a key, and the legal pages), then every extension (AI Lyrics, Customize
-// and others: plugins that only make lyrics or set the look) with its switch, its account, its
-// settings in the app's language under their headings, and its version. AI Lyrics adds its
-// On-Device Models (Download, Cancel, Delete… asked first) and the origins it may send audio to
-// (Stop Allowing). Customize and other appearance plugins add Reset to Defaults. A Pro extension
-// says so while Pro is inactive. Install from File… is in the heading where the build may install
-// plugins.
+// Settings › Extensions (docs/ui.md "Settings"; ADR-0019, ADR-0020, ADR-0021, ADR-0032): Jellyfesh Pro
+// (where it comes from or what the code's checks said, Buy and Restore Purchases in the App Store
+// build, Enter Code… where codes work, Check Again and Remove Code… for a code, and the legal pages),
+// then every extension (AI Lyrics, Customize and others: plugins that only make lyrics or set the
+// look) with its switch, its account, its settings in the app's language under their headings, and
+// its version. AI Lyrics adds its On-Device Models (Download, Cancel, Delete… asked first) and the
+// origins it may send audio to (Stop Allowing). Customize and other appearance plugins add Reset to
+// Defaults. A Pro extension says so while Pro is inactive. Install from File… is in the heading
+// where the build may install plugins.
 
 import SwiftUI
 
@@ -69,14 +69,24 @@ private struct ProSection: View {
     var body: some View {
         Section {
             LabeledContent {
-                if ProText.hasLicence(pro.state) {
-                    Button("Remove Licence…") {
-                        confirmRemove = true
+                HStack {
+                    if ProText.canCheckAgain(pro.state) {
+                        Button(ProText.isChecking(pro.state) ? String(localized: "Checking…")
+                                                             : String(localized: "Check Again")) {
+                            pro.checkAgain()
+                        }
+                        .disabled(ProText.isChecking(pro.state))
+                    }
+                    if ProText.hasCode(pro.state) {
+                        Button("Remove Code…") {
+                            confirmRemove = true
+                        }
                     }
                 }
             } label: {
                 Text(verbatim: "Jellyfesh Pro")
                 Text(ProText.status(pro.state))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !pro.isActive {
                 if pro.sellsInAppStore {
@@ -98,9 +108,9 @@ private struct ProSection: View {
                         .disabled(pro.buying)
                     }
                 }
-                if pro.state.licenceKeys {
-                    Button("Enter Licence Key…") {
-                        pro.startLicenceEntry(in: .main)
+                if ProText.canEnterCode(pro.state) {
+                    Button("Enter Code…") {
+                        pro.startCodeEntry(in: .main)
                     }
                 }
                 if let failure = pro.storeFailure {
@@ -118,12 +128,12 @@ private struct ProSection: View {
                 .font(.footnote)
             }
         }
-        .confirmationDialog(Text("Remove the Licence Key?"), isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove Licence", role: .destructive) {
-                pro.removeLicence()
+        .confirmationDialog(Text("Remove the Code?"), isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove Code", role: .destructive) {
+                pro.removeCode()
             }
         } message: {
-            Text("Pro features stop until you enter a key or buy Jellyfesh Pro.")
+            Text("Pro features stop until you enter a code or buy Jellyfesh Pro.")
         }
     }
 }

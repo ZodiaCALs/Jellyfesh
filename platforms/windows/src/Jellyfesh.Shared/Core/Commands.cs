@@ -213,12 +213,17 @@ public abstract record CoreCommand
 
     public sealed record DeleteSpeechModel(string Id) : CoreCommand;
 
-    // ---- Pro and updates (ADR-0021) ----
+    // ---- Pro and updates (ADR-0021, ADR-0032) ----
 
-    /// <summary>Activates Jellyfesh Pro with a licence key (JFP1-…); a bad one leaves Pro.LicenceError.</summary>
-    public sealed record ActivateLicence(string Key) : CoreCommand;
+    /// <summary>Enter Code: the core reads the code list and keeps the code when it is listed; a refused
+    /// one leaves Pro.CodeError.</summary>
+    public sealed record EnterCode(string Code) : CoreCommand;
 
-    public sealed record RemoveLicence : CoreCommand;
+    /// <summary>Remove Code: forgets the code and what its checks said.</summary>
+    public sealed record RemoveCode : CoreCommand;
+
+    /// <summary>Check Again: the core checks the code now.</summary>
+    public sealed record CheckCode : CoreCommand;
 
     /// <summary>Checks for a newer release now (direct downloads only).</summary>
     public sealed record CheckForUpdates : CoreCommand;
