@@ -268,10 +268,11 @@ private struct ThemeChoices: View {
                             }
                         }
                         .frame(width: 72, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .padding(3)
+                        // The preview's corners nest 4 pt inside the ring's, on the radius scale.
+                        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.rMd, style: .continuous))
+                        .padding(4)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            RoundedRectangle(cornerRadius: Tokens.Radius.rLg, style: .continuous)
                                 .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
                                               lineWidth: selection == option ? 2 : 1)
                         }
@@ -521,10 +522,10 @@ private struct BackdropChoices: View {
                     VStack(spacing: Tokens.Space.s1) {
                         preview(option)
                             .frame(width: 72, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .padding(3)
+                            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.rMd, style: .continuous))
+                            .padding(4)
                             .overlay {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: Tokens.Radius.rLg, style: .continuous)
                                     .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
                                                   lineWidth: selection == option ? 2 : 1)
                             }
