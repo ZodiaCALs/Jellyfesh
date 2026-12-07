@@ -243,6 +243,8 @@ fn choice_cell(button: &impl IsA<gtk::Widget>) -> gtk::FlowBoxChild {
 
 /// A preferences row that holds `child`, under its title when `heading`
 /// (a row alone in its group goes without: the group's title names it).
+/// The row takes no Tab stop of its own: Tab goes straight to what it
+/// holds, which its title names.
 fn block_row(title: &str, heading: bool, child: &impl IsA<gtk::Widget>) -> adw::PreferencesRow {
     let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
     content.add_css_class("block-row");
@@ -250,11 +252,19 @@ fn block_row(title: &str, heading: bool, child: &impl IsA<gtk::Widget>) -> adw::
         let label = gtk::Label::builder().label(title).xalign(0.0).build();
         label.add_css_class("block-title");
         content.append(&label);
+        child
+            .as_ref()
+            .update_relation(&[gtk::accessible::Relation::LabelledBy(&[label.upcast_ref()])]);
+    } else {
+        child
+            .as_ref()
+            .update_property(&[gtk::accessible::Property::Label(title)]);
     }
     content.append(child);
     adw::PreferencesRow::builder()
         .title(title)
         .activatable(false)
+        .focusable(false)
         .child(&content)
         .build()
 }
@@ -285,13 +295,21 @@ impl WrapRow {
         subtitle.set_visible(false);
         let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
         texts.add_css_class("title");
-        texts.append(&label(title, "title"));
+        let heading = label(title, "title");
+        texts.append(&heading);
         texts.append(&subtitle);
+        // No Tab stop of its own, as a block row: Tab goes straight to the
+        // control, which the title names and the subtitle describes.
+        control.as_ref().update_relation(&[
+            gtk::accessible::Relation::LabelledBy(&[heading.upcast_ref()]),
+            gtk::accessible::Relation::DescribedBy(&[subtitle.upcast_ref()]),
+        ]);
         let header = Wrap::new(&texts, control);
         header.add_css_class("header");
         let row = adw::PreferencesRow::builder()
             .title(title)
             .activatable(false)
+            .focusable(false)
             .child(&header)
             .build();
         row.update_property(&[gtk::accessible::Property::Label(title)]);
@@ -983,8 +1001,10 @@ pub fn playback_page() -> gtk::Box {
     let bands_column = gtk::Box::new(gtk::Orientation::Vertical, 0);
     bands_column.append(&bands_box);
     bands_column.append(&reset);
+    // No Tab stop of its own: Tab goes straight to the bands.
     let bands_row = adw::PreferencesRow::builder()
         .activatable(false)
+        .focusable(false)
         .child(&bands_column)
         .build();
     bands_row.add_css_class("eq-row");
