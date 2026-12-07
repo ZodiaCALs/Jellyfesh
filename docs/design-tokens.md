@@ -36,7 +36,7 @@ same conversion as the Misty packages) and sends sRGB to every UI.
 | Interface type scale | Display 56/0.98/700 · Title 28/1.1/700 · Heading 20/1.2/700 · Body 16/1.7/400 · Small 14/1.6/400 · Label 13/1.4/600 · Caption 12/1.45/600 · Micro 11/1.4/700 | Misty |
 | Player type roles | Now Playing title 28/700; artist 16/600; list title 14/1.3/500; list secondary 12/1.3/400 | ⚑ list leading tightened from Misty's 1.6 for 52 pt rows |
 | Lyrics type | Line 30 pt (fluid 24 to 40 by window width), 1.3, 700; CJK line height 1.6; translation 18/500; romanization 15/500 | ⚑ |
-| Corner radii | 4 · 6 · 8 · 12 · 16 · 24 · full. List art 6, grid covers 12, Now Playing art 24, mini-player 16, scrubber full | Misty + ⚑ mapping |
+| Corner radii | 4 · 6 · 8 · 12 · 16 · 24 · full. List art 6, grid covers 16 (12 before Luminous, v0.0.6), Now Playing art 24, the player bar 24 with its cover 12, the capsule player and its cover round (full; `player.mini-radius` 16 is the mini player window's), segmented controls and their chips full, menus and popovers 12, grouped surfaces and sheets 24, scrubber full. A shape inside another takes the outer radius minus the gap between them (Misty SHP-03) | Misty + ⚑ mapping |
 | Spacing | 4 px base: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64 · 80 · 96 | Misty |
 | Glass: blur radii | Clear 24 · Mist 26 · Veil 32 px (CSS σ); compact windows 14 · 18 · 22 | Misty |
 | Glass: tint alpha | Clear 30% · Mist 42% · Veil 62% light; 36 · 50 · 68% dark; dialog 86%; saturation boost 175% | Misty |
