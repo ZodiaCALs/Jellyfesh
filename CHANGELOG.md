@@ -22,6 +22,16 @@ Design steps before the first code release are tagged `step-0.x`
   player bar's shadow falls outside it; Now Playing's lyrics fade out at
   the bottom too, with no flash of their scrollbar at each new line, and a
   narrow Now Playing's dock card stays put from tab to tab.
+- Linux: a 360 px window fits a source's Discover page, with Accounts and
+  Browse beside its name or under it, two covers to a grid shelf and its
+  problem said in full, as well as the Playlists page's two buttons and a
+  source's sign-in rows in Settings › Sources; the library's lists keep to
+  a phone's 16 px gutters, and a phone's rows of pill tabs scroll to show
+  the chosen one; Settings' rows of pictures, swatches and sliders take no
+  Tab stop of their own; a list's footer gives just the songs when no
+  length is known, and hours from an hour on, as the web's does; the
+  mini-player has one edge and one shadow; and keys or a finger scrolling
+  the lyrics pause their following, as the wheel does.
 
 ## [0.0.10] - 2026-12-06
 
