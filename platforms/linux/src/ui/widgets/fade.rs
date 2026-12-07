@@ -103,7 +103,11 @@ impl FadeBin {
     /// The fade bands at the top and bottom, in px (0: none).
     pub fn set_fades(&self, top: f64, bottom: f64) {
         let imp = self.imp();
-        if imp.top.replace(top) != top || imp.bottom.replace(bottom) != bottom {
+        // Both are kept, whichever changed (a new top band must not keep
+        // the bottom one from being set).
+        let top_changed = imp.top.replace(top) != top;
+        let bottom_changed = imp.bottom.replace(bottom) != bottom;
+        if top_changed || bottom_changed {
             self.queue_draw();
         }
     }
