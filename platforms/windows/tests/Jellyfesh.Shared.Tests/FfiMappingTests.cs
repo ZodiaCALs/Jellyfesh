@@ -156,6 +156,16 @@ public class FfiMappingTests
     }
 
     [Fact]
+    public void Jellyfesh_null_output_sends_the_audio_nowhere_as_on_linux()
+    {
+        Assert.Equal(new F.OutputKind.Device(null), FfiCoreClient.Output(null));
+        Assert.Equal(new F.OutputKind.Device(null), FfiCoreClient.Output(""));
+        Assert.Equal(new F.OutputKind.Device(null), FfiCoreClient.Output("0"));
+        Assert.Equal(new F.OutputKind.Null(true), FfiCoreClient.Output("1"));
+        Assert.Equal("JELLYFESH_NULL_OUTPUT", FfiCoreClient.NullOutputVariable);
+    }
+
+    [Fact]
     public void Theme_colours_unpack_as_rrggbbaa()
     {
         var theme = new F.Theme(250f, F.Appearance.Dark, [new F.ThemeColor("ink.ink-90", 0xF6F9FCEB)]);

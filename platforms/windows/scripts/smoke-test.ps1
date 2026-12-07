@@ -35,6 +35,15 @@ Run 1 uses the user's own data, cache and log folders, as an installed app does.
 
 .PARAMETER InPlaceOnly
 Only run 1, from -App as it is (for an app Setup has installed).
+
+.PARAMETER Screenshots
+A folder for run 1's screenshots (JF_SMOKE_SCREENSHOTS, docs/testing.md "Screenshots"): the app saves a
+picture of its window after each step. Run 1 then may take up to 12 minutes.
+
+.PARAMETER SampleMusic
+With -Screenshots, a folder of invented sample music (tools/screenshots/sample-music.mjs) that run 1
+adds to its library and plays to a null output (JF_SMOKE_MUSIC, JELLYFESH_NULL_OUTPUT), so the
+pictures show the player and Now Playing; their names end in -sample-data.
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +55,11 @@ param(
 
     [switch] $DefaultFolders,
 
-    [switch] $InPlaceOnly
+    [switch] $InPlaceOnly,
+
+    [string] $Screenshots,
+
+    [string] $SampleMusic
 )
 
 Set-StrictMode -Version Latest
@@ -81,7 +94,8 @@ function Invoke-SmokeRun {
         [Parameter(Mandatory)] [string] $Name,
         [Parameter(Mandatory)] [string] $Folder,
         [hashtable] $Environment = @{},
-        [Parameter(Mandatory)] [string] $Log
+        [Parameter(Mandatory)] [string] $Log,
+        [int] $Timeout = $TimeoutSeconds
     )
 
     Write-Host "== $Name" -ForegroundColor Cyan
@@ -97,7 +111,7 @@ function Invoke-SmokeRun {
 
     $process = [Diagnostics.Process]::Start($info)
     $ok = $false
-    if ($process.WaitForExit($TimeoutSeconds * 1000)) {
+    if ($process.WaitForExit($Timeout * 1000)) {
         $process.WaitForExit() # lets the exit code settle
         $code = $process.ExitCode
         $meaning = if ($ExitMeanings.ContainsKey($code)) { $ExitMeanings[$code] } else { 'crashed' }
@@ -106,7 +120,7 @@ function Invoke-SmokeRun {
         $ok = $code -eq 0
     }
     else {
-        Write-Host "   still running after $TimeoutSeconds s: ending it"
+        Write-Host "   still running after $Timeout s: ending it"
         $process.Kill($true)
     }
 
@@ -140,19 +154,31 @@ function Invoke-SmokeRun {
 
 $results = @()
 
+# Run 1's screenshots, with the sample music playing to a null output when there is some.
+$firstRun = @{}
+$firstTimeout = $TimeoutSeconds
+if ($Screenshots) {
+    New-Item -ItemType Directory -Force -Path $Screenshots | Out-Null
+    $firstRun.JF_SMOKE_SCREENSHOTS = (Resolve-Path $Screenshots).Path
+    if ($SampleMusic) {
+        $firstRun.JF_SMOKE_MUSIC = (Resolve-Path $SampleMusic).Path
+        $firstRun.JELLYFESH_NULL_OUTPUT = '1'
+    }
+    $firstTimeout = [Math]::Max($TimeoutSeconds, 720)
+}
+
 # 1. From the publish folder.
 if ($DefaultFolders) {
     $log = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Jellyfesh\logs\app.log'
     if (Test-Path $log) { Remove-Item $log -Force }
-    $results += Invoke-SmokeRun -Name 'publish folder, default folders' -Folder $App -Log $log
+    $results += Invoke-SmokeRun -Name 'publish folder, default folders' -Folder $App -Log $log -Environment $firstRun -Timeout $firstTimeout
 }
 else {
     $folders = Join-Path $WorkDir 'plain'
-    $results += Invoke-SmokeRun -Name 'publish folder' -Folder $App -Log (Join-Path $folders 'logs\app.log') -Environment @{
-        JF_DATA_DIR  = Join-Path $folders 'data'
-        JF_CACHE_DIR = Join-Path $folders 'cache'
-        JF_LOG_DIR   = Join-Path $folders 'logs'
-    }
+    $firstRun.JF_DATA_DIR = Join-Path $folders 'data'
+    $firstRun.JF_CACHE_DIR = Join-Path $folders 'cache'
+    $firstRun.JF_LOG_DIR = Join-Path $folders 'logs'
+    $results += Invoke-SmokeRun -Name 'publish folder' -Folder $App -Log (Join-Path $folders 'logs\app.log') -Environment $firstRun -Timeout $firstTimeout
 }
 
 # 2. From a path with spaces and non-ASCII characters, with its folders on such paths too.

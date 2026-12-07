@@ -96,9 +96,20 @@ public sealed class FfiCoreClient : ICoreClient
         F.Distribution.Source;
 #endif
 
+    /// <summary>
+    /// The environment variable that sends the audio nowhere, paced like a device, for tests and
+    /// machines without sound (the smoke test's screenshots in CI), as on Linux.
+    /// </summary>
+    public const string NullOutputVariable = "JELLYFESH_NULL_OUTPUT";
+
+    /// <summary>Where audio goes: the system's default device, or nowhere with <see cref="NullOutputVariable"/> set (not to 0).</summary>
+    internal static F.OutputKind Output(string? nullOutput) =>
+        string.IsNullOrEmpty(nullOutput) || nullOutput == "0" ? new F.OutputKind.Device(null) : new F.OutputKind.Null(true);
+
     internal static F.CoreConfig Config(string dataDir, string cacheDir, IReadOnlyList<string> bundledPlugins)
     {
-        var config = new F.CoreConfig(dataDir, cacheDir, new F.OutputKind.Device(null), Distribution: Distribution);
+        var output = Output(Environment.GetEnvironmentVariable(NullOutputVariable));
+        var config = new F.CoreConfig(dataDir, cacheDir, output, Distribution: Distribution);
 #if JF_FFI_BUNDLED_PLUGINS
         config = config with { BundledPlugins = [.. bundledPlugins] };
 #else
