@@ -12,7 +12,8 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{Collection, Track, TrackQuery, TrackSort};
 
-use crate::logic::{format, library};
+use crate::logic::format::{self, Length};
+use crate::logic::library;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{Item, ItemData, Kind};
@@ -200,21 +201,37 @@ fn album_meta(tracks: &[Track]) -> String {
     format::dot_join([genre.as_deref(), year.as_deref(), Some(songs.as_str())])
 }
 
-/// "12 songs, 48 minutes" under the songs.
+/// "12 songs, 48 minutes" under the songs (`library::totals`).
 pub fn songs_and_minutes(durations: impl IntoIterator<Item = Option<u64>>) -> String {
     totals_text(library::totals(durations))
 }
 
-/// "12 songs, 48 minutes" for songs and minutes counted already
-/// (`library::totals`, `library::playlist_totals`).
-pub fn totals_text((songs, minutes): (u64, u64)) -> String {
-    trf(
-        "{songs}, {minutes}",
-        &[
-            ("songs", &trn("{n} song", "{n} songs", songs)),
-            ("minutes", &trn("{n} minute", "{n} minutes", minutes)),
-        ],
-    )
+/// "12 songs, 48 minutes", "14 songs, 1 hour 5 minutes", or "3 songs" when
+/// no length is known, for songs counted already (`library::totals`,
+/// `library::playlist_totals`).
+pub fn totals_text(totals: library::Totals) -> String {
+    let songs = trn("{n} song", "{n} songs", totals.songs);
+    match totals.length {
+        Some(length) => trf(
+            "{songs}, {duration}",
+            &[("songs", &songs), ("duration", &length_text(length))],
+        ),
+        None => songs,
+    }
+}
+
+/// "48 minutes", "2 hours" or "1 hour 5 minutes".
+fn length_text(length: Length) -> String {
+    let hours = |n| trn("{n} hour", "{n} hours", n);
+    let minutes = |n| trn("{n} minute", "{n} minutes", n);
+    match length {
+        Length::Minutes(m) => minutes(m),
+        Length::Hours(h) => hours(h),
+        Length::HoursAndMinutes(h, m) => trf(
+            "{hours} {minutes}",
+            &[("hours", &hours(h)), ("minutes", &minutes(m))],
+        ),
+    }
 }
 
 /// The footer label under a list of songs.
