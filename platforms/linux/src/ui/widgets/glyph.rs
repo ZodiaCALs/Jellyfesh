@@ -130,6 +130,8 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
         ),
         "trash" => (Stroke, "M5 7h14 M10 7V5h4v2 M7 7l1 12h8l1-12"),
         "info" => (Stroke, "M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M12 11v5 M12 8v.01"),
+        // The web's: a source that has nothing to show (Discover).
+        "alert" => (Stroke, "M12 4 21 19.5H3zM12 10v4.5M12 17h.01"),
         "play-next" => (Stroke, "M4 6h10M4 11h10M4 16h6 M17 13v6M14 16h6"),
         "play-last" => (Stroke, "M4 6h16M4 11h16M4 16h6 M17 15v6M14 18h6"),
         "clear" => (Stroke, "M4 6h16M4 12h10M4 18h7 M15.5 14.5l5 5M20.5 14.5l-5 5"),
@@ -362,6 +364,7 @@ mod tests {
             "library",
             "download",
             "mini-player",
+            "alert",
         ] {
             assert!(data(name).is_some(), "{name}");
         }
@@ -386,6 +389,7 @@ mod tests {
             "library",
             "download",
             "mini-player",
+            "alert",
         ] {
             let (_, d) = data(name).unwrap_or_else(|| panic!("{name}"));
             assert!(gsk::Path::parse(d).is_ok(), "{name}");

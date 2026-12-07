@@ -56,7 +56,9 @@ src/ui/thumbs.rs
 src/ui/transport.rs
 src/ui/widgets/art.rs
 src/ui/widgets/barcolumns.rs
+src/ui/widgets/evencolumns.rs
 src/ui/widgets/fade.rs
+src/ui/widgets/fold.rs
 src/ui/widgets/glyph.rs
 src/ui/widgets/level.rs
 src/ui/widgets/lyricline.rs
@@ -71,4 +73,6 @@ src/ui/widgets/qr.rs
 src/ui/widgets/rowtext.rs
 src/ui/widgets/seekbar.rs
 src/ui/widgets/titledscroll.rs
+src/ui/widgets/whole.rs
+src/ui/widgets/wrap.rs
 src/ui/window.rs

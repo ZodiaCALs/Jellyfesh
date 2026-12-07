@@ -456,6 +456,12 @@ window.jf-window.wide .large-title {
   color: {{semantic.danger}};
 }
 
+/* A source's Discover page without shelves: why, in the danger colour
+ * with its glyph, over Try Again (the web's .problem). */
+.discover-problem {
+  color: {{semantic.danger}};
+}
+
 /* Favourites: a source whose likes came back empty ("Nothing liked in
  * {Service} yet."). */
 .source-nothing {

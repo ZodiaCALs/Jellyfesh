@@ -5,8 +5,9 @@
 //! shelves scroll sideways, grid shelves wrap, chart shelves are numbered
 //! lists. Accounts and Browse (the source's own folders) follow its name,
 //! or go under it when the line is narrow, as on the web.
-//! While loading, placeholders the shape of the shelves; on failure, the
-//! error and Try Again.
+//! While loading, placeholders the shape of the shelves; on failure, or
+//! with nothing to show, the web's line: the reason, or "Nothing here
+//! yet.", and Try Again.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -21,9 +22,7 @@ use crate::ui::i18n::tr;
 use crate::ui::models::{Item, ItemData};
 use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::sources::{account_text, attribution_text, badge_text};
-use crate::ui::pages::{
-    follow_title, frame, heading, keep_alive, large_title, pill, scroller, small_title, status,
-};
+use crate::ui::pages::{follow_title, frame, heading, keep_alive, large_title, pill, scroller, small_title};
 use crate::ui::rows::{Card, RowStyle};
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::maxwidth::MaxWidth;
@@ -37,7 +36,8 @@ struct Discover {
     plugin: String,
     stack: gtk::Stack,
     shelves: gtk::Box,
-    error: adw::StatusPage,
+    /// Why there are no shelves, in the line over Try Again.
+    problem: gtk::Label,
     request: Cell<Option<CommandId>>,
 }
 
@@ -100,13 +100,8 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
     stack.add_named(&placeholders(), Some("loading"));
     let shelves = gtk::Box::new(gtk::Orientation::Vertical, 12);
     stack.add_named(&shelves, Some("shelves"));
-    let error = status("dialog-warning-symbolic", &tr("This Source Did Not Answer"), "");
-    error.set_vexpand(false);
-    let again = gtk::Button::with_label(&tr("Try Again"));
-    again.add_css_class("pill");
-    again.set_halign(gtk::Align::Center);
-    error.set_child(Some(&again));
-    stack.add_named(&error, Some("error"));
+    let (block, problem, again) = problem_block();
+    stack.add_named(&block, Some("error"));
     body.append(&stack);
     // What the source gives Jellyfesh ends its page (ADR-0029 §4).
     if let Some(offers) = summary.as_ref().and_then(crate::ui::pages::sources::offers_block) {
@@ -157,7 +152,7 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
         plugin: plugin.to_owned(),
         stack,
         shelves,
-        error,
+        problem,
         request: Cell::new(None),
     });
     let weak = Rc::downgrade(&d);
@@ -228,7 +223,7 @@ impl Discover {
 
     fn fail(&self, message: &str) {
         self.request.set(None);
-        self.error.set_description(Some(message));
+        self.problem.set_label(message);
         self.stack.set_visible_child_name("error");
     }
 
@@ -243,15 +238,43 @@ impl Discover {
         }
         let shown = discover::shown(&answer.shelves);
         if shown.is_empty() {
-            let empty = status("folder-symbolic", &tr("Nothing Here"), "");
-            empty.set_vexpand(false);
-            self.shelves.append(&empty);
+            self.problem.set_label(&tr("Nothing here yet."));
+            self.stack.set_visible_child_name("error");
+            return;
         }
         for shelf in shown {
             self.shelves.append(&shelf_view(&self.plugin, shelf));
         }
         self.stack.set_visible_child_name("shelves");
     }
+}
+
+/// The web's line for a page without shelves: the alert glyph and why
+/// (the source's reason, or "Nothing here yet."), with Try Again under it,
+/// at the page's start.
+fn problem_block() -> (gtk::Box, gtk::Label, gtk::Button) {
+    let glyph = crate::ui::widgets::glyph::Glyph::new("alert", 18);
+    glyph.set_valign(gtk::Align::Center);
+    let problem = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .build();
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    line.add_css_class("discover-problem");
+    line.append(&glyph);
+    line.append(&problem);
+    let again = gtk::Button::with_label(&tr("Try Again"));
+    again.add_css_class("pill");
+    again.set_halign(gtk::Align::Start);
+    let block = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .accessible_role(gtk::AccessibleRole::Alert)
+        .build();
+    block.append(&line);
+    block.append(&again);
+    (block, problem, again)
 }
 
 /// A shelf's title: the core's own shelves worded by id.
