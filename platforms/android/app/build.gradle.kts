@@ -116,6 +116,24 @@ android {
         // The bundled plugins are zip files already.
         noCompress += "jfpkg"
     }
+
+    testOptions {
+        // The screenshot test (src/test) draws the app's own resources under Robolectric.
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+/**
+ * The screenshot test (src/test/kotlin/org/jellyfesh/android/ScreenshotTest.kt, docs/testing.md
+ * "Screenshots") runs only with `-Pjellyfesh.screenshots=<folder>`, the folder its pictures go to,
+ * drawn by Robolectric's native graphics with hardware rendering so that shadows show too.
+ */
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("jellyfesh.screenshots").orNull?.takeIf { it.isNotBlank() }?.let { folder ->
+        systemProperty("jellyfesh.screenshots", file(folder).absolutePath)
+        systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        maxHeapSize = "3g"
+    }
 }
 
 /**
@@ -184,4 +202,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // Jellyfesh Pro in Google Play builds (ADR-0021); unused elsewhere.
     implementation(libs.play.billing)
+
+    // The screenshot test only; nothing of it ships.
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
 }
