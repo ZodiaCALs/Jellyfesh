@@ -57,6 +57,27 @@ pub fn wraps(width: i32, basis: i32, gap: i32, control: i32) -> bool {
     width < basis + gap + control
 }
 
+/// The space a row of pill tabs keeps between the chosen one and its ends
+/// when it scrolls to show it (the web's `scroll-padding-inline`).
+pub const TAB_REVEAL_PADDING: f64 = 4.0;
+
+/// Where a sideways scroll at `value` (showing `page` px of `upper`) goes
+/// to show the stretch from `start`, `size` px wide, whole and `padding`
+/// px from its ends (a phone's pill tabs, so the chosen one is in view):
+/// it stays put when the stretch shows already, moves no further than
+/// needed, and never past its own ends.
+pub fn reveal(value: f64, page: f64, upper: f64, start: f64, size: f64, padding: f64) -> f64 {
+    let (from, to) = (start - padding, start + size + padding);
+    let wanted = if from < value || to - from > page {
+        from
+    } else if to > value + page {
+        to - page
+    } else {
+        value
+    };
+    wanted.clamp(0.0, (upper - page).max(0.0))
+}
+
 /// An equaliser band's least column: its frequency label at 11 px ("16k").
 /// The web's bands are `repeat(10, minmax(0, 1fr))`, its sliders
 /// overflowing their cells; here the slider overflows its column alike.
@@ -559,6 +580,26 @@ mod tests {
         let widest = jf_tokens::layout::READING as i32 - 2 * 32 - 2 * 12 - 2 * 12;
         assert_eq!(widest, 592);
         assert!(!row_wraps(widest, 222));
+    }
+
+    #[test]
+    fn a_chosen_tab_scrolls_into_view_and_no_further() {
+        let reveal = |value, start, size| reveal(value, 312.0, 640.0, start, size, TAB_REVEAL_PADDING);
+        // Sources, past the end of a 360 px window's row: its end and 4 px
+        // come to the row's end.
+        assert_eq!(reveal(0.0, 448.0, 90.0), 448.0 + 90.0 + 4.0 - 312.0);
+        // A tab in view stays where it is.
+        assert_eq!(reveal(100.0, 200.0, 90.0), 100.0);
+        // One before the view: its start and 4 px come to the row's start.
+        assert_eq!(reveal(300.0, 100.0, 80.0), 96.0);
+        // The last one: no further than the row's end.
+        assert_eq!(reveal(0.0, 560.0, 80.0), 640.0 - 312.0);
+        // The first: no further than its start.
+        assert_eq!(reveal(200.0, 4.0, 90.0), 0.0);
+        // Wider than the row: from its start.
+        assert_eq!(reveal(0.0, 100.0, 400.0), 96.0);
+        // A row that fits never scrolls.
+        assert_eq!(super::reveal(0.0, 400.0, 300.0, 200.0, 90.0, 4.0), 0.0);
     }
 
     #[test]
