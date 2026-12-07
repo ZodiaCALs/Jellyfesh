@@ -12,6 +12,17 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: at phone sizes Home, For You, Discover, Search and the album,
+  artist and playlist pages have the web's 16 px gutters, and a settings
+  row's drop-down goes under its title rather than cut its value short;
+  Tab reaches the Theme and Backdrop pictures and stops once on each
+  accent swatch; a playlist's page ends with its songs and minutes; the
+  player bar's shadow falls outside it; Now Playing's lyrics fade out at
+  the bottom too, with no flash of their scrollbar at each new line, and a
+  narrow Now Playing's dock card stays put from tab to tab.
+
 ## [0.0.10] - 2026-12-06
 
 A public beta with several accounts per source, For You, CSV playlists, AI
