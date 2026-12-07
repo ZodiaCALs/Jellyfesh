@@ -557,8 +557,10 @@ fun LevelGlyph(running: Boolean, modifier: Modifier = Modifier, tint: Color = Jf
 }
 
 /**
- * Misty's segmented control: a recessed track, the chosen segment a raised Cloud chip (never the
- * accent, PRI-05). Scrolls when it overflows. Without [enabled] it shows its choice, faded.
+ * Misty's segmented control: a recessed capsule track, the chosen segment a raised Cloud chip (never
+ * the accent, PRI-05), a capsule 3 dp inside it, as on the web: the corners nest and stay on the
+ * radius scale (Misty SHP-01, SHP-03). Scrolls when it overflows. Without [enabled] it shows its
+ * choice, faded.
  */
 @Composable
 fun <T> SegmentedControl(
@@ -574,9 +576,9 @@ fun <T> SegmentedControl(
     Row(
         modifier
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(rounded(10.dp))
-            .background(colors.ink06, rounded(10.dp))
-            .border(1.dp, colors.lineSoft, rounded(10.dp))
+            .clip(CircleShape)
+            .background(colors.ink06, CircleShape)
+            .border(1.dp, colors.lineSoft, CircleShape)
             .horizontalScroll(rememberScrollState())
             .padding(3.dp)
             .semantics { contentDescription = description },
@@ -589,12 +591,12 @@ fun <T> SegmentedControl(
                     .heightIn(min = 36.dp)
                     .then(
                         if (isSelected) {
-                            Modifier.jfShadow(1, rounded(7.dp)).background(colors.cloud, rounded(7.dp)).border(1.dp, colors.glassEdgeSoft, rounded(7.dp))
+                            Modifier.jfShadow(1, CircleShape).background(colors.cloud, CircleShape).border(1.dp, colors.glassEdgeSoft, CircleShape)
                         } else {
                             Modifier
                         },
                     )
-                    .clip(rounded(7.dp))
+                    .clip(CircleShape)
                     .selectable(isSelected, interaction, indication = null, enabled = enabled, role = Role.Tab, onClick = { onSelect(option) })
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,

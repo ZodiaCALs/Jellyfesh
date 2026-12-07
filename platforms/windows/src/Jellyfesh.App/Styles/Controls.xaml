@@ -740,11 +740,15 @@
         </Setter>
     </Style>
 
-    <!-- ===== Misty's segmented control (Lyrics | Queue | Info; Artwork | Misty) ===== -->
+    <!--
+        ===== Misty's segmented control (Lyrics | Queue | Info; Artwork | Misty) =====
+        A capsule with capsule segments 3 px inside it, as on the web: the corners nest and stay on
+        the radius scale (Misty SHP-01, SHP-03).
+    -->
 
     <Style x:Key="JfSegmentGroupStyle" TargetType="Border">
         <Setter Property="Padding" Value="3" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="{StaticResource JfFullRadius}" />
         <Setter Property="Background" Value="{ThemeResource JfFill}" />
         <Setter Property="BorderBrush" Value="{ThemeResource JfLineSoft}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -762,7 +766,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Pill" Background="Transparent" CornerRadius="7" Padding="{TemplateBinding Padding}" Height="{TemplateBinding Height}">
+                    <Border x:Name="Pill" Background="Transparent" CornerRadius="{StaticResource JfFullRadius}" Padding="{TemplateBinding Padding}" Height="{TemplateBinding Height}">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
