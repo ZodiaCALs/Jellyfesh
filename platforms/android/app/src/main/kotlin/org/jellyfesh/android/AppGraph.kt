@@ -215,6 +215,17 @@ class AppGraph(private val app: Application) {
     private fun defaultDownloadsDir(): String =
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Jellyfesh").path
 
+    /**
+     * For the screenshot test (app/src/test, docs/testing.md "Screenshots"): the views as a running
+     * core would fill them, answered by [sample] (an invented library) while the core never starts.
+     * The app never calls it.
+     */
+    internal fun showSampleWithoutCore(sample: CoreClient) {
+        store.attach(sample)
+        client = sample
+        _startup.value = CoreStartup.Ready
+    }
+
     /** Sends a command; 0 when the core is not running. */
     fun send(command: Command): Long = client?.send(command) ?: 0
 

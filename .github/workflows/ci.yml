@@ -346,7 +346,7 @@ jobs:
           path: ${{ runner.temp }}/windows-screenshots/
           if-no-files-found: warn
 
-  # The Android app: logic tests on the JVM, then the APK (docs/android.md).
+  # The Android app: logic tests on the JVM, then the APK (docs/android.md), then the screenshots.
   android-app:
     name: Android app
     runs-on: ubuntu-24.04
@@ -391,4 +391,18 @@ jobs:
         run: ./gradlew :logic:test
       - name: Build the APK (platforms/android/scripts/build.sh)
         run: platforms/android/scripts/build.sh
+      # Robolectric draws the app on the JVM with an invented library (app/src/test,
+      # docs/testing.md "Screenshots"); the pictures are kept as an artifact.
+      - name: Screenshots (sample data)
+        working-directory: platforms/android
+        run: >-
+          ./gradlew :app:testDebugUnitTest --tests org.jellyfesh.android.ScreenshotTest
+          -Pjellyfesh.screenshots="$RUNNER_TEMP/android-screenshots"
+      - name: Keep the screenshots (sample data)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-screenshots-sample-data
+          path: ${{ runner.temp }}/android-screenshots/
+          if-no-files-found: warn
 

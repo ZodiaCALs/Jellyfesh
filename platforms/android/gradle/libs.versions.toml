@@ -5,6 +5,9 @@
 # Shell dependencies are limited on purpose (repo-layout: a CI check allowlists them).
 # Google Play Billing 9.1.0 (2026-06-18, checked 2026-11-17 on developer.android.com: the newest
 # release; Play requires 8.0.0 or later for updates) is the store glue's vendor SDK (ADR-0021).
+# Test-only, never in the app (checked 2026-12-07 on Maven Central): Robolectric 4.18.1 (MIT; 4.17
+# added SDK 37) and Roborazzi 1.81.0 (Apache-2.0) draw the screenshot test's pictures on the JVM
+# (docs/testing.md, "Screenshots"), with JUnit 4.13.2 (EPL-1.0), which Robolectric runs on.
 
 [versions]
 agp = "9.5.0"
@@ -21,6 +24,9 @@ coroutines = "1.11.0"
 serialization = "1.12.0"
 qrcodegen = "1.8.0"
 billing = "9.1.0"
+junit = "4.13.2"
+robolectric = "4.18.1"
+roborazzi = "1.81.0"
 
 [libraries]
 # Build logic: the root buildscript classpath (AGP only when an Android SDK is present). Modules
@@ -52,4 +58,9 @@ cloudy = { module = "com.github.skydoves:cloudy", version.ref = "cloudy" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 # Jellyfesh Pro in Google Play builds (the store glue in :app).
 play-billing = { module = "com.android.billingclient:billing-ktx", version.ref = "billing" }
+
+# The screenshot test (:app's unit tests only).
+junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 
