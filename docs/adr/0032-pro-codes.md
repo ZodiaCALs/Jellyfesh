@@ -255,6 +255,11 @@ calendar day.
 * Losing the signing key means making a new pair, adding it to
   `JF_LICENCE_PUBLIC_KEYS` and releasing before lists signed by it are
   accepted; the switch can be turned off first so nobody is paused meanwhile.
+* The controller's token has Contents write, which reaches every branch,
+  `main` included; it is the owner's to keep short-lived. A token kept with
+  **Remember** is readable by every page of the `OWNER.github.io` origin
+  (Jellyfesh Web at `/app/` and the owner's other Pages sites); the signing
+  key is never stored.
 * As before, the source is public and someone who builds it can remove the
   gate: the check keeps honest people honest.
 

@@ -231,14 +231,19 @@ Nothing else is needed: no server, no account but GitHub.
    repository; an expiry date; Repository access: **Only select
    repositories** and this repository; Permissions → Repository permissions
    → **Contents: Read and write** (GitHub adds Metadata: Read-only by
-   itself). Nothing else. Copy the token; GitHub shows it once.
+   itself). Nothing else. Copy the token; GitHub shows it once. Contents
+   write reaches every branch of the repository, `main` included, so treat
+   the token like a password and give it a short expiry.
 4. **Open the controller**, `https://OWNER.github.io/NAME/admin/`. No page
    links to it and search engines are asked to leave it out, so bookmark it.
    Paste the token and the key (or choose the key file), then **Open**. The
    key id is found among the public keys the site was built with. The key
    stays in that tab's memory; the token in the browser's session, or on
    the device if you tick **Remember the token on this device** (only on a
-   computer that is yours alone).
+   computer that is yours alone). A remembered token can be read by any page
+   at the site's address, which on GitHub Pages is `https://OWNER.github.io`
+   for all your project sites, Jellyfesh Web at `/app/` included; leaving
+   Remember off keeps it to that one tab.
 5. **Add Code** makes a code and publishes the list; the first one makes the
    `pro-codes` branch (with nothing else on it, so it starts no workflow).
    The code is shown once: copy it and give it to its holder. The note you
