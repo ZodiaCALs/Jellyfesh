@@ -6,7 +6,9 @@ core's slices and sends commands; sorting, filtering, matching, persistence and
 networking stay in the core.
 
 **Status: written without a Swift toolchain.** CI's "macOS app" job on a
-`macos-15` runner is where it compiles and its tests run. The names it assumes
+`macos-15` runner (Xcode 16, as releases are built) is where it compiles and its
+tests run; "macOS app on macOS 26" does the same on a `macos-26` runner with its
+Xcode 26, which compiles the Liquid Glass code too. The names it assumes
 from the generated bindings are listed below so they can be checked quickly.
 
 ## v0.0.8: Jellyfesh Web's layout
@@ -443,7 +445,9 @@ Output goes to `platforms/macos/build/` (`JF_MACOS_OUT` to change it).
 
 ### In CI
 
-`ci.yml` runs `build.sh --test`. The release workflow's `macos-app` job runs it
+`ci.yml` runs `build.sh --test` on macOS 15 with Xcode 16 and on macOS 26
+with Xcode 26 (the unit tests take the screenshots there, docs/testing.md).
+The release workflow's `macos-app` job runs it on macOS 15
 with `JF_EDITION=commercial` and `JF_DISTRIBUTION=direct`; with the Apple secrets
 it signs the app and disk image with the Developer ID (`scripts/keychain.sh`),
 notarizes and staples the disk image (`scripts/notarize.sh`) and builds the
