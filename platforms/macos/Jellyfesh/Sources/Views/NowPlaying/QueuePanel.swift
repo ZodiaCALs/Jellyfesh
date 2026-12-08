@@ -273,6 +273,7 @@ private struct InfoRow: View {
 /// being decoded and where the lyrics come from.
 private struct LocalInfoPanel: View {
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
     @Environment(LyricsStore.self) private var lyrics
     @Environment(LibraryStore.self) private var library
@@ -299,6 +300,14 @@ private struct LocalInfoPanel: View {
                             .lookFont(size: 12)
                             .foregroundStyle(palette[Tokens.Ink.ink50])
                     }
+                    // Get Info, as docs/ui.md ("Details") has the Info pane offer it, and as
+                    // Windows and Linux do (More has it too).
+                    Button("Get Info") {
+                        let item = TrackItem(nowPlaying: now)
+                        router.infoRequest = InfoRequest.song(item, sourceName: item.source.map { sources.name(of: $0) })
+                    }
+                    .buttonStyle(.link)
+                    .lookFont(size: 13)
                     if let path = now.path {
                         Button("Show in Finder") {
                             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
