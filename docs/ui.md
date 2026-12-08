@@ -56,7 +56,7 @@ acting.
 | Sign In · Sign Out · Sign In with QR Code · Sign In in Browser · Paste Cookies · Enter API Key | Sign in, Sign in with a QR code |
 | Official · Community · unofficial | |
 | Sources Settings… | Manage sources |
-| Allow Community Plugins | |
+| Unofficial Plugins · Allow Unofficial Plugins | Community Plugins, Allow Community Plugins |
 | System (theme) | Follow System |
 | Now Playing Backdrop | Background, Now Playing background |
 | Volume Levelling (group) · ReplayGain (its control) | ReplayGain over Volume Levelling |
@@ -608,12 +608,15 @@ Quality lists the same levels. *(core)*
 copy in this release's Community Plugins (`PluginSummary.update`), its page
 and its card in Settings › Sources say "A newer version ({update}) is in
 Jellyfesh's Community Plugins." with **Download**, which opens
-`community_plugins_url`. Without that address there is no button. *(core)*
+`community_plugins_url`. Without that address there is no button. Builds
+that include the community plugins replace an older copy at the next start,
+so the notice shows only until then (ADR-0033). *(core)*
 
 **Downloads from community plugins.** *(core)*
-* The first Download from a community plugin that allows downloads asks once
-  per plugin (see Steps that ask first).
-* After that, the same Downloads flow. In Jellyfesh Web, one file through
+* While Allow Unofficial Plugins is on, a community plugin that allows
+  downloads downloads with no question of its own: the switch's one warning
+  covers downloads (ADR-0033).
+* The same Downloads flow as any source. In Jellyfesh Web, one file through
   the browser.
 
 **Albums and Artists** add the sources' liked albums and followed artists
@@ -774,9 +777,16 @@ Groups and rows in this order:
    "Install a source plugin from a .jfpkg file."
    From v0.0.10 a source also lists its accounts, as on its page, and shows
    the update notice when its plugin is made for an older plugin API.
-3. **Community Plugins**: "Official sources are signed by Jellyfesh.
-   Community plugins are made by others and are off unless you allow them."
-   and **Allow Community Plugins**, which shows the disclosure first.
+3. **Unofficial Plugins** (ADR-0033): "Official sources are signed by
+   Jellyfesh. Unofficial plugins use services without their permission and
+   are off unless you allow them." and **Allow Unofficial Plugins**, off by
+   default. Turning it on the first time shows its warning (Steps that ask
+   first); once accepted it turns on at once. On, every unofficial plugin is
+   on, those that come with Jellyfesh and those installed from files, with no
+   question when one is turned on and none before a download; each still has
+   Enabled, to turn it off. Off, they all show "Unofficial plugins are turned
+   off" and their Enabled switch cannot turn on; their accounts and settings
+   stay. Install from File… of an unofficial plugin needs it on.
 
 **Extensions** (v0.0.7; ADR-0019, ADR-0020, ADR-0021, ADR-0032)
 1. **Jellyfesh Pro**: with Pro Preview, "Pro features are free during the
@@ -843,10 +853,23 @@ confirmation in every app, with these words (Cancel, then the action):
 | Delete… (a speech model) | Delete the {Model} Model? | You can download it again. | Delete |
 | Remove Download… | Remove the Download of “Name”? | The file is deleted from this device. You can download it again. | Remove Download |
 | Remove All Downloads… | Remove All Downloads? | Every downloaded file is deleted from this device. | Remove All |
-| Download (the first from a community plugin; once per plugin) | Download from {Service}? | Downloading from {Service} breaks its terms. Download only songs your account can already play, and keep them for yourself. | Download |
- Turning on a community plugin, or Allow
-Community Plugins, shows the disclosure (ADR-0012). New Playlist… asks for
-the name before it creates anything.
+| Allow Unofficial Plugins (turning it on, the first time) | Allow Unofficial Plugins? | Below | I Understand, Allow |
+
+Allow Unofficial Plugins' warning (ADR-0033: ADR-0012's disclosure and
+ADR-0029's words on downloads, in one) is a sentence, then a list, in these
+words in every app, on its first turn on only (`community_warning`):
+
+> This turns on every unofficial plugin, those that come with Jellyfesh and
+> any you install from a file.
+> * They may break the terms of the service they connect to.
+> * They may stop working at any time.
+> * Use them for personal use only.
+> * Downloading from them breaks the service's terms. Download only songs
+>   your account can already play, and keep them for yourself.
+> * Plugins you install from files are not made or checked by Jellyfesh.
+
+Turning on a plugin, or downloading from one, asks nothing more. New
+Playlist… asks for the name before it creates anything.
 
 ## Keyboard
 
@@ -904,16 +927,17 @@ own conventions and must not reuse these keys.
   * Its Rounded typeface is the system's: Android has no rounded system
     face.
   * The Google Play build sells Pro through Google Play Billing only and has
-    no **Install from File…**, **Allow Community Plugins**, **Enter Code…**
+    no **Install from File…**, **Allow Unofficial Plugins**, **Enter Code…**
     or **Check for Updates**.
 * **macOS:** the menu bar's Jellyfesh menu also holds About Jellyfesh and
   Settings…, which open those Settings pages.
 * Plugin settings apply as each field is committed on macOS and Linux, and
   with **Save** on Windows, Android and the web.
 * **Store builds** (App Store, Microsoft Store, Google Play): no **Install
-  from File…** and no **Allow Community Plugins** (the core's
-  `can_install_plugins` is false); App Store and Google Play builds have no
-  **Enter Code…** (Pro through the store only). Store builds have no
+  from File…**, no **Allow Unofficial Plugins** (the core's
+  `can_install_plugins` is false) and no unofficial plugin inside; App Store
+  and Google Play builds have no **Enter Code…** (Pro through the store
+  only). Store builds have no
   Check for Updates (the store updates them). ADR-0021 §4.
 * **On-device AI Lyrics:** not in Jellyfesh Web and not on Windows on Arm
   (whisper.cpp does not build there with MSVC); both offer the online mode.
