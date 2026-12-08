@@ -941,10 +941,26 @@ fn tag(ctx: &Ctx, job: &Job, path: &Path, original: bool) {
         track: job.item.track_number,
         disc: job.item.disc_number,
         year: job.item.year,
+        genre: None,
         cover: ctx.artwork(&job.plugin, &job.item, listed),
         lyrics: settings.lyrics_in_tags.then_some(text).flatten(),
     };
-    if let Err(e) = jf_library::write_song_tags(path, &tags, original) {
+    // An original gains only a missing cover and lyrics.
+    let (selection, mode) = if original {
+        let selection = jf_library::TagSelection {
+            cover: true,
+            lyrics: settings.lyrics_in_tags,
+            ..jf_library::TagSelection::NONE
+        };
+        (selection, jf_library::TagMode::AddMissing)
+    } else {
+        let selection = jf_library::TagSelection {
+            lyrics: settings.lyrics_in_tags,
+            ..jf_library::TagSelection::ALL
+        };
+        (selection, jf_library::TagMode::Replace)
+    };
+    if let Err(e) = jf_library::write_song_tags(path, &tags, &selection, mode) {
         tracing::warn!(path = %path.display(), "could not tag the download: {e}");
     }
 }
