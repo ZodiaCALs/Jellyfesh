@@ -29,11 +29,17 @@ struct RootView: View {
             if let error = model.startupError {
                 StartupErrorView(message: error)
             } else {
+                // Each takes the window's size and no more: the ZStack lays its children out in
+                // the size of the largest, so the pages laid out wider than the window would
+                // otherwise widen Now Playing too, its Library button and dock past the window's
+                // edges.
                 AppShell()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                     .allowsHitTesting(!router.nowPlayingShown)
                     .accessibilityHidden(router.nowPlayingShown)
                 if router.nowPlayingShown {
                     NowPlayingView()
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                         .transition(effects.animates ? .deeper : .opacity)
                         .zIndex(1)
                 }
@@ -161,6 +167,7 @@ struct AppShell: View {
             }
             ContentColumn(layout: layout)
         }
+        .nowPlayingFrame("shell")
         .background {
             MistyField()
         }
