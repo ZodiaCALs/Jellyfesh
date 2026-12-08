@@ -17,6 +17,14 @@
 //!
 //! The rules and their golden table are platform-neutral, so a library made
 //! on Linux copies to a Windows or macOS drive unchanged.
+//!
+//! [`template`] reads a template into the parts the name picker shows
+//! (ADR-0034 §1). The files saved beside a song (ADR-0034 §2) are named here
+//! too: an `.lrc` and a song's own cover image after the song
+//! ([`beside_song`]), an album's cover as `cover.<ext>` in its folder
+//! ([`cover_place`], [`cover_file_name`]).
+
+pub mod template;
 
 /// The template when the person has not set one.
 pub const DEFAULT_TEMPLATE: &str = "{album_artist}/{album}/{track} {title}";
@@ -256,6 +264,78 @@ pub fn unique_file_name(stem: &str, extension: &str, taken: impl Fn(&str) -> boo
     numbered(stem, extension, 10_000)
 }
 
+/// Where Save Cover Image puts a song's cover (ADR-0034 §2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CoverPlace {
+    /// `cover.<ext>` in the song's folder: the template gives each album a
+    /// folder of its own, so the folder's songs share the cover.
+    AlbumFolder,
+    /// An image named after the song, beside it: albums share the folder,
+    /// or the song has no album.
+    BesideSong,
+}
+
+/// Where a song's cover goes: in its album's folder when a folder of the
+/// template uses `{album}` and the song has an album
+/// ([`template::album_folder`]), else beside the song.
+pub fn cover_place(template: &str, fields: &NameFields) -> CoverPlace {
+    let has_album = fields.album.as_deref().is_some_and(|a| !a.trim().is_empty());
+    if has_album && template::album_folder(template) {
+        CoverPlace::AlbumFolder
+    } else {
+        CoverPlace::BesideSong
+    }
+}
+
+/// A file named after the song file `song_file` ("07 Title (2).flac") with
+/// another extension: "07 Title (2).lrc", "07 Title (2).jpg".
+pub fn beside_song(song_file: &str, extension: &str) -> String {
+    let stem = match song_file.rfind('.') {
+        Some(dot) if dot > 0 => &song_file[..dot],
+        _ => song_file,
+    };
+    file_name(stem, extension)
+}
+
+/// The cover's file name: `cover.<ext>` in an album's folder, else named
+/// after the song file.
+pub fn cover_file_name(place: CoverPlace, song_file: &str, extension: &str) -> String {
+    match place {
+        CoverPlace::AlbumFolder => file_name("cover", extension),
+        CoverPlace::BesideSong => beside_song(song_file, extension),
+    }
+}
+
+/// The extension a picture's bytes call for: `jpg`, `png`, `webp` or `gif`,
+/// the formats the library reads as folder art. Anything else is no cover
+/// file.
+pub fn image_extension(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("jpg")
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("png")
+    } else if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("gif")
+    } else {
+        None
+    }
+}
+
+/// Names the library (`jf_library::folder_art_among`) and most players read
+/// as a folder's cover, in any case: `cover`, `folder`, `front`, `album` or
+/// `artwork`, as JPEG, PNG, WebP or GIF.
+pub fn is_folder_art(name: &str) -> bool {
+    let Some((stem, extension)) = name.rsplit_once('.') else {
+        return false;
+    };
+    let stem = stem.to_ascii_lowercase();
+    let extension = extension.to_ascii_lowercase();
+    ["cover", "folder", "front", "album", "artwork"].contains(&stem.as_str())
+        && ["jpg", "jpeg", "png", "webp", "gif"].contains(&extension.as_str())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -395,5 +475,67 @@ mod tests {
         assert_eq!(second.len(), MAX_PART);
         assert!(second.ends_with(" (2).mp3"), "{second}");
         assert_eq!(numbered("CON", "", 2), "CON_ (2)");
+    }
+
+    #[test]
+    fn covers_go_in_album_folders_or_beside_the_song() {
+        let with_album = song();
+        let no_album = NameFields {
+            album: Some("  ".into()),
+            ..song()
+        };
+        let table: &[(&str, &NameFields, CoverPlace)] = &[
+            (DEFAULT_TEMPLATE, &with_album, CoverPlace::AlbumFolder),
+            ("", &with_album, CoverPlace::AlbumFolder),
+            (
+                "{album}/{disc}/{track} {title}",
+                &with_album,
+                CoverPlace::AlbumFolder,
+            ),
+            ("{artist}/{title}", &with_album, CoverPlace::BesideSong),
+            ("{artist}/{album} - {title}", &with_album, CoverPlace::BesideSong),
+            ("{album} - {title}", &with_album, CoverPlace::BesideSong),
+            // Without an album, "Unknown Album" would be every such song's folder.
+            (DEFAULT_TEMPLATE, &no_album, CoverPlace::BesideSong),
+        ];
+        for (template, fields, place) in table {
+            assert_eq!(cover_place(template, fields), *place, "{template:?}");
+        }
+        assert_eq!(
+            cover_file_name(CoverPlace::AlbumFolder, "07 Invented Song.flac", "jpg"),
+            "cover.jpg"
+        );
+        assert_eq!(
+            cover_file_name(CoverPlace::BesideSong, "07 Invented Song (2).flac", "png"),
+            "07 Invented Song (2).png"
+        );
+        assert_eq!(beside_song("07 Vol. 2.opus", "lrc"), "07 Vol. 2.lrc");
+        assert_eq!(beside_song("Song", "lrc"), "Song.lrc");
+        assert_eq!(beside_song(".flac", "jpg"), "_flac.jpg", "never a hidden file");
+    }
+
+    #[test]
+    fn pictures_are_named_by_their_format() {
+        assert_eq!(image_extension(&[0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10]), Some("jpg"));
+        assert_eq!(image_extension(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"), Some("png"));
+        assert_eq!(image_extension(b"RIFF\x24\0\0\0WEBPVP8 "), Some("webp"));
+        assert_eq!(image_extension(b"GIF89a\x01\0"), Some("gif"));
+        assert_eq!(image_extension(b"BM\x36\0"), None, "BMP is no folder art");
+        assert_eq!(image_extension(b"<html>"), None);
+        assert_eq!(image_extension(b""), None);
+        for (name, art) in [
+            ("cover.jpg", true),
+            ("Cover.PNG", true),
+            ("folder.jpeg", true),
+            ("front.webp", true),
+            ("album.gif", true),
+            ("artwork.jpg", true),
+            ("back.jpg", false),
+            ("cover.bmp", false),
+            ("cover", false),
+            ("07 Song.jpg", false),
+        ] {
+            assert_eq!(is_folder_art(name), art, "{name}");
+        }
     }
 }
