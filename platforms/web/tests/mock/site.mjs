@@ -1,0 +1,52 @@
+// The website's own files (website/), served as GitHub Pages would, for the controller's tests
+// (website/admin, ADR-0032 §4): http://127.0.0.1:4660/admin/. Its admin/config.json is what
+// tools/release/build_site.py writes, for an invented repository and the TEST key (key id 3, seed
+// [7; 32], never a release key).
+
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../../../website/', import.meta.url));
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+};
+
+/** The controller's settings in the tests. */
+export const SITE_CONFIG = {
+  repository: 'owner/jellyfesh',
+  branch: 'pro-codes',
+  path: 'pro-codes.json',
+  public_keys: '3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c',
+};
+
+export async function startSite({ port }) {
+  const server = createServer(async (req, res) => {
+    let path = decodeURIComponent((req.url ?? '/').split('?')[0]);
+    if (path === '/admin/config.json') {
+      res.writeHead(200, { 'content-type': TYPES['.json'] }).end(JSON.stringify(SITE_CONFIG));
+      return;
+    }
+    if (path.endsWith('/')) path += 'index.html';
+    const file = normalize(join(ROOT, path));
+    if (!file.startsWith(ROOT)) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
+    } catch {
+      res.writeHead(404).end('Not Found');
+    }
+  });
+  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return server;
+}

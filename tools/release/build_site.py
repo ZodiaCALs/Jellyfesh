@@ -18,6 +18,10 @@
   release's download URL (web.yml, when the site is deployed from main);
 * with --releases, takes the download list from a releases.json an earlier
   build wrote (the jellyfesh-site zip that releases before 0.0.7 carried);
+* writes admin/config.json for the owner's Pro codes controller (website/admin,
+  ADR-0032 §4): the repository, branch and file of the list the apps of this
+  build read (JF_PRO_CODES_URL, else GITHUB_REPOSITORY's pro-codes branch)
+  and the public keys they check it with (JF_LICENCE_PUBLIC_KEYS);
 * writes releases.json (version, the files with platform, label, size,
   SHA-256 and URL, and web_app when the site has Jellyfesh Web) for the
   download page, shots.json (the Linux app's screenshots from
@@ -62,6 +66,11 @@ FILES = [
     (r"Jellyfesh-{v}-Community-Plugins\.zip", "community", "Community plugins {v} (.zip)"),
 ]
 
+
+# The list of Pro codes (ADR-0032 §2), as jf_licence::list's PROJECT_REPOSITORY, BRANCH and FILE.
+PRO_CODES_REPOSITORY = "ZodiaCALs/Jellyfesh"
+PRO_CODES_BRANCH = "pro-codes"
+PRO_CODES_FILE = "pro-codes.json"
 
 # Jellyfesh Web's screenshots on the home page (docs/screenshots/web/, taken against the test
 # servers' invented library: the captions say sample music), as (file stem, caption).
@@ -155,6 +164,27 @@ def page_shots(extra):
                 picture = picture.crop(box)
             picture.save(os.path.join(out, f"{name}-mock-server.webp"), "WEBP", quality=82, method=6)
         print(f"{name}-mock-server.webp from {os.path.relpath(found[0], ROOT)}")
+
+
+def pro_codes_config(environ=os.environ):
+    """The controller's admin/config.json: where it publishes the list of Pro codes and the keys
+    the apps check it with. The list is where the apps of this build read it: JF_PRO_CODES_URL when
+    it is a raw.githubusercontent.com address, else the pro-codes branch of GITHUB_REPOSITORY (or of
+    this project), as jf_licence::list::url_for chooses."""
+    repository = environ.get("GITHUB_REPOSITORY", "").strip()
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
+        repository = PRO_CODES_REPOSITORY
+    branch, path = PRO_CODES_BRANCH, PRO_CODES_FILE
+    url = environ.get("JF_PRO_CODES_URL", "").strip()
+    if url:
+        raw = re.fullmatch(r"https://raw\.githubusercontent\.com/([\w.-]+/[\w.-]+)/([\w.-]+)/([\w./-]+)", url)
+        if not raw:
+            print(f"warning: JF_PRO_CODES_URL ({url}) is not on raw.githubusercontent.com: "
+                  "the controller can't publish there, so it offers this repository's list")
+        else:
+            repository, branch, path = raw.groups()
+    return {"repository": repository, "branch": branch, "path": path,
+            "public_keys": environ.get("JF_LICENCE_PUBLIC_KEYS", "").strip()}
 
 
 def option(name):
@@ -346,6 +376,8 @@ def main():
         manifest["web_app"] = "app/"
     with open(os.path.join(site, "releases.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2)
+    with open(os.path.join(site, "admin", "config.json"), "w", encoding="utf-8") as fh:
+        json.dump(pro_codes_config(), fh, indent=2)
 
     for name, _, _ in PAGE_SHOTS:
         if not os.path.exists(os.path.join(site, "assets", "shots", f"{name}-mock-server.webp")):

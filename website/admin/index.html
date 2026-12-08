@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <title>Pro Codes · Jellyfesh</title>
+  <link rel="icon" href="../assets/icon-ice.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="admin.css">
+  <script type="module" src="admin.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Pro Codes</h1>
+    <p class="lede">The owner’s controller for Jellyfesh Pro codes (ADR-0032). It publishes the signed list of codes to the repository on GitHub. The token and the signing key stay in this browser.</p>
+    <p id="message" class="message" role="alert" hidden></p>
+
+    <section id="signin" aria-labelledby="signin-title">
+      <h2 id="signin-title">Sign In</h2>
+      <form id="signin-form" novalidate>
+        <label for="repository">Repository</label>
+        <input id="repository" name="repository" autocomplete="off" spellcheck="false" placeholder="owner/name" required>
+        <label for="token">GitHub Token</label>
+        <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required aria-describedby="token-hint">
+        <p id="token-hint" class="hint">A fine-grained personal access token with Contents: Read and write on this repository only.</p>
+        <label for="secret">Signing Key</label>
+        <input id="secret" name="secret" type="password" autocomplete="off" spellcheck="false" placeholder="64 hex digits" aria-describedby="secret-hint">
+        <p id="secret-hint" class="hint">The secret <code>jf-licence keygen</code> wrote. It stays in this tab’s memory until you sign out or close it.</p>
+        <label for="secret-file">Or the Key File</label>
+        <input id="secret-file" name="secret-file" type="file">
+        <label for="key-id">Key ID</label>
+        <input id="key-id" name="key-id" type="number" min="0" max="255" inputmode="numeric" aria-describedby="key-id-hint">
+        <p id="key-id-hint" class="hint">Left empty, the key is found among the public keys this site was built with.</p>
+        <label class="check"><input id="remember" type="checkbox"> Remember the token on this device</label>
+        <div class="actions"><button id="open" type="submit" class="primary">Open</button></div>
+      </form>
+    </section>
+
+    <section id="codes" aria-labelledby="codes-title" hidden>
+      <h2 id="codes-title">Codes</h2>
+      <p id="summary" class="summary"></p>
+      <p id="key-line" class="hint"></p>
+      <label class="check switch"><input id="check-at-launch" type="checkbox" role="switch"> Check codes at every launch</label>
+      <p class="hint">Off: apps stop checking codes at launch and keep their last answer; they read this list once a day only to see this switch. On: every launch checks, a removed code turns Pro off, and apps that can’t check keep Pro for 14 days.</p>
+
+      <h3>Add Code</h3>
+      <form id="add-form" novalidate>
+        <label for="note">Note</label>
+        <input id="note" name="note" autocomplete="off" aria-describedby="note-hint">
+        <p id="note-hint" class="hint">Who the code is for. Encrypted with a key only your signing key gives; apps never read it.</p>
+        <div class="actions"><button id="add" type="submit" class="primary">Add Code</button></div>
+      </form>
+      <div id="new-code" class="new-code" hidden>
+        <p>The new code. Copy it now: it isn’t shown again.</p>
+        <p><output id="new-code-text" class="code"></output></p>
+        <div class="actions"><button id="copy" type="button">Copy</button></div>
+        <p class="hint">Apps accept it within about 5 minutes.</p>
+      </div>
+
+      <h3>The List</h3>
+      <table id="table">
+        <thead><tr><th scope="col">Added</th><th scope="col">Note</th><th scope="col">Hash</th><th scope="col"><span class="hidden-label">Remove</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="empty" class="hint" hidden>No codes yet.</p>
+
+      <h3>Check a Code</h3>
+      <form id="check-form" novalidate>
+        <label for="check-code">Code</label>
+        <input id="check-code" name="check-code" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX">
+        <div class="actions"><button id="check" type="submit">Check</button></div>
+      </form>
+      <p id="check-result" role="status"></p>
+
+      <div class="actions end"><button id="reload" type="button">Reload</button><button id="sign-out" type="button">Sign Out</button></div>
+    </section>
+  </main>
+</body>
+</html>

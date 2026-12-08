@@ -10,7 +10,10 @@
 * every screenshot on the home page is sample content (Jellyfesh Web against
   the mock servers: its name ends in -mock-server), and the page says so;
 * every picture states its size, so nothing moves when it loads, and every
-  one below the hero loads lazily.
+  one below the hero loads lazily;
+* the owner's Pro codes controller (admin/, ADR-0032 §4) is linked from no
+  page, asks search engines to leave it out, talks only to GitHub's API, and
+  build_site.py gives it the list the apps of the build read.
 """
 import json
 import os
@@ -22,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WEBSITE = os.path.join(ROOT, "website")
 LANGS = ["en", "zh-Hans", "zh-Hant", "ja"]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_site import PAGE_SHOTS  # noqa: E402
+from build_site import PAGE_SHOTS, pro_codes_config  # noqa: E402
 
 
 def strings():
@@ -120,10 +123,42 @@ def test_pictures_keep_their_place(problems):
                 problems.append(f"{name}: <img src={src}> below the hero should load lazily")
 
 
+def test_controller_stays_out_of_sight(problems):
+    for name, page in pages().items():
+        for link in page.links:
+            if link.split("/")[0] == "admin":
+                problems.append(f"{name}: links to the Pro codes controller ({link})")
+    admin = Page()
+    source = open(os.path.join(WEBSITE, "admin", "index.html"), encoding="utf-8").read()
+    admin.feed(source)
+    if '<meta name="robots" content="noindex, nofollow">' not in source:
+        problems.append("admin/index.html: search engines aren't asked to leave it out (robots noindex, nofollow)")
+    policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', source)
+    if not policy or "connect-src 'self' https://api.github.com;" not in policy.group(1):
+        problems.append("admin/index.html: its Content-Security-Policy must let it reach only GitHub's API")
+    for link in admin.links:
+        if not os.path.exists(os.path.normpath(os.path.join(WEBSITE, "admin", link))):
+            problems.append(f"admin/index.html: {link} does not exist")
+    keys = "3:" + "ab" * 32
+    want = [
+        ({}, ("ZodiaCALs/Jellyfesh", "pro-codes", "pro-codes.json", "")),
+        ({"GITHUB_REPOSITORY": "someone/fork", "JF_LICENCE_PUBLIC_KEYS": keys},
+         ("someone/fork", "pro-codes", "pro-codes.json", keys)),
+        ({"GITHUB_REPOSITORY": "someone/fork",
+          "JF_PRO_CODES_URL": "https://raw.githubusercontent.com/other/codes/main/list/pro.json"},
+         ("other/codes", "main", "list/pro.json", "")),
+    ]
+    for environ, (repository, branch, path, public_keys) in want:
+        got = pro_codes_config(environ)
+        if got != {"repository": repository, "branch": branch, "path": path, "public_keys": public_keys}:
+            problems.append(f"build_site.pro_codes_config({environ}) gave {got}")
+
+
 def main():
     problems = []
     for test in (test_every_string_in_every_language, test_links_and_pictures,
-                 test_screenshots_are_labelled_samples, test_pictures_keep_their_place):
+                 test_screenshots_are_labelled_samples, test_pictures_keep_their_place,
+                 test_controller_stays_out_of_sight):
         test(problems)
     for problem in problems:
         print(problem)

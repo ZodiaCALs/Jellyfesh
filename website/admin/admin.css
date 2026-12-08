@@ -1,0 +1,202 @@
+/* The owner's controller (ADR-0032 §4): a plain page in the site's colours. */
+:root {
+  --field: #eff3f9;
+  --card: #ffffff;
+  --ink: rgba(18, 23, 32, 0.92);
+  --ink-soft: rgba(18, 23, 32, 0.68);
+  --accent: #2552aa;
+  --on-accent: #fafcff;
+  --line: rgba(18, 23, 32, 0.14);
+  --danger: #b3261e;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --field: #0c0f16;
+    --card: #151a25;
+    --ink: rgba(247, 248, 252, 0.92);
+    --ink-soft: rgba(247, 248, 252, 0.68);
+    --accent: #8db7ff;
+    --on-accent: #0a0e17;
+    --line: rgba(247, 248, 252, 0.16);
+    --danger: #ffb4ab;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--field);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+
+h2 {
+  margin: 32px 0 12px;
+  font-size: 20px;
+}
+
+h3 {
+  margin: 28px 0 8px;
+  font-size: 17px;
+}
+
+section {
+  padding: 4px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.lede,
+.hint,
+.summary {
+  color: var(--ink-soft);
+}
+
+.hint {
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+
+label {
+  display: block;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+label.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.actions.end {
+  justify-content: flex-end;
+  margin-top: 28px;
+}
+
+button {
+  min-height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.message {
+  padding: 10px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  color: var(--danger);
+}
+
+.message.ok {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.new-code {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px dashed var(--accent);
+  border-radius: 12px;
+}
+
+.code {
+  font: 600 20px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+th,
+td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+td.hash {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+td.sealed {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
