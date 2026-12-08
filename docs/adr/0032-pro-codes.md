@@ -56,6 +56,12 @@ Google Play builds that hide key entry. No licence key was ever sold.
   public key of `[7; 32]` is `ea4a6c63…d22c`, the one `web.yml`'s test build
   already knows. No library is needed. HKDF and AES-GCM are in WebCrypto
   everywhere.
+* **api.github.com** answers a browser's simple request with
+  `access-control-allow-origin: *` and exposes `X-RateLimit-Remaining`
+  (checked 2026-12-08). Its answer to a preflight (the controller sends
+  `Authorization`, and `Content-Type` on writes) could not be checked from
+  this session, whose network refuses `OPTIONS`; the controller's tests
+  mock the API, so its first real use is the check.
 * **Rust**: `sha2` 0.11 and `aes-gcm` 0.11.1 are workspace dependencies;
   `hkdf` 0.13.0 (2026-03-30, MIT OR Apache-2.0, the newest release) is
   already in `Cargo.lock` through `secret-service`.
@@ -119,7 +125,7 @@ this one has none) and deploys nothing.
   when set, else
   `https://raw.githubusercontent.com/$GITHUB_REPOSITORY/pro-codes/pro-codes.json`
   for the repository the build ran in, else this project's
-  (`ZodiaCALs/jellyfesh`) for builds made outside GitHub Actions. The
+  (`ZodiaCALs/Jellyfesh`) for builds made outside GitHub Actions. The
   release and website workflows set `JF_PRO_CODES_URL` (from the variable of
   that name, else the default), because the Flatpak build sees only the
   variables its manifest gives it.
@@ -181,15 +187,17 @@ signing key is one the apps know).
   on this repository only, and the signing key as `tools/jf-licence keygen`
   writes it (64 hex digits, pasted or read from the file) with its key id.
   The key stays in memory for the session; the token in `sessionStorage`,
-  or `localStorage` when the owner ticks **Remember on this device**.
+  or `localStorage` when the owner ticks **Remember the token on this
+  device**.
 * **What it shows**: the switch, the number of codes, and each code's added
   date and note; **Add Code** makes a code with `crypto.getRandomValues`,
   shows it once with **Copy**, and publishes; **Remove** takes one code
   out; **Check a Code** says whether a pasted code is listed.
 * **GitHub**: the contents API reads and writes the file; on first use the
   page makes the orphan branch with the git data API (blob, tree, a commit
-  with no parent, then the ref). A bad token, a missing permission and a
-  conflict (the file changed since it was read: reload) each say so.
+  with no parent, then the ref), or adds the file to a `pro-codes` branch
+  made by hand. A bad token, a missing permission, a used-up rate limit and
+  a conflict (the file changed since it was read: reload) each say so.
 * It signs with WebCrypto Ed25519, the same bytes the apps verify, and the
   same notes the Rust side seals (golden vectors).
 

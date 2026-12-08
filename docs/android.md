@@ -159,9 +159,10 @@ from the slices are in `:logic` with tests, the views only draw them.
   the line filling word by word in the highlight colour, its translation with Show Translations,
   and Show Lyrics Bar in Settings › Appearance › Lyrics. No Desktop Lyrics (an allowed difference).
 * **Settings › Extensions** (`ui/settings/ExtensionsSettings.kt`): Jellyfesh Pro (Preview,
-  Purchased, a licence with Remove Licence…, or the offer with Buy and Restore Purchases where the
-  core lists this build's store and Enter Licence Key… where keys work; the Licence Agreement, the
-  Privacy Policy and the Terms of Sale), then each extension on a page of its own: Enabled, its
+  Purchased, a code's status line with Check Again and Remove Code…, or the offer with Buy and
+  Restore Purchases where the core lists this build's store and Enter Code… where codes work; the
+  Licence Agreement, the Privacy Policy and the Terms of Sale; `logic/settings/ProModel.kt` decides
+  the line and the buttons), then each extension on a page of its own: Enabled, its
   account ("API Key Added" for AI Lyrics' key), its settings, Reset to Defaults for an appearance
   plugin, AI Lyrics' On-Device Models and Sending Audio, its version. "Part of Jellyfesh Pro." with
   Learn More… and the Pro badge while Pro is off. Appearance ends with Customize….
@@ -169,8 +170,11 @@ from the slices are in `:logic` with tests, the views only draw them.
   `logic/sources/SettingsSchema.kt`, `FormControls.kt`): `localized_settings_schema` for every
   language but English, `x-jf-group` headings, colour wells, sliders on their steps, ordered
   checklists with drag handles (and Move up, Move down for TalkBack), long choices from a list.
-* **The Pro sheet and licence keys** (`ui/settings/ProSheets.kt`): the sheet any Pro action opens
-  while Pro is off; Enter Licence Key waits for the Pro slice and words `licence_error`.
+* **The Pro sheet and Pro codes** (`ui/settings/ProSheets.kt`, ADR-0032): the sheet any Pro
+  action opens while Pro is off; Enter Code shows Checking… while the core reads the code list
+  (`entering`) and words `code_error`. The core checks the code when its process starts and
+  when the network comes back (`SetNetworkState`); the app needs no permission beyond the
+  network it already has.
 * **Google Play Billing** in the Google Play build only (`billing/PlayBilling.kt`, Play Billing
   9.1.0): the one-time product `pro`, `queryPurchasesAsync` at start and on every return to the
   app, each purchase's signature checked with `BuildConfig.PLAY_LICENSE_KEY` (a build without the

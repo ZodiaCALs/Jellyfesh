@@ -1,6 +1,6 @@
 [package]
 name = "jf-licence-tool"
-description = "jf-licence: makes the Jellyfesh Pro signing key pair, issues licence keys and checks them (ADR-0021)."
+description = "jf-licence: makes the Jellyfesh Pro signing key pair, which signs the list of Pro codes (ADR-0032), and issues and checks JFP1 licence keys (ADR-0021)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

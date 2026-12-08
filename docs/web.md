@@ -418,7 +418,7 @@ URL in it is relative. Notes:
 | Secrets | System keystore | IndexedDB, encrypted with a non-extractable WebCrypto key |
 | Resume Playback | Starts playing | Brings back the queue and position, ready to play: browsers do not start sound before a click |
 | Desktop Lyrics | A floating window that can be locked so clicks pass through | A Document Picture-in-Picture window where the browser offers one (Chromium on computers); no Lock (no page can pass clicks through a window). A page that opens with it on waits for a click: the player bar offers Show Desktop Lyrics |
-| Jellyfesh Pro | Store purchases, licence keys or Pro Preview | Licence keys (checked offline against the release's keys, kept in this browser) or Pro Preview; no store |
+| Jellyfesh Pro | Store purchases, Pro codes or Pro Preview | Pro codes, checked at every visit by the core's rules (`jf_licence::check`), or Pro Preview; no store. The check runs when the page loads, as the apps check at launch |
 | AI Lyrics | On the device (Whisper) or online | Online only: the page decodes the song with the browser's decoders; speech models and on-device recognition need the apps |
 | AI Sorting | Language, Singer, Style and Mood on the device; a text model decides moods and guesses missing styles | Language, Singer and Style from tags: the browser has no text model, so Mood shows unavailable (the plugin's reason) and Style guesses nothing; the remembered verdicts are kept in this browser (IndexedDB) |
 | Made lyrics | Kept in the data folder | Kept in this browser (`localStorage`, the newest 60) |
@@ -501,7 +501,9 @@ through the relay first.
   `tests/contract/lyrics-bar.json`); Desktop Lyrics in a Document
   Picture-in-Picture window (above).
 * **Pro, the look and AI Lyrics.** Settings › Extensions has Jellyfesh Pro
-  (`jf_web::pro`, with `jf-licence`), the bundled AI Lyrics and Customize
+  (`jf_web::pro`: the core's own `jf_licence::check` rules, ADR-0032; the
+  page reads the code list with a plain GET, `src/lib/state/pro.svelte.ts`),
+  the bundled AI Lyrics and Customize
   extensions, and Sending Audio. The look (`jf_web::look`) applies live:
   radii, glass, the aurora, typeface, type size, spacing, the lyrics' weight,
   glow and highlight as custom properties; the places, Home's sections, Now
@@ -629,8 +631,9 @@ you added, and only after you allowed that origin ("Send This Song to
 settings, plain values and encrypted secrets, and the packages you installed
 (IndexedDB `jellyfesh`), with the cookies of sources that go through a relay
 encrypted like the secrets, and the relay's address and token (the token
-encrypted); a Jellyfesh Pro licence key, the origins you allowed AI Lyrics to
-send songs to, and the lyrics it made (`localStorage`); AI Sorting's
+encrypted); a Jellyfesh Pro code (with the encrypted secrets) and its hash,
+last group and what its checks said (`localStorage`), the origins you allowed
+AI Lyrics to send songs to, and the lyrics it made (`localStorage`); AI Sorting's
 remembered verdicts, the language, style or mood of each song it sorted
 (IndexedDB `jellyfesh`; it sends nothing anywhere, and Settings ›
 Extensions › AI Sorting › Clear Sorting Results forgets them); and your library: the folders' names, what the songs' tags say and their
@@ -710,9 +713,10 @@ npm run mock                       # the mock servers alone, to try the app by h
 CSS custom properties), `scripts/build-wasm.mjs`, `scripts/build-plugins.mjs`
 (jco), `vite build` and `scripts/postbuild.mjs` (the service worker and the
 first-load size). For the end-to-end tests, build with
-`JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c`:
-`sorting.spec.ts` turns Pro on with a test licence key, signed with the
-secret jf-web's Pro tests use. Never deploy such a build.
+`JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c`
+and `JF_PRO_CODES_URL=http://127.0.0.1:4650/pro-codes/pro-codes.json`: the
+Pro tests enter a code from the mock code list (`tests/mock/procodes.mjs`),
+signed with the test seed jf-web's Pro tests use. Never deploy such a build.
 
 Tests:
 
@@ -736,7 +740,11 @@ Tests:
   (`sorting.test.ts`): the API 1.4 answers' conversion, and groupings run
   step by step through the real core with fake plugins (Mood unavailable,
   the groups, the remembered verdicts reused, Sort Playlist, Make a Playlist
-  for Each Group, a source playlist, Clear Sorting Results, the Pro sheet).
+  for Each Group, a source playlist, Clear Sorting Results, the Pro sheet);
+  Pro codes (`pro.test.ts`: the status lines and Check Again through the
+  real rules on a fake clock); and the owner's controller
+  (`proAdmin.test.ts`: `website/admin`'s codes, signatures and notes against
+  the Rust golden vectors, and its GitHub client against a fake GitHub).
 * **End to end** (`tests/e2e`): the built app in Chromium against
   `tests/mock`, a mock OpenSubsonic server and a mock Jellyfin server
   serving an invented library, generated sine tones and gradient covers:
@@ -774,7 +782,14 @@ Tests:
   Sorting (`sorting.spec.ts`): Sort… on a Jellyfesh playlist and on a
   source playlist, the Pro sheet while Pro is off, Group By Language and
   Singer, Mood unavailable with the plugin's reason, Make a Playlist for
-  Each Group, Sort Playlist and Clear Sorting Results. `JF_APP_URL`
+  Each Group, Sort Playlist and Clear Sorting Results; Pro codes
+  (`pro.spec.ts`, against the mock code list): a code refused and one
+  accepted, every visit's check (removed, listed again, a list that can't be
+  read, Check Again), the switch off and Remove Code; and the owner's
+  controller (`admin.spec.ts`, `website/` served as Pages serves it, against
+  a mocked GitHub API): the first code making the branch, adding, checking
+  and removing codes, the switch, a conflict, a list signed by another key,
+  a bad token. `JF_APP_URL`
   points them at a copy served elsewhere (for example the website build at
   `/app/`).
 * **Screenshots**: `JF_SCREENSHOTS=1 npx playwright test screenshots

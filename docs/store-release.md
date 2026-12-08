@@ -19,20 +19,20 @@ consoles change their menus often, so follow the words, not the exact path.
 * **The seller.** The person or company that sells, with its address, tax
   registrations (VAT or GST where you sell) and a bank account for payouts;
   organisations need a D-U-N-S number for Apple and Google.
-* **Prices** are set in each store and in the licence-key shop, never in the
+* **Prices** are set in each store and in the shop that sells codes, never in the
   code. Pro is one non-consumable purchase: product id `org.jellyfesh.pro`
   (Google Play: `pro`).
 * **Builds that sell Pro are built without Pro Preview**: run the release
   workflow with **Pro Preview** unticked. A Pro Preview build treats Pro as
   active and never offers to buy it.
-* **Licence keys.** `tools/jf-licence` (ADR-0021; it comes with the
-  `core/jf-licence` crate, which is not in the tree yet) makes the key pair:
-  `keygen --key-id 1 --out <a path outside the repository>`. Keep the
-  private key in a password manager and put the printed `id:hex` line in
-  the repository variable `JF_LICENCE_PUBLIC_KEYS`. Keys are sold through a
-  shop of your choice (a merchant of record handles VAT for you); issue each
-  with `jf-licence issue` and keep it with its order, so a lost key can be
-  sent again.
+* **Pro codes** (ADR-0032; the owner's steps are in
+  [`docs/github.md`](github.md), "Jellyfesh Pro codes"). `tools/jf-licence`
+  makes the signing key pair (`keygen --key-id 1 --out <a path outside the
+  repository>`); the printed `id:hex` line goes in the repository variable
+  `JF_LICENCE_PUBLIC_KEYS`, and the website's controller (`/admin/`) adds and
+  removes codes. Codes can be sold through a shop of your choice (a merchant
+  of record handles VAT for you): add one per order and write the order in
+  its note, so a lost code can be sent again.
 * **Store screenshots** show the real app. The test library and mock servers
   in `docs/screenshots/` are invented: they may appear only where it is
   clear they are sample music, and never with another service's logo or
@@ -40,15 +40,16 @@ consoles change their menus often, so follow the words, not the exact path.
 
 ## Questions to settle before the first submission
 
-* **Licence keys in store builds.** App Review guideline 3.1.1 names licence
-  keys among the mechanisms an app may not use to unlock features, and
+* **Codes in store builds.** App Review guideline 3.1.1 names licence keys
+  among the mechanisms an app may not use to unlock features, and
   2.4.5(vi) says Mac App Store apps may not require them; 3.1.3(b) lets an
   app open features bought elsewhere only when they are also sold in the
-  app. The safe course for the Mac App Store build is to hide **Enter
-  Licence Key** (`JF_DISTRIBUTION_APP_STORE`). Google Play's payments policy
-  must be read for the same question (it could not be fetched from here).
-  The Microsoft Store's policy 10.8 lets apps that are not games use their
-  own commerce, so keys can stay there; check the current wording.
+  app. Pro codes are such a mechanism, so the Mac App Store and Google Play
+  builds hide **Enter Code…** and the core refuses codes there (ADR-0021 §4,
+  ADR-0032). Google Play's payments policy must be read for the same
+  question (it could not be fetched from here). The Microsoft Store's policy
+  10.8 lets apps that are not games use their own commerce, so codes stay
+  there; check the current wording.
 * **Plugins.** Guideline 2.5.2 forbids downloading or installing code that
   changes an app's features; for Mac apps 2.4.5(iv) forbids downloading
   additional code to add functionality; 4.7 allows plug-ins not embedded in
@@ -165,8 +166,8 @@ a starting point:
 > song's audio to a speech recognition provider only with the person's own
 > API key and only after they allow it in a dialog that names the provider.
 > Plugins run in a WebAssembly sandbox; the official ones are signed and
-> included in the app. [Describe the decision on Install from File… and
-> licence keys here.] [Demo server or account details, if the reviewer
+> included in the app. [Describe the decision on Install from File… here;
+> this build has no code entry.] [Demo server or account details, if the reviewer
 > should try a source.]
 
 **The direct download.** With the Developer ID and notary secrets, the
@@ -277,11 +278,11 @@ APK) before the first upload.
 with the distribution `google-play` and signed with jarsigner. Upload it to
 the internal testing track first.
 
-## Linux, Jellyfesh Web and the licence-key shop
+## Linux, Jellyfesh Web and Pro codes
 
 No store sells Pro there: on Linux and in Jellyfesh Web, Pro comes only
-with a licence key. The Terms of Sale say so, and so does each release's
-text. The direct downloads of the other apps take licence keys as well.
+with a code. The Terms of Sale say so, and so does each release's text.
+The direct downloads of the other apps take codes as well.
 
 ## Which secrets for which store
 
@@ -292,4 +293,4 @@ text. The direct downloads of the other apps take licence keys as well.
 | Microsoft Store | `MS_STORE_IDENTITY_NAME`, `MS_STORE_PUBLISHER`, `MS_STORE_PUBLISHER_NAME` |
 | Windows direct download | `WINDOWS_SIGNING_PFX`, `WINDOWS_SIGNING_PASSWORD` (see the note on hardware keys in docs/github.md) |
 | Google Play and the APK | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_LICENSE_KEY` |
-| Licence keys (every app) | the variable `JF_LICENCE_PUBLIC_KEYS` |
+| Pro codes (the direct downloads and Jellyfesh Web) | the variables `JF_LICENCE_PUBLIC_KEYS` and, to move the list, `JF_PRO_CODES_URL` |

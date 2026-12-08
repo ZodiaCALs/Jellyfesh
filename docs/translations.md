@@ -59,6 +59,7 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | AI Sorting | AI 分類 | AI 分类 | AI 分類 | Classifies songs into groups. Not 整理, 並べ替え, 排序: those stay with the ordinary Sort, Sort By. |
 | Customize | カスタマイズ | 自定义 | 自訂 |  |
 | Jellyfesh Pro | Jellyfesh Pro | Jellyfesh Pro | Jellyfesh Pro |  |
+| Code (a Jellyfesh Pro code) | コード | 激活码 | 啟用碼 | ADR-0032. Not 兑换码, 序號 or ライセンスキー. |
 | Extensions | 拡張機能 | 扩展 | 延伸功能 | Not 擴充功能. |
 | Mini Player | ミニプレーヤー | 迷你播放器 | 迷你播放器 |  |
 | Equalizer | イコライザ | 均衡器 | 等化器 |  |
@@ -166,7 +167,7 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 
 ## Sentences
 
-The v0.0.10 sentences, as every app words them. Placeholders are the web's.
+The v0.0.10 and v0.1.0 sentences, as every app words them. Placeholders are the web's.
 
 ### For You
 
@@ -224,3 +225,34 @@ The v0.0.10 sentences, as every app words them. Placeholders are the web's.
 | Downloading {model}… {percent}% | {model} をダウンロード中… {percent}% | 正在下载 {model}… {percent}% | 正在下載 {model}… {percent}% |
 | AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro. | AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。 | AI 歌词、AI 分类和自定义是 Jellyfesh Pro 的一部分。 | AI 歌詞、AI 分類和自訂是 Jellyfesh Pro 的一部分。 |
 | AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout. | AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。 | AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。 | AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。 |
+
+### Jellyfesh Pro codes (v0.1.0, ADR-0032)
+
+`{date}` is the platform's medium date in the person's language.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Enter Code… | コードを入力… | 输入激活码… | 輸入啟用碼… |
+| Enter Code | コードを入力 | 输入激活码 | 輸入啟用碼 |
+| Code | コード | 激活码 | 啟用碼 |
+| Activate | 有効にする | 激活 | 啟用 |
+| Checking… | 確認しています… | 正在检查… | 正在檢查… |
+| Check Again | もう一度確認 | 重新检查 | 重新檢查 |
+| Remove Code… | コードを削除… | 移除激活码… | 移除啟用碼… |
+| Remove Code | コードを削除 | 移除激活码 | 移除啟用碼 |
+| Remove the Code? | コードを削除しますか？ | 移除激活码？ | 移除啟用碼？ |
+| Pro features stop until you enter a code or buy Jellyfesh Pro. | コードを入力するか Jellyfesh Pro を購入するまで、Pro の機能は使えなくなります。 | 在你输入激活码或购买 Jellyfesh Pro 之前，Pro 功能将停止。 | 在你輸入啟用碼或購買 Jellyfesh Pro 之前，Pro 功能將停止。 |
+| Jellyfesh Pro is on. | Jellyfesh Pro がオンになりました。 | Jellyfesh Pro 已开启。 | Jellyfesh Pro 已開啟。 |
+| Pro is on · code …-{suffix} · checked today | Pro はオン · コード …-{suffix} · 今日確認済み | Pro 已开启 · 激活码 …-{suffix} · 今天已检查 | Pro 已開啟 · 啟用碼 …-{suffix} · 今天已檢查 |
+| Pro is on · code …-{suffix} · checked {date} | Pro はオン · コード …-{suffix} · {date} に確認済み | Pro 已开启 · 激活码 …-{suffix} · {date} 已检查 | Pro 已開啟 · 啟用碼 …-{suffix} · {date} 已檢查 |
+| Checking your code… | コードを確認しています… | 正在检查你的激活码… | 正在檢查你的啟用碼… |
+| Couldn’t check your code; Pro stays on until {date}. | コードを確認できませんでした。Pro は {date} までオンのままです。 | 无法检查你的激活码；Pro 将保持开启至 {date}。 | 無法檢查你的啟用碼；Pro 將保持開啟至 {date}。 |
+| Pro is paused: connect to the internet so Jellyfesh can check your code. | Pro は一時停止中です。Jellyfesh がコードを確認できるよう、インターネットに接続してください。 | Pro 已暂停：请连接互联网，以便 Jellyfesh 检查你的激活码。 | Pro 已暫停：請連上網際網路，以便 Jellyfesh 檢查你的啟用碼。 |
+| Pro is paused: Jellyfesh couldn’t get the code list. Try again later. | Pro は一時停止中です。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。 | Pro 已暂停：Jellyfesh 无法获取激活码列表。请稍后再试。 | Pro 已暫停：Jellyfesh 無法取得啟用碼清單。請稍後再試。 |
+| Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then try again. | Pro は一時停止中です。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。 | Pro 已暂停：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。 | Pro 已暫停：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。 |
+| This code was removed, so Pro is off. | このコードは削除されたため、Pro はオフです。 | 此激活码已被移除，因此 Pro 已关闭。 | 此啟用碼已被移除，因此 Pro 已關閉。 |
+| That doesn’t look like a Jellyfesh code. | Jellyfesh のコードではないようです。 | 这看起来不像 Jellyfesh 激活码。 | 這看起來不像 Jellyfesh 啟用碼。 |
+| This code isn’t valid. If you just got it, try again in a few minutes. | このコードは有効ではありません。受け取ったばかりの場合は、数分後にもう一度お試しください。 | 此激活码无效。如果你刚刚拿到它，请过几分钟再试。 | 此啟用碼無效。如果你剛拿到它，請過幾分鐘再試。 |
+| Couldn’t check the code: connect to the internet and try again. | コードを確認できませんでした。インターネットに接続して、もう一度お試しください。 | 无法检查激活码：请连接互联网后再试。 | 無法檢查啟用碼：請連上網際網路後再試。 |
+| Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again later. | コードを確認できませんでした。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。 | 无法检查激活码：Jellyfesh 无法获取激活码列表。请稍后再试。 | 無法檢查啟用碼：Jellyfesh 無法取得啟用碼清單。請稍後再試。 |
+| Couldn’t check the code: the code list couldn’t be verified. Update Jellyfesh, then try again. | コードを確認できませんでした。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。 | 无法检查激活码：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。 | 無法檢查啟用碼：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。 |

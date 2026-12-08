@@ -56,6 +56,19 @@ CI's `CMAKE_*` variables apply. On Android whisper.cpp links the NDK's
 whisper (Windows on Arm), AI Lyrics offers its online mode only: the
 on-device `need` is `Unavailable`.
 
+From v0.1.0 Jellyfesh Pro takes codes (ADR-0032; `core-api.md`, "Jellyfesh
+Pro"): `Command::EnterCode { code }`, `RemoveCode` and `CheckCode` replace
+`ActivateLicence` and `RemoveLicence`; `ProSnapshot` has `codes`, `code`
+(`ProCodeStatus { suffix, state: CodeState, checked_at_ms, until_ms, problem:
+CodeProblem, check_at_launch }`), `entering` and `code_error` (`CodeError`)
+where it had `licence_keys` and `licence_error`; and `ProSource::Code {
+suffix }` replaces `Licence`. The core keeps the code through the app's
+`SecretStore` (account `jellyfesh/~pro-code`); with the store locked, checks
+go on, since they need only the hash the core keeps in its data folder. The
+list's address and public keys are built into the core (`JF_PRO_CODES_URL`,
+`JF_LICENCE_PUBLIC_KEYS`), not passed in `CoreConfig`. The C# mirror and
+`tests/contract/ffi-types.json` follow.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.

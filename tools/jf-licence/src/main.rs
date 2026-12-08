@@ -1,4 +1,8 @@
-//! `jf-licence`: the owner's tool for Jellyfesh Pro licence keys (ADR-0021 §2).
+//! `jf-licence`: the owner's tool for Jellyfesh Pro's signing key (ADR-0021 §2,
+//! ADR-0032 §2). The key pair `keygen` makes signs the list of Pro codes the
+//! website's controller (`website/admin/`) publishes; `issue` and `verify` make
+//! and check the JFP1 licence keys of ADR-0021, which apps from v0.1.0 no longer
+//! take.
 //!
 //! ```sh
 //! jf-licence keygen --key-id 1 --out ~/keys/jellyfesh-licence.key   # prints 1:<public hex>
@@ -24,7 +28,7 @@ use jf_licence::{Licence, LicenceError, Product, PublicKey};
 #[command(
     name = "jf-licence",
     version,
-    about = "Jellyfesh Pro licence keys: key pairs, issuing, checking"
+    about = "Jellyfesh Pro's signing key pair (it signs the list of Pro codes), and JFP1 licence keys"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -33,9 +37,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Makes a signing key pair: writes the secret (mode 0600) and prints the public `id:hex`.
+    /// Makes a signing key pair: writes the secret (mode 0600) and prints the public `id:hex`
+    /// for JF_LICENCE_PUBLIC_KEYS. The controller signs the list of Pro codes with the secret.
     Keygen {
-        /// The key id licence keys will name (0–255).
+        /// The key id the lists it signs (and licence keys) name (0–255).
         #[arg(long)]
         key_id: u8,
         /// Where to write the secret; never inside a git working tree.
@@ -45,7 +50,7 @@ enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// Issues Jellyfesh Pro licence keys, one per line.
+    /// Issues JFP1 licence keys, one per line (ADR-0021; apps from v0.1.0 take codes instead).
     Issue {
         /// The secret from `keygen` (or set JF_LICENCE_SIGNING_KEY).
         #[arg(long)]

@@ -50,7 +50,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `muted`, `scanning`, `library_revision` | `LibraryChanged`, `Scan` | `LibraryChanged` after any catalogue, playlist, favourite or play-count change: lists query again |
 | `ai_lyrics: AiLyricsSnapshot` | `AiLyrics` | AI Lyrics (ADR-0019): whether to offer it, the plugin, its plan, what is needed first, the jobs, the speech models, the consents; see "AI Lyrics" |
 | `look: LookSnapshot` | `Look` | the look, every value resolved (ADR-0020); see "The look" |
-| `pro: ProSnapshot` | `Pro` | Jellyfesh Pro (ADR-0021); see "Jellyfesh Pro" |
+| `pro: ProSnapshot` | `Pro` | Jellyfesh Pro (ADR-0021, ADR-0032); see "Jellyfesh Pro" |
 | `update: UpdateSnapshot` | `Update` | update checks for direct downloads; see "Updates" |
 | `source_library: SourceLibrarySnapshot` | `SourceLibrary` | each signed-in source's likes and playlists (ADR-0024); see "Sources' likes and playlists" |
 | `downloads: DownloadsSnapshot` | `Downloads` | the downloads folder, downloads in progress and finished, why they wait (ADR-0025); see "Downloads" |
@@ -105,8 +105,8 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
   `RevokeAudioUpload { plugin, origin }`, `DownloadSpeechModel { id }`,
   `CancelSpeechModelDownload { id }`, `DeleteSpeechModel { id }`. See "AI
   Lyrics".
-* **Pro and updates:** `ActivateLicence { key }`, `RemoveLicence`,
-  `CheckForUpdates`.
+* **Pro and updates:** `EnterCode { code }`, `RemoveCode`, `CheckCode`
+  (Check Again), `CheckForUpdates`.
 * **Discover, details, comments:** `Discover { source }`, `Details { item }`,
   `Comments { item, page }`.
 * **v0.0.8:** `SetNetworkState { online, metered }` (see "Streaming quality"),
@@ -590,19 +590,20 @@ the step), ordered checklists (`"type": "array"` with `items` and
 with titles, and `x-jf-group` headings (consecutive properties with the same
 group together); `docs/plugins/authoring.md` has the details.
 
-## Jellyfesh Pro (ADR-0021)
+## Jellyfesh Pro (ADR-0021, ADR-0032)
 
 The `Pro` slice: `active`, `source` (`None`; `Preview`: "Pro features are
 free during the public beta."; `Store { store }`: "Jellyfesh Pro ·
-Purchased"; `Licence { id_suffix, issued_at_ms }`: "Jellyfesh Pro · Licence
-…{id_suffix}"), `preview` (a Pro Preview build), `licence_error` (why the last
-key was refused: `Malformed`, `UnknownKey`, `BadSignature`, `WrongProduct`,
-`Revoked`; the apps word them, ui.md), `stores` (where this build can sell
-Pro: show Buy and Restore Purchases only for these) and `licence_keys`
-(show Enter Licence Key… only when true: App Store and Google Play builds
-sell Pro only through their store, and `ActivateLicence` fails there).
-Sources, strongest first: a Preview build, an active store entitlement, a
-valid licence key.
+Purchased"; `Code { suffix }`: a code from the owner's list), `preview` (a
+Pro Preview build), `stores` (where this build can sell Pro: show Buy and
+Restore Purchases only for these), `codes` (show Enter Code… only when true:
+App Store and Google Play builds sell Pro only through their store, and
+`EnterCode` fails there), `code` (the code kept on this device, below),
+`entering` (Enter Code is reading the list: Activate reads "Checking…") and
+`code_error` (why the last code entered was refused: `Malformed`,
+`NotListed`, `Offline`, `Unavailable`, `Invalid`; the apps word them,
+ui.md). Sources, strongest first: a Preview build, an active store
+entitlement, a code that is on.
 
 **Store builds** (`Distribution::AppStore`, `MicrosoftStore`, `GooglePlay`;
 ADR-0021 §4): `SourcesSnapshot::can_install_plugins` is false, so hide
@@ -611,13 +612,42 @@ Install from File… and Allow Community Plugins; the core refuses
 `Settings::allow_community_plugins` off (bundled plugins still install and
 update). They have no update check (`UpdateSnapshot::supported` is false).
 
-* `ActivateLicence { key }` checks a key offline (`JFP1-…`; dashes, spaces and
-  case do not matter) and keeps it with the settings, where the next start
-  checks it again (a key withdrawn in a later release, or signed by a key the
-  build does not know, then shows its `licence_error`); a bad one leaves
-  `licence_error`. `RemoveLicence` removes it. `Config::pro` (Rust) holds
-  Preview and the public keys; `ProConfig::for_this_build()` is what the
-  release was built with (`JF_PRO_PREVIEW=1`, `JF_LICENCE_PUBLIC_KEYS`).
+* **Codes** are 20 Crockford base32 characters, shown
+  `XXXXX-XXXXX-XXXXX-XXXXX`; case, spaces, dashes and their look-alikes do
+  not matter, and `O`, `I` and `L` read as `0`, `1` and `1`. The owner
+  lists them, as SHA-256 hashes only, in a signed list on the repository's
+  `pro-codes` branch (the controller, `website/admin/`; ADR-0032 §2).
+  `EnterCode { code }` reads the list and keeps the code only when it is
+  listed (`entering` meanwhile); a refusal sets `code_error`, fails the
+  command and leaves any earlier code as it was. The code goes to the
+  keystore (`jellyfesh/~pro-code`, which no plugin can name) and what its
+  checks said to `<data>/pro-code.json` (its hash and last group, never the
+  code). `RemoveCode` forgets both. `CheckCode` checks now (Check Again).
+* `code: Option<ProCodeStatus { suffix, state, checked_at_ms, until_ms,
+  problem, check_at_launch }>`. `state` is `On` (listed at the last check,
+  or the controller's switch is off), `Checking` (a check is running and the
+  code isn't On), `Unchecked` (the last check failed: Pro stays on until
+  `until_ms`, 14 days after the last successful check, `checked_at_ms`),
+  `Paused` (checks have failed for 14 days: Pro is off until one succeeds)
+  or `Removed` (no longer listed: Pro is off, and comes back if the code is
+  listed again). `problem` says why a check failed: `Offline`, `Unavailable`
+  (no list, or one older than a list already read) or `Invalid` (it didn't
+  verify). `check_at_launch` is the switch as the newest list said.
+* **The launch check** (ADR-0032 §3): while the switch is on, every start of
+  the core checks the code in the background; start-up never waits. After a
+  failed check the core tries again when `SetNetworkState` reports the
+  network back, at most every 6 hours while it runs, and on `CheckCode`; a
+  grace period that ends while it runs pauses Pro then. While the switch is
+  off nothing is checked or revoked and the last answer holds, with no
+  14-day limit; the list is read at most once a day, only for the switch.
+  Without a code the core never reads the list. The request is a plain GET
+  with no code, hash or identifier (`User-Agent: jellyfesh/<version>`).
+* `Config::pro` (Rust) holds Preview, the public keys, the list's address
+  and the clock the check reads (tests set their own);
+  `ProConfig::for_this_build()` is what the release was built with
+  (`JF_PRO_PREVIEW=1`, `JF_LICENCE_PUBLIC_KEYS`, and `JF_PRO_CODES_URL`, else
+  `https://raw.githubusercontent.com/$GITHUB_REPOSITORY/pro-codes/pro-codes.json`).
+  A licence key kept by a beta (`pro_licence_key`) is forgotten at start.
 * Store builds report what their store says with
   `Core::set_store_entitlement(StoreEntitlement { store, product, active,
   transaction })` (product `org.jellyfesh.pro`, `pro` on Google Play) at
@@ -802,7 +832,11 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 ## Status in this release's development
 
-v0.0.10 (in development): the types and commands of the sections above are
+v0.1.0 (in development): Jellyfesh Pro codes replace licence keys
+(`EnterCode`, `RemoveCode`, `CheckCode`, the `Pro` slice's `codes`, `code`,
+`entering` and `code_error`; ADR-0032).
+
+v0.0.10: the types and commands of the sections above are
 the contract, and all of them are implemented: several accounts per source,
 Master and Hi-Res (plugin API 1.4), downloads from community plugins after
 their warning, Blurred Cover and Panel Material, the community plugin update

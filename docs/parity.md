@@ -512,11 +512,11 @@ None of these exists in any app (no app has the words "Check for Updates",
 Yet"). They are listed, not audited:
 
 * **AI Lyrics** in the Lyrics pane (Create Synced Lyrics, Time These Lyrics, job stages, model download, API key, failures, "Made by AI Lyrics", Make Again, Delete Made Lyrics), the Sending Audio question, and Create Synced Lyrics in the song menu.
-* **The Pro sheet**, Enter Licence Key and its errors.
+* **The Pro sheet**, Enter Code and its errors; the code's status line, Check Again and Remove Code… (ADR-0032).
 * **The Look slice** (Customize): corners, glass, aurora, type, density, lyrics style, the order of the sidebar and Home, the Now Playing layout and the mini-player style; Settings › Appearance › **Customize…**.
 * **Settings › Extensions**: Jellyfesh Pro, AI Lyrics (with On-Device Models and Sending Audio), Customize, other extensions, Install from File….
 * **About**: Licence Agreement, Privacy Policy, Check for Updates, Check for Updates Automatically, "Jellyfesh {version} Is Available" and View Release.
-* **Steps that ask first**: Delete Made Lyrics, Remove Licence…, Delete… (a speech model).
+* **Steps that ask first**: Delete Made Lyrics, Remove Code…, Delete… (a speech model).
 * **Discover** per source (shelves, See All, Browse, Try Again), and the library's Discover as Home.
 * **Singer and album** pages for source items (Go to Album and Go to Artist for source songs). The web already opens source albums and artists from a song's menu (`web/lib/items.ts` `albumOf`, `artistOf`); the apps cannot yet, because the core's `SourceItem` has no album or artist id.
 * **Get Info** (Version, Genre, Composer, Lyricist, Label; Audio: Quality, Format, Bitrate, Size, ReplayGain; File or Source) in the song menu, More menus and Now Playing's Info.

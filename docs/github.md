@@ -37,7 +37,7 @@ whose **release workflow** builds and publishes each version, and whose
 
    Selling Jellyfesh adds the secrets and variables of
    [Secrets and variables](#secrets-and-variables) (Apple, Windows, the
-   Microsoft Store, Google Play and licence keys). Every one is optional: a
+   Microsoft Store, Google Play and Pro codes). Every one is optional: a
    release without it is still built and published, and the step that
    needed it says so in a notice.
 
@@ -193,13 +193,80 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 | `APPLE_MAS_PROFILE` | secret | the Mac App Store provisioning profile of `org.jellyfesh.Jellyfesh` (base64) | No Mac App Store package |
 | `WINDOWS_SIGNING_PFX`, `WINDOWS_SIGNING_PASSWORD` | secrets | a code-signing certificate with its private key (.pfx, base64) and its password | The Windows app and installer are unsigned |
 | `MS_STORE_IDENTITY_NAME`, `MS_STORE_PUBLISHER`, `MS_STORE_PUBLISHER_NAME` | secrets | Partner Center → the app → Product identity: Package/Identity/Name, Package/Identity/Publisher (`CN=…`) and Package/Properties/PublisherDisplayName | No Microsoft Store package |
-| `JF_LICENCE_PUBLIC_KEYS` | variable | the public keys licence keys are checked with: `id:hex` entries (a key id of 0 to 255 and 64 hex digits) separated by commas, without spaces, the line `tools/jf-licence keygen` is to print (ADR-0021; public keys are not secret) | No licence key is accepted; a malformed value stops the release at its first job |
+| `JF_LICENCE_PUBLIC_KEYS` | variable | the public keys the list of Pro codes is checked with: `id:hex` entries (a key id of 0 to 255 and 64 hex digits) separated by commas, without spaces, the line `jf-licence keygen` prints (ADR-0032; public keys are not secret) | No Pro code is accepted; a malformed value stops the release at its first job |
+| `JF_PRO_CODES_URL` | variable | where the apps read the list of Pro codes, an `https://` address; only to move the list elsewhere (ADR-0032 §2) | The list on this repository's `pro-codes` branch, `https://raw.githubusercontent.com/OWNER/NAME/pro-codes/pro-codes.json` |
 | `JF_PRO_PREVIEW` | variable | `0` ends Pro Preview in the Jellyfesh Web the website serves (`web.yml`) | Pro Preview stays on there |
 
-The private key of the licence keys (`tools/jf-licence keygen`, which comes with the `core/jf-licence` crate) never goes
-into the repository or a workflow; keep it in a password manager, or in the
-secret `JF_LICENCE_SIGNING_KEY` if a workflow should ever issue keys (none
-does yet).
+The signing key (`jf-licence keygen`, below) never goes into the repository
+or a workflow: no workflow signs anything with it. Keep it in a password
+manager.
+
+## Jellyfesh Pro codes: the owner's steps
+
+Codes unlock Jellyfesh Pro in the direct downloads and Jellyfesh Web
+(ADR-0032). You manage them on the website's controller page,
+`https://OWNER.github.io/NAME/admin/`, which publishes a signed list of the
+codes' hashes on the branch `pro-codes`. Apps read that list when someone
+enters a code and, while the controller's switch is on, at every launch.
+Nothing else is needed: no server, no account but GitHub.
+
+1. **Make the signing key pair** once, on your own computer, outside any
+   git folder (the tool refuses to write the key inside one):
+
+   ```bash
+   cargo run -p jf-licence-tool -- keygen --key-id 1 --out ~/keys/jellyfesh-pro.key
+   ```
+
+   It writes the private key (64 hex digits, readable only by you) and
+   prints the public line, `1:` and 64 hex digits. Keep the key file in a
+   password manager; losing it means a new key pair and a new release.
+2. **Give the builds the public key**: Settings → Secrets and variables →
+   Actions → Variables → New repository variable `JF_LICENCE_PUBLIC_KEYS`
+   with that line (or `gh variable set JF_LICENCE_PUBLIC_KEYS --body
+   "1:…"`). Releases built after this, and the website's Jellyfesh Web at
+   its next deploy, accept lists signed by the key.
+3. **Make a GitHub token for the controller**: your avatar → Settings →
+   Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token. Resource owner: the account that owns the
+   repository; an expiry date; Repository access: **Only select
+   repositories** and this repository; Permissions → Repository permissions
+   → **Contents: Read and write** (GitHub adds Metadata: Read-only by
+   itself). Nothing else. Copy the token; GitHub shows it once.
+4. **Open the controller**, `https://OWNER.github.io/NAME/admin/`. No page
+   links to it and search engines are asked to leave it out, so bookmark it.
+   Paste the token and the key (or choose the key file), then **Open**. The
+   key id is found among the public keys the site was built with. The key
+   stays in that tab's memory; the token in the browser's session, or on
+   the device if you tick **Remember the token on this device** (only on a
+   computer that is yours alone).
+5. **Add Code** makes a code and publishes the list; the first one makes the
+   `pro-codes` branch (with nothing else on it, so it starts no workflow).
+   The code is shown once: copy it and give it to its holder. The note you
+   type (who has it) is encrypted with your key: only the controller can
+   read it. **Remove** takes a code off the list; **Check a Code** says
+   whether a code is listed. Changes reach the apps within about 5 minutes
+   (GitHub's cache).
+6. **The switch**, "Check codes at every launch": on, every launch checks
+   the code, a removed code turns Pro off, and a device that can't check
+   keeps Pro for 14 days from its last successful check. Off, apps stop
+   checking and keep their last answer (they read the list at most once a
+   day to see the switch).
+
+The list is public: anyone can count the codes and see the days they were
+added, never the codes or the notes. Keep the branch: without the list,
+apps can't check codes, and after 14 days they pause Pro. Apps read the
+list only from the repository, so the key alone can't change what they
+read; the token can, so give it an expiry date and revoke it if it leaks.
+
+**A new key.** Apps accept only lists signed by a key their release knows.
+To replace the key: while you still have the old one, turn the switch off
+(apps then keep their answer however long the change takes); make a new
+pair with another key id; add its line to `JF_LICENCE_PUBLIC_KEYS`
+(`1:…,2:…`) and release; once most people have that release, sign in to the
+controller with the new key and turn the switch on again. Apps of older
+releases can't verify the new lists: with the switch on they keep Pro for
+14 days, then pause it until they update. If the old key is lost, the list
+can't change at all until a release knows the new key.
 
 Publicly trusted code-signing certificates issued since June 2023 keep
 their private key in hardware (the CA/Browser Forum's baseline
@@ -211,14 +278,15 @@ service needs its own signing step ([`docs/store-release.md`](store-release.md))
 
 These variables decide what a build is. The release workflow sets them; a
 build without them is the community edition from source, without Pro
-Preview and accepting no licence keys.
+Preview and accepting no Pro codes.
 
 | Variable | Values | Set by | Read by |
 | --- | --- | --- | --- |
 | `JF_EDITION` | `community` (the default), `commercial` | `release.yml` for every job; `web.yml`'s deploy | `plugins/release.sh` (community packages go to `dist/community-plugins/`), every app's build (no `community.unofficial.*` bundled), and the apps |
 | `JF_DISTRIBUTION` | `source` (the default), `direct`, `app-store`, `microsoft-store`, `google-play`, `web` | `release.yml` for each app; the store builds set their own | the apps, which give it to the core (`CoreConfig.distribution`) |
 | `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml`'s **Pro Preview** box (always on for a pushed tag); `web.yml` from the variable `JF_PRO_PREVIEW` | every Rust build (the core), with `option_env!` |
-| `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`) |
+| `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's controller (`admin/config.json`) |
+| `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the controller |
 | `PLAY_LICENSE_KEY` | Play's base64 public key | the secret or variable of the same name | the Android build (`BuildConfig.PLAY_LICENSE_KEY`) |
 | `GGML_NATIVE` | `OFF` | `release.yml`, the build scripts, the Flatpak manifest | whisper.cpp's build: code for every CPU of the architecture, never the build machine's alone |
 

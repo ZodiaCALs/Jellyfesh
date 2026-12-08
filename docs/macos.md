@@ -49,7 +49,7 @@ them. What changed, and why:
   (`Views/Settings/AboutSettings.swift`), which starts with Keyboard Shortcuts (the shared keys
   with ⌘, `AboutInfo.shortcuts`) and holds what the About window held. Menu items that show a
   page open the main window first, as it may be closed while music plays. The Pro sheet and
-  Enter Licence Key show in the main window.
+  Enter Code show in the main window.
 * **The player** floats over every page, Settings included, and is not drawn while Now Playing
   is open (it has its own dock); before, the bar stayed under Now Playing. The window's width
   picks the full bar (from 900 pt) or the capsule, as the web measures its viewport, not the
@@ -180,9 +180,10 @@ decides nothing the core decides.
   Compact or Floating. While the look is not customized every value is
   Luminous's, so the app draws as in v0.0.6.
 * **Settings › Extensions.** Jellyfesh Pro (where it comes from; Buy Jellyfesh
-  Pro – {price} and Restore Purchases in the App Store build; Enter Licence
-  Key… where keys work; Remove Licence… asked first; the Licence Agreement,
-  Privacy Policy and Terms of Sale), then each extension with its switch,
+  Pro – {price} and Restore Purchases in the App Store build; a code's status
+  line, Check Again and Remove Code… (asked first), and Enter Code… where
+  codes work; the Licence Agreement, Privacy Policy and Terms of Sale), then
+  each extension with its switch,
   account ("API Key Added"), settings and version. AI Lyrics adds its
   On-Device Models (Download, Cancel, Delete… asked first) and Sending Audio
   (Stop Allowing); appearance plugins add Reset to Defaults. Plugin settings
@@ -190,9 +191,13 @@ decides nothing the core decides.
   schema profile 1.2: sliders, colour wells, ordered checklists (with Move Up
   and Move Down) and `x-jf-group` headings (`Support/SchemaForm.swift`,
   `Views/Settings/PluginSettingsForm.swift`). Appearance ends with Customize….
-* **Jellyfesh Pro (ADR-0021).** Any Pro action while Pro is inactive opens the
-  Pro sheet in the window that asked; Enter Licence Key shows the core's
-  reason for a refused key. In the App Store build StoreKit 2 loads and buys
+* **Jellyfesh Pro (ADR-0021, ADR-0032).** Any Pro action while Pro is
+  inactive opens the Pro sheet in the window that asked; Enter Code reads
+  "Checking…" while the core reads the code list and shows its reason for a
+  refused code (`Views/Common/ProSheet.swift`). Settings › Extensions shows
+  the code's status line, Check Again and Remove Code… as `ProStore` words
+  them (`Stores/ProStore.swift`). The App Store build has no Enter Code…. In
+  the App Store build StoreKit 2 loads and buys
   `org.jellyfesh.pro`, restores with `AppStore.sync()`, and reports verified
   transactions from `Transaction.currentEntitlements` and
   `Transaction.updates` with `setStoreEntitlement`
@@ -622,7 +627,7 @@ page is in, when a container plays) and queue stores on `FakeCoreClient`; the
 sort menus' starting direction; JSON, schema forms, sign-in forms, About's links
 and version, lyric layout, schedules, event batching, the Dock icon and
 formatting; the swatch names; v0.0.7's stores and rules (Pro and its App Store side,
-licence keys, AI Lyrics' steps, updates, answers by request, Discover, comments,
+Pro codes, AI Lyrics' steps, updates, answers by request, Discover, comments,
 covers through the core, Get Info's rows, schema profile 1.2, extensions and
 localised schemas, the look and its layouts, Desktop Lyrics' store and window
 frame, folder bookmarks, the build flags, and `tests/contract/lyrics-bar.json`);

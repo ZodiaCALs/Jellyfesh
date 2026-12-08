@@ -247,11 +247,13 @@ plugin settings applied with **Save**.
   **View Release**.
 * **Settings › Extensions** (v0.0.7): Jellyfesh Pro (the Pro slice in words:
   "Pro features are free during the public beta.", "Jellyfesh Pro ·
-  Purchased", "Jellyfesh Pro · Licence …ABCD" with **Remove Licence…**, which
-  asks first, or "AI Lyrics and Customize are part of Jellyfesh Pro."; **Buy
-  Jellyfesh Pro – {price}** and **Restore Purchases** where the build's store
-  sells Pro; **Enter Licence Key…** where `licence_keys`; Licence Agreement,
-  Privacy Policy, Terms of Sale), then each extension (plugins of kind
+  Purchased", a code's status line (ADR-0032; `ProWords` and `ProViewModel`
+  in `ViewModels/ProViewModels.cs`) with **Check Again** while its last check
+  failed and **Remove Code…**, which asks first, or "AI Lyrics, AI Sorting
+  and Customize are part of Jellyfesh Pro."; **Buy Jellyfesh Pro – {price}**
+  and **Restore Purchases** where the build's store sells Pro; **Enter
+  Code…** where `codes`; Licence Agreement, Privacy Policy, Terms of Sale),
+  then each extension (plugins of kind
   `Extension`) as a card: its Pro badge while Pro is inactive, Enabled, AI
   Lyrics' API key ("API Key Added", Sign In or Sign Out), its settings in the
   app's language (`LocalizedSettingsSchema` with the strings' own language
@@ -266,11 +268,10 @@ plugin settings applied with **Save**.
   titles and `x-jf-group` headings.
 * **The Pro sheet** opens from any Pro action while Pro is inactive: "Jellyfesh
   Pro", what Pro brings, Buy and Restore Purchases (store builds), Enter
-  Licence Key…, Not Now, and the legal links. **Enter Licence Key** stays open
-  until the core accepted the key and words its refusal ("That doesn't look
-  like a Jellyfesh licence key.", "This licence key isn't valid.", "This key
-  is for another product.", "This licence key has been withdrawn."), or shows
-  the core's own message. The Microsoft Store build's glue
+  Code…, Not Now, and the legal links. **Enter Code** reads "Checking…" while
+  the core reads the code list, stays open until the core accepted the code
+  and words its refusal (docs/ui.md, "The Pro sheet"; `CodeEntryViewModel`),
+  or shows the core's own message. The Microsoft Store build's glue
   (`Platform/StorePurchases.cs`, `JF_DISTRIBUTION_MICROSOFT_STORE` only) uses
   `Windows.Services.Store.StoreContext` with the window (`InitializeWithWindow`),
   finds the durable add-on whose product ID is `org.jellyfesh.pro`

@@ -31,8 +31,10 @@ Jellyfesh Web's build needs `wasm-bindgen-cli` and the plugin packages from
 mock Subsonic and Jellyfin servers (`docs/web.md`, "Building and testing").
 
 The core's v0.0.7 tests (`cargo test -p jf-core`) need nothing online either:
-`tests/pro.rs` makes a licence key pair in the test and checks keys signed
-with it, store entitlements, Preview, store builds, the look from the
+`tests/pro.rs` checks Pro codes (ADR-0032) against a list served by a local
+server and signed with a key the test makes, on a test clock (entering a
+code, every launch rule, the 14 days' grace, the switch, a request that
+carries no code), store entitlements, Preview, store builds, the look from the
 appearance test plugin, the update check against a local releases list and
 resuming on launch; `tests/ai_lyrics.rs` makes lyrics with the maker test
 plugin, on this device (a recogniser in the test hears the same invented
@@ -42,8 +44,13 @@ local server answers with invented words, after consent); `tests/discover.rs`
 covers Discover pages, details, comments, the library's page and quality
 labels (tones written with tags in the test, 16-bit and 24-bit/96 kHz) and
 source pictures that need a header. `cargo test -p jf-licence -p
-jf-licence-tool` checks licence keys and the owner's tool with key pairs the
-tests make; no release key is in the repository. `cargo test -p jf-speech
+jf-licence-tool` checks codes, the signed list and the check's rules on
+explicit times, licence keys and the owner's tool with key pairs the tests
+make, and the golden vectors in `tests/contract/pro-codes.json` (made with
+the fixed **test** seed `[7; 32]`; `UPDATE_GOLDEN=1` rewrites them), which
+the controller's tests in `platforms/web` read too; no release key is in the
+repository. `cargo test -p jf-web --test pro` runs the same launches through
+the core and through jf-web and compares them step by step. `cargo test -p jf-speech
 --features whisper` needs CMake and libclang, as does building `jf-ffi`,
 which includes whisper.cpp (except on Windows on Arm).
 

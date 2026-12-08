@@ -315,12 +315,18 @@ Pro", "AI Lyrics makes synced lyrics for any song. AI Sorting groups a
 playlist by language, singer, style and mood. Customize makes Jellyfesh
 yours: corners, glass, type, lyrics and layout." (AI Sorting from
 v0.0.10), **Buy Jellyfesh Pro – {price}** and **Restore Purchases** (store
-builds), **Enter Licence Key…**, **Not Now**, and the links Licence
-Agreement and Privacy Policy.
-**Enter Licence Key** asks for the key ("JFP1-…"; Cancel, **Activate**).
-Its errors: "That doesn't look like a Jellyfesh licence key." (malformed),
-"This licence key isn't valid." (unknown key or bad signature), "This key is
-for another product." and "This licence key has been withdrawn."
+builds), **Enter Code…**, **Not Now**, and the links Licence Agreement and
+Privacy Policy.
+**Enter Code** (ADR-0032) asks for the code ("Code", placeholder
+`XXXXX-XXXXX-XXXXX-XXXXX`; case, spaces and dashes don't matter; Cancel,
+**Activate**, which reads "Checking…" while the code list is read). An
+accepted code closes it with "Jellyfesh Pro is on." Its errors: "That
+doesn't look like a Jellyfesh code." (malformed), "This code isn't valid. If
+you just got it, try again in a few minutes." (not listed), "Couldn't check
+the code: connect to the internet and try again.", "Couldn't check the
+code: Jellyfesh couldn't get the code list. Try again later." and "Couldn't
+check the code: the code list couldn't be verified. Update Jellyfesh, then
+try again."
 
 **The Look slice** (ADR-0020) applies live everywhere: corner radii, glass,
 aurora, typeface, text size, density, the lyrics' weight, glow and
@@ -772,14 +778,29 @@ Groups and rows in this order:
    Community plugins are made by others and are off unless you allow them."
    and **Allow Community Plugins**, which shows the disclosure first.
 
-**Extensions** (v0.0.7; ADR-0019, ADR-0020, ADR-0021)
+**Extensions** (v0.0.7; ADR-0019, ADR-0020, ADR-0021, ADR-0032)
 1. **Jellyfesh Pro**: with Pro Preview, "Pro features are free during the
-   public beta."; with Pro, "Jellyfesh Pro · Purchased" or "Jellyfesh Pro ·
-   Licence …ABCD" and **Remove Licence…** (asks first); without Pro, "AI
-   Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.", **Buy
-   Jellyfesh Pro – {price}** and **Restore Purchases** (store builds only),
-   and **Enter Licence Key…**. Then the links Licence Agreement, Privacy
-   Policy and Terms of Sale.
+   public beta."; bought in a store, "Jellyfesh Pro · Purchased"; with a
+   code, its status line, **Check Again** while its last check failed
+   (Checking… while one runs) and **Remove Code…** (asks first):
+
+   | The code | The line |
+   | --- | --- |
+   | listed at today's check (or the controller's switch is off) | Pro is on · code …-{suffix} · checked today |
+   | the same, checked before today | Pro is on · code …-{suffix} · checked {date} |
+   | a check is running and it isn't on | Checking your code… |
+   | the last check failed | Couldn't check your code; Pro stays on until {date}. |
+   | checks failed for 14 days: offline | Pro is paused: connect to the internet so Jellyfesh can check your code. |
+   | the same: no list | Pro is paused: Jellyfesh couldn't get the code list. Try again later. |
+   | the same: the list didn't verify | Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again. |
+   | no longer listed | This code was removed, so Pro is off. |
+
+   Without Pro, "AI Lyrics, AI Sorting and Customize are part of Jellyfesh
+   Pro.", **Buy Jellyfesh Pro – {price}** and **Restore Purchases** (store
+   builds only), and **Enter Code…**, which also shows while a code is
+   removed or paused (where codes work). Then the links Licence Agreement,
+   Privacy Policy and Terms of Sale. `{date}` is the platform's medium date
+   in the person's language; "today" is the device's calendar day.
 2. **AI Lyrics**: Enabled; its settings (the localised schema, by group);
    **Sign In** or Sign Out for the online mode's API key ("API Key Added");
    **On-Device Models**, each "Name · Size" with **Download**, "Downloading…
@@ -818,7 +839,7 @@ confirmation in every app, with these words (Cancel, then the action):
 | Delete Playlist… | Delete “Name”? | The songs stay in your library. | Delete Playlist |
 | Clear Queue | Clear the Queue? | Playback stops and every song is removed from the queue. | Clear Queue |
 | Delete Made Lyrics | Delete These Lyrics? | You can make them again. | Delete |
-| Remove Licence… | Remove the Licence Key? | Pro features stop until you enter a key or buy Jellyfesh Pro. | Remove Licence |
+| Remove Code… | Remove the Code? | Pro features stop until you enter a code or buy Jellyfesh Pro. | Remove Code |
 | Delete… (a speech model) | Delete the {Model} Model? | You can download it again. | Delete |
 | Remove Download… | Remove the Download of “Name”? | The file is deleted from this device. You can download it again. | Remove Download |
 | Remove All Downloads… | Remove All Downloads? | Every downloaded file is deleted from this device. | Remove All |
@@ -883,8 +904,8 @@ own conventions and must not reuse these keys.
   * Its Rounded typeface is the system's: Android has no rounded system
     face.
   * The Google Play build sells Pro through Google Play Billing only and has
-    no **Install from File…**, **Allow Community Plugins**, **Enter Licence
-    Key…** or **Check for Updates**.
+    no **Install from File…**, **Allow Community Plugins**, **Enter Code…**
+    or **Check for Updates**.
 * **macOS:** the menu bar's Jellyfesh menu also holds About Jellyfesh and
   Settings…, which open those Settings pages.
 * Plugin settings apply as each field is committed on macOS and Linux, and
@@ -892,7 +913,7 @@ own conventions and must not reuse these keys.
 * **Store builds** (App Store, Microsoft Store, Google Play): no **Install
   from File…** and no **Allow Community Plugins** (the core's
   `can_install_plugins` is false); App Store and Google Play builds have no
-  **Enter Licence Key…** (Pro through the store only). Store builds have no
+  **Enter Code…** (Pro through the store only). Store builds have no
   Check for Updates (the store updates them). ADR-0021 §4.
 * **On-device AI Lyrics:** not in Jellyfesh Web and not on Windows on Arm
   (whisper.cpp does not build there with MSVC); both offer the online mode.
