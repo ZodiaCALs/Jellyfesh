@@ -63,6 +63,7 @@ struct NowPlayingView: View {
                         .padding(.bottom, Tokens.Space.s5)
                     }
                     NowPlayingDock(compact: width < NowPlayingDock.compactBelow)
+                        .nowPlayingFrame("dock")
                         .padding(.horizontal, wide ? 96 : 32)
                         .padding(.bottom, 28)
                 }
@@ -169,6 +170,7 @@ struct NowPlayingBar: View {
             .padding(3)
             .glass(.veil, in: Capsule())
             .elevation(Tokens.Elevation.shadow1)
+            .nowPlayingFrame("views")
 
             HStack {
                 Button {
@@ -191,6 +193,7 @@ struct NowPlayingBar: View {
                 .keyboardShortcut(.escape, modifiers: [])
                 .accessibilityLabel(Text("Back to Library"))
                 .help(Text("Back to Library"))
+                .nowPlayingFrame("Library")
                 Spacer(minLength: 0)
             }
         }
@@ -209,6 +212,29 @@ struct NowPlayingBar: View {
             panes.append(.init(value: .comments, title: "Comments"))
         }
         return panes
+    }
+}
+
+/// Where Now Playing's way back, views control and dock land in the window, in points from its
+/// top left, for the screenshot test's diagnostics (docs/testing.md, "Screenshots"). Nothing in
+/// the app reads it.
+struct NowPlayingFrames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, next in next }
+    }
+}
+
+private extension View {
+    /// Reports where this view is in the window, as `name` (NowPlayingFrames).
+    func nowPlayingFrame(_ name: String) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear
+                    .preference(key: NowPlayingFrames.self, value: [name: proxy.frame(in: .global)])
+            }
+        }
     }
 }
 
