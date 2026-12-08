@@ -568,7 +568,8 @@ platforms/macos/
   pauses follow mode for 4 s, tap a line to seek), queue (Up Next: drag to
   reorder, Delete to remove, double-click to jump, pages past 50 entries;
   Clear Queue asks first; "Nothing Up Next" when empty), info (About This
-  Song: title, artist, album, year, length, format, lyrics and the file).
+  Song: title, artist, album, year, length, format, lyrics and the file; then
+  Get Info, as on Windows and Linux, Show in Finder and Open in {Service}).
 * **Search.** One `Search` command for the library and every source; results
   appear per source as they arrive, under the tabs All, Library and one per
   source: All shows the library's first, then From Your Sources (one group per
