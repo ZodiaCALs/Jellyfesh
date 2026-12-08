@@ -83,6 +83,16 @@ final class ScreenshotTests: XCTestCase {
         model.handle([.nowPlaying(sample.longNamesNowPlaying)])
         await shoot("now-playing-long-names-light", window: stage, size: CGSize(width: 1180, height: 640), dark: false,
                     folder: folder, probe: true)
+        // The same in the shortest window with a look's largest type (×1.3), where the stage has
+        // the least room between the bar and the dock.
+        var largeType = LookState.luminous
+        largeType.version = 1
+        largeType.textScale = 1.3
+        largeType.customized = true
+        model.handle([.look(largeType)])
+        await shoot("now-playing-large-type-light", window: stage, size: CGSize(width: 1180, height: 600), dark: false,
+                    folder: folder, probe: true)
+        model.handle([.look(.luminous)])
         model.handle(sample.events(backdrop: .artwork))
         model.router.showNowPlaying(false, reduceMotion: true)
 
@@ -137,7 +147,11 @@ final class ScreenshotTests: XCTestCase {
         }
         let picture = save(window.window, as: folder.appendingPathComponent(file))
         if probe {
-            probeNowPlaying(window.frames.now, in: window.window, picture: picture)
+            // Library, the views control, the mini player button and the dock are in the window,
+            // clear of its title bar and traffic lights, whatever the backdrop, the window's size
+            // and the song.
+            let problems = probeNowPlaying(window.frames.now, in: window.window, picture: picture)
+            XCTAssert(problems.isEmpty, "\(file): \(problems.joined(separator: "; "))")
         }
     }
 
@@ -256,6 +270,8 @@ final class ScreenshotTests: XCTestCase {
             if !bounds.contains(frame.insetBy(dx: 0.5, dy: 0.5)) { found.append("outside the window") }
             if frame.minY < titleBar { found.append("under the title bar") }
             if lights.intersects(frame) { found.append("under the traffic lights") }
+            problems += found.map { "\(name) is \($0)" }
+            // Only noted: a flat picture there may also be the window server's (CI has no GPU).
             var drawn = ""
             if let picture, let contrast = WindowPicture.contrast(in: frame.insetBy(dx: 3, dy: 3), of: picture,
                                                                   windowWidth: window.frame.width) {
@@ -264,7 +280,6 @@ final class ScreenshotTests: XCTestCase {
             }
             note(String(format: "%@: x %.0f, y %.0f from the top, %.0f×%.0f%@%@", name, frame.minX, frame.minY,
                         frame.width, frame.height, drawn, found.isEmpty ? "" : " (\(found.joined(separator: ", ")))"))
-            problems += found.map { "\(name) is \($0)" }
         }
         return problems
     }
