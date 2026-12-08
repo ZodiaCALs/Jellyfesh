@@ -30,7 +30,8 @@ Design steps before the first code release are tagged `step-0.x`
   indexed): with a fine-grained GitHub token and the signing key, it adds,
   checks and removes codes, keeps encrypted notes, turns the launch check on
   and off, and publishes each change as a signed list on the `pro-codes`
-  branch. Pro stays AI Lyrics, AI Sorting and Customize; everything else is
+  branch. The token stays in the tab's memory, or is remembered on the
+  device only encrypted with the signing key. Pro stays AI Lyrics, AI Sorting and Customize; everything else is
   free.
 
 ### Changed

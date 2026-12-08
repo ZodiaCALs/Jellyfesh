@@ -238,12 +238,16 @@ Nothing else is needed: no server, no account but GitHub.
    links to it and search engines are asked to leave it out, so bookmark it.
    Paste the token and the key (or choose the key file), then **Open**. The
    key id is found among the public keys the site was built with. The key
-   stays in that tab's memory; the token in the browser's session, or on
-   the device if you tick **Remember the token on this device** (only on a
-   computer that is yours alone). A remembered token can be read by any page
-   at the site's address, which on GitHub Pages is `https://OWNER.github.io`
-   for all your project sites, Jellyfesh Web at `/app/` included; leaving
-   Remember off keeps it to that one tab.
+   and the token stay in that tab's memory only, so the next visit asks for
+   both, unless you tick **Remember the token on this device**. Then the
+   token is stored in the browser encrypted with a key made from your
+   signing key: other pages at the site's address (on GitHub Pages,
+   `https://OWNER.github.io` for all your project sites, Jellyfesh Web at
+   `/app/` included) can't read it. The next visit says a token is
+   remembered and opens it when you enter the signing key. If it doesn't
+   open (another key, or changed) or GitHub refuses it, the page forgets it
+   and asks for the token. **Forget Token** removes it; **Sign Out** leaves
+   it encrypted for the next visit.
 5. **Add Code** makes a code and publishes the list; the first one makes the
    `pro-codes` branch (with nothing else on it, so it starts no workflow).
    The code is shown once: copy it and give it to its holder. The note you

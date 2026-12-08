@@ -744,7 +744,9 @@ Tests:
   Pro codes (`pro.test.ts`: the status lines and Check Again through the
   real rules on a fake clock); and the owner's controller
   (`proAdmin.test.ts`: `website/admin`'s codes, signatures and notes against
-  the Rust golden vectors, and its GitHub client against a fake GitHub).
+  the Rust golden vectors, the remembered token's seal and open (another
+  key, a changed byte, Node's own HKDF and AES-GCM), and its GitHub client
+  against a fake GitHub).
 * **End to end** (`tests/e2e`): the built app in Chromium against
   `tests/mock`, a mock OpenSubsonic server and a mock Jellyfin server
   serving an invented library, generated sine tones and gradient covers:
@@ -789,7 +791,9 @@ Tests:
   controller (`admin.spec.ts`, `website/` served as Pages serves it, against
   a mocked GitHub API): the first code making the branch, adding, checking
   and removing codes, the switch, a conflict, a list signed by another key,
-  a bad token. `JF_APP_URL`
+  a bad token, the token kept in memory only, and a remembered token kept
+  sealed, opened with the signing key and forgotten when it doesn't open,
+  GitHub refuses it or Forget Token drops it. `JF_APP_URL`
   points them at a copy served elsewhere (for example the website build at
   `/app/`).
 * **Screenshots**: `JF_SCREENSHOTS=1 npx playwright test screenshots

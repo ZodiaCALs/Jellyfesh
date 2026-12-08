@@ -186,9 +186,17 @@ signing key is one the apps know).
 * **Credentials.** A fine-grained GitHub token with Contents read and write
   on this repository only, and the signing key as `tools/jf-licence keygen`
   writes it (64 hex digits, pasted or read from the file) with its key id.
-  The key stays in memory for the session; the token in `sessionStorage`,
-  or `localStorage` when the owner ticks **Remember the token on this
-  device**.
+  Both stay in the tab's memory, never in `sessionStorage`, which other
+  pages of the site's origin could read in the same tab. With **Remember
+  the token on this device**, `localStorage` keeps the token only sealed:
+  AES-256-GCM with a random 12-byte nonce, under a key that is HKDF-SHA256
+  of the 32-byte signing seed (no salt, info `"jellyfesh controller token
+  v1"`, apart from the notes' key), stored as base64 of nonce ‖ ciphertext
+  and tag. The next visit says a token is remembered and opens it once the
+  signing key is entered (the owner enters it each session anyway). A
+  token that doesn't open (another key, or changed) or that GitHub refuses
+  is forgotten and asked for again. **Forget Token** removes it, and **Sign
+  Out** leaves it sealed.
 * **What it shows**: the switch, the number of codes, and each code's added
   date and note; **Add Code** makes a code with `crypto.getRandomValues`,
   shows it once with **Copy**, and publishes; **Remove** takes one code
@@ -256,10 +264,11 @@ calendar day.
   `JF_LICENCE_PUBLIC_KEYS` and releasing before lists signed by it are
   accepted; the switch can be turned off first so nobody is paused meanwhile.
 * The controller's token has Contents write, which reaches every branch,
-  `main` included; it is the owner's to keep short-lived. A token kept with
-  **Remember** is readable by every page of the `OWNER.github.io` origin
-  (Jellyfesh Web at `/app/` and the owner's other Pages sites); the signing
-  key is never stored.
+  `main` included; it is the owner's to keep short-lived. The pages of the
+  `OWNER.github.io` origin (Jellyfesh Web at `/app/` and the owner's other
+  Pages sites) share its storage, so the page keeps the token in memory, and
+  a remembered one only sealed with a key from the signing key, which is
+  never stored: those pages can read the sealed text but not the token.
 * As before, the source is public and someone who builds it can remove the
   gate: the check keeps honest people honest.
 
