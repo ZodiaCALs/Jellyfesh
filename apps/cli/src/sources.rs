@@ -370,7 +370,7 @@ const WARNING: &str = "This turns on every unofficial plugin, those that come wi
   • They may break the terms of the service they connect to.
   • They may stop working at any time.
   • Use them for personal use only.
-  • Downloading from them breaks the service's terms. Download only songs your account can already play, and keep them for yourself.
+  • Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.
   • Plugins you install from files are not made or checked by Jellyfesh.";
 
 /// Turns on Allow Unofficial Plugins, showing its one warning first while

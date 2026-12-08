@@ -2,8 +2,9 @@
 //! presets, also on the Sources page), the installed sources with their
 //! badges, enabling, sign-in flows (QR code, browser, fields), settings forms
 //! from each plugin's JSON Schema (`ui::fields`), installing from a `.jfpkg`
-//! file and uninstalling, and Community Plugins with the disclosure
-//! (ADR-0012). Extensions are in Settings › Extensions.
+//! file and uninstalling, and Unofficial Plugins with Allow Unofficial
+//! Plugins and its one warning (ADR-0033). Extensions are in Settings ›
+//! Extensions.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -15,6 +16,7 @@ use jf_core::{
 };
 
 use crate::logic::signin;
+use crate::logic::unofficial::{self, Step};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::pages::sources::{account_text, badge_text};
 use crate::ui::state::{Change, app, spawn};
@@ -39,13 +41,13 @@ pub fn page() -> gtk::Box {
     let rows: Rc<RefCell<Vec<gtk::Widget>>> = Rc::new(RefCell::new(Vec::new()));
 
     let community = adw::PreferencesGroup::builder()
-        .title(tr("Community Plugins"))
+        .title(tr("Unofficial Plugins"))
         .description(tr(
-            "Official sources are signed by Jellyfesh. Community plugins are made by others and are off unless you allow them.",
+            "Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.",
         ))
         .build();
     let allow = adw::SwitchRow::builder()
-        .title(tr("Allow Community Plugins"))
+        .title(tr("Allow Unofficial Plugins"))
         .build();
     community.add(&allow);
     p.append(&community);
@@ -56,18 +58,23 @@ pub fn page() -> gtk::Box {
         if g.get() {
             return;
         }
-        if row.is_active() {
-            // Turning it on needs the disclosure first.
-            g.set(true);
-            row.set_active(false);
-            g.set(false);
-            spawn(async {
-                if disclosure(None).await {
-                    app().update_settings(|s| s.allow_community_plugins = true);
-                }
-            });
-        } else {
-            app().update_settings(|s| s.allow_community_plugins = false);
+        let due = app().sources.borrow().community_warning;
+        match unofficial::step(row.is_active(), due) {
+            Step::TurnOff => app().update_settings(|s| s.allow_community_plugins = false),
+            Step::Allow => {
+                app().send(Command::AllowCommunityPlugins);
+            }
+            Step::Warn => {
+                // On once the warning is accepted; the core's settings turn it on.
+                g.set(true);
+                row.set_active(false);
+                g.set(false);
+                spawn(async {
+                    if warning().await {
+                        app().send(Command::AllowCommunityPlugins);
+                    }
+                });
+            }
         }
     });
 
@@ -161,37 +168,22 @@ fn plugin_row(plugin: &PluginSummary, allow_community: bool) -> adw::ExpanderRow
             .build();
         row.add_row(&row_box);
     }
+    // An unofficial plugin's switch works while Allow Unofficial Plugins is
+    // on, and asks nothing (ADR-0033).
     let enabled = adw::SwitchRow::builder()
         .title(tr("Enabled"))
         .active(plugin.enabled)
-        .sensitive(plugin.badge == PluginBadge::Official || allow_community)
+        .sensitive(unofficial::can_switch(
+            plugin.badge == PluginBadge::Official,
+            allow_community,
+        ))
         .build();
     let id = plugin.id.clone();
-    let needs_disclosure = plugin.needs_disclosure;
-    let name = plugin.name.clone();
-    let quiet = Rc::new(Cell::new(false));
-    let q = quiet.clone();
     enabled.connect_active_notify(move |r| {
-        if q.get() {
-            return;
-        }
-        let on = r.is_active();
-        let id = id.clone();
-        if on && needs_disclosure {
-            q.set(true);
-            r.set_active(false);
-            q.set(false);
-            let name = name.clone();
-            spawn(async move {
-                if disclosure(Some(&name)).await {
-                    let a = app();
-                    a.send(Command::AcknowledgeUnofficial { id: id.clone() });
-                    a.send(Command::SetPluginEnabled { id, enabled: true });
-                }
-            });
-        } else {
-            app().send(Command::SetPluginEnabled { id, enabled: on });
-        }
+        app().send(Command::SetPluginEnabled {
+            id: id.clone(),
+            enabled: r.is_active(),
+        });
     });
     row.add_row(&enabled);
 
@@ -838,23 +830,28 @@ pub(crate) fn install_from_file() {
     });
 }
 
-/// The community-plugin disclosure (ADR-0012); true when accepted.
-pub(crate) async fn disclosure(plugin: Option<&str>) -> bool {
-    let heading = match plugin {
-        Some(name) => trf("Turn On “{name}”?", &[("name", name)]),
-        None => tr("Allow Community Plugins?"),
-    };
+/// Allow Unofficial Plugins' one warning (ADR-0033, docs/ui.md "Steps that
+/// ask first"); true when accepted.
+async fn warning() -> bool {
     let body = [
-        tr("Community plugins are not made or checked by Jellyfesh."),
+        tr("This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file."),
         format!(
             "• {}",
             tr("They may break the terms of the service they connect to.")
         ),
         format!("• {}", tr("They may stop working at any time.")),
         format!("• {}", tr("Use them for personal use only.")),
+        format!(
+            "• {}",
+            tr("Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.")
+        ),
+        format!(
+            "• {}",
+            tr("Plugins you install from files are not made or checked by Jellyfesh.")
+        ),
     ]
     .join("\n");
-    let dialog = adw::AlertDialog::new(Some(&heading), Some(&body));
+    let dialog = adw::AlertDialog::new(Some(&tr("Allow Unofficial Plugins?")), Some(&body));
     dialog.add_response("cancel", &tr("Cancel"));
     dialog.add_response("allow", &tr("I Understand, Allow"));
     dialog.set_response_appearance("allow", adw::ResponseAppearance::Destructive);

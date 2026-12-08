@@ -438,27 +438,22 @@ fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::Expan
         row.add_suffix(&badge);
     }
 
+    // An unofficial extension follows Allow Unofficial Plugins, as sources do,
+    // and asks nothing of its own (ADR-0033).
     let enabled = adw::SwitchRow::builder()
         .title(tr("Enabled"))
         .active(plugin.enabled)
+        .sensitive(crate::logic::unofficial::can_switch(
+            plugin.badge == jf_core::PluginBadge::Official,
+            app().sources.borrow().allow_community,
+        ))
         .build();
-    let (id, name, needs_disclosure) = (plugin.id.clone(), plugin.name.clone(), plugin.needs_disclosure);
+    let id = plugin.id.clone();
     enabled.connect_active_notify(move |r| {
-        let on = r.is_active();
-        let (id, name) = (id.clone(), name.clone());
-        if on && needs_disclosure {
-            spawn(async move {
-                if sources_ui::disclosure(Some(&name)).await {
-                    let a = app();
-                    a.send(Command::AcknowledgeUnofficial { id: id.clone() });
-                    a.send(Command::SetPluginEnabled { id, enabled: true });
-                } else {
-                    app().send(Command::SetPluginEnabled { id, enabled: false });
-                }
-            });
-        } else {
-            app().send(Command::SetPluginEnabled { id, enabled: on });
-        }
+        app().send(Command::SetPluginEnabled {
+            id: id.clone(),
+            enabled: r.is_active(),
+        });
     });
     row.add_row(&enabled);
     if needs_pro {

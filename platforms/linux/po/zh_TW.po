@@ -2877,23 +2877,24 @@ msgstr "推測"
 msgid "Installed"
 msgstr "已安裝"
 
-#: src/ui/sources_ui.rs:42
-#, no-c-format
-msgid "Community Plugins"
-msgstr "社群外掛"
-
 #: src/ui/sources_ui.rs:44
 #, no-c-format
-msgid ""
-"Official sources are signed by Jellyfesh. Community plugins are made by "
-"others and are off unless you allow them."
-msgstr ""
-"官方來源由 Jellyfesh 簽署。社群外掛由他人製作，除非你允許，否則會保持關閉。"
+msgid "Unofficial Plugins"
+msgstr "非官方外掛"
 
-#: src/ui/sources_ui.rs:48
+#: src/ui/sources_ui.rs:46
 #, no-c-format
-msgid "Allow Community Plugins"
-msgstr "允許社群外掛"
+msgid ""
+"Official sources are signed by Jellyfesh. Unofficial plugins use services "
+"without their permission and are off unless you allow them."
+msgstr ""
+"官方來源由 Jellyfesh 簽署。非官方外掛未經服務許可使用服務，除非你允許，否則會"
+"保持關閉。"
+
+#: src/ui/sources_ui.rs:50
+#, no-c-format
+msgid "Allow Unofficial Plugins"
+msgstr "允許非官方外掛"
 
 #: src/ui/sources_ui.rs:145
 #, no-c-format
@@ -3015,20 +3016,30 @@ msgstr "Jellyfesh 外掛"
 msgid "Install Plugin"
 msgstr "安裝外掛"
 
-#: src/ui/sources_ui.rs:844
+#: src/ui/sources_ui.rs:837
 #, no-c-format
-msgid "Turn On “{name}”?"
-msgstr "啟用「{name}」？"
+msgid ""
+"This turns on every unofficial plugin, those that come with Jellyfesh and "
+"any you install from a file."
+msgstr "這會啟用所有非官方外掛，包括 Jellyfesh 內附的和你從檔案安裝的。"
 
-#: src/ui/sources_ui.rs:845
+#: src/ui/sources_ui.rs:854
 #, no-c-format
-msgid "Allow Community Plugins?"
-msgstr "允許社群外掛？"
+msgid "Allow Unofficial Plugins?"
+msgstr "允許非官方外掛？"
 
-#: src/ui/sources_ui.rs:848
+#: src/ui/sources_ui.rs:846
 #, no-c-format
-msgid "Community plugins are not made or checked by Jellyfesh."
-msgstr "社群外掛並非由 Jellyfesh 製作或審核。"
+msgid ""
+"Downloading from them breaks the service’s terms. Download only songs your "
+"account can already play, and keep them for yourself."
+msgstr ""
+"從它們下載違反服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。"
+
+#: src/ui/sources_ui.rs:850
+#, no-c-format
+msgid "Plugins you install from files are not made or checked by Jellyfesh."
+msgstr "從檔案安裝的外掛並非由 Jellyfesh 製作或審核。"
 
 #: src/ui/sources_ui.rs:851
 #, no-c-format

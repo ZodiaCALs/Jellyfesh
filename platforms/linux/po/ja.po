@@ -2902,24 +2902,24 @@ msgstr "推測"
 msgid "Installed"
 msgstr "インストール済み"
 
-#: src/ui/sources_ui.rs:42
-#, no-c-format
-msgid "Community Plugins"
-msgstr "コミュニティプラグイン"
-
 #: src/ui/sources_ui.rs:44
 #, no-c-format
-msgid ""
-"Official sources are signed by Jellyfesh. Community plugins are made by "
-"others and are off unless you allow them."
-msgstr ""
-"公式ソースは Jellyfesh が署名しています。コミュニティプラグインは他の人が作っ"
-"たもので、許可しない限りオフのままです。"
+msgid "Unofficial Plugins"
+msgstr "非公式プラグイン"
 
-#: src/ui/sources_ui.rs:48
+#: src/ui/sources_ui.rs:46
 #, no-c-format
-msgid "Allow Community Plugins"
-msgstr "コミュニティプラグインを許可"
+msgid ""
+"Official sources are signed by Jellyfesh. Unofficial plugins use services "
+"without their permission and are off unless you allow them."
+msgstr ""
+"公式ソースは Jellyfesh が署名しています。非公式プラグインはサービスの許可なく"
+"サービスを利用するもので、許可しない限りオフのままです。"
+
+#: src/ui/sources_ui.rs:50
+#, no-c-format
+msgid "Allow Unofficial Plugins"
+msgstr "非公式プラグインを許可"
 
 #: src/ui/sources_ui.rs:145
 #, no-c-format
@@ -3041,21 +3041,35 @@ msgstr "Jellyfesh プラグイン"
 msgid "Install Plugin"
 msgstr "プラグインをインストール"
 
-#: src/ui/sources_ui.rs:844
+#: src/ui/sources_ui.rs:837
 #, no-c-format
-msgid "Turn On “{name}”?"
-msgstr "「{name}」をオンにしますか？"
-
-#: src/ui/sources_ui.rs:845
-#, no-c-format
-msgid "Allow Community Plugins?"
-msgstr "コミュニティプラグインを許可しますか？"
-
-#: src/ui/sources_ui.rs:848
-#, no-c-format
-msgid "Community plugins are not made or checked by Jellyfesh."
+msgid ""
+"This turns on every unofficial plugin, those that come with Jellyfesh and "
+"any you install from a file."
 msgstr ""
-"コミュニティプラグインは Jellyfesh が作成・確認したものではありません。"
+"Jellyfesh に付属するものも、ファイルからインストールしたものも、すべての非公"
+"式プラグインがオンになります。"
+
+#: src/ui/sources_ui.rs:854
+#, no-c-format
+msgid "Allow Unofficial Plugins?"
+msgstr "非公式プラグインを許可しますか？"
+
+#: src/ui/sources_ui.rs:846
+#, no-c-format
+msgid ""
+"Downloading from them breaks the service’s terms. Download only songs your "
+"account can already play, and keep them for yourself."
+msgstr ""
+"これらからのダウンロードはサービスの利用規約に反します。アカウントですでに再"
+"生できる曲だけをダウンロードし、個人で使うだけにしてください。"
+
+#: src/ui/sources_ui.rs:850
+#, no-c-format
+msgid "Plugins you install from files are not made or checked by Jellyfesh."
+msgstr ""
+"ファイルからインストールするプラグインは Jellyfesh が作成・確認したものではあ"
+"りません。"
 
 #: src/ui/sources_ui.rs:851
 #, no-c-format

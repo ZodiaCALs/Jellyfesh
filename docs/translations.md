@@ -80,7 +80,8 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | English | ja | zh-Hans | zh-Hant | Notes |
 |---|---|---|---|---|
 | Add a Source | ソースを追加 | 添加来源 | 新增來源 |  |
-| Community Plugins | コミュニティプラグイン | 社区插件 | 社群外掛 |  |
+| Unofficial Plugins | 非公式プラグイン | 非官方插件 | 非官方外掛 | ADR-0033: the plugins Jellyfesh does not sign. It was Community Plugins; the badge stays Community · unofficial. |
+| Allow Unofficial Plugins | 非公式プラグインを許可 | 允许非官方插件 | 允許非官方外掛 |  |
 | Accounts | アカウント | 账号 | 帳號 |  |
 | Add Account… | アカウントを追加… | 添加账号… | 新增帳號… |  |
 | Sign In | サインイン | 登录 | 登入 |  |
@@ -199,8 +200,12 @@ The v0.0.10 sentences, as every app words them. Placeholders are the web's.
 | English | ja | zh-Hans | zh-Hant |
 |---|---|---|---|
 | A newer version ({update}) is in Jellyfesh’s Community Plugins. | Jellyfesh のコミュニティプラグインに新しいバージョン（{update}）があります。 | Jellyfesh 社区插件中有更新的版本（{update}）。 | Jellyfesh 社群外掛中有較新的版本（{update}）。 |
-| Download from {service}? | {service} からダウンロードしますか？ | 从 {service} 下载？ | 從 {service} 下載？ |
-| Downloading from {service} breaks its terms. Download only songs your account can already play, and keep them for yourself. | {service} からのダウンロードは利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。 | 从 {service} 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。 | 從 {service} 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。 |
+| Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them. | 公式ソースは Jellyfesh が署名しています。非公式プラグインはサービスの許可なくサービスを利用するもので、許可しない限りオフのままです。 | 官方来源由 Jellyfesh 签名。非官方插件未经服务许可使用服务，除非你允许，否则保持关闭。 | 官方來源由 Jellyfesh 簽署。非官方外掛未經服務許可使用服務，除非你允許，否則會保持關閉。 |
+| Allow Unofficial Plugins? | 非公式プラグインを許可しますか？ | 允许非官方插件？ | 允許非官方外掛？ |
+| This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file. | Jellyfesh に付属するものも、ファイルからインストールしたものも、すべての非公式プラグインがオンになります。 | 这会启用所有非官方插件，包括 Jellyfesh 自带的和你从文件安装的。 | 這會啟用所有非官方外掛，包括 Jellyfesh 內附的和你從檔案安裝的。 |
+| Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself. | これらからのダウンロードはサービスの利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。 | 从它们下载违反服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。 | 從它們下載違反服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。 |
+| Plugins you install from files are not made or checked by Jellyfesh. | ファイルからインストールするプラグインは Jellyfesh が作成・確認したものではありません。 | 从文件安装的插件并非由 Jellyfesh 制作或审核。 | 從檔案安裝的外掛並非由 Jellyfesh 製作或審核。 |
+| Unofficial plugins are turned off. | 非公式プラグインはオフです。 | 非官方插件已关闭。 | 非官方外掛已關閉。 |
 | {service} only lets your account play a preview of this song. | {service} では、このアカウントはこの曲の試聴しかできません。 | {service} 只允许你的账号试听这首歌。 | {service} 只允許你的帳號試聽這首歌。 |
 | {service} sent a protected file, which Jellyfesh doesn’t download. | {service} から保護されたファイルが届きました。Jellyfesh はダウンロードしません。 | {service} 发来的是受保护的文件，Jellyfesh 不会下载。 | {service} 傳來的是受保護的檔案，Jellyfesh 不會下載。 |
 | Sign Out of {account} | {account} からサインアウト | 退出登录 {account} | 登出 {account} |
