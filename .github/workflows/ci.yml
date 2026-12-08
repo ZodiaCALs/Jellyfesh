@@ -228,10 +228,25 @@ jobs:
   # The macOS app has no other compiler than this job (docs/macos.md). The unit tests include
   # Tests/ScreenshotTests.swift, which draws the main window with an invented library into the
   # folder xcodebuild hands the test host (TEST_RUNNER_ variables reach it without the prefix);
-  # the pictures are kept as an artifact (docs/testing.md, "Screenshots").
+  # the pictures are kept as an artifact (docs/testing.md, "Screenshots"). macos-15 builds with
+  # Xcode 16, as releases are made (release.yml); macos-26 with its default Xcode 26, whose SDK
+  # alone compiles the Liquid Glass code (docs/macos.md, "Glass"), and tests and pictures the app
+  # on macOS 26. Its Rust cache is its own: the core's C parts are built with that Xcode's clang.
   macos-app:
-    name: macOS app
-    runs-on: macos-15
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS app
+            runner: macos-15
+            cache: ""
+            screenshots: macos-screenshots-sample-data
+          - name: macOS app on macOS 26
+            runner: macos-26
+            cache: macos-26
+            screenshots: macos-26-screenshots-sample-data
+    runs-on: ${{ matrix.runner }}
     env:
       TEST_RUNNER_JF_SNAPSHOT_DIR: /tmp/jellyfesh-snapshots
     steps:
@@ -240,13 +255,15 @@ jobs:
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.cache }}
       - run: mkdir -p /tmp/jellyfesh-snapshots
       - run: platforms/macos/scripts/build.sh --test
       - name: Keep the screenshots (sample data)
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: macos-screenshots-sample-data
+          name: ${{ matrix.screenshots }}
           path: /tmp/jellyfesh-snapshots/
           if-no-files-found: warn
 
