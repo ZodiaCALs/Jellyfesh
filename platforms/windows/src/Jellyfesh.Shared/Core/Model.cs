@@ -320,7 +320,6 @@ public enum PluginKind
 /// <param name="Accounts">Its signed-in accounts (ADR-0029 §1), the active one marked; <see cref="Account"/>
 /// stays the active account's name. Null from a core that does not list them.</param>
 /// <param name="Offers">What it gives Jellyfesh, in the core's order ("What {Service} Gives Jellyfesh").</param>
-/// <param name="DownloadWarning">A community plugin's first Download asks first (once per plugin; AcknowledgeDownloads).</param>
 /// <param name="Update">The newer version in this release's Community Plugins, when the installed one is older.</param>
 public sealed record PluginInfo(
     string Id,
@@ -333,7 +332,6 @@ public sealed record PluginInfo(
     IReadOnlyList<AuthMethod> AuthMethods,
     bool Enabled,
     string? Account,
-    bool NeedsDisclosure,
     string SettingsSchemaJson,
     string SettingsJson,
     string? Icon,
@@ -353,7 +351,6 @@ public sealed record PluginInfo(
     bool Searchable = false,
     IReadOnlyList<SourceAccount>? Accounts = null,
     IReadOnlyList<SourceOffer>? Offers = null,
-    bool DownloadWarning = false,
     string? Update = null);
 
 /// <summary>One thing a source gives Jellyfesh (ADR-0029): a line of "What {Service} Gives Jellyfesh".</summary>

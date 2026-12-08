@@ -1045,14 +1045,14 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Community Plugins: Allow Community Plugins shows the disclosure first. Not in store builds. -->
+                    <!-- Unofficial Plugins: Allow Unofficial Plugins shows its one warning the first time (ADR-0033). Not in store builds. -->
                     <Border Style="{StaticResource SettingsGroup}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CanInstallPlugins), Mode=OneWay}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
-                                <TextBlock x:Uid="Sources_Community" Style="{StaticResource CardHeading}" Text="Community Plugins" />
-                                <TextBlock x:Uid="Sources_CommunityHint" Style="{StaticResource JfSecondaryBodyText}" Text="Official sources are signed by Jellyfesh. Community plugins are made by others and are off unless you allow them." />
+                                <TextBlock x:Uid="Sources_Community" Style="{StaticResource CardHeading}" Text="Unofficial Plugins" />
+                                <TextBlock x:Uid="Sources_CommunityHint" Style="{StaticResource JfSecondaryBodyText}" Text="Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them." />
                             </StackPanel>
-                            <ToggleSwitch x:Uid="Sources_AllowCommunity" Header="Allow Community Plugins" IsOn="{x:Bind ViewModel.AllowCommunity, Mode=TwoWay}" />
+                            <ToggleSwitch x:Uid="Sources_AllowCommunity" Header="Allow Unofficial Plugins" IsOn="{x:Bind ViewModel.AllowCommunity, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

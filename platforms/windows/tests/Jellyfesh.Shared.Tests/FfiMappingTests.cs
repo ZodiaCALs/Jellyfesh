@@ -30,6 +30,13 @@ public class FfiMappingTests
         {
             var name = sample.GetProperty("name").GetString()!;
             var json = sample.GetProperty("json");
+            // The per-plugin questions Allow Unofficial Plugins replaced (ADR-0033): the app sends them
+            // no more, and they leave the contract with the core's deprecated commands.
+            if (name == "Command" && json.GetProperty("type").GetString() is "AcknowledgeUnofficial" or "AcknowledgeDownloads")
+            {
+                continue;
+            }
+
             object model = name switch
             {
                 "Command" => RoundTripCommand(json),
@@ -364,7 +371,7 @@ public class FfiMappingTests
         F.Command.UninstallPlugin u => new M.CoreCommand.UninstallPlugin(u.Id),
         F.Command.SetPluginEnabled p => new M.CoreCommand.SetPluginEnabled(p.Id, p.Enabled),
         F.Command.SetPluginSettings p => new M.CoreCommand.SetPluginSettings(p.Id, p.SettingsJson),
-        F.Command.AcknowledgeUnofficial a => new M.CoreCommand.AcknowledgeUnofficial(a.Id),
+        F.Command.AllowCommunityPlugins => new M.CoreCommand.AllowCommunityPlugins(),
         F.Command.BeginLogin b => new M.CoreCommand.BeginLogin(b.Plugin, FfiMapping.ToModel(b.Method)),
         F.Command.ConnectSource cs => new M.CoreCommand.ConnectSource(cs.Preset, cs.Address, FfiMapping.ToModel(cs.Method)),
         F.Command.SubmitLogin s => new M.CoreCommand.SubmitLogin(s.Plugin, s.Flow, s.Fields.ToArray()),
@@ -373,7 +380,6 @@ public class FfiMappingTests
         F.Command.AddAccount a => new M.CoreCommand.AddAccount(a.Plugin, FfiMapping.ToModel(a.Method)),
         F.Command.SwitchAccount sw => new M.CoreCommand.SwitchAccount(sw.Plugin, sw.Account),
         F.Command.SignOutAccount so => new M.CoreCommand.SignOutAccount(so.Plugin, so.Account),
-        F.Command.AcknowledgeDownloads ack => new M.CoreCommand.AcknowledgeDownloads(ack.Plugin),
         F.Command.CancelPlaylistImport cpi => new M.CoreCommand.CancelPlaylistImport(cpi.Request),
         F.Command.RefreshForYou rfy => new M.CoreCommand.RefreshForYou(rfy.Plugin),
         F.Command.GroupSongs gs => new M.CoreCommand.GroupSongs(ToModel(gs.Collection), FfiMapping.ToModel(gs.By)),

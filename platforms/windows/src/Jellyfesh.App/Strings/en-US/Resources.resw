@@ -570,13 +570,15 @@
     <value>I Understand, Allow</value>
   </data>
   <data name="Community_Disclosure" xml:space="preserve">
-    <value>Community plugins are not made or checked by Jellyfesh. They may break the terms of the service they connect to and may stop working at any time. Use them for personal use only.</value>
-  </data>
-  <data name="Community_PluginTitle" xml:space="preserve">
-    <value>Turn On “{0}”?</value>
+    <value>This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file.
+• They may break the terms of the service they connect to.
+• They may stop working at any time.
+• Use them for personal use only.
+• Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.
+• Plugins you install from files are not made or checked by Jellyfesh.</value>
   </data>
   <data name="Community_Title" xml:space="preserve">
-    <value>Allow Community Plugins?</value>
+    <value>Allow Unofficial Plugins?</value>
   </data>
   <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Back to the Full Window</value>
@@ -829,12 +831,6 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>Waiting</value>
-  </data>
-  <data name="Downloads_Warning" xml:space="preserve">
-    <value>Downloading from {0} breaks its terms. Download only songs your account can already play, and keep them for yourself.</value>
-  </data>
-  <data name="Downloads_WarningTitle" xml:space="preserve">
-    <value>Download from {0}?</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>Bass Boost</value>
@@ -2406,13 +2402,13 @@
     <value>Add a Source</value>
   </data>
   <data name="Sources_AllowCommunity.Header" xml:space="preserve">
-    <value>Allow Community Plugins</value>
+    <value>Allow Unofficial Plugins</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
-    <value>Community Plugins</value>
+    <value>Unofficial Plugins</value>
   </data>
   <data name="Sources_CommunityHint.Text" xml:space="preserve">
-    <value>Official sources are signed by Jellyfesh. Community plugins are made by others and are off unless you allow them.</value>
+    <value>Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.</value>
   </data>
   <data name="Sources_EmptyBody.Text" xml:space="preserve">
     <value>Install a source plugin from a .jfpkg file.</value>

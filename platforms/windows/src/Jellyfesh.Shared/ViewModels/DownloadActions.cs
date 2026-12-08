@@ -30,42 +30,10 @@ public static class DownloadActions
         entry is null ? null : For(sources, entry.Item.Source, entry.Item.Id, entry.Item.Kind, entry.SongsListed);
 
     /// <summary>
-    /// Download. A community plugin's first Download asks first, once per plugin (ADR-0029; docs/ui.md,
-    /// "Steps that ask first"): Download sends AcknowledgeDownloads, then the download; Cancel sends nothing.
+    /// Download. A community plugin asks nothing first: Allow Unofficial Plugins' one warning covered its
+    /// downloads (ADR-0033).
     /// </summary>
-    public static void Download(ShellServices s, DownloadTarget target)
-    {
-        var plugin = target switch
-        {
-            DownloadTarget.Track { Value: TrackRef.Source source } => source.Track.Plugin,
-            DownloadTarget.Collection collection => collection.Plugin,
-            _ => null,
-        };
-        if (s.Hub.State.Sources.Plugins.FirstOrDefault(p => p.Id == plugin) is { DownloadWarning: true } warned)
-        {
-            _ = AskThenDownloadAsync(s, target, warned);
-            return;
-        }
-
-        Send(s, target);
-    }
-
-    private static async Task AskThenDownloadAsync(ShellServices s, DownloadTarget target, PluginInfo plugin)
-    {
-        try
-        {
-            if (await s.Platform.ConfirmAsync(s.L.Format("Downloads_WarningTitle", plugin.Name), s.L.Format("Downloads_Warning", plugin.Name), s.L.Get("Menu_Download"), s.L.Get("Action_Cancel")))
-            {
-                s.Send(new CoreCommand.AcknowledgeDownloads(plugin.Id));
-                Send(s, target);
-            }
-        }
-        catch (Exception e)
-        {
-            // Fire and forget: a failure to ask must not end the app.
-            System.Diagnostics.Debug.WriteLine($"download warning: {e.Message}");
-        }
-    }
+    public static void Download(ShellServices s, DownloadTarget target) => Send(s, target);
 
     private static void Send(ShellServices s, DownloadTarget target) =>
         s.Send(new CoreCommand.Download(target), message =>

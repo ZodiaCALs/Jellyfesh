@@ -79,7 +79,7 @@ public class DownloadActionsTests
     {
         static PluginInfo Plugin(string id, string name, bool download, bool enabled = true) =>
             new(id, name, "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.PasswordExchange], enabled, "ana",
-                false, "{}", "{}", null, Download: download);
+                "{}", "{}", null, Download: download);
 
         return new SourcesState(1, [Plugin("org.jellyfin", "Jellyfin", true), Plugin("org.spotify", "Spotify", false), Plugin("org.off", "Off", true, enabled: false)], [], false);
     }
