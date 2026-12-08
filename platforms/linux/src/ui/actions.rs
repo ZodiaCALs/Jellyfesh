@@ -238,43 +238,10 @@ pub fn artist_page(data: &ItemData) -> Option<Page> {
     })
 }
 
-/// Downloads `target`; the first download from a community plugin that
-/// asks for it shows its warning once, and goes on only if it is accepted
-/// (ADR-0029 §3; docs/ui.md, "Steps that ask first").
+/// Downloads `target`. A community plugin asks nothing first: Allow
+/// Unofficial Plugins' one warning covered its downloads (ADR-0033).
 pub fn download(target: jf_core::DownloadTarget) {
-    let plugin = crate::logic::downloads::target_plugin(&target).map(str::to_owned);
-    let warned = plugin.as_deref().and_then(|id| {
-        app()
-            .sources
-            .borrow()
-            .plugins
-            .iter()
-            .find(|p| p.id == id && p.download_warning)
-            .map(|p| p.name.clone())
-    });
-    let (Some(service), Some(plugin)) = (warned, plugin) else {
-        app().send(Command::Download { target });
-        return;
-    };
-    spawn(async move {
-        let dialog = adw::AlertDialog::new(
-            Some(&trf("Download from {service}?", &[("service", &service)])),
-            Some(&trf(
-                "Downloading from {service} breaks its terms. Download only songs your account can already play, and keep them for yourself.",
-                &[("service", &service)],
-            )),
-        );
-        dialog.add_response("cancel", &tr("Cancel"));
-        dialog.add_response("download", &tr("Download"));
-        dialog.set_default_response(Some("cancel"));
-        dialog.set_close_response("cancel");
-        let parent = app().window.borrow().upgrade();
-        if dialog.choose_future(parent.as_ref()).await == "download" {
-            let a = app();
-            a.send(Command::AcknowledgeDownloads { plugin });
-            a.send(Command::Download { target });
-        }
-    });
+    app().send(Command::Download { target });
 }
 
 /// The item's link and the name of the service it opens in, for Open in

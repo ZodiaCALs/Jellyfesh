@@ -2930,21 +2930,21 @@ msgstr ""
 msgid "Installed"
 msgstr ""
 
-#: src/ui/sources_ui.rs:42
-#, no-c-format
-msgid "Community Plugins"
-msgstr ""
-
 #: src/ui/sources_ui.rs:44
 #, no-c-format
-msgid ""
-"Official sources are signed by Jellyfesh. Community plugins are made by "
-"others and are off unless you allow them."
+msgid "Unofficial Plugins"
 msgstr ""
 
-#: src/ui/sources_ui.rs:48
+#: src/ui/sources_ui.rs:46
 #, no-c-format
-msgid "Allow Community Plugins"
+msgid ""
+"Official sources are signed by Jellyfesh. Unofficial plugins use services "
+"without their permission and are off unless you allow them."
+msgstr ""
+
+#: src/ui/sources_ui.rs:50
+#, no-c-format
+msgid "Allow Unofficial Plugins"
 msgstr ""
 
 #: src/ui/sources_ui.rs:145
@@ -3067,19 +3067,28 @@ msgstr ""
 msgid "Install Plugin"
 msgstr ""
 
-#: src/ui/sources_ui.rs:844
+#: src/ui/sources_ui.rs:837
 #, no-c-format
-msgid "Turn On “{name}”?"
+msgid ""
+"This turns on every unofficial plugin, those that come with Jellyfesh and "
+"any you install from a file."
 msgstr ""
 
-#: src/ui/sources_ui.rs:845
+#: src/ui/sources_ui.rs:854
 #, no-c-format
-msgid "Allow Community Plugins?"
+msgid "Allow Unofficial Plugins?"
 msgstr ""
 
-#: src/ui/sources_ui.rs:848
+#: src/ui/sources_ui.rs:846
 #, no-c-format
-msgid "Community plugins are not made or checked by Jellyfesh."
+msgid ""
+"Downloading from them breaks the service’s terms. Download only songs your "
+"account can already play, and keep them for yourself."
+msgstr ""
+
+#: src/ui/sources_ui.rs:850
+#, no-c-format
+msgid "Plugins you install from files are not made or checked by Jellyfesh."
 msgstr ""
 
 #: src/ui/sources_ui.rs:851

@@ -514,8 +514,9 @@ fn run_command(spec: &str) {
 
 /// Screenshot runs of debug builds install and set up plugins through the
 /// core as Settings would (`install-plugin:<path>`, `add-root:<folder>`,
-/// `import-playlist:<file>`, `sort-sheet:<playlist id>`, `allow-community:on`,
-/// `acknowledge:<id>`, `enable-plugin:<id>`, `plugin-settings:<id>=<json>`);
+/// `import-playlist:<file>`, `sort-sheet:<playlist id>`, `allow-community:on`
+/// (Allow Unofficial Plugins, its warning accepted), `enable-plugin:<id>`,
+/// `plugin-settings:<id>=<json>`);
 /// release builds have none of these.
 #[cfg(debug_assertions)]
 fn run_debug_command(kind: &str, arg: &str) -> bool {
@@ -540,10 +541,10 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
             let request = a.send(Command::ImportPlaylist { path: arg.into() });
             pages::playlists::follow_import(request);
         }
-        "allow-community" => a.update_settings(|s| s.allow_community_plugins = arg == "on"),
-        "acknowledge" => {
-            a.send(Command::AcknowledgeUnofficial { id: arg.to_owned() });
+        "allow-community" if arg == "on" => {
+            a.send(Command::AllowCommunityPlugins);
         }
+        "allow-community" => a.update_settings(|s| s.allow_community_plugins = false),
         "enable-plugin" => {
             a.send(Command::SetPluginEnabled {
                 id: arg.to_owned(),
