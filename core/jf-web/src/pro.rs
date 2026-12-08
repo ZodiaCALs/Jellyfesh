@@ -203,7 +203,11 @@ impl Pro {
 
     /// The list's answer for Enter Code: the code to keep with the other secrets (its 20
     /// characters), or why it was refused.
-    pub fn entered(&mut self, result: Result<&list::List, Problem>, now_ms: i64) -> Result<String, EntryError> {
+    pub fn entered(
+        &mut self,
+        result: Result<&list::List, Problem>,
+        now_ms: i64,
+    ) -> Result<String, EntryError> {
         let Some(code) = self.entering.take() else {
             return Err(EntryError::Malformed);
         };
@@ -262,7 +266,11 @@ mod tests {
                 note: None,
             })
             .collect();
-        list::sign(&list::payload(1, updated_ms, check_at_launch, &entries), &SECRET, 3)
+        list::sign(
+            &list::payload(1, updated_ms, check_at_launch, &entries),
+            &SECRET,
+            3,
+        )
     }
 
     fn answer(pro: &Pro, status: u16, body: Option<&str>) -> Result<list::List, Problem> {
@@ -308,7 +316,10 @@ mod tests {
     fn what_the_page_fetched_reads_as_the_core_reads_it() {
         let pro = Pro::new(false, keys(), None);
         assert_eq!(answer(&pro, 0, None).unwrap_err(), Problem::Offline);
-        assert_eq!(answer(&pro, 404, Some("404: Not Found")).unwrap_err(), Problem::Unavailable);
+        assert_eq!(
+            answer(&pro, 404, Some("404: Not Found")).unwrap_err(),
+            Problem::Unavailable
+        );
         assert_eq!(answer(&pro, 503, None).unwrap_err(), Problem::Unavailable);
         assert_eq!(answer(&pro, 200, Some("{}")).unwrap_err(), Problem::Invalid);
         let other = list::sign(&list::payload(1, T0, true, &[]), &[9; 32], 3);

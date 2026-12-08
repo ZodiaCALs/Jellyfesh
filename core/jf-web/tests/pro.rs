@@ -10,7 +10,10 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use jf_core::{CodeError, CodeProblem, CodeState, Command, Config, Core, Distribution, Event, OutputKind, ProClock, ProConfig, ProSource};
+use jf_core::{
+    CodeError, CodeProblem, CodeState, Command, Config, Core, Distribution, Event, OutputKind, ProClock,
+    ProConfig, ProSource,
+};
 use jf_licence::check::{self, DAY_MS, EntryError, Problem};
 use jf_licence::codes::Code;
 use jf_licence::list::{self, Entry};
@@ -36,7 +39,10 @@ impl Served {
 /// A one-answer-per-connection HTTP server on 127.0.0.1 serving `served`.
 fn serve(served: Served) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/pro-codes/pro-codes.json", listener.local_addr().unwrap());
+    let url = format!(
+        "http://{}/pro-codes/pro-codes.json",
+        listener.local_addr().unwrap()
+    );
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
@@ -85,7 +91,11 @@ impl Owner {
                 note: None,
             })
             .collect();
-        list::sign(&list::payload(1, self.updated_ms, check_at_launch, &entries), &self.secret, 6)
+        list::sign(
+            &list::payload(1, self.updated_ms, check_at_launch, &entries),
+            &self.secret,
+            6,
+        )
     }
 }
 
@@ -234,7 +244,10 @@ fn the_web_follows_the_cores_rules_step_by_step() {
     };
     for (body, error) in [
         (None, "unavailable"),
-        (Some(owner.publish(&["A1B2C-D3E4F-G5H6J-K7M8N"], true)), "not-listed"),
+        (
+            Some(owner.publish(&["A1B2C-D3E4F-G5H6J-K7M8N"], true)),
+            "not-listed",
+        ),
     ] {
         if let Some(body) = body {
             served.set(200, body);
@@ -247,8 +260,13 @@ fn the_web_follows_the_cores_rules_step_by_step() {
         assert_eq!(web_shown(&web, T0), shown, "a refused code");
     }
     assert_eq!(web.enter("JFP1-NOPE"), Err(EntryError::Malformed));
-    wait_failed(core.send(Command::EnterCode { code: "JFP1-NOPE".into() }));
-    assert_eq!(web_shown(&web, T0), until(&core, |s| s.code_error == Some("malformed")));
+    wait_failed(core.send(Command::EnterCode {
+        code: "JFP1-NOPE".into(),
+    }));
+    assert_eq!(
+        web_shown(&web, T0),
+        until(&core, |s| s.code_error == Some("malformed"))
+    );
 
     served.set(200, owner.publish(&[CODE], true));
     core.send(Command::EnterCode {
@@ -302,7 +320,10 @@ fn the_web_follows_the_cores_rules_step_by_step() {
         },
         Launch {
             at: T0 + 21 * DAY_MS,
-            list: Some((200, list::sign(&list::payload(9, T0 + 99_999_999, true, &[]), &[5; 32], 6))),
+            list: Some((
+                200,
+                list::sign(&list::payload(9, T0 + 99_999_999, true, &[]), &[5; 32], 6),
+            )),
             reachable: true,
             expect: "paused",
         },
