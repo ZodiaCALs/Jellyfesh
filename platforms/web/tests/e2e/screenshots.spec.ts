@@ -11,11 +11,13 @@
 //
 // * The player is stopped at the same moment in every run (paused, then sought), so nothing that
 //   moves while a song plays differs from one run to the next.
-// * AI Sorting needs Jellyfesh Pro. Its case enters the test licence key that sorting.spec.ts uses,
-//   which is valid only in a build whose WebAssembly was made with that key's public key, as
-//   .github/workflows/web.yml builds it for the tests:
+// * AI Sorting needs Jellyfesh Pro. Its case enters the test code that sorting.spec.ts uses, which
+//   the mock code list lists (tests/mock/procodes.mjs, signed with the test seed); a build accepts
+//   that list only when its WebAssembly was made with the test key's public key and the mock's
+//   address, as .github/workflows/web.yml builds it for the tests:
 //
-//     JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c npm run build
+//     JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c \
+//     JF_PRO_CODES_URL=http://127.0.0.1:4650/pro-codes/pro-codes.json npm run build
 //
 //   It waits for the "Jellyfesh Pro is on." notice to go before it shoots, and it runs last, so Pro
 //   and the playlist it sorts show in no other screenshot.
@@ -26,6 +28,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { png, taggedWav } from '../mock/media.mjs';
+import { TEST_CODE } from '../mock/procodes.mjs';
 import {
   NEWCOMER,
   nav,
@@ -52,9 +55,6 @@ type Form = keyof typeof FORMS;
 const APPEARANCES = ['light', 'dark'] as const;
 
 const SUBSONIC_ID = 'org.jellyfesh.subsonic';
-/** The licence key sorting.spec.ts enters (test key id 3; see the top of this file). */
-const TEST_LICENCE =
-  'JFP1-041G206H-K15G8DBZ-DZ551Q00-027GMPAK-R7TM0PRH-2GFH5QRA-K26A0QNG-G70MXPV0-X5AJ08P5-1YMJF4ND-X4W1E3G4-R8SQ37PN-KVCR8PMT-W25FVS80-WJF8PCD6-Z0D88P84';
 
 interface FolderSong {
   path: string;
@@ -530,12 +530,12 @@ test('AI Sorting groups a playlist by language', async () => {
     if (await allow.isVisible()) await allow.click();
   }
   await expect(enabled).toBeChecked();
-  await page.getByRole('button', { name: 'Enter Licence Key…' }).click();
-  const licence = page.getByRole('dialog', { name: 'Enter Licence Key' });
-  await licence.getByLabel('Licence Key').fill(TEST_LICENCE);
-  await licence.getByRole('button', { name: 'Activate' }).click();
-  await expect(licence).toBeHidden();
-  await expect(page.getByText('Jellyfesh Pro · Licence …YVYA')).toBeVisible();
+  await page.getByRole('button', { name: 'Enter Code…' }).click();
+  const entry = page.getByRole('dialog', { name: 'Enter Code' });
+  await entry.getByLabel('Code').fill(TEST_CODE);
+  await entry.getByRole('button', { name: 'Activate' }).click();
+  await expect(entry).toBeHidden();
+  await expect(page.getByText('Pro is on · code …-JFWEB · checked today')).toBeVisible();
   await expect(page.getByText('Jellyfesh Pro is on.')).toBeHidden({ timeout: 10_000 });
 
   // A playlist of songs in several languages, from the folder and the server.

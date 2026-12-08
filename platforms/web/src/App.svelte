@@ -15,7 +15,7 @@
   import { csvImports } from './lib/csv.svelte';
   import ConsentSheet from './components/ConsentSheet.svelte';
   import GetInfoSheet from './components/GetInfoSheet.svelte';
-  import LicenceSheet from './components/LicenceSheet.svelte';
+  import CodeSheet from './components/CodeSheet.svelte';
   import NameSheet from './components/NameSheet.svelte';
   import PlaylistPicker from './components/PlaylistPicker.svelte';
   import ProSheet from './components/ProSheet.svelte';
@@ -375,8 +375,8 @@
 {#if app.pro.sheet}
   <ProSheet onclose={() => (app.pro.sheet = false)} />
 {/if}
-{#if app.pro.entering}
-  <LicenceSheet onclose={() => (app.pro.entering = false)} />
+{#if app.pro.codeSheet}
+  <CodeSheet onclose={() => (app.pro.codeSheet = false)} />
 {/if}
 
 {#if app.aiSorting.sheet}

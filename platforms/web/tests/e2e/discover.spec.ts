@@ -69,18 +69,18 @@ test('Now Playing’s Info shows the Audio rows with the quality label', async (
   await page.keyboard.press('Escape');
 });
 
-test('Settings › Extensions: Jellyfesh Pro, its licence key, and the extensions', async () => {
+test('Settings › Extensions: Jellyfesh Pro, its code, and the extensions', async () => {
   await nav(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Extensions' }).click();
   await expect(page.getByRole('heading', { name: 'Jellyfesh Pro' })).toBeVisible();
-  // This build has no Pro Preview, and only the test licence key's public key (sorting.spec.ts
-  // enters that key in a page of its own): Pro is off here, and a malformed key is refused.
+  // This build has no Pro Preview (pro.spec.ts and sorting.spec.ts enter the test code in pages of
+  // their own): Pro is off here, and what is not a code is refused.
   await expect(page.getByText('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.')).toBeVisible();
-  await page.getByRole('button', { name: 'Enter Licence Key…' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Enter Licence Key' });
-  await sheet.getByLabel('Licence Key').fill('not a key');
+  await page.getByRole('button', { name: 'Enter Code…' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Enter Code' });
+  await sheet.getByLabel('Code').fill('not a code');
   await sheet.getByRole('button', { name: 'Activate' }).click();
-  await expect(sheet.getByRole('alert')).toHaveText('That doesn’t look like a Jellyfesh licence key.');
+  await expect(sheet.getByRole('alert')).toHaveText('That doesn’t look like a Jellyfesh code.');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   // The bundled extensions, each with its version and author and Uninstall….
   const list = page.getByRole('tabpanel', { name: 'Extensions' });
@@ -118,7 +118,7 @@ test('Create Synced Lyrics opens the Pro sheet while Pro is off', async () => {
   const sheet = page.getByRole('dialog', { name: 'Jellyfesh Pro' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText('AI Lyrics makes synced lyrics for any song.', { exact: false })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Enter Licence Key…' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Enter Code…' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Not Now' }).click();
   await expect(sheet).toBeHidden();
   await page.keyboard.press('Escape');

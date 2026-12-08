@@ -1,22 +1,28 @@
 <script lang="ts">
-  // Enter Licence Key (docs/ui.md "The Pro sheet"): asks for the key ("JFP1-…"; Cancel, Activate)
-  // and says why one is refused, in the apps' words. jf-web checks it offline.
+  // Enter Code (docs/ui.md "The Pro sheet"; ADR-0032): asks for the code (XXXXX-XXXXX-XXXXX-XXXXX;
+  // Cancel, Activate, which reads "Checking…" while the owner's list is read) and says why one is
+  // refused, in the apps' words. jf-web decides, by the core's rules.
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
-  import { licenceErrorText } from '../lib/state/pro.svelte';
+  import { codeErrorText } from '../lib/state/pro.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import Sheet from './Sheet.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
   const app = useApp();
-  let key = $state('');
+  let code = $state('');
   let error = $state<string | null>(null);
+  let checking = $state(false);
 
-  function activate(event: SubmitEvent) {
+  async function activate(event: SubmitEvent) {
     event.preventDefault();
-    const refused = app.pro.activate(key);
+    if (checking) return;
+    checking = true;
+    error = null;
+    const refused = await app.pro.enter(code);
+    checking = false;
     if (refused) {
-      error = licenceErrorText(refused, t);
+      error = codeErrorText(refused, t);
       return;
     }
     toast(t('Jellyfesh Pro is on.'));
@@ -24,24 +30,24 @@
   }
 </script>
 
-<Sheet title={t('Enter Licence Key')} {onclose}>
+<Sheet title={t('Enter Code')} {onclose}>
   <form onsubmit={activate}>
     <label class="field">
-      <span>{t('Licence Key')}</span>
+      <span>{t('Code')}</span>
       <input
-        bind:value={key}
-        placeholder="JFP1-…"
+        bind:value={code}
+        placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
         autocomplete="off"
         autocapitalize="characters"
         spellcheck="false"
         aria-invalid={error !== null}
-        aria-describedby={error ? 'licence-error' : undefined}
+        aria-describedby={error ? 'code-error' : undefined}
       />
     </label>
-    {#if error}<p class="error" id="licence-error" role="alert">{error}</p>{/if}
+    {#if error}<p class="error" id="code-error" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="secondary" onclick={onclose}>{t('Cancel')}</button>
-      <button type="submit" class="primary" disabled={key.trim() === ''}>{t('Activate')}</button>
+      <button type="submit" class="primary" disabled={code.trim() === '' || checking}>{checking ? t('Checking…') : t('Activate')}</button>
     </div>
   </form>
 </Sheet>

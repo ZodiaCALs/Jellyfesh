@@ -1,35 +1,40 @@
 <script lang="ts">
-  // Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021, ADR-0030): Jellyfesh Pro,
-  // then the extensions installed (AI Lyrics, AI Sorting, Customize and others), each as the
+  // Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021, ADR-0030, ADR-0032): Jellyfesh
+  // Pro, then the extensions installed (AI Lyrics, AI Sorting, Customize and others), each as the
   // sources are, with Install from File… in the heading. Jellyfesh Web is sold in no store: Pro
-  // comes from a licence key (or a Pro Preview build).
+  // comes from a code checked against the owner's list (or a Pro Preview build).
   import ConfirmSheet from '../components/ConfirmSheet.svelte';
   import { useApp } from '../lib/app';
-  import { t } from '../lib/i18n/index.svelte';
-  import { licenceErrorText } from '../lib/state/pro.svelte';
+  import { language, t } from '../lib/i18n/index.svelte';
+  import { canCheckAgain, statusText } from '../lib/state/pro.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
 
   const app = useApp();
   const pro = app.pro;
   const site = app.jf.website();
   let removing = $state(false);
-  const licence = $derived(typeof pro.snapshot.source === 'object' ? pro.snapshot.source.Licence : null);
+  const medium = (ms: number) => new Intl.DateTimeFormat(language(), { dateStyle: 'medium' }).format(new Date(ms));
+  const status = $derived(statusText(pro.snapshot, t, medium));
+  const checkAgain = $derived(canCheckAgain(pro.snapshot));
+  const checking = $derived(pro.snapshot.code?.state === 'Checking');
 </script>
 
 <section class="group" aria-labelledby="g-pro">
   <h2 id="g-pro" class="section">{t('Jellyfesh Pro')}</h2>
   <div class="card">
-    {#if pro.snapshot.preview}
-      <p class="status">{t('Pro features are free during the public beta.')}</p>
-    {:else if licence}
-      <p class="status">{t('Jellyfesh Pro · Licence …{suffix}', { suffix: licence.id_suffix })}</p>
-      <div class="actions"><button class="secondary danger" onclick={() => (removing = true)}>{t('Remove Licence…')}</button></div>
-    {:else}
-      <p class="status">{t('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.')}</p>
-      {#if pro.snapshot.licence_error}
-        <p class="problem" role="alert">{licenceErrorText(pro.snapshot.licence_error, t)}</p>
-      {/if}
-      <div class="actions"><button class="primary" onclick={() => (pro.entering = true)}>{t('Enter Licence Key…')}</button></div>
+    <p class="status" aria-live="polite">{status}</p>
+    {#if !pro.snapshot.active || checkAgain || pro.snapshot.code}
+      <div class="actions">
+        {#if !pro.snapshot.active}
+          <button class="primary" onclick={() => (pro.codeSheet = true)}>{t('Enter Code…')}</button>
+        {/if}
+        {#if checkAgain}
+          <button class="secondary" disabled={checking} onclick={() => void pro.checkAgain()}>{checking ? t('Checking…') : t('Check Again')}</button>
+        {/if}
+        {#if pro.snapshot.code}
+          <button class="secondary danger" onclick={() => (removing = true)}>{t('Remove Code…')}</button>
+        {/if}
+      </div>
     {/if}
     {#if site}
       <p class="links">
@@ -59,11 +64,11 @@
 
 {#if removing}
   <ConfirmSheet
-    title={t('Remove the Licence Key?')}
-    message={t('Pro features stop until you enter a key or buy Jellyfesh Pro.')}
-    action={t('Remove Licence')}
+    title={t('Remove the Code?')}
+    message={t('Pro features stop until you enter a code or buy Jellyfesh Pro.')}
+    action={t('Remove Code')}
     onconfirm={() => {
-      pro.removeLicence();
+      void pro.removeCode();
       removing = false;
     }}
     oncancel={() => (removing = false)}
@@ -86,15 +91,12 @@
     gap: var(--jf-space-s3);
   }
   .status,
-  .problem,
   .links {
     margin: 0;
   }
-  .problem {
-    color: var(--jf-danger, var(--jf-ink-90));
-  }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--jf-space-s2);
   }
   .primary,
@@ -114,6 +116,10 @@
   .secondary {
     background: var(--jf-fill);
     color: var(--jf-ink-90);
+  }
+  .secondary:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   .secondary.danger {
     color: var(--jf-danger, var(--jf-ink-90));

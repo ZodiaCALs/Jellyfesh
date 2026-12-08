@@ -3129,6 +3129,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "tempfile",
  "unicode-normalization",
  "url",
  "wasm-bindgen",

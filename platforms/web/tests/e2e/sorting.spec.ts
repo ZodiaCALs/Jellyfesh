@@ -5,16 +5,16 @@
 // Results in Settings › Extensions › AI Sorting. With JF_SHOTS=<folder>, it saves screenshots of the
 // sheet and the card there.
 //
-// Pro comes from a licence key entered here. It is signed with the secret jf-web's Pro tests use
-// ([7; 32], key id 3), so it is valid only in a build made with that key's public key:
-// JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c when
-// the WebAssembly is built (.github/workflows/web.yml does so for the tests; docs/web.md).
+// Pro comes from the test code entered here, listed by the mock code list (tests/mock/procodes.mjs),
+// which is signed with the test seed ([7; 32], key id 3). The list is accepted only by a build made
+// with that key's public key and the mock's address: JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef55
+// 07b132ec5f9954776aebebe7b92421eea691446d22c and JF_PRO_CODES_URL=http://127.0.0.1:4650/pro-codes/
+// pro-codes.json when the WebAssembly is built (.github/workflows/web.yml does so; docs/web.md).
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { TEST_CODE } from '../mock/procodes.mjs';
 import { nav, openAlbum, openApp, signInSubsonic, sourceCard } from './helpers';
 
-const TEST_LICENCE =
-  'JFP1-041G206H-K15G8DBZ-DZ551Q00-027GMPAK-R7TM0PRH-2GFH5QRA-K26A0QNG-G70MXPV0-X5AJ08P5-1YMJF4ND-X4W1E3G4-R8SQ37PN-KVCR8PMT-W25FVS80-WJF8PCD6-Z0D88P84';
 /** The mock's playlist has Lanterns, Night Ferry and Still Water; 海の灯 is added to the copy. */
 const MIX = 'Walk Mix';
 const SHOTS = process.env.JF_SHOTS;
@@ -151,14 +151,14 @@ test('Sort… opens the Pro sheet while Pro is off', async () => {
   expect(await page.evaluate(() => (globalThis as any).jellyfesh.aiSorting.remembered)).toBe(0);
 });
 
-test('a licence key turns Pro on', async () => {
+test('a code turns Pro on', async () => {
   await openExtensions();
-  await page.getByRole('button', { name: 'Enter Licence Key…' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Enter Licence Key' });
-  await sheet.getByLabel('Licence Key').fill(TEST_LICENCE);
+  await page.getByRole('button', { name: 'Enter Code…' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Enter Code' });
+  await sheet.getByLabel('Code').fill(TEST_CODE.toLowerCase());
   await sheet.getByRole('button', { name: 'Activate' }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByText('Jellyfesh Pro · Licence …YVYA')).toBeVisible();
+  await expect(page.getByText('Pro is on · code …-JFWEB · checked today')).toBeVisible();
 });
 
 test('groups a Jellyfesh playlist by Language and by Singer; Mood is unavailable', async () => {

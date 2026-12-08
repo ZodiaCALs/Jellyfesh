@@ -1,7 +1,7 @@
 <script lang="ts">
   // The Pro sheet (docs/ui.md "AI Lyrics, Customize and Pro"): opens from any Pro action while
-  // Pro is inactive. Jellyfesh Web is sold in no store, so it offers Enter Licence Key… and Not
-  // Now, then the Licence Agreement and the Privacy Policy where the build knows the website.
+  // Pro is inactive. Jellyfesh Web is sold in no store, so it offers Enter Code… and Not Now, then
+  // the Licence Agreement and the Privacy Policy where the build knows the website.
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import Sheet from './Sheet.svelte';
@@ -18,8 +18,8 @@
       class="primary"
       onclick={() => {
         app.pro.sheet = false;
-        app.pro.entering = true;
-      }}>{t('Enter Licence Key…')}</button
+        app.pro.codeSheet = true;
+      }}>{t('Enter Code…')}</button
     >
     <button class="secondary" onclick={onclose}>{t('Not Now')}</button>
   </div>

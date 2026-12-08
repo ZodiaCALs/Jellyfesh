@@ -107,7 +107,7 @@ export async function createApp(): Promise<App> {
   const nav = new Nav();
   const desktopLyrics = new DesktopLyricsWindow();
   const miniPlayer = new MiniPlayerWindow();
-  const pro = new Pro(jf);
+  const pro = new Pro(jf, store);
   host.proActive = pro.active;
   pro.onChange((active) => {
     host.proActive = active;
@@ -157,6 +157,8 @@ export async function createApp(): Promise<App> {
   };
   desktopLyrics.attach(app);
   miniPlayer.attach(app);
+  // The visit's check of a Pro code (ADR-0032 §3): in the background, never waited for.
+  void pro.start();
   void look.refresh();
   void aiLyrics.refresh();
   void aiSorting.refresh();

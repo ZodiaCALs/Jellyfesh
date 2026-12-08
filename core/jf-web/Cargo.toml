@@ -24,7 +24,7 @@ jf-tokens.workspace = true
 jf-plugin-model.workspace = true
 # AI Sorting's grouping and verdict cache, as the core groups (ADR-0030 §10).
 jf-sorting.workspace = true
-# Jellyfesh Pro licence keys, checked offline in the browser as the core checks them.
+# Jellyfesh Pro codes and the owner's signed list, checked in the browser by the core's rules.
 jf-licence = { path = "../jf-licence" }
 qrcode.workspace = true
 serde.workspace = true
@@ -55,3 +55,5 @@ jf-plugin-host.workspace = true
 wit-component.workspace = true
 lofty.workspace = true
 jf-web-media = { path = "media" }
+# Pro codes are compared with the core's (tests/pro.rs): its data folder for each launch.
+tempfile.workspace = true

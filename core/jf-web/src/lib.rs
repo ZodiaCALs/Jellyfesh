@@ -1196,9 +1196,21 @@ pub fn resolve_look(look: Option<String>, plugin: Option<String>) -> Result<Stri
 
 // ---- Jellyfesh Pro ---------------------------------------------------------------------------
 
-/// Jellyfesh Pro for this release (ADR-0021): Pro Preview builds, or a licence key checked offline
-/// against the keys built in. The page keeps the key (`activate` returns the text to keep) and
-/// hands it back at the next visit, when it is checked again.
+/// What to read the code list for, in the page's words.
+fn plan_name(plan: jf_licence::check::Plan) -> String {
+    match plan {
+        jf_licence::check::Plan::Nothing => "none",
+        jf_licence::check::Plan::Check => "check",
+        jf_licence::check::Plan::ReadSwitch => "switch",
+    }
+    .to_owned()
+}
+
+/// Jellyfesh Pro for this release (ADR-0021, ADR-0032): Pro Preview builds, or a code the owner's
+/// signed list lists, checked again at every visit while its switch is on. The page keeps what
+/// `kept()` returns (no code: its hash and last group) in local storage and the code itself with
+/// its encrypted secrets, reads the list at `list_url()` when a method answers `"check"` or
+/// `"switch"` (a simple GET, no headers of its own), and hands each answer back with the time.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct Pro {
@@ -1207,30 +1219,84 @@ pub struct Pro {
 
 #[wasm_bindgen]
 impl Pro {
+    /// Pro with what an earlier visit kept (`kept()`'s JSON), or nothing.
     #[wasm_bindgen(constructor)]
-    pub fn new(stored_key: Option<String>) -> Pro {
+    pub fn new(kept: Option<String>) -> Pro {
         Pro {
-            inner: pro::Pro::for_release(stored_key.as_deref()),
+            inner: pro::Pro::for_release(kept.as_deref()),
         }
     }
 
-    /// The Pro slice: `{active, source, preview, licence_error, licence_keys}`.
-    pub fn snapshot(&self) -> String {
-        json(&self.inner.snapshot())
+    /// Where this build reads the code list.
+    pub fn list_url() -> String {
+        pro::Pro::list_url()
     }
 
-    /// Checks a licence key: `{"ok": "<the key to keep>"}` or `{"err": "Malformed" | "UnknownKey" |
-    /// "BadSignature" | "WrongProduct" | "Revoked"}`.
-    pub fn activate(&mut self, key: &str) -> String {
-        match self.inner.activate(key) {
-            Ok(text) => json(&serde_json::json!({ "ok": text })),
+    /// The Pro slice at `now_ms`: `{active, source, preview, codes, code, entering, code_error}`;
+    /// `code` is `{suffix, state, active, checked_ms, until_ms, problem, check_at_launch}`.
+    pub fn snapshot(&self, now_ms: f64) -> String {
+        json(&self.inner.snapshot(now_ms as i64))
+    }
+
+    /// What to keep in this browser (JSON).
+    pub fn kept(&self) -> String {
+        self.inner.kept()
+    }
+
+    /// At the visit's start: `"check"`, `"switch"` (read the list only to see the switch) or
+    /// `"none"`.
+    pub fn at_launch(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.at_launch(now_ms as i64))
+    }
+
+    /// Check Again: `"check"`, `"switch"` or `"none"`.
+    pub fn on_request(&mut self) -> String {
+        plan_name(self.inner.on_request())
+    }
+
+    /// The browser is online again: `"check"` when a failed check is worth trying again.
+    pub fn network_back(&mut self) -> String {
+        plan_name(self.inner.network_back())
+    }
+
+    /// When to call `at_wake`, in ms since the epoch, or `undefined`.
+    pub fn next_wake(&self, now_ms: f64) -> Option<f64> {
+        self.inner.next_wake(now_ms as i64).map(|ms| ms as f64)
+    }
+
+    /// A wake: `"check"` when a retry is due.
+    pub fn at_wake(&mut self, now_ms: f64) -> String {
+        plan_name(self.inner.at_wake(now_ms as i64))
+    }
+
+    /// The list's answer for a check: the HTTP status (0 when it could not be reached) and the text.
+    pub fn apply(&mut self, status: u16, body: Option<String>, now_ms: f64) {
+        let result = pro::read(self.inner.keys(), status, body.as_deref());
+        self.inner.apply(result.as_ref().map_err(|p| *p), now_ms as i64);
+    }
+
+    /// Enter Code: `undefined` when the code waits for the list (read it, then `entered`), else
+    /// why it was refused (`"Malformed"`).
+    pub fn enter(&mut self, code: &str) -> Option<String> {
+        self.inner
+            .enter(code)
+            .err()
+            .map(|e| json(&e).trim_matches('"').to_owned())
+    }
+
+    /// The list's answer for Enter Code: `{"ok": "<the code to keep with the secrets>"}` or
+    /// `{"err": "NotListed" | "Offline" | "Unavailable" | "Invalid" | "Malformed"}`.
+    pub fn entered(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
+        let result = pro::read(self.inner.keys(), status, body.as_deref());
+        match self.inner.entered(result.as_ref().map_err(|p| *p), now_ms as i64) {
+            Ok(code) => json(&serde_json::json!({ "ok": code })),
             Err(error) => json(&serde_json::json!({ "err": error })),
         }
     }
 
-    /// Remove Licence….
-    pub fn remove_licence(&mut self) {
-        self.inner.remove_licence();
+    /// Remove Code.
+    pub fn remove(&mut self) {
+        self.inner.remove();
     }
 }
 
