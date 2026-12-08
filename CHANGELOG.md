@@ -12,6 +12,36 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Added
+
+- **Jellyfesh Pro codes** (ADR-0032). Settings › Extensions › Jellyfesh
+  Pro › **Enter Code…** takes a 20-character code
+  (`XXXXX-XXXXX-XXXXX-XXXXX`; case, spaces and dashes don't matter) and
+  checks it against the owner's signed list of code hashes on GitHub. The
+  status line says whether Pro is on and when the code was last checked,
+  with **Check Again** and **Remove Code…**, in all five apps and four
+  languages. While the owner's switch is on, every launch checks the code
+  in the background: a removed code turns Pro off, and a device that can't
+  check keeps Pro for 14 days from its last successful check, then pauses
+  it until a check succeeds. The check sends no code and nothing that
+  identifies you; without a code, nothing is downloaded. App Store and
+  Google Play builds still sell Pro through their store only.
+- **The owner's controller** at the website's `/admin/` (not linked, not
+  indexed): with a fine-grained GitHub token and the signing key, it adds,
+  checks and removes codes, keeps encrypted notes, turns the launch check on
+  and off, and publishes each change as a signed list on the `pro-codes`
+  branch. Pro stays AI Lyrics, AI Sorting and Customize; everything else is
+  free.
+
+### Changed
+
+- Codes replace licence keys: the apps no longer take `JFP1-…` keys, and a
+  key kept by a beta is forgotten. `jf-licence keygen` still makes the key
+  pair, which now signs the list of codes (`JF_LICENCE_PUBLIC_KEYS`);
+  `JF_PRO_CODES_URL` can move the list (docs/github.md).
+- The privacy policy, terms of sale and licence agreement drafts, and the
+  website's privacy page, describe the code check.
+
 ### Fixed
 
 - Linux: at phone sizes Home, For You, Discover, Search and the album,
