@@ -3,6 +3,10 @@
 * Status: Proposed
 * Date: 2026-11-05
 * Findings: [`../sources-report.md`](../sources-report.md#regional-services)
+* Amended by: ADR-0021 §4 (editions), ADR-0029 §3 (downloads), ADR-0033
+  (v0.1.0: the apps include the unofficial plugins again; one switch, Allow
+  Unofficial Plugins, allows them all after one warning, with no disclosure
+  per plugin)
 
 ## Context
 
@@ -103,3 +107,14 @@ and installed only once the person turns on **Allow Community Plugins**
 (the core keeps the bundled packages back until then, without an error);
 each starts off until its disclosure is accepted. The official plugins keep
 to the services' official interfaces.
+
+## Amendment (2026-12-08, v0.1.0): one switch, Allow Unofficial Plugins
+
+ADR-0033 replaces §2's questions. The switch is now **Allow Unofficial
+Plugins**, off by default; turning it on shows the disclosure once, with what
+downloading from the plugins means (ADR-0029 §3), and from then on every
+unofficial plugin is allowed and on, bundled or installed from a file, with no
+disclosure per plugin. Turning it off stops them all and keeps their accounts
+and settings. Release builds bundle the two unofficial plugins again,
+installed but off until the switch is on; store builds still run only the
+official plugins.

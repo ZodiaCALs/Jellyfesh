@@ -83,6 +83,13 @@ dependency.
    Community Plugins** still gates them (ADR-0012). Builds from source
    (`JF_EDITION=community`, the default) bundle them as in v0.0.6.
 
+   *Amended by ADR-0033 (v0.1.0):* commercial builds bundle the unofficial
+   community plugins again, installed but off until **Allow Unofficial
+   Plugins** is on; what an app bundles follows its distribution, not
+   `JF_EDITION`: every direct download includes them, no store package does.
+   The Community Plugins download stays, as the way back to a bundled plugin
+   the person uninstalled.
+
    **Store builds** (AppStore, MicrosoftStore, GooglePlay; amended
    2026-11-18) run only the official plugins they ship with: the core
    refuses to install plugins from files there and keeps community plugins

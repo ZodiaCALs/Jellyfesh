@@ -5,6 +5,9 @@
 * Amends: ADR-0015 §2 (secret keys), ADR-0024 §2 (the `SourceLibrary`
   cache), ADR-0025 §1 (which sources download), ADR-0026 §1–2 (the levels),
   ADR-0027 §1 (the keys in the one Keychain item), ADR-0013 (Misty 1.2)
+* Amended by: ADR-0033 (§3: the one warning of Allow Unofficial Plugins
+  replaces the warning per plugin before downloads; §5: the update notice and
+  the Community Plugins download stay)
 
 ## Context
 
@@ -152,6 +155,12 @@ For v0.0.10 the owner asked (2026-11-29) for a long list. The core's part:
 
 ### 3. Downloads from community plugins (amends ADR-0025 §1)
 
+*Amended by ADR-0033 (v0.1.0):* there is no warning per plugin any more.
+Allow Unofficial Plugins' one warning says what downloading from them means,
+and while the switch is on a community plugin that declares `download` may
+download; `AcknowledgeDownloads` and `PluginSummary.download_warning` are
+gone. What may download, and the checks on the file, are unchanged.
+
 * **Who may.** A community plugin that declares `download` may download
   once the person accepts a one-time warning for it:
   * "Downloading from {Service} breaks its terms. Download only songs your
@@ -202,6 +211,11 @@ Jellyfesh", in this order:
 | `RemotePlayback` | `playback_mode = "remote"` |
 
 ### 5. Community plugin update notice
+
+*Amended by ADR-0033 (v0.1.0):* the apps include the community plugins again
+and update them at start, so the notice shows only for an older copy installed
+from a file, until the next start replaces it. The notice and the Community
+Plugins download stay.
 
 * **The versions in the build.** `jf-plugin-model`'s build script reads
   `plugins/community/*/manifest.toml` and embeds each id and version

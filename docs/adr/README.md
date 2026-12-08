@@ -40,6 +40,7 @@ holds the pinned versions.
 | [0030](0030-ai-sorting.md) | AI Sorting: groups by language, singer, style and mood, with a text model on the device | Your AI Sorting answers (v0.0.10) | Accepted |
 | [0031](0031-csv-playlists-for-you-faster-sources.md) | CSV playlists, For You, and sources that answer side by side | Your v0.0.10 list (CSV, For You, speed) | Accepted |
 | [0032](0032-pro-codes.md) | Pro codes, a signed list on GitHub, and the owner's controller | Your v0.1.0 Pro codes request | Accepted |
+| [0033](0033-allow-unofficial-plugins.md) | Allow Unofficial Plugins: the apps include them again, and one switch allows them all | Your "Include and allow all" answer (v0.1.0) | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).
