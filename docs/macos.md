@@ -562,7 +562,8 @@ platforms/macos/
 * **Now Playing.** Artwork style (the core's baked backdrop, crossfading on
   dur-4, the scrubber thumb in Liquid Glass on macOS 26) or Misty style (the
   field at the artwork hue, the artwork on a Clear frame). Seek bar, transport,
-  shuffle and repeat, volume, favourite, output device (System Default or the device), lyrics
+  shuffle and repeat, volume, favourite (beside the title, for any song but a remote one, as the
+  player bar's), output device (System Default or the device), lyrics
   (word sweep, translation and romanization lines, 38 % anchor, manual scroll
   pauses follow mode for 4 s, tap a line to seek), queue (Up Next: drag to
   reorder, Delete to remove, double-click to jump, pages past 50 entries;

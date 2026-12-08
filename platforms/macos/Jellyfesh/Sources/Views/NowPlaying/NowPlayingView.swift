@@ -300,6 +300,7 @@ struct StageArtwork: View {
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(LibraryStore.self) private var library
+    @Environment(SourcesStore.self) private var sources
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @Environment(\.look) private var look
@@ -339,7 +340,9 @@ struct StageArtwork: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let track = item?.track, case .library = track {
+                // The heart of every song that can be a favourite, as the player bar's
+                // (NowPlayingHeart): a file's and a source's too, not a remote one's (ADR-0018).
+                if let track = item?.track, !playback.isRemote, !sources.isRemote(track) {
                     Button {
                         library.setFavorite(track, !(favorite ?? false))
                     } label: {
