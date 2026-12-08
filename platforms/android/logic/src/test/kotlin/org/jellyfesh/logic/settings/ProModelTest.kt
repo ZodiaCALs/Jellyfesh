@@ -137,7 +137,6 @@ class ExtensionsTest {
         authMethods = emptyList(),
         enabled = true,
         account = null,
-        needsDisclosure = false,
         settingsSchemaJson = "{}",
         settingsJson = "{}",
         icon = null,

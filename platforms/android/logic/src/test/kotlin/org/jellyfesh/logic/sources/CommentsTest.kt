@@ -51,7 +51,7 @@ class CommentsTest {
 
     @Test
     fun thePaneIsOfferedForSourcesThatShowComments() {
-        val plugin = PluginSummary("netease", "NetEase", "1", "J", PluginBadge.Official, false, emptyList(), emptyList(), true, null, false, "{}", "{}", null, comments = true)
+        val plugin = PluginSummary("netease", "NetEase", "1", "J", PluginBadge.Official, false, emptyList(), emptyList(), true, null, "{}", "{}", null, comments = true)
         val sources = SourcesSnapshot(1, listOf(plugin), emptyList(), false)
         val track = TrackRef.Source(SourceTrack("netease", "tr:1", "Song"))
         assertTrue(CommentsModel.offered(sources, track))

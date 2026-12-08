@@ -174,12 +174,13 @@
     <string name="field_below_min">至少為 %1$s</string>
     <string name="field_above_max">最多為 %1$s</string>
     <string name="field_not_option">請從選項中選擇一個</string>
-    <string name="disclosure_allow_title">允許社群外掛？</string>
-    <string name="disclosure_enable_title">啟用「%1$s」？</string>
-    <string name="disclosure_1">社群外掛並非由 Jellyfesh 製作或審核。</string>
+    <string name="disclosure_allow_title">允許非官方外掛？</string>
     <string name="disclosure_2">它們可能違反所連接服務的條款。</string>
     <string name="disclosure_3">它們可能隨時失效。</string>
     <string name="disclosure_4">僅限個人使用。</string>
+    <string name="disclosure_lead">這會啟用所有非官方外掛，包括 Jellyfesh 內附的和你從檔案安裝的。</string>
+    <string name="disclosure_downloads">從它們下載違反服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。</string>
+    <string name="disclosure_files">從檔案安裝的外掛並非由 Jellyfesh 製作或審核。</string>
     <string name="disclosure_accept">我了解，允許</string>
     <string name="sign_in_title">登入 %1$s</string>
     <string name="sign_in_qr">掃描 QR 碼登入</string>
@@ -270,7 +271,7 @@
     <string name="settings_appearance_desc">主題、強調色、透明度、背景、歌詞、應用程式圖示</string>
     <string name="settings_playback_desc">輸出、淡入淡出、音量平衡、等化器、啟動</string>
     <string name="settings_library_desc">音樂存取權、資料夾、重新掃描</string>
-    <string name="settings_sources_desc">新增來源、已安裝的來源、社群外掛</string>
+    <string name="settings_sources_desc">新增來源、已安裝的來源、非官方外掛</string>
     <string name="settings_about_desc">版本、網站與授權</string>
     <string name="about_design">採用 Misty 設計語言設計。</string>
     <string name="about_version_title">版本</string>
@@ -359,9 +360,9 @@
     <string name="show_romanization_desc">歌詞附有羅馬拼音時，顯示每行的拉丁字母讀法。</string>
     <string name="show_lyrics_bar">顯示歌詞列</string>
     <string name="show_lyrics_bar_desc">在迷你播放器上方顯示正在唱的那一行。</string>
-    <string name="allow_community">允許社群外掛</string>
-    <string name="community_plugins">社群外掛</string>
-    <string name="allow_community_desc">官方來源由 Jellyfesh 簽署。社群外掛由他人製作，除非你允許，否則保持關閉。</string>
+    <string name="allow_community">允許非官方外掛</string>
+    <string name="community_plugins">非官方外掛</string>
+    <string name="allow_community_desc">官方來源由 Jellyfesh 簽署。非官方外掛未經服務許可使用服務，除非你允許，否則會保持關閉。</string>
     <plurals name="toast_folders_added">
         <item quantity="other">已加入 %d 個音樂資料夾</item>
     </plurals>
@@ -682,8 +683,6 @@
     <string name="download_error_preview">%1$s 只允許你的帳號試聽這首歌。</string>
     <string name="download_error_protected">%1$s 傳來的是受保護的檔案，Jellyfesh 不會下載。</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
-    <string name="download_warning_title">從 %1$s 下載？</string>
-    <string name="download_warning_body">從 %1$s 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。</string>
     <string name="offers_title">%1$s 為 Jellyfesh 提供的內容</string>
     <string name="offer_search">在搜尋中尋找歌曲、專輯、藝人和播放清單</string>
     <string name="offer_liked_songs">你喜歡的歌曲</string>

@@ -179,7 +179,7 @@ class UniffiCoreClientTest {
             Command.AddCollectionToPlaylist(1, CollectionRef.Source("p", "al-1", ItemKind.Album)),
             Command.ImportPlaylist("/p.m3u"), Command.SetFavorite(TrackRef.Library(1), true),
             Command.InstallPlugin("/x.jfpkg"), Command.UninstallPlugin("p"), Command.SetPluginEnabled("p", true),
-            Command.SetPluginSettings("p", "{}"), Command.AcknowledgeUnofficial("p"),
+            Command.SetPluginSettings("p", "{}"), Command.AllowCommunityPlugins,
             Command.BeginLogin("p", org.jellyfesh.logic.core.AuthMethod.Qr),
             Command.ConnectSource("navidrome", "https://music.example", org.jellyfesh.logic.core.AuthMethod.PasswordExchange),
             Command.ConnectSource("hosted", null, org.jellyfesh.logic.core.AuthMethod.Oauth),

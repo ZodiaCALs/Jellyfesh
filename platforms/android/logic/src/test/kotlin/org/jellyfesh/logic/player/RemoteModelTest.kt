@@ -30,7 +30,7 @@ import org.jellyfesh.logic.state.CoreState
 /** The player views while a remote session runs (docs/ui.md, "Links and remote playback"). */
 class RemoteModelTest {
     private fun plugin(id: String, name: String, remote: Boolean) = PluginSummary(
-        id, name, "1.1.0", "Someone", PluginBadge.Community, false, listOf("remote"), emptyList(), true, "ada", false, "{}", "{}", null,
+        id, name, "1.1.0", "Someone", PluginBadge.Community, false, listOf("remote"), emptyList(), true, "ada", "{}", "{}", null,
         remotePlayback = remote,
     )
 

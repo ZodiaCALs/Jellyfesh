@@ -17,6 +17,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.PluginBadge
 import org.jellyfesh.logic.core.PluginSummary
 import org.jellyfesh.logic.core.SourcePreset
+import org.jellyfesh.logic.core.SourcesSnapshot
 
 class AuthFlowTest {
     private val fields = listOf(AuthField("server", "Server", false, "https://"), AuthField("password", "Password", true, null))
@@ -132,15 +133,22 @@ class AuthFlowTest {
     }
 
     @Test
-    fun theDisclosureGuardsCommunityPluginsOnly() {
-        val community = PluginSummary("c", "C", "1", "someone", PluginBadge.Community, false, emptyList(), emptyList(), false, null, true, "{}", "{}", null)
-        val official = community.copy(id = "o", badge = PluginBadge.Official, needsDisclosure = false)
-        assertTrue(Disclosure.needsDisclosureToEnable(community, enable = true))
-        assertFalse(Disclosure.needsDisclosureToEnable(community, enable = false))
-        assertFalse(Disclosure.needsDisclosureToEnable(official, enable = true))
-        assertEquals(listOf(Command.AcknowledgeUnofficial("c"), Command.SetPluginEnabled("c", true)), Disclosure.acceptedFor(community))
-        assertTrue(Disclosure.needsDisclosureToAllow(true))
-        assertFalse(Disclosure.needsDisclosureToAllow(false))
+    fun allowUnofficialPluginsWarnsOnlyWhileTheCoreSaysTheWarningIsDue() {
+        // ADR-0033: the first time, the one warning; accepted once, on at once; off is the setting.
+        assertEquals(UnofficialPlugins.Step.Warn, UnofficialPlugins.step(on = true, warningDue = true))
+        assertEquals(UnofficialPlugins.Step.Allow, UnofficialPlugins.step(on = true, warningDue = false))
+        assertEquals(UnofficialPlugins.Step.TurnOff, UnofficialPlugins.step(on = false, warningDue = true))
+        assertEquals(UnofficialPlugins.Step.TurnOff, UnofficialPlugins.step(on = false, warningDue = false))
+    }
+
+    @Test
+    fun anUnofficialPluginsOwnSwitchWorksWhileTheyAreAllowedAndAsksNothing() {
+        val community = PluginSummary("c", "C", "1", "someone", PluginBadge.Community, false, emptyList(), emptyList(), false, null, "{}", "{}", null)
+        val official = community.copy(id = "o", badge = PluginBadge.Official)
+        val off = SourcesSnapshot(1, listOf(community, official), emptyList(), allowCommunity = false)
+        assertFalse(UnofficialPlugins.canSwitch(community, off))
+        assertTrue(UnofficialPlugins.canSwitch(official, off))
+        assertTrue(UnofficialPlugins.canSwitch(community, off.copy(allowCommunity = true)))
     }
 }
 

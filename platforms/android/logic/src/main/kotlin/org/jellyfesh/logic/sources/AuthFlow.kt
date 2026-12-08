@@ -9,6 +9,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.PluginBadge
 import org.jellyfesh.logic.core.PluginSummary
 import org.jellyfesh.logic.core.SourcePreset
+import org.jellyfesh.logic.core.SourcesSnapshot
 
 /**
  * A sign-in flow as the sheet shows it. The core runs the flow (ADR-0004); the shell renders each
@@ -126,18 +127,31 @@ object AuthFlow {
 enum class FieldInput { Text, Email, Url, Digits, Secret, Lines }
 
 /**
- * The community-plugin disclosure (ADR-0012): shown when the person turns on "Allow community
- * plugins" and when they enable each unofficial plugin the first time.
+ * Allow Unofficial Plugins (ADR-0033, docs/ui.md "Settings › Sources"): what flipping the switch
+ * does. The core decides whether its one warning is due ([SourcesSnapshot.communityWarning]) and
+ * keeps every rule; turning on a plugin, or downloading from one, asks nothing.
  */
-object Disclosure {
-    /** Turning community plugins on needs the disclosure first; turning them off does not. */
-    fun needsDisclosureToAllow(allow: Boolean): Boolean = allow
+object UnofficialPlugins {
+    /** What flipping the switch does. */
+    enum class Step {
+        /** Show the one warning; I Understand, Allow sends [Command.AllowCommunityPlugins]. */
+        Warn,
 
-    /** Enabling this plugin needs the disclosure first. */
-    fun needsDisclosureToEnable(plugin: PluginSummary, enable: Boolean): Boolean =
-        enable && plugin.badge == PluginBadge.Community && plugin.needsDisclosure
+        /** Send [Command.AllowCommunityPlugins] at once: the warning was accepted before. */
+        Allow,
 
-    /** What to send once the person accepted the disclosure for [plugin]. */
-    fun acceptedFor(plugin: PluginSummary): List<Command> =
-        listOf(Command.AcknowledgeUnofficial(plugin.id), Command.SetPluginEnabled(plugin.id, true))
+        /** Turn the setting off: every unofficial plugin stops, keeping its accounts and settings. */
+        TurnOff,
+    }
+
+    /** The step for the switch turned [on] (or off) while the core says the warning is [warningDue]. */
+    fun step(on: Boolean, warningDue: Boolean): Step = when {
+        !on -> Step.TurnOff
+        warningDue -> Step.Warn
+        else -> Step.Allow
+    }
+
+    /** Whether [plugin]'s own Enabled switch works: an official one's always, an unofficial one's while the switch is on. */
+    fun canSwitch(plugin: PluginSummary, sources: SourcesSnapshot): Boolean =
+        plugin.badge == PluginBadge.Official || sources.allowCommunity
 }

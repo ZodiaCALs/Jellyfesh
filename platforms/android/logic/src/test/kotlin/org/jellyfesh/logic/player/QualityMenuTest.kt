@@ -97,7 +97,7 @@ class QualityMenuTest {
     @Test
     fun settingsListMasterAndHiResWhereASourceOffersThem() {
         fun source(enabled: Boolean, vararg levels: StreamingQuality) = org.jellyfesh.logic.core.PluginSummary(
-            "p", "P", "1", "a", org.jellyfesh.logic.core.PluginBadge.Official, false, emptyList(), emptyList(), enabled, null, false, "{}", "{}", null,
+            "p", "P", "1", "a", org.jellyfesh.logic.core.PluginBadge.Official, false, emptyList(), emptyList(), enabled, null, "{}", "{}", null,
             qualities = levels.toList(),
         )
         val plain = listOf(StreamingQuality.Auto, StreamingQuality.Lossless, StreamingQuality.High, StreamingQuality.Normal, StreamingQuality.Low)

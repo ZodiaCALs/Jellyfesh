@@ -19,7 +19,7 @@ import org.jellyfesh.logic.core.TrackRef
 class DownloadMenusTest {
     private fun plugin(id: String, download: Boolean, enabled: Boolean = true) = PluginSummary(
         id, id, "1.3.0", "Jellyfesh", PluginBadge.Official, false, listOf("search", "browse"), listOf(AuthMethod.PasswordExchange),
-        enabled, "listener", false, "{}", "{}", null, download = download,
+        enabled, "listener", "{}", "{}", null, download = download,
     )
 
     private val sources = SourcesSnapshot.Empty.copy(

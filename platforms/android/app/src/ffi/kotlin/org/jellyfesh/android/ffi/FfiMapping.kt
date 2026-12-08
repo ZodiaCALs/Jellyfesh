@@ -210,7 +210,7 @@ object FfiMapping {
         is Command.UninstallPlugin -> FCommand.UninstallPlugin(id = command.id)
         is Command.SetPluginEnabled -> FCommand.SetPluginEnabled(id = command.id, enabled = command.enabled)
         is Command.SetPluginSettings -> FCommand.SetPluginSettings(id = command.id, settingsJson = command.settingsJson)
-        is Command.AcknowledgeUnofficial -> FCommand.AcknowledgeUnofficial(id = command.id)
+        Command.AllowCommunityPlugins -> FCommand.AllowCommunityPlugins
         is Command.BeginLogin -> FCommand.BeginLogin(plugin = command.plugin, method = ffi(command.method))
         is Command.ConnectSource -> FCommand.ConnectSource(preset = command.preset, address = command.address, method = ffi(command.method))
         is Command.SubmitLogin -> FCommand.SubmitLogin(plugin = command.plugin, flow = command.flow.toULong(), fields = command.fields)
@@ -219,7 +219,6 @@ object FfiMapping {
         is Command.AddAccount -> FCommand.AddAccount(plugin = command.plugin, method = ffi(command.method))
         is Command.SwitchAccount -> FCommand.SwitchAccount(plugin = command.plugin, account = command.account)
         is Command.SignOutAccount -> FCommand.SignOutAccount(plugin = command.plugin, account = command.account)
-        is Command.AcknowledgeDownloads -> FCommand.AcknowledgeDownloads(plugin = command.plugin)
         is Command.GroupSongs -> FCommand.GroupSongs(collection = ffi(command.collection), by = FfiMappingV10.ffi(command.by))
         Command.CancelGrouping -> FCommand.CancelGrouping
         is Command.SortPlaylistByGroups -> FCommand.SortPlaylistByGroups(id = command.id)
@@ -814,7 +813,6 @@ object FfiMapping {
         authMethods = authMethods.map { it.toLogic() },
         enabled = enabled,
         account = account,
-        needsDisclosure = needsDisclosure,
         settingsSchemaJson = settingsSchemaJson,
         settingsJson = settingsJson,
         icon = icon,
@@ -832,7 +830,6 @@ object FfiMapping {
         qualities = qualities.map { it.toLogic() },
         accounts = accounts.map { SourceAccount(it.id, it.name, it.active) },
         offers = offers.map { it.toLogic() },
-        downloadWarning = downloadWarning,
         update = update,
     )
 
@@ -864,7 +861,10 @@ object FfiMapping {
     )
 
     fun FSourcesSnapshot.toLogic(): SourcesSnapshot =
-        SourcesSnapshot(version.toLong(), plugins.map { it.toLogic() }, presets.map { it.toLogic() }, allowCommunity, canInstallPlugins, communityPluginsUrl)
+        SourcesSnapshot(
+            version.toLong(), plugins.map { it.toLogic() }, presets.map { it.toLogic() }, allowCommunity, canInstallPlugins,
+            communityPluginsUrl, communityWarning,
+        )
 
     private fun FAuthField.toLogic(): AuthField = AuthField(
         name = name,
