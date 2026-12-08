@@ -14,10 +14,10 @@ Last updated: [Effective date]
   your device.
 * Information leaves your device only when you use something that needs
   it: a source you set up, AI Lyrics in its online mode, a speech model
-  download, the update check of copies downloaded from our website, or a
-  purchase. Each is described below.
-* We hold personal information only if you buy a licence key from us or
-  write to us.
+  download, the update check of copies downloaded from our website, the
+  check of a Jellyfesh Pro code, or a purchase. Each is described below.
+* We hold personal information only if you buy a Jellyfesh Pro code from us
+  or write to us.
 
 ## 2. Who we are
 
@@ -37,8 +37,9 @@ Jellyfesh keeps these on your device, and does not send them to us:
   tags, artwork, playlists, favourites and play history.
 * **Settings:** your choices in Settings, the sources and plugins you have
   installed and their settings (such as a server address), the providers
-  you have allowed AI Lyrics to send audio to, and your licence key if you
-  enter one.
+  you have allowed AI Lyrics to send audio to, and your Jellyfesh Pro code
+  if you enter one (in your system's keychain, with what its last check
+  said in the app's data folder).
 * **Sign-ins:** tokens, cookies and keys that let a plugin stay signed in
   to a service, and the API key you give AI Lyrics. Jellyfesh keeps these
   in your system's keychain: the Keychain on macOS, Credential Manager on
@@ -95,10 +96,23 @@ when you choose **Check for Updates**. The request carries nothing that
 identifies you beyond what any internet request carries, such as your IP
 address. Copies from an app store and Jellyfesh Web do not do this.
 
+**Jellyfesh Pro code check.** If you enter a Jellyfesh Pro code, Jellyfesh
+downloads the public list of valid codes from GitHub
+(raw.githubusercontent.com) to check it: when you enter it, and each time
+the app opens while we have launch checks turned on (otherwise at most once
+a day). Jellyfesh Web does the same when its page loads. The request is an
+ordinary download of a public file: it sends no code, no part of a code and
+no identifier, and the comparison happens on your device. GitHub receives
+the request, including your IP address, as for any download, under
+GitHub's privacy statement. Without a code, Jellyfesh does not download the
+list. The list holds a one-way hash of each code, the day it was added and
+our own notes, encrypted so that only we can read them; it does not hold
+your name or email address.
+
 **Links you open.** **Open in** a service, and links in Jellyfesh, open the
 service's app or your browser, which then work under their own terms.
 
-## 5. Purchases and licence keys
+## 5. Purchases and Jellyfesh Pro codes
 
 **In an app store.** If you buy Jellyfesh Pro in Apple's App Store, the
 Microsoft Store or Google Play, the store handles the purchase and your
@@ -107,16 +121,18 @@ on your device, whether you own Jellyfesh Pro. We do not receive your
 payment details. The stores give us reports about sales, which do not
 identify you by name.
 
-**Licence keys.** If you buy a licence key from [Licence key shop], the
-shop processes your payment. We receive [the order details: your name,
-email address, country, the product, the price and the order number] to
-deliver your key, to help you if you lose it, and to keep the records that
-tax law requires.
+**Jellyfesh Pro codes.** If you buy a code from [Code shop], the shop
+processes your payment. We receive [the order details: your name, email
+address, country, the product, the price and the order number] to deliver
+your code, to help you if you lose it, and to keep the records that tax
+law requires. We may note the order with the code in our encrypted notes
+(section 4), so that we can find your code again.
 
-A licence key contains a random licence number, the product, the day it
-was issued and a signature. It does not contain your name or email
-address. Jellyfesh checks licence keys on your device; it does not contact
-us or anyone else to activate or check a key.
+A code is 20 random characters. It does not contain your name or email
+address. Jellyfesh checks it against the public list described in section
+4; it does not contact us to activate or check a code. If we remove a code
+from the list (for example after a refund), Jellyfesh Pro turns off on
+devices that check it.
 
 ## 6. What we do not do
 
@@ -131,7 +147,7 @@ it; we use those only to improve Jellyfesh.
 
 We hold personal information only in these cases:
 
-* **Licence key orders** (section 5): to deliver and support your key,
+* **Code orders** (section 5): to deliver and support your code,
   because it is needed for our contract with you, and to keep accounting
   records, because the law requires it.
 * **Messages you send us**, by email or through our issue tracker: to
@@ -140,7 +156,7 @@ We hold personal information only in these cases:
   public and are also governed by GitHub's privacy statement.
 
 We share this information only with the service providers who help us
-provide it ([Licence key shop], [Email provider]), with professional
+provide it ([Code shop], [Email provider]), with professional
 advisers, and with authorities when the law requires it. [Describe any
 transfers outside the United Kingdom or the European Economic Area and
 their safeguards.]
@@ -166,7 +182,8 @@ can change or delete it in Jellyfesh, or delete the app and its data.
 
 Jellyfesh Web runs in your browser. The website it comes from sends the
 app's files and receives nothing back from the app. Jellyfesh Web talks
-only to the servers you sign in to. It keeps your settings, library and
+only to the servers you sign in to, and, if you enter a Jellyfesh Pro code,
+to GitHub for the code list (section 4). It keeps your settings, library and
 plugins in your browser's storage, with sign-ins encrypted using a key the
 browser keeps; it uses no cookies. Clearing the site's data in your
 browser removes all of it. If you host Jellyfesh Web yourself, your own

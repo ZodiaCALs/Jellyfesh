@@ -43,8 +43,8 @@ numbered lists, italics or quotes). Links between them use the file names
 | [Effective date] | When each document takes effect |
 | [Governing law], [Courts] | The law that governs and where disputes go |
 | [Liability cap] | The minimum cap on liability (EULA §14) |
-| [Licence key shop] | Where licence keys are sold, and whether it is the merchant of record |
-| [Refund policy] | The refund promise for licence keys beyond the law (Terms of Sale §6) |
+| [Code shop] | Where Jellyfesh Pro codes are sold, and whether it is the merchant of record |
+| [Refund policy] | The refund promise for codes beyond the law (Terms of Sale §6) |
 | [Email provider] | Who hosts the contact email |
 | [Retention period for orders], [Retention period for messages] | How long order records and messages are kept |
 | [Supervisory authority] | The data protection authority for the seller |
@@ -73,8 +73,15 @@ Jellyfesh changes what leaves the device:
   §4 if needed.
 * **Update check** (ADR-0021 §5): GitHub's releases API, at most once a
   day, direct downloads only. Check its request headers when it exists.
-* **Licence keys** (ADR-0021 §2): no name or email in the key; checked
-  offline; withdrawn keys listed in updates.
+* **Pro codes** (ADR-0032): 20 random characters, no name or email; the
+  apps download the public list of code hashes from raw.githubusercontent.com
+  when a code is entered and, while the owner's launch-check switch is on,
+  at every launch (otherwise at most once a day, for the switch); the
+  request carries no code, hash or identifier; without a code nothing is
+  downloaded; a check that fails keeps Pro for 14 days from the last
+  successful one; a removed code turns Pro off at the next check. The
+  list's notes are encrypted with the owner's key. Privacy §4 and §5 and
+  Terms of Sale §5 describe this.
 * **Editions** (ADR-0021 §4): app store copies and release builds do not
   include the unofficial community plugins.
 * **Website:** GitHub Pages, no cookies, the language choice in local
@@ -85,11 +92,16 @@ Jellyfesh changes what leaves the device:
 
 * Pro includes the Pro features of later versions at no extra cost
   (ADR-0021 §1).
-* A licence key is personal and may be used on any devices the person owns
-  or controls: keys carry no name and are checked offline, so no device
-  limit could be enforced anyway.
-* Lost keys are sent again on request with the order number (the shop
-  must keep each key with its order), and keys are delivered by email.
+* A code is personal and may be used on any devices the person owns or
+  controls: codes carry no name and the check sends nothing that could
+  count devices, so no device limit could be enforced anyway.
+* Lost codes are sent again on request with the order number (the owner
+  can note the order with the code in the controller), and codes are
+  delivered by email.
+* If Jellyfesh stops being made, the owner turns the launch check off
+  before the list stops being published, so existing versions keep Pro
+  (Terms of Sale §8). Without that, devices that check would pause Pro 14
+  days after the list disappears.
 * Updates "for as long as we develop it" (Terms of Sale §8).
 * The source code is public, but the licence agreement grants no right to
   reuse it (ADR-0016; EULA §4).
@@ -103,14 +115,13 @@ Jellyfesh changes what leaves the device:
   §17 follows them and must be checked against Apple's current text. The
   Microsoft Store applies its Standard Application License Terms unless we
   provide our own.
-* **Licence keys in app store copies.** App Review guideline 3.1.1 names
-  licence keys among the mechanisms an app may not use to unlock features,
-  3.1.3(b) allows access to features bought elsewhere when they are also
-  sold in the app, and 2.4.5(vi) says Mac apps may not require licence
-  keys. Terms of Sale §3 is written so that store copies need not accept
-  keys. The Google Play payments policy must be checked too
-  (docs/store-release.md).
-* **Selling licence keys:** merchant of record, VAT and sales tax,
+* **Codes in app store copies.** App Review guideline 3.1.1 names licence
+  keys among the mechanisms an app may not use to unlock features, 3.1.3(b)
+  allows access to features bought elsewhere when they are also sold in the
+  app, and 2.4.5(vi) says Mac apps may not require licence keys. App Store
+  and Google Play copies do not accept codes (Terms of Sale §3). The Google
+  Play payments policy must be checked too (docs/store-release.md).
+* **Selling codes:** merchant of record, VAT and sales tax,
   invoices, and the consent to immediate supply that ends the EU and UK
   right to cancel (Terms of Sale §6). Some countries require more: for
   example, selling online to Japan requires a disclosure under the Act on
@@ -120,8 +131,8 @@ Jellyfesh changes what leaves the device:
   cap (EULA §13 to §15), conformity and the duty to supply updates for
   digital content (EU Directive 2019/770), and ending a paid licence for a
   breach (EULA §12).
-* **Withdrawing licence keys** after refunds, chargebacks or publication
-  (Terms of Sale §5).
+* **Removing codes** from the list after refunds, chargebacks or
+  publication, which turns Pro off on devices that check (Terms of Sale §5).
 * **Community plugins.** Release pages offer the unofficial NetEase Cloud
   Music and QQ Music plugins, made in this repository, as separate
   downloads. They use the services' private web interfaces and may be

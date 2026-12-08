@@ -36,16 +36,18 @@ whether or not you have Jellyfesh Pro.
 
 Jellyfesh is free to use. Jellyfesh Pro is a one-time purchase that
 unlocks extra features ("Pro features"). When this agreement was written,
-the Pro features were AI Lyrics, which makes synced lyrics for songs, and
-Customize, which changes Jellyfesh's look and layout.
+the Pro features were AI Lyrics, which makes synced lyrics for songs, AI
+Sorting, which groups a playlist's songs, and Customize, which changes
+Jellyfesh's look and layout.
 
-Pro is unlocked by a purchase in an app store or by a licence key, as the
+Pro is unlocked by a purchase in an app store or by a Jellyfesh Pro code, as the
 [Terms of Sale](TERMS-OF-SALE.md) describe. During the public beta, some
 builds of Jellyfesh are marked **Pro Preview**: they unlock the Pro
 features for free and say so in Settings. Pro Preview is not a purchase and
 gives no right to Pro features in later versions.
 
-If Pro stops being active (for example, you remove your licence key),
+If Pro stops being active (for example, you remove your code, or the code
+is no longer on the list of valid codes),
 Jellyfesh stops running Pro features and returns its look to the
 standard one. Nothing you made with Pro features is deleted.
 
@@ -59,7 +61,7 @@ cannot be taken away by contract, you may not:
 * decompile, disassemble or reverse engineer Jellyfesh, except to the
   extent the law expressly permits it;
 * remove, bypass or disable the way Jellyfesh checks for Jellyfesh Pro, or
-  share, publish or sell licence keys;
+  share, publish or sell Jellyfesh Pro codes;
 * remove or change any copyright, trademark or other notices in Jellyfesh;
 * use Jellyfesh to break the law, to infringe anyone's rights, or to get
   around a paywall, region lock, copy protection or other restriction of a

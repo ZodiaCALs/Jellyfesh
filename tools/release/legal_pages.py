@@ -31,7 +31,7 @@ DOCS = [
     ("PRIVACY.md", "privacy.html", "Privacy Policy",
      "What Jellyfesh keeps on your device, what leaves it and when, and your rights."),
     ("TERMS-OF-SALE.md", "terms-of-sale.html", "Terms of Sale",
-     "Buying Jellyfesh Pro in an app store or with a licence key, Pro Preview and refunds."),
+     "Buying Jellyfesh Pro in an app store or with a code, Pro Preview and refunds."),
 ]
 PAGES = {source: page for source, page, _, _ in DOCS}
 

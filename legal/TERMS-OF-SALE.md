@@ -25,6 +25,8 @@ Pro features of Jellyfesh:
 
 * **AI Lyrics**, which makes synced lyrics for a song, either on your
   device or with an online speech recognition provider you choose;
+* **AI Sorting**, which groups a playlist's songs by language, singer, style
+  and mood;
 * **Customize**, which changes Jellyfesh's corners, glass, type, lyrics
   style and layout;
 * the Pro features we add in later versions, at no extra cost.
@@ -44,20 +46,19 @@ copies of Jellyfesh from that store, for the store account you used, on the
 devices that store allows. Use **Restore Purchases** to unlock it again,
 for example on another device.
 
-**With a licence key.** Licence keys are sold through [Licence key shop].
-The shop's checkout says who the seller is, shows the price, including
-any taxes, and processes your payment; the shop's own terms also apply.
-Your licence key is delivered by email to the address you give at
-checkout. A licence key unlocks Pro in the Jellyfesh apps that let you
-enter one (**Enter Licence Key**): the copies for macOS, Windows, Linux and
+**With a code.** Jellyfesh Pro codes are sold through [Code shop]. The
+shop's checkout says who the seller is, shows the price, including any
+taxes, and processes your payment; the shop's own terms also apply. Your
+code is delivered by email to the address you give at checkout. A code
+unlocks Pro in the Jellyfesh apps that let you enter one (Settings ›
+Extensions › **Enter Code…**): the copies for macOS, Windows, Linux and
 Android downloaded from our website or our releases page, and Jellyfesh
-Web. **On Linux and in Jellyfesh Web, a licence key is the only way to get
-Pro.** Copies of Jellyfesh from an app store may not accept licence keys
-where the store's rules do not allow it.
+Web. **On Linux and in Jellyfesh Web, a code is the only way to get Pro.**
+Copies of Jellyfesh from Apple's App Store and Google Play do not accept
+codes, as those stores' rules require.
 
-A purchase in one store does not carry over to another store or to a
-licence key, and a licence key does not carry over to an app store
-purchase.
+A purchase in one store does not carry over to another store or to a code,
+and a code does not carry over to an app store purchase.
 
 ## 4. Pro Preview during the public beta
 
@@ -69,19 +70,23 @@ using the Pro features. When Pro stops being active, Jellyfesh returns its
 look to the standard one and stops making lyrics; nothing you made with
 Pro features is deleted.
 
-## 5. Your licence key
+## 5. Your code
 
-* A licence key is for you personally, for use on the devices you own or
-  control. Do not share, publish or sell it.
+* A code is for you personally, for use on the devices you own or control.
+  Do not share, publish or sell it.
 * Keep it safe. If you lose it, write to us with your order number and we
   will send it to you again.
-* Jellyfesh checks licence keys on your device. There is no activation, no
-  account and no expiry date.
-* We may withdraw a licence key that has been refunded, whose payment was
-  reversed, that was obtained by fraud, or that has been shared or
-  published. Jellyfesh learns which keys are withdrawn through its updates:
-  a withdrawn key stops working in versions released after it was
-  withdrawn.
+* Jellyfesh checks your code against a public list of valid codes that we
+  publish on GitHub: when you enter it and, while we have launch checks
+  turned on, each time the app opens (the
+  [Privacy Policy](PRIVACY.md) says what this sends). There is no account
+  and no expiry date. Entering a code needs an internet connection. If a
+  later check cannot reach the list, Pro stays on for 14 days from the last
+  successful check, and then pauses until a check succeeds.
+* We may remove from the list a code that has been refunded, whose payment
+  was reversed, that was obtained by fraud, or that has been shared or
+  published. Jellyfesh Pro then turns off on devices that check that code,
+  usually the next time the app opens.
 
 ## 6. Cancelling and refunds
 
@@ -89,12 +94,12 @@ Pro features is deleted.
 the European Union, you normally have 14 days to cancel a purchase made
 online. Jellyfesh Pro is digital content that is supplied straight away: if
 you agreed at checkout that it is supplied at once and acknowledged that you
-would then lose your right to cancel, that right ends when the licence key
-is delivered or Pro is unlocked.
+would then lose your right to cancel, that right ends when the code is
+delivered or Pro is unlocked.
 
-**Refunds for licence keys.** Besides your rights under the law,
-[Refund policy]. To ask for a refund, write to [Contact email] with your
-order number. When a licence key is refunded, it is withdrawn (section 5).
+**Refunds for codes.** Besides your rights under the law, [Refund policy].
+To ask for a refund, write to [Contact email] with your order number. When
+a code is refunded, it is removed from the list (section 5).
 
 **Refunds for app store purchases** are handled by the store, under its
 own refund policy and your rights under the law. Ask the store for a
@@ -116,10 +121,12 @@ choose, for their availability or for their charges.
 
 We update Jellyfesh, including the Pro features, for as long as we develop
 it, and at least for as long as the law requires. Pro needs no server of
-ours: a licence key is checked on your device, and an app store purchase
-with the store. If we stop making Jellyfesh, the versions you have keep
-their Pro features for as long as your device can run them and, for a
-store purchase, for as long as the store lets the app check it.
+ours: a code is checked against the list we publish on GitHub, and an app
+store purchase with the store. If we stop making Jellyfesh, we will turn
+the launch check off before we stop publishing the list, so that the
+versions you have keep their Pro features for as long as your device can
+run them and, for a store purchase, for as long as the store lets the app
+check it.
 
 ## 9. Liability
 
