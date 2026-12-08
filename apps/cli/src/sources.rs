@@ -44,21 +44,25 @@ pub enum PluginCmd {
     /// Install or update a plugin from a .jfpkg file
     Install {
         file: PathBuf,
-        /// Allow community (unofficial) plugins first; one still starts off
-        /// until you accept its disclosure with `jf plugin enable`
+        /// Turn on Allow Unofficial Plugins first (its warning comes first),
+        /// so a community (unofficial) plugin installs, and starts on
         #[arg(long)]
         allow_community: bool,
+        /// Accept Allow Unofficial Plugins' warning without asking
+        #[arg(long)]
+        yes: bool,
     },
     /// Uninstall a plugin with its settings, data and sign-in
     Remove {
         /// Plugin id or name
         plugin: String,
     },
-    /// Turn a plugin on; a community plugin shows its disclosure first
+    /// Turn a plugin on; a community plugin turns on Allow Unofficial
+    /// Plugins, and every community plugin with it, after its warning
     Enable {
         /// Plugin id or name
         plugin: String,
-        /// Accept a community plugin's disclosure without asking
+        /// Accept Allow Unofficial Plugins' warning without asking
         #[arg(long)]
         yes: bool,
     },
@@ -134,7 +138,8 @@ pub fn plugin(core: Core, cmd: PluginCmd) -> Result<()> {
         PluginCmd::Install {
             file,
             allow_community,
-        } => install(core, file, allow_community),
+            yes,
+        } => install(core, file, allow_community, yes),
         PluginCmd::Remove { plugin } => {
             let p = find(&core, &plugin)?;
             let sources = finish(core, Command::UninstallPlugin { id: p.id.clone() })?;
@@ -236,6 +241,7 @@ fn list(sources: &SourcesSnapshot, json: bool) -> Result<()> {
         let out = json!({
             "plugins": plugins,
             "allow_community": sources.allow_community,
+            "community_warning": sources.community_warning,
             "secret_storage": match sources.secret_storage {
                 SecretStorage::Keystore => "keystore",
                 SecretStorage::SessionOnly => "session_only",
@@ -258,7 +264,6 @@ fn list(sources: &SourcesSnapshot, json: bool) -> Result<()> {
         let state = match (&p.disabled_reason, p.enabled) {
             (_, true) => "on".to_string(),
             (Some(reason), false) => format!("off: {reason}"),
-            (None, false) if p.needs_disclosure => "off: its disclosure is not accepted yet".to_string(),
             (None, false) => "off".to_string(),
         };
         outln!(
@@ -298,7 +303,6 @@ fn plugin_json(p: &PluginSummary) -> Value {
         "signing_key": p.signing_key,
         "enabled": p.enabled,
         "disabled_reason": p.disabled_reason,
-        "needs_disclosure": p.needs_disclosure,
         "capabilities": p.capabilities,
         "auth_methods": p.auth_methods.iter().map(|m| method_name(*m)).collect::<Vec<_>>(),
         "account": p.account,
@@ -308,21 +312,17 @@ fn plugin_json(p: &PluginSummary) -> Value {
     })
 }
 
-fn install(core: Core, file: PathBuf, allow_community: bool) -> Result<()> {
+fn install(core: Core, file: PathBuf, allow_community: bool, yes: bool) -> Result<()> {
     if !file.is_file() {
         bail!("{} is not a file", file.display());
     }
     let file = std::path::absolute(&file).unwrap_or(file);
-    let before = core.snapshot();
-    if allow_community && !before.settings.allow_community_plugins {
-        let settings = jf_core::Settings {
-            allow_community_plugins: true,
-            ..(*before.settings).clone()
-        };
-        core.send(Command::SetSettings { settings });
+    if allow_community {
+        allow_unofficial(&core, yes)?;
     }
+    let before = core.snapshot();
     let sources = match finish(core, Command::InstallPlugin { path: file }) {
-        Err(e) if !allow_community && e.to_string().contains("community plugins are turned off") => {
+        Err(e) if !allow_community && e.to_string().contains("unofficial plugins are turned off") => {
             bail!("{e}\n  to install it anyway: jf plugin install --allow-community <file>")
         }
         result => result?,
@@ -353,14 +353,10 @@ fn install(core: Core, file: PathBuf, allow_community: bool) -> Result<()> {
             bold(&p.name),
             dim(&format!("{} {} · {}", p.id, p.version, badge(p)))
         );
-        if p.needs_disclosure {
-            outln!(
-                "{}",
-                dim(&format!(
-                    "  a community plugin stays off until you accept its disclosure: jf plugin enable {}",
-                    p.id
-                ))
-            );
+        if !p.enabled
+            && let Some(reason) = &p.disabled_reason
+        {
+            outln!("{}", dim(&format!("  off: {reason}")));
         }
         if p.capabilities.iter().any(|c| c == "auth") && p.account.is_none() {
             outln!("{}", dim(&format!("  sign in with: jf plugin login {}", p.id)));
@@ -369,32 +365,56 @@ fn install(core: Core, file: PathBuf, allow_community: bool) -> Result<()> {
     Ok(())
 }
 
+/// Allow Unofficial Plugins' one warning (ADR-0033; the apps' words, docs/ui.md).
+const WARNING: &str = "This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file.
+  • They may break the terms of the service they connect to.
+  • They may stop working at any time.
+  • Use them for personal use only.
+  • Downloading from them breaks the service's terms. Download only songs your account can already play, and keep them for yourself.
+  • Plugins you install from files are not made or checked by Jellyfesh.";
+
+/// Turns on Allow Unofficial Plugins, showing its one warning first while
+/// it was never accepted (ADR-0033); every community plugin turns on with it.
+fn allow_unofficial(core: &Core, yes: bool) -> Result<()> {
+    let sources = core.snapshot().sources;
+    if sources.allow_community {
+        return Ok(());
+    }
+    if !sources.can_install_plugins {
+        bail!("unofficial plugins are not available in this edition of Jellyfesh");
+    }
+    if sources.community_warning {
+        outln!("{}", bold("Allow Unofficial Plugins?"));
+        outln!("{WARNING}");
+        if !yes && !confirm("I understand, allow?")? {
+            bail!("left off");
+        }
+    }
+    let events = core.subscribe();
+    let id = core.send(Command::AllowCommunityPlugins);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match events.recv_timeout(left) {
+            Ok(Event::CommandFailed { id: failed, error }) if failed == id => bail!("{error}"),
+            Ok(Event::Sources(snapshot)) if snapshot.allow_community => break,
+            Ok(_) => {}
+            Err(_) => bail!("Allow Unofficial Plugins did not turn on"),
+        }
+    }
+    outln!("Allow Unofficial Plugins is on");
+    Ok(())
+}
+
 fn enable(core: Core, query: &str, yes: bool) -> Result<()> {
     let p = find(&core, query)?;
     let community = p.badge == PluginBadge::Community;
     let allowed = core.snapshot().settings.allow_community_plugins;
-    if community && (p.needs_disclosure || !allowed) {
-        // ADR-0012: the person accepts the disclosure for each community
-        // plugin; accepting allows community plugins too.
-        let signer = match &p.signing_key {
-            Some(key) => format!("signed by the key {key}"),
-            None => "not signed".to_string(),
-        };
-        outln!(
-            "{} is a community plugin by {} ({signer}), not made or checked by Jellyfesh.",
-            bold(&p.name),
-            p.author
-        );
-        outln!(
-            "It may violate the service's terms, it may break at any time, and it is for personal use only."
-        );
-        if !allowed {
-            outln!("Turning it on also allows community plugins.");
-        }
-        if !yes && !confirm("Turn it on?")? {
-            bail!("left off");
-        }
-        finish(core, Command::AcknowledgeUnofficial { id: p.id.clone() })?;
+    if community && !allowed {
+        // ADR-0033: one switch, after one warning, turns every community
+        // plugin on, this one with them.
+        allow_unofficial(&core, yes)?;
+        core.shutdown();
     } else {
         finish(
             core,

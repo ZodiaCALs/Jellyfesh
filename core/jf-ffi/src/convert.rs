@@ -304,6 +304,7 @@ mirror_enum!(CoreCommand => Command {
     UninstallPlugin { id },
     SetPluginEnabled { id, enabled },
     SetPluginSettings { id, settings_json },
+    AllowCommunityPlugins,
     AcknowledgeUnofficial { id },
     AcknowledgeDownloads { plugin },
     BeginLogin { plugin, method },
@@ -612,6 +613,7 @@ mirror_struct!(jf::SourcesSnapshot => SourcesSnapshot {
     unavailable,
     can_install_plugins,
     community_plugins_url,
+    community_warning,
 });
 
 use jf::AuthFieldKind as CoreAuthFieldKind;

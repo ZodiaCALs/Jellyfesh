@@ -473,9 +473,9 @@ pub enum Command {
 
     // ---- online sources (plugins) -------------------------------------------
     /// Install (or update) a `.jfpkg` plugin package. Official packages
-    /// start on; community ones need community plugins allowed and start
-    /// off until their disclosure is accepted (`AcknowledgeUnofficial`).
-    /// The `Sources` slice shows the result.
+    /// start on; community ones need Allow Unofficial Plugins on
+    /// ([`Settings::allow_community_plugins`], ADR-0033) and start on with
+    /// it. The `Sources` slice shows the result.
     InstallPlugin {
         path: PathBuf,
     },
@@ -483,8 +483,8 @@ pub enum Command {
     UninstallPlugin {
         id: String,
     },
-    /// Turn a plugin on or off. A community plugin turns on only after its
-    /// disclosure was accepted, and while community plugins are allowed.
+    /// Turn a plugin on or off. A community plugin turns on only while
+    /// Allow Unofficial Plugins is on (ADR-0033).
     SetPluginEnabled {
         id: String,
         enabled: bool,
@@ -494,18 +494,23 @@ pub enum Command {
         id: String,
         settings_json: String,
     },
-    /// The person read and accepted the community-plugin disclosure for
-    /// this plugin (ADR-0012): remembered for good, allows community
-    /// plugins ([`Settings::allow_community_plugins`]) and turns the plugin
-    /// on. An id that is not installed yet is remembered for its install.
+    /// Turn on Allow Unofficial Plugins (ADR-0033): the person accepted its
+    /// one warning, now or once before ([`SourcesSnapshot::community_warning`]
+    /// says whether the app shows it first). The acceptance is remembered for
+    /// good in `<data>/plugins/consent.json`; the switch
+    /// ([`Settings::allow_community_plugins`]) turns on, and with it every
+    /// community plugin, bundled or installed from a file, with no question
+    /// per plugin, downloads included. Turning the switch off is `SetSettings`
+    /// with it off. Refused in store builds.
+    AllowCommunityPlugins,
+    /// Deprecated (ADR-0033): the per-plugin disclosure is gone; this is
+    /// [`Command::AllowCommunityPlugins`], `id` unused. It goes once no app
+    /// sends it.
     AcknowledgeUnofficial {
         id: String,
     },
-    /// The person accepted the one-time warning about downloading from a
-    /// community plugin (ADR-0029 §3): it breaks the service's terms, only
-    /// songs the account can play, for themselves. Remembered in
-    /// `<data>/plugins/consent.json`; until then `Download` from that plugin
-    /// fails ([`PluginSummary::download_warning`]).
+    /// Deprecated (ADR-0033): downloads ask nothing of their own now; it is
+    /// accepted and changes nothing. It goes once no app sends it.
     AcknowledgeDownloads {
         plugin: String,
     },
@@ -973,8 +978,13 @@ pub struct Settings {
     pub resume_on_launch: bool,
     /// Rescan folders when their files change.
     pub watch_folders: bool,
-    /// Community (unofficial) plugins may be installed and enabled
-    /// (ADR-0012). Off by default.
+    /// Allow Unofficial Plugins (ADR-0033, amending ADR-0012): every
+    /// community (unofficial) plugin may run, bundled or installed from a
+    /// file. Off by default. It turns on with
+    /// [`Command::AllowCommunityPlugins`] once the person accepted its one
+    /// warning; `SetSettings` can turn it off, and on again only once that
+    /// warning was accepted. Off again, every community plugin stops, and
+    /// their accounts and settings stay. Store builds keep it off.
     pub allow_community_plugins: bool,
     /// Check for Updates Automatically (direct downloads only; ADR-0021 §5):
     /// at most once a day. On by default.
@@ -1242,8 +1252,8 @@ pub struct PluginSummary {
     /// One line from the manifest, if it has one.
     pub description: Option<String>,
     pub badge: PluginBadge,
-    /// Community packages: the fingerprint of the key that signed it, to
-    /// show with the disclosure (`None` when unsigned, or official).
+    /// Community packages: the fingerprint of the key that signed it
+    /// (`None` when unsigned, or official).
     pub signing_key: Option<String>,
     /// Vendor playback: the service plays it, so no EQ, crossfade or
     /// visualization.
@@ -1260,15 +1270,16 @@ pub struct PluginSummary {
     /// Whether the plugin can be used now.
     pub enabled: bool,
     /// Why it cannot be used, when the host turned it off (after it broke
-    /// its limits three times in a row) or community plugins are turned
-    /// off.
+    /// its limits three times in a row) or, for a community plugin, Allow
+    /// Unofficial Plugins is off ("Unofficial plugins are turned off").
     pub disabled_reason: Option<String>,
     /// The active account's display name.
     pub account: Option<String>,
     /// Every signed-in account, in the order they were added; one is
     /// active (ADR-0029 §1).
     pub accounts: Vec<SourceAccount>,
-    /// The community disclosure has not been accepted yet.
+    /// Deprecated (ADR-0033): always false, as no plugin has a disclosure of
+    /// its own now. It goes once no app reads it.
     pub needs_disclosure: bool,
     /// Attribution its views must show (`[content_policy]`), if any.
     pub attribution: Option<String>,
@@ -1312,9 +1323,8 @@ pub struct PluginSummary {
     /// its manifest, less the lists of likes and playlists it said it does
     /// not keep. For "What {Service} gives Jellyfesh".
     pub offers: Vec<SourceOffer>,
-    /// A community plugin that offers downloads whose one-time warning was
-    /// not accepted yet (ADR-0029 §3): show it before the first download and
-    /// send `AcknowledgeDownloads`.
+    /// Deprecated (ADR-0033): always false, as downloads ask nothing of
+    /// their own now. It goes once no app reads it.
     pub download_warning: bool,
     /// A community plugin older than this build's copy: the newer version,
     /// which is in Jellyfesh's Community Plugins
@@ -1404,7 +1414,15 @@ pub struct SourcesSnapshot {
     pub plugins: Vec<PluginSummary>,
     /// The services offered in Sources → Add a Source, in their order.
     pub presets: Vec<SourcePreset>,
+    /// Allow Unofficial Plugins is on: community plugins may run
+    /// ([`Settings::allow_community_plugins`], ADR-0033).
     pub allow_community: bool,
+    /// Turning on Allow Unofficial Plugins shows its one warning first
+    /// (ADR-0033: may break the services' terms, may stop working at any
+    /// time, for personal use only, and what downloading from them means),
+    /// then sends [`Command::AllowCommunityPlugins`]: true until the person
+    /// accepts it once, false in store builds.
+    pub community_warning: bool,
     /// Whether sign-ins outlive this run (ADR-0015).
     pub secret_storage: SecretStorage,
     /// Set when online sources cannot run at all (turned off in this
@@ -1413,7 +1431,7 @@ pub struct SourcesSnapshot {
     /// Plugins may be installed from files and community plugins allowed:
     /// false in store builds (App Store, Microsoft Store, Google Play;
     /// ADR-0021 §4), where the apps hide Install from File… and Allow
-    /// Community Plugins and the core refuses both.
+    /// Unofficial Plugins and the core refuses both.
     pub can_install_plugins: bool,
     /// Where this release's Community Plugins download is
     /// (`…/Jellyfesh-{version}-Community-Plugins.zip` on its release page),

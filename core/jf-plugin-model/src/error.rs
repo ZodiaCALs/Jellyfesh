@@ -44,8 +44,8 @@ pub enum HostError {
     #[error("the plugin failed to start: {0}")]
     Start(String),
     /// The package is not signed by a trusted key and community plugins are
-    /// turned off.
-    #[error("community plugins are turned off")]
+    /// turned off (Allow Unofficial Plugins, ADR-0033).
+    #[error("unofficial plugins are turned off")]
     CommunityDisabled,
     /// No plugin with this id is installed.
     #[error("no plugin with id {0}")]
@@ -71,8 +71,8 @@ pub enum CallError {
     #[error("the plugin is turned off: {0}")]
     Disabled(String),
     /// The plugin is not signed by a trusted key and community plugins are
-    /// turned off.
-    #[error("community plugins are turned off")]
+    /// turned off (Allow Unofficial Plugins, ADR-0033).
+    #[error("unofficial plugins are turned off")]
     CommunityDisabled,
     /// The manifest does not declare this capability.
     #[error("the plugin does not declare `{0}`")]

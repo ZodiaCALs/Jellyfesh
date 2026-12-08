@@ -233,6 +233,37 @@ fn settings_without_newer_fields_take_their_defaults() {
     assert_eq!(Settings::from(core), set);
 }
 
+/// Allow Unofficial Plugins over the FFI (ADR-0033): the command is a bare tag both ways, the
+/// Sources slice says whether its warning is due, and a slice from an app built before it existed
+/// reads as no warning.
+#[test]
+fn allow_unofficial_plugins_crosses_the_ffi() {
+    let json = |value: &dyn erased::Json| value.json();
+    assert_eq!(
+        json(&Command::AllowCommunityPlugins),
+        r#"{"type":"AllowCommunityPlugins"}"#
+    );
+    assert!(matches!(
+        jf::Command::from(Command::AllowCommunityPlugins),
+        jf::Command::AllowCommunityPlugins
+    ));
+    assert!(matches!(
+        Command::from(jf::Command::AllowCommunityPlugins),
+        Command::AllowCommunityPlugins
+    ));
+    let read: Command = serde_json::from_str(r#"{"type":"AllowCommunityPlugins"}"#).unwrap();
+    assert_eq!(read, Command::AllowCommunityPlugins);
+
+    let sources = SourcesSnapshot::from(common::sources());
+    assert!(sources.community_warning && sources.allow_community);
+    assert_eq!(jf::SourcesSnapshot::from(sources.clone()), common::sources());
+    let mut value = serde_json::to_value(&sources).unwrap();
+    assert_eq!(value["community_warning"], true);
+    value.as_object_mut().unwrap().remove("community_warning");
+    let read: SourcesSnapshot = serde_json::from_value(value).unwrap();
+    assert!(!read.community_warning, "missing: no warning due");
+}
+
 /// The JSON the C ABI speaks: enums with data are tagged by `type` (written first, which
 /// .NET 8's System.Text.Json needs), plain enums are their name, fields keep their Rust names.
 #[test]

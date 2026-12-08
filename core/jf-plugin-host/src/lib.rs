@@ -45,7 +45,9 @@
 //!
 //! * [`PluginHost::new`]`(HostConfig { dir, cache_dir, secrets, allow_community })`
 //!   and [`PluginHost::with_options`] (trust list, resolver, limits, workers);
-//! * [`PluginHost::install`]`(path) -> Result<PluginInfo, HostError>` and
+//! * [`PluginHost::install`]`(path) -> Result<PluginInfo, HostError>`,
+//!   [`PluginHost::install_bundled`] (a package the app ships: a community
+//!   one installs, off, while community plugins are off) and
 //!   [`PluginHost::uninstall`]`(id)`;
 //! * [`PluginHost::plugins`] / [`PluginHost::plugin`] → [`PluginInfo`] (id,
 //!   name, version, author, `official` = signed by a trusted key, signature,

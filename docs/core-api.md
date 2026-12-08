@@ -88,9 +88,8 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
   `MovePlaylistEntry`, `ImportPlaylist`); `SetFavorite`. While `Settings::watch_folders` is on (and
   `Config::watch_folders`), changed folders are scanned by themselves.
 * **Sources:** `InstallPlugin`, `UninstallPlugin`, `SetPluginEnabled`,
-  `SetPluginSettings`, `AcknowledgeUnofficial` (community disclosure),
-  `AcknowledgeDownloads` (a community plugin's downloads warning,
-  ADR-0029 §3),
+  `SetPluginSettings`, `AllowCommunityPlugins` (Allow Unofficial Plugins,
+  after its one warning: ADR-0033, "Online sources" below),
   `BeginLogin`, `ConnectSource` (a service from `presets`), `SubmitLogin`,
   `CancelLogin`, `Logout`, from v0.0.10 `AddAccount`, `SwitchAccount` and
   `SignOutAccount` (see "Accounts"), `Search` (library and
@@ -156,7 +155,8 @@ output_device, resume_on_launch (the core resumes the restored queue at its
 saved position when it starts, when session restore is on and
 `Config::resume_on_start` allows it: apps started without their window clear
 it), watch_folders,
-allow_community_plugins, check_for_updates (direct downloads: at most one
+allow_community_plugins (Allow Unofficial Plugins: on only once its warning
+was accepted, see "Online sources"), check_for_updates (direct downloads: at most one
 check a day; on by default), show_lyrics_bar (Show Lyrics Bar in Settings ›
 Appearance › Lyrics: the one-line lyrics bar, on by default) and
 desktop_lyrics (Desktop Lyrics: the current line in a window of its own
@@ -233,27 +233,47 @@ or hanging plugin never holds up a command or a snapshot.
 
 * **Installing.** `InstallPlugin { path }` checks the package and its
   signature like the host always does. Packages signed by a trusted key are
-  **Official** and start on. Anything else is **Community** (ADR-0012): it
-  installs only while `Settings::allow_community_plugins` is on and starts
-  off until the person accepts its disclosure (may violate the service's
-  terms, may break at any time, personal use only):
-  `AcknowledgeUnofficial { id }` remembers the consent in
-  `<data>/plugins/consent.json`, turns community plugins on and turns the
-  plugin on (a consent given before the install applies to it). Turning
-  community plugins off keeps them installed but unusable, with
-  `disabled_reason` saying why. `UninstallPlugin` removes a plugin with its
-  settings, data, sign-in and secrets.
+  **Official** and start on. Anything else is **Community**, unofficial
+  (ADR-0012): from a file it installs only while Allow Unofficial Plugins
+  (`Settings::allow_community_plugins`) is on, and starts on with it.
+  `UninstallPlugin` removes a plugin with its settings, data, sign-in and
+  secrets.
+* **Allow Unofficial Plugins** (ADR-0033): one switch for every community
+  plugin, bundled or from a file; the rule is
+  `jf_plugin_host::community::Switch`, which Jellyfesh Web follows too.
+  * Off by default. Community plugins stay installed but cannot be used or
+    turned on; `disabled_reason` is "Unofficial plugins are turned off".
+  * Turning it on shows one warning first while
+    `SourcesSnapshot::community_warning` is true (the words are in
+    [`ui.md`](ui.md), "Steps that ask first": may break the service's terms,
+    may stop working at any time, personal use only, and what downloading
+    from them means), then sends `AllowCommunityPlugins`. The core remembers
+    the warning as accepted for good (`<data>/plugins/consent.json`), so
+    `community_warning` turns false; without it due, apps send
+    `AllowCommunityPlugins` at once.
+  * On, every community plugin turns on with it, whichever was off (one
+    turned off by hand, or by the host after it broke its limits), and one
+    installed while it is on starts on. No question per plugin, none before
+    a download. `SetPluginEnabled` still turns one off and on again.
+  * `SetSettings` turns it off: every community plugin stops, keeping its
+    accounts, sign-ins and settings. `SetSettings` turns it on only once the
+    warning was accepted; before that it stays off.
+  * A switch an earlier version left on comes back off at start until the
+    warning is accepted (its per-plugin questions did not cover downloads).
+  * `AcknowledgeUnofficial` (now the same as `AllowCommunityPlugins`),
+    `AcknowledgeDownloads` (changes nothing), `needs_disclosure` and
+    `download_warning` (always false) are deprecated and go once no app uses
+    them.
 * **Bundled plugins.** `Config::bundled_plugins` names `.jfpkg` files the
   app ships. At start the core installs each that is missing and updates one
   whose bundled version is newer, checked like any package (failures arrive
   as `Error`). One the person uninstalls is remembered in the settings store
   and not installed again until they install it themselves. A bundled
-  **community** package (not signed by a trusted key) waits, without an
-  error, while community plugins are off and is installed when the person
-  allows them; like every community plugin it then stays off until its
-  disclosure is accepted (ADR-0012, amended for v0.0.6).
+  **community** package (not signed by a trusted key) is installed too,
+  while Allow Unofficial Plugins is off as well, and stays off until it is
+  on (ADR-0033); store builds install none.
 * **The slice.** `Sources` is published at start and after every change:
-  install, uninstall, on/off, settings, consent, sign-in and sign-out, and
+  install, uninstall, on/off, settings, the switch, sign-in and sign-out, and
   when the host turns a plugin off after it broke its limits three times in
   a row. `PluginSummary.icon` is the package's `icon.png` copied to
   `<cache>/plugin-icons/` under a name taken from its content, so an update
@@ -357,7 +377,9 @@ or hanging plugin never holds up a command or a snapshot.
   ({update}) is in Jellyfesh's Community Plugins." and link to
   `SourcesSnapshot::community_plugins_url` (this release's Community Plugins
   download; `None` when the build checks for updates somewhere other than
-  GitHub's releases).
+  GitHub's releases). Builds that bundle the community plugins replace an
+  older copy at the next start, so the notice shows only until then
+  (ADR-0033 §4).
 * **Links** (API 1.1). `SourceItem::link` and `NowPlaying::link` are
   `https` links that open the item in its service, filled in from the
   plugin's `[links]` templates. Offer **Open in {Service}** (the plugin's
@@ -607,10 +629,10 @@ entitlement, a code that is on.
 
 **Store builds** (`Distribution::AppStore`, `MicrosoftStore`, `GooglePlay`;
 ADR-0021 §4): `SourcesSnapshot::can_install_plugins` is false, so hide
-Install from File… and Allow Community Plugins; the core refuses
-`InstallPlugin` and `AcknowledgeUnofficial` and keeps
-`Settings::allow_community_plugins` off (bundled plugins still install and
-update). They have no update check (`UpdateSnapshot::supported` is false).
+Install from File… and Allow Unofficial Plugins; the core refuses
+`InstallPlugin` and `AllowCommunityPlugins` and keeps
+`Settings::allow_community_plugins` off (bundled official plugins still
+install and update; bundled community ones never install). They have no update check (`UpdateSnapshot::supported` is false).
 
 * **Codes** are 20 Crockford base32 characters, shown
   `XXXXX-XXXXX-XXXXX-XXXXX`; case, spaces, dashes and their look-alikes do
@@ -775,12 +797,10 @@ plays as a whole.
 ## Downloads (ADR-0025)
 
 Sources with `PluginSummary::download` (Jellyfin, Subsonic/Navidrome, and
-community plugins that declare it) offer Download. A community plugin's
-first download needs the person's consent (ADR-0029 §3): while
-`PluginSummary::download_warning` is true, show the warning ("Downloading
-from {Service} breaks its terms. Download only songs your account can
-already play, and keep them for yourself.") and send
-`AcknowledgeDownloads { plugin }`; `Download` fails until then. Only songs
+community plugins that declare it) offer Download. A community plugin
+downloads while Allow Unofficial Plugins is on, with no question of its own:
+the switch's one warning covers downloads (ADR-0033, amending ADR-0029 §3).
+Only songs
 the source lists as playable download; a community file that is not plain
 audio fails with `DownloadError::Protected { service }`, and one shorter
 than half the song's listed length with `Preview { service }`.

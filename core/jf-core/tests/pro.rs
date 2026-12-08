@@ -382,7 +382,7 @@ fn store_builds_take_pro_from_their_store_only() {
     });
     assert!(!env.core.snapshot().settings.allow_community_plugins);
     assert!(
-        env.fails(Command::AcknowledgeUnofficial { id: "org.x".into() })
+        env.fails(Command::AllowCommunityPlugins)
             .contains("not available")
     );
 }
