@@ -10,16 +10,16 @@ This is what CI runs on a windows-2025 runner (docs/windows.md). Steps:
   2. cargo xtask tokens --target csharp: Generated/Tokens.cs;
   3. cargo build -p jf-ffi --release --target <triple> for each other architecture;
   4. dotnet publish of Jellyfesh.App per architecture (Windows App SDK and .NET in the folder, so
-     nothing needs installing, ADR-0016), with that architecture's jf_ffi.dll and the official
-     plugins from dist/plugins (made by plugins/release.sh; skipped with a warning when absent);
+     nothing needs installing, ADR-0016), with that architecture's jf_ffi.dll and the plugins
+     from dist/plugins (made by plugins/release.sh; skipped with a warning when absent);
   5. a zip per architecture with its SHA-256, and optionally an unsigned MSIX for later;
   6. with -StorePackage, the Microsoft Store upload package: an MSIX per architecture with the
      Partner Center identity, joined into one .msixbundle (unsigned: the Store signs it).
 
 Edition and distribution (ADR-0021, docs/github.md): JF_EDITION (community, the default, or
 commercial) and JF_DISTRIBUTION (source, the default, or direct) from the environment become MSBuild
-properties (Directory.Build.props); the commercial edition bundles no unofficial community plugins.
-The Store package is always the microsoft-store distribution.
+properties (Directory.Build.props). The Store package is always the microsoft-store distribution,
+the only one that bundles no unofficial community plugins (ADR-0033 §1).
 
 Needs: Rust (rustup, with the MSVC build tools and CMake for libopus), the .NET 10 SDK,
 Python 3 for the notices in CI, and for -SigningCertificate and -StorePackage the Windows SDK
@@ -239,14 +239,17 @@ foreach ($required in @('Jellyfesh.Ffi\Jellyfesh.Ffi.csproj', 'Tokens.cs')) {
     }
 }
 
-# ---- the official plugins shipped inside the app (the project leaves out the community ones in the commercial edition) ----
-$plugins = @(Get-ChildItem (Join-Path $Root 'dist\plugins') -Filter '*.jfpkg' -ErrorAction SilentlyContinue |
-    Where-Object { $Edition -ne 'commercial' -or $_.Name -notlike 'community.unofficial.*' })
+# ---- the plugins shipped inside the app (the project leaves out the community ones in the Store package) ----
+$plugins = @(Get-ChildItem (Join-Path $Root 'dist\plugins') -Filter '*.jfpkg' -ErrorAction SilentlyContinue)
 if ($plugins.Count -gt 0) {
-    Write-Host "Bundling $($plugins.Count) official plugins: $(($plugins | ForEach-Object Name) -join ', ')"
+    Write-Host "Bundling $($plugins.Count) plugins: $(($plugins | ForEach-Object Name) -join ', ')"
+    $unofficial = @($plugins | Where-Object { $_.Name -like 'community.unofficial.*' })
+    if ($StorePackage -and $unofficial.Count -gt 0) {
+        Write-Host "The Microsoft Store package leaves out $(($unofficial | ForEach-Object Name) -join ', ')"
+    }
 }
 else {
-    Write-Warning 'No official plugins in dist\plugins (run plugins/release.sh or download the "plugins" artifact first). The app is built without them and starts with no sources installed.'
+    Write-Warning 'No plugins in dist\plugins (run plugins/release.sh or download the "plugins" artifact first). The app is built without them and starts with no sources installed.'
 }
 
 # ---- third-party notices: the Rust crates in jf_ffi.dll and the bundled plugins, then the .NET packages ----
@@ -254,8 +257,8 @@ $notices = Join-Path $Root 'THIRD_PARTY_NOTICES.md'
 if ($env:CI -eq 'true' -and -not $SkipNative) {
     Push-Location $Root
     try {
-        $crates = @('jf-ffi', 'jf-subsonic', 'jf-jellyfin', 'jf-qqmusic', 'jf-spotify', 'jf-netease')
-        if ($Edition -ne 'commercial') { $crates += @('jf-community-netease', 'jf-community-qqmusic') }
+        $crates = @('jf-ffi', 'jf-subsonic', 'jf-jellyfin', 'jf-qqmusic', 'jf-spotify', 'jf-netease',
+            'jf-community-netease', 'jf-community-qqmusic')
         Invoke-Native python (@((Join-Path $Root 'tools\licenses\generate.py')) + $crates)
     }
     finally {

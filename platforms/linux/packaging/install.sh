@@ -9,9 +9,10 @@
 # installed in English only. At run time the app needs GTK 4.14 or later
 # and libadwaita 1.5 or later.
 #
-# JF_EDITION=commercial (release builds, ADR-0021 §4) leaves out the
-# unofficial community plugins (community.unofficial.*.jfpkg); community,
-# the default for builds from source, installs every package in dist/plugins.
+# It installs every package in dist/plugins, the unofficial community plugins
+# too (community.unofficial.*.jfpkg), whatever JF_EDITION: the app keeps
+# them off until the person turns on Allow Unofficial Plugins (ADR-0033 §1).
+# Linux has no store build that would leave them out.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -29,9 +30,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$binary" && -x "$binary" ]] || { echo "pass --binary path/to/jellyfesh" >&2; exit 2; }
-edition=${JF_EDITION:-community}
-[[ "$edition" == community || "$edition" == commercial ]] ||
-  { echo "JF_EDITION must be community or commercial, not '$edition'" >&2; exit 2; }
 
 root="$destdir$prefix"
 id=org.jellyfesh.Jellyfesh
@@ -49,18 +47,11 @@ if command -v msgfmt >/dev/null; then
 else
   echo "msgfmt not found: installing without translations" >&2
 fi
-# The official plugins, when the release build made them (plugins/release.sh):
-# the core installs them on first start and updates them with the app.
+# The plugins, when the release build made them (plugins/release.sh): the
+# core installs them on first start and updates them with the app.
 repo="$(cd "$app/../.." && pwd)"
 shopt -s nullglob
-plugins=()
-for package in "$repo"/dist/plugins/*.jfpkg; do
-  if [[ "$edition" == commercial && "$(basename "$package")" == community.unofficial.* ]]; then
-    echo "commercial edition: not bundling $(basename "$package")" >&2
-    continue
-  fi
-  plugins+=("$package")
-done
+plugins=("$repo"/dist/plugins/*.jfpkg)
 if (( ${#plugins[@]} )); then
   install -d "$root/share/jellyfesh/plugins"
   install -m644 "${plugins[@]}" "$root/share/jellyfesh/plugins/"

@@ -8,14 +8,16 @@ name: Release
 #   Jellyfesh-<version>-Linux.flatpak           its GNOME runtime installs from Flathub
 #   Jellyfesh-<version>-Android.apk             only with the Android signing secrets
 #   Jellyfesh-<version>-Web.zip                 Jellyfesh Web to host yourself
-#   Jellyfesh-<version>-Community-Plugins.zip   the unofficial plugins these builds do not bundle
+#   Jellyfesh-<version>-Community-Plugins.zip   the unofficial plugins the apps bundle, as files
 #   SHA256SUMS.txt
 #
 # The release's text is a Download table (tools/release/release_body.py) and a link to
 # docs/releases/<tag>.md. Store packages (the Mac App Store .pkg, the Microsoft Store .msixbundle,
 # the Google Play .aab) are made when their secrets are set and stay on the run's page as
-# artifacts; they are never published here. Every build is the commercial edition: no unofficial
-# community plugins inside the apps (JF_EDITION=commercial, ADR-0021 §4).
+# artifacts; they are never published here. Every build is the commercial edition
+# (JF_EDITION=commercial, ADR-0021). The direct downloads bundle the unofficial plugins, off until
+# the person turns on Allow Unofficial Plugins; the store packages leave them out (ADR-0033 §1),
+# which tools/release/check_bundled_plugins.py checks in each package's job.
 #
 # * A version tag (vX.Y.Z) pushed on its own publishes the release (marked pre-release) and starts
 #   web.yml, which deploys the website with the new downloads. (GitHub starts no workflow for a
@@ -170,24 +172,27 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      # Signs the official plugins, which every app bundles (dist/plugins); packs the community ones
-      # unsigned into dist/community-plugins, as the commercial edition does not bundle them.
+      # Signs the official plugins and packs the community ones unsigned, all into dist/plugins,
+      # which the apps bundle (their store packages leave out the community ones, ADR-0033 §1).
       - name: Build, pack and sign
         env:
           JF_PLUGIN_SIGNING_KEY: ${{ secrets.JF_PLUGIN_SIGNING_KEY }}
           JF_SPOTIFY_CLIENT_ID: ${{ secrets.JF_SPOTIFY_CLIENT_ID }}
         run: plugins/release.sh
       - name: Third-party notices of the Linux app and the plugins it bundles
-        run: python3 tools/licenses/generate.py jellyfesh-gtk jf-subsonic jf-jellyfin jf-qqmusic jf-spotify jf-netease jf-ai-sorting
+        run: >-
+          python3 tools/licenses/generate.py jellyfesh-gtk jf-subsonic jf-jellyfin jf-qqmusic jf-spotify
+          jf-netease jf-ai-sorting jf-community-netease jf-community-qqmusic
       - uses: actions/upload-artifact@v7
         with:
           name: notices-linux
           path: THIRD_PARTY_NOTICES.md
+      # The packages the apps bundle, for installing one again from a file (ADR-0033 §4).
       - name: The community plugins as one download
         shell: bash
         run: |
           mkdir -p upload stage
-          cp dist/community-plugins/community.unofficial.*.jfpkg stage/
+          cp dist/plugins/community.unofficial.*.jfpkg stage/
           sed "s/{version}/$LABEL/" tools/release/community-plugins-README.txt > stage/README.txt
           name="Jellyfesh-${LABEL}-Community-Plugins.zip"
           (cd stage && zip -q "../upload/$name" README.txt community.unofficial.*.jfpkg)
@@ -268,6 +273,9 @@ jobs:
           mkdir -p upload
           dmgs=(platforms/macos/build/Jellyfesh-*.dmg)
           cp "${dmgs[0]}" "upload/Jellyfesh-${LABEL}-macOS.dmg"
+      # The disk image's app holds every unofficial plugin (ADR-0033 §1).
+      - name: The plugins in the disk image (tools/release/check_bundled_plugins.py)
+        run: python3 tools/release/check_bundled_plugins.py --direct "upload/Jellyfesh-${LABEL}-macOS.dmg"
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos
@@ -290,6 +298,8 @@ jobs:
           mkdir -p store
           platforms/macos/scripts/package-mas.sh platforms/macos/build/app-store/Jellyfesh.app \
             "store/Jellyfesh-${LABEL}-Mac-App-Store.pkg"
+          # No unofficial plugin in the App Store package (ADR-0033 §1).
+          python3 tools/release/check_bundled_plugins.py --store "store/Jellyfesh-${LABEL}-Mac-App-Store.pkg"
       - uses: actions/upload-artifact@v7
         with:
           name: store-macos
@@ -406,6 +416,14 @@ jobs:
             New-Item -ItemType Directory -Force store | Out-Null
             Copy-Item $bundle.FullName "store/Jellyfesh-$env:LABEL-Microsoft-Store.msixbundle"
           }
+      # The app Setup installed holds every unofficial plugin, the Store package none (ADR-0033 §1).
+      - name: The plugins in each package (tools/release/check_bundled_plugins.py)
+        shell: pwsh
+        run: |
+          $arguments = @('--direct', (Join-Path $env:LOCALAPPDATA 'Programs\Jellyfesh'))
+          Get-ChildItem store -Filter '*.msixbundle' -ErrorAction SilentlyContinue | ForEach-Object { $arguments += @('--store', $_.FullName) }
+          python tools/release/check_bundled_plugins.py @arguments
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v7
         with:
           name: release-windows
@@ -478,6 +496,12 @@ jobs:
           path: dist/plugins
       - name: Build the APK and the App Bundle (platforms/android/scripts/build.sh)
         run: platforms/android/scripts/build.sh --play-bundle
+      # The APK holds every unofficial plugin, the App Bundle for Google Play none (ADR-0033 §1).
+      - name: The plugins in each package (tools/release/check_bundled_plugins.py)
+        run: >-
+          python3 tools/release/check_bundled_plugins.py
+          --direct dist/android/jellyfesh-*-android-unsigned.apk
+          --store dist/android/jellyfesh-*-google-play-unsigned.aab
       # Jellyfesh's APKs are only ever signed with its own release key: without the secrets this
       # build has no APK, and the release says it is coming.
       - name: Sign with Jellyfesh's release key (skipped with a notice without the Android secrets)
@@ -628,6 +652,25 @@ jobs:
           # --runtime-repo), so `flatpak install` fetches the GNOME runtime from there.
           repository-name: flathub
           repository-url: https://dl.flathub.org/repo/flathub.flatpakrepo
+      # The Flatpak's files hold every unofficial plugin (ADR-0033 §1): tools/release/
+      # check_bundled_plugins.py's rule, in shell, as this image may have no Python. The files are
+      # flatpak-builder's build folder in the workspace, found by what install.sh puts there.
+      - name: The plugins in the Flatpak
+        shell: bash
+        run: |
+          plugins=$(find . -path ./.flatpak-builder -prune -o -type d -path '*/files/share/jellyfesh/plugins' -print | head -n 1)
+          if [ -z "$plugins" ]; then
+            echo "::warning title=Plugins not checked::No files/share/jellyfesh/plugins in the workspace: the Flatpak's plugins were not checked"
+            exit 0
+          fi
+          ls -l "$plugins"
+          for manifest in plugins/community/*/manifest.toml; do
+            name="$(sed -n 's/^id *= *"\(.*\)"$/\1/p' "$manifest" | head -n 1).jfpkg"
+            if [ ! -f "$plugins/$name" ]; then
+              echo "::error::The Flatpak does not bundle $name"
+              exit 1
+            fi
+          done
       - name: Into the release files
         shell: bash
         run: |
