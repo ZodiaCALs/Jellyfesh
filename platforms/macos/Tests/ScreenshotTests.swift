@@ -180,9 +180,16 @@ final class ScreenshotTests: XCTestCase {
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window.png"))
 
-        // The sample song on the real window's Now Playing, then the window as it was.
+        // The sample song playing in the real window, under the player bar, then on its Now
+        // Playing, then the window as it was.
         let saved = real.router.panel
         real.handle(sample.events(backdrop: real.settings.current.nowPlayingBackground))
+        note("")
+        note("== real-window-playing-sample-data.png: the same window with the sample song playing")
+        await settle()
+        note(Self.describe(window))
+        save(window, as: folder.appendingPathComponent("real-window-playing-sample-data.png"))
+        XCTAssertLessThan(window.frame.width, width + 1, "The player bar widened the app's window: \(window.frame)")
         real.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
         await settle()
         note("")
@@ -382,9 +389,15 @@ private final class ShotWindow {
                 MainActor.assumeIsolated { frames.now = reported }
             }
         let host = NSHostingController(rootView: root)
-        host.sizingOptions = [.minSize]
+        // The window's least size is RootView's, set here rather than followed from the content
+        // (sizingOptions .minSize): on macOS 26, built with Xcode 26, following it set off a loop
+        // of layout passes that widened this window past 11,000 pt until AppKit stopped the app
+        // (an Update Constraints exception). The app's own window is pictured first, as its scene
+        // sizes it.
+        host.sizingOptions = []
         host.sceneBridgingOptions = .all
         window.contentViewController = host
+        window.contentMinSize = CGSize(width: ShellLayout.minimumWidth, height: ShellLayout.minimumHeight)
         resize(to: size)
         window.orderFrontRegardless()
     }
