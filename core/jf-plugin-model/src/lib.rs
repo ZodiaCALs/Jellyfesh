@@ -18,6 +18,8 @@
 //! * [`merge`]: unified search merging.
 //! * [`auth`]: login flows as a state machine without I/O.
 //! * [`install`]: which packages may be installed, and the words for refusals.
+//! * [`community`]: Allow Unofficial Plugins, the one switch for every
+//!   community plugin (ADR-0033), and the community plugins this build ships.
 //! * [`links`]: links that open an item in its service (API 1.1).
 //! * [`l10n`]: package translations of the settings schema (API 1.2).
 //! * [`crypto`] (feature `crypto`): the `crypto` import's primitives.
