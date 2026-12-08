@@ -40,7 +40,7 @@ class LinksTest {
     @Test
     fun theServiceIsThePluginsName() {
         val sources = SourcesSnapshot.Empty.copy(
-            plugins = listOf(PluginSummary("qq", "QQ Music", "1.1.0", "x", PluginBadge.Community, false, emptyList(), emptyList(), true, null, false, "{}", "{}", null)),
+            plugins = listOf(PluginSummary("qq", "QQ Music", "1.1.0", "x", PluginBadge.Community, false, emptyList(), emptyList(), true, null, "{}", "{}", null)),
         )
         assertEquals("QQ Music", Links.serviceName(sources, "qq"))
         assertEquals("gone", Links.serviceName(sources, "gone"))
@@ -48,7 +48,7 @@ class LinksTest {
 
     @Test
     fun onlyASourceThatAsksForAttributionIsCredited() {
-        val spotify = PluginSummary("sp", "Spotify", "1.0.0", "x", PluginBadge.Official, false, emptyList(), emptyList(), true, null, false, "{}", "{}", null, attribution = "Spotify")
+        val spotify = PluginSummary("sp", "Spotify", "1.0.0", "x", PluginBadge.Official, false, emptyList(), emptyList(), true, null, "{}", "{}", null, attribution = "Spotify")
         val sources = SourcesSnapshot.Empty.copy(plugins = listOf(spotify, spotify.copy(id = "plain", name = "Plain", attribution = null), spotify.copy(id = "blank", attribution = " ")))
         assertEquals("Spotify", Links.attributedService(sources, "sp"))
         assertNull(Links.attributedService(sources, "plain"))

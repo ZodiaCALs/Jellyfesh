@@ -185,7 +185,7 @@ class LibraryModelTest {
 
     private fun plugin(account: String?) = PluginSummary(
         "org.jellyfesh.subsonic", "Subsonic", "1.0.0", "Jellyfesh", PluginBadge.Official, false, emptyList(),
-        listOf(AuthMethod.PasswordExchange), true, account, false, "{}", "{}", null,
+        listOf(AuthMethod.PasswordExchange), true, account, "{}", "{}", null,
     )
 
     @Test

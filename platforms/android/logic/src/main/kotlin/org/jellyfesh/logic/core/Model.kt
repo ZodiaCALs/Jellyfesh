@@ -204,7 +204,6 @@ data class PluginSummary(
     val authMethods: List<AuthMethod>,
     val enabled: Boolean,
     val account: String?,
-    val needsDisclosure: Boolean,
     val settingsSchemaJson: String,
     val settingsJson: String,
     val icon: String?,
@@ -249,8 +248,6 @@ data class PluginSummary(
     val accounts: List<SourceAccount> = emptyList(),
     /** What it gives Jellyfesh, in the core's order: "What {Service} Gives Jellyfesh" (v0.0.10). */
     val offers: List<SourceOffer> = emptyList(),
-    /** Its first Download asks first (a community plugin that allows downloads, not yet acknowledged). */
-    val downloadWarning: Boolean = false,
     /** The newer version in this release's Community Plugins, when this community plugin is older. */
     val update: String? = null,
 )
@@ -302,11 +299,17 @@ data class SourcesSnapshot(
     val plugins: List<PluginSummary>,
     /** The services offered in Add a Source, in the core's order. */
     val presets: List<SourcePreset>,
+    /** Allow Unofficial Plugins is on: unofficial plugins may run (ADR-0033). */
     val allowCommunity: Boolean,
-    /** Plugins may be installed from files and community plugins allowed (false in store builds). */
+    /** Plugins may be installed from files and unofficial plugins allowed (false in store builds). */
     val canInstallPlugins: Boolean = true,
     /** Where this release's Community Plugins are: the update notice's Download opens it. */
     val communityPluginsUrl: String? = null,
+    /**
+     * Turning on Allow Unofficial Plugins shows its one warning first: until the person accepts it
+     * once (the core's `community_warning`, ADR-0033).
+     */
+    val communityWarning: Boolean = false,
 ) {
     companion object {
         val Empty = SourcesSnapshot(0, emptyList(), emptyList(), false)

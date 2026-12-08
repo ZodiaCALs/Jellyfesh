@@ -22,7 +22,6 @@ class YourSourcesTest {
         authMethods = listOf(AuthMethod.PasswordExchange),
         enabled = true,
         account = null,
-        needsDisclosure = false,
         settingsSchemaJson = "{}",
         settingsJson = "{}",
         icon = null,

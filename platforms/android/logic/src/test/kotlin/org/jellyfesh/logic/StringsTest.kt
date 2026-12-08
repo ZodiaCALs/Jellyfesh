@@ -65,6 +65,8 @@ class StringsTest {
             "Open in Browser", "Open Link", "Connected to", "Casting to", "Disconnect", "Stop Remote",
             // The output at System Default, and the Devices picker.
             "Speakers", "Outputs",
+            // v0.1.0: the switch is Allow Unofficial Plugins (ADR-0033).
+            "Allow Community Plugins",
         )
         for (word in avoided) {
             assertTrue(english.none { it.contains(word) }, "\"$word\" is in the strings")
@@ -74,6 +76,8 @@ class StringsTest {
         assertEquals("Reset to Flat", names.getValue("eq_reset").single())
         assertEquals("Server Address", names.getValue("sources_connect_address").single())
         assertEquals("Sources Settings…", names.getValue("sources_settings").single())
+        assertEquals("Allow Unofficial Plugins", names.getValue("allow_community").single())
+        assertEquals("Allow Unofficial Plugins?", names.getValue("disclosure_allow_title").single())
         // Add a Source: each service in docs/ui.md's words ("Sources").
         assertEquals("Your Jellyfin server", names.getValue("sources_add_jellyfin").single())
         assertEquals("Your Navidrome server", names.getValue("sources_add_navidrome").single())

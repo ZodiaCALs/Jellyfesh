@@ -174,12 +174,13 @@
     <string name="field_below_min">%1$s 以上にしてください</string>
     <string name="field_above_max">%1$s 以下にしてください</string>
     <string name="field_not_option">選択肢から選んでください</string>
-    <string name="disclosure_allow_title">コミュニティプラグインを許可しますか？</string>
-    <string name="disclosure_enable_title">「%1$s」をオンにしますか？</string>
-    <string name="disclosure_1">コミュニティプラグインは Jellyfesh が作成・確認したものではありません。</string>
+    <string name="disclosure_allow_title">非公式プラグインを許可しますか？</string>
     <string name="disclosure_2">接続先サービスの規約に反する場合があります。</string>
     <string name="disclosure_3">いつ使えなくなるかわかりません。</string>
     <string name="disclosure_4">個人的な利用に限ってください。</string>
+    <string name="disclosure_lead">Jellyfesh に付属するものも、ファイルからインストールしたものも、すべての非公式プラグインがオンになります。</string>
+    <string name="disclosure_downloads">これらからのダウンロードはサービスの利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。</string>
+    <string name="disclosure_files">ファイルからインストールするプラグインは Jellyfesh が作成・確認したものではありません。</string>
     <string name="disclosure_accept">理解したうえで許可</string>
     <string name="sign_in_title">%1$s にサインイン</string>
     <string name="sign_in_qr">QR コードでサインイン</string>
@@ -270,7 +271,7 @@
     <string name="settings_appearance_desc">テーマ、アクセントカラー、透明度、背景、歌詞、アプリのアイコン</string>
     <string name="settings_playback_desc">出力、クロスフェード、音量の均一化、イコライザ、起動</string>
     <string name="settings_library_desc">音楽へのアクセス、フォルダ、再スキャン</string>
-    <string name="settings_sources_desc">ソースの追加、インストール済みのソース、コミュニティプラグイン</string>
+    <string name="settings_sources_desc">ソースの追加、インストール済みのソース、非公式プラグイン</string>
     <string name="settings_about_desc">バージョン、ウェブサイト、ライセンス</string>
     <string name="about_design">Misty デザイン言語でデザインされています。</string>
     <string name="about_version_title">バージョン</string>
@@ -359,9 +360,9 @@
     <string name="show_romanization_desc">歌詞にローマ字があるとき、各行の読みをラテン文字で表示します。</string>
     <string name="show_lyrics_bar">歌詞バーを表示</string>
     <string name="show_lyrics_bar_desc">歌われている行をミニプレーヤーの上に表示します。</string>
-    <string name="allow_community">コミュニティプラグインを許可</string>
-    <string name="community_plugins">コミュニティプラグイン</string>
-    <string name="allow_community_desc">公式のソースには Jellyfesh の署名があります。コミュニティプラグインはほかの人が作ったもので、許可しない限りオフのままです。</string>
+    <string name="allow_community">非公式プラグインを許可</string>
+    <string name="community_plugins">非公式プラグイン</string>
+    <string name="allow_community_desc">公式ソースは Jellyfesh が署名しています。非公式プラグインはサービスの許可なくサービスを利用するもので、許可しない限りオフのままです。</string>
     <plurals name="toast_folders_added">
         <item quantity="other">音楽フォルダを %d 件追加しました</item>
     </plurals>
@@ -670,8 +671,6 @@
     <string name="download_error_preview">%1$s では、このアカウントはこの曲の試聴しかできません。</string>
     <string name="download_error_protected">%1$s から保護されたファイルが届きました。Jellyfesh はダウンロードしません。</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
-    <string name="download_warning_title">%1$s からダウンロードしますか？</string>
-    <string name="download_warning_body">%1$s からのダウンロードは利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。</string>
     <string name="offers_title">%1$s が Jellyfesh に提供するもの</string>
     <string name="offer_search">検索で曲、アルバム、アーティスト、プレイリスト</string>
     <string name="offer_liked_songs">お気に入りの曲</string>

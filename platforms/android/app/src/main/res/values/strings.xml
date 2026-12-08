@@ -209,13 +209,14 @@
     <string name="field_above_max">At most %1$s</string>
     <string name="field_not_option">Choose one of the options</string>
 
-    <!-- The community-plugin disclosure (ADR-0012) -->
-    <string name="disclosure_allow_title">Allow Community Plugins?</string>
-    <string name="disclosure_enable_title">Turn On “%1$s”?</string>
-    <string name="disclosure_1">Community plugins are not made or checked by Jellyfesh.</string>
+    <!-- Allow Unofficial Plugins' one warning (ADR-0033) -->
+    <string name="disclosure_allow_title">Allow Unofficial Plugins?</string>
     <string name="disclosure_2">They may break the terms of the service they connect to.</string>
     <string name="disclosure_3">They may stop working at any time.</string>
     <string name="disclosure_4">Use them for personal use only.</string>
+    <string name="disclosure_lead">This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file.</string>
+    <string name="disclosure_downloads">Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.</string>
+    <string name="disclosure_files">Plugins you install from files are not made or checked by Jellyfesh.</string>
     <string name="disclosure_accept">I Understand, Allow</string>
 
     <!-- Sign-in -->
@@ -318,7 +319,7 @@
     <string name="settings_appearance_desc">Theme, accent colour, transparency, backdrop, lyrics, app icon</string>
     <string name="settings_playback_desc">Output, crossfade, volume levelling, equalizer, startup</string>
     <string name="settings_library_desc">Access to music, folders, rescanning</string>
-    <string name="settings_sources_desc">Add a source, installed sources, community plugins</string>
+    <string name="settings_sources_desc">Add a source, installed sources, unofficial plugins</string>
     <string name="settings_about_desc">Version, website and licences</string>
     <string name="about_design">Designed with the Misty design language.</string>
     <string name="about_version_title">Version</string>
@@ -412,9 +413,9 @@
     <string name="show_lyrics_bar">Show Lyrics Bar</string>
     <string name="show_lyrics_bar_desc">The line being sung, above the mini-player.</string>
 
-    <string name="allow_community">Allow Community Plugins</string>
-    <string name="community_plugins">Community Plugins</string>
-    <string name="allow_community_desc">Official sources are signed by Jellyfesh. Community plugins are made by others and are off unless you allow them.</string>
+    <string name="allow_community">Allow Unofficial Plugins</string>
+    <string name="community_plugins">Unofficial Plugins</string>
+    <string name="allow_community_desc">Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.</string>
 
     <!-- v0.0.4: the player bar, the album page, Appearance (docs/design-controls.md). -->
     <string name="card_play">Play %1$s</string>
@@ -713,8 +714,6 @@
     <string name="download_error_preview">%1$s only lets your account play a preview of this song.</string>
     <string name="download_error_protected">%1$s sent a protected file, which Jellyfesh doesn\'t download.</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
-    <string name="download_warning_title">Download from %1$s?</string>
-    <string name="download_warning_body">Downloading from %1$s breaks its terms. Download only songs your account can already play, and keep them for yourself.</string>
     <string name="offers_title">What %1$s Gives Jellyfesh</string>
     <string name="offer_search">Songs, albums, artists and playlists in Search</string>
     <string name="offer_liked_songs">Your liked songs</string>

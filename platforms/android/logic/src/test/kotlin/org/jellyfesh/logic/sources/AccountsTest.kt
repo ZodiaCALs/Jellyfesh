@@ -15,7 +15,7 @@ import org.jellyfesh.logic.core.SourceAccount
 class AccountsTest {
     private fun source(accounts: List<SourceAccount>, methods: List<AuthMethod> = listOf(AuthMethod.Qr)) = PluginSummary(
         "org.example.music", "Example", "1.0.0", "someone", PluginBadge.Official, false, emptyList(), methods, true,
-        accounts.firstOrNull { it.active }?.name, false, "{}", "{}", null, accounts = accounts,
+        accounts.firstOrNull { it.active }?.name, "{}", "{}", null, accounts = accounts,
     )
 
     private val first = SourceAccount("a1", "Ann", active = true)

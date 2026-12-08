@@ -41,8 +41,6 @@ import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.logic.core.Command
-import org.jellyfesh.logic.sources.SourceOffers
-import org.jellyfesh.logic.core.SourcesSnapshot
 import org.jellyfesh.logic.library.StorageAccess
 import org.jellyfesh.logic.library.StorageGrant
 import org.jellyfesh.logic.library.StorageStep
@@ -62,8 +60,6 @@ class DownloadGate internal constructor(
     private val context: android.content.Context,
     private val activity: () -> Activity?,
     private val send: (Command) -> Long,
-    /** The sources as the core last said: whether a plugin's first Download asks first. */
-    private val sources: () -> SourcesSnapshot = { SourcesSnapshot.Empty },
 ) {
     private data class Facts(val granted: Boolean, val asked: Boolean, val rationale: Boolean)
 
@@ -85,27 +81,11 @@ class DownloadGate internal constructor(
     val grant: StorageGrant get() = StorageAccess.grant(facts.rationale)
 
     /**
-     * Download, Try Again: sent once storage allows it, asking Android first the one time. The
-     * first Download from a community plugin that allows downloads asks first, once per plugin
-     * (docs/ui.md, "Steps that ask first", v0.0.10): accepting tells the core, then downloads.
+     * Download, Try Again: sent once storage allows it, asking Android first the one time. A
+     * community plugin's download asks nothing of its own: Allow Unofficial Plugins' one warning
+     * covered it (ADR-0033).
      */
     fun download(command: Command) {
-        val asks = SourceOffers.asksFirst(sources(), command)
-        if (asks != null) {
-            overlays.confirm(
-                context.getString(R.string.download_warning_title, asks.name),
-                context.getString(R.string.download_warning_body, asks.name),
-                context.getString(R.string.action_download),
-            ) {
-                send(SourceOffers.acknowledge(asks))
-                store(command)
-            }
-            return
-        }
-        store(command)
-    }
-
-    private fun store(command: Command) {
         facts = read()
         when (StorageAccess.beforeDownload(Build.VERSION.SDK_INT, facts.granted, facts.asked)) {
             StorageStep.Download -> send(command)
@@ -175,7 +155,7 @@ fun ProvideDownloadGate(content: @Composable () -> Unit) {
     val overlays = LocalOverlays.current
     val context = LocalContext.current
     val gate = remember(graph, overlays, context) {
-        DownloadGate(graph.storage, overlays, context, { context.findActivity() }, graph::send) { graph.store.state.value.sources }
+        DownloadGate(graph.storage, overlays, context, { context.findActivity() }, graph::send)
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> gate.answered(granted) }
     SideEffect { gate.request = { launcher.launch(StorageAccess.PERMISSION) } }

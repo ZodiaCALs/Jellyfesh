@@ -18,7 +18,7 @@ class DiscoverTest {
     private val item = SourceItem("subsonic", ItemKind.Album, "al:1", "Album", "Artist", null, null, null, true, null, null, emptyList())
     private val plugin = PluginSummary(
         "subsonic", "Navidrome", "0.0.7", "Jellyfesh", PluginBadge.Official, false, listOf("browse"), emptyList(),
-        true, null, false, "{}", "{}", null,
+        true, null, "{}", "{}", null,
     )
 
     @Test

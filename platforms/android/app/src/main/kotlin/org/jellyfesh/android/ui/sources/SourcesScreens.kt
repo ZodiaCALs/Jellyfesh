@@ -111,7 +111,7 @@ import org.jellyfesh.android.ui.components.ChoiceRow
 import org.jellyfesh.logic.sources.Accounts
 import org.jellyfesh.logic.sources.BrowseModel
 import org.jellyfesh.logic.sources.BrowseState
-import org.jellyfesh.logic.sources.Disclosure
+import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.sources.Links
 import org.jellyfesh.logic.sources.SourceItems
 import org.jellyfesh.logic.sources.SourceOpen
@@ -264,13 +264,24 @@ fun rememberPluginInstaller(): () -> Unit {
     return remember(picker) { { picker.launch(arrayOf("application/octet-stream", "application/zip", "application/x-jfpkg")) } }
 }
 
-/** Asks before enabling a community plugin the first time, or allowing community plugins (ADR-0012). */
+/**
+ * Allow Unofficial Plugins' one warning (ADR-0033, docs/ui.md "Steps that ask first"): shown the
+ * first time the switch turns on, while the core says it is due; I Understand, Allow runs [show]'s
+ * `onAccept`.
+ */
 @Stable
-class Disclosures internal constructor(private val overlays: Overlays, private val context: android.content.Context) {
-    fun show(title: String, onAccept: () -> Unit) {
-        overlays.showSheet(title) { dismiss ->
+class UnofficialWarning internal constructor(private val overlays: Overlays, private val context: android.content.Context) {
+    fun show(onAccept: () -> Unit) {
+        overlays.showSheet(context.getString(R.string.disclosure_allow_title)) { dismiss ->
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(R.string.disclosure_1, R.string.disclosure_2, R.string.disclosure_3, R.string.disclosure_4).forEach {
+                JfText(stringResource(R.string.disclosure_lead), style = JfType.small, color = Jf.colors.ink90)
+                listOf(
+                    R.string.disclosure_2,
+                    R.string.disclosure_3,
+                    R.string.disclosure_4,
+                    R.string.disclosure_downloads,
+                    R.string.disclosure_files,
+                ).forEach {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         JfText("•", style = JfType.small, color = Jf.colors.ink70)
                         JfText(stringResource(it), style = JfType.small, color = Jf.colors.ink90)
@@ -286,17 +297,13 @@ class Disclosures internal constructor(private val overlays: Overlays, private v
             }
         }
     }
-
-    fun allowCommunity(onAccept: () -> Unit) = show(context.getString(R.string.disclosure_allow_title), onAccept)
-
-    fun enable(plugin: PluginSummary, onAccept: () -> Unit) = show(context.getString(R.string.disclosure_enable_title, plugin.name), onAccept)
 }
 
 @Composable
-fun rememberDisclosures(): Disclosures {
+fun rememberUnofficialWarning(): UnofficialWarning {
     val overlays = LocalOverlays.current
     val context = LocalContext.current
-    return remember(overlays, context) { Disclosures(overlays, context) }
+    return remember(overlays, context) { UnofficialWarning(overlays, context) }
 }
 
 /**
@@ -512,14 +519,14 @@ private fun SourceAccounts(plugin: PluginSummary) {
  * One installed source in Settings › Sources › Installed, inline as on Jellyfesh Web (docs/ui.md,
  * "Settings"): its icon, name and badge with Enabled; "Version 1.2.0 · Author"; "Signed in as …"
  * or "Not signed in"; then Sign In (each way it offers) or Sign Out, Settings (its own settings,
- * with Save, in a sheet) and Uninstall…, which asks first. Turning on a community plugin shows the
- * disclosure first, and a source the core calls local asks for Local Network access (Android 17).
+ * with Save, in a sheet) and Uninstall…, which asks first. An unofficial plugin's Enabled works while
+ * Allow Unofficial Plugins is on and asks nothing (ADR-0033); a source the core calls local asks for
+ * Local Network access (Android 17).
  */
 @Composable
 fun InstalledSource(plugin: PluginSummary, modifier: Modifier = Modifier) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
-    val disclosures = rememberDisclosures()
     val localNetwork = LocalLocalNetwork.current
     val signIn = rememberSignIn()
     val addAccount = rememberAddAccount(plugin)
@@ -547,13 +554,10 @@ fun InstalledSource(plugin: PluginSummary, modifier: Modifier = Modifier) {
             JfSwitch(
                 plugin.enabled,
                 { on ->
-                    when {
-                        !on -> graph.send(Command.SetPluginEnabled(plugin.id, false))
-                        Disclosure.needsDisclosureToEnable(plugin, true) -> disclosures.enable(plugin) { turnOn(Disclosure.acceptedFor(plugin)) }
-                        else -> turnOn(listOf(Command.SetPluginEnabled(plugin.id, true)))
-                    }
+                    if (on) turnOn(listOf(Command.SetPluginEnabled(plugin.id, true))) else graph.send(Command.SetPluginEnabled(plugin.id, false))
                 },
                 Modifier.semantics { contentDescription = enabledLabel },
+                enabled = UnofficialPlugins.canSwitch(plugin, graph.store.state.value.sources),
             )
         }
         JfText(stringResource(R.string.source_version, plugin.version, plugin.author), style = JfType.caption, color = colors.ink50)

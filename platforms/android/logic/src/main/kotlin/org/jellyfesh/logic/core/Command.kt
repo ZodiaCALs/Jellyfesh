@@ -63,8 +63,11 @@ sealed interface Command {
     data class UninstallPlugin(val id: String) : Command
     data class SetPluginEnabled(val id: String, val enabled: Boolean) : Command
     data class SetPluginSettings(val id: String, val settingsJson: String) : Command
-    /** The person accepted the community-plugin disclosure for this plugin (ADR-0012). */
-    data class AcknowledgeUnofficial(val id: String) : Command
+    /**
+     * Allow Unofficial Plugins, its one warning accepted now or before (ADR-0033): the core turns it
+     * on, and every unofficial plugin with it. Off is [SetSettings] with it off.
+     */
+    data object AllowCommunityPlugins : Command
     data class BeginLogin(val plugin: String, val method: AuthMethod) : Command
     /**
      * Connects to a service from [SourcesSnapshot.presets]: sets the server's address (null for a
@@ -171,9 +174,6 @@ sealed interface Command {
 
     /** For You's shelves: every part ([plugin] null) as the page shows, or one source's again (Try Again). */
     data class RefreshForYou(val plugin: String?) : Command
-
-    /** The person accepted "Download from {Service}?": the plugin's downloads stop asking (v0.0.10). */
-    data class AcknowledgeDownloads(val plugin: String) : Command
 
     /** Stops an unfinished download and forgets it. */
     data class CancelDownload(val id: Long) : Command

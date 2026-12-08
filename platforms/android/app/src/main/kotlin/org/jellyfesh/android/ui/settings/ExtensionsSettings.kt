@@ -38,7 +38,6 @@ import org.jellyfesh.android.ui.library.listPadding
 import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.sources.PluginIcon
 import org.jellyfesh.android.ui.sources.PluginSettingsPanel
-import org.jellyfesh.android.ui.sources.rememberDisclosures
 import org.jellyfesh.android.ui.sources.rememberPluginInstaller
 import org.jellyfesh.android.ui.sources.rememberSignIn
 import org.jellyfesh.android.ui.sources.signInLabel
@@ -62,7 +61,7 @@ import org.jellyfesh.logic.settings.AboutInfo
 import org.jellyfesh.logic.settings.Extensions
 import org.jellyfesh.logic.settings.ProLine
 import org.jellyfesh.logic.settings.ProModel
-import org.jellyfesh.logic.sources.Disclosure
+import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.state.CoreState
 
 // ---- Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021) ---------------------------
@@ -166,7 +165,6 @@ internal fun LazyListScope.customize(state: CoreState) {
 fun ExtensionScreen(pluginId: String, state: CoreState) {
     val graph = LocalGraph.current
     val nav = LocalNav.current
-    val disclosures = rememberDisclosures()
     val sheets = rememberProSheets()
     val plugin = state.sources.plugins.firstOrNull { it.id == pluginId }
     Box(Modifier.fillMaxSize()) {
@@ -195,13 +193,12 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
             item(key = "enable") {
                 Panel {
                     SettingRow(stringResource(R.string.source_enabled)) {
-                        JfSwitch(plugin.enabled, { on ->
-                            if (Disclosure.needsDisclosureToEnable(plugin, on)) {
-                                disclosures.enable(plugin) { Disclosure.acceptedFor(plugin).forEach(graph::send) }
-                            } else {
-                                graph.send(Command.SetPluginEnabled(plugin.id, on))
-                            }
-                        })
+                        // An unofficial extension follows Allow Unofficial Plugins and asks nothing (ADR-0033).
+                        JfSwitch(
+                            plugin.enabled,
+                            { on -> graph.send(Command.SetPluginEnabled(plugin.id, on)) },
+                            enabled = UnofficialPlugins.canSwitch(plugin, state.sources),
+                        )
                     }
                 }
             }

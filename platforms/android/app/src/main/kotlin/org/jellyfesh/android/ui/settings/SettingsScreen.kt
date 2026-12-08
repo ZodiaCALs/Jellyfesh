@@ -73,7 +73,7 @@ import org.jellyfesh.android.ui.nav.LocalNav
 import org.jellyfesh.android.ui.sources.InstalledSource
 import org.jellyfesh.android.ui.sources.PresetRow
 import org.jellyfesh.android.ui.sources.rememberConnectSheet
-import org.jellyfesh.android.ui.sources.rememberDisclosures
+import org.jellyfesh.android.ui.sources.rememberUnofficialWarning
 import org.jellyfesh.android.ui.sources.rememberPluginInstaller
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.GlassGrade
@@ -116,7 +116,7 @@ import org.jellyfesh.logic.settings.EqPresets
 import org.jellyfesh.logic.settings.SettingsEdits
 import org.jellyfesh.logic.settings.SettingsGroup
 import org.jellyfesh.logic.settings.SettingsLayout
-import org.jellyfesh.logic.sources.Disclosure
+import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.AccentChoices
@@ -1191,22 +1191,24 @@ private fun LazyListScope.installed(state: CoreState) {
 }
 
 /**
- * Community Plugins: what they are, and Allow Community Plugins behind the disclosure (ADR-0012).
- * Not in store builds, which allow no community plugins (`can_install_plugins` false).
+ * Unofficial Plugins: what they are, and Allow Unofficial Plugins, which shows its one warning the
+ * first time it turns on (ADR-0033); on, every unofficial plugin is on with no question of its own.
+ * Not in store builds, which allow no unofficial plugins (`can_install_plugins` false).
  */
 private fun LazyListScope.communityPlugins(state: CoreState) {
     if (!state.sources.canInstallPlugins) return
     val settings = state.settings
     item(key = "community") {
+        val graph = LocalGraph.current
         val edit = rememberEdit(settings)
-        val disclosures = rememberDisclosures()
+        val warning = rememberUnofficialWarning()
         SettingsCard(stringResource(R.string.community_plugins)) {
             SettingRow(stringResource(R.string.allow_community), description = stringResource(R.string.allow_community_desc)) {
                 JfSwitch(settings.allowCommunityPlugins, { on ->
-                    if (Disclosure.needsDisclosureToAllow(on)) {
-                        disclosures.allowCommunity { edit { copy(allowCommunityPlugins = true) } }
-                    } else {
-                        edit { copy(allowCommunityPlugins = false) }
+                    when (UnofficialPlugins.step(on, state.sources.communityWarning)) {
+                        UnofficialPlugins.Step.Warn -> warning.show { graph.send(Command.AllowCommunityPlugins) }
+                        UnofficialPlugins.Step.Allow -> graph.send(Command.AllowCommunityPlugins)
+                        UnofficialPlugins.Step.TurnOff -> edit { copy(allowCommunityPlugins = false) }
                     }
                 })
             }

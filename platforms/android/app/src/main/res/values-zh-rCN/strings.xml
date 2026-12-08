@@ -174,12 +174,13 @@
     <string name="field_below_min">至少为 %1$s</string>
     <string name="field_above_max">最多为 %1$s</string>
     <string name="field_not_option">请从选项中选择一个</string>
-    <string name="disclosure_allow_title">允许社区插件？</string>
-    <string name="disclosure_enable_title">启用“%1$s”？</string>
-    <string name="disclosure_1">社区插件并非由 Jellyfesh 制作或审核。</string>
+    <string name="disclosure_allow_title">允许非官方插件？</string>
     <string name="disclosure_2">它们可能违反所连接服务的条款。</string>
     <string name="disclosure_3">它们可能随时失效。</string>
     <string name="disclosure_4">仅限个人使用。</string>
+    <string name="disclosure_lead">这会启用所有非官方插件，包括 Jellyfesh 自带的和你从文件安装的。</string>
+    <string name="disclosure_downloads">从它们下载违反服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。</string>
+    <string name="disclosure_files">从文件安装的插件并非由 Jellyfesh 制作或审核。</string>
     <string name="disclosure_accept">我已了解，允许</string>
     <string name="sign_in_title">登录 %1$s</string>
     <string name="sign_in_qr">扫码登录</string>
@@ -270,7 +271,7 @@
     <string name="settings_appearance_desc">主题、强调色、透明度、背景、歌词、应用图标</string>
     <string name="settings_playback_desc">输出、淡入淡出、音量均衡、均衡器、启动</string>
     <string name="settings_library_desc">音乐访问权限、文件夹、重新扫描</string>
-    <string name="settings_sources_desc">添加来源、已安装的来源、社区插件</string>
+    <string name="settings_sources_desc">添加来源、已安装的来源、非官方插件</string>
     <string name="settings_about_desc">版本、网站和许可</string>
     <string name="about_design">采用 Misty 设计语言设计。</string>
     <string name="about_version_title">版本</string>
@@ -359,9 +360,9 @@
     <string name="show_romanization_desc">歌词附有罗马字时，显示每行的拉丁字母读法。</string>
     <string name="show_lyrics_bar">显示歌词栏</string>
     <string name="show_lyrics_bar_desc">在迷你播放器上方显示正在唱的那一行。</string>
-    <string name="allow_community">允许社区插件</string>
-    <string name="community_plugins">社区插件</string>
-    <string name="allow_community_desc">官方来源由 Jellyfesh 签名。社区插件由他人制作，除非你允许，否则保持关闭。</string>
+    <string name="allow_community">允许非官方插件</string>
+    <string name="community_plugins">非官方插件</string>
+    <string name="allow_community_desc">官方来源由 Jellyfesh 签名。非官方插件未经服务许可使用服务，除非你允许，否则保持关闭。</string>
     <plurals name="toast_folders_added">
         <item quantity="other">已添加 %d 个音乐文件夹</item>
     </plurals>
@@ -670,8 +671,6 @@
     <string name="download_error_preview">%1$s 只允许你的账号试听这首歌。</string>
     <string name="download_error_protected">%1$s 发来的是受保护的文件，Jellyfesh 不会下载。</string>
     <!-- v0.0.10: what a source gives, the update notice, downloads from community plugins -->
-    <string name="download_warning_title">从 %1$s 下载？</string>
-    <string name="download_warning_body">从 %1$s 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。</string>
     <string name="offers_title">%1$s 为 Jellyfesh 提供的内容</string>
     <string name="offer_search">在搜索中查找歌曲、专辑、艺人和歌单</string>
     <string name="offer_liked_songs">你喜欢的歌曲</string>
