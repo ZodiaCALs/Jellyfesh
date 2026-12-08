@@ -77,22 +77,6 @@ struct RootView: View {
                                     set: { if !$0 { model.library.dismissPlaylistImport() } })) {
             PlaylistImportSheet()
         }
-        // A community plugin's first download asks first, once (ADR-0029 §3).
-        .confirmationDialog(
-            Text("Download from \(model.downloads.pendingWarning?.service ?? "")?"),
-            isPresented: Binding(get: { model.downloads.pendingWarning != nil },
-                                 set: { if !$0 { model.downloads.dismissWarning() } }),
-            titleVisibility: .visible
-        ) {
-            Button("Download") {
-                model.downloads.acceptWarning()
-            }
-            Button("Cancel", role: .cancel) {
-                model.downloads.dismissWarning()
-            }
-        } message: {
-            Text("Downloading from \(model.downloads.pendingWarning?.service ?? "") breaks its terms. Download only songs your account can already play, and keep them for yourself.")
-        }
         .audioConsentQuestion(model.aiLyrics)
         .onChange(of: model.library.newPlaylist?.id) { _, _ in
             // Every New Playlist… starts with an empty name.

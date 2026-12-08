@@ -237,14 +237,26 @@ final class SourcesStoreTests: XCTestCase {
         XCTAssertTrue(store.signIn?.isOver == true)
     }
 
-    func testEnablingACommunityPluginAcknowledgesItFirst() {
+    func testAllowUnofficialPluginsWarnsOnlyWhileTheCoreSaysTheWarningIsDue() {
         let client = FakeCoreClient()
         let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
-        store.acknowledgeAndEnable("org.example.netease")
-        XCTAssertEqual(client.sent, [
-            .acknowledgeUnofficial(id: "org.example.netease"),
-            .setPluginEnabled(id: "org.example.netease", enabled: true),
-        ])
+        // The first time: the view shows the one warning, and nothing is sent until it is accepted.
+        store.apply(SourcesState(version: 1, plugins: [], allowCommunity: false, communityWarning: true))
+        XCTAssertEqual(store.turnOnUnofficialPlugins(), .warn)
+        XCTAssertTrue(client.sent.isEmpty)
+        store.allowUnofficialPlugins()
+        XCTAssertEqual(client.sent, [.allowCommunityPlugins])
+        // Accepted once: on at once from then on.
+        store.apply(SourcesState(version: 2, plugins: [], allowCommunity: false, communityWarning: false))
+        XCTAssertEqual(store.turnOnUnofficialPlugins(), .done)
+        XCTAssertEqual(client.sent, [.allowCommunityPlugins, .allowCommunityPlugins])
+    }
+
+    func testTurningOnAnUnofficialPluginAsksNothing() {
+        let client = FakeCoreClient()
+        let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        store.setEnabled("org.example.netease", true)
+        XCTAssertEqual(client.sent, [.setPluginEnabled(id: "org.example.netease", enabled: true)])
     }
 
     func testBrowsePagesGoToTheirPage() {

@@ -1727,46 +1727,46 @@
         }
       }
     },
-    "Allow Community Plugins": {
+    "Allow Unofficial Plugins": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コミュニティプラグインを許可"
+            "value": "非公式プラグインを許可"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许社区插件"
+            "value": "允许非官方插件"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許社群外掛"
+            "value": "允許非官方外掛"
           }
         }
       }
     },
-    "Allow Community Plugins?": {
+    "Allow Unofficial Plugins?": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コミュニティプラグインを許可しますか？"
+            "value": "非公式プラグインを許可しますか？"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许社区插件？"
+            "value": "允许非官方插件？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許社群外掛？"
+            "value": "允許非官方外掛？"
           }
         }
       }
@@ -3075,50 +3075,6 @@
         }
       }
     },
-    "Community Plugins": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コミュニティプラグイン"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区插件"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社群外掛"
-          }
-        }
-      }
-    },
-    "Community plugins are not made or checked by Jellyfesh.\n• They may break the terms of the service they connect to.\n• They may stop working at any time.\n• Use them for personal use only.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コミュニティプラグインは Jellyfesh が作成・確認したものではありません。\n• 接続先サービスの規約に反する場合があります。\n• いつ使えなくなるかわかりません。\n• 個人的な利用に限ってください。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区插件并非由 Jellyfesh 制作或审核。\n• 它们可能违反所连接服务的条款。\n• 它们可能随时失效。\n• 仅限个人使用。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社群外掛並非由 Jellyfesh 製作或審核。\n• 它們可能違反所連接服務的條款。\n• 它們可能隨時失效。\n• 僅限個人使用。"
-          }
-        }
-      }
-    },
     "Community · unofficial": {
       "localizations": {
         "ja": {
@@ -4065,28 +4021,6 @@
         }
       }
     },
-    "Download from %@?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ からダウンロードしますか？"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从 %@ 下载？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從 %@ 下載？"
-          }
-        }
-      }
-    },
     "Download the %@ model (%@) to make lyrics on this device.": {
       "localizations": {
         "ja": {
@@ -4171,28 +4105,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在下載 %1$@… %2$@"
-          }
-        }
-      }
-    },
-    "Downloading from %@ breaks its terms. Download only songs your account can already play, and keep them for yourself.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ からのダウンロードは利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从 %@ 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從 %@ 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。"
           }
         }
       }
@@ -8003,24 +7915,24 @@
         }
       }
     },
-    "Official sources are signed by Jellyfesh. Community plugins are made by others and are off unless you allow them.": {
+    "Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "公式ソースは Jellyfesh が署名しています。コミュニティプラグインは他の人が作ったもので、許可しない限りオフのままです。"
+            "value": "公式ソースは Jellyfesh が署名しています。非公式プラグインはサービスの許可なくサービスを利用するもので、許可しない限りオフのままです。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方来源由 Jellyfesh 签名。社区插件由他人制作，除非你允许，否则保持关闭。"
+            "value": "官方来源由 Jellyfesh 签名。非官方插件未经服务许可使用服务，除非你允许，否则保持关闭。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方來源由 Jellyfesh 簽署。社群外掛由他人製作，除非你允許，否則會保持關閉。"
+            "value": "官方來源由 Jellyfesh 簽署。非官方外掛未經服務許可使用服務，除非你允許，否則會保持關閉。"
           }
         }
       }
@@ -12777,6 +12689,28 @@
         }
       }
     },
+    "This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file.\n• They may break the terms of the service they connect to.\n• They may stop working at any time.\n• Use them for personal use only.\n• Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.\n• Plugins you install from files are not made or checked by Jellyfesh.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh に付属するものも、ファイルからインストールしたものも、すべての非公式プラグインがオンになります。\n• 接続先サービスの規約に反する場合があります。\n• いつ使えなくなるかわかりません。\n• 個人的な利用に限ってください。\n• これらからのダウンロードはサービスの利用規約に反します。アカウントですでに再生できる曲だけをダウンロードし、個人で使うだけにしてください。\n• ファイルからインストールするプラグインは Jellyfesh が作成・確認したものではありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会启用所有非官方插件，包括 Jellyfesh 自带的和你从文件安装的。\n• 它们可能违反所连接服务的条款。\n• 它们可能随时失效。\n• 仅限个人使用。\n• 从它们下载违反服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。\n• 从文件安装的插件并非由 Jellyfesh 制作或审核。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這會啟用所有非官方外掛，包括 Jellyfesh 內附的和你從檔案安裝的。\n• 它們可能違反所連接服務的條款。\n• 它們可能隨時失效。\n• 僅限個人使用。\n• 從它們下載違反服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。\n• 從檔案安裝的外掛並非由 Jellyfesh 製作或審核。"
+          }
+        }
+      }
+    },
     "Time These Lyrics": {
       "localizations": {
         "ja": {
@@ -13037,28 +12971,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟 Apple Music？"
-          }
-        }
-      }
-    },
-    "Turn On “%@”?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」をオンにしますか？"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启用“%@”？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "啟用「%@」？"
           }
         }
       }
@@ -13345,6 +13257,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消靜音"
+          }
+        }
+      }
+    },
+    "Unofficial Plugins": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非公式プラグイン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非官方插件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非官方外掛"
           }
         }
       }
