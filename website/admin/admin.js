@@ -1,13 +1,34 @@
 // The owner's controller for Jellyfesh Pro codes (ADR-0032 §4). Signs in with a fine-grained GitHub
 // token and the signing key; shows the controller's switch, the codes with their added date and
 // note; adds, removes and checks codes, and publishes each change as a new signed list on the
-// list's branch. The key stays in this tab's memory; the token in sessionStorage, or localStorage
-// when "Remember" is ticked. Nothing goes anywhere but api.github.com.
+// list's branch. The key and the token stay in this tab's memory. With "Remember the token on this
+// device", the token is kept in localStorage only sealed with a key made from the signing key
+// (codes.js sealToken), so other pages of the site's address can't read it, and the next visit
+// opens it once the signing key is entered. Nothing goes anywhere but api.github.com.
 
-import { display, generateCode, hashCode, hex, nextPayload, normalise, openNote, parsePublicKeys, sealNote, signingKey, signList, utcDay, verifyList } from './codes.js';
+import {
+  display,
+  generateCode,
+  hashCode,
+  hex,
+  nextPayload,
+  normalise,
+  openNote,
+  openToken,
+  parsePublicKeys,
+  sealNote,
+  sealToken,
+  signingKey,
+  signList,
+  utcDay,
+  verifyList,
+} from './codes.js';
 import { GitHubError, Repository } from './github.js';
 
-const TOKEN = 'jellyfesh-pro-codes-token';
+/** Where the remembered token is kept, sealed. */
+const SEALED_TOKEN = 'jellyfesh-pro-codes-token-sealed';
+/** Where an earlier build of this page kept the token as text: forgotten at every visit. */
+const OLD_TOKEN = 'jellyfesh-pro-codes-token';
 const $ = (id) => document.getElementById(id);
 
 /** This page's state while signed in. */
@@ -32,15 +53,35 @@ function say(text, ok = false) {
 
 function busy(on) {
   state.busy = on;
-  for (const button of document.querySelectorAll('#codes button, #codes input, #open')) button.disabled = on;
+  for (const button of document.querySelectorAll('#codes button, #codes input, #open, #forget')) button.disabled = on;
 }
 
-function storage(name) {
+/** The sealed token this device remembers, or null. */
+function rememberedToken() {
   try {
-    return globalThis[name];
+    return localStorage.getItem(SEALED_TOKEN);
   } catch {
     return null;
   }
+}
+
+/** Keeps `sealed` as the remembered token, or forgets it (null). */
+function rememberToken(sealed) {
+  try {
+    if (sealed == null) localStorage.removeItem(SEALED_TOKEN);
+    else localStorage.setItem(SEALED_TOKEN, sealed);
+  } catch {
+    // Storage blocked: the token stays in this tab's memory only.
+  }
+}
+
+/** Shows whether a token is remembered: the sign-in form then needs only the signing key. */
+function showRemembered() {
+  const remembered = rememberedToken() != null;
+  $('remembered').hidden = !remembered;
+  $('token').required = !remembered;
+  $('remember').checked = remembered;
+  $('forget-token').hidden = !remembered;
 }
 
 /** The repository from the site's address: https://<owner>.github.io/<name>/admin/. */
@@ -59,10 +100,14 @@ async function loadConfig() {
   }
   state.keys = parsePublicKeys(state.config.public_keys ?? '') ?? [];
   $('repository').value = state.config.repository || repositoryFromLocation();
-  const remembered = storage('localStorage')?.getItem(TOKEN);
-  const session = storage('sessionStorage')?.getItem(TOKEN);
-  $('token').value = session ?? remembered ?? '';
-  $('remember').checked = remembered != null && session == null;
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try {
+      globalThis[name].removeItem(OLD_TOKEN);
+    } catch {
+      // Storage blocked: nothing kept there.
+    }
+  }
+  showRemembered();
 }
 
 async function secretText() {
@@ -92,12 +137,6 @@ async function key() {
     throw new Error(`This signing key is not key ${id} of JF_LICENCE_PUBLIC_KEYS: apps would not accept lists it signs.`);
   }
   return id === 0 ? probe : signingKey(secret, id);
-}
-
-function rememberToken(token) {
-  const keep = $('remember').checked;
-  storage(keep ? 'localStorage' : 'sessionStorage')?.setItem(TOKEN, token);
-  storage(keep ? 'sessionStorage' : 'localStorage')?.removeItem(TOKEN);
 }
 
 /** Reads the list from GitHub, checks it, and opens its notes. */
@@ -194,20 +233,49 @@ async function signIn(event) {
   event.preventDefault();
   await act(async () => {
     const repository = $('repository').value.trim();
-    const token = $('token').value.trim();
+    const typed = $('token').value.trim();
+    const sealed = rememberedToken();
     if (!/^[^/\s]+\/[^/\s]+$/.test(repository)) throw new Error('The repository is owner/name.');
-    if (!token) throw new Error('Paste the GitHub token.');
+    if (!typed && sealed == null) throw new Error('Paste the GitHub token.');
     state.key = await key();
+    // A token typed in wins; else the remembered one, which only this signing key opens.
+    let token = typed;
+    if (!token) {
+      token = await openToken(state.key.tokenKey, sealed);
+      if (token == null) {
+        rememberToken(null);
+        showRemembered();
+        throw new Error('The remembered token didn’t open with this signing key (or it was changed), so it was forgotten. Paste the token.');
+      }
+    }
     state.repo = new Repository({ repository, branch: state.config.branch, path: state.config.path, token });
-    await state.repo.check();
-    rememberToken(token);
+    try {
+      await state.repo.check();
+    } catch (error) {
+      if (!typed && error instanceof GitHubError && error.kind === 'token') {
+        rememberToken(null);
+        showRemembered();
+        throw new GitHubError('token', `${error.message} The remembered token was forgotten: paste a new one.`, error.status);
+      }
+      throw error;
+    }
+    if (!$('remember').checked) rememberToken(null);
+    else if (typed || sealed == null) rememberToken(await sealToken(state.key.tokenKey, token));
     await load();
+    $('token').value = '';
     $('secret').value = '';
     $('secret-file').value = '';
     $('signin').hidden = true;
     $('codes').hidden = false;
+    showRemembered();
   }).catch(() => {});
   if ($('codes').hidden) state.repo = null;
+}
+
+function forgetToken() {
+  rememberToken(null);
+  showRemembered();
+  say('The token is no longer remembered on this device.', true);
 }
 
 async function addCode(event) {
@@ -287,9 +355,8 @@ async function reload() {
   });
 }
 
+/** Ends the session: the key and the token leave memory; a remembered token stays sealed. */
 function signOut() {
-  storage('sessionStorage')?.removeItem(TOKEN);
-  storage('localStorage')?.removeItem(TOKEN);
   state.key = null;
   state.repo = null;
   location.reload();
@@ -302,6 +369,8 @@ $('check-at-launch').addEventListener('change', setSwitch);
 $('copy').addEventListener('click', () => void copyCode());
 $('reload').addEventListener('click', () => void reload());
 $('sign-out').addEventListener('click', signOut);
+$('forget').addEventListener('click', forgetToken);
+$('forget-token').addEventListener('click', forgetToken);
 if (!globalThis.crypto?.subtle) {
   say('This page needs a secure connection (https) and a browser with WebCrypto.');
 }

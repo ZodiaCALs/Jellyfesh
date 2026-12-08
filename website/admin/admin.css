@@ -162,6 +162,18 @@ button:disabled {
   border-radius: 12px;
 }
 
+.remembered {
+  margin: 8px 0 4px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+
+.remembered p {
+  margin: 0;
+}
+
 .code {
   font: 600 20px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   letter-spacing: 0.04em;

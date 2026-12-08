@@ -1,8 +1,9 @@
 // The owner's controller for Pro codes (website/admin, ADR-0032 §4), served as GitHub Pages serves
 // the site (tests/mock/site.mjs), against a mocked GitHub API: sign in with a token and the TEST
 // signing key ([7; 32], key id 3, never a release key), make the branch with the first code, add,
-// check and remove codes, turn the switch, and each failure in the owner's words. Every list it
-// publishes is checked with the controller's own code, as the apps check it.
+// check and remove codes, turn the switch, and each failure in the owner's words; the token kept
+// in memory only, or remembered sealed with the signing key, and forgotten when it doesn't open.
+// Every list it publishes is checked with the controller's own code, as the apps check it.
 
 import { expect, type Page, type Route, test } from '@playwright/test';
 import * as codes from '../../../../website/admin/codes.js';
@@ -76,6 +77,11 @@ async function signIn(page: Page, { token = 'github_pat_test', secret = TEST_SEC
   await page.getByLabel('Signing Key').fill(secret);
   if (remember) await page.getByLabel('Remember the token on this device').check();
   await page.getByRole('button', { name: 'Open' }).click();
+}
+
+/** Everything this origin keeps in the tab's storage, as text. */
+function storedText(page: Page): Promise<string> {
+  return page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
 }
 
 /** The list the fake GitHub holds, checked as the apps check it. */
@@ -185,7 +191,7 @@ test('a list made earlier opens with its notes; another key’s list is refused'
   await expect(page.getByRole('heading', { name: 'Codes', exact: true })).toBeHidden();
 });
 
-test('a bad token, a key the apps don’t know and a token kept for the session', async ({ page }) => {
+test('a bad token, a key the apps don’t know, and a token kept only in this tab’s memory', async ({ page }) => {
   const fake = await fakeGitHub(page);
   await page.goto(ADMIN);
   fake.fail = { status: 401, message: 'Bad credentials' };
@@ -195,16 +201,101 @@ test('a bad token, a key the apps don’t know and a token kept for the session'
   await expect(page.getByRole('alert')).toHaveText(/not one of the public keys this site was built with/);
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Codes', exact: true })).toBeVisible();
-  // The token is kept for this tab only; the key nowhere.
-  const stored = await page.evaluate(() => ({ session: sessionStorage.getItem('jellyfesh-pro-codes-token'), local: localStorage.getItem('jellyfesh-pro-codes-token') }));
-  expect(stored).toEqual({ session: 'github_pat_test', local: null });
-  const everything = await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
-  expect(everything).not.toContain(TEST_SECRET);
+  // Neither the token nor the key is stored, not even for the session: other pages of the site's
+  // address (Jellyfesh Web at /app/) could read sessionStorage in this tab.
+  expect(await storedText(page)).not.toContain('github_pat_test');
+  expect(await storedText(page)).not.toContain(TEST_SECRET);
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await expect(page.getByRole('button', { name: 'Open' })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('jellyfesh-pro-codes-token'))).toBeNull();
-  // Remember on this device: localStorage.
+  await expect(page.getByLabel('GitHub Token')).toHaveValue('');
+  await expect(page.getByText(/^A token is remembered on this device/)).toBeHidden();
+});
+
+test('Remember keeps the token only sealed, and the next visit opens it with the signing key', async ({ page }) => {
+  const fake = await fakeGitHub(page);
+  await page.goto(ADMIN);
+  // A token an earlier build kept as text is forgotten.
+  await page.evaluate(() => {
+    localStorage.setItem('jellyfesh-pro-codes-token', 'github_pat_old');
+    sessionStorage.setItem('jellyfesh-pro-codes-token', 'github_pat_old');
+  });
+  await page.reload();
+  expect(await storedText(page)).not.toContain('github_pat_old');
+
   await signIn(page, { remember: true });
   await expect(page.getByRole('heading', { name: 'Codes', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('jellyfesh-pro-codes-token'))).toBe('github_pat_test');
+  const sealed = (await page.evaluate(() => localStorage.getItem('jellyfesh-pro-codes-token-sealed')))!;
+  expect(sealed).toBeTruthy();
+  expect(await storedText(page)).not.toContain('github_pat_test');
+  expect(await storedText(page)).not.toContain(TEST_SECRET);
+  // Sealed with the signing key's token key, as the unit tests open it.
+  expect(await codes.openToken((await codes.signingKey(TEST_SECRET, 3)).tokenKey, sealed)).toBe('github_pat_test');
+
+  // The next visit: the signing key alone opens it.
+  await page.getByRole('button', { name: 'Sign Out' }).click();
+  await expect(page.getByText(/^A token is remembered on this device/)).toBeVisible();
+  await expect(page.getByLabel('GitHub Token')).toHaveValue('');
+  await expect(page.getByLabel('Remember the token on this device')).toBeChecked();
+  const before = fake.calls.length;
+  await page.getByLabel('Signing Key').fill(TEST_SECRET);
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByRole('heading', { name: 'Codes', exact: true })).toBeVisible();
+  expect(fake.calls.length).toBeGreaterThan(before);
+  expect(fake.calls.slice(before).every((c) => c.auth === 'Bearer github_pat_test')).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('jellyfesh-pro-codes-token-sealed'))).toBe(sealed);
+
+  // Forget Token, from the codes.
+  await page.getByRole('button', { name: 'Forget Token' }).click();
+  await expect(page.getByText('The token is no longer remembered on this device.')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('jellyfesh-pro-codes-token-sealed'))).toBeNull();
+  await expect(page.getByRole('button', { name: 'Forget Token' })).toBeHidden();
+});
+
+test('a remembered token that doesn’t open, or that GitHub refuses, is forgotten; so is one Forget Token drops', async ({ page }) => {
+  const fake = await fakeGitHub(page);
+  const sealedNow = () => page.evaluate(() => localStorage.getItem('jellyfesh-pro-codes-token-sealed'));
+  const openWithKeyOnly = async () => {
+    await page.getByLabel('Signing Key').fill(TEST_SECRET);
+    await page.getByRole('button', { name: 'Open' }).click();
+  };
+  await page.goto(ADMIN);
+  await signIn(page, { remember: true });
+  await expect(page.getByRole('heading', { name: 'Codes', exact: true })).toBeVisible();
+
+  // Changed where it is kept: it no longer opens, so it is forgotten and the token is asked for.
+  await page.evaluate(() => {
+    const bytes = Uint8Array.from(atob(localStorage.getItem('jellyfesh-pro-codes-token-sealed')!), (c) => c.charCodeAt(0));
+    bytes[bytes.length - 1] ^= 1;
+    localStorage.setItem('jellyfesh-pro-codes-token-sealed', btoa(String.fromCharCode(...bytes)));
+  });
+  await page.getByRole('button', { name: 'Sign Out' }).click();
+  await openWithKeyOnly();
+  await expect(page.getByRole('alert')).toHaveText(/^The remembered token didn’t open with this signing key/);
+  expect(await sealedNow()).toBeNull();
+  await expect(page.getByText(/^A token is remembered on this device/)).toBeHidden();
+
+  // Sealed with another signing key: forgotten the same way.
+  const other = await codes.sealToken((await codes.signingKey('09'.repeat(32), 3)).tokenKey, 'github_pat_other');
+  await page.evaluate((value) => localStorage.setItem('jellyfesh-pro-codes-token-sealed', value), other);
+  await page.reload();
+  await openWithKeyOnly();
+  await expect(page.getByRole('alert')).toHaveText(/^The remembered token didn’t open with this signing key/);
+  expect(await sealedNow()).toBeNull();
+
+  // GitHub no longer takes it: forgotten too.
+  await signIn(page, { remember: true });
+  await expect(page.getByRole('heading', { name: 'Codes', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign Out' }).click();
+  fake.fail = { status: 401, message: 'Bad credentials' };
+  await openWithKeyOnly();
+  await expect(page.getByRole('alert')).toHaveText(/The remembered token was forgotten: paste a new one\.$/);
+  expect(await sealedNow()).toBeNull();
+
+  // Forget Token before signing in.
+  await page.evaluate((value) => localStorage.setItem('jellyfesh-pro-codes-token-sealed', value), other);
+  await page.reload();
+  await page.getByRole('button', { name: 'Forget Token' }).click();
+  await expect(page.getByText('The token is no longer remembered on this device.')).toBeVisible();
+  expect(await sealedNow()).toBeNull();
+  await expect(page.getByText(/^A token is remembered on this device/)).toBeHidden();
 });

@@ -14,7 +14,7 @@
 <body>
   <main>
     <h1>Pro Codes</h1>
-    <p class="lede">The owner’s controller for Jellyfesh Pro codes (ADR-0032). It publishes the signed list of codes to the repository on GitHub. The token and the signing key stay in this browser.</p>
+    <p class="lede">The owner’s controller for Jellyfesh Pro codes (ADR-0032). It publishes the signed list of codes to the repository on GitHub. The token and the signing key stay in this tab’s memory; only a token you ask it to remember is stored, encrypted.</p>
     <p id="message" class="message" role="alert" hidden></p>
 
     <section id="signin" aria-labelledby="signin-title">
@@ -25,6 +25,10 @@
         <label for="token">GitHub Token</label>
         <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" required aria-describedby="token-hint">
         <p id="token-hint" class="hint">A fine-grained personal access token with Contents: Read and write on this repository only.</p>
+        <div id="remembered" class="remembered" hidden>
+          <p>A token is remembered on this device, encrypted with your signing key: enter the key below to unlock it, or paste another token above.</p>
+          <div class="actions"><button id="forget" type="button">Forget Token</button></div>
+        </div>
         <label for="secret">Signing Key</label>
         <input id="secret" name="secret" type="password" autocomplete="off" spellcheck="false" placeholder="64 hex digits" aria-describedby="secret-hint">
         <p id="secret-hint" class="hint">The secret <code>jf-licence keygen</code> wrote. It stays in this tab’s memory until you sign out or close it.</p>
@@ -33,7 +37,8 @@
         <label for="key-id">Key ID</label>
         <input id="key-id" name="key-id" type="number" min="0" max="255" inputmode="numeric" aria-describedby="key-id-hint">
         <p id="key-id-hint" class="hint">Left empty, the key is found among the public keys this site was built with.</p>
-        <label class="check"><input id="remember" type="checkbox"> Remember the token on this device</label>
+        <label class="check"><input id="remember" type="checkbox" aria-describedby="remember-hint"> Remember the token on this device</label>
+        <p id="remember-hint" class="hint">Kept only encrypted, with a key made from your signing key, so it opens only when you enter that key. Unticked, the token stays in this tab’s memory until you sign out or close it.</p>
         <div class="actions"><button id="open" type="submit" class="primary">Open</button></div>
       </form>
     </section>
@@ -74,7 +79,7 @@
       </form>
       <p id="check-result" role="status"></p>
 
-      <div class="actions end"><button id="reload" type="button">Reload</button><button id="sign-out" type="button">Sign Out</button></div>
+      <div class="actions end"><button id="reload" type="button">Reload</button><button id="forget-token" type="button" hidden>Forget Token</button><button id="sign-out" type="button">Sign Out</button></div>
     </section>
   </main>
 </body>
