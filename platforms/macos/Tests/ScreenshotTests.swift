@@ -26,6 +26,8 @@ import XCTest
 @MainActor
 final class ScreenshotTests: XCTestCase {
     private var log: [String] = []
+    /// The test's window grew wider than it was asked to be: the pictures after it are left out.
+    private var grown = false
 
     func testScreenshots() async throws {
         guard let folder = Self.outputFolder() else {
@@ -40,10 +42,15 @@ final class ScreenshotTests: XCTestCase {
             note("screen \(screen.frame) visible \(screen.visibleFrame) scale \(screen.backingScaleFactor)")
         }
 
+        // The test host's own window first, as the app's Window scene made it: anything that goes
+        // wrong with the test's window below can then be told apart from the app's.
+        await shootRealWindow(sample: sample, folder: folder)
+
         let client = sample.client(backdrop: .artwork)
         let model = AppModel(client: client)
         model.start()
         await model.library.refresh(force: true)
+        measureParts(model: model)
         let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760))
         defer {
             stage.close()
@@ -100,9 +107,6 @@ final class ScreenshotTests: XCTestCase {
             await shoot(name, window: stage, size: size, dark: dark, folder: folder, probe: false)
         }
 
-        // The test host's own window, made by the app's Window scene.
-        await shootRealWindow(sample: sample, excluding: stage.window, folder: folder)
-
         try log.joined(separator: "\n").appending("\n")
             .write(to: folder.appendingPathComponent("diagnostics.txt"), atomically: true, encoding: .utf8)
         try Self.readme.write(to: folder.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
@@ -112,12 +116,22 @@ final class ScreenshotTests: XCTestCase {
     // MARK: Shots
 
     private func shoot(_ name: String, window: ShotWindow, size: CGSize, dark: Bool, folder: URL, probe: Bool) async {
+        guard !grown else { return }
         window.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.resize(to: size)
         await settle()
         let file = "\(name)-sample-data.png"
         note("")
         note("== \(file) (\(Int(size.width))×\(Int(size.height)) pt, \(dark ? "dark" : "light"))")
+        // The window keeps the width it was given (the screen may make it shorter). A part of
+        // RootView whose least width follows the window's would widen it pass after pass.
+        if window.window.frame.width > size.width + 1 {
+            grown = true
+            note(Self.describe(window.window))
+            save(window.window, as: folder.appendingPathComponent(file))
+            XCTFail("\(file): the window grew to \(window.window.frame) from \(size); the rest is left out")
+            return
+        }
         if probe {
             note(Self.describe(window.window))
         }
@@ -127,15 +141,16 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    private func shootRealWindow(sample: SampleLibrary, excluding shotWindow: NSWindow, folder: URL) async {
+    private func shootRealWindow(sample: SampleLibrary, folder: URL) async {
         let real = AppModel.shared
         guard let window = real.system.mainWindow ?? NSApp.windows.first(where: {
-            $0 !== shotWindow && $0.isVisible && $0.contentView != nil && $0.title == "Jellyfesh"
+            $0.isVisible && $0.contentView != nil && $0.title == "Jellyfesh"
         }) else {
             note("")
             note("== the test host's main window: not found among \(NSApp.windows.map { "\($0.title) \($0.frame)" })")
             return
         }
+        let width = window.frame.width
         window.orderFrontRegardless()
         await settle()
         note("")
@@ -152,6 +167,7 @@ final class ScreenshotTests: XCTestCase {
         note("== real-window-now-playing-sample-data.png: the same window with the sample song on Now Playing")
         note(Self.describe(window))
         save(window, as: folder.appendingPathComponent("real-window-now-playing-sample-data.png"))
+        XCTAssertLessThan(window.frame.width, width + 1, "Now Playing widened the app's window: \(window.frame)")
         real.router.showNowPlaying(false, reduceMotion: true)
         real.router.panel = saved
         real.handle([.nowPlaying(nil), .queue(.empty), .playback(CoreState.offline.playback)])
@@ -181,6 +197,38 @@ final class ScreenshotTests: XCTestCase {
     }
 
     // MARK: Diagnostics
+
+    /// The sizes SwiftUI gives RootView and its parts outside any window: the least (proposed
+    /// zero, what `.windowResizability(.contentMinSize)` makes the window's least size) and at
+    /// 1180 × 760 pt. Liquid Glass (FloatingGlass on macOS 26) is measured with and without.
+    private func measureParts(model: AppModel) {
+        note("")
+        note("== the parts' sizes (least, then at 1180 × 760 pt)")
+        func measure<V: View>(_ name: String, _ view: V) {
+            let host = NSHostingController(rootView: view.stores(model))
+            let least = host.sizeThatFits(in: .zero)
+            let fitted = host.sizeThatFits(in: CGSize(width: 1180, height: 760))
+            note(String(format: "%@: least %.0f × %.0f, at 1180 × 760 %.0f × %.0f", name, least.width, least.height,
+                        fitted.width, fitted.height))
+        }
+        let solid = Effects(solidGlass: true)
+        measure("FloatingGlass", FloatingGlass(cornerRadius: 24) { Text(verbatim: "Glass").padding(12) })
+        measure("FloatingGlass, solid", FloatingGlass(cornerRadius: 24) { Text(verbatim: "Glass").padding(12) }
+            .environment(\.effects, solid))
+        measure("PlayerBar", PlayerBar())
+        measure("PlayerBar, solid", PlayerBar().environment(\.effects, solid))
+        measure("CapsulePlayer", CapsulePlayer())
+        measure("AppShell", AppShell())
+        measure("NowPlayingBar", NowPlayingBar())
+        measure("NowPlayingDock", NowPlayingDock(compact: false))
+        measure("NowPlayingDock, solid", NowPlayingDock(compact: false).environment(\.effects, solid))
+        measure("LyricsPanel", LyricsPanel())
+        measure("NowPlayingView", NowPlayingView())
+        measure("RootView, the library", RootView())
+        model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+        measure("RootView, Now Playing", RootView())
+        model.router.showNowPlaying(false, reduceMotion: true)
+    }
 
     /// A line of diagnostics.txt, also in the test's output (the CI log).
     private func note(_ line: String) {
@@ -234,6 +282,7 @@ final class ScreenshotTests: XCTestCase {
         var lines: [String] = []
         lines.append("window frame \(window.frame), content view \(window.contentView?.frame ?? .zero)")
         lines.append("content layout rect \(window.contentLayoutRect); title bar \(window.frame.height - window.contentLayoutRect.height) pt")
+        lines.append("least content size \(window.contentMinSize), least frame \(window.minSize)")
         lines.append("style mask 0x\(String(window.styleMask.rawValue, radix: 16)), full-size content \(window.styleMask.contains(.fullSizeContentView)), transparent title bar \(window.titlebarAppearsTransparent), title visibility \(window.titleVisibility.rawValue)")
         if let toolbar = window.toolbar {
             lines.append("toolbar \(toolbar.identifier): \(toolbar.items.count) items, visible \(toolbar.isVisible), style \(window.toolbarStyle.rawValue)")
