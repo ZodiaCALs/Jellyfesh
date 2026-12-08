@@ -184,34 +184,18 @@ final class CommunityDownloadsTests: XCTestCase {
                    isrc: nil)
     }
 
-    func testTheFirstDownloadFromACommunityPluginAsksFirst() {
+    func testDownloadsFromACommunityPluginAskNothingOfTheirOwn() {
+        // Allow Unofficial Plugins' one warning covered downloads (ADR-0033).
         let client = FakeCoreClient()
         let store = DownloadsStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
-        store.warningService = { $0 == "org.example.community" ? "Example" : nil }
         store.download(.track(song("a")))
-        store.download(.track(song("b")))
-        XCTAssertTrue(client.sent.isEmpty, "nothing downloads before the warning is accepted")
-        XCTAssertEqual(store.pendingWarning?.service, "Example")
-        XCTAssertEqual(store.pendingWarning?.requests.count, 2)
-
-        store.acceptWarning()
-        XCTAssertEqual(client.sent, [.acknowledgeDownloads(plugin: "org.example.community"),
-                                     .download(.track(song("a"))), .download(.track(song("b")))])
-        XCTAssertNil(store.pendingWarning)
-        store.download(.track(song("c")))
-        XCTAssertEqual(client.sent.last, .download(.track(song("c"))), "asked once per plugin")
-    }
-
-    func testCancelDownloadsNothingAndOtherSourcesNeverAsk() {
-        let client = FakeCoreClient()
-        let store = DownloadsStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
-        store.warningService = { $0 == "org.example.community" ? "Example" : nil }
-        store.download(.track(song("a")))
-        store.dismissWarning()
-        XCTAssertNil(store.pendingWarning)
-        XCTAssertTrue(client.sent.isEmpty)
+        store.download(.collection(plugin: "org.example.community", id: "al", kind: .album))
         store.download(.collection(plugin: "org.jellyfesh.jellyfin", id: "al", kind: .album))
-        XCTAssertEqual(client.sent, [.download(.collection(plugin: "org.jellyfesh.jellyfin", id: "al", kind: .album))])
+        XCTAssertEqual(client.sent, [
+            .download(.track(song("a"))),
+            .download(.collection(plugin: "org.example.community", id: "al", kind: .album)),
+            .download(.collection(plugin: "org.jellyfesh.jellyfin", id: "al", kind: .album)),
+        ])
     }
 
     func testPreviewsAndProtectedFilesSayWhy() {

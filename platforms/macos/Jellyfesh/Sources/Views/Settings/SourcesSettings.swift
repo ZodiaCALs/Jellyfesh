@@ -1,15 +1,16 @@
 // Sources, in the order of docs/ui.md: the services to add, each connected from a sheet with its
 // server's address and a sign-in method; every installed plugin with its badge, enabling, account
 // and sign-in flows, settings from its JSON Schema and uninstalling, with installing a `.jfpkg`
-// file in the heading; and the community-plugin switch with ADR-0012's disclosure. Builds that may
-// not install plugins (the App Store's) show neither Install from File… nor the switch.
+// file in the heading; and Allow Unofficial Plugins with its one warning (ADR-0033). Builds that
+// may not install plugins (the App Store's) show neither Install from File… nor the switch.
 
 import SwiftUI
 
 struct SourcesSettings: View {
     @Environment(SourcesStore.self) private var sources
     @Environment(SettingsStore.self) private var settings
-    @State private var disclosure: CommunityDisclosure?
+    /// Allow Unofficial Plugins' one warning is showing.
+    @State private var warning = false
     /// The service whose Connect sheet is open.
     @State private var connecting: SourcePreset?
 
@@ -43,8 +44,7 @@ struct SourcesSettings: View {
                     }
                 }
                 ForEach(sources.plugins) { plugin in
-                    PluginSettingsRow(plugin: plugin, allowCommunity: settings.current.allowCommunityPlugins,
-                                      disclosure: $disclosure)
+                    PluginSettingsRow(plugin: plugin, allowCommunity: settings.current.allowCommunityPlugins)
                 }
             } header: {
                 HStack {
@@ -64,35 +64,31 @@ struct SourcesSettings: View {
             }
         }
         .formStyle(.grouped)
-        .communityDisclosure($disclosure) { request in
-            if let id = request.pluginID {
-                sources.acknowledgeAndEnable(id)
-            } else {
-                settings.setAllowCommunityPlugins(true)
-            }
+        .unofficialPluginsWarning(isPresented: $warning) {
+            sources.allowUnofficialPlugins()
         }
         .connectSourceFlow($connecting, in: .settings)
     }
 
-    /// Allow Community Plugins, with ADR-0012's disclosure before it turns on.
+    /// Allow Unofficial Plugins: on shows its one warning first while the core says it is due;
+    /// off turns every unofficial plugin off, keeping their accounts and settings (ADR-0033).
     private var communityPlugins: some View {
         Section {
             Toggle(isOn: Binding(
                 get: { settings.current.allowCommunityPlugins },
                 set: { allow in
-                    if allow {
-                        // Turning it on needs the disclosure first.
-                        disclosure = CommunityDisclosure(pluginID: nil, pluginName: nil)
-                    } else {
+                    if !allow {
                         settings.setAllowCommunityPlugins(false)
+                    } else if sources.turnOnUnofficialPlugins() == .warn {
+                        warning = true
                     }
                 }
             )) {
-                Text("Allow Community Plugins")
-                Text("Official sources are signed by Jellyfesh. Community plugins are made by others and are off unless you allow them.")
+                Text("Allow Unofficial Plugins")
+                Text("Official sources are signed by Jellyfesh. Unofficial plugins use services without their permission and are off unless you allow them.")
             }
         } header: {
-            Text("Community Plugins")
+            Text("Unofficial Plugins")
         }
     }
 }
@@ -245,7 +241,6 @@ private struct ConnectSourceSheet: View {
 private struct PluginSettingsRow: View {
     var plugin: SourcePlugin
     var allowCommunity: Bool
-    @Binding var disclosure: CommunityDisclosure?
 
     @Environment(SourcesStore.self) private var sources
     @State private var expanded = false
@@ -255,12 +250,10 @@ private struct PluginSettingsRow: View {
         DisclosureGroup(isExpanded: $expanded) {
             // A community plugin with a newer version in this release (ADR-0029).
             PluginUpdateNotice(plugin: plugin)
+            // An unofficial plugin's switch works while Allow Unofficial Plugins is on, and asks
+            // nothing (ADR-0033).
             Toggle("Enabled", isOn: Binding(get: { plugin.enabled }, set: { on in
-                if on && plugin.needsDisclosure {
-                    disclosure = CommunityDisclosure(pluginID: plugin.id, pluginName: plugin.name)
-                } else {
-                    sources.setEnabled(plugin.id, on)
-                }
+                sources.setEnabled(plugin.id, on)
             }))
             .disabled(plugin.badge == .community && !allowCommunity)
 

@@ -1,8 +1,8 @@
 // Sign-in flows (docs/core-api.md: BeginLogin, SubmitLogin, CancelLogin, Auth updates): the core
 // drives the steps and the sheet renders each one, a QR code to scan, a code to enter on another
 // device (Jellyfin's Quick Connect), the browser to continue in, or fields to fill as the plugin
-// describes them. Closing the sheet before the end cancels the flow. And the disclosure for
-// community plugins (ADR-0012).
+// describes them. Closing the sheet before the end cancels the flow. And Allow Unofficial
+// Plugins' one warning (ADR-0033).
 
 import AppKit
 import SwiftUI
@@ -232,28 +232,17 @@ private struct SignInFieldRow: View {
     }
 }
 
-/// What turning on community plugins means (ADR-0012). `pluginName` nil is the global switch.
-struct CommunityDisclosure: Identifiable, Equatable {
-    var pluginID: String?
-    var pluginName: String?
-    var id: String { pluginID ?? "" }
-}
-
 extension View {
-    /// Asks before allowing community plugins or turning one on; `accept` runs on "I Understand".
-    func communityDisclosure(_ request: Binding<CommunityDisclosure?>,
-                             accept: @escaping (CommunityDisclosure) -> Void) -> some View {
-        alert(
-            request.wrappedValue?.pluginName.map { Text("Turn On “\($0)”?") } ?? Text("Allow Community Plugins?"),
-            isPresented: Binding(get: { request.wrappedValue != nil }, set: { if !$0 { request.wrappedValue = nil } }),
-            presenting: request.wrappedValue
-        ) { disclosure in
+    /// Allow Unofficial Plugins' one warning (ADR-0033, docs/ui.md "Steps that ask first"), shown
+    /// the first time the switch turns on; `accept` runs on I Understand, Allow.
+    func unofficialPluginsWarning(isPresented: Binding<Bool>, accept: @escaping () -> Void) -> some View {
+        alert(Text("Allow Unofficial Plugins?"), isPresented: isPresented) {
             Button("I Understand, Allow", role: .destructive) {
-                accept(disclosure)
+                accept()
             }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Community plugins are not made or checked by Jellyfesh.\n• They may break the terms of the service they connect to.\n• They may stop working at any time.\n• Use them for personal use only.")
+        } message: {
+            Text("This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file.\n• They may break the terms of the service they connect to.\n• They may stop working at any time.\n• Use them for personal use only.\n• Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.\n• Plugins you install from files are not made or checked by Jellyfesh.")
         }
     }
 }

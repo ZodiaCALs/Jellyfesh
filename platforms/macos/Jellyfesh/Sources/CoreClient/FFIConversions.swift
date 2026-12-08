@@ -719,14 +719,14 @@ extension SourcePlugin {
         self.init(id: p.id, name: p.name, version: p.version, author: p.author,
                   badge: p.badge == .official ? .official : .community, vendorPlayback: p.vendorPlayback,
                   capabilities: p.capabilities, signInMethods: p.authMethods.map(SignInMethod.init),
-                  enabled: p.enabled, account: p.account, needsDisclosure: p.needsDisclosure,
-                  settingsSchemaJSON: p.settingsSchemaJson, settingsJSON: p.settingsJson, iconPath: p.icon,
+                  enabled: p.enabled, account: p.account, settingsSchemaJSON: p.settingsSchemaJson,
+                  settingsJSON: p.settingsJson, iconPath: p.icon,
                   remotePlayback: p.remotePlayback, attribution: p.attribution, isExtension: p.kind == .`extension`,
                   requiresPro: p.requiresPro, permissions: p.permissions, hasDiscover: p.discover,
                   hasDetails: p.details, hasComments: p.comments, summary: p.description, hasLibrary: p.library,
                   offersDownloads: p.download, qualities: p.qualities.map(StreamingQualityOption.init),
                   accounts: p.accounts.map(SourceAccount.init), offers: p.offers.map(SourceOffer.init),
-                  downloadWarning: p.downloadWarning, update: p.update)
+                  update: p.update)
     }
 }
 
@@ -771,7 +771,8 @@ extension SourcesState {
     init(_ s: SourcesSnapshot) {
         self.init(version: s.version, plugins: s.plugins.map(SourcePlugin.init),
                   presets: s.presets.map(SourcePreset.init), allowCommunity: s.allowCommunity,
-                  canInstallPlugins: s.canInstallPlugins, communityPluginsURL: s.communityPluginsUrl)
+                  canInstallPlugins: s.canInstallPlugins, communityPluginsURL: s.communityPluginsUrl,
+                  communityWarning: s.communityWarning)
     }
 }
 
@@ -1556,7 +1557,7 @@ extension CoreCommand {
         case .uninstallPlugin(let id): return .uninstallPlugin(id: id)
         case .setPluginEnabled(let id, let enabled): return .setPluginEnabled(id: id, enabled: enabled)
         case .setPluginSettings(let id, let json): return .setPluginSettings(id: id, settingsJson: json)
-        case .acknowledgeUnofficial(let id): return .acknowledgeUnofficial(id: id)
+        case .allowCommunityPlugins: return .allowCommunityPlugins
         case .beginLogin(let plugin, let method): return .beginLogin(plugin: plugin, method: method.ffi)
         case .connectSource(let preset, let address, let method):
             return .connectSource(preset: preset, address: address, method: method.ffi)
@@ -1602,7 +1603,6 @@ extension CoreCommand {
             return .sourceLibraryMore(plugin: plugin, part: part.ffi, cursor: cursor)
         case .savePlaylistCopy(let plugin, let id, let name): return .savePlaylistCopy(plugin: plugin, id: id, name: name)
         case .download(let request): return .download(target: request.ffi)
-        case .acknowledgeDownloads(let plugin): return .acknowledgeDownloads(plugin: plugin)
         case .cancelDownload(let id): return .cancelDownload(id: id)
         case .retryDownload(let id): return .retryDownload(id: id)
         case .removeDownload(let id): return .removeDownload(id: id)

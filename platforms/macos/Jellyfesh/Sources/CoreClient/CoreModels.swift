@@ -788,7 +788,6 @@ struct SourcePlugin: Identifiable, Hashable, Sendable {
     var signInMethods: [SignInMethod]
     var enabled: Bool
     var account: String?
-    var needsDisclosure: Bool
     var settingsSchemaJSON: String
     var settingsJSON: String
     var iconPath: String?
@@ -823,8 +822,6 @@ struct SourcePlugin: Identifiable, Hashable, Sendable {
     var accounts: [SourceAccount] = []
     /// What it gives Jellyfesh, in the core's order: "What {Service} Gives Jellyfesh" (ADR-0029).
     var offers: [SourceOffer] = []
-    /// A community plugin offering downloads whose one-time warning was not accepted yet.
-    var downloadWarning = false
     /// A community plugin older than this release's copy: the newer version.
     var update: String? = nil
 
@@ -879,12 +876,16 @@ struct SourcesState: Hashable, Sendable {
     /// The services Add a Source offers, in their order. Empty by default, so a state built from
     /// plugins alone (tests, the frames before the core's snapshot) needs no services.
     var presets: [SourcePreset] = []
+    /// Allow Unofficial Plugins is on: community plugins may run (ADR-0033).
     var allowCommunity: Bool
     /// Plugins may be installed from files and community plugins allowed: false in store builds,
-    /// which hide Install from File… and Allow Community Plugins (ADR-0021 §4).
+    /// which hide Install from File… and Allow Unofficial Plugins (ADR-0021 §4).
     var canInstallPlugins = true
     /// This release's Community Plugins download, for a community plugin's update notice.
     var communityPluginsURL: String? = nil
+    /// Turning on Allow Unofficial Plugins shows its one warning first: until the person accepts it
+    /// once (the core's `community_warning`, ADR-0033).
+    var communityWarning = false
 
     static let empty = SourcesState(version: 0, plugins: [], allowCommunity: false)
 
@@ -1802,7 +1803,9 @@ enum CoreCommand: Equatable, Sendable {
     case uninstallPlugin(id: String)
     case setPluginEnabled(id: String, enabled: Bool)
     case setPluginSettings(id: String, json: String)
-    case acknowledgeUnofficial(id: String)
+    /// Allow Unofficial Plugins, its one warning accepted (now or before): every community plugin
+    /// turns on with it (ADR-0033). Off is `setSettings` with it off.
+    case allowCommunityPlugins
     case beginLogin(plugin: String, method: SignInMethod)
     /// Sets the service's server address (nil when it needs none), turns its plugin on and signs
     /// in as `.beginLogin` does; the steps arrive for the preset's plugin.
@@ -1864,8 +1867,6 @@ enum CoreCommand: Equatable, Sendable {
     /// Save as Playlist…: a Jellyfesh playlist of a source playlist's songs.
     case savePlaylistCopy(plugin: String, id: String, name: String)
     case download(DownloadRequest)
-    /// The person accepted a community plugin's one-time warning about downloading (ADR-0029 §3).
-    case acknowledgeDownloads(plugin: String)
     case cancelDownload(id: UInt64)
     case retryDownload(id: UInt64)
     /// Remove Download… (asked first).

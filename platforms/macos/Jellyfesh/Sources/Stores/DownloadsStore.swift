@@ -6,16 +6,6 @@
 import Foundation
 import Observation
 
-/// Downloads waiting on their community plugin's one-time warning (ADR-0029 §3): "Download from
-/// {Service}?"; Download accepts it and starts them, Cancel forgets them.
-struct DownloadWarning: Identifiable, Equatable {
-    var plugin: String
-    var service: String
-    var requests: [DownloadRequest]
-
-    var id: String { plugin }
-}
-
 /// Finished downloads of one album, as the Downloads page lists them.
 struct DownloadedAlbum: Identifiable, Hashable {
     var title: String?
@@ -35,12 +25,6 @@ final class DownloadsStore {
     private(set) var state: DownloadsState = .empty
     /// Sandboxed builds' hold on the folder the person chose (FolderAccess, its downloads key).
     @ObservationIgnored var folderAccess: FolderAccess?
-    /// The warning the window shows before a community plugin's first download.
-    private(set) var pendingWarning: DownloadWarning?
-    /// The service whose warning a plugin's downloads wait for, if any (the app asks Sources).
-    @ObservationIgnored var warningService: (String) -> String? = { _ in nil }
-    /// Plugins whose warning was accepted here, before the core's next snapshot says so.
-    @ObservationIgnored private var acknowledged: Set<String> = []
 
     init(client: CoreClient, tracker: CommandTracker, toasts: ToastCenter) {
         self.client = client
@@ -130,35 +114,10 @@ final class DownloadsStore {
 
     // MARK: The person's choices
 
-    /// Download: a source's song, album or playlist. A community plugin's first download shows its
-    /// one-time warning first (`pendingWarning`); downloads asked for meanwhile wait with it.
+    /// Download: a source's song, album or playlist. A community plugin asks nothing first: Allow
+    /// Unofficial Plugins' one warning covered its downloads (ADR-0033).
     func download(_ request: DownloadRequest) {
-        let plugin = request.plugin
-        if pendingWarning?.plugin == plugin {
-            pendingWarning?.requests.append(request)
-            return
-        }
-        if pendingWarning == nil, !acknowledged.contains(plugin), let service = warningService(plugin) {
-            pendingWarning = DownloadWarning(plugin: plugin, service: service, requests: [request])
-            return
-        }
         watch(client.send(.download(request)))
-    }
-
-    /// Download, in the warning: the core notes the consent, then downloads.
-    func acceptWarning() {
-        guard let warning = pendingWarning else { return }
-        pendingWarning = nil
-        acknowledged.insert(warning.plugin)
-        watch(client.send(.acknowledgeDownloads(plugin: warning.plugin)))
-        for request in warning.requests {
-            watch(client.send(.download(request)))
-        }
-    }
-
-    /// Cancel, in the warning: nothing downloads.
-    func dismissWarning() {
-        pendingWarning = nil
     }
 
     /// Cancel: stops an unfinished download and forgets it.

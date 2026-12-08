@@ -40,6 +40,14 @@ struct SignInFlow: Identifiable, Equatable {
     }
 }
 
+/// What turning on Allow Unofficial Plugins does next (ADR-0033).
+enum UnofficialSwitchStep: Equatable {
+    /// Show the one warning; I Understand, Allow calls `SourcesStore.allowUnofficialPlugins()`.
+    case warn
+    /// Sent: the warning was accepted before.
+    case done
+}
+
 @MainActor
 @Observable
 final class SourcesStore {
@@ -131,13 +139,6 @@ final class SourcesStore {
         return false
     }
 
-    /// The service's name while a community plugin's one-time warning about downloading has not
-    /// been accepted (ADR-0029 §3); nil once it has, and for every other source.
-    func downloadWarningService(_ source: String) -> String? {
-        guard let plugin = plugin(source), plugin.downloadWarning else { return nil }
-        return plugin.name
-    }
-
     /// This release's Community Plugins download, for a community plugin's update notice.
     var communityPluginsURL: URL? {
         sources.communityPluginsURL.flatMap(URL.init(string:))
@@ -216,15 +217,27 @@ final class SourcesStore {
         send(.uninstallPlugin(id: id))
     }
 
-    /// Turns a plugin on or off. A community plugin turned on for the first time needs the
-    /// disclosure first (ADR-0012): the view asks, then calls `acknowledgeAndEnable`.
+    /// Turns a plugin on or off. It asks nothing: an unofficial plugin's switch works while Allow
+    /// Unofficial Plugins is on (ADR-0033).
     func setEnabled(_ id: String, _ enabled: Bool) {
         send(.setPluginEnabled(id: id, enabled: enabled))
     }
 
-    func acknowledgeAndEnable(_ id: String) {
-        send(.acknowledgeUnofficial(id: id))
-        send(.setPluginEnabled(id: id, enabled: true))
+    /// Allow Unofficial Plugins turned on (ADR-0033): `.warn` while the core says its one warning
+    /// is due, and the view shows it, then calls `allowUnofficialPlugins()`; otherwise the core is
+    /// told at once and the answer is `.done`. Off is the setting off (SettingsStore).
+    func turnOnUnofficialPlugins() -> UnofficialSwitchStep {
+        if sources.communityWarning {
+            return .warn
+        }
+        allowUnofficialPlugins()
+        return .done
+    }
+
+    /// I Understand, Allow: the core remembers the warning as accepted and turns every
+    /// unofficial plugin on.
+    func allowUnofficialPlugins() {
+        send(.allowCommunityPlugins)
     }
 
     func saveSettings(_ id: String, json: String) {

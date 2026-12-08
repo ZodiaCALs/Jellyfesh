@@ -217,10 +217,10 @@ enum Fixture {
 
     static func plugin(_ id: String = "org.example.subsonic", badge: PluginBadgeKind = .official,
                        methods: [SignInMethod] = [.passwordExchange], enabled: Bool = true,
-                       needsDisclosure: Bool = false, schema: String = "", settings: String = "{}") -> SourcePlugin {
+                       schema: String = "", settings: String = "{}") -> SourcePlugin {
         SourcePlugin(id: id, name: "Example", version: "1.0.0", author: "Jellyfesh", badge: badge, vendorPlayback: false,
                      capabilities: ["search", "browse"], signInMethods: methods, enabled: enabled, account: nil,
-                     needsDisclosure: needsDisclosure, settingsSchemaJSON: schema, settingsJSON: settings, iconPath: nil)
+                     settingsSchemaJSON: schema, settingsJSON: settings, iconPath: nil)
     }
 
     /// Navidrome as the core offers it in Add a Source: through the Subsonic plugin, on a server

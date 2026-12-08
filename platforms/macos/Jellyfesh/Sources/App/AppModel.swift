@@ -119,10 +119,7 @@ final class AppModel {
         desktopLyrics = DesktopLyricsStore()
         miniPlayer = MiniPlayerStore()
         sourceLibrary = SourceLibraryStore(client: client, tracker: tracker, toasts: toasts)
-        let downloads = DownloadsStore(client: client, tracker: tracker, toasts: toasts)
-        // A community plugin's first download asks first (ADR-0029 §3).
-        downloads.warningService = { [weak sources] plugin in sources?.downloadWarningService(plugin) }
-        self.downloads = downloads
+        downloads = DownloadsStore(client: client, tracker: tracker, toasts: toasts)
         forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
         aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
