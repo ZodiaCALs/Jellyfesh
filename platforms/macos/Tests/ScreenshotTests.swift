@@ -5,8 +5,9 @@
 // the library (two artists, six albums), the covers, the lyrics and the backdrops are invented
 // here, never read from a person's library. The real main window of the test host is captured
 // too, as the core left it (nothing playing), then with the same sample song on Now Playing.
-// diagnostics.txt records both windows' title bars, toolbars and safe areas, and where Now
-// Playing's Library button, views control and dock landed.
+// diagnostics.txt (also in the test's output) records both windows' title bars, toolbars and
+// safe areas, and where Now Playing's Library button, views control and dock landed in the test's
+// window, as the views report it (NowPlayingFrames).
 //
 // Only with JF_SNAPSHOT_DIR set, the folder the pictures go to (CI passes
 // TEST_RUNNER_JF_SNAPSHOT_DIR to xcodebuild, which hands it to the test host), or when
@@ -119,9 +120,11 @@ final class ScreenshotTests: XCTestCase {
         note("== \(file) (\(Int(size.width))×\(Int(size.height)) pt, \(dark ? "dark" : "light"))")
         if probe {
             note(Self.describe(window.window))
-            probeNowPlaying(in: window.window)
         }
-        save(window.window, as: folder.appendingPathComponent(file))
+        let picture = save(window.window, as: folder.appendingPathComponent(file))
+        if probe {
+            probeNowPlaying(window.frames.now, in: window.window, picture: picture)
+        }
     }
 
     private func shootRealWindow(sample: SampleLibrary, excluding shotWindow: NSWindow, folder: URL) async {
@@ -148,7 +151,6 @@ final class ScreenshotTests: XCTestCase {
         note("")
         note("== real-window-now-playing-sample-data.png: the same window with the sample song on Now Playing")
         note(Self.describe(window))
-        probeNowPlaying(in: window)
         save(window, as: folder.appendingPathComponent("real-window-now-playing-sample-data.png"))
         real.router.showNowPlaying(false, reduceMotion: true)
         real.router.panel = saved
@@ -160,12 +162,13 @@ final class ScreenshotTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 2_200_000_000)
     }
 
-    private func save(_ window: NSWindow, as url: URL) {
+    @discardableResult
+    private func save(_ window: NSWindow, as url: URL) -> CGImage? {
         window.contentView?.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         guard let picture = WindowPicture.capture(window) else {
             note("no picture could be taken of \(url.lastPathComponent)")
-            return
+            return nil
         }
         let (image, how) = picture
         do {
@@ -174,6 +177,7 @@ final class ScreenshotTests: XCTestCase {
         } catch {
             note("could not write \(url.lastPathComponent): \(error)")
         }
+        return image
     }
 
     // MARK: Diagnostics
@@ -184,52 +188,46 @@ final class ScreenshotTests: XCTestCase {
         print("[screenshots] \(line)")
     }
 
-    /// Where Now Playing's top bar and dock are, in the window (points from its top left), found
-    /// through the accessibility tree SwiftUI makes for them.
-    private func probeNowPlaying(in window: NSWindow) {
-        guard let root = window.contentView else { return }
-        // The traffic lights, in the window's own coordinates.
-        let lights = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { type -> NSRect? in
-            guard let button = window.standardWindowButton(type), let superview = button.superview else { return nil }
-            return superview.convert(button.frame, to: nil)
-        }.reduce(NSRect.null) { $0.union($1) }
+    /// Where Now Playing's way back, views control and dock landed in the window (points from its
+    /// top left), as the views reported them (NowPlayingFrames), and whether each is inside the
+    /// window, clear of the title bar and the traffic lights, and drawn: the picture has light and
+    /// dark pixels in its frame (its text and edges), not one flat colour.
+    @discardableResult
+    private func probeNowPlaying(_ frames: [String: CGRect], in window: NSWindow, picture: CGImage?) -> [String] {
+        let lights = Self.trafficLights(in: window)
         let titleBar = window.frame.height - window.contentLayoutRect.height
-        for label in ["Back to Library", "Now Playing views", "Previous", "More Actions"] {
-            guard let screen = Self.accessibilityFrame(labelled: label, in: root) else {
-                note("element \"\(label)\": not found")
+        let bounds = CGRect(origin: .zero, size: window.frame.size)
+        var problems: [String] = []
+        for name in ["Library", "views", "dock"] {
+            guard let frame = frames[name] else {
+                note("\(name): not reported (not on screen)")
+                problems.append("\(name) is not on screen")
                 continue
             }
-            let inWindow = window.convertFromScreen(screen)
-            let top = window.frame.height - inWindow.maxY
-            var problems: [String] = []
-            if top < 0 || top + inWindow.height > window.frame.height || inWindow.minX < 0
-                || inWindow.maxX > window.frame.width {
-                problems.append("outside the window")
+            var found: [String] = []
+            if !bounds.contains(frame.insetBy(dx: 0.5, dy: 0.5)) { found.append("outside the window") }
+            if frame.minY < titleBar { found.append("under the title bar") }
+            if lights.intersects(frame) { found.append("under the traffic lights") }
+            var drawn = ""
+            if let picture, let contrast = WindowPicture.contrast(in: frame.insetBy(dx: 3, dy: 3), of: picture,
+                                                                  windowWidth: window.frame.width) {
+                drawn = String(format: ", contrast %.2f", contrast)
+                if contrast < 0.15 { found.append("looks empty in the picture") }
             }
-            if top < titleBar { problems.append("under the title bar") }
-            if !lights.isNull, inWindow.intersects(lights) { problems.append("under the traffic lights") }
-            note(String(format: "element \"%@\": x %.0f, y %.0f from the top, %.0f×%.0f%@", label, inWindow.minX, top,
-                        inWindow.width, inWindow.height,
-                        problems.isEmpty ? "" : " (\(problems.joined(separator: ", ")))"))
+            note(String(format: "%@: x %.0f, y %.0f from the top, %.0f×%.0f%@%@", name, frame.minX, frame.minY,
+                        frame.width, frame.height, drawn, found.isEmpty ? "" : " (\(found.joined(separator: ", ")))"))
+            problems += found.map { "\(name) is \($0)" }
         }
+        return problems
     }
 
-    private static func accessibilityFrame(labelled label: String, in node: NSObject, depth: Int = 0) -> NSRect? {
-        guard depth < 90 else { return nil }
-        if node.responds(to: NSSelectorFromString("accessibilityLabel")),
-           let text = node.value(forKey: "accessibilityLabel") as? String, text == label,
-           node.responds(to: NSSelectorFromString("accessibilityFrame")),
-           let frame = node.value(forKey: "accessibilityFrame") as? NSValue {
-            return frame.rectValue
-        }
-        guard node.responds(to: NSSelectorFromString("accessibilityChildren")),
-              let children = node.value(forKey: "accessibilityChildren") as? [Any] else { return nil }
-        for case let child as NSObject in children {
-            if let found = accessibilityFrame(labelled: label, in: child, depth: depth + 1) {
-                return found
-            }
-        }
-        return nil
+    /// The traffic lights, in points from the window's top left.
+    private static func trafficLights(in window: NSWindow) -> CGRect {
+        [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { type -> CGRect? in
+            guard let button = window.standardWindowButton(type), let superview = button.superview else { return nil }
+            let frame = superview.convert(button.frame, to: nil)
+            return CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
+        }.reduce(CGRect.null) { $0.union($1) }
     }
 
     static func describe(_ window: NSWindow) -> String {
@@ -280,12 +278,19 @@ final class ScreenshotTests: XCTestCase {
     }
 }
 
+/// Where Now Playing's controls are, as the window's views last reported them (NowPlayingFrames).
+@MainActor
+private final class ReportedFrames {
+    var now: [String: CGRect] = [:]
+}
+
 /// A window styled as the app's main window (`.windowStyle(.hiddenTitleBar)`): titled, closable,
 /// resizable, its content under a transparent title bar with the title hidden, holding RootView in
 /// a hosting controller that bridges toolbars and titles to the window as a scene's does.
 @MainActor
 private final class ShotWindow {
     let window: NSWindow
+    let frames = ReportedFrames()
 
     init(model: AppModel, size: CGSize) {
         window = NSWindow(
@@ -298,7 +303,13 @@ private final class ShotWindow {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
-        let host = NSHostingController(rootView: RootView().stores(model))
+        let frames = self.frames
+        let root = RootView()
+            .stores(model)
+            .onPreferenceChange(NowPlayingFrames.self) { reported in
+                MainActor.assumeIsolated { frames.now = reported }
+            }
+        let host = NSHostingController(rootView: root)
         host.sizingOptions = [.minSize]
         host.sceneBridgingOptions = .all
         window.contentViewController = host
@@ -371,6 +382,37 @@ enum WindowPicture {
             }
             return zip(low, high).allSatisfy { $1 - $0 < 3 }
         }
+    }
+
+    /// The spread between the dark and the light pixels (the 2nd and 98th percentiles of
+    /// luminance, 0 to 1) in a rect of the picture given in window points from its top left: text
+    /// and edges make it large, one flat colour (nothing drawn there, or something drawn over it)
+    /// small. Nil when the rect is outside the picture.
+    static func contrast(in rect: CGRect, of image: CGImage, windowWidth: CGFloat) -> Double? {
+        guard windowWidth > 0, !rect.isNull, !rect.isEmpty else { return nil }
+        let scale = CGFloat(image.width) / windowWidth
+        let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale,
+                            height: rect.height * scale).integral
+            .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard !pixels.isEmpty, let crop = image.cropping(to: pixels) else { return nil }
+        let (width, height) = (crop.width, crop.height)
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        var luminance = [Double](repeating: 0, count: width * height)
+        for index in 0..<(width * height) {
+            let (red, green, blue) = (Double(bytes[index * 4]), Double(bytes[index * 4 + 1]), Double(bytes[index * 4 + 2]))
+            luminance[index] = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
+        }
+        luminance.sort()
+        let count = luminance.count
+        return luminance[min(count - 1, count * 98 / 100)] - luminance[count * 2 / 100]
     }
 
     static func png(_ image: CGImage) throws -> Data {
