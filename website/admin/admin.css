@@ -193,6 +193,18 @@ td.sealed {
   font-style: italic;
 }
 
+td button {
+  white-space: nowrap;
+}
+
+/* A phone: the hash gives its room to the note. */
+@media (max-width: 520px) {
+  th:nth-child(3),
+  td.hash {
+    display: none;
+  }
+}
+
 .hidden-label {
   position: absolute;
   width: 1px;
