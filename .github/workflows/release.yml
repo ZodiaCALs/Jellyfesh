@@ -44,7 +44,10 @@ name: Release
 #   MS_STORE_IDENTITY_NAME, MS_STORE_PUBLISHER, MS_STORE_PUBLISHER_NAME
 #                                the Microsoft Store package's identity from Partner Center
 #   variable JF_LICENCE_PUBLIC_KEYS
-#                                the public keys that check licence keys (key-id:hex, comma-separated)
+#                                the public keys that check the signed list of Pro codes (key-id:hex,
+#                                comma-separated)
+#   variable JF_PRO_CODES_URL    where the apps read that list; unset, this repository's pro-codes
+#                                branch on raw.githubusercontent.com (ADR-0032)
 
 on:
   push:
@@ -79,8 +82,11 @@ env:
   JF_EDITION: commercial
   # Pro Preview: always for a pushed tag, else the Run workflow box (ADR-0021 §2).
   JF_PRO_PREVIEW: ${{ (github.event_name == 'push' || inputs.pro_preview) && '1' || '0' }}
-  # The public keys every build accepts licence keys from; not secret (ADR-0021 §2).
+  # The public keys every build checks the list of Pro codes with; not secret (ADR-0032 §2).
   JF_LICENCE_PUBLIC_KEYS: ${{ vars.JF_LICENCE_PUBLIC_KEYS }}
+  # Where every build reads the list of Pro codes (ADR-0032 §2): the variable, else the list the
+  # owner's controller publishes on this repository's pro-codes branch.
+  JF_PRO_CODES_URL: ${{ vars.JF_PRO_CODES_URL || format('https://raw.githubusercontent.com/{0}/pro-codes/pro-codes.json', github.repository) }}
   # whisper.cpp (on-device AI Lyrics, ADR-0019) for any CPU of each architecture, never the
   # runner's own (-march=native would crash on other machines).
   GGML_NATIVE: "OFF"
@@ -145,16 +151,20 @@ jobs:
             echo "version=$version"
             echo "label=${name#v}"
           } >> "$GITHUB_OUTPUT"
-      - name: Edition, Pro Preview and licence keys
+      - name: Edition, Pro Preview and the list of Pro codes
         shell: bash
         run: |
           if [ -z "$JF_LICENCE_PUBLIC_KEYS" ]; then
-            echo "::notice title=No licence keys::The repository variable JF_LICENCE_PUBLIC_KEYS is not set, so these builds accept no licence keys (docs/github.md)"
+            echo "::notice title=No public keys::The repository variable JF_LICENCE_PUBLIC_KEYS is not set, so these builds accept no Pro codes (docs/github.md)"
           elif ! [[ "$JF_LICENCE_PUBLIC_KEYS" =~ ^[0-9]{1,3}:[0-9a-fA-F]{64}(,[0-9]{1,3}:[0-9a-fA-F]{64})*$ ]]; then
             echo "::error title=JF_LICENCE_PUBLIC_KEYS::The variable must be key-id:hex entries separated by commas, without spaces, as tools/jf-licence keygen prints them"
             exit 1
           fi
-          echo "Edition $JF_EDITION; Pro Preview: $JF_PRO_PREVIEW; licence public keys: ${JF_LICENCE_PUBLIC_KEYS:-none}"
+          if ! [[ "$JF_PRO_CODES_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%-]+)+$ ]]; then
+            echo "::error title=JF_PRO_CODES_URL::The variable must be an https address of the list, such as https://raw.githubusercontent.com/OWNER/NAME/pro-codes/pro-codes.json"
+            exit 1
+          fi
+          echo "Edition $JF_EDITION; Pro Preview: $JF_PRO_PREVIEW; public keys: ${JF_LICENCE_PUBLIC_KEYS:-none}; Pro codes list: $JF_PRO_CODES_URL"
 
   plugins:
     name: Plugins
@@ -593,10 +603,12 @@ jobs:
         run: |
           manifest=platforms/linux/packaging/org.jellyfesh.Jellyfesh.json
           settings="\"JF_EDITION\": \"$JF_EDITION\", \"JF_DISTRIBUTION\": \"direct\", \"JF_PRO_PREVIEW\": \"$JF_PRO_PREVIEW\""
-          # The check job allowed only key ids, hex digits, colons and commas here.
+          # The check job allowed only key ids, hex digits, colons and commas here, and an https
+          # address of letters, digits and . _ ~ % - / for the list.
           if [ -n "$JF_LICENCE_PUBLIC_KEYS" ]; then
             settings="$settings, \"JF_LICENCE_PUBLIC_KEYS\": \"$JF_LICENCE_PUBLIC_KEYS\""
           fi
+          settings="$settings, \"JF_PRO_CODES_URL\": \"$JF_PRO_CODES_URL\""
           sed -i "s|\"CARGO_TERM_COLOR\": \"never\"|\"CARGO_TERM_COLOR\": \"never\", $settings|" "$manifest"
           if ! grep -q '"JF_DISTRIBUTION": "direct"' "$manifest"; then
             echo "::error::$manifest has no \"CARGO_TERM_COLOR\": \"never\" entry to put the settings after"
