@@ -107,11 +107,19 @@ struct NowPlayingBackdrop: View {
         ZStack {
             MistyField()
             if let image, shownPath != nil {
-                Image(nsImage: image)
-                    .resizable()
-                    // The Blurred Cover is small: it scales up smoothly, with no blur added here.
-                    .interpolation(.high)
-                    .scaledToFill()
+                // The window's size, filled by the picture: the picture alone would take the size
+                // that fills the window (a square one as tall as the window is wide), and Now
+                // Playing would be laid out at that height, its bar above the window's top and its
+                // dock below its bottom.
+                Color.clear
+                    .overlay {
+                        Image(nsImage: image)
+                            .resizable()
+                            // The Blurred Cover is small: it scales up smoothly, with no blur added here.
+                            .interpolation(.high)
+                            .scaledToFill()
+                    }
+                    .clipped()
                     .id(shownPath)
                     .transition(.opacity)
             }
