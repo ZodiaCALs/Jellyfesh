@@ -82,7 +82,7 @@ public class SourcePlaylistTests
     {
         var h = new AppHarness(English.Instance);
         var jelly = new PluginInfo("org.jelly", "Jelly", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"],
-            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null);
+            [AuthMethod.PasswordExchange], true, "ana", "{}", "{}", null);
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [jelly], [], false) };
         return h.Started();
     }

@@ -337,7 +337,7 @@ public static class FfiMapping
 
     public static M.SourcesState ToModel(F.SourcesSnapshot s) =>
         new(s.Version, List(s.Plugins, ToModel), List(s.Presets, ToModel), s.AllowCommunity, s.CanInstallPlugins,
-            string.IsNullOrWhiteSpace(s.CommunityPluginsUrl) ? null : s.CommunityPluginsUrl);
+            string.IsNullOrWhiteSpace(s.CommunityPluginsUrl) ? null : s.CommunityPluginsUrl, s.CommunityWarning);
 
     public static M.SourcePreset ToModel(F.SourcePreset p) => new(
         p.Id, p.Name, p.Plugin, List(p.AuthMethods, ToModel), p.NeedsAddress, p.Address, p.AddressExample, p.Account);
@@ -346,7 +346,7 @@ public static class FfiMapping
         p.Id, p.Name, p.Version, p.Author,
         p.Badge == F.PluginBadge.Official ? M.PluginBadge.Official : M.PluginBadge.Community,
         p.VendorPlayback, p.Capabilities.ToArray(), List(p.AuthMethods, ToModel), p.Enabled, p.Account,
-        p.NeedsDisclosure, p.SettingsSchemaJson, p.SettingsJson, p.Icon, p.RemotePlayback,
+        p.SettingsSchemaJson, p.SettingsJson, p.Icon, p.RemotePlayback,
         string.IsNullOrWhiteSpace(p.Attribution) ? null : p.Attribution,
         p.Kind == F.PluginKind.Extension ? M.PluginKind.Extension : M.PluginKind.Source,
         p.RequiresPro,
@@ -362,7 +362,6 @@ public static class FfiMapping
         p.Searchable,
         p.Accounts is null ? null : List(p.Accounts, a => new M.SourceAccount(a.Id, a.Name, a.Active)),
         p.Offers?.Select(o => Enum.TryParse<M.SourceOffer>(o.ToString(), out var offer) ? offer : (M.SourceOffer?)null).OfType<M.SourceOffer>().ToArray(),
-        p.DownloadWarning,
         string.IsNullOrWhiteSpace(p.Update) ? null : p.Update);
 
     public static M.AuthMethod ToModel(F.AuthMethod a) => a switch
@@ -897,7 +896,7 @@ public static class FfiMapping
         M.CoreCommand.UninstallPlugin u => new F.Command.UninstallPlugin(u.Id),
         M.CoreCommand.SetPluginEnabled p => new F.Command.SetPluginEnabled(p.Id, p.Enabled),
         M.CoreCommand.SetPluginSettings p => new F.Command.SetPluginSettings(p.Id, p.SettingsJson),
-        M.CoreCommand.AcknowledgeUnofficial a => new F.Command.AcknowledgeUnofficial(a.Id),
+        M.CoreCommand.AllowCommunityPlugins => new F.Command.AllowCommunityPlugins(),
         M.CoreCommand.BeginLogin b => new F.Command.BeginLogin(b.Plugin, ToFfi(b.Method)),
         M.CoreCommand.ConnectSource cs => new F.Command.ConnectSource(cs.Preset, cs.Address, ToFfi(cs.Method)),
         M.CoreCommand.SubmitLogin s => new F.Command.SubmitLogin(
@@ -907,7 +906,6 @@ public static class FfiMapping
         M.CoreCommand.AddAccount a => new F.Command.AddAccount(a.Plugin, ToFfi(a.Method)),
         M.CoreCommand.SwitchAccount sw => new F.Command.SwitchAccount(sw.Plugin, sw.Account),
         M.CoreCommand.SignOutAccount so => new F.Command.SignOutAccount(so.Plugin, so.Account),
-        M.CoreCommand.AcknowledgeDownloads ack => new F.Command.AcknowledgeDownloads(ack.Plugin),
         M.CoreCommand.Search s => new F.Command.Search(s.Query, ToFfi(s.Scope)),
         M.CoreCommand.Browse b => new F.Command.Browse(b.Plugin, b.Node, b.Page),
         M.CoreCommand.Remote r => new F.Command.Remote(ToFfi(r.Action)),

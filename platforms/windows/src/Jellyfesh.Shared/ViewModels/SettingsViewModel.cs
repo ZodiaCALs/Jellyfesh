@@ -665,6 +665,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     private void Rescan() => S.Send(new CoreCommand.Rescan());
 
     // ---- sources ----
+
+    /// <summary>
+    /// Allow Unofficial Plugins (ADR-0033): off is the setting off (every unofficial plugin stops, keeping
+    /// its accounts and settings); on shows its one warning first while the core says it is due
+    /// (SourcesState.CommunityWarning), then sends AllowCommunityPlugins, which turns every unofficial
+    /// plugin on; accepted once, on goes straight through.
+    /// </summary>
     partial void OnAllowCommunityChanged(bool value)
     {
         if (_syncing)
@@ -678,14 +685,20 @@ public sealed partial class SettingsViewModel : PageViewModel
             return;
         }
 
-        _ = ConfirmCommunityAsync();
+        if (!S.Hub.State.Sources.CommunityWarning)
+        {
+            S.Send(new CoreCommand.AllowCommunityPlugins());
+            return;
+        }
+
+        _ = ConfirmUnofficialAsync();
     }
 
-    private async Task ConfirmCommunityAsync()
+    private async Task ConfirmUnofficialAsync()
     {
         if (await S.Platform.ConfirmAsync(S.L.Get("Community_Title"), S.L.Get("Community_Disclosure"), S.L.Get("Community_Accept"), S.L.Get("Action_Cancel")))
         {
-            Change(s => s with { AllowCommunityPlugins = true });
+            S.Send(new CoreCommand.AllowCommunityPlugins());
         }
         else
         {
@@ -1146,28 +1159,8 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
             return;
         }
 
-        if (value && Info.Badge == PluginBadge.Community && Info.NeedsDisclosure)
-        {
-            _ = EnableCommunityAsync(Info);
-            return;
-        }
-
+        // It asks nothing: an unofficial plugin's switch works while Allow Unofficial Plugins is on (ADR-0033).
         s.Send(new CoreCommand.SetPluginEnabled(Info.Id, value));
-    }
-
-    private async Task EnableCommunityAsync(PluginInfo info)
-    {
-        if (await s.Platform.ConfirmAsync(s.L.Format("Community_PluginTitle", info.Name), s.L.Get("Community_Disclosure"), s.L.Get("Community_Accept"), s.L.Get("Action_Cancel")))
-        {
-            s.Send(new CoreCommand.AcknowledgeUnofficial(info.Id));
-            s.Send(new CoreCommand.SetPluginEnabled(info.Id, true));
-        }
-        else
-        {
-            _syncing = true;
-            IsEnabled = false;
-            _syncing = false;
-        }
     }
 
     /// <summary>Signs in with <paramref name="method"/>, one of the methods the source offers.</summary>

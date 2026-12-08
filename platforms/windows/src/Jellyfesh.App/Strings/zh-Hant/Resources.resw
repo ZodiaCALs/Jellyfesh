@@ -540,13 +540,15 @@
     <value>我了解，允許</value>
   </data>
   <data name="Community_Disclosure" xml:space="preserve">
-    <value>社群外掛並非由 Jellyfesh 製作或審核。它們可能違反所連接服務的條款，也可能隨時失效。僅限個人使用。</value>
-  </data>
-  <data name="Community_PluginTitle" xml:space="preserve">
-    <value>啟用「{0}」？</value>
+    <value>這會啟用所有非官方外掛，包括 Jellyfesh 內附的和你從檔案安裝的。
+• 它們可能違反所連接服務的條款。
+• 它們可能隨時失效。
+• 僅限個人使用。
+• 從它們下載違反服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。
+• 從檔案安裝的外掛並非由 Jellyfesh 製作或審核。</value>
   </data>
   <data name="Community_Title" xml:space="preserve">
-    <value>允許社群外掛？</value>
+    <value>允許非官方外掛？</value>
   </data>
   <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>返回完整視窗</value>
@@ -799,12 +801,6 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>等待中</value>
-  </data>
-  <data name="Downloads_Warning" xml:space="preserve">
-    <value>從 {0} 下載違反其服務條款。請只下載你的帳號已經可以播放的歌曲，並僅供自己使用。</value>
-  </data>
-  <data name="Downloads_WarningTitle" xml:space="preserve">
-    <value>從 {0} 下載？</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>低音增強</value>
@@ -2370,13 +2366,13 @@
     <value>新增來源</value>
   </data>
   <data name="Sources_AllowCommunity.Header" xml:space="preserve">
-    <value>允許社群外掛</value>
+    <value>允許非官方外掛</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
-    <value>社群外掛</value>
+    <value>非官方外掛</value>
   </data>
   <data name="Sources_CommunityHint.Text" xml:space="preserve">
-    <value>官方來源由 Jellyfesh 簽署。社群外掛由他人製作，除非你允許，否則會保持關閉。</value>
+    <value>官方來源由 Jellyfesh 簽署。非官方外掛未經服務許可使用服務，除非你允許，否則會保持關閉。</value>
   </data>
   <data name="Sources_EmptyBody.Text" xml:space="preserve">
     <value>從 .jfpkg 檔案安裝來源外掛。</value>

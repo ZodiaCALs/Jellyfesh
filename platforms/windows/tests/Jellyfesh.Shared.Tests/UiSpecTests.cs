@@ -360,7 +360,7 @@ public class UiSpecTests
     }
 
     private static PluginInfo Plugin(string id, string? account) =>
-        new(id, "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.Qr, AuthMethod.PasswordExchange], true, account, false, "{}", "{}", null);
+        new(id, "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.Qr, AuthMethod.PasswordExchange], true, account, "{}", "{}", null);
 
     private static async Task Poll(Func<bool> condition)
     {

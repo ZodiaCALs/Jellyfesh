@@ -159,7 +159,7 @@ public class SignInTests
         var h = new AppHarness(Localizer()).Started();
         var plugin = new PluginInfo(
             "org.sub", "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["search"],
-            [AuthMethod.Qr, AuthMethod.PasswordExchange], true, null, false, "{}", "{}", null);
+            [AuthMethod.Qr, AuthMethod.PasswordExchange], true, null, "{}", "{}", null);
         var flow = new SignInViewModel(h.S, plugin, AuthMethod.Qr);
         flow.Begin();
         return (h, flow);

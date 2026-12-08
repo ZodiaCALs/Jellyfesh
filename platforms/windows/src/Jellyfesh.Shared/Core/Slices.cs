@@ -193,14 +193,18 @@ public sealed record DevicesState(ulong Version, IReadOnlyList<DeviceInfo> Devic
 }
 
 /// <summary>The <c>Sources</c> slice: the installed plugins and the services Add a Source offers, in order.</summary>
-/// <param name="CanInstallPlugins">False in store builds: no Install from File… and no Allow Community Plugins.</param>
+/// <param name="AllowCommunity">Allow Unofficial Plugins is on: unofficial plugins may run (ADR-0033).</param>
+/// <param name="CanInstallPlugins">False in store builds: no Install from File… and no Allow Unofficial Plugins.</param>
+/// <param name="CommunityWarning">Turning on Allow Unofficial Plugins shows its one warning first: until the
+/// person accepts it once (the core's community_warning, ADR-0033).</param>
 public sealed record SourcesState(
     ulong Version,
     IReadOnlyList<PluginInfo> Plugins,
     IReadOnlyList<SourcePreset> Presets,
     bool AllowCommunity,
     bool CanInstallPlugins = true,
-    string? CommunityPluginsUrl = null)
+    string? CommunityPluginsUrl = null,
+    bool CommunityWarning = false)
 {
     public static SourcesState Initial { get; } = new(0, [], [], false);
 

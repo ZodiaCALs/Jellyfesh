@@ -10,7 +10,7 @@ public class AccountsTests
 {
     private static PluginInfo Plugin(IReadOnlyList<SourceAccount>? accounts, params AuthMethod[] methods) =>
         new("org.netease", "NetEase Cloud Music", "1.0.0", "Someone", PluginBadge.Community, false, ["search"], methods, true,
-            accounts?.FirstOrDefault(a => a.Active)?.Name, false, "{}", "{}", null, Accounts: accounts);
+            accounts?.FirstOrDefault(a => a.Active)?.Name, "{}", "{}", null, Accounts: accounts);
 
     [Fact]
     public void A_source_lists_its_accounts_by_name_the_active_one_checked()

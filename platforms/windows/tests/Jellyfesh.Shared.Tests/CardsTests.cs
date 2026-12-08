@@ -120,7 +120,7 @@ public class CardsTests
     }
 
     private static PluginInfo Plugin(string id, bool remote) =>
-        new(id, id, "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.Oauth], true, "ana", false, "{}", "{}", null, remote);
+        new(id, id, "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.Oauth], true, "ana", "{}", "{}", null, remote);
 
     private static SourceEntryItem Entry(string source, ItemKind kind, string id, bool playable = true, string? artistId = null) =>
         new(new SourceItem(source, kind, id, "Title " + id, "Band", null, null, null, playable, null, null, [], ArtistId: artistId), KeyLocalizer.Instance);

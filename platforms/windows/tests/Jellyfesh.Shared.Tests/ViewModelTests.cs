@@ -231,10 +231,10 @@ public class ViewModelTests
     }
 
     [Fact]
-    public async Task Settings_send_modified_copies_and_confirm_the_community_disclosure()
+    public async Task Settings_send_modified_copies_and_warn_once_before_allowing_unofficial_plugins()
     {
         using var h = new AppHarness();
-        h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [Plugin("org.x", PluginBadge.Community, needsDisclosure: true)], [], false) };
+        h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [Plugin("org.x", PluginBadge.Community)], [], false, CommunityWarning: true) };
         h.Started();
         var settings = h.App.CreateSettings(_ => null);
         Assert.Equal(11, settings.Icons.Count);
@@ -249,17 +249,59 @@ public class ViewModelTests
         settings.CrossfadeSeconds = 40; // clamped to the core's range
         Assert.Equal(12_000u, h.Core.LastSent<CoreCommand.SetCrossfade>().Crossfade.DurationMs);
 
+        // Allow Unofficial Plugins (ADR-0033): the first time, its one warning; Cancel leaves it off.
         h.Platform.Confirm = false;
         settings.AllowCommunity = true;
         await Poll(() => !settings.AllowCommunity);
         Assert.Single(h.Platform.Confirmations);
+        Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.AllowCommunityPlugins);
+
+        // I Understand, Allow: the core turns it on, and every unofficial plugin with it; the
+        // setting itself comes back from the core.
+        h.Platform.Confirm = true;
+        settings.AllowCommunity = true;
+        await Poll(() => h.Core.Sent.OfType<CoreCommand.AllowCommunityPlugins>().Any());
+        Assert.Equal(2, h.Platform.Confirmations.Count);
         Assert.DoesNotContain(h.Core.Sent.OfType<CoreCommand.SetSettings>(), s => s.Settings.AllowCommunityPlugins);
 
-        h.Platform.Confirm = true;
+        // A plugin's own switch asks nothing.
         var plugin = settings.Plugins.Single();
         plugin.IsEnabled = true;
-        await Poll(() => h.Core.Sent.OfType<CoreCommand.SetPluginEnabled>().Any());
-        Assert.Contains(new CoreCommand.AcknowledgeUnofficial("org.x"), h.Core.Sent);
+        Assert.Contains(new CoreCommand.SetPluginEnabled("org.x", true), h.Core.Sent);
+        Assert.Equal(2, h.Platform.Confirmations.Count);
+    }
+
+    [Fact]
+    public void Allow_Unofficial_Plugins_asks_nothing_once_its_warning_was_accepted()
+    {
+        using var h = new AppHarness();
+        h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [], [], false, CommunityWarning: false) };
+        h.Started();
+        var settings = h.App.CreateSettings(_ => null);
+        settings.AllowCommunity = true;
+        Assert.Single(h.Core.Sent.OfType<CoreCommand.AllowCommunityPlugins>());
+        Assert.Empty(h.Platform.Confirmations);
+
+        // Off is the setting off: every unofficial plugin stops, keeping its accounts and settings.
+        settings.AllowCommunity = false;
+        Assert.False(h.Core.LastSent<CoreCommand.SetSettings>().Settings.AllowCommunityPlugins);
+        Assert.Empty(h.Platform.Confirmations);
+    }
+
+    [Fact]
+    public void The_unofficial_plugins_warning_says_what_the_switch_turns_on_once()
+    {
+        // The words of docs/ui.md, "Steps that ask first", in the app's English table.
+        Assert.Equal("Allow Unofficial Plugins?", English.Instance.Get("Community_Title"));
+        Assert.Equal(
+            "This turns on every unofficial plugin, those that come with Jellyfesh and any you install from a file.\n"
+            + "• They may break the terms of the service they connect to.\n"
+            + "• They may stop working at any time.\n"
+            + "• Use them for personal use only.\n"
+            + "• Downloading from them breaks the service’s terms. Download only songs your account can already play, and keep them for yourself.\n"
+            + "• Plugins you install from files are not made or checked by Jellyfesh.",
+            English.Instance.Get("Community_Disclosure"));
+        Assert.Equal("I Understand, Allow", English.Instance.Get("Community_Accept"));
     }
 
     [Fact]
@@ -358,7 +400,7 @@ public class ViewModelTests
     public void Sign_in_shows_a_qr_code_then_fields_and_never_keeps_secrets()
     {
         using var h = new AppHarness().Started();
-        var plugin = Plugin("org.sub", PluginBadge.Official, needsDisclosure: false);
+        var plugin = Plugin("org.sub", PluginBadge.Official);
         var flow = new SignInViewModel(h.S, plugin, AuthMethod.Qr);
         SignInViewModel? finished = null;
         flow.Finished += f => finished = f;
@@ -389,7 +431,7 @@ public class ViewModelTests
     public void Add_a_source_lists_the_presets_of_the_snapshot()
     {
         using var h = new AppHarness();
-        var subsonic = Plugin("org.jellyfesh.subsonic", PluginBadge.Official, false) with { Name = "Subsonic", Icon = "/cache/plugin-icons/sub.png" };
+        var subsonic = Plugin("org.jellyfesh.subsonic", PluginBadge.Official) with { Name = "Subsonic", Icon = "/cache/plugin-icons/sub.png" };
         var signedIn = Navidrome() with { Id = "subsonic", Name = "Subsonic", Account = "ana" };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [subsonic], [Navidrome(), signedIn], false) };
         h.Started();
@@ -436,7 +478,7 @@ public class ViewModelTests
     public void Connecting_a_preset_sends_connect_source_and_shows_the_plugins_sign_in()
     {
         using var h = new AppHarness();
-        var subsonic = Plugin("org.jellyfesh.subsonic", PluginBadge.Official, false) with { Name = "Subsonic" };
+        var subsonic = Plugin("org.jellyfesh.subsonic", PluginBadge.Official) with { Name = "Subsonic" };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [subsonic], [Navidrome()], false) };
         h.Started();
         var settings = h.App.CreateSettings(_ => null);
@@ -471,7 +513,7 @@ public class ViewModelTests
     public void Connecting_without_a_needed_address_sends_nothing()
     {
         using var h = new AppHarness();
-        var jellyfin = Plugin("org.jellyfesh.jellyfin", PluginBadge.Official, false) with { Name = "Jellyfin" };
+        var jellyfin = Plugin("org.jellyfesh.jellyfin", PluginBadge.Official) with { Name = "Jellyfin" };
         var preset = new SourcePreset("jellyfin", "Jellyfin", "org.jellyfesh.jellyfin", [AuthMethod.Qr, AuthMethod.PasswordExchange], true, null, "http://192.168.1.20:8096", null);
         var hosted = preset with { Id = "hosted", Name = "Hosted", NeedsAddress = false, AddressExample = null };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [jellyfin], [preset, hosted], false) };
@@ -527,8 +569,8 @@ public class ViewModelTests
     {
         using var h = new AppHarness();
         h.Core.TrackRows.Add(Samples.Track(1, "Harbour Lights"));
-        var sub = Plugin("org.sub", PluginBadge.Official, false) with { Enabled = true, Searchable = true };
-        var jelly = Plugin("org.jelly", PluginBadge.Official, false) with { Name = "Jelly", Enabled = true, Searchable = true };
+        var sub = Plugin("org.sub", PluginBadge.Official) with { Enabled = true, Searchable = true };
+        var jelly = Plugin("org.jelly", PluginBadge.Official) with { Name = "Jelly", Enabled = true, Searchable = true };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [sub, jelly], [], false) };
         h.Started();
         var search = h.App.CreateSearch();
@@ -631,8 +673,8 @@ public class ViewModelTests
         Assert.Equal(2, changes);
     }
 
-    private static PluginInfo Plugin(string id, PluginBadge badge, bool needsDisclosure) =>
-        new(id, "Sub", "1.0.0", "Someone", badge, false, ["search", "browse"], [AuthMethod.Qr, AuthMethod.PasswordExchange], false, null, needsDisclosure, "{}", "{}", null);
+    private static PluginInfo Plugin(string id, PluginBadge badge) =>
+        new(id, "Sub", "1.0.0", "Someone", badge, false, ["search", "browse"], [AuthMethod.Qr, AuthMethod.PasswordExchange], false, null, "{}", "{}", null);
 
     /// <summary>Navidrome as tests/contract/ffi-types.json offers it.</summary>
     private static SourcePreset Navidrome() =>

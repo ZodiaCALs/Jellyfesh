@@ -138,8 +138,11 @@ public abstract record CoreCommand
 
     public sealed record SetPluginSettings(string Id, string SettingsJson) : CoreCommand;
 
-    /// <summary>The person read and accepted the community disclosure (ADR-0012).</summary>
-    public sealed record AcknowledgeUnofficial(string Id) : CoreCommand;
+    /// <summary>
+    /// Allow Unofficial Plugins, its one warning accepted now or before (ADR-0033): the core turns it on,
+    /// and every unofficial plugin with it. Off is SetSettings with it off.
+    /// </summary>
+    public sealed record AllowCommunityPlugins : CoreCommand;
 
     public sealed record BeginLogin(string Plugin, AuthMethod Method) : CoreCommand;
 
@@ -169,9 +172,6 @@ public abstract record CoreCommand
 
     /// <summary>Signs out of one of a source's accounts (<see cref="SourceAccount.Id"/>).</summary>
     public sealed record SignOutAccount(string Plugin, string Account) : CoreCommand;
-
-    /// <summary>The person accepted the one-time warning about downloading from a community plugin (ADR-0029).</summary>
-    public sealed record AcknowledgeDownloads(string Plugin) : CoreCommand;
 
     public sealed record Search(string Query, SearchScope Scope) : CoreCommand;
 

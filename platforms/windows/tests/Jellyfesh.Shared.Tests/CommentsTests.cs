@@ -12,7 +12,7 @@ public class CommentsTests
     private static readonly SourceTrack Song = new("org.x", "t1", "Lantern", "Artist", null, 180_000, null, null);
 
     private static PluginInfo Source(bool comments) =>
-        new("org.x", "Example", "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [], true, null, false, "{}", "{}", null, Comments: comments);
+        new("org.x", "Example", "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [], true, null, "{}", "{}", null, Comments: comments);
 
     private static AppHarness Start(bool comments = true)
     {

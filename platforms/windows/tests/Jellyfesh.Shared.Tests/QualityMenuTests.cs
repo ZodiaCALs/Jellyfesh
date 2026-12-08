@@ -143,7 +143,7 @@ public class QualityMenuTests
         h.Ui.RunUntil(() => !settings.IsLoading); // its load runs off the test's thread
         Assert.Equal(["Auto", "Lossless", "High", "Normal", "Low"], settings.StreamingLevelNames);
         static PluginInfo Plugin(string id, bool enabled, params StreamingQuality[] qualities) =>
-            new(id, id, "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [], enabled, "ana", false, "{}", "{}", null, Qualities: qualities);
+            new(id, id, "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [], enabled, "ana", "{}", "{}", null, Qualities: qualities);
         h.Emit(new CoreEvent.Sources(new SourcesState(2, [Plugin("org.tidal", true, StreamingQuality.Master, StreamingQuality.HiRes), Plugin("org.off", false, StreamingQuality.Master)], [], false)));
         Assert.Equal(["Auto", "Master", "Hi-Res", "Lossless", "High", "Normal", "Low"], settings.StreamingLevelNames);
         settings.StreamingQualityIndex = 2;

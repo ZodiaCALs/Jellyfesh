@@ -148,7 +148,7 @@ public class SearchTabsTests
     {
         var h = new AppHarness(English.Instance);
         var sub = new PluginInfo("org.sub", "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"],
-            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null, Searchable: true);
+            [AuthMethod.PasswordExchange], true, "ana", "{}", "{}", null, Searchable: true);
         var jelly = sub with { Id = "org.jelly", Name = "Jelly" };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [sub, jelly], [], false) };
         return h.Started();
@@ -160,7 +160,7 @@ public class SearchTabsTests
         // ADR-0027 §3: on, allowed, declaring search, and signed in when it needs a sign-in. The core
         // decides it (PluginSummary.searchable); the app only reads it.
         var ready = new PluginInfo("org.sub", "Sub", "1.0.0", "Someone", PluginBadge.Official, false, ["auth", "search", "browse"],
-            [AuthMethod.PasswordExchange], true, "ana", false, "{}", "{}", null, Searchable: true);
+            [AuthMethod.PasswordExchange], true, "ana", "{}", "{}", null, Searchable: true);
         var signedOut = ready with { Id = "org.jelly", Name = "Jelly", Account = null, Searchable = false };
         var open = signedOut with { Id = "org.open", Name = "Open", Capabilities = ["search"], Searchable = true }; // needs no sign-in
         var browseOnly = ready with { Id = "org.radio", Name = "Radio", Capabilities = ["browse"], Searchable = false };

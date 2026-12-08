@@ -136,7 +136,7 @@ public class SongMenuTests
     {
         static PluginInfo Plugin(string id, string name, bool download, bool remote = false) =>
             new(id, name, "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.PasswordExchange], true, "ana",
-                false, "{}", "{}", null, RemotePlayback: remote, Download: download);
+                "{}", "{}", null, RemotePlayback: remote, Download: download);
 
         return new SourcesState(1, [Plugin("org.jellyfin", "Jellyfin", true), Plugin("org.spotify", "Spotify", false, remote: true)], [], false);
     }

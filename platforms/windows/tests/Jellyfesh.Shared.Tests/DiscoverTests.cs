@@ -9,7 +9,7 @@ namespace Jellyfesh.Tests;
 public class DiscoverTests
 {
     private static PluginInfo Source() =>
-        new("org.x", "Example", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [], true, "ana", false, "{}", "{}", null, Discover: true, Details: true);
+        new("org.x", "Example", "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [], true, "ana", "{}", "{}", null, Discover: true, Details: true);
 
     private static SourceItem Item(string id, ItemKind kind, bool playable = true) =>
         new("org.x", kind, id, "Item " + id, "Artist", null, 180_000, new ArtworkRef.Url("https://music.example/" + id + ".jpg"), playable, playable ? null : "not here",

@@ -6,40 +6,28 @@ using Xunit;
 namespace Jellyfesh.Tests;
 
 /// <summary>
-/// Core group 3 (ADR-0029; docs/ui.md v0.0.10): community downloads behind a one-time warning, their
-/// new reasons, each download's source, what a source gives Jellyfesh and the update notice.
+/// Core group 3 (ADR-0029; docs/ui.md v0.0.10): community downloads, which ask nothing of their own since
+/// Allow Unofficial Plugins' one warning (ADR-0033), their reasons, each download's source, what a
+/// source gives Jellyfesh and the update notice.
 /// </summary>
 public class SourceOffersTests
 {
-    private static PluginInfo Plugin(bool warning = false, string? update = null, IReadOnlyList<SourceOffer>? offers = null, IReadOnlyList<StreamingQuality>? qualities = null) =>
-        new("org.netease", "NetEase Cloud Music", "1.0.0", "Someone", PluginBadge.Community, false, ["search"], [], true, "ana", false, "{}", "{}", null,
-            Download: true, Qualities: qualities, Offers: offers, DownloadWarning: warning, Update: update);
+    private static PluginInfo Plugin(string? update = null, IReadOnlyList<SourceOffer>? offers = null, IReadOnlyList<StreamingQuality>? qualities = null) =>
+        new("org.netease", "NetEase Cloud Music", "1.0.0", "Someone", PluginBadge.Community, false, ["search"], [], true, "ana", "{}", "{}", null,
+            Download: true, Qualities: qualities, Offers: offers, Update: update);
 
     private static readonly SourceTrack Song = new("org.netease", "s1", "Lantern", "Band", "Night Swim", 180_000, null, null);
 
     [Fact]
-    public void A_community_plugins_first_download_asks_once_then_downloads()
+    public void A_community_plugins_download_asks_nothing_of_its_own()
     {
         using var h = new AppHarness(English.Instance).Started();
-        h.Emit(new CoreEvent.Sources(new SourcesState(2, [Plugin(warning: true)], [], true)));
+        h.Emit(new CoreEvent.Sources(new SourcesState(2, [Plugin()], [], true)));
         var target = new DownloadTarget.Track(new TrackRef.Source(Song));
 
-        h.Platform.Confirm = false;
         DownloadActions.Download(h.App.Services, target);
         h.Ui.RunAll();
-        var asked = Assert.Single(h.Platform.Asked);
-        Assert.Equal(("Download from NetEase Cloud Music?", "Downloading from NetEase Cloud Music breaks its terms. Download only songs your account can already play, and keep them for yourself.", "Download"), asked);
-        Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.Download or CoreCommand.AcknowledgeDownloads);
-
-        h.Platform.Confirm = true;
-        DownloadActions.Download(h.App.Services, target);
-        h.Ui.RunAll();
-        Assert.Equal([new CoreCommand.AcknowledgeDownloads("org.netease"), new CoreCommand.Download(target)], h.Core.Sent.Where(c => c is CoreCommand.Download or CoreCommand.AcknowledgeDownloads));
-
-        // Once acknowledged, the core stops asking for the warning: Download goes straight through.
-        h.Emit(new CoreEvent.Sources(new SourcesState(3, [Plugin(warning: false)], [], true)));
-        DownloadActions.Download(h.App.Services, target);
-        Assert.Equal(2, h.Platform.Asked.Count);
+        Assert.Empty(h.Platform.Asked);
         Assert.Equal(new CoreCommand.Download(target), h.Core.Sent[^1]);
     }
 

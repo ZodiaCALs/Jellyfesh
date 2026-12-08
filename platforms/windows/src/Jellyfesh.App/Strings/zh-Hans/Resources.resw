@@ -540,13 +540,15 @@
     <value>我已了解，允许</value>
   </data>
   <data name="Community_Disclosure" xml:space="preserve">
-    <value>社区插件并非由 Jellyfesh 制作或审核。它们可能违反所连接服务的条款，也可能随时失效。仅限个人使用。</value>
-  </data>
-  <data name="Community_PluginTitle" xml:space="preserve">
-    <value>启用“{0}”？</value>
+    <value>这会启用所有非官方插件，包括 Jellyfesh 自带的和你从文件安装的。
+• 它们可能违反所连接服务的条款。
+• 它们可能随时失效。
+• 仅限个人使用。
+• 从它们下载违反服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。
+• 从文件安装的插件并非由 Jellyfesh 制作或审核。</value>
   </data>
   <data name="Community_Title" xml:space="preserve">
-    <value>允许社区插件？</value>
+    <value>允许非官方插件？</value>
   </data>
   <data name="Compact_Expand.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>返回完整窗口</value>
@@ -799,12 +801,6 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>等待中</value>
-  </data>
-  <data name="Downloads_Warning" xml:space="preserve">
-    <value>从 {0} 下载违反其服务条款。请只下载你的账号已经可以播放的歌曲，并仅供自己使用。</value>
-  </data>
-  <data name="Downloads_WarningTitle" xml:space="preserve">
-    <value>从 {0} 下载？</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>低音增强</value>
@@ -2370,13 +2366,13 @@
     <value>添加来源</value>
   </data>
   <data name="Sources_AllowCommunity.Header" xml:space="preserve">
-    <value>允许社区插件</value>
+    <value>允许非官方插件</value>
   </data>
   <data name="Sources_Community.Text" xml:space="preserve">
-    <value>社区插件</value>
+    <value>非官方插件</value>
   </data>
   <data name="Sources_CommunityHint.Text" xml:space="preserve">
-    <value>官方来源由 Jellyfesh 签名。社区插件由他人制作，除非你允许，否则保持关闭。</value>
+    <value>官方来源由 Jellyfesh 签名。非官方插件未经服务许可使用服务，除非你允许，否则保持关闭。</value>
   </data>
   <data name="Sources_EmptyBody.Text" xml:space="preserve">
     <value>从 .jfpkg 文件安装来源插件。</value>

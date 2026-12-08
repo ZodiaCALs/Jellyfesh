@@ -359,7 +359,7 @@ public class RemoteAndLinksTests
     }
 
     private static PluginInfo Plugin(string id, string name, bool remote) =>
-        new(id, name, "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.Oauth], true, "ana", false, "{}", "{}", null, remote);
+        new(id, name, "1.0.0", "Someone", PluginBadge.Official, false, ["search", "browse"], [AuthMethod.Oauth], true, "ana", "{}", "{}", null, remote);
 
     private sealed class TableLocalizer(Dictionary<string, string> table) : ILocalizer
     {

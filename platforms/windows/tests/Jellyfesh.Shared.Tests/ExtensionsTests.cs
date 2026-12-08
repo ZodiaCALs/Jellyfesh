@@ -20,7 +20,7 @@ public class ExtensionsTests
             true, account, false, schema, "{}", null, Kind: PluginKind.Extension, RequiresPro: requiresPro);
 
     private static PluginInfo Source(string id) =>
-        new(id, "Navidrome", "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [AuthMethod.PasswordExchange], true, null, false, "{}", "{}", null);
+        new(id, "Navidrome", "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [AuthMethod.PasswordExchange], true, null, "{}", "{}", null);
 
     private static async Task Poll(Func<bool> done)
     {
