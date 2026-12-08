@@ -146,6 +146,14 @@ final class ScreenshotTests: XCTestCase {
             note(Self.describe(window.window))
         }
         let picture = save(window.window, as: folder.appendingPathComponent(file))
+        // Now Playing and the pages under it take the window's size; wider pages are noted.
+        for name in ["now playing", "shell"] {
+            if let frame = window.frames.now[name] {
+                let wider = frame.width > window.window.frame.width + 0.5
+                note(String(format: "%@: x %.0f, %.0f×%.0f%@", name, frame.minX, frame.width, frame.height,
+                            wider ? " (wider than the window)" : ""))
+            }
+        }
         if probe {
             // Library, the views control, the mini player button and the dock are in the window,
             // clear of its title bar and traffic lights, whatever the backdrop, the window's size

@@ -69,6 +69,7 @@ struct NowPlayingView: View {
                         .padding(.bottom, 28)
                 }
                 .frame(width: width, height: geometry.size.height)
+                .nowPlayingFrame("now playing")
             }
         }
         .onExitCommand {
@@ -253,9 +254,9 @@ private struct NowPlayingMiniPlayerButton: View {
     }
 }
 
-/// Where Now Playing's way back, views control, mini player button and dock land in the window, in
-/// points from its top left, for the screenshot test's diagnostics (docs/testing.md,
-/// "Screenshots"). Nothing in the app reads it.
+/// Where Now Playing's way back, views control, mini player button and dock land in the window, and
+/// Now Playing itself and the pages under it, in points from its top left, for the screenshot
+/// test's diagnostics (docs/testing.md, "Screenshots"). Nothing in the app reads it.
 struct NowPlayingFrames: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
 
@@ -264,7 +265,7 @@ struct NowPlayingFrames: PreferenceKey {
     }
 }
 
-private extension View {
+extension View {
     /// Reports where this view is in the window, as `name` (NowPlayingFrames).
     func nowPlayingFrame(_ name: String) -> some View {
         background {
