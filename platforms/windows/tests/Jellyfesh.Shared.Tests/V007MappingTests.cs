@@ -69,10 +69,10 @@ public class V007MappingTests
     public void Pro_maps_every_source_code_state_and_refusal()
     {
         var pro = Events("Pro").Cast<M.CoreEvent.Pro>().Select(p => p.State).ToList();
-        var unchecked = pro.First(p => p.Source == new M.ProSource.Code("ABCDE") && p.Code?.State == M.CodeState.Unchecked);
-        Assert.Equal(new M.ProCodeStatus("ABCDE", M.CodeState.Unchecked, 1_796_688_000_000, 1_797_897_600_000, M.CodeProblem.Offline, true), unchecked.Code);
-        Assert.Equal(M.CodeError.NotListed, unchecked.CodeError);
-        Assert.True(unchecked.Codes);
+        var grace = pro.First(p => p.Source == new M.ProSource.Code("ABCDE") && p.Code?.State == M.CodeState.Unchecked);
+        Assert.Equal(new M.ProCodeStatus("ABCDE", M.CodeState.Unchecked, 1_796_688_000_000, 1_797_897_600_000, M.CodeProblem.Offline, true), grace.Code);
+        Assert.Equal(M.CodeError.NotListed, grace.CodeError);
+        Assert.True(grace.Codes);
         Assert.Contains(pro, p => p.Source == new M.ProSource.Purchased(M.ProStore.AppStore) && p.Stores.SequenceEqual([M.ProStore.AppStore, M.ProStore.GooglePlay]) && !p.Codes && p.Code is null);
         Assert.Contains(pro, p => p.Source is M.ProSource.Preview && p.Preview && p.Entering && p.CodeError == M.CodeError.Malformed && p.Code?.State == M.CodeState.On);
         Assert.Contains(pro, p => p.Source is M.ProSource.None && !p.Active && p.Code?.State == M.CodeState.Paused && p.Code.Problem == M.CodeProblem.Invalid && p.CodeError == M.CodeError.Offline);
