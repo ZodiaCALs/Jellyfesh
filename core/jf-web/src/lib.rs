@@ -599,6 +599,57 @@ pub fn install_refusal(
     )
 }
 
+/// Allow Unofficial Plugins (ADR-0033) with the core's rule (`jf_plugin_model::community::Switch`):
+/// `state` is the kept `{"on", "warning_accepted"}` (empty for none yet) and `action` one of
+/// `"restore"` (the switch as kept, at load: on only once its warning was accepted), `"accept"` (the
+/// person accepted the warning: remembered for good, and on), `"on"` or `"off"`. Jellyfesh Web is
+/// never a store build. Answers `{"switch", "turned_on", "turned_off", "warning_due", "refusal"}`:
+/// the switch now (as it was when refused), whether every community plugin turns on now or stops
+/// now (they keep their accounts and settings), whether turning it on shows the warning first,
+/// and `"WarningFirst"` when it stayed off for want of the warning, else null.
+#[wasm_bindgen]
+pub fn community_switch(state: &str, action: &str) -> Result<String, JsError> {
+    use jf_plugin_model::community::{Changed, Refusal, Switch};
+    const STORE_BUILD: bool = false;
+    let switch: Switch = if state.trim().is_empty() {
+        Switch::default()
+    } else {
+        parse(state, "switch")?
+    };
+    let changed = match action {
+        "restore" => {
+            let restored = switch.restored(STORE_BUILD);
+            Ok(Changed {
+                switch: restored,
+                turned_on: false,
+                turned_off: switch.on && !restored.on,
+            })
+        }
+        "accept" => switch.accept(STORE_BUILD),
+        "on" => switch.set(true, STORE_BUILD),
+        "off" => switch.set(false, STORE_BUILD),
+        other => return Err(JsError::new(&format!("unknown switch action {other:?}"))),
+    };
+    let (changed, refusal): (Changed, Option<Refusal>) = match changed {
+        Ok(changed) => (changed, None),
+        Err(refusal) => (
+            Changed {
+                switch,
+                turned_on: false,
+                turned_off: false,
+            },
+            Some(refusal),
+        ),
+    };
+    Ok(json(&serde_json::json!({
+        "switch": changed.switch,
+        "turned_on": changed.turned_on,
+        "turned_off": changed.turned_off,
+        "warning_due": changed.switch.warning_due(STORE_BUILD),
+        "refusal": refusal,
+    })))
+}
+
 /// The service a plugin reaches that does not let browsers connect to it directly
 /// ([`relay::refusing_service`]: by the plugin's id or the hosts of its allow rules, an
 /// `AllowRule` list), or `undefined`. Jellyfesh Web says so before signing in, unless a relay is
