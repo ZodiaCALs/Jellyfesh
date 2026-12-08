@@ -1,7 +1,8 @@
 // Jellyfesh Pro codes and the signed code list (ADR-0032), for the owner's controller: the same
 // rules as core/jf-licence (codes.rs, list.rs), checked against the same golden vectors
 // (tests/contract/pro-codes.json). Plain WebCrypto, no library: Ed25519 signatures, SHA-256 hashes,
-// and HKDF-SHA256 with AES-256-GCM for the owner's notes. Runs in the browser and in Node 22.
+// and HKDF-SHA256 with AES-256-GCM for the owner's notes and for the GitHub token the page remembers.
+// Runs in the browser and in Node 22.
 
 /** Crockford base32, without I, L, O and U. */
 export const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -14,6 +15,8 @@ export const HASH_CONTEXT = 'jellyfesh pro code v1\0';
 export const LIST_CONTEXT = 'jellyfesh pro codes v1\0';
 /** HKDF's info for the notes' key. */
 export const NOTE_KEY_INFO = 'jellyfesh pro code notes v1';
+/** HKDF's info for the key of the GitHub token the controller remembers on the owner's device. */
+export const TOKEN_KEY_INFO = 'jellyfesh controller token v1';
 /** The file format apps read. */
 export const LIST_FORMAT = 1;
 /** The most of a list the apps read. */
@@ -114,7 +117,8 @@ const PKCS8_PREFIX = [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b
 
 /**
  * The owner's signing key from the secret `jf-licence keygen` writes (64 hex digits) and its key
- * id: what signs lists and seals notes. The seed stays inside non-extractable CryptoKeys.
+ * id: what signs lists, seals notes and seals the remembered token. The seed stays inside
+ * non-extractable CryptoKeys.
  */
 export async function signingKey(secretHex, keyId) {
   const seed = unhex(secretHex.trim());
@@ -127,16 +131,19 @@ export async function signingKey(secretHex, keyId) {
   const publicKey = unbase64(jwk.x.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (jwk.x.length % 4)) % 4));
   const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign']);
   const material = await crypto.subtle.importKey('raw', seed, 'HKDF', false, ['deriveKey']);
-  const noteKey = await crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode(NOTE_KEY_INFO) },
-    material,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  );
+  const aesKey = (info) =>
+    crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode(info) },
+      material,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt'],
+    );
+  const noteKey = await aesKey(NOTE_KEY_INFO);
+  const tokenKey = await aesKey(TOKEN_KEY_INFO);
   seed.fill(0);
   pkcs8.fill(0);
-  return { keyId, publicKey, publicText: `${keyId}:${hex(publicKey)}`, privateKey, noteKey };
+  return { keyId, publicKey, publicText: `${keyId}:${hex(publicKey)}`, privateKey, noteKey, tokenKey };
 }
 
 /** The payload's text, its fields in the order the apps' Rust writes them. */
@@ -192,26 +199,49 @@ export async function verifyList(text, publicKeys) {
   return { list: { key_id: file.key_id, version, updated_ms, check_at_launch, codes, payload: file.payload } };
 }
 
-/** A note sealed for the entry `hash`: base64 of the 12-byte nonce, the ciphertext and its tag. */
-export async function sealNote(noteKey, hash, note, nonce = crypto.getRandomValues(new Uint8Array(12))) {
-  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: encoder.encode(hash) }, noteKey, encoder.encode(note));
+/** AES-GCM's parameters: the nonce, and the additional data when there is some. */
+function gcm(nonce, additional) {
+  return additional == null ? { name: 'AES-GCM', iv: nonce } : { name: 'AES-GCM', iv: nonce, additionalData: encoder.encode(additional) };
+}
+
+/** `text` sealed with `key`: base64 of the 12-byte nonce, the ciphertext and its 16-byte tag. */
+async function seal(key, text, nonce, additional) {
+  const sealed = await crypto.subtle.encrypt(gcm(nonce, additional), key, encoder.encode(text));
   return base64(concat(nonce, new Uint8Array(sealed)));
 }
 
-/** A note sealNote made for `hash`, or null when another key sealed it, for another entry, or it changed. */
-export async function openNote(noteKey, hash, sealed) {
+/** What seal made, or null when another key sealed it, with other additional data, or it changed. */
+async function open(key, sealed, additional) {
   try {
     const bytes = unbase64(sealed);
     if (bytes.length < 28) return null;
-    const plain = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: encoder.encode(hash) },
-      noteKey,
-      bytes.slice(12),
-    );
-    return decoder.decode(plain);
+    return decoder.decode(await crypto.subtle.decrypt(gcm(bytes.slice(0, 12), additional), key, bytes.slice(12)));
   } catch {
     return null;
   }
+}
+
+/** A note sealed for the entry `hash`: base64 of the 12-byte nonce, the ciphertext and its tag. */
+export function sealNote(noteKey, hash, note, nonce = crypto.getRandomValues(new Uint8Array(12))) {
+  return seal(noteKey, note, nonce, hash);
+}
+
+/** A note sealNote made for `hash`, or null when another key sealed it, for another entry, or it changed. */
+export function openNote(noteKey, hash, sealed) {
+  return open(noteKey, sealed, hash);
+}
+
+/**
+ * The GitHub token sealed with the signing key's token key, for "Remember the token on this
+ * device": base64 of a random 12-byte nonce, the ciphertext and its tag. Only this is stored.
+ */
+export function sealToken(tokenKey, token, nonce = crypto.getRandomValues(new Uint8Array(12))) {
+  return seal(tokenKey, token, nonce, null);
+}
+
+/** The token sealToken sealed, or null when another signing key sealed it or it changed. */
+export function openToken(tokenKey, sealed) {
+  return open(tokenKey, sealed, null);
 }
 
 /** Today in UTC as YYYY-MM-DD: an entry's `added`. */

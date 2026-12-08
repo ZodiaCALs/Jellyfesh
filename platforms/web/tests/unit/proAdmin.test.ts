@@ -3,6 +3,7 @@
 // [7; 32], never a release key), and its GitHub client against a fake GitHub: reading, writing,
 // making the branch the first time, and each failure in the owner's words.
 
+import { createCipheriv, hkdfSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -71,6 +72,50 @@ describe('the controller and the Rust side agree', () => {
     const next = JSON.parse(codes.nextPayload(previous, [], false, 1_000));
     expect(next).toEqual({ version: 8, updated_ms: 2_000_000_000_001, check_at_launch: false, codes: [] });
     expect(JSON.parse(codes.nextPayload(null, [], true, 5)).version).toBe(1);
+  });
+});
+
+describe('the remembered token', () => {
+  const TOKEN = 'github_pat_11ABCDEFG0123456789_invented';
+
+  it('seals the token so that only the same signing key opens it', async () => {
+    const key = await codes.signingKey(golden.test_seed, 3);
+    const sealed = await codes.sealToken(key.tokenKey, TOKEN);
+    expect(sealed).not.toContain(TOKEN);
+    expect(atob(sealed)).not.toContain(TOKEN);
+    expect(await codes.openToken(key.tokenKey, sealed)).toBe(TOKEN);
+    // The key comes from the seed alone: the same seed under another key id opens it too.
+    expect(await codes.openToken((await codes.signingKey(golden.test_seed, 7)).tokenKey, sealed)).toBe(TOKEN);
+    // A random nonce each time.
+    expect(await codes.sealToken(key.tokenKey, TOKEN)).not.toBe(sealed);
+  });
+
+  it('opens nothing with another key, the notes’ key, or after a change', async () => {
+    const key = await codes.signingKey(golden.test_seed, 3);
+    const other = await codes.signingKey('09'.repeat(32), 3);
+    const sealed = await codes.sealToken(key.tokenKey, TOKEN);
+    expect(await codes.openToken(other.tokenKey, sealed)).toBeNull();
+    expect(await codes.openToken(key.noteKey, sealed)).toBeNull();
+    const note = golden.notes[0];
+    expect(await codes.openNote(key.tokenKey, note.hash, note.sealed)).toBeNull();
+    const bytes = codes.unbase64(sealed);
+    for (const at of [0, 12, bytes.length - 1]) {
+      const changed = bytes.slice();
+      changed[at] ^= 1;
+      expect(await codes.openToken(key.tokenKey, codes.base64(changed)), `byte ${at}`).toBeNull();
+    }
+    expect(await codes.openToken(key.tokenKey, codes.base64(bytes.slice(0, 27)))).toBeNull();
+    expect(await codes.openToken(key.tokenKey, 'not base64 at all!')).toBeNull();
+  });
+
+  it('is AES-256-GCM under HKDF-SHA256 of the seed with its own info, as Node’s own crypto makes it', async () => {
+    const key = await codes.signingKey(golden.test_seed, 3);
+    const nonce = Uint8Array.from({ length: 12 }, (_, i) => i + 1);
+    const raw = Buffer.from(hkdfSync('sha256', Buffer.from(golden.test_seed, 'hex'), Buffer.alloc(0), 'jellyfesh controller token v1', 32));
+    const cipher = createCipheriv('aes-256-gcm', raw, nonce);
+    const expected = Buffer.concat([Buffer.from(nonce), cipher.update(TOKEN, 'utf8'), cipher.final(), cipher.getAuthTag()]).toString('base64');
+    expect(await codes.sealToken(key.tokenKey, TOKEN, nonce)).toBe(expected);
+    expect(codes.TOKEN_KEY_INFO).not.toBe(codes.NOTE_KEY_INFO);
   });
 });
 
