@@ -155,7 +155,7 @@ One file for each platform, named after the version, and nothing else:
 | `Jellyfesh-<version>-Linux.flatpak` | The Flatpak bundle: `flatpak install --user` fetches its GNOME runtime from Flathub (`flatpak build-bundle --runtime-repo`) |
 | `Jellyfesh-<version>-Android.apk` | Signed with Jellyfesh's own release key. Without the Android secrets there is none, and the release's text says the APK is coming: it is never signed with another key |
 | `Jellyfesh-<version>-Web.zip` | Jellyfesh Web to host yourself |
-| `Jellyfesh-<version>-Community-Plugins.zip` | The unofficial NetEase Cloud Music and QQ Music plugins, which release builds do not bundle (ADR-0021 §4), with a README on installing them with Install from File… |
+| `Jellyfesh-<version>-Community-Plugins.zip` | The unofficial NetEase Cloud Music and QQ Music plugins as files. The downloads above bundle them, off until **Allow Unofficial Plugins** is on (ADR-0033); the zip, with its README, is for installing one again with Install from File… after uninstalling it, or into an older version |
 | `SHA256SUMS.txt` | The SHA-256 of each file above |
 
 The release's text is a **Download** table, one row per platform with its
@@ -291,8 +291,8 @@ Preview and accepting no Pro codes.
 
 | Variable | Values | Set by | Read by |
 | --- | --- | --- | --- |
-| `JF_EDITION` | `community` (the default), `commercial` | `release.yml` for every job; `web.yml`'s deploy | `plugins/release.sh` (community packages go to `dist/community-plugins/`), every app's build (no `community.unofficial.*` bundled), and the apps |
-| `JF_DISTRIBUTION` | `source` (the default), `direct`, `app-store`, `microsoft-store`, `google-play`, `web` | `release.yml` for each app; the store builds set their own | the apps, which give it to the core (`CoreConfig.distribution`) |
+| `JF_EDITION` | `community` (the default), `commercial` | `release.yml` for every job; `web.yml`'s deploy | the apps; it no longer changes which plugins a build bundles (ADR-0033 §1) |
+| `JF_DISTRIBUTION` | `source` (the default), `direct`, `app-store`, `microsoft-store`, `google-play`, `web` | `release.yml` for each app; the store builds set their own | the apps, which give it to the core (`CoreConfig.distribution`); the store distributions' builds bundle no `community.unofficial.*` package (`tools/release/check_bundled_plugins.py` checks every package) |
 | `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml`'s **Pro Preview** box (always on for a pushed tag); `web.yml` from the variable `JF_PRO_PREVIEW` | every Rust build (the core), with `option_env!` |
 | `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's controller (`admin/config.json`) |
 | `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the controller |

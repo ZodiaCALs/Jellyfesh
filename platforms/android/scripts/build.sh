@@ -5,7 +5,7 @@
 #   2. builds the core (jf-ffi, with whisper.cpp for on-device AI Lyrics) for arm64-v8a and x86_64
 #      with cargo-ndk into core-bindings/src/main/jniLibs, with the NDK's libc++_shared.so beside it;
 #   3. generates the UniFFI Kotlin bindings and the design tokens (cargo xtask);
-#   4. notes whether the official plugins (dist/plugins/*.jfpkg) are there to bundle;
+#   4. notes whether the plugins (dist/plugins/*.jfpkg) are there to bundle;
 #   5. runs ./gradlew :app:assembleRelease, checks that the APK holds libjf_ffi.so and
 #      libc++_shared.so for both ABIs, and copies it to dist/android/;
 #   6. with --play-bundle, also ./gradlew :app:bundleRelease for Google Play (the distribution
@@ -18,8 +18,9 @@
 #   --play-bundle  also build the unsigned App Bundle for Google Play
 #
 # Edition and distribution (ADR-0021, docs/github.md; app/build.gradle.kts): JF_EDITION (community,
-# the default, or commercial: no unofficial community plugins bundled), JF_DISTRIBUTION of the APK
-# (source, the default, or direct) and PLAY_LICENSE_KEY, from the environment.
+# the default, or commercial), JF_DISTRIBUTION of the APK (source, the default, or direct) and
+# PLAY_LICENSE_KEY, from the environment. The APK bundles every plugin, the unofficial ones too; the
+# App Bundle for Google Play leaves those out (ADR-0033 §1).
 #
 # Needs: ANDROID_HOME (or ANDROID_SDK_ROOT) with platform 37 and build tools, an NDK (ANDROID_NDK_HOME
 # or $ANDROID_HOME/ndk/<version>), JDK 17+, rustup, cmake (libopus), and on Linux the ALSA headers
@@ -38,7 +39,7 @@ for arg in "$@"; do
         --skip-core) skip_core=true ;;
         --debug-core) profile=debug ;;
         --play-bundle) play_bundle=true ;;
-        -h | --help) sed -n '2,26p' "$0"; exit 0 ;;
+        -h | --help) sed -n '2,27p' "$0"; exit 0 ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -115,11 +116,11 @@ cargo xtask tokens --target kotlin
 [ -f "$android/core-bindings/src/main/kotlin/org/jellyfesh/ffi/jellyfesh.kt" ] || fail "the bindings were not generated"
 
 # ---- 4. bundled plugins ------------------------------------------------------------------------
-note "Official plugins to bundle (edition ${JF_EDITION:-community})"
+note "Plugins to bundle"
 if compgen -G "$root/dist/plugins/*.jfpkg" >/dev/null; then
     for package in "$root"/dist/plugins/*.jfpkg; do
-        case "${JF_EDITION:-community}:$(basename "$package")" in
-            commercial:community.unofficial.*) echo "not bundled (commercial edition): $package" ;;
+        case "$(basename "$package")" in
+            community.unofficial.*) echo "$package (in the APK, not in the App Bundle for Google Play)" ;;
             *) echo "$package" ;;
         esac
     done

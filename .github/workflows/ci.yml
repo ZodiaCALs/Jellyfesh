@@ -105,17 +105,25 @@ jobs:
           platforms/macos/scripts/keychain.sh "$RUNNER_TEMP/signing.env"
           platforms/macos/scripts/notarize.sh Jellyfesh.dmg
           platforms/macos/scripts/package-mas.sh Jellyfesh.app Jellyfesh.pkg
-      - name: Editions in install.sh (the commercial one leaves the community plugins out)
+      - name: The packaging check's tests (tools/release/check_bundled_plugins.py)
+        run: python3 tools/release/test_check_bundled_plugins.py
+      # Which packages install.sh (Linux) and bundle-plugins.sh (macOS) bundle, with stand-in
+      # packages: every one in the direct downloads, whatever the edition, and none of the
+      # unofficial ones in the Mac App Store build (ADR-0033 §1). The Windows and Android jobs check
+      # their projects the same way; release.yml checks the real packages.
+      - name: Plugins in the Linux and macOS packages (stand-in packages)
         run: |
           mkdir -p dist/plugins
-          touch dist/plugins/org.jellyfesh.subsonic.jfpkg dist/plugins/community.unofficial.netease.jfpkg
-          for edition in commercial community; do
-            JF_EDITION=$edition platforms/linux/packaging/install.sh --binary /bin/true \
-              --prefix /app --destdir "$RUNNER_TEMP/$edition"
+          for name in org.jellyfesh.subsonic.jfpkg $(python3 tools/release/check_bundled_plugins.py --expected); do
+            : > "dist/plugins/$name"
           done
-          test -f "$RUNNER_TEMP/commercial/app/share/jellyfesh/plugins/org.jellyfesh.subsonic.jfpkg"
-          test ! -e "$RUNNER_TEMP/commercial/app/share/jellyfesh/plugins/community.unofficial.netease.jfpkg"
-          test -f "$RUNNER_TEMP/community/app/share/jellyfesh/plugins/community.unofficial.netease.jfpkg"
+          JF_EDITION=commercial platforms/linux/packaging/install.sh --binary /bin/true --prefix /app \
+            --destdir "$RUNNER_TEMP/linux"
+          for distribution in direct app-store; do
+            platforms/macos/scripts/bundle-plugins.sh dist/plugins "$RUNNER_TEMP/macos-$distribution" "$distribution"
+          done
+          python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/linux/app/share/jellyfesh/plugins" \
+            --direct "$RUNNER_TEMP/macos-direct" --store "$RUNNER_TEMP/macos-app-store"
       - name: The release's text
         run: |
           mkdir -p "$RUNNER_TEMP/files"
@@ -290,6 +298,33 @@ jobs:
       - name: Build (platforms/windows/scripts/build.ps1)
         shell: pwsh
         run: platforms/windows/scripts/build.ps1
+      # Which packages the project bundles in each distribution, from its own items with stand-in
+      # packages: every one in the app, none of the unofficial ones in the Microsoft Store package
+      # (ADR-0033 §1; release.yml checks the real packages).
+      - name: Plugins in the app and in the Store package (stand-in packages)
+        shell: pwsh
+        run: |
+          $stand = Join-Path $env:RUNNER_TEMP 'stand-in-plugins'
+          New-Item -ItemType Directory -Force $stand | Out-Null
+          foreach ($name in @('org.jellyfesh.subsonic.jfpkg') + @(python tools/release/check_bundled_plugins.py --expected)) {
+            New-Item -ItemType File -Force (Join-Path $stand $name) | Out-Null
+          }
+          $arguments = @()
+          foreach ($distribution in 'direct', 'microsoft-store') {
+            $json = dotnet msbuild platforms/windows/src/Jellyfesh.App/Jellyfesh.App.csproj -getItem:Content -nologo `
+              "-p:JfDistribution=$distribution" "-p:JfBundledPluginsDir=$stand/" -p:Platform=x64
+            if ($LASTEXITCODE -ne 0) { $json; exit 1 }
+            $out = Join-Path $env:RUNNER_TEMP "windows-$distribution"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            foreach ($item in ($json | Out-String | ConvertFrom-Json).Items.Content) {
+              if ($item.Link -like 'Plugins\*') {
+                New-Item -ItemType File -Force (Join-Path $out (Split-Path $item.Link -Leaf)) | Out-Null
+              }
+            }
+            $arguments += @($(if ($distribution -eq 'direct') { '--direct' } else { '--store' }), $out)
+          }
+          python tools/release/check_bundled_plugins.py @arguments
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       # What the publish ships (the installer holds both folders): each architecture's size with
       # its five largest files, then each zip's size.
       - name: Size of the published app
@@ -406,6 +441,24 @@ jobs:
       - name: Logic tests
         working-directory: platforms/android
         run: ./gradlew :logic:test
+      # Which packages the app bundles in each distribution, from its own bundlePlugins task with
+      # stand-in packages: every one in the APK, none of the unofficial ones in the App Bundle for
+      # Google Play (ADR-0033 §1; release.yml checks the real packages). The stand-ins are gone
+      # before the APK is built.
+      - name: Plugins in the APK and in the App Bundle (stand-in packages)
+        run: |
+          mkdir -p dist/plugins
+          for name in org.jellyfesh.subsonic.jfpkg $(python3 tools/release/check_bundled_plugins.py --expected); do
+            : > "dist/plugins/$name"
+          done
+          for distribution in direct google-play; do
+            (cd platforms/android && ./gradlew --no-daemon -q -Pjellyfesh.skipCargo=true \
+              -Pjellyfesh.distribution=$distribution :app:bundlePlugins)
+            cp -r platforms/android/app/build/generated/bundledPlugins/plugins "$RUNNER_TEMP/android-$distribution"
+          done
+          rm -rf dist/plugins platforms/android/app/build/generated/bundledPlugins
+          python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/android-direct" \
+            --store "$RUNNER_TEMP/android-google-play"
       - name: Build the APK (platforms/android/scripts/build.sh)
         run: platforms/android/scripts/build.sh
       # Robolectric draws the app on the JVM with an invented library (app/src/test,

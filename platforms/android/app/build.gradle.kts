@@ -30,10 +30,13 @@ fun buildFlag(property: String, environment: String, default: String): String =
         ?: providers.environmentVariable(environment).orNull?.trim()?.takeIf { it.isNotEmpty() }
         ?: default
 
-/** community (builds from source) or commercial (release builds: no unofficial community plugins bundled). */
+/** community (builds from source) or commercial (release builds); it does not change which plugins are bundled. */
 val edition: String = buildFlag("jellyfesh.edition", "JF_EDITION", "community")
 
-/** source (builds from source), direct (the APK on the release page) or google-play (the App Bundle). */
+/**
+ * source (builds from source), direct (the APK on the release page) or google-play (the App Bundle,
+ * which bundles no unofficial community plugins: ADR-0033 §1).
+ */
 val distribution: String = buildFlag("jellyfesh.distribution", "JF_DISTRIBUTION", "source")
 
 /**
@@ -137,10 +140,11 @@ tasks.withType<Test>().configureEach {
 }
 
 /**
- * Packs the official plugins (the .jfpkg files in dist/plugins, made by the plugin packaging
- * script) into the APK's assets/plugins; the app hands them to the core as bundled plugins.
- * Without them the APK builds anyway, with a warning, and ships no bundled plugins. The commercial
- * edition leaves out the unofficial community plugins, which stay separate downloads (ADR-0021 §4).
+ * Packs the plugins (the .jfpkg files in dist/plugins, made by the plugin packaging script) into
+ * the APK's assets/plugins; the app hands them to the core as bundled plugins. Without them the APK
+ * builds anyway, with a warning, and ships no bundled plugins. Every package goes in, the unofficial
+ * community plugins too (installed, and off until the person turns on Allow Unofficial Plugins),
+ * but the Google Play App Bundle leaves those out, as Google Play requires (ADR-0033 §1).
  */
 abstract class BundlePlugins : DefaultTask() {
     @get:InputFiles
@@ -157,7 +161,7 @@ abstract class BundlePlugins : DefaultTask() {
         out.mkdirs()
         val files = packages.files.filter { it.isFile && it.name.endsWith(".jfpkg") }.sortedBy { it.name }
         if (files.isEmpty()) {
-            logger.warn("w: no official plugins in dist/plugins; the APK ships without bundled plugins (package them first, see docs/android.md)")
+            logger.warn("w: no plugins in dist/plugins; the APK ships without bundled plugins (package them first, see docs/android.md)")
         }
         files.forEach { it.copyTo(out.resolve(it.name), overwrite = true) }
     }
@@ -168,7 +172,7 @@ val bundlePlugins = tasks.register<BundlePlugins>("bundlePlugins") {
     packages.from(
         fileTree(repoRoot.resolve("dist/plugins")) {
             include("*.jfpkg")
-            if (edition == "commercial") exclude("community.unofficial.*")
+            if (distribution == "google-play") exclude("community.unofficial.*")
         },
     )
     outputDir.set(layout.buildDirectory.dir("generated/bundledPlugins"))

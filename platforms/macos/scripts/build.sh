@@ -3,8 +3,9 @@
 #
 #   1. the Swift bindings and design tokens (cargo xtask bindings / tokens),
 #   2. jf-ffi as a static library for arm64 and x86_64, joined into an XCFramework,
-#   3. the official plugins (dist/plugins/*.jfpkg, made by plugins/release.sh) copied into the
-#      app's resources, which the app hands to the core to install on first start,
+#   3. the plugins (dist/plugins/*.jfpkg, made by plugins/release.sh) copied into the app's
+#      resources by scripts/bundle-plugins.sh, which the app hands to the core to install on first
+#      start (the Mac App Store build leaves out the unofficial ones, ADR-0033 §1),
 #   4. the Xcode project (XcodeGen),
 #   5. a universal Release build of Jellyfesh.app, ad-hoc signed, or signed with a Developer ID for
 #      notarization (JF_MACOS_SIGN_IDENTITY below),
@@ -20,14 +21,14 @@
 #   --skip-core   reuse Generated/ from an earlier run (faster when only Swift changed)
 # Environment:
 #   JF_MACOS_OUT       output folder (default: platforms/macos/build)
-#   JF_PLUGINS_DIR     where the official .jfpkg packages are (default: dist/plugins)
+#   JF_PLUGINS_DIR     where the .jfpkg packages are (default: dist/plugins)
 #   CARGO_TARGET_DIR   honoured as usual
-#   JF_EDITION         community (default) or commercial; commercial builds bundle no unofficial
-#                      community plugins (ADR-0021 §4)
+#   JF_EDITION         community (default) or commercial, as below; it no longer changes which
+#                      plugins the app bundles (ADR-0033 §1)
 #   JF_DISTRIBUTION    source (default), direct or app-store: the app's Info.plist keys JFEdition and
 #                      JFDistribution and Swift conditions JF_EDITION_* and JF_DISTRIBUTION_*
-#                      (project.yml); app-store builds are sandboxed (Jellyfesh-AppStore.entitlements)
-#                      and make no DMG
+#                      (project.yml); app-store builds are sandboxed (Jellyfesh-AppStore.entitlements),
+#                      bundle no unofficial plugins and make no DMG
 #   JF_MACOS_SIGN_IDENTITY  a "Developer ID Application" identity: the direct download's app and DMG
 #                      are signed with it (hardened runtime, secure timestamp) instead of ad hoc;
 #                      JF_MACOS_KEYCHAIN names its keychain when it is not in the search list
@@ -50,7 +51,7 @@ for arg in "$@"; do
   case "$arg" in
     --test) run_tests=1 ;;
     --skip-core) skip_core=1 ;;
-    -h | --help) sed -n '2,36p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,37p' "$0"; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -181,37 +182,15 @@ if grep -q 'bundledPlugins' "$generated/JellyfeshFFI.swift"; then
   conditions="JF_BUNDLED_PLUGINS"
 fi
 
-step "Official plugins"
+step "Plugins"
 # Bundled in Resources/Plugins (project.yml: Generated/Plugins) and installed by the core on first
-# start; they also ship as separate .jfpkg downloads. The commercial edition leaves out the
-# unofficial community plugins (community.unofficial.*), which stay separate downloads.
-plugins_dir="${JF_PLUGINS_DIR:-$root/dist/plugins}"
-rm -rf "$generated/Plugins"
-# The folder is always there, empty without packages: the project copies it into the app, and
-# Xcode fails on a folder that does not exist.
-mkdir -p "$generated/Plugins"
-packages=""
-if [ -d "$plugins_dir" ]; then
-  packages="$(find "$plugins_dir" -maxdepth 1 -name '*.jfpkg' -type f | sort)"
-fi
-if [ -n "$packages" ]; then
-  printf '%s\n' "$packages" | while IFS= read -r package; do
-    name="$(basename "$package")"
-    if [ "$edition" = commercial ]; then
-      case "$name" in
-        community.unofficial.*) echo "commercial edition: not bundling $name"; continue ;;
-      esac
-    fi
-    cp "$package" "$generated/Plugins/"
-    echo "bundling $name"
-  done
-  if [ -z "$conditions" ]; then
-    echo "note: these bindings have no CoreConfig.bundledPlugins yet; the app carries the" \
-      "packages but cannot hand them to the core" >&2
-  fi
-else
-  echo "note: no official plugins in $plugins_dir (run plugins/release.sh first);" \
-    "building without bundled plugins" >&2
+# start: every package, but the unofficial community plugins in the Mac App Store build
+# (scripts/bundle-plugins.sh). The folder is always there, empty without packages: the project
+# copies it into the app, and Xcode fails on a folder that does not exist.
+"$here/bundle-plugins.sh" "${JF_PLUGINS_DIR:-$root/dist/plugins}" "$generated/Plugins" "$distribution"
+if [ -z "$conditions" ] && [ -n "$(find "$generated/Plugins" -name '*.jfpkg' | head -n 1)" ]; then
+  echo "note: these bindings have no CoreConfig.bundledPlugins yet; the app carries the" \
+    "packages but cannot hand them to the core" >&2
 fi
 
 step "Xcode project"

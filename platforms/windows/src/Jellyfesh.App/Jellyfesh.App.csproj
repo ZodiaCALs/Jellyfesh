@@ -47,7 +47,7 @@
     <!-- Program.cs has the entry point (single instance, ahead of the XAML compiler's Main). -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <JfRepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', '..'))</JfRepoRoot>
-    <!-- The official plugins made by the plugin packaging script (plugins/release.sh), shipped inside the app. -->
+    <!-- The plugins made by the plugin packaging script (plugins/release.sh), shipped inside the app. -->
     <JfBundledPluginsDir Condition="'$(JfBundledPluginsDir)' == ''">$(JfRepoRoot)dist/plugins/</JfBundledPluginsDir>
   </PropertyGroup>
 
@@ -106,10 +106,11 @@
   </ItemGroup>
 
   <!-- Bundled plugins: installed by the core on first start, updated with the app (BundledPlugins).
-       The commercial edition leaves out the unofficial community plugins, which stay separate
-       downloads (ADR-0021 §4). -->
+       Every package, the unofficial community plugins too (off until the person turns on Allow
+       Unofficial Plugins), but the Microsoft Store package leaves those out, as the Store's policy
+       requires (ADR-0033 §1). -->
   <PropertyGroup>
-    <JfBundledPluginsExclude Condition="'$(JfEdition)' == 'commercial'">$(JfBundledPluginsDir)community.unofficial.*.jfpkg</JfBundledPluginsExclude>
+    <JfBundledPluginsExclude Condition="'$(JfDistribution)' == 'microsoft-store'">$(JfBundledPluginsDir)community.unofficial.*.jfpkg</JfBundledPluginsExclude>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="$(JfBundledPluginsDir)*.jfpkg" Exclude="$(JfBundledPluginsExclude)" Link="Plugins\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
