@@ -21,8 +21,8 @@ fn community_packages_wait_for_community_plugins() {
             .unwrap()
             .as_deref(),
         Some(
-            "Echo (org.example.echo) is a community plugin, and community plugins are turned off: \
-             allow them in Sources settings first"
+            "Echo (org.example.echo) is an unofficial plugin, and unofficial plugins are turned off: \
+             turn on Allow Unofficial Plugins in Sources settings first"
         )
     );
     assert_eq!(install_refusal(&package(AUTHOR), None, true).unwrap(), None);
@@ -81,7 +81,7 @@ fn remote_sources_are_refused_whoever_signed_them() {
         install_refusal(&with_playback(AUTHOR, "Stream"), None, false)
             .unwrap()
             .unwrap()
-            .contains("community plugins are turned off")
+            .contains("unofficial plugins are turned off")
     );
 }
 

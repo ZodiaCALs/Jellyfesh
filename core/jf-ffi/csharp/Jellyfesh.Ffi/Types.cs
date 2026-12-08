@@ -137,6 +137,7 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.UninstallPlugin), "UninstallPlugin")]
 [JsonDerivedType(typeof(Command.SetPluginEnabled), "SetPluginEnabled")]
 [JsonDerivedType(typeof(Command.SetPluginSettings), "SetPluginSettings")]
+[JsonDerivedType(typeof(Command.AllowCommunityPlugins), "AllowCommunityPlugins")]
 [JsonDerivedType(typeof(Command.AcknowledgeUnofficial), "AcknowledgeUnofficial")]
 [JsonDerivedType(typeof(Command.AcknowledgeDownloads), "AcknowledgeDownloads")]
 [JsonDerivedType(typeof(Command.BeginLogin), "BeginLogin")]
@@ -292,9 +293,15 @@ public abstract record Command
 
     public sealed record SetPluginSettings(string Id, string SettingsJson) : Command;
 
+    /// <summary>Turn on Allow Unofficial Plugins: the person accepted its one warning, now or once
+    /// before (SourcesSnapshot.CommunityWarning says whether to show it first; ADR-0033). Every
+    /// community plugin turns on with it; turn it off with SetSettings.</summary>
+    public sealed record AllowCommunityPlugins : Command;
+
+    /// <summary>Deprecated (ADR-0033): the same as AllowCommunityPlugins; Id is unused.</summary>
     public sealed record AcknowledgeUnofficial(string Id) : Command;
 
-    /// <summary>The person accepted the one-time warning about downloading from a community plugin (ADR-0029).</summary>
+    /// <summary>Deprecated (ADR-0033): downloads ask nothing of their own any more.</summary>
     public sealed record AcknowledgeDownloads(string Plugin) : Command;
 
     public sealed record BeginLogin(string Plugin, AuthMethod Method) : Command;
@@ -811,8 +818,8 @@ public enum PluginBadge
 /// <summary>One installed source.</summary>
 /// <param name="Description">One line from the manifest, if it has one.</param>
 /// <param name="SigningKey">Community packages: the fingerprint of the key that signed it.</param>
-/// <param name="DisabledReason">Why it cannot be used, when the host turned it off or community
-/// plugins are off.</param>
+/// <param name="DisabledReason">Why it cannot be used, when the host turned it off or, for a
+/// community plugin, Allow Unofficial Plugins is off.</param>
 /// <param name="Attribution">Attribution its views must show, if any.</param>
 /// <param name="Icon">The package's icon as a PNG file in the cache folder.</param>
 /// <param name="RemotePlayback">Remote playback: the service plays on the person's own devices
@@ -916,6 +923,9 @@ public sealed record SourcePreset(
 /// <param name="Presets">The services offered in Sources → Add a Source, in their order.</param>
 /// <param name="SecretStorage">Whether sign-ins outlive this run.</param>
 /// <param name="Unavailable">Set when online sources cannot run at all.</param>
+/// <param name="AllowCommunity">Allow Unofficial Plugins is on: community plugins may run (ADR-0033).</param>
+/// <param name="CommunityWarning">Turning on Allow Unofficial Plugins shows its one warning first,
+/// then sends Command.AllowCommunityPlugins: true until the person accepts it once (ADR-0033).</param>
 public sealed record SourcesSnapshot(
     ulong Version,
     IReadOnlyList<PluginSummary> Plugins,
@@ -924,7 +934,8 @@ public sealed record SourcesSnapshot(
     SecretStorage SecretStorage,
     string? Unavailable,
     bool CanInstallPlugins = true,
-    string? CommunityPluginsUrl = null);
+    string? CommunityPluginsUrl = null,
+    bool CommunityWarning = false);
 
 /// <summary>How a sign-in field is entered.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<AuthFieldKind>))]

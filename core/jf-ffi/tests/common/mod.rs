@@ -290,6 +290,7 @@ pub fn commands() -> Vec<jf::Command> {
             id: "org.x".into(),
             settings_json: r#"{"server":"https://music.example"}"#.into(),
         },
+        AllowCommunityPlugins,
         AcknowledgeUnofficial { id: "org.x".into() },
         AcknowledgeDownloads {
             plugin: "org.x".into(),
@@ -1477,9 +1478,9 @@ pub fn sources() -> jf::SourcesSnapshot {
             capabilities: vec!["search".into(), "resolve_stream".into()],
             auth_methods: vec![jf::AuthMethod::Oauth, jf::AuthMethod::ApiKey],
             enabled: false,
-            disabled_reason: Some("Community plugins are turned off".into()),
+            disabled_reason: Some("Unofficial plugins are turned off".into()),
             account: Some("listener".into()),
-            needs_disclosure: true,
+            needs_disclosure: false,
             attribution: Some("example".into()),
             settings_schema_json: r#"{"type":"object"}"#.into(),
             settings_json: "{}".into(),
@@ -1518,7 +1519,7 @@ pub fn sources() -> jf::SourcesSnapshot {
                 jf::SourceOffer::Downloads,
                 jf::SourceOffer::QualityLevels,
             ],
-            download_warning: true,
+            download_warning: false,
             update: Some("1.3.0".into()),
         }],
         presets: vec![jf::SourcePreset {
@@ -1538,6 +1539,7 @@ pub fn sources() -> jf::SourcesSnapshot {
         community_plugins_url: Some(
             "https://github.com/example/jellyfesh/releases/download/v0.0.10/Jellyfesh-0.0.10-Community-Plugins.zip".into(),
         ),
+        community_warning: true,
     }
 }
 

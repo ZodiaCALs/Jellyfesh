@@ -272,13 +272,16 @@ pub enum Command {
         id: String,
         settings_json: String,
     },
-    /// The person read and accepted the community-plugin disclosure for this plugin.
+    /// Turn on Allow Unofficial Plugins: the person accepted its one warning, now or once before
+    /// (`SourcesSnapshot::community_warning` says whether to show it first; ADR-0033). Remembered
+    /// for good; every community plugin turns on, bundled or from a file, downloads included, with
+    /// no question per plugin. Turn it off with `SetSettings`. Refused in store builds.
+    AllowCommunityPlugins,
+    /// Deprecated (ADR-0033): the same as `AllowCommunityPlugins`; `id` is unused.
     AcknowledgeUnofficial {
         id: String,
     },
-    /// The person accepted the one-time warning about downloading from a community plugin
-    /// (ADR-0029): it breaks the service's terms, only songs the account can play. Until then
-    /// `Download` from it fails (`PluginSummary::download_warning`).
+    /// Deprecated (ADR-0033): downloads ask nothing of their own any more; changes nothing.
     AcknowledgeDownloads {
         plugin: String,
     },
@@ -738,7 +741,9 @@ pub struct Settings {
     pub resume_on_launch: bool,
     /// Rescan folders when their files change.
     pub watch_folders: bool,
-    /// Community (unofficial) plugins may be installed and enabled. Off by default.
+    /// Allow Unofficial Plugins (ADR-0033): every community plugin may run. Off by default; on
+    /// with `Command::AllowCommunityPlugins`, and with `SetSettings` only once its warning was
+    /// accepted; off again, they all stop and keep their accounts and settings.
     pub allow_community_plugins: bool,
     /// Check for Updates Automatically (direct downloads only): at most once a day. On by
     /// default.
@@ -980,11 +985,11 @@ pub struct PluginSummary {
     /// Whether the plugin can be used now.
     pub enabled: bool,
     /// Why it cannot be used, when the host turned it off (after it broke its limits three
-    /// times in a row) or community plugins are turned off.
+    /// times in a row) or, for a community plugin, Allow Unofficial Plugins is off.
     pub disabled_reason: Option<String>,
     /// The signed-in account's display name.
     pub account: Option<String>,
-    /// The community disclosure has not been accepted yet.
+    /// Deprecated (ADR-0033): always false.
     pub needs_disclosure: bool,
     /// Attribution its views must show, if any.
     pub attribution: Option<String>,
@@ -1039,8 +1044,7 @@ pub struct PluginSummary {
     #[uniffi(default = [])]
     #[serde(default)]
     pub offers: Vec<SourceOffer>,
-    /// A community plugin that offers downloads whose one-time warning was not accepted yet:
-    /// show it before the first download, then send `AcknowledgeDownloads`.
+    /// Deprecated (ADR-0033): always false.
     #[uniffi(default = false)]
     #[serde(default)]
     pub download_warning: bool,
@@ -1131,19 +1135,26 @@ pub struct SourcesSnapshot {
     pub plugins: Vec<PluginSummary>,
     /// The services offered in Sources → Add a Source, in their order.
     pub presets: Vec<SourcePreset>,
+    /// Allow Unofficial Plugins is on: community plugins may run (ADR-0033).
     pub allow_community: bool,
     /// Whether sign-ins outlive this run.
     pub secret_storage: SecretStorage,
     /// Set when online sources cannot run at all.
     pub unavailable: Option<String>,
     /// Plugins may be installed from files and community plugins allowed (false in store
-    /// builds: hide Install from File… and Allow Community Plugins).
+    /// builds: hide Install from File… and Allow Unofficial Plugins).
     #[serde(default = "yes")]
     pub can_install_plugins: bool,
     /// This release's Community Plugins download, for `PluginSummary::update` (ADR-0029).
     #[uniffi(default = None)]
     #[serde(default)]
     pub community_plugins_url: Option<String>,
+    /// Turning on Allow Unofficial Plugins shows its one warning first, then sends
+    /// `Command::AllowCommunityPlugins` (ADR-0033): true until the person accepts it once, false
+    /// in store builds.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub community_warning: bool,
 }
 
 /// How a sign-in field is entered.

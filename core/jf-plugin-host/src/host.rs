@@ -67,9 +67,10 @@ pub struct HostConfig {
     pub cache_dir: PathBuf,
     /// Tokens, API keys and cookie-jar keys (the OS keystore in the app).
     pub secrets: Arc<dyn SecretStore>,
-    /// "Allow community plugins" (ADR-0012): packages not signed by a key in
-    /// the trust list are refused at install and cannot be called while this
-    /// is off.
+    /// Allow Unofficial Plugins (ADR-0012, ADR-0033): packages not signed by
+    /// a key in the trust list cannot be called while this is off, and are
+    /// refused at install unless the app ships them
+    /// ([`PluginHost::install_bundled`]).
     pub allow_community: bool,
 }
 
@@ -248,10 +249,24 @@ impl PluginHost {
     /// against the host's imports (no WASI, matching WIT version), starts it
     /// once and checks that the capabilities it reports are declared.
     /// Official packages start enabled; community ones start disabled until
-    /// the person confirms the disclosure and calls
-    /// [`PluginHost::set_enabled`]. An update keeps the settings, account and
-    /// secrets.
+    /// the app turns them on with [`PluginHost::set_enabled`] (the core does
+    /// while Allow Unofficial Plugins is on, ADR-0033). An update keeps the
+    /// settings, account and secrets.
     pub fn install(&self, path: &Path) -> Result<PluginInfo, HostError> {
+        self.install_package(path, self.allow_community())
+    }
+
+    /// Installs (or updates) a package the app ships, as
+    /// [`PluginHost::install`] does, except that a community package is
+    /// installed while community plugins are off too (ADR-0033: the apps
+    /// bundle the unofficial plugins, installed but off until the person
+    /// allows them). It stays off and cannot be called until they are
+    /// allowed. Store builds do not hand community packages to this.
+    pub fn install_bundled(&self, path: &Path) -> Result<PluginInfo, HostError> {
+        self.install_package(path, true)
+    }
+
+    fn install_package(&self, path: &Path, allow_community: bool) -> Result<PluginInfo, HostError> {
         let bytes = read_limited(path)?;
         let package = package::read(&bytes, &self.inner.options.trust)?;
         let official = matches!(package.signature, SignatureStatus::Trusted { .. });
@@ -269,7 +284,7 @@ impl PluginHost {
             &id,
             &package.signature,
             remembered.as_ref().map(|state| state.signer.as_deref()),
-            self.allow_community(),
+            allow_community,
         )?;
         let state = remembered.unwrap_or_else(|| PluginState {
             enabled: official,
@@ -473,7 +488,7 @@ impl PluginHost {
         self.inner.allow_community.load(Ordering::Relaxed)
     }
 
-    /// The "Allow community plugins" switch.
+    /// The Allow Unofficial Plugins switch (ADR-0033).
     pub fn set_allow_community(&self, allow: bool) {
         self.inner.allow_community.store(allow, Ordering::Relaxed);
     }

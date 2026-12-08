@@ -326,6 +326,7 @@ impl Shared {
                     plugins: Vec::new(),
                     presets: Vec::new(),
                     allow_community: false,
+                    community_warning: false,
                     secret_storage: Default::default(),
                     unavailable: None,
                     can_install_plugins: true,
@@ -511,9 +512,18 @@ impl Actor {
             preamp_db: rg.1,
             ..Settings::default()
         });
-        if config.distribution.store().is_some() {
-            // Store builds keep community plugins off (ADR-0021 §4).
-            settings.allow_community_plugins = false;
+        // Allow Unofficial Plugins stays on only once its warning was accepted,
+        // and never in a store build (ADR-0033, ADR-0021 §4). A switch an
+        // earlier version left on waits for the one warning; it is saved off.
+        let allow = sources::restored_switch(&config, settings.allow_community_plugins);
+        if allow != settings.allow_community_plugins {
+            settings.allow_community_plugins = allow;
+            if config.persist_session
+                && let Some(store) = &store
+                && let Err(e) = store.set_setting("settings", &settings)
+            {
+                tracing::warn!("could not save Allow Unofficial Plugins off: {e}");
+            }
         }
         // ADR-0026 §2: the plugins' own quality settings went in v0.0.8. Once,
         // the level they agreed on becomes the app's, read before the bundled
@@ -1179,34 +1189,22 @@ impl Actor {
                 self.publish_sources(true);
                 self.plugin_settings_changed(&plugin);
             }
-            Command::AcknowledgeUnofficial { id: plugin } => {
-                if self.sources.store_build() {
-                    return Err(CoreError::Other(
-                        "community plugins are not available in this edition of Jellyfesh".into(),
-                    ));
-                }
-                self.sources.acknowledge(&plugin)?;
-                if !self.settings.allow_community_plugins {
-                    // Accepting the disclosure turns community plugins on.
-                    let settings = Settings {
-                        allow_community_plugins: true,
-                        ..self.settings.clone()
-                    };
-                    self.apply_settings(settings);
-                }
-                let result = self.sources.enable_acknowledged(&plugin);
-                self.publish_sources(true);
-                result?;
+            Command::AllowCommunityPlugins | Command::AcknowledgeUnofficial { .. } => {
+                // The person accepted the one warning (ADR-0033): remembered
+                // for good, and the switch turns on with every community plugin.
+                self.sources
+                    .switch(self.settings.allow_community_plugins)
+                    .accept(self.sources.store_build())
+                    .map_err(|refusal| CoreError::Other(refusal.to_string()))?;
+                self.sources.accept_warning()?;
+                let settings = Settings {
+                    allow_community_plugins: true,
+                    ..self.settings.clone()
+                };
+                self.apply_settings(settings);
             }
-            Command::AcknowledgeDownloads { plugin } => {
-                if self.sources.store_build() {
-                    return Err(CoreError::Other(
-                        "community plugins are not available in this edition of Jellyfesh".into(),
-                    ));
-                }
-                self.sources.acknowledge_downloads(&plugin)?;
-                self.publish_sources(true);
-            }
+            // Deprecated (ADR-0033): nothing to accept per plugin any more.
+            Command::AcknowledgeDownloads { .. } => {}
             Command::BeginLogin { plugin, method } => self.sources.begin_login(&plugin, method, false)?,
             Command::AddAccount { plugin, method } => self.sources.begin_login(&plugin, method, true)?,
             Command::SwitchAccount { plugin, account } => {
@@ -1670,9 +1668,19 @@ impl Actor {
     /// Applies new settings: the parts the core owns take effect at once;
     /// all of them are saved and published.
     fn apply_settings(&mut self, mut settings: Settings) {
-        if self.config.distribution.store().is_some() {
-            // Store builds keep community plugins off (ADR-0021 §4).
-            settings.allow_community_plugins = false;
+        // Allow Unofficial Plugins (ADR-0033): off always works; on only once
+        // its warning was accepted (`AllowCommunityPlugins`), never in a store
+        // build (ADR-0021 §4). A refused change leaves it as it was.
+        match self
+            .sources
+            .switch(self.settings.allow_community_plugins)
+            .set(settings.allow_community_plugins, self.sources.store_build())
+        {
+            Ok(changed) => settings.allow_community_plugins = changed.switch.on,
+            Err(refusal) => {
+                tracing::info!("Allow Unofficial Plugins stays off: {refusal}");
+                settings.allow_community_plugins = self.settings.allow_community_plugins;
+            }
         }
         let mut settings = settings;
         settings.preamp_db = if settings.preamp_db.is_finite() {
@@ -1735,12 +1743,10 @@ impl Actor {
             let _ = update.send(crate::update::UpdateMsg::Auto(self.settings.check_for_updates));
         }
         if community_changed {
+            // On: every community plugin turns on with it; off: they all stop,
+            // keeping their accounts and settings (ADR-0033).
             self.sources
                 .set_allow_community(self.settings.allow_community_plugins);
-            if self.settings.allow_community_plugins {
-                // Bundled community plugins kept back until now (ADR-0012).
-                self.sources.install_deferred();
-            }
             self.publish_sources(true);
         }
         if downloads_changed {

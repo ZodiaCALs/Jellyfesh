@@ -20,7 +20,9 @@ pub fn signer(signature: &SignatureStatus) -> Option<String> {
 ///
 /// `installed` is the signer remembered for the installed version, when one is installed
 /// (`Some(None)`: it was unsigned). A package not signed by a trusted key is refused while
-/// community plugins are off; an update must be signed by the same key as the installed version.
+/// community plugins are off (Allow Unofficial Plugins, ADR-0033; the packages an app ships are
+/// checked with `allow_community` true, as they install off); an update must be signed by the
+/// same key as the installed version.
 pub fn check(
     id: &str,
     signature: &SignatureStatus,
@@ -42,14 +44,17 @@ pub fn check(
     Ok(())
 }
 
-/// What the apps say when a community package is refused because community plugins are off,
-/// naming it (`(name, id)`) when the package could be read.
+/// What the apps say when a community package is refused because Allow Unofficial Plugins is
+/// off (ADR-0033), naming it (`(name, id)`) when the package could be read.
 pub fn community_refusal(named: Option<(&str, &str)>) -> String {
     match named {
         Some((name, id)) => format!(
-            "{name} ({id}) is a community plugin, and community plugins are turned off: allow them in Sources settings first"
+            "{name} ({id}) is an unofficial plugin, and unofficial plugins are turned off: turn on Allow Unofficial Plugins in Sources settings first"
         ),
-        None => "community plugins are turned off: allow them in Sources settings first".into(),
+        None => {
+            "unofficial plugins are turned off: turn on Allow Unofficial Plugins in Sources settings first"
+                .into()
+        }
     }
 }
 
@@ -105,9 +110,9 @@ mod tests {
     fn refusals_name_the_package() {
         assert_eq!(
             community_refusal(Some(("Echo", "org.example.echo"))),
-            "Echo (org.example.echo) is a community plugin, and community plugins are turned off: allow them in Sources settings first"
+            "Echo (org.example.echo) is an unofficial plugin, and unofficial plugins are turned off: turn on Allow Unofficial Plugins in Sources settings first"
         );
-        assert!(community_refusal(None).starts_with("community plugins are turned off"));
+        assert!(community_refusal(None).starts_with("unofficial plugins are turned off"));
     }
 
     #[test]

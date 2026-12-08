@@ -393,10 +393,6 @@ pub(crate) fn searchable(info: &PluginInfo, allow_community: bool) -> bool {
 
 /// What the core knows about a plugin beyond its host info.
 pub(crate) struct Known {
-    /// Its community disclosure was accepted.
-    pub acknowledged: bool,
-    /// Its downloads warning was accepted (ADR-0029 §3).
-    pub downloads_allowed: bool,
     /// The lists of likes and playlists it said it does not keep.
     pub unsupported: Vec<crate::types::SourceLibraryPart>,
     pub icon: Option<std::path::PathBuf>,
@@ -433,15 +429,10 @@ pub(crate) fn offers(
 }
 
 pub(crate) fn summary(info: &PluginInfo, allow_community: bool, known: Known) -> PluginSummary {
-    let Known {
-        acknowledged,
-        downloads_allowed,
-        unsupported,
-        icon,
-    } = known;
+    let Known { unsupported, icon } = known;
     let blocked = !info.official && !allow_community;
     let disabled_reason = if blocked {
-        Some("Community plugins are turned off".to_owned())
+        Some("Unofficial plugins are turned off".to_owned())
     } else if info.enabled {
         None
     } else {
@@ -482,7 +473,7 @@ pub(crate) fn summary(info: &PluginInfo, allow_community: bool, known: Known) ->
                 active: a.active,
             })
             .collect(),
-        needs_disclosure: !info.official && !acknowledged,
+        needs_disclosure: false,
         attribution: info.content_policy.attribution.clone(),
         // The text keeps the plugin's order of settings; the parsed value sorts them by key.
         settings_schema_json: if info.settings_schema_text.is_empty() {
@@ -513,9 +504,7 @@ pub(crate) fn summary(info: &PluginInfo, allow_community: bool, known: Known) ->
         local_network: server_is_local(info),
         searchable: searchable(info, allow_community),
         offers: offers(info, &unsupported),
-        download_warning: !info.official
-            && info.capabilities.contains(&Capability::Download)
-            && !downloads_allowed,
+        download_warning: false,
         update: (!info.official)
             .then(|| jf_plugin_host::community::newer(&info.id, &info.version))
             .flatten()

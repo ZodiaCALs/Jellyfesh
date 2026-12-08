@@ -3,8 +3,8 @@
 //!
 //! The actor owns a [`Sources`]: the [`PluginHost`] (plugins in
 //! `<data>/plugins`, compiled-code cache reserved in `<cache>/plugins`), the
-//! secret store selection, the community consent file, the `Sources` slice
-//! and the logins in progress. Nothing here blocks the actor: plugin calls
+//! secret store selection, the consent file (Allow Unofficial Plugins'
+//! warning, ADR-0033), the `Sources` slice and the logins in progress. Nothing here blocks the actor: plugin calls
 //! answer on channels, and whoever waits for them is a helper thread.
 //!
 //! | Thread | Does |
@@ -177,13 +177,10 @@ pub(crate) enum SourcesMsg {
 pub(crate) enum Bundled {
     /// Installed, or updated to the bundled version.
     Installed(String),
-    /// Left alone: installed at this version or a newer one, or uninstalled
-    /// by the person.
+    /// Left alone: installed at this version or a newer one, uninstalled by
+    /// the person, or a community package in a store build, which runs only
+    /// official plugins (ADR-0021 §4).
     Kept(String),
-    /// A community package while community plugins are off: kept back, and
-    /// installed (off, until its disclosure is accepted) once they are
-    /// allowed (ADR-0012).
-    Deferred(PathBuf),
     /// Unreadable, refused (its signature) or failed to install.
     Failed { path: PathBuf, error: String },
 }
@@ -249,10 +246,12 @@ enum Job {
         account: Option<String>,
     },
     /// Installs the packages the app ships that are missing or older than
-    /// the bundled ones, except those in `declined`.
+    /// the bundled ones, except those in `declined` and, in a store build
+    /// (`official_only`), community ones.
     Bundled {
         paths: Vec<PathBuf>,
         declined: BTreeSet<String>,
+        official_only: bool,
     },
 }
 
@@ -454,21 +453,21 @@ impl ItemCache {
     }
 }
 
-/// The community disclosures the person accepted (ADR-0012), and the
-/// community plugins whose downloads warning they accepted (ADR-0029 §3), in
-/// `<data>/plugins/consent.json`.
+/// Whether the person accepted Allow Unofficial Plugins' one warning
+/// (ADR-0033), in `<data>/plugins/consent.json`: remembered for good, so the
+/// switch turns on again without it. The per-plugin disclosures (ADR-0012)
+/// and downloads warnings (ADR-0029 §3) earlier versions kept there are
+/// read no more: the one warning replaces them.
 #[derive(Debug)]
 struct Consent {
     path: PathBuf,
-    ids: BTreeSet<String>,
-    downloads: BTreeSet<String>,
+    warning_accepted: bool,
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 struct ConsentFile {
-    acknowledged: BTreeSet<String>,
     #[serde(default)]
-    downloads: BTreeSet<String>,
+    unofficial_warning_accepted: bool,
 }
 
 impl Consent {
@@ -479,50 +478,35 @@ impl Consent {
             .unwrap_or_default();
         Consent {
             path,
-            ids: file.acknowledged,
-            downloads: file.downloads,
+            warning_accepted: file.unofficial_warning_accepted,
         }
     }
 
-    fn allows_downloads(&self, id: &str) -> bool {
-        self.downloads.contains(id)
-    }
-
-    fn add_downloads(&mut self, id: &str) -> Result<(), CoreError> {
-        if self.downloads.insert(id.to_owned()) {
-            self.save()?;
-        }
-        Ok(())
-    }
-
-    fn contains(&self, id: &str) -> bool {
-        self.ids.contains(id)
-    }
-
-    fn add(&mut self, id: &str) -> Result<(), CoreError> {
-        if self.ids.insert(id.to_owned()) {
-            self.save()?;
+    /// Records the warning as accepted, for good.
+    fn accept(&mut self) -> Result<(), CoreError> {
+        if !self.warning_accepted {
+            let file = ConsentFile {
+                unofficial_warning_accepted: true,
+            };
+            let json = serde_json::to_vec_pretty(&file).map_err(std::io::Error::other)?;
+            write_atomic(&self.path, &json)?;
+            self.warning_accepted = true;
         }
         Ok(())
     }
+}
 
-    fn remove(&mut self, id: &str) {
-        let downloads = self.downloads.remove(id);
-        if (self.ids.remove(id) || downloads)
-            && let Err(e) = self.save()
-        {
-            tracing::warn!("could not save the community consent: {e}");
-        }
+/// Allow Unofficial Plugins as kept from an earlier run (ADR-0033): `on` as
+/// the settings saved it, kept only when its warning was accepted and this
+/// is not a store build.
+pub(crate) fn restored_switch(config: &Config, on: bool) -> bool {
+    let consent = Consent::load(config.data_dir.join("plugins").join("consent.json"));
+    jf_plugin_host::community::Switch {
+        on,
+        warning_accepted: consent.warning_accepted,
     }
-
-    fn save(&self) -> std::io::Result<()> {
-        let file = ConsentFile {
-            acknowledged: self.ids.clone(),
-            downloads: self.downloads.clone(),
-        };
-        let json = serde_json::to_vec_pretty(&file).map_err(std::io::Error::other)?;
-        write_atomic(&self.path, &json)
-    }
+    .restored(config.distribution.store().is_some())
+    .on
 }
 
 /// Plugin icons as PNG files in `<cache>/plugin-icons`, named by content.
@@ -584,6 +568,7 @@ pub(crate) struct Sources {
     unavailable: Option<String>,
     secrets: Option<Arc<Selection>>,
     trust: TrustList,
+    /// Allow Unofficial Plugins' warning (ADR-0033).
     consent: Consent,
     icons: Icons,
     logins: HashMap<u64, Login>,
@@ -617,11 +602,8 @@ pub(crate) struct Sources {
     /// Bundled plugins the person uninstalled: never installed again until
     /// they install one themselves.
     declined: BTreeSet<String>,
-    /// Bundled community packages waiting for community plugins to be
-    /// allowed.
-    deferred: Vec<PathBuf>,
     /// A store build (ADR-0021 §4): no plugins from files, no community
-    /// plugins.
+    /// plugins, bundled or not.
     store_build: bool,
     /// This release's Community Plugins download (ADR-0029 §5).
     community_plugins_url: Option<String>,
@@ -673,7 +655,6 @@ impl Sources {
             jobs_in_flight: 0,
             bundled: BTreeSet::new(),
             declined: BTreeSet::new(),
-            deferred: Vec::new(),
             store_build: config.distribution.store().is_some(),
             community_plugins_url: community_plugins_url(&config.update_url),
         };
@@ -777,7 +758,7 @@ impl Sources {
         }
         if !info.official && !ctx.host.allow_community() {
             return Err(CoreError::Other(format!(
-                "{} is a community plugin, and community plugins are turned off",
+                "{} is an unofficial plugin, and unofficial plugins are turned off",
                 info.name
             )));
         }
@@ -871,8 +852,6 @@ impl Sources {
                 let icon = self.icons.path(&ctx.host, &info.id, &info.version, info.has_icon);
                 let active = info.accounts.iter().find(|a| a.active).map(|a| a.id.clone());
                 let known = convert::Known {
-                    acknowledged: self.consent.contains(&info.id),
-                    downloads_allowed: self.consent.allows_downloads(&info.id),
                     unsupported: unsupported(&info.id, active.as_deref()),
                     icon,
                 };
@@ -885,6 +864,7 @@ impl Sources {
             plugins,
             presets,
             allow_community,
+            community_warning: self.switch(allow_community).warning_due(self.store_build),
             secret_storage: self
                 .secrets
                 .as_ref()
@@ -939,6 +919,20 @@ impl Sources {
     /// Whether this is a store build, which installs no plugins from files.
     pub(crate) fn store_build(&self) -> bool {
         self.store_build
+    }
+
+    /// Allow Unofficial Plugins (ADR-0033), `on` or off, with its warning as
+    /// accepted so far.
+    pub(crate) fn switch(&self, on: bool) -> jf_plugin_host::community::Switch {
+        jf_plugin_host::community::Switch {
+            on,
+            warning_accepted: self.consent.warning_accepted,
+        }
+    }
+
+    /// Records Allow Unofficial Plugins' warning as accepted, for good.
+    pub(crate) fn accept_warning(&mut self) -> Result<(), CoreError> {
+        self.consent.accept()
     }
 
     pub(crate) fn install(&mut self, id: CommandId, path: PathBuf) -> Result<(), CoreError> {
@@ -1027,16 +1021,17 @@ impl Sources {
         self.jobs_in_flight
     }
 
-    /// After an install: a community plugin whose disclosure was accepted
-    /// before it was installed turns on. One the person installed
-    /// (`by_person`) is no longer declined as a bundled plugin; returns
-    /// whether that changed [`Sources::declined`].
+    /// After an install: a community plugin installed while Allow
+    /// Unofficial Plugins is on turns on with it (ADR-0033), whether the
+    /// person installed it or the app ships it; while it is off, the plugin
+    /// waits off. One the person installed (`by_person`) is no longer
+    /// declined as a bundled plugin; returns whether that changed
+    /// [`Sources::declined`].
     pub(crate) fn installed(&mut self, plugin: &str, by_person: bool) -> bool {
         if let Some(ctx) = &self.ctx
             && let Some(info) = ctx.host.plugin(plugin)
             && !info.official
             && !info.enabled
-            && self.consent.contains(plugin)
             && ctx.host.allow_community()
             && let Err(e) = ctx.host.set_enabled(plugin, true)
         {
@@ -1045,11 +1040,10 @@ impl Sources {
         by_person && self.declined.remove(plugin)
     }
 
-    /// After an uninstall: forget its consent, icon and logins; a bundled
-    /// plugin is declined from now on. Returns whether that changed
+    /// After an uninstall: forget its icon and logins; a bundled plugin is
+    /// declined from now on. Returns whether that changed
     /// [`Sources::declined`].
     pub(crate) fn uninstalled(&mut self, plugin: &str) -> bool {
-        self.consent.remove(plugin);
         self.icons.forget(plugin);
         self.logins.retain(|_, l| l.plugin != plugin);
         self.bundled.contains(plugin) && self.declined.insert(plugin.to_owned())
@@ -1058,7 +1052,10 @@ impl Sources {
     /// Installs or updates the packages the app ships, off the actor
     /// (installing compiles the plugin), skipping the bundled plugins the
     /// person uninstalled (`declined`). Verification and trust are those of
-    /// any package. Each outcome comes back as [`SourcesMsg::Bundled`].
+    /// any package. Community packages install while Allow Unofficial
+    /// Plugins is off too, and wait off until it is on (ADR-0033); a store
+    /// build installs none. Each outcome comes back as
+    /// [`SourcesMsg::Bundled`].
     pub(crate) fn install_bundled(&mut self, paths: Vec<PathBuf>, declined: BTreeSet<String>) {
         self.declined = declined;
         if paths.is_empty() {
@@ -1068,7 +1065,15 @@ impl Sources {
             return; // no host: the slice says why
         };
         let declined = self.declined.clone();
-        if jobs.send(Job::Bundled { paths, declined }).is_err() {
+        let official_only = self.store_build;
+        if jobs
+            .send(Job::Bundled {
+                paths,
+                declined,
+                official_only,
+            })
+            .is_err()
+        {
             tracing::error!("the sources thread has stopped; bundled plugins are not installed");
         }
     }
@@ -1086,25 +1091,8 @@ impl Sources {
                 self.bundled.insert(id.clone());
                 None
             }
-            Bundled::Deferred(path) => {
-                if !self.deferred.contains(path) {
-                    self.deferred.push(path.clone());
-                }
-                None
-            }
             Bundled::Failed { .. } => None,
         }
-    }
-
-    /// Installs the bundled community packages kept back while community
-    /// plugins were off (call it when they are allowed).
-    pub(crate) fn install_deferred(&mut self) {
-        let paths = std::mem::take(&mut self.deferred);
-        if paths.is_empty() {
-            return;
-        }
-        let declined = self.declined.clone();
-        self.install_bundled(paths, declined);
     }
 
     /// The bundled plugins the person uninstalled, to remember.
@@ -1112,15 +1100,18 @@ impl Sources {
         &self.declined
     }
 
+    /// Turns a plugin on or off. A community plugin turns on only while
+    /// Allow Unofficial Plugins is on, with no question of its own
+    /// (ADR-0033).
     pub(crate) fn set_enabled(&mut self, plugin: &str, enabled: bool) -> Result<(), CoreError> {
         let ctx = self.require()?;
         let info = ctx
             .host
             .plugin(plugin)
             .ok_or_else(|| CoreError::Other(format!("no source plugin {plugin} is installed")))?;
-        if enabled && !info.official && !self.consent.contains(plugin) {
+        if enabled && !info.official && !ctx.host.allow_community() {
             return Err(CoreError::Other(format!(
-                "{} is a community plugin: show its disclosure and send AcknowledgeUnofficial first",
+                "{} is an unofficial plugin, and unofficial plugins are turned off: turn on Allow Unofficial Plugins first",
                 info.name
             )));
         }
@@ -1152,42 +1143,26 @@ impl Sources {
             .map_err(host_error)
     }
 
+    /// Allow Unofficial Plugins turned on or off (ADR-0033). Turned on,
+    /// every community plugin turns on too, whichever was off (bundled and
+    /// never on, turned off by hand, or by the host for breaking its
+    /// limits); turned off, they all stop, keeping their accounts and
+    /// settings.
     pub(crate) fn set_allow_community(&self, allow: bool) {
-        if let Some(ctx) = &self.ctx {
-            ctx.host.set_allow_community(allow);
+        let Some(ctx) = &self.ctx else {
+            return;
+        };
+        ctx.host.set_allow_community(allow);
+        if !allow {
+            return;
         }
-    }
-
-    /// Records the disclosure as accepted.
-    pub(crate) fn acknowledge(&mut self, plugin: &str) -> Result<(), CoreError> {
-        let plugin = plugin.trim();
-        if plugin.is_empty() {
-            return Err(CoreError::Other("no plugin named".into()));
-        }
-        self.require()?;
-        self.consent.add(plugin)
-    }
-
-    /// Records the downloads warning as accepted for a community plugin
-    /// (ADR-0029 §3).
-    pub(crate) fn acknowledge_downloads(&mut self, plugin: &str) -> Result<(), CoreError> {
-        let plugin = plugin.trim();
-        if plugin.is_empty() {
-            return Err(CoreError::Other("no plugin named".into()));
-        }
-        self.require()?;
-        self.consent.add_downloads(plugin)
-    }
-
-    /// Turns a community plugin on after its disclosure was accepted (when
-    /// it is installed).
-    pub(crate) fn enable_acknowledged(&self, plugin: &str) -> Result<(), CoreError> {
-        let ctx = self.require()?;
-        match ctx.host.plugin(plugin) {
-            Some(info) if !info.official && !info.enabled => {
-                ctx.host.set_enabled(plugin, true).map_err(host_error)
+        for info in ctx.host.plugins() {
+            if !info.official
+                && !info.enabled
+                && let Err(e) = ctx.host.set_enabled(&info.id, true)
+            {
+                tracing::warn!(plugin = %info.id, "could not turn on: {e}");
             }
-            _ => Ok(()),
         }
     }
 
@@ -1531,7 +1506,9 @@ impl Sources {
     }
 
     /// Checks that a source offers downloads (the `download` capability,
-    /// ADR-0025 §1).
+    /// ADR-0025 §1) and may be used now: a community plugin while Allow
+    /// Unofficial Plugins is on, whose warning covers its downloads too
+    /// (ADR-0033).
     pub(crate) fn check_download(&self, plugin: &str) -> Result<(), CoreError> {
         let info = self
             .require()?
@@ -1542,18 +1519,12 @@ impl Sources {
             return Err(CoreError::Other(format!("{} offers no downloads", info.name)));
         }
         self.usable(plugin, Capability::Download)?;
-        if !info.official && !self.consent.allows_downloads(plugin) {
-            return Err(CoreError::Other(format!(
-                "Accept the warning about downloading from {} first.",
-                info.name
-            )));
-        }
         Ok(())
     }
 
     /// Checks that a song may download (ADR-0029 §3): its source offers
-    /// downloads (and its warning was accepted), and the source lists the
-    /// song as playable for the account; never an unplayable song.
+    /// downloads and may be used, and the source lists the song as playable
+    /// for the account; never an unplayable song.
     pub(crate) fn check_download_song(&self, track: &jf_session::SourceTrack) -> Result<(), CoreError> {
         self.check_download(&track.plugin)?;
         let item = self.require()?.track_item(track);
@@ -1911,9 +1882,13 @@ fn spawn_jobs(ctx: Arc<Ctx>, trust: TrustList) -> std::io::Result<Sender<Job>> {
                             .map(|()| Done::Uninstalled(plugin))
                             .map_err(|e| e.to_string()),
                     ),
-                    Job::Bundled { paths, declined } => {
+                    Job::Bundled {
+                        paths,
+                        declined,
+                        official_only,
+                    } => {
                         for path in paths {
-                            let outcome = install_bundled(&ctx.host, &trust, &path, &declined);
+                            let outcome = install_bundled(&ctx.host, &trust, &path, &declined, official_only);
                             ctx.send(SourcesMsg::Bundled(outcome));
                         }
                         continue;
@@ -1953,13 +1928,17 @@ fn spawn_jobs(ctx: Arc<Ctx>, trust: TrustList) -> std::io::Result<Sender<Job>> {
     Ok(tx)
 }
 
-/// Installs one package the app ships unless the person uninstalled it or
-/// the same or a newer version is installed.
+/// Installs one package the app ships unless the person uninstalled it,
+/// the same or a newer version is installed, or it is a community package
+/// and `official_only` (a store build, ADR-0021 §4). A community package
+/// installs while Allow Unofficial Plugins is off too, and stays off until
+/// it is on (ADR-0033).
 fn install_bundled(
     host: &PluginHost,
     trust: &TrustList,
     path: &Path,
     declined: &BTreeSet<String>,
+    official_only: bool,
 ) -> Bundled {
     let failed = |error: String| Bundled::Failed {
         path: path.to_owned(),
@@ -1973,6 +1952,10 @@ fn install_bundled(
         Err(error) => return failed(error),
     };
     let id = package.manifest.id.clone();
+    if official_only && !matches!(package.signature, jf_plugin_host::SignatureStatus::Trusted { .. }) {
+        tracing::info!(plugin = %id, "a store build installs no community plugin");
+        return Bundled::Kept(id);
+    }
     if declined.contains(&id) {
         tracing::info!(plugin = %id, "not installing a bundled plugin the person uninstalled");
         return Bundled::Kept(id);
@@ -1983,13 +1966,8 @@ fn install_bundled(
         }
         tracing::info!(plugin = %id, from = %installed.version, to = %package.manifest.version, "updating a bundled plugin");
     }
-    match host.install(path) {
+    match host.install_bundled(path) {
         Ok(info) => Bundled::Installed(info.id),
-        // Not an error: it waits until the person allows community plugins.
-        Err(HostError::CommunityDisabled) => {
-            tracing::info!(plugin = %id, "a bundled community plugin waits until community plugins are allowed");
-            Bundled::Deferred(path.to_owned())
-        }
         Err(e) => failed(e.to_string()),
     }
 }
@@ -2539,14 +2517,24 @@ mod tests {
     }
 
     #[test]
-    fn consent_is_kept_on_disk() {
+    fn the_warning_is_kept_on_disk_once_accepted() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("plugins").join("consent.json");
         let mut consent = Consent::load(path.clone());
-        assert!(!consent.contains("org.example.a"));
-        consent.add("org.example.a").unwrap();
-        assert!(Consent::load(path.clone()).contains("org.example.a"));
-        consent.remove("org.example.a");
-        assert!(!Consent::load(path).contains("org.example.a"));
+        assert!(!consent.warning_accepted, "not accepted by default");
+        consent.accept().unwrap();
+        assert!(consent.warning_accepted);
+        assert!(Consent::load(path.clone()).warning_accepted, "kept for good");
+        // Accepting again writes nothing new.
+        let written = std::fs::metadata(&path).unwrap().modified().unwrap();
+        consent.accept().unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), written);
+        // An earlier version's per-plugin consents are not this warning.
+        std::fs::write(
+            &path,
+            r#"{"acknowledged": ["community.unofficial.qqmusic"], "downloads": ["community.unofficial.qqmusic"]}"#,
+        )
+        .unwrap();
+        assert!(!Consent::load(path).warning_accepted);
     }
 }

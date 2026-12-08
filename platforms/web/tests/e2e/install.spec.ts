@@ -54,7 +54,7 @@ test('uninstalls a bundled plugin, installs it from a file and runs it', async (
       .then((index) => index.plugins.find((p: { id: string }) => p.id === 'org.jellyfesh.subsonic').official as boolean),
   );
   if (!official) {
-    await expect(page.getByText(/community plugins are turned off: allow them in Sources settings first/)).toBeVisible({
+    await expect(page.getByText(/unofficial plugins are turned off: turn on Allow Unofficial Plugins in Sources settings first/)).toBeVisible({
       timeout: 30_000,
     });
     await expect(card).toBeHidden();

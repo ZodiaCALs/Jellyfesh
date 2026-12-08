@@ -2,8 +2,8 @@
 //! plugins, the `Sources` slice, unified search with the library, browsing,
 //! playing source tracks streamed from a local server into a WAV file
 //! (gapless, with URL refresh, lyrics and theme through the plugin),
-//! collections, logins and logouts, community gating, and plugins that hang
-//! or break their limits. The plugins are the test plugins
+//! collections, logins and logouts, Allow Unofficial Plugins (ADR-0033),
+//! and plugins that hang or break their limits. The plugins are the test plugins
 //! (`plugins/test-plugins/{echo,spin}` and `tests/plugins/catalog`); every
 //! "service" is the test server here, and all audio and pictures are made up.
 
@@ -16,9 +16,9 @@ use std::time::{Duration, Instant};
 
 use common::*;
 use jf_core::{
-    ArtworkRef, AuthFieldKind, AuthMethod, AuthStep, Collection, Command, Event, ItemKind, LyricsSource,
-    PluginBadge, SearchScope, SearchUpdate, SecretStorage, Settings, SourceItem, Status, StreamingQuality,
-    TrackRef,
+    ArtworkRef, AuthFieldKind, AuthMethod, AuthStep, Collection, Command, Distribution, Event, ItemKind,
+    LyricsSource, PluginBadge, SearchScope, SearchUpdate, SecretStorage, Settings, SourceItem, Status,
+    StreamingQuality, TrackRef,
 };
 use serde_json::json;
 
@@ -204,12 +204,16 @@ fn installs_plugins_and_publishes_the_sources_slice() {
     let initial = env.sources();
     assert!(initial.plugins.is_empty());
     assert!(initial.unavailable.is_none());
-    assert!(!initial.allow_community);
+    assert!(
+        !initial.allow_community,
+        "Allow Unofficial Plugins is off by default"
+    );
+    assert!(initial.community_warning, "its warning comes first");
 
     let icon = png([10, 120, 200], 16);
     let echo = env.install("echo", &echo_manifest(), ECHO, true, Some(icon.clone()));
     assert_eq!(echo.badge, PluginBadge::Official);
-    assert!(echo.enabled && !echo.needs_disclosure);
+    assert!(echo.enabled, "official plugins start on whatever the switch");
     assert_eq!(echo.signing_key, None);
     assert_eq!(echo.description.as_deref(), Some("A plugin for tests"));
     assert!(echo.capabilities.iter().any(|c| c == "resolve_stream"));
@@ -1531,7 +1535,7 @@ fn each_account_has_its_own_likes_and_switching_refreshes_them() {
 }
 
 #[test]
-fn community_downloads_wait_for_the_warning_and_keep_only_whole_plain_songs() {
+fn community_downloads_need_only_the_switch_and_keep_only_whole_plain_songs() {
     use jf_core::{
         DownloadError, DownloadState, DownloadTarget, DownloadsSnapshot, SourceOffer, SourceTrack,
     };
@@ -1547,23 +1551,18 @@ fn community_downloads_wait_for_the_warning_and_keep_only_whole_plain_songs() {
         }
         _ => Response::new(404, "no such file"),
     });
-    let settings = Settings {
-        allow_community_plugins: true,
-        ..(*env.core.snapshot().settings).clone()
-    };
+    // Allow Unofficial Plugins, its one warning accepted (ADR-0033).
     env.run(
-        Command::SetSettings { settings },
+        Command::AllowCommunityPlugins,
         |e| matches!(e, Event::Sources(s) if s.allow_community),
     );
-    // The library test plugin, unsigned: a community plugin with downloads.
+    // The library test plugin, unsigned: a community plugin with downloads,
+    // on as it installs, with no question of its own.
     let summary = env.install("library", &library_manifest(), LIBRARY, false, None);
     assert_eq!(summary.badge, PluginBadge::Community);
-    env.run(Command::AcknowledgeUnofficial { id: LIBRARY.into() }, |e| {
-        plugin_in(e, LIBRARY).is_some_and(|p| p.enabled)
-    });
+    assert!(summary.enabled);
     env.set_server(LIBRARY, &server.url());
     let summary = env.summary(LIBRARY);
-    assert!(summary.download_warning, "the warning is due");
     // What it gives Jellyfesh, from its manifest (no update: not a shipped plugin).
     assert_eq!(
         summary.offers,
@@ -1594,18 +1593,7 @@ fn community_downloads_wait_for_the_warning_and_keep_only_whole_plain_songs() {
     let download = |n| Command::Download {
         target: DownloadTarget::Track { track: song(n) },
     };
-    let error = env.fails(download(1));
-    assert_eq!(
-        error,
-        "Accept the warning about downloading from Test Library first."
-    );
-
-    env.run(
-        Command::AcknowledgeDownloads {
-            plugin: LIBRARY.into(),
-        },
-        |e| plugin_in(e, LIBRARY).is_some_and(|p| !p.download_warning),
-    );
+    // No warning of its own before the first download: the switch's covered it.
     let state =
         |s: &DownloadsSnapshot, id: &str| s.items.iter().find(|i| i.track.id == id).map(|i| i.state.clone());
     env.run(
@@ -1641,6 +1629,16 @@ fn community_downloads_wait_for_the_warning_and_keep_only_whole_plain_songs() {
         },
         |e| plugin_in(e, LIBRARY).is_some_and(|p| !p.offers.contains(&SourceOffer::LikedArtists)),
     );
+
+    // With the switch off, the source stops: no more downloads from it.
+    let mut settings = (*env.core.snapshot().settings).clone();
+    settings.allow_community_plugins = false;
+    env.run(
+        Command::SetSettings { settings },
+        |e| matches!(e, Event::Sources(s) if !s.allow_community),
+    );
+    let error = env.fails(download(3));
+    assert!(error.contains("unofficial plugins are turned off"), "{error}");
 }
 
 /// Every file under `dir`.
@@ -1865,12 +1863,8 @@ fn presets_offer_ready_services_and_connecting_signs_in() {
     assert!(env.sources().presets.is_empty(), "no plugins, no services");
 
     // Unsigned, our Subsonic plugin is not offered: only plugins Jellyfesh signed are.
-    let settings = Settings {
-        allow_community_plugins: true,
-        ..(*env.core.snapshot().settings).clone()
-    };
     env.run(
-        Command::SetSettings { settings },
+        Command::AllowCommunityPlugins,
         |e| matches!(e, Event::Sources(s) if s.allow_community),
     );
     // The test plugin, under our Subsonic plugin's id.
@@ -1951,26 +1945,48 @@ fn presets_offer_ready_services_and_connecting_signs_in() {
     );
 }
 
+/// Keeps the session (settings, uninstalled bundled plugins) across restarts, as the apps do.
+fn kept(c: &mut jf_core::Config) {
+    c.persist_session = true;
+    c.restore_session = true;
+}
+
 #[test]
-fn community_plugins_wait_for_the_disclosure() {
-    let env = Env::new();
+fn allow_unofficial_plugins_turns_every_community_plugin_on_after_one_warning() {
+    let env = Env::with(kept);
     let server = echo_server();
     let path = package(&env.incoming(), "echo", &echo_manifest(), false, None);
 
-    // Off by default: refused, naming the package.
+    // Off by default, with its one warning to show first (ADR-0033).
+    let sources = env.sources();
+    assert!(!sources.allow_community && sources.community_warning);
+    assert!(!env.core.snapshot().settings.allow_community_plugins);
+    // A community package from a file is refused while it is off, naming it.
     let error = env.fails(Command::InstallPlugin { path: path.clone() });
-    assert!(error.contains("community plugins are turned off"), "{error}");
+    assert!(error.contains("unofficial plugins are turned off"), "{error}");
     assert!(error.contains(ECHO), "{error}");
+    assert!(error.contains("Allow Unofficial Plugins"), "{error}");
 
-    // Allowed: installed off, with the disclosure still to accept.
+    // Settings cannot turn it on before the warning: it stays off.
     let settings = Settings {
         allow_community_plugins: true,
         ..(*env.core.snapshot().settings).clone()
     };
+    env.run(Command::SetSettings { settings }, |e| {
+        matches!(e, Event::Settings(_))
+    });
+    assert!(!env.core.snapshot().settings.allow_community_plugins);
+    assert!(!env.sources().allow_community && env.sources().community_warning);
+
+    // The warning accepted: the switch is on, and the warning is not due again.
     env.run(
-        Command::SetSettings { settings },
-        |e| matches!(e, Event::Sources(s) if s.allow_community),
+        Command::AllowCommunityPlugins,
+        |e| matches!(e, Event::Sources(s) if s.allow_community && !s.community_warning),
     );
+    assert!(env.core.snapshot().settings.allow_community_plugins);
+
+    // A community plugin installed from a file now is on at once, with no
+    // question of its own.
     let echo = {
         let events = env.run(Command::InstallPlugin { path: path.clone() }, |e| {
             has_plugin(e, ECHO)
@@ -1978,26 +1994,10 @@ fn community_plugins_wait_for_the_disclosure() {
         plugin_in(events.last().unwrap(), ECHO).unwrap()
     };
     assert_eq!(echo.badge, PluginBadge::Community);
-    assert!(!echo.enabled && echo.needs_disclosure);
-    assert!(!echo.searchable, "off");
-    let error = env.fails(Command::SetPluginEnabled {
-        id: ECHO.into(),
-        enabled: true,
-    });
-    assert!(error.contains("AcknowledgeUnofficial"), "{error}");
-    env.set_server(ECHO, &server.url());
-    assert_eq!(
-        searched(&env, "x", SearchScope::All).len(),
-        1,
-        "a plugin that is off is not searched"
-    );
-
-    // Accepting the disclosure turns it on.
-    env.run(Command::AcknowledgeUnofficial { id: ECHO.into() }, |e| {
-        plugin_in(e, ECHO).is_some_and(|p| p.enabled && !p.needs_disclosure)
-    });
+    assert!(echo.enabled && echo.disabled_reason.is_none());
     // It needs a sign-in, so a search of everything leaves it out until it
     // has one (ADR-0027 §3), instead of showing its error.
+    env.set_server(ECHO, &server.url());
     assert!(!env.summary(ECHO).searchable, "not signed in");
     let asked = server.count("/search");
     assert_eq!(
@@ -2010,47 +2010,156 @@ fn community_plugins_wait_for_the_disclosure() {
     assert!(env.summary(ECHO).searchable, "signed in");
     let updates = searched(&env, "x", SearchScope::All);
     assert_eq!(updates.last().unwrap().source, ECHO);
+    let account = env.summary(ECHO).account.expect("signed in");
 
-    // Community plugins off again: it stays installed but cannot be used.
+    // Off and on again by hand, without a question.
+    env.run(
+        Command::SetPluginEnabled {
+            id: ECHO.into(),
+            enabled: false,
+        },
+        |e| plugin_in(e, ECHO).is_some_and(|p| !p.enabled),
+    );
+    env.run(
+        Command::SetPluginEnabled {
+            id: ECHO.into(),
+            enabled: true,
+        },
+        |e| plugin_in(e, ECHO).is_some_and(|p| p.enabled),
+    );
+    // Off by hand once more, before the switch goes off.
+    env.run(
+        Command::SetPluginEnabled {
+            id: ECHO.into(),
+            enabled: false,
+        },
+        |e| plugin_in(e, ECHO).is_some_and(|p| !p.enabled),
+    );
+
+    // The switch off: every community plugin stops, installed, with its
+    // account and settings kept.
     let settings = Settings {
         allow_community_plugins: false,
         ..(*env.core.snapshot().settings).clone()
     };
-    env.run(Command::SetSettings { settings }, |e| {
-        plugin_in(e, ECHO).is_some_and(|p| !p.enabled)
-    });
+    env.run(
+        Command::SetSettings { settings },
+        |e| matches!(e, Event::Sources(s) if !s.allow_community),
+    );
     let echo = env.summary(ECHO);
+    assert!(!echo.enabled && !echo.searchable);
     assert_eq!(
         echo.disabled_reason.as_deref(),
-        Some("Community plugins are turned off")
+        Some("Unofficial plugins are turned off")
     );
-    assert!(!echo.searchable, "community plugins are off");
+    assert_eq!(
+        echo.account.as_deref(),
+        Some(account.as_str()),
+        "the account stays"
+    );
+    assert!(echo.settings_json.contains(&server.url()), "the settings stay");
     assert_eq!(searched(&env, "x", SearchScope::All).len(), 1);
     let error = env.fails(Command::Search {
         query: "x".into(),
         scope: SearchScope::Plugin { id: ECHO.into() },
     });
-    assert!(error.contains("community plugins are turned off"), "{error}");
-
-    // The consent is kept, and accepting again turns community plugins on.
-    let env = env.restart();
-    assert!(!env.summary(ECHO).needs_disclosure);
-    env.run(Command::AcknowledgeUnofficial { id: ECHO.into() }, |e| {
-        matches!(e, Event::Sources(s) if s.allow_community && s.plugins.iter().any(|p| p.id == ECHO && p.enabled))
+    assert!(error.contains("unofficial plugins are turned off"), "{error}");
+    let error = env.fails(Command::SetPluginEnabled {
+        id: ECHO.into(),
+        enabled: true,
     });
-    assert!(env.core.snapshot().settings.allow_community_plugins);
+    assert!(error.contains("turn on Allow Unofficial Plugins"), "{error}");
+    assert!(!env.sources().community_warning, "the warning was accepted once");
 
-    // A disclosure accepted before the install turns the plugin on with it.
+    // On again, with no second warning: settings may turn it on now, and
+    // every community plugin is on with it, the one turned off by hand too.
+    let settings = Settings {
+        allow_community_plugins: true,
+        ..(*env.core.snapshot().settings).clone()
+    };
+    env.run(Command::SetSettings { settings }, |e| {
+        plugin_in(e, ECHO).is_some_and(|p| p.enabled)
+    });
+    assert_eq!(env.summary(ECHO).account.as_deref(), Some(account.as_str()));
+
+    // All of it outlives a restart.
+    let env = env.restart_with(kept);
+    let sources = env.sources();
+    assert!(sources.allow_community && !sources.community_warning);
+    assert!(env.summary(ECHO).enabled);
+}
+
+#[test]
+fn a_switch_left_on_by_an_earlier_version_waits_for_the_one_warning() {
+    let env = Env::with(kept);
     env.run(
-        Command::UninstallPlugin { id: ECHO.into() },
-        |e| matches!(e, Event::Sources(s) if s.plugins.is_empty()),
+        Command::AllowCommunityPlugins,
+        |e| matches!(e, Event::Sources(s) if s.allow_community),
     );
-    env.run(Command::AcknowledgeUnofficial { id: ECHO.into() }, |e| {
-        matches!(e, Event::Sources(_))
+    // An earlier version's consent file holds per-plugin disclosures and
+    // downloads warnings, not this one warning.
+    let consent = env.dir.path().join("data/plugins/consent.json");
+    std::fs::write(
+        &consent,
+        r#"{"acknowledged": ["community.unofficial.qqmusic"], "downloads": ["community.unofficial.qqmusic"]}"#,
+    )
+    .unwrap();
+    // Its switch, saved on, comes back off, and is saved so.
+    let env = env.restart_with(kept);
+    assert!(!env.core.snapshot().settings.allow_community_plugins);
+    let sources = env.sources();
+    assert!(!sources.allow_community && sources.community_warning);
+    let env = env.restart_with(kept);
+    assert!(!env.core.snapshot().settings.allow_community_plugins);
+    // The one warning accepted: on again.
+    env.run(
+        Command::AllowCommunityPlugins,
+        |e| matches!(e, Event::Sources(s) if s.allow_community && !s.community_warning),
+    );
+}
+
+#[test]
+fn store_builds_run_only_official_plugins() {
+    // The packages a store build would carry if they were not left out.
+    let bundle = tempfile::tempdir().unwrap();
+    let spin = package_as(bundle.path(), "spin.jfpkg", "spin", &spin_manifest(), false);
+    let catalog = package_as(
+        bundle.path(),
+        "catalog.jfpkg",
+        "catalog",
+        &catalog_manifest(),
+        true,
+    );
+    let env = Env::with(|c| {
+        c.distribution = Distribution::AppStore;
+        // The community one first: once the official one is there, both were seen to.
+        c.bundled_plugins = vec![spin, catalog];
     });
-    let events = env.run(Command::InstallPlugin { path }, |e| has_plugin(e, ECHO));
-    let echo = plugin_in(events.last().unwrap(), ECHO).unwrap();
-    assert!(echo.enabled && !echo.needs_disclosure);
+    if !env.sources().plugins.iter().any(|p| p.id == CATALOG) {
+        wait_for(&env.events, Duration::from_secs(60), |e| has_plugin(e, CATALOG));
+    }
+    let sources = env.sources();
+    assert!(
+        !sources.plugins.iter().any(|p| p.id == SPIN),
+        "a bundled community plugin is not even installed"
+    );
+    assert!(!sources.can_install_plugins && !sources.allow_community);
+    assert!(!sources.community_warning, "there is no switch to warn about");
+
+    // The switch cannot turn on, with the warning or through settings.
+    let error = env.fails(Command::AllowCommunityPlugins);
+    assert!(error.contains("not available in this edition"), "{error}");
+    let settings = Settings {
+        allow_community_plugins: true,
+        ..(*env.core.snapshot().settings).clone()
+    };
+    env.run(Command::SetSettings { settings }, |e| {
+        matches!(e, Event::Settings(_))
+    });
+    assert!(!env.core.snapshot().settings.allow_community_plugins);
+    let path = package(&env.incoming(), "echo", &echo_manifest(), false, None);
+    let error = env.fails(Command::InstallPlugin { path });
+    assert!(error.contains("cannot be installed from files"), "{error}");
 }
 
 #[test]
@@ -2205,13 +2314,14 @@ fn bundled_plugins_are_installed_updated_and_stay_uninstalled() {
     let modified = |path: &Path| std::fs::metadata(path).unwrap().modified().unwrap();
 
     // First start: the missing packages are installed, checked like any
-    // package. An unsigned one is a community plugin: while those are off it
-    // waits, without an error, until the person allows them (ADR-0012).
+    // package. An unsigned one is a community plugin: it is installed too,
+    // without an error, and stays off until the person allows unofficial
+    // plugins (ADR-0033).
     let env = Env::with(bundled(vec![catalog_v1.clone(), unsigned, echo.clone()]));
     let events = wait_for(
         &env.events,
         Duration::from_secs(60),
-        |e| matches!(e, Event::Sources(s) if s.plugins.len() == 2),
+        |e| matches!(e, Event::Sources(s) if s.plugins.len() == 3),
     );
     let errors: Vec<_> = events
         .iter()
@@ -2221,7 +2331,13 @@ fn bundled_plugins_are_installed_updated_and_stay_uninstalled() {
         })
         .collect();
     assert!(errors.is_empty(), "{errors:?}");
-    assert!(!env.sources().plugins.iter().any(|p| p.id == SPIN));
+    let spin = env.summary(SPIN);
+    assert_eq!(spin.badge, PluginBadge::Community);
+    assert!(!spin.enabled, "installed but off");
+    assert_eq!(
+        spin.disabled_reason.as_deref(),
+        Some("Unofficial plugins are turned off")
+    );
     let catalog = env.summary(CATALOG);
     assert_eq!(
         (catalog.version.as_str(), catalog.badge, catalog.enabled),
@@ -2230,14 +2346,10 @@ fn bundled_plugins_are_installed_updated_and_stay_uninstalled() {
     assert!(env.summary(ECHO).enabled);
     let installed_at = modified(&package_file(&env));
 
-    // Allowing community plugins installs it, turned off until the person
-    // accepts its disclosure.
-    let mut settings = (*env.core.snapshot().settings).clone();
-    settings.allow_community_plugins = true;
-    env.run(Command::SetSettings { settings }, |e| has_plugin(e, SPIN));
-    let spin = env.summary(SPIN);
-    assert_eq!(spin.badge, PluginBadge::Community);
-    assert!(!spin.enabled && spin.needs_disclosure);
+    // Allowing unofficial plugins turns it on, with no question of its own.
+    env.run(Command::AllowCommunityPlugins, |e| {
+        plugin_in(e, SPIN).is_some_and(|p| p.enabled)
+    });
     let mut settings = (*env.core.snapshot().settings).clone();
     settings.allow_community_plugins = false;
     env.run(
