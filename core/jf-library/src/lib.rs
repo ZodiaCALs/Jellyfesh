@@ -69,7 +69,7 @@ pub use artwork::folder_art_among;
 pub use error::LibraryError;
 pub use fs::{FileEntry, FileSystem, PathKind, ReadSeek, StdFileSystem};
 pub use watch::{LibraryWatcher, WatchErrorKind};
-pub use write::{SongTags, write_song_tags};
+pub use write::{SongTags, TagMode, TagSelection, apply_song_tags, write_song_tags};
 
 /// The text rules the library indexes and groups by, for Jellyfesh Web's mirror of them
 /// (`core/jf-web`) to be tested against. Not part of the library's API.

@@ -103,10 +103,8 @@ fn tracks_without_a_picture_of_their_own_get_their_folders() {
     );
 }
 
-#[test]
-fn downloaded_songs_get_their_tags_and_originals_keep_their_own() {
-    let fx = Fixture::new();
-    let tags = jf_library::SongTags {
+fn download_tags() -> jf_library::SongTags {
+    jf_library::SongTags {
         title: "Invented Song".into(),
         artist: Some("Invented Artist".into()),
         album: Some("Invented Album".into()),
@@ -114,18 +112,36 @@ fn downloaded_songs_get_their_tags_and_originals_keep_their_own() {
         track: Some(3),
         disc: Some(1),
         year: Some(2026),
+        genre: Some("Ambient".into()),
         cover: Some(standard::cover()),
         lyrics: Some("[00:01.00]A line".into()),
-    };
+    }
+}
+
+/// The main tag of the file at `path` (empty when it has none: lofty leaves
+/// out a tag left with nothing in it).
+fn main_tag(path: &Path) -> lofty::tag::Tag {
+    use lofty::file::TaggedFileExt;
+    let file = lofty::read_from_path(path).unwrap();
+    file.primary_tag()
+        .cloned()
+        .unwrap_or_else(|| lofty::tag::Tag::new(file.primary_tag_type()))
+}
+
+#[test]
+fn downloaded_songs_get_their_tags_and_originals_keep_their_own() {
+    use jf_library::{TagMode, TagSelection};
+    let fx = Fixture::new();
+    let tags = download_tags();
     let converted = fx.path("Downloads/converted.flac");
     fixtures::flac(&converted, 100);
-    jf_library::write_song_tags(&converted, &tags, false).unwrap();
+    assert!(jf_library::write_song_tags(&converted, &tags, &TagSelection::ALL, TagMode::Replace).unwrap());
     let original = fx.path("Downloads/original.flac");
     fixtures::flac(&original, 100);
     fixtures::tag(&original, |t| {
         fixtures::basic(t, "Its Own Title", "Its Artist", "Its Album", 7)
     });
-    jf_library::write_song_tags(&original, &tags, true).unwrap();
+    assert!(jf_library::write_song_tags(&original, &tags, &TagSelection::ALL, TagMode::AddMissing).unwrap());
     fx.scan();
 
     let c = fx.track_at("Downloads/converted.flac");
@@ -134,13 +150,15 @@ fn downloaded_songs_get_their_tags_and_originals_keep_their_own() {
             c.title.as_str(),
             c.artist.as_deref(),
             c.album.as_deref(),
-            c.track_no
+            c.track_no,
+            c.genre.as_deref()
         ),
         (
             "Invented Song",
             Some("Invented Artist"),
             Some("Invented Album"),
-            Some(3)
+            Some(3),
+            Some("Ambient")
         )
     );
     assert!(c.artwork_hash.is_some(), "with its cover");
@@ -151,7 +169,141 @@ fn downloaded_songs_get_their_tags_and_originals_keep_their_own() {
         "an original keeps its own tags"
     );
     assert!(o.artwork_hash.is_some(), "and gains the cover it lacked");
-    assert!(jf_library::write_song_tags(&fx.path("Downloads/missing.flac"), &tags, false).is_err());
+    assert_eq!(o.genre.as_deref(), Some("Ambient"), "and the genre it lacked");
+    assert!(
+        jf_library::write_song_tags(
+            &fx.path("Downloads/missing.flac"),
+            &tags,
+            &TagSelection::ALL,
+            TagMode::Replace
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn converted_files_get_only_the_chosen_tags() {
+    use jf_library::{TagMode, TagSelection};
+    let fx = Fixture::new();
+    // The server's conversion came with tags of its own.
+    let path = fx.path("Downloads/converted.flac");
+    fixtures::flac(&path, 100);
+    fixtures::tag(&path, |t| {
+        fixtures::basic(t, "Server Title", "Server Artist", "Server Album", 9);
+        t.insert_text(ItemKey::Genre, "Server Genre".into());
+        t.insert_text(ItemKey::Lyrics, "Server lyrics".into());
+        t.insert_text(ItemKey::RecordingDate, "1999".into());
+        t.push_picture(fixtures::front_cover(fixtures::png(2, 2, [1, 2, 3])));
+    });
+    let chosen = TagSelection {
+        genre: false,
+        cover: false,
+        year: false,
+        ..TagSelection::ALL
+    };
+    let known = jf_library::SongTags {
+        lyrics: None,
+        ..download_tags()
+    };
+    assert!(jf_library::write_song_tags(&path, &known, &chosen, TagMode::Replace).unwrap());
+    let tag = main_tag(&path);
+    assert_eq!(tag.get_string(ItemKey::TrackTitle), Some("Invented Song"));
+    assert_eq!(tag.get_string(ItemKey::TrackArtist), Some("Invented Artist"));
+    assert_eq!(tag.get_string(ItemKey::TrackNumber), Some("3"));
+    assert_eq!(tag.get_string(ItemKey::DiscNumber), Some("1"));
+    assert_eq!(tag.get_string(ItemKey::Genre), None, "not chosen: removed");
+    assert_eq!(
+        tag.get_string(ItemKey::RecordingDate),
+        None,
+        "not chosen: removed"
+    );
+    assert!(tag.pictures().is_empty(), "not chosen: removed");
+    assert_eq!(
+        tag.get_string(ItemKey::Lyrics),
+        Some("Server lyrics"),
+        "chosen but not known: the file keeps its own"
+    );
+    // Nothing chosen: every one of the ten goes.
+    assert!(jf_library::write_song_tags(&path, &known, &TagSelection::NONE, TagMode::Replace).unwrap());
+    let tag = main_tag(&path);
+    for key in [
+        ItemKey::TrackTitle,
+        ItemKey::TrackArtist,
+        ItemKey::AlbumTitle,
+        ItemKey::AlbumArtist,
+        ItemKey::TrackNumber,
+        ItemKey::DiscNumber,
+        ItemKey::Lyrics,
+    ] {
+        assert_eq!(tag.get_string(key), None, "{key:?}");
+    }
+    // Written again with the same tags: nothing changes, so the file is not written.
+    assert!(jf_library::write_song_tags(&path, &known, &chosen, TagMode::Replace).unwrap());
+    let before = fs::read(&path).unwrap();
+    assert!(!jf_library::write_song_tags(&path, &known, &chosen, TagMode::Replace).unwrap());
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn originals_stay_byte_for_byte_unless_they_lack_a_chosen_tag() {
+    use jf_library::{TagMode, TagSelection};
+    let fx = Fixture::new();
+    let path = fx.path("Downloads/original.flac");
+    fixtures::flac(&path, 100);
+    fixtures::tag(&path, |t| {
+        fixtures::basic(t, "Its Own Title", "Its Artist", "Its Album", 7);
+        t.insert_text(ItemKey::AlbumArtist, "Its Artist".into());
+        t.insert_text(ItemKey::DiscNumber, "2".into());
+        t.insert_text(ItemKey::RecordingDate, "2001".into());
+        t.insert_text(ItemKey::Genre, "Its Genre".into());
+        t.insert_text(ItemKey::Lyrics, "Its lyrics".into());
+        t.push_picture(fixtures::front_cover(standard::cover()));
+    });
+    let before = fs::read(&path).unwrap();
+    // It has every tag: nothing is added, and the file is not written.
+    assert!(
+        !jf_library::write_song_tags(&path, &download_tags(), &TagSelection::ALL, TagMode::AddMissing)
+            .unwrap()
+    );
+    assert_eq!(fs::read(&path).unwrap(), before);
+    // Nothing chosen: nothing to add.
+    let bare = fx.path("Downloads/bare.flac");
+    fixtures::flac(&bare, 100);
+    let bare_before = fs::read(&bare).unwrap();
+    assert!(
+        !jf_library::write_song_tags(&bare, &download_tags(), &TagSelection::NONE, TagMode::AddMissing)
+            .unwrap()
+    );
+    assert_eq!(fs::read(&bare).unwrap(), bare_before);
+    // Only the chosen tags it lacks are added.
+    let lyrics_only = TagSelection {
+        lyrics: true,
+        ..TagSelection::NONE
+    };
+    assert!(jf_library::write_song_tags(&bare, &download_tags(), &lyrics_only, TagMode::AddMissing).unwrap());
+    let tag = main_tag(&bare);
+    assert_eq!(tag.get_string(ItemKey::Lyrics), Some("[00:01.00]A line"));
+    assert_eq!(tag.get_string(ItemKey::TrackTitle), None);
+    assert!(tag.pictures().is_empty());
+}
+
+#[test]
+fn lyrics_go_where_each_tag_keeps_them() {
+    use jf_library::{TagMode, TagSelection};
+    let fx = Fixture::new();
+    // WAV's main tag is ID3v2, which keeps lyrics in a USLT frame.
+    let path = fx.path("Downloads/converted.wav");
+    fixtures::wav(&path, 100);
+    assert!(
+        jf_library::write_song_tags(&path, &download_tags(), &TagSelection::ALL, TagMode::Replace).unwrap()
+    );
+    let tag = main_tag(&path);
+    assert_eq!(tag.tag_type(), lofty::tag::TagType::Id3v2);
+    assert_eq!(tag.get_string(ItemKey::UnsyncLyrics), Some("[00:01.00]A line"));
+    assert_eq!(tag.get_string(ItemKey::TrackTitle), Some("Invented Song"));
+    assert_eq!(tag.get_string(ItemKey::Genre), Some("Ambient"));
+    fx.scan();
+    assert_eq!(fx.track_at("Downloads/converted.wav").title, "Invented Song");
 }
 
 #[test]
