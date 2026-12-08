@@ -2,11 +2,12 @@
 // everything (the core's Artwork bake by default), the artwork at 380 pt on shadow-3 with the title
 // (`type-roles.now-playing-title`) and the artist under it, the chosen pane (Lyrics, Queue, Info) on
 // the right, and every control in one floating Veil dock: shuffle, previous, play, next, repeat,
-// the scrubber with its times, the volume, and on the right the device button and More. Library
-// and the Lyrics/Queue/Info control float at the top. The artwork shrinks to 88 % while paused and
-// springs back on play. While a remote session runs it shows the session's track (ADR-0018). A
-// customized look may lay it out as a large cover with the line being sung below it (Artwork) or
-// as the pane across the window with a small cover in the corner (Lyrics; ADR-0020).
+// the scrubber with its times, the volume, and on the right the device button and More. Library,
+// the Lyrics/Queue/Info control and the mini player button float at the top. The artwork shrinks
+// to 88 % while paused and springs back on play. While a remote session runs it shows the
+// session's track (ADR-0018). A customized look may lay it out as a large cover with the line
+// being sung below it (Artwork) or as the pane across the window with a small cover in the corner
+// (Lyrics; ADR-0020).
 
 import SwiftUI
 
@@ -145,7 +146,8 @@ struct NowPlayingBackdrop: View {
     }
 }
 
-/// Library and the Lyrics/Queue/Info control, floating at the top of the stage.
+/// Library, the Lyrics/Queue/Info control and the mini player button (as on Windows), floating at
+/// the top of the stage.
 struct NowPlayingBar: View {
     @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
@@ -195,6 +197,8 @@ struct NowPlayingBar: View {
                 .help(Text("Back to Library"))
                 .nowPlayingFrame("Library")
                 Spacer(minLength: 0)
+                NowPlayingMiniPlayerButton()
+                    .nowPlayingFrame("mini player")
             }
         }
         .padding(.horizontal, 28)
@@ -215,9 +219,35 @@ struct NowPlayingBar: View {
     }
 }
 
-/// Where Now Playing's way back, views control and dock land in the window, in points from its
-/// top left, for the screenshot test's diagnostics (docs/testing.md, "Screenshots"). Nothing in
-/// the app reads it.
+/// Open Mini Player, or Close Mini Player while it is open: a round Veil button at the top right of
+/// the stage, like the way back, as Windows has it. View › Open Mini Player (⌥⌘M) and the player
+/// bar's button do the same outside Now Playing.
+private struct NowPlayingMiniPlayerButton: View {
+    @Environment(MiniPlayerStore.self) private var miniPlayer
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let label = miniPlayer.shown ? Text("Close Mini Player") : Text("Open Mini Player")
+        Button {
+            miniPlayer.toggle()
+        } label: {
+            Image(systemName: "pip")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette[Tokens.Ink.ink90])
+                .frame(width: 40, height: 40)
+                .glass(.veil, in: Circle())
+                .elevation(Tokens.Elevation.shadow1)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+}
+
+/// Where Now Playing's way back, views control, mini player button and dock land in the window, in
+/// points from its top left, for the screenshot test's diagnostics (docs/testing.md,
+/// "Screenshots"). Nothing in the app reads it.
 struct NowPlayingFrames: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
 
