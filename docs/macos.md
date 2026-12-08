@@ -66,9 +66,10 @@ them. What changed, and why:
   the floating level while Keep on Top is on (normal otherwise), dragged by its background, its
   frame kept, first at the top right of the screen. It shows the cover, the title and the artist,
   the lyrics bar's line (Show Lyrics Line), previous, play and next, and the progress line, on the
-  system's behind-window material with the Veil tint. The bar's mini player button and View ›
-  Open Mini Player (⌥⌘M; ⌘M minimises, and the View menu comes before the Window menu's Minimize
-  All) open it; its own button closes it. Closing the main window opens it while music plays when
+  system's behind-window material with the Veil tint. The bar's mini player button, Now
+  Playing's (at its top right, as on Windows; v0.1.0) and View › Open Mini Player (⌥⌘M; ⌘M
+  minimises, and the View menu comes before the Window menu's Minimize All) open it; its own
+  button closes it. Closing the main window opens it while music plays when
   Open When the Window Is Closed is on. The in-window capsule, which the look calls the
   mini-player, is now `CapsulePlayer`.
 * **Open Files…** (the panel's foot and File › Open Files…, ⌘O) plays audio files without adding

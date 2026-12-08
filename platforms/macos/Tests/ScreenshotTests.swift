@@ -6,8 +6,8 @@
 // here, never read from a person's library. The real main window of the test host is captured
 // too, as the core left it (nothing playing), then with the same sample song on Now Playing.
 // diagnostics.txt (also in the test's output) records both windows' title bars, toolbars and
-// safe areas, and where Now Playing's Library button, views control and dock landed in the test's
-// window, as the views report it (NowPlayingFrames).
+// safe areas, and where Now Playing's Library button, views control, mini player button and dock
+// landed in the test's window, as the views report it (NowPlayingFrames).
 //
 // Only with JF_SNAPSHOT_DIR set, the folder the pictures go to (CI passes
 // TEST_RUNNER_JF_SNAPSHOT_DIR to xcodebuild, which hands it to the test host), or when
@@ -188,17 +188,17 @@ final class ScreenshotTests: XCTestCase {
         print("[screenshots] \(line)")
     }
 
-    /// Where Now Playing's way back, views control and dock landed in the window (points from its
-    /// top left), as the views reported them (NowPlayingFrames), and whether each is inside the
-    /// window, clear of the title bar and the traffic lights, and drawn: the picture has light and
-    /// dark pixels in its frame (its text and edges), not one flat colour.
+    /// Where Now Playing's way back, views control, mini player button and dock landed in the
+    /// window (points from its top left), as the views reported them (NowPlayingFrames), and whether
+    /// each is inside the window, clear of the title bar and the traffic lights, and drawn: the
+    /// picture has light and dark pixels in its frame (its text and edges), not one flat colour.
     @discardableResult
     private func probeNowPlaying(_ frames: [String: CGRect], in window: NSWindow, picture: CGImage?) -> [String] {
         let lights = Self.trafficLights(in: window)
         let titleBar = window.frame.height - window.contentLayoutRect.height
         let bounds = CGRect(origin: .zero, size: window.frame.size)
         var problems: [String] = []
-        for name in ["Library", "views", "dock"] {
+        for name in ["Library", "views", "mini player", "dock"] {
             guard let frame = frames[name] else {
                 note("\(name): not reported (not on screen)")
                 problems.append("\(name) is not on screen")
