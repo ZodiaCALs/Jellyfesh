@@ -3293,6 +3293,147 @@ msgstr "オーディオファイル"
 msgid "Open Files"
 msgstr "ファイルを開く"
 
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "The parts of each file’s name, in order. A / starts a folder."
+msgstr "各ファイル名の要素を順に並べます。/ でフォルダを区切ります。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on."
+msgstr "変換されたファイルには、チェックしたタグが書き込まれます。オリジナルのファイルには、「不足しているタグを追加」がオンのとき、足りないタグだけが追加されます。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Add Missing Tags"
+msgstr "不足しているタグを追加"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Lyrics and Cover Files"
+msgstr "歌詞とジャケットのファイル"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Synced lyrics in an .lrc file beside each song."
+msgstr "同期歌詞を、各曲の隣に .lrc ファイルとして保存します。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Save Cover Image"
+msgstr "ジャケット画像を保存"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "A cover image in each album’s folder, or one named after the song when albums share a folder."
+msgstr "各アルバムのフォルダにジャケット画像を保存します。複数のアルバムが同じフォルダに入る場合は、曲と同じ名前で保存します。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Edit as Text"
+msgstr "テキストで編集"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Use Default"
+msgstr "デフォルトに戻す"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Name Parts"
+msgstr "名前の要素"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Preview"
+msgstr "プレビュー"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Preview: {path}"
+msgstr "プレビュー: {path}"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Move Left"
+msgstr "左へ移動"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Move Right"
+msgstr "右へ移動"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Remove"
+msgstr "削除"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Album Artist"
+msgstr "アルバムアーティスト"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Track Number"
+msgstr "トラック番号"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Disc Number"
+msgstr "ディスク番号"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Cover"
+msgstr "ジャケット"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Space"
+msgstr "スペース"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Dash"
+msgstr "ハイフン"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Dot"
+msgstr "ドット"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Add at least one part."
+msgstr "要素を 1 つ以上追加してください。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Jellyfesh doesn’t know {field}."
+msgstr "Jellyfesh は {field} を認識できません。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "A { has no closing }."
+msgstr "{ に対応する } がありません。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "A folder has no name: remove the extra /."
+msgstr "名前のないフォルダがあります。余分な / を削除してください。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "The name ends with a folder: add a part after the last /."
+msgstr "名前がフォルダで終わっています。最後の / の後に要素を追加してください。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Without the title, songs may get the same name."
+msgstr "タイトルがないと、複数の曲が同じ名前になることがあります。"
+
+
 #, no-c-format
 #~ msgid "Jellyfesh Pro · Licence …{suffix}"
 #~ msgstr "Jellyfesh Pro · ライセンス …{suffix}"

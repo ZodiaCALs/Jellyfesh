@@ -3265,6 +3265,147 @@ msgstr "音频文件"
 msgid "Open Files"
 msgstr "打开文件"
 
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "The parts of each file’s name, in order. A / starts a folder."
+msgstr "按顺序排列每个文件名的组成部分。/ 表示新建一层文件夹。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on."
+msgstr "转换后的文件会写入已勾选的标签；开启“补充缺少的标签”后，原始文件只补上缺少的标签。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Add Missing Tags"
+msgstr "补充缺少的标签"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Lyrics and Cover Files"
+msgstr "歌词和封面文件"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Synced lyrics in an .lrc file beside each song."
+msgstr "将同步歌词另存为每首歌旁边的 .lrc 文件。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Save Cover Image"
+msgstr "保存封面图片"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "A cover image in each album’s folder, or one named after the song when albums share a folder."
+msgstr "在每张专辑的文件夹中保存封面图片；多张专辑共用一个文件夹时，则以歌曲名称命名。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Edit as Text"
+msgstr "以文本编辑"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Use Default"
+msgstr "恢复默认"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Name Parts"
+msgstr "名称组成部分"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Preview"
+msgstr "预览"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Preview: {path}"
+msgstr "预览：{path}"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Move Left"
+msgstr "左移"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Move Right"
+msgstr "右移"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Remove"
+msgstr "移除"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Album Artist"
+msgstr "专辑艺人"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Track Number"
+msgstr "曲目编号"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Disc Number"
+msgstr "光盘编号"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Cover"
+msgstr "封面"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Space"
+msgstr "空格"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Dash"
+msgstr "连字符"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Dot"
+msgstr "点"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Add at least one part."
+msgstr "请至少添加一个组成部分。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Jellyfesh doesn’t know {field}."
+msgstr "Jellyfesh 无法识别 {field}。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "A { has no closing }."
+msgstr "{ 缺少对应的 }。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "A folder has no name: remove the extra /."
+msgstr "有一个文件夹没有名称：请删除多余的 /。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "The name ends with a folder: add a part after the last /."
+msgstr "名称以文件夹结尾：请在最后一个 / 之后添加组成部分。"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Without the title, songs may get the same name."
+msgstr "没有标题时，多首歌曲可能会同名。"
+
+
 #, no-c-format
 #~ msgid "Jellyfesh Pro · Licence …{suffix}"
 #~ msgstr "Jellyfesh Pro · 许可证 …{suffix}"

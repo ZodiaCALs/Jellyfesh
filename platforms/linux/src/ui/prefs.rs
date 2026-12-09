@@ -245,7 +245,7 @@ fn choice_cell(button: &impl IsA<gtk::Widget>) -> gtk::FlowBoxChild {
 /// (a row alone in its group goes without: the group's title names it).
 /// The row takes no Tab stop of its own: Tab goes straight to what it
 /// holds, which its title names.
-fn block_row(title: &str, heading: bool, child: &impl IsA<gtk::Widget>) -> adw::PreferencesRow {
+pub(crate) fn block_row(title: &str, heading: bool, child: &impl IsA<gtk::Widget>) -> adw::PreferencesRow {
     let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
     content.add_css_class("block-row");
     if heading {
