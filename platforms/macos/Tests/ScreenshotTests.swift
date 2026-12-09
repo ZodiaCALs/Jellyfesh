@@ -46,6 +46,18 @@ final class ScreenshotTests: XCTestCase {
         // wrong with the test's window below can then be told apart from the app's.
         await shootRealWindow(sample: sample, folder: folder)
 
+        // On macOS 26 (CI, Xcode 26.6) the test's own window, an NSHostingController's in a plain
+        // NSWindow, widens pass after pass (NSHostingView sizing the window to its content) until
+        // AppKit ends the test host with an Update Constraints exception, while the app's own
+        // window, which its Window scene makes, keeps its size. Until that is understood, macOS 26
+        // pictures the app's own window only.
+        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+            note("")
+            note("macOS 26: the test's own window is left out; the pictures are the app's own window")
+            try finish(folder: folder, media: media)
+            return
+        }
+
         let client = sample.client(backdrop: .artwork)
         let model = AppModel(client: client)
         model.start()
@@ -117,6 +129,11 @@ final class ScreenshotTests: XCTestCase {
             await shoot(name, window: stage, size: size, dark: dark, folder: folder, probe: false)
         }
 
+        try finish(folder: folder, media: media)
+    }
+
+    /// Writes diagnostics.txt and the README, and removes the sample media.
+    private func finish(folder: URL, media: URL) throws {
         try log.joined(separator: "\n").appending("\n")
             .write(to: folder.appendingPathComponent("diagnostics.txt"), atomically: true, encoding: .utf8)
         try Self.readme.write(to: folder.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
