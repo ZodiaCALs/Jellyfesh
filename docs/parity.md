@@ -332,7 +332,7 @@ under the table: where the code is, or where the missing part belongs.
 | Enabled | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Settings forms from the plugin's schema (commit or Save, as allowed) | ✓ | ✓ | ✓ | ✓ (on the source's page) | ✓ (in a sheet) |
 | "Version · Author" | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Community Plugins: Allow Community Plugins and turning one on show the disclosure | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Unofficial Plugins: Allow Unofficial Plugins shows its one warning the first time; turning one on and downloading ask nothing (ADR-0033) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | A source that plays on the person's devices (remote) installs | ✓ | ✓ | ✓ | ✓ | ✗ [N20] |
 
 ### 1.12 Keyboard

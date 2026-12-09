@@ -549,10 +549,12 @@ the same packages are published as separate downloads.
 
 The two community packages never get a signature: the script packs them
 without `JF_PLUGIN_SIGNING_KEY` in their environment and fails if one comes
-out signed, or with the tests' `mock_origin` setting. Jellyfesh Web bundles
-only the Subsonic and Jellyfin plugins (`platforms/web/scripts/build-plugins.mjs`
-lists them): the community plugins' services do not let a web page on
-another site call their web interfaces (CORS).
+out signed, or with the tests' `mock_origin` setting. Every direct download,
+Jellyfesh Web too (`platforms/web/scripts/build-plugins.mjs`), bundles them,
+off until the person turns on Allow Unofficial Plugins; the store packages
+leave them out (ADR-0033). In Jellyfesh Web their services need the
+person's relay, as they do not let a web page on another site call their web
+interfaces (CORS).
 
 ## Command reference
 

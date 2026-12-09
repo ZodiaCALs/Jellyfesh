@@ -70,7 +70,8 @@ policy apply to what it receives. We do not receive any of it.
 
 **Community plugins** are made by others or are unofficial. They contact
 the services they name in the same way, within the same limits, but we do
-not control what they send. They stay off until you allow community plugins.
+not control what they send. They stay off until you turn on Allow
+Unofficial Plugins.
 
 **AI Lyrics, online mode.** Only if you choose the online mode, and only
 after you allow it for a provider, AI Lyrics sends the audio of the song

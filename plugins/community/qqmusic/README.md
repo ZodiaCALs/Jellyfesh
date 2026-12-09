@@ -5,8 +5,8 @@ A community source plugin for Jellyfesh (`community.unofficial.qqmusic`).
 y.qq.com web player's own interface, may break or be blocked at any time,
 may conflict with Tencent's terms, and plays only what your account may
 play. Read the [community plugins' README](../README.md) first. The apps
-bundle it unsigned, off until you allow community plugins; how to turn it
-on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusic.md).
+bundle it unsigned, off until you turn on Allow Unofficial Plugins; how to
+turn it on: [`docs/plugins/community-qqmusic.md`](../../../docs/plugins/community-qqmusic.md).
 
 > **Not tested against the live service.** y.qq.com, u.y.qq.com and WeChat
 > could not be reached from where this plugin was written. Everything below

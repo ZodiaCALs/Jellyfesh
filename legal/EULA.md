@@ -92,14 +92,15 @@ that limits what each plugin can do and which servers it can contact.
 They are part of Jellyfesh under this agreement.
 
 **Community plugins** are made by others, or are unofficial, and are not
-signed by us. They are off until you turn on **Allow Community Plugins**
+signed by us. They are off until you turn on **Allow Unofficial Plugins**
 and accept the notice Jellyfesh shows. They may break at any time, may
 handle information in ways we do not control, and may be against the terms
-of the service they connect to. We do not review, endorse or support them,
-and this agreement gives no promise about them: you install and use them
-at your own risk. Copies of Jellyfesh from app stores and from our release
-builds do not include the unofficial community plugins; if we offer them,
-they are separate downloads.
+of the service they connect to; downloading from them is against those
+terms. We do not review, endorse or support them, and this agreement gives
+no promise about them: you install and use them at your own risk. Our
+release downloads include two unofficial community plugins, installed but
+off until you allow them; copies of Jellyfesh from app stores do not
+include them.
 
 ## 7. AI Lyrics
 

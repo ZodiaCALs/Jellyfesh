@@ -49,18 +49,18 @@ here, without that history, for Jellyfesh v0.0.6 (version 0.1.1).
 
 ## Turning them on
 
-Every Jellyfesh app from v0.0.6 on carries both packages (Jellyfesh Web
-does not: the services' web interfaces do not allow a browser page on
-another site to call them, CORS). The core installs them only once the
-person allows community plugins:
+Every Jellyfesh download carries both packages, Jellyfesh Web too (where
+the services need the person's relay: their web interfaces do not allow a
+browser page on another site to call them, CORS); the app-store versions
+leave them out (ADR-0033). The core installs them at start and keeps them
+off until the person turns on Allow Unofficial Plugins:
 
-1. **Settings › Sources › Community Plugins › Allow Community Plugins**, and
-   accept the disclosure: the plugin may violate the service's terms, may
-   break at any time, and is for personal use only. The bundled community
-   plugins are installed then, turned off.
-2. Under **Installed**, turn the plugin on; Jellyfesh shows the disclosure
-   for that plugin first.
-3. **Sign In with QR Code**: scan the code with the NetEase Cloud Music app,
+1. **Settings › Sources › Unofficial Plugins › Allow Unofficial Plugins**,
+   and accept its one warning: unofficial plugins may break the service's
+   terms, may stop working at any time, are for personal use only, and
+   downloading from them breaks the service's terms. Every unofficial plugin
+   turns on with it; nothing more asks, before downloads either.
+2. **Sign In with QR Code**: scan the code with the NetEase Cloud Music app,
    or with WeChat for QQ Music, and confirm on the phone.
 
 Each plugin has one setting, **Translated Lyrics**. Streams use Jellyfesh's
@@ -68,11 +68,10 @@ own streaming quality (from version 0.1.3 with Jellyfesh v0.0.8; the
 account still decides what it gets), and both plugins fill Jellyfesh's
 Favourites and Playlists pages with the liked songs and playlists.
 
-The release also publishes both packages as separate downloads
-(`community.unofficial.netease-<release>.jfpkg`,
-`community.unofficial.qqmusic-<release>.jfpkg`): **Install from File…**
-installs one once community plugins are allowed, for example after the
-bundled one was uninstalled. Version 0.1.2 declares plugin API 1.2 and
+The release also publishes both packages as files, in
+`Jellyfesh-<version>-Community-Plugins.zip`: **Install from File…**
+installs one while Allow Unofficial Plugins is on, for example after the
+bundled one was uninstalled (the core does not put an uninstalled one back). Version 0.1.2 declares plugin API 1.2 and
 needs Jellyfesh v0.0.7 or later; 0.1.1 declared API 1.0 (0.1.0 was also
 checked in the API 1.0 host of Jellyfesh 0.0.5; 0.1.1 was not).
 
