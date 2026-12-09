@@ -291,10 +291,6 @@ pub fn commands() -> Vec<jf::Command> {
             settings_json: r#"{"server":"https://music.example"}"#.into(),
         },
         AllowCommunityPlugins,
-        AcknowledgeUnofficial { id: "org.x".into() },
-        AcknowledgeDownloads {
-            plugin: "org.x".into(),
-        },
         BeginLogin {
             plugin: "org.x".into(),
             method: jf::AuthMethod::PasswordExchange,
@@ -1480,7 +1476,6 @@ pub fn sources() -> jf::SourcesSnapshot {
             enabled: false,
             disabled_reason: Some("Unofficial plugins are turned off".into()),
             account: Some("listener".into()),
-            needs_disclosure: false,
             attribution: Some("example".into()),
             settings_schema_json: r#"{"type":"object"}"#.into(),
             settings_json: "{}".into(),
@@ -1519,7 +1514,6 @@ pub fn sources() -> jf::SourcesSnapshot {
                 jf::SourceOffer::Downloads,
                 jf::SourceOffer::QualityLevels,
             ],
-            download_warning: false,
             update: Some("1.3.0".into()),
         }],
         presets: vec![jf::SourcePreset {

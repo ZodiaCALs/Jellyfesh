@@ -138,8 +138,6 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.SetPluginEnabled), "SetPluginEnabled")]
 [JsonDerivedType(typeof(Command.SetPluginSettings), "SetPluginSettings")]
 [JsonDerivedType(typeof(Command.AllowCommunityPlugins), "AllowCommunityPlugins")]
-[JsonDerivedType(typeof(Command.AcknowledgeUnofficial), "AcknowledgeUnofficial")]
-[JsonDerivedType(typeof(Command.AcknowledgeDownloads), "AcknowledgeDownloads")]
 [JsonDerivedType(typeof(Command.BeginLogin), "BeginLogin")]
 [JsonDerivedType(typeof(Command.ConnectSource), "ConnectSource")]
 [JsonDerivedType(typeof(Command.SubmitLogin), "SubmitLogin")]
@@ -297,12 +295,6 @@ public abstract record Command
     /// before (SourcesSnapshot.CommunityWarning says whether to show it first; ADR-0033). Every
     /// community plugin turns on with it; turn it off with SetSettings.</summary>
     public sealed record AllowCommunityPlugins : Command;
-
-    /// <summary>Deprecated (ADR-0033): the same as AllowCommunityPlugins; Id is unused.</summary>
-    public sealed record AcknowledgeUnofficial(string Id) : Command;
-
-    /// <summary>Deprecated (ADR-0033): downloads ask nothing of their own any more.</summary>
-    public sealed record AcknowledgeDownloads(string Plugin) : Command;
 
     public sealed record BeginLogin(string Plugin, AuthMethod Method) : Command;
 
@@ -841,7 +833,6 @@ public sealed record PluginSummary(
     bool Enabled,
     string? DisabledReason,
     string? Account,
-    bool NeedsDisclosure,
     string? Attribution,
     string SettingsSchemaJson,
     string SettingsJson,
@@ -860,7 +851,6 @@ public sealed record PluginSummary(
     bool Searchable = false,
     IReadOnlyList<SourceAccount>? Accounts = null,
     IReadOnlyList<SourceOffer>? Offers = null,
-    bool DownloadWarning = false,
     string? Update = null);
 
 /// <summary>One thing a source gives Jellyfesh (ADR-0029): for "What {Service} gives Jellyfesh".</summary>

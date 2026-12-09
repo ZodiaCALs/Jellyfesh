@@ -277,14 +277,6 @@ pub enum Command {
     /// for good; every community plugin turns on, bundled or from a file, downloads included, with
     /// no question per plugin. Turn it off with `SetSettings`. Refused in store builds.
     AllowCommunityPlugins,
-    /// Deprecated (ADR-0033): the same as `AllowCommunityPlugins`; `id` is unused.
-    AcknowledgeUnofficial {
-        id: String,
-    },
-    /// Deprecated (ADR-0033): downloads ask nothing of their own any more; changes nothing.
-    AcknowledgeDownloads {
-        plugin: String,
-    },
     /// Start signing in to a source; steps arrive as `Event::Auth`.
     BeginLogin {
         plugin: String,
@@ -989,8 +981,6 @@ pub struct PluginSummary {
     pub disabled_reason: Option<String>,
     /// The signed-in account's display name.
     pub account: Option<String>,
-    /// Deprecated (ADR-0033): always false.
-    pub needs_disclosure: bool,
     /// Attribution its views must show, if any.
     pub attribution: Option<String>,
     pub settings_schema_json: String,
@@ -1044,10 +1034,6 @@ pub struct PluginSummary {
     #[uniffi(default = [])]
     #[serde(default)]
     pub offers: Vec<SourceOffer>,
-    /// Deprecated (ADR-0033): always false.
-    #[uniffi(default = false)]
-    #[serde(default)]
-    pub download_warning: bool,
     /// A community plugin older than this build's copy: the newer version, in Jellyfesh's
     /// Community Plugins (`SourcesSnapshot::community_plugins_url`).
     #[uniffi(default = None)]

@@ -30,12 +30,6 @@ public class FfiMappingTests
         {
             var name = sample.GetProperty("name").GetString()!;
             var json = sample.GetProperty("json");
-            // The per-plugin questions Allow Unofficial Plugins replaced (ADR-0033): the app sends them
-            // no more, and they leave the contract with the core's deprecated commands.
-            if (name == "Command" && json.GetProperty("type").GetString() is "AcknowledgeUnofficial" or "AcknowledgeDownloads")
-            {
-                continue;
-            }
 
             object model = name switch
             {
@@ -100,10 +94,10 @@ public class FfiMappingTests
         var state = FfiMapping.ToModel(snapshot.Deserialize(F.JellyfeshJsonContext.Default.Snapshot)!);
         Assert.Equal("org.x", state.Remote.Source);
         Assert.Equal(M.RemoteState.Initial, FfiMapping.ToModel(snapshot.Deserialize(F.JellyfeshJsonContext.Default.Snapshot)! with { Remote = null }).Remote);
-        var plugin = FfiMapping.ToModel(new F.PluginSummary("org.spotify", "Spotify", "1.0.0", "Someone", null, F.PluginBadge.Community, null, false, [], [], true, null, null, false, null, "{}", "{}", null, RemotePlayback: true));
+        var plugin = FfiMapping.ToModel(new F.PluginSummary("org.spotify", "Spotify", "1.0.0", "Someone", null, F.PluginBadge.Community, null, false, [], [], true, null, null, null, "{}", "{}", null, RemotePlayback: true));
         Assert.True(plugin.RemotePlayback);
         Assert.False(plugin.Searchable);
-        Assert.True(FfiMapping.ToModel(new F.PluginSummary("org.sub", "Sub", "1.0.0", "Someone", null, F.PluginBadge.Official, null, false, ["search"], [], true, null, null, false, null, "{}", "{}", null, Searchable: true)).Searchable); // the core decides who a search asks
+        Assert.True(FfiMapping.ToModel(new F.PluginSummary("org.sub", "Sub", "1.0.0", "Someone", null, F.PluginBadge.Official, null, false, ["search"], [], true, null, null, null, "{}", "{}", null, Searchable: true)).Searchable); // the core decides who a search asks
         var np = FfiMapping.ToModel(new F.NowPlaying(1, new F.TrackRef.Library(2), null, "T", null, null, null, null, null, "https://music.example.com/song/2"));
         Assert.Equal("https://music.example.com/song/2", np.Link);
         Assert.Equal("https://music.example.com/song/2", FfiMapping.ToModel(new F.QueueItem(3, new F.TrackRef.Library(2), "https://music.example.com/song/2")).Link); // queue rows' Open in {Service}
