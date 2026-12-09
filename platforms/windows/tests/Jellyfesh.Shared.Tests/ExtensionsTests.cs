@@ -17,7 +17,7 @@ public class ExtensionsTests
 
     private static PluginInfo Extension(string id, string name, string capability, string? account = null, bool requiresPro = true, string schema = "{}") =>
         new(id, name, "0.0.7", "Jellyfesh", PluginBadge.Official, false, [capability], capability == "make_lyrics" ? [AuthMethod.ApiKey] : [],
-            true, account, false, schema, "{}", null, Kind: PluginKind.Extension, RequiresPro: requiresPro);
+            true, account, schema, "{}", null, Kind: PluginKind.Extension, RequiresPro: requiresPro);
 
     private static PluginInfo Source(string id) =>
         new(id, "Navidrome", "1.0.0", "Someone", PluginBadge.Official, false, ["search"], [AuthMethod.PasswordExchange], true, null, "{}", "{}", null);
