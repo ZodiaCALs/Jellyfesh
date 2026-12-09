@@ -1,18 +1,21 @@
 // The media worker (the apps' media thread, docs/architecture.md §4): decodes artwork with the
 // browser's own decoders (off the main thread), hands the pixels to jf-web-media for the theme
-// colours and baked backdrops (jf-palette), and reads the tags of dropped files (lofty). Loaded on
-// demand, so neither its code nor its work touches the first screen.
+// colours and baked backdrops (jf-palette), reads the tags of dropped files and writes the tags of
+// downloads (lofty; ADR-0034 §3). Loaded on demand, so neither its code nor its work touches the
+// first screen.
 
-import init, { Artwork, Tags } from '../../../generated/wasm/jf_web_media.js';
+import init, { Artwork, Tags, write_tags } from '../../../generated/wasm/jf_web_media.js';
 import mediaUrl from '../../../generated/wasm/jf_web_media_bg.wasm?url';
 
 export type MediaRequest =
   | { type: 'artwork'; id: number; image: Blob; appearances: ('light' | 'dark')[] }
-  | { type: 'tags'; id: number; file: Blob; name: string };
+  | { type: 'tags'; id: number; file: Blob; name: string }
+  | { type: 'write-tags'; id: number; file: Blob; name: string; tags: string; cover: Uint8Array | null; selection: string; mode: 'add_missing' | 'replace' };
 
 export type MediaReply =
   | { type: 'artwork'; id: number; themes: string; backdrops: { appearance: string; png: Blob }[]; blurred: { appearance: string; png: Blob }[] }
   | { type: 'tags'; id: number; tags: string; cover: Uint8Array | null }
+  | { type: 'written'; id: number; bytes: Uint8Array | null }
   | { type: 'error'; id: number; message: string };
 
 /** The artwork's long edge for analysis and baking: the bake keeps 1/4 of it, at most 256 px. */
@@ -73,9 +76,17 @@ async function tags(request: Extract<MediaRequest, { type: 'tags' }>) {
   read.free();
 }
 
+/** A download's tags (ADR-0034 §3): its new bytes, or null when nothing changes. */
+async function writeTags(request: Extract<MediaRequest, { type: 'write-tags' }>) {
+  await ready;
+  const bytes = new Uint8Array(await request.file.arrayBuffer());
+  const written = write_tags(bytes, request.name, request.tags, request.cover ?? undefined, request.selection, request.mode) ?? null;
+  scope.postMessage({ type: 'written', id: request.id, bytes: written }, written ? [written.buffer] : []);
+}
+
 scope.onmessage = (event) => {
   const request = event.data;
-  const run = request.type === 'artwork' ? artwork(request) : tags(request);
+  const run = request.type === 'artwork' ? artwork(request) : request.type === 'tags' ? tags(request) : writeTags(request);
   run.catch((error) =>
     scope.postMessage({ type: 'error', id: request.id, message: error instanceof Error ? error.message : String(error) }),
   );

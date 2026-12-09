@@ -15,9 +15,16 @@
   let dialog: HTMLDialogElement | undefined = $state();
   const id = `sheet-${Math.random().toString(36).slice(2, 9)}`;
 
+  // A sheet that goes away closes its dialog, and the browser reports that close a moment later:
+  // by then another sheet may be open (two asked one after the other), so it is not reported.
+  let leaving = false;
+
   $effect(() => {
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      leaving = true;
+      dialog?.close();
+    };
   });
 </script>
 
@@ -25,7 +32,9 @@
   bind:this={dialog}
   class:wide
   aria-labelledby={id}
-  onclose={onclose}
+  onclose={() => {
+    if (!leaving) onclose();
+  }}
   onclick={(event) => event.target === dialog && dialog?.close()}
 >
   <div class="sheet">

@@ -23,7 +23,14 @@
     items,
     label = t('More'),
     icon = 'more',
-  }: { items: MenuItem[] | (() => MenuItem[]); label?: string; icon?: string } = $props();
+    trigger = true,
+  }: {
+    items: MenuItem[] | (() => MenuItem[]);
+    label?: string;
+    icon?: string;
+    /** Draw its own More button; without it, the menu opens with `openAt` (a chip's menu). */
+    trigger?: boolean;
+  } = $props();
   let button: HTMLButtonElement | undefined = $state();
   let menu: HTMLDivElement | undefined = $state();
   let open = $state(false);
@@ -140,17 +147,19 @@
   }
 </script>
 
-<button
-  class="more"
-  bind:this={button}
-  aria-label={label}
-  title={label}
-  aria-haspopup="menu"
-  aria-expanded={open}
-  onclick={toggle}
->
-  <Icon name={icon} />
-</button>
+{#if trigger}
+  <button
+    class="more"
+    bind:this={button}
+    aria-label={label}
+    title={label}
+    aria-haspopup="menu"
+    aria-expanded={open}
+    onclick={toggle}
+  >
+    <Icon name={icon} />
+  </button>
+{/if}
 <div
   class="menu panel-surface"
   role="menu"

@@ -11,8 +11,8 @@ export type Tab = 'home' | 'foryou' | 'albums' | 'artists' | 'songs' | 'playlist
 /** The places the phones' Library tab switches between, in order. */
 export const LIBRARY_PLACES: Tab[] = ['albums', 'artists', 'songs', 'playlists', 'favourites'];
 /** The sections of Settings, in their order. */
-export type SettingsSection = 'appearance' | 'playback' | 'library' | 'sources' | 'extensions' | 'about';
-export const SETTINGS_SECTIONS: SettingsSection[] = ['appearance', 'playback', 'library', 'sources', 'extensions', 'about'];
+export type SettingsSection = 'appearance' | 'playback' | 'library' | 'downloads' | 'sources' | 'extensions' | 'about';
+export const SETTINGS_SECTIONS: SettingsSection[] = ['appearance', 'playback', 'library', 'downloads', 'sources', 'extensions', 'about'];
 export type Route =
   | { view: Tab }
   /** A source's item; `songsListed` false for a playlist whose songs its service lists only in its

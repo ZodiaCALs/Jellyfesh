@@ -1,6 +1,6 @@
 // The page's side of the media worker: starts it on first use and matches replies to requests.
 
-import type { FileTags, Themes } from '../core/types';
+import type { DownloadTags, FileTags, SongTags, Themes } from '../core/types';
 import type { MediaReply, MediaRequest } from './media.worker';
 
 let worker: Worker | null = null;
@@ -61,4 +61,21 @@ export async function readTags(file: Blob, name: string): Promise<{ tags: FileTa
   const reply = await ask({ type: 'tags', file, name });
   if (reply.type !== 'tags') throw new Error('unexpected reply');
   return { tags: JSON.parse(reply.tags) as FileTags, cover: reply.cover };
+}
+
+/**
+ * A download's bytes with tags written into them (ADR-0034 §3): `selection` the checked tags,
+ * `mode` add_missing for originals. Null when nothing changes (the file stays byte for byte).
+ */
+export async function writeTags(
+  file: Blob,
+  name: string,
+  tags: SongTags,
+  cover: Uint8Array | null,
+  selection: DownloadTags,
+  mode: 'add_missing' | 'replace',
+): Promise<Uint8Array | null> {
+  const reply = await ask({ type: 'write-tags', file, name, tags: JSON.stringify(tags), cover, selection: JSON.stringify(selection), mode });
+  if (reply.type !== 'written') throw new Error('unexpected reply');
+  return reply.bytes;
 }

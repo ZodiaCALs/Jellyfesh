@@ -2,6 +2,7 @@
 
 import { getContext, setContext } from 'svelte';
 import { loadCore, type Jf } from './core/wasm';
+import { DownloadsFolder } from './downloads/folder.svelte';
 import { setLanguage } from './i18n/index.svelte';
 import { filesOfInput, type PickedFolder } from './library/folders';
 import { openLibraryStore } from './library/store';
@@ -56,6 +57,8 @@ export interface App {
   surfaces: Surfaces;
   /** For You's shelves (ADR-0031 §2). */
   forYou: ForYou;
+  /** The folder downloads are saved in, where the browser lets the person choose one (ADR-0034 §4). */
+  downloads: DownloadsFolder;
 }
 
 const KEY = Symbol('jellyfesh');
@@ -97,6 +100,7 @@ export async function createApp(): Promise<App> {
   const collections = new Collections(jf, libraryStore, (keys) => library.tracksByKey(keys));
   const sourceLibraries = new SourceLibraries(jf, sources, libraryStore);
   const artworks = new Artworks();
+  const downloads = new DownloadsFolder();
   const player = new Player(jf, core, sources, files, theme, artworks, settings.value);
   // Every play that ends counts or is a skip (the core decides); Recently Played and Most Played
   // come from them. Dropped files are kept nowhere.
@@ -154,6 +158,7 @@ export async function createApp(): Promise<App> {
     aiSorting,
     surfaces,
     forYou,
+    downloads,
   };
   desktopLyrics.attach(app);
   miniPlayer.attach(app);
