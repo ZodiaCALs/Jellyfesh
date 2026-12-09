@@ -74,7 +74,10 @@ export function sourceCard(page: Page, name: string) {
   return page.locator('li.source', { has: page.getByRole('heading', { name, exact: true }) });
 }
 
-/** Opens the sign-in sheet of a source, accepting the community disclosure when the build's packages are unsigned. */
+/**
+ * Opens the sign-in sheet of a source. When the build's packages are unsigned, every bundled plugin
+ * is unofficial: signing in starts with Allow Unofficial Plugins, whose one warning this accepts.
+ */
 export async function openSignIn(page: Page, source: string) {
   await openSourcesSettings(page);
   const card = sourceCard(page, source);

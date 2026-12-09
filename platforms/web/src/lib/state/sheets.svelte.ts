@@ -25,7 +25,7 @@ export interface Deleting {
   then?: () => void;
 }
 
-/** A step that asks once first (the warning before the first download from a community plugin). */
+/** A step that asks first, in a sheet: its action, Cancel, and maybe a second action. */
 export interface Asking {
   title: string;
   message: string;

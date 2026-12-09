@@ -103,8 +103,8 @@ secret).
   the release key are not listed there (sign in from their card in Settings
   › Sources instead).
 * **Install a plugin**: Settings › Sources › Install from File… reads a
-  `.jfpkg` with the native host's checks (below), refuses community packages
-  while community plugins are off and updates signed by another key, starts
+  `.jfpkg` with the native host's checks (below), refuses unofficial packages
+  while Allow Unofficial Plugins is off and updates signed by another key, starts
   it once, and keeps it. Plugins for API 1.0 and 1.1 install alike. A source
   that plays on your own devices (`playback_mode = "remote"`, such as
   Spotify; ADR-0018) is refused, whoever signed it: "{Name} plays on your own
@@ -554,8 +554,11 @@ host (`jf-web-sandbox`: package format, manifest, signature against the
 built-in trust list) and checks that the transpiled code came from that
 package's component (its SHA-256). Which packages may be installed, and the
 words for refusals, are `jf_plugin_model::install`, shared with the native
-host. Unsigned packages are Community plugins, off until you allow them, as
-in the apps (ADR-0012). Remote sources are refused at install by
+host. Unsigned packages are unofficial (Community) plugins, off until Allow
+Unofficial Plugins is on, as in the apps; jf-web's `community_switch` keeps
+the core's rule for the switch and its one warning (ADR-0033). The build
+bundles the unofficial NetEase Cloud Music and QQ Music plugins too; their
+services refuse browsers, so they need a relay. Remote sources are refused at install by
 `jf_web::install_refusal` (the page has no remote sessions, ADR-0018), and
 an item's link is filled in by the core from the manifest's `[links]`
 (`jf_web::Source::link`, on `jf_plugin_model::links`, the apps' rule; only

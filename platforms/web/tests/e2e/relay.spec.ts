@@ -50,17 +50,18 @@ async function seen(page: Page): Promise<Seen[]> {
   return (await (await page.request.get(`${QQ_MOCK}/__mock/requests`)).json()) as Seen[];
 }
 
-/** Installs the plugin from its file with community plugins allowed, and turns it on. */
+/**
+ * Turns on Allow Unofficial Plugins (its one warning) and installs the plugin from its file, in place
+ * of the bundled one: installed while the switch is on, it starts on, with no question of its own.
+ */
 async function install(page: Page) {
   await openSourcesSettings(page);
-  await page.getByRole('switch', { name: 'Allow Community Plugins' }).click();
+  await page.getByRole('switch', { name: 'Allow Unofficial Plugins' }).click();
   await page.getByRole('button', { name: 'I Understand, Allow' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Install from File…' }).click();
   await (await chooser).setFiles(packagePath);
   await expect(page.getByText(`Installed ${SOURCE}`)).toBeVisible({ timeout: 60_000 });
-  await sourceCard(page, SOURCE).getByRole('switch', { name: 'Enabled' }).click();
-  await page.getByRole('button', { name: 'I Understand, Allow' }).click();
   await expect(sourceCard(page, SOURCE).getByRole('switch', { name: 'Enabled' })).toBeChecked();
 }
 

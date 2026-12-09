@@ -1,7 +1,7 @@
 // Sources › Install from File… in the browser: a plugin package (the build's own Subsonic package,
 // saved to a file) is checked, transpiled in a worker, kept, run after a reload, and uninstalled
-// after asking. Unsigned builds make it a community plugin, refused until community plugins are
-// allowed, as in the native apps.
+// after asking. Unsigned builds make it an unofficial plugin, refused until Allow Unofficial Plugins
+// is on, as in the native apps.
 
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,9 +58,9 @@ test('uninstalls a bundled plugin, installs it from a file and runs it', async (
       timeout: 30_000,
     });
     await expect(card).toBeHidden();
-    await page.getByRole('switch', { name: 'Allow Community Plugins' }).click();
+    await page.getByRole('switch', { name: 'Allow Unofficial Plugins' }).click();
     await page.getByRole('button', { name: 'I Understand, Allow' }).click();
-    await expect(page.getByRole('switch', { name: 'Allow Community Plugins' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Allow Unofficial Plugins' })).toBeChecked();
     await installFromFile(page);
   }
   await expect(page.getByText('Installed Subsonic')).toBeVisible({ timeout: 30_000 });

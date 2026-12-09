@@ -76,7 +76,7 @@ test('offers Open in {Service} for the items of a source with links', async ({ p
   await recordOpenedLinks(page);
   await openApp(page);
   await openSourcesSettings(page);
-  await page.getByRole('switch', { name: 'Allow Community Plugins' }).click();
+  await page.getByRole('switch', { name: 'Allow Unofficial Plugins' }).click();
   await page.getByRole('button', { name: 'I Understand, Allow' }).click();
   await installFromFile(page, linked);
   await expect(page.getByText('Installed Linked Sample')).toBeVisible({ timeout: 30_000 });
@@ -117,7 +117,7 @@ test('a source’s song offers Go to Album, Go to Artist and Open in {Service} w
   await recordOpenedLinks(page);
   await openApp(page);
   await openSourcesSettings(page);
-  await page.getByRole('switch', { name: 'Allow Community Plugins' }).click();
+  await page.getByRole('switch', { name: 'Allow Unofficial Plugins' }).click();
   await page.getByRole('button', { name: 'I Understand, Allow' }).click();
   await installFromFile(page, linked);
   await expect(page.getByText('Installed Linked Sample')).toBeVisible({ timeout: 30_000 });

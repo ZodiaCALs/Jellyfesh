@@ -49,7 +49,7 @@ jobs:
         run: >-
           cargo install wasm-bindgen-cli --locked
           --version "$(node platforms/web/scripts/build-wasm.mjs --bindgen-version)"
-      - name: Official plugins (unsigned)
+      - name: Plugins (unsigned)
         run: plugins/release.sh
       - name: Install
         working-directory: platforms/web
@@ -70,6 +70,9 @@ jobs:
       - name: Unit tests
         working-directory: platforms/web
         run: npm test
+      # Jellyfesh Web bundles every unofficial plugin, as the direct downloads do (ADR-0033 §1).
+      - name: The plugins in the build (tools/release/check_bundled_plugins.py)
+        run: python3 tools/release/check_bundled_plugins.py --direct platforms/web/dist
       - name: Chromium for the end-to-end tests
         working-directory: platforms/web
         run: npx playwright install --with-deps chromium
@@ -158,13 +161,15 @@ jobs:
         run: >-
           cargo install wasm-bindgen-cli --locked
           --version "$(node platforms/web/scripts/build-wasm.mjs --bindgen-version)"
-      - name: Official plugins, signed when the key is set
+      - name: Plugins, the official ones signed when the key is set
         env:
           JF_PLUGIN_SIGNING_KEY: ${{ secrets.JF_PLUGIN_SIGNING_KEY }}
         run: plugins/release.sh
       - name: Jellyfesh Web
         working-directory: platforms/web
         run: npm ci && npm run build
+      - name: The plugins in Jellyfesh Web (tools/release/check_bundled_plugins.py)
+        run: python3 tools/release/check_bundled_plugins.py --direct platforms/web/dist
       - name: Download list of the latest release
         id: release
         env:

@@ -37,10 +37,6 @@ export interface PluginState {
   accounts?: AccountsState;
   /** The settings as the person set them (JSON object). */
   settings: Record<string, unknown> | null;
-  /** The community disclosure was accepted for this plugin. */
-  acknowledged: boolean;
-  /** The one-time warning before downloading from this community plugin was accepted (ADR-0029 §3). */
-  downloadsAccepted?: boolean;
   /**
    * A request to its service failed the way a service that refuses browsers fails (it answers,
    * but without CORS): its requests go through the relay when one is set up.
@@ -371,5 +367,5 @@ export async function moveSpace(store: Store, from: string, to: string): Promise
 
 /** A fresh plugin state. */
 export function defaultState(official: boolean): PluginState {
-  return { enabled: official, strikes: 0, disabledReason: null, account: null, settings: null, acknowledged: false };
+  return { enabled: official, strikes: 0, disabledReason: null, account: null, settings: null };
 }

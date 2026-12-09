@@ -577,8 +577,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: platforms/web/package-lock.json
-      # The packages of the plugins job; Jellyfesh Web bundles only Subsonic and
-      # Jellyfin (platforms/web/scripts/build-plugins.mjs lists them).
+      # The packages of the plugins job; Jellyfesh Web bundles those
+      # platforms/web/scripts/build-plugins.mjs lists, the unofficial ones too (ADR-0033 §1).
       - uses: actions/download-artifact@v8
         with:
           name: plugins
@@ -595,6 +595,9 @@ jobs:
         run: |
           mkdir -p upload
           (cd platforms/web/dist && zip -qr "$GITHUB_WORKSPACE/upload/Jellyfesh-${LABEL}-Web.zip" .)
+      # Jellyfesh Web holds every unofficial plugin (ADR-0033 §1).
+      - name: The plugins in Jellyfesh Web (tools/release/check_bundled_plugins.py)
+        run: python3 tools/release/check_bundled_plugins.py --direct "upload/Jellyfesh-${LABEL}-Web.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: release-web

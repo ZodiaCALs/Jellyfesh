@@ -503,9 +503,8 @@ test('a source’s accounts', async () => {
 });
 
 test('Download in a song’s menu', async () => {
-  // Jellyfesh Web downloads one song at a time, through the browser. Only the menu is shown: the
-  // first download from a build whose packages are unsigned asks first, as from a community plugin,
-  // which this server's official plugin is not.
+  // Jellyfesh Web downloads one song at a time, through the browser, without asking first (ADR-0033
+  // §2). Only the menu is shown.
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   for (const appearance of APPEARANCES) {
     await setLook(appearance);
@@ -522,13 +521,9 @@ test('AI Sorting groups a playlist by language', async () => {
   await go('settings');
   await page.getByRole('tab', { name: 'Extensions' }).click();
   const card = sourceCard(page, 'AI Sorting');
+  // The build's packages are unsigned here, so AI Sorting is unofficial: on since signing in turned
+  // on Allow Unofficial Plugins, and every unofficial plugin with it.
   const enabled = card.getByRole('switch', { name: 'Enabled' });
-  if (!(await enabled.isChecked())) {
-    await enabled.click();
-    // The build's packages are unsigned here: AI Sorting runs once the community disclosure is accepted.
-    const allow = page.getByRole('button', { name: 'I Understand, Allow' });
-    if (await allow.isVisible()) await allow.click();
-  }
   await expect(enabled).toBeChecked();
   await page.getByRole('button', { name: 'Enter Code…' }).click();
   const entry = page.getByRole('dialog', { name: 'Enter Code' });
