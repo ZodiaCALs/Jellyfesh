@@ -1095,10 +1095,48 @@ pub enum DownloadQuality {
     Low,
 }
 
-/// Settings › Downloads (ADR-0025 §2). Saved before a field existed, it
-/// reads with the field's default.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// The tags Jellyfesh writes into downloaded files (Settings › Downloads ›
+/// Tags; ADR-0034 §3): converted files get the checked ones (and lose the
+/// others), originals with Add Missing Tags gain the checked ones they lack.
+/// All on by default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(default)]
+pub struct DownloadTags {
+    pub title: bool,
+    pub artist: bool,
+    pub album: bool,
+    pub album_artist: bool,
+    pub track: bool,
+    pub disc: bool,
+    pub year: bool,
+    pub genre: bool,
+    pub cover: bool,
+    pub lyrics: bool,
+}
+
+impl Default for DownloadTags {
+    fn default() -> Self {
+        DownloadTags {
+            title: true,
+            artist: true,
+            album: true,
+            album_artist: true,
+            track: true,
+            disc: true,
+            year: true,
+            genre: true,
+            cover: true,
+            lyrics: true,
+        }
+    }
+}
+
+/// Settings › Downloads (ADR-0025 §2, ADR-0034). Saved before a field
+/// existed, it reads with the field's default; settings saved before v0.1.0
+/// read their Add Missing Cover and Lyrics as Add Missing Tags, and Lyrics
+/// off as the Lyrics tag off.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "StoredDownloadSettings")]
 pub struct DownloadSettings {
     /// The folder the person chose; `None` uses the default
     /// ([`DownloadsSnapshot::folder`] says which folder is in use).
@@ -1106,18 +1144,24 @@ pub struct DownloadSettings {
     pub quality: DownloadQuality,
     /// File Names: a template of `{artist}`, `{album_artist}`, `{album}`,
     /// `{title}`, `{track}`, `{disc}`, `{year}` and `{source}`, `/` between
-    /// folders. Default `{album_artist}/{album}/{track} {title}`; an empty
-    /// one uses the default. [`crate::download_preview`] shows an example.
+    /// folders. Default `{album_artist}/{album}/{track} {title}`; a blank one
+    /// is saved as the default. [`crate::download_template`] shows it as the
+    /// name picker does, with its preview.
     pub name_template: String,
-    /// Add Missing Cover and Lyrics: without it, original files stay byte
-    /// for byte as the server keeps them. Off by default.
-    pub add_missing_cover_and_lyrics: bool,
-    /// Lyrics: the song's lyrics go in its tags (synced ones as LRC text).
-    /// On by default.
-    pub lyrics_in_tags: bool,
+    /// Add Missing Tags: original files gain the checked [`Self::tags`] they
+    /// lack. Off by default: originals stay byte for byte as the server
+    /// keeps them.
+    pub add_missing_tags: bool,
+    /// The tags Jellyfesh writes: converted files always, originals with Add
+    /// Missing Tags.
+    pub tags: DownloadTags,
     /// Save .lrc Files: synced lyrics also go in a `.lrc` file beside the
     /// song. Off by default.
     pub save_lrc_files: bool,
+    /// Save Cover Image: the cover as `cover.<ext>` in the album's folder, or
+    /// named after the song when albums share a folder (ADR-0034 §2). Off by
+    /// default.
+    pub save_cover_image: bool,
     /// Wi-Fi Only: downloads wait while the network is metered (as an app
     /// reports with `SetNetworkState`). On by default; apps that report a
     /// metered network show it (Android).
@@ -1132,11 +1176,81 @@ impl Default for DownloadSettings {
             folder: None,
             quality: DownloadQuality::Original,
             name_template: jf_plugin_host::filenames::DEFAULT_TEMPLATE.to_owned(),
-            add_missing_cover_and_lyrics: false,
-            lyrics_in_tags: true,
+            add_missing_tags: false,
+            tags: DownloadTags::default(),
             save_lrc_files: false,
+            save_cover_image: false,
             wifi_only: true,
             at_once: 2,
+        }
+    }
+}
+
+impl DownloadSettings {
+    /// The settings as the core keeps them: Downloads at Once within 1–4, and
+    /// a blank template as the default.
+    pub(crate) fn normalized(mut self) -> Self {
+        self.at_once = self.at_once.clamp(1, 4);
+        if self.name_template.trim().is_empty() {
+            self.name_template = jf_plugin_host::filenames::DEFAULT_TEMPLATE.to_owned();
+        }
+        self
+    }
+}
+
+/// [`DownloadSettings`] as any version saved them.
+#[derive(Debug, Deserialize)]
+#[serde(default)]
+struct StoredDownloadSettings {
+    folder: Option<PathBuf>,
+    quality: DownloadQuality,
+    name_template: String,
+    /// Add Missing Cover and Lyrics before v0.1.0.
+    #[serde(alias = "add_missing_cover_and_lyrics")]
+    add_missing_tags: bool,
+    tags: Option<DownloadTags>,
+    /// Lyrics (in the tags) before v0.1.0.
+    lyrics_in_tags: Option<bool>,
+    save_lrc_files: bool,
+    save_cover_image: bool,
+    wifi_only: bool,
+    at_once: u32,
+}
+
+impl Default for StoredDownloadSettings {
+    fn default() -> Self {
+        let d = DownloadSettings::default();
+        StoredDownloadSettings {
+            folder: d.folder,
+            quality: d.quality,
+            name_template: d.name_template,
+            add_missing_tags: d.add_missing_tags,
+            tags: None,
+            lyrics_in_tags: None,
+            save_lrc_files: d.save_lrc_files,
+            save_cover_image: d.save_cover_image,
+            wifi_only: d.wifi_only,
+            at_once: d.at_once,
+        }
+    }
+}
+
+impl From<StoredDownloadSettings> for DownloadSettings {
+    fn from(stored: StoredDownloadSettings) -> Self {
+        let tags = stored.tags.unwrap_or(DownloadTags {
+            lyrics: stored.lyrics_in_tags.unwrap_or(true),
+            ..DownloadTags::default()
+        });
+        DownloadSettings {
+            folder: stored.folder,
+            quality: stored.quality,
+            name_template: stored.name_template,
+            add_missing_tags: stored.add_missing_tags,
+            tags,
+            save_lrc_files: stored.save_lrc_files,
+            save_cover_image: stored.save_cover_image,
+            wifi_only: stored.wifi_only,
+            at_once: stored.at_once,
         }
     }
 }
@@ -3158,8 +3272,8 @@ mod tests {
             "{album_artist}/{album}/{track} {title}"
         );
         assert_eq!(read.downloads.at_once, 2);
-        assert!(read.downloads.wifi_only && read.downloads.lyrics_in_tags);
-        assert!(!read.downloads.add_missing_cover_and_lyrics && !read.downloads.save_lrc_files);
+        assert!(read.downloads.wifi_only && read.downloads.tags.lyrics);
+        assert!(!read.downloads.add_missing_tags && !read.downloads.save_lrc_files);
         assert_eq!(read.mini_player, MiniPlayerSettings::default());
         assert!(read.mini_player.keep_on_top && read.mini_player.show_lyrics_line);
         assert!(!read.mini_player.open_when_window_closed && !read.mini_player.android_pip);
@@ -3175,6 +3289,68 @@ mod tests {
         assert_eq!(partial.downloads.at_once, 4);
         assert!(partial.downloads.wifi_only);
         assert!(!partial.mini_player.keep_on_top && partial.mini_player.show_lyrics_line);
+    }
+
+    #[test]
+    fn v0_0_10_download_settings_read_into_the_tags() {
+        // Add Missing Cover and Lyrics on, and Lyrics off, as v0.0.8–v0.0.10 saved them.
+        let old: Settings = serde_json::from_value(serde_json::json!({
+            "downloads": {
+                "name_template": "{artist}/{title}",
+                "add_missing_cover_and_lyrics": true,
+                "lyrics_in_tags": false,
+                "save_lrc_files": true,
+            }
+        }))
+        .unwrap();
+        let d = &old.downloads;
+        assert!(
+            d.add_missing_tags,
+            "Add Missing Cover and Lyrics becomes Add Missing Tags"
+        );
+        assert_eq!(
+            d.tags,
+            DownloadTags {
+                lyrics: false,
+                ..DownloadTags::default()
+            },
+            "Lyrics off is the Lyrics tag off; the others are on"
+        );
+        assert!(d.save_lrc_files && !d.save_cover_image);
+        assert_eq!(d.name_template, "{artist}/{title}");
+        // Lyrics on (or never saved) keeps every tag.
+        let on: DownloadSettings =
+            serde_json::from_value(serde_json::json!({ "lyrics_in_tags": true })).unwrap();
+        assert_eq!(on.tags, DownloadTags::default());
+        // Today's settings round-trip, and keep their tags over an old field.
+        let today = DownloadSettings {
+            tags: DownloadTags {
+                genre: false,
+                cover: false,
+                ..DownloadTags::default()
+            },
+            save_cover_image: true,
+            add_missing_tags: true,
+            ..DownloadSettings::default()
+        };
+        let json = serde_json::to_value(&today).unwrap();
+        assert!(json.get("lyrics_in_tags").is_none() && json.get("add_missing_cover_and_lyrics").is_none());
+        assert_eq!(serde_json::from_value::<DownloadSettings>(json).unwrap(), today);
+        let both: DownloadSettings = serde_json::from_value(serde_json::json!({
+            "tags": { "lyrics": true, "genre": false },
+            "lyrics_in_tags": false,
+        }))
+        .unwrap();
+        assert!(both.tags.lyrics && !both.tags.genre && both.tags.title);
+        // A blank template is saved as the default; Downloads at Once stays within 1–4.
+        let blank = DownloadSettings {
+            name_template: "  ".into(),
+            at_once: 9,
+            ..DownloadSettings::default()
+        }
+        .normalized();
+        assert_eq!(blank.name_template, "{album_artist}/{album}/{track} {title}");
+        assert_eq!(blank.at_once, 4);
     }
 
     #[test]

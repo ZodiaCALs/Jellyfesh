@@ -22,6 +22,7 @@ import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.CoreException
 import org.jellyfesh.logic.core.DownloadQuality
 import org.jellyfesh.logic.core.DownloadSettings
+import org.jellyfesh.logic.core.DownloadTags
 import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.DownloadsPaused
 import org.jellyfesh.logic.core.ItemKind
@@ -528,7 +529,16 @@ class UniffiCoreClientTest {
             // The new settings go to the core and come back in its Settings slice.
             val chosen = store.state.value.settings.copy(
                 streamingQuality = StreamingQuality.High,
-                downloads = DownloadSettings(quality = DownloadQuality.Normal, nameTemplate = "{artist}/{title}", wifiOnly = false, atOnce = 3),
+                downloads = DownloadSettings(
+                    quality = DownloadQuality.Normal,
+                    nameTemplate = "{artist}/{title}",
+                    addMissingTags = true,
+                    tags = DownloadTags(genre = false, cover = false),
+                    saveLrcFiles = true,
+                    saveCoverImage = true,
+                    wifiOnly = false,
+                    atOnce = 3,
+                ),
                 miniPlayer = MiniPlayerSettings(androidPip = true),
             )
             client.send(Command.SetSettings(chosen))

@@ -493,13 +493,27 @@ mirror_enum!(CoreStreamingQuality => StreamingQuality { Auto, Master, HiRes, Los
 use jf::DownloadQuality as CoreDownloadQuality;
 mirror_enum!(CoreDownloadQuality => DownloadQuality { Original, High, Normal, Low });
 
+mirror_struct!(jf::DownloadTags => DownloadTags {
+    title,
+    artist,
+    album,
+    album_artist,
+    track,
+    disc,
+    year,
+    genre,
+    cover,
+    lyrics,
+});
+
 mirror_struct!(jf::DownloadSettings => DownloadSettings {
     folder,
     quality,
     name_template,
-    add_missing_cover_and_lyrics,
-    lyrics_in_tags,
+    add_missing_tags,
+    tags,
     save_lrc_files,
+    save_cover_image,
     wifi_only,
     at_once,
 });

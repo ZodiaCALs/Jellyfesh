@@ -159,9 +159,14 @@ pub fn settings() -> jf::Settings {
             folder: Some("/home/listener/Music/Jellyfesh".into()),
             quality: jf::DownloadQuality::Normal,
             name_template: "{artist}/{album}/{disc}-{track} {title}".into(),
-            add_missing_cover_and_lyrics: true,
-            lyrics_in_tags: false,
+            add_missing_tags: true,
+            tags: jf::DownloadTags {
+                genre: false,
+                lyrics: false,
+                ..jf::DownloadTags::default()
+            },
             save_lrc_files: true,
+            save_cover_image: true,
             wifi_only: false,
             at_once: 3,
         },

@@ -760,8 +760,12 @@ public static class FfiMapping
         _ => M.DownloadQuality.Original,
     };
 
+    public static M.DownloadTags ToModel(F.DownloadTags t) =>
+        new(t.Title, t.Artist, t.Album, t.AlbumArtist, t.Track, t.Disc, t.Year, t.Genre, t.Cover, t.Lyrics);
+
     public static M.DownloadSettings ToModel(F.DownloadSettings d) => new(
-        d.Folder, ToModel(d.Quality), d.NameTemplate, d.AddMissingCoverAndLyrics, d.LyricsInTags, d.SaveLrcFiles, d.WifiOnly, d.AtOnce);
+        d.Folder, ToModel(d.Quality), d.NameTemplate, d.AddMissingTags, ToModel(d.Tags ?? new F.DownloadTags()), d.SaveLrcFiles,
+        d.SaveCoverImage, d.WifiOnly, d.AtOnce);
 
     public static M.MiniPlayerSettings ToModel(F.MiniPlayerSettings m) =>
         new(m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip);
@@ -842,8 +846,11 @@ public static class FfiMapping
         _ => F.DownloadQuality.Original,
     };
 
+    public static F.DownloadTags ToFfi(M.DownloadTags t) =>
+        new(t.Title, t.Artist, t.Album, t.AlbumArtist, t.Track, t.Disc, t.Year, t.Genre, t.Cover, t.Lyrics);
+
     public static F.DownloadSettings ToFfi(M.DownloadSettings d) => new(
-        d.Folder, ToFfi(d.Quality), d.NameTemplate, d.AddMissingCoverAndLyrics, d.LyricsInTags, d.SaveLrcFiles, d.WifiOnly,
+        d.Folder, ToFfi(d.Quality), d.NameTemplate, d.AddMissingTags, ToFfi(d.Tags), d.SaveLrcFiles, d.SaveCoverImage, d.WifiOnly,
         Math.Clamp(d.AtOnce, M.DownloadSettings.MinAtOnce, M.DownloadSettings.MaxAtOnce));
 
     public static F.MiniPlayerSettings ToFfi(M.MiniPlayerSettings m) =>

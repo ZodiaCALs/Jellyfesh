@@ -658,17 +658,31 @@ extension DownloadQualityOption {
     }
 }
 
+extension DownloadTagOptions {
+    init(_ t: DownloadTags) {
+        self.init(title: t.title, artist: t.artist, album: t.album, albumArtist: t.albumArtist, track: t.track,
+                  disc: t.disc, year: t.year, genre: t.genre, cover: t.cover, lyrics: t.lyrics)
+    }
+
+    var ffi: DownloadTags {
+        DownloadTags(title: title, artist: artist, album: album, albumArtist: albumArtist, track: track,
+                     disc: disc, year: year, genre: genre, cover: cover, lyrics: lyrics)
+    }
+}
+
 extension DownloadOptions {
     init(_ d: DownloadSettings) {
         self.init(folder: d.folder, quality: DownloadQualityOption(d.quality), nameTemplate: d.nameTemplate,
-                  addMissingCoverAndLyrics: d.addMissingCoverAndLyrics, lyricsInTags: d.lyricsInTags,
-                  saveLrcFiles: d.saveLrcFiles, wifiOnly: d.wifiOnly, atOnce: d.atOnce)
+                  addMissingTags: d.addMissingTags, tags: DownloadTagOptions(d.tags),
+                  saveLrcFiles: d.saveLrcFiles, saveCoverImage: d.saveCoverImage, wifiOnly: d.wifiOnly,
+                  atOnce: d.atOnce)
     }
 
     var ffi: DownloadSettings {
         DownloadSettings(folder: folder, quality: quality.ffi, nameTemplate: nameTemplate,
-                         addMissingCoverAndLyrics: addMissingCoverAndLyrics, lyricsInTags: lyricsInTags,
-                         saveLrcFiles: saveLrcFiles, wifiOnly: wifiOnly, atOnce: atOnce)
+                         addMissingTags: addMissingTags, tags: tags.ffi,
+                         saveLrcFiles: saveLrcFiles, saveCoverImage: saveCoverImage, wifiOnly: wifiOnly,
+                         atOnce: atOnce)
     }
 }
 

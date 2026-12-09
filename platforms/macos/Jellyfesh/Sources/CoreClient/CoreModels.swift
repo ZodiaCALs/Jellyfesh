@@ -574,6 +574,21 @@ enum DownloadQualityOption: Hashable, Sendable, CaseIterable {
     case original, high, normal, low
 }
 
+/// The tags Jellyfesh writes into downloads (`DownloadTags`, ADR-0034 §3): converted files get the
+/// checked ones, originals with Add Missing Tags the checked ones they lack. All on by default.
+struct DownloadTagOptions: Hashable, Sendable {
+    var title = true
+    var artist = true
+    var album = true
+    var albumArtist = true
+    var track = true
+    var disc = true
+    var year = true
+    var genre = true
+    var cover = true
+    var lyrics = true
+}
+
 /// Settings › Downloads (`DownloadSettings`).
 struct DownloadOptions: Hashable, Sendable {
     /// The folder the person chose; nil keeps the default (`~/Music/Jellyfesh`).
@@ -582,22 +597,25 @@ struct DownloadOptions: Hashable, Sendable {
     /// File Names: `{artist}`, `{album_artist}`, `{album}`, `{title}`, `{track}`, `{disc}`,
     /// `{year}`, `{source}`, with `/` between folders.
     var nameTemplate: String
-    /// Add Missing Cover and Lyrics (off: original files stay byte for byte).
-    var addMissingCoverAndLyrics: Bool
-    /// Lyrics in the tags.
-    var lyricsInTags: Bool
+    /// Add Missing Tags (off: original files stay byte for byte; on: they gain the checked tags
+    /// they lack).
+    var addMissingTags: Bool
+    /// The tags written: converted files always, originals with Add Missing Tags.
+    var tags: DownloadTagOptions
     /// Save .lrc Files beside the songs.
     var saveLrcFiles: Bool
+    /// Save Cover Image: `cover.jpg` in each album's folder, or an image named after the song.
+    var saveCoverImage: Bool
     /// Pause on Metered Connections (`wifi_only`): downloads wait while the connection is metered.
     var wifiOnly: Bool
     /// Downloads at Once, 1–4.
     var atOnce: UInt32
 
-    /// The core's defaults (ADR-0025 §2).
+    /// The core's defaults (ADR-0025 §2, ADR-0034).
     static let defaults = DownloadOptions(folder: nil, quality: .original,
                                           nameTemplate: "{album_artist}/{album}/{track} {title}",
-                                          addMissingCoverAndLyrics: false, lyricsInTags: true, saveLrcFiles: false,
-                                          wifiOnly: true, atOnce: 2)
+                                          addMissingTags: false, tags: DownloadTagOptions(), saveLrcFiles: false,
+                                          saveCoverImage: false, wifiOnly: true, atOnce: 2)
 }
 
 // MARK: - Downloads (ADR-0025)

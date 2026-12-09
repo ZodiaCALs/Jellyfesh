@@ -273,7 +273,9 @@ public class FfiMappingTests
         Assert.Equal(M.StreamingQuality.Auto, M.AppSettings.Default.StreamingQuality);
 
         // The binding's defaults are the core's (tests/contract/ffi-types.json's default SetSettings).
-        Assert.Equal(new F.DownloadSettings(), FfiMapping.ToFfi(M.DownloadSettings.Default));
+        Assert.Equal(new F.DownloadSettings(Tags: new F.DownloadTags()), FfiMapping.ToFfi(M.DownloadSettings.Default));
+        // Tags the binding leaves out (null) read as all on.
+        Assert.Equal(M.DownloadTags.All, FfiMapping.ToModel(new F.DownloadSettings()).Tags);
         Assert.Equal(new F.MiniPlayerSettings(), FfiMapping.ToFfi(M.MiniPlayerSettings.Default));
     }
 
@@ -287,17 +289,33 @@ public class FfiMappingTests
         Assert.DoesNotContain("\"downloads\":null", json, StringComparison.Ordinal);
         Assert.DoesNotContain("\"mini_player\":null", json, StringComparison.Ordinal);
         var sent = Assert.IsType<F.Command.SetSettings>(JsonSerializer.Deserialize(json, F.JellyfeshJsonContext.Default.Command)).Settings;
-        Assert.Equal((new F.DownloadSettings(), new F.MiniPlayerSettings()), (sent.Downloads, sent.MiniPlayer));
+        Assert.Equal((new F.DownloadSettings(Tags: new F.DownloadTags()), new F.MiniPlayerSettings()), (sent.Downloads, sent.MiniPlayer));
 
         var chosen = M.AppSettings.Default with
         {
             StreamingQuality = M.StreamingQuality.Low,
-            Downloads = M.DownloadSettings.Default with { WifiOnly = false, AtOnce = 9 },
+            Downloads = M.DownloadSettings.Default with
+            {
+                WifiOnly = false,
+                AtOnce = 9,
+                AddMissingTags = true,
+                SaveCoverImage = true,
+                Tags = M.DownloadTags.All with { Genre = false, Cover = false },
+            },
             MiniPlayer = M.MiniPlayerSettings.Default with { KeepOnTop = false },
         };
         var back = FfiMapping.ToModel(FfiMapping.ToFfi(chosen));
         Assert.Equal(M.StreamingQuality.Low, back.StreamingQuality);
-        Assert.Equal(M.DownloadSettings.Default with { WifiOnly = false, AtOnce = M.DownloadSettings.MaxAtOnce }, back.Downloads);
+        Assert.Equal(
+            M.DownloadSettings.Default with
+            {
+                WifiOnly = false,
+                AtOnce = M.DownloadSettings.MaxAtOnce,
+                AddMissingTags = true,
+                SaveCoverImage = true,
+                Tags = M.DownloadTags.All with { Genre = false, Cover = false },
+            },
+            back.Downloads);
         Assert.Equal(M.MiniPlayerSettings.Default with { KeepOnTop = false }, back.MiniPlayer);
     }
 

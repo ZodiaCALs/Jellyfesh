@@ -38,7 +38,7 @@ public class DownloadSettingsTests
         downloads.QualityIndex = 1;
         Assert.Equal(DownloadSettings.Default with { Quality = DownloadQuality.High }, Sent(h));
         downloads.AddMissingCoverAndLyrics = true;
-        Assert.Equal(DownloadSettings.Default with { AddMissingCoverAndLyrics = true }, Sent(h));
+        Assert.Equal(DownloadSettings.Default with { AddMissingTags = true }, Sent(h));
         downloads.SaveLrcFiles = true;
         Assert.Equal(DownloadSettings.Default with { SaveLrcFiles = true }, Sent(h));
         downloads.PauseOnMetered = false;

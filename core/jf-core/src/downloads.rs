@@ -7,8 +7,11 @@
 //!   network errors with backoff, and waits while the network is off, or
 //!   metered with Wi-Fi Only on. At most `at_once` run together.
 //! * Files are named by the template, made safe, and never overwrite another
-//!   (" (2)"). A converted file gets the song's tags and cover; an original
-//!   stays byte for byte unless Add Missing Cover and Lyrics is on.
+//!   (" (2)"). A converted file gets the checked tags; an original stays byte
+//!   for byte unless Add Missing Tags is on, and then gains only the checked
+//!   tags it lacks (ADR-0034 §3). Synced lyrics and the cover can be saved
+//!   beside it as files (§2); a download remembers them and Remove
+//!   Download… deletes them with it.
 //! * Finished files join the library (the downloads folder is a library
 //!   root), linked to their source songs: those play the file, offline too,
 //!   and rows show the Downloaded mark ([`Finished`]).
@@ -21,7 +24,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::Sender;
-use jf_plugin_host::filenames::{NameFields, render, unique_file_name};
+use jf_plugin_host::filenames::{self, CoverPlace, NameFields, render, unique_file_name};
 use jf_plugin_host::{CallError, PluginError};
 use jf_session::SourceTrack;
 use serde::{Deserialize, Serialize};
@@ -29,7 +32,8 @@ use serde::{Deserialize, Serialize};
 use crate::actor::Msg;
 use crate::sources::Ctx;
 use crate::types::{
-    DownloadError, DownloadItem, DownloadQuality, DownloadSettings, DownloadState, DownloadsPaused,
+    DownloadError, DownloadItem, DownloadQuality, DownloadSettings, DownloadState, DownloadTags,
+    DownloadsPaused,
 };
 
 /// Attempts at a download before it fails (network errors only).
@@ -127,6 +131,9 @@ struct Entry {
     /// The source's name when it was asked for (ADR-0029 §3).
     #[serde(default)]
     source: Option<String>,
+    /// The files it saved beside its song (ADR-0034 §2).
+    #[serde(default, skip_serializing_if = "Extras::is_empty")]
+    extras: Extras,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -152,6 +159,7 @@ pub(crate) enum DownloadMsg {
     Finished {
         id: u64,
         path: PathBuf,
+        extras: Extras,
     },
     Failed {
         id: u64,
@@ -276,6 +284,7 @@ impl Downloads {
                         library_id: None,
                         original: false,
                         source: Some(source.clone()),
+                        extras: Extras::default(),
                     });
                     self.next_id += 1;
                     added += 1;
@@ -370,12 +379,13 @@ impl Downloads {
                 entry.bytes_total = total;
                 return false; // not kept on disk each time
             }
-            DownloadMsg::Finished { path, .. } => {
+            DownloadMsg::Finished { path, extras, .. } => {
                 self.running.remove(&id);
                 entry.status = Status::Done;
                 entry.bytes_total = Some(entry.bytes_done.max(file_size(&path)));
                 entry.bytes_done = entry.bytes_total.unwrap_or_default();
                 entry.path = Some(path);
+                entry.extras = extras;
                 finished = true;
             }
             DownloadMsg::Failed { failure, .. } => {
@@ -458,8 +468,10 @@ impl Downloads {
         Ok(())
     }
 
-    /// Removes a finished download and deletes its file (and `.lrc`);
-    /// returns the file for the library to forget.
+    /// Removes a finished download and deletes its file, its `.lrc` and the
+    /// files it saved beside it; its album's cover goes with the last
+    /// download in that folder (until then another one there keeps it).
+    /// Returns the file for the library to forget.
     pub(crate) fn remove(&mut self, id: u64) -> Result<Option<PathBuf>, String> {
         let at = self
             .items
@@ -470,6 +482,19 @@ impl Downloads {
         let path = entry.path.clone();
         if let Some(path) = &path {
             delete_file(path)?;
+        }
+        delete_extras(&entry.extras.files);
+        if let Some(cover) = entry.extras.album_cover {
+            let folder = cover.parent().map(Path::to_path_buf);
+            let heir = self.items.iter_mut().find(|e| {
+                e.status == Status::Done
+                    && e.extras.album_cover.is_none()
+                    && e.path.as_deref().and_then(Path::parent) == folder.as_deref()
+            });
+            match heir {
+                Some(heir) => heir.extras.album_cover = Some(cover),
+                None => delete_extras(&[cover]),
+            }
         }
         self.save();
         self.note_finished();
@@ -488,6 +513,8 @@ impl Downloads {
         for entry in std::mem::take(&mut self.items) {
             let Some(path) = entry.path else { continue };
             if entry.status == Status::Done {
+                delete_extras(&entry.extras.files);
+                delete_extras(entry.extras.album_cover.as_slice());
                 match delete_file(&path) {
                     Ok(()) => removed.push(path),
                     Err(e) => failed = Some(e),
@@ -566,6 +593,17 @@ fn partial(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
+/// Deletes files a download saved beside its song; one already gone is fine.
+fn delete_extras(files: &[PathBuf]) {
+    for file in files {
+        if let Err(e) = std::fs::remove_file(file)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(path = %file.display(), "could not delete: {e}");
+        }
+    }
+}
+
 fn delete_file(path: &Path) -> Result<(), String> {
     match std::fs::remove_file(path) {
         Ok(()) => {}
@@ -596,17 +634,7 @@ pub(crate) fn target(
     service: &str,
     container: &str,
 ) -> PathBuf {
-    let fields = NameFields {
-        artist: track.artist.clone(),
-        album_artist: track.artist.clone(),
-        album: track.album.clone(),
-        title: track.title.clone(),
-        track: item.track_number,
-        disc: item.disc_number,
-        year: item.year,
-        source: Some(service.to_owned()),
-    };
-    let mut parts = render(template, &fields);
+    let mut parts = render(template, &name_fields(track, item, service));
     let stem = parts.pop().unwrap_or_else(|| track.title.clone());
     let dir = parts
         .iter()
@@ -624,14 +652,19 @@ fn run(ctx: &Ctx, job: Job, tx: &Sender<Msg>) {
         let _ = tx.send(Msg::Download(msg));
     };
     match download(ctx, &job, &send) {
-        Ok(path) => send(DownloadMsg::Finished { id: job.id, path }),
+        Ok((path, extras)) => send(DownloadMsg::Finished {
+            id: job.id,
+            path,
+            extras,
+        }),
         Err(None) => send(DownloadMsg::Stopped { id: job.id }),
         Err(Some(failure)) => send(DownloadMsg::Failed { id: job.id, failure }),
     }
 }
 
-/// Fetches, names and tags one file; `Err(None)` when it was stopped.
-fn download(ctx: &Ctx, job: &Job, send: &dyn Fn(DownloadMsg)) -> Result<PathBuf, Option<Failure>> {
+/// Fetches, names and tags one file, with the files beside it; `Err(None)`
+/// when it was stopped.
+fn download(ctx: &Ctx, job: &Job, send: &dyn Fn(DownloadMsg)) -> Result<(PathBuf, Extras), Option<Failure>> {
     let quality = host_quality(job.settings.quality);
     let info = ctx
         .host
@@ -705,8 +738,8 @@ fn download(ctx: &Ctx, job: &Job, send: &dyn Fn(DownloadMsg)) -> Result<PathBuf,
         return Err(Some(failure));
     }
     std::fs::rename(&part, &path).map_err(|e| Some(storage(&e)))?;
-    tag(ctx, job, &path, info.original);
-    Ok(path)
+    let extras = finish(ctx, job, &path, info.original);
+    Ok((path, extras))
 }
 
 /// A community download (ADR-0029 §3) must be a plain audio file Jellyfesh
@@ -909,91 +942,198 @@ fn fetch(
     Ok(())
 }
 
-/// Tags a finished file: a converted one gets the song's tags and cover; an
-/// original only a missing cover and lyrics, with Add Missing Cover and
-/// Lyrics on. Synced lyrics also go in a `.lrc` beside it when asked.
-fn tag(ctx: &Ctx, job: &Job, path: &Path, original: bool) {
+/// The files a download saved beside its song (ADR-0034 §2), remembered so
+/// Remove Download… deletes them with it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Extras {
+    /// Named after the song: its `.lrc` and its own cover image.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) files: Vec<PathBuf>,
+    /// The album's `cover.<ext>` it saved in its folder: it goes with the
+    /// last download there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) album_cover: Option<PathBuf>,
+}
+
+impl Extras {
+    fn is_empty(&self) -> bool {
+        self.files.is_empty() && self.album_cover.is_none()
+    }
+}
+
+/// The size a cover file is asked for (ADR-0034 §2): as the source scales
+/// it, never enlarged by Jellyfesh.
+const COVER_FILE_SIZE: u32 = 1200;
+
+/// The fields a song's names are made of: the album artist is its artist.
+fn name_fields(track: &SourceTrack, item: &jf_plugin_host::Item, service: &str) -> NameFields {
+    NameFields {
+        artist: track.artist.clone(),
+        album_artist: track.artist.clone(),
+        album: track.album.clone(),
+        title: track.title.clone(),
+        track: item.track_number,
+        disc: item.disc_number,
+        year: item.year,
+        source: Some(service.to_owned()),
+    }
+}
+
+/// The tags the settings check, as the library takes them.
+fn selection(tags: &DownloadTags) -> jf_library::TagSelection {
+    jf_library::TagSelection {
+        title: tags.title,
+        artist: tags.artist,
+        album: tags.album,
+        album_artist: tags.album_artist,
+        track: tags.track,
+        disc: tags.disc,
+        year: tags.year,
+        genre: tags.genre,
+        cover: tags.cover,
+        lyrics: tags.lyrics,
+    }
+}
+
+/// What goes beside a finished file and into its tags (ADR-0034): synced
+/// lyrics in a `.lrc` with Save .lrc Files; the cover with Save Cover Image;
+/// and the checked tags, always into a converted file, into an original
+/// only with Add Missing Tags on (and only those it lacks). An original
+/// stays byte for byte otherwise. Returns the files saved beside the song.
+fn finish(ctx: &Ctx, job: &Job, path: &Path, original: bool) -> Extras {
     let settings = &job.settings;
-    let wants_tags = !original || settings.add_missing_cover_and_lyrics;
-    let lyrics = ((settings.lyrics_in_tags && wants_tags) || settings.save_lrc_files)
+    let mut extras = Extras::default();
+    let mode = tag_mode(original, settings);
+    let tag_lyrics = mode.is_some() && settings.tags.lyrics;
+    let lyrics = (tag_lyrics || settings.save_lrc_files)
         .then(|| ctx.lyrics(&job.plugin, &job.item))
         .flatten();
     let synced = lyrics
         .as_ref()
         .is_some_and(|(doc, synced)| *synced && doc.timing != jf_lyrics::Timing::Unsynced);
-    let text = lyrics.as_ref().map(|(doc, _)| lyrics_text(doc, synced));
+    let text = lyrics.as_ref().map(|(doc, _)| jf_lyrics::tag_text(doc, synced));
     if settings.save_lrc_files
         && synced
         && let Some(text) = &text
-        && let Err(e) = std::fs::write(path.with_extension("lrc"), text)
     {
-        tracing::warn!(path = %path.display(), "could not write the .lrc file: {e}");
+        let lrc = path.with_extension("lrc");
+        match std::fs::write(&lrc, text) {
+            Ok(()) => extras.files.push(lrc),
+            Err(e) => tracing::warn!(path = %path.display(), "could not write the .lrc file: {e}"),
+        }
     }
-    if !wants_tags {
-        return;
+    if settings.save_cover_image {
+        save_cover(ctx, job, path, &mut extras);
     }
-    let listed = job.item.artwork.clone();
-    let tags = jf_library::SongTags {
-        title: job.track.title.clone(),
-        artist: job.track.artist.clone(),
-        album: job.track.album.clone(),
-        album_artist: job.track.artist.clone(),
-        track: job.item.track_number,
-        disc: job.item.disc_number,
-        year: job.item.year,
-        genre: None,
-        cover: ctx.artwork(&job.plugin, &job.item, listed),
-        lyrics: settings.lyrics_in_tags.then_some(text).flatten(),
-    };
-    // An original gains only a missing cover and lyrics.
-    let (selection, mode) = if original {
-        let selection = jf_library::TagSelection {
-            cover: true,
-            lyrics: settings.lyrics_in_tags,
-            ..jf_library::TagSelection::NONE
+    if let Some(mode) = mode {
+        let tags = jf_library::SongTags {
+            title: job.track.title.clone(),
+            artist: job.track.artist.clone(),
+            album: job.track.album.clone(),
+            album_artist: job.track.artist.clone(),
+            track: job.item.track_number,
+            disc: job.item.disc_number,
+            year: job.item.year,
+            genre: settings
+                .tags
+                .genre
+                .then(|| ctx.genre(&job.plugin, &job.item))
+                .flatten(),
+            cover: settings
+                .tags
+                .cover
+                .then(|| ctx.artwork(&job.plugin, &job.item, job.item.artwork.clone(), None))
+                .flatten(),
+            lyrics: tag_lyrics.then_some(text).flatten(),
         };
-        (selection, jf_library::TagMode::AddMissing)
-    } else {
-        let selection = jf_library::TagSelection {
-            lyrics: settings.lyrics_in_tags,
-            ..jf_library::TagSelection::ALL
-        };
-        (selection, jf_library::TagMode::Replace)
-    };
-    if let Err(e) = jf_library::write_song_tags(path, &tags, &selection, mode) {
-        tracing::warn!(path = %path.display(), "could not tag the download: {e}");
+        if let Err(e) = jf_library::write_song_tags(path, &tags, &selection(&settings.tags), mode) {
+            tracing::warn!(path = %path.display(), "could not tag the download: {e}");
+        }
+    }
+    extras
+}
+
+/// How a finished file takes its tags: a converted one always (the checked
+/// tags replace its own, the others go); an original only with Add Missing
+/// Tags on (the checked tags it lacks). `None`: the file is not touched.
+fn tag_mode(original: bool, settings: &DownloadSettings) -> Option<jf_library::TagMode> {
+    match (original, settings.add_missing_tags) {
+        (false, _) => Some(jf_library::TagMode::Replace),
+        (true, true) => Some(jf_library::TagMode::AddMissing),
+        (true, false) => None,
     }
 }
 
-/// Lyrics as text for tags and `.lrc` files: LRC lines when synced, else
-/// the plain lines.
-fn lyrics_text(doc: &jf_lyrics::LyricDoc, synced: bool) -> String {
-    doc.lines
-        .iter()
-        .map(|line| match (synced, line.start_ms) {
-            (true, Some(ms)) => format!(
-                "[{:02}:{:02}.{:02}]{}",
-                ms / 60_000,
-                ms / 1_000 % 60,
-                ms / 10 % 100,
-                line.text
-            ),
-            _ => line.text.clone(),
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+/// Save Cover Image (ADR-0034 §2): the song's cover beside it, in its
+/// album's folder or named after it. Nothing when the album's folder has a
+/// cover already (a second song of the album, or the person's own), when
+/// the source has none, or when it is not a picture the library reads.
+fn save_cover(ctx: &Ctx, job: &Job, path: &Path, extras: &mut Extras) {
+    let (Some(folder), Some(song_file)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
+        return;
+    };
+    let fields = name_fields(&job.track, &job.item, &job.service);
+    let place = filenames::cover_place(&job.settings.name_template, &fields);
+    if place == CoverPlace::AlbumFolder && has_folder_art(folder) {
+        return;
+    }
+    let listed = job.item.artwork.clone();
+    let Some(bytes) = ctx.artwork(&job.plugin, &job.item, listed, Some(COVER_FILE_SIZE)) else {
+        return;
+    };
+    let Some(cover) = cover_path(place, folder, song_file, &bytes) else {
+        tracing::info!(path = %path.display(), "the source's cover is not a picture the library reads");
+        return;
+    };
+    match write_new(&cover, &bytes) {
+        Ok(true) => match place {
+            CoverPlace::AlbumFolder => extras.album_cover = Some(cover),
+            CoverPlace::BesideSong => extras.files.push(cover),
+        },
+        Ok(false) => {}
+        Err(e) => tracing::warn!(path = %cover.display(), "could not save the cover: {e}"),
+    }
+}
+
+/// Where the cover of the song saved as `song_file` in `folder` goes, by its
+/// picture's format.
+fn cover_path(place: CoverPlace, folder: &Path, song_file: &str, picture: &[u8]) -> Option<PathBuf> {
+    let extension = filenames::image_extension(picture)?;
+    Some(folder.join(filenames::cover_file_name(place, song_file, extension)))
+}
+
+/// Whether `folder` has a cover the library reads (`cover.jpg`, `folder.png`, …).
+fn has_folder_art(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| entry.file_name().to_str().is_some_and(filenames::is_folder_art))
+    })
+}
+
+/// Writes a file that must not exist yet: `false` when one does (it is never
+/// replaced). Two downloads that finish together cannot both write it.
+fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<bool> {
+    let mut file = match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+    {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    if let Err(e) = file.write_all(bytes).and_then(|()| file.flush()) {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+        return Err(e);
+    }
+    Ok(true)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn synced_lyrics_become_lrc_lines() {
-        let doc = jf_lyrics::parse("[00:01.50]First\n[01:02.03]Second\n", None).unwrap();
-        assert_eq!(lyrics_text(&doc, true), "[00:01.50]First\n[01:02.03]Second");
-        assert_eq!(lyrics_text(&doc, false), "First\nSecond");
-    }
 
     fn song(id: &str) -> SourceTrack {
         SourceTrack {
@@ -1169,6 +1309,143 @@ mod tests {
             ),
             dir.path().join("My_ Server").join("Song x_y.opus")
         );
+    }
+
+    #[test]
+    fn originals_are_tagged_only_when_the_person_asks() {
+        let off = DownloadSettings::default();
+        assert_eq!(tag_mode(true, &off), None, "an original stays byte for byte");
+        assert_eq!(tag_mode(false, &off), Some(jf_library::TagMode::Replace));
+        let on = DownloadSettings {
+            add_missing_tags: true,
+            ..DownloadSettings::default()
+        };
+        assert_eq!(tag_mode(true, &on), Some(jf_library::TagMode::AddMissing));
+        assert_eq!(tag_mode(false, &on), Some(jf_library::TagMode::Replace));
+        let chosen = selection(&DownloadTags {
+            genre: false,
+            ..DownloadTags::default()
+        });
+        assert!(chosen.title && chosen.cover && chosen.lyrics && !chosen.genre);
+    }
+
+    #[test]
+    fn cover_files_are_named_by_place_and_format_and_never_replace_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10];
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+        assert_eq!(
+            cover_path(CoverPlace::AlbumFolder, dir.path(), "07 Song.flac", &jpeg),
+            Some(dir.path().join("cover.jpg"))
+        );
+        assert_eq!(
+            cover_path(CoverPlace::BesideSong, dir.path(), "07 Song (2).flac", png),
+            Some(dir.path().join("07 Song (2).png"))
+        );
+        assert_eq!(
+            cover_path(CoverPlace::BesideSong, dir.path(), "07 Song.flac", b"<html>"),
+            None,
+            "not a picture the library reads"
+        );
+        // A folder's cover: the person's own counts too, in any case.
+        assert!(!has_folder_art(dir.path()));
+        std::fs::write(dir.path().join("07 Song.flac"), b"fLaC").unwrap();
+        assert!(!has_folder_art(dir.path()));
+        std::fs::write(dir.path().join("Folder.JPG"), jpeg).unwrap();
+        assert!(has_folder_art(dir.path()));
+        // Written once; never over a file that is there.
+        let cover = dir.path().join("cover.png");
+        assert!(write_new(&cover, png).unwrap());
+        assert!(!write_new(&cover, &jpeg).unwrap(), "a second song saves nothing");
+        assert_eq!(std::fs::read(&cover).unwrap(), png.to_vec());
+        assert!(write_new(&dir.path().join("missing/cover.png"), png).is_err());
+    }
+
+    #[test]
+    fn removing_downloads_deletes_their_files_and_the_last_takes_the_albums_cover() {
+        let dir = tempfile::tempdir().unwrap();
+        let album = dir.path().join("Someone").join("Album");
+        std::fs::create_dir_all(&album).unwrap();
+        let mut queue = Downloads::load(dir.path().join("downloads.json"), Finished::default());
+        queue.add(vec![song("a"), song("b"), song("c")], "Server".into());
+        let file = |name: &str| {
+            let path = album.join(name);
+            std::fs::write(&path, b"x").unwrap();
+            path
+        };
+        let (a, b, c) = (file("01 a.flac"), file("02 b.flac"), dir.path().join("c.flac"));
+        std::fs::write(&c, b"x").unwrap();
+        let (cover, lrc_a, own_c) = (file("cover.jpg"), file("01 a.lrc"), dir.path().join("c.jpg"));
+        std::fs::write(&own_c, b"x").unwrap();
+        let ids: Vec<u64> = queue.items.iter().map(|e| e.id).collect();
+        for (entry, (path, extras)) in queue.items.iter_mut().zip([
+            (
+                a.clone(),
+                Extras {
+                    files: vec![lrc_a.clone()],
+                    album_cover: Some(cover.clone()),
+                },
+            ),
+            (b.clone(), Extras::default()),
+            (
+                c.clone(),
+                Extras {
+                    files: vec![own_c.clone()],
+                    album_cover: None,
+                },
+            ),
+        ]) {
+            entry.status = Status::Done;
+            entry.path = Some(path);
+            entry.extras = extras;
+        }
+        queue.save();
+        // What each saved beside its song is kept with it, across a restart.
+        let mut queue = Downloads::load(dir.path().join("downloads.json"), Finished::default());
+        assert_eq!(
+            queue.items[0].extras.album_cover.as_deref(),
+            Some(cover.as_path())
+        );
+
+        // The first song goes with its .lrc; the album's cover stays for the second.
+        assert_eq!(queue.remove(ids[0]).unwrap(), Some(a.clone()));
+        assert!(!a.exists() && !lrc_a.exists());
+        assert!(cover.exists(), "another download in the folder keeps it");
+        assert_eq!(
+            queue.items[0].extras.album_cover.as_deref(),
+            Some(cover.as_path())
+        );
+        // The last song of the album takes it with it.
+        queue.remove(ids[1]).unwrap();
+        assert!(!b.exists() && !cover.exists());
+        // A song's own cover goes with it.
+        queue.remove(ids[2]).unwrap();
+        assert!(!c.exists() && !own_c.exists());
+    }
+
+    #[test]
+    fn remove_all_deletes_the_files_beside_the_songs() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut queue = Downloads::load(dir.path().join("downloads.json"), Finished::default());
+        queue.add(vec![song("a")], "Server".into());
+        let (song_file, cover, lrc) = (
+            dir.path().join("a.flac"),
+            dir.path().join("cover.png"),
+            dir.path().join("a.lrc"),
+        );
+        let theirs = dir.path().join("folder.jpg");
+        for path in [&song_file, &cover, &lrc, &theirs] {
+            std::fs::write(path, b"x").unwrap();
+        }
+        queue.items[0].status = Status::Done;
+        queue.items[0].path = Some(song_file.clone());
+        queue.items[0].extras = Extras {
+            files: vec![lrc.clone()],
+            album_cover: Some(cover.clone()),
+        };
+        assert_eq!(queue.remove_all().unwrap(), std::slice::from_ref(&song_file));
+        assert!(!song_file.exists() && !cover.exists() && !lrc.exists());
+        assert!(theirs.exists(), "a cover Jellyfesh did not save stays");
     }
 
     #[test]

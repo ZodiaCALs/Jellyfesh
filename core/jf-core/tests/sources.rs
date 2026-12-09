@@ -1422,6 +1422,161 @@ fn songs_download_from_a_source_that_offers_it_and_play_offline() {
     assert!(!path.exists());
 }
 
+#[test]
+fn downloads_save_each_albums_cover_once_and_keep_originals_byte_for_byte() {
+    use jf_core::{DownloadState, DownloadTarget, DownloadsSnapshot, SourceTrack};
+    let folder = tempfile::tempdir().unwrap();
+    let downloads = folder.path().to_path_buf();
+    let env = Env::with(|c| c.downloads_dir = Some(downloads.clone()));
+    let flac = sine_flac(440.0, 0.5);
+    let cover = png([40, 120, 200], 8);
+    let (served, art) = (flac.clone(), cover.clone());
+    let server = TestServer::start(move |request| match request.path() {
+        "/files/tr-1.flac" | "/files/tr-2.flac" | "/files/tr-3.flac" | "/files/tr-4.flac" => {
+            Response::ranged(request, &served, "audio/flac")
+        }
+        "/art/al-1.png" => Response::new(200, art.clone()).header("content-type", "image/png"),
+        _ => Response::new(404, "no such file"),
+    });
+    env.plugin("library", &library_manifest(), LIBRARY, &server.url());
+    // Save Cover Image and Save .lrc Files on, every tag checked, Add Missing Tags off.
+    let mut settings = (*env.core.snapshot().settings).clone();
+    settings.downloads.save_cover_image = true;
+    settings.downloads.save_lrc_files = true;
+    env.run(
+        Command::SetSettings {
+            settings: settings.clone(),
+        },
+        |e| matches!(e, Event::Settings(s) if s.downloads.save_cover_image),
+    );
+    let art_url = format!("{}/art/al-1.png", server.url());
+    let song = |n: usize| {
+        TrackRef::Source(SourceTrack {
+            plugin: LIBRARY.into(),
+            id: format!("tr:{n}"),
+            title: format!("Invented Song {n}"),
+            artist: Some("Invented Artist".into()),
+            album: Some("Invented Album".into()),
+            duration_ms: Some(1_500),
+            artwork_url: Some(art_url.clone()),
+            isrc: None,
+            artist_id: None,
+            album_id: None,
+        })
+    };
+    let done = |s: &DownloadsSnapshot, id: &str| {
+        s.items
+            .iter()
+            .any(|i| i.track.id == id && i.state == DownloadState::Done)
+    };
+    let download = |n: usize| {
+        env.run(
+            Command::Download {
+                target: DownloadTarget::Track { track: song(n) },
+            },
+            |e| matches!(e, Event::Downloads(s) if done(s, &format!("tr:{n}"))),
+        );
+    };
+    download(1);
+    download(2);
+    let album = downloads.join("Invented Artist").join("Invented Album");
+    assert_eq!(
+        std::fs::read(album.join("cover.png")).unwrap(),
+        cover,
+        "in the album's folder"
+    );
+    assert_eq!(
+        server.count("/art/al-1.png"),
+        1,
+        "the second song finds the album's cover and fetches nothing"
+    );
+    for n in [1, 2] {
+        let path = album.join(format!("Invented Song {n}.flac"));
+        assert_eq!(std::fs::read(path).unwrap(), flac, "an original, byte for byte");
+    }
+    let mut names: Vec<String> = std::fs::read_dir(&album)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["Invented Song 1.flac", "Invented Song 2.flac", "cover.png"],
+        "the source has no lyrics: no .lrc"
+    );
+
+    // A template without album folders: each song's cover is named after it.
+    settings.downloads.name_template = "{artist}/{title}".into();
+    env.run(
+        Command::SetSettings {
+            settings: settings.clone(),
+        },
+        |e| matches!(e, Event::Settings(s) if s.downloads.name_template == "{artist}/{title}"),
+    );
+    download(3);
+    let artist = downloads.join("Invented Artist");
+    assert_eq!(std::fs::read(artist.join("Invented Song 3.png")).unwrap(), cover);
+    assert_eq!(
+        std::fs::read(artist.join("Invented Song 3.flac")).unwrap(),
+        flac,
+        "byte for byte"
+    );
+
+    // Remove Download… takes the song's own cover with it; the album's stays with its songs.
+    let item = |id: &str| {
+        env.core
+            .snapshot()
+            .downloads
+            .items
+            .iter()
+            .find(|i| i.track.id == id)
+            .cloned()
+            .unwrap()
+    };
+    let third = item("tr:3");
+    env.run(
+        Command::RemoveDownload { id: third.id },
+        |e| matches!(e, Event::Downloads(s) if !s.items.iter().any(|i| i.id == third.id)),
+    );
+    assert!(!artist.join("Invented Song 3.flac").exists() && !artist.join("Invented Song 3.png").exists());
+    let first = item("tr:1");
+    env.run(
+        Command::RemoveDownload { id: first.id },
+        |e| matches!(e, Event::Downloads(s) if !s.items.iter().any(|i| i.id == first.id)),
+    );
+    assert!(
+        album.join("cover.png").exists(),
+        "the album's second song keeps it"
+    );
+    let second = item("tr:2");
+    env.run(
+        Command::RemoveDownload { id: second.id },
+        |e| matches!(e, Event::Downloads(s) if !s.items.iter().any(|i| i.id == second.id)),
+    );
+    assert!(
+        !album.join("cover.png").exists(),
+        "it goes with the album's last download"
+    );
+
+    // Add Missing Tags on: the original gains the checked tags it lacks (the cover among them).
+    settings.downloads.add_missing_tags = true;
+    env.run(
+        Command::SetSettings { settings },
+        |e| matches!(e, Event::Settings(s) if s.downloads.add_missing_tags),
+    );
+    download(4);
+    let tagged = std::fs::read(artist.join("Invented Song 4.flac")).unwrap();
+    assert_ne!(tagged, flac, "asked for tags: no longer byte for byte");
+    let file = lofty::read_from_path(artist.join("Invented Song 4.flac")).unwrap();
+    use lofty::file::TaggedFileExt;
+    let tag = file.primary_tag().expect("tags");
+    assert_eq!(
+        tag.get_string(lofty::tag::ItemKey::TrackTitle),
+        Some("Invented Song 4")
+    );
+    assert_eq!(tag.pictures().len(), 1);
+}
+
 /// A library plugin with sign-in: each account's liked songs carry its name.
 const ACCOUNTS: &str = "org.jellyfesh.test.library-accounts";
 

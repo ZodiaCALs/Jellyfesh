@@ -218,10 +218,23 @@ fn settings_without_newer_fields_take_their_defaults() {
     for key in ["check_for_updates", "show_lyrics_bar", "desktop_lyrics"] {
         assert!(fields.remove(key).is_some(), "{key} is written");
     }
+    // Downloads without the v0.1.0 fields (ADR-0034): every tag on, no cover file, originals
+    // untouched; an app that leaves out its null tags (C#) gets the same.
+    let downloads = fields["downloads"].as_object_mut().unwrap();
+    for key in ["tags", "save_cover_image", "add_missing_tags"] {
+        assert!(downloads.remove(key).is_some(), "downloads.{key} is written");
+    }
     let read: Settings = serde_json::from_value(json).unwrap();
     assert!(read.check_for_updates);
     assert!(read.show_lyrics_bar);
     assert!(!read.desktop_lyrics);
+    assert_eq!(read.downloads.tags, DownloadTags::default());
+    assert!(read.downloads.tags.genre && read.downloads.tags.lyrics);
+    assert!(!read.downloads.save_cover_image && !read.downloads.add_missing_tags);
+    assert!(
+        read.downloads.save_lrc_files,
+        "the saved fields keep their values"
+    );
     // The values cross into the core and back unchanged.
     let set = Settings {
         show_lyrics_bar: false,

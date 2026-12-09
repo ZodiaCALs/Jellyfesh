@@ -30,14 +30,34 @@ public enum DownloadQuality
     Low,
 }
 
-/// <summary>Settings › Downloads (ADR-0025 §2). A null <paramref name="Folder"/> is the default (the Downloads slice's folder).</summary>
+/// <summary>The tags Jellyfesh writes into downloads (ADR-0034 §3): converted files get the checked ones,
+/// originals with Add Missing Tags the checked ones they lack.</summary>
+public sealed record DownloadTags(
+    bool Title,
+    bool Artist,
+    bool Album,
+    bool AlbumArtist,
+    bool Track,
+    bool Disc,
+    bool Year,
+    bool Genre,
+    bool Cover,
+    bool Lyrics)
+{
+    /// <summary>Every tag: the core's default.</summary>
+    public static DownloadTags All { get; } = new(true, true, true, true, true, true, true, true, true, true);
+}
+
+/// <summary>Settings › Downloads (ADR-0025 §2, ADR-0034). A null <paramref name="Folder"/> is the default (the Downloads
+/// slice's folder). <paramref name="AddMissingTags"/> off keeps original files byte for byte.</summary>
 public sealed record DownloadSettings(
     string? Folder,
     DownloadQuality Quality,
     string NameTemplate,
-    bool AddMissingCoverAndLyrics,
-    bool LyricsInTags,
+    bool AddMissingTags,
+    DownloadTags Tags,
     bool SaveLrcFiles,
+    bool SaveCoverImage,
     bool WifiOnly,
     uint AtOnce)
 {
@@ -46,7 +66,7 @@ public sealed record DownloadSettings(
 
     /// <summary>The core's defaults, which settings saved before v0.0.8 read as.</summary>
     public static DownloadSettings Default { get; } = new(
-        null, DownloadQuality.Original, "{album_artist}/{album}/{track} {title}", false, true, false, true, 2);
+        null, DownloadQuality.Original, "{album_artist}/{album}/{track} {title}", false, DownloadTags.All, false, false, true, 2);
 }
 
 /// <summary>Settings › Appearance › Mini Player (ADR-0026 §4).</summary>
