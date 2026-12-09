@@ -25,6 +25,8 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(HistoryEntry))]
 [JsonSerializable(typeof(DeviceInfo))]
 [JsonSerializable(typeof(EqPreset))]
+[JsonSerializable(typeof(DownloadTemplate))]
+[JsonSerializable(typeof(TemplateEdit))]
 [JsonSerializable(typeof(StoreEntitlement))]
 [JsonSerializable(typeof(LyricsBar))]
 [JsonSerializable(typeof(LyricTimeline))]
@@ -257,6 +259,19 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(FactKey.Disc), TypeInfoPropertyName = "FactKeyDisc")]
 [JsonSerializable(typeof(FactKey.Track), TypeInfoPropertyName = "FactKeyTrack")]
 [JsonSerializable(typeof(FactKey.Other), TypeInfoPropertyName = "FactKeyOther")]
+[JsonSerializable(typeof(TemplatePart.Field), TypeInfoPropertyName = "TemplatePartField")]
+[JsonSerializable(typeof(TemplatePart.Folder), TypeInfoPropertyName = "TemplatePartFolder")]
+[JsonSerializable(typeof(TemplatePart.Separator), TypeInfoPropertyName = "TemplatePartSeparator")]
+[JsonSerializable(typeof(TemplatePart.Text), TypeInfoPropertyName = "TemplatePartText")]
+[JsonSerializable(typeof(TemplateIssue.Empty), TypeInfoPropertyName = "TemplateIssueEmpty")]
+[JsonSerializable(typeof(TemplateIssue.UnknownField), TypeInfoPropertyName = "TemplateIssueUnknownField")]
+[JsonSerializable(typeof(TemplateIssue.Unclosed), TypeInfoPropertyName = "TemplateIssueUnclosed")]
+[JsonSerializable(typeof(TemplateIssue.EmptyFolder), TypeInfoPropertyName = "TemplateIssueEmptyFolder")]
+[JsonSerializable(typeof(TemplateIssue.EndsWithFolder), TypeInfoPropertyName = "TemplateIssueEndsWithFolder")]
+[JsonSerializable(typeof(TemplateIssue.NoTitle), TypeInfoPropertyName = "TemplateIssueNoTitle")]
+[JsonSerializable(typeof(TemplateEdit.Add), TypeInfoPropertyName = "TemplateEditAdd")]
+[JsonSerializable(typeof(TemplateEdit.Remove), TypeInfoPropertyName = "TemplateEditRemove")]
+[JsonSerializable(typeof(TemplateEdit.Move), TypeInfoPropertyName = "TemplateEditMove")]
 public partial class JellyfeshJsonContext : JsonSerializerContext
 {
 }
@@ -282,6 +297,7 @@ public partial class JellyfeshJsonContext : JsonSerializerContext
 [JsonSerializable(typeof(LyricsBarArgs))]
 [JsonSerializable(typeof(AddressArgs))]
 [JsonSerializable(typeof(TemplateArgs))]
+[JsonSerializable(typeof(EditTemplateArgs))]
 [JsonSerializable(typeof(ErrorJson))]
 [JsonSerializable(typeof(SecretRequest))]
 [JsonSerializable(typeof(SecretAnswer))]
@@ -330,6 +346,8 @@ internal sealed record LyricsBarArgs(LyricTimeline Timeline, [property: JsonProp
 internal sealed record AddressArgs(string Address);
 
 internal sealed record TemplateArgs(string Template);
+
+internal sealed record EditTemplateArgs(string Template, TemplateEdit Edit);
 
 /// <summary>A secret store request from the core: op is get, set or delete.</summary>
 internal sealed record SecretRequest(string Op, string Key, string? Value);

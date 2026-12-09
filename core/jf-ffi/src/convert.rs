@@ -505,6 +505,39 @@ mirror_struct!(jf::DownloadSettings => DownloadSettings {
     at_once,
 });
 
+use jf::TemplateField as CoreTemplateField;
+mirror_enum!(CoreTemplateField => TemplateField { Artist, AlbumArtist, Album, Title, Track, Disc, Year, Source });
+
+use jf::TemplateSeparator as CoreTemplateSeparator;
+mirror_enum!(CoreTemplateSeparator => TemplateSeparator { Space, Dash, Dot });
+
+use jf::TemplatePart as CoreTemplatePart;
+mirror_enum!(CoreTemplatePart => TemplatePart {
+    Field { field },
+    Folder,
+    Separator { separator },
+    Text { text },
+});
+
+use jf::TemplateIssue as CoreTemplateIssue;
+mirror_enum!(CoreTemplateIssue => TemplateIssue {
+    Empty,
+    UnknownField { name },
+    Unclosed,
+    EmptyFolder,
+    EndsWithFolder,
+    NoTitle,
+});
+
+use jf::TemplateEdit as CoreTemplateEdit;
+mirror_enum!(CoreTemplateEdit => TemplateEdit {
+    Add { part },
+    Remove { index },
+    Move { from, to },
+});
+
+mirror_struct!(jf::DownloadTemplate => DownloadTemplate { parts, issues, valid, preview });
+
 mirror_struct!(jf::MiniPlayerSettings => MiniPlayerSettings {
     keep_on_top,
     open_when_window_closed,

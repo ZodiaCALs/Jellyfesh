@@ -420,6 +420,20 @@ public static class JellyfeshMethods
         Results.Unwrap(
             Native.TakeString(Native.jf_download_preview(JsonSerializer.Serialize(new TemplateArgs(template), InteropJsonContext.Default.TemplateArgs))),
             JellyfeshJsonContext.Default.String) ?? "";
+
+    /// <summary>File Names as the name picker shows it (ADR-0034 §1): the template's parts, what
+    /// is wrong with it, whether it can be saved, and the live preview.</summary>
+    public static DownloadTemplate DownloadTemplate(string template) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_download_template(JsonSerializer.Serialize(new TemplateArgs(template), InteropJsonContext.Default.TemplateArgs))),
+            JellyfeshJsonContext.Default.DownloadTemplate)!;
+
+    /// <summary>The template with one part added, removed or moved (the name picker's buttons);
+    /// show the result with DownloadTemplate and save it only when it is valid.</summary>
+    public static string EditDownloadTemplate(string template, TemplateEdit edit) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_edit_download_template(JsonSerializer.Serialize(new EditTemplateArgs(template, edit), InteropJsonContext.Default.EditTemplateArgs))),
+            JellyfeshJsonContext.Default.String) ?? template;
 }
 
 /// <summary>Reads {"ok": value} or {"error": {kind, message}}.</summary>

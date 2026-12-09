@@ -460,22 +460,22 @@ pub fn output_devices() -> Result<Vec<DeviceInfo>, CoreError> {
 /// themselves ("Album Artist/Album/01 Title.flac"). An empty template shows
 /// the default one's.
 pub fn download_preview(template: &str) -> String {
-    use jf_plugin_host::filenames::{NameFields, file_name, render};
-    let example = NameFields {
-        artist: Some("Artist".into()),
-        album_artist: Some("Album Artist".into()),
-        album: Some("Album".into()),
-        title: "Title".into(),
-        track: Some(1),
-        disc: Some(1),
-        year: Some(2026),
-        source: Some("Source".into()),
-    };
-    let mut parts = render(template, &example);
-    if let Some(last) = parts.pop() {
-        parts.push(file_name(&last, "flac"));
-    }
-    parts.join("/")
+    jf_plugin_host::filenames::preview(template)
+}
+
+/// File Names as the name picker shows it (ADR-0034 §1): the parts of
+/// `template` (fields, folder breaks, separators and typed text), what is
+/// wrong with it, whether it can be saved, and the live preview
+/// ([`download_preview`]).
+pub fn download_template(template: &str) -> DownloadTemplate {
+    jf_plugin_host::filenames::template::show(template)
+}
+
+/// `template` with one part added at the end, removed or moved (ADR-0034
+/// §1): what the name picker's buttons do. Show the result with
+/// [`download_template`]; save it only when it is valid.
+pub fn edit_download_template(template: &str, edit: &TemplateEdit) -> String {
+    jf_plugin_host::filenames::template::edit(template, edit)
 }
 
 /// The extensions of the audio files Jellyfesh plays and its library scans,
@@ -516,5 +516,58 @@ mod tests {
             "Source/2026/Artist - Title.flac"
         );
         assert_eq!(super::download_preview("{album}: {title}?"), "Album_ Title_.flac");
+    }
+
+    #[test]
+    fn the_name_picker_reads_checks_and_edits_templates() {
+        use crate::{TemplateEdit, TemplateField, TemplateIssue, TemplatePart, TemplateSeparator};
+        let shown = super::download_template("{album_artist}/{album}/{track} {title}");
+        assert_eq!(
+            shown.parts,
+            [
+                TemplatePart::field(TemplateField::AlbumArtist),
+                TemplatePart::Folder,
+                TemplatePart::field(TemplateField::Album),
+                TemplatePart::Folder,
+                TemplatePart::field(TemplateField::Track),
+                TemplatePart::separator(TemplateSeparator::Space),
+                TemplatePart::field(TemplateField::Title),
+            ]
+        );
+        assert!(shown.valid && shown.issues.is_empty());
+        assert_eq!(shown.preview, "Album Artist/Album/01 Title.flac");
+
+        let warned = super::download_template("{album}/{track}");
+        assert_eq!(warned.issues, [TemplateIssue::NoTitle]);
+        assert!(warned.valid, "a warning can be saved");
+        let wrong = super::download_template("{artist}/");
+        assert_eq!(wrong.issues, [TemplateIssue::EndsWithFolder]);
+        assert!(!wrong.valid);
+        assert_eq!(wrong.preview, "Artist.flac", "the preview shows what it would do");
+        let empty = super::download_template("");
+        assert_eq!(empty.issues, [TemplateIssue::Empty]);
+        assert_eq!((empty.valid, empty.preview.as_str()), (false, ""));
+
+        let added = super::edit_download_template(
+            "{artist}",
+            &TemplateEdit::Add {
+                part: TemplatePart::separator(TemplateSeparator::Dash),
+            },
+        );
+        let added = super::edit_download_template(
+            &added,
+            &TemplateEdit::Add {
+                part: TemplatePart::field(TemplateField::Title),
+            },
+        );
+        assert_eq!(added, "{artist} - {title}");
+        assert_eq!(
+            super::edit_download_template(&added, &TemplateEdit::Move { from: 2, to: 0 }),
+            "{title}{artist} - "
+        );
+        assert_eq!(
+            super::edit_download_template(&added, &TemplateEdit::Remove { index: 1 }),
+            "{artist}{title}"
+        );
     }
 }

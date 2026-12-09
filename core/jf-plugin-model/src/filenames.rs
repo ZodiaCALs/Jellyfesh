@@ -264,6 +264,29 @@ pub fn unique_file_name(stem: &str, extension: &str, taken: impl Fn(&str) -> boo
     numbered(stem, extension, 10_000)
 }
 
+/// What a download's file would be called with `template` (Settings ›
+/// Downloads › File Names, its live preview): the folders and the file,
+/// joined with `/`, for an example song whose fields are named after
+/// themselves ("Album Artist/Album/01 Title.flac"). An empty template shows
+/// the default one's.
+pub fn preview(template: &str) -> String {
+    let example = NameFields {
+        artist: Some("Artist".into()),
+        album_artist: Some("Album Artist".into()),
+        album: Some("Album".into()),
+        title: "Title".into(),
+        track: Some(1),
+        disc: Some(1),
+        year: Some(2026),
+        source: Some("Source".into()),
+    };
+    let mut parts = render(template, &example);
+    if let Some(last) = parts.pop() {
+        parts.push(file_name(&last, "flac"));
+    }
+    parts.join("/")
+}
+
 /// Where Save Cover Image puts a song's cover (ADR-0034 §2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CoverPlace {

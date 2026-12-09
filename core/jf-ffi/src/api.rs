@@ -487,6 +487,20 @@ pub fn download_preview(template: String) -> String {
     jf::download_preview(&template)
 }
 
+/// File Names as the name picker shows it (ADR-0034 §1): `template`'s parts, what is wrong with
+/// it, whether it can be saved, and the live preview.
+#[uniffi::export]
+pub fn download_template(template: String) -> DownloadTemplate {
+    jf::download_template(&template).into()
+}
+
+/// `template` with one part added, removed or moved (the name picker's buttons); show the result
+/// with `download_template` and save it only when it is valid.
+#[uniffi::export]
+pub fn edit_download_template(template: String, edit: TemplateEdit) -> String {
+    jf::edit_download_template(&template, &edit.into())
+}
+
 /// The version of this library (`jf-ffi`, released with the core).
 #[uniffi::export]
 pub fn library_version() -> String {

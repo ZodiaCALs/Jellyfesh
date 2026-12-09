@@ -24,7 +24,9 @@ use serde::de::DeserializeOwned;
 use crate::api::{CoreListener, JellyfeshCore};
 use crate::error::CoreFfiError;
 use crate::secrets::{SecretStore, SecretStoreError};
-use crate::types::{AlbumSort, CoreConfig, Event, LyricTimeline, StoreEntitlement, TrackQuery, TrackRef};
+use crate::types::{
+    AlbumSort, CoreConfig, Event, LyricTimeline, StoreEntitlement, TemplateEdit, TrackQuery, TrackRef,
+};
 
 /// Receives each event as JSON. `event_json` is valid only during the call.
 pub type JfEventCallback = Option<unsafe extern "C" fn(user_data: *mut c_void, event_json: *const c_char)>;
@@ -582,6 +584,61 @@ pub unsafe extern "C" fn jf_download_preview(args_json: *const c_char) -> *mut c
             // SAFETY: forwarded from the caller's contract.
             let args: Args = unsafe { parse(args_json) }?;
             Ok(crate::api::download_preview(args.template))
+        },
+        || Err(panicked()),
+    );
+    into_c(envelope(result))
+}
+
+/// `{"template"}` → `{"ok": DownloadTemplate}` (`download_template`).
+///
+/// # Safety
+///
+/// `args_json` must be NULL or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn jf_download_template(args_json: *const c_char) -> *mut c_char {
+    #[derive(serde::Deserialize)]
+    struct Args {
+        template: String,
+    }
+    let result = guard(
+        || {
+            if args_json.is_null() {
+                return Err(CoreFfiError::InvalidArgument(
+                    "download_template needs a template".into(),
+                ));
+            }
+            // SAFETY: forwarded from the caller's contract.
+            let args: Args = unsafe { parse(args_json) }?;
+            Ok(crate::api::download_template(args.template))
+        },
+        || Err(panicked()),
+    );
+    into_c(envelope(result))
+}
+
+/// `{"template", "edit": TemplateEdit}` → `{"ok": "…"}` (`edit_download_template`).
+///
+/// # Safety
+///
+/// `args_json` must be NULL or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn jf_edit_download_template(args_json: *const c_char) -> *mut c_char {
+    #[derive(serde::Deserialize)]
+    struct Args {
+        template: String,
+        edit: TemplateEdit,
+    }
+    let result = guard(
+        || {
+            if args_json.is_null() {
+                return Err(CoreFfiError::InvalidArgument(
+                    "edit_download_template needs a template and an edit".into(),
+                ));
+            }
+            // SAFETY: forwarded from the caller's contract.
+            let args: Args = unsafe { parse(args_json) }?;
+            Ok(crate::api::edit_download_template(args.template, args.edit))
         },
         || Err(panicked()),
     );
