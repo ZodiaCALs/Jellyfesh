@@ -1713,3 +1713,37 @@ button.accounts-item {
 .library-sources {
   padding: {{space.s4}} {{space.s5}} {{space.s6}};
 }
+
+/* File Names' name picker (ADR-0034 §1): the template's parts as chips and
+ * the buttons that add parts, in flow boxes that wrap; and the tags'
+ * checkboxes in columns. */
+.name-chips > flowboxchild,
+.name-parts > flowboxchild,
+.tag-checks > flowboxchild {
+  padding: 0;
+}
+
+menubutton.name-chip > button {
+  min-height: 28px;
+  padding: 0 {{space.s3}};
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+menubutton.name-chip.field > button {
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
+menubutton.name-chip.mark > button {
+  min-width: 28px;
+  font-family: monospace;
+}
+
+menubutton.name-chip.text > button {
+  font-weight: normal;
+}
+
+.name-preview {
+  font-weight: 600;
+}
