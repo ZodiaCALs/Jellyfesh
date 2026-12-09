@@ -13,7 +13,7 @@
   let signingIn = $state<Plugin | null>(null);
 
   function status(source: SourceView): string {
-    if (source.communityOff) return t('Community plugins are turned off.');
+    if (source.communityOff) return t('Unofficial plugins are turned off.');
     if (!source.enabled) return t('Turned off');
     if (source.account) return t('Signed in as {account}', { account: source.account });
     return source.authKinds.length > 0 ? t('Not signed in') : t('Ready');
@@ -22,7 +22,7 @@
   async function open(source: SourceView) {
     const plugin = app.sources.get(source.id);
     if (!plugin) return;
-    if (source.communityOff || (!source.official && !plugin.state.acknowledged) || !source.enabled) {
+    if (source.communityOff || !source.enabled) {
       app.nav.openSettings('sources');
       return;
     }

@@ -35,11 +35,8 @@ test('Search leaves out a source that is switched on but not signed in', async (
   await openSourcesSettings(page);
   const jellyfin = sourceCard(page, 'Jellyfin');
   const enabled = jellyfin.getByRole('switch', { name: 'Enabled' });
-  if (!(await enabled.isChecked())) {
-    await enabled.click();
-    // Unsigned builds make it a community plugin, which asks first.
-    if (await jellyfin.getByText(/Community/).first().isVisible()) await page.getByRole('button', { name: 'I Understand, Allow' }).click();
-  }
+  // Official builds turn it on by default; unsigned ones make it unofficial, on since signing in to
+  // Subsonic turned on Allow Unofficial Plugins, and every unofficial plugin with it.
   await expect(enabled).toBeChecked();
   await expect(jellyfin.getByText('Not signed in')).toBeVisible();
 

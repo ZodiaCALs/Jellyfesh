@@ -87,25 +87,26 @@ async function openSort(name: string) {
 }
 
 test('Settings › Extensions › AI Sorting: no text model in the browser; Sort… needs AI Sorting on', async () => {
-  // Off, Sort… is not offered.
-  await openSourcePlaylist();
-  await page.getByRole('button', { name: 'More for Evening Walk' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Save as Playlist…' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Sort…' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-
   const card = await openExtensions();
   await expect(card.getByText(/^Version 0\.0\.10 · Jellyfesh$/)).toBeVisible();
   // No sign-in.
   await expect(card.getByText('Not signed in')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Sign In', exact: true })).toHaveCount(0);
-  // The build's packages are unsigned here: AI Sorting runs once the community disclosure is accepted.
+  // On from the start: official builds start AI Sorting on; unsigned ones make it unofficial, on
+  // since signing in (beforeAll) turned on Allow Unofficial Plugins, and every unofficial plugin
+  // with it. Off, Sort… is not offered.
   const enabled = card.getByRole('switch', { name: 'Enabled' });
-  if (!(await enabled.isChecked())) {
-    await enabled.click();
-    const allow = page.getByRole('button', { name: 'I Understand, Allow' });
-    if (await allow.isVisible()) await allow.click();
-  }
+  await expect(enabled).toBeChecked();
+  await enabled.click();
+  await expect(enabled).not.toBeChecked();
+  await openSourcePlaylist();
+  await page.getByRole('button', { name: 'More for Evening Walk' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Save as Playlist…' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Sort…' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // On again, with no question.
+  await openExtensions();
+  await enabled.click();
   await expect(enabled).toBeChecked();
   // On, as in the apps: where they list the text model, a line saying the browser has none; and
   // Clear Sorting Results.

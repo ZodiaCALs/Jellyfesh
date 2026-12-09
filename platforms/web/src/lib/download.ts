@@ -5,16 +5,15 @@
 // refuses the account (the plugin says so, 401 or 403, or an answer that is not a file, such as
 // Subsonic's HTTP 200 with error 50 in JSON) is reported as the core words it: "Your {service}
 // server doesn't allow downloads for this account." Nothing that is not a file is ever saved.
-// A community plugin (ADR-0029 §3) asks once first, with a warning the person accepts; its file
-// must be plain audio (never a protected one) and the whole song (never a preview), as jf-web's
-// rules check.
+// A community plugin asks nothing first: Allow Unofficial Plugins' one warning covered its
+// downloads (ADR-0033). Its file must be plain audio (never a protected one) and the whole song
+// (never a preview), as jf-web's rules check (ADR-0029 §3).
 
 import type { App } from './app';
 import type { DownloadInfo, Item } from './core/types';
 import { t } from './i18n/index.svelte';
-import { CallError, type Plugin } from './plugins/host';
+import { CallError } from './plugins/host';
 import { headerOf, relayFetch, type RelayConfig } from './plugins/relay';
-import { sheets } from './state/sheets.svelte';
 import { explain } from './state/sources.svelte';
 
 /** The server refused the account a download (the core's `DownloadError::NotAllowed`). */
@@ -40,25 +39,6 @@ function durationOf(blob: Blob): Promise<number | null> {
     audio.onerror = () => done(null);
     audio.src = url;
   });
-}
-
-/**
- * The one-time warning before the first download from a community plugin (ADR-0029 §3; docs/ui.md,
- * "Steps that ask first"): true when it was accepted, now or before.
- */
-async function acceptedDownloads(source: Plugin): Promise<boolean> {
-  if (source.official || source.state.downloadsAccepted) return true;
-  const yes = await sheets.ask({
-    title: t('Download from {service}?', { service: source.name }),
-    message: t('Downloading from {service} breaks its terms. Download only songs your account can already play, and keep them for yourself.', {
-      service: source.name,
-    }),
-    action: t('Download'),
-  });
-  if (!yes) return false;
-  source.state.downloadsAccepted = true;
-  await source.save();
-  return true;
 }
 
 /** A content type that is an answer rather than a file: JSON, XML, HTML or other text. */
@@ -120,10 +100,6 @@ export function saveFile(blob: Blob, name: string) {
 export async function downloadSong(app: App, plugin: string, item: Item, toast: (text: string) => void) {
   const source = app.sources.get(plugin);
   if (!source) return;
-  if (!(await acceptedDownloads(source))) {
-    toast(t('Accept the warning about downloading from {service} first.', { service: source.name }));
-    return;
-  }
   toast(t('Downloading “{title}”…', { title: item.title }));
   try {
     const info = await source.download(item);

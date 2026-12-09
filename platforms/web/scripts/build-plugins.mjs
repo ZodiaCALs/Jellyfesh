@@ -1,7 +1,9 @@
-// Prepares the official plugins for Jellyfesh Web:
+// Prepares the plugins Jellyfesh Web bundles:
 //
 //   dist/plugins/<id>.jfpkg (from plugins/release.sh; unsigned is fine in development): the
-//   Subsonic and Jellyfin sources, and the AI Lyrics, AI Sorting and Customize extensions
+//   Subsonic and Jellyfin sources, the AI Lyrics, AI Sorting and Customize extensions, and the
+//   unofficial NetEase Cloud Music and QQ Music plugins (ADR-0033: installed but off until Allow
+//   Unofficial Plugins is on; their services refuse browsers, so they need the person's relay)
 //     -> public/plugins/<id>.jfpkg            the package itself; each plugin worker reads and
 //                                             verifies it at run time (core/jf-web/sandbox)
 //     -> public/plugins/<id>/plugin.js + *.core.wasm
@@ -34,6 +36,10 @@ const official = [
   'org.jellyfesh.ai-sorting',
   'org.jellyfesh.customize',
 ];
+// The unofficial plugins of plugins/community, as every direct download bundles them (ADR-0033):
+// the page keeps them off until Allow Unofficial Plugins is on, and reaches their services through
+// the relay the person sets up (docs/web-relay.md).
+const unofficial = ['community.unofficial.netease', 'community.unofficial.qqmusic'];
 
 const sandboxJs = join(web, 'generated/wasm/jf_web_sandbox.js');
 if (!existsSync(sandboxJs)) {
@@ -43,7 +49,7 @@ if (!existsSync(sandboxJs)) {
 const sandbox = await import(sandboxJs);
 await sandbox.default({ module_or_path: readFileSync(join(web, 'generated/wasm/jf_web_sandbox_bg.wasm')) });
 
-const packages = official.map((id) => join(source, `${id}.jfpkg`));
+const packages = [...official, ...unofficial].map((id) => join(source, `${id}.jfpkg`));
 const missing = packages.filter((p) => !existsSync(p));
 if (missing.length) {
   console.error(

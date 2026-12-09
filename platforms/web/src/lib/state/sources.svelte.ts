@@ -174,7 +174,7 @@ export async function explain(error: unknown, plugin?: Plugin): Promise<string> 
       case 'timeout':
         return t('{name} did not answer in time.', { name: plugin?.name ?? '' });
       case 'community-disabled':
-        return t('Community plugins are turned off.');
+        return t('Unofficial plugins are turned off.');
       case 'disabled':
         return error.message;
       case 'plugin':
@@ -213,8 +213,10 @@ export class Sources {
   private presetDefs: PresetDef[] | null = null;
   /** Bumps when accounts or availability change, so views reload what they show. */
   revision = $state(0);
-  /** Community plugins may run (after the disclosure). */
+  /** Allow Unofficial Plugins is on: unofficial plugins may run (ADR-0033). */
   allowCommunity = $state(false);
+  /** Turning it on shows its one warning first: until the person accepts it once. */
+  communityWarning = $state(true);
   /** The relay set up in Settings › Sources › Relay (its address; the token stays with the host). */
   relay = $state.raw<{ address: string } | null>(null);
   /** How the last check of the relay went: checking, connected, or why not. */
@@ -268,6 +270,7 @@ export class Sources {
       return [{ id: def.id, name: def.name, plugin: def.plugin, example: def.address_example, account: plugin.state.account }];
     });
     this.allowCommunity = this.host.allowCommunity;
+    this.communityWarning = this.host.communityWarning;
     this.revision += 1;
   }
 

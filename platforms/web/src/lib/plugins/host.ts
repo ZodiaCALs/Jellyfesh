@@ -12,8 +12,10 @@
 // * the host calls only what the manifest declares and the plugin reports, and checks every answer
 //   with jf-web (jf_plugin_model::sanitize): pages cut and cleaned, stream and artwork URLs only
 //   from the allowlist;
-// * packages not signed with the Jellyfesh release key are Community plugins: off until community
-//   plugins are allowed and the person accepts the disclosure (ADR-0012);
+// * packages not signed with the Jellyfesh release key are unofficial (Community) plugins: off
+//   while Allow Unofficial Plugins is off; it turns on after its one warning, and every unofficial
+//   plugin with it, bundled or installed from a file (ADR-0033, by jf-web's `community_switch`, the
+//   core's rule);
 // * sign-out deletes the plugin's secrets, cookies and account whatever the plugin answers
 //   (ADR-0015);
 // * a source whose service refuses browsers (the core's jf_web::refusing_service, or learned from a
@@ -226,7 +228,7 @@ export class Plugin {
     /** The account space of a twin (a login adding an account, or one signing out). */
     private readonly own: string | null = null,
   ) {
-    this.state = loaded.state ?? defaultState(entry.official);
+    this.state = loaded.state ?? defaultState(entry.official || host.allowCommunity);
     this.kv = loaded.kv;
     this.secrets = loaded.secrets.filter(([name]) => name !== COOKIES);
     this.cookies = loaded.secrets.find(([name]) => name === COOKIES)?.[1] ?? null;
@@ -293,7 +295,7 @@ export class Plugin {
   get blocked(): CallError | null {
     if (this.loadError) return new CallError('load', this.loadError);
     if (!this.official && !this.host.allowCommunity) {
-      return new CallError('community-disabled', 'Community plugins are turned off.');
+      return new CallError('community-disabled', 'Unofficial plugins are turned off.');
     }
     if (!this.state.enabled) {
       return new CallError('disabled', this.state.disabledReason ?? 'Turned off in Sources.');
@@ -387,8 +389,9 @@ export class Plugin {
       this.capabilities = all.filter((c) => declared.has(c));
       this.undeclared = all.filter((c) => !declared.has(c));
     }
-    // Never changed by the person: official packages are on, others off (ADR-0012).
-    if (!this.host.known(this.id)) this.state.enabled = info.official;
+    // Never changed by the person: official packages are on, unofficial ones while Allow Unofficial
+    // Plugins is on (ADR-0033).
+    if (!this.host.known(this.id)) this.state.enabled = info.official || this.host.allowCommunity;
     this.rebuildSource();
     this.host.changed();
   }
@@ -996,12 +999,30 @@ function capabilityOf(method: string): string | null {
   }
 }
 
+/** Allow Unofficial Plugins as the page keeps it, in jf-web's shape (`jf_plugin_model::community::Switch`). */
+interface CommunitySwitch {
+  on: boolean;
+  warning_accepted: boolean;
+}
+
+/** jf-web's answer to a change of the switch (`community_switch`). */
+interface SwitchAnswer {
+  switch: CommunitySwitch;
+  turned_on: boolean;
+  turned_off: boolean;
+  warning_due: boolean;
+  refusal: string | null;
+}
+
 /** The plugins (bundled with the app or installed from files) and their shared policy. */
 export class PluginHost {
   /** Whether Jellyfesh Pro is active: Pro capabilities answer pro-required while it is not. */
   proActive = false;
   plugins: Plugin[] = [];
+  /** Allow Unofficial Plugins is on (ADR-0033). */
   allowCommunity = false;
+  /** Its one warning was accepted, once for good: turning it on asks nothing more. */
+  private warningAccepted = false;
   /** The relay the person set up in Settings › Sources › Relay, or null. */
   relay: RelayConfig | null = null;
   private remembered = new Set<string>();
@@ -1022,7 +1043,7 @@ export class PluginHost {
    * version of it (signed the same way), as native apps update their bundled plugins.
    */
   async load(): Promise<void> {
-    this.allowCommunity = (await this.store.getGlobal<boolean>('allowCommunity')) ?? false;
+    await this.loadSwitch();
     this.declined = new Set((await this.store.getGlobal<string[]>('declined')) ?? []);
     const relay = await this.store.getGlobal<{ address: string }>('relay');
     const token = relay ? (await this.store.load(RELAY_STORE)).secrets.find(([name]) => name === 'token')?.[1] : undefined;
@@ -1075,8 +1096,9 @@ export class PluginHost {
    * package and its signature, refuses remote sources (no remote sessions in the browser,
    * ADR-0018), community packages while they are off and updates signed by another key (the
    * core's `install_refusal`), transpiles the component for this browser, starts it once and
-   * checks the capabilities it reports. Official packages start on; community ones wait for the
-   * disclosure. An update keeps the settings, account and secrets. Throws why it was refused.
+   * checks the capabilities it reports. Official packages start on, and unofficial ones while Allow
+   * Unofficial Plugins is on (ADR-0033). An update keeps the settings, account and secrets. Throws
+   * why it was refused.
    */
   async install(file: File): Promise<Plugin> {
     const limit = this.jf.max_package_bytes();
@@ -1167,17 +1189,46 @@ export class PluginHost {
     this.changed();
   }
 
-  async setAllowCommunity(allow: boolean) {
-    this.allowCommunity = allow;
-    await this.store.setGlobal('allowCommunity', allow);
-    this.changed();
+  /**
+   * Allow Unofficial Plugins as kept (ADR-0033), by the core's rule: on only once its warning was
+   * accepted, so a switch an earlier version left on (the `allowCommunity` global, without the
+   * warning) comes back off until the one warning is accepted.
+   */
+  private async loadSwitch() {
+    const kept =
+      (await this.store.getGlobal<CommunitySwitch>('communitySwitch')) ??
+      ({ on: (await this.store.getGlobal<boolean>('allowCommunity')) ?? false, warning_accepted: false } satisfies CommunitySwitch);
+    const answer = JSON.parse(this.jf.community_switch(JSON.stringify(kept), 'restore')) as SwitchAnswer;
+    this.allowCommunity = answer.switch.on;
+    this.warningAccepted = answer.switch.warning_accepted;
+    if (answer.turned_off) await this.store.setGlobal('communitySwitch', answer.switch);
   }
 
-  /** The disclosure was accepted for `plugin`: community plugins on, and this one on. */
-  async acknowledge(plugin: Plugin) {
-    plugin.state.acknowledged = true;
-    await this.setAllowCommunity(true);
-    await plugin.setEnabled(true);
+  /** Turning on Allow Unofficial Plugins shows its one warning first: until it was accepted once. */
+  get communityWarning(): boolean {
+    return !this.warningAccepted;
+  }
+
+  /**
+   * Allow Unofficial Plugins changed, by jf-web's `community_switch` (ADR-0033): `accept` (the person
+   * accepted the warning: remembered, and on), `on` (refused while the warning is due) or `off`.
+   * Turned on, every unofficial plugin turns on, whichever was off; turned off, they all stop and keep
+   * their accounts and settings. Answers whether the switch is on now.
+   */
+  async setCommunitySwitch(action: 'accept' | 'on' | 'off'): Promise<boolean> {
+    const now: CommunitySwitch = { on: this.allowCommunity, warning_accepted: this.warningAccepted };
+    const answer = JSON.parse(this.jf.community_switch(JSON.stringify(now), action)) as SwitchAnswer;
+    if (answer.refusal) return this.allowCommunity;
+    this.allowCommunity = answer.switch.on;
+    this.warningAccepted = answer.switch.warning_accepted;
+    await this.store.setGlobal('communitySwitch', answer.switch);
+    if (answer.turned_on) {
+      for (const plugin of this.plugins) {
+        if (!plugin.official && !plugin.state.enabled) await plugin.setEnabled(true);
+      }
+    }
+    this.changed();
+    return this.allowCommunity;
   }
 
   onChange(listener: () => void): () => void {

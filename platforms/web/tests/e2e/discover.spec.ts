@@ -95,16 +95,12 @@ test('Settings › Extensions: Jellyfesh Pro, its licence key, and the extension
 });
 
 test('Create Synced Lyrics opens the Pro sheet while Pro is off', async () => {
-  // The build's packages are unsigned here: AI Lyrics runs once the community disclosure is accepted.
+  // The build's packages are unsigned here, so AI Lyrics is unofficial: it is on since signing in
+  // (beforeAll) turned on Allow Unofficial Plugins, and every unofficial plugin with it.
   await nav(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Extensions' }).click();
   const card = sourceCard(page, 'AI Lyrics');
   const enabled = card.getByRole('switch', { name: 'Enabled' });
-  if (!(await enabled.isChecked())) {
-    await enabled.click();
-    const allow = page.getByRole('button', { name: 'I Understand, Allow' });
-    if (await allow.isVisible()) await allow.click();
-  }
   await expect(enabled).toBeChecked();
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   // Rope and Mast has no lyrics on the mock server.
