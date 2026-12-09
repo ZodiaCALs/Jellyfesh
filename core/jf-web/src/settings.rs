@@ -3,6 +3,7 @@
 //! compares them with `jf_core::Settings`), plus one of its own: the
 //! interface language. Settings saved before v0.0.8 kept the streaming
 //! quality as `quality` (`"Lossless"`…); they read as `streaming_quality`.
+//! From v0.1.0 Settings › Downloads is here too (ADR-0034 §4).
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -96,6 +97,90 @@ impl Default for MiniPlayerSettings {
     }
 }
 
+/// The tags Jellyfesh writes into downloads (ADR-0034 §3), as the core keeps
+/// them (`jf_core::DownloadTags`): all on by default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DownloadTags {
+    pub title: bool,
+    pub artist: bool,
+    pub album: bool,
+    pub album_artist: bool,
+    pub track: bool,
+    pub disc: bool,
+    pub year: bool,
+    pub genre: bool,
+    pub cover: bool,
+    pub lyrics: bool,
+}
+
+impl DownloadTags {
+    /// No tag.
+    pub const NONE: DownloadTags = DownloadTags {
+        title: false,
+        artist: false,
+        album: false,
+        album_artist: false,
+        track: false,
+        disc: false,
+        year: false,
+        genre: false,
+        cover: false,
+        lyrics: false,
+    };
+
+    /// Whether any tag is checked.
+    pub fn any(&self) -> bool {
+        *self != DownloadTags::NONE
+    }
+}
+
+impl Default for DownloadTags {
+    fn default() -> Self {
+        DownloadTags {
+            title: true,
+            artist: true,
+            album: true,
+            album_artist: true,
+            track: true,
+            disc: true,
+            year: true,
+            genre: true,
+            cover: true,
+            lyrics: true,
+        }
+    }
+}
+
+/// Settings › Downloads in Jellyfesh Web (ADR-0034 §4): the core's
+/// `DownloadSettings` without what a browser has no use for. The folder is
+/// kept apart (a handle in IndexedDB); there is no quality, queue or network
+/// setting.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WebDownloadSettings {
+    /// File Names; a blank one is saved as the default.
+    pub name_template: String,
+    /// Add Missing Tags: Jellyfesh Web saves originals, which stay byte for
+    /// byte unless this is on.
+    pub add_missing_tags: bool,
+    pub tags: DownloadTags,
+    pub save_lrc_files: bool,
+    pub save_cover_image: bool,
+}
+
+impl Default for WebDownloadSettings {
+    fn default() -> Self {
+        WebDownloadSettings {
+            name_template: jf_plugin_model::filenames::DEFAULT_TEMPLATE.to_owned(),
+            add_missing_tags: false,
+            tags: DownloadTags::default(),
+            save_lrc_files: false,
+            save_cover_image: false,
+        }
+    }
+}
+
 /// The settings. Missing fields load as their defaults.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -135,6 +220,8 @@ pub struct WebSettings {
     pub desktop_lyrics: bool,
     /// Settings › Appearance › Mini Player.
     pub mini_player: MiniPlayerSettings,
+    /// Settings › Downloads (ADR-0034 §4).
+    pub downloads: WebDownloadSettings,
 }
 
 impl Default for WebSettings {
@@ -160,6 +247,7 @@ impl Default for WebSettings {
             show_lyrics_bar: true,
             desktop_lyrics: false,
             mini_player: MiniPlayerSettings::default(),
+            downloads: WebDownloadSettings::default(),
         }
     }
 }
@@ -214,6 +302,9 @@ impl WebSettings {
         ) {
             self.language = None;
         }
+        if self.downloads.name_template.trim().is_empty() {
+            self.downloads.name_template = jf_plugin_model::filenames::DEFAULT_TEMPLATE.to_owned();
+        }
         self
     }
 }
@@ -237,6 +328,32 @@ mod tests {
         .normalized();
         assert_eq!(fixed.hue_source, HueSource::Fixed { hue: 330.0 });
         assert_eq!(fixed.language, None);
+    }
+
+    #[test]
+    fn downloads_load_field_by_field_and_a_blank_name_is_the_default() {
+        let s: WebSettings = serde_json::from_str(
+            r#"{"downloads": {"save_cover_image": true, "tags": {"genre": false}, "name_template": " "}}"#,
+        )
+        .unwrap();
+        assert!(s.downloads.save_cover_image && !s.downloads.save_lrc_files);
+        assert!(!s.downloads.tags.genre && s.downloads.tags.lyrics && s.downloads.tags.any());
+        assert!(
+            !s.downloads.add_missing_tags,
+            "originals stay as they are by default"
+        );
+        let s = s.normalized();
+        assert_eq!(
+            s.downloads.name_template,
+            "{album_artist}/{album}/{track} {title}"
+        );
+        let before: WebSettings = serde_json::from_str(r#"{"style": "misty"}"#).unwrap();
+        assert_eq!(
+            before.downloads,
+            WebDownloadSettings::default(),
+            "saved before v0.1.0"
+        );
+        assert!(!DownloadTags::NONE.any());
     }
 
     #[test]

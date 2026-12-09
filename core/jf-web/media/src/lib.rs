@@ -4,11 +4,13 @@
 //! on their media thread (`docs/architecture.md`, section 4).
 //!
 //! JavaScript API: [`Artwork`] (themes and backdrops from RGBA pixels the
-//! browser decoded), [`Tags`] (a file's tags and cover), structured values
-//! as JSON text.
+//! browser decoded), [`Tags`] (a file's tags and cover), [`write_tags`]
+//! (tags written into a downloaded file, ADR-0034 §3), structured values as
+//! JSON text.
 
 pub mod tags;
 pub mod theme;
+pub mod write;
 
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -134,4 +136,26 @@ impl Tags {
     pub fn cover(&self) -> Option<Vec<u8>> {
         self.tags.cover.clone()
     }
+}
+
+/// Writes tags into a downloaded file's bytes (ADR-0034 §3–4): `tags` is a
+/// `write::SongTags` as JSON, `cover` the front cover's bytes, `selection`
+/// the settings' `downloads.tags` as JSON, and `mode` `add_missing` or
+/// `replace`. Gives the new bytes, or nothing when nothing changes (the file
+/// stays byte for byte).
+#[wasm_bindgen]
+pub fn write_tags(
+    bytes: &[u8],
+    name: &str,
+    tags: &str,
+    cover: Option<Vec<u8>>,
+    selection: &str,
+    mode: &str,
+) -> Result<Option<Vec<u8>>, JsError> {
+    let mut tags: write::SongTags = serde_json::from_str(tags).map_err(error)?;
+    tags.cover = cover;
+    let selection: write::TagSelection = serde_json::from_str(selection).map_err(error)?;
+    let mode: write::TagMode =
+        serde_json::from_value(serde_json::Value::String(mode.to_owned())).map_err(error)?;
+    write::write(bytes, name, &tags, &selection, mode).map_err(error)
 }

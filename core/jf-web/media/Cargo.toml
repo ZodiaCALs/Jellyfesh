@@ -27,3 +27,6 @@ wasm-bindgen.workspace = true
 image.workspace = true
 # The rules mirrored from the library are compared with the originals.
 jf-library.workspace = true
+# Downloads' tags are compared with the library's on real files (ADR-0034 §3).
+flacenc.workspace = true
+tempfile.workspace = true

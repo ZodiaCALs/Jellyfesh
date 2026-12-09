@@ -3141,6 +3141,7 @@ dependencies = [
 name = "jf-web-media"
 version = "0.0.10"
 dependencies = [
+ "flacenc",
  "image",
  "jf-library",
  "jf-palette",
@@ -3148,6 +3149,7 @@ dependencies = [
  "lofty",
  "serde",
  "serde_json",
+ "tempfile",
  "wasm-bindgen",
 ]
 
