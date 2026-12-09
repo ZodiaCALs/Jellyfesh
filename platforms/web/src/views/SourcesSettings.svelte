@@ -205,6 +205,10 @@
         <p class="facts">
           {source.author ? t('Version {version} · {author}', { version: source.version, author: source.author }) : t('Version {version}', { version: source.version })}
         </p>
+        {#if source.communityOff}
+          <!-- Why its Enabled switch is off and dimmed (ADR-0033). -->
+          <p class="status">{t('Unofficial plugins are turned off.')}</p>
+        {/if}
         {#if !extensions || source.account || source.authKinds.length > 0}
           <p class="status">
             {#if source.account}
