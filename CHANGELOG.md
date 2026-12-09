@@ -33,6 +33,35 @@ Design steps before the first code release are tagged `step-0.x`
   mini-player has one edge and one shadow; and keys or a finger scrolling
   the lyrics pause their following, as the wheel does.
 
+### Changed
+
+- **Allow Unofficial Plugins** (ADR-0033). The macOS disk image, Windows
+  Setup, the Linux Flatpak, the Android APK and Jellyfesh Web include the
+  unofficial NetEase Cloud Music and QQ Music plugins again, installed but
+  off; the Mac App Store, Microsoft Store and Google Play packages still
+  leave them out. Settings › Sources › Unofficial Plugins › **Allow
+  Unofficial Plugins** (it was Allow Community Plugins) shows one warning
+  the first time, the old disclosure and the download warning in one, then
+  turns on every unofficial plugin, bundled or installed from a file.
+  Turning one on and downloading from one ask nothing more. Off stops them
+  all and keeps their accounts and settings; on again asks nothing. A
+  switch an earlier version left on comes back off until the warning is
+  accepted once. In all five apps, in English, Japanese and Chinese.
+- The Community Plugins zip stays on the release page, for installing one
+  of the plugins again after uninstalling it; its README, the release's
+  text, the website and the licence agreement draft say the apps include
+  them.
+- `tools/release/check_bundled_plugins.py` checks that every direct
+  download holds both unofficial plugins and no store package holds one: CI
+  runs each app's choice with stand-in packages, the release workflow the
+  real packages. `JF_EDITION` no longer changes what a build bundles.
+- Core API: `Command::AllowCommunityPlugins` and
+  `SourcesSnapshot::community_warning`; `AcknowledgeUnofficial`,
+  `AcknowledgeDownloads`, `PluginSummary::needs_disclosure` and
+  `download_warning` are gone (docs/core-api.md). The command-line tool's
+  `jf plugin install --allow-community` and `jf plugin enable` show the
+  warning first (`--yes` accepts it).
+
 ### Security
 
 - serde_json 1.0.157 (RUSTSEC-2026-0649 and -0650). Both advisories need
