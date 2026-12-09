@@ -56,7 +56,7 @@ acting.
 | Sign In · Sign Out · Sign In with QR Code · Sign In in Browser · Paste Cookies · Enter API Key | Sign in, Sign in with a QR code |
 | Official · Community · unofficial | |
 | Sources Settings… | Manage sources |
-| Unofficial Plugins · Allow Unofficial Plugins | Community Plugins, Allow Community Plugins |
+| Unofficial Plugins (the Settings group) · Allow Unofficial Plugins | Community Plugins (as that group), Allow Community Plugins |
 | System (theme) | Follow System |
 | Now Playing Backdrop | Background, Now Playing background |
 | Volume Levelling (group) · ReplayGain (its control) | ReplayGain over Volume Levelling |

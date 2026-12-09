@@ -237,8 +237,9 @@ plugin settings applied with **Save**.
   heading; each source's badge, status, Enabled, a sign-in button for each
   method it offers or Sign Out, its settings, "Version · Author" and
   **Uninstall…**, which asks first; "No Sources Installed" when empty) and
-  Community Plugins (Allow Community Plugins shows the disclosure first).
-  Store builds have no Install from File… and no Community Plugins
+  Unofficial Plugins (Allow Unofficial Plugins shows its one warning the
+  first time, ADR-0033). Store builds have no Install from File… and no
+  Unofficial Plugins
   (`SourcesState.CanInstallPlugins`). About: the version from the build,
   Third-Party Licences (the notices file next to the app), the log folder,
   Licence Agreement and Privacy Policy (`<website>/legal/…`), and where the

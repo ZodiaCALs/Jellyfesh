@@ -495,10 +495,10 @@ Install on a device or emulator (arm64-v8a or x86_64): `adb install -r <apk>`.
 
 ### Bundled plugins
 
-The official plugins ship inside every APK (releases no longer carry them separately). The
-release workflow builds the commercial edition, which leaves out the unofficial community plugins
-(`JF_EDITION=commercial`; they are the release's `Jellyfesh-<version>-Community-Plugins.zip`).
-The app's build copies `dist/plugins/*.jfpkg` (made by the plugin packaging script;
+The plugins ship inside every APK (releases no longer carry them separately), the unofficial
+community plugins too: installed, and off until Allow Unofficial Plugins is on (ADR-0033). The App
+Bundle for Google Play (`jellyfesh.distribution=google-play`) leaves those out, as Google Play
+requires; `tools/release/check_bundled_plugins.py` checks both packages. The app's build copies `dist/plugins/*.jfpkg` (made by the plugin packaging script;
 the release workflow puts them there) into the APK's `assets/plugins` (task `bundlePlugins`,
 stored uncompressed); without them it builds anyway, with a warning. On start the app copies the
 packages into its files once per install or update and passes their paths to the core as

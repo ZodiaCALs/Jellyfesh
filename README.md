@@ -100,24 +100,23 @@ beta
 | **Spotify** (remote control, beta) | Search and browse your library, then play on your own Spotify devices with Jellyfesh as the remote | Spotify Premium; sign in with your Spotify account (or use your own Spotify developer app) |
 | **NetEase Cloud Music** (official open platform, beta) | Your playlists, streamed in Jellyfesh | Your own NetEase open-platform App ID and key |
 | **Apple Music** (macOS, beta) | Search and play the Apple Music catalogue through MusicKit | An Apple Music subscription, and a build signed with Jellyfesh's MusicKit identity (not yet available) |
-| **NetEase Cloud Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with your NetEase Cloud Music account; allow community plugins first |
-| **QQ Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with WeChat; allow community plugins first |
-| **Other community plugins** | Sources made by others, off until you allow them | Your consent to the community-plugin disclosure |
+| **NetEase Cloud Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with your NetEase Cloud Music account; turn on Allow Unofficial Plugins first |
+| **QQ Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with WeChat; turn on Allow Unofficial Plugins first |
+| **Other unofficial plugins** | Plugins you install from a file, off until you allow them | Allow Unofficial Plugins |
 
 Official plugins are bundled with the apps and signed with the Jellyfesh
 release key (see the release notes' "Signing and trust"); each uses the
 service's own official interface. The two **unofficial community plugins**
 let you sign in to NetEase Cloud Music or QQ Music with just your account
-and a QR code. Builds made from source include them; from v0.0.7 the
-release downloads leave them out, and they come as a separate download,
-`Jellyfesh-<version>-Community-Plugins.zip`, installed with **Install from
-File…** (ADR-0021). They use the services' private web
-interfaces, are not signed by Jellyfesh, and stay off until you turn on
-**Allow Community Plugins** and accept their disclosure (they may break when
-a service changes, and may be against its terms). No plugin works around a
-paywall, region lock or other restriction. All service plugins have so far
-been tested against mock services only. Plugin pages:
-[`docs/plugins/`](docs/plugins/).
+and a QR code. Every download includes them, installed but off; the
+app-store versions leave them out (ADR-0033). They use the services' private
+web interfaces and are not signed by Jellyfesh. **Settings › Sources ›
+Allow Unofficial Plugins** turns them all on after one warning: they may
+break the service's terms and stop working at any time, they are for
+personal use only, and downloading from them breaks the service's terms. No
+plugin works around a paywall, region lock or other restriction. All
+service plugins have so far been tested against mock services only. Plugin
+pages: [`docs/plugins/`](docs/plugins/).
 
 ## Download
 
@@ -126,8 +125,9 @@ Releases are published on the
 with one download for each platform: `Jellyfesh-<version>-macOS.dmg`,
 `-Windows-Setup.exe` (x64 and Arm64, installed for you without administrator
 rights), `-Linux.flatpak`, `-Android.apk` and `-Web.zip`, plus
-`-Community-Plugins.zip` with the unofficial plugins, which these builds do
-not include, and `SHA256SUMS.txt`. Each release's text says how to install
+`-Community-Plugins.zip` with the unofficial plugins as files (the apps
+include them; the zip is for installing one again after uninstalling it),
+and `SHA256SUMS.txt`. Each release's text says how to install
 each file. A build that is not signed yet says so there: macOS then asks you
 to allow the app once in System Settings › Privacy & Security, and Windows
 SmartScreen may ask you to confirm.

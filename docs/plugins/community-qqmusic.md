@@ -17,9 +17,9 @@ once.
 ## Before you turn it on
 
 * **A community plugin.** It is not signed with the Jellyfesh release key
-  and shows as **Community · unofficial**. Jellyfesh installs it only after
-  you allow community plugins, and it stays off until you accept its
-  disclosure.
+  and shows as **Community · unofficial**. The apps come with it, installed
+  and off until you turn on **Allow Unofficial Plugins** (ADR-0033); the
+  app-store versions leave it out.
 * **It may break or be blocked at any time**, and **using it may go against
   Tencent's terms of service.** Personal use only, at your own risk.
 * You need a QQ Music account linked to your **WeChat** account (VIP for VIP
@@ -28,20 +28,22 @@ once.
 
 ## Turn it on
 
-1. Open **Settings › Sources › Community Plugins** and choose **Allow
-   Community Plugins**. Read and accept the disclosure: the plugin may
-   violate the service's terms, may break at any time, and is for personal
-   use only. Jellyfesh then installs the community plugins that come with
-   the app, turned off.
-2. Under **Installed**, turn on **QQ Music (Unofficial)** and accept its
-   disclosure.
+1. Open **Settings › Sources › Unofficial Plugins** and turn on **Allow
+   Unofficial Plugins**. Read and accept its one warning: unofficial plugins
+   may break the terms of the service they connect to, may stop working at
+   any time, are for personal use only, and downloading from them breaks the
+   service's terms (download only songs your account can already play, and
+   keep them for yourself). Every unofficial plugin turns on with it.
+2. Under **Installed**, **QQ Music (Unofficial)** is now on; nothing more
+   asks.
 3. Choose **Sign In with QR Code**, scan the code with WeChat and confirm the
    sign-in to QQ Music on your phone. If Jellyfesh says QQ Music did not
    accept the WeChat account, link it to QQ Music in the QQ Music app first.
    If the code expires, start again for a new one.
 
-Turning **Allow Community Plugins** off again keeps the plugin installed
-but unusable until you allow them again.
+Turning **Allow Unofficial Plugins** off again stops every unofficial plugin
+and keeps it installed, with its sign-in and settings; turning it on again
+asks nothing.
 
 ## What it does
 

@@ -72,8 +72,14 @@ What v0.0.10 does:
 * **A packaging check** (`tools/release/check_bundled_plugins.py`) reads the
   built packages: every direct download must hold each
   `community.unofficial.*` package of `plugins/community`, and no store
-  package may hold one. The release workflow runs it on every package it
-  makes; CI runs each app's choice of packages with stand-in packages.
+  package may hold one. The release workflow runs it on the packages it
+  makes (the disk image and the App Store package, the app Windows Setup
+  installed and the Store bundle, the APK and the App Bundle, the Web zip;
+  the Flatpak's files with the same rule in shell, as its build image may
+  have no Python). CI runs its tests and each app's choice of packages with
+  stand-in packages: `install.sh` and the macOS `scripts/bundle-plugins.sh`
+  in the packaging job, the Windows project's items and Android's
+  `bundlePlugins` task in their jobs; web.yml checks Jellyfesh Web's build.
 
 ### 2. One switch: Allow Unofficial Plugins
 

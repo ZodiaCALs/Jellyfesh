@@ -588,8 +588,8 @@ platforms/macos/
   Scan), Downloads (folder, quality, file names, tags, Pause on Metered Connections, downloads at
   once, space used and Remove All Downloads…), Sources (Add a Source; Installed with Install from File… in its
   heading: enable, sign-in by QR code, browser or fields, settings forms from
-  each plugin's JSON Schema, "Version · Author", Uninstall…; Community Plugins
-  with the ADR-0012 disclosure), Extensions, and About (Keyboard Shortcuts, the version, the
+  each plugin's JSON Schema, "Version · Author", Uninstall…; Unofficial Plugins
+  with Allow Unofficial Plugins and its one warning, ADR-0033), Extensions, and About (Keyboard Shortcuts, the version, the
   links, Check for Updates in direct downloads, the credits).
 * **App icon (ADR-0017).** The bundle icon is Ice. Automatic shows Steel in the
   Dock while the system is dark; any other choice replaces the Dock icon while

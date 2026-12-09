@@ -47,8 +47,9 @@ def how_to(platform, name, args):
     if platform == "Web":
         return "Unzip it onto any web server, at any path."
     if platform == "Community plugins":
-        return ("The unofficial NetEase Cloud Music and QQ Music plugins, which these apps do not"
-                " include: unzip, then Settings › Sources › Install from File… (see the README inside).")
+        return ("The unofficial NetEase Cloud Music and QQ Music plugins as files. The apps above include"
+                " them, off until Settings › Sources › Allow Unofficial Plugins is on; the zip is for"
+                " installing one again with Install from File… (see the README inside).")
     raise ValueError(platform)
 
 

@@ -272,7 +272,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     private bool _allowCommunity;
 
-    /// <summary>False in store builds: no Install from File… and no Allow Community Plugins.</summary>
+    /// <summary>False in store builds: no Install from File… and no Allow Unofficial Plugins.</summary>
     [ObservableProperty]
     private bool _canInstallPlugins = true;
 

@@ -5,8 +5,8 @@ A community source plugin for Jellyfesh (`community.unofficial.netease`).
 music.163.com web player's own interface, may break or be blocked at any
 time, may conflict with NetEase's terms, and plays only what your account
 may play. Read the [community plugins' README](../README.md) first. The
-apps bundle it unsigned, off until you allow community plugins; how to turn
-it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-netease.md).
+apps bundle it unsigned, off until you turn on Allow Unofficial Plugins; how
+to turn it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/community-netease.md).
 
 > **Not tested against the live service.** music.163.com could not be
 > reached from where this plugin was written. Everything below is tested
