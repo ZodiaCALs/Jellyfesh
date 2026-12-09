@@ -766,6 +766,106 @@ public sealed record DownloadSettings(
     bool WifiOnly = true,
     uint AtOnce = 2);
 
+/// <summary>A field of a File Names template (ADR-0034 §1): show it as "Artist", "Album Artist",
+/// "Album", "Title", "Track", "Disc", "Year", "Source".</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TemplateField>))]
+public enum TemplateField
+{
+    Artist,
+    AlbumArtist,
+    Album,
+    Title,
+    Track,
+    Disc,
+    Year,
+    Source,
+}
+
+/// <summary>What the name picker puts between parts: a space, " - " or ".".</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TemplateSeparator>))]
+public enum TemplateSeparator
+{
+    Space,
+    Dash,
+    Dot,
+}
+
+/// <summary>One part of a File Names template, as the name picker shows it.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(TemplatePart.Field), "Field")]
+[JsonDerivedType(typeof(TemplatePart.Folder), "Folder")]
+[JsonDerivedType(typeof(TemplatePart.Separator), "Separator")]
+[JsonDerivedType(typeof(TemplatePart.Text), "Text")]
+public abstract record TemplatePart
+{
+    private TemplatePart() { }
+
+    public sealed record Field([property: JsonPropertyName("field")] TemplateField Value) : TemplatePart;
+
+    /// <summary>"/": what follows goes in a folder named by what comes before.</summary>
+    public sealed record Folder : TemplatePart;
+
+    public sealed record Separator([property: JsonPropertyName("separator")] TemplateSeparator Value) : TemplatePart;
+
+    /// <summary>Text typed in the template's text field: shown, moved and removed as it is.</summary>
+    public sealed record Text([property: JsonPropertyName("text")] string Value) : TemplatePart;
+}
+
+/// <summary>What is wrong with a File Names template. All but NoTitle are errors: such a template
+/// stays a draft and is not saved.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(TemplateIssue.Empty), "Empty")]
+[JsonDerivedType(typeof(TemplateIssue.UnknownField), "UnknownField")]
+[JsonDerivedType(typeof(TemplateIssue.Unclosed), "Unclosed")]
+[JsonDerivedType(typeof(TemplateIssue.EmptyFolder), "EmptyFolder")]
+[JsonDerivedType(typeof(TemplateIssue.EndsWithFolder), "EndsWithFolder")]
+[JsonDerivedType(typeof(TemplateIssue.NoTitle), "NoTitle")]
+public abstract record TemplateIssue
+{
+    private TemplateIssue() { }
+
+    public sealed record Empty : TemplateIssue;
+
+    /// <summary>Name is the unknown field without its braces.</summary>
+    public sealed record UnknownField(string Name) : TemplateIssue;
+
+    public sealed record Unclosed : TemplateIssue;
+
+    public sealed record EmptyFolder : TemplateIssue;
+
+    public sealed record EndsWithFolder : TemplateIssue;
+
+    /// <summary>A warning: the template can be saved.</summary>
+    public sealed record NoTitle : TemplateIssue;
+}
+
+/// <summary>One change the name picker makes (JellyfeshMethods.EditDownloadTemplate).</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(TemplateEdit.Add), "Add")]
+[JsonDerivedType(typeof(TemplateEdit.Remove), "Remove")]
+[JsonDerivedType(typeof(TemplateEdit.Move), "Move")]
+public abstract record TemplateEdit
+{
+    private TemplateEdit() { }
+
+    /// <summary>Adds a part at the end.</summary>
+    public sealed record Add(TemplatePart Part) : TemplateEdit;
+
+    public sealed record Remove(uint Index) : TemplateEdit;
+
+    /// <summary>Move Left: To = From - 1; Move Right: From + 1.</summary>
+    public sealed record Move(uint From, uint To) : TemplateEdit;
+}
+
+/// <summary>File Names as the name picker shows it (JellyfeshMethods.DownloadTemplate): the parts,
+/// what is wrong (errors first, then the warning), whether it can be saved, and the live preview
+/// (empty while it has no parts).</summary>
+public sealed record DownloadTemplate(
+    IReadOnlyList<TemplatePart> Parts,
+    IReadOnlyList<TemplateIssue> Issues,
+    bool Valid,
+    string Preview);
+
 /// <summary>Settings › Appearance › Mini Player (ADR-0026 §4).</summary>
 public sealed record MiniPlayerSettings(
     bool KeepOnTop = true,

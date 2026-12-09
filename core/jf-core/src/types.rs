@@ -1141,6 +1141,18 @@ impl Default for DownloadSettings {
     }
 }
 
+/// The parts of a File Names template, as the name picker shows them
+/// (ADR-0034 §1; `jf_plugin_model::filenames::template`). A
+/// [`DownloadTemplate`] is what the picker draws ([`crate::download_template`]):
+/// the template's parts, what is wrong with it (errors first, then the
+/// warning [`TemplateIssue::NoTitle`]), whether it can be saved (apps keep a
+/// template that cannot as a draft, with its first issue under it), and the
+/// live preview, empty while it has no part.
+pub use jf_plugin_host::filenames::template::{
+    Edit as TemplateEdit, Field as TemplateField, Issue as TemplateIssue, Part as TemplatePart,
+    Separator as TemplateSeparator, Shown as DownloadTemplate,
+};
+
 /// Settings › Appearance › Mini Player (ADR-0026 §4). The apps apply them;
 /// the core keeps them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -528,3 +528,100 @@ fn stateless_v0_0_8_functions_over_json() {
         assert_eq!(bad["error"]["kind"], "InvalidArgument", "{bad}");
     }
 }
+
+/// The v0.1.0 name picker (ADR-0034 §1) over JSON, as C# calls it, and through UniFFI: a
+/// template's parts, issues, validity and preview, and one edit at a time; NULL and bad JSON are
+/// errors, never a crash.
+#[test]
+fn the_name_picker_over_json() {
+    let call = |f: unsafe extern "C" fn(*const c_char) -> *mut c_char, args: Value| -> Value {
+        let args = c(&args.to_string());
+        // SAFETY: `args` outlives the call; the result is taken (and freed) at once.
+        serde_json::from_str(&take(unsafe { f(args.as_ptr()) })).unwrap()
+    };
+    assert_eq!(
+        call(
+            jf_download_template,
+            json!({ "template": "{artist}/{nope} - {title" })
+        ),
+        json!({ "ok": {
+            "parts": [
+                { "type": "Field", "field": "Artist" },
+                { "type": "Folder" },
+                { "type": "Text", "text": "{nope}" },
+                { "type": "Separator", "separator": "Dash" },
+                { "type": "Text", "text": "{title" },
+            ],
+            "issues": [
+                { "type": "UnknownField", "name": "nope" },
+                { "type": "Unclosed" },
+                { "type": "NoTitle" },
+            ],
+            "valid": false,
+            "preview": "Artist/{nope} - {title.flac",
+        } })
+    );
+    assert_eq!(
+        call(jf_download_template, json!({ "template": "" })),
+        json!({ "ok": { "parts": [], "issues": [{ "type": "Empty" }], "valid": false, "preview": "" } })
+    );
+    let picked = jf_ffi::download_template("{album}/{track}.{title}".into());
+    assert_eq!(
+        picked.parts,
+        [
+            jf_ffi::TemplatePart::Field {
+                field: jf_ffi::TemplateField::Album
+            },
+            jf_ffi::TemplatePart::Folder,
+            jf_ffi::TemplatePart::Field {
+                field: jf_ffi::TemplateField::Track
+            },
+            jf_ffi::TemplatePart::Separator {
+                separator: jf_ffi::TemplateSeparator::Dot
+            },
+            jf_ffi::TemplatePart::Field {
+                field: jf_ffi::TemplateField::Title
+            },
+        ]
+    );
+    assert!(picked.valid && picked.issues.is_empty());
+    assert_eq!(picked.preview, "Album/01.Title.flac");
+
+    // Edits: add at the end, move, remove.
+    let added = call(
+        jf_edit_download_template,
+        json!({ "template": "{artist}", "edit": { "type": "Add", "part": { "type": "Folder" } } }),
+    );
+    assert_eq!(added, json!({ "ok": "{artist}/" }));
+    let added = call(
+        jf_edit_download_template,
+        json!({ "template": "{artist}/", "edit": { "type": "Add", "part": { "type": "Field", "field": "Title" } } }),
+    );
+    assert_eq!(added, json!({ "ok": "{artist}/{title}" }));
+    assert_eq!(
+        call(
+            jf_edit_download_template,
+            json!({ "template": "{artist}/{title}", "edit": { "type": "Move", "from": 2, "to": 0 } }),
+        ),
+        json!({ "ok": "{title}{artist}/" })
+    );
+    assert_eq!(
+        jf_ffi::edit_download_template(
+            "{artist}/{title}".into(),
+            jf_ffi::TemplateEdit::Remove { index: 1 }
+        ),
+        "{artist}{title}"
+    );
+    for f in [jf_download_template, jf_edit_download_template] {
+        // SAFETY: NULL is allowed and answered with an error.
+        let null: Value = serde_json::from_str(&take(unsafe { f(ptr::null()) })).unwrap();
+        assert_eq!(null["error"]["kind"], "InvalidArgument", "{null}");
+        let bad = call(f, json!({ "nothing": 1 }));
+        assert_eq!(bad["error"]["kind"], "InvalidArgument", "{bad}");
+    }
+    let unknown_edit = call(
+        jf_edit_download_template,
+        json!({ "template": "{title}", "edit": { "type": "Rename" } }),
+    );
+    assert_eq!(unknown_edit["error"]["kind"], "InvalidArgument", "{unknown_edit}");
+}

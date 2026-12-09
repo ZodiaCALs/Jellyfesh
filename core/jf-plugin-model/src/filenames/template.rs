@@ -171,6 +171,35 @@ pub enum Edit {
     Move { from: usize, to: usize },
 }
 
+/// A template as the name picker shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shown {
+    pub parts: Vec<Part>,
+    /// Errors first, then the warning.
+    pub issues: Vec<Issue>,
+    /// It can be saved: no issue but the warning.
+    pub valid: bool,
+    /// One song's path with it ([`super::preview`]); empty while it has no
+    /// part.
+    pub preview: String,
+}
+
+/// `template` as the name picker shows it: its parts, its issues, whether
+/// it can be saved and the live preview.
+pub fn show(template: &str) -> Shown {
+    let issues = check(template);
+    Shown {
+        parts: parse(template),
+        valid: issues.iter().all(|issue| !issue.is_error()),
+        preview: if issues.contains(&Issue::Empty) {
+            String::new()
+        } else {
+            super::preview(template)
+        },
+        issues,
+    }
+}
+
 /// The parts of `template`, with the issues found while reading it.
 fn scan(template: &str) -> (Vec<Part>, Vec<Issue>) {
     fn flush(text: &mut String, parts: &mut Vec<Part>) {
@@ -593,6 +622,24 @@ mod tests {
         ] {
             assert_eq!(album_folder(template), album, "{template:?}");
         }
+    }
+
+    #[test]
+    fn the_picker_shows_parts_issues_and_the_preview() {
+        let shown = show(DEFAULT_TEMPLATE);
+        assert_eq!(shown.parts, parse(DEFAULT_TEMPLATE));
+        assert!(shown.valid && shown.issues.is_empty());
+        assert_eq!(shown.preview, "Album Artist/Album/01 Title.flac");
+        let warned = show("{album}/{track}");
+        assert_eq!((warned.valid, warned.issues), (true, vec![Issue::NoTitle]));
+        let wrong = show("{artist}/");
+        assert_eq!((wrong.valid, wrong.preview.as_str()), (false, "Artist.flac"));
+        let empty = show("");
+        assert_eq!((empty.valid, empty.preview.as_str()), (false, ""));
+        assert_eq!(
+            serde_json::to_string(&show("{title}")).unwrap(),
+            r#"{"parts":[{"kind":"field","field":"title"}],"issues":[],"valid":true,"preview":"Title.flac"}"#
+        );
     }
 
     #[test]

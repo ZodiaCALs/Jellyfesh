@@ -199,6 +199,23 @@ public sealed class CoreBindingsTests : IDisposable
         IReadOnlyList<EqPreset> presets = JellyfeshMethods.EqPresets();
         Assert.Equal(["flat", "bass_boost", "vocal", "treble"], presets.Select(p => p.Id));
         Assert.All(presets, p => Assert.Equal(10, p.Settings.Bands.Count));
+        // The name picker (ADR-0034 §1): parts, issues and preview, and one edit at a time.
+        DownloadTemplate names = JellyfeshMethods.DownloadTemplate("{album_artist}/{album}/{track} {title}");
+        Assert.True(names.Valid);
+        Assert.Empty(names.Issues);
+        Assert.Equal("Album Artist/Album/01 Title.flac", names.Preview);
+        Assert.Equal(new TemplatePart.Field(TemplateField.AlbumArtist), names.Parts[0]);
+        Assert.Equal(new TemplatePart.Folder(), names.Parts[1]);
+        Assert.Equal(new TemplatePart.Separator(TemplateSeparator.Space), names.Parts[5]);
+        DownloadTemplate wrong = JellyfeshMethods.DownloadTemplate("{artist}/{nope}");
+        Assert.False(wrong.Valid);
+        Assert.Equal(new TemplateIssue.UnknownField("nope"), wrong.Issues[0]);
+        Assert.Equal(new TemplatePart.Text("{nope}"), wrong.Parts[2]);
+        string added = JellyfeshMethods.EditDownloadTemplate("{artist}", new TemplateEdit.Add(new TemplatePart.Separator(TemplateSeparator.Dash)));
+        added = JellyfeshMethods.EditDownloadTemplate(added, new TemplateEdit.Add(new TemplatePart.Field(TemplateField.Title)));
+        Assert.Equal("{artist} - {title}", added);
+        Assert.Equal("{title}{artist} - ", JellyfeshMethods.EditDownloadTemplate(added, new TemplateEdit.Move(2, 0)));
+        Assert.Equal("{artist}{title}", JellyfeshMethods.EditDownloadTemplate(added, new TemplateEdit.Remove(1)));
         ulong a = JellyfeshMethods.MonotonicNowNs();
         Thread.Sleep(2);
         Assert.True(JellyfeshMethods.MonotonicNowNs() >= a + 1_000_000);

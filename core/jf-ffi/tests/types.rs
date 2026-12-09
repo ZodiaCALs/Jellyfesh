@@ -264,6 +264,71 @@ fn allow_unofficial_plugins_crosses_the_ffi() {
     assert!(!read.community_warning, "missing: no warning due");
 }
 
+/// Templates whose parts and issues cover every case (ADR-0034 §1).
+fn name_picker_templates() -> [&'static str; 4] {
+    [
+        "{album_artist}/{album}/{track} {title}",
+        "{artist}/{nope} - {title",
+        "",
+        "/{album}//{track}.{year}/{source}{disc}/",
+    ]
+}
+
+/// One edit of each kind, adding each kind of part.
+fn name_picker_edits() -> Vec<jf::TemplateEdit> {
+    vec![
+        jf::TemplateEdit::Add {
+            part: jf::TemplatePart::field(jf::TemplateField::AlbumArtist),
+        },
+        jf::TemplateEdit::Add {
+            part: jf::TemplatePart::Folder,
+        },
+        jf::TemplateEdit::Add {
+            part: jf::TemplatePart::separator(jf::TemplateSeparator::Dash),
+        },
+        jf::TemplateEdit::Add {
+            part: jf::TemplatePart::Text { text: "Disc".into() },
+        },
+        jf::TemplateEdit::Remove { index: 3 },
+        jf::TemplateEdit::Move { from: 2, to: 0 },
+    ]
+}
+
+/// The name picker's types cross both ways, and every field, separator and issue has a mirror.
+#[test]
+fn name_picker_types_convert_both_ways() {
+    for template in name_picker_templates() {
+        check::<jf::DownloadTemplate, DownloadTemplate>(jf::download_template(template));
+    }
+    for edit in name_picker_edits() {
+        check::<jf::TemplateEdit, TemplateEdit>(edit);
+    }
+    for field in jf::TemplateField::ALL {
+        check::<jf::TemplateField, TemplateField>(field);
+    }
+    for separator in jf::TemplateSeparator::ALL {
+        check::<jf::TemplateSeparator, TemplateSeparator>(separator);
+    }
+    let issues: Vec<TemplateIssue> = name_picker_templates()
+        .into_iter()
+        .flat_map(|template| download_template(template.into()).issues)
+        .collect();
+    for issue in [
+        TemplateIssue::Empty,
+        TemplateIssue::UnknownField { name: "nope".into() },
+        TemplateIssue::Unclosed,
+        TemplateIssue::EmptyFolder,
+        TemplateIssue::EndsWithFolder,
+        TemplateIssue::NoTitle,
+    ] {
+        assert!(issues.contains(&issue), "{issue:?} is in the golden");
+    }
+    assert_eq!(
+        serde_json::to_string(&TemplateEdit::Move { from: 2, to: 0 }).unwrap(),
+        r#"{"type":"Move","from":2,"to":0}"#
+    );
+}
+
 /// The JSON the C ABI speaks: enums with data are tagged by `type` (written first, which
 /// .NET 8's System.Text.Json needs), plain enums are their name, fields keep their Rust names.
 #[test]
@@ -408,6 +473,15 @@ fn contract() -> String {
         &DeviceInfo::from(common::devices().devices[0].clone()),
     );
     add("EqPreset", &EqPreset::from(jf::eq_presets()[1].clone()));
+    for template in name_picker_templates() {
+        add(
+            "DownloadTemplate",
+            &DownloadTemplate::from(jf::download_template(template)),
+        );
+    }
+    for edit in name_picker_edits() {
+        add("TemplateEdit", &TemplateEdit::from(edit));
+    }
 
     let mut out = String::from("{\n");
     out += "  \"about\": \"JSON contract of the jf-ffi C ABI. Each sample is one mirror type as the C ABI \

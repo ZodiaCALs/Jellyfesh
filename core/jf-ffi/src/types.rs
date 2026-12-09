@@ -856,6 +856,88 @@ impl Default for DownloadSettings {
     }
 }
 
+/// A field of a File Names template (ADR-0034 §1): `{artist}`, `{album_artist}`, … Show it as
+/// "Artist", "Album Artist", "Album", "Title", "Track", "Disc", "Year", "Source".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum TemplateField {
+    Artist,
+    AlbumArtist,
+    Album,
+    Title,
+    Track,
+    Disc,
+    Year,
+    Source,
+}
+
+/// What the name picker puts between parts: a space, " - " or ".".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum TemplateSeparator {
+    Space,
+    Dash,
+    Dot,
+}
+
+/// One part of a File Names template, as the name picker shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum TemplatePart {
+    Field {
+        field: TemplateField,
+    },
+    /// `/`: what follows goes in a folder named by what comes before.
+    Folder,
+    Separator {
+        separator: TemplateSeparator,
+    },
+    /// Text typed in the template's text field: shown, moved and removed as it is.
+    Text {
+        text: String,
+    },
+}
+
+/// What is wrong with a File Names template. All but `NoTitle` are errors: keep such a template
+/// as a draft and do not save it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum TemplateIssue {
+    /// "Add at least one part."
+    Empty,
+    /// "Jellyfesh doesn't know {name}." (`name` without its braces).
+    UnknownField { name: String },
+    /// "A { has no closing }."
+    Unclosed,
+    /// "A folder has no name: remove the extra /."
+    EmptyFolder,
+    /// "The name ends with a folder: add a part after the last /."
+    EndsWithFolder,
+    /// A warning: "Without the title, songs may get the same name."
+    NoTitle,
+}
+
+/// One change the name picker makes (`edit_download_template`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum TemplateEdit {
+    /// Adds a part at the end.
+    Add { part: TemplatePart },
+    /// Removes the part at `index`.
+    Remove { index: u32 },
+    /// Moves the part at `from` to `to` (Move Left: `to = from - 1`; Move Right: `from + 1`).
+    Move { from: u32, to: u32 },
+}
+
+/// File Names as the name picker shows it (`download_template`): the parts, what is wrong (errors
+/// first, then the warning), whether it can be saved, and the live preview (empty while it has
+/// no parts).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct DownloadTemplate {
+    pub parts: Vec<TemplatePart>,
+    pub issues: Vec<TemplateIssue>,
+    pub valid: bool,
+    pub preview: String,
+}
+
 /// Settings › Appearance › Mini Player (ADR-0026 §4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 #[serde(default)]

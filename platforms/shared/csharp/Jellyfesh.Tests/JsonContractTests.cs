@@ -40,6 +40,8 @@ public class JsonContractTests
                 "HistoryEntry" => RoundTrip(json, JellyfeshJsonContext.Default.HistoryEntry),
                 "DeviceInfo" => RoundTrip(json, JellyfeshJsonContext.Default.DeviceInfo),
                 "EqPreset" => RoundTrip(json, JellyfeshJsonContext.Default.EqPreset),
+                "DownloadTemplate" => RoundTrip(json, JellyfeshJsonContext.Default.DownloadTemplate),
+                "TemplateEdit" => RoundTrip(json, JellyfeshJsonContext.Default.TemplateEdit),
                 _ => throw new Xunit.Sdk.XunitException($"no C# type for sample {name}"),
             };
             using JsonDocument back = JsonDocument.Parse(written);
@@ -48,7 +50,7 @@ public class JsonContractTests
             count++;
         }
         Assert.True(count > 100, $"only {count} samples");
-        Assert.Equal(18, seen.Count);
+        Assert.Equal(20, seen.Count);
     }
 
     [Fact]
@@ -60,6 +62,10 @@ public class JsonContractTests
         Assert.Equal(new Event.CommandFailed(3, "nothing to play"), ev);
         Collection tracks = JsonSerializer.Deserialize("""{"type":"Tracks","tracks":[{"type":"Library","id":1}]}""", JellyfeshJsonContext.Default.Collection)!;
         Assert.Equal(new TrackRef.Library(1), Assert.IsType<Collection.Tracks>(tracks).Value[0]);
+        // The name picker (ADR-0034 §1): a part's own field is Value in C#.
+        string add = JsonSerializer.Serialize<TemplateEdit>(new TemplateEdit.Add(new TemplatePart.Field(TemplateField.AlbumArtist)), JellyfeshJsonContext.Default.TemplateEdit);
+        Assert.Equal("""{"type":"Add","part":{"type":"Field","field":"AlbumArtist"}}""", add);
+        Assert.Equal("""{"type":"Move","from":2,"to":0}""", JsonSerializer.Serialize<TemplateEdit>(new TemplateEdit.Move(2, 0), JellyfeshJsonContext.Default.TemplateEdit));
     }
 
     private static string RoundTrip<T>(JsonElement json, JsonTypeInfo<T> info)
