@@ -117,6 +117,28 @@ fn settings_share_the_cores_names_and_defaults() {
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
     }
+    // Settings › Downloads (ADR-0034 §4): what the web keeps of the core's, with its names and
+    // defaults; a change of either side's tags or names fails here.
+    for key in [
+        "name_template",
+        "add_missing_tags",
+        "tags",
+        "save_lrc_files",
+        "save_cover_image",
+    ] {
+        assert_eq!(ours["downloads"][key], core["downloads"][key], "downloads.{key}");
+    }
+    let chosen = jf_core::DownloadSettings {
+        add_missing_tags: true,
+        save_cover_image: true,
+        tags: jf_core::DownloadTags {
+            genre: false,
+            ..jf_core::DownloadTags::default()
+        },
+        ..jf_core::DownloadSettings::default()
+    };
+    let read: jf_web::settings::WebDownloadSettings = serde_json::from_value(as_json(&chosen)).unwrap();
+    assert!(read.add_missing_tags && read.save_cover_image && !read.tags.genre && read.tags.lyrics);
     // The core's settings load into ours (and keep their values).
     let core_settings = jf_core::Settings {
         style: jf_core::BackdropStyle::Misty,

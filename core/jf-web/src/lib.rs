@@ -1554,11 +1554,90 @@ impl SourceLibraries {
 }
 
 /// The name the browser saves a downloaded song (`Item`) of the source named `source` as, with the
-/// file's extension (`container`).
+/// file's extension (`container`), by the default File Names template.
 #[wasm_bindgen]
 pub fn download_name(item: &str, source: &str, container: &str) -> Result<String, JsError> {
     let item: Item = parse(item, "item")?;
-    Ok(download::browser_name(&item, source, container))
+    Ok(download::browser_name(
+        &item,
+        source,
+        container,
+        jf_plugin_model::filenames::DEFAULT_TEMPLATE,
+    ))
+}
+
+/// The File Names template when the person has not chosen one (Use Default).
+#[wasm_bindgen]
+pub fn download_default_template() -> String {
+    jf_plugin_model::filenames::DEFAULT_TEMPLATE.to_owned()
+}
+
+/// File Names as the name picker shows it (ADR-0034 §1): `{parts, issues, valid, preview}`.
+#[wasm_bindgen]
+pub fn download_template(template: &str) -> String {
+    json(&jf_plugin_model::filenames::template::show(template))
+}
+
+/// `template` with one part added at the end, removed or moved (a `TemplateEdit` as JSON: `{"kind":
+/// "add", "part": …}`, `{"kind": "remove", "index"}`, `{"kind": "move", "from", "to"}`).
+#[wasm_bindgen]
+pub fn edit_download_template(template: &str, edit: &str) -> Result<String, JsError> {
+    let edit: jf_plugin_model::filenames::template::Edit = parse(edit, "edit")?;
+    Ok(jf_plugin_model::filenames::template::edit(template, &edit))
+}
+
+/// How a song (`Item`) of the source named `source`, a file of `container`, is saved with the
+/// settings' `downloads` (`WebDownloadSettings` as JSON): into a chosen folder (`folder`) or
+/// through the browser (`download::DownloadPlan`).
+#[wasm_bindgen]
+pub fn download_plan(
+    item: &str,
+    source: &str,
+    container: &str,
+    settings: &str,
+    folder: bool,
+) -> Result<String, JsError> {
+    let item: Item = parse(item, "item")?;
+    let settings: settings::WebDownloadSettings = parse(settings, "download settings")?;
+    Ok(json(&download::plan(&item, source, container, &settings, folder)))
+}
+
+/// The first of "Title.flac", "Title (2).flac", … not among `taken` (a JSON list of the folder's
+/// names, compared without case).
+#[wasm_bindgen]
+pub fn unique_download_name(stem: &str, extension: &str, taken: &str) -> Result<String, JsError> {
+    let taken: Vec<String> = parse(taken, "names")?;
+    Ok(download::unique_name(stem, extension, &taken))
+}
+
+/// The cover file's name for the song saved as `song_file`: `place` is `album_folder` or
+/// `beside_song`, `head` the picture's first bytes. Nothing when they are no picture the library
+/// reads (JPEG, PNG, WebP or GIF).
+#[wasm_bindgen]
+pub fn cover_file_name(place: &str, song_file: &str, head: &[u8]) -> Result<Option<String>, JsError> {
+    let place: download::Place = serde_json::from_value(serde_json::Value::String(place.to_owned()))
+        .map_err(|e| error(e.to_string()))?;
+    Ok(download::cover_name(place, song_file, head))
+}
+
+/// A file named after the song file `song_file` with another extension ("03 Lanterns.lrc").
+#[wasm_bindgen]
+pub fn beside_song(song_file: &str, extension: &str) -> String {
+    jf_plugin_model::filenames::beside_song(song_file, extension)
+}
+
+/// Whether a file's name is a folder's cover the library reads (`cover.jpg`, `Folder.png`, …).
+#[wasm_bindgen]
+pub fn is_folder_art(name: &str) -> bool {
+    jf_plugin_model::filenames::is_folder_art(name)
+}
+
+/// The text of lyrics a source gave (`Lyrics` as the page has them) for tags and `.lrc` files:
+/// `{text, synced}`; only synced lyrics make an `.lrc`.
+#[wasm_bindgen]
+pub fn download_lyrics(lyrics: &str) -> Result<String, JsError> {
+    let lyrics: download::GivenLyrics = parse(lyrics, "lyrics")?;
+    Ok(json(&download::lyrics_text(&lyrics)))
 }
 
 /// Import Playlist…: reads an M3U or M3U8 file against the library songs' paths (a JSON list of
