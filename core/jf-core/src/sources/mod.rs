@@ -392,10 +392,18 @@ impl Ctx {
         Some((doc, synced))
     }
 
-    /// A source track's artwork bytes: the plugin's `artwork` answer, or
-    /// the picture it listed the track with.
-    pub(crate) fn artwork(&self, plugin: &str, item: &Item, listed: Option<ImageRef>) -> Option<Vec<u8>> {
-        let image = match wait(&self.host.artwork(plugin, item.clone(), ARTWORK_SIZE), CALL_WAIT) {
+    /// A source track's artwork bytes: the plugin's `artwork` answer at
+    /// `size` px (by default the size themes and tags use), or the picture it
+    /// listed the track with.
+    pub(crate) fn artwork(
+        &self,
+        plugin: &str,
+        item: &Item,
+        listed: Option<ImageRef>,
+        size: Option<u32>,
+    ) -> Option<Vec<u8>> {
+        let size = size.unwrap_or(ARTWORK_SIZE);
+        let image = match wait(&self.host.artwork(plugin, item.clone(), size), CALL_WAIT) {
             Ok(Some(image)) => Some(image),
             Ok(None) | Err(CallError::NotDeclared(_)) => listed,
             Err(error) => {
@@ -408,6 +416,25 @@ impl Ctx {
             Ok(bytes) => Some(bytes),
             Err(error) => {
                 tracing::warn!(%plugin, %error, "could not fetch artwork");
+                None
+            }
+        }
+    }
+
+    /// A source track's genre, as the plugin's `details` give it
+    /// (`FactKey::Genre`); none when it declares no details or names none.
+    pub(crate) fn genre(&self, plugin: &str, item: &Item) -> Option<String> {
+        match wait(&self.host.details(plugin, item.clone()), CALL_WAIT) {
+            Ok(details) => details
+                .facts
+                .into_iter()
+                .find(|fact| fact.key == jf_plugin_host::FactKey::Genre)
+                .map(|fact| fact.value.trim().to_owned())
+                .filter(|genre| !genre.is_empty()),
+            Err(CallError::NotDeclared(_)) => None,
+            Err(error) => {
+                self.note(&error);
+                tracing::warn!(%plugin, %error, "no details from the plugin");
                 None
             }
         }

@@ -755,15 +755,34 @@ public enum DownloadQuality
     Low,
 }
 
-/// <summary>Settings › Downloads (ADR-0025 §2). Null Folder uses the default
-/// (DownloadsSnapshot.Folder); DownloadPreview shows what NameTemplate makes.</summary>
+/// <summary>The tags Jellyfesh writes into downloads (ADR-0034 §3): converted files get the
+/// checked ones, originals with AddMissingTags the checked ones they lack. All on by
+/// default.</summary>
+public sealed record DownloadTags(
+    bool Title = true,
+    bool Artist = true,
+    bool Album = true,
+    bool AlbumArtist = true,
+    bool Track = true,
+    bool Disc = true,
+    bool Year = true,
+    bool Genre = true,
+    bool Cover = true,
+    bool Lyrics = true);
+
+/// <summary>Settings › Downloads (ADR-0025 §2, ADR-0034). Null Folder uses the default
+/// (DownloadsSnapshot.Folder); JellyfeshMethods.DownloadTemplate shows NameTemplate as the name
+/// picker does. AddMissingTags off keeps original files byte for byte. Null Tags are all
+/// on.</summary>
 public sealed record DownloadSettings(
     string? Folder = null,
     DownloadQuality Quality = DownloadQuality.Original,
     string NameTemplate = "{album_artist}/{album}/{track} {title}",
-    bool AddMissingCoverAndLyrics = false,
-    bool LyricsInTags = true,
+    bool AddMissingTags = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DownloadTags? Tags = null,
     bool SaveLrcFiles = false,
+    bool SaveCoverImage = false,
     bool WifiOnly = true,
     uint AtOnce = 2);
 

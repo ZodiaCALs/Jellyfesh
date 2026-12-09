@@ -28,9 +28,9 @@ struct DownloadsSettings: View {
             SettingsCard(title: "Tags") {
                 SettingsToggleRow("Add Missing Cover and Lyrics",
                                   help: "Original files are kept as they are unless this is on.",
-                                  isOn: binding(\.addMissingCoverAndLyrics))
+                                  isOn: binding(\.addMissingTags))
                 SettingsDivider()
-                SettingsToggleRow("Lyrics", isOn: binding(\.lyricsInTags))
+                SettingsToggleRow("Lyrics", isOn: binding(\.tags.lyrics))
                 SettingsDivider()
                 SettingsToggleRow("Save .lrc Files", isOn: binding(\.saveLrcFiles))
             }

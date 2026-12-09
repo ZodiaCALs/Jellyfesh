@@ -499,6 +499,7 @@ impl Actor {
                         if s.now_playing_background == crate::types::NowPlayingBackground::Artwork {
                             s.backdrop_in_step(None);
                         }
+                        s.downloads = s.downloads.normalized();
                         s
                     })
                 }
@@ -1736,7 +1737,7 @@ impl Actor {
         } else {
             0.5
         };
-        settings.downloads.at_once = settings.downloads.at_once.clamp(1, 4);
+        settings.downloads = settings.downloads.normalized();
         settings.backdrop_in_step(Some(&self.settings));
         let downloads_changed = settings.downloads != self.settings.downloads;
         if let Some(engine) = &self.engine {
@@ -4760,7 +4761,7 @@ fn spawn_media_worker(
                     }
                     let bytes = sources
                         .as_ref()
-                        .and_then(|ctx| ctx.artwork(&plugin, &item, listed));
+                        .and_then(|ctx| ctx.artwork(&plugin, &item, listed, None));
                     // Now Playing shows the picture from the cache, fetched with the plugin's headers,
                     // under the name lists give the song, so Recently Played finds it there.
                     if let (Some(bytes), Some(dir)) = (&bytes, &artwork_dir) {

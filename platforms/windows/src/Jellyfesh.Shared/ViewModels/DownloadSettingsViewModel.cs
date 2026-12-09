@@ -75,8 +75,8 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
             }
 
             _savedTemplate = d.NameTemplate;
-            AddMissingCoverAndLyrics = d.AddMissingCoverAndLyrics;
-            LyricsInTags = d.LyricsInTags;
+            AddMissingCoverAndLyrics = d.AddMissingTags;
+            LyricsInTags = d.Tags.Lyrics;
             SaveLrcFiles = d.SaveLrcFiles;
             PauseOnMetered = d.WifiOnly;
             AtOnce = Math.Clamp(d.AtOnce, DownloadSettings.MinAtOnce, DownloadSettings.MaxAtOnce);
@@ -147,9 +147,9 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
         }
     }
 
-    partial void OnAddMissingCoverAndLyricsChanged(bool value) => Change(d => d with { AddMissingCoverAndLyrics = value });
+    partial void OnAddMissingCoverAndLyricsChanged(bool value) => Change(d => d with { AddMissingTags = value });
 
-    partial void OnLyricsInTagsChanged(bool value) => Change(d => d with { LyricsInTags = value });
+    partial void OnLyricsInTagsChanged(bool value) => Change(d => d with { Tags = d.Tags with { Lyrics = value } });
 
     partial void OnSaveLrcFilesChanged(bool value) => Change(d => d with { SaveLrcFiles = value });
 

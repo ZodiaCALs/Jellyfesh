@@ -27,17 +27,37 @@ enum class DownloadQuality {
     Low,
 }
 
-/** Settings › Downloads (ADR-0025 §2); the core's defaults until its slice arrives. */
+/**
+ * The tags Jellyfesh writes into downloads (ADR-0034 §3): converted files get the checked ones,
+ * originals with Add Missing Tags the checked ones they lack. All on by default.
+ */
+data class DownloadTags(
+    val title: Boolean = true,
+    val artist: Boolean = true,
+    val album: Boolean = true,
+    val albumArtist: Boolean = true,
+    val track: Boolean = true,
+    val disc: Boolean = true,
+    val year: Boolean = true,
+    val genre: Boolean = true,
+    val cover: Boolean = true,
+    val lyrics: Boolean = true,
+)
+
+/** Settings › Downloads (ADR-0025 §2, ADR-0034); the core's defaults until its slice arrives. */
 data class DownloadSettings(
     /** The folder the person chose; null uses the default ([DownloadsSnapshot.folder]). */
     val folder: String? = null,
     val quality: DownloadQuality = DownloadQuality.Original,
     /** File Names: `{artist}`, `{album_artist}`, `{album}`, `{title}`, `{track}`, `{disc}`, `{year}`, `{source}`. */
     val nameTemplate: String = "{album_artist}/{album}/{track} {title}",
-    /** Add Missing Cover and Lyrics (off: original files stay byte for byte). */
-    val addMissingCoverAndLyrics: Boolean = false,
-    val lyricsInTags: Boolean = true,
+    /** Add Missing Tags (off: original files stay byte for byte; on: they gain the checked tags they lack). */
+    val addMissingTags: Boolean = false,
+    /** The tags written: converted files always, originals with Add Missing Tags. */
+    val tags: DownloadTags = DownloadTags(),
     val saveLrcFiles: Boolean = false,
+    /** Save Cover Image: `cover.jpg` in each album's folder, or an image named after the song. */
+    val saveCoverImage: Boolean = false,
     /** Pause on Metered Connections: downloads wait while the connection is metered (the core's `wifi_only`). */
     val wifiOnly: Boolean = true,
     /** Downloads at Once, 1–4. */

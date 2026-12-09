@@ -196,8 +196,8 @@ pub fn page() -> gtk::Box {
             }
         });
     };
-    switch(&add_missing, |d, on| d.add_missing_cover_and_lyrics = on);
-    switch(&lyrics, |d, on| d.lyrics_in_tags = on);
+    switch(&add_missing, |d, on| d.add_missing_tags = on);
+    switch(&lyrics, |d, on| d.tags.lyrics = on);
     switch(&lrc, |d, on| d.save_lrc_files = on);
     switch(&metered, |d, on| d.wifi_only = on);
     let g = guard.clone();
@@ -230,8 +230,8 @@ pub fn page() -> gtk::Box {
             t.set_text(&d.name_template);
         }
         let switches = [
-            (rows.2.upgrade(), d.add_missing_cover_and_lyrics),
-            (rows.3.upgrade(), d.lyrics_in_tags),
+            (rows.2.upgrade(), d.add_missing_tags),
+            (rows.3.upgrade(), d.tags.lyrics),
             (rows.4.upgrade(), d.save_lrc_files),
             (rows.5.upgrade(), d.wifi_only),
         ];

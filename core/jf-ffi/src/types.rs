@@ -831,7 +831,40 @@ pub enum DownloadQuality {
     Low,
 }
 
-/// Settings › Downloads (ADR-0025 §2).
+/// The tags Jellyfesh writes into downloads (ADR-0034 §3): converted files get the checked ones,
+/// originals with Add Missing Tags the checked ones they lack. All on by default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+#[serde(default)]
+pub struct DownloadTags {
+    #[uniffi(default = true)]
+    pub title: bool,
+    #[uniffi(default = true)]
+    pub artist: bool,
+    #[uniffi(default = true)]
+    pub album: bool,
+    #[uniffi(default = true)]
+    pub album_artist: bool,
+    #[uniffi(default = true)]
+    pub track: bool,
+    #[uniffi(default = true)]
+    pub disc: bool,
+    #[uniffi(default = true)]
+    pub year: bool,
+    #[uniffi(default = true)]
+    pub genre: bool,
+    #[uniffi(default = true)]
+    pub cover: bool,
+    #[uniffi(default = true)]
+    pub lyrics: bool,
+}
+
+impl Default for DownloadTags {
+    fn default() -> Self {
+        jf_core::DownloadTags::default().into()
+    }
+}
+
+/// Settings › Downloads (ADR-0025 §2, ADR-0034).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 #[serde(default)]
 pub struct DownloadSettings {
@@ -839,14 +872,22 @@ pub struct DownloadSettings {
     pub folder: Option<String>,
     pub quality: DownloadQuality,
     /// File Names: `{artist}`, `{album_artist}`, `{album}`, `{title}`, `{track}`, `{disc}`,
-    /// `{year}`, `{source}`, `/` between folders (`download_preview` shows an example).
+    /// `{year}`, `{source}`, `/` between folders (`download_template` shows it as the name picker
+    /// does, with its preview).
     pub name_template: String,
-    /// Add Missing Cover and Lyrics (off: original files stay byte for byte).
-    pub add_missing_cover_and_lyrics: bool,
-    /// Lyrics in the tags (on by default).
-    pub lyrics_in_tags: bool,
+    /// Add Missing Tags (off: original files stay byte for byte; on: they gain the checked tags
+    /// they lack).
+    #[uniffi(default = false)]
+    pub add_missing_tags: bool,
+    /// The tags written: converted files always, originals with Add Missing Tags.
+    #[uniffi(default)]
+    pub tags: DownloadTags,
     /// Save .lrc Files beside the songs (off by default).
     pub save_lrc_files: bool,
+    /// Save Cover Image: `cover.<ext>` in the album's folder, or named after the song (off by
+    /// default).
+    #[uniffi(default = false)]
+    pub save_cover_image: bool,
     /// Wi-Fi Only: downloads wait while the network is metered (on by default).
     pub wifi_only: bool,
     /// Downloads at Once, 1–4 (2 by default).

@@ -10,6 +10,7 @@ import org.jellyfesh.ffi.DownloadItem as FDownloadItem
 import org.jellyfesh.ffi.DownloadQuality as FDownloadQuality
 import org.jellyfesh.ffi.DownloadSettings as FDownloadSettings
 import org.jellyfesh.ffi.DownloadState as FDownloadState
+import org.jellyfesh.ffi.DownloadTags as FDownloadTags
 import org.jellyfesh.ffi.DownloadTarget as FDownloadTarget
 import org.jellyfesh.ffi.DownloadsPaused as FDownloadsPaused
 import org.jellyfesh.ffi.DownloadsSnapshot as FDownloadsSnapshot
@@ -31,6 +32,7 @@ import org.jellyfesh.logic.core.DownloadItem
 import org.jellyfesh.logic.core.DownloadQuality
 import org.jellyfesh.logic.core.DownloadSettings
 import org.jellyfesh.logic.core.DownloadState
+import org.jellyfesh.logic.core.DownloadTags
 import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.DownloadsPaused
 import org.jellyfesh.logic.core.DownloadsSnapshot
@@ -66,13 +68,27 @@ object FfiMappingV8 {
         DownloadQuality.Low -> FDownloadQuality.LOW
     }
 
+    fun ffi(tags: DownloadTags): FDownloadTags = FDownloadTags(
+        title = tags.title,
+        artist = tags.artist,
+        album = tags.album,
+        albumArtist = tags.albumArtist,
+        track = tags.track,
+        disc = tags.disc,
+        year = tags.year,
+        genre = tags.genre,
+        cover = tags.cover,
+        lyrics = tags.lyrics,
+    )
+
     fun ffi(settings: DownloadSettings): FDownloadSettings = FDownloadSettings(
         folder = settings.folder,
         quality = ffi(settings.quality),
         nameTemplate = settings.nameTemplate,
-        addMissingCoverAndLyrics = settings.addMissingCoverAndLyrics,
-        lyricsInTags = settings.lyricsInTags,
+        addMissingTags = settings.addMissingTags,
+        tags = ffi(settings.tags),
         saveLrcFiles = settings.saveLrcFiles,
+        saveCoverImage = settings.saveCoverImage,
         wifiOnly = settings.wifiOnly,
         atOnce = settings.atOnce.coerceIn(1, 4).toUInt(),
     )
@@ -115,13 +131,27 @@ object FfiMappingV8 {
         FDownloadQuality.LOW -> DownloadQuality.Low
     }
 
+    fun FDownloadTags.toLogic(): DownloadTags = DownloadTags(
+        title = title,
+        artist = artist,
+        album = album,
+        albumArtist = albumArtist,
+        track = track,
+        disc = disc,
+        year = year,
+        genre = genre,
+        cover = cover,
+        lyrics = lyrics,
+    )
+
     fun FDownloadSettings.toLogic(): DownloadSettings = DownloadSettings(
         folder = folder,
         quality = quality.toLogic(),
         nameTemplate = nameTemplate,
-        addMissingCoverAndLyrics = addMissingCoverAndLyrics,
-        lyricsInTags = lyricsInTags,
+        addMissingTags = addMissingTags,
+        tags = tags.toLogic(),
         saveLrcFiles = saveLrcFiles,
+        saveCoverImage = saveCoverImage,
         wifiOnly = wifiOnly,
         atOnce = atOnce.toInt(),
     )

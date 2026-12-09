@@ -790,11 +790,11 @@ private fun LazyListScope.downloadTags(settings: Settings) {
         val downloads = settings.downloads
         SettingsCard(stringResource(R.string.download_tags)) {
             SettingRow(stringResource(R.string.download_add_missing), description = stringResource(R.string.download_add_missing_desc)) {
-                JfSwitch(downloads.addMissingCoverAndLyrics, { on -> edit { copy(downloads = this.downloads.copy(addMissingCoverAndLyrics = on)) } })
+                JfSwitch(downloads.addMissingTags, { on -> edit { copy(downloads = this.downloads.copy(addMissingTags = on)) } })
             }
             Divider()
             SettingRow(stringResource(R.string.download_lyrics)) {
-                JfSwitch(downloads.lyricsInTags, { on -> edit { copy(downloads = this.downloads.copy(lyricsInTags = on)) } })
+                JfSwitch(downloads.tags.lyrics, { on -> edit { copy(downloads = this.downloads.copy(tags = this.downloads.tags.copy(lyrics = on))) } })
             }
             Divider()
             SettingRow(stringResource(R.string.download_lrc_files)) {

@@ -198,6 +198,27 @@ pub fn sniff(input: &str) -> Format {
     Format::Plain
 }
 
+/// Lyrics as text for a song's tags and its `.lrc` file (ADR-0025 §2,
+/// ADR-0034 §2): one LRC line per lyric line (`[mm:ss.xx]text`) when
+/// `synced` and the line has a start, else the plain lines. The core's
+/// downloads and Jellyfesh Web's write the same text.
+pub fn tag_text(doc: &LyricDoc, synced: bool) -> String {
+    doc.lines
+        .iter()
+        .map(|line| match (synced, line.start_ms) {
+            (true, Some(ms)) => format!(
+                "[{:02}:{:02}.{:02}]{}",
+                ms / 60_000,
+                ms / 1_000 % 60,
+                ms / 10 % 100,
+                line.text
+            ),
+            _ => line.text.clone(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn starts_with_lrc_stamp(line: &str) -> bool {
     let Some(rest) = line.strip_prefix('[') else {
         return false;
@@ -212,6 +233,22 @@ fn starts_with_lrc_stamp(line: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tag_text_writes_lrc_lines_when_synced() {
+        let doc = parse("[00:01.50]First\n[01:02.03]Second\n[61:00.00]Long\n", None).unwrap();
+        assert_eq!(
+            tag_text(&doc, true),
+            "[00:01.50]First\n[01:02.03]Second\n[61:00.00]Long"
+        );
+        assert_eq!(tag_text(&doc, false), "First\nSecond\nLong");
+        let plain = parse("plain words\nmore", None).unwrap();
+        assert_eq!(
+            tag_text(&plain, true),
+            "plain words\nmore",
+            "lines without a start"
+        );
+    }
 
     #[test]
     fn sniffs_formats() {
