@@ -1226,7 +1226,7 @@ impl Actor {
                 self.publish_sources(true);
                 self.plugin_settings_changed(&plugin);
             }
-            Command::AllowCommunityPlugins | Command::AcknowledgeUnofficial { .. } => {
+            Command::AllowCommunityPlugins => {
                 // The person accepted the one warning (ADR-0033): remembered
                 // for good, and the switch turns on with every community plugin.
                 self.sources
@@ -1240,8 +1240,6 @@ impl Actor {
                 };
                 self.apply_settings(settings);
             }
-            // Deprecated (ADR-0033): nothing to accept per plugin any more.
-            Command::AcknowledgeDownloads { .. } => {}
             Command::BeginLogin { plugin, method } => self.sources.begin_login(&plugin, method, false)?,
             Command::AddAccount { plugin, method } => self.sources.begin_login(&plugin, method, true)?,
             Command::SwitchAccount { plugin, account } => {

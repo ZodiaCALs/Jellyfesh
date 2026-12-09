@@ -87,7 +87,6 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Command.SetPluginEnabled), TypeInfoPropertyName = "CommandSetPluginEnabled")]
 [JsonSerializable(typeof(Command.SetPluginSettings), TypeInfoPropertyName = "CommandSetPluginSettings")]
 [JsonSerializable(typeof(Command.AllowCommunityPlugins), TypeInfoPropertyName = "CommandAllowCommunityPlugins")]
-[JsonSerializable(typeof(Command.AcknowledgeUnofficial), TypeInfoPropertyName = "CommandAcknowledgeUnofficial")]
 [JsonSerializable(typeof(Command.BeginLogin), TypeInfoPropertyName = "CommandBeginLogin")]
 [JsonSerializable(typeof(Command.SubmitLogin), TypeInfoPropertyName = "CommandSubmitLogin")]
 [JsonSerializable(typeof(Command.CancelLogin), TypeInfoPropertyName = "CommandCancelLogin")]

@@ -503,17 +503,6 @@ pub enum Command {
     /// per plugin, downloads included. Turning the switch off is `SetSettings`
     /// with it off. Refused in store builds.
     AllowCommunityPlugins,
-    /// Deprecated (ADR-0033): the per-plugin disclosure is gone; this is
-    /// [`Command::AllowCommunityPlugins`], `id` unused. It goes once no app
-    /// sends it.
-    AcknowledgeUnofficial {
-        id: String,
-    },
-    /// Deprecated (ADR-0033): downloads ask nothing of their own now; it is
-    /// accepted and changes nothing. It goes once no app sends it.
-    AcknowledgeDownloads {
-        plugin: String,
-    },
     /// Start signing in to a source; steps arrive as `Event::Auth`, the
     /// first one carrying the flow number the other login commands take.
     /// A new login to the same source cancels the one in progress.
@@ -1278,9 +1267,6 @@ pub struct PluginSummary {
     /// Every signed-in account, in the order they were added; one is
     /// active (ADR-0029 §1).
     pub accounts: Vec<SourceAccount>,
-    /// Deprecated (ADR-0033): always false, as no plugin has a disclosure of
-    /// its own now. It goes once no app reads it.
-    pub needs_disclosure: bool,
     /// Attribution its views must show (`[content_policy]`), if any.
     pub attribution: Option<String>,
     pub settings_schema_json: String,
@@ -1323,9 +1309,6 @@ pub struct PluginSummary {
     /// its manifest, less the lists of likes and playlists it said it does
     /// not keep. For "What {Service} gives Jellyfesh".
     pub offers: Vec<SourceOffer>,
-    /// Deprecated (ADR-0033): always false, as downloads ask nothing of
-    /// their own now. It goes once no app reads it.
-    pub download_warning: bool,
     /// A community plugin older than this build's copy: the newer version,
     /// which is in Jellyfesh's Community Plugins
     /// ([`SourcesSnapshot::community_plugins_url`]; ADR-0029 §5).

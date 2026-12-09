@@ -473,7 +473,6 @@ pub(crate) fn summary(info: &PluginInfo, allow_community: bool, known: Known) ->
                 active: a.active,
             })
             .collect(),
-        needs_disclosure: false,
         attribution: info.content_policy.attribution.clone(),
         // The text keeps the plugin's order of settings; the parsed value sorts them by key.
         settings_schema_json: if info.settings_schema_text.is_empty() {
@@ -504,7 +503,6 @@ pub(crate) fn summary(info: &PluginInfo, allow_community: bool, known: Known) ->
         local_network: server_is_local(info),
         searchable: searchable(info, allow_community),
         offers: offers(info, &unsupported),
-        download_warning: false,
         update: (!info.official)
             .then(|| jf_plugin_host::community::newer(&info.id, &info.version))
             .flatten()

@@ -305,8 +305,6 @@ mirror_enum!(CoreCommand => Command {
     SetPluginEnabled { id, enabled },
     SetPluginSettings { id, settings_json },
     AllowCommunityPlugins,
-    AcknowledgeUnofficial { id },
-    AcknowledgeDownloads { plugin },
     BeginLogin { plugin, method },
     ConnectSource { preset, address, method },
     SubmitLogin { plugin, flow, fields },
@@ -546,7 +544,6 @@ mirror_struct!(jf::PluginSummary => PluginSummary {
     enabled,
     disabled_reason,
     account,
-    needs_disclosure,
     attribution,
     settings_schema_json,
     settings_json,
@@ -564,7 +561,6 @@ mirror_struct!(jf::PluginSummary => PluginSummary {
     searchable,
     accounts,
     offers,
-    download_warning,
     update,
 });
 

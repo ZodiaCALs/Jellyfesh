@@ -260,10 +260,10 @@ or hanging plugin never holds up a command or a snapshot.
     warning was accepted; before that it stays off.
   * A switch an earlier version left on comes back off at start until the
     warning is accepted (its per-plugin questions did not cover downloads).
-  * `AcknowledgeUnofficial` (now the same as `AllowCommunityPlugins`),
-    `AcknowledgeDownloads` (changes nothing), `needs_disclosure` and
-    `download_warning` (always false) are deprecated and go once no app uses
-    them.
+  * Gone with the questions they asked: `AcknowledgeUnofficial`,
+    `AcknowledgeDownloads`, `PluginSummary::needs_disclosure` and
+    `PluginSummary::download_warning`; the per-plugin consents an earlier
+    version kept in `consent.json` are read no more.
 * **Bundled plugins.** `Config::bundled_plugins` names `.jfpkg` files the
   app ships. At start the core installs each that is missing and updates one
   whose bundled version is newer, checked like any package (failures arrive
