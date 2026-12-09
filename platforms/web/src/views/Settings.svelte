@@ -672,12 +672,10 @@
       {@render toggle(t('Add Missing Tags'), t('Original files are kept as they are unless this is on.'), s.downloads.add_missing_tags, (on) =>
         set((d) => (d.downloads.add_missing_tags = on)),
       )}
-      <div class="row stacked" class:off={!s.downloads.add_missing_tags}>
-        <span class="text">
-          <span class="help" id="tags-help"
-            >{t('Jellyfesh Web saves original files: they get the checked tags they lack when Add Missing Tags is on.')}</span
-          >
-        </span>
+      <div class="tags" class:off={!s.downloads.add_missing_tags}>
+        <p class="help" id="tags-help">
+          {t('Jellyfesh Web saves original files: they get the checked tags they lack when Add Missing Tags is on.')}
+        </p>
         <div class="checks" role="group" aria-labelledby="g-tags" aria-describedby="tags-help">
           {#each TAGS as [key, name] (key)}
             <label class="check">
@@ -1285,7 +1283,15 @@
     flex-wrap: wrap;
     gap: var(--jf-space-s2);
   }
-  /* Settings › Downloads › Tags: the ten checkboxes, in columns that wrap. */
+  /* Settings › Downloads › Tags: the ten checkboxes, in columns that wrap. A block, not a stacked
+     row: a grid in a flex column is measured at its narrowest, one column, and keeps that height. */
+  .tags {
+    padding: var(--jf-space-s3) 0 var(--jf-space-s4);
+    border-top: 1px solid var(--jf-line-soft);
+  }
+  .tags .help {
+    margin: 0 0 var(--jf-space-s3);
+  }
   .checks {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -1304,7 +1310,7 @@
     margin: 0;
     accent-color: var(--jf-accent);
   }
-  .row.off .check {
+  .tags.off .check {
     opacity: 0.45;
     cursor: default;
   }
