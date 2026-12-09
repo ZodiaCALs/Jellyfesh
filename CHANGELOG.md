@@ -14,6 +14,21 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Fixed
 
+- macOS: Now Playing's Library button, its Lyrics, Queue and Info control
+  and its dock are in the window again over the Artwork and Blurred Cover
+  backdrops, which laid them out as if the window were as tall as it is
+  wide (above its top and below its bottom), and in narrow windows, where
+  the pages under Now Playing could widen it past the window's sides. Now
+  Playing also has the mini player button at its top right, as on Windows,
+  the heart beside the title for files' and sources' songs as well as the
+  library's, and Get Info in its Info pane.
+- Rounded corners: segmented controls (Lyrics, Queue and Info; Artwork and
+  Misty) are capsules with capsule chips in every app, as on the web; the
+  Mac's capsule player has round ends and a round cover, and its
+  Appearance pictures nest on the radius scale; Linux's player bar gives
+  its cover and open area the other apps' 12 and 16 px; Windows' Add a
+  Source rows and source cards take r-md and r-xl instead of 10 px; and
+  Android's notices are capsules.
 - Linux: at phone sizes Home, For You, Discover, Search and the album,
   artist and playlist pages have the web's 16 px gutters, and a settings
   row's drop-down goes under its title rather than cut its value short;
