@@ -1,11 +1,13 @@
 <script lang="ts">
   // Settings in the sections every app has (docs/ui.md), one at a time: Appearance (theme, accent
   // colour, transparency, the Now Playing backdrop, lyrics, language), Playback (crossfade, volume
-  // levelling, equalizer, streaming quality, startup), Library (music folders), Sources (adding,
-  // installing and managing sources) and About (keyboard shortcuts, version, notices). Every change
-  // applies at once and goes through the core, which keeps the values in range.
+  // levelling, equalizer, streaming quality, startup), Library (music folders), Downloads (the
+  // folder, file names, tags, lyrics and cover files; ADR-0034 §4), Sources (adding, installing and
+  // managing sources) and About (keyboard shortcuts, version, notices). Every change applies at once
+  // and goes through the core, which keeps the values in range.
   import Icon from '../components/Icon.svelte';
   import LineSlider from '../components/LineSlider.svelte';
+  import NamePicker from '../components/NamePicker.svelte';
   import LibrarySettings from './LibrarySettings.svelte';
   import ExtensionsSettings from './ExtensionsSettings.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
@@ -13,9 +15,11 @@
   import type { EqSettings, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
   import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
   import { levelName, streamingLevels } from '../lib/details';
+  import { TAGS } from '../lib/downloads/names';
   import { cssColour, type Rgba } from '../lib/state/glass';
   import { BACKDROPS, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
   import type { SettingsSection } from '../lib/state/nav.svelte';
+  import { toast } from '../lib/state/toast.svelte';
 
   let { installPrompt, oninstall }: { installPrompt: boolean; oninstall: () => void } = $props();
 
@@ -26,6 +30,7 @@
     ['appearance', 'Appearance'],
     ['playback', 'Playback'],
     ['library', 'Library'],
+    ['downloads', 'Downloads'],
     ['sources', 'Sources'],
     ['extensions', 'Extensions'],
     ['about', 'About'],
@@ -105,6 +110,23 @@
   function checked(event: Event): boolean {
     return (event.currentTarget as HTMLInputElement).checked;
   }
+
+  const downloads = app.downloads;
+  /** Choose Folder… and Change…: a folder the browser lets the page write to. */
+  async function chooseFolder() {
+    try {
+      await downloads.choose();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error));
+    }
+  }
+  const folderHelp = $derived(
+    downloads.name === null
+      ? t('Songs are saved in your browser’s downloads, without folders. Choose a folder to keep them in the folders their names make.')
+      : downloads.permission === 'granted'
+        ? t('Songs are saved in this folder, in the folders their names make.')
+        : t('Jellyfesh asks again for permission to save in “{folder}” when you download.', { folder: downloads.name }),
+  );
 
   const SHORTCUTS: [string, string][] = [
     ['Space', 'Play or Pause'],
@@ -603,6 +625,92 @@
   </section>
   {:else if section === 'library'}
   <LibrarySettings />
+  {:else if section === 'downloads'}
+  <section class="group" aria-labelledby="g-download-folder">
+    <h2 id="g-download-folder" class="section">{t('Folder')}</h2>
+    <div class="card">
+      {#if downloads.supported}
+        <div class="row">
+          <span class="text">
+            <span class="label">{downloads.name ?? t('Your browser’s downloads')}</span>
+            <span class="help">{folderHelp}</span>
+          </span>
+          <span class="buttons">
+            <button class="button" onclick={chooseFolder}>{downloads.name === null ? t('Choose Folder…') : t('Change…')}</button>
+            {#if downloads.name !== null}
+              <button class="button quiet" onclick={() => void downloads.forget()}>{t('Use Browser Downloads')}</button>
+            {/if}
+          </span>
+        </div>
+      {:else}
+        <div class="row">
+          <span class="text">
+            <span class="help"
+              >{t('This browser saves each file in its own downloads folder, without folders. Chrome and Edge on a computer can save into a folder you choose.')}</span
+            >
+          </span>
+        </div>
+      {/if}
+    </div>
+  </section>
+  <section class="group" aria-labelledby="g-file-names">
+    <h2 id="g-file-names" class="section">{t('File Names')}</h2>
+    <p class="note">{t('The parts of each file’s name, in order. A / starts a folder.')}</p>
+    <div class="card">
+      <div class="row stacked">
+        <NamePicker
+          template={s.downloads.name_template}
+          onsave={(template) => set((d) => (d.downloads.name_template = template))}
+          note={downloads.name === null ? t('Without a folder, only the part after the last / names the file.') : null}
+        />
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="g-tags">
+    <h2 id="g-tags" class="section">{t('Tags')}</h2>
+    <div class="card">
+      {@render toggle(t('Add Missing Tags'), t('Original files are kept as they are unless this is on.'), s.downloads.add_missing_tags, (on) =>
+        set((d) => (d.downloads.add_missing_tags = on)),
+      )}
+      <div class="row stacked" class:off={!s.downloads.add_missing_tags}>
+        <span class="text">
+          <span class="help" id="tags-help"
+            >{t('Jellyfesh Web saves original files: they get the checked tags they lack when Add Missing Tags is on.')}</span
+          >
+        </span>
+        <div class="checks" role="group" aria-labelledby="g-tags" aria-describedby="tags-help">
+          {#each TAGS as [key, name] (key)}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={s.downloads.tags[key]}
+                disabled={!s.downloads.add_missing_tags}
+                onchange={(event) => set((d) => (d.downloads.tags[key] = checked(event)))}
+              />
+              <span>{t(name)}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="g-download-files">
+    <h2 id="g-download-files" class="section">{t('Lyrics and Cover Files')}</h2>
+    {#if downloads.name === null}
+      <p class="note">{t('Your browser saves one file at a time, so Jellyfesh offers these after each song.')}</p>
+    {/if}
+    <div class="card">
+      {@render toggle(t('Save .lrc Files'), t('Synced lyrics in an .lrc file beside each song.'), s.downloads.save_lrc_files, (on) =>
+        set((d) => (d.downloads.save_lrc_files = on)),
+      )}
+      {@render toggle(
+        t('Save Cover Image'),
+        t('A cover image in each album’s folder, or one named after the song when albums share a folder.'),
+        s.downloads.save_cover_image,
+        (on) => set((d) => (d.downloads.save_cover_image = on)),
+      )}
+    </div>
+  </section>
   {:else if section === 'sources'}
   <SourcesSettings />
   {:else if section === 'extensions'}
@@ -1167,6 +1275,38 @@
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+  }
+  .button.quiet {
+    background: var(--jf-fill);
+    color: var(--jf-ink-90);
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jf-space-s2);
+  }
+  /* Settings › Downloads › Tags: the ten checkboxes, in columns that wrap. */
+  .checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--jf-space-s2) var(--jf-space-s4);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .check input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--jf-accent);
+  }
+  .row.off .check {
+    opacity: 0.45;
+    cursor: default;
   }
   .keys {
     display: grid;

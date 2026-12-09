@@ -672,6 +672,33 @@ export interface WebSettings {
   desktop_lyrics: boolean;
   /** Settings › Appearance › Mini Player (the core's; the web shows Show Lyrics Line only). */
   mini_player: MiniPlayerSettings;
+  /** Settings › Downloads (ADR-0034 §4): the core's names and defaults. */
+  downloads: WebDownloadSettings;
+}
+
+/** The tags Jellyfesh writes into downloads (all on by default). */
+export interface DownloadTags {
+  title: boolean;
+  artist: boolean;
+  album: boolean;
+  album_artist: boolean;
+  track: boolean;
+  disc: boolean;
+  year: boolean;
+  genre: boolean;
+  cover: boolean;
+  lyrics: boolean;
+}
+
+/** Settings › Downloads in Jellyfesh Web: the folder is kept apart, in IndexedDB. */
+export interface WebDownloadSettings {
+  /** File Names: `{album_artist}/{album}/{track} {title}` by default. */
+  name_template: string;
+  /** Add Missing Tags: originals stay byte for byte unless this is on. */
+  add_missing_tags: boolean;
+  tags: DownloadTags;
+  save_lrc_files: boolean;
+  save_cover_image: boolean;
 }
 
 export interface MiniPlayerSettings {
@@ -680,6 +707,78 @@ export interface MiniPlayerSettings {
   /** The lyrics bar's current line in the mini player; on by default. */
   show_lyrics_line: boolean;
   android_pip: boolean;
+}
+
+// ---- downloads (jf_web::download, jf_plugin_model::filenames::template; ADR-0034) --------------
+
+export type TemplateField = 'artist' | 'album_artist' | 'album' | 'title' | 'track' | 'disc' | 'year' | 'source';
+export type TemplateSeparator = 'space' | 'dash' | 'dot';
+
+/** One part of a File Names template, as the name picker shows it. */
+export type TemplatePart =
+  | { kind: 'field'; field: TemplateField }
+  | { kind: 'folder' }
+  | { kind: 'separator'; separator: TemplateSeparator }
+  | { kind: 'text'; text: string };
+
+/** What is wrong with a template: all but `no_title` are errors (the template is not saved). */
+export type TemplateIssue =
+  | { kind: 'empty' }
+  | { kind: 'unknown_field'; name: string }
+  | { kind: 'unclosed' }
+  | { kind: 'empty_folder' }
+  | { kind: 'ends_with_folder' }
+  | { kind: 'no_title' };
+
+/** One change the name picker makes. */
+export type TemplateEdit =
+  | { kind: 'add'; part: TemplatePart }
+  | { kind: 'remove'; index: number }
+  | { kind: 'move'; from: number; to: number };
+
+/** File Names as the picker shows it (`download_template`). */
+export interface DownloadTemplate {
+  parts: TemplatePart[];
+  issues: TemplateIssue[];
+  valid: boolean;
+  /** One song's path ("Album Artist/Album/01 Title.flac"); empty while there is no part. */
+  preview: string;
+}
+
+/** Where Save Cover Image puts a song's cover. */
+export type CoverPlace = 'album_folder' | 'beside_song';
+
+/** What a song's tags say, for the media worker (its cover goes as bytes). */
+export interface SongTags {
+  title: string;
+  artist: string | null;
+  album: string | null;
+  album_artist: string | null;
+  track: number | null;
+  disc: number | null;
+  year: number | null;
+  genre: string | null;
+  lyrics: string | null;
+}
+
+/** How one song is saved (`download_plan`): its folders and name, the files beside it, the tags. */
+export interface DownloadPlan {
+  /** The folders under the chosen folder; none without one. */
+  folders: string[];
+  stem: string;
+  extension: string;
+  /** The first choice of name (`stem.extension`); a taken one gets " (2)". */
+  file: string;
+  /** Save .lrc Files: synced lyrics beside the song. */
+  lrc: boolean;
+  /** Save Cover Image: where the cover goes; null when it is off. */
+  cover: CoverPlace | null;
+  /** The tags to add (Add Missing Tags on and something checked); null keeps the file as it is. */
+  tags: DownloadTags | null;
+  /** The song's own values for its tags (without genre and lyrics). */
+  song: SongTags;
+  /** What to fetch for it. */
+  needs: { lyrics: boolean; tag_cover: boolean; cover_file: boolean; genre: boolean };
 }
 
 // ---- lyrics and themes ------------------------------------------------------------------------

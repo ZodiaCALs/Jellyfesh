@@ -1,19 +1,28 @@
-// Download in Jellyfesh Web (ADR-0025 §5; docs/ui.md, Allowed differences): a song from a source
-// that allows downloads saves its original file through the browser, named by the default
-// template's file part ("07 Lanterns.flac", jf-web's rules shared with the apps). There is no
-// queue, Downloads page or offline library on the web, and nothing is uploaded. A server that
-// refuses the account (the plugin says so, 401 or 403, or an answer that is not a file, such as
-// Subsonic's HTTP 200 with error 50 in JSON) is reported as the core words it: "Your {service}
-// server doesn't allow downloads for this account." Nothing that is not a file is ever saved.
+// Download in Jellyfesh Web (ADR-0025 §5, ADR-0034 §4; docs/ui.md, Allowed differences): a song from a
+// source that allows downloads saves its original file, as Settings › Downloads says. With a folder
+// the person chose (Chrome and Edge's File System Access API), it goes there in the folders its name
+// makes, with its .lrc and cover beside it; otherwise through the browser's own downloads, named by
+// the template's last part, and its .lrc and cover are offered after it (one file per click). The
+// file stays byte for byte unless Add Missing Tags is on: then the media worker adds the checked
+// tags it lacks. Every name and rule is the core's (jf-web). There is no queue, Downloads page or
+// offline library on the web, and nothing is uploaded. A server that refuses the account (the
+// plugin says so, 401 or 403, or an answer that is not a file, such as Subsonic's HTTP 200 with
+// error 50 in JSON) is reported as the core words it: "Your {service} server doesn't allow
+// downloads for this account." Nothing that is not a file is ever saved.
 // A community plugin asks nothing first: Allow Unofficial Plugins' one warning covered its
 // downloads (ADR-0033). Its file must be plain audio (never a protected one) and the whole song
 // (never a preview), as jf-web's rules check (ADR-0029 §3).
 
 import type { App } from './app';
-import type { DownloadInfo, Item } from './core/types';
+import type { DownloadInfo, DownloadPlan, Item, Lyrics, SongTags } from './core/types';
+import type { Folder } from './downloads/folder.svelte';
+import { offers, saveInFolder, type Offered } from './downloads/save';
 import { t } from './i18n/index.svelte';
-import { CallError } from './plugins/host';
+import { writeTags } from './media/client';
+import { CallError, type Plugin } from './plugins/host';
 import { headerOf, relayFetch, type RelayConfig } from './plugins/relay';
+import { fetchDirect, fetchRelayed } from './state/artwork';
+import { sheets } from './state/sheets.svelte';
 import { explain } from './state/sources.svelte';
 
 /** The server refused the account a download (the core's `DownloadError::NotAllowed`). */
@@ -96,14 +105,86 @@ export function saveFile(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Download: saves the song's original file through the browser. */
+/** The size the cover file is asked for, and the cover in the tags (ADR-0034 §2–3). */
+const COVER_FILE_PX = 1200;
+const TAG_COVER_PX = 600;
+
+/** A picture's bytes for `item` at about `size` px, through the relay where the source needs one. */
+async function picture(app: App, source: Plugin, item: Item, size: number): Promise<Uint8Array | null> {
+  const ref = await app.artworks.ref(source, item, size);
+  if (!ref) return null;
+  const headers = ref.headers.map((h) => [h.name, h.value] as [string, string]);
+  const blob = source.relay ? await fetchRelayed(source.relay, ref.url, headers) : await fetchDirect(ref.url, headers);
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+}
+
+/** The source's lyrics as text for tags and the .lrc ({text, synced}); null without any. */
+async function lyricsOf(app: App, source: Plugin, item: Item): Promise<{ text: string; synced: boolean } | null> {
+  if (!source.declares('Lyrics')) return null;
+  try {
+    const lyrics: Lyrics | null = await source.lyrics(item);
+    return lyrics ? JSON.parse(app.jf.download_lyrics(JSON.stringify(lyrics))) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The song's genre as the source's details name it; null without one. */
+async function genreOf(source: Plugin, item: Item): Promise<string | null> {
+  if (!source.declares('Details')) return null;
+  try {
+    const details = await source.details(item);
+    const genre = details.facts.find((fact) => fact.key === 'Genre')?.value.trim();
+    return genre ? genre : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Add Missing Tags (ADR-0034 §3): the checked tags the original lacks, written by the media worker. */
+async function withTags(app: App, source: Plugin, item: Item, plan: DownloadPlan, file: Blob, lyrics: string | null): Promise<Blob> {
+  if (!plan.tags) return file;
+  const tags: SongTags = {
+    ...plan.song,
+    genre: plan.needs.genre ? await genreOf(source, item) : null,
+    lyrics: plan.tags.lyrics ? lyrics : null,
+  };
+  const cover = plan.needs.tag_cover ? await picture(app, source, item, TAG_COVER_PX) : null;
+  const written = await writeTags(file, plan.file, tags, cover, plan.tags, 'add_missing');
+  return written ? new Blob([written as Uint8Array<ArrayBuffer>], { type: file.type }) : file;
+}
+
+/** Offers the .lrc and cover after a song saved through the browser: one file per click. */
+async function offerExtras(title: string, extras: Offered[]) {
+  let left = extras;
+  while (left.length > 0) {
+    const lrc = left.find((offer) => offer.kind === 'lrc');
+    const cover = left.find((offer) => offer.kind === 'cover');
+    const answer = await sheets.choose({
+      title: lrc && cover ? t('Save the Lyrics and Cover?') : lrc ? t('Save the Lyrics?') : t('Save the Cover?'),
+      message: t('Your browser saves one file at a time: “{title}” is in your downloads.', { title }),
+      action: lrc ? t('Save .lrc File') : t('Save Cover Image'),
+      other: lrc && cover ? t('Save Cover Image') : undefined,
+    });
+    const chosen = answer === true ? (lrc ?? cover) : answer === 'other' ? cover : undefined;
+    if (!chosen) return;
+    saveFile(chosen.blob, chosen.name);
+    left = left.filter((offer) => offer !== chosen);
+  }
+}
+
+/**
+ * Download: saves the song's original file into the chosen folder, or through the browser. The
+ * folder's permission is asked first, while the click still lets the page ask.
+ */
 export async function downloadSong(app: App, plugin: string, item: Item, toast: (text: string) => void) {
   const source = app.sources.get(plugin);
   if (!source) return;
+  const folder: Folder | null = await app.downloads.ready();
   toast(t('Downloading “{title}”…', { title: item.title }));
   try {
     const info = await source.download(item);
-    const blob = await fetchFile(info, source.relay);
+    let blob = await fetchFile(info, source.relay);
     if (!source.official) {
       const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
       if (!app.jf.plain_audio(head)) throw new Refused(t('{service} sent a protected file, which Jellyfesh doesn’t download.', { service: source.name }));
@@ -111,7 +192,25 @@ export async function downloadSong(app: App, plugin: string, item: Item, toast: 
         throw new Refused(t('{service} only lets your account play a preview of this song.', { service: source.name }));
       }
     }
-    saveFile(blob, app.jf.download_name(JSON.stringify(item), source.name, info.container));
+    const settings = app.settings.value.downloads;
+    const plan: DownloadPlan = JSON.parse(
+      app.jf.download_plan(JSON.stringify(item), source.name, info.container, JSON.stringify(settings), folder !== null),
+    );
+    const lyrics = plan.needs.lyrics ? await lyricsOf(app, source, item) : null;
+    blob = await withTags(app, source, item, plan, blob, lyrics?.text ?? null);
+    // Only synced lyrics make an .lrc.
+    const lrc = lyrics?.synced ? lyrics.text : null;
+    if (folder) {
+      const saved = await saveInFolder(app.jf, folder, plan, blob, {
+        lrc,
+        cover: () => picture(app, source, item, COVER_FILE_PX),
+      });
+      toast(t('Saved “{title}” in {folder}.', { title: item.title, folder: `${folder.name}/${saved.song}` }));
+    } else {
+      saveFile(blob, plan.file);
+      const cover = plan.needs.cover_file ? await picture(app, source, item, COVER_FILE_PX) : null;
+      await offerExtras(item.title, offers(app.jf, plan, plan.file, lrc, cover));
+    }
   } catch (error) {
     // The plugin answers `unsupported` when the server refuses the account (WIT 1.3).
     const refused = error instanceof NotAllowed || (error instanceof CallError && error.plugin === 'Unsupported');
