@@ -14,9 +14,14 @@
 //!   qualities. With `refuse` on, the "server" does not let the account
 //!   download (`unsupported`).
 //!
+//! * `similar.similar` (API 1.5): `count` songs like the one asked about
+//!   (`sim:<id>:<n>`, "Like <title> <n>"); none for `tr:none`, `unsupported`
+//!   for `tr:unsupported` and a service error for `tr:broken`.
+//!
 //! With `hostile` on, every answer breaks the host's limits (pages larger
 //! than asked, items of other kinds, overlong texts, a download URL off the
-//! allowlist) so the tests can see them checked.
+//! allowlist, ten thousand similar songs with the song itself, albums,
+//! locked songs and repeats among them) so the tests can see them checked.
 //!
 //! An `api-key` sign-in (for manifests that declare `auth`) takes any key
 //! as the account's name and keeps it as a secret; liked songs then carry
@@ -219,6 +224,37 @@ impl Plugin for Library {
         info.headers = vec![Header::new("x-token", "test-token")];
         info.file_name = Some(format!("{id}.{container}"));
         Ok(info)
+    }
+
+    fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+        if hostile() {
+            let mut flood = vec![
+                item.clone(),
+                album(1),
+                song(1).unplayable(UnplayableReason::Paywall, None),
+                Item::new(ItemKind::Track, "x".repeat(2000), "Overlong Id"),
+            ];
+            flood.extend((0..10_000).map(|n| {
+                let mut similar = song(n % 60);
+                similar.id = format!("sim:{}", n % 60);
+                similar.title = format!("{}{n}", "Long ".repeat(400));
+                similar
+            }));
+            return Ok(flood);
+        }
+        match item.id.as_str() {
+            "tr:none" => Ok(Vec::new()),
+            "tr:unsupported" => Err(PluginError::Unsupported),
+            "tr:broken" => Err(PluginError::service("the invented server is down")),
+            seed => Ok((1..=count as usize)
+                .map(|n| {
+                    let mut similar = song(n);
+                    similar.id = format!("sim:{seed}:{n}");
+                    similar.title = format!("Like {} {n}", item.title);
+                    similar
+                })
+                .collect()),
+        }
     }
 }
 

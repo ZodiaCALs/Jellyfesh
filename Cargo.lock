@@ -2983,6 +2983,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jf-test-compat-1-4"
+version = "0.0.10"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "jf-test-discover"
 version = "0.0.10"
 dependencies = [

@@ -57,5 +57,6 @@ pub const API_MAJOR: u64 = 1;
 /// translations (ADR-0019, ADR-0020); 1.3 the `library` and `download`
 /// exports and `content_policy.qualities` (ADR-0024, ADR-0025, ADR-0026);
 /// 1.4 the `streaming` export with the levels `hi-res` and `master`
-/// (ADR-0029 §2).
-pub const API_MINOR: u64 = 4;
+/// (ADR-0029 §2), the `text` import and the `sorter` export (ADR-0030); 1.5
+/// the `similar` export and `content_policy.ai_processing` (ADR-0035).
+pub const API_MINOR: u64 = 5;

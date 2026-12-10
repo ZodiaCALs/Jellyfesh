@@ -1,11 +1,13 @@
 # Writing a Jellyfesh plugin
 
 A Jellyfesh plugin is a WebAssembly component for the
-`jellyfesh:plugin@1.3` world `plugin` (`plugins/wit`): the `source` world of
+`jellyfesh:plugin@1.5` world `plugin` (`plugins/wit`): the `source` world of
 API 1.0, the `remote` interface of 1.1, the imports and exports of 1.2
-(making lyrics, the app's look, Discover pages, details and comments), and
-the `library` and `download` exports of 1.3 (the person's likes and
-playlists, and downloads from their own server). It
+(making lyrics, the app's look, Discover pages, details and comments), the
+`library` and `download` exports of 1.3 (the person's likes and
+playlists, and downloads from their own server), the `streaming` and
+`sorter` exports and `text` import of 1.4, and the `similar` export of 1.5
+(songs like a song, for Radio). It
 has no WASI at all: no files, sockets, environment or clock of its own. Everything goes through the
 host's imports (HTTP limited to the manifest's allowlist, small private
 storage, the system keystore, crypto, time, logging), and the host calls its
@@ -408,6 +410,61 @@ permissions = ["text"]
 * `jf-plugin pack` refuses a manifest that declares `sort_songs` without the
   `sorter` export of SDK 1.4, and a component that imports `text` without
   the permission.
+
+### API 1.5: similar songs for Radio, and the AI policy
+
+Radio (ADR-0035) plays songs like the person's liked songs. A source tells
+it which ones with the capability `similar` (export `similar`), which needs
+`api_version = "1.5"`. It is free, not a Pro capability:
+
+```toml
+api_version = "1.5"
+capabilities = ["search", "resolve_stream", "library", "similar"]
+```
+
+```rust
+fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+    // `item` is one of your own tracks: a liked song, or one Radio played.
+    let found: Vec<Song> = http::Request::get(format!("{}/similar/{}", server()?, item.id))
+        .query(&[("limit", &count.to_string())])
+        .send_json()?;
+    Ok(found.into_iter().map(track_item).collect())
+}
+```
+
+* Answer up to `count` (1–50) **playable tracks**, the most similar first
+  or in the service's own order. The host leaves out the song itself,
+  repeated ids, items that are not tracks and songs that are not playable,
+  and keeps at most `count`.
+* An empty list says the service knows none for this song: Radio plays one
+  of the person's liked songs instead. Answer `unsupported` when the server
+  or account has no such feature: Radio stops asking you for the rest of
+  the station and mixes your liked songs only.
+* The usual limits of a call apply: about 200 ms of CPU, 10 s of
+  wall-clock time and 64 MiB of memory. A source that fails or times out is
+  skipped for a while (2 minutes, doubling to 30), so a broken server never
+  holds Radio up.
+* Answer only with what the service offers this account: never a paywalled
+  or region-locked song made to look playable. A song without a stream for
+  the account is `unplayable`, and the host drops it.
+* Radio never asks a source whose content policy forbids mixed queues
+  (`mixed_queue = false`, as Spotify's), nor one that cannot play here
+  (remote playback, links only).
+
+**The AI policy.** `content_policy.ai_processing = false` (also
+`api_version = "1.5"`) says the service's terms forbid passing its content
+to AI features. The core then keeps your songs out of AI Sorting (they show
+in a Not Sorted group, with the reason) and AI Lyrics (it refuses them).
+Spotify's plugin declares it: Spotify's developer policy keeps its content
+out of machine learning and AI.
+
+```toml
+[content_policy]
+ai_processing = false
+```
+
+* `jf-plugin pack` refuses a manifest that declares `similar` without the
+  `similar` export of SDK 1.5.
 
 ## 3. Build
 

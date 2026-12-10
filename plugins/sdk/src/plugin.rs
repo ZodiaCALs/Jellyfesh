@@ -266,4 +266,16 @@ pub trait Plugin {
         let _ = (facet, songs);
         Err(PluginError::Unsupported)
     }
+
+    /// Up to `count` (1–50) playable tracks like `item`, one of this
+    /// plugin's tracks (API 1.5, capability `similar`; ADR-0035): what Radio
+    /// plays after a liked song. Most similar first, or in the service's
+    /// order; an empty list when the service knows none for this song, and
+    /// [`PluginError::Unsupported`] when the server or account has no such
+    /// feature. The host leaves out the song itself, repeats and anything
+    /// that is not a playable track.
+    fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+        let _ = (item, count);
+        Err(PluginError::Unsupported)
+    }
 }

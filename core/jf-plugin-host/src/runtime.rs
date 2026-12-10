@@ -41,6 +41,7 @@ use crate::bindings::download::{DownloadPart, DownloadPartIndices};
 use crate::bindings::library::{LibraryPart, LibraryPartIndices};
 use crate::bindings::maker::{MakerPart, MakerPartIndices};
 use crate::bindings::remote::{RemoteControl, RemoteControlIndices};
+use crate::bindings::similar::{SimilarPart, SimilarPartIndices};
 use crate::bindings::sorter::{SorterPart, SorterPartIndices};
 use crate::bindings::streaming::{StreamingPart, StreamingPartIndices};
 use crate::bindings::{Source, SourceIndices};
@@ -420,8 +421,9 @@ impl Runtime {
     /// The exports added after 1.0 are looked up only for the capabilities
     /// the manifest declares (`remote`, API 1.1; `make_lyrics`, `appearance`,
     /// `discover`, `details` and `comments`, API 1.2; `library` and
-    /// `download`, API 1.3), and `streaming` (API 1.4) only when it lists
-    /// levels above lossless (`streaming`); others never are.
+    /// `download`, API 1.3; `sort_songs`, API 1.4; `similar`, API 1.5), and
+    /// `streaming` (API 1.4) only when it lists levels above lossless
+    /// (`streaming`); others never are.
     pub(crate) fn prepare(
         &self,
         wasm: &[u8],
@@ -476,6 +478,9 @@ impl Runtime {
                 .transpose()?,
             sorter: declares(Capability::SortSongs)
                 .then(|| SorterPartIndices::new(&pre).map_err(|e| missing("sort_songs", e)))
+                .transpose()?,
+            similar: declares(Capability::Similar)
+                .then(|| SimilarPartIndices::new(&pre).map_err(|e| missing("similar", e)))
                 .transpose()?,
             pre,
         })
@@ -576,6 +581,7 @@ pub(crate) struct Prepared {
     download: Option<DownloadPartIndices>,
     streaming: Option<StreamingPartIndices>,
     sorter: Option<SorterPartIndices>,
+    similar: Option<SimilarPartIndices>,
 }
 
 impl Prepared {
@@ -602,6 +608,7 @@ impl Prepared {
             download: part!(download),
             streaming: part!(streaming),
             sorter: part!(sorter),
+            similar: part!(similar),
         })
     }
 }
@@ -625,6 +632,8 @@ pub(crate) struct Exports {
     pub streaming: Option<StreamingPart>,
     /// API 1.4's `sorter`, for plugins that declare `sort_songs`.
     pub sorter: Option<SorterPart>,
+    /// API 1.5's `similar`, for plugins that declare `similar`.
+    pub similar: Option<SimilarPart>,
 }
 
 /// A live plugin instance.

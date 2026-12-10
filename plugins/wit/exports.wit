@@ -1,4 +1,4 @@
-package jellyfesh:plugin@1.4.0;
+package jellyfesh:plugin@1.5.0;
 
 /// Plugin metadata and settings.
 ///
@@ -816,4 +816,27 @@ interface download {
     /// the person so. A server that cannot convert may answer the original
     /// file, with `original` set.
     download: func(item: item, quality: download-quality) -> result<download-info, plugin-error>;
+}
+
+/// Songs like a song (capability `similar`, API 1.5; ADR-0035): what Radio
+/// plays after one of the person's liked songs.
+///
+/// The host asks with one of this plugin's own tracks (a liked song, or a
+/// song it listed and Radio played) and how many it wants. Answer with up to
+/// `count` playable tracks, the most similar first or in the service's own
+/// order; an empty list when the service knows none for this song, and
+/// `unsupported` when the server or account has no such feature (the host
+/// then plays the person's liked songs instead and does not ask again while
+/// Radio plays). The host keeps at most `count` tracks, and leaves out items
+/// that are not tracks, are not playable, repeat an id or are the song
+/// itself. The usual limits apply: about 200 ms of CPU, 10 s of wall-clock
+/// time and 64 MiB of memory.
+///
+/// Answer only from what the service offers for this account: never a
+/// paywalled or region-locked song made to look playable.
+interface similar {
+    use types.{item, plugin-error};
+
+    /// Up to `count` (1–50) tracks like `item`, a track of this plugin.
+    similar: func(item: item, count: u32) -> result<list<item>, plugin-error>;
 }

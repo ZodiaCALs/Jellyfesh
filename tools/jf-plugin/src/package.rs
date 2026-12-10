@@ -248,6 +248,13 @@ fn check_parts(manifest: &Manifest, found: &jf_plugin_build::Interfaces) -> Resu
              jellyfesh:plugin/sorter@1.4 (build it with SDK 1.4 or later)"
         );
     }
+    if manifest.capabilities.contains(&Capability::Similar) {
+        ensure!(
+            jf_plugin_build::exports_since(found, "similar", 5),
+            "the manifest declares similar, but plugin.wasm does not export \
+             jellyfesh:plugin/similar@1.5 (build it with SDK 1.5 or later)"
+        );
+    }
     for (permission, interface, version) in [
         (Permission::Audio, "audio", "1.2"),
         (Permission::Speech, "speech", "1.2"),

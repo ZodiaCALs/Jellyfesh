@@ -1,4 +1,4 @@
-package jellyfesh:plugin@1.4.0;
+package jellyfesh:plugin@1.5.0;
 
 /// Text understanding in the app (permission `text`, API 1.4, ADR-0030): a
 /// multilingual sentence-embedding model that runs natively on the device,

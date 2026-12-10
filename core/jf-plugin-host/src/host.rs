@@ -1168,6 +1168,45 @@ impl PluginHost {
         })
     }
 
+    // ---- API 1.5 ----------------------------------------------------------------------------
+
+    /// `similar.similar`: up to `count` playable tracks like `item`, one of
+    /// the plugin's tracks (API 1.5, ADR-0035: what Radio plays). Only for
+    /// plugins whose manifest declares `similar` (the others answer
+    /// [`CallError::NotDeclared`]). The plugin is asked for 1–50 songs
+    /// ([`sanitize::similar_count`]) under the usual limits of a call (CPU,
+    /// wall-clock time, memory); the answer is checked like a page: unusable
+    /// items, items that are not playable tracks, the song itself and
+    /// repeated ids are left out, images must be on the allowlist, and at
+    /// most `count` tracks are kept, however many the plugin sent.
+    pub fn similar(&self, id: &str, item: Item, count: u32) -> Reply<Vec<Item>> {
+        let count = sanitize::similar_count(count);
+        self.call(id, Some(Capability::Similar), move |ctx| {
+            let budget = Budget::call(&ctx.runtime.limits);
+            let seed = item.id.clone();
+            let item = wit::Item::from(item);
+            let result = ctx.call_part(
+                budget,
+                "similar",
+                |exports| exports.similar.as_ref(),
+                |similar, store| {
+                    similar
+                        .jellyfesh_plugin_similar()
+                        .call_similar(store, &item, count)
+                },
+            )?;
+            let items = result.map_err(|e| CallError::Plugin(e.into()))?;
+            let services = &ctx.plugin.services;
+            let allows = |url: &url::Url| services.allows(url);
+            Ok(sanitize::similar(
+                items.into_iter().map(Into::into).collect(),
+                &seed,
+                count,
+                &Checker::new(&services.id, &allows),
+            ))
+        })
+    }
+
     /// Logs out of the active account (ADR-0029 §1; a plugin without
     /// accounts: its own sign-in). See [`PluginHost::logout_account`].
     pub fn logout(&self, id: &str) -> Reply<()> {

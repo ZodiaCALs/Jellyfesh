@@ -79,6 +79,10 @@
 //! [`PluginHost::library_playlists`] and [`PluginHost::download`], each only
 //! for plugins whose manifest declares `library` or `download`.
 //!
+//! API 1.5 (ADR-0035): [`PluginHost::similar`], songs like a song for Radio,
+//! only for plugins whose manifest declares `similar`: 1–50 songs asked for,
+//! the answer checked and cut to the count.
+//!
 //! Unified search: [`merge::merge`] merges per-source result lists (ISRC,
 //! then normalised title + primary artist + duration within 2 s), keeping
 //! each source's order. Fanning out and deadlines are the caller's.
@@ -109,6 +113,7 @@
 //! | `audio` (1.2) | `audio` permission, this call's handle, consent, 8 min per `wav`; afterwards HTTP only to allowed origins, no `kv` writes | imports |
 //! | `speech` (1.2) | `speech` permission, this call's handle; transcripts checked | imports |
 //! | Pro (1.2) | `make_lyrics` and `appearance` calls refused while Pro is off | host |
+//! | `similar` (1.5) | the call limits above; 1–50 songs asked for; only playable tracks other than the song itself, each once, at most the count, from the first 200 items of an answer | host, `sanitize::similar` |
 //!
 //! A trap or violation drops the plugin's instance; the next call starts a
 //! fresh one. There are no WASI imports at all: a component that imports

@@ -5,6 +5,8 @@
 //!   time spent in the host cannot hide the guest's own CPU use;
 //! * `lyrics`: endless HTTP requests to a slow endpoint, which use no CPU
 //!   (wall-clock deadline);
+//! * `similar` (API 1.5): the same endless requests for the song `slow`,
+//!   a pure infinite loop for any other;
 //! * `recommendations_for_user`: answers at once (proves restarts work).
 
 use std::cell::RefCell;
@@ -61,6 +63,19 @@ impl Plugin for Spin {
             "alive",
             "Still alive",
         )]))
+    }
+
+    fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+        if item.id == "slow" {
+            let url = format!("{}/slow", SERVER.with(|s| s.borrow().clone()));
+            loop {
+                let _ = black_box(http::Request::get(url.as_str()).send());
+            }
+        }
+        let mut counter = black_box(u64::from(count));
+        loop {
+            counter = black_box(counter.wrapping_mul(6364136223846793005).wrapping_add(1));
+        }
     }
 }
 

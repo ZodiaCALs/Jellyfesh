@@ -56,6 +56,39 @@ fn infinite_loops_are_stopped_by_the_cpu_budget() {
     assert_eq!(page.items[0].title, "Still alive");
 }
 
+/// `similar` (API 1.5, ADR-0035) runs under the same limits as every call:
+/// a loop is stopped by the CPU budget, endless waiting by the wall-clock
+/// deadline, and the plugin answers again afterwards.
+#[test]
+fn similar_songs_run_under_the_call_limits() {
+    let env = Env::new();
+    let server = slow_server();
+    let manifest = manifest(
+        SPIN,
+        &["search", "browse", "lyrics", "recommendations", "similar"],
+        &[],
+        &["${settings.server_url}"],
+        20,
+    )
+    .replace("api_version = \"1.0\"", "api_version = \"1.5\"");
+    env.install("spin", &manifest, SPIN, Some(&server.url()));
+
+    let (result, elapsed) = timed(|| recv(env.host.similar(SPIN, track("loop", "x"), 10)));
+    assert_eq!(result, Err(CallError::CpuLimit));
+    assert!(elapsed < Duration::from_millis(1500), "took {elapsed:?}");
+
+    let (result, elapsed) = timed(|| recv(env.host.similar(SPIN, track("slow", "x"), 10)));
+    assert_eq!(result, Err(CallError::Timeout));
+    assert!(
+        elapsed >= Duration::from_millis(2900),
+        "stopped early: {elapsed:?}"
+    );
+    assert!(elapsed < Duration::from_millis(4500), "took {elapsed:?}");
+
+    let page = recv(env.host.recommendations_for_user(SPIN, page(10))).unwrap();
+    assert_eq!(page.items[0].title, "Still alive");
+}
+
 /// A plugin that only waits (endless slow requests) uses no CPU but runs
 /// into the wall-clock deadline (3 s in these tests).
 #[test]
@@ -96,6 +129,33 @@ fn memory_bombs_hit_the_memory_limit() {
     );
     assert_eq!(
         recv(env.host.browse(BOMB, None, page(10))),
+        Err(CallError::MemoryLimit)
+    );
+    let page = recv(env.host.recommendations_for_user(BOMB, page(10))).unwrap();
+    assert_eq!(page.items[0].title, "Still alive");
+}
+
+/// An endless answer to `similar` (API 1.5) hits the memory limit before it
+/// ever reaches the host.
+#[test]
+fn an_endless_similar_answer_hits_the_memory_limit() {
+    let env = Env::with_limits(Limits {
+        cpu: Duration::from_secs(10),
+        cpu_long: Duration::from_secs(10),
+        wall: Duration::from_secs(20),
+        ..test_limits()
+    });
+    let manifest = manifest(
+        BOMB,
+        &["search", "browse", "recommendations", "similar"],
+        &[],
+        &[],
+        5,
+    )
+    .replace("api_version = \"1.0\"", "api_version = \"1.5\"");
+    env.install("memory-bomb", &manifest, BOMB, None);
+    assert_eq!(
+        recv(env.host.similar(BOMB, track("t", "x"), 50)),
         Err(CallError::MemoryLimit)
     );
     let page = recv(env.host.recommendations_for_user(BOMB, page(10))).unwrap();
@@ -493,12 +553,12 @@ fn malformed_components_are_refused() {
 }
 
 /// `api_version` must name this host's major version and no newer minor
-/// (the host implements 1.4); a component built for another major version
+/// (the host implements 1.5); a component built for another major version
 /// is refused even when the manifest claims 1.0.
 #[test]
 fn api_version_mismatches_are_refused() {
     let env = Env::new();
-    for version in ["2.0", "1.5", "0.9"] {
+    for version in ["2.0", "1.6", "0.9"] {
         let text = echo_manifest().replace("api_version = \"1.0\"", &format!("api_version = {version:?}"));
         let path = package(
             &env.incoming(),

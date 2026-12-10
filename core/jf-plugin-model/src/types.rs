@@ -141,6 +141,9 @@ pub enum Capability {
     /// Grouping songs by language, style and mood (API 1.4, the `sorter`
     /// export, ADR-0030). A Pro capability.
     SortSongs,
+    /// Songs like a song, for Radio (API 1.5, the `similar` export,
+    /// ADR-0035).
+    Similar,
 }
 
 impl Capability {
@@ -167,6 +170,7 @@ impl Capability {
                 | Capability::Library
                 | Capability::Download
                 | Capability::SortSongs
+                | Capability::Similar
         )
     }
 
@@ -899,6 +903,17 @@ pub struct ContentPolicy {
     /// is set in the service).
     #[serde(default)]
     pub qualities: Vec<Quality>,
+    /// The source's songs may be passed to AI features (API 1.5, ADR-0035):
+    /// AI Sorting groups them and AI Lyrics makes lyrics for them. False for
+    /// a service whose terms forbid it (Spotify's developer policy keeps its
+    /// content out of machine learning and AI): AI Sorting leaves its songs
+    /// out, in a Not Sorted group, and AI Lyrics refuses them.
+    #[serde(default = "yes")]
+    pub ai_processing: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for ContentPolicy {
@@ -911,6 +926,7 @@ impl Default for ContentPolicy {
             lyrics_sync: true,
             attribution: None,
             qualities: Vec::new(),
+            ai_processing: true,
         }
     }
 }
@@ -1101,6 +1117,7 @@ pub fn capability_name(capability: Capability) -> &'static str {
         Capability::Library => "library",
         Capability::Download => "download",
         Capability::SortSongs => "sort_songs",
+        Capability::Similar => "similar",
     }
 }
 
