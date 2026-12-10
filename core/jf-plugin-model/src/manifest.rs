@@ -26,6 +26,7 @@
 //! metadata_ttl = "24h"               # <n>s | <n>m | <n>h | <n>d
 //! lyrics_sync = true
 //! attribution = "example"
+//! ai_processing = true               # API 1.5: false keeps the songs out of AI features
 //!
 //! [cookie_import]                    # required with auth = ["cookie-import"]
 //! url = "https://music.example.com/" # or "${settings.<key>}"; must be allowlisted
@@ -61,7 +62,9 @@
 //! API 1.5 adds `[qr] code_link` (ADR-0036): while a `qr` login shows a code
 //! to type elsewhere (`show-code`), the host asks the `code-link` export for
 //! the page where that code goes, with the code filled in, and draws it as a
-//! QR code beside the code.
+//! QR code beside the code. It also adds the capability `similar` (songs like
+//! a song, for Radio) and `content_policy.ai_processing` (`false`: the
+//! source's songs are kept out of AI Sorting and AI Lyrics; ADR-0035).
 //!
 //! API 1.2 adds the capabilities `make_lyrics` and `appearance` (Jellyfesh
 //! Pro, ADR-0019, ADR-0020), `discover`, `details` and `comments`, and the
@@ -270,6 +273,7 @@ enum RawCapability {
     Library,
     Download,
     SortSongs,
+    Similar,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -347,6 +351,8 @@ struct RawContentPolicy {
     attribution: Option<String>,
     #[serde(default)]
     qualities: Option<Vec<RawQuality>>,
+    #[serde(default)]
+    ai_processing: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -408,6 +414,7 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
             RawCapability::Library => Capability::Library,
             RawCapability::Download => Capability::Download,
             RawCapability::SortSongs => Capability::SortSongs,
+            RawCapability::Similar => Capability::Similar,
         };
         if capabilities.contains(&cap) {
             return Err(bad(format!("capability {cap} is listed twice")));
@@ -469,6 +476,9 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
         }
         if *capability == Capability::SortSongs {
             needs_1_4(&format!("capability {capability}"))?;
+        }
+        if *capability == Capability::Similar {
+            needs_1_5(&format!("capability {capability}"))?;
         }
     }
     let mut permissions = Vec::new();
@@ -589,6 +599,13 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
                         qualities(&levels)?
                     }
                     None => Vec::new(),
+                },
+                ai_processing: match raw.ai_processing {
+                    Some(allowed) => {
+                        needs_1_5("content_policy.ai_processing")?;
+                        allowed
+                    }
+                    None => defaults.ai_processing,
                 },
             }
         }
@@ -1333,6 +1350,53 @@ attribution = "spotify"
         assert!(crate::types::is_extension(&m.capabilities));
         assert_eq!(m.capabilities[0].to_string(), "sort_songs");
         assert_eq!(m.permissions[0].to_string(), "text");
+    }
+
+    #[test]
+    fn similar_songs_and_the_ai_policy_need_api_1_5() {
+        let text = MINIMAL.replace("[\"search\"]", "[\"search\", \"similar\"]");
+        for older in ["1.0", "1.3", "1.4"] {
+            let err = parse(&text.replace("api_version = \"1.0\"", &format!("api_version = \"{older}\"")))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.contains("capability similar needs api_version 1.5"),
+                "{older}: {err}"
+            );
+        }
+        let v15 = text.replace("api_version = \"1.0\"", "api_version = \"1.5\"");
+        let m = parse(&v15).unwrap();
+        assert_eq!(m.capabilities, vec![Capability::Search, Capability::Similar]);
+        assert_eq!(m.capabilities[1].to_string(), "similar");
+        assert!(m.capabilities[1].manifest_only() && m.capabilities[1].is_source());
+        assert!(!m.capabilities[1].requires_pro(), "Radio is free");
+        assert!(
+            m.content_policy.ai_processing,
+            "allowed unless the manifest says otherwise"
+        );
+
+        // `ai_processing = false` keeps the songs out of AI features (Spotify's terms).
+        let forbidding = format!("{v15}[content_policy]\nai_processing = false\n");
+        assert!(!parse(&forbidding).unwrap().content_policy.ai_processing);
+        let allowing = format!("{v15}[content_policy]\nai_processing = true\nmixed_queue = false\n");
+        let policy = parse(&allowing).unwrap().content_policy;
+        assert!(policy.ai_processing && !policy.mixed_queue);
+        let on_1_4 = forbidding
+            .replace("api_version = \"1.5\"", "api_version = \"1.4\"")
+            .replace(", \"similar\"]", "]");
+        assert!(
+            parse(&on_1_4)
+                .unwrap_err()
+                .to_string()
+                .contains("content_policy.ai_processing needs api_version 1.5")
+        );
+        assert!(parse(&forbidding.replace("= false", "= \"no\"")).is_err());
+        // Policies kept before 1.5 read as allowed.
+        let kept: ContentPolicy = serde_json::from_str(
+            r#"{"unified_search":true,"mixed_queue":true,"library_storage":"Full","metadata_ttl_secs":null,"lyrics_sync":true,"attribution":null}"#,
+        )
+        .unwrap();
+        assert!(kept.ai_processing);
     }
 
     #[test]

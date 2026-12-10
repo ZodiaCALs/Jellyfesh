@@ -816,6 +816,7 @@ fn components_import_audio_and_speech_only_when_they_use_them() {
         "library",
         "download",
         "streaming",
+        "similar",
         "remote",
         "meta",
     ] {

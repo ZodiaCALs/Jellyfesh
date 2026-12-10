@@ -42,6 +42,7 @@ use crate::bindings::download::{DownloadPart, DownloadPartIndices};
 use crate::bindings::library::{LibraryPart, LibraryPartIndices};
 use crate::bindings::maker::{MakerPart, MakerPartIndices};
 use crate::bindings::remote::{RemoteControl, RemoteControlIndices};
+use crate::bindings::similar::{SimilarPart, SimilarPartIndices};
 use crate::bindings::sorter::{SorterPart, SorterPartIndices};
 use crate::bindings::streaming::{StreamingPart, StreamingPartIndices};
 use crate::bindings::{Source, SourceIndices};
@@ -421,9 +422,10 @@ impl Runtime {
     /// The exports added after 1.0 are looked up only for the capabilities
     /// the manifest declares (`remote`, API 1.1; `make_lyrics`, `appearance`,
     /// `discover`, `details` and `comments`, API 1.2; `library` and
-    /// `download`, API 1.3), `streaming` (API 1.4) only when it lists
-    /// levels above lossless (`streaming`), and `code-link` (API 1.5) only
-    /// with `[qr] code_link = true` (`code_link`); others never are.
+    /// `download`, API 1.3; `sort_songs`, API 1.4; `similar`, API 1.5),
+    /// `streaming` (API 1.4) only when it lists levels above lossless
+    /// (`streaming`), and `code-link` (API 1.5) only with
+    /// `[qr] code_link = true` (`code_link`); others never are.
     pub(crate) fn prepare(
         &self,
         wasm: &[u8],
@@ -488,6 +490,9 @@ impl Runtime {
                         ))
                     })
                 })
+                .transpose()?,
+            similar: declares(Capability::Similar)
+                .then(|| SimilarPartIndices::new(&pre).map_err(|e| missing("similar", e)))
                 .transpose()?,
             pre,
         })
@@ -589,6 +594,7 @@ pub(crate) struct Prepared {
     streaming: Option<StreamingPartIndices>,
     sorter: Option<SorterPartIndices>,
     code_link: Option<CodeLinkPartIndices>,
+    similar: Option<SimilarPartIndices>,
 }
 
 impl Prepared {
@@ -616,6 +622,7 @@ impl Prepared {
             streaming: part!(streaming),
             sorter: part!(sorter),
             code_link: part!(code_link),
+            similar: part!(similar),
         })
     }
 }
@@ -641,6 +648,8 @@ pub(crate) struct Exports {
     pub sorter: Option<SorterPart>,
     /// API 1.5's `code-link`, for plugins with `[qr] code_link = true`.
     pub code_link: Option<CodeLinkPart>,
+    /// API 1.5's `similar`, for plugins that declare `similar`.
+    pub similar: Option<SimilarPart>,
 }
 
 /// A live plugin instance.

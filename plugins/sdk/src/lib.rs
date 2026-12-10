@@ -6,7 +6,7 @@
 //! exports (`maker`, `appearance`, `discover`, `details`, `comments`), the
 //! 1.3 exports (`library`, `download`), the 1.4 export `streaming`, the
 //! 1.4 import `text` and the 1.4 export `sorter`, and the 1.5 export
-//! `code-link`. This
+//! `code-link` and `similar`. This
 //! crate generates the bindings, turns a [`Plugin`] implementation into the
 //! world's exports, and wraps the host imports in small helpers. Plugins
 //! build for `wasm32-unknown-unknown` and end up with **no WASI imports at
@@ -24,9 +24,11 @@
 //! `"1.4"` for the levels `"hi-res"` and `"master"` in
 //! `content_policy.qualities`, which the host asks for through
 //! [`Plugin::resolve_stream_at`] (ADR-0029), and for the capability
-//! `sort_songs` and the permission `text` (ADR-0030); `"1.5"` for
+//! `sort_songs` and the permission `text` (ADR-0030); and `"1.5"` for
 //! `[qr] code_link = true`, the page of a shown code that the host draws as a
-//! QR code ([`Plugin::code_link`], ADR-0036).
+//! QR code ([`Plugin::code_link`], ADR-0036), and for the capability
+//! `similar` ([`Plugin::similar`], songs like a song for Radio) and
+//! `content_policy.ai_processing` (ADR-0035).
 //!
 //! # A plugin
 //!
@@ -450,6 +452,13 @@ macro_rules! export_plugin {
                 ) -> Result<$crate::DownloadInfo, PluginError> {
                     $crate::__private::enter();
                     <$plugin as $crate::Plugin>::download(item, quality)
+                }
+            }
+
+            impl jf::similar::Guest for $plugin {
+                fn similar(item: $crate::Item, count: u32) -> Result<Vec<$crate::Item>, PluginError> {
+                    $crate::__private::enter();
+                    <$plugin as $crate::Plugin>::similar(item, count)
                 }
             }
         };

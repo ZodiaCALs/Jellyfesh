@@ -46,6 +46,8 @@ pub const MAX_SEGMENTS: usize = 10_000;
 pub const MAX_WORDS: usize = 100_000;
 /// Longest text of a transcript segment (bytes).
 const MAX_SEGMENT_TEXT: usize = 4096;
+/// Most songs `similar.similar` is asked for, and keeps (API 1.5, ADR-0035).
+pub const MAX_SIMILAR: u32 = 50;
 
 /// What the checks need to know about the plugin that answered.
 pub struct Checker<'a> {
@@ -656,6 +658,28 @@ pub fn likes(page: ItemPage, kind: ItemKind, limit: u32, checker: &Checker<'_>) 
     let mut checked = self::page(page, limit, checker);
     checked.items.retain(|i| i.kind == kind);
     checked
+}
+
+/// The count `similar.similar` is asked for: 1–[`MAX_SIMILAR`].
+pub fn similar_count(count: u32) -> u32 {
+    count.clamp(1, MAX_SIMILAR)
+}
+
+/// Songs like `seed` (`similar.similar`, API 1.5): unusable items, items
+/// that are not playable tracks, the seed itself and repeated ids left out,
+/// then cut to `count` (at most [`MAX_SIMILAR`]). Only the first
+/// `4 × MAX_SIMILAR` items of an answer are looked at, however long it is.
+pub fn similar(items: Vec<Item>, seed: &str, count: u32, checker: &Checker<'_>) -> Vec<Item> {
+    let count = similar_count(count) as usize;
+    let mut seen = std::collections::HashSet::new();
+    items
+        .into_iter()
+        .take(4 * MAX_SIMILAR as usize)
+        .filter(|i| i.kind == ItemKind::Track && i.playable && i.id != seed)
+        .filter_map(|i| item(i, checker))
+        .filter(|i| seen.insert(i.id.clone()))
+        .take(count)
+        .collect()
 }
 
 /// A page of playlists (`library.playlists`): cut to `limit`, entries
@@ -1417,5 +1441,71 @@ mod tests {
         let mut bad_header = info("https://music.example.com/a", "mp3", None);
         bad_header.headers[0].value = "a\r\nb".into();
         assert!(download(bad_header, &checker).is_err());
+    }
+
+    #[test]
+    fn checks_similar_songs() {
+        let anything = |_: &Url| true;
+        let checker = Checker::new("test", &anything);
+        let song = |id: &str, kind: ItemKind, playable: bool| Item {
+            id: id.into(),
+            kind,
+            title: format!("Song {id}"),
+            artist: None,
+            album: None,
+            album_id: None,
+            artist_id: None,
+            duration_ms: Some(1000),
+            track_number: None,
+            disc_number: None,
+            year: None,
+            child_count: None,
+            isrc: None,
+            artwork: None,
+            explicit: false,
+            playable,
+            unplayable: None,
+        };
+        let answer = vec![
+            song("seed", ItemKind::Track, true),
+            song("a", ItemKind::Track, true),
+            song("album", ItemKind::Album, true),
+            song("locked", ItemKind::Track, false),
+            song("a", ItemKind::Track, true),
+            song("", ItemKind::Track, true),
+            song("b", ItemKind::Track, true),
+            song("c", ItemKind::Track, true),
+        ];
+        let ids = |items: &[Item]| items.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
+        assert_eq!(
+            ids(&similar(answer.clone(), "seed", 10, &checker)),
+            ["a", "b", "c"],
+            "only other playable tracks, each once"
+        );
+        assert_eq!(
+            ids(&similar(answer, "seed", 2, &checker)),
+            ["a", "b"],
+            "cut to the count"
+        );
+        assert_eq!(
+            (similar_count(0), similar_count(7), similar_count(500)),
+            (1, 7, MAX_SIMILAR)
+        );
+
+        // However long the answer, only the first 4 × MAX_SIMILAR items are looked at.
+        let flood: Vec<Item> = (0..10_000)
+            .map(|i| {
+                song(
+                    &format!("x{i}"),
+                    if i < 300 { ItemKind::Album } else { ItemKind::Track },
+                    true,
+                )
+            })
+            .collect();
+        assert!(similar(flood, "seed", 50, &checker).is_empty());
+        let many: Vec<Item> = (0..10_000)
+            .map(|i| song(&format!("y{i}"), ItemKind::Track, true))
+            .collect();
+        assert_eq!(similar(many, "seed", 500, &checker).len(), MAX_SIMILAR as usize);
     }
 }

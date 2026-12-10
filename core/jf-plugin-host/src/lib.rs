@@ -84,6 +84,9 @@
 //! API 1.5 (ADR-0036): a login that shows a code to type elsewhere asks a
 //! plugin with `[qr] code_link = true` for the page where the code goes;
 //! [`AuthStep::ShowCode`] carries it as `qr`, for a QR code beside the code.
+//! Also API 1.5 (ADR-0035): [`PluginHost::similar`], songs like a song for
+//! Radio, only for plugins whose manifest declares `similar`: 1–50 songs
+//! asked for, the answer checked and cut to the count.
 //!
 //! Unified search: [`merge::merge`] merges per-source result lists (ISRC,
 //! then normalised title + primary artist + duration within 2 s), keeping
@@ -116,6 +119,7 @@
 //! | `speech` (1.2) | `speech` permission, this call's handle; transcripts checked | imports |
 //! | Pro (1.2) | `make_lyrics` and `appearance` calls refused while Pro is off | host |
 //! | `code-link` (1.5) | the call limits above, once per code shown; only an http(s) page of at most 2 KiB on the allowlist, without user name or password; a failure leaves the QR code out and the login goes on | `auth` |
+//! | `similar` (1.5) | the call limits above; 1–50 songs asked for; only playable tracks other than the song itself, each once, at most the count, from the first 200 items of an answer | host, `sanitize::similar` |
 //!
 //! A trap or violation drops the plugin's instance; the next call starts a
 //! fresh one. There are no WASI imports at all: a component that imports

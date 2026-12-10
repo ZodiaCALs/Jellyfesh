@@ -23,8 +23,8 @@ package jellyfesh:plugin@1.5.0;
 /// unchanged. 1.4 added the `streaming` export to `plugin` and the levels
 /// `hi-res` and `master` (ADR-0029 §2); `stream-info` moved to `types` with
 /// the same fields, so 1.0–1.3 plugins load unchanged. 1.5 added the
-/// `code-link` export to `plugin` (ADR-0036); nothing earlier changed, so
-/// 1.0–1.4 plugins load unchanged.
+/// `code-link` (ADR-0036) and `similar` (ADR-0035) exports to `plugin`;
+/// nothing earlier changed, so 1.0–1.4 plugins load unchanged.
 world source {
     import http;
     import kv;
@@ -83,8 +83,9 @@ world remote-control {
 ///
 /// API 1.5 adds the export `code-link` (`[qr] code_link = true` in the
 /// manifest: the page where a code shown with `show-code` goes, drawn as a QR
-/// code beside it; ADR-0036). Packages that declare it declare
-/// `api_version = "1.5"`.
+/// code beside it; ADR-0036) and the export `similar` (capability `similar`:
+/// songs like a song, for Radio; ADR-0035). Packages that declare either
+/// declare `api_version = "1.5"`.
 world plugin {
     include remote-source;
 
@@ -102,6 +103,7 @@ world plugin {
     export streaming;
     export sorter;
     export code-link;
+    export similar;
 }
 
 /// The making-lyrics part of `plugin`: what a host links and looks up for
@@ -165,4 +167,10 @@ world sorter-part {
 /// whose manifest has `[qr] code_link = true`.
 world code-link-part {
     export code-link;
+}
+
+/// The similar-songs part of `plugin` (API 1.5, ADR-0035), looked up for
+/// plugins that declare `similar`.
+world similar-part {
+    export similar;
 }

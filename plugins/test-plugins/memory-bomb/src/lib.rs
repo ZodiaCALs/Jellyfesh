@@ -2,6 +2,8 @@
 //!
 //! * `search`: one 256 MiB allocation, touched;
 //! * `browse`: grows a list 1 MiB at a time until something gives;
+//! * `similar` (API 1.5): builds an endless list of songs until something
+//!   gives;
 //! * `recommendations_for_user`: answers at once (proves restarts work).
 
 use std::hint::black_box;
@@ -42,6 +44,19 @@ impl Plugin for Bomb {
             "alive",
             "Still alive",
         )]))
+    }
+
+    fn similar(_item: Item, _count: u32) -> Result<Vec<Item>> {
+        let title = "x".repeat(64 * 1024);
+        let mut songs = Vec::new();
+        loop {
+            songs.push(Item::new(
+                ItemKind::Track,
+                format!("s{}", songs.len()),
+                title.clone(),
+            ));
+            black_box(&songs);
+        }
     }
 }
 
