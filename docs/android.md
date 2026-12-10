@@ -82,11 +82,14 @@ The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; 
   permission.
 * **Settings › Downloads** (ADR-0025 §2): the folder the core reports (Music/Jellyfesh in shared
   storage; Android offers no other), Quality (Original, "The file exactly as your server keeps
-  it.", High, Normal, Low), File Names (the template, a button per field and the core's preview of
-  one song's path, saved once typing pauses), the three Tags switches, Pause on Metered
-  Connections ("Downloads wait while you're on mobile data, a hotspot or another metered
-  connection.", the core's `wifi_only`) and Downloads at Once (1 to 4), and Space Used with Remove
-  All Downloads…, which asks first (`settings/DownloadSettingsModel.kt`).
+  it.", High, Normal, Low), File Names (ADR-0034 §1: the name picker, its parts as chips that
+  open a sheet with Move Left, Move Right and Remove, buttons that add a part, the core's preview
+  and what is wrong; Edit as Text is saved once typing pauses; `NameDraft` saves only what the
+  core says is valid), Tags (Add Missing Tags and a checkbox per tag), Lyrics and Cover Files
+  (Save .lrc Files, Save Cover Image), Pause on Metered Connections ("Downloads wait while you're
+  on mobile data, a hotspot or another metered connection.", the core's `wifi_only`) and Downloads
+  at Once (1 to 4), and Space Used with Remove All Downloads…, which asks first
+  (`settings/DownloadSettingsModel.kt`).
 * **Downloads** (Library › Downloads, ADR-0025) draws the core's Downloads slice: Play and
   Shuffle with "{n} songs · {size} used"; "Downloads resume when you're back online." or
   "Downloads resume when you're off a metered connection." while the core pauses them; In

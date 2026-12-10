@@ -616,8 +616,8 @@ so the notice shows only until then (ADR-0033). *(core)*
 * While Allow Unofficial Plugins is on, a community plugin that allows
   downloads downloads with no question of its own: the switch's one warning
   covers downloads (ADR-0033).
-* The same Downloads flow as any source. In Jellyfesh Web, one file through
-  the browser.
+* The same Downloads flow as any source. In Jellyfesh Web, the song's file,
+  into the chosen folder or through the browser.
 
 **Albums and Artists** add the sources' liked albums and followed artists
 after the library's, as Favourites does:
@@ -696,8 +696,9 @@ device only. *(core)*
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·
-Downloads · Sources · Extensions · About**. Downloads isn't in Jellyfesh Web.
-Groups and rows in this order:
+Downloads · Sources · Extensions · About**. Jellyfesh Web's Downloads has
+the groups a browser can use (see Allowed differences). Groups and rows in
+this order:
 
 **Appearance**
 1. **Theme**: System, Light, Dark (with pictures). "Light, dark, or the same
@@ -747,23 +748,44 @@ Groups and rows in this order:
 3. **Rescan Library**: "Look for new, changed and removed files.", with the
    scan's progress and Last Scan.
 
-**Downloads** (v0.0.8, ADR-0025; not in Jellyfesh Web)
+**Downloads** (v0.0.8, ADR-0025; v0.1.0, ADR-0034)
 1. **Folder**: the folder, with **Change…** and Show in Finder / Explorer /
    Files. Android saves to Music/Jellyfesh.
 2. **Quality**: Original ("The file exactly as your server keeps it."),
    High, Normal, Low.
-3. **File Names**: the template, with its fields and a live preview of one
-   song's path.
-4. **Tags**:
-   * **Add Missing Cover and Lyrics** (off): "Original files are kept as
-     they are unless this is on.";
-   * **Lyrics** (on);
-   * **Save .lrc Files** (off).
-5. **Network**: **Pause on Metered Connections** (on): "Downloads wait while
+3. **File Names**: "The parts of each file’s name, in order. A / starts a
+   folder." The name picker (the parts, edits and issues are the core's):
+   * the template's parts as chips, in order: a field by its name (Artist,
+     Album Artist, Album, Title, Track Number, Disc Number, Year, Source), a
+     folder break as `/`, the separators as `␣`, `-` and `.` (named Folder,
+     Space, Dash and Dot for screen readers), other text in quotes. A
+     chip's menu: **Move Left**, **Move Right**, **Remove**;
+   * **Add**: a button per field, then `/` Folder, `␣` Space, `-` Dash and
+     `.` Dot; each adds its part at the end;
+   * "Preview: Album Artist/Album/01 Title.flac", and the first thing wrong:
+     "Add at least one part.", "Jellyfesh doesn’t know {field}.", "A { has
+     no closing }.", "A folder has no name: remove the extra /." or "The
+     name ends with a folder: add a part after the last /." (in the danger
+     colour: the name is not saved, the last good one stays), or "Without
+     the title, songs may get the same name." (a warning: it is saved);
+   * **Edit as Text**: the template's text field, for text the buttons
+     cannot add; **Use Default** while it isn't the default.
+4. **Tags**: "Converted files get the checked tags. Original files get the
+   ones they lack when Add Missing Tags is on."
+   * **Add Missing Tags** (off): "Original files are kept as they are unless
+     this is on.";
+   * a checkbox per tag, all on: Title, Artist, Album, Album Artist, Track
+     Number, Disc Number, Year, Genre, Cover, Lyrics.
+5. **Lyrics and Cover Files**:
+   * **Save .lrc Files** (off): "Synced lyrics in an .lrc file beside each
+     song.";
+   * **Save Cover Image** (off): "A cover image in each album’s folder, or
+     one named after the song when albums share a folder."
+6. **Network**: **Pause on Metered Connections** (on): "Downloads wait while
    you're on mobile data, a hotspot or another metered connection." Every app
    reports its network to the core, so every app but the web shows it.
    **Downloads at Once** (1–4).
-6. **Space Used** and **Remove All Downloads…** (asks first).
+7. **Space Used** and **Remove All Downloads…** (asks first).
 
 **Sources**
 1. **Add a Source**: as on the Sources page. Choosing a service asks for the
@@ -886,8 +908,24 @@ own conventions and must not reuse these keys.
   * Remove Folder… says only "Its songs leave the library.".
   * Hearts, playlists and history are kept in the browser.
   * No Output Device: a browser decides where sound goes.
-  * No Downloads place or Settings section: Download saves one file through
-    the browser.
+  * No Downloads place. Settings › Downloads has Folder, File Names, Tags
+    and Lyrics and Cover Files only (no Quality, Network or Space Used: the
+    web saves originals one at a time and keeps no list of downloads):
+    * Folder: **Choose Folder…** where the browser can save into a folder
+      (Chrome and Edge on a computer), then **Change…** and **Use Browser
+      Downloads**, and "Jellyfesh asks again for permission to save in
+      “{folder}” when you download." while the browser has not kept the
+      permission. Elsewhere: "This browser saves each file in its own
+      downloads folder, without folders. Chrome and Edge on a computer can
+      save into a folder you choose."
+    * Without a folder, Download saves the song through the browser, named
+      by the template's last part ("Without a folder, only the part after
+      the last / names the file."), then offers its lyrics and cover one
+      click each: "Save the Lyrics and Cover?" with **Save .lrc File** and
+      **Save Cover Image**.
+    * The tags' checkboxes are greyed while Add Missing Tags is off:
+      "Jellyfesh Web saves original files: they get the checked tags they
+      lack when Add Missing Tags is on."
   * The mini player needs Document Picture-in-Picture (Chrome and Edge 116+,
     Firefox 151+, desktops).
     * Elsewhere its button is hidden and Ctrl+M does nothing.

@@ -118,7 +118,11 @@ local network by Android's definition; Android apps ask for
 plays and its library scans, lowercase without the dot: what file pickers and
 drag and drop accept) and
 `download_preview(template) -> String` (the File Names setting's live preview,
-"Album Artist/Album/01 Title.flac").
+"Album Artist/Album/01 Title.flac"), and from v0.1.0
+`download_template(template) -> DownloadTemplate` (the name picker's parts,
+issues, whether the template can be saved, and the preview) and
+`edit_download_template(template, edit: TemplateEdit) -> String` (a part
+added at the end, removed or moved; `core-api.md`, "Downloads").
 
 **Config:** `CoreConfig { data_dir, cache_dir, output: OutputKind, buffer_ms
 (200), restore_session (true), persist_session (true), watch_folders (true),
@@ -382,6 +386,8 @@ char *jf_default_data_dir(void);  char *jf_default_cache_dir(void);  char *jf_li
 char *jf_lyrics_bar(const char *args_json);  /* {"timeline", "t_ms"} -> {"ok": LyricsBar} */
 char *jf_address_is_local(const char *args_json);  /* {"address"} -> {"ok": bool} */
 char *jf_download_preview(const char *args_json);  /* {"template"} -> {"ok": string} */
+char *jf_download_template(const char *args_json);  /* {"template"} -> {"ok": DownloadTemplate} */
+char *jf_edit_download_template(const char *args_json);  /* {"template", "edit"} -> {"ok": string} */
 void jf_string_free(char *s);
 ```
 
@@ -397,7 +403,13 @@ void jf_string_free(char *s);
   (`{"address"}` → `{"ok": bool}`; C# `JellyfeshMethods.AddressIsLocal`) and
   `jf_download_preview` (`{"template"}` → `{"ok": "…"}`; C#
   `JellyfeshMethods.DownloadPreview`), and `jf_audio_extensions` (no
-  arguments → `{"ok": ["mp3", …]}`; C# `JellyfeshMethods.AudioExtensions`). Results are `{"ok": <value>}` or
+  arguments → `{"ok": ["mp3", …]}`; C# `JellyfeshMethods.AudioExtensions`).
+  v0.1.0 adds `jf_download_template` (`{"template"}` →
+  `{"ok": DownloadTemplate}`; C# `JellyfeshMethods.DownloadTemplate`) and
+  `jf_edit_download_template` (`{"template", "edit": TemplateEdit}` →
+  `{"ok": "…"}`; C# `JellyfeshMethods.EditDownloadTemplate`). In C#, a
+  `TemplatePart`'s field, separator and text are each its `Value` (the JSON
+  keeps `field`, `separator` and `text`). Results are `{"ok": <value>}` or
   `{"error": {"kind": "...", "message": "..."}}`; `jf_core_new` writes the
   error object to `*error_json`.
 * The handle may be used from any thread at once, but `jf_core_free` must not

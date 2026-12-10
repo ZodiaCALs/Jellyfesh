@@ -124,8 +124,10 @@ brought, and where:
     source's song, which plays the file, offline too. The rows sit in lazy stacks.
   * **Settings › Downloads** (`Views/Settings/DownloadsSettings.swift`), between Library and
     Sources: Folder with Show in Finder and Change…, Quality (Original, High, Normal, Low), File
-    Names with its fields and a live preview from the core's rules (`downloadPreview`), the Tags
-    switches, Network (**Pause on Metered Connections**, on, the core's `wifiOnly`: the app reports
+    Names (ADR-0034 §1: the name picker, its parts as chips with Move Left, Move Right and Remove,
+    buttons that add a part, the core's preview and what is wrong, Edit as Text and Use Default;
+    `NamePickerDraft` saves only what the core's `downloadTemplate` calls valid), Tags (Add Missing
+    Tags and a checkbox per tag), Lyrics and Cover Files (Save .lrc Files, Save Cover Image), Network (**Pause on Metered Connections**, on, the core's `wifiOnly`: the app reports
     a hotspot or Low Data Mode as metered, so without the switch such downloads would never start;
     and Downloads at Once, 1 to 4), and Space Used with **Remove All Downloads…** (asked first).
   * **The folder.** The core is told `~/Music/Jellyfesh` (`CoreConfig.downloadsDir`; the real
