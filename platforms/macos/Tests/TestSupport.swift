@@ -64,6 +64,17 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     func monotonicNowNs() -> UInt64 { nowNs }
     func equalizerPresets() -> [EqualizerPreset] { equalizerPresetsResult }
     func downloadPreview(template: String) -> String { "Preview/\(template)" }
+    /// What `downloadTemplate` answers by template; anything else is valid with no parts.
+    var downloadTemplates: [String: NameTemplate] = [:]
+    func downloadTemplate(_ template: String) -> NameTemplate {
+        downloadTemplates[template] ?? NameTemplate(parts: [], issues: [], valid: true, preview: "Preview/\(template)")
+    }
+
+    private(set) var templateEdits: [NameEdit] = []
+    func editDownloadTemplate(_ template: String, edit: NameEdit) -> String {
+        templateEdits.append(edit)
+        return template + "+"
+    }
     func shutdown() {}
 
     func registerExternalPlayer(id: String, name: String, player: AppPlayer) throws {

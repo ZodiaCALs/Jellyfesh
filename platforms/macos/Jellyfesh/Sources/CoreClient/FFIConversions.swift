@@ -658,6 +658,102 @@ extension DownloadQualityOption {
     }
 }
 
+extension NameField {
+    init(_ f: TemplateField) {
+        switch f {
+        case .artist: self = .artist
+        case .albumArtist: self = .albumArtist
+        case .album: self = .album
+        case .title: self = .title
+        case .track: self = .track
+        case .disc: self = .disc
+        case .year: self = .year
+        case .source: self = .source
+        }
+    }
+
+    var ffi: TemplateField {
+        switch self {
+        case .artist: return .artist
+        case .albumArtist: return .albumArtist
+        case .album: return .album
+        case .title: return .title
+        case .track: return .track
+        case .disc: return .disc
+        case .year: return .year
+        case .source: return .source
+        }
+    }
+}
+
+extension NameSeparator {
+    init(_ s: TemplateSeparator) {
+        switch s {
+        case .space: self = .space
+        case .dash: self = .dash
+        case .dot: self = .dot
+        }
+    }
+
+    var ffi: TemplateSeparator {
+        switch self {
+        case .space: return .space
+        case .dash: return .dash
+        case .dot: return .dot
+        }
+    }
+}
+
+extension NamePart {
+    init(_ p: TemplatePart) {
+        switch p {
+        case .field(let field): self = .field(NameField(field))
+        case .folder: self = .folder
+        case .separator(let separator): self = .separator(NameSeparator(separator))
+        case .text(let text): self = .text(text)
+        }
+    }
+
+    var ffi: TemplatePart {
+        switch self {
+        case .field(let field): return .field(field: field.ffi)
+        case .folder: return .folder
+        case .separator(let separator): return .separator(separator: separator.ffi)
+        case .text(let text): return .text(text: text)
+        }
+    }
+}
+
+extension NameIssue {
+    init(_ i: TemplateIssue) {
+        switch i {
+        case .empty: self = .empty
+        case .unknownField(let name): self = .unknownField(name)
+        case .unclosed: self = .unclosed
+        case .emptyFolder: self = .emptyFolder
+        case .endsWithFolder: self = .endsWithFolder
+        case .noTitle: self = .noTitle
+        }
+    }
+}
+
+extension NameEdit {
+    var ffi: TemplateEdit {
+        switch self {
+        case .add(let part): return .add(part: part.ffi)
+        case .remove(let index): return .remove(index: UInt32(clamping: index))
+        case .move(let from, let to): return .move(from: UInt32(clamping: from), to: UInt32(clamping: to))
+        }
+    }
+}
+
+extension NameTemplate {
+    init(_ t: DownloadTemplate) {
+        self.init(parts: t.parts.map { NamePart($0) }, issues: t.issues.map { NameIssue($0) }, valid: t.valid,
+                  preview: t.preview)
+    }
+}
+
 extension DownloadTagOptions {
     init(_ t: DownloadTags) {
         self.init(title: t.title, artist: t.artist, album: t.album, albumArtist: t.albumArtist, track: t.track,

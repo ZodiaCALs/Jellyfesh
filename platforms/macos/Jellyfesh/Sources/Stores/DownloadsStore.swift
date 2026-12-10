@@ -120,6 +120,16 @@ final class DownloadsStore {
         client.downloadPreview(template: template)
     }
 
+    /// File Names as the name picker shows it (ADR-0034 §1; cheap, from the core's rules).
+    func template(_ template: String) -> NameTemplate {
+        client.downloadTemplate(template)
+    }
+
+    /// `template` with one of the picker's edits.
+    func edit(_ template: String, _ edit: NameEdit) -> String {
+        client.editDownloadTemplate(template, edit: edit)
+    }
+
     /// Why downloads wait.
     nonisolated static func paused(_ pause: DownloadsPause) -> String {
         switch pause {

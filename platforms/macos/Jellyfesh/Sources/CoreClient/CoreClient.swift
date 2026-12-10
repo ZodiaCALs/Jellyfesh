@@ -58,6 +58,14 @@ protocol CoreClient: AnyObject {
     /// Downloads' live preview. Cheap: no query of the running core.
     func downloadPreview(template: String) -> String
 
+    /// File Names as the name picker shows it (`download_template`, ADR-0034 §1): its parts, what
+    /// is wrong with it, whether it can be saved, and the preview. Cheap: no query of the running
+    /// core.
+    func downloadTemplate(_ template: String) -> NameTemplate
+
+    /// `template` with one part added at the end, removed or moved (`edit_download_template`).
+    func editDownloadTemplate(_ template: String, edit: NameEdit) -> String
+
     /// Saves the session and stops the core. Afterwards queries throw `.shutDown`.
     func shutdown()
 
