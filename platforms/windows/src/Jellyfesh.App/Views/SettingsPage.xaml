@@ -780,7 +780,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- ===== Downloads (ADR-0025 §2): Folder, Quality, File Names, Tags, Network, Space Used ===== -->
+                <!-- ===== Downloads (ADR-0025 §2, ADR-0034): Folder, Quality, File Names, Tags, Lyrics and Cover Files, Network, Space Used ===== -->
                 <StackPanel x:Name="DownloadsPanel" Spacing="16" Visibility="Collapsed">
                     <!-- Folder: where downloads go, with Change… and Show in Explorer. -->
                     <Border Style="{StaticResource SettingsGroup}">
@@ -812,52 +812,128 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- File Names: the template, the core's preview of one song's path, and its fields. -->
+                    <!-- File Names (ADR-0034 §1): the template's parts as chips, each with Move Left, Move Right and
+                         Remove; buttons that add a part at the end; the core's preview and what is wrong; Edit as
+                         Text (for what the buttons cannot add) and Use Default. -->
                     <Border Style="{StaticResource SettingsGroup}">
-                        <StackPanel Spacing="8">
-                            <TextBlock x:Uid="Downloads_FileNames" Style="{StaticResource CardHeading}" Text="File Names" />
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock x:Uid="Downloads_FileNames" Style="{StaticResource CardHeading}" Text="File Names" />
+                                <TextBlock x:Uid="Downloads_FileNamesHint" Style="{StaticResource JfSecondaryBodyText}" Text="The parts of each file’s name, in order. A / starts a folder." TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border Padding="8,8,2,2" Background="{ThemeResource JfFill}" CornerRadius="8">
+                                <ItemsControl x:Uid="Downloads_NameParts" AutomationProperties.Name="Name Parts" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.NameParts}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <controls:WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:NameChip">
+                                            <Button Margin="0,0,6,6" AutomationProperties.Name="{x:Bind Name}" Content="{x:Bind Label}" Style="{StaticResource JfChipButtonStyle}" ToolTipService.ToolTip="{x:Bind Name}">
+                                                <Button.Flyout>
+                                                    <MenuFlyout>
+                                                        <MenuFlyoutItem x:Uid="Downloads_MoveLeft" Command="{x:Bind MoveLeftCommand}" Text="Move Left" />
+                                                        <MenuFlyoutItem x:Uid="Downloads_MoveRight" Command="{x:Bind MoveRightCommand}" Text="Move Right" />
+                                                        <MenuFlyoutItem x:Uid="Downloads_RemovePart" Command="{x:Bind RemoveCommand}" Text="Remove" />
+                                                    </MenuFlyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                            <StackPanel Spacing="6">
+                                <TextBlock x:Uid="Downloads_AddParts" Style="{StaticResource JfCaptionText}" Text="Add" />
+                                <ItemsControl x:Uid="Downloads_AddPartList" AutomationProperties.Name="Add" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.NameChoices}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <controls:WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:NameChoice">
+                                            <Button Margin="0,0,6,6" AutomationProperties.Name="{x:Bind Name}" Click="OnAddNamePartClick" Content="{x:Bind Label}" Style="{StaticResource JfChipButtonStyle}" Tag="{x:Bind}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource RowTitle}" Text="{x:Bind ViewModel.Downloads.NamePreview, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NamePreview), Mode=OneWay}" />
+                            <TextBlock FontSize="13" Foreground="{ThemeResource JfDanger}" Text="{x:Bind ViewModel.Downloads.NameError, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NameError), Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Downloads.NameWarning, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(ViewModel.Downloads.NameWarning), Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ToggleButton x:Uid="Downloads_EditAsText" Click="OnEditNameAsTextClick" Content="Edit as Text" IsChecked="{x:Bind ViewModel.Downloads.EditNameAsText, Mode=OneWay}" />
+                                <Button x:Uid="Downloads_UseDefault" Command="{x:Bind ViewModel.Downloads.UseDefaultNameCommand}" Content="Use Default" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Downloads.CanUseDefault), Mode=OneWay}" />
+                            </StackPanel>
                             <TextBox
                                 x:Uid="Downloads_Template"
                                 AutomationProperties.Name="File Names"
                                 FontFamily="Cascadia Mono, Consolas"
                                 KeyDown="OnNameTemplateKeyDown"
                                 LostFocus="OnNameTemplateLostFocus"
-                                Text="{x:Bind ViewModel.Downloads.NameTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Downloads.NamePreview, Mode=OneWay}" TextWrapping="Wrap" />
-                            <TextBlock x:Uid="Downloads_Fields" Style="{StaticResource JfCaptionText}" Text="Fields: {artist}, {album_artist}, {album}, {title}, {track}, {disc}, {year}, {source}" TextWrapping="Wrap" />
+                                Text="{x:Bind ViewModel.Downloads.NameTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{x:Bind shell:Bind.Visible(ViewModel.Downloads.EditNameAsText), Mode=OneWay}" />
                         </StackPanel>
                     </Border>
 
-                    <!-- Tags: Add Missing Cover and Lyrics, Lyrics, Save .lrc Files. -->
+                    <!-- Tags (ADR-0034 §3): Add Missing Tags, and the tags written (converted files always). -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
-                            <TextBlock x:Uid="Downloads_Tags" Style="{StaticResource CardHeading}" Text="Tags" />
+                            <StackPanel Spacing="2">
+                                <TextBlock x:Uid="Downloads_Tags" Style="{StaticResource CardHeading}" Text="Tags" />
+                                <TextBlock x:Uid="Downloads_TagsHint" Style="{StaticResource JfSecondaryBodyText}" Text="Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on." TextWrapping="Wrap" />
+                            </StackPanel>
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock x:Uid="Downloads_AddMissingTitle" Style="{StaticResource RowTitle}" Text="Add Missing Cover and Lyrics" />
+                                    <TextBlock x:Uid="Downloads_AddMissingTitle" Style="{StaticResource RowTitle}" Text="Add Missing Tags" />
                                     <TextBlock x:Uid="Downloads_AddMissingHint" Style="{StaticResource JfSecondaryBodyText}" Text="Original files are kept as they are unless this is on." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <ToggleSwitch x:Uid="Downloads_AddMissing" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Add Missing Cover and Lyrics" IsOn="{x:Bind ViewModel.Downloads.AddMissingCoverAndLyrics, Mode=TwoWay}" />
+                                <ToggleSwitch x:Uid="Downloads_AddMissing" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Add Missing Tags" IsOn="{x:Bind ViewModel.Downloads.AddMissingTags, Mode=TwoWay}" />
                             </Grid>
+                            <ItemsControl x:Uid="Downloads_TagList" AutomationProperties.Name="Tags" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.TagChoices}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <controls:WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TagChoice">
+                                        <CheckBox MinWidth="168" Click="OnDownloadTagClick" Content="{x:Bind Name}" IsChecked="{x:Bind IsChecked, Mode=OneWay}" Tag="{x:Bind}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Lyrics and Cover Files (ADR-0034 §2): an .lrc file beside each song, and the album's cover image. -->
+                    <Border Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="12">
+                            <TextBlock x:Uid="Downloads_Extras" Style="{StaticResource CardHeading}" Text="Lyrics and Cover Files" />
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Uid="Downloads_LyricsTitle" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Lyrics" />
-                                <ToggleSwitch x:Uid="Downloads_Lyrics" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Lyrics" IsOn="{x:Bind ViewModel.Downloads.LyricsInTags, Mode=TwoWay}" />
-                            </Grid>
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Uid="Downloads_LrcTitle" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Save .lrc Files" />
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Downloads_LrcTitle" Style="{StaticResource RowTitle}" Text="Save .lrc Files" />
+                                    <TextBlock x:Uid="Downloads_LrcHint" Style="{StaticResource JfSecondaryBodyText}" Text="Synced lyrics in an .lrc file beside each song." TextWrapping="Wrap" />
+                                </StackPanel>
                                 <ToggleSwitch x:Uid="Downloads_Lrc" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Save .lrc Files" IsOn="{x:Bind ViewModel.Downloads.SaveLrcFiles, Mode=TwoWay}" />
+                            </Grid>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Downloads_CoverTitle" Style="{StaticResource RowTitle}" Text="Save Cover Image" />
+                                    <TextBlock x:Uid="Downloads_CoverHint" Style="{StaticResource JfSecondaryBodyText}" Text="A cover image in each album’s folder, or one named after the song when albums share a folder." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch x:Uid="Downloads_Cover" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Save Cover Image" IsOn="{x:Bind ViewModel.Downloads.SaveCoverImage, Mode=TwoWay}" />
                             </Grid>
                         </StackPanel>
                     </Border>

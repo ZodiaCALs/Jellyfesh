@@ -69,6 +69,88 @@ public sealed record DownloadSettings(
         null, DownloadQuality.Original, "{album_artist}/{album}/{track} {title}", false, DownloadTags.All, false, false, true, 2);
 }
 
+/// <summary>A field of a File Names template (ADR-0034 §1; the core's TemplateField).</summary>
+public enum NameField
+{
+    Artist,
+    AlbumArtist,
+    Album,
+    Title,
+    Track,
+    Disc,
+    Year,
+    Source,
+}
+
+/// <summary>What the name picker puts between parts (TemplateSeparator): a space, " - " or ".".</summary>
+public enum NameSeparator
+{
+    Space,
+    Dash,
+    Dot,
+}
+
+/// <summary>One part of a File Names template, as the name picker shows it (TemplatePart).</summary>
+public abstract record NamePart
+{
+    private NamePart() { }
+
+    public sealed record Field(NameField Value) : NamePart;
+
+    /// <summary>"/": what follows goes in a folder named by what comes before.</summary>
+    public sealed record Folder : NamePart;
+
+    public sealed record Separator(NameSeparator Value) : NamePart;
+
+    /// <summary>Text typed in the template's text field: shown, moved and removed as it is.</summary>
+    public sealed record Text(string Value) : NamePart;
+}
+
+/// <summary>What is wrong with a File Names template (TemplateIssue). All but NoTitle are errors: such a
+/// template stays a draft and is not saved.</summary>
+public abstract record NameIssue
+{
+    private NameIssue() { }
+
+    public bool IsError => this is not NoTitle;
+
+    public sealed record Empty : NameIssue;
+
+    /// <summary><paramref name="Name"/> is the unknown field without its braces.</summary>
+    public sealed record UnknownField(string Name) : NameIssue;
+
+    public sealed record Unclosed : NameIssue;
+
+    public sealed record EmptyFolder : NameIssue;
+
+    public sealed record EndsWithFolder : NameIssue;
+
+    /// <summary>A warning: the template can be saved.</summary>
+    public sealed record NoTitle : NameIssue;
+}
+
+/// <summary>One change the name picker makes (TemplateEdit).</summary>
+public abstract record NameEdit
+{
+    private NameEdit() { }
+
+    /// <summary>Adds a part at the end.</summary>
+    public sealed record Add(NamePart Part) : NameEdit;
+
+    public sealed record Remove(int Index) : NameEdit;
+
+    /// <summary>Move Left: <paramref name="To"/> is <paramref name="From"/> - 1; Move Right: From + 1.</summary>
+    public sealed record Move(int From, int To) : NameEdit;
+}
+
+/// <summary>File Names as the name picker shows it (the core's download_template): the parts, what is wrong
+/// (errors first, then the warning), whether it can be saved, and the live preview (empty without parts).</summary>
+public sealed record ShownTemplate(IReadOnlyList<NamePart> Parts, IReadOnlyList<NameIssue> Issues, bool Valid, string Preview)
+{
+    /// <summary>What shows while the core cannot answer: no parts, nothing to say, and nothing to save.</summary>
+    public static ShownTemplate None { get; } = new([], [], false, string.Empty);
+}
+
 /// <summary>Settings › Appearance › Mini Player (ADR-0026 §4).</summary>
 public sealed record MiniPlayerSettings(bool KeepOnTop, bool OpenWhenWindowClosed, bool ShowLyricsLine, bool AndroidPip)
 {

@@ -771,6 +771,46 @@ public static class FfiMapping
     public static M.MiniPlayerSettings ToModel(F.MiniPlayerSettings m) =>
         new(m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip);
 
+    public static M.NameField ToModel(F.TemplateField f) => f switch
+    {
+        F.TemplateField.Artist => M.NameField.Artist,
+        F.TemplateField.AlbumArtist => M.NameField.AlbumArtist,
+        F.TemplateField.Album => M.NameField.Album,
+        F.TemplateField.Title => M.NameField.Title,
+        F.TemplateField.Track => M.NameField.Track,
+        F.TemplateField.Disc => M.NameField.Disc,
+        F.TemplateField.Year => M.NameField.Year,
+        _ => M.NameField.Source,
+    };
+
+    public static M.NameSeparator ToModel(F.TemplateSeparator s) => s switch
+    {
+        F.TemplateSeparator.Dash => M.NameSeparator.Dash,
+        F.TemplateSeparator.Dot => M.NameSeparator.Dot,
+        _ => M.NameSeparator.Space,
+    };
+
+    public static M.NamePart ToModel(F.TemplatePart p) => p switch
+    {
+        F.TemplatePart.Field f => new M.NamePart.Field(ToModel(f.Value)),
+        F.TemplatePart.Separator s => new M.NamePart.Separator(ToModel(s.Value)),
+        F.TemplatePart.Text t => new M.NamePart.Text(t.Value),
+        _ => new M.NamePart.Folder(),
+    };
+
+    public static M.NameIssue ToModel(F.TemplateIssue i) => i switch
+    {
+        F.TemplateIssue.UnknownField u => new M.NameIssue.UnknownField(u.Name),
+        F.TemplateIssue.Unclosed => new M.NameIssue.Unclosed(),
+        F.TemplateIssue.EmptyFolder => new M.NameIssue.EmptyFolder(),
+        F.TemplateIssue.EndsWithFolder => new M.NameIssue.EndsWithFolder(),
+        F.TemplateIssue.NoTitle => new M.NameIssue.NoTitle(),
+        _ => new M.NameIssue.Empty(),
+    };
+
+    public static M.ShownTemplate ToModel(F.DownloadTemplate t) =>
+        new(List(t.Parts, ToModel), List(t.Issues, ToModel), t.Valid, t.Preview);
+
     public static M.QualityNote ToModel(F.QualityNote n) => n switch
     {
         F.QualityNote.SetInService s => new M.QualityNote.SetInService(s.Service),
@@ -856,6 +896,42 @@ public static class FfiMapping
 
     public static F.MiniPlayerSettings ToFfi(M.MiniPlayerSettings m) =>
         new(m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip);
+
+    public static F.TemplateField ToFfi(M.NameField f) => f switch
+    {
+        M.NameField.Artist => F.TemplateField.Artist,
+        M.NameField.AlbumArtist => F.TemplateField.AlbumArtist,
+        M.NameField.Album => F.TemplateField.Album,
+        M.NameField.Title => F.TemplateField.Title,
+        M.NameField.Track => F.TemplateField.Track,
+        M.NameField.Disc => F.TemplateField.Disc,
+        M.NameField.Year => F.TemplateField.Year,
+        _ => F.TemplateField.Source,
+    };
+
+    public static F.TemplateSeparator ToFfi(M.NameSeparator s) => s switch
+    {
+        M.NameSeparator.Dash => F.TemplateSeparator.Dash,
+        M.NameSeparator.Dot => F.TemplateSeparator.Dot,
+        _ => F.TemplateSeparator.Space,
+    };
+
+    public static F.TemplatePart ToFfi(M.NamePart p) => p switch
+    {
+        M.NamePart.Field f => new F.TemplatePart.Field(ToFfi(f.Value)),
+        M.NamePart.Separator s => new F.TemplatePart.Separator(ToFfi(s.Value)),
+        M.NamePart.Text t => new F.TemplatePart.Text(t.Value),
+        _ => new F.TemplatePart.Folder(),
+    };
+
+    /// <summary>A picker's edit; indexes below 0 (Move Left on the first chip) are 0.</summary>
+    public static F.TemplateEdit ToFfi(M.NameEdit e) => e switch
+    {
+        M.NameEdit.Add a => new F.TemplateEdit.Add(ToFfi(a.Part)),
+        M.NameEdit.Remove r => new F.TemplateEdit.Remove((uint)Math.Max(r.Index, 0)),
+        M.NameEdit.Move m => new F.TemplateEdit.Move((uint)Math.Max(m.From, 0), (uint)Math.Max(m.To, 0)),
+        _ => throw new ArgumentException("not one of the name picker's edits", nameof(e)),
+    };
 
     public static F.SourceLibraryPart ToFfi(M.SourceLibraryPart p) => p switch
     {

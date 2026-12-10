@@ -654,13 +654,19 @@
     <value>重试</value>
   </data>
   <data name="Downloads_AddMissing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>补充缺少的封面和歌词</value>
+    <value>补充缺少的标签</value>
   </data>
   <data name="Downloads_AddMissingHint.Text" xml:space="preserve">
     <value>关闭此项时，原始文件保持原样。</value>
   </data>
   <data name="Downloads_AddMissingTitle.Text" xml:space="preserve">
-    <value>补充缺少的封面和歌词</value>
+    <value>补充缺少的标签</value>
+  </data>
+  <data name="Downloads_AddPartList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="Downloads_AddParts.Text" xml:space="preserve">
+    <value>添加</value>
   </data>
   <data name="Downloads_AtOnce.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>同时下载数</value>
@@ -674,8 +680,20 @@
   <data name="Downloads_ChangeFolder.Content" xml:space="preserve">
     <value>更改…</value>
   </data>
+  <data name="Downloads_Cover.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>保存封面图片</value>
+  </data>
+  <data name="Downloads_CoverHint.Text" xml:space="preserve">
+    <value>在每张专辑的文件夹中保存封面图片；多张专辑共用一个文件夹时，则以歌曲名称命名。</value>
+  </data>
+  <data name="Downloads_CoverTitle.Text" xml:space="preserve">
+    <value>保存封面图片</value>
+  </data>
   <data name="Downloads_Downloading" xml:space="preserve">
     <value>正在下载…</value>
+  </data>
+  <data name="Downloads_EditAsText.Content" xml:space="preserve">
+    <value>以文本编辑</value>
   </data>
   <data name="Downloads_Empty.Text" xml:space="preserve">
     <value>从你的服务器下载专辑和歌单，即可离线播放。</value>
@@ -683,11 +701,38 @@
   <data name="Downloads_EmptyTitle.Text" xml:space="preserve">
     <value>还没有下载</value>
   </data>
-  <data name="Downloads_Fields.Text" xml:space="preserve">
-    <value>字段：{artist}, {album_artist}, {album}, {title}, {track}, {disc}, {year}, {source}</value>
+  <data name="Downloads_Extras.Text" xml:space="preserve">
+    <value>歌词和封面文件</value>
+  </data>
+  <data name="Downloads_FieldAlbum" xml:space="preserve">
+    <value>专辑</value>
+  </data>
+  <data name="Downloads_FieldAlbumArtist" xml:space="preserve">
+    <value>专辑艺人</value>
+  </data>
+  <data name="Downloads_FieldArtist" xml:space="preserve">
+    <value>艺人</value>
+  </data>
+  <data name="Downloads_FieldDisc" xml:space="preserve">
+    <value>光盘编号</value>
+  </data>
+  <data name="Downloads_FieldSource" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Downloads_FieldTitle" xml:space="preserve">
+    <value>标题</value>
+  </data>
+  <data name="Downloads_FieldTrack" xml:space="preserve">
+    <value>曲目编号</value>
+  </data>
+  <data name="Downloads_FieldYear" xml:space="preserve">
+    <value>年份</value>
   </data>
   <data name="Downloads_FileNames.Text" xml:space="preserve">
     <value>文件名</value>
+  </data>
+  <data name="Downloads_FileNamesHint.Text" xml:space="preserve">
+    <value>按顺序排列每个文件名的组成部分。/ 表示新建一层文件夹。</value>
   </data>
   <data name="Downloads_Folder.Text" xml:space="preserve">
     <value>文件夹</value>
@@ -698,20 +743,35 @@
   <data name="Downloads_InProgress.Text" xml:space="preserve">
     <value>进行中</value>
   </data>
+  <data name="Downloads_IssueEmpty" xml:space="preserve">
+    <value>请至少添加一个组成部分。</value>
+  </data>
+  <data name="Downloads_IssueEmptyFolder" xml:space="preserve">
+    <value>有一个文件夹没有名称：请删除多余的 /。</value>
+  </data>
+  <data name="Downloads_IssueEndsWithFolder" xml:space="preserve">
+    <value>名称以文件夹结尾：请在最后一个 / 之后添加组成部分。</value>
+  </data>
+  <data name="Downloads_IssueNoTitle" xml:space="preserve">
+    <value>没有标题时，多首歌曲可能会同名。</value>
+  </data>
+  <data name="Downloads_IssueUnclosed" xml:space="preserve">
+    <value>{ 缺少对应的 }。</value>
+  </data>
+  <data name="Downloads_IssueUnknownField" xml:space="preserve">
+    <value>Jellyfesh 无法识别 {0}。</value>
+  </data>
   <data name="Downloads_Low.Content" xml:space="preserve">
     <value>低</value>
   </data>
   <data name="Downloads_Lrc.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>保存 .lrc 文件</value>
   </data>
+  <data name="Downloads_LrcHint.Text" xml:space="preserve">
+    <value>将同步歌词另存为每首歌旁边的 .lrc 文件。</value>
+  </data>
   <data name="Downloads_LrcTitle.Text" xml:space="preserve">
     <value>保存 .lrc 文件</value>
-  </data>
-  <data name="Downloads_Lyrics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>歌词</value>
-  </data>
-  <data name="Downloads_LyricsTitle.Text" xml:space="preserve">
-    <value>歌词</value>
   </data>
   <data name="Downloads_Metered.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>在按流量计费的网络上暂停</value>
@@ -721,6 +781,15 @@
   </data>
   <data name="Downloads_MeteredTitle.Text" xml:space="preserve">
     <value>在按流量计费的网络上暂停</value>
+  </data>
+  <data name="Downloads_MoveLeft.Text" xml:space="preserve">
+    <value>左移</value>
+  </data>
+  <data name="Downloads_MoveRight.Text" xml:space="preserve">
+    <value>右移</value>
+  </data>
+  <data name="Downloads_NameParts.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>名称组成部分</value>
   </data>
   <data name="Downloads_Network.Text" xml:space="preserve">
     <value>网络</value>
@@ -745,6 +814,18 @@
   </data>
   <data name="Downloads_OriginalHint.Text" xml:space="preserve">
     <value>与服务器上保存的文件完全相同。</value>
+  </data>
+  <data name="Downloads_PartDash" xml:space="preserve">
+    <value>连字符</value>
+  </data>
+  <data name="Downloads_PartDot" xml:space="preserve">
+    <value>点</value>
+  </data>
+  <data name="Downloads_PartFolder" xml:space="preserve">
+    <value>文件夹</value>
+  </data>
+  <data name="Downloads_PartSpace" xml:space="preserve">
+    <value>空格</value>
   </data>
   <data name="Downloads_PausedMetered" xml:space="preserve">
     <value>离开按流量计费的网络后将继续下载。</value>
@@ -794,6 +875,9 @@
   <data name="Downloads_RemoveConfirm" xml:space="preserve">
     <value>移除下载</value>
   </data>
+  <data name="Downloads_RemovePart.Text" xml:space="preserve">
+    <value>移除</value>
+  </data>
   <data name="Downloads_RemoveSong.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>移除下载…</value>
   </data>
@@ -812,8 +896,23 @@
   <data name="Downloads_Summary" xml:space="preserve">
     <value>{0} · 已用 {1}</value>
   </data>
+  <data name="Downloads_TagCover" xml:space="preserve">
+    <value>封面</value>
+  </data>
+  <data name="Downloads_TagGenre" xml:space="preserve">
+    <value>流派</value>
+  </data>
+  <data name="Downloads_TagList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>标签</value>
+  </data>
+  <data name="Downloads_TagLyrics" xml:space="preserve">
+    <value>歌词</value>
+  </data>
   <data name="Downloads_Tags.Text" xml:space="preserve">
     <value>标签</value>
+  </data>
+  <data name="Downloads_TagsHint.Text" xml:space="preserve">
+    <value>转换后的文件会写入已勾选的标签；开启“补充缺少的标签”后，原始文件只补上缺少的标签。</value>
   </data>
   <data name="Downloads_Template.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>文件名</value>
@@ -826,6 +925,9 @@
   </data>
   <data name="Downloads_UnknownAlbum" xml:space="preserve">
     <value>未知专辑</value>
+  </data>
+  <data name="Downloads_UseDefault.Content" xml:space="preserve">
+    <value>恢复默认</value>
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>等待中</value>

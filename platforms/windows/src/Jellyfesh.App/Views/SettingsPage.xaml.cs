@@ -143,6 +143,28 @@ public sealed partial class SettingsPage : JfPage
     /// <summary>File Names: leaving the field sends the template.</summary>
     private void OnNameTemplateLostFocus(object sender, RoutedEventArgs e) => ViewModel.Downloads.CommitNameTemplateCommand.Execute(null);
 
+    /// <summary>File Names: an Add button puts its part at the end.</summary>
+    private void OnAddNamePartClick(object sender, RoutedEventArgs e) =>
+        ViewModel.Downloads.AddNamePartCommand.Execute((sender as FrameworkElement)?.Tag as NameChoice);
+
+    /// <summary>Edit as Text shows or hides the template's field (ToggleButton.IsChecked is a bool?, the view model's a bool).</summary>
+    private void OnEditNameAsTextClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Microsoft.UI.Xaml.Controls.Primitives.ToggleButton toggle)
+        {
+            ViewModel.Downloads.EditNameAsText = toggle.IsChecked == true;
+        }
+    }
+
+    /// <summary>A tag's checkbox under Downloads › Tags (CheckBox.IsChecked is a bool?, the choice's a bool).</summary>
+    private void OnDownloadTagClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { Tag: TagChoice tag } box)
+        {
+            tag.IsChecked = box.IsChecked == true;
+        }
+    }
+
     /// <summary>Shows one section, from its pill, a link (Sources Settings…, Customize…) or Ctrl+,.</summary>
     public void ShowSection(SettingsSection section)
     {

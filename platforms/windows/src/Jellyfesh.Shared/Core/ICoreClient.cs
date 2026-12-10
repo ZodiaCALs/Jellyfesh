@@ -98,6 +98,15 @@ public interface ICoreClient : IDisposable
     /// </summary>
     string DownloadPreview(string template);
 
+    /// <summary>
+    /// File Names as the name picker shows it (the core's download_template, ADR-0034 §1): its parts, what is
+    /// wrong with it, whether it can be saved, and the live preview. Cheap: no query of the running core.
+    /// </summary>
+    ShownTemplate DownloadTemplate(string template);
+
+    /// <summary><paramref name="template"/> with one part added at the end, removed or moved (edit_download_template).</summary>
+    string EditDownloadTemplate(string template, NameEdit edit);
+
     /// <summary>Reports what the store says about Jellyfesh Pro (store builds, at start and on every change).</summary>
     void SetStoreEntitlement(StoreEntitlement entitlement);
 
