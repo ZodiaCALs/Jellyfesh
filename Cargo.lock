@@ -2863,6 +2863,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jf-radio"
+version = "0.0.10"
+dependencies = [
+ "jf-plugin-model",
+ "jf-session",
+ "rand",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "jf-relay"
 version = "0.0.10"
 dependencies = [
