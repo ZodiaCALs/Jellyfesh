@@ -901,7 +901,7 @@ impl Default for DownloadSettings {
 }
 
 /// A field of a File Names template (ADR-0034 §1): `{artist}`, `{album_artist}`, … Show it as
-/// "Artist", "Album Artist", "Album", "Title", "Track", "Disc", "Year", "Source".
+/// "Artist", "Album Artist", "Album", "Title", "Track Number", "Disc Number", "Year", "Source".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
 pub enum TemplateField {
     Artist,

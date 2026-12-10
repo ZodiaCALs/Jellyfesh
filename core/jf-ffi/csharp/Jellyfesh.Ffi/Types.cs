@@ -787,7 +787,7 @@ public sealed record DownloadSettings(
     uint AtOnce = 2);
 
 /// <summary>A field of a File Names template (ADR-0034 §1): show it as "Artist", "Album Artist",
-/// "Album", "Title", "Track", "Disc", "Year", "Source".</summary>
+/// "Album", "Title", "Track Number", "Disc Number", "Year", "Source".</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<TemplateField>))]
 public enum TemplateField
 {
