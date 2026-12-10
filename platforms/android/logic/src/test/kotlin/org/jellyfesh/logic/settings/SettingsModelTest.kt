@@ -153,6 +153,7 @@ class SettingsModelTest {
                 SettingsGroup.DownloadQuality,
                 SettingsGroup.DownloadFileNames,
                 SettingsGroup.DownloadTags,
+                SettingsGroup.DownloadExtras,
                 SettingsGroup.DownloadNetwork,
                 SettingsGroup.DownloadSpace,
             ),

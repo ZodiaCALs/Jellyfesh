@@ -64,6 +64,66 @@ data class DownloadSettings(
     val atOnce: Int = 2,
 )
 
+// ---- File Names' name picker (v0.1.0, ADR-0034 §1) ----------------------------------------------
+
+/** A field of a File Names template (the core's `TemplateField`). */
+enum class NameField { Artist, AlbumArtist, Album, Title, Track, Disc, Year, Source }
+
+/** What the name picker puts between parts (`TemplateSeparator`): a space, " - " or ".". */
+enum class NameSeparator { Space, Dash, Dot }
+
+/** One part of a File Names template, as the name picker shows it (`TemplatePart`). */
+sealed interface NamePart {
+    data class Field(val field: NameField) : NamePart
+
+    /** `/`: what follows goes in a folder named by what comes before. */
+    data object Folder : NamePart
+
+    data class Separator(val separator: NameSeparator) : NamePart
+
+    /** Text typed in the template's text field: shown, moved and removed as it is. */
+    data class Text(val text: String) : NamePart
+}
+
+/** What is wrong with a File Names template (`TemplateIssue`): all but [NoTitle] keep it from being saved. */
+sealed interface NameIssue {
+    data object Empty : NameIssue
+
+    /** [name] is the unknown field without its braces. */
+    data class UnknownField(val name: String) : NameIssue
+
+    data object Unclosed : NameIssue
+
+    data object EmptyFolder : NameIssue
+
+    data object EndsWithFolder : NameIssue
+
+    /** A warning: the template can be saved. */
+    data object NoTitle : NameIssue
+}
+
+/** One change the name picker makes (`TemplateEdit`). */
+sealed interface NameEdit {
+    /** Adds a part at the end. */
+    data class Add(val part: NamePart) : NameEdit
+
+    data class Remove(val index: Int) : NameEdit
+
+    /** Move Left: [to] is [from] - 1; Move Right: [from] + 1. */
+    data class Move(val from: Int, val to: Int) : NameEdit
+}
+
+/**
+ * File Names as the name picker shows it (the core's `download_template`): the parts, what is wrong
+ * (errors first, then the warning), whether it can be saved, and the live preview (empty without parts).
+ */
+data class ShownTemplate(val parts: List<NamePart>, val issues: List<NameIssue>, val valid: Boolean, val preview: String) {
+    companion object {
+        /** What shows while the core cannot answer: no parts, nothing to say, and nothing to save. */
+        val NONE = ShownTemplate(emptyList(), emptyList(), false, "")
+    }
+}
+
 /** Settings › Appearance › Mini Player (ADR-0026 §4). Android uses [androidPip] only. */
 data class MiniPlayerSettings(
     val keepOnTop: Boolean = true,

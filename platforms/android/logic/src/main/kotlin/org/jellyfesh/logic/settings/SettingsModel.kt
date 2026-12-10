@@ -219,6 +219,9 @@ enum class SettingsGroup {
     DownloadFileNames,
     DownloadTags,
 
+    /** Lyrics and Cover Files: Save .lrc Files and Save Cover Image (v0.1.0, ADR-0034 §2). */
+    DownloadExtras,
+
     /** Pause on Metered Connections and Downloads at Once. */
     DownloadNetwork,
 
@@ -275,6 +278,7 @@ object SettingsLayout {
             SettingsGroup.DownloadQuality,
             SettingsGroup.DownloadFileNames,
             SettingsGroup.DownloadTags,
+            SettingsGroup.DownloadExtras,
             SettingsGroup.DownloadNetwork,
             SettingsGroup.DownloadSpace,
         )

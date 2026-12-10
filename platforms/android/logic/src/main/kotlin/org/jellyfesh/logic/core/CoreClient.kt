@@ -86,6 +86,15 @@ interface CoreClient {
      */
     fun downloadPreview(template: String): String
 
+    /**
+     * File Names as the name picker shows it (the free function `download_template`, ADR-0034 §1):
+     * its parts, what is wrong with it, whether it can be saved, and the live preview.
+     */
+    fun downloadTemplate(template: String): ShownTemplate
+
+    /** [template] with one part added at the end, removed or moved (the free function `edit_download_template`). */
+    fun editDownloadTemplate(template: String, edit: NameEdit): String
+
     /** The clock anchors are stamped with, in nanoseconds. Not for per-frame use. */
     fun monotonicNowNs(): Long
 
