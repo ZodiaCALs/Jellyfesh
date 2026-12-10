@@ -656,13 +656,19 @@
     <value>Try Again</value>
   </data>
   <data name="Downloads_AddMissing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Add Missing Cover and Lyrics</value>
+    <value>Add Missing Tags</value>
   </data>
   <data name="Downloads_AddMissingHint.Text" xml:space="preserve">
     <value>Original files are kept as they are unless this is on.</value>
   </data>
   <data name="Downloads_AddMissingTitle.Text" xml:space="preserve">
-    <value>Add Missing Cover and Lyrics</value>
+    <value>Add Missing Tags</value>
+  </data>
+  <data name="Downloads_AddPartList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Downloads_AddParts.Text" xml:space="preserve">
+    <value>Add</value>
   </data>
   <data name="Downloads_AtOnce.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Downloads at Once</value>
@@ -676,8 +682,20 @@
   <data name="Downloads_ChangeFolder.Content" xml:space="preserve">
     <value>Change…</value>
   </data>
+  <data name="Downloads_Cover.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Save Cover Image</value>
+  </data>
+  <data name="Downloads_CoverHint.Text" xml:space="preserve">
+    <value>A cover image in each album’s folder, or one named after the song when albums share a folder.</value>
+  </data>
+  <data name="Downloads_CoverTitle.Text" xml:space="preserve">
+    <value>Save Cover Image</value>
+  </data>
   <data name="Downloads_Downloading" xml:space="preserve">
     <value>Downloading…</value>
+  </data>
+  <data name="Downloads_EditAsText.Content" xml:space="preserve">
+    <value>Edit as Text</value>
   </data>
   <data name="Downloads_Empty.Text" xml:space="preserve">
     <value>Download albums and playlists from your servers to play them offline.</value>
@@ -685,11 +703,38 @@
   <data name="Downloads_EmptyTitle.Text" xml:space="preserve">
     <value>No Downloads Yet</value>
   </data>
-  <data name="Downloads_Fields.Text" xml:space="preserve">
-    <value>Fields: {artist}, {album_artist}, {album}, {title}, {track}, {disc}, {year}, {source}</value>
+  <data name="Downloads_Extras.Text" xml:space="preserve">
+    <value>Lyrics and Cover Files</value>
+  </data>
+  <data name="Downloads_FieldAlbum" xml:space="preserve">
+    <value>Album</value>
+  </data>
+  <data name="Downloads_FieldAlbumArtist" xml:space="preserve">
+    <value>Album Artist</value>
+  </data>
+  <data name="Downloads_FieldArtist" xml:space="preserve">
+    <value>Artist</value>
+  </data>
+  <data name="Downloads_FieldDisc" xml:space="preserve">
+    <value>Disc Number</value>
+  </data>
+  <data name="Downloads_FieldSource" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Downloads_FieldTitle" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Downloads_FieldTrack" xml:space="preserve">
+    <value>Track Number</value>
+  </data>
+  <data name="Downloads_FieldYear" xml:space="preserve">
+    <value>Year</value>
   </data>
   <data name="Downloads_FileNames.Text" xml:space="preserve">
     <value>File Names</value>
+  </data>
+  <data name="Downloads_FileNamesHint.Text" xml:space="preserve">
+    <value>The parts of each file’s name, in order. A / starts a folder.</value>
   </data>
   <data name="Downloads_Folder.Text" xml:space="preserve">
     <value>Folder</value>
@@ -700,20 +745,35 @@
   <data name="Downloads_InProgress.Text" xml:space="preserve">
     <value>In Progress</value>
   </data>
+  <data name="Downloads_IssueEmpty" xml:space="preserve">
+    <value>Add at least one part.</value>
+  </data>
+  <data name="Downloads_IssueEmptyFolder" xml:space="preserve">
+    <value>A folder has no name: remove the extra /.</value>
+  </data>
+  <data name="Downloads_IssueEndsWithFolder" xml:space="preserve">
+    <value>The name ends with a folder: add a part after the last /.</value>
+  </data>
+  <data name="Downloads_IssueNoTitle" xml:space="preserve">
+    <value>Without the title, songs may get the same name.</value>
+  </data>
+  <data name="Downloads_IssueUnclosed" xml:space="preserve">
+    <value>A { has no closing }.</value>
+  </data>
+  <data name="Downloads_IssueUnknownField" xml:space="preserve">
+    <value>Jellyfesh doesn’t know {0}.</value>
+  </data>
   <data name="Downloads_Low.Content" xml:space="preserve">
     <value>Low</value>
   </data>
   <data name="Downloads_Lrc.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Save .lrc Files</value>
   </data>
+  <data name="Downloads_LrcHint.Text" xml:space="preserve">
+    <value>Synced lyrics in an .lrc file beside each song.</value>
+  </data>
   <data name="Downloads_LrcTitle.Text" xml:space="preserve">
     <value>Save .lrc Files</value>
-  </data>
-  <data name="Downloads_Lyrics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Lyrics</value>
-  </data>
-  <data name="Downloads_LyricsTitle.Text" xml:space="preserve">
-    <value>Lyrics</value>
   </data>
   <data name="Downloads_Metered.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Pause on Metered Connections</value>
@@ -723,6 +783,15 @@
   </data>
   <data name="Downloads_MeteredTitle.Text" xml:space="preserve">
     <value>Pause on Metered Connections</value>
+  </data>
+  <data name="Downloads_MoveLeft.Text" xml:space="preserve">
+    <value>Move Left</value>
+  </data>
+  <data name="Downloads_MoveRight.Text" xml:space="preserve">
+    <value>Move Right</value>
+  </data>
+  <data name="Downloads_NameParts.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Name Parts</value>
   </data>
   <data name="Downloads_Network.Text" xml:space="preserve">
     <value>Network</value>
@@ -747,6 +816,18 @@
   </data>
   <data name="Downloads_OriginalHint.Text" xml:space="preserve">
     <value>The file exactly as your server keeps it.</value>
+  </data>
+  <data name="Downloads_PartDash" xml:space="preserve">
+    <value>Dash</value>
+  </data>
+  <data name="Downloads_PartDot" xml:space="preserve">
+    <value>Dot</value>
+  </data>
+  <data name="Downloads_PartFolder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Downloads_PartSpace" xml:space="preserve">
+    <value>Space</value>
   </data>
   <data name="Downloads_PausedMetered" xml:space="preserve">
     <value>Downloads resume when you're off a metered connection.</value>
@@ -796,6 +877,9 @@
   <data name="Downloads_RemoveConfirm" xml:space="preserve">
     <value>Remove Download</value>
   </data>
+  <data name="Downloads_RemovePart.Text" xml:space="preserve">
+    <value>Remove</value>
+  </data>
   <data name="Downloads_RemoveSong.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Remove Download…</value>
   </data>
@@ -814,8 +898,23 @@
   <data name="Downloads_Summary" xml:space="preserve">
     <value>{0} · {1} used</value>
   </data>
+  <data name="Downloads_TagCover" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="Downloads_TagGenre" xml:space="preserve">
+    <value>Genre</value>
+  </data>
+  <data name="Downloads_TagList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Downloads_TagLyrics" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
   <data name="Downloads_Tags.Text" xml:space="preserve">
     <value>Tags</value>
+  </data>
+  <data name="Downloads_TagsHint.Text" xml:space="preserve">
+    <value>Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on.</value>
   </data>
   <data name="Downloads_Template.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>File Names</value>
@@ -828,6 +927,9 @@
   </data>
   <data name="Downloads_UnknownAlbum" xml:space="preserve">
     <value>Unknown Album</value>
+  </data>
+  <data name="Downloads_UseDefault.Content" xml:space="preserve">
+    <value>Use Default</value>
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>Waiting</value>

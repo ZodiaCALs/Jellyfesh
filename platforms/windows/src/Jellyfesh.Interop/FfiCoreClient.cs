@@ -208,6 +208,12 @@ public sealed class FfiCoreClient : ICoreClient
 
     public string DownloadPreview(string template) => Query(() => F.JellyfeshMethods.DownloadPreview(template));
 
+    public ShownTemplate DownloadTemplate(string template) =>
+        Query(() => FfiMapping.ToModel(F.JellyfeshMethods.DownloadTemplate(template)));
+
+    public string EditDownloadTemplate(string template, NameEdit edit) =>
+        Query(() => F.JellyfeshMethods.EditDownloadTemplate(template, FfiMapping.ToFfi(edit)));
+
     public void SetStoreEntitlement(StoreEntitlement entitlement) => Query(() =>
     {
         _core.SetStoreEntitlement(FfiMapping.ToFfi(entitlement));

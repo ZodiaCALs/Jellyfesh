@@ -188,6 +188,29 @@ internal sealed class FakeCore : ICoreClient
             .Replace("{album_artist}", "Sample Artist").Replace("{artist}", "Sample Artist").Replace("{album}", "Night Swim")
             .Replace("{track}", "01").Replace("{title}", "Lantern") + ".flac";
 
+    /// <summary>
+    /// What DownloadTemplate answers, by template. Any other template is valid, without parts, with the fake
+    /// preview; a blank one has nothing to save.
+    /// </summary>
+    public Dictionary<string, ShownTemplate> Templates { get; } = new(StringComparer.Ordinal);
+
+    public ShownTemplate DownloadTemplate(string template) =>
+        Templates.TryGetValue(template, out var shown) ? shown
+        : template.Trim().Length == 0 ? new ShownTemplate([], [new NameIssue.Empty()], false, string.Empty)
+        : new ShownTemplate([], [], true, DownloadPreview(template));
+
+    /// <summary>Every EditDownloadTemplate call, in order.</summary>
+    public List<(string Template, NameEdit Edit)> TemplateEdits { get; } = [];
+
+    /// <summary>What EditDownloadTemplate answers (the template unchanged unless a test says otherwise).</summary>
+    public Func<string, NameEdit, string> EditTemplate { get; set; } = (template, _) => template;
+
+    public string EditDownloadTemplate(string template, NameEdit edit)
+    {
+        TemplateEdits.Add((template, edit));
+        return EditTemplate(template, edit);
+    }
+
     public IReadOnlyList<EqPreset> EqPresets()
     {
         Count();

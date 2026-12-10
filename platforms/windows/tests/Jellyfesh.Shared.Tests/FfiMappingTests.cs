@@ -49,6 +49,8 @@ public class FfiMappingTests
                 "HistoryEntry" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.HistoryEntry)!),
                 "DeviceInfo" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.DeviceInfo)!),
                 "EqPreset" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.EqPreset)!),
+                "DownloadTemplate" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.DownloadTemplate)!),
+                "TemplateEdit" => FfiMapping.ToFfi(EditOf(json.Deserialize(F.JellyfeshJsonContext.Default.TemplateEdit)!)),
                 "TrackQuery" => FfiMapping.ToFfi(new M.TrackQuery()),
                 "CoreConfig" => json.Deserialize(F.JellyfeshJsonContext.Default.CoreConfig)!,
                 _ => throw new Xunit.Sdk.XunitException($"unmapped sample {name}"),
@@ -320,12 +322,48 @@ public class FfiMappingTests
     }
 
     [Fact]
+    public void The_name_pickers_template_and_edits_map_both_ways()
+    {
+        var shown = FfiMapping.ToModel(new F.DownloadTemplate(
+            [new F.TemplatePart.Field(F.TemplateField.AlbumArtist), new F.TemplatePart.Folder(), new F.TemplatePart.Separator(F.TemplateSeparator.Dash), new F.TemplatePart.Text("feat.")],
+            [new F.TemplateIssue.UnknownField("genre"), new F.TemplateIssue.NoTitle()],
+            false,
+            string.Empty));
+        Assert.Equal<M.NamePart>(
+            [new M.NamePart.Field(M.NameField.AlbumArtist), new M.NamePart.Folder(), new M.NamePart.Separator(M.NameSeparator.Dash), new M.NamePart.Text("feat.")],
+            shown.Parts);
+        Assert.Equal<M.NameIssue>([new M.NameIssue.UnknownField("genre"), new M.NameIssue.NoTitle()], shown.Issues);
+        Assert.Equal((false, string.Empty), (shown.Valid, shown.Preview));
+        Assert.True(shown.Issues[0].IsError);
+        Assert.False(shown.Issues[1].IsError);
+
+        M.NameField[] fields = [M.NameField.Artist, M.NameField.AlbumArtist, M.NameField.Album, M.NameField.Title, M.NameField.Track, M.NameField.Disc, M.NameField.Year, M.NameField.Source];
+        Assert.Equal(fields, fields.Select(f => FfiMapping.ToModel(FfiMapping.ToFfi(f))));
+        M.NamePart[] parts = [new M.NamePart.Folder(), new M.NamePart.Separator(M.NameSeparator.Space), new M.NamePart.Separator(M.NameSeparator.Dot), new M.NamePart.Text("x")];
+        Assert.Equal(parts, parts.Select(p => FfiMapping.ToModel(FfiMapping.ToFfi(p))));
+
+        Assert.Equal(new F.TemplateEdit.Add(new F.TemplatePart.Separator(F.TemplateSeparator.Space)), FfiMapping.ToFfi(new M.NameEdit.Add(new M.NamePart.Separator(M.NameSeparator.Space))));
+        Assert.Equal(new F.TemplateEdit.Move(3, 2), FfiMapping.ToFfi(new M.NameEdit.Move(3, 2)));
+        Assert.Equal(new F.TemplateEdit.Remove(1), FfiMapping.ToFfi(new M.NameEdit.Remove(1)));
+        Assert.Equal(new F.TemplateEdit.Move(0, 0), FfiMapping.ToFfi(new M.NameEdit.Move(0, -1)));
+    }
+
+    [Fact]
     public void Query_failures_keep_their_kind()
     {
         var e = FfiCoreClient.Map(new F.CoreFfiException(F.CoreFfiErrorKind.NotAvailable, "playlists are not available in this build yet"));
         Assert.True(e.IsNotYetAvailable);
         Assert.Equal(M.CoreQueryError.ShutDown, FfiCoreClient.Map(new F.CoreFfiException(F.CoreFfiErrorKind.ShutDown, "gone")).Kind);
     }
+
+    /// <summary>The model's edit for one the core's JSON carries, as the name picker would make it.</summary>
+    private static M.NameEdit EditOf(F.TemplateEdit edit) => edit switch
+    {
+        F.TemplateEdit.Add a => new M.NameEdit.Add(FfiMapping.ToModel(a.Part)),
+        F.TemplateEdit.Remove r => new M.NameEdit.Remove((int)r.Index),
+        F.TemplateEdit.Move m => new M.NameEdit.Move((int)m.From, (int)m.To),
+        _ => throw new Xunit.Sdk.XunitException("unmapped edit " + edit.GetType().Name),
+    };
 
     private static M.CoreCommand RoundTripCommand(JsonElement json)
     {
