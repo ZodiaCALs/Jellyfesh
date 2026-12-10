@@ -104,6 +104,16 @@ import kotlinx.coroutines.delay
 import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.logic.core.DownloadQuality
 import org.jellyfesh.logic.settings.DownloadSettingsModel
+import org.jellyfesh.logic.settings.NameDraft
+import org.jellyfesh.logic.core.NameEdit
+import org.jellyfesh.logic.core.NameField
+import org.jellyfesh.logic.core.NameIssue
+import org.jellyfesh.logic.core.NamePart
+import org.jellyfesh.logic.core.NameSeparator
+import org.jellyfesh.logic.core.ShownTemplate
+import org.jellyfesh.android.ui.components.SheetAction
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.selected
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.android.ui.player.streamingQualityName
@@ -224,6 +234,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.DownloadQuality -> downloadQuality(state.settings)
         SettingsGroup.DownloadFileNames -> downloadFileNames()
         SettingsGroup.DownloadTags -> downloadTags(state.settings)
+        SettingsGroup.DownloadExtras -> downloadExtras(state.settings)
         SettingsGroup.DownloadNetwork -> downloadNetwork(state.settings)
         SettingsGroup.DownloadSpace -> downloadSpace(state)
         SettingsGroup.AddSource -> addSource(state)
@@ -743,62 +754,240 @@ private fun downloadQualityName(quality: DownloadQuality): Int = when (quality) 
 }
 
 /**
- * File Names: the template, a button per field (added at its end), and the core's preview of one
- * song's path. The template is saved once typing pauses; the core's value comes back unless the
- * person is still typing.
+ * File Names (ADR-0034 §1): the template's parts as chips (tap one for Move Left, Move Right and
+ * Remove), buttons that add a part at the end, the core's preview and what is wrong, Edit as Text
+ * (saved once typing pauses) and Use Default. The parts, edits and issues are the core's;
+ * [NameDraft] saves only what the core says is valid, and a draft that is not stays with its issue.
  */
 private fun LazyListScope.downloadFileNames() {
     item(key = "download-names") {
         val graph = LocalGraph.current
+        val overlays = LocalOverlays.current
         val saved = graph.store.state.collectAsState().value.settings.downloads.nameTemplate
-        var template by remember { mutableStateOf(saved) }
-        var editing by remember { mutableStateOf(false) }
-        LaunchedEffect(saved) { if (!editing) template = saved }
-        LaunchedEffect(template, editing) {
-            if (!editing) return@LaunchedEffect
-            delay(DownloadSettingsModel.TEMPLATE_SAVE_DELAY_MS)
-            editing = false
-            val latest = graph.store.state.value.settings
-            if (latest.downloads.nameTemplate != template) graph.send(SettingsEdits.set(latest) { copy(downloads = downloads.copy(nameTemplate = template)) })
+        var draft by remember { mutableStateOf(NameDraft.of(saved)) }
+        var typing by remember { mutableStateOf(false) }
+        var asText by remember { mutableStateOf(false) }
+        LaunchedEffect(saved) { if (!typing) draft = draft.follow(saved) }
+        val applyChange: (NameDraft.Change?) -> Unit = { change ->
+            if (change != null) {
+                draft = change.draft
+                change.save?.let { template ->
+                    val latest = graph.store.state.value.settings
+                    graph.send(SettingsEdits.set(latest) { copy(downloads = downloads.copy(nameTemplate = template)) })
+                }
+            }
         }
-        val preview = remember(template) { runCatching { graph.client?.downloadPreview(template) }.getOrNull() }
+        LaunchedEffect(draft.text, typing) {
+            if (!typing) return@LaunchedEffect
+            delay(DownloadSettingsModel.TEMPLATE_SAVE_DELAY_MS)
+            typing = false
+            graph.client?.let { core -> applyChange(runCatching { draft.commit(core) }.getOrNull()) }
+        }
+        val edit: (NameEdit) -> Unit = { e -> graph.client?.let { core -> applyChange(runCatching { draft.edit(core, e) }.getOrNull()) } }
+        val shown = remember(draft.text) { runCatching { graph.client?.downloadTemplate(draft.text) }.getOrNull() ?: ShownTemplate.NONE }
+        val names = shown.parts.map { namePartName(it) }
         val title = stringResource(R.string.download_file_names)
+        val partsLabel = stringResource(R.string.download_name_parts)
+        val moveLeft = stringResource(R.string.download_move_left)
+        val moveRight = stringResource(R.string.download_move_right)
+        val remove = stringResource(R.string.download_remove_part)
+        val colors = Jf.colors
         SettingsCard(title) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                JfTextField(template, {
-                    template = it
-                    editing = true
-                }, title)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DownloadSettingsModel.FIELDS.forEach { field ->
-                        JfButton(field, {
-                            template = DownloadSettingsModel.appendField(template, field)
-                            editing = true
-                        }, style = ButtonStyle.Quiet)
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                JfText(stringResource(R.string.download_file_names_desc), style = JfType.small, color = colors.ink70)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = partsLabel },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    shown.parts.forEachIndexed { i, part ->
+                        val name = names[i]
+                        val actions = listOfNotNull(
+                            SheetAction(moveLeft, R.drawable.ic_back) { edit(NameEdit.Move(i, i - 1)) }.takeIf { DownloadSettingsModel.canMoveLeft(i) },
+                            SheetAction(moveRight, R.drawable.ic_chevron_right) { edit(NameEdit.Move(i, i + 1)) }
+                                .takeIf { DownloadSettingsModel.canMoveRight(i, shown.parts.size) },
+                            SheetAction(remove, R.drawable.ic_trash, destructive = true) { edit(NameEdit.Remove(i)) },
+                        )
+                        JfButton(
+                            namePartChip(part, name),
+                            { overlays.showActions(name, null, actions) },
+                            Modifier.semantics { contentDescription = name },
+                        )
                     }
                 }
-                preview?.let { JfText(stringResource(R.string.download_preview, it), style = JfType.small, color = Jf.colors.ink70) }
+                JfText(stringResource(R.string.download_add_part), style = JfType.small, color = colors.ink70)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DownloadSettingsModel.FIELDS.forEach { field ->
+                        JfButton(nameFieldName(field), { edit(NameEdit.Add(NamePart.Field(field))) }, style = ButtonStyle.Quiet)
+                    }
+                    DownloadSettingsModel.MARKS.forEach { mark ->
+                        val name = namePartName(mark)
+                        JfButton(
+                            "${DownloadSettingsModel.symbol(mark)}  $name",
+                            { edit(NameEdit.Add(mark)) },
+                            Modifier.semantics { contentDescription = name },
+                            style = ButtonStyle.Quiet,
+                        )
+                    }
+                }
+                if (shown.preview.isNotEmpty()) {
+                    JfText(stringResource(R.string.download_preview, shown.preview), style = JfType.small, color = colors.ink90)
+                }
+                shown.issues.firstOrNull()?.let { issue ->
+                    JfText(nameIssueText(issue), style = JfType.small, color = if (DownloadSettingsModel.isError(issue)) colors.danger else colors.ink70)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    JfButton(
+                        stringResource(R.string.download_edit_as_text),
+                        { asText = !asText },
+                        Modifier.semantics { selected = asText },
+                        style = if (asText) ButtonStyle.Tonal else ButtonStyle.Quiet,
+                    )
+                    if (!draft.isDefault) {
+                        JfButton(
+                            stringResource(R.string.download_use_default),
+                            { graph.client?.let { core -> applyChange(runCatching { draft.commit(core, NameDraft.DEFAULT_TEMPLATE) }.getOrNull()) } },
+                            style = ButtonStyle.Quiet,
+                        )
+                    }
+                }
+                if (asText) {
+                    JfTextField(draft.text, {
+                        draft = draft.type(it)
+                        typing = true
+                    }, title)
+                }
             }
         }
     }
 }
 
-/** Tags: Add Missing Cover and Lyrics (off keeps originals byte for byte), Lyrics, Save .lrc Files. */
+/** A field's name, the same in every app (docs/translations.md, "Downloads (v0.1.0)"). */
+@Composable
+private fun nameFieldName(field: NameField): String = stringResource(
+    when (field) {
+        NameField.Artist -> R.string.download_field_artist
+        NameField.AlbumArtist -> R.string.download_field_album_artist
+        NameField.Album -> R.string.download_field_album
+        NameField.Title -> R.string.download_field_title
+        NameField.Track -> R.string.download_field_track
+        NameField.Disc -> R.string.download_field_disc
+        NameField.Year -> R.string.download_field_year
+        NameField.Source -> R.string.download_field_source
+    },
+)
+
+/** A part's name, for its chip's sheet and TalkBack: a field's name, Folder, Space, Dash, Dot, or the typed text. */
+@Composable
+private fun namePartName(part: NamePart): String = when (part) {
+    is NamePart.Field -> nameFieldName(part.field)
+    NamePart.Folder -> stringResource(R.string.download_part_folder)
+    is NamePart.Separator -> stringResource(
+        when (part.separator) {
+            NameSeparator.Space -> R.string.download_part_space
+            NameSeparator.Dash -> R.string.download_part_dash
+            NameSeparator.Dot -> R.string.download_part_dot
+        },
+    )
+    is NamePart.Text -> part.text
+}
+
+/** What a part's chip shows: a field's name, the folder break's or a separator's symbol, or typed text in quotes. */
+private fun namePartChip(part: NamePart, name: String): String =
+    DownloadSettingsModel.symbol(part) ?: if (part is NamePart.Text) "“${part.text}”" else name
+
+/** What is wrong with a template, in words. */
+@Composable
+private fun nameIssueText(issue: NameIssue): String = when (issue) {
+    NameIssue.Empty -> stringResource(R.string.download_issue_empty)
+    is NameIssue.UnknownField -> stringResource(R.string.download_issue_unknown_field, "{${issue.name}}")
+    NameIssue.Unclosed -> stringResource(R.string.download_issue_unclosed)
+    NameIssue.EmptyFolder -> stringResource(R.string.download_issue_empty_folder)
+    NameIssue.EndsWithFolder -> stringResource(R.string.download_issue_ends_with_folder)
+    NameIssue.NoTitle -> stringResource(R.string.download_issue_no_title)
+}
+
+/** Tags (ADR-0034 §3): Add Missing Tags (off keeps originals byte for byte) and a checkbox per tag written. */
 private fun LazyListScope.downloadTags(settings: Settings) {
     item(key = "download-tags") {
         val edit = rememberEdit(settings)
         val downloads = settings.downloads
         SettingsCard(stringResource(R.string.download_tags)) {
+            JfText(
+                stringResource(R.string.download_tags_desc),
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                style = JfType.small,
+                color = Jf.colors.ink70,
+            )
             SettingRow(stringResource(R.string.download_add_missing), description = stringResource(R.string.download_add_missing_desc)) {
                 JfSwitch(downloads.addMissingTags, { on -> edit { copy(downloads = this.downloads.copy(addMissingTags = on)) } })
             }
             Divider()
-            SettingRow(stringResource(R.string.download_lyrics)) {
-                JfSwitch(downloads.tags.lyrics, { on -> edit { copy(downloads = this.downloads.copy(tags = this.downloads.tags.copy(lyrics = on))) } })
+            DownloadSettingsModel.TAGS.forEach { tag ->
+                TagCheckRow(downloadTagName(tag.key), tag.of(downloads.tags)) { on ->
+                    edit { copy(downloads = this.downloads.copy(tags = tag.with(this.downloads.tags, on))) }
+                }
+            }
+        }
+    }
+}
+
+/** A tag's name: the fields' names, Genre, Cover and Lyrics. */
+@Composable
+private fun downloadTagName(key: String): String = stringResource(
+    when (key) {
+        "title" -> R.string.download_field_title
+        "artist" -> R.string.download_field_artist
+        "album" -> R.string.download_field_album
+        "album_artist" -> R.string.download_field_album_artist
+        "track" -> R.string.download_field_track
+        "disc" -> R.string.download_field_disc
+        "year" -> R.string.download_field_year
+        "genre" -> R.string.download_tag_genre
+        "cover" -> R.string.download_tag_cover
+        else -> R.string.download_lyrics
+    },
+)
+
+/** A checkbox row: the whole row toggles, and TalkBack reads it as a checkbox. */
+@Composable
+private fun TagCheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = Jf.colors
+    val box = RoundedCornerShape(6.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .clip(box)
+                .background(if (checked) colors.accent else Color.Transparent)
+                .border(if (checked) 0.dp else 1.5.dp, colors.lineStrong, box),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) JfIcon(R.drawable.ic_check, colors.onAccent, size = 16.dp)
+        }
+        JfText(label, style = JfType.body, color = colors.ink90)
+    }
+}
+
+/** Lyrics and Cover Files (ADR-0034 §2): an .lrc file beside each song, and each album's cover image. */
+private fun LazyListScope.downloadExtras(settings: Settings) {
+    item(key = "download-extras") {
+        val edit = rememberEdit(settings)
+        val downloads = settings.downloads
+        SettingsCard(stringResource(R.string.download_extras)) {
+            SettingRow(stringResource(R.string.download_lrc_files), description = stringResource(R.string.download_lrc_files_desc)) {
+                JfSwitch(downloads.saveLrcFiles, { on -> edit { copy(downloads = this.downloads.copy(saveLrcFiles = on)) } })
             }
             Divider()
-            SettingRow(stringResource(R.string.download_lrc_files)) {
-                JfSwitch(downloads.saveLrcFiles, { on -> edit { copy(downloads = this.downloads.copy(saveLrcFiles = on)) } })
+            SettingRow(stringResource(R.string.download_cover_image), description = stringResource(R.string.download_cover_image_desc)) {
+                JfSwitch(downloads.saveCoverImage, { on -> edit { copy(downloads = this.downloads.copy(saveCoverImage = on)) } })
             }
         }
     }

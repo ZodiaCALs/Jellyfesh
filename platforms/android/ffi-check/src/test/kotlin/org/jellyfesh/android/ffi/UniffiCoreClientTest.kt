@@ -27,6 +27,11 @@ import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.DownloadsPaused
 import org.jellyfesh.logic.core.ItemKind
 import org.jellyfesh.logic.core.MiniPlayerSettings
+import org.jellyfesh.logic.core.NameEdit
+import org.jellyfesh.logic.core.NameField
+import org.jellyfesh.logic.core.NameIssue
+import org.jellyfesh.logic.core.NamePart
+import org.jellyfesh.logic.core.NameSeparator
 import org.jellyfesh.logic.core.QualityNote
 import org.jellyfesh.logic.core.RemoteAction
 import org.jellyfesh.logic.core.RemoteDeviceKind
@@ -369,6 +374,28 @@ class UniffiCoreClientTest {
             // Settings › Downloads › File Names: the live preview is the core's.
             assertEquals("Album Artist/Album/01 Title.flac", client.downloadPreview("{album_artist}/{album}/{track} {title}"))
             assertEquals("Album_ Title_.flac", client.downloadPreview("{album}: {title}?"))
+            // The name picker (ADR-0034 §1): the parts, what is wrong and the edits are the core's.
+            val picked = client.downloadTemplate("{album}/{track}.{title}")
+            assertEquals(
+                listOf(
+                    NamePart.Field(NameField.Album),
+                    NamePart.Folder,
+                    NamePart.Field(NameField.Track),
+                    NamePart.Separator(NameSeparator.Dot),
+                    NamePart.Field(NameField.Title),
+                ),
+                picked.parts,
+            )
+            assertTrue(picked.valid && picked.issues.isEmpty())
+            assertEquals("Album/01.Title.flac", picked.preview)
+            val broken = client.downloadTemplate("{artist}/{nope} - {title")
+            assertEquals(listOf(NameIssue.UnknownField("nope"), NameIssue.Unclosed, NameIssue.NoTitle), broken.issues)
+            assertEquals(false, broken.valid)
+            assertEquals(listOf(NameIssue.Empty), client.downloadTemplate("").issues)
+            assertEquals("{artist}/", client.editDownloadTemplate("{artist}", NameEdit.Add(NamePart.Folder)))
+            assertEquals("{artist}/{title}", client.editDownloadTemplate("{artist}/", NameEdit.Add(NamePart.Field(NameField.Title))))
+            assertEquals("{title}{artist}/", client.editDownloadTemplate("{artist}/{title}", NameEdit.Move(2, 0)))
+            assertEquals("{artist}{title}", client.editDownloadTemplate("{artist}/{title}", NameEdit.Remove(1)))
             client.shutdown()
         } finally {
             dir.deleteRecursively()

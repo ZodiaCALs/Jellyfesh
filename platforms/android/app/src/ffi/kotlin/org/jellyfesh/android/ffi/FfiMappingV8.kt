@@ -12,6 +12,7 @@ import org.jellyfesh.ffi.DownloadSettings as FDownloadSettings
 import org.jellyfesh.ffi.DownloadState as FDownloadState
 import org.jellyfesh.ffi.DownloadTags as FDownloadTags
 import org.jellyfesh.ffi.DownloadTarget as FDownloadTarget
+import org.jellyfesh.ffi.DownloadTemplate as FDownloadTemplate
 import org.jellyfesh.ffi.DownloadsPaused as FDownloadsPaused
 import org.jellyfesh.ffi.DownloadsSnapshot as FDownloadsSnapshot
 import org.jellyfesh.ffi.MiniPlayerSettings as FMiniPlayerSettings
@@ -25,6 +26,11 @@ import org.jellyfesh.ffi.SourceLibraryPage as FSourceLibraryPage
 import org.jellyfesh.ffi.SourceLibraryPart as FSourceLibraryPart
 import org.jellyfesh.ffi.SourceLibrarySnapshot as FSourceLibrarySnapshot
 import org.jellyfesh.ffi.StreamingQuality as FStreamingQuality
+import org.jellyfesh.ffi.TemplateEdit as FTemplateEdit
+import org.jellyfesh.ffi.TemplateField as FTemplateField
+import org.jellyfesh.ffi.TemplateIssue as FTemplateIssue
+import org.jellyfesh.ffi.TemplatePart as FTemplatePart
+import org.jellyfesh.ffi.TemplateSeparator as FTemplateSeparator
 import org.jellyfesh.android.ffi.FfiMapping.toLogic
 import org.jellyfesh.android.ffi.FfiMappingV7.toLogicKind
 import org.jellyfesh.logic.core.DownloadError
@@ -37,9 +43,15 @@ import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.core.DownloadsPaused
 import org.jellyfesh.logic.core.DownloadsSnapshot
 import org.jellyfesh.logic.core.MiniPlayerSettings
+import org.jellyfesh.logic.core.NameEdit
+import org.jellyfesh.logic.core.NameField
+import org.jellyfesh.logic.core.NameIssue
+import org.jellyfesh.logic.core.NamePart
+import org.jellyfesh.logic.core.NameSeparator
 import org.jellyfesh.logic.core.QualityNote
 import org.jellyfesh.logic.core.SearchGroup
 import org.jellyfesh.logic.core.SearchPage
+import org.jellyfesh.logic.core.ShownTemplate
 import org.jellyfesh.logic.core.SourceLibrary
 import org.jellyfesh.logic.core.SourceLibraryEntry
 import org.jellyfesh.logic.core.SourceLibraryList
@@ -66,6 +78,37 @@ object FfiMappingV8 {
         DownloadQuality.High -> FDownloadQuality.HIGH
         DownloadQuality.Normal -> FDownloadQuality.NORMAL
         DownloadQuality.Low -> FDownloadQuality.LOW
+    }
+
+    fun ffi(field: NameField): FTemplateField = when (field) {
+        NameField.Artist -> FTemplateField.ARTIST
+        NameField.AlbumArtist -> FTemplateField.ALBUM_ARTIST
+        NameField.Album -> FTemplateField.ALBUM
+        NameField.Title -> FTemplateField.TITLE
+        NameField.Track -> FTemplateField.TRACK
+        NameField.Disc -> FTemplateField.DISC
+        NameField.Year -> FTemplateField.YEAR
+        NameField.Source -> FTemplateField.SOURCE
+    }
+
+    fun ffi(separator: NameSeparator): FTemplateSeparator = when (separator) {
+        NameSeparator.Space -> FTemplateSeparator.SPACE
+        NameSeparator.Dash -> FTemplateSeparator.DASH
+        NameSeparator.Dot -> FTemplateSeparator.DOT
+    }
+
+    fun ffi(part: NamePart): FTemplatePart = when (part) {
+        is NamePart.Field -> FTemplatePart.Field(ffi(part.field))
+        NamePart.Folder -> FTemplatePart.Folder
+        is NamePart.Separator -> FTemplatePart.Separator(ffi(part.separator))
+        is NamePart.Text -> FTemplatePart.Text(part.text)
+    }
+
+    /** A name picker's edit; an index below 0 (Move Left on the first chip) is 0. */
+    fun ffi(edit: NameEdit): FTemplateEdit = when (edit) {
+        is NameEdit.Add -> FTemplateEdit.Add(ffi(edit.part))
+        is NameEdit.Remove -> FTemplateEdit.Remove(edit.index.coerceAtLeast(0).toUInt())
+        is NameEdit.Move -> FTemplateEdit.Move(edit.from.coerceAtLeast(0).toUInt(), edit.to.coerceAtLeast(0).toUInt())
     }
 
     fun ffi(tags: DownloadTags): FDownloadTags = FDownloadTags(
@@ -143,6 +186,43 @@ object FfiMappingV8 {
         cover = cover,
         lyrics = lyrics,
     )
+
+    fun FTemplateField.toLogic(): NameField = when (this) {
+        FTemplateField.ARTIST -> NameField.Artist
+        FTemplateField.ALBUM_ARTIST -> NameField.AlbumArtist
+        FTemplateField.ALBUM -> NameField.Album
+        FTemplateField.TITLE -> NameField.Title
+        FTemplateField.TRACK -> NameField.Track
+        FTemplateField.DISC -> NameField.Disc
+        FTemplateField.YEAR -> NameField.Year
+        FTemplateField.SOURCE -> NameField.Source
+    }
+
+    fun FTemplateSeparator.toLogic(): NameSeparator = when (this) {
+        FTemplateSeparator.SPACE -> NameSeparator.Space
+        FTemplateSeparator.DASH -> NameSeparator.Dash
+        FTemplateSeparator.DOT -> NameSeparator.Dot
+    }
+
+    fun FTemplatePart.toLogic(): NamePart = when (this) {
+        is FTemplatePart.Field -> NamePart.Field(this.field.toLogic())
+        is FTemplatePart.Folder -> NamePart.Folder
+        is FTemplatePart.Separator -> NamePart.Separator(this.separator.toLogic())
+        is FTemplatePart.Text -> NamePart.Text(this.text)
+    }
+
+    fun FTemplateIssue.toLogic(): NameIssue = when (this) {
+        is FTemplateIssue.Empty -> NameIssue.Empty
+        is FTemplateIssue.UnknownField -> NameIssue.UnknownField(this.name)
+        is FTemplateIssue.Unclosed -> NameIssue.Unclosed
+        is FTemplateIssue.EmptyFolder -> NameIssue.EmptyFolder
+        is FTemplateIssue.EndsWithFolder -> NameIssue.EndsWithFolder
+        is FTemplateIssue.NoTitle -> NameIssue.NoTitle
+    }
+
+    /** File Names as the core shows it (`download_template`). */
+    fun shown(template: FDownloadTemplate): ShownTemplate =
+        ShownTemplate(template.parts.map { it.toLogic() }, template.issues.map { it.toLogic() }, template.valid, template.preview)
 
     fun FDownloadSettings.toLogic(): DownloadSettings = DownloadSettings(
         folder = folder,

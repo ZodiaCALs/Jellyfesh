@@ -21,10 +21,12 @@ import org.jellyfesh.logic.core.StoreEntitlement
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
 import org.jellyfesh.logic.core.LibraryStats
+import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.PlaylistEntry
 import org.jellyfesh.logic.core.PlaylistSummary
 import org.jellyfesh.logic.core.QueueItem
 import org.jellyfesh.logic.core.SearchResults
+import org.jellyfesh.logic.core.ShownTemplate
 import org.jellyfesh.logic.core.Track
 import org.jellyfesh.logic.core.TrackQuery
 import org.jellyfesh.logic.core.TrackRef
@@ -117,6 +119,11 @@ class UniffiCoreClient private constructor(private val core: JellyfeshCore) : Co
     override fun addressIsLocal(address: String): Boolean = query { org.jellyfesh.ffi.addressIsLocal(address) }
 
     override fun downloadPreview(template: String): String = query { org.jellyfesh.ffi.downloadPreview(template) }
+
+    override fun downloadTemplate(template: String): ShownTemplate = query { FfiMappingV8.shown(org.jellyfesh.ffi.downloadTemplate(template)) }
+
+    override fun editDownloadTemplate(template: String, edit: NameEdit): String =
+        query { org.jellyfesh.ffi.editDownloadTemplate(template, FfiMappingV8.ffi(edit)) }
 
     override fun monotonicNowNs(): Long = org.jellyfesh.ffi.monotonicNowNs().toLong()
 

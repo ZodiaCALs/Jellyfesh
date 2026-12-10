@@ -13,10 +13,13 @@ import org.jellyfesh.logic.core.DeviceInfo
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
 import org.jellyfesh.logic.core.LibraryStats
+import org.jellyfesh.logic.core.NameEdit
+import org.jellyfesh.logic.core.NameIssue
 import org.jellyfesh.logic.core.PlaylistEntry
 import org.jellyfesh.logic.core.PlaylistSummary
 import org.jellyfesh.logic.core.QueueItem
 import org.jellyfesh.logic.core.SearchResults
+import org.jellyfesh.logic.core.ShownTemplate
 import org.jellyfesh.logic.core.StoreEntitlement
 import org.jellyfesh.logic.core.Track
 import org.jellyfesh.logic.core.TrackQuery
@@ -90,6 +93,20 @@ class FakeCoreClient(private var snapshot: CoreSnapshot) : CoreClient {
     override fun addressIsLocal(address: String): Boolean = address in localAddresses
     override fun downloadPreview(template: String): String = template.replace("{album_artist}", "Glass Harbour").replace("{album}", "Slow Tide")
         .replace("{track}", "01").replace("{title}", "Morning Harbour") + ".flac"
+
+    /** What downloadTemplate answers by template; any other is valid, without parts; a blank one has nothing to save. */
+    val templates = mutableMapOf<String, ShownTemplate>()
+    override fun downloadTemplate(template: String): ShownTemplate = templates[template]
+        ?: if (template.isBlank()) ShownTemplate(emptyList(), listOf(NameIssue.Empty), false, "") else ShownTemplate(emptyList(), emptyList(), true, downloadPreview(template))
+
+    /** Every editDownloadTemplate call, and what it answers (the template unchanged unless a test says otherwise). */
+    val templateEdits = mutableListOf<Pair<String, NameEdit>>()
+    var editTemplate: (String, NameEdit) -> String = { template, _ -> template }
+    override fun editDownloadTemplate(template: String, edit: NameEdit): String {
+        templateEdits += template to edit
+        return editTemplate(template, edit)
+    }
+
     override fun monotonicNowNs(): Long = 0
     override fun newDrawClock(): DrawClock = LinearClock()
     override fun shutdown() = Unit
