@@ -1,0 +1,22 @@
+[package]
+name = "jf-radio"
+description = "Radio's station (ADR-0035): seeds, picks, the no-repeat window and resting sources, shared by the core and Jellyfesh Web."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Plain rules with no I/O, clock or threads: it builds for wasm32-unknown-unknown too (Jellyfesh
+# Web, core/jf-web), so the queue's crate comes without its SQLite store.
+[dependencies]
+jf-session = { path = "../jf-session", default-features = false }
+jf-plugin-model.workspace = true
+rand.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

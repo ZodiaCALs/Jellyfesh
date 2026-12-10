@@ -405,3 +405,68 @@ fn browsing_stays_fast_on_50k_tracks() {
         lib.playlists().unwrap().len()
     });
 }
+
+/// Radio's songs like a library song (ADR-0035): the same artists' other
+/// songs and the songs sharing one of its genres, each once, in id order;
+/// a file's by its artist's name.
+#[test]
+fn radio_finds_songs_by_the_same_artists_and_genres() {
+    let fx = Fixture::new();
+    let song = |file: &str, title: &str, artist: &str, genre: Option<&str>| {
+        let path = fx.path(file);
+        fixtures::wav(&path, 50);
+        fixtures::tag(&path, |t| {
+            t.set_title(title.to_owned());
+            t.set_artist(artist.to_owned());
+            t.set_album("Album".to_owned());
+            if let Some(genre) = genre {
+                t.set_genre(genre.to_owned());
+            }
+        });
+    };
+    song("1.wav", "Seed", "Nova feat. Kai", Some("Dream Pop; Shoegaze"));
+    song("2.wav", "By Nova", "Nova", None);
+    song("3.wav", "By Kai", "Kai", Some("Jazz"));
+    song("4.wav", "Shoegaze Too", "Other", Some("shoegaze"));
+    song("5.wav", "Pop Only", "Other", Some("Pop"));
+    song("6.wav", "Dream Popular", "Other", Some("Dream Popular"));
+    song("7.wav", "Unrelated", "Someone", Some("Metal"));
+    assert_eq!(fx.scan().added, 7);
+    let id = |title: &str| {
+        fx.lib
+            .search(title, 5)
+            .unwrap()
+            .tracks
+            .into_iter()
+            .find(|t| t.title == title)
+            .unwrap()
+            .id
+    };
+    let titles = |tracks: Vec<jf_library::Track>| tracks.into_iter().map(|t| t.title).collect::<Vec<_>>();
+    let mut like = titles(fx.lib.tracks_like(id("Seed"), 50).unwrap());
+    like.sort();
+    assert_eq!(
+        like,
+        ["By Kai", "By Nova", "Shoegaze Too"],
+        "its artists' songs and its genres' songs, not itself, not a genre that only contains one"
+    );
+    let ids: Vec<i64> = fx
+        .lib
+        .tracks_like(id("Seed"), 50)
+        .unwrap()
+        .iter()
+        .map(|t| t.id)
+        .collect();
+    assert!(ids.windows(2).all(|w| w[0] < w[1]), "in id order: {ids:?}");
+    assert_eq!(
+        fx.lib.tracks_like(id("Seed"), 1).unwrap().len(),
+        2,
+        "at most one of each part: one of its artists' songs, one of Shoegaze's (Dream Pop has none)"
+    );
+    assert!(fx.lib.tracks_like(id("Unrelated"), 50).unwrap().is_empty());
+    assert!(fx.lib.tracks_like(999_999, 50).unwrap().is_empty());
+    let mut by_kai = titles(fx.lib.tracks_by_artist("KAI", 50).unwrap());
+    by_kai.sort();
+    assert_eq!(by_kai, ["By Kai", "Seed"]);
+    assert!(fx.lib.tracks_by_artist("  ", 50).unwrap().is_empty());
+}

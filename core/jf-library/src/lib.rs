@@ -589,6 +589,26 @@ impl Library {
         query::artist(&self.conn, id)
     }
 
+    /// Radio's songs like a library track (ADR-0035): other tracks credited
+    /// to one of its artists, and other tracks sharing one of its genres
+    /// (the genre tag split at `;`, `/`, `,` and `|`), each part chosen at
+    /// random and at most `limit` long, together in id order. Empty for an
+    /// unknown track.
+    pub fn tracks_like(&self, id: TrackId, limit: usize) -> Result<Vec<Track>, LibraryError> {
+        query::tracks_like(&self.conn, id, limit)
+    }
+
+    /// Radio's songs like a file outside the catalogue: tracks credited to
+    /// the artist called `name` (compared as search compares), at random, at
+    /// most `limit`, in id order.
+    pub fn tracks_by_artist(&self, name: &str, limit: usize) -> Result<Vec<Track>, LibraryError> {
+        let norm = normalize::normalize(name);
+        if norm.is_empty() {
+            return Ok(Vec::new());
+        }
+        query::tracks_by_artist(&self.conn, &norm, limit)
+    }
+
     /// The artist called `name`, compared as search compares (see
     /// [`normalize::normalize`]): For You's Because You Played (ADR-0031 §2).
     pub fn artist_named(&self, name: &str) -> Result<Option<Artist>, LibraryError> {

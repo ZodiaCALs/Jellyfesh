@@ -295,6 +295,80 @@ pub(crate) fn track_names(conn: &Connection) -> Result<Vec<crate::TrackNames>, L
     Ok(rows)
 }
 
+/// The genres of a genre tag: split at `;`, `/`, `,`, `|` and NUL, trimmed
+/// and lowercased, each once.
+pub(crate) fn genres(tag: &str) -> Vec<String> {
+    let mut genres: Vec<String> = Vec::new();
+    for genre in tag.split([';', '/', ',', '|', '\0']) {
+        let genre = genre.trim().to_lowercase();
+        if !genre.is_empty() && !genres.contains(&genre) {
+            genres.push(genre);
+        }
+    }
+    genres
+}
+
+/// Radio's songs like a library track (ADR-0035): other tracks credited to
+/// one of its artists, and other tracks that share one of its genres, each
+/// part at random and at most `limit` long; together in id order, each once.
+pub(crate) fn tracks_like(conn: &Connection, id: TrackId, limit: usize) -> Result<Vec<Track>, LibraryError> {
+    let Some(seed) = track(conn, id)? else {
+        return Ok(Vec::new());
+    };
+    let limit = to_i64(limit);
+    let mut found: Vec<Track> = conn
+        .prepare_cached(&format!(
+            "SELECT {TRACK_COLUMNS} FROM tracks t
+             WHERE t.id != ?1 AND t.id IN (
+                 SELECT track_id FROM track_artists WHERE artist_id IN (
+                     SELECT artist_id FROM track_artists WHERE track_id = ?1))
+             ORDER BY random() LIMIT ?2"
+        ))?
+        .query_map(params![id, limit], track_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
+    let wanted = seed.genre.as_deref().map(genres).unwrap_or_default();
+    for genre in &wanted {
+        // `instr` narrows the rows down; the tag's own genres decide.
+        let rows = conn
+            .prepare_cached(&format!(
+                "SELECT {TRACK_COLUMNS} FROM tracks t
+                 WHERE t.id != ?1 AND t.genre IS NOT NULL AND instr(lower(t.genre), ?2) > 0
+                 ORDER BY random() LIMIT ?3"
+            ))?
+            .query_map(params![id, genre, limit], track_from_row)?
+            .collect::<Result<Vec<_>, _>>()?;
+        found.extend(
+            rows.into_iter()
+                .filter(|t| t.genre.as_deref().is_some_and(|g| genres(g).contains(genre))),
+        );
+    }
+    found.sort_by_key(|t| t.id);
+    found.dedup_by_key(|t| t.id);
+    Ok(found)
+}
+
+/// Radio's songs like a song outside the catalogue (a file): tracks
+/// credited to the artist called `name_norm`, at random, at most `limit`, in
+/// id order.
+pub(crate) fn tracks_by_artist(
+    conn: &Connection,
+    name_norm: &str,
+    limit: usize,
+) -> Result<Vec<Track>, LibraryError> {
+    let mut found: Vec<Track> = conn
+        .prepare_cached(&format!(
+            "SELECT {TRACK_COLUMNS} FROM tracks t
+             WHERE t.id IN (
+                 SELECT ta.track_id FROM track_artists ta JOIN artists ar ON ar.id = ta.artist_id
+                 WHERE ar.name_norm = ?1)
+             ORDER BY random() LIMIT ?2"
+        ))?
+        .query_map(params![name_norm, to_i64(limit)], track_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
+    found.sort_by_key(|t| t.id);
+    Ok(found)
+}
+
 /// SQLite integers are signed; sizes and durations are stored non-negative.
 pub(crate) fn non_negative(value: i64) -> u64 {
     u64::try_from(value).unwrap_or(0)
