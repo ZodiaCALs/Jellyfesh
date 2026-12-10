@@ -829,7 +829,7 @@ msgstr "補上缺少的封面和歌詞"
 #: src/ui/downloads_prefs.rs:115
 #, no-c-format
 msgid "Original files are kept as they are unless this is on."
-msgstr "除非開啟此項，否則原始檔案會保持原樣。"
+msgstr "關閉此項時，原始檔案保持原樣。"
 
 #: src/ui/downloads_prefs.rs:118
 #, no-c-format

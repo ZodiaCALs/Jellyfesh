@@ -831,7 +831,7 @@ msgstr "足りないカバーと歌詞を追加"
 #: src/ui/downloads_prefs.rs:115
 #, no-c-format
 msgid "Original files are kept as they are unless this is on."
-msgstr "オンにしない限り、元のファイルはそのまま保存されます。"
+msgstr "これがオフのときは、オリジナルのファイルをそのまま保存します。"
 
 #: src/ui/downloads_prefs.rs:118
 #, no-c-format
