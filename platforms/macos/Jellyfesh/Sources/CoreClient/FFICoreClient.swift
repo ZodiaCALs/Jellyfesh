@@ -88,6 +88,14 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         JellyfeshFFI.downloadPreview(template: template)
     }
 
+    func downloadTemplate(_ template: String) -> NameTemplate {
+        NameTemplate(JellyfeshFFI.downloadTemplate(template: template))
+    }
+
+    func editDownloadTemplate(_ template: String, edit: NameEdit) -> String {
+        JellyfeshFFI.editDownloadTemplate(template: template, edit: edit.ffi)
+    }
+
     func equalizerPresets() -> [EqualizerPreset] {
         JellyfeshFFI.eqPresets().map(EqualizerPreset.init)
     }

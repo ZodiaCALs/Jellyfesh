@@ -618,6 +618,58 @@ struct DownloadOptions: Hashable, Sendable {
                                           saveCoverImage: false, wifiOnly: true, atOnce: 2)
 }
 
+// MARK: - File Names' name picker (ADR-0034 §1)
+
+/// A field of a File Names template (`TemplateField`).
+enum NameField: Hashable, Sendable, CaseIterable {
+    case artist, albumArtist, album, title, track, disc, year, source
+}
+
+/// What the name picker puts between parts (`TemplateSeparator`): a space, " - " or ".".
+enum NameSeparator: Hashable, Sendable, CaseIterable {
+    case space, dash, dot
+}
+
+/// One part of a File Names template, as the name picker shows it (`TemplatePart`).
+enum NamePart: Hashable, Sendable {
+    case field(NameField)
+    /// `/`: what follows goes in a folder named by what comes before.
+    case folder
+    case separator(NameSeparator)
+    /// Text typed in the template's text field.
+    case text(String)
+}
+
+/// What is wrong with a template (`TemplateIssue`): all but `.noTitle` keep it from being saved.
+enum NameIssue: Hashable, Sendable {
+    case empty
+    case unknownField(String)
+    case unclosed
+    case emptyFolder
+    case endsWithFolder
+    case noTitle
+}
+
+/// One change the name picker makes (`TemplateEdit`).
+enum NameEdit: Hashable, Sendable {
+    /// Adds a part at the end.
+    case add(NamePart)
+    case remove(index: Int)
+    /// Move Left: `to` is `from - 1`; Move Right: `from + 1`.
+    case move(from: Int, to: Int)
+}
+
+/// File Names as the name picker shows it (`DownloadTemplate`): the parts, what is wrong (errors
+/// first, then the warning), whether it can be saved, and the live preview (empty without parts).
+struct NameTemplate: Hashable, Sendable {
+    var parts: [NamePart]
+    var issues: [NameIssue]
+    var valid: Bool
+    var preview: String
+
+    static let empty = NameTemplate(parts: [], issues: [.empty], valid: false, preview: "")
+}
+
 // MARK: - Downloads (ADR-0025)
 
 /// What `download` downloads (`DownloadTarget`).

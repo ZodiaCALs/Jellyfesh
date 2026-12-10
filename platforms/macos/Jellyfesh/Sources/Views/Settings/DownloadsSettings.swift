@@ -1,9 +1,11 @@
-// Settings › Downloads (ADR-0025, docs/ui.md "Settings"; not in Jellyfesh Web), as the web's cards
+// Settings › Downloads (ADR-0025, ADR-0034, docs/ui.md "Settings"), as the web's cards
 // (SettingsCards): where downloads go, with Show in Finder and Change… (a folder chosen in the
 // sandboxed build is kept with a security-scoped bookmark); their quality; how the files are named
-// (the template, its fields and a live preview of one song's path); what goes in the tags; the
-// network (Pause on Metered Connections, as NetworkMonitor reports a hotspot or Low Data Mode, and
-// how many download at once); and the space they take, with Remove All Downloads… (asked first).
+// (the name picker: the template's parts as chips, buttons that add parts, the live preview and
+// what is wrong, Edit as Text and Use Default); the tags written; the lyrics and cover files saved
+// beside each song; the network (Pause on Metered Connections, as NetworkMonitor reports a hotspot
+// or Low Data Mode, and how many download at once); and the space they take, with Remove All
+// Downloads… (asked first).
 
 import AppKit
 import SwiftUI
@@ -21,18 +23,37 @@ struct DownloadsSettings: View {
                 qualityRow
             }
 
-            SettingsCard(title: "File Names") {
-                FileNamesEditor()
+            SettingsCard(title: "File Names", note: Text("The parts of each file’s name, in order. A / starts a folder.")) {
+                NamePickerView()
             }
 
-            SettingsCard(title: "Tags") {
-                SettingsToggleRow("Add Missing Cover and Lyrics",
+            SettingsCard(title: "Tags",
+                         note: Text("Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on.")) {
+                SettingsToggleRow("Add Missing Tags",
                                   help: "Original files are kept as they are unless this is on.",
                                   isOn: binding(\.addMissingTags))
                 SettingsDivider()
-                SettingsToggleRow("Lyrics", isOn: binding(\.tags.lyrics))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading,
+                          spacing: Tokens.Space.s2) {
+                    ForEach(NameWords.tags) { tag in
+                        Toggle(isOn: binding(tag.path)) {
+                            Text(verbatim: tag.name)
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                }
+                .padding(.vertical, Tokens.Space.s3)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Tags"))
+            }
+
+            SettingsCard(title: "Lyrics and Cover Files") {
+                SettingsToggleRow("Save .lrc Files", help: "Synced lyrics in an .lrc file beside each song.",
+                                  isOn: binding(\.saveLrcFiles))
                 SettingsDivider()
-                SettingsToggleRow("Save .lrc Files", isOn: binding(\.saveLrcFiles))
+                SettingsToggleRow("Save Cover Image",
+                                  help: "A cover image in each album’s folder, or one named after the song when albums share a folder.",
+                                  isOn: binding(\.saveCoverImage))
             }
 
             SettingsCard(title: "Network") {
@@ -141,59 +162,182 @@ struct DownloadsSettings: View {
     }
 }
 
-/// File Names: the template (saved on Return or on leaving the field), its fields, and a live
-/// preview of one song's path under it.
-private struct FileNamesEditor: View {
+/// File Names' name picker (ADR-0034 §1): the template's parts as chips, each with a menu (Move
+/// Left, Move Right, Remove); buttons that add a field, a folder break or a separator at the end;
+/// the live preview and the template's first issue; Edit as Text (saved on Return or on leaving the
+/// field) for what the picker cannot add; and Use Default. `NamePickerDraft` decides what is saved.
+private struct NamePickerView: View {
     @Environment(DownloadsStore.self) private var downloads
     @Environment(SettingsStore.self) private var settings
     @Environment(\.palette) private var palette
-    @State private var template = ""
+    @State private var draft = NamePickerDraft(saved: DownloadOptions.defaults.nameTemplate)
+    @State private var typed = ""
+    @State private var asText = false
     @FocusState private var editing: Bool
 
-    /// The template's fields (ADR-0025 §2).
-    static let fields = ["{artist}", "{album_artist}", "{album}", "{title}", "{track}", "{disc}", "{year}", "{source}"]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            TextField(text: $template, prompt: Text(verbatim: DownloadOptions.defaults.nameTemplate)) {
-                Text("File Names")
+        let shown = downloads.template(draft.text)
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            ChipFlow(spacing: 6) {
+                ForEach(Array(shown.parts.enumerated()), id: \.offset) { index, part in
+                    chip(index: index, count: shown.parts.count, part: part)
+                }
             }
-            .textFieldStyle(.roundedBorder)
-            .labelsHidden()
-            .font(.system(size: 13, design: .monospaced))
-            .focused($editing)
-            .onSubmit(save)
-            Text("Fields: \(Self.fields.joined(separator: " "))")
-                .lookFont(size: 12)
-                .foregroundStyle(palette[Tokens.Ink.ink70])
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Preview: \(downloads.preview(template))")
-                .lookFont(size: 13)
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .lineLimit(2)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Name Parts"))
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                Text("Add")
+                    .lookFont(size: 13, weight: .semibold)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+                ChipFlow(spacing: 6) {
+                    ForEach(NameField.allCases, id: \.self) { field in
+                        Button {
+                            edit(.add(.field(field)))
+                        } label: {
+                            Text(verbatim: NameWords.field(field))
+                        }
+                    }
+                    ForEach(NameWords.marks) { mark in
+                        Button {
+                            edit(.add(mark.part))
+                        } label: {
+                            Text(verbatim: "\(mark.symbol)  \(mark.name)")
+                        }
+                        .accessibilityLabel(Text(verbatim: mark.name))
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Add"))
+            }
+            if !shown.preview.isEmpty {
+                Text("Preview: \(shown.preview)")
+                    .lookFont(size: 13, weight: .semibold)
+                    .foregroundStyle(palette[Tokens.Ink.ink90])
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
+            if let issue = shown.issues.first {
+                Text(verbatim: NameWords.issue(issue))
+                    .lookFont(size: 13)
+                    .foregroundStyle(NameWords.isError(issue) ? palette[Tokens.Semantic.danger] : palette[Tokens.Ink.ink70])
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: Tokens.Space.s2) {
+                Toggle("Edit as Text", isOn: $asText)
+                    .toggleStyle(.button)
+                if !draft.isDefault {
+                    Button("Use Default") {
+                        change(DownloadOptions.defaults.nameTemplate)
+                    }
+                }
+            }
+            if asText {
+                TextField(text: $typed, prompt: Text(verbatim: DownloadOptions.defaults.nameTemplate)) {
+                    Text("File Names")
+                }
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .font(.system(size: 13, design: .monospaced))
+                .focused($editing)
+                .onSubmit { change(typed) }
+            }
         }
         .padding(.vertical, Tokens.Space.s3)
         .onAppear {
-            template = settings.current.downloads.nameTemplate
+            draft = NamePickerDraft(saved: settings.current.downloads.nameTemplate)
+            typed = draft.text
+        }
+        .onChange(of: settings.current.downloads.nameTemplate) { _, saved in
+            if draft.follow(saved: saved), !editing {
+                typed = draft.text
+            }
+        }
+        .onChange(of: typed) { _, value in
+            if editing { draft.type(value) }
         }
         .onChange(of: editing) { _, now in
-            if !now { save() }
-        }
-        .onChange(of: settings.current.downloads.nameTemplate) { _, value in
-            if !editing { template = value }
+            if !now { change(typed) }
         }
     }
 
-    /// Sends the template; a blank one goes back to the one in use.
-    private func save() {
-        let value = template.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else {
-            template = settings.current.downloads.nameTemplate
-            return
+    /// A part's chip: a menu with Move Left, Move Right and Remove.
+    private func chip(index: Int, count: Int, part: NamePart) -> some View {
+        let label = NameWords.chip(part)
+        return Menu {
+            Button("Move Left") { edit(.move(from: index, to: index - 1)) }
+                .disabled(index == 0)
+            Button("Move Right") { edit(.move(from: index, to: index + 1)) }
+                .disabled(index + 1 >= count)
+            Button("Remove") { edit(.remove(index: index)) }
+        } label: {
+            Text(verbatim: label.shown)
         }
-        settings.update { $0.downloads.nameTemplate = value }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(Text(verbatim: label.name))
+        .accessibilityLabel(Text(verbatim: label.name))
+    }
+
+    private func edit(_ edit: NameEdit) {
+        change(downloads.edit(draft.text, edit))
+    }
+
+    /// Shows `next`, and saves it when the core says it is valid.
+    private func change(_ next: String) {
+        if let save = draft.change(to: next, valid: downloads.template(next).valid) {
+            settings.update { $0.downloads.nameTemplate = save }
+        }
+        typed = draft.text
+    }
+}
+
+/// Chips left to right, wrapping at the offered width.
+private struct ChipFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews: subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(subviews: subviews, width: bounds.width) {
+            for item in row.items {
+                subviews[item.index].place(at: CGPoint(x: bounds.minX + item.x, y: y), anchor: .topLeading,
+                                           proposal: .unspecified)
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var items: [(index: Int, x: CGFloat)] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        var x: CGFloat = 0
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                rows.append(row)
+                row = Row()
+                x = 0
+            }
+            row.items.append((index, x))
+            row.width = x + size.width
+            row.height = max(row.height, size.height)
+            x += size.width + spacing
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
     }
 }

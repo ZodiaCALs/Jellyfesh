@@ -803,6 +803,50 @@
         }
       }
     },
+    "A cover image in each album’s folder, or one named after the song when albums share a folder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各アルバムのフォルダにジャケット画像を保存します。複数のアルバムが同じフォルダに入る場合は、曲と同じ名前で保存します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在每张专辑的文件夹中保存封面图片；多张专辑共用一个文件夹时，则以歌曲名称命名。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在每張專輯的資料夾中儲存封面圖片；多張專輯共用一個資料夾時，則以歌曲名稱命名。"
+          }
+        }
+      }
+    },
+    "A folder has no name: remove the extra /.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前のないフォルダがあります。余分な / を削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有一个文件夹没有名称：请删除多余的 /。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有一個資料夾沒有名稱：請刪除多餘的 /。"
+          }
+        }
+      }
+    },
     "A line in another language under each lyric line, when the lyrics have one.": {
       "localizations": {
         "ja": {
@@ -843,6 +887,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 社群外掛中有較新的版本（%@）。"
+          }
+        }
+      }
+    },
+    "A { has no closing }.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{ に対応する } がありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{ 缺少对应的 }。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{ 缺少對應的 }。"
           }
         }
       }
@@ -1287,24 +1353,24 @@
         }
       }
     },
-    "Add Missing Cover and Lyrics": {
+    "Add Missing Tags": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "不足しているカバーと歌詞を追加"
+            "value": "不足しているタグを追加"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "补充缺少的封面和歌词"
+            "value": "补充缺少的标签"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "補上缺少的封面和歌詞"
+            "value": "補上缺少的標籤"
           }
         }
       }
@@ -1437,6 +1503,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入音樂資料夾後，你的歌曲會顯示在這裡。"
+          }
+        }
+      }
+    },
+    "Add at least one part.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要素を 1 つ以上追加してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请至少添加一个组成部分。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請至少新增一個組成部分。"
           }
         }
       }
@@ -1635,6 +1723,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "專輯 %@"
+          }
+        }
+      }
+    },
+    "Album Artist": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アルバムアーティスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "专辑艺人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專輯藝人"
           }
         }
       }
@@ -3207,6 +3317,28 @@
         }
       }
     },
+    "Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変換されたファイルには、チェックしたタグが書き込まれます。オリジナルのファイルには、「不足しているタグを追加」がオンのとき、足りないタグだけが追加されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转换后的文件会写入已勾选的标签；开启“补充缺少的标签”后，原始文件只补上缺少的标签。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轉換後的檔案會寫入已勾選的標籤；開啟「補上缺少的標籤」後，原始檔案只補上缺少的標籤。"
+          }
+        }
+      }
+    },
     "Corners, glass, type, lyrics style and layout.": {
       "localizations": {
         "ja": {
@@ -3383,6 +3515,28 @@
         }
       }
     },
+    "Cover": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ジャケット"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封面"
+          }
+        }
+      }
+    },
     "Create": {
       "localizations": {
         "ja": {
@@ -3533,6 +3687,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "深色"
+          }
+        }
+      }
+    },
+    "Dash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ハイフン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连字符"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連字號"
           }
         }
       }
@@ -3911,6 +4087,28 @@
         }
       }
     },
+    "Disc Number": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディスク番号"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光盘编号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光碟編號"
+          }
+        }
+      }
+    },
     "Discover": {
       "localizations": {
         "ja": {
@@ -3973,6 +4171,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成"
+          }
+        }
+      }
+    },
+    "Dot": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドット"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點"
           }
         }
       }
@@ -4285,6 +4505,28 @@
         }
       }
     },
+    "Edit as Text": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストで編集"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以文本编辑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以文字編輯"
+          }
+        }
+      }
+    },
     "Electric": {
       "localizations": {
         "ja": {
@@ -4589,28 +4831,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最愛"
-          }
-        }
-      }
-    },
-    "Fields: %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "項目: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字段：%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "欄位：%@"
           }
         }
       }
@@ -5957,6 +6177,28 @@
         }
       }
     },
+    "Jellyfesh doesn’t know %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh は %@ を認識できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 无法识别 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 無法識別 %@。"
+          }
+        }
+      }
+    },
     "Jellyfesh reads every audio file in these folders.": {
       "localizations": {
         "ja": {
@@ -6639,6 +6881,28 @@
         }
       }
     },
+    "Lyrics and Cover Files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞とジャケットのファイル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌词和封面文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞和封面檔案"
+          }
+        }
+      }
+    },
     "Lyrics aren't shown while %@ plays.": {
       "localizations": {
         "ja": {
@@ -7101,6 +7365,50 @@
         }
       }
     },
+    "Move Left": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左へ移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左移"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左移"
+          }
+        }
+      }
+    },
+    "Move Right": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右へ移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右移"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右移"
+          }
+        }
+      }
+    },
     "Move Up": {
       "localizations": {
         "ja": {
@@ -7185,6 +7493,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "名稱"
+          }
+        }
+      }
+    },
+    "Name Parts": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前の要素"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称组成部分"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱組成部分"
           }
         }
       }
@@ -9675,6 +10005,28 @@
         }
       }
     },
+    "Remove": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除"
+          }
+        }
+      }
+    },
     "Remove %@ from Favourites": {
       "localizations": {
         "ja": {
@@ -10419,6 +10771,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "儲存 .lrc 檔案"
+          }
+        }
+      }
+    },
+    "Save Cover Image": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ジャケット画像を保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存封面图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存封面圖片"
           }
         }
       }
@@ -11787,6 +12161,28 @@
         }
       }
     },
+    "Space": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペース"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空格"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空格"
+          }
+        }
+      }
+    },
     "Space Used": {
       "localizations": {
         "ja": {
@@ -12091,6 +12487,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "風格"
+          }
+        }
+      }
+    },
+    "Synced lyrics in an .lrc file beside each song.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期歌詞を、各曲の隣に .lrc ファイルとして保存します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将同步歌词另存为每首歌旁边的 .lrc 文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將同步歌詞另存為每首歌旁邊的 .lrc 檔案。"
           }
         }
       }
@@ -12421,6 +12839,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "在播放列的歌曲標題下方顯示正在唱的那一行。"
+          }
+        }
+      }
+    },
+    "The name ends with a folder: add a part after the last /.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前がフォルダで終わっています。最後の / の後に要素を追加してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称以文件夹结尾：请在最后一个 / 之后添加组成部分。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱以資料夾結尾：請在最後一個 / 之後新增組成部分。"
+          }
+        }
+      }
+    },
+    "The parts of each file’s name, in order. A / starts a folder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各ファイル名の要素を順に並べます。/ でフォルダを区切ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按顺序排列每个文件名的组成部分。/ 表示新建一层文件夹。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按順序排列每個檔案名稱的組成部分。/ 表示新增一層資料夾。"
           }
         }
       }
@@ -12817,6 +13279,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "音軌 %@"
+          }
+        }
+      }
+    },
+    "Track Number": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラック番号"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目编号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目編號"
           }
         }
       }
@@ -13415,6 +13899,28 @@
         }
       }
     },
+    "Use Default": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルトに戻す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复默认"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復預設"
+          }
+        }
+      }
+    },
     "Use Play Next or Play Last on any song, album or playlist.": {
       "localizations": {
         "ja": {
@@ -13829,6 +14335,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "聲音從哪裡播放。"
+          }
+        }
+      }
+    },
+    "Without the title, songs may get the same name.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトルがないと、複数の曲が同じ名前になることがあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有标题时，多首歌曲可能会同名。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有標題時，多首歌曲可能會同名。"
           }
         }
       }

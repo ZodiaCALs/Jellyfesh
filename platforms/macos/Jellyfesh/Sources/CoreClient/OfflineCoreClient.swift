@@ -25,6 +25,8 @@ final class OfflineCoreClient: CoreClient {
     /// None: without the core there is no equalizer to set.
     func equalizerPresets() -> [EqualizerPreset] { [] }
     func downloadPreview(template: String) -> String { "" }
+    func downloadTemplate(_ template: String) -> NameTemplate { .empty }
+    func editDownloadTemplate(_ template: String, edit: NameEdit) -> String { template }
 
     func shutdown() {}
 
