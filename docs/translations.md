@@ -206,6 +206,78 @@ The v0.0.10 and v0.1.0 sentences, as every app words them. Placeholders are the 
 | {service} sent a protected file, which Jellyfesh doesn’t download. | {service} から保護されたファイルが届きました。Jellyfesh はダウンロードしません。 | {service} 发来的是受保护的文件，Jellyfesh 不会下载。 | {service} 傳來的是受保護的檔案，Jellyfesh 不會下載。 |
 | Sign Out of {account} | {account} からサインアウト | 退出登录 {account} | 登出 {account} |
 
+### Downloads settings (v0.1.0, ADR-0034)
+
+Settings › Downloads in every app, and the name picker's words. A field keeps
+its name wherever it shows: a chip, an Add button, a tag's checkbox.
+`{field}` is the unknown field with its braces, as typed (`{genre}`);
+`{path}` is the preview's path.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| File Names | ファイル名 | 文件名 | 檔案名稱 |
+| The parts of each file’s name, in order. A / starts a folder. | 各ファイル名の要素を順に並べます。/ でフォルダを区切ります。 | 按顺序排列每个文件名的组成部分。/ 表示新建一层文件夹。 | 按順序排列每個檔案名稱的組成部分。/ 表示新增一層資料夾。 |
+| Name Parts | 名前の要素 | 名称组成部分 | 名稱組成部分 |
+| Add | 追加 | 添加 | 加入 |
+| Artist | アーティスト | 艺人 | 藝人 |
+| Album Artist | アルバムアーティスト | 专辑艺人 | 專輯藝人 |
+| Album | アルバム | 专辑 | 專輯 |
+| Title | タイトル | 标题 | 標題 |
+| Track Number | トラック番号 | 曲目编号 | 曲目編號 |
+| Disc Number | ディスク番号 | 光盘编号 | 光碟編號 |
+| Year | 年 | 年份 | 年份 |
+| Source | ソース | 来源 | 來源 |
+| Folder | フォルダ | 文件夹 | 資料夾 |
+| Space | スペース | 空格 | 空格 |
+| Dash | ハイフン | 连字符 | 連字號 |
+| Dot | ドット | 点 | 點 |
+| Move Left | 左へ移動 | 左移 | 左移 |
+| Move Right | 右へ移動 | 右移 | 右移 |
+| Remove | 削除 | 移除 | 移除 |
+| Preview: {path} | プレビュー: {path} | 预览：{path} | 預覽：{path} |
+| Add at least one part. | 要素を 1 つ以上追加してください。 | 请至少添加一个组成部分。 | 請至少新增一個組成部分。 |
+| Jellyfesh doesn’t know {field}. | Jellyfesh は {field} を認識できません。 | Jellyfesh 无法识别 {field}。 | Jellyfesh 無法識別 {field}。 |
+| A { has no closing }. | { に対応する } がありません。 | { 缺少对应的 }。 | { 缺少對應的 }。 |
+| A folder has no name: remove the extra /. | 名前のないフォルダがあります。余分な / を削除してください。 | 有一个文件夹没有名称：请删除多余的 /。 | 有一個資料夾沒有名稱：請刪除多餘的 /。 |
+| The name ends with a folder: add a part after the last /. | 名前がフォルダで終わっています。最後の / の後に要素を追加してください。 | 名称以文件夹结尾：请在最后一个 / 之后添加组成部分。 | 名稱以資料夾結尾：請在最後一個 / 之後新增組成部分。 |
+| Without the title, songs may get the same name. | タイトルがないと、複数の曲が同じ名前になることがあります。 | 没有标题时，多首歌曲可能会同名。 | 沒有標題時，多首歌曲可能會同名。 |
+| Edit as Text | テキストで編集 | 以文本编辑 | 以文字編輯 |
+| Use Default | デフォルトに戻す | 恢复默认 | 恢復預設 |
+| Tags | タグ | 标签 | 標籤 |
+| Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on. | 変換されたファイルには、チェックしたタグが書き込まれます。オリジナルのファイルには、「不足しているタグを追加」がオンのとき、足りないタグだけが追加されます。 | 转换后的文件会写入已勾选的标签；开启“补充缺少的标签”后，原始文件只补上缺少的标签。 | 轉換後的檔案會寫入已勾選的標籤；開啟「補上缺少的標籤」後，原始檔案只補上缺少的標籤。 |
+| Add Missing Tags | 不足しているタグを追加 | 补充缺少的标签 | 補上缺少的標籤 |
+| Original files are kept as they are unless this is on. | これがオフのときは、オリジナルのファイルをそのまま保存します。 | 关闭此项时，原始文件保持原样。 | 關閉此項時，原始檔案保持原樣。 |
+| Genre | ジャンル | 流派 | 類型 |
+| Cover | ジャケット | 封面 | 封面 |
+| Lyrics | 歌詞 | 歌词 | 歌詞 |
+| Lyrics and Cover Files | 歌詞とジャケットのファイル | 歌词和封面文件 | 歌詞和封面檔案 |
+| Save .lrc Files | .lrc ファイルを保存 | 保存 .lrc 文件 | 儲存 .lrc 檔案 |
+| Synced lyrics in an .lrc file beside each song. | 同期歌詞を、各曲の隣に .lrc ファイルとして保存します。 | 将同步歌词另存为每首歌旁边的 .lrc 文件。 | 將同步歌詞另存為每首歌旁邊的 .lrc 檔案。 |
+| Save Cover Image | ジャケット画像を保存 | 保存封面图片 | 儲存封面圖片 |
+| A cover image in each album’s folder, or one named after the song when albums share a folder. | 各アルバムのフォルダにジャケット画像を保存します。複数のアルバムが同じフォルダに入る場合は、曲と同じ名前で保存します。 | 在每张专辑的文件夹中保存封面图片；多张专辑共用一个文件夹时，则以歌曲名称命名。 | 在每張專輯的資料夾中儲存封面圖片；多張專輯共用一個資料夾時，則以歌曲名稱命名。 |
+
+Jellyfesh Web only (its Folder and the files a browser saves one at a
+time); `{folder}` is the chosen folder's name, `{title}` the song's:
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Your browser’s downloads | ブラウザのダウンロード | 浏览器的下载 | 瀏覽器的下載 |
+| Choose Folder… | フォルダを選択… | 选择文件夹… | 選擇資料夾… |
+| Change… | 変更… | 更改… | 更改… |
+| Use Browser Downloads | ブラウザのダウンロードを使う | 使用浏览器下载 | 使用瀏覽器下載 |
+| Songs are saved in your browser’s downloads, without folders. Choose a folder to keep them in the folders their names make. | 曲はフォルダを作らずにブラウザのダウンロードに保存されます。フォルダを選ぶと、名前に沿ったフォルダに分けて保存できます。 | 歌曲会保存到浏览器的下载中，不建文件夹。选择一个文件夹，即可按名称分文件夹保存。 | 歌曲會儲存到瀏覽器的下載中，不建立資料夾。選擇一個資料夾，即可按名稱分資料夾儲存。 |
+| Songs are saved in this folder, in the folders their names make. | 曲はこのフォルダ内に、名前に沿ったフォルダに分けて保存されます。 | 歌曲会保存到此文件夹中，并按名称分文件夹存放。 | 歌曲會儲存到此資料夾中，並按名稱分資料夾存放。 |
+| Jellyfesh asks again for permission to save in “{folder}” when you download. | ダウンロード時に、Jellyfesh が「{folder}」に保存する許可をもう一度求めます。 | 下载时，Jellyfesh 会再次请求保存到“{folder}”的权限。 | 下載時，Jellyfesh 會再次請求儲存到「{folder}」的權限。 |
+| This browser saves each file in its own downloads folder, without folders. Chrome and Edge on a computer can save into a folder you choose. | このブラウザでは、各ファイルをフォルダを作らずにブラウザのダウンロードフォルダに保存します。パソコンの Chrome と Edge では、選んだフォルダに保存できます。 | 此浏览器会将每个文件保存到它自己的下载文件夹中，不建文件夹。电脑上的 Chrome 和 Edge 可以保存到你选择的文件夹。 | 此瀏覽器會將每個檔案儲存到它自己的下載資料夾中，不建立資料夾。電腦上的 Chrome 和 Edge 可以儲存到你選擇的資料夾。 |
+| Without a folder, only the part after the last / names the file. | フォルダがない場合は、最後の / より後の部分だけがファイル名になります。 | 没有选择文件夹时，只有最后一个 / 之后的部分会成为文件名。 | 沒有選擇資料夾時，只有最後一個 / 之後的部分會成為檔案名稱。 |
+| Jellyfesh Web saves original files: they get the checked tags they lack when Add Missing Tags is on. | Jellyfesh Web はオリジナルのファイルを保存します。「不足しているタグを追加」がオンのときは、チェックしたタグのうち足りないものが追加されます。 | Jellyfesh Web 保存的是原始文件：开启“补充缺少的标签”后，会补上文件缺少的已勾选标签。 | Jellyfesh Web 儲存的是原始檔案：開啟「補上缺少的標籤」後，會補上檔案缺少的已勾選標籤。 |
+| Your browser saves one file at a time, so Jellyfesh offers these after each song. | ブラウザは一度に 1 つのファイルしか保存しないため、Jellyfesh は曲ごとにこれらのファイルを保存するか確認します。 | 浏览器一次只保存一个文件，因此 Jellyfesh 会在每首歌之后提供这些文件。 | 瀏覽器一次只儲存一個檔案，因此 Jellyfesh 會在每首歌之後提供這些檔案。 |
+| Save the Lyrics and Cover? | 歌詞とジャケットも保存しますか？ | 同时保存歌词和封面？ | 同時儲存歌詞和封面？ |
+| Save the Lyrics? | 歌詞も保存しますか？ | 同时保存歌词？ | 同時儲存歌詞？ |
+| Save the Cover? | ジャケットも保存しますか？ | 同时保存封面？ | 同時儲存封面？ |
+| Save .lrc File | .lrc ファイルを保存 | 保存 .lrc 文件 | 儲存 .lrc 檔案 |
+| Saved “{title}” in {folder}. | 「{title}」を {folder} に保存しました。 | 已将“{title}”保存到 {folder}。 | 已將「{title}」儲存到 {folder}。 |
+
 ### Playlists
 
 | English | ja | zh-Hans | zh-Hant |

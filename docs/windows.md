@@ -225,9 +225,12 @@ plugin settings applied with **Save**.
   them, **Reset to Flat**), Streaming (Streaming Quality) and Startup (Resume
   Playback). Downloads (ADR-0025 §2): Folder (the one in use, **Change…** and
   Show in Explorer), Quality (Original, "The file exactly as your server keeps
-  it.", High, Normal, Low), File Names (the template, sent when the field is
-  left or Enter is pressed, with the core's `download_preview` as you type and
-  the fields), Tags (Add Missing Cover and Lyrics, Lyrics, Save .lrc Files),
+  it.", High, Normal, Low), File Names (ADR-0034 §1: the name picker, its
+  parts as chips with a menu of Move Left, Move Right and Remove, buttons that
+  add a part, the core's preview and what is wrong; Edit as Text's field is
+  sent when it is left or Enter is pressed, and only a name the core calls
+  valid is saved), Tags (Add Missing Tags and a checkbox per tag), Lyrics and
+  Cover Files (Save .lrc Files, Save Cover Image),
   Network (**Pause on Metered Connections**, as Windows reports metered
   connections, and Downloads at Once, 1 to 4) and Space Used with **Remove All
   Downloads…** (asks first). Library: Music Folders (each with

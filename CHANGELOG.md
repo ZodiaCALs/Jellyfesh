@@ -33,9 +33,32 @@ Design steps before the first code release are tagged `step-0.x`
   branch. The token stays in the tab's memory, or is remembered on the
   device only encrypted with the signing key. Pro stays AI Lyrics, AI Sorting and Customize; everything else is
   free.
+- **Download settings you can pick** (ADR-0034), free in every app:
+  - **File Names** is a name picker: the parts of each file's name as
+    chips (Artist, Album Artist, Album, Title, Track Number, Disc Number,
+    Year, Source, a `/` for a folder, a space, a dash or a dot), each with
+    **Move Left**, **Move Right** and **Remove**, buttons that add a part,
+    the live preview, and what is wrong with a name before it is saved.
+    **Edit as Text** keeps the typed template for anything else, and
+    **Use Default** brings the default back.
+  - **Tags**: a checkbox for each tag written (title, artist, album, album
+    artist, track and disc numbers, year, genre, cover, lyrics).
+  - **Lyrics and Cover Files**: **Save Cover Image** saves the album's
+    cover as `cover.jpg` (or the source's format) in its folder, or named
+    after the song when albums share a folder, beside **Save .lrc Files**.
+    Remove Download… deletes them with the song.
+- **Jellyfesh Web: Settings › Downloads**, with File Names, Tags and Lyrics
+  and Cover Files. In Chrome and Edge on a computer, **Choose Folder…**
+  saves downloads into a folder, in the folders their names make, with
+  their lyrics and cover beside them; elsewhere the browser saves the song
+  and Jellyfesh offers its lyrics and cover one click each.
 
 ### Changed
 
+- **Add Missing Cover and Lyrics** is now **Add Missing Tags**: with it
+  on, original files gain the checked tags they lack; off, they stay byte
+  for byte. Converted files get exactly the checked tags. Settings from
+  earlier versions carry over, the Lyrics switch included.
 - Codes replace licence keys: the apps no longer take `JFP1-…` keys, and a
   key kept by a beta is forgotten. `jf-licence keygen` still makes the key
   pair, which now signs the list of codes (`JF_LICENCE_PUBLIC_KEYS`);
@@ -45,6 +68,8 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Fixed
 
+- Converted MP3 downloads (and WAV) get their lyrics in the tags: ID3v2
+  keeps unsynced lyrics as USLT, which Jellyfesh did not write before.
 - Linux: at phone sizes Home, For You, Discover, Search and the album,
   artist and playlist pages have the web's 16 px gutters, and a settings
   row's drop-down goes under its title rather than cut its value short;

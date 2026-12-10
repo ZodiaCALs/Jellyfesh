@@ -93,9 +93,21 @@ secret).
   and a progress line. A page has one such window, so it and Desktop Lyrics
   take turns.
 * **Download**: a song from a source that allows downloads (plugin API 1.3)
-  has Download in its More menu, which saves its original file through the
-  browser, named as the apps name downloads ("07 Lanterns.flac"). There is no
-  download queue or offline library on the web.
+  has Download in its More menu, which saves its original file, named by
+  Settings › Downloads › File Names as the apps name downloads (ADR-0034):
+  * into the folder chosen under Settings › Downloads › Folder, where the
+    browser can save into one (Chrome and Edge on a computer), in the
+    folders the name makes ("Album Artist/Album/07 Lanterns.flac"), with its
+    `.lrc` and cover image beside it when Save .lrc Files and Save Cover
+    Image are on;
+  * otherwise through the browser's own downloads, named by the name's last
+    part ("07 Lanterns.flac"), and then "Save the Lyrics and Cover?" offers
+    the `.lrc` and the cover one click each (a browser saves one file per
+    click without asking about multiple downloads).
+
+  Originals stay byte for byte unless Add Missing Tags is on; then the
+  media worker adds the checked tags they lack. There is no download queue
+  or offline library on the web.
 * **Add a source**: Sources → Add a Source (also in Settings › Sources) lists
   the services this copy's official plugins connect to (Jellyfin, Navidrome,
   other Subsonic servers); choosing one opens the sign-in below with the
@@ -284,7 +296,10 @@ elsewhere colours change at once), the artwork growing into Now Playing
 needs view transitions (Chrome and Edge 111, Safari 18; elsewhere Now
 Playing rises and fades in), and so does a cover growing into its page (Firefox
 has them from 144), and the play and pause morph needs the CSS `d`
-property (not in Safari, which swaps the glyphs).
+property (not in Safari, which swaps the glyphs). Saving downloads into a
+chosen folder needs the File System Access API's folder picker (Chrome and
+Edge 86+ on a computer); elsewhere downloads go to the browser's own
+downloads folder, without folders.
 
 ## Connecting to your server
 
@@ -406,7 +421,7 @@ URL in it is relative. Notes:
 | --- | --- | --- |
 | Library | Folders scanned into a local library (SQLite) | Folders read through the browser, catalogued in IndexedDB by the same grouping, sorting and search rules (`jf_web::library`); each folder picked again on a new visit before its songs play; no Watch Folders |
 | Playlists, favourites, history | Kept locally (SQLite) | Kept in this browser (IndexedDB) by the same rules (`jf_web::collections`); Import Playlist… matches lines to library songs by the end of their paths, as a page knows no folder's place on the disk (`jf_web::m3u`) |
-| Downloads | A queue into a folder, played offline from the library | Download saves one song's original file through the browser; no queue, Downloads page or offline library |
+| Downloads | A queue into a folder, played offline from the library; Settings › Downloads with Quality, Network and Space Used | Download saves one song's original file into a folder you chose (Chrome and Edge on a computer) or through the browser; Settings › Downloads has Folder, File Names, Tags and Lyrics and Cover Files; no queue, Downloads page or offline library |
 | Mini player | A window above the others, with Keep on Top and Open When the Window Is Closed | A Document Picture-in-Picture window where the browser offers one (always on top, closed with the page); only Show Lyrics Line |
 | Audio | `jf-engine` on a thread of its own, cpal output | The browser's decoders and Web Audio (below) |
 | Gapless | Sample-accurate | Near-gapless: the next song starts by the element clock (below) |
@@ -526,6 +541,25 @@ through the relay first.
   as above. The phone layout's capsule, called the mini player before, is
   `Capsule`.
 
+### What v0.1.0 adds
+
+* **Settings › Downloads** (ADR-0034 §4), between Library and Sources:
+  * **Folder**: Choose Folder… asks for a folder with read and write
+    access (`showDirectoryPicker`, Chromium only). Its handle is kept in
+    IndexedDB (`jellyfesh-downloads`); when the browser kept the permission
+    ("Allow on every visit", Chrome 122+, or an installed app) downloads go
+    straight there, otherwise the next Download asks during its click.
+    **Use Browser Downloads** forgets it.
+  * **File Names**: the name picker, from the core's template model
+    (`jf_plugin_model::filenames::template`, through `jf_web`'s
+    `download_template` and `edit_download_template`).
+  * **Tags**: Add Missing Tags and the tags' checkboxes. The media worker
+    writes them into a file's bytes with lofty
+    (`jf_web_media::write_tags`, mirroring `jf_library::apply_song_tags`).
+  * **Lyrics and Cover Files**: Save .lrc Files and Save Cover Image, with
+    the apps' rules for where a cover goes (`jf_web::download_plan`).
+* Settings saved before read as the defaults (`WebSettings.downloads`).
+
 ### How covers load
 
 A source's picture (the item's own, or the plugin's `artwork` answer for the
@@ -636,7 +670,9 @@ last group and what its checks said (`localStorage`), the origins you allowed
 AI Lyrics to send songs to, and the lyrics it made (`localStorage`); AI Sorting's
 remembered verdicts, the language, style or mood of each song it sorted
 (IndexedDB `jellyfesh`; it sends nothing anywhere, and Settings ›
-Extensions › AI Sorting › Clear Sorting Results forgets them); and your library: the folders' names, what the songs' tags say and their
+Extensions › AI Sorting › Clear Sorting Results forgets them); the downloads
+folder you chose, as the browser's handle to it (IndexedDB
+`jellyfesh-downloads`; Use Browser Downloads forgets it); and your library: the folders' names, what the songs' tags say and their
 covers (IndexedDB `jellyfesh-library`). The music files themselves are never
 copied. Clearing the site's data in the browser removes all of it.
 

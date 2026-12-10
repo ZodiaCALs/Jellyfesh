@@ -128,8 +128,9 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
 `source_artwork(url, size_px)` (see "Covers"); free functions
 `output_devices()`, `eq_presets()`, `lyrics_bar(timeline, t_ms)` (see
 "Drawing time"), and from v0.0.8 `address_is_local(address)` (see "The local
-network"), `download_preview(template)` (see "Downloads") and
-`audio_extensions()` (the extensions of the audio files the core plays and
+network"), `download_preview(template)` (see "Downloads"), from v0.1.0
+`download_template(template)` and `edit_download_template(template, edit)`
+(see "Downloads") and `audio_extensions()` (the extensions of the audio files the core plays and
 the library scans, lowercase without the dot, for file pickers and drag and
 drop). They are cheap enough for list views but are not for
 per-frame use; call them off the UI thread. `set_store_entitlement(entitlement)`
@@ -165,9 +166,13 @@ from v0.0.10 `Master` and `HiRes`, then `Lossless`, `High`, `Normal`, `Low`;
 see "Streaming quality"), downloads
 (`DownloadSettings`: `folder` (`None`: the default, which the `Downloads`
 slice names), `quality` (`Original` by default, `High`, `Normal`, `Low`),
-`name_template` (default `{album_artist}/{album}/{track} {title}`),
-`add_missing_cover_and_lyrics` (off), `lyrics_in_tags` (on), `save_lrc_files`
-(off), `wifi_only` (on), `at_once` (1–4, 2; the core keeps it within them))
+`name_template` (default `{album_artist}/{album}/{track} {title}`; a blank
+one is saved as the default), `add_missing_tags` (off; read from v0.0.10's
+`add_missing_cover_and_lyrics`), `tags` (`DownloadTags`: `title`, `artist`,
+`album`, `album_artist`, `track`, `disc`, `year`, `genre`, `cover`, `lyrics`,
+all on; v0.0.10's `lyrics_in_tags` off reads as `lyrics` off),
+`save_lrc_files` (off), `save_cover_image` (off, v0.1.0), `wifi_only` (on),
+`at_once` (1–4, 2; the core keeps it within them))
 mini_player (`MiniPlayerSettings`: `keep_on_top` (on),
 `open_when_window_closed` (off), `show_lyrics_line` (on), `android_pip`
 (off); the apps apply them), and from v0.0.10 now_playing_background
@@ -809,15 +814,36 @@ errors with backoff, and wait while `paused`. A refusal is `NotAllowed`: the
 plugin's `unsupported`, an HTTP 401 or 403, or a JSON or text answer where
 audio should be (Subsonic answers its error 50 that way). A finished file
 joins the library: the downloads folder becomes a library root, and the
-item's `library_id` follows once it is scanned. Originals stay byte for byte
-unless `add_missing_cover_and_lyrics` is on; converted files get the song's
-tags, cover and (with `lyrics_in_tags`) lyrics, synced ones as LRC text, and
-`save_lrc_files` writes them beside the song.
+item's `library_id` follows once it is scanned.
+
+Tags (ADR-0034 §3): converted files get the checked `DownloadSettings::tags`
+(the song's title, artist, album, album artist, track, disc and year, the
+genre from the source's `details`, the cover at 600 px, the lyrics, synced
+ones as LRC text), written over the server's own, and lose the unchecked
+ones. Originals stay byte for byte unless `add_missing_tags` is on; then
+they gain only the checked tags they lack. A file nothing changes in is not
+written. `save_lrc_files` writes the lyrics beside the song as an `.lrc`;
+`save_cover_image` saves the source's cover (asked at 1200 px, never
+re-encoded) as `cover.<ext>` in the album's folder, or named after the song
+when the template gives albums no folder, and never replaces a file there
+(a folder's own `cover`, `folder`, `front`, `album` or `artwork` image
+counts). A download remembers the files it saved beside its song:
+`RemoveDownload` deletes them with it (an album's cover goes with the last
+download in its folder) and `RemoveAllDownloads` deletes them all.
 
 File names follow `DownloadSettings::name_template`; `download_preview(template)`
 gives the live preview ("Album Artist/Album/01 Title.flac"). The template and
 the safe-name rules are `jf_plugin_model::filenames` (`render`, `safe_part`,
-`file_name`, `unique_file_name`), shared with Jellyfesh Web.
+`file_name`, `unique_file_name`), shared with Jellyfesh Web. From v0.1.0 the
+name picker (ADR-0034 §1) draws `download_template(template)`: a
+`DownloadTemplate { parts, issues, valid, preview }`, its `TemplatePart`s
+(`Field { field: TemplateField }`, `Folder`, `Separator { separator:
+TemplateSeparator }` (`Space`, `Dash` " - ", `Dot`), `Text { text }`) and
+`TemplateIssue`s, errors first (`Empty`, `UnknownField { name }`,
+`Unclosed`, `EmptyFolder`, `EndsWithFolder`; `NoTitle` is a warning). Apps
+save a template only while `valid`. `edit_download_template(template,
+edit)` applies a `TemplateEdit` (`Add { part }` at the end, `Remove {
+index }`, `Move { from, to }`) and returns the new template.
 
 ## The local network (Android SDK 37)
 

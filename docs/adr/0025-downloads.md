@@ -5,7 +5,9 @@
 * Amends: ADR-0024 (API 1.3), [`../ui.md`](../ui.md) (Downloads, Settings ›
   Downloads)
 * Amended by: ADR-0029 §3 (community plugins may download songs the account
-  can play, after a one-time warning)
+  can play, after a one-time warning), ADR-0034 (v0.1.0: File Names as
+  parts, the lyrics and cover files, the tags written, and Settings ›
+  Downloads in Jellyfesh Web)
 
 ## Context
 
