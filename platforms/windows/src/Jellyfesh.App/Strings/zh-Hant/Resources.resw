@@ -665,10 +665,10 @@
     <value>補上缺少的標籤</value>
   </data>
   <data name="Downloads_AddPartList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>新增</value>
+    <value>加入</value>
   </data>
   <data name="Downloads_AddParts.Text" xml:space="preserve">
-    <value>新增</value>
+    <value>加入</value>
   </data>
   <data name="Downloads_AtOnce.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>同時下載數</value>

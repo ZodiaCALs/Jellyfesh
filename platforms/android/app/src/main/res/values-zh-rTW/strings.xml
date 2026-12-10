@@ -622,7 +622,7 @@
     <!-- v0.1.0: Settings › Downloads (ADR-0034): the name picker, the tags written, the lyrics and cover files -->
     <string name="download_file_names_desc">按順序排列每個檔案名稱的組成部分。/ 表示新增一層資料夾。</string>
     <string name="download_name_parts">名稱組成部分</string>
-    <string name="download_add_part">新增</string>
+    <string name="download_add_part">加入</string>
     <string name="download_field_artist">藝人</string>
     <string name="download_field_album_artist">專輯藝人</string>
     <string name="download_field_album">專輯</string>
