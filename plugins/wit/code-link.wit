@@ -9,10 +9,11 @@ package jellyfesh:plugin@1.5.0;
 /// a QR code next to the code, for the person to open on their phone; the
 /// code stays on screen for typing on any other device.
 ///
-/// The host asks once for each code the flow shows, under the limits of a
-/// login step, and uses the answer only when it is an `http` or `https` URL
-/// of at most 2 KiB that the plugin's network allowlist covers (pages a flow
-/// opens follow the same rule). Answer none when there is no such page, or
+/// The host asks once for each code the flow shows, under the usual limits
+/// of a call (about 200 ms of CPU and 10 s of wall-clock time), and uses the
+/// answer only when it is an `http` or `https` URL of at most 2 KiB, without
+/// a user name or password, that the plugin's network allowlist covers
+/// (pages a flow opens follow the same rule). Answer none when there is no such page, or
 /// when a phone could not open it, such as an address on this device
 /// (`localhost`). An error, a trap or a timeout only leaves the QR code out:
 /// the flow goes on with the code alone.
@@ -20,7 +21,8 @@ interface code-link {
     use types.{plugin-error};
 
     /// The page where `code` goes, with the code filled in. `code` is the
-    /// code of the last `show-code` step, as the plugin wrote it, and `state`
-    /// the `flow-step.state` the plugin returned with that step.
+    /// code of the last `show-code` step as the host shows it (cut to 64
+    /// characters, control characters removed), and `state` the
+    /// `flow-step.state` the plugin returned with that step.
     link: func(code: string, state: string) -> result<option<string>, plugin-error>;
 }
