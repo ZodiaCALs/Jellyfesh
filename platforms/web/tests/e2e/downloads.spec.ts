@@ -3,28 +3,43 @@
 // as Text, Use Default); the settings kept after a reload; a download into a chosen folder with its
 // .lrc and the album's cover; and a browser download, after which the .lrc and the cover are offered
 // one click at a time. The browser's folder picker is its own window, so here it answers with a
-// folder in the page's private file system (OPFS), which the test reads back.
+// folder in the page's private file system (OPFS), which the test reads back. That folder needs no
+// permission, so the stand-in answers "granted" as a browser does for a folder kept with "Allow on
+// every visit" (asking Chromium about a private folder restored from IndexedDB closed the headless
+// browser on CI).
 
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { nav, openAlbum, openApp, signInSubsonic } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
+let context: BrowserContext;
 let page: Page;
 
+/** The folder picker's stand-in, and its permission answers, in every page the test opens. */
+function pickerStandIn() {
+  const g = globalThis as unknown as {
+    showDirectoryPicker: () => Promise<FileSystemDirectoryHandle>;
+    FileSystemHandle?: { prototype: Record<string, unknown> };
+  };
+  g.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Music', { create: true });
+  if (g.FileSystemHandle) {
+    g.FileSystemHandle.prototype.queryPermission = async () => 'granted';
+    g.FileSystemHandle.prototype.requestPermission = async () => 'granted';
+  }
+}
+
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
-  await page.addInitScript(() => {
-    (globalThis as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle('Music', { create: true });
-  });
+  context = await browser.newContext();
+  await context.addInitScript(pickerStandIn);
+  page = await context.newPage();
   await openApp(page);
   await signInSubsonic(page);
 });
 
 test.afterAll(async () => {
-  await page.close();
+  await context.close();
 });
 
 async function openDownloadsSettings() {
@@ -177,12 +192,14 @@ test('downloads into the chosen folder, with the lyrics file and the album’s c
   });
   expect(lrc.split('\n')[0]).toBe('[00:00.50]Morning folds the harbour into light');
 
-  // The folder is kept for the next visit.
-  // The page reopens on Settings › Downloads (its address says so).
-  await page.reload();
-  await openDownloadsSettings();
-  await expect(page.getByText('Songs are saved in this folder, in the folders their names make.')).toBeVisible();
-  await expect(page.getByText('Music', { exact: true })).toBeVisible();
+  // The folder is kept for the next visit: another page of the site finds it.
+  const next = await context.newPage();
+  await openApp(next);
+  await nav(next, 'Settings').click();
+  await next.getByRole('tab', { name: 'Downloads' }).click();
+  await expect(next.getByText('Songs are saved in this folder, in the folders their names make.')).toBeVisible();
+  await expect(next.getByText('Music', { exact: true })).toBeVisible();
+  await next.close();
 });
 
 test('a browser download offers the lyrics file and the cover, one click each', async () => {
