@@ -706,6 +706,20 @@ message instead; `import JellyfeshFFIFFI` is behind `#if canImport`, so a wrong
 include path shows up as missing `RustBuffer` declarations rather than a
 missing module.
 
+**v0.1.0 additions** (ADR-0034, checked against a `JellyfeshFFI.swift` generated with
+`uniffi-bindgen` 0.32.2 from this branch's `libjf_ffi`): `DownloadSettings.addMissingTags` (was
+`addMissingCoverAndLyrics`), `tags: DownloadTags` (`title`, `artist`, `album`, `albumArtist`,
+`track`, `disc`, `year`, `genre`, `cover`, `lyrics`, all `true` by default; it replaces
+`lyricsInTags`) and `saveCoverImage`; the free functions `downloadTemplate(template:)` →
+`DownloadTemplate` (`parts`, `issues`, `valid`, `preview`) and
+`editDownloadTemplate(template:edit:)` → `String`; `TemplatePart` (`.field(field:)`, `.folder`,
+`.separator(separator:)`, `.text(text:)`), `TemplateField` (`.artist`, `.albumArtist`, `.album`,
+`.title`, `.track`, `.disc`, `.year`, `.source`), `TemplateSeparator` (`.space`, `.dash`, `.dot`),
+`TemplateIssue` (`.empty`, `.unknownField(name:)`, `.unclosed`, `.emptyFolder`,
+`.endsWithFolder`, `.noTitle`) and `TemplateEdit` (`.add(part:)`, `.remove(index:)`,
+`.move(from:to:)`, indexes `UInt32`). The app's own names are `NameTemplate`, `NamePart`,
+`NameField`, `NameSeparator`, `NameIssue` and `NameEdit` (`FFIConversions.swift`).
+
 **v0.0.9 additions** (ADR-0027 §2, from `core/jf-ffi` at baa1ffd and ffa47e0, UniFFI 0.32; not
 yet checked against a generated file): `SourceTrack.artistId`/`albumId: String?`, the
 initialiser's last two labels `artistId:albumId:` with `nil` defaults; `TrackRow.artistId`/
