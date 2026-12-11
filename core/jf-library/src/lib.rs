@@ -68,6 +68,7 @@ use serde::{Deserialize, Serialize};
 pub use artwork::folder_art_among;
 pub use error::LibraryError;
 pub use fs::{FileEntry, FileSystem, PathKind, ReadSeek, StdFileSystem};
+pub use query::genres;
 pub use watch::{LibraryWatcher, WatchErrorKind};
 pub use write::{SongTags, write_song_tags};
 

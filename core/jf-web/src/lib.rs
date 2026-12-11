@@ -54,6 +54,7 @@ pub mod playlist_csv;
 pub mod pro;
 pub mod qr;
 pub mod quality;
+pub mod radio;
 pub mod relay;
 pub mod rules;
 pub mod search;
@@ -1632,6 +1633,105 @@ pub fn csv_file_name(name: &str) -> String {
 
 // ---- For You (ADR-0031 §2) -----------------------------------------------------------------------
 
+// ---- Radio (ADR-0035) -------------------------------------------------------------------------
+
+/// Radio's station in the page (`radio::WebRadio`), by the core's rules.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct RadioStation {
+    inner: radio::WebRadio,
+}
+
+#[wasm_bindgen]
+impl RadioStation {
+    /// A new station, its picks following from the seed `high << 32 | low` (the page draws it).
+    #[wasm_bindgen(constructor)]
+    pub fn new(high: u32, low: u32) -> RadioStation {
+        RadioStation {
+            inner: radio::WebRadio::new((u64::from(high) << 32) | u64::from(low)),
+        }
+    }
+
+    /// A station the page kept ([`RadioStation::state`]).
+    pub fn restore(state: &str) -> Result<RadioStation, JsError> {
+        Ok(RadioStation {
+            inner: parse(state, "Radio's station")?,
+        })
+    }
+
+    /// What the page keeps while Radio is on.
+    pub fn state(&self) -> String {
+        json(&self.inner)
+    }
+
+    /// The first song (`jf_radio::Song`), from the seeds ([`radio_seeds`]) and the moment
+    /// (`jf_radio::Context`); fails with what Radio says when there is none.
+    pub fn start(&mut self, seeds: &str, ctx: &str) -> Result<String, JsError> {
+        let seeds: Vec<jf_radio::Song> = parse(seeds, "seeds")?;
+        let ctx: jf_radio::Context = parse(ctx, "context")?;
+        self.inner.start(&seeds, &ctx).map(|s| json(&s)).map_err(error)
+    }
+
+    /// Plans a refill of `need` songs ([`radio_refill`]): answers the library's asks at once and
+    /// lists the sources' (`radio::Ask` list: `seed`, `plugin`, `item`, `count`), which the page
+    /// asks its plugins' `similar` for, then calls [`RadioStation::pick`].
+    pub fn plan(&mut self, seeds: &str, need: u32, ctx: &str, library: &Library) -> Result<String, JsError> {
+        let seeds: Vec<jf_radio::Song> = parse(seeds, "seeds")?;
+        let ctx: jf_radio::Context = parse(ctx, "context")?;
+        Ok(json(&self.inner.asks(seeds, need as usize, &ctx, &library.0)))
+    }
+
+    /// The refill's songs (`jf_radio::Song` list) from the sources' answers (`radio::Asked`
+    /// list), to queue at the end.
+    pub fn pick(&mut self, asked: &str, ctx: &str) -> Result<String, JsError> {
+        let asked: Vec<radio::Asked> = parse(asked, "answers")?;
+        let ctx: jf_radio::Context = parse(ctx, "context")?;
+        Ok(json(&self.inner.pick(asked, &ctx)))
+    }
+
+    /// A song (`jf_radio::Song`) started playing while Radio is on.
+    pub fn played(&mut self, song: &str) -> Result<(), JsError> {
+        let song: jf_radio::Song = parse(song, "song")?;
+        self.inner.played(&song);
+        Ok(())
+    }
+
+    /// One of Radio's songs from `source` would not start: the source rests.
+    pub fn failed(&mut self, source: &str, now_ms: f64) {
+        self.inner.failed(source, now_ms as i64);
+    }
+
+    /// Whether `source` rests now.
+    pub fn resting(&self, source: &str, now_ms: f64) -> bool {
+        self.inner.station().resting(source, now_ms as i64)
+    }
+}
+
+/// Radio's seeds (`jf_radio::Song` list): the favourites, then the liked songs of the sources
+/// (`radio::SourceRules` list, in the page's order) whose songs may join Radio.
+#[wasm_bindgen]
+pub fn radio_seeds(
+    collections: &Collections,
+    library: &Library,
+    lists: &SourceLibraries,
+    sources: &str,
+) -> Result<String, JsError> {
+    let sources: Vec<radio::SourceRules> = parse(sources, "sources")?;
+    Ok(json(&radio::seeds(
+        &collections.inner,
+        &library.0,
+        &lists.inner,
+        &sources,
+    )))
+}
+
+/// How many songs a refill adds with `ahead` songs queued after the one playing; none while a
+/// refill runs or after one that found nothing (`quiet`, until the next song starts).
+#[wasm_bindgen]
+pub fn radio_refill(ahead: u32, running: bool, quiet: bool) -> u32 {
+    jf_radio::refill(ahead as usize, running, quiet) as u32
+}
+
 /// For You's bounds: `{"source_items", "stale_ms", "call_ms", "plays", "shelf_items"}`.
 #[wasm_bindgen]
 pub fn for_you_limits() -> String {
@@ -1898,6 +1998,18 @@ impl Source {
         let page: ItemPage = parse(page, "page")?;
         let kind: ItemKind = parse(&format!("\"{kind}\""), "kind")?;
         Ok(json(&self.inner.check_likes(page, kind, limit)))
+    }
+
+    /// Songs like `seed` (`Item` list, API 1.5 `similar`), checked: playable tracks other than
+    /// the seed, each once, at most `count` (1–50).
+    pub fn check_similar(&self, items: &str, seed: &str, count: u32) -> Result<String, JsError> {
+        let items: Vec<Item> = parse(items, "songs")?;
+        Ok(json(&self.inner.check_similar(items, seed, count)))
+    }
+
+    /// The count `similar` is asked for: 1–50.
+    pub fn similar_count(count: u32) -> u32 {
+        jf_plugin_model::sanitize::similar_count(count)
     }
 
     /// A page of the person's playlists (`PlaylistPage`, API 1.3), checked.

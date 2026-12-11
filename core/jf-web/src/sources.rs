@@ -165,6 +165,12 @@ impl Source {
         self.with_checker(|c| sanitize::likes(page, kind, limit, c))
     }
 
+    /// Songs like `seed` (API 1.5 `similar`), checked as the core checks
+    /// them: playable tracks other than the seed, each once, at most `count`.
+    pub fn check_similar(&self, items: Vec<Item>, seed: &str, count: u32) -> Vec<Item> {
+        self.with_checker(|c| sanitize::similar(items, seed, count, c))
+    }
+
     /// A page of the person's playlists (API 1.3), checked.
     pub fn check_playlists(&self, page: PlaylistPage, limit: u32) -> PlaylistPage {
         self.with_checker(|c| sanitize::playlists(page, limit, c))

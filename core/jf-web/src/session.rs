@@ -631,7 +631,7 @@ pub fn source_track(plugin: &str, item: &Item) -> SourceTrack {
 }
 
 /// A track record rebuilt from the queue's display data.
-fn item_from(track: &SourceTrack) -> Item {
+pub(crate) fn item_from(track: &SourceTrack) -> Item {
     Item {
         id: track.id.clone(),
         kind: ItemKind::Track,
