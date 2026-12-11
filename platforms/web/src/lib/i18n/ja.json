@@ -583,6 +583,13 @@
   "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.": "AI 歌詞、AI 分類、カスタマイズは Jellyfesh Pro の機能です。",
   "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.": "AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。",
   "The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.": "Jellyfesh Web ではテキストモデルを使えません。ムードでのグループ分けと不明なスタイルの推測には、Jellyfesh アプリが必要です。",
+  "Radio": "ラジオ",
+  "Start Radio": "ラジオを開始",
+  "Stop Radio": "ラジオを停止",
+  "Playing from Radio": "ラジオから再生中",
+  "Like a few songs, then start Radio.": "何曲かお気に入りにしてから、ラジオを開始してください。",
+  "Songs like your favourites, from your library and your sources.": "お気に入りに似た曲を、ライブラリとソースから。",
+  "You’re offline, and none of your liked songs is on this device.": "オフラインで、お気に入りの曲がこのデバイスにありません。",
   "Not Sorted": "未分類",
   "{name} doesn’t allow its songs to be used with AI.": "{name}はAIでの曲の利用を許可していません。"
 }

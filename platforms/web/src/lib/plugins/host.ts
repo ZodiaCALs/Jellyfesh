@@ -56,6 +56,7 @@ import {
   downloadFromJco,
   facetToJco,
   imageFromJco,
+  itemFromJco,
   itemToJco,
   kebab,
   lookFromJco,
@@ -863,6 +864,20 @@ export class Plugin {
     return JSON.parse(this.checker().check_page(JSON.stringify(pageFromJco(page)), limit));
   }
 
+  /**
+   * Songs like `item` (API 1.5 `similar`, for Radio), checked as the core checks them: playable
+   * tracks other than `item`, each once, at most `count` (asked for 1–50).
+   */
+  async similar(item: Item, count: number): Promise<Item[]> {
+    const asked = this.host.jf.Source.similar_count(count);
+    const items = await this.call<unknown[]>('similar.similar', [itemToJco(item), asked]);
+    try {
+      return JSON.parse(this.checker().check_similar(JSON.stringify(items.map(itemFromJco)), item.id, asked));
+    } catch (error) {
+      throw new CallError('invalid-response', (error as Error).message);
+    }
+  }
+
   /** The service's suggestions for the person ("For You" on Discover). */
   async forUser(limit = 20): Promise<ItemPage> {
     const page = await this.call('recommendations.forUser', [pageRequestToJco(null, limit)]);
@@ -991,6 +1006,8 @@ function capabilityOf(method: string): string | null {
     case 'sorter.plan':
     case 'sorter.classify':
       return 'SortSongs';
+    case 'similar.similar':
+      return 'Similar';
     default:
       return null;
   }

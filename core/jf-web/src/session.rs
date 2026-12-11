@@ -66,7 +66,7 @@ pub struct FileMeta {
 }
 
 /// Something to queue.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NewEntry {
     /// A track a source listed.
@@ -445,6 +445,20 @@ impl Session {
             .cloned()
             .unwrap_or_else(|| item_from(track));
         Some((track.plugin.clone(), item))
+    }
+
+    /// An entry as one of Radio's songs (ADR-0035): what the station remembers it by. Library
+    /// songs and dropped files play without the network; a source's song needs it (the page keeps
+    /// no downloads).
+    pub fn radio_song(&self, uid: u64) -> Option<jf_radio::Song> {
+        let track = self.queue.get(uid)?.clone();
+        let row = self.row_for(uid, &track);
+        Some(jf_radio::Song {
+            local: !matches!(track, TrackRef::Source(_)),
+            track,
+            title: row.title,
+            artist: row.artist,
+        })
     }
 
     /// The dragged-in file behind an entry.

@@ -6,6 +6,7 @@
   // placeholder shelves while the first ones are made). With nothing at all: "Nothing for You Yet".
   // Albums and playlists open their pages; songs play the shelf's songs from the one chosen. On a
   // phone's Home (`nested`), under its For You heading, the shelves' titles are a step below it.
+  // Radio's card comes first (ADR-0035).
   import { untrack } from 'svelte';
   import { useApp } from '../lib/app';
   import type { Item } from '../lib/core/types';
@@ -16,6 +17,7 @@
   import EmptyState from './EmptyState.svelte';
   import ItemCard from './ItemCard.svelte';
   import ItemList from './ItemList.svelte';
+  import RadioCard from './RadioCard.svelte';
   import Skeleton from './Skeleton.svelte';
 
   let { nested = false }: { nested?: boolean } = $props();
@@ -63,6 +65,7 @@
   }
 </script>
 
+<RadioCard {nested} />
 {#each view.sources as shelf (shelf.plugin)}
   <section class="shelf" aria-labelledby="for-you-{shelf.plugin}">
     <div class="head">

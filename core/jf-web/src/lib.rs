@@ -243,6 +243,18 @@ impl Core {
         Ok(self.snapshot())
     }
 
+    /// Adds `entries` (`NewEntry` list) at the end of the queue, as Radio does; returns the new
+    /// entries' uids (`[uid]`).
+    pub fn append(&mut self, entries: &str) -> Result<String, JsError> {
+        let entries: Vec<NewEntry> = parse(entries, "entries")?;
+        Ok(json(&self.session.enqueue(entries, false)))
+    }
+
+    /// Entry `uid` as one of Radio's songs (`jf_radio::Song`), or `null`.
+    pub fn radio_song(&self, uid: f64) -> String {
+        json(&self.session.radio_song(uid as u64))
+    }
+
     /// Removes an entry; true when it was the current one.
     pub fn remove(&mut self, uid: f64) -> Result<bool, JsError> {
         self.session.remove(uid as u64).map_err(error)
@@ -1725,6 +1737,13 @@ pub fn radio_seeds(
         &lists.inner,
         &sources,
     )))
+}
+
+/// What the page queues for Radio's songs (`jf_radio::Song` list): a `NewEntry` list, in order.
+#[wasm_bindgen]
+pub fn radio_entries(songs: &str) -> Result<String, JsError> {
+    let songs: Vec<jf_radio::Song> = parse(songs, "songs")?;
+    Ok(json(&songs.iter().filter_map(radio::entry).collect::<Vec<_>>()))
 }
 
 /// How many songs a refill adds with `ahead` songs queued after the one playing; none while a

@@ -283,6 +283,25 @@ fn a_few_liked_songs_take_turns_and_never_follow_themselves() {
 }
 
 #[test]
+fn with_two_liked_songs_refills_stay_full_from_the_answers() {
+    let liked = vec![source(JELLYFIN, "a"), source(JELLYFIN, "b")];
+    for seed in 0..40 {
+        let mut station = Station::new(seed);
+        let first = station.start(&liked, &ctx()).unwrap();
+        station.played(&first);
+        let plan = station.plan(&liked, AHEAD, &ctx());
+        let answers = answer_all(&plan, ASK as usize);
+        let picked = station.pick(plan, answers, &liked, &ctx());
+        assert_eq!(
+            picked.len(),
+            AHEAD,
+            "station {seed}: a liked slot with no liked song left takes an answer's song"
+        );
+        assert!(!ids(&picked).contains(&first.id()), "station {seed}");
+    }
+}
+
+#[test]
 fn one_liked_song_and_nothing_like_it_plays_once() {
     let liked = vec![library(1, "a")];
     let mut station = Station::new(5);

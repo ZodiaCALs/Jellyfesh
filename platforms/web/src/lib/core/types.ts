@@ -104,7 +104,9 @@ export type Capability =
   | 'Library'
   | 'Download'
   /** API 1.4 (a manifest capability): grouping songs (Pro, ADR-0030). */
-  | 'SortSongs';
+  | 'SortSongs'
+  /** API 1.5 (a manifest capability): songs like one of its own, for Radio (ADR-0035). */
+  | 'Similar';
 
 /** API 1.2: a host import the manifest declares (`Text` from API 1.4). */
 export type Permission = 'Audio' | 'Speech' | 'Text';

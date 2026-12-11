@@ -14,6 +14,7 @@ import { AiLyrics } from './state/aiLyrics.svelte';
 import { AiSorting } from './state/aiSorting.svelte';
 import { Look } from './state/look.svelte';
 import { Pro } from './state/pro.svelte';
+import { Radio } from './state/radio.svelte';
 import { Files } from './state/files';
 import { ForYou } from './state/forYou.svelte';
 import { Library } from './state/library.svelte';
@@ -56,6 +57,8 @@ export interface App {
   surfaces: Surfaces;
   /** For You's shelves (ADR-0031 §2). */
   forYou: ForYou;
+  /** Radio: songs like the liked ones, from the library and the sources (ADR-0035). */
+  radio: Radio;
 }
 
 const KEY = Symbol('jellyfesh');
@@ -130,7 +133,9 @@ export async function createApp(): Promise<App> {
     sourceLibraries.accountChanged(plugin, from, to, gone);
     forYou.accountChanged(plugin.id, gone);
   };
+  const radio = new Radio(jf, player, sources, library, collections, sourceLibraries);
   player.restore(() => library.restoreQueue());
+  radio.restore();
   const app: App = {
     jf,
     core,
@@ -154,6 +159,7 @@ export async function createApp(): Promise<App> {
     aiSorting,
     surfaces,
     forYou,
+    radio,
   };
   desktopLyrics.attach(app);
   miniPlayer.attach(app);
