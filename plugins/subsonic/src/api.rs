@@ -151,6 +151,24 @@ pub struct ApiError {
     pub envelope: Value,
 }
 
+impl ApiError {
+    /// " More: <helpUrl>" when the server gave an http(s) address to explain
+    /// the error (OpenSubsonic adds `helpUrl`, for example where to create
+    /// an API key): printable ASCII only, at most 512 bytes; empty otherwise.
+    pub fn more(&self) -> String {
+        match self.help_url.as_deref().map(str::trim) {
+            Some(url)
+                if (url.starts_with("https://") || url.starts_with("http://"))
+                    && url.len() <= 512
+                    && url.chars().all(|c| c.is_ascii_graphic()) =>
+            {
+                format!(" More: {url}")
+            }
+            _ => String::new(),
+        }
+    }
+}
+
 /// Why a request failed: no answer (or not a Subsonic one), or an error
 /// answer from the server.
 #[derive(Debug, Clone)]
@@ -193,7 +211,13 @@ impl From<ApiError> for PluginError {
                 );
                 PluginError::AuthRequired
             }
-            43 => PluginError::internal("conflicting authentication parameters"),
+            // Jellyfesh sends one kind of sign-in; something on the way
+            // added another (OpenSubsonic: never `u` with `apiKey`).
+            43 => PluginError::service(format!(
+                "The server received two kinds of sign-in at once and refused both. Jellyfesh sends \
+                 only one, so a proxy between Jellyfesh and the server may be adding the other.{}",
+                error.more()
+            )),
             10 => PluginError::internal(format!(
                 "the server says a parameter is missing: {}",
                 error.message
@@ -695,8 +719,39 @@ mod tests {
         };
         assert_eq!(error(40), PluginError::AuthRequired);
         assert_eq!(error(44), PluginError::AuthRequired);
+        // (41 and 42 log a warning through the host, which these tests have not.)
+        assert!(
+            matches!(error(43), PluginError::Service(text) if text.contains("two kinds of sign-in")),
+            "43 is told in words"
+        );
         assert_eq!(error(70), PluginError::NotFound);
         assert!(matches!(error(50), PluginError::Service(_)));
         assert_eq!(error(0), PluginError::Service("said".into()));
+    }
+
+    #[test]
+    fn help_urls_are_shown_only_when_they_are_web_addresses() {
+        let error = |url: Option<&str>| ApiError {
+            code: 44,
+            message: String::new(),
+            help_url: url.map(str::to_string),
+            envelope: Value::Null,
+        };
+        assert_eq!(
+            error(Some(" https://music.example/settings/api-keys ")).more(),
+            " More: https://music.example/settings/api-keys"
+        );
+        let long = format!("https://music.example/{}", "x".repeat(600));
+        for bad in [
+            None,
+            Some(""),
+            Some("javascript:alert(1)"),
+            Some("music.example/settings"),
+            Some("https://music.example/a b"),
+            Some("https://music.example/\u{202e}"),
+            Some(long.as_str()),
+        ] {
+            assert_eq!(error(bad).more(), "", "{bad:?}");
+        }
     }
 }

@@ -14,9 +14,9 @@ the Jellyfesh release key). What it stores and where: `plugins/subsonic/README.m
   them: **API keys** (`apiKeyAuthentication`), **form POST** (requests in the
   body, so your sign-in stays out of web-server logs) and **structured
   lyrics** (`songLyrics`, synced lyrics by song).
-* Navidrome offers form POST and structured lyrics since 0.51; its API-key
-  support was merged after 0.64.2 and was not in a release when this plugin
-  was written.
+* Navidrome offers form POST and structured lyrics since 0.51, and API keys
+  since 0.65.0 (2026-11-29): one key per player, made under **Players & API
+  keys**.
 
 The plugin was tested against a mock server written from the OpenSubsonic
 documentation, not yet against a live server.
@@ -31,16 +31,25 @@ of its web app. A server on your home network works: Jellyfesh lets the
 plugin reach that one address.
 
 If your server offers API keys, create one for Jellyfesh in your server's
-settings (see its documentation for where); you can revoke it there at any
-time.
+settings (see its documentation for where; on Navidrome, open **Players &
+API keys**, choose or create a player and generate a key); you can revoke it
+there at any time.
+
+There is no QR code or code to approve on another device for Subsonic
+servers: the OpenSubsonic API has no such sign-in (ADR-0036). The API key is
+the sign-in that keeps your password off this device.
 
 ## Set it up
 
 1. In Jellyfesh's Sources settings, open **Subsonic** and enter the server
    address.
 2. Sign in:
-   * **API key**: paste the key. If your server offers API keys, this is the
-     only way offered, as the OpenSubsonic API recommends.
+   * **API key** (**Enter API Key**): paste the key. If your server offers
+     API keys, this is the only way offered, as the OpenSubsonic API
+     recommends. Jellyfesh sends it as `apiKey`, never with a user name
+     (`u`), checks it with `ping` and reads the account's name with
+     `tokenInfo`. A server that does not list `apiKeyAuthentication` is
+     told to use the user name and password instead.
    * **User name and password** (servers without API keys): Jellyfesh makes
      one token from your password on your device, checks it with the server
      and keeps only the token. It works like a password for this server, so
@@ -135,6 +144,10 @@ everywhere, revoke it in your server's settings.
 | Your account on this server is not allowed to stream music | Ask the server's administrator for the streaming permission. |
 | Your Subsonic server doesn't allow downloads for this account. | Ask the administrator for the download permission; on Navidrome, downloads must be on (`EnableDownloads`). |
 | Videos can't be played in Jellyfesh | Videos in a music library are listed but not played. |
+| The server did not accept this API key … | Error 44: the key is mistyped, revoked or deleted. Copy all of it again, or make a new one. "More: …" is the server's own help page, when it names one. |
+| The server does not accept API keys for signing in, although it lists them | Error 42: sign in with your user name and password. |
+| The server no longer accepts signing in with a password | Error 42 for a password: create an API key and use **Enter API Key**. |
+| The server received two kinds of sign-in at once … | Error 43: Jellyfesh sends only the API key or only the user name and token, so something between Jellyfesh and the server (a proxy) adds the other. |
 | Sign in again. | The server no longer accepts the stored sign-in (a revoked key, a changed password). Sign in again. |
 
 ## Privacy

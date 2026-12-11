@@ -41,13 +41,22 @@ address and nothing else.
 First enter your server's address in the source's settings (the address you
 open the server at, such as `http://192.168.1.20:4533`). Then:
 
-* **API key** (servers with the OpenSubsonic API-key extension): create a key
-  in the server's settings and paste it. This is the safer choice and the
-  only one offered when the server supports keys.
+* **API key** (servers with the OpenSubsonic API-key extension,
+  `apiKeyAuthentication`, such as Navidrome 0.65.0 and later): create a key
+  in the server's settings (on Navidrome, under Players & API keys) and
+  paste it. This is the safer choice and the only one offered when the
+  server supports keys. The key goes in each request as `apiKey`, never
+  with a user name. When the server refuses it, Jellyfesh says why in
+  words: the key is not valid (error 44), the server does not take keys
+  (42), or it received two kinds of sign-in at once (43), with the server's
+  own help address when it gives one.
 * **User name and password** (other servers): Jellyfesh turns your password
   into one token (`md5(password + salt)`) on your device, checks it with the
   server and forgets the password. The token works like a password for this
   server only.
+
+Subsonic servers have no QR code or code-on-another-device sign-in: the
+OpenSubsonic API defines none, so Jellyfesh offers none (ADR-0036).
 
 ## What is stored where
 

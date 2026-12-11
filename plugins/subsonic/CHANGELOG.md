@@ -1,5 +1,21 @@
 # Changelog: Subsonic plugin
 
+## 0.0.9 — unreleased
+
+* With Jellyfesh v0.1.0. **API keys** (OpenSubsonic `apiKeyAuthentication`,
+  in Navidrome since 0.65.0): the errors the extension adds are told in
+  words, each with the server's `helpUrl` when it gives one (an http or
+  https address, shown as "More: …"): 42 (the server does not take this way
+  of signing in: API keys, or for a password the API key to make instead),
+  43 (two kinds of sign-in at once: Jellyfesh sends only `apiKey`, never
+  `u`, so a proxy may be adding the other; also after signing in, where it
+  was an internal error) and 44 (the key is not valid: mistyped or
+  revoked). On Navidrome the API Key field says where keys are made
+  (Players & API keys).
+* Unchanged: the API key is offered only when the server lists the
+  extension, and the user name and password sign-in stays for servers
+  without it.
+
 ## 0.0.8 — unreleased
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh
