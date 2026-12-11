@@ -90,6 +90,17 @@ this device.
 
 ## Known limits
 
+* **Signing in may not work yet.** Independent developers who tested the
+  live open platform report that its gateway answers only requests that
+  identify as NetEase's own command-line client (`ncmcli`), from the
+  device's real public address and with an anonymous token first. Jellyfesh
+  identifies as Jellyfesh, sends `127.0.0.1`, and does not pose as
+  NetEase's client: that would be impersonation, which Jellyfesh does not
+  do. If those reports are right, NetEase refuses to give a QR code and
+  Jellyfesh says so: "NetEase Cloud Music did not give a sign-in code (…)"
+  with NetEase's own words and this reason. These reports could not be
+  checked here (ADR-0036).
+
 * NetEase limits plays per day and requests per moment; Jellyfesh shows
   NetEase's message when a limit is reached.
 * When Jellyfesh cannot read one of NetEase's answers (it differs from what

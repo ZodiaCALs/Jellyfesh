@@ -76,6 +76,20 @@ fn show(state: &State) -> Result<FlowStep> {
     .poll_after_ms(POLL_MS))
 }
 
+/// Why the first request of a sign-in may be refused through no fault of
+/// the person's: independent developers' tests against the live service
+/// (not verified here) found that NetEase's open platform answered only
+/// requests that identify as NetEase's own command-line client. Jellyfesh
+/// identifies as itself and never as that client (ADR-0036), and says so.
+const OWN_CLIENT_ONLY: &str = "Other developers report that NetEase's open platform may answer only NetEase's \
+     own command-line client. Jellyfesh signs in as itself and does not pretend to be that client, so \
+     signing in may not work until NetEase allows other apps.";
+
+/// The message when NetEase gives no QR code: its own words, then why.
+fn no_code(detail: &str) -> String {
+    format!("NetEase Cloud Music did not give a sign-in code ({detail}). {OWN_CLIENT_ONLY}")
+}
+
 /// Asks NetEase for a QR key and shows it.
 fn new_code() -> Result<FlowStep> {
     let data = match api::get(
@@ -85,19 +99,14 @@ fn new_code() -> Result<FlowStep> {
     )? {
         Answer::Ok(data) => data,
         Answer::Expired => {
-            return Ok(FlowStep::failed(
-                "NetEase Cloud Music refused the request. Try again.",
-            ));
+            return Ok(FlowStep::failed(no_code("it refused the request")));
         }
         Answer::Code(code, message) => {
-            return Ok(FlowStep::failed(format!(
-                "NetEase Cloud Music did not give a sign-in code: {}",
-                if message.is_empty() {
-                    format!("code {code}")
-                } else {
-                    message
-                }
-            )));
+            return Ok(FlowStep::failed(no_code(&if message.trim().is_empty() {
+                format!("code {code}")
+            } else {
+                message.trim().trim_end_matches(['.', '。']).to_owned()
+            })));
         }
     };
     let text = |k: &str| data.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -238,5 +247,21 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
             "NetEase Cloud Music answered an unknown sign-in status ({}).",
             other.map_or("none".to_owned(), |s| s.to_string())
         ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_code_says_why_without_pretending() {
+        let text = no_code("签名错误");
+        assert!(
+            text.starts_with("NetEase Cloud Music did not give a sign-in code (签名错误). "),
+            "{text}"
+        );
+        assert!(text.contains("command-line client"), "{text}");
+        assert!(text.contains("does not pretend"), "{text}");
     }
 }
