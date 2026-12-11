@@ -118,3 +118,66 @@ fn a_damaged_cover_fails_with_an_artwork_error() {
     );
     assert!(!fx.artwork_dir().join(&hash).join("64.jpg").exists());
 }
+
+#[test]
+fn a_smaller_thumbnail_is_made_from_a_larger_one() {
+    let fx = Fixture::new();
+    with_cover(&fx, "big.flac", fixtures::png(900, 600, [10, 200, 30]));
+    fx.scan();
+    let hash = fx.track_at("big.flac").artwork_hash.unwrap();
+    let decoded = jf_library::thumbnails_decoded_on_this_thread;
+
+    let before = decoded();
+    let large = fx.lib.artwork_thumbnail(&hash, 512).unwrap().unwrap();
+    assert_eq!(dimensions(&large), (512, 341));
+    assert_eq!(decoded() - before, 1);
+    // The cover itself can no longer be read: the smaller sizes come from the 512.
+    let original = fx.artwork_dir().join(format!("{hash}.png"));
+    fs::write(&original, b"not a picture").unwrap();
+    for (asked, size) in [(128, (128, 85)), (64, (64, 43))] {
+        let before = decoded();
+        let path = fx.lib.artwork_thumbnail(&hash, asked).unwrap().unwrap();
+        assert_eq!(dimensions(&path), size, "{asked} px");
+        assert_eq!(decoded() - before, 1, "{asked} px: one picture decoded");
+    }
+    // A larger thumbnail that cannot be read falls back to the cover.
+    fs::write(&large, b"damaged").unwrap();
+    let job = fx.lib.thumbnail_job(&hash, 256).unwrap().unwrap();
+    assert!(
+        matches!(&job, jf_library::ThumbnailJob::Make { source, .. } if *source == large),
+        "{job:?}"
+    );
+    assert!(
+        matches!(job.make(), Err(LibraryError::Artwork { .. })),
+        "neither the 512 nor the cover can be read"
+    );
+}
+
+#[test]
+fn requests_for_one_thumbnail_at_once_decode_it_once() {
+    let fx = Fixture::new();
+    with_cover(&fx, "shared.flac", fixtures::png(1200, 1200, [200, 30, 30]));
+    fx.scan();
+    let hash = fx.track_at("shared.flac").artwork_hash.unwrap();
+    let db = fx.dir.path().join("db").join("library.db");
+    let cache = fx.dir.path().join("cache");
+    let start = std::sync::Arc::new(std::sync::Barrier::new(4));
+    let threads: Vec<_> = (0..4)
+        .map(|_| {
+            let (db, cache, hash, start) = (db.clone(), cache.clone(), hash.clone(), start.clone());
+            std::thread::spawn(move || {
+                let lib = jf_library::Library::open(&db, &cache).unwrap();
+                let job = lib.thumbnail_job(&hash, 256).unwrap().unwrap();
+                start.wait();
+                let before = jf_library::thumbnails_decoded_on_this_thread();
+                let path = job.make().unwrap();
+                (path, jf_library::thumbnails_decoded_on_this_thread() - before)
+            })
+        })
+        .collect();
+    let results: Vec<_> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+    let decoded: u64 = results.iter().map(|(_, n)| n).sum();
+    assert_eq!(decoded, 1, "{results:?}");
+    assert!(results.iter().all(|(path, _)| *path == results[0].0));
+    assert_eq!(dimensions(&results[0].0), (256, 256));
+}

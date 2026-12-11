@@ -651,6 +651,22 @@ impl Library {
     /// does not have. Covers that are not JPEG, PNG, WebP or GIF, or are
     /// damaged, fail with [`LibraryError::Artwork`].
     pub fn artwork_thumbnail(&self, hash: &str, size_px: u32) -> Result<Option<PathBuf>, LibraryError> {
+        self.thumbnail_job(hash, size_px)?
+            .map(ThumbnailJob::make)
+            .transpose()
+    }
+
+    /// What [`Library::artwork_thumbnail`] needs of the catalogue, without
+    /// making the thumbnail: the file when it exists, else where to make it
+    /// from. [`ThumbnailJob::make`] then decodes, scales and writes it
+    /// without the library, so a caller that shares one `Library` between
+    /// threads can let go of it meanwhile. `None` for a hash the catalogue
+    /// does not have, or whose picture cannot be found again.
+    ///
+    /// A thumbnail is made from the smallest larger size already made, when
+    /// there is one, rather than from the cover itself (often thousands of
+    /// pixels): decoding is most of the work.
+    pub fn thumbnail_job(&self, hash: &str, size_px: u32) -> Result<Option<ThumbnailJob>, LibraryError> {
         if !thumbnail::is_hash(hash) {
             return Ok(None);
         }
@@ -663,12 +679,18 @@ impl Library {
             return Ok(None);
         };
         let size = thumbnail::bucket(size_px);
-        let thumb = self.artwork_dir().join(hash).join(format!("{size}.jpg"));
-        if thumb.is_file() {
-            return Ok(Some(thumb));
+        let folder = self.artwork_dir().join(hash);
+        let target = folder.join(format!("{size}.jpg"));
+        if target.is_file() {
+            return Ok(Some(ThumbnailJob::Ready(target)));
         }
-        let mut source = self.artwork_dir().join(file_name);
-        if !source.is_file() {
+        let larger = thumbnail::SIZES
+            .into_iter()
+            .filter(|bucket| *bucket > size)
+            .map(|bucket| folder.join(format!("{bucket}.jpg")))
+            .find(|path| path.is_file());
+        let mut original = self.artwork_dir().join(file_name);
+        if larger.is_none() && !original.is_file() {
             let track_path: Option<String> = self
                 .conn
                 .prepare_cached("SELECT path FROM tracks WHERE artwork_hash = ?1 ORDER BY id LIMIT 1")?
@@ -681,14 +703,15 @@ impl Library {
             let Some(restored) = restored else {
                 return Ok(None);
             };
-            source = restored;
+            original = restored;
         }
-        let bytes = std::fs::read(&source)?;
-        thumbnail::make(&bytes, size, &thumb).map_err(|message| LibraryError::Artwork {
+        Ok(Some(ThumbnailJob::Make {
             hash: hash.to_owned(),
-            message,
-        })?;
-        Ok(Some(thumb))
+            source: larger.unwrap_or_else(|| original.clone()),
+            original,
+            size,
+            target,
+        }))
     }
 
     /// Puts the picture of `track_path` into the artwork cache again (caches
@@ -1068,6 +1091,63 @@ pub fn make_thumbnail(source: &[u8], size_px: u32, target: &Path) -> Result<(), 
         hash: blake3::hash(source).to_hex().to_string(),
         message,
     })
+}
+
+/// A library thumbnail as [`Library::thumbnail_job`] found it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ThumbnailJob {
+    /// It is made: the file.
+    Ready(PathBuf),
+    /// To make into `target`, fitting `size` pixels: from `source`, a larger
+    /// thumbnail or else the cached cover (`original`).
+    Make {
+        hash: String,
+        source: PathBuf,
+        original: PathBuf,
+        size: u32,
+        target: PathBuf,
+    },
+}
+
+impl ThumbnailJob {
+    /// The thumbnail's file, made now if it is not yet. Needs no [`Library`].
+    /// Requests for the same thumbnail at the same time make it once: the
+    /// others wait for it.
+    pub fn make(self) -> Result<PathBuf, LibraryError> {
+        let (hash, source, original, size, target) = match self {
+            ThumbnailJob::Ready(path) => return Ok(path),
+            ThumbnailJob::Make {
+                hash,
+                source,
+                original,
+                size,
+                target,
+            } => (hash, source, original, size, target),
+        };
+        let _making = thumbnail::Making::start(&target);
+        if target.is_file() {
+            // Another request made it meanwhile.
+            return Ok(target);
+        }
+        if source != original
+            && let Ok(bytes) = std::fs::read(&source)
+            && thumbnail::make(&bytes, size, &target).is_ok()
+        {
+            return Ok(target);
+        }
+        // From the cover itself (also when the larger thumbnail went
+        // meanwhile, or cannot be read).
+        let bytes = std::fs::read(&original)?;
+        thumbnail::make(&bytes, size, &target).map_err(|message| LibraryError::Artwork { hash, message })?;
+        Ok(target)
+    }
+}
+
+/// How many pictures this thread has decoded to make thumbnails: what tests
+/// count to check that work is not done twice.
+#[doc(hidden)]
+pub fn thumbnails_decoded_on_this_thread() -> u64 {
+    thumbnail::decoded_on_this_thread()
 }
 
 #[cfg(test)]

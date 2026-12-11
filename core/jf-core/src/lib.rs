@@ -417,12 +417,18 @@ impl Core {
     /// A square-fitted JPEG of the artwork with this content hash, at about
     /// `size_px` (64, 128, 256, 512 or 1024), created on first use. `None`
     /// for an unknown hash.
+    ///
+    /// Making one (decoding the cover, tens of milliseconds for a large one)
+    /// happens on the caller's thread without holding the library, so the
+    /// other queries go on meanwhile, and requests for the same thumbnail
+    /// at the same time make it once.
     pub fn artwork_thumbnail(
         &self,
         hash: &str,
         size_px: u32,
     ) -> Result<Option<std::path::PathBuf>, CoreError> {
-        Ok(self.library()?.artwork_thumbnail(hash, size_px)?)
+        let job = self.library()?.thumbnail_job(hash, size_px)?;
+        Ok(job.map(jf_library::ThumbnailJob::make).transpose()?)
     }
 
     /// Stops the actor after it has saved the session. Plugin installs,

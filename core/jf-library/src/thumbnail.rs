@@ -6,8 +6,11 @@
 //! and encoded as a JPEG at [`QUALITY`]. Files are written atomically, so
 //! concurrent requests for one thumbnail are safe, and reused once written.
 
+use std::cell::Cell;
+use std::collections::HashSet;
 use std::io::Cursor;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex};
 
 use fast_image_resize::images::Image;
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
@@ -72,8 +75,52 @@ pub(crate) fn make(source: &[u8], box_px: u32, target: &Path) -> Result<(), Stri
     write_atomic(target, &jpeg, false).map_err(|err| err.to_string())
 }
 
+thread_local! {
+    /// Pictures decoded on this thread (see `decoded_on_this_thread`).
+    static DECODED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Pictures decoded by [`make`] on the calling thread so far.
+pub(crate) fn decoded_on_this_thread() -> u64 {
+    DECODED.with(Cell::get)
+}
+
+/// Thumbnails being made, by target file, process-wide: a second request for
+/// one waits for the first instead of decoding the same picture again.
+static MAKING: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+static MADE: Condvar = Condvar::new();
+
+/// The right to make one thumbnail, held while it is made.
+#[derive(Debug)]
+pub(crate) struct Making(PathBuf);
+
+impl Making {
+    /// Waits while another thread makes `target`, then takes the turn.
+    pub(crate) fn start(target: &Path) -> Making {
+        let mut making = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+        while making.as_ref().is_some_and(|set| set.contains(target)) {
+            making = MADE.wait(making).unwrap_or_else(|e| e.into_inner());
+        }
+        making
+            .get_or_insert_with(HashSet::new)
+            .insert(target.to_path_buf());
+        Making(target.to_path_buf())
+    }
+}
+
+impl Drop for Making {
+    fn drop(&mut self) {
+        let mut making = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(set) = making.as_mut() {
+            set.remove(&self.0);
+        }
+        MADE.notify_all();
+    }
+}
+
 /// Decodes with the image crate's default limits (512 MiB), upright.
 fn decode(source: &[u8]) -> Result<DynamicImage, String> {
+    DECODED.with(|count| count.set(count.get() + 1));
     let mut decoder = ImageReader::new(Cursor::new(source))
         .with_guessed_format()
         .map_err(|err| err.to_string())?
