@@ -436,6 +436,8 @@ fn radio_comes_back_with_the_queue_after_a_restart() {
     env.run(Command::StartRadio, |e| matches!(e, Event::Radio(r) if r.on));
     played(&env, 2);
     env.core.send(Command::Pause);
+    // The refill the last song began is in the queue before it is read.
+    assert!(until(Duration::from_secs(10), || !radio(&env).finding));
     let queue: Vec<u64> = env.core.queue_window(0, 100).iter().map(|i| i.uid).collect();
     let env = env.restart_with(|c| radio_config(c, true));
     assert!(radio(&env).on, "Radio is on again with its queue");

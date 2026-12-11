@@ -630,6 +630,13 @@
   "Your browser saves one file at a time: “{title}” is in your downloads.": "瀏覽器一次儲存一個檔案：「{title}」已儲存到下載中。",
   "Save .lrc File": "儲存 .lrc 檔案",
   "Saved “{title}” in {folder}.": "已將「{title}」儲存到 {folder}。",
+  "Radio": "電台",
+  "Start Radio": "開始電台",
+  "Stop Radio": "停止電台",
+  "Playing from Radio": "正在從電台播放",
+  "Like a few songs, then start Radio.": "先將幾首歌加入最愛，再開始電台。",
+  "Songs like your favourites, from your library and your sources.": "與你的最愛相似的歌，來自資料庫和你的來源。",
+  "You’re offline, and none of your liked songs is on this device.": "你已離線，而你最愛的歌曲都不在此裝置上。",
   "Not Sorted": "未分類",
   "{name} doesn’t allow its songs to be used with AI.": "{name} 不允許其歌曲用於 AI。"
 }

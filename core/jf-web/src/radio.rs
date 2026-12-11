@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::collections::{Collections, LIBRARY};
 use crate::library::Library;
+use crate::session::NewEntry;
 use crate::source_library::{Part, SourceLibraries};
 
 /// Songs like a library song the library gives (each part), as the core asks.
@@ -176,6 +177,24 @@ pub fn library_like(library: &Library, key: &str) -> Vec<Song> {
     keys.sort();
     keys.dedup();
     keys.iter().filter_map(|k| library_song(library, k)).collect()
+}
+
+/// What the page queues for one of Radio's songs: a library song by its file id (`lib:<key>`), a
+/// source's song with the item rebuilt from it; `None` for anything else.
+pub fn entry(song: &Song) -> Option<NewEntry> {
+    match &song.track {
+        TrackRef::File(path) => {
+            let key = path.to_str()?.strip_prefix("/library/")?;
+            Some(NewEntry::File {
+                id: format!("{}{key}", crate::session::LIBRARY_ID),
+            })
+        }
+        TrackRef::Source(track) => Some(NewEntry::Source {
+            plugin: track.plugin.clone(),
+            item: Box::new(crate::session::item_from(track)),
+        }),
+        TrackRef::Library(_) => None,
+    }
 }
 
 /// A source song whose similar songs the page asks its plugin for.
@@ -371,6 +390,75 @@ mod tests {
                 true
             )
             .mixes()
+        );
+    }
+
+    #[test]
+    fn radio_songs_queue_and_come_back_as_the_same_songs() {
+        let mut session = crate::session::Session::new(7);
+        session.add_file(crate::session::FileMeta {
+            id: "lib:3/Album/01 Tone.flac".into(),
+            name: "01 Tone.flac".into(),
+            title: "Tone".into(),
+            artist: Some("Lin Yue".into()),
+            album: Some("Album".into()),
+            duration_ms: Some(1_000),
+            replaygain: None,
+        });
+        let library = Song {
+            track: TrackRef::File(library_path("3/Album/01 Tone.flac")),
+            title: "Tone".into(),
+            artist: Some("Lin Yue".into()),
+            local: true,
+        };
+        let item = Item {
+            id: "tr-1".into(),
+            kind: ItemKind::Track,
+            title: "Night Ferry".into(),
+            artist: Some("Tidal Choir".into()),
+            album: None,
+            album_id: None,
+            artist_id: Some("ar-1".into()),
+            duration_ms: Some(200_000),
+            track_number: None,
+            disc_number: None,
+            year: None,
+            child_count: None,
+            isrc: None,
+            artwork: None,
+            explicit: false,
+            playable: true,
+            unplayable: None,
+        };
+        let source = source_song("org.jellyfesh.subsonic", &item);
+        let entries: Vec<NewEntry> = [&library, &source].into_iter().filter_map(entry).collect();
+        assert_eq!(
+            entries[0],
+            NewEntry::File {
+                id: "lib:3/Album/01 Tone.flac".into()
+            }
+        );
+        assert!(
+            matches!(&entries[1], NewEntry::Source { plugin, item } if plugin == "org.jellyfesh.subsonic" && item.id == "tr-1")
+        );
+        let uids = session.enqueue(entries, false);
+        assert_eq!(uids.len(), 2, "both join the queue");
+        let back: Vec<Song> = uids.iter().filter_map(|uid| session.radio_song(*uid)).collect();
+        assert_eq!(
+            back.iter().map(Song::id).collect::<Vec<_>>(),
+            [library.id(), source.id()]
+        );
+        assert_eq!(
+            back.iter().map(Song::key).collect::<Vec<_>>(),
+            [library.key(), source.key()]
+        );
+        assert_eq!(back.iter().map(|s| s.local).collect::<Vec<_>>(), [true, false]);
+        assert!(
+            entry(&Song {
+                track: TrackRef::Library(1),
+                ..library
+            })
+            .is_none()
         );
     }
 }

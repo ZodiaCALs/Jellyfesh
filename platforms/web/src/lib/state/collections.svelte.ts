@@ -142,6 +142,12 @@ export class Collections {
     return this.jf.for_you_seeds(this.inner);
   }
 
+  /** Radio's seeds (jf-web's `radio_seeds`, a `Song` list): the favourites, then the liked songs
+   *  of the sources in `sources` (`SourceRules` list) that may join Radio, as `lists` keeps them. */
+  radioSeeds(catalogue: InstanceType<Jf['Library']>, lists: InstanceType<Jf['SourceLibraries']>, sources: string): string {
+    return this.jf.radio_seeds(this.inner, catalogue, lists, sources);
+  }
+
   recordPlay(song: Saved, startedMs: number, counted: boolean) {
     this.change(() => this.inner.record_play(JSON.stringify(this.withCover(song)), startedMs, counted));
   }

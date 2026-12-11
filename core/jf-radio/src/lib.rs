@@ -446,12 +446,41 @@ impl Station {
             if song.is_none() {
                 song = self.liked(seeds, &picked, ctx, &mut rng);
             }
+            if song.is_none() {
+                // No liked song may play now (few of them, all recent): any
+                // song this refill's answers gave.
+                song = self.answered(&fresh, &by_id, &picked, ctx, &mut rng);
+            }
             if let Some(song) = song {
                 self.remember(&song);
                 picked.push(song);
             }
         }
         picked
+    }
+
+    /// A random song of this refill's answers that may be picked, other than
+    /// the seeds asked about and their songs by title and artist; the
+    /// answers in their seeds' order, so the same answers pick the same song.
+    fn answered(
+        &self,
+        fresh: &HashMap<String, Vec<Song>>,
+        by_id: &HashMap<String, &Song>,
+        picked: &[Song],
+        ctx: &Context,
+        rng: &mut StdRng,
+    ) -> Option<Song> {
+        let mut ids: Vec<&String> = fresh.keys().collect();
+        ids.sort();
+        let candidates: Vec<&Song> = ids
+            .into_iter()
+            .flat_map(|id| {
+                let key = by_id.get(id).map(|seed| seed.key()).unwrap_or_default();
+                fresh[id].iter().filter(move |s| s.id() != *id && s.key() != key)
+            })
+            .filter(|s| self.may_pick(s, picked, ctx))
+            .collect();
+        (!candidates.is_empty()).then(|| candidates[rng.random_range(0..candidates.len())].clone())
     }
 
     /// A song started playing while Radio was on (one it picked, or one the

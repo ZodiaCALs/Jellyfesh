@@ -389,6 +389,8 @@ export function nowPlayingMenu(app: App, row: Row | null, toast: (text: string) 
   const song = row ? songOf(app, row) : null;
   if (song) menu.push(addToPlaylistEntry(async () => [song]), heartEntry(app, song.plugin, song.item, toast));
   if (row) menu.push(...rowLinks(app, row));
+  // While Radio plays (ADR-0035): Stop Radio.
+  if (app.radio.on) menu.push({ label: t('Stop Radio'), action: () => app.radio.stop() });
   // Made lyrics: Make Again, and Delete Made Lyrics (asks first, in Now Playing).
   if (row && app.aiLyrics.hasMade(row)) {
     menu.push(

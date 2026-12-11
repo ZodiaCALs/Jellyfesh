@@ -103,6 +103,11 @@ export class SourceLibraries {
     this.first = jf.source_library_first_page();
   }
 
+  /** The lists as jf-web keeps them, for Radio's seeds (their liked songs). */
+  get kept(): InstanceType<Jf['SourceLibraries']> {
+    return this.inner;
+  }
+
   /** Reads the lists this browser kept. */
   async init() {
     let cache: string | null = null;

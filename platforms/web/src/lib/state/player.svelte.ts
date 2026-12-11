@@ -70,6 +70,20 @@ const NOW_PLAYING_ART = 1024;
 
 const EMPTY: QueueSnapshot = { revision: 0, length: 0, position: null, current: null, shuffle: false, repeat: 'off', up_next: [] };
 
+/** What Radio (ADR-0035) follows of the queue. */
+export interface RadioHooks {
+  /** Something else replaced the queue, or it was cleared: Radio ends. */
+  replaced(): void;
+  /** An entry started playing. */
+  started(uid: number): void;
+  /** An entry would not play. */
+  failed(uid: number): void;
+  /** The queue ran out. */
+  ended(): void;
+  /** Entries were added, removed or moved. */
+  changed(): void;
+}
+
 function stoppedAnchor(positionMs = 0, durationMs: number | null = null): PlaybackAnchor {
   return {
     trackGeneration: 0n,
@@ -309,8 +323,43 @@ export class Player {
     this.replaceQueue(entries, () => this.core.play_shuffled(JSON.stringify(entries)));
   }
 
-  private replaceQueue(entries: NewEntry[], replace: () => void) {
+  /** Radio's first song: the queue becomes it, in order, not repeating (as the core starts Radio). */
+  playRadio(entries: NewEntry[]) {
+    this.replaceQueue(
+      entries,
+      () => {
+        this.core.set_repeat('off');
+        this.core.play(JSON.stringify(entries), 0, false);
+      },
+      true,
+    );
+  }
+
+  /** Radio's songs at the end of the queue; returns their entries' uids. */
+  append(entries: NewEntry[]): number[] {
+    if (entries.length === 0) return [];
+    const wasEmpty = this.queue.length === 0;
+    const uids = this.parse<number[]>(this.core.append(JSON.stringify(entries)));
+    this.changed();
+    if (wasEmpty) {
+      const row = this.parse<Row | null>(this.core.current());
+      if (row) this.show(row, 0);
+    }
+    return uids;
+  }
+
+  /** Entry `uid` as one of Radio's songs (`jf_radio::Song` JSON), or null. */
+  radioSong(uid: number): string | null {
+    const song = this.core.radio_song(uid);
+    return song === 'null' ? null : song;
+  }
+
+  /** Radio follows the queue (set by the Radio state). */
+  radio: RadioHooks | null = null;
+
+  private replaceQueue(entries: NewEntry[], replace: () => void, radio = false) {
     if (entries.length === 0) return;
+    if (!radio) this.radio?.replaced();
     this.engine.ensureContext();
     this.endPlay(false);
     try {
@@ -444,6 +493,7 @@ export class Player {
   }
 
   clear() {
+    this.radio?.replaced();
     this.stop();
     this.core.clear();
     this.clearPlayer();
@@ -514,6 +564,7 @@ export class Player {
     this.queue = this.snapshot();
     if (this.engine.current !== null) void this.armNext();
     this.scheduleSave();
+    this.radio?.changed();
   }
 
   private scheduleSave() {
@@ -776,6 +827,7 @@ export class Player {
 
   private stopAtEnd() {
     this.note('end of the queue');
+    this.radio?.ended();
     // The core rewound to the first entry: show it, ready to play.
     this.generation += 1;
     this.engine.stop();
@@ -796,7 +848,10 @@ export class Player {
     if (uid !== this.current?.uid) return;
     // The same play, at another streaming level.
     if (this.reopened === uid) this.reopened = null;
-    else this.core.started(uid, Date.now(), durationMs ?? undefined);
+    else {
+      this.core.started(uid, Date.now(), durationMs ?? undefined);
+      this.radio?.started(uid);
+    }
     this.failures = 0;
     this.loading = false;
     this.playing = true;
@@ -883,6 +938,7 @@ export class Player {
   /** `row` cannot be played: say why and skip on, as the apps do (up to a few in a row). */
   private async failed(row: Row, error: unknown) {
     this.note(`failed ${row.uid}: ${error instanceof Error ? error.message : String(error)}`);
+    this.radio?.failed(row.uid);
     const source = row.kind === 'source' ? this.sourceItem(row) : null;
     const reason = await explain(error, source?.plugin);
     this.problem = t('Could not play “{title}”: {reason}', { title: row.title, reason });

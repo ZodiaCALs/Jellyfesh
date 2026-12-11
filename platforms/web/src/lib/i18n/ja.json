@@ -630,6 +630,13 @@
   "Your browser saves one file at a time: “{title}” is in your downloads.": "ブラウザは一度に 1 つのファイルを保存します。「{title}」はダウンロードに保存されました。",
   "Save .lrc File": ".lrc ファイルを保存",
   "Saved “{title}” in {folder}.": "「{title}」を {folder} に保存しました。",
+  "Radio": "ラジオ",
+  "Start Radio": "ラジオを開始",
+  "Stop Radio": "ラジオを停止",
+  "Playing from Radio": "ラジオから再生中",
+  "Like a few songs, then start Radio.": "何曲かお気に入りにしてから、ラジオを開始してください。",
+  "Songs like your favourites, from your library and your sources.": "お気に入りに似た曲を、ライブラリとソースから。",
+  "You’re offline, and none of your liked songs is on this device.": "オフラインで、お気に入りの曲がこのデバイスにありません。",
   "Not Sorted": "未分類",
   "{name} doesn’t allow its songs to be used with AI.": "{name}はAIでの曲の利用を許可していません。"
 }

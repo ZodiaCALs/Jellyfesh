@@ -16,7 +16,8 @@
   // Desktop Lyrics opens it. The bar takes the rows' heart and links (v0.0.10): the heart follows
   // the two lines, in 32 px of its own, for any song but a dropped file; the second line's artist
   // and album open their pages, while the rest of the artwork and lines opens Now Playing; the
-  // lyrics bar's line leaves the links to More.
+  // lyrics bar's line leaves the links to More. While Radio plays (ADR-0035), its glyph before the
+  // quality badge says "Playing from Radio" and opens the queue, and More has Stop Radio.
   import { untrack } from 'svelte';
   import { useApp } from '../lib/app';
   import { miniPlayerEntries, nowPlayingMenu, playingHeart, playingNames } from '../lib/items';
@@ -106,6 +107,11 @@
         <SeekBar compact anchor={player.anchor} durationMs={player.durationMs} onseek={(ms) => player.seek(ms)} {active} />
       </div>
       <div class="end">
+        {#if app.radio.on}
+          <button class="tool" aria-label={t('Playing from Radio')} title={t('Playing from Radio')} onclick={() => nav.openNowPlaying('queue')}>
+            <Icon name="radio" />
+          </button>
+        {/if}
         <QualityMenu />
         {#if desktopLyrics.waiting}
           <button class="tool" aria-label={t('Show Desktop Lyrics')} title={t('Show Desktop Lyrics')} onclick={() => void desktopLyrics.show()}>

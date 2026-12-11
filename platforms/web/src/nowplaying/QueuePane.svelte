@@ -1,8 +1,10 @@
 <script lang="ts">
   // Up Next: the rest of the queue in playback order, lazily; play, move or remove an entry, or go
   // to its album or artist, or open it in its service (a source's song keeps them, ADR-0027 §2).
-  // Right-click or a long press opens an entry's menu, as its More does.
+  // Right-click or a long press opens an entry's menu, as its More does. While Radio plays (ADR-0035):
+  // "Playing from Radio" and Stop Radio over the list.
   import Art from '../components/Art.svelte';
+  import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
   import Sheet from '../components/Sheet.svelte';
   import VirtualList from '../components/VirtualList.svelte';
@@ -45,6 +47,13 @@
       <button class="clear" onclick={() => (confirming = true)}>{t('Clear Queue')}</button>
     {/if}
   </header>
+  {#if app.radio.on}
+    <div class="radio" role="status">
+      <Icon name="radio" size={18} />
+      <span>{t('Playing from Radio')}</span>
+      <button class="clear" onclick={() => app.radio.stop()}>{t('Stop Radio')}</button>
+    </div>
+  {/if}
   {#if count === 0}
     <div class="empty">
       <p class="title">{t('Nothing Up Next')}</p>
@@ -127,6 +136,18 @@
   }
   .clear:hover {
     background: var(--jf-fill-hover);
+  }
+  .radio {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s2);
+    padding: 0 var(--jf-space-s2);
+    color: var(--jf-ink-70);
+    font-size: calc(14px * var(--jf-text-scale, 1));
+  }
+  .radio span {
+    flex: 1;
+    min-width: 0;
   }
   .list {
     flex: 1;

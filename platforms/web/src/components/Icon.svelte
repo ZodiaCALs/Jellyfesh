@@ -50,6 +50,8 @@
     devices: 'M3.5 5.5h11v8.5h-11zM6.5 18h5M9 14v4M16.5 8h4v10.5h-4zM18.5 15.5h.01',
     // Open in {Service}: out of the box, to another place.
     external: 'M13.5 4.5h6v6M19.5 4.5 11 13M17.5 13.5v5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h5',
+    // Radio: a point sending waves both ways.
+    radio: 'M12 10.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM8.75 8.5a5 5 0 0 0 0 7M15.25 8.5a5 5 0 0 1 0 7M5.75 5.75a9 9 0 0 0 0 12.5M18.25 5.75a9 9 0 0 1 0 12.5',
   };
   const FILLED: Record<string, string> = {
     // A favourite (the heart, filled): a state, as play and pause are.
