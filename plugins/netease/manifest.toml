@@ -1,7 +1,7 @@
 id = "org.jellyfesh.netease"
 name = "NetEase Cloud Music"
-version = "0.0.10"
-api_version = "1.3"
+version = "0.0.11"
+api_version = "1.5"
 author = "Jellyfesh"
 description = "Your NetEase Cloud Music playlists, with your own open-platform developer credentials"
 official = true
@@ -11,8 +11,10 @@ official = true
 # shows the account's own lists; details are a playlist's. Library: the liked
 # songs and the created and collected playlists. Lyrics: a song's LRC, on the
 # path independent clients call (song/lyric/get/v2). Recommendations: the
-# daily recommended songs (recommend/songlist/get/v2), for For You.
-capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "recommendations", "discover", "details", "library"]
+# daily recommended songs (recommend/songlist/get/v2), for For You. Similar
+# (API 1.5): heartbeat mode (song/play/intelligence/get), for Radio; not yet
+# tried against the live service.
+capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "recommendations", "discover", "details", "library", "similar"]
 playback_mode = "stream"
 # A form for your App ID and private key, then a QR code for the app.
 auth = ["qr"]

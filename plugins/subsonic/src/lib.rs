@@ -17,6 +17,10 @@
 //! * Library (API 1.3): `getStarred2`, newest star first, and `getPlaylists`
 //!   (the person's own, and others' public ones). Download: `download`, when
 //!   the account's download role allows it ([`media`]).
+//! * Similar songs (API 1.5, Radio): `getSonicSimilarTracks` on servers
+//!   that offer the OpenSubsonic extension `sonicSimilarity`, else
+//!   `getSimilarSongs` with the song's id, then `getSimilarSongs2` with its
+//!   artist's when that finds nothing.
 //! * JSON answers (`f=json`), extensions found with
 //!   `getOpenSubsonicExtensions`, form POST when the server offers it.
 
@@ -720,6 +724,87 @@ impl Plugin for Subsonic {
                 .collect(),
         ))
     }
+
+    /// Radio (API 1.5): songs like one of this server's songs, at most
+    /// `count`, the song itself left out ([`similar_songs`]).
+    fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+        let Some(Id::Track(id)) = Id::parse(&item.id) else {
+            return Err(PluginError::invalid_input("not a song of this server"));
+        };
+        let artist = match item.artist_id.as_deref().map(Id::parse) {
+            Some(Some(Id::Artist(artist))) => Some(artist.to_owned()),
+            _ => None,
+        };
+        let songs = similar_songs(id, artist.as_deref(), count)?;
+        Ok(items::tracks(&songs)
+            .into_iter()
+            .filter(|track| track.id != item.id)
+            .take(count as usize)
+            .collect())
+    }
+}
+
+/// The OpenSubsonic extension of servers that find songs that sound alike
+/// (Navidrome with a sonic-analysis plugin), and `getSonicSimilarTracks`.
+const SONIC: &str = "sonicSimilarity";
+
+/// One answer of `getSonicSimilarTracks` (OpenSubsonic `sonicSimilarity`):
+/// a song and how close it sounds.
+#[derive(Debug, Default, serde::Deserialize)]
+struct SonicMatch {
+    #[serde(default)]
+    entry: Option<Song>,
+}
+
+/// Radio's songs like the song `id` (API 1.5): the server's own sonic
+/// analysis when it offers `sonicSimilarity`, else `getSimilarSongs` with
+/// the song's id (servers find these from their agents, such as Last.fm or
+/// ListenBrainz, or their own tags), then, when that finds nothing,
+/// `getSimilarSongs2` with the song's artist's id. A server older than API
+/// 1.11 has neither and answers `unsupported`.
+fn similar_songs(id: &str, artist: Option<&str>, count: u32) -> Result<Vec<Song>> {
+    let info = api::info()?;
+    let count = count.clamp(1, 50).to_string();
+    if info.has(SONIC)
+        && let Some(envelope) = soft(api::request(
+            "getSonicSimilarTracks",
+            &[("id", id), ("count", &count)],
+            Auth::Session,
+        ))?
+    {
+        let matches: Vec<SonicMatch> = field(&envelope, "sonicMatch")?;
+        let songs: Vec<Song> = matches.into_iter().filter_map(|m| m.entry).collect();
+        if !songs.is_empty() {
+            return Ok(songs);
+        }
+    }
+    if info.api_at_least(1, 11) == Some(false) {
+        return Err(PluginError::Unsupported);
+    }
+    let found = soft(api::request(
+        "getSimilarSongs",
+        &[("id", id), ("count", &count)],
+        Auth::Session,
+    ))?;
+    let songs: Songs = match found {
+        Some(envelope) => field(&envelope, "similarSongs")?,
+        None => Songs::default(),
+    };
+    if !songs.song.is_empty() {
+        return Ok(songs.song);
+    }
+    let Some(artist) = artist else {
+        return Ok(Vec::new());
+    };
+    let found = soft(api::request(
+        "getSimilarSongs2",
+        &[("id", artist), ("count", &count)],
+        Auth::Session,
+    ))?;
+    Ok(match found {
+        Some(envelope) => field::<Songs>(&envelope, "similarSongs2")?.song,
+        None => Vec::new(),
+    })
 }
 
 jf_plugin_sdk::export_plugin!(Subsonic);

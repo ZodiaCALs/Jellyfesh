@@ -95,7 +95,11 @@ fn installs_with_its_manifest() {
     assert_eq!(info.name, "Subsonic");
     assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
     assert!(info.official, "signed with the test key, which this host trusts");
-    assert_eq!(info.capabilities.len(), 11);
+    assert_eq!(info.capabilities.len(), 12);
+    assert!(
+        info.capabilities.contains(&Capability::Similar),
+        "songs like a song, for Radio (API 1.5)"
+    );
     assert_eq!(
         info.auth_kinds,
         vec![AuthKind::ApiKey, AuthKind::PasswordExchange]
@@ -1093,6 +1097,76 @@ fn similar_songs() {
     assert_eq!(request.param("count").as_deref(), Some("10"));
     assert_eq!(
         recv(env.host.recommendations_for_user(ID, page(10))),
+        Err(CallError::Plugin(PluginError::Unsupported))
+    );
+}
+
+/// Radio's similar songs (API 1.5): `getSimilarSongs` with the song, then
+/// `getSimilarSongs2` with its artist when that finds nothing, the song
+/// itself left out; a server offering `sonicSimilarity` is asked
+/// `getSonicSimilarTracks` first.
+#[test]
+fn similar_songs_for_radio() {
+    let server = Mock::with_api_keys().start();
+    let env = env_for(&server);
+    sign_in_with_key(&env);
+    let similar = recv(env.host.similar(ID, track("tr:tr-1", "Aurora"), 10)).unwrap();
+    let ids = |items: &[Item]| items.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        ids(&similar),
+        ["tr:tr-2", "tr:tr-6"],
+        "the seed itself is left out"
+    );
+    let asked = &server.requests_to("/rest/getSimilarSongs.view")[0];
+    assert_eq!(
+        (asked.param("id").as_deref(), asked.param("count").as_deref()),
+        (Some("tr-1"), Some("10"))
+    );
+    assert_eq!(server.count("/rest/getSonicSimilarTracks.view"), 0, "not offered");
+
+    // Nothing like "Glacier": its artist's similar songs (ID3).
+    let mut glacier = track("tr:tr-4", "Glacier");
+    glacier.artist_id = Some("ar:ar-1".into());
+    let similar = recv(env.host.similar(ID, glacier.clone(), 10)).unwrap();
+    assert_eq!(ids(&similar), ["tr:tr-6"]);
+    let asked = &server.requests_to("/rest/getSimilarSongs2.view")[0];
+    assert_eq!(asked.param("id").as_deref(), Some("ar-1"));
+    glacier.artist_id = None;
+    assert!(
+        recv(env.host.similar(ID, glacier, 10)).unwrap().is_empty(),
+        "no artist, nothing"
+    );
+
+    // Only this server's songs.
+    assert!(matches!(
+        recv(
+            env.host
+                .similar(ID, item(ItemKind::Album, "al:al-1", "Polar Night"), 10)
+        ),
+        Err(CallError::Plugin(PluginError::InvalidInput(_)))
+    ));
+
+    // A server with sonic similarity finds songs that sound alike first.
+    let server = Mock {
+        sonic: true,
+        ..Mock::with_api_keys()
+    }
+    .start();
+    let env = env_for(&server);
+    sign_in_with_key(&env);
+    let similar = recv(env.host.similar(ID, track("tr:tr-1", "Aurora"), 2)).unwrap();
+    assert_eq!(ids(&similar), ["tr:tr-3", "tr:tr-6"]);
+    assert_eq!(server.count("/rest/getSimilarSongs.view"), 0);
+
+    // A server before API 1.11 has none (it says so before any sign-in).
+    let server = Mock {
+        version: "1.10.2",
+        ..Mock::old()
+    }
+    .start();
+    let env = env_for(&server);
+    assert_eq!(
+        recv(env.host.similar(ID, track("tr:tr-1", "Aurora"), 10)),
         Err(CallError::Plugin(PluginError::Unsupported))
     );
 }

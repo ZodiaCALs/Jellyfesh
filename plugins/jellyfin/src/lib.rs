@@ -13,6 +13,7 @@
 //!   Artwork: `/Items/{id}/Images/Primary` at the asked size. Lyrics:
 //!   `/Audio/{id}/Lyrics`, ticks to LRC ([`lyrics`]). Recommendations:
 //!   instant mix. Logout reports the end of the session to the server.
+//! * Similar songs (API 1.5, Radio): a song's instant mix.
 //! * Discover (API 1.2): Recently Added (`/Items/Latest`), Continue
 //!   Listening (`/UserItems/Resume`), Favourites and Suggestions
 //!   (`/Items/Suggestions`). Details: `Overview`, genres, release date,
@@ -842,6 +843,27 @@ impl Plugin for Jellyfin {
                 .filter(|track| track.id != own && track.kind == ItemKind::Track)
                 .collect(),
         ))
+    }
+
+    /// Radio (API 1.5): songs like one of this server's songs, its instant
+    /// mix (`/Items/{id}/InstantMix`: songs the server picks at random from
+    /// those sharing a genre with it, or from the whole library when it has
+    /// none), at most `count`. The song comes first in its own mix, so one
+    /// more is asked for and the song left out.
+    fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+        let Some(Id::Track(id)) = Id::parse(&item.id) else {
+            return Err(PluginError::invalid_input("not a song of this server"));
+        };
+        let limit = (count.clamp(1, 50) + 1).to_string();
+        let found: ItemList = api::get(
+            &format!("/Items/{}/InstantMix", http::encode(id)),
+            &[("limit", &limit), ("fields", FIELDS)],
+        )?;
+        Ok(items::items(&found.items)
+            .into_iter()
+            .filter(|track| track.id != item.id && track.kind == ItemKind::Track)
+            .take(count as usize)
+            .collect())
     }
 }
 

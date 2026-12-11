@@ -383,8 +383,13 @@ fn the_published_package_searches_and_has_no_links() {
     let manifest = jf_plugin_host::manifest::parse(&files.manifest).unwrap();
     assert_eq!(
         manifest.api_version.to_string(),
-        "1.3",
-        "the signing import is API 1.1; Discover and details 1.2; the library and qualities 1.3"
+        "1.5",
+        "the signing import is API 1.1; Discover and details 1.2; the library and qualities 1.3; similar songs 1.5"
+    );
+    assert!(
+        manifest
+            .capabilities
+            .contains(&jf_plugin_host::Capability::Similar)
     );
     assert_eq!(manifest.version.to_string(), env!("CARGO_PKG_VERSION"));
     assert!(
@@ -896,6 +901,66 @@ fn lyrics_of_own_songs() {
         recv(env.host.lyrics(ID, item(ItemKind::Album, "a1", "an album"))).unwrap(),
         None
     );
+}
+
+/// Radio's similar songs (API 1.5, 0.0.11): heartbeat mode, a signed POST
+/// with the liked songs' playlist and the seed song. The answer's shape is
+/// the mock's (a list of songs in `data`, as the daily recommendations
+/// send): heartbeat mode has not been tried against the live service.
+#[test]
+fn similar_songs_come_from_heartbeat_mode() {
+    let mock = mock::start(&[803]);
+    let env = signed_in(&mock);
+    let similar = recv(
+        env.host
+            .similar(ID, item(ItemKind::Track, mock::NO_URL, "No URL"), 10),
+    )
+    .unwrap();
+    let ids: Vec<&str> = similar.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [mock::FULL, mock::FREE_LISTEN],
+        "the seed, VIP songs, previews, hidden songs and digital albums left out"
+    );
+    let asked = mock.server.requests_to(mock::HEARTBEAT).pop().unwrap();
+    assert_eq!(asked.method, "POST");
+    let body: serde_json::Value = serde_json::from_slice(&asked.body).unwrap();
+    let biz: serde_json::Value = serde_json::from_str(body["bizContent"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        biz,
+        json!({ "playlistId": "pl-liked", "songId": mock::NO_URL, "type": "fromPlayOne", "count": 11 }),
+        "one more than wanted, in case the song itself comes back"
+    );
+    // The plugin's own device, never another client's.
+    let device: serde_json::Value = serde_json::from_str(body["device"].as_str().unwrap()).unwrap();
+    assert_eq!(device["os"], "jellyfesh");
+    assert!(body.get("sign").is_some() && mock.state.lock().unwrap().bad_signatures == 0);
+    // One song at most is asked for each place.
+    assert_eq!(
+        recv(
+            env.host
+                .similar(ID, item(ItemKind::Track, mock::NO_URL, "No URL"), 1)
+        )
+        .unwrap()
+        .len(),
+        1
+    );
+    // An answer Jellyfesh cannot read says so.
+    mock.state.lock().unwrap().heartbeat = Some(json!({ "something": "else" }));
+    assert!(matches!(
+        recv(env.host.similar(ID, item(ItemKind::Track, mock::FULL, "x"), 10)),
+        Err(CallError::Plugin(PluginError::Service(message))) if message.contains("cannot read")
+    ));
+    mock.state.lock().unwrap().heartbeat = Some(json!([]));
+    assert!(
+        recv(env.host.similar(ID, item(ItemKind::Track, mock::FULL, "x"), 10))
+            .unwrap()
+            .is_empty()
+    );
+    assert!(matches!(
+        recv(env.host.similar(ID, item(ItemKind::Album, "a1", "an album"), 10)),
+        Err(CallError::Plugin(PluginError::InvalidInput(_)))
+    ));
 }
 
 /// For You (0.0.10): the account's daily recommended songs, in NetEase's

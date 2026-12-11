@@ -20,7 +20,9 @@
 //! the path and parameter several independent clients of the open platform
 //! use. For You (`recommendations.for-user`, 0.0.10): the account's daily
 //! recommended songs (`recommend/songlist/get/v2`, whose parameters the
-//! platform's own table gives). Comments wait for NetEase's API
+//! platform's own table gives). Similar songs (API 1.5, Radio, 0.0.11):
+//! heartbeat mode (`song/play/intelligence/get`, a POST), seeded by the
+//! liked songs' playlist and the song. Comments wait for NetEase's API
 //! documentation: their path was not in what the research could read (the
 //! official client gets them from a server-side list of commands).
 //! Tested only against a mock server written from the research, not yet
@@ -81,6 +83,14 @@ const LYRIC: &str = "/openapi/music/basic/song/lyric/get/v2";
 const DAILY: &str = "/openapi/music/basic/recommend/songlist/get/v2";
 /// Most songs For You shows from one source.
 const FOR_YOU: u32 = 20;
+/// Heartbeat mode ("心动模式", `recommend.heartbeat` in the open platform's
+/// method list): songs recommended from a song, with the account's liked
+/// songs' playlist (`playlistId`, its encrypted id) and the song
+/// (`songId`), `type` `fromPlayOne` (from that one song) and `count` (at
+/// most 150). A POST in the method list; its answer's shape is not
+/// documented anywhere we could read, so `data` is read as other song lists
+/// are. Not tested against the live service.
+const HEARTBEAT: &str = "/openapi/music/basic/song/play/intelligence/get";
 /// What Jellyfesh shows as the lyrics' source.
 const LYRICS_FROM: &str = "Lyrics from NetEase Cloud Music";
 /// Items on a Discover shelf.
@@ -517,6 +527,32 @@ impl Plugin for NetEase {
         Ok(ItemPage::new(
             list.iter().filter_map(items::song).take(limit as usize).collect(),
         ))
+    }
+
+    /// Radio (API 1.5): songs like one of the account's songs, from
+    /// heartbeat mode, seeded by the liked songs' playlist and the song, in
+    /// NetEase's order. Songs the account may not play here come back
+    /// unplayable (Jellyfesh leaves them out); the song itself is left out.
+    fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+        if item.kind != ItemKind::Track || item.id.is_empty() {
+            return Err(PluginError::invalid_input("not a NetEase song"));
+        }
+        let (playlist, _) = liked_playlist()?;
+        let count = count.clamp(1, 50);
+        // One more than wanted, in case the song itself comes back among them.
+        let data = api::call_post(
+            HEARTBEAT,
+            &json!({ "playlistId": playlist, "songId": item.id, "type": "fromPlayOne", "count": count + 1 }),
+        )?;
+        let Some(list) = items::listing(&data) else {
+            return Err(unreadable("the songs like this one", &data));
+        };
+        Ok(list
+            .iter()
+            .filter_map(items::song)
+            .filter(|song| song.id != item.id)
+            .take(count as usize)
+            .collect())
     }
 
     fn lyrics(item: Item) -> Result<Option<LyricPayload>> {

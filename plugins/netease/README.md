@@ -46,6 +46,19 @@ could read, and may differ.
   songs of which only a preview is free are not played at all (Jellyfesh
   does not play previews). Free full listens play in full.
 
+* **Radio** (from 0.0.11, plugin API 1.5): songs like one of your liked
+  songs come from NetEase's **heartbeat mode** ("心动模式",
+  `song/play/intelligence/get`), seeded by your liked songs' playlist and
+  the song. **Unverified**: this has not been tried against the live
+  service. The open platform's method list names heartbeat mode a POST, so
+  the plugin sends its usual signed parameters as a JSON body, with its own
+  device fields (`jellyfesh`, never another client's); NetEase may refuse
+  that, and the shape of its answer is not documented anywhere we could
+  read (the plugin reads it as the daily recommendations' list). Many
+  songs have no stream for your account and are left out, and NetEase's
+  daily quotas apply: when heartbeat mode fails, Radio plays your liked
+  songs and asks again later.
+
 Not yet: comments, whose path was not found, and details of albums and
 artists. There is no Open in NetEase Cloud
 Music either: a song has an encrypted id for the API and a numeric one for

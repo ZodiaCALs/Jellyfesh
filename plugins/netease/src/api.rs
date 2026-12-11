@@ -223,6 +223,14 @@ pub fn sign(data: &[u8]) -> Result<Vec<u8>> {
 
 /// The signed URL of a request to `path` with `biz` as business parameters.
 pub fn signed_url(path: &str, biz: &Value, token: Option<&str>) -> Result<String> {
+    let params = signed_params(biz, token)?;
+    let pairs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    Ok(format!("{}{path}?{}", base(), http::form_encode(&pairs)))
+}
+
+/// The signed parameter set of a request (empty values left out), as a GET
+/// puts it in the query and a POST in its JSON body.
+fn signed_params(biz: &Value, token: Option<&str>) -> Result<Vec<(&'static str, String)>> {
     let app_id = kv::secret::get(APP_ID)?.ok_or(PluginError::AuthRequired)?;
     let mut params: Vec<(&str, String)> = vec![
         ("appId", app_id),
@@ -236,18 +244,30 @@ pub fn signed_url(path: &str, biz: &Value, token: Option<&str>) -> Result<String
     }
     let signature = sign(canonical(&params).as_bytes())?;
     params.push(("sign", base64(&signature)));
-    let pairs: Vec<(&str, &str)> = params
-        .iter()
-        .filter(|(_, v)| !v.is_empty())
-        .map(|(k, v)| (*k, v.as_str()))
-        .collect();
-    Ok(format!("{}{path}?{}", base(), http::form_encode(&pairs)))
+    params.retain(|(_, v)| !v.is_empty());
+    Ok(params)
 }
 
 /// One signed GET.
 pub fn get(path: &str, biz: &Value, token: Option<&str>) -> Result<Answer> {
     let response = http::Request::get(signed_url(path, biz, token)?)
         .header("referer", "https://music.163.com/")
+        .send()?;
+    answer(response.status, &response.body)
+}
+
+/// One signed POST: the same parameters as a GET's query, as a JSON object
+/// of strings in the body. The open platform's method list names a few
+/// methods as POST (heartbeat mode among them); this transport is how the
+/// research saw them sent, not tested against the live service.
+pub fn post(path: &str, biz: &Value, token: Option<&str>) -> Result<Answer> {
+    let body: serde_json::Map<String, Value> = signed_params(biz, token)?
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), Value::String(v)))
+        .collect();
+    let response = http::Request::post(format!("{}{path}", base()))
+        .header("referer", "https://music.163.com/")
+        .json(&Value::Object(body))?
         .send()?;
     answer(response.status, &response.body)
 }
@@ -279,13 +299,26 @@ fn refresh(session: &Session) -> Result<Session> {
 
 /// A signed GET as the signed-in account, renewing the token once on 1406.
 pub fn call(path: &str, biz: &Value) -> Result<Value> {
+    call_with(get, path, biz)
+}
+
+/// A signed POST as the signed-in account, renewing the token once on 1406.
+pub fn call_post(path: &str, biz: &Value) -> Result<Value> {
+    call_with(post, path, biz)
+}
+
+fn call_with(
+    send: fn(&str, &Value, Option<&str>) -> Result<Answer>,
+    path: &str,
+    biz: &Value,
+) -> Result<Value> {
     let session = Session::load()?.ok_or(PluginError::AuthRequired)?;
-    match get(path, biz, Some(&session.access_token))? {
+    match send(path, biz, Some(&session.access_token))? {
         Answer::Ok(data) => Ok(data),
         Answer::Code(code, message) => Err(code_error(code, &message)),
         Answer::Expired => {
             let fresh = refresh(&session)?;
-            match get(path, biz, Some(&fresh.access_token))? {
+            match send(path, biz, Some(&fresh.access_token))? {
                 Answer::Ok(data) => Ok(data),
                 Answer::Expired => Err(PluginError::AuthRequired),
                 Answer::Code(code, message) => Err(code_error(code, &message)),

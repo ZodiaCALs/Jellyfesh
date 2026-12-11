@@ -1,5 +1,21 @@
 # Changelog: NetEase Cloud Music plugin
 
+## 0.0.11 — unreleased
+
+* With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
+  v0.1.0).
+* **Similar songs** for Radio (ADR-0035): heartbeat mode
+  (`song/play/intelligence/get`, `recommend.heartbeat` in the open
+  platform's method list), with the liked songs' playlist, the song, `type`
+  `fromPlayOne` and `count` (one more than wanted, in case the song itself
+  comes back; it is left out). The method list names it a POST, so the
+  plugin sends its usual signed parameters as a JSON body, with its own
+  device fields (never another client's). The answer's shape is not
+  documented anywhere we could read: it is read as the daily
+  recommendations' list. **Not yet tried against the live service**;
+  NetEase's quotas apply, and songs the account may not play are left
+  out.
+
 ## 0.0.10 (Jellyfesh v0.0.10, 2026-12-06)
 
 * **Lyrics**: a song's LRC from the open platform's `song/lyric/get/v2`

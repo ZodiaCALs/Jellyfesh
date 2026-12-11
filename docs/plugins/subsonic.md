@@ -97,7 +97,11 @@ AIFF, CAF and Matroska audio. Anything else, such as WMA, is converted.
     play. Other servers' `download` only sends original files, so they
     download the original at every quality.
 * **Similar songs** need a server that finds them (often through an external
-  service it is configured with); otherwise the list is empty.
+  service it is configured with); otherwise the list is empty. From
+  Jellyfesh v0.1.0, **Radio** uses them: `getSonicSimilarTracks` where the
+  server offers `sonicSimilarity`, else `getSimilarSongs` for the song,
+  then `getSimilarSongs2` for its artist. When a server finds none, Radio
+  plays your liked songs instead.
 * **Discover** (Jellyfesh v0.0.7): shelves of the server's album lists,
   Recently Added, Most Played, Recently Played and Random Albums (twenty
   each; **See All** opens the whole list). A list that is empty, such as

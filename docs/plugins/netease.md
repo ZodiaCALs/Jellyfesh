@@ -25,7 +25,10 @@ what independent public clients of the open platform send.
   playlists. From Jellyfesh v0.0.10: **lyrics** (synced where NetEase has
   timings, without a translation), on the path independent clients of the
   open platform use (`song/lyric/get/v2`; not yet tested live).
-  Also from v0.0.10: **For You** shows your daily recommended songs.
+  Also from v0.0.10: **For You** shows your daily recommended songs. From
+  Jellyfesh v0.1.0: **Radio** finds songs like your liked songs through
+  NetEase's heartbeat mode (`song/play/intelligence/get`; not yet tested
+  live: NetEase may refuse it, and its answer's shape is a guess).
 * **Not yet**: comments: their path was not in what could be read (the
   official client gets it from a list of commands on NetEase's server). Get Info on an album or an
   artist is not there either.

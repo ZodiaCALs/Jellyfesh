@@ -1,5 +1,13 @@
 # Changelog: Jellyfin plugin
 
+## 0.0.9 — unreleased
+
+* With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
+  v0.1.0).
+* **Similar songs** for Radio (ADR-0035): a song's instant mix
+  (`/Items/{id}/InstantMix`), asking for one more than wanted, since the
+  song comes first in its own mix, and leaving the song out.
+
 ## 0.0.8 — unreleased
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh

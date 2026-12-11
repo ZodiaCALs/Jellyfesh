@@ -124,7 +124,7 @@ fn installs_with_its_manifest() {
     assert_eq!(info.name, "Jellyfin");
     assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
     assert!(info.official, "signed with the test key, which this host trusts");
-    assert_eq!(info.capabilities.len(), 11);
+    assert_eq!(info.capabilities.len(), 12);
     assert_eq!(info.auth_kinds, vec![AuthKind::Qr, AuthKind::PasswordExchange]);
     assert!(info.has_icon);
     // No quality setting: the app's level decides (ADR-0026).
@@ -141,6 +141,10 @@ fn installs_with_its_manifest() {
     assert!(capabilities.contains(&Capability::Recommendations));
     assert!(capabilities.contains(&Capability::Discover) && capabilities.contains(&Capability::Details));
     assert!(capabilities.contains(&Capability::Library) && capabilities.contains(&Capability::Download));
+    assert!(
+        capabilities.contains(&Capability::Similar),
+        "songs like a song, for Radio (API 1.5)"
+    );
 }
 
 #[test]
@@ -1275,6 +1279,42 @@ fn instant_mix() {
         recv(env.host.recommendations_for_user(ID, page(10))),
         Err(CallError::Plugin(PluginError::Unsupported))
     );
+}
+
+/// Radio's similar songs (API 1.5): the song's instant mix, one more asked
+/// for since the song comes first, the song itself left out.
+#[test]
+fn similar_songs_are_the_songs_instant_mix() {
+    let server = Mock::default().start();
+    let env = env_for(&server);
+    sign_in(&env);
+    let similar = recv(env.host.similar(ID, track(&tr(EBB), "Ebb"), 10)).unwrap();
+    let ids_of = |items: &[Item]| items.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        ids_of(&similar),
+        vec![tr(FLOW), tr(DRIFTWOOD), tr(SLACK_TIDE)],
+        "the seed itself is left out"
+    );
+    let asked = server.requests_to(&format!("/Items/{EBB}/InstantMix"));
+    assert_eq!(asked[0].query("limit").as_deref(), Some("11"));
+    assert_eq!(
+        recv(env.host.similar(ID, track(&tr(EBB), "Ebb"), 2))
+            .unwrap()
+            .len(),
+        2
+    );
+    // Only this server's songs.
+    assert!(matches!(
+        recv(
+            env.host
+                .similar(ID, item(ItemKind::Album, &al(LOW_WATER), "Low Water"), 10)
+        ),
+        Err(CallError::Plugin(PluginError::InvalidInput(_)))
+    ));
+    assert!(matches!(
+        recv(env.host.similar(ID, track("local:ebb.flac", "Ebb"), 10)),
+        Err(CallError::Plugin(PluginError::InvalidInput(_)))
+    ));
 }
 
 #[test]

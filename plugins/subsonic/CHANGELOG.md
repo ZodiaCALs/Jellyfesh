@@ -1,5 +1,15 @@
 # Changelog: Subsonic plugin
 
+## 0.0.9 — unreleased
+
+* With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
+  v0.1.0).
+* **Similar songs** for Radio (ADR-0035): `getSonicSimilarTracks` on
+  servers that offer the OpenSubsonic extension `sonicSimilarity`
+  (Navidrome with a sonic-analysis plugin), else `getSimilarSongs` with the
+  song's id, then `getSimilarSongs2` with its artist's id when that finds
+  nothing. Servers before API 1.11 have neither and answer `unsupported`.
+
 ## 0.0.8 — unreleased
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh
