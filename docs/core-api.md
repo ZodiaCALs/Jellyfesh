@@ -294,8 +294,12 @@ or hanging plugin never holds up a command or a snapshot.
   arrives as `Auth(AuthUpdate { plugin, flow, step })`, the first carrying the
   flow number `SubmitLogin` and `CancelLogin` take. Steps: `ShowQr { data,
   hint }` (the UI draws the QR code from `data`, usually a URL),
-  `ShowCode { code, hint }` (show it large, to type on another device, as
-  with Jellyfin Quick Connect), `OpenUrl { url }` (open the system browser;
+  `ShowCode { code, hint, qr }` (show it large, to type on another device, as
+  with Jellyfin Quick Connect; from v0.1.0 `qr`, when set, is the page where
+  the code goes with the code filled in, drawn as a QR code under the code
+  with "Scan with your phone, sign in to {name} there, then approve." and
+  "Your phone must reach {name} at the same address as this device.";
+  plugin API 1.5's `code-link`, ADR-0036), `OpenUrl { url }` (open the system browser;
   the core catches the redirect), `AskFields { fields }` (`kind`, `secret`,
   `required`, `placeholder`, `help` per field; answer with `SubmitLogin`),
   `Waiting { message }`, then `Done { account }` or `Failed { message }`.

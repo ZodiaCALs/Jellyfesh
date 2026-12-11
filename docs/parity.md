@@ -187,6 +187,7 @@ under the table: where the code is, or where the missing part belongs.
 | Sign in with an API key | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sign in with a QR code (`ShowQr`) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sign in with a code shown large (`ShowCode`: Jellyfin Quick Connect) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| A QR code of the code's page beside it, with the shared words (`ShowCode`'s `qr`, v0.1.0, ADR-0036) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sign in in the browser (OAuth, `OpenUrl`) | ✓ | ✓ | ✓ | ✓ | ✗ [N13] |
 | Fields as the plugin asks (label, secret, placeholder, help, required, kind) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Paste Cookies (cookie import) | ✓ (untested, N14) | ✓ (untested, N14) | ✓ (untested, N14) | ✓ (untested, N14) | ✗ [N13] |

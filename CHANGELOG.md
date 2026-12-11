@@ -33,6 +33,20 @@ Design steps before the first code release are tagged `step-0.x`
   branch. The token stays in the tab's memory, or is remembered on the
   device only encrypted with the signing key. Pro stays AI Lyrics, AI Sorting and Customize; everything else is
   free.
+- **A QR code beside Jellyfin's Quick Connect code** (ADR-0036). Sign In
+  with QR Code shows the code as before and, under it, a QR code of your
+  server's Quick Connect page with the code filled in: scan it with your
+  phone, sign in to your Jellyfin server there, then approve. Your phone
+  must reach the server at the same address as this device, so a server
+  you reach as `localhost` gets no QR code. In all five apps and in
+  `jf`, with the same words in English, Japanese and Chinese. The code
+  still works in any Jellyfin app.
+- **Plugin API 1.5: `code-link`** (ADR-0036). A plugin that shows a code
+  to type elsewhere can give the page where it goes, with the code filled
+  in (`[qr] code_link = true`); the apps draw it as a QR code beside the
+  code. The host asks once per code under the usual call limits and keeps
+  only an http(s) page on the plugin's allowlist; a failure leaves the QR
+  code out. Plugins for API 1.0–1.4 load unchanged.
 
 ### Changed
 
@@ -62,6 +76,20 @@ Design steps before the first code release are tagged `step-0.x`
   download holds both unofficial plugins and no store package holds one: CI
   runs each app's choice with stand-in packages, the release workflow the
   real packages. `JF_EDITION` no longer changes what a build bundles.
+- **Subsonic API keys say why they are refused** (ADR-0036). Enter API
+  Key (OpenSubsonic `apiKeyAuthentication`, in Navidrome since 0.65.0)
+  tells errors 42, 43 and 44 apart in words, each with the server's own
+  help address when it gives one, and on Navidrome says where keys are made
+  (Players & API keys). The key is still offered only when the server lists
+  the extension and is sent as `apiKey`, never with a user name; the
+  password sign-in is unchanged.
+- NetEase Cloud Music (official): when NetEase gives no QR code, the
+  message adds that other developers report its open platform may answer
+  only NetEase's own command-line client, which Jellyfesh does not pretend
+  to be (ADR-0036). QQ Music (official) keeps Enter API Key and Spotify Sign
+  In in Browser: neither service lets other apps sign in with a QR code.
+- Core API: `AuthStep::ShowCode` has `qr`, the page for a QR code beside
+  the code (docs/core-api.md; the FFI and C# mirror too).
 - Core API: `Command::AllowCommunityPlugins` and
   `SourcesSnapshot::community_warning`; `AcknowledgeUnofficial`,
   `AcknowledgeDownloads`, `PluginSummary::needs_disclosure` and
