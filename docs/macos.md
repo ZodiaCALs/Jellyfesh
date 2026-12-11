@@ -240,7 +240,9 @@ Written without a Swift toolchain, like everything here.
 * **Sign-in steps** (N9, N11). `SignInStep.showCode` is a step of its own
   (Jellyfin's Quick Connect): the code large and selectable (VoiceOver spells
   it out), the plugin's words for where to enter it and "Waiting for
-  approval…". A QR code keeps the plugin's own sentence (`showQR`'s `hint`),
+  approval…"; with a page (`qr`, v0.1.0, ADR-0036) its QR code follows with
+  the two shared sentences (`SignInForm.codeQR`). A QR code keeps the
+  plugin's own sentence (`showQR`'s `hint`),
   else "Scan the code with the {name} app on your phone.". `SignInField`
   carries `kind`, `required` and `help`: the help and "Optional" show under
   the label, Sign In waits for the required fields, a number field keeps its

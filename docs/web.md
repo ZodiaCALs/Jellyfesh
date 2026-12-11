@@ -125,7 +125,8 @@ secret).
   (see the next section) and then offers the plugin's ways to sign in:
   user name and password (exchanged once for a token; the password is never
   stored), an API key (Subsonic servers that support them), or Jellyfin's
-  Quick Connect (a code you approve in another Jellyfin app). Sign Out
+  Quick Connect (a code you approve in another Jellyfin app, with a QR code
+  of the server's Quick Connect page beside it from v0.1.0, ADR-0036). Sign Out
   deletes the plugin's tokens whatever the server answers.
 * **Services that refuse browsers**: some services cannot be reached from a
   web page at all (no CORS headers, and they need headers a page may not
