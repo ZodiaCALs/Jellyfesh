@@ -2,13 +2,26 @@
 
 ## 0.0.11 — unreleased
 
-* With Jellyfesh v0.1.0. When NetEase gives no QR code for signing in, the
-  message keeps NetEase's own words and adds why it may not be the
-  person's fault: other developers' live tests report that the open
-  platform answers only NetEase's own command-line client (`ncmcli`).
+* With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
+  v0.1.0).
+* When NetEase gives no QR code for signing in, the message keeps
+  NetEase's own words and adds why it may not be the person's fault: other
+  developers' live tests report that the open platform answers only
+  NetEase's own command-line client (`ncmcli`).
   Jellyfesh signs in as itself and does not pretend to be that client
   (ADR-0036), so signing in may not work until NetEase allows other apps.
   The README's known limits say the same. Not verified here.
+* **Similar songs** for Radio (ADR-0035): heartbeat mode
+  (`song/play/intelligence/get`, `recommend.heartbeat` in the open
+  platform's method list), with the liked songs' playlist, the song, `type`
+  `fromPlayOne` and `count` (one more than wanted, in case the song itself
+  comes back; it is left out). The method list names it a POST, so the
+  plugin sends its usual signed parameters as a JSON body, with its own
+  device fields (never another client's). The answer's shape is not
+  documented anywhere we could read: it is read as the daily
+  recommendations' list. **Not yet tried against the live service**;
+  NetEase's quotas apply, and songs the account may not play are left
+  out.
 
 ## 0.0.10 (Jellyfesh v0.0.10, 2026-12-06)
 

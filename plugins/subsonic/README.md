@@ -19,6 +19,14 @@ Setup, server preparation and troubleshooting: `docs/plugins/subsonic.md`.
 * **Cover art** at the size the screen needs, **lyrics** (synced lyrics from
   OpenSubsonic servers as timed lines, plain lyrics otherwise) and
   **similar songs** when the server offers them.
+* **Radio** (plugin API 1.5, from 0.0.9): songs like one of your liked
+  songs. A server that offers the OpenSubsonic extension
+  `sonicSimilarity` (Navidrome with a sonic-analysis plugin) finds songs
+  that sound alike (`getSonicSimilarTracks`); otherwise the plugin asks
+  `getSimilarSongs` with the song, then `getSimilarSongs2` with its artist
+  when that finds nothing. Navidrome finds these through the agents its
+  administrator set up (Deezer and ListenBrainz by default, Last.fm with
+  the operator's key).
 * **Discover** (plugin API 1.2): Recently Added, Most Played, Recently
   Played and Random Albums (`getAlbumList2`). **Details**: album notes,
   artist biographies (`getAlbumInfo2`, `getArtistInfo2`, usually from

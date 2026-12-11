@@ -5,7 +5,8 @@ api_version = "1.5"
 author = "Jellyfesh"
 description = "Music from your Jellyfin server"
 official = true
-capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "artwork", "recommendations", "discover", "details", "library", "download"]
+# Similar songs (API 1.5) are a song's instant mix, for Radio.
+capabilities = ["auth", "search", "browse", "resolve_stream", "lyrics", "artwork", "recommendations", "discover", "details", "library", "download", "similar"]
 playback_mode = "stream"
 # Quick Connect is the qr kind: the plugin shows a code to enter in Jellyfin,
 # and [qr] code_link below puts a QR code of the server's Quick Connect page

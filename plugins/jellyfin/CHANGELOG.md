@@ -14,6 +14,9 @@
   from that address (checked in 12.4); it is the web client's behaviour, not
   a documented API, so the code stays on screen for typing in any Jellyfin
   app.
+* **Similar songs** for Radio (ADR-0035): a song's instant mix
+  (`/Items/{id}/InstantMix`), asking for one more than wanted, since the
+  song comes first in its own mix, and leaving the song out.
 
 ## 0.0.8 — unreleased
 

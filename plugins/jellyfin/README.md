@@ -27,6 +27,11 @@ Jellyfesh release key. Setup, server preparation and troubleshooting:
 * **Download** (plugin API 1.3) when your account may download: the
   original file from `/Items/{id}/Download`, or an Opus conversion for the
   lower download qualities.
+* **Radio** (plugin API 1.5, from 0.0.9): songs like one of your liked
+  songs are its **instant mix** (`/Items/{id}/InstantMix`): Jellyfin picks
+  them at random from the songs that share a genre with it, or from your
+  whole library when it has no genre. Tag your music's genres for a Radio
+  that keeps to a style.
 
 Your server may be on your home network; Jellyfesh lets this plugin reach
 that one address and nothing else.

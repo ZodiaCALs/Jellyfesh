@@ -56,6 +56,10 @@ pub struct Mock {
     pub server_type: &'static str,
     /// Unknown methods answer an HTTP 404 page instead of a Subsonic error.
     pub unknown_404: bool,
+    /// Offers `sonicSimilarity` (`getSonicSimilarTracks`, Navidrome with a
+    /// sonic-analysis plugin); without it that method answers an HTTP 404,
+    /// as Navidrome's does.
+    pub sonic: bool,
 }
 
 impl Mock {
@@ -73,6 +77,7 @@ impl Mock {
             download_role: true,
             server_type: "mocksonic",
             unknown_404: false,
+            sonic: false,
         }
     }
 
@@ -100,6 +105,7 @@ impl Mock {
             download_role: true,
             server_type: "mocksonic",
             unknown_404: false,
+            sonic: false,
         }
     }
 
@@ -120,6 +126,9 @@ impl Mock {
         }
         if self.song_lyrics {
             list.push(json!({ "name": "songLyrics", "versions": [1] }));
+        }
+        if self.sonic {
+            list.push(json!({ "name": "sonicSimilarity", "versions": [1] }));
         }
         Value::Array(list)
     }
@@ -408,6 +417,10 @@ impl Mock {
                 {
                     return self.fail(70, "Not found");
                 }
+                // The server's agents know nothing like "Glacier".
+                if id == "tr-4" {
+                    return self.ok(json!({ "similarSongs": {} }));
+                }
                 let songs: Vec<Value> = library["similar"]
                     .as_array()
                     .unwrap()
@@ -417,6 +430,33 @@ impl Mock {
                     .collect();
                 self.ok(json!({ "similarSongs": { "song": songs } }))
             }
+            // An artist's id (ID3): the songs of the other artists who play.
+            "getSimilarSongs2" => {
+                if lib.find("artists", &id).is_none() {
+                    return self.fail(70, "Artist not found");
+                }
+                let songs: Vec<Value> = ["tr-6", "tr-2"]
+                    .iter()
+                    .filter_map(|other| lib.song(other))
+                    .filter(|song| song["artistId"].as_str() != Some(id.as_str()))
+                    .take(number(p("count"), 50))
+                    .collect();
+                self.ok(json!({ "similarSongs2": { "song": songs } }))
+            }
+            "getSonicSimilarTracks" if self.sonic => match lib.song(&id) {
+                Some(_) => {
+                    let matches: Vec<Value> = ["tr-3", "tr-6", "tr-1"]
+                        .iter()
+                        .filter_map(|other| lib.song(other))
+                        .zip([0.93, 0.88, 0.5])
+                        .map(|(song, similarity)| json!({ "entry": song, "similarity": similarity }))
+                        .take(number(p("count"), 10))
+                        .collect();
+                    self.ok(json!({ "sonicMatch": matches }))
+                }
+                None => self.fail(70, "Song not found"),
+            },
+            "getSonicSimilarTracks" => Response::new(404, "404 page not found"),
             "stream" => match lib.song(&id) {
                 Some(song) => {
                     let format = p("format").unwrap_or_else(|| "raw".into());

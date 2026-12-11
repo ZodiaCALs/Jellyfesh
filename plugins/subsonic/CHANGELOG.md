@@ -2,8 +2,10 @@
 
 ## 0.0.9 — unreleased
 
-* With Jellyfesh v0.1.0. **API keys** (OpenSubsonic `apiKeyAuthentication`,
-  in Navidrome since 0.65.0): the errors the extension adds are told in
+* With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
+  v0.1.0).
+* **API keys** (OpenSubsonic `apiKeyAuthentication`, in Navidrome since
+  0.65.0): the errors the extension adds are told in
   words, each with the server's `helpUrl` when it gives one (an http or
   https address, shown as "More: …"): 42 (the server does not take this way
   of signing in: API keys, or for a password the API key to make instead),
@@ -15,6 +17,11 @@
 * Unchanged: the API key is offered only when the server lists the
   extension, and the user name and password sign-in stays for servers
   without it.
+* **Similar songs** for Radio (ADR-0035): `getSonicSimilarTracks` on
+  servers that offer the OpenSubsonic extension `sonicSimilarity`
+  (Navidrome with a sonic-analysis plugin), else `getSimilarSongs` with the
+  song's id, then `getSimilarSongs2` with its artist's id when that finds
+  nothing. Servers before API 1.11 have neither and answer `unsupported`.
 
 ## 0.0.8 — unreleased
 

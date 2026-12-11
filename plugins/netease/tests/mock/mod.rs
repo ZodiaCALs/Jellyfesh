@@ -6,7 +6,12 @@
 //! Every request must be a signed GET: the mock rebuilds the canonical string
 //! from the decoded query (non-empty parameters but `sign`, sorted by name,
 //! `k=v` joined with `&`) and verifies `sign` (base64, RSASSA-PKCS1-v1_5 with
-//! SHA-256) with the public key. Where the research has no shape (the
+//! SHA-256) with the public key. Heartbeat mode, a POST in the open
+//! platform's method list, takes the same parameters as a JSON object of
+//! strings in its body (how the research saw POST methods sent); its
+//! answer's shape is not documented, and the mock answers a list of songs in
+//! `data`, as the daily recommendations do. None of this has been checked
+//! against the live service. Where the research has no shape (the
 //! playlist lists, the profile, the refresh answer, the code for a bad
 //! signature), the mock's choice is marked. Search follows what independent
 //! public clients of the open platform send and read (ADR-0027), not
@@ -56,6 +61,8 @@ pub struct State {
     pub star: Option<Value>,
     /// The data of the answers with the liked songs, instead of the songs.
     pub liked_songs: Option<Value>,
+    /// The data heartbeat mode answers with, instead of songs like the seed.
+    pub heartbeat: Option<Value>,
 }
 
 pub struct Mock {
@@ -202,14 +209,30 @@ fn search(path: &str, biz: &Value) -> Response {
     data(json!({ "recordCount": found, "records": page }))
 }
 
+/// Heartbeat mode's path, which the method list names as a POST.
+pub const HEARTBEAT: &str = "/openapi/music/basic/song/play/intelligence/get";
+
 fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> Response {
-    if request.method != "GET" {
-        return Response::text(405, "GET only (mock)");
-    }
+    let query = match request.method.as_str() {
+        "GET" => request.query_pairs(),
+        "POST" if request.path() == HEARTBEAT => {
+            if request.header("content-type") != Some("application/json") || request.target.contains('?') {
+                return Response::text(400, "a JSON body and no query (mock)");
+            }
+            let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+            let Some(params) = body.as_object() else {
+                return Response::text(400, "not a JSON object (mock)");
+            };
+            params
+                .iter()
+                .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_owned()))
+                .collect()
+        }
+        _ => return Response::text(405, "GET only, but heartbeat mode (mock)"),
+    };
     if let Some(path) = request.path().strip_prefix("/audio/") {
         return Response::new(200, format!("ID3 mock audio {path}")).header("content-type", "audio/mpeg");
     }
-    let query = request.query_pairs();
     let param = |k: &str| {
         query
             .iter()
@@ -374,6 +397,31 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
         }
         // The daily recommended songs: `data` is the list itself; `limit`
         // is at most 40 in the platform's parameter table.
+        // Heartbeat mode: the liked songs' playlist and the seed song are
+        // required (the method list marks them so), `count` at most 150.
+        "/song/play/intelligence/get" => {
+            let count = biz["count"].as_u64().unwrap_or(20);
+            if biz["playlistId"] != "pl-liked"
+                || biz["songId"].as_str().is_none_or(str::is_empty)
+                || biz["type"] != "fromPlayOne"
+                || count == 0
+                || count > 150
+            {
+                return code(400, "bad heartbeat request (mock)");
+            }
+            if let Some(answer) = s.heartbeat.clone() {
+                return data(answer);
+            }
+            // The seed first, as such lists often start, then the rest.
+            let seed = biz["songId"].as_str().unwrap_or_default().to_owned();
+            let mut songs = vec![song(&seed, "The Seed Itself", json!({ "playFlag": true }))];
+            songs.extend(
+                playlist_songs()
+                    .into_iter()
+                    .filter(|s| s["encryptedId"] != seed.as_str()),
+            );
+            data(json!(songs.into_iter().take(count as usize).collect::<Vec<_>>()))
+        }
         "/recommend/songlist/get/v2" => {
             let limit = biz["limit"].as_u64().unwrap_or(0);
             if limit == 0 || limit > 40 || biz["qualityFlag"] != false {
