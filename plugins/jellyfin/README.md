@@ -39,6 +39,16 @@ open Jellyfin at, such as `http://192.168.1.20:8096`). Then:
 * **Quick Connect** (no password typed in Jellyfesh): Jellyfesh shows a
   six-digit code; in Jellyfin, open your profile, choose Quick Connect and
   enter it. The code works for ten minutes.
+  Beside the code is a **QR code** (plugin API 1.5, Jellyfesh v0.1.0): scan
+  it with your phone, sign in to your Jellyfin server there, then approve.
+  It opens your server's web client at its Quick Connect page with the code
+  filled in (`<server>/web/#/quickconnect?code=482913`, built from the
+  address you entered, base path included), so your phone must reach the
+  server at that same address: on your home network, for an address like
+  `http://192.168.1.20:8096`. An address only this device can open
+  (`localhost`, `127.0.0.1`, `::1`) gets no QR code. Filling in the code
+  from the address is how jellyfin-web behaves (checked in 12.4), not a
+  documented API; if the page opens empty, type the code there.
 * **User name and password**: sent once to your server, which answers with an
   access token; the password is not kept.
 

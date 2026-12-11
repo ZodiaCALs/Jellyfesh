@@ -7,6 +7,10 @@
 //!   `/QuickConnect/Connect?secret=` until the person approves the code in
 //!   Jellyfin, then `POST /Users/AuthenticateWithQuickConnect` gives the
 //!   token. Codes expire after ten minutes. No password is ever typed.
+//!   Beside the code the app shows a QR code ([`quick_connect_page`], the
+//!   `code-link` export of plugin API 1.5): the server's web client at its
+//!   Quick Connect page with the code filled in, for a phone that reaches
+//!   the server at the same address.
 //! * **User name and password**: `POST /Users/AuthenticateByName` once, in
 //!   the submit call; the password is not kept.
 
@@ -232,6 +236,67 @@ fn show_code(pending: &Pending) -> FlowStep {
     .poll_after_ms(POLL_MS)
 }
 
+/// The page of the server's web client where a Quick Connect code is
+/// approved, with the code filled in: `<server>/web/#/quickconnect?code=…`.
+/// jellyfin-web reads `code` from that address (checked in 12.4); that is the
+/// web client's behaviour, not a documented API, so the code stays on
+/// screen too. None for a code of anything but digits, and for an address
+/// only this device can open (`localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`,
+/// a link-local IPv6 address), which a phone could not follow.
+pub fn quick_connect_page(base: &str, code: &str) -> Option<String> {
+    let digits: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if !phone_can_reach(base) {
+        return None;
+    }
+    Some(format!(
+        "{}/web/#/quickconnect?code={digits}",
+        base.trim_end_matches('/')
+    ))
+}
+
+/// Whether another device could open `base`: not an address of this device
+/// alone. Names other than `localhost` pass: the sign-in sheet says that
+/// the phone must reach the server at the same address.
+fn phone_can_reach(base: &str) -> bool {
+    let Some(rest) = base.split_once("://").map(|(_, rest)| rest) else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let authority = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+    let host = match authority.strip_prefix('[') {
+        // `[fe80::1%25eth0]:8096`: the zone names this device's network card.
+        Some(v6) => {
+            let Some((address, _)) = v6.split_once(']') else {
+                return false;
+            };
+            return match address.parse::<std::net::Ipv6Addr>() {
+                Ok(ip) => {
+                    let link_local = (ip.segments()[0] & 0xffc0) == 0xfe80;
+                    let own = ip.is_loopback()
+                        || ip.is_unspecified()
+                        || ip
+                            .to_ipv4_mapped()
+                            .is_some_and(|v4| v4.is_loopback() || v4.is_unspecified());
+                    !(own || link_local)
+                }
+                Err(_) => false,
+            };
+        }
+        None => authority.split(':').next().unwrap_or_default(),
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty() || host == "localhost" || host.ends_with(".localhost") {
+        return false;
+    }
+    match host.parse::<std::net::Ipv4Addr>() {
+        Ok(ip) => !(ip.is_loopback() || ip.is_unspecified()),
+        Err(_) => true,
+    }
+}
+
 /// `482913` → `482 913`, easier to read and type.
 fn spaced(code: &str) -> String {
     if code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()) {
@@ -325,6 +390,80 @@ fn kv_text(error: &kv::KvError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quick_connect_pages_fill_in_the_code() {
+        for (base, page) in [
+            (
+                "http://192.168.1.20:8096",
+                "http://192.168.1.20:8096/web/#/quickconnect?code=482913",
+            ),
+            // A base path (a reverse proxy's /jellyfin), as settings keep it.
+            (
+                "https://media.example.com/jellyfin",
+                "https://media.example.com/jellyfin/web/#/quickconnect?code=482913",
+            ),
+            (
+                "https://media.example.com/jellyfin/",
+                "https://media.example.com/jellyfin/web/#/quickconnect?code=482913",
+            ),
+            // IPv6, with a port and with a base path.
+            (
+                "http://[fd00::20]:8096",
+                "http://[fd00::20]:8096/web/#/quickconnect?code=482913",
+            ),
+            (
+                "http://[2001:db8::7]/media/jf",
+                "http://[2001:db8::7]/media/jf/web/#/quickconnect?code=482913",
+            ),
+            (
+                "http://jellyfin.local:8096",
+                "http://jellyfin.local:8096/web/#/quickconnect?code=482913",
+            ),
+            (
+                "http://169.254.10.20:8096",
+                "http://169.254.10.20:8096/web/#/quickconnect?code=482913",
+            ),
+        ] {
+            assert_eq!(
+                quick_connect_page(base, "482 913").as_deref(),
+                Some(page),
+                "{base}"
+            );
+        }
+        assert_eq!(
+            quick_connect_page("http://10.0.0.5:8096", "482913").as_deref(),
+            Some("http://10.0.0.5:8096/web/#/quickconnect?code=482913")
+        );
+    }
+
+    #[test]
+    fn no_page_a_phone_could_not_open() {
+        for base in [
+            "http://localhost:8096",
+            "http://LOCALHOST:8096/jellyfin",
+            "http://jf.localhost",
+            "http://127.0.0.1:8096",
+            "http://127.1.2.3",
+            "http://0.0.0.0:8096",
+            "http://[::1]:8096",
+            "http://[::]:8096",
+            "http://[::ffff:127.0.0.1]:8096",
+            "http://[fe80::1]:8096",
+            "http://[fe80::1%25eth0]:8096",
+            "http://[fd00::20",
+            "jellyfin.example.com",
+        ] {
+            assert_eq!(quick_connect_page(base, "482 913"), None, "{base}");
+        }
+        for code in ["", " ", "ABC DEF", "482-913", "48²913"] {
+            assert_eq!(
+                quick_connect_page("http://192.168.1.20:8096", code),
+                None,
+                "{code:?}"
+            );
+        }
+    }
 
     #[test]
     fn codes_are_spaced() {

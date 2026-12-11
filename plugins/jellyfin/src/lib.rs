@@ -1,7 +1,8 @@
 //! The Jellyfesh source plugin for Jellyfin servers (10.9 and later).
 //!
 //! * Sign-in: Quick Connect (a code shown in Jellyfesh, approved in
-//!   Jellyfin) or user name and password; only the access token is kept, in
+//!   Jellyfin, with a QR code of the server's Quick Connect page beside it,
+//!   API 1.5) or user name and password; only the access token is kept, in
 //!   the keystore ([`login`]). Every request carries the `MediaBrowser`
 //!   authorisation header with a stable random device id ([`api`]).
 //! * Search: `/Items` with `searchTerm` for tracks, albums and playlists,
@@ -626,6 +627,10 @@ impl Plugin for Jellyfin {
 
     fn auth_submit(flow: Flow, fields: Vec<FieldValue>) -> Result<FlowStep> {
         login::submit(flow, fields)
+    }
+
+    fn code_link(code: String, _state: String) -> Result<Option<String>> {
+        Ok(login::quick_connect_page(&api::base()?, &code))
     }
 
     fn logout() -> Result<()> {
