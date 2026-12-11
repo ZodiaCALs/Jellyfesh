@@ -2277,7 +2277,9 @@ pub struct GroupedSong {
 /// `und` Unknown Language), a style key (`und` Unknown Style), a mood
 /// (`calm`, `upbeat`, `sad`, `romantic`, `unclear`, `zxx`, `no-lyrics`), or a
 /// singer (empty: Unknown Singer). Singers and tags as written come with
-/// `name`.
+/// `name`. For any grouping, `not-sorted` (last) holds the songs whose source
+/// keeps them out of AI (ADR-0035 §5), with the sources' names as `name`:
+/// Not Sorted, "{name} doesn't allow its songs to be used with AI."
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SongGroup {
     pub key: String,

@@ -34,7 +34,9 @@ Spotify stays in its own views in Jellyfesh until they are answered.
 * **Open in Spotify** on every track, album, artist and playlist.
 
 Spotify items never join Jellyfesh's queue, are not kept in the library,
-and show no synced lyrics, as Spotify's terms ask.
+and show no synced lyrics, as Spotify's terms ask. They are never passed to
+AI features (plugin API 1.5): AI Sorting lists them as Not Sorted, AI Lyrics
+does not make lyrics for them, and Radio leaves Spotify out.
 
 ## What you need
 

@@ -1807,7 +1807,7 @@ public enum GroupBasis
 /// <param name="Confidence">0–1.</param>
 public sealed record GroupedSong(uint Position, TrackRef Track, long? Entry, GroupBasis Basis, float Confidence);
 
-/// <summary>One group. The apps word Key: a BCP 47 language (zxx Instrumental, und Unknown Language), a style key (und Unknown Style), a mood (calm, upbeat, sad, romantic, unclear, zxx, no-lyrics), or a singer (empty: Unknown Singer); Name for singers and tags as written.</summary>
+/// <summary>One group. The apps word Key: a BCP 47 language (zxx Instrumental, und Unknown Language), a style key (und Unknown Style), a mood (calm, upbeat, sad, romantic, unclear, zxx, no-lyrics), or a singer (empty: Unknown Singer); Name for singers and tags as written. For any grouping, not-sorted (last): songs whose source keeps them out of AI, Name the sources' names (Not Sorted, "{name} doesn't allow its songs to be used with AI.").</summary>
 public sealed record SongGroup(string Key, string? Name, IReadOnlyList<GroupedSong> Songs);
 
 /// <summary>Where a grouping is.</summary>

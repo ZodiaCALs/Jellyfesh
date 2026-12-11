@@ -127,6 +127,10 @@
         <li>
           <span class="name">{groupName(group.word)}</span>
           <span class="count">{group.guessed ? `${count} · ${t('Guessed')}` : count}</span>
+          {#if group.word.type === 'NotSorted'}
+            <!-- Their sources keep them out of AI (ADR-0035): why they were not sorted. -->
+            <span class="why">{t('{name} doesn’t allow its songs to be used with AI.', { name: group.word.name })}</span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -255,6 +259,14 @@
   }
   .count {
     flex: none;
+    font-size: calc(13px * var(--jf-text-scale, 1));
+    color: var(--jf-ink-70);
+  }
+  .groups li:has(.why) {
+    flex-wrap: wrap;
+  }
+  .why {
+    flex: 1 0 100%;
     font-size: calc(13px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
   }

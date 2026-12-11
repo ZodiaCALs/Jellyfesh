@@ -200,6 +200,8 @@ export interface ContentPolicy {
   attribution: string | null;
   /** API 1.3: the streaming levels the source honours, best first (missing before). */
   qualities?: Quality[];
+  /** API 1.5: false keeps the source's songs out of AI features (missing before: allowed). */
+  ai_processing?: boolean;
 }
 
 export type SignatureStatus =
@@ -927,7 +929,9 @@ export type GroupWord =
   | { type: 'UnknownStyle' }
   | { type: 'Style'; style: StyleWord }
   | { type: 'Mood'; mood: MoodWord }
-  | { type: 'Name'; name: string };
+  | { type: 'Name'; name: string }
+  /** Songs whose sources (`name`) keep them out of AI: never sorted. */
+  | { type: 'NotSorted'; name: string };
 
 /** A group as the sheet lists it. */
 export interface GroupView {

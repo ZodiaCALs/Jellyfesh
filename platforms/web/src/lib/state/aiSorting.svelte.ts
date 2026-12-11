@@ -88,6 +88,8 @@ export function groupName(word: GroupWord): string {
       return t('Unknown Style');
     case 'Name':
       return word.name;
+    case 'NotSorted':
+      return t('Not Sorted');
     case 'Mood':
       switch (word.mood) {
         case 'calm':
@@ -454,10 +456,12 @@ export class AiSorting {
     await Promise.all(ids.map((id) => this.host.get(id)?.verify().catch(() => undefined)));
   }
 
-  /** The sources' content policies, by plugin. */
+  /** The sources' content policies and names, by plugin. */
   private policies(): string {
     const policies: Record<string, unknown> = {};
-    for (const plugin of this.host.plugins) if (plugin.info) policies[plugin.id] = plugin.info.content_policy;
+    for (const plugin of this.host.plugins) {
+      if (plugin.info) policies[plugin.id] = { ...plugin.info.content_policy, name: plugin.info.name };
+    }
     return JSON.stringify(policies);
   }
 

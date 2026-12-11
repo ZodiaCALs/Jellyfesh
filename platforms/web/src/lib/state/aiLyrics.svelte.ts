@@ -207,6 +207,14 @@ export class AiLyrics {
     const plan = typeof this.plan === 'object' && 'ready' in this.plan ? this.plan.ready : null;
     if (!plugin || !plan || this.job) return;
     const key = songKey(row);
+    // A source whose terms keep its songs out of AI (ADR-0035): nothing is read or sent, as the
+    // core refuses it.
+    const source = row.plugin ? this.host.get(row.plugin)?.info : null;
+    if (source?.content_policy.ai_processing === false) {
+      const message = `${source.name} doesn't allow AI features to use its songs`;
+      this.job = { key, title: row.title, state: { stage: 'failed', message } };
+      return;
+    }
     this.cancelled = false;
     this.job = { key, title: row.title, state: { stage: 'reading' } };
     try {

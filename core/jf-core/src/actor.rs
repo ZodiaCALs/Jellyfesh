@@ -4248,6 +4248,13 @@ impl Actor {
                         info.name
                     )));
                 }
+                if !info.content_policy.ai_processing {
+                    // Its terms keep its songs out of AI (ADR-0035): never sent, never made.
+                    return Err(CoreError::Other(format!(
+                        "{} doesn't allow AI features to use its songs",
+                        info.name
+                    )));
+                }
                 Song {
                     identity: crate::made::identity(&track, None).unwrap_or_default(),
                     title: source.title.clone(),

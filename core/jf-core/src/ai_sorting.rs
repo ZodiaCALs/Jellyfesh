@@ -719,12 +719,46 @@ impl Run {
         jf_sorting::plain_lyrics(doc.lines.iter().map(|l| l.text.as_str()))
     }
 
+    /// The sources whose songs AI may not use (`content_policy.ai_processing
+    /// = false`, ADR-0035 §5): their names, by plugin. A source not
+    /// installed says nothing, as for where its verdicts are kept.
+    fn kept_out(&self) -> HashMap<String, String> {
+        let host = self
+            .host
+            .clone()
+            .or_else(|| self.ctx.as_ref().map(|ctx| ctx.host.clone()));
+        host.map(|h| h.plugins())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|p| !p.content_policy.ai_processing)
+            .map(|p| (p.id, p.name))
+            .collect()
+    }
+
     fn group(&self) -> Result<Vec<SongGroup>, String> {
-        let names = jf_sorting::singer_names(self.songs.iter().filter_map(|s| s.artist.as_deref()));
-        let sorted: Vec<Sorted<usize>> = if self.by == GroupBy::Singer {
+        // Songs whose source keeps them out of AI are not sorted, whatever
+        // the grouping: nothing of theirs reaches the plugin or the model.
+        let kept_out = self.kept_out();
+        let barred: Vec<Option<&str>> = self
+            .songs
+            .iter()
+            .map(|s| match &s.track {
+                TrackRef::Source(t) => kept_out.get(&t.plugin).map(String::as_str),
+                _ => None,
+            })
+            .collect();
+        let names = jf_sorting::singer_names(
+            self.songs
+                .iter()
+                .zip(&barred)
+                .filter(|(_, barred)| barred.is_none())
+                .filter_map(|(s, _)| s.artist.as_deref()),
+        );
+        let mut sorted: Vec<Sorted<usize>> = if self.by == GroupBy::Singer {
             self.songs
                 .iter()
                 .enumerate()
+                .filter(|(i, _)| barred[*i].is_none())
                 .map(|(i, s)| Sorted {
                     position: i,
                     item: i,
@@ -735,11 +769,30 @@ impl Run {
                 })
                 .collect()
         } else {
-            self.classify()?
+            self.classify(&barred)?
         };
         let mut group_names = HashMap::new();
         if self.by == GroupBy::Singer {
             group_names = names;
+        }
+        // Not Sorted, named after its sources in the collection's order.
+        let mut services: Vec<&str> = Vec::new();
+        for (i, name) in barred.iter().enumerate() {
+            let Some(name) = name else { continue };
+            if !services.contains(name) {
+                services.push(name);
+            }
+            sorted.push(Sorted {
+                position: i,
+                item: i,
+                singer: jf_sorting::singer(self.songs[i].artist.as_deref()),
+                group: jf_sorting::NOT_SORTED.to_owned(),
+                basis: Basis::Source,
+                confidence: 1.0,
+            });
+        }
+        if !services.is_empty() {
+            group_names.insert(jf_sorting::NOT_SORTED.to_owned(), services.join(", "));
         }
         for s in &sorted {
             if let Some(tag) = s.group.strip_prefix("tag:") {
@@ -774,7 +827,8 @@ impl Run {
             .collect())
     }
 
-    fn classify(&self) -> Result<Vec<Sorted<usize>>, String> {
+    /// The verdicts of the songs not `barred` (kept out of AI).
+    fn classify(&self, barred: &[Option<&str>]) -> Result<Vec<Sorted<usize>>, String> {
         let (facet, sort_facet) = match self.by {
             GroupBy::Language => (Facet::Language, host::SortFacet::Language),
             GroupBy::Style => (Facet::Style, host::SortFacet::Style),
@@ -794,6 +848,9 @@ impl Run {
         let stamp = now();
         for (i, song) in self.songs.iter().enumerate() {
             self.cancelled()?;
+            if barred[i].is_some() {
+                continue;
+            }
             let wants = self.wants_lyrics && (self.by != GroupBy::Style || song.genres.is_empty());
             let lyrics = if wants { self.lyrics(song) } else { None };
             let language = (self.by == GroupBy::Language)

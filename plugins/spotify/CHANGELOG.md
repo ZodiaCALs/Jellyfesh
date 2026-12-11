@@ -1,5 +1,14 @@
 # Changelog: Spotify plugin
 
+## 0.0.9 — unreleased
+
+* With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
+  v0.1.0).
+* `content_policy.ai_processing = false` (ADR-0035): Spotify's developer
+  terms keep its content out of machine learning and AI, so AI Sorting
+  leaves Spotify's songs in Not Sorted and AI Lyrics refuses them. Radio
+  leaves Spotify out too, as `mixed_queue = false` already says.
+
 ## 0.0.8 — unreleased
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh

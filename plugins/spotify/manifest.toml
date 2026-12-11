@@ -1,7 +1,7 @@
 id = "org.jellyfesh.spotify"
 name = "Spotify"
-version = "0.0.8"
-api_version = "1.3"
+version = "0.0.9"
+api_version = "1.5"
 author = "Jellyfesh"
 description = "Control Spotify on your own devices with the Client ID of your own Spotify app (beta)"
 official = true
@@ -38,6 +38,10 @@ library_storage = "none"
 metadata_ttl = "1h"
 lyrics_sync = false
 attribution = "spotify"
+# Spotify's developer terms keep its content out of machine learning and AI
+# (API 1.5, ADR-0035): AI Sorting leaves its songs unsorted, AI Lyrics refuses
+# them.
+ai_processing = false
 
 [links]
 track = "https://open.spotify.com/track/{id}"

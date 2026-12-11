@@ -993,7 +993,7 @@ impl AiSorting {
 
     /// Starts grouping the Jellyfesh playlist `id` by `by` (`"Language"`, `"Singer"`, `"Style"`
     /// or `"Mood"`); returns the grouping's id. `policies`: the content policies of the enabled
-    /// sources (`{plugin: ContentPolicy}`).
+    /// sources and their names (`{plugin: {...ContentPolicy, name}}`).
     #[allow(clippy::too_many_arguments, reason = "one grouping's parts")]
     pub fn group_playlist(
         &mut self,
@@ -1008,7 +1008,8 @@ impl AiSorting {
     ) -> Result<f64, JsError> {
         let by: ai_sorting::GroupBy = parse(&json(&by), "by")?;
         let sorter = sorter_of(sorter)?;
-        let policies: std::collections::HashMap<String, ContentPolicy> = parse(policies, "policies")?;
+        let policies: std::collections::HashMap<String, ai_sorting::SourcePolicy> =
+            parse(policies, "policies")?;
         ai_sorting::require_pro(pro).map_err(error)?;
         let songs = ai_sorting::playlist_songs(&collections.inner, &library.0, id as i64).map_err(error)?;
         let job = self
@@ -1044,7 +1045,8 @@ impl AiSorting {
         let by: ai_sorting::GroupBy = parse(&json(&by), "by")?;
         let item_kind: ItemKind = parse(&json(&item_kind), "item kind")?;
         let items: Vec<Item> = parse(items, "items")?;
-        let policies: std::collections::HashMap<String, ContentPolicy> = parse(policies, "policies")?;
+        let policies: std::collections::HashMap<String, ai_sorting::SourcePolicy> =
+            parse(policies, "policies")?;
         let job = self
             .inner
             .start(

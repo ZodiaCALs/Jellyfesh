@@ -5,9 +5,10 @@
 //! from a local server and verified by their SHA-256 like the real file, read
 //! by a stand-in that counts each mood's words); cancelling; Clear Sorting
 //! Results; the refusals without Pro; and a change in the plugin's settings
-//! (Cantonese), after which its remembered verdicts no longer count. The songs
-//! are short generated tones named after their titles, with their lyrics
-//! beside them.
+//! (Cantonese), after which its remembered verdicts no longer count; and a
+//! source whose terms keep its songs out of AI, whose songs are never sorted
+//! (Not Sorted, ADR-0035). The songs are short generated tones named after
+//! their titles, with their lyrics beside them.
 
 mod common;
 
@@ -19,7 +20,7 @@ use std::time::Duration;
 use common::*;
 use jf_core::{
     AiSortingNeed, Collection, Command, Config, Event, GroupBasis, GroupBy, GroupName, Grouping,
-    GroupingState, ProConfig, TextModelStatus, TrackRef,
+    GroupingState, ProConfig, SourceTrack, TextModelStatus, TrackRef,
 };
 use jf_models::ModelStore;
 use jf_plugin_host::package::PackageBuilder;
@@ -267,9 +268,14 @@ fn file(path: &Path) -> TrackRef {
 
 /// A Jellyfesh playlist of `songs`.
 fn playlist(env: &Env, name: &str, songs: &[PathBuf]) -> i64 {
+    playlist_of(env, name, songs.iter().map(|s| file(s)).collect())
+}
+
+/// A Jellyfesh playlist of `songs`, any kind.
+fn playlist_of(env: &Env, name: &str, songs: Vec<TrackRef>) -> i64 {
     let request = env.core.send(Command::CreatePlaylist {
         name: name.into(),
-        tracks: songs.iter().map(|s| file(s)).collect(),
+        tracks: songs.clone(),
     });
     let events = wait_for(
         &env.events,
@@ -575,4 +581,75 @@ fn sorting_needs_pro() {
     assert_eq!(env.fails(Command::SortPlaylistByGroups { id }), pro);
     assert_eq!(env.fails(Command::MakeGroupPlaylists { names: Vec::new() }), pro);
     assert!(env.core.snapshot().ai_sorting.grouping.is_none());
+}
+
+/// A source whose terms keep its songs out of AI (ADR-0035): the catalog test
+/// plugin with `ai_processing = false`.
+const KEPT_OUT: &str = "org.jellyfesh.test.keptout";
+
+#[test]
+fn songs_whose_source_forbids_ai_are_not_sorted() {
+    let server = model_server();
+    let env = sorting_env(&server, Arc::new(Keywords::default()), true);
+    install(&env);
+    let manifest = manifest(
+        KEPT_OUT,
+        &["search", "browse", "resolve_stream", "lyrics", "artwork"],
+        &[],
+    )
+    .replace("api_version = \"1.0\"", "api_version = \"1.5\"")
+        + "\n[content_policy]\nai_processing = false\n";
+    env.plugin("catalog", &manifest, KEPT_OUT, &server.url());
+    let kept = TrackRef::Source(SourceTrack {
+        plugin: KEPT_OUT.into(),
+        id: "kept-1".into(),
+        title: "夜".into(),
+        artist: Some("Lin Yue".into()),
+        album: None,
+        duration_ms: Some(200),
+        artwork_url: None,
+        isrc: None,
+        artist_id: None,
+        album_id: None,
+    });
+    let voice = song(&env, "声", &["君の声が聞こえる夜に僕は歩いていく"]);
+    let id = playlist_of(&env, "Mix", vec![kept.clone(), file(&voice)]);
+
+    // Last, in Not Sorted, named after its source, for every grouping.
+    for by in [GroupBy::Language, GroupBy::Singer] {
+        let grouping = group(&env, Collection::Playlist { id }, by);
+        let last = grouping.groups.last().unwrap();
+        assert_eq!(last.key, "not-sorted", "{by:?}");
+        assert_eq!(last.name.as_deref(), Some(format!("Test {KEPT_OUT}").as_str()));
+        assert_eq!(last.songs.len(), 1);
+        assert_eq!(
+            (&last.songs[0].track, last.songs[0].basis),
+            (&kept, GroupBasis::Source)
+        );
+        assert!(
+            grouping.groups[..grouping.groups.len() - 1]
+                .iter()
+                .all(|g| g.songs.iter().all(|s| s.track != kept)),
+            "nowhere else"
+        );
+    }
+    let grouping = group(&env, Collection::Playlist { id }, GroupBy::Language);
+    assert_eq!(groups(&grouping)[0], ("ja", vec![file(&voice)]));
+
+    // Nothing of it was sorted or remembered; the file's verdict was.
+    let verdicts = std::fs::read_to_string(env.dir.path().join("data/ai-sorting/verdicts.json")).unwrap();
+    assert!(verdicts.contains("language"), "{verdicts}");
+    assert!(
+        !verdicts.contains("kept-1") && !verdicts.contains(KEPT_OUT),
+        "{verdicts}"
+    );
+
+    // Sort Playlist puts it last.
+    env.core.send(Command::SortPlaylistByGroups { id });
+    assert!(
+        until(Duration::from_secs(10), || tracks(&env, id)
+            == [file(&voice), kept.clone()]),
+        "{:?}",
+        tracks(&env, id)
+    );
 }

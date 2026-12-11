@@ -582,5 +582,7 @@
   "Sorting Results Cleared": "已清除分类结果",
   "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.": "AI 歌词、AI 分类和自定义是 Jellyfesh Pro 的一部分。",
   "AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.": "AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。",
-  "The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.": "Jellyfesh Web 无法使用文本模型：按情绪分组和推测缺少的风格需要 Jellyfesh 应用。"
+  "The text model isn’t available in Jellyfesh Web: grouping by mood and guessing missing styles need the Jellyfesh app.": "Jellyfesh Web 无法使用文本模型：按情绪分组和推测缺少的风格需要 Jellyfesh 应用。",
+  "Not Sorted": "未分类",
+  "{name} doesn’t allow its songs to be used with AI.": "{name} 不允许其歌曲用于 AI。"
 }
