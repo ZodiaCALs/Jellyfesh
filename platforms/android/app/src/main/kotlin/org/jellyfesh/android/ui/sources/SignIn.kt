@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfesh.android.R
@@ -173,7 +174,7 @@ private fun SignInContent(name: String, start: Pair<AuthSession, Command>, dismi
             }
             step == null -> JfText(stringResource(R.string.sign_in_starting), style = JfType.small, color = Jf.colors.ink70)
             step is AuthStep.ShowQr -> QrStep(name, step)
-            step is AuthStep.ShowCode -> CodeStep(step)
+            step is AuthStep.ShowCode -> CodeStep(name, step)
             step is AuthStep.OpenUrl -> {
                 JfText(stringResource(R.string.sign_in_browser_body), style = JfType.small, color = Jf.colors.ink90)
                 JfButton(stringResource(R.string.sign_in_open_again), { openInBrowser(context, step.url) }, icon = R.drawable.ic_external)
@@ -216,43 +217,49 @@ private fun openInBrowser(context: android.content.Context, url: String) {
  */
 @Composable
 private fun QrStep(name: String, step: AuthStep.ShowQr) {
-    val matrix = remember(step.data) { QrMatrix.encode(step.data) }
-    val label = stringResource(R.string.a11y_qr)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (matrix != null) {
-            // Dark modules on white with the quiet zone, whatever the appearance: scanners need it.
-            Box(Modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp)) {
-                Canvas(Modifier.size(220.dp).semantics { contentDescription = label }) {
-                    val modules = matrix.size + 2 * QrMatrix.QUIET_ZONE
-                    val cell = size.minDimension / modules
-                    for (y in 0 until matrix.size) {
-                        for (x in 0 until matrix.size) {
-                            if (matrix[x, y]) {
-                                drawRect(
-                                    Color.Black,
-                                    Offset((x + QrMatrix.QUIET_ZONE) * cell, (y + QrMatrix.QUIET_ZONE) * cell),
-                                    Size(cell + 0.5f, cell + 0.5f),
-                                )
-                            }
-                        }
+        QrMatrixView(step.data, 220.dp)
+        val hint = step.hint?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sign_in_qr_body, name)
+        JfText(hint, style = JfType.small, color = Jf.colors.ink70, textAlign = TextAlign.Center)
+    }
+}
+
+/** [data] as a QR code [side] wide, or nothing when it does not fit one. */
+@Composable
+private fun QrMatrixView(data: String, side: Dp) {
+    val matrix = remember(data) { QrMatrix.encode(data) } ?: return
+    val label = stringResource(R.string.a11y_qr)
+    // Dark modules on white with the quiet zone, whatever the appearance: scanners need it.
+    Box(Modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp)) {
+        Canvas(Modifier.size(side).semantics { contentDescription = label }) {
+            val modules = matrix.size + 2 * QrMatrix.QUIET_ZONE
+            val cell = size.minDimension / modules
+            for (y in 0 until matrix.size) {
+                for (x in 0 until matrix.size) {
+                    if (matrix[x, y]) {
+                        drawRect(
+                            Color.Black,
+                            Offset((x + QrMatrix.QUIET_ZONE) * cell, (y + QrMatrix.QUIET_ZONE) * cell),
+                            Size(cell + 0.5f, cell + 0.5f),
+                        )
                     }
                 }
             }
         }
-        val hint = step.hint?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sign_in_qr_body, name)
-        JfText(hint, style = JfType.small, color = Jf.colors.ink70, textAlign = TextAlign.Center)
     }
 }
 
 /**
  * A code to type on another device (Jellyfin's Quick Connect): large and selectable, spelled out
  * for TalkBack, with the plugin's sentence saying where it goes, while the core waits for the
- * approval.
+ * approval. With a page (plugin API 1.5, ADR-0036), its QR code follows, with the words every app
+ * shows with it.
  */
 @Composable
-private fun CodeStep(step: AuthStep.ShowCode) {
+private fun CodeStep(name: String, step: AuthStep.ShowCode) {
     val colors = Jf.colors
     val spoken = stringResource(R.string.sign_in_code_a11y, AuthFlow.spelled(step.code))
+    val page = AuthFlow.codeQr(step)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SelectionContainer {
             JfText(
@@ -263,6 +270,11 @@ private fun CodeStep(step: AuthStep.ShowCode) {
             )
         }
         if (step.hint.isNotBlank()) JfText(step.hint, style = JfType.small, color = colors.ink70, textAlign = TextAlign.Center)
+        if (page != null) {
+            QrMatrixView(page, 180.dp)
+            JfText(stringResource(R.string.sign_in_code_qr_scan, name), style = JfType.small, color = colors.ink70, textAlign = TextAlign.Center)
+            JfText(stringResource(R.string.sign_in_code_qr_reach, name), style = JfType.small, color = colors.ink70, textAlign = TextAlign.Center)
+        }
         JfText(stringResource(R.string.sign_in_code_waiting), style = JfType.caption, color = colors.ink50, textAlign = TextAlign.Center)
     }
 }

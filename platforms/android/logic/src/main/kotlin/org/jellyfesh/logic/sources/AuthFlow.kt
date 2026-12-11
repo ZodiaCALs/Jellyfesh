@@ -97,6 +97,13 @@ object AuthFlow {
     fun spelled(code: String): String = code.filterNot { it.isWhitespace() }.toList().joinToString(" ")
 
     /**
+     * The page drawn as a QR code beside a code to enter elsewhere (the step's `qr`, plugin API 1.5,
+     * ADR-0036), when it has one with more than spaces in it. The sheet shows it with the words every
+     * app shows with it.
+     */
+    fun codeQr(step: AuthStep.ShowCode): String? = step.qr?.trim()?.takeIf { it.isNotEmpty() }
+
+    /**
      * Sends the form. The values leave the session at once: secrets pass through to the core one
      * time and are never kept (ADR-0015).
      */
