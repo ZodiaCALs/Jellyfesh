@@ -19,6 +19,11 @@ stores and where: `plugins/spotify/README.md`.
   answers, Spotify stays in its own views: its results are not mixed into
   searching everything, its tracks never join Jellyfesh's queue, nothing is
   kept in the library, and no synced lyrics show while it plays.
+* Spotify's terms also keep its content out of machine learning and AI, so
+  its songs are never passed to AI features (plugin 0.0.9,
+  `ai_processing = false`): AI Sorting lists them as **Not Sorted** ("Spotify
+  doesn't allow its songs to be used with AI."), AI Lyrics does not make
+  lyrics for them, and Radio leaves Spotify out.
 
 ## Before you start
 

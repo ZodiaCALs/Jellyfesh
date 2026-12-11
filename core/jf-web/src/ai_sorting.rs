@@ -11,6 +11,8 @@
 //! * the remembered verdicts (`jf_sorting::VerdictCache`, kept by the page in the browser), keyed
 //!   by the song and fingerprinted by that text and the plugin's build;
 //! * Singer, the artist consensus and the groups' order (`jf_sorting`);
+//! * songs whose source keeps them out of AI (`content_policy.ai_processing = false`, ADR-0035
+//!   §5): never sorted, last in Not Sorted, named after their sources;
 //! * Sort Playlist and Make a Playlist for Each Group.
 //!
 //! The page calls the plugin (`sorter.plan`, `sorter.classify`) through its plugin host and reads
@@ -47,6 +49,17 @@ const NO_TEXT_MODEL: &str = "on-device text models are not available in Jellyfes
 const CHANGED: &str = "The playlist changed after it was grouped.";
 
 // ---- the core's shapes (jf-core/src/types.rs) ---------------------------------------------------
+
+/// A source's content policy and its name, as the page passes them (the policy's fields and
+/// `name`).
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct SourcePolicy {
+    /// The source's name, for Not Sorted.
+    #[serde(default)]
+    pub name: String,
+    #[serde(flatten)]
+    pub policy: ContentPolicy,
+}
 
 /// What songs are grouped by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -436,7 +449,7 @@ struct Run {
     wants_lyrics: bool,
     songs: Vec<SongInput>,
     /// The content policies of the songs' sources, by plugin.
-    policies: HashMap<String, ContentPolicy>,
+    policies: HashMap<String, SourcePolicy>,
     /// Sort Playlist and Make a Playlist for Each Group, once done.
     flags: (bool, bool),
     /// When it started, in seconds since the epoch.
@@ -471,11 +484,29 @@ impl Run {
         if !song.is_source() {
             return (Keep::Disk, None);
         }
-        match self.policies.get(&song.song.plugin) {
+        match self.policies.get(&song.song.plugin).map(|p| &p.policy) {
             Some(p) if p.library_storage == LibraryStorage::None => (Keep::Memory, None),
             Some(p) => (Keep::Disk, p.metadata_ttl_secs),
             None => (Keep::Memory, None),
         }
+    }
+
+    /// The name of song `i`'s source when its terms keep its songs out of AI (as the core: a
+    /// source not installed says nothing).
+    fn kept_out(&self, i: usize) -> Option<&str> {
+        let song = &self.songs[i];
+        if !song.is_source() {
+            return None;
+        }
+        let source = self.policies.get(&song.song.plugin)?;
+        (!source.policy.ai_processing).then(|| {
+            let name = source.name.trim();
+            if name.is_empty() {
+                song.song.plugin.as_str()
+            } else {
+                name
+            }
+        })
     }
 
     /// Song `i`, with its lyrics as plain text: a remembered verdict, or one to ask for.
@@ -544,15 +575,20 @@ impl Run {
     }
 
     /// The groups: Singer from the artists, the others from the verdicts with the artist
-    /// consensus; names for singers and tags as written.
+    /// consensus; names for singers and tags as written; Not Sorted last.
     fn groups(&mut self) -> Vec<SongGroup> {
         let mut names = HashMap::new();
         if self.by == GroupBy::Singer {
-            names = jf_sorting::singer_names(self.songs.iter().filter_map(|s| s.artist.as_deref()));
+            names = jf_sorting::singer_names(
+                (0..self.songs.len())
+                    .filter(|i| self.kept_out(*i).is_none())
+                    .filter_map(|i| self.songs[i].artist.as_deref()),
+            );
             self.sorted = self
                 .songs
                 .iter()
                 .enumerate()
+                .filter(|(i, _)| self.kept_out(*i).is_none())
                 .map(|(i, s)| Sorted {
                     position: i,
                     item: i,
@@ -569,6 +605,27 @@ impl Run {
             if let Some(tag) = s.group.strip_prefix("tag:") {
                 names.insert(s.group.clone(), tag.to_owned());
             }
+        }
+        // Not Sorted, named after its sources in the collection's order.
+        let mut services: Vec<String> = Vec::new();
+        for i in 0..self.songs.len() {
+            let Some(name) = self.kept_out(i).map(str::to_owned) else {
+                continue;
+            };
+            if !services.contains(&name) {
+                services.push(name);
+            }
+            self.sorted.push(Sorted {
+                position: i,
+                item: i,
+                singer: jf_sorting::singer(self.songs[i].artist.as_deref()),
+                group: jf_sorting::NOT_SORTED.to_owned(),
+                basis: Basis::Source,
+                confidence: 1.0,
+            });
+        }
+        if !services.is_empty() {
+            names.insert(jf_sorting::NOT_SORTED.to_owned(), services.join(", "));
         }
         jf_sorting::group(std::mem::take(&mut self.sorted), &names)
             .into_iter()
@@ -644,8 +701,8 @@ impl AiSorting {
     }
 
     /// GroupSongs: starts grouping `songs` of `collection` by `by`, cancelling a running grouping;
-    /// returns the grouping's id. `policies` are the content policies of the songs' sources;
-    /// `now` is in seconds since the epoch.
+    /// returns the grouping's id. `policies` are the content policies and names of the songs'
+    /// sources; `now` is in seconds since the epoch.
     #[allow(clippy::too_many_arguments, reason = "one grouping's parts")]
     pub fn start(
         &mut self,
@@ -654,7 +711,7 @@ impl AiSorting {
         songs: Vec<SongInput>,
         sorter: Option<&Sorter>,
         pro: bool,
-        policies: HashMap<String, ContentPolicy>,
+        policies: HashMap<String, SourcePolicy>,
         now: u64,
     ) -> Result<u64, String> {
         require_pro(pro)?;
@@ -724,6 +781,11 @@ impl AiSorting {
             }
             if run.next < run.songs.len() {
                 let i = run.next;
+                if run.kept_out(i).is_some() {
+                    // Nothing of it is read or asked about: Not Sorted.
+                    run.next = i + 1;
+                    continue;
+                }
                 if run.wants(i) {
                     let step = Step::Lyrics {
                         job: run.job,
@@ -1119,6 +1181,11 @@ pub enum GroupWord {
     Name {
         name: String,
     },
+    /// Songs whose sources (`name`, their names) keep them out of AI: "Not Sorted", and "{name}
+    /// doesn't allow its songs to be used with AI."
+    NotSorted {
+        name: String,
+    },
 }
 
 /// A group's name as written: the plugin's or the core's, or its key without `prefix`.
@@ -1138,6 +1205,11 @@ fn written(group: &SongGroup, prefix: &str) -> String {
 /// The word for a group of songs grouped by `by`.
 pub fn group_word(by: GroupBy, group: &SongGroup) -> GroupWord {
     let key = group.key.trim();
+    if key == jf_sorting::NOT_SORTED {
+        return GroupWord::NotSorted {
+            name: written(group, ""),
+        };
+    }
     match by {
         GroupBy::Language => match key {
             "yue" => GroupWord::Cantonese,
@@ -1434,6 +1506,101 @@ mod tests {
         assert_eq!(sorting.take_cache(), None, "Singer is never remembered");
     }
 
+    #[test]
+    fn songs_kept_out_of_ai_are_never_read_or_asked_about_and_come_last() {
+        let kept_out = |name: &str| SourcePolicy {
+            name: name.into(),
+            policy: ContentPolicy {
+                ai_processing: false,
+                ..ContentPolicy::default()
+            },
+        };
+        let policies = HashMap::from([
+            ("p".to_owned(), SourcePolicy::default()),
+            ("s".to_owned(), kept_out("Spotify")),
+            ("q".to_owned(), kept_out(" ")),
+        ]);
+        let songs = vec![
+            source("s", "1", "Kept", Some("Lin Yue")),
+            source("p", "2", "Asked", Some("Lin Yue")),
+            source("q", "3", "Also Kept", None),
+            source("s", "4", "Kept Too", Some("Bo")),
+        ];
+        let mut sorting = AiSorting::new();
+        sorting
+            .start(
+                SOURCE,
+                GroupBy::Language,
+                songs.clone(),
+                Some(&sorter()),
+                true,
+                policies.clone(),
+                100,
+            )
+            .unwrap();
+        let mut asked = Vec::new();
+        drive(
+            &mut sorting,
+            |i| {
+                assert_eq!(i, 1, "only the other source's lyrics are read");
+                None
+            },
+            |_, songs| {
+                asked.extend(songs.iter().map(|s| s.title.clone()));
+                songs
+                    .iter()
+                    .map(|s| verdict(s.key, "ja", SortBasis::Title, 0.9))
+                    .collect()
+            },
+        );
+        assert_eq!(asked, ["Asked"]);
+        let g = sorting.grouping().unwrap();
+        assert_eq!(g.state, GroupingState::Done);
+        let keys: Vec<&str> = g.groups.iter().map(|g| g.key.as_str()).collect();
+        assert_eq!(keys, ["ja", jf_sorting::NOT_SORTED]);
+        let last = &g.groups[1];
+        assert_eq!(last.name.as_deref(), Some("Spotify, q"), "its sources, in order");
+        assert_eq!(
+            last.songs.iter().map(|s| s.position).collect::<Vec<_>>(),
+            [0, 2, 3]
+        );
+        assert!(last.songs.iter().all(|s| s.basis == GroupBasis::Source));
+        assert_eq!(
+            group_word(GroupBy::Language, last),
+            GroupWord::NotSorted {
+                name: "Spotify, q".into()
+            }
+        );
+        assert_eq!(sorting.remembered(), 1, "nothing of theirs is remembered");
+
+        // Singer too, and their artists name no group.
+        let mut sorting = AiSorting::new();
+        sorting
+            .start(SOURCE, GroupBy::Singer, songs, Some(&sorter()), true, policies, 0)
+            .unwrap();
+        assert_eq!(sorting.step(), Step::Idle);
+        let g = sorting.grouping().unwrap();
+        let groups: Vec<(&str, Option<&str>)> = g
+            .groups
+            .iter()
+            .map(|g| (g.key.as_str(), g.name.as_deref()))
+            .collect();
+        let lin = jf_sorting::singer(Some("Lin Yue"));
+        assert_eq!(
+            groups,
+            [
+                (lin.as_str(), Some("Lin Yue")),
+                (jf_sorting::NOT_SORTED, Some("Spotify, q"))
+            ]
+        );
+        assert_eq!(
+            group_word(GroupBy::Singer, &g.groups[1]),
+            GroupWord::NotSorted {
+                name: "Spotify, q".into()
+            }
+        );
+    }
+
     /// Runs the grouping, answering lyrics with `lyrics(index)` and each batch with `answer`.
     fn drive(
         sorting: &mut AiSorting,
@@ -1471,7 +1638,7 @@ mod tests {
             .collect();
         songs.push(source("p", "x", "Unsure", Some("Lin Yue")));
         let mut policies = HashMap::new();
-        policies.insert("p".to_owned(), ContentPolicy::default());
+        policies.insert("p".to_owned(), SourcePolicy::default());
         let start = |sorting: &mut AiSorting| {
             sorting
                 .start(
@@ -1554,7 +1721,7 @@ mod tests {
         const CANTONESE: &str = "佢哋喺海邊唱緊歌\n我哋唔使返屋企";
         let mut sorting = AiSorting::new();
         let mut policies = HashMap::new();
-        policies.insert("p".to_owned(), ContentPolicy::default());
+        policies.insert("p".to_owned(), SourcePolicy::default());
         let songs = vec![source("p", "1", "海邊", None)];
         let with = |cantonese: bool| Sorter {
             settings: serde_json::json!({ "cantonese": cantonese, "use_lyrics": true }),

@@ -2,7 +2,8 @@
 //! here hears the same invented words in any audio; the speech model is a few invented bytes
 //! downloaded from a local server and verified by their SHA-1 like a real one) and online (a
 //! local server answers with invented words), consent, the job queue, cancelling, made lyrics
-//! shown and deleted, and automatic lyrics. The songs are generated tones.
+//! shown and deleted, automatic lyrics, and the songs of a source whose terms keep them out of
+//! AI, refused (ADR-0035). The songs are generated tones.
 
 mod common;
 
@@ -14,7 +15,7 @@ use std::time::Duration;
 use common::*;
 use jf_core::{
     AiLyricsMode, AiLyricsNeed, Command, Config, Event, LyricsJobStage, LyricsSource, ProConfig, SecretStore,
-    SongRef, SpeechModelStatus, TrackRef,
+    SongRef, SourceTrack, SpeechModelStatus, TrackRef,
 };
 use jf_speech::{ModelInfo, ModelStore, Options, Recognizer, Segment, SpeechError, Transcript, Word};
 use serde_json::json;
@@ -518,4 +519,60 @@ fn turning_pro_off_stops_the_jobs() {
         |e| matches!(e, Event::AiLyrics(a) if a.jobs.iter().all(|j| j.stage == LyricsJobStage::Cancelled)),
     );
     assert_eq!(need(&env), AiLyricsNeed::Pro);
+}
+
+/// A source whose terms keep its songs out of AI (`ai_processing = false`): the catalog test
+/// plugin.
+const KEPT_OUT: &str = "org.jellyfesh.test.keptout";
+
+#[test]
+fn songs_whose_source_forbids_ai_are_refused() {
+    let server = model_server();
+    let hears = Arc::new(Hears::default());
+    let env = ai_env(&server, hears.clone());
+    let audio = sine_flac(440.0, 20.0);
+    let service = TestServer::start(move |request| match request.path() {
+        "/resolve" => {
+            let host = request.header("host").unwrap_or("127.0.0.1").to_owned();
+            Response::json(json!({ "url": format!("http://{host}/stream/kept-1.flac") }))
+        }
+        "/stream/kept-1.flac" => Response::ranged(request, &audio, "audio/flac"),
+        _ => Response::new(404, "not found"),
+    });
+    let manifest = manifest(
+        KEPT_OUT,
+        &["search", "browse", "resolve_stream", "lyrics", "artwork"],
+        &[],
+    )
+    .replace("api_version = \"1.0\"", "api_version = \"1.5\"")
+        + "\n[content_policy]\nai_processing = false\n";
+    env.plugin("catalog", &manifest, KEPT_OUT, &service.url());
+    let song = TrackRef::Source(SourceTrack {
+        plugin: KEPT_OUT.into(),
+        id: "kept-1".into(),
+        title: "Kept Out".into(),
+        artist: Some("Someone".into()),
+        album: None,
+        duration_ms: Some(20_000),
+        artwork_url: None,
+        isrc: None,
+        artist_id: None,
+        album_id: None,
+    });
+    env.run(
+        Command::PlayTracks {
+            tracks: vec![song],
+            start: 0,
+        },
+        |e| matches!(e, Event::NowPlaying(Some(np)) if matches!(&np.track, TrackRef::Source(t) if t.id == "kept-1")),
+    );
+    let error = env.fails(Command::MakeLyrics {
+        song: SongRef::Current,
+    });
+    assert_eq!(
+        error,
+        format!("Test {KEPT_OUT} doesn't allow AI features to use its songs")
+    );
+    assert!(env.core.snapshot().ai_lyrics.jobs.is_empty(), "nothing was made");
+    assert_eq!(hears.calls.load(Ordering::SeqCst), 0);
 }

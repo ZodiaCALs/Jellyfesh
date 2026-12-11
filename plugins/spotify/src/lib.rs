@@ -6,6 +6,8 @@
 //! person's own listening and lists, and details (see `discover`). API 1.3:
 //! the library's Liked Songs, Saved Albums, followed artists and playlists
 //! (only the person's own and collaborative playlists list their songs).
+//! API 1.5: its manifest keeps its songs out of AI features
+//! (`ai_processing = false`).
 //!
 //! Tested only against a mock server written from the Web API reference,
 //! not yet against the live service.

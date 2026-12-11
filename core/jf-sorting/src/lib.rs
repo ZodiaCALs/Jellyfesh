@@ -83,9 +83,14 @@ pub struct Group<T> {
     pub songs: Vec<Sorted<T>>,
 }
 
+/// The group of songs whose source keeps them out of AI
+/// (`content_policy.ai_processing = false`, ADR-0035 §5): nothing of theirs
+/// is sorted. No singer key can be it (singer keys have no hyphens).
+pub const NOT_SORTED: &str = "not-sorted";
+
 /// Groups that go last, in this order: Unclear, No Lyrics, Instrumental,
-/// Unknown (language or style), Unknown Singer.
-const LAST: [&str; 5] = ["unclear", "no-lyrics", "zxx", "und", ""];
+/// Unknown (language or style), Unknown Singer, Not Sorted.
+const LAST: [&str; 6] = ["unclear", "no-lyrics", "zxx", "und", "", NOT_SORTED];
 
 /// A verdict this unsure may follow the singer's other songs…
 const UNSURE: f32 = 0.5;
@@ -294,6 +299,24 @@ mod tests {
         assert_eq!(en, [4, 5]);
         assert_eq!(groups[1].name.as_deref(), Some("Japanese"));
         assert!(group(Vec::<Sorted<usize>>::new(), &names).is_empty());
+    }
+
+    #[test]
+    fn songs_kept_out_of_ai_come_after_every_other_group() {
+        let songs = vec![
+            s(0, "A", NOT_SORTED, 1.0),
+            s(1, "A", "", 1.0),
+            s(2, "A", NOT_SORTED, 1.0),
+            s(3, "B", "ja", 1.0),
+            s(4, "A", "unclear", 0.0),
+        ];
+        let names = HashMap::from([(NOT_SORTED.to_owned(), "Spotify".to_owned())]);
+        let groups = group(songs, &names);
+        let keys: Vec<&str> = groups.iter().map(|g| g.key.as_str()).collect();
+        assert_eq!(keys, ["ja", "unclear", "", NOT_SORTED]);
+        assert_eq!(groups[3].name.as_deref(), Some("Spotify"));
+        assert_eq!(groups[3].songs.len(), 2);
+        assert_ne!(singer(Some("Not-Sorted")), NOT_SORTED, "no singer is the group");
     }
 
     #[test]

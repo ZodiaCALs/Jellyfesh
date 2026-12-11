@@ -629,5 +629,7 @@
   "Save the Cover?": "ジャケットも保存しますか？",
   "Your browser saves one file at a time: “{title}” is in your downloads.": "ブラウザは一度に 1 つのファイルを保存します。「{title}」はダウンロードに保存されました。",
   "Save .lrc File": ".lrc ファイルを保存",
-  "Saved “{title}” in {folder}.": "「{title}」を {folder} に保存しました。"
+  "Saved “{title}” in {folder}.": "「{title}」を {folder} に保存しました。",
+  "Not Sorted": "未分類",
+  "{name} doesn’t allow its songs to be used with AI.": "{name}はAIでの曲の利用を許可していません。"
 }

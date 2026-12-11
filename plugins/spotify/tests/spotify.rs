@@ -533,7 +533,7 @@ fn searches_and_browses_the_library() {
 fn the_published_package_keeps_to_spotify_and_its_terms() {
     let files = PluginFiles::read(crate_dir());
     let manifest = jf_plugin_host::manifest::parse(&files.manifest).unwrap();
-    assert_eq!(manifest.api_version.to_string(), "1.3");
+    assert_eq!(manifest.api_version.to_string(), "1.5");
     assert!(
         manifest
             .capabilities
@@ -548,6 +548,7 @@ fn the_published_package_keeps_to_spotify_and_its_terms() {
     assert_eq!(manifest.oauth_redirect_port, Some(29817));
     let policy = &manifest.content_policy;
     assert!(!policy.unified_search && !policy.mixed_queue && !policy.lyrics_sync);
+    assert!(!policy.ai_processing, "its songs stay out of AI features");
     assert_eq!(policy.library_storage, jf_plugin_host::LibraryStorage::None);
     assert_eq!(policy.attribution.as_deref(), Some("spotify"));
     assert!(policy.metadata_ttl_secs.is_some());

@@ -629,5 +629,7 @@
   "Save the Cover?": "同時儲存封面？",
   "Your browser saves one file at a time: “{title}” is in your downloads.": "瀏覽器一次儲存一個檔案：「{title}」已儲存到下載中。",
   "Save .lrc File": "儲存 .lrc 檔案",
-  "Saved “{title}” in {folder}.": "已將「{title}」儲存到 {folder}。"
+  "Saved “{title}” in {folder}.": "已將「{title}」儲存到 {folder}。",
+  "Not Sorted": "未分類",
+  "{name} doesn’t allow its songs to be used with AI.": "{name} 不允許其歌曲用於 AI。"
 }
