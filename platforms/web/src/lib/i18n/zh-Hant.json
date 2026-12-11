@@ -157,6 +157,8 @@
   "Resume Playback": "繼續播放",
   "Save": "儲存",
   "Scan the code with the {name} app on your phone.": "用手機上的 {name} App 掃描 QR 碼。",
+  "Scan with your phone, sign in to {name} there, then approve.": "用手機掃描，在手機上登入 {name}，然後核准。",
+  "Your phone must reach {name} at the same address as this device.": "你的手機必須能透過與此裝置相同的位址連線到 {name}。",
   "Search": "搜尋",
   "Search Your Music": "搜尋你的音樂",
   "Searching…": "正在搜尋…",

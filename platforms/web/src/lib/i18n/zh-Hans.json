@@ -157,6 +157,8 @@
   "Resume Playback": "继续播放",
   "Save": "保存",
   "Scan the code with the {name} app on your phone.": "用手机上的 {name} 应用扫描二维码。",
+  "Scan with your phone, sign in to {name} there, then approve.": "用手机扫描，在手机上登录 {name}，然后批准。",
+  "Your phone must reach {name} at the same address as this device.": "你的手机必须能通过与此设备相同的地址访问 {name}。",
   "Search": "搜索",
   "Search Your Music": "搜索你的音乐",
   "Searching…": "正在搜索…",

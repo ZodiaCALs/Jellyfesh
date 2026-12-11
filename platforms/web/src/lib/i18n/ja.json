@@ -157,6 +157,8 @@
   "Resume Playback": "再生を再開",
   "Save": "保存",
   "Scan the code with the {name} app on your phone.": "スマートフォンの {name} アプリでコードを読み取ってください。",
+  "Scan with your phone, sign in to {name} there, then approve.": "スマートフォンで読み取り、そこで {name} にサインインしてから承認してください。",
+  "Your phone must reach {name} at the same address as this device.": "スマートフォンは、このデバイスと同じアドレスで {name} に接続できる必要があります。",
   "Search": "検索",
   "Search Your Music": "音楽を検索",
   "Searching…": "検索しています…",

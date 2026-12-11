@@ -211,6 +211,17 @@ The v0.0.10 and v0.1.0 sentences, as every app words them. Placeholders are the 
 | {service} sent a protected file, which Jellyfesh doesn’t download. | {service} から保護されたファイルが届きました。Jellyfesh はダウンロードしません。 | {service} 发来的是受保护的文件，Jellyfesh 不会下载。 | {service} 傳來的是受保護的檔案，Jellyfesh 不會下載。 |
 | Sign Out of {account} | {account} からサインアウト | 退出登录 {account} | 登出 {account} |
 
+### Signing in with a code (v0.1.0, ADR-0036)
+
+Under the QR code beside a code to type elsewhere (Jellyfin's Quick
+Connect). `{name}` is the source's name. Approve is 承認 / 批准 / 核准, as in
+"Waiting for approval…".
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Scan with your phone, sign in to {name} there, then approve. | スマートフォンで読み取り、そこで {name} にサインインしてから承認してください。 | 用手机扫描，在手机上登录 {name}，然后批准。 | 用手機掃描，在手機上登入 {name}，然後核准。 |
+| Your phone must reach {name} at the same address as this device. | スマートフォンは、このデバイスと同じアドレスで {name} に接続できる必要があります。 | 你的手机必须能通过与此设备相同的地址访问 {name}。 | 你的手機必須能透過與此裝置相同的位址連線到 {name}。 |
+
 ### Playlists
 
 | English | ja | zh-Hans | zh-Hant |
