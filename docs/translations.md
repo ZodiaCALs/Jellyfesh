@@ -282,6 +282,16 @@ time); `{folder}` is the chosen folder's name, `{title}` the song's:
 | Save the Cover? | ジャケットも保存しますか？ | 同时保存封面？ | 同時儲存封面？ |
 | Save .lrc File | .lrc ファイルを保存 | 保存 .lrc 文件 | 儲存 .lrc 檔案 |
 | Saved “{title}” in {folder}. | 「{title}」を {folder} に保存しました。 | 已将“{title}”保存到 {folder}。 | 已將「{title}」儲存到 {folder}。 |
+### Signing in with a code (v0.1.0, ADR-0036)
+
+Under the QR code beside a code to type elsewhere (Jellyfin's Quick
+Connect). `{name}` is the source's name. Approve is 承認 / 批准 / 核准, as in
+"Waiting for approval…".
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Scan with your phone, sign in to {name} there, then approve. | スマートフォンで読み取り、そこで {name} にサインインしてから承認してください。 | 用手机扫描，在手机上登录 {name}，然后批准。 | 用手機掃描，在手機上登入 {name}，然後核准。 |
+| Your phone must reach {name} at the same address as this device. | スマートフォンは、このデバイスと同じアドレスで {name} に接続できる必要があります。 | 你的手机必须能通过与此设备相同的地址访问 {name}。 | 你的手機必須能透過與此裝置相同的位址連線到 {name}。 |
 
 ### Playlists
 

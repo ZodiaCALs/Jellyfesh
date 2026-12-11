@@ -146,8 +146,18 @@
             <button type="submit" class="primary" disabled={view.busy}>{view.busy ? t('Signing in…') : t('Sign In')}</button>
           </form>
         {:else if 'ShowCode' in step}
+          {@const page = step.ShowCode.qr ? qr(step.ShowCode.qr) : null}
           <p class="code" aria-label={t('Code {code}', { code: step.ShowCode.code.replace(/\s/g, '').split('').join(' ') })}>{step.ShowCode.code}</p>
           <p class="hint">{step.ShowCode.hint}</p>
+          {#if page}
+            <!-- The page where the code goes, for a phone (plugin API 1.5, ADR-0036). -->
+            <svg class="qr code-qr" viewBox="-4 -4 {page.size + 8} {page.size + 8}" role="img" aria-label={t('Sign-in QR code')} data-page={step.ShowCode.qr}>
+              <rect x="-4" y="-4" width={page.size + 8} height={page.size + 8} fill="#fff" />
+              <path d={page.path} fill="#000" />
+            </svg>
+            <p class="hint">{t('Scan with your phone, sign in to {name} there, then approve.', { name: plugin.name })}</p>
+            <p class="hint">{t('Your phone must reach {name} at the same address as this device.', { name: plugin.name })}</p>
+          {/if}
           <p class="muted">{t('Waiting for approval…')}</p>
         {:else if 'ShowQr' in step}
           {@const code = qr(step.ShowQr.data)}
@@ -281,6 +291,9 @@
     width: min(240px, 70vw);
     align-self: center;
     border-radius: var(--jf-radius-r-md);
+  }
+  .code-qr {
+    width: min(200px, 60vw);
   }
   .error {
     margin: 0;
