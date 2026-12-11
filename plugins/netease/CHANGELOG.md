@@ -1,5 +1,15 @@
 # Changelog: NetEase Cloud Music plugin
 
+## 0.0.11 — unreleased
+
+* With Jellyfesh v0.1.0. When NetEase gives no QR code for signing in, the
+  message keeps NetEase's own words and adds why it may not be the
+  person's fault: other developers' live tests report that the open
+  platform answers only NetEase's own command-line client (`ncmcli`).
+  Jellyfesh signs in as itself and does not pretend to be that client
+  (ADR-0036), so signing in may not work until NetEase allows other apps.
+  The README's known limits say the same. Not verified here.
+
 ## 0.0.10 (Jellyfesh v0.0.10, 2026-12-06)
 
 * **Lyrics**: a song's LRC from the open platform's `song/lyric/get/v2`

@@ -128,6 +128,7 @@ device. The next sign-in asks for them again.
 | Jellyfesh cannot use that private key … | Paste the whole private key from the console (an encrypted key is not supported). |
 | … the account that signs in must be the one that registered the App ID … | Scan with the account that registered, or use your own registration. |
 | The QR code expired. | Start again and scan within five minutes. |
+| NetEase Cloud Music did not give a sign-in code (…). Other developers report that NetEase's open platform may answer only NetEase's own command-line client … | Check the App ID and key first. If they are right, NetEase may be refusing apps other than its own client, as other developers' live tests report (not verified here). Jellyfesh does not pose as NetEase's client, so it cannot sign in until NetEase allows other apps. |
 | NetEase Cloud Music's daily play limit is reached … (今日播放次数已达上限…) | Try again tomorrow. |
 | Too many requests (the source pauses) | NetEase asks to slow down; wait a moment. |
 | Jellyfesh cannot sign with your private key … | Sign out and sign in again with the key from the console. |

@@ -1,6 +1,6 @@
 id = "org.jellyfesh.netease"
 name = "NetEase Cloud Music"
-version = "0.0.10"
+version = "0.0.11"
 api_version = "1.3"
 author = "Jellyfesh"
 description = "Your NetEase Cloud Music playlists, with your own open-platform developer credentials"
