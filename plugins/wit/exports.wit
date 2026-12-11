@@ -1,4 +1,4 @@
-package jellyfesh:plugin@1.4.0;
+package jellyfesh:plugin@1.5.0;
 
 /// Plugin metadata and settings.
 ///
@@ -57,7 +57,9 @@ interface meta {
 /// Per kind:
 ///
 /// * `qr`: return `show-qr` (or `show-code` for a code to type elsewhere, as
-///   with Jellyfin Quick Connect), then answer `poll` until `done`.
+///   with Jellyfin Quick Connect), then answer `poll` until `done`. With
+///   `[qr] code_link = true` (API 1.5) the host also asks `code-link` for the
+///   page where a shown code goes and draws it as a QR code beside the code.
 /// * `oauth`: authorisation code with PKCE in the system browser. `begin`
 ///   receives `flow.oauth` (redirect URI, S256 challenge, state) and returns
 ///   `open-url` with `loopback` capture; the host catches the redirect on

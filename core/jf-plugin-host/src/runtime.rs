@@ -34,6 +34,7 @@ use zeroize::Zeroizing;
 
 use crate::accounts::{Owner, Space};
 use crate::bindings::appearance::{AppearancePart, AppearancePartIndices};
+use crate::bindings::code_link::{CodeLinkPart, CodeLinkPartIndices};
 use crate::bindings::comments::{CommentsPart, CommentsPartIndices};
 use crate::bindings::details::{DetailsPart, DetailsPartIndices};
 use crate::bindings::discover::{DiscoverPart, DiscoverPartIndices};
@@ -420,13 +421,15 @@ impl Runtime {
     /// The exports added after 1.0 are looked up only for the capabilities
     /// the manifest declares (`remote`, API 1.1; `make_lyrics`, `appearance`,
     /// `discover`, `details` and `comments`, API 1.2; `library` and
-    /// `download`, API 1.3), and `streaming` (API 1.4) only when it lists
-    /// levels above lossless (`streaming`); others never are.
+    /// `download`, API 1.3), `streaming` (API 1.4) only when it lists
+    /// levels above lossless (`streaming`), and `code-link` (API 1.5) only
+    /// with `[qr] code_link = true` (`code_link`); others never are.
     pub(crate) fn prepare(
         &self,
         wasm: &[u8],
         capabilities: &[Capability],
         streaming: bool,
+        code_link: bool,
     ) -> Result<Prepared, HostError> {
         let component =
             Component::new(&self.engine, wasm).map_err(|e| HostError::InvalidComponent(format!("{e:#}")))?;
@@ -476,6 +479,15 @@ impl Runtime {
                 .transpose()?,
             sorter: declares(Capability::SortSongs)
                 .then(|| SorterPartIndices::new(&pre).map_err(|e| missing("sort_songs", e)))
+                .transpose()?,
+            code_link: code_link
+                .then(|| {
+                    CodeLinkPartIndices::new(&pre).map_err(|e| {
+                        HostError::Incompatible(format!(
+                            "the manifest has [qr] code_link, but the component: {e:#}"
+                        ))
+                    })
+                })
                 .transpose()?,
             pre,
         })
@@ -576,6 +588,7 @@ pub(crate) struct Prepared {
     download: Option<DownloadPartIndices>,
     streaming: Option<StreamingPartIndices>,
     sorter: Option<SorterPartIndices>,
+    code_link: Option<CodeLinkPartIndices>,
 }
 
 impl Prepared {
@@ -602,6 +615,7 @@ impl Prepared {
             download: part!(download),
             streaming: part!(streaming),
             sorter: part!(sorter),
+            code_link: part!(code_link),
         })
     }
 }
@@ -625,6 +639,8 @@ pub(crate) struct Exports {
     pub streaming: Option<StreamingPart>,
     /// API 1.4's `sorter`, for plugins that declare `sort_songs`.
     pub sorter: Option<SorterPart>,
+    /// API 1.5's `code-link`, for plugins with `[qr] code_link = true`.
+    pub code_link: Option<CodeLinkPart>,
 }
 
 /// A live plugin instance.

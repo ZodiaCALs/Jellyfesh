@@ -974,6 +974,7 @@ function capabilityOf(method: string): string | null {
     case 'auth.poll':
     case 'auth.submit':
     case 'auth.logout':
+    case 'codeLink.link':
       return 'Auth';
     case 'maker.plan':
     case 'maker.make':

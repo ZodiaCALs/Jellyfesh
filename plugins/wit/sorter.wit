@@ -1,4 +1,4 @@
-package jellyfesh:plugin@1.4.0;
+package jellyfesh:plugin@1.5.0;
 
 /// Grouping songs (capability `sort_songs`, API 1.4, a Jellyfesh Pro
 /// capability; ADR-0030).

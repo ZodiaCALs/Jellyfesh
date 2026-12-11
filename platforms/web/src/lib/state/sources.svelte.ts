@@ -484,7 +484,13 @@ export class SignInFlow {
       if (this.over) return;
     }
     const id = `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    this.machine = new this.jf.SignIn(kind, id, JSON.stringify(info.allow), JSON.stringify(this.plugin.settings));
+    this.machine = new this.jf.SignIn(
+      kind,
+      id,
+      JSON.stringify(info.allow),
+      JSON.stringify(this.plugin.settings),
+      info.code_link ?? false,
+    );
     void this.run(JSON.parse(this.machine.start()) as FlowAction);
   }
 
@@ -526,6 +532,21 @@ export class SignInFlow {
           if (action.restart) this.target.stop();
           if (this.over || machine !== this.machine) return;
           action = JSON.parse(machine.reply(step, failure, Date.now()));
+          break;
+        }
+        case 'link': {
+          // The page where the shown code goes, for a QR code beside it (API 1.5, ADR-0036), under
+          // the usual call limits. A failure only leaves the QR code out; the machine goes on.
+          let page: string | null = null;
+          let failure: string | null = null;
+          try {
+            const value = await this.target.call<string | undefined>('codeLink.link', [action.code, action.state]);
+            page = typeof value === 'string' ? value : null;
+          } catch (error) {
+            failure = await explain(error, this.plugin);
+          }
+          if (this.over || machine !== this.machine) return;
+          action = JSON.parse(machine.linked(page, failure, Date.now()));
           break;
         }
         case 'poll': {

@@ -288,6 +288,7 @@ fn quick_connect_sign_in() {
         code,
         hint,
         expires_at_ms,
+        ..
     } = next_step(&flow)
     else {
         panic!("expected a code");

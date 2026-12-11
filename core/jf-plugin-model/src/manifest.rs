@@ -38,6 +38,10 @@
 //! redirect_port = 29817              # 1024–65535: the browser comes back to
 //!                                    # http://127.0.0.1:29817/callback
 //!
+//! [qr]                               # API 1.5, with auth = ["qr"]
+//! code_link = true                   # the code-link export gives the page where
+//!                                    # a show-code code goes: a QR code beside it
+//!
 //! permissions = ["audio", "speech"]  # API 1.2: host imports the plugin uses
 //! ```
 //!
@@ -53,6 +57,11 @@
 //! API 1.4 adds the levels `"hi-res"` and `"master"` to
 //! `content_policy.qualities` (ADR-0029 §2); a plugin that lists either
 //! exports `streaming`, which the host asks for every level.
+//!
+//! API 1.5 adds `[qr] code_link` (ADR-0036): while a `qr` login shows a code
+//! to type elsewhere (`show-code`), the host asks the `code-link` export for
+//! the page where that code goes, with the code filled in, and draws it as a
+//! QR code beside the code.
 //!
 //! API 1.2 adds the capabilities `make_lyrics` and `appearance` (Jellyfesh
 //! Pro, ADR-0019, ADR-0020), `discover`, `details` and `comments`, and the
@@ -127,6 +136,10 @@ pub struct Manifest {
     pub oauth_redirect_port: Option<u16>,
     /// Host imports the plugin may use (API 1.2), without duplicates.
     pub permissions: Vec<Permission>,
+    /// `[qr] code_link` (API 1.5, ADR-0036): the plugin exports `code-link`,
+    /// which the host asks for the page where a code shown with `show-code`
+    /// goes, drawn as a QR code beside the code.
+    pub qr_code_link: bool,
 }
 
 /// The lowest `[oauth] redirect_port`: no privileged ports.
@@ -211,6 +224,8 @@ struct RawManifest {
     #[serde(default)]
     oauth: Option<RawOauth>,
     #[serde(default)]
+    qr: Option<RawQr>,
+    #[serde(default)]
     permissions: Vec<RawPermission>,
 }
 
@@ -227,6 +242,13 @@ enum RawPermission {
 struct RawOauth {
     #[serde(default)]
     redirect_port: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawQr {
+    #[serde(default)]
+    code_link: Option<bool>,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -422,6 +444,12 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
     let needs_1_4 = |what: &str| -> Result<(), HostError> {
         if api_version.major == 1 && api_version.minor < 4 {
             return Err(bad(format!("{what} needs api_version 1.4")));
+        }
+        Ok(())
+    };
+    let needs_1_5 = |what: &str| -> Result<(), HostError> {
+        if api_version.major == 1 && api_version.minor < 5 {
+            return Err(bad(format!("{what} needs api_version 1.5")));
         }
         Ok(())
     };
@@ -659,6 +687,17 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
         None => None,
     };
 
+    let qr_code_link = match raw.qr {
+        Some(raw_qr) => {
+            needs_1_5("[qr]")?;
+            if !auth.contains(&AuthKind::Qr) {
+                return Err(bad("[qr] needs auth kind qr"));
+            }
+            raw_qr.code_link.ok_or_else(|| bad("[qr] needs code_link"))?
+        }
+        None => false,
+    };
+
     Ok(Manifest {
         id: raw.id,
         name,
@@ -678,6 +717,7 @@ pub fn parse(text: &str) -> Result<Manifest, HostError> {
         links,
         oauth_redirect_port,
         permissions,
+        qr_code_link,
     })
 }
 
@@ -1117,7 +1157,8 @@ attribution = "spotify"
             ("1.2", true),
             ("1.3", true),
             ("1.4", true),
-            ("1.5", false),
+            ("1.5", true),
+            ("1.6", false),
             ("2.0", false),
             ("0.9", false),
         ] {
@@ -1193,6 +1234,48 @@ attribution = "spotify"
             .unwrap_err()
             .to_string();
         assert!(err.contains("1024–65535"), "{err}");
+    }
+
+    #[test]
+    fn a_code_link_needs_api_1_5_and_qr() {
+        let v15 = MINIMAL
+            .replace("api_version = \"1.0\"", "api_version = \"1.5\"")
+            .replace("[\"search\"]", "[\"search\", \"auth\"]");
+        let qr = format!("{v15}auth = [\"qr\", \"password-exchange\"]\n");
+        assert!(
+            !parse(&qr).unwrap().qr_code_link,
+            "off unless the manifest says so"
+        );
+        assert!(
+            parse(&format!("{qr}[qr]\ncode_link = true\n"))
+                .unwrap()
+                .qr_code_link
+        );
+        assert!(
+            !parse(&format!("{qr}[qr]\ncode_link = false\n"))
+                .unwrap()
+                .qr_code_link
+        );
+        for (bad_text, why) in [
+            (format!("{qr}[qr]\n"), "[qr] needs code_link"),
+            (format!("{qr}[qr]\ncode_link = \"yes\"\n"), "invalid type"),
+            (
+                format!("{qr}[qr]\ncode_link = true\nimage = true\n"),
+                "unknown field",
+            ),
+            (
+                format!("{v15}auth = [\"password-exchange\"]\n[qr]\ncode_link = true\n"),
+                "[qr] needs auth kind qr",
+            ),
+            (
+                format!("{qr}[qr]\ncode_link = true\n")
+                    .replace("api_version = \"1.5\"", "api_version = \"1.4\""),
+                "[qr] needs api_version 1.5",
+            ),
+        ] {
+            let err = parse(&bad_text).unwrap_err().to_string();
+            assert!(err.contains(why), "{bad_text}: {err}");
+        }
     }
 
     #[test]

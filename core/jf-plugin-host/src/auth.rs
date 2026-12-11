@@ -10,7 +10,11 @@
 //! sockets:
 //!
 //! * **qr** (also used for codes to type elsewhere): shows the code and polls
-//!   at the plugin's interval (0.2–30 s) until done, failed or expired;
+//!   at the plugin's interval (0.2–30 s) until done, failed or expired. With
+//!   `[qr] code_link = true` (API 1.5, ADR-0036) it asks the `code-link`
+//!   export once per code for the page where the code goes, under the usual
+//!   call limits, and the step carries it for a QR code; a failed answer only
+//!   leaves the QR code out;
 //! * **oauth**: before `begin` it binds a listener on `127.0.0.1` (the
 //!   manifest's `[oauth] redirect_port`, else a random port; a busy fixed port
 //!   ends the flow with a message that names it), makes a PKCE verifier and
@@ -288,11 +292,8 @@ impl Driver {
     /// carries the plugin's answer or the reason there is none (for the
     /// machine); `Err` ends the flow at once (cancelled, out of time).
     fn call(&self, flow: &Flow, request: Request) -> Result<Result<FlowStep, String>, AuthStep> {
-        let (tx, rx) = crossbeam_channel::bounded(1);
         let flow = wit::Flow::from(flow.clone());
-        let owner = self.owner.clone();
-        let job: Job = Box::new(move |ctx: &mut JobContext<'_>| {
-            ctx.owner = owner;
+        self.run_job(move |ctx| {
             let limits = &ctx.runtime.limits;
             let result = match request {
                 Request::Begin => ctx.call(
@@ -327,8 +328,56 @@ impl Driver {
                     }
                     result
                 }
+                Request::Link { .. } => {
+                    return Err("The page of a code is asked with `code-link`.".to_string());
+                }
             };
-            let _ = tx.send(result);
+            match result {
+                Ok(Ok(step)) => Ok(step.into()),
+                Ok(Err(error)) => Err(crate::error::plugin_error_text(&error.into())),
+                Err(error) => Err(error.to_string()),
+            }
+        })
+    }
+
+    /// Asks the plugin's `code-link` export (API 1.5) for the page where the
+    /// shown `code` goes, under the usual call limits. A failure only leaves
+    /// the QR code out, so it is logged rather than shown.
+    fn link(&self, code: String, state: String) -> Result<Result<Option<String>, String>, AuthStep> {
+        let answer = self.run_job(move |ctx| {
+            let budget = Budget::call(&ctx.runtime.limits);
+            match ctx.call_part(
+                budget,
+                "code_link",
+                |exports| exports.code_link.as_ref(),
+                |part, store| part.jellyfesh_plugin_code_link().call_link(store, &code, &state),
+            ) {
+                Ok(Ok(page)) => Ok(page),
+                Ok(Err(error)) => Err(crate::error::plugin_error_text(&error.into())),
+                Err(error) => Err(error.to_string()),
+            }
+        })?;
+        if let Err(error) = &answer {
+            tracing::warn!(
+                plugin = %self.plugin.manifest.id,
+                %error,
+                "no QR code beside the sign-in code"
+            );
+        }
+        Ok(answer)
+    }
+
+    /// Runs `job` on the plugin's worker in the flow's account and waits for
+    /// its answer. `Err` ends the flow at once (cancelled, out of time).
+    fn run_job<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut JobContext<'_>) -> Result<T, String> + Send + 'static,
+    ) -> Result<Result<T, String>, AuthStep> {
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let owner = self.owner.clone();
+        let job: Job = Box::new(move |ctx: &mut JobContext<'_>| {
+            ctx.owner = owner;
+            let _ = tx.send(job(ctx));
         });
         if !self.scheduler.submit(&self.plugin, job) {
             return Ok(Err("The plugin is not available.".into()));
@@ -337,12 +386,7 @@ impl Driver {
         loop {
             select! {
                 recv(rx) -> reply => {
-                    return Ok(match reply {
-                        Ok(Ok(Ok(step))) => Ok(step.into()),
-                        Ok(Ok(Err(error))) => Err(crate::error::plugin_error_text(&error.into())),
-                        Ok(Err(error)) => Err(error.to_string()),
-                        Err(_) => Err("The plugin is not available.".into()),
-                    });
+                    return Ok(reply.unwrap_or_else(|_| Err("The plugin is not available.".into())));
                 }
                 recv(self.commands) -> command => {
                     if matches!(command, Ok(Command::Cancel) | Err(_)) {
@@ -377,10 +421,15 @@ impl Driver {
         } else {
             (None, None)
         };
-        let mut machine = Machine::new(self.kind, random_token(12), oauth);
+        let mut machine = Machine::new(self.kind, random_token(12), oauth)
+            .with_code_links(self.plugin.manifest.qr_code_link);
         let mut next = machine.start();
         loop {
             next = match next {
+                Next::Call(Request::Link { code, state }) => {
+                    let answer = self.link(code, state)?;
+                    machine.linked(answer, self)
+                }
                 Next::Call(request) => {
                     let answer = self.call(machine.flow(), request)?;
                     machine.reply(answer, self)
