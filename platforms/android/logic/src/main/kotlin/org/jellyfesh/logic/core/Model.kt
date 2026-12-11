@@ -339,7 +339,7 @@ sealed interface AuthStep {
     data class ShowQr(val data: String, val expiresAtMs: Long?, val hint: String? = null) : AuthStep
 
     /** A code shown large, to type on another device ([hint] says where), as with Jellyfin's Quick Connect. */
-    data class ShowCode(val code: String, val hint: String, val expiresAtMs: Long? = null) : AuthStep
+    data class ShowCode(val code: String, val hint: String, val expiresAtMs: Long? = null, val qr: String? = null) : AuthStep
     data class OpenUrl(val url: String) : AuthStep
     data class AskFields(val fields: List<AuthField>) : AuthStep
     data class Waiting(val message: String) : AuthStep

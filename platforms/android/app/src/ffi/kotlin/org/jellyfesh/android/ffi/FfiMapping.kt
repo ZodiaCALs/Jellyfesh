@@ -888,7 +888,7 @@ object FfiMapping {
         step = when (val s = step) {
             is FAuthStep.ShowQr -> AuthStep.ShowQr(s.data, s.expiresAtMs, s.hint)
             // A code to type on another device (Jellyfin's Quick Connect), shown large.
-            is FAuthStep.ShowCode -> AuthStep.ShowCode(s.code, s.hint, s.expiresAtMs)
+            is FAuthStep.ShowCode -> AuthStep.ShowCode(s.code, s.hint, s.expiresAtMs, s.qr)
             is FAuthStep.OpenUrl -> AuthStep.OpenUrl(s.url)
             is FAuthStep.AskFields -> AuthStep.AskFields(s.fields.map { it.toLogic() })
             is FAuthStep.Waiting -> AuthStep.Waiting(s.message)

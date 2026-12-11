@@ -667,7 +667,7 @@ mirror_struct!(jf::AuthField => AuthField { name, label, kind, secret, required,
 use jf::AuthStep as CoreAuthStep;
 mirror_enum!(CoreAuthStep => AuthStep {
     ShowQr { data, hint, expires_at_ms },
-    ShowCode { code, hint, expires_at_ms },
+    ShowCode { code, hint, expires_at_ms, qr },
     OpenUrl { url },
     AskFields { fields },
     Waiting { message },

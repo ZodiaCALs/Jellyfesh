@@ -911,8 +911,8 @@ extension SignInUpdate {
         switch u.step {
         case .showQr(let data, let hint, let expiresAtMs):
             step = .showQR(data: data, hint: hint, expiresAtMs: expiresAtMs)
-        case .showCode(let code, let hint, let expiresAtMs):
-            step = .showCode(code: code, hint: hint, expiresAtMs: expiresAtMs)
+        case .showCode(let code, let hint, let expiresAtMs, let qr):
+            step = .showCode(code: code, hint: hint, expiresAtMs: expiresAtMs, qr: qr)
         case .openUrl(let url): step = .openURL(url)
         case .askFields(let fields): step = .askFields(fields.map { SignInField($0) })
         case .waiting(let message): step = .waiting(message)

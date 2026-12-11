@@ -551,11 +551,12 @@ pub(crate) fn auth_step(step: HostStep) -> AuthStep {
             code,
             hint,
             expires_at_ms,
-            ..
+            qr,
         } => AuthStep::ShowCode {
             code,
             hint,
             expires_at_ms: at(expires_at_ms),
+            qr,
         },
         HostStep::OpenUrl { url } => AuthStep::OpenUrl { url },
         HostStep::AskFields { fields } => AuthStep::AskFields {

@@ -534,6 +534,8 @@ fn login(core: Core, query: &str, method: Option<Method>, given: &[String]) -> R
         method,
     });
     let end = Instant::now() + LOGIN_WAIT;
+    // The code shown last: each poll repeats its step.
+    let mut shown: Option<String> = None;
     loop {
         let left = end
             .checked_duration_since(Instant::now())
@@ -563,10 +565,24 @@ fn login(core: Core, query: &str, method: Option<Method>, given: &[String]) -> R
                 outln!("{}", dim(&data));
                 outln!("{}", dim("waiting…"));
             }
-            AuthStep::ShowCode { code, hint, .. } => {
+            AuthStep::ShowCode { code, hint, qr, .. } => {
+                if shown.as_deref() == Some(code.as_str()) {
+                    continue;
+                }
                 outln!("\n    {}\n", bold(&code));
                 outln!("{hint}");
+                // The page where the code goes (plugin API 1.5, ADR-0036), for a phone.
+                if let Some(page) = qr {
+                    print_qr(&page);
+                    outln!("Scan with your phone, sign in to {} there, then approve.", p.name);
+                    outln!(
+                        "Your phone must reach {} at the same address as this device.",
+                        p.name
+                    );
+                    outln!("{}", dim(&page));
+                }
                 outln!("{}", dim("waiting…"));
+                shown = Some(code);
             }
             AuthStep::OpenUrl { url } => {
                 outln!("Continue in your browser:\n  {url}");
