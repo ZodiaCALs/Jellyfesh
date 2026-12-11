@@ -57,4 +57,11 @@ enum SignInForm {
     static func spelledOut(_ code: String) -> String {
         code.filter { !$0.isWhitespace }.map(String.init).joined(separator: " ")
     }
+
+    /// The page drawn as a QR code beside a code to enter elsewhere (`AuthStep::ShowCode`'s `qr`,
+    /// plugin API 1.5, ADR-0036), when the step has one with more than spaces in it.
+    static func codeQR(_ qr: String?) -> String? {
+        guard let page = qr?.trimmingCharacters(in: .whitespacesAndNewlines), !page.isEmpty else { return nil }
+        return page
+    }
 }
