@@ -151,6 +151,23 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _codeHint = string.Empty;
 
+    /// <summary>The page where the code goes, as a QR code for a phone (plugin API 1.5, ADR-0036), or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCodeQr))]
+    private QrCode? _codeQr;
+
+    /// <summary>The page itself, as the plugin gave it.</summary>
+    [ObservableProperty]
+    private string? _codeQrData;
+
+    /// <summary>"Scan with your phone, sign in to {0} there, then approve."</summary>
+    [ObservableProperty]
+    private string _codeQrScan = string.Empty;
+
+    /// <summary>"Your phone must reach {0} at the same address as this device."</summary>
+    [ObservableProperty]
+    private string _codeQrReach = string.Empty;
+
     [ObservableProperty]
     private string _message = string.Empty;
 
@@ -189,6 +206,9 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
     public ObservableCollection<SignInField> Fields { get; } = [];
 
     public bool IsFinished => Stage is SignInStage.Done or SignInStage.Failed;
+
+    /// <summary>Whether a QR code of the code's page shows beside the code.</summary>
+    public bool HasCodeQr => CodeQr is not null;
 
     /// <summary>Sign In waits until every required field has something in it.</summary>
     public bool CanSubmit => Stage == SignInStage.AskFields && Fields.All(f => f.IsFilled);
@@ -288,6 +308,7 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
                 Code = c.Code.Trim();
                 CodeHint = c.Hint.Trim();
                 ExpiresAt = c.ExpiresAtMs is { } codeMs ? DateTimeOffset.FromUnixTimeMilliseconds(codeMs) : null;
+                ShowCodeQr(string.IsNullOrWhiteSpace(c.Qr) ? null : c.Qr.Trim());
                 OnPropertyChanged(nameof(CodeSpoken));
                 Stage = SignInStage.ShowCode;
                 break;
@@ -335,6 +356,33 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsFinished));
         OnPropertyChanged(nameof(FailureText));
         RefreshCanSubmit();
+    }
+
+    /// <summary>The QR code of the code's page and its words, or none; drawn again only when the page changes.</summary>
+    private void ShowCodeQr(string? page)
+    {
+        if (page == CodeQrData)
+        {
+            return;
+        }
+
+        CodeQrData = page;
+        CodeQr = page is null ? null : Encoded(page);
+        CodeQrScan = CodeQr is null ? string.Empty : _s.L.Format("SignIn_CodeQrScan", Name);
+        CodeQrReach = CodeQr is null ? string.Empty : _s.L.Format("SignIn_CodeQrReach", Name);
+    }
+
+    /// <summary>The page as a QR code, or null when it does not fit one (the core keeps pages to 2 KiB, which always fit).</summary>
+    private static QrCode? Encoded(string page)
+    {
+        try
+        {
+            return QrCode.Encode(page);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     private void OnFieldChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

@@ -2122,6 +2122,12 @@
   <data name="SignIn_Browser.Text" xml:space="preserve">
     <value>請在瀏覽器中繼續，完成後回到這裡。</value>
   </data>
+  <data name="SignIn_CodeQrReach" xml:space="preserve">
+    <value>你的手機必須能透過與此裝置相同的位址連線到 {0}。</value>
+  </data>
+  <data name="SignIn_CodeQrScan" xml:space="preserve">
+    <value>用手機掃描，在手機上登入 {0}，然後核准。</value>
+  </data>
   <data name="SignIn_CodeSpoken" xml:space="preserve">
     <value>代碼 {0}</value>
   </data>
