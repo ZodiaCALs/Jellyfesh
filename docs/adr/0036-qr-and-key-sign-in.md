@@ -57,14 +57,15 @@ sentence for both kinds, 43 became an internal error, and 44 said only
 * **The login machine asks** (`jf_plugin_model::auth`, shared by the native
   host and Jellyfesh Web): once per code shown, under the usual call limits
   (200 ms of CPU, 10 s), before the step is shown; the same code polled again
-  keeps its page. The page is used only when it is an `http` or `https` URL
+  keeps its page. The code it passes is the one the step shows (cut to 64
+  characters, control characters removed). The page is used only when it is an `http` or `https` URL
   with a host, without a user name or password (a QR code is seen by whoever
   looks at the screen), of at most 2 KiB, on the plugin's allowlist, as
   pages a flow opens are. A missing page, an error, a trap or a timeout only
   leaves the QR code out; the login goes on with the code.
 * **The step**: `AuthStep::ShowCode` gains `qr: Option<String>` in the model,
-  the core and the FFI (UniFFI and the C# JSON mirror; the contract sample
-  carries one with and one without).
+  the core and the FFI (UniFFI and the C# JSON mirror; the contract's code
+  step carries one).
 * **Merging with Radio's 1.5.** The Radio branch also raises the plugin API
   to 1.5 (its `similar` export, ADR-0035). Both changes add exports and
   manifest keys only, so v0.1.0's API 1.5 is both; the WIT version lines and
@@ -116,7 +117,7 @@ jellyfin-web drops it, the page opens empty and the person types the code.
 * On Navidrome the API Key field says where keys are made: "In Navidrome,
   open Players & API keys, choose or create a player and generate an API key
   for it." (Navidrome's own words for the page and button, read in its
-  sources at the 0.65.0 release.)
+  sources of 2026-11-29, the day of the 0.65.0 release.)
 * **Password sign-in is kept**, as ADR-0015 decided: for servers without
   API keys. A server that lists API keys is still asked for a key instead
   (the extension recommends that servers drop token sign-in, and a token is
