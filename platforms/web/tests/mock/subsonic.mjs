@@ -2,7 +2,9 @@
 // requests the official Subsonic plugin makes, in the shapes of the OpenSubsonic documentation,
 // with token authentication (t = md5(password + salt)) and the invented library of ./library.mjs.
 // Two invented accounts: "demo", with the stars of ./library.mjs, and "newcomer", with none.
-// CORS is on unless `cors: false` (to test the page's diagnosis).
+// CORS is on unless `cors: false` (to test the page's diagnosis). With `apiKeys: true` it also
+// lists OpenSubsonic's apiKeyAuthentication and takes SUBSONIC_API_KEY for "demo" (`apiKey`, never
+// with `u`: error 43; an unknown key: error 44 with a helpUrl), as Navidrome 0.65 does.
 
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -24,6 +26,10 @@ import { png, wav } from './media.mjs';
 export const SUBSONIC_USER = { name: 'demo', password: 'invented-password' };
 /** A second account, which has starred nothing (Favourites: "Nothing liked in Subsonic yet."). */
 export const SUBSONIC_NEWCOMER = { name: 'newcomer', password: 'invented-password' };
+/** The invented API key of "demo" on a server with `apiKeys: true`. */
+export const SUBSONIC_API_KEY = 'jf-web-test-key-0001';
+/** Where that server says keys are made (its helpUrl). */
+export const SUBSONIC_KEYS_HELP = 'https://music.example/settings/players';
 const ACCOUNTS = [SUBSONIC_USER, SUBSONIC_NEWCOMER];
 
 const COVERS = new Map();
@@ -92,7 +98,7 @@ function envelope(status, extra) {
   };
 }
 
-export function startSubsonic({ port = 0, cors = true, host = '127.0.0.1' } = {}) {
+export function startSubsonic({ port = 0, cors = true, host = '127.0.0.1', apiKeys = false } = {}) {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
     const headers = {};
@@ -126,18 +132,30 @@ export function startSubsonic({ port = 0, cors = true, host = '127.0.0.1' } = {}
             { name: 'formPost', versions: [1] },
             { name: 'songLyrics', versions: [1] },
             { name: 'transcodeOffset', versions: [1] },
+            ...(apiKeys ? [{ name: 'apiKeyAuthentication', versions: [1] }] : []),
           ],
         });
       }
-      // Media requests are authenticated too (the token is in the URL).
-      const user = p('u');
-      const token = p('t');
-      const salt = p('s');
-      if (p('p')) return fail(42, 'Password authentication is not allowed');
-      if (!user || !token || !salt) return fail(10, 'Required parameter is missing');
-      const account = ACCOUNTS.find((a) => a.name === user);
-      if (!account || salt.length < 6 || token !== md5(account.password + salt)) {
-        return fail(40, 'Wrong username or password');
+      // Media requests are authenticated too (the token or key is in the URL).
+      let user = p('u');
+      const key = p('apiKey');
+      if (key !== null) {
+        if (!apiKeys) return fail(42, 'Provided authentication mechanism not supported');
+        if (user !== null) return fail(43, 'Multiple conflicting authentication mechanisms provided');
+        if (key !== SUBSONIC_API_KEY) {
+          const error = { code: 44, message: 'Invalid API key', helpUrl: SUBSONIC_KEYS_HELP };
+          return send(200, JSON.stringify(envelope('failed', { error })), 'application/json');
+        }
+        user = SUBSONIC_USER.name;
+      } else {
+        const token = p('t');
+        const salt = p('s');
+        if (p('p')) return fail(42, 'Password authentication is not allowed');
+        if (!user || !token || !salt) return fail(10, 'Required parameter is missing');
+        const account = ACCOUNTS.find((a) => a.name === user);
+        if (!account || salt.length < 6 || token !== md5(account.password + salt)) {
+          return fail(40, 'Wrong username or password');
+        }
       }
       if (p('f') !== 'json' && method !== 'stream' && method !== 'getCoverArt') {
         return send(200, '<subsonic-response status="ok"/>', 'text/xml');
@@ -146,6 +164,8 @@ export function startSubsonic({ port = 0, cors = true, host = '127.0.0.1' } = {}
       switch (method) {
         case 'ping':
           return ok({});
+        case 'tokenInfo':
+          return apiKeys ? ok({ tokenInfo: { username: user } }) : fail(0, 'Unknown method tokenInfo');
         case 'getUser':
           return ok({
             user: { username: user, scrobblingEnabled: true, adminRole: false, streamRole: true, downloadRole: true, folder: [1] },
