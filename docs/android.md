@@ -216,7 +216,8 @@ tested (`sources/AuthFlow.kt`, `sources/YourSources.kt`, `sources/Browse.kt`, `s
 
 * **Sign-in steps as the plugin describes them.** Jellyfin's Quick Connect code (`ShowCode`) is a
   step of its own: the code large and selectable, spelled out for TalkBack, the plugin's sentence
-  and "Waiting for approval…". A QR code shows the plugin's own sentence when it gives one (no
+  and "Waiting for approval…"; with a page (`qr`, v0.1.0, ADR-0036) its QR code follows with the
+  two shared sentences (`AuthFlow.codeQr`). A QR code shows the plugin's own sentence when it gives one (no
   countdown, as in the other apps). Fields keep the core's kind, required and help: only required
   fields hold Sign In back, an optional one says "Optional" beside its label, the help shows under
   the input, the keyboard follows the kind and a pasted cookie header gets several lines. A failed
