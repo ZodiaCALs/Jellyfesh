@@ -693,6 +693,59 @@ device only. *(core)*
 * Results stay on the device. Settings › Extensions › AI Sorting has
   **Clear Sorting Results**.
 
+## Sign-in sheets (v0.1.0)
+
+Every app signs in to a source in a sheet (a dialog on Windows and Linux)
+titled "Sign In to {Service}" ("Connect to {Service}" when it starts from
+Add a Source). The core runs the flow (ADR-0004); the sheet draws each step
+natively. *(core)*
+
+**Ways to sign in.** One button per way the source's plugin offers, with
+these words: **Sign In with QR Code** (`qr`), **Sign In in Browser**
+(`oauth`), **Paste Cookies** (`cookie-import`), **Sign In**
+(`password-exchange`), **Enter API Key** (`api-key`). Only what the source
+offers is shown, so QQ Music (Enter API Key) and Spotify (Sign In in
+Browser) never show Sign In with QR Code: neither service lets other apps
+sign in with a QR code (ADR-0036). Jellyfesh Web has no Sign In in Browser
+or Paste Cookies (docs/web.md says why).
+
+**The steps.**
+* **A QR code** (`ShowQr`): the code, dark on white with its quiet zone
+  whatever the appearance, about 220–250 pt, then the plugin's sentence, or
+  "Scan the code with the {name} app on your phone."
+* **A code to type elsewhere** (`ShowCode`, Jellyfin's Quick Connect): the
+  code large and selectable, read out one character at a time ("Code 4 8 2
+  9 1 3"), the plugin's sentence, and "Waiting for approval…" with a small
+  progress ring.
+  * **With its page** (`qr`, plugin API 1.5, ADR-0036): under the plugin's
+    sentence, a QR code of the page where the code goes, with the code
+    filled in, about 180–200 pt, dark on white; then "Scan with your phone,
+    sign in to {name} there, then approve." and "Your phone must reach
+    {name} at the same address as this device." `{name}` is the source's
+    name. For Jellyfin the page is `<server>/web/#/quickconnect?code=…`;
+    a server reached as `localhost`, `127.0.0.1` or `::1` has none, and the
+    step is as without a page. The code stays the way to sign in from any
+    other device.
+* **The browser** (`OpenUrl`): "Continue in your browser. Come back here
+  when you are done." and **Open Browser Again**.
+* **Fields** (`AskFields`): each field as the plugin describes it: its
+  label, "Optional" for a field that may stay empty, the plugin's help and
+  placeholder, the input its kind needs, secrets masked; **Sign In** waits
+  for the required fields.
+  * **Enter API Key** for Subsonic and Navidrome (OpenSubsonic API keys,
+    offered only when the server lists them): one secret field, "API Key",
+    whose help says where keys are made (on Navidrome, "Players & API
+    keys"). A refused key says why in the plugin's words, with the server's
+    help address as "More: …" when it gives one: the key is not valid
+    (error 44), the server does not take keys (42), or two kinds of
+    sign-in arrived at once (43).
+* **Waiting**: the plugin's progress text.
+* **Done**: "Signed in as {account}." and **Done**.
+* **Failed**: the plugin's or the core's message alone, with **Try Again**
+  (and Close).
+
+Closing the sheet before the end cancels the flow.
+
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·

@@ -1,11 +1,13 @@
 # Writing a Jellyfesh plugin
 
 A Jellyfesh plugin is a WebAssembly component for the
-`jellyfesh:plugin@1.3` world `plugin` (`plugins/wit`): the `source` world of
+`jellyfesh:plugin@1.5` world `plugin` (`plugins/wit`): the `source` world of
 API 1.0, the `remote` interface of 1.1, the imports and exports of 1.2
-(making lyrics, the app's look, Discover pages, details and comments), and
-the `library` and `download` exports of 1.3 (the person's likes and
-playlists, and downloads from their own server). It
+(making lyrics, the app's look, Discover pages, details and comments), the
+`library` and `download` exports of 1.3 (the person's likes and
+playlists, and downloads from their own server), the exports and the import
+of 1.4 (Hi-Res and Master, grouping songs) and 1.5's `code-link` (a QR code
+beside a code to type elsewhere). It
 has no WASI at all: no files, sockets, environment or clock of its own. Everything goes through the
 host's imports (HTTP limited to the manifest's allowlist, small private
 storage, the system keystore, crypto, time, logging), and the host calls its
@@ -408,6 +410,36 @@ permissions = ["text"]
 * `jf-plugin pack` refuses a manifest that declares `sort_songs` without the
   `sorter` export of SDK 1.4, and a component that imports `text` without
   the permission.
+
+### API 1.5: a QR code beside a code to type elsewhere
+
+A `qr` sign-in that shows a code with `show-code` (Jellyfin's Quick Connect)
+can also give the page where that code goes, with the code filled in, which
+the apps draw as a QR code beside the code (ADR-0036; RFC 8628 calls it
+`verification_uri_complete`). It needs `api_version = "1.5"`, the `qr` kind
+and a `[qr]` table:
+
+```toml
+api_version = "1.5"
+auth = ["qr"]
+
+[qr]
+code_link = true
+```
+
+* `code_link(code, state)` answers the page for `code`, the code of the last
+  `show-code` step as the app shows it; `state` is what you returned with
+  that step. The SDK answers `None` by default.
+* The host asks once per code, under the usual limits of a call, and uses
+  the page only if it is an `http` or `https` URL of at most 2 KiB on your
+  allowlist, without a user name or password. Anything else, an error, a
+  trap or a timeout only leaves the QR code out: the sign-in goes on with
+  the code.
+* Answer `None` where a phone could not open the page, such as an address
+  of the device itself (`localhost`): the apps say "Your phone must reach
+  {name} at the same address as this device."
+* `jf-plugin pack` refuses `[qr] code_link = true` without the `code-link`
+  export of SDK 1.5.
 
 ## 3. Build
 

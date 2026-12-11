@@ -42,6 +42,12 @@ stores and where: `plugins/spotify/README.md`.
 If Spotify refuses your account ("Jellyfesh's Spotify app has no place for
 this account yet"), the app has no seat for you: use your own app.
 
+There is no sign-in with a QR code: Spotify gives other apps no way to sign
+in on another device (no device flow), and a QR code of its sign-in page
+would need a web page of Jellyfesh's own to send your phone back to this
+device on your network. Signing in in the browser on this device stays the
+way (ADR-0036).
+
 ### Your own Spotify app (optional)
 
 1. Open the Spotify Developer Dashboard (developer.spotify.com/dashboard)

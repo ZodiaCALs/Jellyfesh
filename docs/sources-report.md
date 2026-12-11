@@ -21,7 +21,7 @@ re-verify them.
 | Service | Official API | Feasible mode | Deciding constraint | Plan | Confidence |
 | --- | --- | --- | --- | --- | --- |
 | Local files | n/a | Stream (engine) | — | Built in | — |
-| Subsonic / OpenSubsonic (Navidrome) | Yes | **Stream** | API-key auth is in the spec but not yet in a Navidrome release | First-party plugin, M3 | High |
+| Subsonic / OpenSubsonic (Navidrome) | Yes | **Stream** | API-key auth (`apiKeyAuthentication`) in Navidrome since 0.65.0 (2026-11-29); no QR or code sign-in | First-party plugin, M3 | High |
 | Jellyfin 12.x | Yes | **Stream** | `MediaBrowser` auth header required; legacy auth removed in 12.0 | First-party plugin, M3/M4 | High |
 | Apple Music, macOS | MusicKit | **Vendor** | macOS 14+; Apple renders the audio | Commercial phase | High |
 | Apple Music, Android | MusicKit for Android | Vendor (if it still works) | SDK docs return 404; status unclear | Spike S12 | Low |
@@ -56,9 +56,12 @@ re-verify them.
   call; the spec itself calls MD5 obsolete. Navidrome accepts a fixed
   stored (salt, token) pair (no replay check), which is password-equivalent. **V**
 * Navidrome: `transcodeOffset`, `formPost`, `songLyrics` v1 since 0.51.0;
-  `songLyrics` v2 in 0.63.0 (2026-07); latest release **v0.64.2**
-  (2026-09-23). **API-key auth was merged on 2026-09-27 (PR #6219) but is in
-  no release yet.** **V**
+  `songLyrics` v2 in 0.63.0 (2026-07). API-key auth was merged on
+  2026-09-27 (PR #6219) and shipped in **0.65.0 (2026-11-29)**: one key per
+  player, made under **Players & API keys**; `apiKey=` without `u` (43 when
+  both), 44 for an unknown key, the extension listed by
+  `getOpenSubsonicExtensions`, token sign-in still accepted. **V**
+  (checked 2026-12-07)
 * Mode: **Stream.**
 * **Auth (decided 2026-11-05):** the API key where the server supports it;
   otherwise a salt + token pair stored in the keystore with a clear note that
@@ -84,6 +87,20 @@ re-verify them.
   word-level `Cues`. **V**
 * Mode: **Stream.** Quick Connect maps onto our code-display auth flow,
   so no password is ever typed into Jellyfesh.
+
+## Sign-in with a QR code (checked 2026-12-07, ADR-0036)
+
+The owner asked for QR sign-in for every music service where the service
+allows it. What each allows:
+
+| Service | QR or code sign-in | Jellyfesh v0.1.0 |
+| --- | --- | --- |
+| Jellyfin | Quick Connect (a six-digit code approved in a signed-in Jellyfin client). jellyfin-web 12.4 fills in the code from `<server>/web/#/quickconnect?code=NNNNNN`: its behaviour, not a documented API. The phone must reach the server and be signed in to its web client. **V** | The code, and a QR code of that page beside it (plugin API 1.5 `code-link`), except for addresses only the device itself can open |
+| Subsonic, Navidrome | None in OpenSubsonic. **V** | No QR code. Enter API Key (`apiKeyAuthentication`) instead, where the server lists it |
+| QQ Music (official, `qqmusic-skills`) | **Not possible**: `qqmusic-skills` takes a personal API key only (`Bearer qmk-…`, v0.0.3). QR sign-in exists only on Tencent's partner Open Platform, with an app id and key Tencent assigns to business partners (car and TV makers), and its device-flow demo needs the phone to reach a callback on the device. **V** | Enter API Key only; no app shows a QR sign-in for it |
+| Spotify | **No device flow** (RFC 8628) for third-party apps. A QR code of the authorisation URL would need a hosted bridge page registered as each person's redirect URI, forwarding to the desktop's local address, with the phone on the same network; whether browsers' local-network rules allow it is unverified. | Sign In in Browser with the loopback redirect `http://127.0.0.1:29817/callback` (allowed by Spotify's 2025 rules); no QR code |
+| NetEase Cloud Music (official open platform) | QR code for the NetEase Cloud Music app, after the person's App ID and key. Risk **U**: other developers' live tests say the gateway answers only requests that identify as NetEase's own `ncmcli`, with the device's real public address and an anonymous token first. | The QR code, unchanged. Jellyfesh identifies as itself (posing as `ncmcli` would be impersonation) and, when NetEase gives no code, says why it may not work |
+| NetEase Cloud Music, QQ Music (unofficial plugins) | NetEase's web QR; WeChat's QR for QQ Music. **V** | Unchanged (ADR-0012, ADR-0033) |
 
 ## Apple Music
 
