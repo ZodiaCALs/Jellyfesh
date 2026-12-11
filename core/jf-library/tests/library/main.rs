@@ -5,6 +5,7 @@ mod fixtures;
 mod media;
 mod playlist;
 mod query;
+mod scale;
 mod scan;
 mod scan_paths;
 mod schema;

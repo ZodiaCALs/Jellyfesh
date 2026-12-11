@@ -34,6 +34,14 @@
 //! keeps them, and they find the track again when its file is scanned back in.
 //! Playlist and entry ids are `AUTOINCREMENT`, so a UI holding a stale id never
 //! hits a newer playlist or entry.
+//!
+//! Read indexes ([`READ_INDEXES`], v0.1.0) are not a schema version: they
+//! only make reads faster, so they are created when the library opens, if
+//! missing, and an older app opens the same database (SQLite keeps them up
+//! to date whoever writes). They hold the Songs list's orders
+//! (`TrackQuery::sort`), each starting with the "unknown last" expression,
+//! so a page of 50 000 tracks is read from an index instead of sorting the
+//! whole table (ADR-0037).
 
 use rusqlite::Connection;
 
@@ -43,6 +51,30 @@ const MIGRATIONS: &[&str] = &[V1, V2];
 
 /// The schema version this build migrates to.
 pub(crate) const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
+
+/// Indexes for reads only, on version 1 columns (see the module notes). The
+/// expressions are written as `query::tracks` writes them, so SQLite matches
+/// them.
+pub(crate) const READ_INDEXES: &str = "
+CREATE INDEX IF NOT EXISTS tracks_sort_artist
+    ON tracks (artist IS NULL, artist_norm, album_norm, disc_no, track_no, title_norm);
+CREATE INDEX IF NOT EXISTS tracks_sort_album
+    ON tracks (album IS NULL, album_norm, album_id, disc_no, track_no, title_norm);
+CREATE INDEX IF NOT EXISTS tracks_sort_year
+    ON tracks (year IS NULL, year, album_norm, disc_no, track_no, title_norm);
+CREATE INDEX IF NOT EXISTS tracks_sort_duration
+    ON tracks (duration_ms IS NULL, duration_ms);
+";
+
+/// Creates the [`READ_INDEXES`] that are missing (once, after an update: a
+/// fraction of a second for 50 000 tracks).
+pub(crate) fn ensure_read_indexes(conn: &Connection) -> Result<(), LibraryError> {
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if current >= 1 {
+        conn.execute_batch(READ_INDEXES)?;
+    }
+    Ok(())
+}
 
 /// Brings the database up to `target`, at most [`SCHEMA_VERSION`] (the app
 /// always asks for that); a database already past `target` is left alone.
