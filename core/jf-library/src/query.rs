@@ -296,8 +296,9 @@ pub(crate) fn track_names(conn: &Connection) -> Result<Vec<crate::TrackNames>, L
 }
 
 /// The genres of a genre tag: split at `;`, `/`, `,`, `|` and NUL, trimmed
-/// and lowercased, each once.
-pub(crate) fn genres(tag: &str) -> Vec<String> {
+/// and lowercased, each once (Radio's songs like a song; Jellyfesh Web
+/// splits them the same way).
+pub fn genres(tag: &str) -> Vec<String> {
     let mut genres: Vec<String> = Vec::new();
     for genre in tag.split([';', '/', ',', '|', '\0']) {
         let genre = genre.trim().to_lowercase();

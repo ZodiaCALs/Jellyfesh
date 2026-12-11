@@ -24,6 +24,8 @@ jf-tokens.workspace = true
 jf-plugin-model.workspace = true
 # AI Sorting's grouping and verdict cache, as the core groups (ADR-0030 §10).
 jf-sorting.workspace = true
+# Radio's station, as the core plays it (ADR-0035).
+jf-radio.workspace = true
 # Jellyfesh Pro codes and the owner's signed list, checked in the browser by the core's rules.
 jf-licence = { path = "../jf-licence" }
 qrcode.workspace = true

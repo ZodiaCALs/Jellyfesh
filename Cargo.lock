@@ -3148,6 +3148,7 @@ dependencies = [
  "jf-palette",
  "jf-plugin-host",
  "jf-plugin-model",
+ "jf-radio",
  "jf-session",
  "jf-sorting",
  "jf-tokens",
