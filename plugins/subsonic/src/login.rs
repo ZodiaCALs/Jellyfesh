@@ -1,8 +1,11 @@
 //! Signing in (ADR-0015).
 //!
-//! * **API key** (OpenSubsonic `apiKeyAuthentication`): the key is checked
-//!   with `ping`, the account name read with `tokenInfo`, and the key kept in
-//!   the keystore. Offered only when the server lists the extension.
+//! * **API key** (OpenSubsonic `apiKeyAuthentication`, in Navidrome since
+//!   0.65.0): the key is checked with `ping`, the account name read with
+//!   `tokenInfo`, and the key kept in the keystore. Offered only when the
+//!   server lists the extension. Requests carry `apiKey` and never `u`; the
+//!   errors the extension adds (42, 43, 44) are told in words, with the
+//!   server's `helpUrl` when it gives one.
 //! * **User name and password**: the password is turned into one salt and
 //!   `md5(password + salt)` pair, checked with `ping`, and only the pair is
 //!   kept in the keystore. It works like a password for this one server.
@@ -14,7 +17,7 @@
 use jf_plugin_sdk::bindings::jellyfesh::plugin::kv::KvError;
 use jf_plugin_sdk::prelude::*;
 
-use crate::api::{self, ApiError, Auth, Creds, Failure};
+use crate::api::{self, Auth, Creds, Failure};
 use crate::model::TokenInfo;
 
 const API_KEYS: &str = "apiKeyAuthentication";
@@ -64,7 +67,8 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
             if info.has(API_KEYS) {
                 let mut key = FieldSpec::secret("api-key", "API Key");
                 key.help = Some(format!(
-                    "Create one in your server's settings. Jellyfesh keeps it in your system's keystore.{}",
+                    "{} Jellyfesh keeps it in your system's keystore.{}",
+                    where_keys_are(&info),
                     http_warning(&base)
                 ));
                 FlowStep::new(Step::AskFields(vec![key]))
@@ -78,6 +82,20 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
         }
         _ => FlowStep::failed("This way of signing in is not supported."),
     })
+}
+
+/// Where the person makes an API key: Navidrome (0.65.0 and later) keeps
+/// one key per player, under Players & API keys.
+fn where_keys_are(info: &api::ServerInfo) -> &'static str {
+    let navidrome = info
+        .server_type
+        .as_deref()
+        .is_some_and(|kind| kind.eq_ignore_ascii_case("navidrome"));
+    if navidrome {
+        "In Navidrome, open Players & API keys, choose or create a player and generate an API key for it."
+    } else {
+        "Create one in your server's settings."
+    }
 }
 
 /// A sentence for the sign-in form when the address uses http away from the
@@ -198,21 +216,36 @@ fn api_key(base: &str, key: &str) -> Result<FlowStep> {
     }
 }
 
-/// What to tell the person when the server refused a sign-in.
+/// What to tell the person when the server refused a sign-in. The errors
+/// of OpenSubsonic's API keys (42, 43, 44) get the server's `helpUrl` when
+/// it gives one.
 fn refused(base: &str, failure: Failure, with_key: bool) -> String {
     match failure {
         Failure::Plugin(error) => unreachable(base, &error),
         Failure::Api(error) => {
-            let help = help(&error);
+            let help = error.more();
             match error.code {
                 40 if with_key => format!("The server did not accept this API key.{help}"),
                 40 => "Wrong user name or password.".to_string(),
-                44 => format!("The server did not accept this API key.{help}"),
+                // Invalid API key.
+                44 => format!(
+                    "The server did not accept this API key. Check that you copied all of it and that it \
+                     was not revoked; you can make a new one in the server's settings.{help}"
+                ),
                 41 => format!(
                     "This server does not accept token sign-in (for example for LDAP accounts). \
                      Create an API key on the server and sign in with \u{201c}Enter API Key\u{201d}.{help}"
                 ),
-                42 => format!("This server does not accept this way of signing in.{help}"),
+                // The server does not take this way of signing in.
+                42 if with_key => format!(
+                    "The server does not accept API keys for signing in, although it lists them. Sign in \
+                     with your user name and password instead.{help}"
+                ),
+                42 => format!(
+                    "The server no longer accepts signing in with a password. Create an API key in the \
+                     server's settings and sign in with \u{201c}Enter API Key\u{201d}.{help}"
+                ),
+                // Two kinds of sign-in at once: told by the conversion.
                 30 => format!(
                     "The server speaks an older Subsonic API than Jellyfesh needs ({}); update the server.",
                     api::API_VERSION
@@ -220,13 +253,6 @@ fn refused(base: &str, failure: Failure, with_key: bool) -> String {
                 _ => crate::api_text(&PluginError::from(error)),
             }
         }
-    }
-}
-
-fn help(error: &ApiError) -> String {
-    match &error.help_url {
-        Some(url) => format!(" More: {url}"),
-        None => String::new(),
     }
 }
 
