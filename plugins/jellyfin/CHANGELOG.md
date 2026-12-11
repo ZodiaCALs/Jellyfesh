@@ -1,5 +1,20 @@
 # Changelog: Jellyfin plugin
 
+## 0.0.9 — unreleased
+
+* With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
+  v0.1.0).
+* **Quick Connect with a QR code** (ADR-0036): beside the code, Jellyfesh
+  shows a QR code of the server's web client at its Quick Connect page with
+  the code filled in (`<server>/web/#/quickconnect?code=…`, the address you
+  entered, base path included). Scan it with your phone, sign in to your
+  Jellyfin server there, then approve. The phone must reach the server at
+  the same address; for an address only this device can open (`localhost`,
+  `127.0.0.1`, `::1`) there is no QR code. jellyfin-web fills in the code
+  from that address (checked in 12.4); it is the web client's behaviour, not
+  a documented API, so the code stays on screen for typing in any Jellyfin
+  app.
+
 ## 0.0.8 — unreleased
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh

@@ -37,6 +37,13 @@ Quick Connect).
      in), open your profile, choose **Quick Connect**, enter the code and
      confirm. Jellyfesh notices within two seconds. The code works for ten
      minutes.
+     From Jellyfesh v0.1.0 a **QR code** sits beside the code: scan it with
+     your phone, sign in to your Jellyfin server there, then approve. It
+     opens `<server>/web/#/quickconnect?code=…`, the server's web client at
+     its Quick Connect page with the code filled in (jellyfin-web's own
+     behaviour, checked in 12.4; not a documented API), so your phone must
+     reach the server at the same address as this device. A server you
+     reach only as `localhost`, `127.0.0.1` or `::1` gets no QR code.
    * **User name and password**: sent once to your server, which answers with
      an access token; only the token is kept. Leave the password empty if
      your account has none.
@@ -122,6 +129,8 @@ signing in again shows the same device in Jellyfin.
 | This server runs Jellyfin 10.8 …; Jellyfesh needs Jellyfin 10.9 or newer | Update the server. |
 | Quick Connect is turned off on this server | Ask an administrator to turn it on (dashboard, General), or sign in with your password. |
 | The Quick Connect code expired | Start again for a new code; codes last ten minutes. |
+| The QR code opens nothing on the phone | The phone must reach the server at the same address as this device (the same Wi-Fi for a home address such as `192.168.1.20`, or your VPN); type the code in a Jellyfin app instead. |
+| The QR code's page asks you to sign in | Sign in to your Jellyfin server there; if the page then opens without the code, scan again or type it. |
 | Wrong user name or password. | Check them on Jellyfin's web page. |
 | The server refused this sign-in … | The account may be disabled, not allowed on new devices, or at its limit of sessions; an administrator can change that in the user's settings. |
 | Your account on this server is not allowed to play media | An administrator can allow media playback for your user. |

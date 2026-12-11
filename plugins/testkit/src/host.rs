@@ -13,7 +13,7 @@ use jf_plugin_host::package::{ICON, PackageBuilder};
 use jf_plugin_host::trust::{TrustList, test_key_seed};
 use jf_plugin_host::{
     AuthFlow, AuthKind, AuthStep, CallError, FieldValue, HostConfig, HostOptions, Item, ItemKind, Limits,
-    MemorySecretStore, PageRequest, PluginHost, PluginInfo, Reply, SearchFilters,
+    MemorySecretStore, PageRequest, PluginHost, PluginInfo, Reply, Resolve, SearchFilters,
 };
 
 /// The workspace root (this crate lives in `plugins/testkit`).
@@ -184,6 +184,21 @@ pub struct Env {
     pub host: PluginHost,
     /// The keystore stand-in.
     pub secrets: Arc<MemorySecretStore>,
+    /// Names the test gave addresses ([`Env::with_names`]).
+    resolver: Arc<Names>,
+}
+
+/// The names a test gave addresses; any other name goes to the system.
+#[derive(Debug)]
+struct Names(HashMap<String, std::net::IpAddr>);
+
+impl Resolve for Names {
+    fn lookup(&self, host: &str, port: u16) -> std::io::Result<Vec<std::net::IpAddr>> {
+        match self.0.get(&host.trim_end_matches('.').to_ascii_lowercase()) {
+            Some(ip) => Ok(vec![*ip]),
+            None => jf_plugin_host::SystemResolver.lookup(host, port),
+        }
+    }
 }
 
 impl std::fmt::Debug for Env {
@@ -201,13 +216,31 @@ impl Default for Env {
 impl Env {
     /// A fresh host with production limits.
     pub fn new() -> Env {
-        let dir = tempfile::tempdir().expect("temporary folder");
-        let secrets = Arc::new(MemorySecretStore::new());
-        let host = Env::open(dir.path(), &secrets);
-        Env { dir, host, secrets }
+        Env::with_names(&[])
     }
 
-    fn open(dir: &Path, secrets: &Arc<MemorySecretStore>) -> PluginHost {
+    /// A fresh host whose plugins find each of `names` (a host name) at its
+    /// address, such as `("jellyfin.test", "127.0.0.1")`, so a test server
+    /// can stand for a server known by name; other names resolve as usual.
+    pub fn with_names(names: &[(&str, &str)]) -> Env {
+        let dir = tempfile::tempdir().expect("temporary folder");
+        let secrets = Arc::new(MemorySecretStore::new());
+        let resolver = Arc::new(Names(
+            names
+                .iter()
+                .map(|(name, ip)| (name.to_ascii_lowercase(), ip.parse().expect("an IP address")))
+                .collect(),
+        ));
+        let host = Env::open_with(dir.path(), &secrets, resolver.clone());
+        Env {
+            dir,
+            host,
+            secrets,
+            resolver,
+        }
+    }
+
+    fn open_with(dir: &Path, secrets: &Arc<MemorySecretStore>, resolver: Arc<dyn Resolve>) -> PluginHost {
         let config = HostConfig {
             dir: dir.join("plugins"),
             cache_dir: dir.join("cache"),
@@ -216,6 +249,7 @@ impl Env {
         };
         let options = HostOptions {
             trust: TrustList::builtin().with_test_key(),
+            resolver,
             limits: Limits::default(),
             ..HostOptions::default()
         };
@@ -224,7 +258,7 @@ impl Env {
 
     /// Another host on the same folder and keystore (an app restart).
     pub fn reopen(&self) -> PluginHost {
-        Env::open(self.dir.path(), &self.secrets)
+        Env::open_with(self.dir.path(), &self.secrets, self.resolver.clone())
     }
 
     /// Builds the plugin crate in `crate_dir` (cargo package `package`),

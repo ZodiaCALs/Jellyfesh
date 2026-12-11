@@ -288,7 +288,7 @@ fn quick_connect_sign_in() {
         code,
         hint,
         expires_at_ms,
-        ..
+        qr,
     } = next_step(&flow)
     else {
         panic!("expected a code");
@@ -296,6 +296,9 @@ fn quick_connect_sign_in() {
     assert_eq!(code.len(), 7, "{code:?}");
     assert_eq!(code.as_bytes()[3], b' ', "shown as two groups: {code:?}");
     assert!(hint.contains("Quick Connect"), "{hint}");
+    // The mock answers on 127.0.0.1, which no phone could open: no QR code
+    // (tests/quick_connect_qr.rs has the server at a name).
+    assert_eq!(qr, None);
     let expires = expires_at_ms.unwrap();
     assert!(
         (started + 9 * 60_000..=started + 11 * 60_000).contains(&expires),
