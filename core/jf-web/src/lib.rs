@@ -2010,15 +2010,22 @@ pub struct SignIn {
 #[wasm_bindgen]
 impl SignIn {
     /// A flow of `kind` (`"Qr"`, `"PasswordExchange"`, …) for a source's
-    /// allow rules and settings.
+    /// allow rules and settings; `code_links` is the package's `code_link`
+    /// (`[qr] code_link`, API 1.5).
     #[wasm_bindgen(constructor)]
-    pub fn new(kind: &str, flow_id: &str, rules: &str, settings: &str) -> Result<SignIn, JsError> {
+    pub fn new(
+        kind: &str,
+        flow_id: &str,
+        rules: &str,
+        settings: &str,
+        code_links: bool,
+    ) -> Result<SignIn, JsError> {
         let kind: AuthKind = parse(&format!("\"{kind}\""), "sign-in kind")?;
         let rules: Vec<AllowRule> = parse(rules, "allow rules")?;
         let settings: Value = parse(settings, "settings")?;
         let allowlist = jf_plugin_model::allow::Allowlist::new(&rules, &settings);
         Ok(SignIn {
-            inner: sources::SignIn::new(kind, flow_id.to_owned(), allowlist),
+            inner: sources::SignIn::new(kind, flow_id.to_owned(), allowlist, code_links),
         })
     }
 
@@ -2043,6 +2050,16 @@ impl SignIn {
 
     pub fn wake(&mut self, now_ms: f64) -> String {
         json(&self.inner.wake(now_ms as u64))
+    }
+
+    /// The plugin's `code-link` answer: the page (or none), or `error` when
+    /// the call failed.
+    pub fn linked(&mut self, page: Option<String>, error: Option<String>, now_ms: f64) -> String {
+        let answer = match error {
+            Some(error) => Err(error),
+            None => Ok(page),
+        };
+        json(&self.inner.linked(answer, now_ms as u64))
     }
 
     /// What the person typed (`FieldValue` list).

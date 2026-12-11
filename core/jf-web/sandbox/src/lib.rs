@@ -281,6 +281,9 @@ pub struct PackageInfo {
     pub requires_pro: bool,
     /// An extension (Settings › Extensions) rather than a source of music.
     pub extension: bool,
+    /// `[qr] code_link` (API 1.5, ADR-0036): a `qr` login asks `code-link`
+    /// for the page of each code it shows, for a QR code beside it.
+    pub code_link: bool,
 }
 
 /// Reads and checks a `.jfpkg` against the built-in trust list (the
@@ -322,6 +325,7 @@ pub fn read_package(bytes: &[u8]) -> Result<(PackageInfo, Vec<u8>), String> {
             .map_err(|e| e.to_string())?,
         requires_pro: jf_plugin_model::requires_pro(&manifest.capabilities),
         extension: jf_plugin_model::is_extension(&manifest.capabilities),
+        code_link: manifest.qr_code_link,
     };
     Ok((info, package.wasm))
 }

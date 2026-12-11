@@ -156,7 +156,8 @@ export interface FlowStep {
 /** One step for the sign-in sheet (jf_plugin_model::AuthStep). */
 export type AuthStep =
   | { ShowQr: { data: string; hint: string | null; expires_at_ms: number | null } }
-  | { ShowCode: { code: string; hint: string; expires_at_ms: number | null } }
+  /** `qr` (API 1.5, ADR-0036): the page where the code goes, drawn as a QR code beside it. */
+  | { ShowCode: { code: string; hint: string; expires_at_ms: number | null; qr?: string | null } }
   | { OpenUrl: { url: string } }
   | { AskFields: { fields: FieldSpec[] } }
   | { Waiting: { message: string } }
@@ -174,6 +175,8 @@ export type FlowAction =
       keystore: boolean;
       restart: boolean;
     }
+  /** Ask the plugin's `code-link.link` (API 1.5), then `linked` with its answer. */
+  | { next: 'link'; code: string; state: string }
   | { next: 'poll'; step: AuthStep; after_ms: number }
   | { next: 'form'; step: AuthStep }
   | { next: 'redirect'; step: AuthStep }
@@ -243,6 +246,8 @@ export interface PackageInfo {
   localized_schemas?: Record<string, SettingsSchema>;
   requires_pro?: boolean;
   extension?: boolean;
+  /** `[qr] code_link` (API 1.5, ADR-0036): a QR code beside a code a login shows. */
+  code_link?: boolean;
 }
 
 // ---- API 1.3 answers (jf_plugin_model's types, as serde writes them) --------------------------

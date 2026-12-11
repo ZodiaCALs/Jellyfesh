@@ -1,11 +1,12 @@
 //! Write Jellyfesh plugins in Rust.
 //!
-//! A plugin is a WebAssembly component for the `jellyfesh:plugin@1.4`
+//! A plugin is a WebAssembly component for the `jellyfesh:plugin@1.5`
 //! world `plugin` (`plugins/wit`): the `source` world of API 1.0, the
 //! `remote` interface of 1.1, the 1.2 imports (`audio`, `speech`) and
 //! exports (`maker`, `appearance`, `discover`, `details`, `comments`), the
-//! 1.3 exports (`library`, `download`), and the 1.4 export `streaming`, the
-//! 1.4 import `text` and the 1.4 export `sorter`. This
+//! 1.3 exports (`library`, `download`), the 1.4 export `streaming`, the
+//! 1.4 import `text` and the 1.4 export `sorter`, and the 1.5 export
+//! `code-link`. This
 //! crate generates the bindings, turns a [`Plugin`] implementation into the
 //! world's exports, and wraps the host imports in small helpers. Plugins
 //! build for `wasm32-unknown-unknown` and end up with **no WASI imports at
@@ -23,7 +24,9 @@
 //! `"1.4"` for the levels `"hi-res"` and `"master"` in
 //! `content_policy.qualities`, which the host asks for through
 //! [`Plugin::resolve_stream_at`] (ADR-0029), and for the capability
-//! `sort_songs` and the permission `text` (ADR-0030).
+//! `sort_songs` and the permission `text` (ADR-0030); `"1.5"` for
+//! `[qr] code_link = true`, the page of a shown code that the host draws as a
+//! QR code ([`Plugin::code_link`], ADR-0036).
 //!
 //! # A plugin
 //!
@@ -238,6 +241,13 @@ macro_rules! export_plugin {
                 fn logout() -> Result<(), PluginError> {
                     $crate::__private::enter();
                     <$plugin as $crate::Plugin>::logout()
+                }
+            }
+
+            impl jf::code_link::Guest for $plugin {
+                fn link(code: String, state: String) -> Result<Option<String>, PluginError> {
+                    $crate::__private::enter();
+                    <$plugin as $crate::Plugin>::code_link(code, state)
                 }
             }
 

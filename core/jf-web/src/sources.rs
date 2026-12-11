@@ -298,6 +298,9 @@ pub enum FlowAction {
         keystore: bool,
         restart: bool,
     },
+    /// Call the plugin's `code-link.link` with `code` and `state` (API 1.5,
+    /// ADR-0036); then `linked` with its answer.
+    Link { code: String, state: String },
     /// Show `step`, wait `after_ms`, then `wake`.
     Poll { step: AuthStep, after_ms: u64 },
     /// Show the form and `submit` what the person types.
@@ -319,16 +322,17 @@ pub struct SignIn {
 impl SignIn {
     /// A flow of `kind` with the page's flow id. OAuth needs a loopback
     /// listener the browser does not have, so its pages open without
-    /// redirect capture.
-    pub fn new(kind: AuthKind, flow_id: String, allowlist: Allowlist) -> SignIn {
+    /// redirect capture. `code_links`: the manifest's `[qr] code_link`.
+    pub fn new(kind: AuthKind, flow_id: String, allowlist: Allowlist, code_links: bool) -> SignIn {
         SignIn {
-            machine: Machine::new(kind, flow_id, None),
+            machine: Machine::new(kind, flow_id, None).with_code_links(code_links),
             allowlist,
         }
     }
 
     fn action(&self, next: Next) -> FlowAction {
         match next {
+            Next::Call(Request::Link { code, state }) => FlowAction::Link { code, state },
             Next::Call(request) => {
                 let flow = self.machine.flow().clone();
                 match request {
@@ -361,6 +365,7 @@ impl SignIn {
                         keystore,
                         restart,
                     },
+                    Request::Link { .. } => unreachable!("handled above"),
                 }
             }
             Next::Poll { step, after } => FlowAction::Poll {
@@ -385,6 +390,17 @@ impl SignIn {
             now_ms,
         };
         let next = self.machine.reply(answer, &host);
+        self.action(next)
+    }
+
+    /// The plugin's answer to [`FlowAction::Link`]: the page, none, or why
+    /// there is none.
+    pub fn linked(&mut self, answer: Result<Option<String>, String>, now_ms: u64) -> FlowAction {
+        let host = BrowserAuthHost {
+            allowlist: &self.allowlist,
+            now_ms,
+        };
+        let next = self.machine.linked(answer, &host);
         self.action(next)
     }
 
@@ -605,7 +621,7 @@ mod tests {
             &[AllowRule::Setting("server_url".into())],
             &json!({"server_url": "http://192.168.1.20:8096"}),
         );
-        let mut flow = SignIn::new(AuthKind::Qr, "f1".into(), allowlist);
+        let mut flow = SignIn::new(AuthKind::Qr, "f1".into(), allowlist.clone(), false);
         assert!(matches!(flow.start(), FlowAction::Call { call: "begin", .. }));
         let code = FlowStep {
             step: Step::ShowCode(CodeDisplay {
@@ -627,5 +643,51 @@ mod tests {
         assert_eq!((call, record.state.as_str()), ("poll", "secret-state"));
         assert!(matches!(flow.wake(10_000), FlowAction::Finish { .. }));
         assert!(flow.host_at(0).import_cookies("a=b").is_err());
+
+        // A plugin with `[qr] code_link` is asked for the code's page, once.
+        let mut flow = SignIn::new(AuthKind::Qr, "f2".into(), allowlist, true);
+        let _ = flow.start();
+        let shown = |code: &str| FlowStep {
+            step: Step::ShowCode(CodeDisplay {
+                code: code.into(),
+                hint: "Open Quick Connect".into(),
+                expires_at_ms: Some(600_000),
+            }),
+            state: "pending".into(),
+            poll_after_ms: Some(1000),
+        };
+        let action = flow.reply(Ok(shown("482 913")), 1_000);
+        assert_eq!(
+            action,
+            FlowAction::Link {
+                code: "482 913".into(),
+                state: "pending".into()
+            }
+        );
+        let page = "http://192.168.1.20:8096/web/#/quickconnect?code=482913";
+        let FlowAction::Poll { step, .. } = flow.linked(Ok(Some(page.into())), 1_100) else {
+            panic!("expected to show the code");
+        };
+        assert!(matches!(step, AuthStep::ShowCode { qr: Some(ref qr), .. } if qr == page));
+        let _ = flow.wake(2_000);
+        let FlowAction::Poll { step, .. } = flow.reply(Ok(shown("482 913")), 2_100) else {
+            panic!("the same code is not asked about again");
+        };
+        assert!(matches!(step, AuthStep::ShowCode { qr: Some(_), .. }));
+        // A page the source's allowlist does not cover is left out.
+        let _ = flow.wake(3_000);
+        let _ = flow.reply(Ok(shown("105 377")), 3_100);
+        let FlowAction::Poll { step, .. } =
+            flow.linked(Ok(Some("http://elsewhere.example.com/q".into())), 3_200)
+        else {
+            panic!("expected to show the code");
+        };
+        assert!(matches!(step, AuthStep::ShowCode { qr: None, .. }));
+        let json = serde_json::to_value(FlowAction::Link {
+            code: "1".into(),
+            state: "s".into(),
+        })
+        .unwrap();
+        assert_eq!(json, json!({"next": "link", "code": "1", "state": "s"}));
     }
 }

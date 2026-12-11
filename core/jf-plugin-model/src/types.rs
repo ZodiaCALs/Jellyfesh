@@ -1046,6 +1046,12 @@ pub enum AuthStep {
         hint: String,
         /// When the code stops working (ms since the epoch).
         expires_at_ms: Option<u64>,
+        /// The page where the code goes, with the code filled in (API 1.5,
+        /// `code-link`, ADR-0036): the UI draws it as a QR code beside the
+        /// code, for the person to open on their phone. Checked like a page
+        /// a flow opens: http or https, on the plugin's allowlist.
+        #[serde(default)]
+        qr: Option<String>,
     },
     /// Open this URL in the system browser. For OAuth the host is already
     /// listening for the redirect.

@@ -551,6 +551,7 @@ pub(crate) fn auth_step(step: HostStep) -> AuthStep {
             code,
             hint,
             expires_at_ms,
+            ..
         } => AuthStep::ShowCode {
             code,
             hint,

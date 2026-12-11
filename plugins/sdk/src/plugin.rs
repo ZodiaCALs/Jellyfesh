@@ -12,7 +12,8 @@ use crate::{
 /// Every method is an associated function (no `self`): the component has no
 /// constructor, and the instance may be replaced between calls. Each default
 /// returns [`PluginError::Unsupported`] (`settings_changed` and `logout`
-/// succeed by default). Hand the type to [`crate::export_plugin!`].
+/// succeed by default, and `code_link` gives no page). Hand the type to
+/// [`crate::export_plugin!`].
 ///
 /// Calls run under the host's limits: about 200 ms of CPU (2 s for
 /// [`Plugin::auth_begin`]), 10 s of wall-clock time (30 s for login steps),
@@ -52,6 +53,17 @@ pub trait Plugin {
     /// plugin's secrets and cookies afterwards anyway.
     fn logout() -> Result<()> {
         Ok(())
+    }
+
+    /// The page where `code` goes, with the code filled in, for a QR code
+    /// beside it (API 1.5, `[qr] code_link = true` in the manifest;
+    /// ADR-0036). `code` is the code of the last `show-code` step as the host
+    /// shows it, `state` the state returned with that step. Asked once per
+    /// code; answer `None` when a phone could not open such a page. The host
+    /// keeps only an http or https URL on the allowlist.
+    fn code_link(code: String, state: String) -> Result<Option<String>> {
+        let _ = (code, state);
+        Ok(None)
     }
 
     /// Full-text search.

@@ -8,7 +8,8 @@
 //! [`Next`], what the host does next:
 //!
 //! * [`Next::Call`]: call the plugin with [`Machine::flow`] and hand the
-//!   answer (or the reason there is none) to [`Machine::reply`];
+//!   answer (or the reason there is none) to [`Machine::reply`], or for
+//!   [`Request::Link`] to [`Machine::linked`];
 //! * [`Next::Poll`]: show the step (a QR code, a code to type elsewhere,
 //!   progress text, or a page opened without redirect capture), wait the
 //!   plugin's interval (0.2–30 s), then call [`Machine::wake`];
@@ -22,7 +23,10 @@
 //! `a-z 0-9 _ -`, cookie fields only for cookie-import, always secret),
 //! required fields, field sizes, pages to open (on the allowlist, http or
 //! https), code expiry, the plugin's state (at most 16 KiB), and the text of
-//! every step (cut and stripped of control characters). For each submit it
+//! every step (cut and stripped of control characters), and the page a
+//! code-link gives for a shown code (API 1.5, ADR-0036: asked once per code,
+//! kept only if it is an http or https URL of at most [`MAX_LINK`] bytes on
+//! the allowlist, without user name or password). For each submit it
 //! names the values the host must protect: secret fields and the oauth code
 //! are refused by `kv` (and by the keystore for password-exchange) and masked
 //! in logs while the call runs; after a password-exchange submit the host
@@ -59,6 +63,8 @@ pub const MAX_FIELD_VALUE: usize = 64 * 1024;
 pub const DEFAULT_POLL_MS: u32 = 2000;
 /// Shortest and longest poll interval.
 pub const POLL_RANGE_MS: (u32, u32) = (200, 30_000);
+/// Longest page a `code-link` answer may give (API 1.5).
+pub const MAX_LINK: usize = 2048;
 
 /// What the machine needs from the host.
 pub trait AuthHost {
@@ -123,6 +129,14 @@ pub enum Request {
         /// linger in its memory (password-exchange).
         restart: bool,
     },
+    /// `code-link.link` (API 1.5, ADR-0036): the page where the code the
+    /// flow shows goes. Its answer goes to [`Machine::linked`].
+    Link {
+        /// The code, as the step shows it.
+        code: String,
+        /// The state the plugin returned with the step.
+        state: String,
+    },
 }
 
 /// What the host does next.
@@ -165,6 +179,13 @@ pub struct Machine {
     expires_at_ms: Option<u64>,
     /// The form being shown.
     specs: Vec<FieldSpec>,
+    /// Ask `code-link` for the page of each code shown (manifest
+    /// `[qr] code_link`, API 1.5).
+    code_links: bool,
+    /// The last code asked about, and the page it got (none: no QR code).
+    link: Option<(String, Option<String>)>,
+    /// A `show-code` step waiting for its page, and its poll interval.
+    awaiting_link: Option<(AuthStep, Duration)>,
 }
 
 impl Machine {
@@ -185,7 +206,18 @@ impl Machine {
             verifier,
             expires_at_ms: None,
             specs: Vec::new(),
+            code_links: false,
+            link: None,
+            awaiting_link: None,
         }
+    }
+
+    /// Whether to ask the plugin's `code-link` export for the page of each
+    /// code the flow shows (its manifest's `[qr] code_link`, API 1.5): the
+    /// UI draws that page as a QR code beside the code.
+    pub fn with_code_links(mut self, ask: bool) -> Machine {
+        self.code_links = ask;
+        self
     }
 
     /// The flow record every plugin call takes.
@@ -247,11 +279,34 @@ impl Machine {
                     return Next::Finish(failed(EXPIRED));
                 }
                 self.expires_at_ms = code.expires_at_ms;
+                let shown = text(&code.code, 64);
+                // The page for this code: asked once, then kept while the
+                // plugin shows the same code.
+                let qr = match &self.link {
+                    Some((asked, page)) if *asked == shown => page.clone(),
+                    _ if self.code_links => {
+                        self.awaiting_link = Some((
+                            AuthStep::ShowCode {
+                                code: shown.clone(),
+                                hint: text(&code.hint, 512),
+                                expires_at_ms: code.expires_at_ms,
+                                qr: None,
+                            },
+                            after,
+                        ));
+                        return Next::Call(Request::Link {
+                            code: shown,
+                            state: self.flow.state.clone(),
+                        });
+                    }
+                    _ => None,
+                };
                 Next::Poll {
                     step: AuthStep::ShowCode {
-                        code: text(&code.code, 64),
+                        code: shown,
                         hint: text(&code.hint, 512),
                         expires_at_ms: code.expires_at_ms,
+                        qr,
                     },
                     after,
                 }
@@ -286,6 +341,27 @@ impl Machine {
                 Err(step) => Next::Finish(step),
             },
         }
+    }
+
+    /// The plugin's answer to [`Request::Link`]: the page where the shown
+    /// code goes, none, or why there is none (an error, a trap, a timeout).
+    /// The page is kept only if it is an http or https URL of at most
+    /// [`MAX_LINK`] bytes that the allowlist covers, without a user name or
+    /// password; otherwise the code is shown without a QR code. Either way
+    /// the flow goes on.
+    pub fn linked(&mut self, answer: Result<Option<String>, String>, host: &dyn AuthHost) -> Next {
+        let Some((mut step, after)) = self.awaiting_link.take() else {
+            return Next::Finish(failed("The plugin answered a question the host did not ask."));
+        };
+        let page = answer.ok().flatten().and_then(|page| check_link(&page, host));
+        if let AuthStep::ShowCode { code, qr, .. } = &mut step {
+            self.link = Some((code.clone(), page.clone()));
+            *qr = page;
+        }
+        if expired(self.expires_at_ms, host) {
+            return Next::Finish(failed(EXPIRED));
+        }
+        Next::Poll { step, after }
     }
 
     /// The wait after [`Next::Poll`] is over: poll the plugin, unless the
@@ -355,6 +431,24 @@ fn poll_interval(ms: Option<u32>) -> Duration {
 
 fn expired(expires_at_ms: Option<u64>, host: &dyn AuthHost) -> bool {
     expires_at_ms.is_some_and(|at| at <= host.now_ms())
+}
+
+/// A code-link's page as the UI may show it, or none: an http or https URL
+/// with a host, without a user name or password (a QR code is seen by
+/// whoever looks at the screen), on the allowlist, at most [`MAX_LINK`]
+/// bytes.
+fn check_link(page: &str, host: &dyn AuthHost) -> Option<String> {
+    if page.len() > MAX_LINK {
+        return None;
+    }
+    let url = Url::parse(page.trim()).ok()?;
+    let fits = matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some_and(|h| !h.is_empty())
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.as_str().len() <= MAX_LINK
+        && host.allows(&url);
+    fits.then(|| url.into())
 }
 
 /// Checks a form the plugin asks for.
@@ -617,6 +711,101 @@ mod tests {
             expires_at_ms: Some(10),
         });
         assert!(matches!(m.reply(Ok(reply(qr)), &HOST), Next::Finish(_)));
+    }
+
+    fn code(code: &str) -> FlowStep {
+        reply(Step::ShowCode(CodeDisplay {
+            code: code.into(),
+            hint: "Enter it in Quick Connect".into(),
+            expires_at_ms: Some(60_000),
+        }))
+    }
+
+    /// The QR code of the step a flow shows next.
+    fn qr_of(next: &Next) -> Option<String> {
+        match next {
+            Next::Poll {
+                step: AuthStep::ShowCode { qr, .. },
+                ..
+            } => qr.clone(),
+            other => panic!("expected a code to show, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_code_link_is_asked_once_per_code() {
+        let mut m = Machine::new(AuthKind::Qr, "f".into(), None).with_code_links(true);
+        let next = m.reply(Ok(code("482 913")), &HOST);
+        let Next::Call(Request::Link { code: asked, state }) = next else {
+            panic!("expected to ask for the code's page, got {next:?}");
+        };
+        assert_eq!((asked.as_str(), state.as_str()), ("482 913", "s"));
+        let page = "https://music.example.com/web/#/quickconnect?code=482913";
+        let next = m.linked(Ok(Some(page.into())), &HOST);
+        assert_eq!(qr_of(&next).as_deref(), Some(page));
+        assert!(matches!(m.wake(&HOST), Next::Call(Request::Poll)));
+        // The same code again: the page is kept, the plugin is not asked.
+        let next = m.reply(Ok(code("482 913")), &HOST);
+        assert_eq!(qr_of(&next).as_deref(), Some(page));
+        // A new code gets its own page.
+        assert!(matches!(
+            m.reply(Ok(code("105 377")), &HOST),
+            Next::Call(Request::Link { code, .. }) if code == "105 377"
+        ));
+        assert_eq!(qr_of(&m.linked(Ok(None), &HOST)), None);
+        assert_eq!(
+            qr_of(&m.reply(Ok(code("105 377")), &HOST)),
+            None,
+            "none is kept too"
+        );
+        // An answer nobody asked for ends the flow.
+        assert!(matches!(
+            m.linked(Ok(Some(page.into())), &HOST),
+            Next::Finish(AuthStep::Failed { .. })
+        ));
+    }
+
+    #[test]
+    fn code_links_are_checked_and_never_stop_the_flow() {
+        let long = format!("https://music.example.com/{}", "a".repeat(MAX_LINK));
+        for (answer, kept) in [
+            (
+                Ok(Some(
+                    "http://music.example.com:8096/jf/web/#/quickconnect?code=1".to_string(),
+                )),
+                true,
+            ),
+            (Ok(Some(" https://music.example.com/q?code=1 ".to_string())), true),
+            (Ok(Some("https://evil.example.org/q?code=1".to_string())), false),
+            (Ok(Some("javascript:alert(1)".to_string())), false),
+            (Ok(Some("ftp://music.example.com/q".to_string())), false),
+            (Ok(Some("https://ada:pw@music.example.com/q".to_string())), false),
+            (Ok(Some("music.example.com/q".to_string())), false),
+            (Ok(Some(long)), false),
+            (Ok(None), false),
+            (Err("the plugin trapped".to_string()), false),
+        ] {
+            let mut m = Machine::new(AuthKind::Qr, "f".into(), None).with_code_links(true);
+            assert!(matches!(
+                m.reply(Ok(code("482 913")), &HOST),
+                Next::Call(Request::Link { .. })
+            ));
+            let shown = answer.clone();
+            let next = m.linked(answer, &HOST);
+            assert_eq!(qr_of(&next).is_some(), kept, "{shown:?}");
+            assert!(matches!(m.wake(&HOST), Next::Call(Request::Poll)), "{shown:?}");
+        }
+        // The code expired while the plugin answered.
+        let mut m = Machine::new(AuthKind::Qr, "f".into(), None).with_code_links(true);
+        let _ = m.reply(Ok(code("482 913")), &HOST);
+        let later = TestHost { now: 60_000 };
+        assert!(matches!(
+            m.linked(Ok(None), &later),
+            Next::Finish(AuthStep::Failed { message }) if message == EXPIRED
+        ));
+        // A plugin whose manifest has no code link is never asked.
+        let mut m = Machine::new(AuthKind::Qr, "f".into(), None);
+        assert_eq!(qr_of(&m.reply(Ok(code("482 913")), &HOST)), None);
     }
 
     #[test]

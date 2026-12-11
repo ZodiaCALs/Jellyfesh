@@ -241,6 +241,13 @@ fn check_parts(manifest: &Manifest, found: &jf_plugin_build::Interfaces) -> Resu
             );
         }
     }
+    if manifest.qr_code_link {
+        ensure!(
+            jf_plugin_build::exports_since(found, "code-link", 5),
+            "the manifest has [qr] code_link, but plugin.wasm does not export \
+             jellyfesh:plugin/code-link@1.5 (build it with SDK 1.5 or later)"
+        );
+    }
     if manifest.capabilities.contains(&Capability::SortSongs) {
         ensure!(
             jf_plugin_build::exports_since(found, "sorter", 4),

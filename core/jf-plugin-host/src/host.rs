@@ -296,6 +296,7 @@ impl PluginHost {
             &package.wasm,
             &package.manifest.capabilities,
             package.manifest.streams_beyond_lossless(),
+            package.manifest.qr_code_link,
         )?;
         let plugin = Arc::new(self.make_plugin(package, state, Some(prepared.clone())));
 

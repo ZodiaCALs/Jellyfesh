@@ -110,6 +110,7 @@ impl Plugin {
             &self.wasm,
             &self.manifest.capabilities,
             self.manifest.streams_beyond_lossless(),
+            self.manifest.qr_code_link,
         )?;
         tracing::debug!(plugin = %self.id(), elapsed = ?started.elapsed(), "compiled plugin");
         *prepared = Some(pre.clone());
