@@ -996,6 +996,22 @@ fn render_step(flow: &Rc<Flow>, step: &AuthStep, id: u64) {
             ))]);
             body.append(&code_label);
             body.append(&sentence(hint));
+            // The page where the code goes, for a phone (plugin API 1.5,
+            // ADR-0036), with the words every app shows with it.
+            if let Some(page) = signin::code_qr(step) {
+                let qr = Qr::new(page);
+                qr.add_css_class("code-qr");
+                qr.update_property(&[gtk::accessible::Property::Label(&tr("Sign-in QR code"))]);
+                body.append(&qr);
+                body.append(&sentence(&trf(
+                    "Scan with your phone, sign in to {name} there, then approve.",
+                    &[("name", &flow.name)],
+                )));
+                body.append(&sentence(&trf(
+                    "Your phone must reach {name} at the same address as this device.",
+                    &[("name", &flow.name)],
+                )));
+            }
             let waiting = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             waiting.set_halign(gtk::Align::Center);
             let small = gtk::Spinner::builder().spinning(true).build();

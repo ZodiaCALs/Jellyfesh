@@ -3131,6 +3131,16 @@ msgstr "用手机上的 {name} 应用扫描二维码。"
 msgid "Code {code}"
 msgstr "代码 {code}"
 
+#: src/ui/sources_ui.rs:1007
+#, no-c-format
+msgid "Scan with your phone, sign in to {name} there, then approve."
+msgstr "用手机扫描，在手机上登录 {name}，然后批准。"
+
+#: src/ui/sources_ui.rs:1011
+#, no-c-format
+msgid "Your phone must reach {name} at the same address as this device."
+msgstr "你的手机必须能通过与此设备相同的地址访问 {name}。"
+
 #: src/ui/sources_ui.rs:1006
 #, no-c-format
 msgid "Waiting for approval…"
