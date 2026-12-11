@@ -23,6 +23,8 @@ public class SignInTests
         ["SignIn_CodeSpoken"] = "Code {0}",
         ["SignIn_Optional"] = "Optional",
         ["SignIn_FailedNoReason"] = "Signing in did not work.",
+        ["SignIn_CodeQrScan"] = "Scan with your phone, sign in to {0} there, then approve.",
+        ["SignIn_CodeQrReach"] = "Your phone must reach {0} at the same address as this device.",
     };
 
     [Fact]
@@ -42,6 +44,32 @@ public class SignInTests
         // The core polls the plugin; approval on the server ends the flow.
         h.Emit(Step(new AuthStep.Done("ana")));
         Assert.Equal(SignInStage.Done, flow.Stage);
+    }
+
+    [Fact]
+    public void A_code_shows_the_qr_code_of_its_page_with_the_shared_words()
+    {
+        var (h, flow) = Begin();
+        const string page = "http://192.168.1.20:8096/web/#/quickconnect?code=482913";
+
+        h.Emit(Step(new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null, page)));
+        Assert.Equal(SignInStage.ShowCode, flow.Stage);
+        Assert.True(flow.HasCodeQr);
+        Assert.Equal(page, flow.CodeQrData);
+        Assert.Equal("Scan with your phone, sign in to Sub there, then approve.", flow.CodeQrScan);
+        Assert.Equal("Your phone must reach Sub at the same address as this device.", flow.CodeQrReach);
+        var drawn = flow.CodeQr;
+
+        // Each poll repeats the step: the same page is not drawn again.
+        h.Emit(Step(new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null, page)));
+        Assert.Same(drawn, flow.CodeQr);
+
+        // A code without a page has no QR code and no words for one.
+        h.Emit(Step(new AuthStep.ShowCode("105 377", "In Jellyfin, open Quick Connect and enter this code.", null)));
+        Assert.False(flow.HasCodeQr);
+        Assert.Null(flow.CodeQrData);
+        Assert.Equal(string.Empty, flow.CodeQrScan);
+        Assert.Equal("105 377", flow.Code);
     }
 
     [Fact]
@@ -146,6 +174,7 @@ public class SignInTests
         var code = Assert.Single(steps.OfType<AuthStep.ShowCode>());
         Assert.Equal(("482 913", "In Example, open Quick Connect"), (code.Code, code.Hint));
         Assert.Null(code.ExpiresAtMs);
+        Assert.Equal("http://192.168.1.20:8096/web/#/quickconnect?code=482913", code.Qr);
         var fields = Assert.Single(steps.OfType<AuthStep.AskFields>()).Fields;
         Assert.Equal(
             new AuthField("username", "User name", false, null, AuthFieldKind.Email, true, "The e-mail address you signed up with"),

@@ -2224,6 +2224,12 @@
   <data name="SignIn_Browser.Text" xml:space="preserve">
     <value>Continue in your browser. Come back here when you are done.</value>
   </data>
+  <data name="SignIn_CodeQrReach" xml:space="preserve">
+    <value>Your phone must reach {0} at the same address as this device.</value>
+  </data>
+  <data name="SignIn_CodeQrScan" xml:space="preserve">
+    <value>Scan with your phone, sign in to {0} there, then approve.</value>
+  </data>
   <data name="SignIn_CodeSpoken" xml:space="preserve">
     <value>Code {0}</value>
   </data>
