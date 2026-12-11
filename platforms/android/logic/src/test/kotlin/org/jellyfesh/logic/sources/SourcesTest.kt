@@ -133,6 +133,20 @@ class AuthFlowTest {
     }
 
     @Test
+    fun aQuickConnectCodeCarriesTheQrCodeOfItsPage() {
+        val page = "http://192.168.1.20:8096/web/#/quickconnect?code=482913"
+        val session = AuthFlow.onUpdate(
+            AuthSession("org.jellyfesh.jellyfin", AuthMethod.Qr),
+            AuthUpdate("org.jellyfesh.jellyfin", 4, AuthStep.ShowCode("482 913", "Enter this code in Quick Connect.", null, page)),
+        )!!
+        val step = session.step as AuthStep.ShowCode
+        assertEquals(page, AuthFlow.codeQr(step))
+        assertEquals(null, AuthFlow.codeQr(step.copy(qr = null)))
+        assertEquals(null, AuthFlow.codeQr(step.copy(qr = "  ")))
+        assertFalse(session.finished)
+    }
+
+    @Test
     fun allowUnofficialPluginsWarnsOnlyWhileTheCoreSaysTheWarningIsDue() {
         // ADR-0033: the first time, the one warning; accepted once, on at once; off is the setting.
         assertEquals(UnofficialPlugins.Step.Warn, UnofficialPlugins.step(on = true, warningDue = true))

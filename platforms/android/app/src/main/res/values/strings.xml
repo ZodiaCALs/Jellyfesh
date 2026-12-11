@@ -239,6 +239,8 @@
     <string name="sign_in_optional">Optional</string>
     <string name="sign_in_code_a11y">Code %1$s</string>
     <string name="sign_in_code_waiting">Waiting for approval…</string>
+    <string name="sign_in_code_qr_scan">Scan with your phone, sign in to %1$s there, then approve.</string>
+    <string name="sign_in_code_qr_reach">Your phone must reach %1$s at the same address as this device.</string>
 
     <!-- Now Playing -->
     <string name="np_close">Close Now Playing</string>
