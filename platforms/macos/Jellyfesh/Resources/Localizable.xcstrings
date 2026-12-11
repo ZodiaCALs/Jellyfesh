@@ -10885,6 +10885,28 @@
         }
       }
     },
+    "Scan with your phone, sign in to %@ there, then approve.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンで読み取り、そこで %@ にサインインしてから承認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用手机扫描，在手机上登录 %@，然后批准。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用手機掃描，在手機上登入 %@，然後核准。"
+          }
+        }
+      }
+    },
     "Scanning": {
       "localizations": {
         "ja": {
@@ -14709,6 +14731,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你喜歡的歌曲"
+          }
+        }
+      }
+    },
+    "Your phone must reach %@ at the same address as this device.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンは、このデバイスと同じアドレスで %@ に接続できる必要があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的手机必须能通过与此设备相同的地址访问 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的手機必須能透過與此裝置相同的位址連線到 %@。"
           }
         }
       }

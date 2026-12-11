@@ -468,6 +468,21 @@ final class SignInStepTests: XCTestCase {
         XCTAssertEqual(client.sent.last, .cancelLogin(plugin: plugin.id, flow: 5))
     }
 
+    func testAQuickConnectCodeCarriesTheQRCodeOfItsPage() {
+        let store = SourcesStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
+        let plugin = Fixture.plugin(methods: [.qr])
+        store.beginSignIn(plugin, method: .qr)
+        let page = "http://192.168.1.20:8096/web/#/quickconnect?code=481516"
+        let step = SignInStep.showCode(code: "481 516", hint: "Enter it under Quick Connect in Jellyfin.",
+                                       expiresAtMs: nil, qr: page)
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 5, step: step))
+        guard case .showCode(_, _, _, let qr)? = store.signIn?.step else { return XCTFail("expected a code step") }
+        XCTAssertEqual(SignInForm.codeQR(qr), page)
+        XCTAssertNotNil(QRCode.image(for: page), "the page fits a QR code")
+        XCTAssertNil(SignInForm.codeQR(nil), "no page, no QR code")
+        XCTAssertNil(SignInForm.codeQR("  "))
+    }
+
     func testAQRCodeKeepsThePluginsSentence() {
         let store = SourcesStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
         let plugin = Fixture.plugin(methods: [.qr])

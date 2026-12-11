@@ -66,8 +66,8 @@ private struct SignInStepView: View {
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                 }
-            case .showCode(let code, let hint, _, _)?:
-                SignInCode(code: code, hint: hint)
+            case .showCode(let code, let hint, _, let qr)?:
+                SignInCode(code: code, hint: hint, qr: qr, service: flow.pluginName)
             case .openURL(let address)?:
                 VStack(spacing: Tokens.Space.s3) {
                     Text("Continue in your browser. Come back here when you are done.")
@@ -126,10 +126,15 @@ private struct SignInStepView: View {
 
 /// A code to enter on another device (`AuthStep::ShowCode`, Jellyfin's Quick Connect): large and
 /// selectable, with the plugin's words for where to enter it, while the core waits for the
-/// approval.
+/// approval. With a page (plugin API 1.5, ADR-0036), its QR code for a phone follows, with the
+/// words every app shows with it.
 private struct SignInCode: View {
     var code: String
     var hint: String
+    /// The page where the code goes, with the code filled in.
+    var qr: String?
+    /// The source's name, for the words under the QR code.
+    var service: String
 
     var body: some View {
         VStack(spacing: Tokens.Space.s3) {
@@ -141,6 +146,22 @@ private struct SignInCode: View {
                 .accessibilityLabel(Text("Code \(SignInForm.spelledOut(code))"))
             if !hint.isEmpty {
                 Text(hint)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+            }
+            if let page = SignInForm.codeQR(qr), let image = QRCode.image(for: page) {
+                Image(nsImage: image)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 180, height: 180)
+                    .padding(Tokens.Space.s3)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.rLg).fill(Color.white))
+                    .accessibilityLabel(Text("Sign-in QR code"))
+                Text("Scan with your phone, sign in to \(service) there, then approve.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                Text("Your phone must reach \(service) at the same address as this device.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
             }
