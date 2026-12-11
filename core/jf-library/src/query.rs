@@ -63,13 +63,21 @@ pub(crate) fn track(conn: &Connection, id: TrackId) -> Result<Option<Track>, Lib
         .optional()?)
 }
 
-pub(crate) fn tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, LibraryError> {
-    let dir = if q.descending { "DESC" } else { "ASC" };
-    // Unknown values sort last in both directions; the remaining keys follow `dir`.
-    let (nulls_last, keys): (&str, &[&str]) = match q.sort {
-        TrackSort::Title => ("", &["t.title_norm", "t.id"]),
+/// How [`tracks`] orders a [`TrackSort`]: tracks whose `unknown` expression
+/// holds (no artist, say) come last in both directions, and the `keys`
+/// follow the direction asked for.
+struct TrackOrder {
+    /// True for the tracks that sort last; an index (`schema::READ_INDEXES`)
+    /// starts with it, so known and unknown tracks are two ranges of it.
+    unknown: Option<&'static str>,
+    keys: &'static [&'static str],
+}
+
+fn track_order(sort: TrackSort) -> TrackOrder {
+    let (unknown, keys): (Option<&'static str>, &'static [&'static str]) = match sort {
+        TrackSort::Title => (None, &["t.title_norm", "t.id"]),
         TrackSort::Artist => (
-            "t.artist IS NULL, ",
+            Some("t.artist IS NULL"),
             &[
                 "t.artist_norm",
                 "t.album_norm",
@@ -80,7 +88,7 @@ pub(crate) fn tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, Li
             ],
         ),
         TrackSort::Album => (
-            "t.album IS NULL, ",
+            Some("t.album IS NULL"),
             &[
                 "t.album_norm",
                 "t.album_id",
@@ -91,7 +99,7 @@ pub(crate) fn tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, Li
             ],
         ),
         TrackSort::Year => (
-            "t.year IS NULL, ",
+            Some("t.year IS NULL"),
             &[
                 "t.year",
                 "t.album_norm",
@@ -101,26 +109,104 @@ pub(crate) fn tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, Li
                 "t.id",
             ],
         ),
-        TrackSort::Duration => ("t.duration_ms IS NULL, ", &["t.duration_ms", "t.id"]),
-        TrackSort::Path => ("", &["t.path"]),
-        TrackSort::Added => ("", &["t.added_at", "t.id"]),
+        TrackSort::Duration => (Some("t.duration_ms IS NULL"), &["t.duration_ms", "t.id"]),
+        TrackSort::Path => (None, &["t.path"]),
+        TrackSort::Added => (None, &["t.added_at", "t.id"]),
     };
-    let order: Vec<String> = keys.iter().map(|key| format!("{key} {dir}")).collect();
-    let sql = format!(
-        "SELECT {TRACK_COLUMNS} FROM tracks t
-         WHERE (?1 IS NULL OR t.album_id = ?1)
-           AND (?2 IS NULL OR t.id IN (SELECT track_id FROM track_artists WHERE artist_id = ?2))
-         ORDER BY {nulls_last}{}
-         LIMIT ?3 OFFSET ?4",
-        order.join(", ")
-    );
+    TrackOrder { unknown, keys }
+}
+
+/// The statement behind [`tracks`] for one part of the list: `part` `None`
+/// is the whole list in one statement, `Some(false)` the tracks whose sort
+/// key is known, `Some(true)` the others. Parameters: the album and artist
+/// filters the query has (in that order), then the limit and the offset.
+fn tracks_sql(q: &TrackQuery, part: Option<bool>) -> String {
+    let order = track_order(q.sort);
+    let dir = if q.descending { "DESC" } else { "ASC" };
+    let mut filters: Vec<String> = Vec::new();
+    // Only the filters the query has, so each is an index search; a
+    // `?1 IS NULL OR …` term would make every filtered list scan the table.
+    if q.album_id.is_some() {
+        filters.push(format!("t.album_id = ?{}", filters.len() + 1));
+    }
+    if q.artist_id.is_some() {
+        filters.push(format!(
+            "t.id IN (SELECT track_id FROM track_artists WHERE artist_id = ?{})",
+            filters.len() + 1
+        ));
+    }
+    let mut keys: Vec<String> = Vec::new();
+    match (order.unknown, part) {
+        (Some(unknown), Some(last)) => filters.push(format!("({unknown}) = {}", u8::from(last))),
+        // Unknown values sort last in both directions; the keys follow `dir`.
+        (Some(unknown), None) => keys.push(unknown.to_owned()),
+        (None, _) => {}
+    }
+    keys.extend(order.keys.iter().map(|key| format!("{key} {dir}")));
+    let filter = if filters.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", filters.join(" AND "))
+    };
+    let n = filters.iter().filter(|f| f.contains('?')).count();
+    format!(
+        "SELECT {TRACK_COLUMNS} FROM tracks t {filter} ORDER BY {} LIMIT ?{} OFFSET ?{}",
+        keys.join(", "),
+        n + 1,
+        n + 2
+    )
+}
+
+/// Runs one statement of [`tracks_sql`].
+fn tracks_part(
+    conn: &Connection,
+    q: &TrackQuery,
+    part: Option<bool>,
+    limit: usize,
+    offset: usize,
+) -> Result<Vec<Track>, LibraryError> {
+    let mut values: Vec<i64> = [q.album_id, q.artist_id].into_iter().flatten().collect();
+    values.extend([to_i64(limit), to_i64(offset)]);
     let rows = conn
-        .prepare_cached(&sql)?
-        .query_map(
-            params![q.album_id, q.artist_id, to_i64(q.limit), to_i64(q.offset)],
-            track_from_row,
-        )?
+        .prepare_cached(&tracks_sql(q, part))?
+        .query_map(rusqlite::params_from_iter(values), track_from_row)?
         .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// A page of tracks. A filtered list (an album's, an artist's) is small and
+/// sorted at once. The whole library is read in index order, never sorted
+/// whole: for orders whose unknown values go last (no artist, album, year
+/// or length), the known tracks and then the unknown ones are each one
+/// range of an index, in either direction.
+pub(crate) fn tracks(conn: &Connection, q: &TrackQuery) -> Result<Vec<Track>, LibraryError> {
+    let filtered = q.album_id.is_some() || q.artist_id.is_some();
+    if filtered || track_order(q.sort).unknown.is_none() {
+        return tracks_part(conn, q, None, q.limit, q.offset);
+    }
+    let mut rows = tracks_part(conn, q, Some(false), q.limit, q.offset)?;
+    if rows.len() >= q.limit {
+        return Ok(rows);
+    }
+    // The page reaches past the known tracks: how many there are is the
+    // offset plus what came, or, when none came, has to be counted.
+    let known = if rows.is_empty() {
+        let unknown = track_order(q.sort).unknown.unwrap_or("0");
+        let counted: i64 = conn
+            .prepare_cached(&format!("SELECT COUNT(*) FROM tracks t WHERE ({unknown}) = 0"))?
+            .query_row([], |row| row.get(0))?;
+        usize::try_from(counted).unwrap_or(0)
+    } else {
+        q.offset + rows.len()
+    };
+    let rest = tracks_part(
+        conn,
+        q,
+        Some(true),
+        q.limit - rows.len(),
+        q.offset.saturating_sub(known),
+    )?;
+    rows.extend(rest);
     Ok(rows)
 }
 
@@ -302,4 +388,87 @@ pub(crate) fn non_negative(value: i64) -> u64 {
 
 pub(crate) fn to_i64(n: usize) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// A migrated, empty catalogue in memory, with the read indexes.
+    pub(crate) fn catalogue() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::schema::migrate_to(&conn, crate::schema::SCHEMA_VERSION).unwrap();
+        crate::schema::ensure_read_indexes(&conn).unwrap();
+        conn
+    }
+
+    /// SQLite's plan for `sql`, one step per line; every `?N` bound to 1.
+    pub(crate) fn plan(conn: &Connection, sql: &str) -> String {
+        let count = (1..=9).filter(|n| sql.contains(&format!("?{n}"))).count();
+        let mut statement = conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+        let steps: Vec<String> = statement
+            .query_map(rusqlite::params_from_iter(vec![1_i64; count]), |row| row.get(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        steps.join("\n")
+    }
+
+    const SORTS: [TrackSort; 7] = [
+        TrackSort::Artist,
+        TrackSort::Title,
+        TrackSort::Album,
+        TrackSort::Year,
+        TrackSort::Duration,
+        TrackSort::Path,
+        TrackSort::Added,
+    ];
+
+    #[test]
+    fn the_whole_library_is_read_in_index_order_never_sorted() {
+        let conn = catalogue();
+        for sort in SORTS {
+            for descending in [false, true] {
+                let q = TrackQuery {
+                    sort,
+                    descending,
+                    ..TrackQuery::default()
+                };
+                let parts = match track_order(sort).unknown {
+                    Some(_) => vec![Some(false), Some(true)],
+                    None => vec![None],
+                };
+                for part in parts {
+                    let plan = plan(&conn, &tracks_sql(&q, part));
+                    assert!(
+                        !plan.contains("TEMP B-TREE") && plan.contains("USING INDEX"),
+                        "{sort:?} descending {descending} part {part:?}:\n{plan}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn filtered_lists_search_an_index_instead_of_scanning_the_library() {
+        let conn = catalogue();
+        for sort in SORTS {
+            for descending in [false, true] {
+                for (album_id, artist_id) in [(Some(1), None), (None, Some(1)), (Some(1), Some(1))] {
+                    let q = TrackQuery {
+                        sort,
+                        descending,
+                        album_id,
+                        artist_id,
+                        ..TrackQuery::default()
+                    };
+                    let plan = plan(&conn, &tracks_sql(&q, None));
+                    assert!(
+                        !plan.lines().any(|step| step.starts_with("SCAN")),
+                        "{sort:?} descending {descending} album {album_id:?} artist {artist_id:?}:\n{plan}"
+                    );
+                }
+            }
+        }
+    }
 }

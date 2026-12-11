@@ -404,6 +404,7 @@ impl Library {
              PRAGMA foreign_keys = ON;",
         )?;
         schema::migrate_to(&conn, version)?;
+        schema::ensure_read_indexes(&conn)?;
         Ok(Self {
             conn,
             cache_dir: cache_dir.to_path_buf(),
