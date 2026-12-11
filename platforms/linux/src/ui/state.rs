@@ -20,8 +20,9 @@ use jf_core::{
     AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, Command, CommandId, CommentsPage,
     DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, ForYouSnapshot,
     LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate, ProSnapshot,
-    QueueSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage, SearchUpdate, Settings, Snapshot,
-    SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot, UpdateSnapshot, monotonic_now_ns,
+    QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage, SearchUpdate, Settings,
+    Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot, UpdateSnapshot,
+    monotonic_now_ns,
 };
 
 use crate::logic::remote::{self, RemoteView};
@@ -77,6 +78,8 @@ pub enum Change<'a> {
     SourceLibrary,
     /// The `ForYou` slice changed (ADR-0031 §2).
     ForYou,
+    /// The `Radio` slice changed (ADR-0035).
+    Radio,
     /// How a CSV import goes, and how it ended (ADR-0031 §1).
     PlaylistImport(&'a Arc<PlaylistImportUpdate>),
     /// The window switched between the phone layout and the sidebar panel.
@@ -119,6 +122,8 @@ pub struct App {
     /// The `ForYou` slice (ADR-0031 §2), once the core has sent it: it is
     /// not in the snapshot, and comes when For You first asks.
     pub for_you: RefCell<Option<Arc<ForYouSnapshot>>>,
+    /// The `Radio` slice (ADR-0035).
+    pub radio: RefCell<Arc<RadioSnapshot>>,
     pub muted: Cell<bool>,
     pub library_revision: Cell<u64>,
     pub scanning: Cell<bool>,
@@ -177,6 +182,7 @@ struct Dirty {
     downloads: bool,
     source_library: bool,
     for_you: bool,
+    radio: bool,
 }
 
 impl App {
@@ -209,6 +215,7 @@ impl App {
             downloads: RefCell::new(snapshot.downloads),
             source_library: RefCell::new(snapshot.source_library),
             for_you: RefCell::new(None),
+            radio: RefCell::new(snapshot.radio),
             muted: Cell::new(snapshot.muted),
             library_revision: Cell::new(snapshot.library_revision),
             scanning: Cell::new(snapshot.scanning),
@@ -323,6 +330,7 @@ impl App {
             downloads,
             source_library,
             for_you,
+            radio,
         } = dirty;
         if settings {
             self.emit(&Change::Settings);
@@ -380,6 +388,9 @@ impl App {
         }
         if for_you {
             self.emit(&Change::ForYou);
+        }
+        if radio {
+            self.emit(&Change::Radio);
         }
         if playback || now || lyrics || remote {
             self.scheduler.refresh();
@@ -503,6 +514,10 @@ impl App {
             Event::SearchPage(page) => self.emit(&Change::SearchPage(&page)),
             // A list's next page: its first 100 entries show meanwhile.
             Event::SourceLibraryPage(_) => {}
+            Event::Radio(r) => {
+                *self.radio.borrow_mut() = r;
+                dirty.radio = true;
+            }
             Event::ForYou(f) => {
                 *self.for_you.borrow_mut() = Some(f);
                 dirty.for_you = true;

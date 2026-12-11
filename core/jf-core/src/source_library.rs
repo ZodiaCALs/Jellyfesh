@@ -268,6 +268,19 @@ impl Lists {
             .collect()
     }
 
+    /// The liked songs kept for the source's shown account (the first page
+    /// of its list): Radio's seeds (ADR-0035). `None` when the list was never
+    /// loaded.
+    pub(crate) fn liked_songs(&mut self, plugin: &str) -> Option<Vec<Item>> {
+        let list = self
+            .source(plugin)
+            .lists
+            .iter()
+            .find(|l| l.part == SourceLibraryPart::LikedSongs)?;
+        list.refreshed_at_ms
+            .map(|_| list.entries.iter().map(|e| e.item.clone()).collect())
+    }
+
     /// The lists `account`'s copy of a source said it does not keep (for
     /// `PluginSummary::offers`, ADR-0029 §4), without changing the account
     /// shown.

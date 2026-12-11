@@ -351,6 +351,8 @@ mirror_enum!(CoreCommand => Command {
     CancelTextModelDownload { id },
     DeleteTextModel { id },
     ClearSortingResults,
+    StartRadio,
+    StopRadio,
 });
 
 use jf::DownloadTarget as CoreDownloadTarget;
@@ -1053,6 +1055,7 @@ into_arc!(
     DownloadsSnapshot => jf::DownloadsSnapshot,
     PlaylistImportUpdate => jf::PlaylistImportUpdate,
     ForYouSnapshot => jf::ForYouSnapshot,
+    RadioSnapshot => jf::RadioSnapshot,
 );
 
 // ---- AI Lyrics, the look, Pro and updates (ADR-0019 – ADR-0021) ---------------------------------
@@ -1359,6 +1362,7 @@ mirror_struct!(jf::ForYouSnapshot => ForYouSnapshot {
     because_loading,
     because_refreshed_at_ms,
 });
+mirror_struct!(jf::RadioSnapshot => RadioSnapshot { version, on, seeds, finding });
 
 use jf::DownloadsPaused as CoreDownloadsPaused;
 mirror_enum!(CoreDownloadsPaused => DownloadsPaused { Offline, Metered });
@@ -1422,6 +1426,7 @@ impl From<jf::Snapshot> for Snapshot {
             update: value.update.conv(),
             source_library: value.source_library.conv(),
             downloads: value.downloads.conv(),
+            radio: value.radio.conv(),
         }
     }
 }
@@ -1448,6 +1453,7 @@ impl From<Snapshot> for jf::Snapshot {
             update: value.update.conv(),
             source_library: value.source_library.conv(),
             downloads: value.downloads.conv(),
+            radio: value.radio.conv(),
         }
     }
 }
@@ -1535,6 +1541,9 @@ impl From<jf::Event> for Event {
             jf::Event::ForYou(snapshot) => Event::ForYou {
                 snapshot: snapshot.conv(),
             },
+            jf::Event::Radio(snapshot) => Event::Radio {
+                snapshot: snapshot.conv(),
+            },
         }
     }
 }
@@ -1581,6 +1590,7 @@ impl From<Event> for jf::Event {
             Event::Downloads { snapshot } => jf::Event::Downloads(snapshot.conv()),
             Event::PlaylistImport { update } => jf::Event::PlaylistImport(update.conv()),
             Event::ForYou { snapshot } => jf::Event::ForYou(snapshot.conv()),
+            Event::Radio { snapshot } => jf::Event::Radio(snapshot.conv()),
         }
     }
 }
