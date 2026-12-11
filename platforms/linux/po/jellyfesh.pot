@@ -3131,6 +3131,16 @@ msgstr ""
 msgid "Code {code}"
 msgstr ""
 
+#: src/ui/sources_ui.rs:1007
+#, no-c-format
+msgid "Scan with your phone, sign in to {name} there, then approve."
+msgstr ""
+
+#: src/ui/sources_ui.rs:1011
+#, no-c-format
+msgid "Your phone must reach {name} at the same address as this device."
+msgstr ""
+
 #: src/ui/sources_ui.rs:1006
 #, no-c-format
 msgid "Waiting for approval…"

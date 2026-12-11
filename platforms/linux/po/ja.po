@@ -3162,6 +3162,16 @@ msgstr "スマートフォンの {name} アプリでコードを読み取って�
 msgid "Code {code}"
 msgstr "コード {code}"
 
+#: src/ui/sources_ui.rs:1007
+#, no-c-format
+msgid "Scan with your phone, sign in to {name} there, then approve."
+msgstr "スマートフォンで読み取り、そこで {name} にサインインしてから承認してください。"
+
+#: src/ui/sources_ui.rs:1011
+#, no-c-format
+msgid "Your phone must reach {name} at the same address as this device."
+msgstr "スマートフォンは、このデバイスと同じアドレスで {name} に接続できる必要があります。"
+
 #: src/ui/sources_ui.rs:1006
 #, no-c-format
 msgid "Waiting for approval…"

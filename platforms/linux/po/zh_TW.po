@@ -3133,6 +3133,16 @@ msgstr "用手機上的 {name} App 掃描 QR 碼。"
 msgid "Code {code}"
 msgstr "代碼 {code}"
 
+#: src/ui/sources_ui.rs:1007
+#, no-c-format
+msgid "Scan with your phone, sign in to {name} there, then approve."
+msgstr "用手機掃描，在手機上登入 {name}，然後核准。"
+
+#: src/ui/sources_ui.rs:1011
+#, no-c-format
+msgid "Your phone must reach {name} at the same address as this device."
+msgstr "你的手機必須能透過與此裝置相同的位址連線到 {name}。"
+
 #: src/ui/sources_ui.rs:1006
 #, no-c-format
 msgid "Waiting for approval…"

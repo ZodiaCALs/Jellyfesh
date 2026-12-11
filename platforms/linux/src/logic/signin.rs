@@ -3,8 +3,9 @@
 //! plugin describes it (label, kind, secret, required, placeholder, help),
 //! as Jellyfesh Web's sign-in sheet does. The core and the plugin check the
 //! answers; this only decides the input and when Sign In can be pressed.
+//! Also whether a code to type elsewhere has a QR code beside it.
 
-use jf_core::{AuthField, AuthFieldKind};
+use jf_core::{AuthField, AuthFieldKind, AuthStep};
 
 /// The input a field gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +43,16 @@ pub fn input_for(field: &AuthField) -> Input {
     }
 }
 
+/// The page drawn as a QR code beside a code to type elsewhere
+/// (`AuthStep::ShowCode`'s `qr`, plugin API 1.5, ADR-0036), when the step
+/// has one. The dialog shows it with the words every app shows with it.
+pub fn code_qr(step: &AuthStep) -> Option<&str> {
+    match step {
+        AuthStep::ShowCode { qr: Some(page), .. } if !page.trim().is_empty() => Some(page.trim()),
+        _ => None,
+    }
+}
+
 /// Whether Sign In can be pressed: every required field has something in
 /// it (spaces alone do not count). Optional fields may stay empty.
 pub fn ready<'a>(fields: impl IntoIterator<Item = (&'a AuthField, &'a str)>) -> bool {
@@ -53,6 +64,35 @@ pub fn ready<'a>(fields: impl IntoIterator<Item = (&'a AuthField, &'a str)>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn code(qr: Option<&str>) -> AuthStep {
+        AuthStep::ShowCode {
+            code: "482 913".into(),
+            hint: "In Jellyfin, open Quick Connect.".into(),
+            expires_at_ms: None,
+            qr: qr.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn a_code_has_a_qr_code_only_with_a_page() {
+        let page = "http://192.168.1.20:8096/web/#/quickconnect?code=482913";
+        assert_eq!(code_qr(&code(Some(page))), Some(page));
+        assert_eq!(code_qr(&code(None)), None);
+        assert_eq!(code_qr(&code(Some("  "))), None);
+        assert_eq!(
+            code_qr(&AuthStep::ShowQr {
+                data: page.into(),
+                hint: None,
+                expires_at_ms: None
+            }),
+            None,
+            "a QR step is drawn as one already"
+        );
+        // A Quick Connect page fits a QR code with room to spare.
+        let matrix = qrcode::QrCode::new(page.as_bytes()).unwrap();
+        assert!(matrix.width() <= 41, "{}", matrix.width());
+    }
 
     fn field(kind: AuthFieldKind, secret: bool, required: bool) -> AuthField {
         AuthField {
