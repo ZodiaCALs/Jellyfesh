@@ -36,6 +36,8 @@ use crate::types::{
 };
 use crate::{items, lyrics, theme};
 
+mod radio;
+
 /// Queue changes are written at most this often.
 const SAVE_DEBOUNCE: Duration = Duration::from_secs(1);
 /// Previous restarts the current track after this much of it has played.
@@ -90,6 +92,8 @@ pub(crate) enum Msg {
     ForYou(crate::for_you::ForYouMsg),
     /// The Pro code list, as the code thread read it (ADR-0032).
     ProCode(crate::pro::CodeRead),
+    /// A Radio refill's answers (ADR-0035).
+    Radio(crate::radio::RadioMsg),
     Shutdown,
 }
 
@@ -273,6 +277,8 @@ pub(crate) struct Actor {
     /// The playing source song reopened at a new streaming level: its start
     /// is the same listen going on.
     reopening: Option<u64>,
+    /// Radio (ADR-0035): the station while it is on.
+    radio: crate::radio::Radio,
 }
 
 /// The network the platform reports.
@@ -389,6 +395,7 @@ impl Shared {
                     bytes_used: 0,
                     paused: None,
                 }),
+                radio: Arc::default(),
             }),
             subscribers: Mutex::new(Vec::new()),
             queue: RwLock::new(queue),
@@ -643,6 +650,7 @@ impl Actor {
             config.data_dir.join("downloads.json"),
             shared.finished.clone(),
         );
+        let radio = crate::radio::Radio::new(config.radio_seed);
         let mut actor = Actor {
             config,
             shared: shared.clone(),
@@ -698,6 +706,7 @@ impl Actor {
             downloads_version: 0,
             growing: None,
             reopening: None,
+            radio,
         };
         actor.sources.set_level(actor.streaming_level());
         let revision = actor.library.revision().unwrap_or(0);
@@ -717,6 +726,17 @@ impl Actor {
             actor.on_pro_read(read);
         }
         actor.publish_pro();
+        // Radio was on with the restored queue: it goes on (ADR-0035).
+        if actor.config.restore_session
+            && !actor.shared.read_queue().is_empty()
+            && let Some(store) = &actor.store
+        {
+            match store.setting::<crate::radio::Kept>(crate::radio::KEPT_KEY) {
+                Ok(Some(kept)) => actor.radio.restore(kept),
+                Ok(None) => {}
+                Err(e) => tracing::warn!("could not restore Radio: {e}"),
+            }
+        }
         actor.publish_sources(true);
         actor.ai.publish(&actor.shared);
         // Downloads from the last run go on.
@@ -765,6 +785,7 @@ impl Actor {
                     Ok(Msg::PlaylistImport(msg)) => self.on_import(msg),
                     Ok(Msg::ForYou(msg)) => self.on_for_you(msg),
                     Ok(Msg::ProCode(read)) => self.on_pro_read(read),
+                    Ok(Msg::Radio(msg)) => self.on_radio(msg),
                     Ok(Msg::Shutdown) | Err(_) => break,
                 },
                 recv(engine_events) -> ev => match ev {
@@ -846,6 +867,8 @@ impl Actor {
                 if tracks.is_empty() {
                     return Err(CoreError::Other("nothing to play".into()));
                 }
+                // Something else plays: Radio ends (ADR-0035).
+                self.radio_off();
                 if let Some(plugin) = self.remote_plugin(&tracks, start) {
                     return self.play_remote_tracks(&plugin, &tracks, start, None);
                 }
@@ -881,11 +904,13 @@ impl Actor {
                 } else {
                     self.rearm();
                 }
+                self.radio_check();
             }
             Command::MoveInQueue { uid, to } => {
                 self.shared.write_queue().move_item(uid, to)?;
                 self.queue_changed();
                 self.rearm();
+                self.radio_check();
             }
             Command::JumpTo { uid } => {
                 self.shared.write_queue().jump_to(uid)?;
@@ -895,6 +920,7 @@ impl Actor {
                 self.start_current()?;
             }
             Command::ClearQueue => {
+                self.radio_off();
                 self.shared.write_queue().clear();
                 self.queue_changed();
                 self.stop_playback(Status::Stopped);
@@ -1042,6 +1068,7 @@ impl Actor {
                 if tracks.is_empty() {
                     return Err(CoreError::Other("nothing to play".into()));
                 }
+                self.radio_off();
                 let start = start.min(tracks.len() - 1);
                 if let Some(plugin) = self.remote_plugin(&tracks, start) {
                     return self.play_remote_tracks(&plugin, &tracks, start, Some(shuffle));
@@ -1197,6 +1224,7 @@ impl Actor {
             Command::SetFavorite { track, favorite } => {
                 self.library.set_favorite(&items::item_for(&track), favorite)?;
                 self.library_changed();
+                self.publish_radio();
             }
             Command::InstallPlugin { path } => {
                 let path = std::path::absolute(&path).unwrap_or(path);
@@ -1341,9 +1369,15 @@ impl Actor {
             Command::Discover { source } => self.discover(id, source)?,
             Command::Details { item } => self.details(id, item)?,
             Command::Comments { item, page } => self.comments(id, item, page)?,
+            Command::StartRadio => self.start_radio()?,
+            Command::StopRadio => self.stop_radio(),
             Command::SetNetworkState { online, metered } => {
                 let back = online && !self.network.online;
+                let changed = online != self.network.online;
                 self.network = Network { online, metered };
+                if changed {
+                    self.radio_network(online);
+                }
                 // A Pro code check that failed is tried again (ADR-0032 §3).
                 if back {
                     let read = self.pro.network_back();
@@ -1603,6 +1637,8 @@ impl Actor {
         if self.status == Status::Playing {
             self.pause();
         }
+        // Playing elsewhere ends Radio (ADR-0035).
+        self.radio_off();
         // The new session takes the slice over first, so the old one ends quietly.
         let session = remote::Session::start(backend, source, self.shared.clone(), first)?;
         self.remote = Some(session);
@@ -2191,6 +2227,7 @@ impl Actor {
             let _ = self.shared.write_queue().jump_to(uid);
             self.queue_changed();
         }
+        self.radio_queue_ended();
     }
 
     fn on_engine(&mut self, ev: EngineEvent) {
@@ -2344,6 +2381,7 @@ impl Actor {
         }
         let changed = self.media_uid != Some(item.uid);
         let job = self.media_job(&item, &now);
+        let (title, artist) = (now.title.clone(), now.artist.clone());
         self.set_now_playing(Some(now));
         if changed && let Some(job) = job {
             self.media_uid = Some(item.uid);
@@ -2353,6 +2391,10 @@ impl Actor {
         self.rearm();
         self.publish_playback();
         self.save_playback();
+        if !reopened {
+            // Radio hears what played, and refills when the queue runs low.
+            self.radio_played(&item.track, &title, artist.as_deref());
+        }
     }
 
     /// The lyrics, artwork and theme to find for a queue entry.
@@ -2714,6 +2756,10 @@ impl Actor {
             return;
         }
         let result = self.sources.resolved(uid, result);
+        if result.is_err() {
+            // A song Radio queued would not start: its source rests (ADR-0035).
+            self.radio_entry_failed(uid);
+        }
         if self.pending_start == Some(uid) && current == Some(uid) {
             if let Err(error) = result {
                 // Like a file that cannot be opened: say why, move on.
@@ -2753,6 +2799,9 @@ impl Actor {
         {
             // The entry after the current one: arm it for a gapless join.
             self.rearm();
+        } else if result.is_err() {
+            // Radio's songs that would not start went: it refills.
+            self.radio_check();
         }
     }
 
@@ -2962,6 +3011,7 @@ impl Actor {
                 shuffle,
             } => {
                 let (tracks, start) = sources::collection_queue(plugin, &items, requested)?;
+                self.radio_off();
                 let uids = {
                     let mut q = self.shared.write_queue();
                     q.set_shuffle(shuffle);
@@ -3111,6 +3161,8 @@ impl Actor {
             self.sorting.publish(&self.shared);
         }
         self.refresh_look(false);
+        // The sources Radio mixes may have changed (ADR-0035).
+        self.publish_radio();
     }
 
     fn publish_playback(&mut self) {
@@ -3543,6 +3595,8 @@ impl Actor {
         });
         self.shared.update(|s| s.source_library = snapshot.clone());
         self.shared.emit(Event::SourceLibrary(snapshot));
+        // Radio's liked songs come from these lists too (ADR-0035).
+        self.publish_radio();
     }
 
     /// After the `Sources` slice: the `SourceLibrary` slice follows when the
@@ -3749,6 +3803,10 @@ impl Actor {
         let start = self.for_you.refresh(plugin, &covered, newest, unix_ms());
         self.start_for_you(start);
         self.publish_for_you();
+        // For You shows Radio: its liked songs need the sources' lists.
+        if plugin.is_none() {
+            self.refresh_unloaded_likes();
+        }
         Ok(())
     }
 

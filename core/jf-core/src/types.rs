@@ -83,6 +83,9 @@ pub struct Config {
     /// the home folder), else `<data_dir>/Downloads`.
     /// [`DownloadSettings::folder`] replaces it when the person chose one.
     pub downloads_dir: Option<PathBuf>,
+    /// The seed of Radio's stations (ADR-0035), so a test can follow its
+    /// picks; `None` (the default) draws a new one for each station.
+    pub radio_seed: Option<u64>,
 }
 
 /// Jellyfesh Pro in this build (ADR-0021, ADR-0032).
@@ -191,6 +194,7 @@ impl std::fmt::Debug for Config {
             .field("pro", &self.pro)
             .field("speech_store", &self.speech_store)
             .field("downloads_dir", &self.downloads_dir)
+            .field("radio_seed", &self.radio_seed)
             .finish()
     }
 }
@@ -220,6 +224,7 @@ impl Config {
             text_store: None,
             text_access: None,
             downloads_dir: None,
+            radio_seed: None,
         }
     }
 }
@@ -768,6 +773,19 @@ pub enum Command {
     },
     /// Clear Sorting Results: forgets every remembered group.
     ClearSortingResults,
+
+    // ---- Radio (ADR-0035) -------------------------------------------------
+    /// Starts Radio: the queue becomes one of the liked songs (the library's
+    /// favourites and the sources' liked songs Radio may mix), playing, and
+    /// songs like them follow, a few at a time (the `Radio` slice's `on`).
+    /// Shuffle and repeat go off. Fails without liked songs ("Like a few
+    /// songs, then start Radio."), and offline when none of them plays
+    /// without the network.
+    StartRadio,
+    /// Stop Radio: the songs Radio queued after the one playing go, and no
+    /// more follow; the song playing plays on. Playing anything else ends
+    /// Radio too, as do Clear Queue and a remote session.
+    StopRadio,
 }
 
 /// What [`Command::Download`] downloads.
@@ -1992,6 +2010,8 @@ pub struct Snapshot {
     pub source_library: Arc<SourceLibrarySnapshot>,
     /// Downloads (ADR-0025).
     pub downloads: Arc<DownloadsSnapshot>,
+    /// Radio (ADR-0035).
+    pub radio: Arc<RadioSnapshot>,
 }
 
 /// What the core tells subscribers. Slices arrive whole whenever their
@@ -2070,6 +2090,8 @@ pub enum Event {
     PlaylistImport(Arc<PlaylistImportUpdate>),
     /// The `ForYou` slice changed.
     ForYou(Arc<ForYouSnapshot>),
+    /// The `Radio` slice changed (ADR-0035).
+    Radio(Arc<RadioSnapshot>),
 }
 
 // ---- AI Lyrics (ADR-0019) ------------------------------------------------------------------------
@@ -3019,6 +3041,26 @@ pub struct ForYouSnapshot {
     pub because_loading: bool,
     /// When Because You Played was made, in ms since the Unix epoch.
     pub because_refreshed_at_ms: Option<i64>,
+}
+
+// ---- Radio (ADR-0035) ------------------------------------------------------------------------------
+
+/// The `Radio` slice (ADR-0035): songs like the person's liked songs, from
+/// the library and the sources, a few queued at a time, until something else
+/// plays or Stop Radio.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RadioSnapshot {
+    pub version: u64,
+    /// Radio is on: the queue plays from Radio. The player and the queue say
+    /// "Playing from Radio" and offer Stop Radio.
+    pub on: bool,
+    /// The liked songs Radio starts from: the library's favourites and the
+    /// liked songs of the signed-in sources whose terms let their songs play
+    /// beside others' (never Spotify's). With none, Radio shows "Like a few
+    /// songs, then start Radio." instead of its button.
+    pub seeds: u32,
+    /// Radio is finding the next songs (asking the sources).
+    pub finding: bool,
 }
 
 // ---- downloads (ADR-0025) -------------------------------------------------------------------------

@@ -21,6 +21,8 @@ jf-tokens.workspace = true
 jf-plugin-host.workspace = true
 # AI Sorting (ADR-0030): grouping, the text model and its downloads.
 jf-sorting.workspace = true
+# Radio's station (ADR-0035), shared with Jellyfesh Web.
+jf-radio.workspace = true
 jf-text.workspace = true
 jf-models.workspace = true
 # On-device recognition for AI Lyrics (ADR-0019 §5): the model catalogue and downloads; the

@@ -35,6 +35,7 @@ pub mod paths;
 mod playlist_import;
 mod pro;
 mod quality;
+mod radio;
 mod remote;
 mod secrets;
 mod source_library;

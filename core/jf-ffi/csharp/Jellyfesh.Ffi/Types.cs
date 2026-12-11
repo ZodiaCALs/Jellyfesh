@@ -185,6 +185,8 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.CancelTextModelDownload), "CancelTextModelDownload")]
 [JsonDerivedType(typeof(Command.DeleteTextModel), "DeleteTextModel")]
 [JsonDerivedType(typeof(Command.ClearSortingResults), "ClearSortingResults")]
+[JsonDerivedType(typeof(Command.StartRadio), "StartRadio")]
+[JsonDerivedType(typeof(Command.StopRadio), "StopRadio")]
 public abstract record Command
 {
     private Command() { }
@@ -443,6 +445,14 @@ public abstract record Command
 
     /// <summary>Clear Sorting Results.</summary>
     public sealed record ClearSortingResults : Command;
+
+    /// <summary>Starts Radio (ADR-0035): the queue becomes one of the liked songs, playing, and
+    /// songs like them follow. Fails without liked songs ("Like a few songs, then start
+    /// Radio.").</summary>
+    public sealed record StartRadio : Command;
+
+    /// <summary>Stop Radio: the songs Radio queued after the one playing go.</summary>
+    public sealed record StopRadio : Command;
 }
 
 /// <summary>What Command.Download downloads.</summary>
@@ -1505,7 +1515,8 @@ public sealed record Snapshot(
     ProSnapshot? Pro = null,
     UpdateSnapshot? Update = null,
     SourceLibrarySnapshot? SourceLibrary = null,
-    DownloadsSnapshot? Downloads = null);
+    DownloadsSnapshot? Downloads = null,
+    RadioSnapshot? Radio = null);
 
 /// <summary>What the core tells the listener. Slice events carry the slice as Snapshot.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -1542,6 +1553,7 @@ public sealed record Snapshot(
 [JsonDerivedType(typeof(Event.Downloads), "Downloads")]
 [JsonDerivedType(typeof(Event.PlaylistImport), "PlaylistImport")]
 [JsonDerivedType(typeof(Event.ForYou), "ForYou")]
+[JsonDerivedType(typeof(Event.Radio), "Radio")]
 public abstract record Event
 {
     private Event() { }
@@ -1633,6 +1645,9 @@ public abstract record Event
 
     /// <summary>The ForYou slice changed.</summary>
     public sealed record ForYou(ForYouSnapshot Snapshot) : Event;
+
+    /// <summary>The Radio slice changed (ADR-0035).</summary>
+    public sealed record Radio(RadioSnapshot Snapshot) : Event;
 }
 
 // ---- AI Lyrics (ADR-0019) -------------------------------------------------------------------
@@ -2345,6 +2360,19 @@ public sealed record ForYouSnapshot(
     IReadOnlyList<BecauseYouPlayed> Because,
     bool BecauseLoading,
     long? BecauseRefreshedAtMs);
+
+/// <summary>The Radio slice (ADR-0035): songs like the person's liked songs, from the library
+/// and the sources, a few queued at a time, until something else plays or Stop Radio.</summary>
+/// <param name="On">Radio is on: the player and the queue say "Playing from Radio" and offer
+/// Stop Radio.</param>
+/// <param name="Seeds">The liked songs Radio starts from. With none, Radio shows "Like a few
+/// songs, then start Radio." instead of its button.</param>
+/// <param name="Finding">Radio is finding the next songs (asking the sources).</param>
+public sealed record RadioSnapshot(
+    ulong Version,
+    bool On,
+    uint Seeds,
+    bool Finding);
 
 /// <summary>Why downloads wait.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DownloadsPaused>))]

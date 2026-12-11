@@ -532,6 +532,8 @@ pub fn commands() -> Vec<jf::Command> {
             id: "granite-107m-multilingual".into(),
         },
         ClearSortingResults,
+        StartRadio,
+        StopRadio,
     ]);
     out
 }
@@ -663,6 +665,16 @@ pub fn grouping_states() -> Vec<jf::GroupingState> {
 }
 
 /// For You with a loaded shelf, one loading after a failure, and a Because You Played shelf.
+/// Radio on, with liked songs to start from, finding more.
+pub fn radio() -> jf::RadioSnapshot {
+    jf::RadioSnapshot {
+        version: 3,
+        on: true,
+        seeds: 12,
+        finding: true,
+    }
+}
+
 pub fn for_you() -> jf::ForYouSnapshot {
     jf::ForYouSnapshot {
         version: 4,
@@ -1576,6 +1588,7 @@ pub fn snapshot() -> jf::Snapshot {
         update: Arc::new(update()),
         source_library: Arc::new(source_library()),
         downloads: Arc::new(downloads()),
+        radio: Arc::new(radio()),
     }
 }
 
@@ -1726,6 +1739,8 @@ pub fn events() -> Vec<jf::Event> {
             ],
         })),
         ForYou(Arc::new(for_you())),
+        Radio(Arc::new(radio())),
+        Radio(Arc::new(jf::RadioSnapshot::default())),
         SourceLibraryPage(Arc::new(jf::SourceLibraryPage {
             request: jf::CommandId(25),
             plugin: "org.x".into(),

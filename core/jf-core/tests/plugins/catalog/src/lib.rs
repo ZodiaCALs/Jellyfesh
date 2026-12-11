@@ -10,6 +10,8 @@
 //! | `resolve-stream` | `GET /resolve?id=` | `{"url", "headers": [[name, value]], "expires_at_ms"?}` |
 //! | `lyrics` | `GET /lyrics?id=&title=` | `{"format": "lrc" or "plain", "text"}`, 404 for none |
 //! | `artwork` | `GET /artwork?id=&size=` | `{"url", "headers": [[name, value]]}`, 404 for none |
+//! | `library.likes` (API 1.3) | `GET /likes?kind=&cursor=&limit=` | a page as for `search`; 501 for `unsupported` |
+//! | `similar` (API 1.5) | `GET /similar?id=&count=` | `{"items": [hit]}`; 501 for `unsupported` |
 //!
 //! A hit is `{"id", "kind", "title", "artist"?, "album"?, "duration_ms"?,
 //! "isrc"?, "artwork"?, "playable"?, "reason"?}` (`kind` is `track`,
@@ -208,6 +210,33 @@ impl Plugin for Catalog {
             LyricFormat::Lrc
         };
         Ok(Some(LyricPayload::new(format, lyrics.text)))
+    }
+
+    fn library_likes(kind: ItemKind, request: PageRequest) -> Result<ItemPage> {
+        let cursor = request.cursor.unwrap_or_default();
+        let response = http::Request::get(format!("{}/likes", server()?))
+            .query(&[
+                ("kind", kind_name(kind)),
+                ("cursor", cursor.as_str()),
+                ("limit", &request.limit.to_string()),
+            ])
+            .send()?;
+        if response.status == 501 {
+            return Err(PluginError::Unsupported);
+        }
+        let answer: Page = response.error_for_status()?.json()?;
+        Ok(page(answer))
+    }
+
+    fn similar(item: Item, count: u32) -> Result<Vec<Item>> {
+        let response = http::Request::get(format!("{}/similar", server()?))
+            .query(&[("id", item.id.as_str()), ("count", &count.to_string())])
+            .send()?;
+        if response.status == 501 {
+            return Err(PluginError::Unsupported);
+        }
+        let answer: Page = response.error_for_status()?.json()?;
+        Ok(answer.items.into_iter().map(self::item).collect())
     }
 
     fn artwork(item: Item, size: u32) -> Result<Option<ImageRef>> {

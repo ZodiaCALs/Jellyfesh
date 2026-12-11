@@ -496,6 +496,14 @@ pub enum Command {
     },
     /// Clear Sorting Results.
     ClearSortingResults,
+
+    // ---- Radio (ADR-0035) -------------------------------------------------
+    /// Starts Radio: the queue becomes one of the liked songs, playing, and songs like them
+    /// follow a few at a time (the `Radio` slice's `on`). Fails without liked songs ("Like a few
+    /// songs, then start Radio.").
+    StartRadio,
+    /// Stop Radio: the songs Radio queued after the one playing go; the one playing plays on.
+    StopRadio,
 }
 
 /// What `Command::Download` downloads.
@@ -2023,6 +2031,8 @@ pub struct Snapshot {
     pub source_library: SourceLibrarySnapshot,
     /// Downloads (ADR-0025).
     pub downloads: DownloadsSnapshot,
+    /// Radio (ADR-0035).
+    pub radio: RadioSnapshot,
 }
 
 /// What the core tells the listener. Slices arrive whole whenever their version changes.
@@ -2154,6 +2164,10 @@ pub enum Event {
     ForYou {
         snapshot: ForYouSnapshot,
     },
+    /// The `Radio` slice changed (ADR-0035).
+    Radio {
+        snapshot: RadioSnapshot,
+    },
 }
 
 // ---- v0.0.10: CSV playlists and For You (ADR-0031) ----------------------------------------------
@@ -2218,6 +2232,23 @@ pub struct ForYouSnapshot {
     /// Being made (with no shelves: two placeholder shelves).
     pub because_loading: bool,
     pub because_refreshed_at_ms: Option<i64>,
+}
+
+// ---- v0.1.0: Radio (ADR-0035) ----------------------------------------------------------------------
+
+/// The `Radio` slice: songs like the person's liked songs, from the library and the sources, a
+/// few queued at a time, until something else plays or Stop Radio.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct RadioSnapshot {
+    pub version: u64,
+    /// Radio is on: the player and the queue say "Playing from Radio" and offer Stop Radio.
+    pub on: bool,
+    /// The liked songs Radio starts from (the library's favourites and the liked songs of the
+    /// signed-in sources whose terms let them play beside others'). With none, Radio shows "Like a
+    /// few songs, then start Radio." instead of its button.
+    pub seeds: u32,
+    /// Radio is finding the next songs (asking the sources).
+    pub finding: bool,
 }
 
 // ---- v0.0.8: source libraries and downloads -----------------------------------------------------
