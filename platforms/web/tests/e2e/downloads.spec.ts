@@ -69,12 +69,6 @@ function folderFiles(): Promise<Record<string, number>> {
   });
 }
 
-/** Accepts the one-time warning a build with unsigned packages shows before the first download. */
-async function acceptWarning() {
-  const accept = page.getByRole('button', { name: 'Download', exact: true });
-  if (await accept.waitFor({ timeout: 3000 }).then(() => true, () => false)) await accept.click();
-}
-
 test('the name picker builds a name from parts, with the preview and what is wrong', async () => {
   await openDownloadsSettings();
   const chips = page.getByRole('list', { name: 'Name Parts' });
@@ -169,7 +163,6 @@ test('downloads into the chosen folder, with the lyrics file and the album’s c
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   await page.getByRole('button', { name: 'More for Morning Harbour' }).click();
   await page.getByRole('menuitem', { name: 'Download' }).click();
-  await acceptWarning();
   await expect(page.getByText('Saved “Morning Harbour” in Music/Glass Harbour/Slow Tide/01 Morning Harbour.wav.')).toBeVisible({ timeout: 30_000 });
   // The album's second song finds the cover there.
   await page.getByRole('button', { name: 'More for Rope and Mast' }).click();
