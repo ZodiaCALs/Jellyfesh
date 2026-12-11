@@ -1464,11 +1464,17 @@ pub enum AuthStep {
         expires_at_ms: Option<i64>,
     },
     /// Show `code` large, to be entered on another device (`hint` says
-    /// where); the core polls the plugin meanwhile.
+    /// where); the core polls the plugin meanwhile. `qr`, when there is one,
+    /// is the page where the code goes with the code filled in (plugin API
+    /// 1.5, ADR-0036): the UI draws it as a QR code beside the code, with
+    /// the shared words "Scan with your phone, sign in to {service} there,
+    /// then approve." and "Your phone must reach {service} at the same
+    /// address as this device."
     ShowCode {
         code: String,
         hint: String,
         expires_at_ms: Option<i64>,
+        qr: Option<String>,
     },
     /// Open `url` in the browser; the core captures the redirect.
     OpenUrl {

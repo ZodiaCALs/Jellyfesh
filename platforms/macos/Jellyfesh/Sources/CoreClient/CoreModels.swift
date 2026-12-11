@@ -924,7 +924,8 @@ enum SignInStep: Hashable, Sendable {
     /// A QR code for the service's app to scan, with the plugin's sentence about it.
     case showQR(data: String, hint: String? = nil, expiresAtMs: Int64?)
     /// A code to enter on another device (Jellyfin's Quick Connect), shown large; `hint` says where.
-    case showCode(code: String, hint: String, expiresAtMs: Int64?)
+    /// `qr` (plugin API 1.5, ADR-0036): the page where the code goes, drawn as a QR code beside it.
+    case showCode(code: String, hint: String, expiresAtMs: Int64?, qr: String? = nil)
     case openURL(String)
     case askFields([SignInField])
     case waiting(String)

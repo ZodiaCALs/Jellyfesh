@@ -1630,6 +1630,7 @@ pub fn events() -> Vec<jf::Event> {
             code: "482 913".into(),
             hint: "In Example, open Quick Connect".into(),
             expires_at_ms: None,
+            qr: Some("http://192.168.1.20:8096/web/#/quickconnect?code=482913".into()),
         }),
         auth(jf::AuthStep::OpenUrl {
             url: "https://music.example/login".into(),

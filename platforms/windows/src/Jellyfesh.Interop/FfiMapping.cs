@@ -376,7 +376,7 @@ public static class FfiMapping
     public static M.AuthUpdate ToModel(F.AuthUpdate u) => new(u.Plugin, u.Flow, u.Step switch
     {
         F.AuthStep.ShowQr q => new M.AuthStep.ShowQr(q.Data, q.ExpiresAtMs, q.Hint),
-        F.AuthStep.ShowCode c => new M.AuthStep.ShowCode(c.Code, c.Hint, c.ExpiresAtMs),
+        F.AuthStep.ShowCode c => new M.AuthStep.ShowCode(c.Code, c.Hint, c.ExpiresAtMs, c.Qr),
         F.AuthStep.OpenUrl o => new M.AuthStep.OpenUrl(o.Url),
         F.AuthStep.AskFields a => new M.AuthStep.AskFields(List(a.Fields, ToModel)),
         F.AuthStep.Waiting w => new M.AuthStep.Waiting(w.Message),

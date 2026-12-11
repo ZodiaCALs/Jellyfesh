@@ -426,8 +426,11 @@ public abstract record AuthStep
     /// <summary>A QR code of <paramref name="Data"/> to scan; <paramref name="Hint"/> is the plugin's sentence under it.</summary>
     public sealed record ShowQr(string Data, long? ExpiresAtMs, string? Hint = null) : AuthStep;
 
-    /// <summary>A code shown large, to enter on another device (Jellyfin's Quick Connect); <paramref name="Hint"/> says where.</summary>
-    public sealed record ShowCode(string Code, string Hint, long? ExpiresAtMs) : AuthStep;
+    /// <summary>
+    /// A code shown large, to enter on another device (Jellyfin's Quick Connect); <paramref name="Hint"/> says where.
+    /// <paramref name="Qr"/> (plugin API 1.5, ADR-0036): the page where the code goes, drawn as a QR code beside it.
+    /// </summary>
+    public sealed record ShowCode(string Code, string Hint, long? ExpiresAtMs, string? Qr = null) : AuthStep;
 
     public sealed record OpenUrl(string Url) : AuthStep;
 

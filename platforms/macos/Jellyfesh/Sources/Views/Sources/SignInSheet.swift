@@ -66,7 +66,7 @@ private struct SignInStepView: View {
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                 }
-            case .showCode(let code, let hint, _)?:
+            case .showCode(let code, let hint, _, _)?:
                 SignInCode(code: code, hint: hint)
             case .openURL(let address)?:
                 VStack(spacing: Tokens.Space.s3) {

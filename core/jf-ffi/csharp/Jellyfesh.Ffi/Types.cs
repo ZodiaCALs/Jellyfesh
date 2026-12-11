@@ -969,8 +969,10 @@ public abstract record AuthStep
     /// <summary>Show Data (usually a URL) as a QR code; the core polls meanwhile.</summary>
     public sealed record ShowQr(string Data, string? Hint, long? ExpiresAtMs) : AuthStep;
 
-    /// <summary>Show Code large, to be entered on another device (Hint says where).</summary>
-    public sealed record ShowCode(string Code, string Hint, long? ExpiresAtMs) : AuthStep;
+    /// <summary>Show Code large, to be entered on another device (Hint says where). Qr, when set, is
+    /// the page where the code goes with the code filled in (plugin API 1.5, ADR-0036): drawn as a QR
+    /// code beside the code.</summary>
+    public sealed record ShowCode(string Code, string Hint, long? ExpiresAtMs, string? Qr = null) : AuthStep;
 
     public sealed record OpenUrl(string Url) : AuthStep;
 
