@@ -700,8 +700,12 @@ and its setting), `checking`, `available` (`UpdateInfo { version, url }`:
 releases at most once a day while `auto` (the time of the last check is kept
 in `<data>/update.json`, so restarts do not check again within the day; a
 failed check counts too), and on `CheckForUpdates`, which other builds refuse.
-Pre-releases count while Jellyfesh is in beta; drafts never. Nothing is
-downloaded or installed, and the request carries nothing about the person.
+A full release (0.1.0 or later, with no pre-release part) is offered only
+newer full releases: GitHub pre-releases and versions with a pre-release part
+(`0.1.1-beta.1`) don't count. A pre-release (a version with a pre-release
+part, or any 0.0.x) is offered pre-releases and full releases alike. Drafts
+never count. Nothing is downloaded or installed, and the request carries
+nothing about the person.
 
 ## Streaming quality (ADR-0026)
 
