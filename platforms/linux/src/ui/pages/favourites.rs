@@ -4,6 +4,8 @@
 //! are read-only: the heart marks a song in Jellyfesh only. "No Favourites
 //! Yet" shows only when the sources have nothing either, or like nothing
 //! yet: then above their "Nothing liked in {Service} yet." (v0.0.9).
+//! Radio (ADR-0035) follows Play and Shuffle whenever any song is liked,
+//! here or in a source.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -11,7 +13,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use jf_core::Collection;
 
-use crate::logic::sourcelib;
+use crate::logic::{radio, sourcelib};
 use crate::ui::actions;
 use crate::ui::convert;
 use crate::ui::i18n::tr;
@@ -34,6 +36,8 @@ struct Favourites {
     /// Why the library's favourites could not load.
     failed: RefCell<Option<String>>,
     actions: gtk::Box,
+    play: gtk::Button,
+    shuffle: gtk::Button,
     list: gtk::ListBox,
     sources: gtk::Box,
     /// "No Favourites Yet" above sources that like nothing yet.
@@ -50,6 +54,10 @@ pub fn page() -> adw::NavigationPage {
     let (actions_row, play, shuffle) = play_and_shuffle();
     play.connect_clicked(|_| actions::play(Collection::Favorites, 0, false));
     shuffle.connect_clicked(|_| actions::play(Collection::Favorites, 0, true));
+    let radio_button = crate::ui::pages::pill(&tr("Radio"), "radio", false);
+    radio_button.add_css_class("glass-pill");
+    radio_button.connect_clicked(|_| crate::ui::radio::start());
+    actions_row.append(&radio_button);
     let list = track_box(RowStyle::TRACK, |i| {
         actions::play(Collection::Favorites, i, false)
     });
@@ -87,6 +95,8 @@ pub fn page() -> adw::NavigationPage {
         rows: RefCell::new(Vec::new()),
         failed: RefCell::new(None),
         actions: actions_row,
+        play,
+        shuffle,
         list,
         sources,
         nothing,
@@ -169,7 +179,10 @@ fn show_sources(f: &Favourites) {
 
 fn show(f: &Favourites) {
     let has_rows = !f.rows.borrow().is_empty();
-    f.actions.set_visible(has_rows);
+    f.actions
+        .set_visible(radio::offered_on_favourites(has_rows, f.any_liked.get()));
+    f.play.set_visible(has_rows);
+    f.shuffle.set_visible(has_rows);
     f.list.set_visible(has_rows);
     let has_sources = f.sources.is_visible();
     // No favourites here and no source likes anything yet: say so above

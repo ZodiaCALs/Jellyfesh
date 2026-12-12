@@ -174,6 +174,12 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
              M18.5 9h2a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5z",
         ),
         "stop" => (Stroke, "M7 7h10v10H7z"),
+        // Radio (ADR-0035): a point sending waves both ways (the web's).
+        "radio" => (
+            Stroke,
+            "M12 10.75a1.25 1.25 0 1 1 0 2.5a1.25 1.25 0 1 1 0-2.5z M8.75 8.5a5 5 0 0 0 0 7 \
+             M15.25 8.5a5 5 0 0 1 0 7 M5.75 5.75a9 9 0 0 0 0 12.5 M18.25 5.75a9 9 0 0 1 0 12.5",
+        ),
         _ => return None,
     })
 }

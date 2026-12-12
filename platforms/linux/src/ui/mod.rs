@@ -30,6 +30,7 @@ mod playerbar;
 mod prefs;
 mod pro;
 mod quality;
+mod radio;
 mod rows;
 mod songheart;
 mod sortsheet;
@@ -308,6 +309,9 @@ fn install_actions(application: &adw::Application) {
     simple(application, "queue", &["<Primary>u"], || {
         toggle_tab(nowplaying::Tab::Queue);
     });
+    // Radio (ADR-0035): Start Radio and Stop Radio, from menus.
+    simple(application, "start-radio", &[], radio::start);
+    simple(application, "stop-radio", &[], radio::stop);
     // Desktop Lyrics, as the setting (a check item in Now Playing's More),
     // and its lock.
     let desktop = gio::SimpleAction::new_stateful(

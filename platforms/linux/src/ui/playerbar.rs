@@ -335,6 +335,12 @@ pub fn build() -> PlayerBar {
     slider_holder.append(&volume.row);
     volume_holder.append(&slider_holder);
     volume_holder.append(&volume_button);
+    // While Radio plays (ADR-0035): its glyph, "Playing from Radio",
+    // opening the queue.
+    let radio = crate::ui::radio::bar_button();
+    radio.add_css_class("bar-icon");
+    radio.set_valign(gtk::Align::Center);
+    end.append(&radio);
     end.append(&quality.button);
     end.append(&lyrics);
     end.append(&queue);
