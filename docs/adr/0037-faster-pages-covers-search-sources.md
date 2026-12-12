@@ -136,7 +136,22 @@ alternative is compiling the ready plugins in the background after a start
 (about 0.5 s of CPU per plugin at every launch) or wasmtime's own `cache`
 feature (a C dependency, zstd, that ADR-0003 left out).
 
-### 5. Discover
+### 5. What the core keeps of sources that keep nothing
+
+For You (`for-you.json`) and the sources' kept likes and playlists
+(`source-library/`) wrote everything to disk, also for sources whose
+content policy says `library_storage = "none"` (Spotify, the official QQ
+Music plugin), and kept it without regard to `metadata_ttl`. Now, with one
+rule for both and the Discover pages (`keep::Keep`):
+
+* a source that keeps nothing has its shelf, its items on Because You
+  Played, and its lists in memory only: shown in this run, never written;
+* what an earlier version wrote for such a source goes at the next start
+  (For You rewrites its file without it; the lists' files are deleted);
+* nothing of a source is shown past its `metadata_ttl`, and a shelf past it
+  counts as stale, so it is asked for again.
+
+### 6. Discover
 
 * The core keeps each source's last page per account (`discover::KeptPages`)
   and answers `Discover` with it at once, then fetches the page again and
@@ -194,9 +209,7 @@ the release packages in a dev-profile host. None are real-world numbers.
   Discover.
 * **Not done** (noted for later): a batched HTTP import for shelves in
   parallel; Subsonic's first cover size asked becomes the kept original for
-  every size (a 64 px row first leaves the album header blurry); For You and
-  the sources' kept likes write sources with `library_storage = "none"` to
-  disk (QQ Music, Spotify), which this change does not touch.
+  every size (a 64 px row first leaves the album header blurry).
 
 ## Tests
 

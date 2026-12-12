@@ -27,6 +27,7 @@ mod discover;
 mod downloads;
 mod for_you;
 mod items;
+mod keep;
 mod look;
 pub mod lyrics;
 mod made;
