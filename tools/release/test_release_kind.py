@@ -292,16 +292,26 @@ class Workflows(unittest.TestCase):
         self.assertIn("prerelease: ${{ needs.check.outputs.prerelease }}", publish)
         self.assertIn("make_latest: ${{ needs.check.outputs.make_latest }}", publish)
 
-    def test_web_yml_reads_the_newest_release_before_it_builds_jellyfesh_web(self):
+    def test_web_yml_picks_the_release_it_follows_before_it_builds_jellyfesh_web(self):
         _, found = jobs("web.yml")
         deploy = found["deploy"]
         decide = deploy.index("tools/release/release_kind.py website")
         build = deploy.index("npm ci && npm run build")
         self.assertLess(decide, build)
-        self.assertIn("JF_PRO_PREVIEW: ${{ steps.newest.outputs.pro_preview }}", deploy[decide:build])
+        self.assertIn("JF_PRO_PREVIEW: ${{ steps.followed.outputs.pro_preview }}", deploy[decide:build])
         self.assertIn("PRO_PREVIEW_VARIABLE: ${{ vars.JF_PRO_PREVIEW }}", deploy[:decide])
         # The job's own JF_PRO_PREVIEW would apply before the first step decides.
         self.assertNotRegex(deploy, r"(?m)^      JF_PRO_PREVIEW:")
+
+    def test_web_yml_lists_the_downloads_of_the_release_it_follows(self):
+        _, found = jobs("web.yml")
+        deploy = found["deploy"]
+        # The one release list is the script's; the download list takes its tag from there.
+        self.assertEqual(deploy.count("gh release list"), 1)
+        self.assertLess(deploy.index("gh release list"), deploy.index("tools/release/release_kind.py website"))
+        listing = deploy[deploy.index("id: release\n"):]
+        self.assertIn("TAG: ${{ steps.followed.outputs.tag }}", listing)
+        self.assertIn('tag="$TAG"', listing)
 
 
 if __name__ == "__main__":
