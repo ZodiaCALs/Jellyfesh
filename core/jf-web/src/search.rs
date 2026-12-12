@@ -476,7 +476,15 @@ mod tests {
         let songs = |source: &str| {
             (
                 ItemKind::Track,
-                page(vec![item(ItemKind::Track, &format!("{source}1"), "Night Ferry", source)], None),
+                page(
+                    vec![item(
+                        ItemKind::Track,
+                        &format!("{source}1"),
+                        "Night Ferry",
+                        source,
+                    )],
+                    None,
+                ),
             )
         };
         // Jellyfin's songs first, while its albums are still asked for.
