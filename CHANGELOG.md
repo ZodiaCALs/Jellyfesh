@@ -158,6 +158,34 @@ Design steps before the first code release are tagged `step-0.x`
   variable `JF_PRO_PREVIEW` says otherwise. A later pre-release changes
   neither; before the first full release the website follows the newest
   release, as before.
+- **Faster library pages** (ADR-0037; measured on a synthetic library of
+  50,000 generated tracks in this repository's tests, release build, a shared
+  4-vCPU cloud container, not on real libraries): Songs sorted by artist,
+  album, year or length reads each page from an index, 0.15–3 ms instead of
+  6–140 ms a page (deeper pages were slower); an artist's songs 0.07 ms
+  instead of 4 ms for an artist with 17 songs; a playlist page with its
+  hearts in two queries instead of one per entry (0.31 ms instead of 0.51 ms
+  for 100 entries); a 5,000-song playlist's length 6.7 ms instead of 10.4 ms.
+- **Faster covers:** making a library thumbnail (20–90 ms for a large cover)
+  no longer holds up the app's other queries, the same thumbnail asked for at
+  once is made once, and a smaller size is made from a larger one already
+  made. On macOS, covers are asked for on a queue of their own.
+- **Faster search:** each source's songs show as soon as they come, instead
+  of after its albums, artists and playlists, and a search typed after a
+  pause no longer waits for the one before it (three local mock sources
+  answering in 150 ms each, debug builds: first rows after 255 ms instead of
+  717 ms; a search typed 250 ms after another, 258 ms instead of 1,077 ms).
+  The same words searched again within a minute show the sources' last
+  answers at once while they answer again. Jellyfesh Web shows each kind as
+  it comes and drops the waiting calls of an older search too.
+- **Faster sources after a start:** the apps keep each plugin compiled, so a
+  plugin's first call after a launch takes 1–4 ms instead of 0.13–0.6 s (the
+  release plugins, measured in this container); the files are signed with a
+  key in your keystore and only those are loaded.
+- **Faster Discover:** a source's Discover page shows the page it showed
+  last at once, then the fresh page when it differs, offline too; kept as
+  each source's terms allow (in memory only where a service asks that
+  nothing be kept, and never longer than it allows).
 
 ### Fixed
 

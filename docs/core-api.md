@@ -123,7 +123,11 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
 `track`, `tracks(TrackQuery)`, `albums`, `albums_sorted`, `artists`,
 `album_tracks`, `artist_albums`, `search` (library only, fast),
 `recently_added`, `recently_played`, `most_played`, `playlists`, `playlist`,
-`playlist_entries`, `favorites`, `is_favorite`, `artwork_thumbnail(hash, size)`,
+`playlist_entries` (with each entry's favourite state, read in one query from
+v0.1.0), `favorites`, `is_favorite`, `artwork_thumbnail(hash, size)` (made on
+the caller's thread without holding the library, so other queries go on
+meanwhile; requests for the same thumbnail at once make it once), from v0.1.0
+`artist(id)`,
 `export_playlist(id, path)`, `roots`, `stats`, `queue_window`, `history`,
 `tracks_for_query`, `localized_settings_schema(plugin, language)` and
 `source_artwork(url, size_px)` (see "Covers"); free functions
@@ -482,7 +486,11 @@ playlists there becomes a shelf of its first items (its id is the node's, and
 `more` browses it), and the other items at the top level share one grid
 (`browse`, titled with the source's name). Each page holds only its source's
 items, as content policies ask, and its items are remembered, so playing them
-and See All pass them back whole. `source: "library"` gives the library's
+and See All pass them back whole. From v0.1.0 (ADR-0037) a source's page can
+answer twice: the page it showed last comes at once (kept per account, on disk
+unless the source keeps nothing, never older than its `metadata_ttl`), then the
+fresh page with the same `request` when it differs; a refresh that fails sends
+nothing more. Show the latest page for your request. `source: "library"` gives the library's
 page: Recently Added (`recently_added`: the albums of the newest songs),
 Most Played (`most_played`, a chart by plays) and Rediscover (`rediscover`:
 songs played at least twice, but not in the last two months). Shelves the
@@ -776,9 +784,13 @@ Every `SearchUpdate` is one source's section: `items` (the All tab's rows),
 * `groups`: the source's own results kind by kind (`SearchGroup { kind,
   items, next, total }`: Songs, Albums, Artists, Playlists), for its tab.
   Each kind is asked of the source on its own, 20 at first, so every group
-  has its own `next` and `total`; the section comes once all its kinds have
-  answered (or with what came by the deadline), and a kind that fails leaves
-  the others.
+  has its own `next` and `total`. From v0.1.0 (ADR-0037) the section comes as
+  each kind answers, the songs first, and grows as the others do (or with
+  what came by the deadline); a kind that fails leaves the others. Show the
+  latest update per `source`: a section can come several times before `done`.
+  A newer search drops the calls of the one before that have not started,
+  and a search of the same words within a minute shows the sources' last
+  answers at once, then their fresh ones.
   `next` is Show More's cursor: `SearchMore { plugin: source, kind, cursor }`
   answers with `Event::SearchPage(SearchPage { request, query, source, kind,
   items, next, error })`; add `items` to the group and keep `next`. Show More
