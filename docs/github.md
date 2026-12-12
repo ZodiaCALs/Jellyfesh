@@ -193,10 +193,10 @@ The tag decides, in the release's first job (`tools/release/release_kind.py`):
 | `vX.Y.Z` of 0.1.0 or later, with no pre-release part (`v0.1.0`, `v0.2.3`) | a full release, marked as the repository's latest release | off (`JF_PRO_PREVIEW=0`), whatever the **Pro Preview** box says | the secret `JF_PLUGIN_SIGNING_KEY` and the variable `JF_LICENCE_PUBLIC_KEYS` |
 | any other version tag: one with a pre-release part (`v0.1.1-beta.1`), or 0.0.x | a pre-release, never the latest release | on for a pushed tag; by hand, as the **Pro Preview** box says | nothing more |
 
-*Amended for v0.1.0:* every release before it was a pre-release built
-with Pro Preview, and a missing secret never stopped one. A full release
-checks its two settings before anything is built and stops with an error
-that names the one it lacks and points here:
+*Amended by v0.1.0, the first full release:* every release before it was a
+pre-release built with Pro Preview, and a missing secret never stopped one.
+A full release checks its two settings before anything is built and stops
+with an error that names the one it lacks and points here:
 
 * without `JF_PLUGIN_SIGNING_KEY` its official plugins would be unsigned,
   so every app would count them as unofficial and start every official
