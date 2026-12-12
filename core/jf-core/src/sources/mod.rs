@@ -2,7 +2,7 @@
 //! ADR-0012, ADR-0015; `docs/architecture.md` section 10).
 //!
 //! The actor owns a [`Sources`]: the [`PluginHost`] (plugins in
-//! `<data>/plugins`, compiled-code cache reserved in `<cache>/plugins`), the
+//! `<data>/plugins`, compiled plugins kept in `<cache>/plugins/compiled`), the
 //! secret store selection, the consent file (Allow Unofficial Plugins'
 //! warning, ADR-0033), the `Sources` slice and the logins in progress. Nothing here blocks the actor: plugin calls
 //! answer on channels, and whoever waits for them is a helper thread.
@@ -707,6 +707,9 @@ impl Sources {
                 return sources;
             }
         };
+        // A plugin's first call after a start loads its compiled code instead
+        // of compiling it (ADR-0037).
+        host.keep_compiled_components();
         let ctx = Arc::new(Ctx {
             host,
             shared: shared.clone(),

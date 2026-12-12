@@ -24,6 +24,10 @@ url.workspace = true
 aes-gcm.workspace = true
 getrandom.workspace = true
 base64.workspace = true
+# The tag on compiled components kept on disk (ADR-0037); already in the tree through
+# jf-plugin-model's `crypto`.
+hmac.workspace = true
+sha2.workspace = true
 zeroize.workspace = true
 crossbeam-channel.workspace = true
 parking_lot.workspace = true
@@ -35,7 +39,6 @@ tracing.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 wit-component.workspace = true
-sha2.workspace = true
 zip.workspace = true
 # The signing tests make an RSA key pair and check the signatures.
 rsa.workspace = true

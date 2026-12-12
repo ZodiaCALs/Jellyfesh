@@ -107,6 +107,7 @@ impl Plugin {
         }
         let started = std::time::Instant::now();
         let pre = runtime.prepare(
+            self.id(),
             &self.wasm,
             &self.manifest.capabilities,
             self.manifest.streams_beyond_lossless(),

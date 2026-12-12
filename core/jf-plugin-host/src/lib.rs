@@ -150,6 +150,7 @@
 mod accounts;
 mod auth;
 pub mod bindings;
+mod compiled;
 mod convert;
 mod cookies;
 mod host;

@@ -973,9 +973,9 @@ fn measure_component() {
 
 /// What each real plugin costs the host (release packages from
 /// `plugins/release.sh`): compiling its component, loading a compiled one
-/// instead (what a cache of compiled code would do), the first call after
-/// the app starts (compile, instantiate, settings, call) and a call to a
-/// live instance. `JF_PLUGIN_PACKAGES=dist/plugins cargo test --release -p
+/// instead, the first call after the app starts (compile, instantiate,
+/// settings, call) without and with the compiled components kept
+/// (ADR-0037), and a call to a live instance. `JF_PLUGIN_PACKAGES=dist/plugins cargo test --release -p
 /// jf-plugin-host --test happy -- --ignored --nocapture plugin_costs`.
 #[test]
 #[ignore = "manual measurement; needs JF_PLUGIN_PACKAGES"]
@@ -1009,8 +1009,8 @@ fn plugin_costs() {
         .collect();
     packages.sort();
     eprintln!(
-        "{:<40} {:>8} {:>10} {:>12} {:>14} {:>12}",
-        "package", "wasm KiB", "compile", "deserialize", "first call", "warm call"
+        "{:<40} {:>8} {:>10} {:>12} {:>14} {:>14} {:>12}",
+        "package", "wasm KiB", "compile", "deserialize", "first call", "first, kept", "warm call"
     );
     for path in packages {
         let bytes = std::fs::read(&path).unwrap();
@@ -1037,27 +1037,46 @@ fn plugin_costs() {
         // The host: installed as the app installs the bundled packages, then
         // opened again (as at the next start) and called.
         let home = tempfile::tempdir().unwrap();
+        // One keystore for every start, as on a device.
+        let secrets = std::sync::Arc::new(jf_plugin_host::MemorySecretStore::new());
         let open = || {
             jf_plugin_host::PluginHost::with_options(
                 jf_plugin_host::HostConfig {
                     dir: home.path().join("plugins"),
                     cache_dir: home.path().join("cache"),
-                    secrets: std::sync::Arc::new(jf_plugin_host::MemorySecretStore::new()),
+                    secrets: secrets.clone(),
                     allow_community: true,
                 },
                 jf_plugin_host::HostOptions::default(),
             )
             .unwrap()
         };
-        let id = open().install_bundled(&path).unwrap().id;
-        let mut firsts = Vec::new();
-        for _ in 0..3 {
-            let host = open();
-            let started = Instant::now();
-            recv(host.capabilities(&id)).unwrap();
-            firsts.push(started.elapsed());
-        }
-        firsts.sort();
+        let installer = open();
+        let id = installer.install_bundled(&path).unwrap().id;
+        // Unsigned here (no release key), so installed off, as the apps install the community ones.
+        installer.set_enabled(&id, true).unwrap();
+        drop(installer);
+        let first_call = |keep: bool| {
+            let mut firsts = Vec::new();
+            for _ in 0..3 {
+                let host = open();
+                if keep {
+                    host.keep_compiled_components();
+                }
+                let started = Instant::now();
+                recv(host.capabilities(&id)).unwrap();
+                firsts.push(started.elapsed());
+            }
+            firsts.sort();
+            firsts[1]
+        };
+        let compiling = first_call(false);
+        // The compiled component kept by the first host with the cache on.
+        let keeper = open();
+        keeper.keep_compiled_components();
+        recv(keeper.capabilities(&id)).unwrap();
+        drop(keeper);
+        let loading = first_call(true);
         let host = open();
         recv(host.capabilities(&id)).unwrap();
         let warm = median(
@@ -1067,12 +1086,13 @@ fn plugin_costs() {
             }),
         );
         eprintln!(
-            "{:<40} {:>8} {:>10.1?} {:>12.2?} {:>14.1?} {:>12.1?}",
+            "{:<40} {:>8} {:>10.1?} {:>12.2?} {:>14.1?} {:>14.1?} {:>12.1?}",
             path.file_name().unwrap().to_string_lossy(),
             wasm.len() / 1024,
             compile,
             deserialize,
-            firsts[1],
+            compiling,
+            loading,
             warm
         );
     }
