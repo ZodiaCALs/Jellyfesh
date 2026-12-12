@@ -25,6 +25,11 @@ device: no song, title, lyric or group leaves it. AI Sorting is part of
 Mood comes from words, not sound: lyrics tell sad or romantic songs better
 than calm or upbeat ones, so expect those groups to be rougher.
 
+Songs from a source whose terms keep its content out of AI (Spotify) are
+never sorted, whatever you group by: nothing of theirs reaches the plugin or
+the text model. They come last in **Not Sorted**, which says why ("Spotify
+doesn't allow its songs to be used with AI."). From Jellyfesh v0.1.0.
+
 ## Before you start
 
 * **Jellyfesh Pro.** Sorting is a Pro feature; without Pro, Sort… opens the

@@ -67,7 +67,9 @@ Ask for AI lyrics from the Lyrics pane, a song's menu or Now Playing. The
 app shows what is happening (reading the song, sending, recognising, timing
 the words) and you can cancel. Online, long songs go in overlapping parts.
 The lyrics are kept for the song and show word by word in Now Playing, the
-lyrics bar and Desktop Lyrics; you can delete them.
+lyrics bar and Desktop Lyrics; you can delete them. Songs from a source whose
+terms keep its content out of AI (Spotify) are refused: nothing of theirs is
+read or sent.
 
 ## Privacy
 

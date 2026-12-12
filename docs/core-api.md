@@ -55,6 +55,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `source_library: SourceLibrarySnapshot` | `SourceLibrary` | each signed-in source's likes and playlists (ADR-0024); see "Sources' likes and playlists" |
 | `downloads: DownloadsSnapshot` | `Downloads` | the downloads folder, downloads in progress and finished, why they wait (ADR-0025); see "Downloads" |
 | `ai_sorting: AiSortingSnapshot` | `AiSorting` | AI Sorting (ADR-0030): whether to offer Sort…, what each of Language, Singer, Style and Mood needs, the text models, the current grouping; see "AI Sorting" |
+| `radio: RadioSnapshot` | `Radio` | Radio (v0.1.0, ADR-0035): whether it plays, the liked songs it can start from, whether it is finding songs; see "Radio" |
 
 Other events: `PlaylistCreated { request, id }` (after `CreatePlaylist` and
 `ImportPlaylist`), `Auth(AuthUpdate)` (sign-in steps),
@@ -116,6 +117,7 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
   }`, `RemoveDownload { id }`, `RemoveAllDownloads`.
 * **CSV playlists and For You (ADR-0031):** `CancelPlaylistImport { request }`,
   `RefreshForYou { plugin }`. See "CSV playlists" and "For You".
+* **Radio (v0.1.0, ADR-0035):** `StartRadio`, `StopRadio`. See "Radio".
 
 ## Queries (synchronous, on the caller's thread)
 
@@ -537,8 +539,11 @@ consents are kept in `<data>/ai-lyrics-consents.json`. When the plan says
 without made ones) gets a job, once per queue entry.
 
 `MakeLyrics { song: SongRef::Current | SongRef::Library { id } }` queues a job
-(it fails with the reason while `need` is not `Nothing`, and for songs that
-play elsewhere or only open in another app). `jobs` lists waiting and running
+(it fails with the reason while `need` is not `Nothing`, for songs that
+play elsewhere or only open in another app, and, from v0.1.0, for songs of a
+source whose content policy sets `ai_processing = false`: "{Service} doesn't
+allow AI features to use its songs"; the automatic mode skips them). `jobs`
+lists waiting and running
 jobs and the newest finished ones, oldest first: `LyricsJob { id, title,
 artist, uid (the queue entry, when made for the song playing), library_id,
 stage }`. One runs at a time. `stage`: `Waiting`, `ReadingAudio`, `Sending {
@@ -834,7 +839,10 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 v0.1.0 (in development): Jellyfesh Pro codes replace licence keys
 (`EnterCode`, `RemoveCode`, `CheckCode`, the `Pro` slice's `codes`, `code`,
-`entering` and `code_error`; ADR-0032).
+`entering` and `code_error`; ADR-0032). Radio (`StartRadio`, `StopRadio`,
+the `Radio` slice; ADR-0035) works, and AI Sorting and AI Lyrics leave out
+songs whose source sets `content_policy.ai_processing = false` (plugin API
+1.5).
 
 v0.0.10: the types and commands of the sections above are
 the contract, and all of them are implemented: several accounts per source,
@@ -916,6 +924,42 @@ because_loading, because_refreshed_at_ms })`.
 * Switching a source's account shows that account's kept shelf and loads
   it; signing out drops it. For You is free, not Pro.
 
+## Radio (ADR-0035)
+
+Songs like the person's liked songs, from the library and the sources, a
+few at a time; the words and places are in docs/ui.md, "Radio". Free, not
+Pro. `Event::Radio(RadioSnapshot { version, on, seeds, finding })`.
+
+* `StartRadio` replaces the queue with one of the liked songs, playing (shuffle
+  and repeat off), and fills it up. It fails with "Like a few songs, then
+  start Radio." when `seeds` is 0, and offline with "You're offline, and none
+  of your liked songs is on this device." when no liked song plays without
+  the network. Show either in the app's words.
+* `seeds`: the liked songs Radio starts from: the library's favourites (songs
+  whose file is gone left out) and the liked songs of each signed-in source
+  whose content policy allows a mixed queue and that plays through
+  Jellyfesh (not Spotify, not QQ Music's official plugin), as kept for the
+  active account. With 0, the apps say "Like a few songs, then start Radio."
+  instead of offering Start Radio.
+* While `on`, the player and the queue say "Playing from Radio" and offer
+  `StopRadio`: the songs Radio queued after the one playing leave the queue;
+  the one playing plays on. Playing anything else (`PlayTracks`,
+  `PlayCollection`, `ClearQueue`, a remote session) ends Radio too.
+* The core keeps five songs after the one playing and adds more when fewer
+  than three are left. Each refill picks a random liked song and asks for
+  songs like it: the library's songs by the same artists or with the same
+  genres for a library song, the source's `similar` (plugin API 1.5) for a
+  source's song. About one song in four is a liked song. No song (by
+  identity, or by title and main artist) comes back among the latest ones:
+  half of the songs Radio has seen, at most 50. Answers are kept for 30
+  minutes; a source that fails rests for 2 minutes, doubling to 30; one that
+  answers `unsupported` is not asked again. A refill that finds nothing waits
+  for the next song to start.
+* Offline, only songs on the device play (library songs, files, downloads).
+* Skipping and moving entries work as in any queue; removing Radio's songs
+  makes it refill. Radio comes back with the queue after a restart.
+* `finding`: Radio is asking the sources (no app shows it today).
+
 ## AI Sorting (ADR-0030)
 
 Sort… groups a collection's songs by Language, Singer, Style or Mood, on
@@ -952,7 +996,11 @@ available, plugin, engine, facets, models, grouping })`.
   language (`zxx` Instrumental, `und` Unknown Language), a style key (`und`
   Unknown Style), a mood (`calm`, `upbeat`, `sad`, `romantic`, `unclear`,
   `zxx`, `no-lyrics`), or a singer (empty: Unknown Singer); singers and tags
-  as written come with `name`. Each `GroupedSong { position, track, entry,
+  as written come with `name`. For any grouping, `not-sorted` comes last:
+  the songs whose source sets `content_policy.ai_processing = false`
+  (Spotify), never read, sent or remembered; `name` is the sources' names,
+  and the apps show Not Sorted with "{name} doesn't allow its songs to be
+  used with AI." (ADR-0035 §5). Each `GroupedSong { position, track, entry,
   basis, confidence }` says what decided its group: `Tag`, `Source`,
   `Lyrics`, `Title`, `Model` (show it as a guess), `Artist` (the same
   singer's other songs) or `Metadata`.

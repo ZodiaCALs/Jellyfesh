@@ -81,6 +81,8 @@ administrator sets for remote connections still apply.
   synced lyrics as timed lines, others as plain text. Lyrics for tracks from
   other sources are found by title, artist and length.
 * **Instant mix**: suggestions based on a track, album, artist or playlist.
+  From Jellyfesh v0.1.0, **Radio** uses a song's instant mix for songs like
+  your liked songs (plugin 0.0.9, plugin API 1.5).
 * **Favourites and Playlists** (Jellyfesh v0.0.8) show your favourite songs,
   albums and artists (in name order: Jellyfin keeps no date for a
   favourite) and your audio playlists.

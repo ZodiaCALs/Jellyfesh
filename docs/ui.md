@@ -82,6 +82,8 @@ acting.
 | For You · Because You Played {artist} | Recommended, Made for You (as our own title) |
 | Sort… · Group By · Sort Playlist · Make a Playlist for Each Group · Clear Sorting Results (AI Sorting) | Smart Sort, AI Sort |
 | {n} of {m} songs found (after Import Playlist…) | Matched, Imported {n} |
+| Radio · Start Radio · Stop Radio · Playing from Radio | Station, Mix, Autoplay, Smart Shuffle |
+| Not Sorted (AI Sorting's group of songs kept out of AI) | Skipped, Excluded |
 
 ## Navigation
 
@@ -682,13 +684,47 @@ device only. *(core)*
   * Mood: Calm, Upbeat, Sad, Romantic;
   * songs a grouping can't place get groups of their own: Unknown Language,
     Unknown Singer, Unknown Style, and for Mood Unclear, No Lyrics and
-    Instrumental.
+    Instrumental;
+  * songs whose source keeps them out of AI (`ai_processing = false`:
+    Spotify) are never sorted: they come last, for every grouping, in **Not
+    Sorted**, with "{name} doesn't allow its songs to be used with AI."
+    under it (ADR-0035 §5).
 * **Sort Playlist** puts a Jellyfesh playlist's songs in group order.
   **Make a Playlist for Each Group** makes one Jellyfesh playlist per group,
   "{name} – {group}", and leaves the playlist as it was. A source playlist
   offers the grouping and Make a Playlist for Each Group, not Sort Playlist.
 * Results stay on the device. Settings › Extensions › AI Sorting has
   **Clear Sorting Results**.
+
+## Radio (v0.1.0)
+
+Songs like the person's liked songs, from the library and the sources
+(ADR-0035). Free. *(core)*
+
+* **Favourites:** **Radio** after Play and Shuffle, whenever a song is liked
+  there or in a source (also when only the sources' likes show). It starts
+  Radio, replacing the queue.
+* **For You:** a Radio card comes first (desktops: the For You page; phones:
+  Home's For You section, its title a step below the section's, as the
+  shelves): Radio's glyph, **Radio**, and
+  * "Songs like your favourites, from your library and your sources." with
+    **Start Radio**;
+  * while Radio plays, "Playing from Radio" with **Stop Radio**;
+  * with nothing to start from (`seeds` 0), "Like a few songs, then start
+    Radio." and no button.
+* **While Radio plays:**
+  * the player bar shows Radio's glyph before the quality badge, named
+    "Playing from Radio"; it opens Now Playing's queue;
+  * Now Playing's More has **Stop Radio**;
+  * the queue starts with "Playing from Radio" and **Stop Radio**.
+  Stop Radio takes Radio's songs still to come out of the queue; the song
+  playing plays on. Phone layouts' mini players have no Radio glyph: the
+  queue, More and For You's card say it there.
+* When the core cannot start Radio, the app says why in its own words:
+  "Like a few songs, then start Radio." or "You're offline, and none of your
+  liked songs is on this device."
+* The glyph: a point sending waves both ways (Jellyfesh Web's; SF Symbol
+  `dot.radiowaves.left.and.right` on macOS).
 
 ## Settings
 
@@ -884,6 +920,9 @@ own conventions and must not reuse these keys.
     * Settings › Extensions › AI Sorting says "The text model isn’t
       available in Jellyfesh Web: grouping by mood and guessing missing
       styles need the Jellyfesh app." where the apps list the model.
+  * Radio runs in the page by the core's rules (jf-web) and comes back with
+    the queue kept in the browser; with no downloads, only library songs
+    play offline.
 * **Linux:**
   * No App Icon: GNOME takes the icon from the installed files; a note says
     so.

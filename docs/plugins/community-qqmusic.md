@@ -84,6 +84,9 @@ but unusable until you allow them again.
   (biography, genre, other name, birthday, region).
 * **Comments** (0.1.4) on songs, albums and charts: the popular ones first,
   then the latest, read-only. Not on playlists or singers.
+* **Radio** (Jellyfesh v0.1.0) mixes in your Liked Songs from it, but asks
+  it for no songs like a song: the web endpoints it uses have daily
+  recommendations and recommended playlists, nothing for one song.
 
 ## Settings
 

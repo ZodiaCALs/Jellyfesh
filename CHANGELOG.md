@@ -33,8 +33,30 @@ Design steps before the first code release are tagged `step-0.x`
   branch. The token stays in the tab's memory, or is remembered on the
   device only encrypted with the signing key. Pro stays AI Lyrics, AI Sorting and Customize; everything else is
   free.
+- **Radio** (ADR-0035), free, in all five apps and four languages: songs
+  like your liked songs, from your library and your sources. **Radio** on
+  Favourites, or the Radio card at the top of For You, starts it from a
+  liked song (your favourites and the liked songs of the signed-in sources
+  that can share a queue and play here); songs like it follow, a few at a
+  time, from the library (the same artists and genres) and from the
+  sources, with a liked song now and then and never one you just heard.
+  The player bar and the queue say **Playing from Radio**, with **Stop
+  Radio**; playing something else ends it too. Offline it keeps to songs
+  on the device; a source that fails rests for a while. With nothing to
+  start from: "Like a few songs, then start Radio."
+- **Plugin API 1.5**: a `similar` export (songs like one of the plugin's
+  own) and `content_policy.ai_processing`. Jellyfin 0.0.9 answers a song's
+  instant mix, Subsonic 0.0.9 `getSimilarSongs` (or sonic similarity where
+  the server offers it), NetEase 0.0.11 heartbeat mode (not yet tried
+  against the live service). The community NetEase and QQ Music plugins
+  have nothing for one song, so Radio mixes in their liked songs only.
 
 ### Changed
+
+- Spotify 0.0.9 declares `ai_processing = false`: AI Sorting leaves its
+  songs unsorted, in a **Not Sorted** group that says why ("Spotify doesn't
+  allow its songs to be used with AI."), and AI Lyrics doesn't make lyrics
+  for them. Any source can say the same.
 
 - Codes replace licence keys: the apps no longer take `JFP1-…` keys, and a
   key kept by a beta is forgotten. `jf-licence keygen` still makes the key

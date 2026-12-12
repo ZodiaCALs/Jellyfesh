@@ -69,6 +69,15 @@ list's address and public keys are built into the core (`JF_PRO_CODES_URL`,
 `JF_LICENCE_PUBLIC_KEYS`), not passed in `CoreConfig`. The C# mirror and
 `tests/contract/ffi-types.json` follow.
 
+Also from v0.1.0, Radio (ADR-0035; `core-api.md`, "Radio"): `Command::StartRadio`
+and `StopRadio`; `Snapshot::radio` and `Event::Radio { snapshot }`, both a
+`RadioSnapshot { version, on, seeds, finding }`. A `SongGroup` of AI Sorting
+may have the key `not-sorted` (songs whose source keeps them out of AI), its
+`name` the sources' names. The C# mirror (`RadioSnapshot? Radio = null` in
+`Snapshot`, `Command.StartRadio`, `Command.StopRadio`, `Event.Radio`) and
+`tests/contract/ffi-types.json` follow; the apps' mirrors give `radio` a
+default (off), so stand-ins that build a snapshot need no change.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.
