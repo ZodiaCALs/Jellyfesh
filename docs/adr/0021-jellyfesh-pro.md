@@ -72,9 +72,9 @@ dependency.
      release (a tag `vX.Y.Z` of 0.1.0 or later with no pre-release part) is
      always built without Pro Preview, whatever the input says; a
      pre-release keeps it on for a pushed tag, and by hand the input
-     decides. The website's Jellyfesh Web has Pro Preview off once the
-     newest Jellyfesh release is a full release, unless the repository
-     variable `JF_PRO_PREVIEW` is set (docs/github.md).
+     decides. The website's Jellyfesh Web has Pro Preview off once there
+     is a full release, whatever pre-releases come after it, unless the
+     repository variable `JF_PRO_PREVIEW` is set (docs/github.md).
 
    The `Pro` slice: `active`, `source` (None, Preview, Store { store },
    Licence { id suffix, issued }), `preview`, `licence_error`

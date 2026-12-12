@@ -103,9 +103,11 @@ Design steps before the first code release are tagged `step-0.x`
 - **Check for Updates** in a full release offers only newer full releases;
   a pre-release, the 0.0.x betas included, still offers pre-releases and
   full releases.
-- The website's Jellyfesh Web follows the newest release: Pro Preview is off
-  once that is a full release, unless the repository variable
-  `JF_PRO_PREVIEW` says otherwise.
+- Once there is a full release, the website follows the newest one: its
+  downloads, and Jellyfesh Web without Pro Preview unless the repository
+  variable `JF_PRO_PREVIEW` says otherwise. A later pre-release changes
+  neither; before the first full release the website follows the newest
+  release, as before.
 
 ### Fixed
 
