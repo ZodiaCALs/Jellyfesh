@@ -842,7 +842,8 @@ Tests:
 `.github/workflows/web.yml` runs all of it on pull requests and pushes. On
 pushes to `main`, after each release (`release.yml` starts it) and when
 started by hand, it deploys the website to GitHub Pages with Jellyfesh Web
-at `/app/` (plugins signed when the `JF_PLUGIN_SIGNING_KEY` secret is set)
-and the latest release's downloads. Pages must be enabled in the
-repository's settings with "GitHub Actions" as the source. `release.yml`
-builds the release's `jellyfesh-web-v<version>.zip`.
+at `/app/` (plugins signed when the `JF_PLUGIN_SIGNING_KEY` secret is set;
+Pro Preview off once the newest Jellyfesh release is a full release, unless
+the variable `JF_PRO_PREVIEW` is set) and that release's downloads. Pages
+must be enabled in the repository's settings with "GitHub Actions" as the
+source. `release.yml` builds the release's `jellyfesh-web-v<version>.zip`.

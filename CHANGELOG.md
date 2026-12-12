@@ -91,6 +91,21 @@ Design steps before the first code release are tagged `step-0.x`
   `download_warning` are gone (docs/core-api.md). The command-line tool's
   `jf plugin install --allow-community` and `jf plugin enable` show the
   warning first (`--yes` accepts it).
+- **Full releases.** A tag `vX.Y.Z` of 0.1.0 or later is published as a
+  full GitHub release, marked as the latest release and built without Pro
+  Preview; a tag with a pre-release part (`v0.1.1-beta.1`) is still a
+  pre-release with Pro Preview, as every earlier release was. A full
+  release stops before anything is built when the secret
+  `JF_PLUGIN_SIGNING_KEY` (without it the official plugins would count as
+  unofficial and start turned off) or the variable `JF_LICENCE_PUBLIC_KEYS`
+  (without it no Pro code could unlock Pro) is missing, and names it
+  (docs/github.md, "Full release or pre-release").
+- **Check for Updates** in a full release offers only newer full releases;
+  a pre-release, the 0.0.x betas included, still offers pre-releases and
+  full releases.
+- The website's Jellyfesh Web follows the newest release: Pro Preview is off
+  once that is a full release, unless the repository variable
+  `JF_PRO_PREVIEW` says otherwise.
 
 ### Fixed
 
