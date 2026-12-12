@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of release_kind.py (docs/github.md, "What a release holds"), and of how release.yml
-uses it:
+"""Tests of release_kind.py (docs/github.md, "What a release holds"), and of how release.yml and
+web.yml use it:
 
     python3 tools/release/test_release_kind.py
 """
@@ -268,6 +268,17 @@ class Workflows(unittest.TestCase):
         self.assertIn("softprops/action-gh-release@", publish)
         self.assertIn("prerelease: ${{ needs.check.outputs.prerelease }}", publish)
         self.assertIn("make_latest: ${{ needs.check.outputs.make_latest }}", publish)
+
+    def test_web_yml_reads_the_newest_release_before_it_builds_jellyfesh_web(self):
+        _, found = jobs("web.yml")
+        deploy = found["deploy"]
+        decide = deploy.index("tools/release/release_kind.py website")
+        build = deploy.index("npm ci && npm run build")
+        self.assertLess(decide, build)
+        self.assertIn("JF_PRO_PREVIEW: ${{ steps.newest.outputs.pro_preview }}", deploy[decide:build])
+        self.assertIn("PRO_PREVIEW_VARIABLE: ${{ vars.JF_PRO_PREVIEW }}", deploy[:decide])
+        # The job's own JF_PRO_PREVIEW would apply before the first step decides.
+        self.assertNotRegex(deploy, r"(?m)^      JF_PRO_PREVIEW:")
 
 
 if __name__ == "__main__":
