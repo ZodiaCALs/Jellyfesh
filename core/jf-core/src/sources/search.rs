@@ -3,28 +3,36 @@
 //! songs, albums, artists and playlists separately (`search-filters.kinds`,
 //! 20 of each), so every kind has its own cursor for Show More
 //! (`Command::SearchMore`). The sources whose terms allow it are merged with
-//! the library as the answers come in, source by source; the others
-//! (Spotify, QQ Music) answer in sections of their own (`merged` false),
-//! never de-duplicated against the rest. Every section also carries the
-//! source's own results kind by kind (`groups`), for its tab.
+//! the library as the answers come in; the others (Spotify, QQ Music)
+//! answer in sections of their own (`merged` false), never de-duplicated
+//! against the rest. Every section also carries the source's own results
+//! kind by kind (`groups`), for its tab.
 //!
 //! One thread (`jf-search`) runs one search at a time. The actor sends the
 //! library's answer with the job (it has already published it); the thread
 //! waits [`SETTLE`] for a newer search (typing), asks every source, and
-//! publishes each source's section when it answers, fails or runs out of
-//! time. Every answer is merged with the ones before it
-//! ([`convert::sections`]): a source's section holds only what the sources
-//! before it do not have, and an earlier section whose rows changed (a
-//! library track that this source also has gains it in `also_in`) is
-//! published again just before. A newer search ends the current one: its
-//! late answers are dropped, and [`Ctx::emit_search`] drops anything older
-//! that is still on its way.
+//! publishes a source's section as each of its kinds answers (ADR-0037: a
+//! plugin answers one call at a time, so its songs come first and no longer
+//! wait for its playlists), when it fails, or when it runs out of time.
+//! Every answer is merged with the others ([`convert::sections`]): a
+//! source's section holds only what the sources whose rows came before it
+//! do not have, and every other section whose rows changed (a library track
+//! that this source also has gains it in `also_in`) is published again just
+//! before. A newer search ends the current one: its calls that have not
+//! started are dropped ([`Cancel`]), its late answers are dropped, and
+//! [`Ctx::emit_search`] drops anything older that is still on its way.
+//!
+//! The sources' answers of the latest searches are kept in memory for a
+//! minute ([`Recent`], never longer than a source's `metadata_ttl`): a
+//! search of the same words again (a typo taken back) shows them at once,
+//! and its fresh answers replace them as they come.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Select, Sender};
-use jf_plugin_host::{ItemPage, PageRequest, Reply, SearchFilters};
+use jf_plugin_host::{Cancel, ItemPage, PageRequest, Reply, SearchFilters};
 
 use super::Ctx;
 use super::convert::{self, Answer};
@@ -41,6 +49,10 @@ const KINDS: [ItemKind; 4] = [
 ];
 /// Results asked of each source per kind on the first page.
 const PER_KIND: u32 = 20;
+/// How long a source's answers are kept for a search of the same words.
+const RECENT_FOR: Duration = Duration::from_secs(60);
+/// Answers kept (a source's answer of one kind is one).
+const RECENT_ANSWERS: usize = 64;
 
 /// One search for the sources.
 #[derive(Debug)]
@@ -64,6 +76,7 @@ pub(crate) fn spawn(ctx: Arc<Ctx>) -> std::io::Result<Sender<SearchJob>> {
 
 fn run(ctx: &Ctx, jobs: &Receiver<SearchJob>) {
     let mut next = None;
+    let mut recent = Recent::default();
     loop {
         let mut job = match next.take() {
             Some(job) => job,
@@ -80,7 +93,7 @@ fn run(ctx: &Ctx, jobs: &Receiver<SearchJob>) {
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
-        next = search(ctx, &job, jobs);
+        next = search(ctx, &job, jobs, &mut recent);
     }
 }
 
@@ -91,16 +104,23 @@ struct Asked {
     merged: bool,
     /// Kinds that have not answered yet.
     left: usize,
-    /// The kinds that answered, with their pages.
+    /// The kinds that answered, with their pages (until a kind answers, the
+    /// page a search of the same words had a moment ago, if any).
     pages: Vec<(ItemKind, ItemPage)>,
+    /// The kinds that answered this search.
+    fresh: Vec<ItemKind>,
     /// The first failure among its kinds.
     error: Option<String>,
-    /// Its section went out.
+    /// Every kind answered (or the search ran out of time).
     finished: bool,
+    /// Its section and groups as they last went out.
+    shown: Option<(Vec<SourceItem>, Vec<SearchGroup>)>,
 }
 
 /// The sections published so far for the merged answers (the library's
-/// first, which the actor published), with their groups.
+/// first, which the actor published), with their groups. A source's answer
+/// takes its place when its first rows come and grows as its other kinds
+/// do.
 struct Merged {
     answers: Vec<Answer>,
     sent: Vec<Vec<SourceItem>>,
@@ -108,7 +128,23 @@ struct Merged {
 }
 
 /// Runs one search; returns a newer job if one arrived meanwhile.
-fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>) -> Option<SearchJob> {
+fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>, recent: &mut Recent) -> Option<SearchJob> {
+    let cancel = Cancel::new();
+    let newer = ask(ctx, job, jobs, recent, &cancel);
+    // Whatever this search asked that has not started is of no use now: a
+    // newer search's calls would wait behind it (a plugin runs one call at
+    // a time).
+    cancel.cancel();
+    newer
+}
+
+fn ask(
+    ctx: &Ctx,
+    job: &SearchJob,
+    jobs: &Receiver<SearchJob>,
+    recent: &mut Recent,
+    cancel: &Cancel,
+) -> Option<SearchJob> {
     let answers: Vec<Answer> = job.library.iter().cloned().collect();
     let mut merged = Merged {
         sent: answers.iter().map(|a| a.rows.clone()).collect(),
@@ -123,14 +159,16 @@ fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>) -> Option<Sear
             merged: *merged,
             left: KINDS.len(),
             pages: Vec::new(),
+            fresh: Vec::new(),
             error: None,
             finished: false,
+            shown: None,
         })
         .collect();
     let mut pending: Vec<(usize, ItemKind, Reply<ItemPage>)> = Vec::new();
     for (source, (plugin, _)) in job.plugins.iter().enumerate() {
         for kind in KINDS {
-            let reply = ctx.host.search(
+            let reply = ctx.host.search_unless(
                 plugin,
                 &job.query,
                 SearchFilters {
@@ -140,8 +178,26 @@ fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>) -> Option<Sear
                     cursor: None,
                     limit: PER_KIND,
                 },
+                Some(cancel.clone()),
             );
             pending.push((source, kind, reply));
+        }
+    }
+    // A search of the same words a moment ago: its answers show at once,
+    // while every source is asked again all the same; each fresh answer
+    // replaces its kind's, so the search ends as it would have without them.
+    for entry in &mut asked {
+        let Some(key) = Recent::key(ctx, &entry.plugin, &job.query) else {
+            continue;
+        };
+        for kind in KINDS {
+            if let Some(page) = recent.get(&key, kind) {
+                ctx.remember(&entry.plugin, &page.items);
+                entry.pages.push((kind, page));
+            }
+        }
+        if !entry.pages.is_empty() {
+            publish(ctx, job, entry, &mut merged, false);
         }
     }
     let mut finished = 0;
@@ -173,23 +229,38 @@ fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>) -> Option<Sear
         let (source, kind, _) = pending.remove(index);
         let entry = &mut asked[source];
         entry.left -= 1;
-        match result {
+        entry.fresh.push(kind);
+        let kept = entry.pages.iter().any(|(k, _)| *k == kind);
+        entry.pages.retain(|(k, _)| *k != kind);
+        let changed = match result {
             Ok(Ok(page)) => {
+                if let Some(key) = Recent::key(ctx, &entry.plugin, &job.query) {
+                    recent.put(ctx, key, kind, &page);
+                }
                 ctx.remember(&entry.plugin, &page.items);
                 entry.pages.push((kind, page));
+                true
             }
             Ok(Err(error)) => {
                 ctx.note(&error);
                 entry.error.get_or_insert_with(|| error.to_string());
+                kept
             }
             Err(_) => {
                 entry
                     .error
                     .get_or_insert_with(|| "the plugin host has shut down".to_owned());
+                kept
             }
-        }
+        };
         if entry.left == 0 {
+            entry.finished = true;
             finished += 1;
+        }
+        // Each kind shows as it comes (the songs first: a plugin answers one
+        // call at a time, in the order asked), rather than once all four
+        // have.
+        if changed || entry.finished {
             let done = finished == asked.len();
             publish(ctx, job, &mut asked[source], &mut merged, done);
         }
@@ -198,39 +269,49 @@ fn search(ctx: &Ctx, job: &SearchJob, jobs: &Receiver<SearchJob>) -> Option<Sear
     let late: Vec<usize> = (0..asked.len()).filter(|i| !asked[*i].finished).collect();
     for (n, source) in late.iter().enumerate() {
         let entry = &mut asked[*source];
+        entry.finished = true;
+        let fresh = entry.fresh.clone();
+        entry.pages.retain(|(kind, _)| fresh.contains(kind));
         if entry.pages.is_empty() {
             entry.error = Some(format!("{} did not answer in time", ctx.name(&entry.plugin)));
         }
-        publish(ctx, job, entry, &mut merged, n + 1 == late.len());
+        publish(ctx, job, &mut asked[*source], &mut merged, n + 1 == late.len());
     }
     None
 }
 
-/// Publishes a source's section from the kinds it answered: its own,
-/// or merged with the answers before it (and those of the earlier sections
-/// that changed, just before). A source with no kind answered fails with its
-/// first error.
+/// Publishes a source's section from the kinds it answered so far: its
+/// own, or merged with the other answers (every other section whose rows
+/// this changed goes out again just before). A finished source with no
+/// kind answered fails with its first error. Nothing goes out for a source
+/// still being answered that has nothing new to show, except the search's
+/// last update (`done`).
 fn publish(ctx: &Ctx, job: &SearchJob, asked: &mut Asked, merged: &mut Merged, done: bool) {
-    asked.finished = true;
     let plugin = asked.plugin.clone();
     if asked.pages.is_empty() {
-        let error = asked
-            .error
-            .take()
-            .unwrap_or_else(|| format!("{} found nothing", ctx.name(&plugin)));
-        ctx.emit_search(failed(job, &plugin, asked.merged, error, done));
+        if asked.finished {
+            let error = asked
+                .error
+                .clone()
+                .unwrap_or_else(|| format!("{} found nothing", ctx.name(&plugin)));
+            ctx.emit_search(failed(job, &plugin, asked.merged, error, done));
+        }
         return;
     }
     // The tab's order; a plugin that ignores the kind asked for gives each
     // group only its kind.
-    asked
-        .pages
-        .sort_by_key(|(kind, _)| KINDS.iter().position(|k| k == kind));
+    let mut pages: Vec<&(ItemKind, ItemPage)> = asked.pages.iter().collect();
+    pages.sort_by_key(|(kind, _)| KINDS.iter().position(|k| k == kind));
     let mut items = Vec::new();
     let mut cursors = Vec::new();
-    for (kind, page) in asked.pages.drain(..) {
-        items.extend(page.items.into_iter().filter(|i| convert::kind(i.kind) == kind));
-        cursors.push((kind, page.next, page.total));
+    for (kind, page) in pages {
+        items.extend(
+            page.items
+                .iter()
+                .filter(|i| convert::kind(i.kind) == *kind)
+                .cloned(),
+        );
+        cursors.push((*kind, page.next.clone(), page.total));
     }
     let answer = Answer::plugin(&plugin, items, &ctx.links(&plugin), ctx.finished());
     let groups: Vec<SearchGroup> = cursors
@@ -245,29 +326,106 @@ fn publish(ctx: &Ctx, job: &SearchJob, asked: &mut Asked, merged: &mut Merged, d
             })
         })
         .collect();
+    let emit = |asked: &mut Asked, rows: Vec<SourceItem>, groups: Vec<SearchGroup>| {
+        let shown = Some((rows, groups));
+        if shown == asked.shown && !done {
+            return;
+        }
+        let (rows, groups) = shown.clone().unwrap_or_default();
+        asked.shown = shown;
+        ctx.emit_search(update(job, &plugin, rows, asked.merged, groups, done));
+    };
     if !asked.merged {
         // A section of its own: everything it found, nothing merged.
-        ctx.emit_search(update(job, &plugin, answer.rows, false, groups, done));
+        emit(asked, answer.rows, groups);
         return;
     }
-    merged.answers.push(answer);
-    let mut sections = convert::sections(&merged.answers);
-    let own = sections.pop().unwrap_or_default();
-    for ((answer, (section, last)), groups) in merged
-        .answers
-        .iter()
-        .zip(sections.into_iter().zip(merged.sent.iter_mut()))
-        .zip(merged.sent_groups.iter())
-    {
-        if section != *last {
-            let groups = groups.clone();
-            ctx.emit_search(update(job, &answer.source, section.clone(), true, groups, false));
-            *last = section;
+    let at = match merged.answers.iter().position(|a| a.source == plugin) {
+        Some(at) => {
+            merged.answers[at] = answer;
+            merged.sent_groups[at] = groups.clone();
+            at
+        }
+        None => {
+            merged.answers.push(answer);
+            merged.sent.push(Vec::new());
+            merged.sent_groups.push(groups.clone());
+            merged.answers.len() - 1
+        }
+    };
+    let sections = convert::sections(&merged.answers);
+    for (index, section) in sections.iter().enumerate() {
+        if index != at && *section != merged.sent[index] {
+            ctx.emit_search(update(
+                job,
+                &merged.answers[index].source,
+                section.clone(),
+                true,
+                merged.sent_groups[index].clone(),
+                false,
+            ));
+            merged.sent[index] = section.clone();
         }
     }
-    merged.sent.push(own.clone());
-    merged.sent_groups.push(groups.clone());
-    ctx.emit_search(update(job, &plugin, own, true, groups, done));
+    let own = sections.into_iter().nth(at).unwrap_or_default();
+    merged.sent[at] = own.clone();
+    emit(asked, own, groups);
+}
+
+/// Answers of the latest searches, for a moment, so a search of the same
+/// words again (a typo typed and taken back) shows the sources' results at
+/// once while they are asked again. Kept in memory only, never on disk, for
+/// [`RECENT_FOR`] at most and never longer than a source's `metadata_ttl`;
+/// none are shown for a source whose version, settings or active account
+/// changed since.
+#[derive(Debug, Default)]
+pub(crate) struct Recent {
+    answers: VecDeque<(String, ItemKind, Instant, Duration, ItemPage)>,
+}
+
+impl Recent {
+    /// The key for a source's answers to `query`: the plugin, its version,
+    /// its active account and its settings, and the words. `None` when the
+    /// source keeps nothing for a moment (`metadata_ttl` of zero).
+    fn key(ctx: &Ctx, plugin: &str, query: &str) -> Option<String> {
+        let info = ctx.host.plugin(plugin)?;
+        if info.content_policy.metadata_ttl_secs == Some(0) {
+            return None;
+        }
+        let account = info.accounts.iter().find(|a| a.active).map(|a| a.id.as_str());
+        Some(format!(
+            "{plugin}\u{0}{}\u{0}{}\u{0}{}\u{0}{query}",
+            info.version,
+            account.unwrap_or(""),
+            info.settings
+        ))
+    }
+
+    fn get(&mut self, key: &str, kind: ItemKind) -> Option<ItemPage> {
+        let now = Instant::now();
+        self.answers
+            .retain(|(_, _, at, ttl, _)| now.duration_since(*at) < *ttl);
+        self.answers
+            .iter()
+            .find(|(k, kind_kept, _, _, _)| k == key && *kind_kept == kind)
+            .map(|(_, _, _, _, page)| page.clone())
+    }
+
+    fn put(&mut self, ctx: &Ctx, key: String, kind: ItemKind, page: &ItemPage) {
+        let plugin = key.split('\u{0}').next().unwrap_or_default();
+        let ttl = ctx
+            .host
+            .plugin(plugin)
+            .and_then(|info| info.content_policy.metadata_ttl_secs)
+            .map_or(RECENT_FOR, |secs| RECENT_FOR.min(Duration::from_secs(secs)));
+        self.answers
+            .retain(|(k, kind_kept, _, _, _)| !(*k == key && *kind_kept == kind));
+        self.answers
+            .push_back((key, kind, Instant::now(), ttl, page.clone()));
+        while self.answers.len() > RECENT_ANSWERS {
+            self.answers.pop_front();
+        }
+    }
 }
 
 /// Rows kind by kind, in the order Songs, Albums, Artists, Playlists,
