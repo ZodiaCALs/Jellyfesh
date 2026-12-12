@@ -294,6 +294,53 @@ fn entries_resolve_tracks_files_and_plugin_items() {
     assert_eq!(entries(&fx, id).len(), 6, "all or nothing");
 }
 
+/// Whether a page's entries are favourites, in one query: the same answer as
+/// `is_favorite` for library songs, files in and out of the catalogue, songs
+/// gone from it and plugin items.
+#[test]
+fn entries_carry_their_favourite_state() {
+    let fx = Fixture::new();
+    standard::build(&fx);
+    fx.scan();
+    let a = fx.track_at(standard::COVER_A);
+    let cjk = fx.track_at(standard::CJK);
+    let loose = fx.dir.path().join("loose.wav");
+    fixtures::wav(&loose, 100);
+    let gone = fx.track_at(standard::UNTAGGED);
+    let items = [
+        PlaylistItem::Library(a.id),
+        PlaylistItem::File(fx.path(standard::CJK)),
+        PlaylistItem::File(loose.clone()),
+        PlaylistItem::Library(gone.id),
+        source("liked"),
+        source("not liked"),
+        PlaylistItem::Library(cjk.id),
+    ];
+    let id = fx.lib.create_playlist("Hearts").unwrap();
+    fx.lib.add_to_playlist(id, &items, None).unwrap();
+    for item in [
+        PlaylistItem::Library(a.id),
+        PlaylistItem::File(loose),
+        PlaylistItem::Library(gone.id),
+        source("liked"),
+    ] {
+        fx.lib.set_favorite(&item, true).unwrap();
+    }
+    // The last song leaves the catalogue: its entry reads as its file, still a favourite.
+    fs::remove_file(fx.path(standard::UNTAGGED)).unwrap();
+    fx.scan();
+    let got = entries(&fx, id);
+    let flags = fx.lib.playlist_favorites(id, 0, 1000).unwrap();
+    let asked: Vec<bool> = got.iter().map(|e| fx.lib.is_favorite(&e.item).unwrap()).collect();
+    assert_eq!(flags, asked);
+    assert_eq!(flags, [true, false, true, true, true, false, false]);
+    assert_eq!(
+        fx.lib.playlist_favorites(id, 2, 3).unwrap(),
+        [true, true, true],
+        "a page of them"
+    );
+}
+
 #[test]
 fn library_entries_find_their_track_again_after_a_rescan() {
     let fx = Fixture::new();

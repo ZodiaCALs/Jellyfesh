@@ -24,18 +24,23 @@ const MAX_M3U_BYTES: u64 = 16 << 20;
 
 /// A plugin item's duration comes from `duration_ms` in its metadata, when that
 /// is valid JSON holding a number there; CASE keeps `json_type` away from text
-/// that is not JSON.
-const ENTRY_DURATION: &str = "CASE WHEN x.kind = 2 AND json_valid(x.meta_json)
-        THEN CASE WHEN json_type(x.meta_json, '$.duration_ms') IN ('integer', 'real')
+/// that is not JSON. A library or file entry's is its track's, the track at its
+/// path: found first by the id the entry last saw (one lookup), checking the
+/// path, and by the path only when that track has gone or moved.
+const ENTRY_DURATION: &str = "CASE WHEN x.kind = 2
+        THEN CASE WHEN json_valid(x.meta_json)
+            AND json_type(x.meta_json, '$.duration_ms') IN ('integer', 'real')
             THEN json_extract(x.meta_json, '$.duration_ms') END
-        ELSE t.duration_ms END";
+        ELSE COALESCE(
+            (SELECT duration_ms FROM tracks WHERE id = x.track_id AND path = x.path),
+            (SELECT duration_ms FROM tracks WHERE path = x.path)) END";
 
 fn playlist_select() -> String {
     format!(
         "SELECT p.id, p.name, p.created_at_ms, p.updated_at_ms,
             (SELECT COUNT(*) FROM playlist_items WHERE playlist_id = p.id),
             (SELECT CAST(IFNULL(SUM({ENTRY_DURATION}), 0) AS INTEGER)
-                FROM playlist_items x LEFT JOIN tracks t ON t.path = x.path WHERE x.playlist_id = p.id),
+                FROM playlist_items x WHERE x.playlist_id = p.id),
             (SELECT t.artwork_hash FROM playlist_items x JOIN tracks t ON t.path = x.path
                 WHERE x.playlist_id = p.id AND t.artwork_hash IS NOT NULL ORDER BY x.position LIMIT 1)
          FROM playlists p"
@@ -130,6 +135,29 @@ pub(crate) fn entries(
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Whether each entry of a page is a favourite: favourites are kept by path
+/// (library tracks and files, whether or not in the catalogue) and by plugin
+/// and id, as `stats::is_favorite` finds them for the entry's item.
+pub(crate) fn favorites(
+    conn: &Connection,
+    id: i64,
+    offset: usize,
+    limit: usize,
+) -> Result<Vec<bool>, LibraryError> {
+    let rows = conn
+        .prepare_cached(
+            "SELECT CASE WHEN x.kind = 2
+                THEN (SELECT favorite_at_ms FROM item_stats WHERE plugin = x.plugin AND source_id = x.source_id)
+                ELSE (SELECT favorite_at_ms FROM item_stats WHERE path = x.path)
+             END IS NOT NULL
+             FROM playlist_items x
+             WHERE x.playlist_id = ?1 AND x.position >= ?2 ORDER BY x.position LIMIT ?3",
+        )?
+        .query_map(params![id, to_i64(offset), to_i64(limit)], |row| row.get(0))?
+        .collect::<Result<Vec<bool>, _>>()?;
     Ok(rows)
 }
 
