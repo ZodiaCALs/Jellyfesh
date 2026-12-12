@@ -9,9 +9,10 @@ name: Web
 # Pages needs a public repository). Secret: JF_PLUGIN_SIGNING_KEY (as in release.yml); without it
 # the plugins in the deployed app are unsigned and show as Community. Variables for the deployed
 # app (docs/github.md): JF_LICENCE_PUBLIC_KEYS, JF_PRO_PREVIEW (when set, 1 turns Pro Preview on
-# there and anything else off; unset, Pro Preview follows the newest Jellyfesh release, off once
-# that is a full release) and JF_PRO_CODES_URL (where the list of Pro codes is read; this
-# repository's pro-codes branch if unset).
+# there and anything else off; unset, Pro Preview is off once there is a full release) and
+# JF_PRO_CODES_URL (where the list of Pro codes is read; this repository's pro-codes branch if
+# unset). Once there is a full release, the site follows the newest one, downloads and Pro Preview
+# alike; before that, the newest release.
 
 on:
   push:
@@ -139,7 +140,7 @@ jobs:
       cancel-in-progress: false
     env:
       # The Jellyfesh Web the website serves is a commercial build, like the releases' (docs/github.md):
-      # Pro Preview as the newest Jellyfesh release has it (the first step), the public keys of the
+      # Pro Preview as the release the site follows has it (the first step), the public keys of the
       # Pro codes' list from the variable JF_LICENCE_PUBLIC_KEYS, and the list where the variable
       # JF_PRO_CODES_URL says, else on this repository's pro-codes branch (ADR-0032 §2).
       JF_EDITION: commercial
@@ -149,20 +150,23 @@ jobs:
       JF_PRO_CODES_URL: ${{ vars.JF_PRO_CODES_URL || format('https://raw.githubusercontent.com/{0}/pro-codes/pro-codes.json', github.repository) }}
     steps:
       - uses: actions/checkout@v7
-      # The newest of Jellyfesh's own releases gives the download list and, unless the variable
-      # JF_PRO_PREVIEW is set, Jellyfesh Web's Pro Preview: off once that release is a full release,
-      # on while it is a pre-release (docs/github.md). So it is read before Jellyfesh Web is built.
-      - name: The newest Jellyfesh release, and Pro Preview (tools/release/release_kind.py)
-        id: newest
+      # The release the site follows gives the download list and, unless the variable
+      # JF_PRO_PREVIEW is set, Jellyfesh Web's Pro Preview (docs/github.md, "Full release or
+      # pre-release"): once there is a full release, the newest one, with Pro Preview off, whatever
+      # pre-releases came after it; before that, the newest release, with Pro Preview on. So it is
+      # read before Jellyfesh Web is built.
+      - name: The release the site follows, and Pro Preview (tools/release/release_kind.py)
+        id: followed
         env:
           GH_TOKEN: ${{ github.token }}
           PRO_PREVIEW_VARIABLE: ${{ vars.JF_PRO_PREVIEW }}
         shell: bash
         run: |
-          # Newest first. text-models-1, where AI Sorting's model lives (text-model.yml), is a release
-          # too, newer than the version it came with: the script takes the first v* tag. A failed
-          # request stops the deploy rather than guess.
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --exclude-drafts \
+          # Newest first, enough of them that the newest full release is still in the list after
+          # many pre-releases. text-models-1, where AI Sorting's model lives (text-model.yml), is a
+          # release too: the script takes only v* tags. A failed request stops the deploy rather
+          # than guess.
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --exclude-drafts \
             --json tagName,isPrerelease > "$RUNNER_TEMP/releases.json"
           python3 tools/release/release_kind.py website --releases="$RUNNER_TEMP/releases.json" \
             --variable="$PRO_PREVIEW_VARIABLE"
@@ -186,17 +190,17 @@ jobs:
       - name: Jellyfesh Web
         working-directory: platforms/web
         env:
-          JF_PRO_PREVIEW: ${{ steps.newest.outputs.pro_preview }}
+          JF_PRO_PREVIEW: ${{ steps.followed.outputs.pro_preview }}
         run: npm ci && npm run build
       - name: The plugins in Jellyfesh Web (tools/release/check_bundled_plugins.py)
         run: python3 tools/release/check_bundled_plugins.py --direct platforms/web/dist
-      - name: Download list of the newest release
+      - name: Download list of the release the site follows
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          # The newest of Jellyfesh's own releases (v0.0.10, …), from the first step; empty when
-          # there is none.
-          TAG: ${{ steps.newest.outputs.tag }}
+          # From the first step: the newest full release once there is one, else the newest
+          # release (v0.0.10, …); empty when there is none.
+          TAG: ${{ steps.followed.outputs.tag }}
         shell: bash
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")
