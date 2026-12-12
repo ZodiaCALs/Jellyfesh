@@ -53,6 +53,7 @@ extension View {
             .environment(model.downloads)
             .environment(model.forYou)
             .environment(model.aiSorting)
+            .environment(model.radio)
             .environment(\.artworkLoader, model.artwork)
     }
 }

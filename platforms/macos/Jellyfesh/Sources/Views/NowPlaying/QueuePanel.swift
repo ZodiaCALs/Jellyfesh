@@ -4,6 +4,7 @@
 // {Service}, …). Up Next pages past the slice's 50 entries as it scrolls, and Clear Queue asks
 // first. While a remote session runs, Up Next is the service's ("Up Next is in
 // {Service}."). And Info: About This Song, with Open in {Service} for a track that has a link.
+// While Radio plays (ADR-0035): "Playing from Radio" and Stop Radio first.
 
 import SwiftUI
 
@@ -27,6 +28,7 @@ struct QueuePanel: View {
 private struct LocalQueuePanel: View {
     @Environment(QueueStore.self) private var queue
     @Environment(PlaybackStore.self) private var playback
+    @Environment(RadioStore.self) private var radio
     @Environment(\.palette) private var palette
     @State private var selection = Set<UInt64>()
     @State private var confirmClear = false
@@ -34,6 +36,11 @@ private struct LocalQueuePanel: View {
     var body: some View {
         let rows = queue.upNextRows
         List(selection: $selection) {
+            if radio.isPlaying {
+                RadioQueueLine()
+                    .trackListRow()
+                    .selectionDisabled()
+            }
             if let current = queue.current {
                 Section {
                     QueueRowView(row: current, isCurrent: true, isPlaying: playback.isPlaying)

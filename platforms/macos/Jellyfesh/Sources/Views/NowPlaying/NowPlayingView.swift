@@ -516,6 +516,7 @@ struct NowPlayingMoreMenu: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(DesktopLyricsStore.self) private var desktopLyrics
     @Environment(AiLyricsStore.self) private var aiLyrics
+    @Environment(RadioStore.self) private var radio
     @Environment(\.palette) private var palette
     @State private var confirmDelete = false
 
@@ -525,6 +526,13 @@ struct NowPlayingMoreMenu: View {
                 RemoteMoreItems()
             } else if let now = playback.nowPlaying {
                 TrackActionsMenu(items: [TrackItem(nowPlaying: now)], queueActions: false)
+            }
+            // While Radio plays (ADR-0035).
+            if radio.isPlaying {
+                Divider()
+                Button("Stop Radio") {
+                    radio.stop()
+                }
             }
             MadeLyricsMenuItems(confirmDelete: $confirmDelete)
             Divider()

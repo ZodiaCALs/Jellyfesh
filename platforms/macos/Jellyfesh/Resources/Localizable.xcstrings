@@ -45,6 +45,28 @@
         }
       }
     },
+    "%@ doesn't allow its songs to be used with AI.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@はAIでの曲の利用を許可していません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 不允许其歌曲用于 AI。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 不允許其歌曲用於 AI。"
+          }
+        }
+      }
+    },
     "%@ doesn't offer downloads.": {
       "localizations": {
         "ja": {
@@ -6463,6 +6485,28 @@
         }
       }
     },
+    "Like a few songs, then start Radio.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "何曲かお気に入りにしてから、ラジオを開始してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先收藏几首歌，再开始电台。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先將幾首歌加入最愛，再開始電台。"
+          }
+        }
+      }
+    },
     "Line by line": {
       "localizations": {
         "ja": {
@@ -7717,6 +7761,28 @@
         }
       }
     },
+    "Not Sorted": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分類"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分类"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分類"
+          }
+        }
+      }
+    },
     "Not signed in": {
       "localizations": {
         "ja": {
@@ -8817,6 +8883,28 @@
         }
       }
     },
+    "Playing from Radio": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ラジオから再生中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在从电台播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在從電台播放"
+          }
+        }
+      }
+    },
     "Playing on %@": {
       "localizations": {
         "ja": {
@@ -9495,6 +9583,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "R&B 與靈魂樂"
+          }
+        }
+      }
+    },
+    "Radio": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ラジオ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电台"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電台"
           }
         }
       }
@@ -11479,6 +11589,28 @@
         }
       }
     },
+    "Songs like your favourites, from your library and your sources.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お気に入りに似た曲を、ライブラリとソースから。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与你收藏的歌曲相似的歌，来自资料库和你的来源。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與你的最愛相似的歌，來自資料庫和你的來源。"
+          }
+        }
+      }
+    },
     "Songs of the same album join without a fade.": {
       "localizations": {
         "ja": {
@@ -11941,6 +12073,28 @@
         }
       }
     },
+    "Start Radio": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ラジオを開始"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始电台"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始電台"
+          }
+        }
+      }
+    },
     "Start playing where you left off when Jellyfesh opens.": {
       "localizations": {
         "ja": {
@@ -12091,6 +12245,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "停止控制"
+          }
+        }
+      }
+    },
+    "Stop Radio": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ラジオを停止"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止电台"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止電台"
           }
         }
       }
@@ -14005,6 +14181,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你可以再次產生。"
+          }
+        }
+      }
+    },
+    "You're offline, and none of your liked songs is on this device.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフラインで、お気に入りの曲がこのデバイスにありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已离线，而你收藏的歌曲都不在此设备上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已離線，而你最愛的歌曲都不在此裝置上。"
           }
         }
       }

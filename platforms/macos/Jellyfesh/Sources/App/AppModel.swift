@@ -64,6 +64,8 @@ final class AppModel {
     let downloads: DownloadsStore
     let forYou: ForYouStore
     let aiSorting: AiSortingStore
+    /// Radio (v0.1.0, ADR-0035).
+    let radio: RadioStore
     /// Discover, details and comments answers, to whoever asked.
     let answers: CoreAnswers
     /// How this build reached the person (the build flags).
@@ -125,6 +127,7 @@ final class AppModel {
         self.downloads = downloads
         forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
         aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
+        radio = RadioStore(client: client, tracker: tracker, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
@@ -271,6 +274,7 @@ final class AppModel {
         sourceLibrary.apply(state.sourceLibrary)
         downloads.apply(state.downloads)
         aiSorting.apply(state.aiSorting)
+        radio.apply(state.radio)
     }
 
     func handle(_ events: [CoreEvent]) {
@@ -361,6 +365,8 @@ final class AppModel {
                 forYou.apply(state)
             case .aiSorting(let state):
                 aiSorting.apply(state)
+            case .radio(let state):
+                radio.apply(state)
             }
         }
         if mediaChanged {

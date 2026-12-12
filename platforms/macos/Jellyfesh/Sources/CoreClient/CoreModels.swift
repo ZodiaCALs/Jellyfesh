@@ -1590,6 +1590,8 @@ struct CoreState: Equatable, Sendable {
     /// Downloads (ADR-0025).
     var downloads: DownloadsState = .empty
     var aiSorting: AiSortingState = .empty
+    /// Radio (v0.1.0, ADR-0035).
+    var radio: RadioState = .off
 }
 
 /// What the core reports (`Event`).
@@ -1633,6 +1635,24 @@ enum CoreEvent: Equatable, Sendable {
     case playlistImport(PlaylistImportProgress)
     case forYou(ForYouState)
     case aiSorting(AiSortingState)
+    /// The `Radio` slice changed (v0.1.0, ADR-0035).
+    case radio(RadioState)
+}
+
+// MARK: - Radio (v0.1.0, ADR-0035)
+
+/// The `Radio` slice: songs like the person's liked songs, from the library and the sources, a few
+/// queued at a time, until something else plays or Stop Radio. The core picks the songs.
+struct RadioState: Hashable, Sendable {
+    var version: UInt64
+    /// Radio plays: the player and the queue say "Playing from Radio" and offer Stop Radio.
+    var on: Bool
+    /// The liked songs Radio can start from; with none, "Like a few songs, then start Radio."
+    var seeds: UInt32
+    /// Radio is finding the next songs (asking the sources).
+    var finding: Bool
+
+    static let off = RadioState(version: 0, on: false, seeds: 0, finding: false)
 }
 
 // MARK: - AI Sorting (ADR-0030)
@@ -1893,6 +1913,11 @@ enum CoreCommand: Equatable, Sendable {
     /// Loads For You: with nil, what is stale (as the page appears); with a source, its shelf now
     /// (Try Again).
     case refreshForYou(plugin: String?)
+    /// Start Radio (v0.1.0, ADR-0035): the queue becomes one of the liked songs, and songs like
+    /// them follow a few at a time. Fails without liked songs ("Like a few songs, then start Radio.").
+    case startRadio
+    /// Stop Radio: the songs Radio queued after the one playing go; the one playing plays on.
+    case stopRadio
     // AI Sorting (ADR-0030)
     case groupSongs(CollectionReference, by: SortingGroupBy)
     case cancelGrouping

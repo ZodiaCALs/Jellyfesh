@@ -3,7 +3,7 @@
 // Shelves as on Discover: one for each signed-in source that recommends, titled with its name, its
 // credit where its terms ask for one and when it was updated; then Because You Played {artist}.
 // While loading, placeholders the shape of the shelves; a source that fails says why, with Try
-// Again; with nothing at all, "Nothing for You Yet".
+// Again; with nothing at all, "Nothing for You Yet". Radio's card comes first (ADR-0035).
 
 import SwiftUI
 
@@ -30,6 +30,7 @@ struct ForYouShelves: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: look.spacing(Tokens.Space.s7)) {
+            RadioCard()
             if !forYou.received {
                 ShelfPlaceholders()
             } else if forYou.isEmpty {
