@@ -442,7 +442,8 @@ fn radio_comes_back_with_the_queue_after_a_restart() {
     let env = env.restart_with(|c| radio_config(c, true));
     assert!(radio(&env).on, "Radio is on again with its queue");
     let again: Vec<u64> = env.core.queue_window(0, 100).iter().map(|i| i.uid).collect();
-    assert_eq!(again, queue);
+    // The same entries, and a refill may follow at once (fewer than three left).
+    assert!(again.starts_with(&queue), "{again:?} after {queue:?}");
     // And goes on refilling as songs play.
     env.core.send(Command::Play);
     played(&env, 4);

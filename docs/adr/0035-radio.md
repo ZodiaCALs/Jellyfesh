@@ -95,10 +95,11 @@ builds for `wasm32-unknown-unknown`.
   * A song is not picked while it is among the station's latest songs,
     queued or played: by identity, and by its title and main artist as
     search merges them (the same song from two sources is one song).
-  * The window is 50 songs (`RECENT`), or half the songs the station has
-    seen when it has seen fewer than 100, and at least one: a song never
-    follows itself, and a few liked songs with nothing like them take
-    turns.
+  * The window is 50 songs (`RECENT`), or all but one of the songs the
+    station has seen when it has seen fewer, and while a refill picks, all
+    but one of the songs that may play then; at least one. A song never
+    follows itself, a few songs take turns (each back only after all the
+    others), and a small library or offline Radio never runs dry.
 * **Calls and failures:**
   * At most three `similar` calls per refill (`CALLS`); later tries in the
     refill reuse the seeds already asked. Each answer is kept for half an
