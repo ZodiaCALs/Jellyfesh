@@ -27,9 +27,11 @@ are loose), never on anyone's real library or service:
   on a copy without the new indexes beside the new one.
 * **Thumbnails:** `thumbnails_at_scale` makes thumbnails of generated noisy
   JPEG covers of 600, 1400 and 3000 px (release).
-* **Search:** `jf-core` `tests/sources.rs` `search_timings_with_slow_sources`:
-  three copies of the catalogue test plugin (debug builds) against local
-  mock servers that wait 150 ms per answer.
+* **Search and Discover:** `jf-core` `tests/sources.rs`
+  `search_timings_with_slow_sources` (three copies of the catalogue test
+  plugin) and `tests/discover.rs` `discover_timings_with_a_slow_source`
+  (one, whose root lists six folders): debug builds, against local mock
+  servers that wait 150 ms per answer.
 * **Plugin host:** `jf-plugin-host` `plugin_costs` with the release packages
   `plugins/release.sh` builds (unsigned), in a dev-profile host (wasmtime and
   Cranelift at opt-level 2).
@@ -171,7 +173,7 @@ feature (a C dependency, zstd, that ADR-0003 left out).
 | Three sources at 150 ms: every source's first rows | 717 ms | 255 ms |
 | A search typed 250 ms after another: first rows; done | 1,077; 1,077 ms | 258; 717 ms |
 | A plugin's first call after a start | 133–606 ms | 1.3–4.1 ms |
-| A source's Discover page, visited again | all its calls | at once, refreshed after |
+| A source's Discover page, visited again (root and six folders at 150 ms each) | 1.07 s, every visit | 0.9 ms, refreshed after |
 
 The library and thumbnail numbers are release builds on the synthetic
 catalogue and generated covers; the search numbers come from debug test
