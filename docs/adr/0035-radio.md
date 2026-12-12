@@ -61,6 +61,11 @@ What Jellyfesh had:
 * Hostile tests: a loop stops at the CPU budget, endless waiting at the
   deadline, an endless answer at the memory limit, and ten thousand songs
   are cut to the count.
+* **One API 1.5 with QR sign-in.** API 1.5 also carries the `code-link`
+  export and `[qr] code_link` (ADR-0036). Both add exports and manifest keys
+  only, so v0.1.0's API 1.5 has both. The plugin versions that bring
+  `similar` (Jellyfin 0.0.9, Subsonic 0.0.9, NetEase 0.0.11) are the ones
+  that bring ADR-0036's sign-in changes.
 
 ### 2. The station: `jf-radio`
 
