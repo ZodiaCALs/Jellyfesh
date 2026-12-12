@@ -20,6 +20,13 @@ public sealed partial class ForYouSections : UserControl
         InitializeComponent();
     }
 
+    /// <summary>Radio's card (ADR-0035).</summary>
+    public RadioViewModel Radio => AppHost.App.Radio;
+
+    private void OnStartRadioClick(object sender, RoutedEventArgs e) => Radio.Start();
+
+    private void OnStopRadioClick(object sender, RoutedEventArgs e) => Radio.Stop();
+
     /// <summary>The shelves; set once, by the page.</summary>
     public ForYouShelves? Model
     {

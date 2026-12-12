@@ -5,7 +5,8 @@
     when its terms ask for credit and how old they are ("Updated 5 minutes ago"), as a row of covers
     like Discover's; a placeholder shelf while a source loads with nothing yet; a source's error with
     Try Again; then the Because You Played {artist} shelves (two placeholder shelves while they are
-    being made). Nothing anywhere and nothing loading: "Nothing for You Yet".
+    being made). Nothing anywhere and nothing loading: "Nothing for You Yet". Radio's card comes
+    first (v0.1.0, ADR-0035).
 -->
 <UserControl
     x:Class="Jellyfesh.App.Views.ForYouSections"
@@ -20,6 +21,23 @@
     </UserControl.Resources>
 
     <StackPanel Spacing="28">
+        <!-- Radio: Start Radio, Stop Radio while it plays, or "Like a few songs, then start Radio." -->
+        <Grid Padding="16" Background="{ThemeResource JfFill}" ColumnSpacing="12" CornerRadius="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconRadio}" Foreground="{ThemeResource JfAccentText}" Size="24" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Radio.Title}" />
+                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Radio.Line, Mode=OneWay}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
+                <Button Click="OnStartRadioClick" Content="{x:Bind Radio.StartLabel}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.OffersStart), Mode=OneWay}" />
+                <Button Click="OnStopRadioClick" Content="{x:Bind Radio.StopLabel}" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.IsPlaying), Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
         <ItemsRepeater x:Name="Repeater">
             <ItemsRepeater.Layout>
                 <StackLayout Spacing="28" />

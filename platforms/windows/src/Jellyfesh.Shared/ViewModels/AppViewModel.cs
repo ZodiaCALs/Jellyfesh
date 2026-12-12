@@ -78,6 +78,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Services = new ShellServices(hub, ui, localizer, platform, time, ticker) { Device = device ?? new DevicePreferences(null) };
         Player = new PlayerViewModel(Services);
         Queue = new QueueViewModel(Services);
+        Radio = new RadioViewModel(Services);
         Lyrics = new LyricsPresenter(time);
         LyricsBar = new LyricsBarPresenter(time);
         Pro = new ProViewModel(Services, store, links);
@@ -93,6 +94,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     public PlayerViewModel Player { get; }
 
     public QueueViewModel Queue { get; }
+
+    /// <summary>Radio (v0.1.0, ADR-0035): For You's card, the player bar, More and the queue.</summary>
+    public RadioViewModel Radio { get; }
 
     public LyricsPresenter Lyrics { get; }
 
@@ -233,6 +237,11 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         if (changes.HasFlag(SliceChange.Queue))
         {
             Queue.OnQueue(state.Queue);
+        }
+
+        if (changes.HasFlag(SliceChange.Radio))
+        {
+            Radio.Update(state.Radio);
         }
 
         var remote = state.Remote.HasSession;

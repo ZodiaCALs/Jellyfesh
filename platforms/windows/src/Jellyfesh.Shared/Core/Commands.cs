@@ -106,6 +106,15 @@ public abstract record CoreCommand
     /// <summary>For You opened: the kept shelves at once, then what was stale (null), or one source's shelf again (Try Again).</summary>
     public sealed record RefreshForYou(string? Plugin) : CoreCommand;
 
+    /// <summary>
+    /// Start Radio (v0.1.0, ADR-0035): the queue becomes one of the liked songs, and songs like them
+    /// follow a few at a time. Fails without liked songs ("Like a few songs, then start Radio.").
+    /// </summary>
+    public sealed record StartRadio : CoreCommand;
+
+    /// <summary>Stop Radio: the songs Radio queued after the one playing go; the one playing plays on.</summary>
+    public sealed record StopRadio : CoreCommand;
+
     /// <summary>Sort… › Group By: groups a collection's songs on the device (the AiSorting slice shows it); Pro only.</summary>
     public sealed record GroupSongs(Collection Collection, GroupBy By) : CoreCommand;
 

@@ -85,6 +85,9 @@ public abstract record CoreEvent
     /// <summary>The AiSorting slice changed (ADR-0030).</summary>
     public sealed record AiSorting(AiSortingState State) : CoreEvent;
 
+    /// <summary>The Radio slice changed (v0.1.0, ADR-0035).</summary>
+    public sealed record Radio(RadioState State) : CoreEvent;
+
     /// <summary>The Downloads slice changed.</summary>
     public sealed record Downloads(DownloadsState State) : CoreEvent;
 }

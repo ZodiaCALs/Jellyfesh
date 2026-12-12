@@ -135,6 +135,20 @@ internal static class PlayerMenus
             menu.Items.Add(stop);
         }
 
+        // While Radio plays (ADR-0035): Stop Radio.
+        var radio = AppHost.App.Radio;
+        if (radio.IsPlaying)
+        {
+            if (menu.Items.Count > 0)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
+
+            var stopRadio = new MenuFlyoutItem { Text = radio.StopLabel };
+            stopRadio.Click += (_, _) => radio.Stop();
+            menu.Items.Add(stopRadio);
+        }
+
         // Lyrics AI Lyrics made: Make Again, Delete Made Lyrics (asks first).
         var ai = AppHost.App.AiLyrics;
         if (ai.HasMadeLyrics)
