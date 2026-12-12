@@ -376,7 +376,7 @@ fn pages_at_scale() {
             },
         );
         time(
-            &format!("artist page ({name}): + favourite per track"),
+            &format!("artist page ({name}): + is_favorite each (N+1)"),
             &mut || {
                 let tracks = lib
                     .tracks(&TrackQuery {
@@ -402,13 +402,21 @@ fn pages_at_scale() {
         usize::from(lib.playlist(shape.big_playlist).unwrap().is_some())
     });
     for offset in [0, 4_900] {
+        time(
+            &format!("playlist entries from {offset}, 100, + favourites (2 queries)"),
+            &mut || {
+                let entries = lib.playlist_entries(shape.big_playlist, offset, 100).unwrap();
+                let favorites = lib.playlist_favorites(shape.big_playlist, offset, 100).unwrap();
+                entries.len() + favorites.iter().filter(|f| **f).count()
+            },
+        );
         time(&format!("playlist entries from {offset}, 100"), &mut || {
             lib.playlist_entries(shape.big_playlist, offset, 100)
                 .unwrap()
                 .len()
         });
         time(
-            &format!("playlist entries from {offset} + favourite each"),
+            &format!("playlist entries from {offset} + is_favorite each (N+1)"),
             &mut || {
                 let entries = lib.playlist_entries(shape.big_playlist, offset, 100).unwrap();
                 entries
@@ -424,7 +432,7 @@ fn pages_at_scale() {
             .unwrap()
             .len()
     });
-    time("songs page of 100 + favourite each", &mut || {
+    time("songs page of 100 + is_favorite each (N+1)", &mut || {
         let tracks = lib
             .tracks(&TrackQuery {
                 sort: TrackSort::Title,

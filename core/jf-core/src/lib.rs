@@ -366,19 +366,25 @@ impl Core {
         limit: usize,
     ) -> Result<Vec<PlaylistEntry>, CoreError> {
         let mut links = self.row_links();
-        let library = self.library()?;
-        let entries = library.playlist_entries(id, offset, limit)?;
-        entries
+        let (entries, favorites) = {
+            let library = self.library()?;
+            let entries = library.playlist_entries(id, offset, limit)?;
+            (entries, library.playlist_favorites(id, offset, limit)?)
+        };
+        Ok(entries
             .iter()
-            .map(|e| {
-                let favorite = library.is_favorite(&e.item)?;
-                Ok(PlaylistEntry {
-                    entry_id: e.entry_id,
-                    position: u32::try_from(e.position).unwrap_or(u32::MAX),
-                    row: items::row(&e.item, e.track.as_ref(), favorite, &mut links),
-                })
+            .enumerate()
+            .map(|(n, e)| PlaylistEntry {
+                entry_id: e.entry_id,
+                position: u32::try_from(e.position).unwrap_or(u32::MAX),
+                row: items::row(
+                    &e.item,
+                    e.track.as_ref(),
+                    favorites.get(n).copied().unwrap_or(false),
+                    &mut links,
+                ),
             })
-            .collect()
+            .collect())
     }
 
     /// Writes a playlist to `path`, replacing the file atomically: CSV for a

@@ -773,6 +773,18 @@ impl Library {
         playlist::get(&self.conn, id)
     }
 
+    /// Whether each of the entries [`Library::playlist_entries`] gives for
+    /// the same range is a favourite ([`Library::is_favorite`] of its item),
+    /// in one query rather than one per entry.
+    pub fn playlist_favorites(
+        &self,
+        id: i64,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<bool>, LibraryError> {
+        playlist::favorites(&self.conn, id, offset, limit)
+    }
+
     /// Up to `limit` entries of a playlist in order, from position `offset`.
     /// Empty for a playlist that does not exist.
     pub fn playlist_entries(
