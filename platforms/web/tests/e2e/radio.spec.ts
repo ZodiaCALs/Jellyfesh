@@ -46,8 +46,11 @@ test('starts from the server’s starred songs on Favourites and queues songs li
   await expect.poll(async () => (await snapshot(page)).title, { timeout: 30_000 }).toMatch(new RegExp(`^(${STARRED.join('|')})$`));
   // A few songs after it, some of them the server's songs like it.
   await expect.poll(async () => (await queueTitles()).some((title) => SIMILAR.includes(title)), { timeout: 30_000 }).toBe(true);
+  // Four songs may play (two starred, two like them): each comes back only after all the others.
   const titles = await queueTitles();
-  expect(new Set(titles).size).toBe(titles.length);
+  const kinds = new Set(titles).size;
+  expect(kinds).toBeGreaterThan(2);
+  for (let i = 0; i + kinds <= titles.length; i++) expect(new Set(titles.slice(i, i + kinds)).size).toBe(kinds);
   await expect(page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Playing from Radio' })).toBeVisible();
 });
 
