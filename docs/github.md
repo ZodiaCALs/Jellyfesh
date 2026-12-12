@@ -10,7 +10,7 @@ whose **release workflow** builds and publishes each version, and whose
 | --- | --- | --- |
 | `ci.yml` | pushes and pull requests | Rust checks and tests on Linux, macOS and Windows, licences, the audio check, the bindings, and the macOS, Windows and Android app builds |
 | `web.yml` | pushes and pull requests; on `main`, by hand, and after each release it also deploys | Jellyfesh Web's build and tests; the website on GitHub Pages |
-| `release.yml` | a version tag (`v0.0.7`), or Run workflow | one installation file per platform and `SHA256SUMS.txt`; for a pushed tag (or with "Publish" ticked) a GitHub release (marked pre-release) with them and a Download table, otherwise one download on the run's page; the app stores' packages as run artifacts when their secrets are set |
+| `release.yml` | a version tag (`v0.1.0`), or Run workflow | one installation file per platform and `SHA256SUMS.txt`; for a pushed tag (or with "Publish" ticked) a GitHub release with them and a Download table, a full release for `vX.Y.Z` of 0.1.0 or later and a pre-release for any other tag ([Full release or pre-release](#full-release-or-pre-release)), otherwise one download on the run's page; the app stores' packages as run artifacts when their secrets are set |
 
 ## Before you push
 
@@ -29,7 +29,7 @@ whose **release workflow** builds and publishes each version, and whose
 
    | Secret | Value | Without it |
    | --- | --- | --- |
-   | `JF_PLUGIN_SIGNING_KEY` | `plugin-release-key/jellyfesh-release-signing-key.hex` | Plugins ship unsigned and show as Community |
+   | `JF_PLUGIN_SIGNING_KEY` | `plugin-release-key/jellyfesh-release-signing-key.hex` | A full release stops before anything is built; other builds' plugins ship unsigned and count as unofficial |
    | `JF_SPOTIFY_CLIENT_ID` | the Client ID of your Spotify app (see `docs/plugins/spotify.md`) | The Spotify plugin asks each person for their own Client ID |
    | `ANDROID_KEYSTORE_BASE64` | `android-release-keystore/ANDROID_KEYSTORE_BASE64.txt` | No APK in the release (its text says the APK is coming) |
    | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | `android-release-keystore/keystore-password.txt` (both) | No APK |
@@ -37,9 +37,12 @@ whose **release workflow** builds and publishes each version, and whose
 
    Selling Jellyfesh adds the secrets and variables of
    [Secrets and variables](#secrets-and-variables) (Apple, Windows, the
-   Microsoft Store, Google Play and Pro codes). Every one is optional: a
-   release without it is still built and published, and the step that
-   needed it says so in a notice.
+   Microsoft Store, Google Play and Pro codes). Every one is optional but
+   the variable `JF_LICENCE_PUBLIC_KEYS`, which a full release needs as it
+   needs `JF_PLUGIN_SIGNING_KEY` ([Full release or
+   pre-release](#full-release-or-pre-release)): a release without one of
+   the others is still built and published, and the step that needed it
+   says so in a notice.
 
 ## The one command
 
@@ -123,11 +126,14 @@ and on github.com; no command line.
 * **The website**: `web.yml` builds Jellyfesh Web and deploys the site to
   `https://YOUR-NAME.github.io/jellyfesh/`, with the player at `/app/`.
 * **The release**: `release.yml` builds every file (about an hour, mostly
-  the macOS, Windows and Android jobs), publishes them as a pre-release
-  whose text is a Download table and a link to `docs/releases/v0.0.7.md`
-  ([What a release holds](#what-a-release-holds)), and starts `web.yml`
-  again so the website lists the new files. It starts when the tag is pushed alone,
-  or from Actions → Release → Run workflow with the tag's name. A job that
+  the macOS, Windows and Android jobs), publishes them, as a full release
+  or a pre-release as the tag says, with a text that is a Download table
+  and a link to `docs/releases/v0.1.0.md` ([What a release
+  holds](#what-a-release-holds)), and starts `web.yml` again so the
+  website lists the new files. A full release first checks the settings it
+  needs and stops, before anything is built, naming the one it lacks. It
+  starts when the tag is pushed alone, or from Actions → Release → Run
+  workflow with the tag's name. A job that
   fails leaves no release: fix it on `main`, delete the tag on GitHub, move
   it to the fixed commit and push it again (after a failure outside the
   code, such as a network error, just run the workflow again):
@@ -162,7 +168,37 @@ The release's text is a **Download** table, one row per platform with its
 file, requirements and how to install it, then a link to
 `docs/releases/vX.Y.Z.md` (`tools/release/release_body.py`). The website's
 download page lists the same files: `web.yml` reads them, with their
-checksums, from the latest release.
+checksums, from the newest Jellyfesh release.
+
+### Full release or pre-release
+
+The tag decides, in the release's first job (`tools/release/release_kind.py`):
+
+| Tag | GitHub release | Pro Preview | Needs |
+| --- | --- | --- | --- |
+| `vX.Y.Z` of 0.1.0 or later, with no pre-release part (`v0.1.0`, `v0.2.3`) | a full release, marked as the repository's latest release | off (`JF_PRO_PREVIEW=0`), whatever the **Pro Preview** box says | the secret `JF_PLUGIN_SIGNING_KEY` and the variable `JF_LICENCE_PUBLIC_KEYS` |
+| any other version tag: one with a pre-release part (`v0.1.1-beta.1`), or 0.0.x | a pre-release, never the latest release | on for a pushed tag; by hand, as the **Pro Preview** box says | nothing more |
+
+*Amended for v0.1.0:* every release before it was a pre-release built
+with Pro Preview, and a missing secret never stopped one. A full release
+checks its two settings before anything is built and stops with an error
+that names the one it lacks and points here:
+
+* without `JF_PLUGIN_SIGNING_KEY` its official plugins would be unsigned,
+  so every app would count them as unofficial and start every official
+  source and Pro plugin turned off, behind **Allow Unofficial Plugins**
+  (ADR-0033);
+* without `JF_LICENCE_PUBLIC_KEYS` the apps accept no Pro code (ADR-0032),
+  so nothing could unlock Pro in a build without Pro Preview.
+
+The Apple, Windows and Android signing secrets stay optional for every
+release, each with its notice. A run by hand that publishes nothing is a
+test build: the box decides Pro Preview and nothing is required. Apps from
+a full release offer only newer full releases as updates; apps from a
+pre-release offer pre-releases too (ADR-0021 §5). The Jellyfesh Web the
+website serves follows the newest Jellyfesh release: Pro Preview off once
+it is a full release, on while it is a pre-release, unless the variable
+`JF_PRO_PREVIEW` is set.
 
 The apps carry their third-party notices, the official plugins come inside
 every app, and the website is deployed by `web.yml`, so releases carry none
@@ -182,7 +218,7 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 
 | Name | Kind | Value | Without it |
 | --- | --- | --- | --- |
-| `JF_PLUGIN_SIGNING_KEY` | secret | the plugin release key (above) | Official plugins unsigned, shown as Community |
+| `JF_PLUGIN_SIGNING_KEY` | secret | the plugin release key (above) | A full release stops at its first job; other builds' official plugins are unsigned and count as unofficial, off until Allow Unofficial Plugins is on |
 | `JF_SPOTIFY_CLIENT_ID` | secret | the Client ID of Jellyfesh's Spotify app | Each person enters their own Client ID |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | Jellyfesh's Android release keystore (above); it also signs the Google Play bundle as its upload key | No APK (the release says it is coming) and no Google Play bundle |
 | `PLAY_LICENSE_KEY` | secret or variable | Play Console → Monetize with Play → Monetization setup → Licensing: the app's base64 public key (not secret) | `BuildConfig.PLAY_LICENSE_KEY` is empty and the app cannot check the signatures of Play purchases |
@@ -193,9 +229,9 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 | `APPLE_MAS_PROFILE` | secret | the Mac App Store provisioning profile of `org.jellyfesh.Jellyfesh` (base64) | No Mac App Store package |
 | `WINDOWS_SIGNING_PFX`, `WINDOWS_SIGNING_PASSWORD` | secrets | a code-signing certificate with its private key (.pfx, base64) and its password | The Windows app and installer are unsigned |
 | `MS_STORE_IDENTITY_NAME`, `MS_STORE_PUBLISHER`, `MS_STORE_PUBLISHER_NAME` | secrets | Partner Center → the app → Product identity: Package/Identity/Name, Package/Identity/Publisher (`CN=…`) and Package/Properties/PublisherDisplayName | No Microsoft Store package |
-| `JF_LICENCE_PUBLIC_KEYS` | variable | the public keys the list of Pro codes is checked with: `id:hex` entries (a key id of 0 to 255 and 64 hex digits) separated by commas, without spaces, the line `jf-licence keygen` prints (ADR-0032; public keys are not secret) | No Pro code is accepted; a malformed value stops the release at its first job |
+| `JF_LICENCE_PUBLIC_KEYS` | variable | the public keys the list of Pro codes is checked with: `id:hex` entries (a key id of 0 to 255 and 64 hex digits) separated by commas, without spaces, the line `jf-licence keygen` prints (ADR-0032; public keys are not secret) | A full release stops at its first job; other builds accept no Pro code. A malformed value stops any release at its first job |
 | `JF_PRO_CODES_URL` | variable | where the apps read the list of Pro codes, an `https://` address; only to move the list elsewhere (ADR-0032 §2) | The list on this repository's `pro-codes` branch, `https://raw.githubusercontent.com/OWNER/NAME/pro-codes/pro-codes.json` |
-| `JF_PRO_PREVIEW` | variable | `0` ends Pro Preview in the Jellyfesh Web the website serves (`web.yml`) | Pro Preview stays on there |
+| `JF_PRO_PREVIEW` | variable | Pro Preview in the Jellyfesh Web the website serves (`web.yml`): `1` on, anything else (`0`) off, whatever the releases are | Pro Preview there follows the newest Jellyfesh release: on while it is a pre-release, off once it is a full release |
 
 The signing key (`jf-licence keygen`, below) never goes into the repository
 or a workflow: no workflow signs anything with it. Keep it in a password
@@ -293,7 +329,7 @@ Preview and accepting no Pro codes.
 | --- | --- | --- | --- |
 | `JF_EDITION` | `community` (the default), `commercial` | `release.yml` for every job; `web.yml`'s deploy | the apps; it no longer changes which plugins a build bundles (ADR-0033 §1) |
 | `JF_DISTRIBUTION` | `source` (the default), `direct`, `app-store`, `microsoft-store`, `google-play`, `web` | `release.yml` for each app; the store builds set their own | the apps, which give it to the core (`CoreConfig.distribution`); the store distributions' builds bundle no `community.unofficial.*` package (`tools/release/check_bundled_plugins.py` checks every package) |
-| `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml`'s **Pro Preview** box (always on for a pushed tag); `web.yml` from the variable `JF_PRO_PREVIEW` | every Rust build (the core), with `option_env!` |
+| `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml` from the tag: `0` for a full release, `1` for a pushed pre-release tag, else the **Pro Preview** box; `web.yml` from the variable `JF_PRO_PREVIEW`, else from the newest Jellyfesh release | every Rust build (the core), with `option_env!` |
 | `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's controller (`admin/config.json`) |
 | `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the controller |
 | `PLAY_LICENSE_KEY` | Play's base64 public key | the secret or variable of the same name | the Android build (`BuildConfig.PLAY_LICENSE_KEY`) |
@@ -311,15 +347,19 @@ How each app sees the edition and the distribution:
 
 ## Signing a release after the fact
 
-Without the `JF_PLUGIN_SIGNING_KEY` secret, a release's official plugins are
-unsigned: every app shows them as Community plugins and Add a Source lists
-no services. To fix a published release, add the secret (Secrets, above),
-then Actions → **Release** → Run workflow → type its tag (for example
-`v0.0.7`), tick **Publish a GitHub release** → Run workflow. It builds every
-file again, now with signed plugins, and replaces the release's files and
-text. Likewise for the Android keystore secrets, without which a release has
-no APK, and for the Apple and Windows signing secrets. Leave **Pro Preview**
-as the release was built.
+Without the `JF_PLUGIN_SIGNING_KEY` secret, a pre-release's official plugins
+are unsigned (a full release is not published without it): every app counts
+them as unofficial and Add a Source lists no services. To fix a published
+release, add the secret (Secrets, above), then Actions → **Release** → Run
+workflow → type its tag (for example `v0.0.7`), tick **Publish a GitHub
+release** → Run workflow. It builds every file again, now with signed
+plugins, and replaces the release's files and text. Likewise for the
+Android keystore secrets, without which a release has no APK, and for the
+Apple and Windows signing secrets. A full release is
+built again without Pro Preview whatever the box says; for a pre-release,
+leave **Pro Preview** as the release was built. Publishing an older full
+release again makes it the latest release: afterwards, make the newest one
+latest again (its release page → Edit → Set as the latest release).
 
 ## The installation files without a release
 
@@ -343,4 +383,7 @@ Raise the version in `Cargo.toml` (`[workspace.package]`),
 and `platforms/android/app/build.gradle.kts` (`versionName`, and
 `versionCode` one higher: the stores refuse a build number they have seen),
 write `docs/releases/vX.Y.Z.md` and the `CHANGELOG.md` entry, commit, tag
-(`git tag -a vX.Y.Z -m "..."`) and push the tag alone.
+(`git tag -a vX.Y.Z -m "..."`) and push the tag alone. A tag `vX.Y.Z` of
+0.1.0 or later publishes a full release; give the tag a pre-release part
+(`v0.1.1-beta.1`) to publish a pre-release instead ([Full release or
+pre-release](#full-release-or-pre-release)).

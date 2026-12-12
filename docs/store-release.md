@@ -22,9 +22,12 @@ consoles change their menus often, so follow the words, not the exact path.
 * **Prices** are set in each store and in the shop that sells codes, never in the
   code. Pro is one non-consumable purchase: product id `org.jellyfesh.pro`
   (Google Play: `pro`).
-* **Builds that sell Pro are built without Pro Preview**: run the release
-  workflow with **Pro Preview** unticked. A Pro Preview build treats Pro as
-  active and never offers to buy it.
+* **Builds that sell Pro are built without Pro Preview.** Every full release
+  (a tag `vX.Y.Z` of 0.1.0 or later) is, whatever the **Pro Preview** box
+  says; for a pre-release or a test build, run the release workflow with the
+  box unticked ([`docs/github.md`](github.md), "Full release or
+  pre-release"). A Pro Preview build treats Pro as active and never offers
+  to buy it.
 * **Pro codes** (ADR-0032; the owner's steps are in
   [`docs/github.md`](github.md), "Jellyfesh Pro codes"). `tools/jf-licence`
   makes the signing key pair (`keygen --key-id 1 --out <a path outside the

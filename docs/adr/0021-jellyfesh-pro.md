@@ -4,7 +4,10 @@
 * Date: 2026-11-17
 * Amends: ADR-0012 (community plugins), ADR-0016 (distribution, licence and versions)
 * Amended by: ADR-0032 (v0.1.0: codes checked against a signed list replace
-  licence keys in the apps; §2, §4, §6)
+  licence keys in the apps; §2, §4, §6); v0.1.0's release mechanics
+  (2026-12-12: full releases are built without Pro Preview, §2, and offer
+  only full releases as updates, §5; docs/github.md, "Full release or
+  pre-release")
 
 ## Context
 
@@ -64,6 +67,15 @@ dependency.
      The v0.0.7 public beta is built with it (the release workflow's
      `pro_preview` input, on by default for pre-releases), because no store
      product or key shop exists yet; turning it off is one input.
+
+     *Amended by v0.1.0's release mechanics:* the tag decides. A full
+     release (a tag `vX.Y.Z` of 0.1.0 or later with no pre-release part) is
+     always built without Pro Preview, whatever the input says; a
+     pre-release keeps it on for a pushed tag, and by hand the input
+     decides. The website's Jellyfesh Web has Pro Preview off once the
+     newest Jellyfesh release is a full release, unless the repository
+     variable `JF_PRO_PREVIEW` is set (docs/github.md).
+
    The `Pro` slice: `active`, `source` (None, Preview, Store { store },
    Licence { id suffix, issued }), `preview`, `licence_error`
    (Malformed, UnknownKey, BadSignature, WrongProduct, Revoked; the apps
@@ -110,6 +122,14 @@ dependency.
    Jellyfesh is in beta) shows "Jellyfesh 0.0.8 Is Available" with a link to
    its release page. Nothing is installed automatically in v0.0.7. The
    request carries no identifier beyond what any HTTPS request does.
+
+   *Amended by v0.1.0's release mechanics:* v0.1.0 is the first full
+   release, not a GitHub pre-release. An installed full release (0.1.0 or
+   later, with no pre-release part) is offered only newer full releases: it
+   skips releases GitHub marks as pre-releases and versions with a
+   pre-release part (`0.1.1-beta.1`). An installed pre-release (a version
+   with a pre-release part, or any 0.0.x of the beta) is still offered
+   pre-releases and full releases (`core/jf-core/src/update.rs`).
 
 6. **Legal documents** (`legal/`, also on the website and linked from
    About and the Pro sheet): End User Licence Agreement, Privacy Policy and
@@ -159,5 +179,6 @@ dependency.
   unknown key ids.
 * The core: Pro sources and their precedence, gating of Pro calls, the
   `Look` reset, store entitlements, update comparison against a local mock
-  of the releases API (pre-releases, newer, older, malformed).
+  of the releases API (pre-releases, newer, older, malformed; from v0.1.0,
+  what a full release and a pre-release are each offered).
 * Packaging scripts: shellcheck and dry runs without secrets in CI.
