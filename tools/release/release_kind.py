@@ -179,7 +179,8 @@ def main(argv=None):
     one = commands.add_parser("release", help="what release.yml makes of a build")
     one.add_argument("--tag", required=True, help="the build's name: a version tag, or a test build's name")
     one.add_argument("--publish", required=True, help="true when the build is published")
-    one.add_argument("--pro-preview-box", default="", help="the Run workflow box, true or false; empty for a pushed tag")
+    one.add_argument("--pro-preview-box", default="",
+                     help="the Run workflow box, true or false; empty for a pushed tag")
     one.add_argument("--plugin-signing-key", default="false", help="true when the secret JF_PLUGIN_SIGNING_KEY is set")
     one.add_argument("--licence-public-keys", default="", help="the variable JF_LICENCE_PUBLIC_KEYS")
     one.add_argument("--output", help="where to write the outputs (default: $GITHUB_OUTPUT, else standard output)")
