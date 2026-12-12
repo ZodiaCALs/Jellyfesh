@@ -11,6 +11,16 @@ import JellyfeshFFI
 final class FFICoreClient: CoreClient, @unchecked Sendable {
     private let core: JellyfeshCore
     private let queries = DispatchQueue(label: "org.jellyfesh.core-queries", qos: .userInitiated)
+    /// Covers on a queue of their own, two at a time: making a thumbnail decodes the cover (tens of
+    /// milliseconds for a large one, without holding the core's library), so the page queries on
+    /// `queries` no longer wait behind a grid's covers (ADR-0037).
+    private let artwork: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "org.jellyfesh.core-artwork"
+        queue.maxConcurrentOperationCount = 2
+        queue.qualityOfService = .utility
+        return queue
+    }()
     private var listener: EventListener?
 
     /// Opens the library and session in `dataDirectory` and starts the core; audio opens on first
@@ -131,6 +141,19 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         }
     }
 
+    /// Like `query`, on the artwork queue.
+    private func artworkQuery<T>(_ run: @escaping (JellyfeshCore) throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            artwork.addOperation { [core] in
+                do {
+                    continuation.resume(returning: try run(core))
+                } catch {
+                    continuation.resume(throwing: CoreClientError(error))
+                }
+            }
+        }
+    }
+
     func albums(order: AlbumOrder, descending: Bool, offset: Int, limit: Int) async throws -> [AlbumSummary] {
         try await query {
             try $0.albumsSorted(sort: order.ffi, descending: descending, offset: UInt32(clamping: offset),
@@ -232,7 +255,7 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
     }
 
     func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? {
-        try await query { try $0.artworkThumbnail(hash: hash, sizePx: UInt32(clamping: sizePx)) }
+        try await artworkQuery { try $0.artworkThumbnail(hash: hash, sizePx: UInt32(clamping: sizePx)) }
     }
 
     func queueWindow(offset: Int, limit: Int) async throws -> [QueueEntry] {
@@ -258,7 +281,7 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
     }
 
     func sourceArtwork(url: String, sizePx: Int) async throws -> String? {
-        try await query { try $0.sourceArtwork(url: url, sizePx: UInt32(clamping: sizePx)) }
+        try await artworkQuery { try $0.sourceArtwork(url: url, sizePx: UInt32(clamping: sizePx)) }
     }
 
     func localizedSettingsSchema(plugin: String, language: String) async throws -> String? {
