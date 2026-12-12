@@ -191,6 +191,11 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Fixed
 
+- Covers that a source gives for a size (Subsonic, Navidrome) are no longer
+  shown blurry on an album's page or Now Playing after a small row loaded
+  first: a larger size is fetched again at that size.
+- Opening a library song's or album's details no longer holds up the core
+  while its large cover is made.
 - For You and the sources' likes and playlists no longer write anything of
   a source whose terms ask that nothing be kept (`library_storage = "none"`:
   Spotify, the official QQ Music plugin) to disk: it stays in memory for the

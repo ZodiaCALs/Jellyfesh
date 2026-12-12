@@ -81,6 +81,16 @@ loading off the UI thread with a memory cache (below).
   the file); a smaller size is made from the smallest larger thumbnail
   already made, falling back to the cover.
 * macOS asks for covers on a queue of their own, two at a time.
+* A library item's details page makes its 1024 px thumbnail on a helper
+  thread, no longer on the core's actor.
+* **A source picture's original** is kept as fetched: `original` for a
+  picture listed with one size (Jellyfin's), `original-<px>` for one a
+  plugin's `artwork` gave for a size (Subsonic's `getCoverArt`). A size up
+  to it is made from it; a larger size is fetched again at that size and
+  kept in its place. Before, the first size asked (a 64 px row's) was the
+  original of every size, and the album header was that picture enlarged.
+  A plain original an earlier version kept for an item reference is not
+  used; Now Playing's is kept as the 600 px it was asked at.
 
 **Per app** (audited; only macOS changed):
 
@@ -208,8 +218,7 @@ the release packages in a dev-profile host. None are real-world numbers.
   per plugin (2–4 MB each); one small JSON file per source and account for
   Discover.
 * **Not done** (noted for later): a batched HTTP import for shelves in
-  parallel; Subsonic's first cover size asked becomes the kept original for
-  every size (a 64 px row first leaves the album header blurry).
+  parallel.
 
 ## Tests
 
