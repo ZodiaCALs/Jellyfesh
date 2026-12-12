@@ -25,9 +25,11 @@
 //! * **No repeats**: a song is not picked while it is among the station's
 //!   latest songs (queued or played), compared by its identity and by its
 //!   title and main artist as search merges them. The window holds
-//!   [`RECENT`] songs, or half the songs the station has seen when it has
-//!   seen fewer than twice that, and at least one: a song never follows
-//!   itself, and with a few liked songs and nothing else they take turns.
+//!   [`RECENT`] songs, or all but one of the songs the station has seen when
+//!   it has seen fewer, and while it picks, all but one of the songs that
+//!   may play now (so a small library or offline Radio never runs dry); at
+//!   least one: a song never follows itself, and a few songs take turns, each
+//!   back only after all the others.
 //! * **The queue**: Radio keeps [`AHEAD`] songs queued after the one playing,
 //!   and refills once fewer than [`REFILL_BELOW`] are left ([`refill`]); one
 //!   refill at a time, and after a refill that found nothing, none until the
@@ -79,8 +81,7 @@ pub const REST_MAX_MS: i64 = 30 * 60 * 1000;
 /// Liked songs a station starts from at most.
 pub const MAX_SEEDS: usize = 2000;
 
-/// The distinct songs a station counts (to size the window): twice the
-/// window is enough.
+/// The distinct songs a station counts (to size the window).
 const KNOWN: usize = 2 * RECENT;
 
 /// A song Radio can queue.
@@ -259,6 +260,10 @@ pub struct Station {
     silent: BTreeSet<String>,
     #[serde(skip)]
     answers: HashMap<String, Kept>,
+    /// While a refill picks: all but one of the songs that may play now, the
+    /// most the window holds then.
+    #[serde(skip)]
+    cap: Option<usize>,
 }
 
 impl PartialEq for Station {
@@ -292,6 +297,7 @@ impl Station {
             resting: BTreeMap::new(),
             silent: BTreeSet::new(),
             answers: HashMap::new(),
+            cap: None,
         }
     }
 
@@ -415,6 +421,27 @@ impl Station {
                 self.failed(&source, ctx.now_ms);
             }
         }
+        // The window never holds every song that may play now: with a few of
+        // them (a small library, offline) they take turns instead of none
+        // coming back.
+        let mut pool: BTreeSet<String> = BTreeSet::new();
+        let kept: Vec<Song> = plan
+            .slots
+            .iter()
+            .filter_map(|slot| match slot {
+                Slot::Similar { seeds: tried } => Some(tried),
+                Slot::Liked => None,
+            })
+            .flatten()
+            .filter_map(|id| self.kept(id, ctx).map(|k| k.songs.clone()))
+            .flatten()
+            .collect();
+        for song in seeds.iter().chain(fresh.values().flatten()).chain(&kept) {
+            if self.usable(song, ctx) {
+                pool.insert(song.key());
+            }
+        }
+        self.cap = Some(pool.len().saturating_sub(1));
         let mut rng = StdRng::seed_from_u64(plan.rng);
         let mut picked: Vec<Song> = Vec::new();
         for slot in plan.slots {
@@ -456,6 +483,7 @@ impl Station {
                 picked.push(song);
             }
         }
+        self.cap = None;
         picked
     }
 
@@ -518,9 +546,12 @@ impl Station {
         self.silent.contains(source)
     }
 
-    /// How many of the latest songs are not picked again.
+    /// How many of the latest songs are not picked again: all but one of the
+    /// songs the station has seen, and while it picks, all but one of the
+    /// songs that may play now; at least one, at most [`RECENT`].
     pub fn window(&self) -> usize {
-        (self.known.len() / 2).clamp(1, RECENT)
+        let seen = self.known.len().saturating_sub(1);
+        seen.min(self.cap.unwrap_or(usize::MAX)).clamp(1, RECENT)
     }
 
     /// Whether a song is among the latest ones (by identity or by its title

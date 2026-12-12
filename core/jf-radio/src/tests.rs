@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use jf_plugin_model::{Capability, ContentPolicy, PlaybackMode};
@@ -227,7 +227,7 @@ fn nothing_repeats_within_the_window() {
     for round in 0..60 {
         let plan = station.plan(&liked, AHEAD, &ctx());
         // The source knows only a few songs like each seed, often the same ones.
-        let answers = plan
+        let answers: Vec<Answer> = plan
             .asks
             .iter()
             .map(|seed| Answer {
@@ -237,13 +237,23 @@ fn nothing_repeats_within_the_window() {
                     .collect()),
             })
             .collect();
+        // The window holds at most all but one of the songs that may play now.
+        let pool: BTreeSet<String> = liked
+            .iter()
+            .chain(answers.iter().flat_map(|a| a.result.as_ref().unwrap()))
+            .map(Song::key)
+            .collect();
         let picked = station.pick(plan, answers, &liked, &ctx());
-        let window = station.window();
+        let window = station.window().min(pool.len() - 1);
         played.extend(picked.iter().map(|song| (song.key(), window)));
         station.answers.clear();
     }
     assert!(played.len() > 250, "{}", played.len());
     assert_eq!(station.window(), RECENT, "a hundred songs seen: the whole window");
+    assert!(
+        played.iter().all(|(_, w)| *w >= 40),
+        "the window stays wide with many songs to play"
+    );
     for (i, (key, window)) in played.iter().enumerate() {
         let before = &played[i.saturating_sub(*window)..i];
         assert!(
@@ -298,6 +308,58 @@ fn with_two_liked_songs_refills_stay_full_from_the_answers() {
             "station {seed}: a liked slot with no liked song left takes an answer's song"
         );
         assert!(!ids(&picked).contains(&first.id()), "station {seed}");
+    }
+}
+
+#[test]
+fn a_few_songs_each_come_back_only_after_all_the_others() {
+    let liked = vec![library(1, "a"), library(2, "b"), library(3, "c"), library(4, "d")];
+    let mut station = Station::new(11);
+    let mut played = vec![station.start(&liked, &ctx()).unwrap().id()];
+    for _ in 0..20 {
+        let plan = station.plan(&liked, 1, &ctx());
+        let answers = answer_all(&plan, 0);
+        let picked = station.pick(plan, answers, &liked, &ctx());
+        assert_eq!(
+            picked.len(),
+            1,
+            "a song every time: the window never holds them all"
+        );
+        played.push(picked[0].id());
+    }
+    for turn in played.windows(4) {
+        let distinct: BTreeSet<&String> = turn.iter().collect();
+        assert_eq!(distinct.len(), 4, "each song once in every four: {turn:?}");
+    }
+}
+
+#[test]
+fn offline_radio_never_runs_dry_on_a_few_local_songs() {
+    let local = vec![library(1, "a"), library(2, "b"), library(3, "c")];
+    let mut station = Station::new(12);
+    // Online, the source answered with many songs: the station has seen them.
+    let remote: Vec<Song> = (0..60).map(|n| source(JELLYFIN, &format!("r{n}"))).collect();
+    station.played(&local[0]);
+    let mut seeds = local.clone();
+    seeds.push(source(JELLYFIN, "liked"));
+    station.see(&remote);
+    let offline = Context {
+        online: false,
+        ..ctx()
+    };
+    for round in 0..12 {
+        let plan = station.plan(&seeds, 2, &offline);
+        assert!(
+            plan.asks.iter().all(|s| s.source().is_none()),
+            "no source is asked offline"
+        );
+        let answers = answer_all(&plan, 0);
+        let picked = station.pick(plan, answers, &seeds, &offline);
+        assert!(!picked.is_empty(), "round {round}: local songs keep playing");
+        assert!(picked.iter().all(|s| s.local));
+        for song in &picked {
+            station.played(song);
+        }
     }
 }
 

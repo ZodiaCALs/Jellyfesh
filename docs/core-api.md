@@ -951,7 +951,8 @@ Pro. `Event::Radio(RadioSnapshot { version, on, seeds, finding })`.
   genres for a library song, the source's `similar` (plugin API 1.5) for a
   source's song. About one song in four is a liked song. No song (by
   identity, or by title and main artist) comes back among the latest ones:
-  half of the songs Radio has seen, at most 50. Answers are kept for 30
+  all but one of the songs Radio has seen, and of the songs that may play
+  then, at most 50. Answers are kept for 30
   minutes; a source that fails rests for 2 minutes, doubling to 30; one that
   answers `unsupported` is not asked again. A refill that finds nothing waits
   for the next song to start.
