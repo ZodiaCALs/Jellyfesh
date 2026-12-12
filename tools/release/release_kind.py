@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Full release or pre-release: what release.yml makes of a tag, and the Pro Preview of the
-Jellyfesh Web the website serves (docs/github.md, "Full release or pre-release"):
+"""Full release or pre-release: what release.yml makes of a tag, and the release the website
+follows, for its downloads and its Jellyfesh Web's Pro Preview (docs/github.md, "Full release or
+pre-release"):
 
     python3 tools/release/release_kind.py release --tag NAME --publish true|false
         [--pro-preview-box true|false] [--plugin-signing-key true|false]
@@ -26,12 +27,15 @@ kind (full, pre-release or test), prerelease, make_latest and pro_preview as nam
 and exits 1 with an error naming each setting a full release is missing.
 
 `website` (web.yml's deploy) takes `gh release list --exclude-drafts --json
-tagName,isPrerelease`, newest first. The newest Jellyfesh release is the first whose tag is a
-version (v and a digit): text-models-1, the release AI Sorting's model comes from, is not one. A
-set repository variable JF_PRO_PREVIEW (--variable) wins; otherwise Pro Preview is off once the
-newest Jellyfesh release is a full release (not marked pre-release on GitHub, with a full
-release's tag), and on while it is a pre-release or there is none. It writes tag (the newest
-release's, or nothing) and pro_preview.
+tagName,isPrerelease`, newest first, and picks the release the website follows: its download
+list, and the Pro Preview of the Jellyfesh Web it serves. Jellyfesh's own releases are those whose
+tag is a version (v and a digit): text-models-1, the release AI Sorting's model comes from, is not
+one. Once there is a full release (not marked pre-release on GitHub, with a full release's tag),
+the website follows the newest full release, the highest version, with Pro Preview off: a later
+pre-release changes neither. Before the first one, it follows the newest Jellyfesh release,
+pre-releases included, with Pro Preview on. A set repository variable JF_PRO_PREVIEW
+(--variable) decides Pro Preview whatever the releases are. It writes tag (the release followed,
+or nothing) and pro_preview.
 
 Both write to FILE, by default $GITHUB_OUTPUT when it is set, else standard output, and print
 what they decided. Runs on the Python 3 of every runner, 3.9 and later.
@@ -55,10 +59,16 @@ class Problem(Exception):
     """Input the script cannot decide from."""
 
 
+def full_version(tag):
+    """(X, Y, Z) of a tag that is exactly vX.Y.Z, else None."""
+    match = FULL_TAG.fullmatch(tag)
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
 def is_full_release(tag):
     """Whether a tag names a full release: vX.Y.Z of 0.1.0 or later, with no pre-release part."""
-    match = FULL_TAG.fullmatch(tag)
-    return bool(match) and tuple(int(part) for part in match.groups()) >= FIRST_FULL
+    version = full_version(tag)
+    return version is not None and version >= FIRST_FULL
 
 
 def boolean(text, name):
@@ -121,38 +131,57 @@ def describe_release(tag, outputs):
     return f"{tag}: a test build, nothing is published; Pro Preview {on}"
 
 
-def newest_release(releases):
-    """The newest of Jellyfesh's own releases in gh's list (newest first): the first that is not a
-    draft and whose tag is a version. None when there is none."""
+def jellyfesh_releases(releases):
+    """Jellyfesh's own releases in gh's list, in its order (newest first): those that are not
+    drafts and whose tag is a version."""
     if not isinstance(releases, list):
         raise Problem("the release list is not a JSON array (gh release list --json tagName,isPrerelease)")
+    found = []
     for entry in releases:
         if not isinstance(entry, dict) or not isinstance(entry.get("tagName"), str):
             raise Problem(f"a release without a tagName in the list: {entry!r}")
-        if entry.get("isDraft"):
+        if entry.get("isDraft") or not JELLYFESH_TAG.match(entry["tagName"]):
             continue
-        if JELLYFESH_TAG.match(entry["tagName"]):
-            if not isinstance(entry.get("isPrerelease"), bool):
-                raise Problem(f"{entry['tagName']} has no isPrerelease in the list"
-                              " (gh release list --json tagName,isPrerelease)")
-            return entry
-    return None
+        if not isinstance(entry.get("isPrerelease"), bool):
+            raise Problem(f"{entry['tagName']} has no isPrerelease in the list"
+                          " (gh release list --json tagName,isPrerelease)")
+        found.append(entry)
+    return found
+
+
+def is_full(entry):
+    """Whether a release in gh's list is a full release: not marked pre-release on GitHub, and
+    with a full release's tag."""
+    return not entry["isPrerelease"] and is_full_release(entry["tagName"])
+
+
+def followed_release(releases):
+    """The release the website follows, for its downloads and Pro Preview: once there is a full
+    release, the newest one (the highest version), so a later pre-release changes nothing; before
+    that, the newest Jellyfesh release, pre-releases included. None when there is none."""
+    ours = jellyfesh_releases(releases)
+    full = [entry for entry in ours if is_full(entry)]
+    if full:
+        return max(full, key=lambda entry: full_version(entry["tagName"]))
+    return ours[0] if ours else None
 
 
 def website(releases, variable=""):
-    """The Pro Preview of the Jellyfesh Web the website serves: (outputs, what decided it)."""
-    newest = newest_release(releases)
-    tag = newest["tagName"] if newest else ""
+    """The release the website follows and the Pro Preview of the Jellyfesh Web it serves:
+    (outputs, what decided Pro Preview)."""
+    followed = followed_release(releases)
+    tag = followed["tagName"] if followed else ""
     if variable:
         # As every build reads JF_PRO_PREVIEW: only 1 turns Pro Preview on.
         preview = "1" if variable == "1" else "0"
         why = f"the repository variable JF_PRO_PREVIEW is {variable!r}"
-    elif newest is None:
+    elif followed is None:
         preview, why = "1", "there is no Jellyfesh release yet"
-    elif not newest["isPrerelease"] and is_full_release(tag):
-        preview, why = "0", f"the newest Jellyfesh release, {tag}, is a full release"
+    elif is_full(followed):
+        preview, why = "0", f"{tag} is the newest full release"
     else:
-        preview, why = "1", f"the newest Jellyfesh release, {tag}, is a pre-release"
+        preview = "1"
+        why = f"there is no full release yet, and the newest Jellyfesh release, {tag}, is a pre-release"
     return {"tag": tag, "pro_preview": preview}, why
 
 
@@ -208,7 +237,8 @@ def main(argv=None):
                 releases = json.load(f)
             outputs, why = website(releases, args.variable)
             on = "on" if outputs["pro_preview"] == "1" else "off"
-            print(f"Pro Preview {on} in the website's Jellyfesh Web: {why}")
+            print(f"The website follows {outputs['tag'] or 'no release'}; Pro Preview {on} in its Jellyfesh Web:"
+                  f" {why}")
         write(outputs, output)
     except (Problem, OSError, ValueError) as e:
         print(f"::error::{escape(str(e))}")
