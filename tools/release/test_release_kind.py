@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Tests of release_kind.py (docs/github.md, "What a release holds"):
+
+    python3 tools/release/test_release_kind.py
+"""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import release_kind as kind  # noqa: E402
+
+KEYS = "1:" + "ab" * 32
+
+
+def run(*argv, env=None):
+    """main()'s exit code and what it printed, with GITHUB_OUTPUT as env says (unset by default)."""
+    out = io.StringIO()
+    environment = {k: v for k, v in os.environ.items() if k != "GITHUB_OUTPUT"}
+    environment.update(env or {})
+    with mock.patch.dict(os.environ, environment, clear=True), contextlib.redirect_stdout(out):
+        code = kind.main(list(argv))
+    return code, out.getvalue()
+
+
+def lines(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+class FullRelease(unittest.TestCase):
+    def test_vxyz_of_0_1_0_or_later_is_a_full_release(self):
+        for tag in ("v0.1.0", "v0.1.1", "v0.2.0", "v0.10.0", "v1.0.0", "v10.20.30"):
+            self.assertTrue(kind.is_full_release(tag), tag)
+
+    def test_0_0_x_and_tags_with_a_pre_release_part_are_not(self):
+        for tag in ("v0.0.1", "v0.0.10", "v0.0.11", "v0.1.1-beta.1", "v0.1.0-rc.1", "v1.0.0-alpha"):
+            self.assertFalse(kind.is_full_release(tag), tag)
+
+    def test_anything_but_exactly_vxyz_is_not(self):
+        for tag in ("0.1.0", "V0.1.0", "v0.1", "v0.1.0.1", "v0.01.0", "v00.1.0", "v0.1.0+build.1",
+                    "v0.1.0\n", " v0.1.0", "v0.1.0-main-abc1234", "text-models-1", "main", ""):
+            self.assertFalse(kind.is_full_release(tag), repr(tag))
+
+
+class Release(unittest.TestCase):
+    def test_a_pushed_full_release_with_its_settings(self):
+        outputs, notices, errors = kind.release("v0.1.0", True, None, True, KEYS)
+        self.assertEqual(outputs, {"kind": "full", "prerelease": "false", "make_latest": "true", "pro_preview": "0"})
+        self.assertEqual((notices, errors), ([], []))
+
+    def test_a_full_release_without_the_plugin_signing_key_fails_and_says_why(self):
+        _, _, errors = kind.release("v0.1.0", True, None, False, KEYS)
+        self.assertEqual([title for title, _ in errors], ["JF_PLUGIN_SIGNING_KEY"])
+        message = errors[0][1]
+        for words in ("secret JF_PLUGIN_SIGNING_KEY is not set", "unofficial", "turned off", "docs/github.md"):
+            self.assertIn(words, message)
+
+    def test_a_full_release_without_the_public_keys_fails_and_says_why(self):
+        for keys in ("", "  "):
+            _, _, errors = kind.release("v0.1.0", True, None, True, keys)
+            self.assertEqual([title for title, _ in errors], ["JF_LICENCE_PUBLIC_KEYS"])
+            message = errors[0][1]
+            for words in ("variable JF_LICENCE_PUBLIC_KEYS is not set", "Pro code", "docs/github.md"):
+                self.assertIn(words, message)
+
+    def test_a_full_release_without_either_names_both(self):
+        _, _, errors = kind.release("v1.2.3", True, None, False, "")
+        self.assertEqual([title for title, _ in errors], ["JF_PLUGIN_SIGNING_KEY", "JF_LICENCE_PUBLIC_KEYS"])
+
+    def test_pushed_pre_releases_keep_pro_preview_and_need_no_setting(self):
+        for tag in ("v0.1.1-beta.1", "v0.0.11", "v1.0.0-rc.2", "v0.1.0.1"):
+            outputs, notices, errors = kind.release(tag, True, None, False, "")
+            self.assertEqual(outputs, {"kind": "pre-release", "prerelease": "true", "make_latest": "false",
+                                       "pro_preview": "1"}, tag)
+            self.assertEqual((notices, errors), ([], []))
+
+    def test_a_pre_release_published_by_hand_follows_the_box(self):
+        self.assertEqual(kind.release("v0.1.1-beta.1", True, True)[0]["pro_preview"], "1")
+        self.assertEqual(kind.release("v0.1.1-beta.1", True, False)[0]["pro_preview"], "0")
+
+    def test_a_full_release_published_by_hand_is_built_without_pro_preview_whatever_the_box(self):
+        outputs, notices, errors = kind.release("v0.1.0", True, True, True, KEYS)
+        self.assertEqual((outputs["kind"], outputs["pro_preview"], errors), ("full", "0", []))
+        self.assertEqual([title for title, _ in notices], ["Pro Preview off"])
+        outputs, notices, _ = kind.release("v0.1.0", True, False, True, KEYS)
+        self.assertEqual((outputs["pro_preview"], notices), ("0", []))
+        # By hand it needs the same settings as pushed.
+        self.assertEqual(len(kind.release("v0.1.0", True, False, False, "")[2]), 2)
+
+    def test_test_builds_follow_the_box_and_need_no_setting(self):
+        for name in ("v0.1.0", "v0.1.1-beta.1", "v0.0.10-main-abc1234"):
+            for box, preview in ((True, "1"), (False, "0")):
+                outputs, notices, errors = kind.release(name, False, box, False, "")
+                self.assertEqual(outputs, {"kind": "test", "prerelease": "true", "make_latest": "false",
+                                           "pro_preview": preview}, name)
+                self.assertEqual((notices, errors), ([], []))
+
+
+class ReleaseCommand(unittest.TestCase):
+    def test_writes_the_outputs_and_says_what_it_decided(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "output")
+            code, out = run("release", "--tag", "v0.1.0", "--publish", "true", "--plugin-signing-key", "true",
+                            "--licence-public-keys", KEYS, "--output", path)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(lines(path), ["kind=full", "prerelease=false", "make_latest=true", "pro_preview=0"])
+            self.assertIn("v0.1.0: a full release", out)
+
+    def test_appends_to_githubs_output_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "github_output")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("name=v0.1.1-beta.1\n")
+            code, out = run("release", "--tag", "v0.1.1-beta.1", "--publish", "true", "--pro-preview-box", "",
+                            env={"GITHUB_OUTPUT": path})
+            self.assertEqual(code, 0, out)
+            self.assertEqual(lines(path), ["name=v0.1.1-beta.1", "kind=pre-release", "prerelease=true",
+                                           "make_latest=false", "pro_preview=1"])
+
+    def test_without_an_output_file_prints_the_outputs(self):
+        code, out = run("release", "--tag", "v0.0.10-main-abc1234", "--publish", "false",
+                        "--pro-preview-box", "false")
+        self.assertEqual(code, 0, out)
+        self.assertIn("kind=test\n", out)
+        self.assertIn("pro_preview=0\n", out)
+
+    def test_a_missing_setting_is_an_error_annotation_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "output")
+            code, out = run("release", "--tag", "v0.1.0", "--publish", "true", "--output", path)
+            self.assertEqual(code, 1)
+            self.assertFalse(os.path.exists(path))
+            self.assertRegex(out, r"(?m)^::error title=JF_PLUGIN_SIGNING_KEY::v0\.1\.0 is a full release")
+            self.assertRegex(out, r"(?m)^::error title=JF_LICENCE_PUBLIC_KEYS::v0\.1\.0 is a full release")
+
+    def test_the_box_on_a_full_release_is_a_notice(self):
+        code, out = run("release", "--tag", "v0.1.0", "--publish", "true", "--pro-preview-box", "true",
+                        "--plugin-signing-key", "true", "--licence-public-keys", KEYS)
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^::notice title=Pro Preview off::")
+        self.assertIn("pro_preview=0\n", out)
+
+    def test_a_boolean_that_is_not_true_or_false_is_an_error(self):
+        code, out = run("release", "--tag", "v0.1.0", "--publish", "yes")
+        self.assertEqual(code, 1)
+        self.assertIn("::error::--publish must be true or false", out)
+
+
+def gh(*releases):
+    """A release list as `gh release list --json tagName,isPrerelease` prints it, newest first:
+    (tag, prerelease) pairs, invented."""
+    return [{"tagName": tag, "isPrerelease": prerelease} for tag, prerelease in releases]
+
+
+class Website(unittest.TestCase):
+    def test_the_betas_keep_pro_preview_and_text_models_1_is_not_a_jellyfesh_release(self):
+        # As on GitHub before 0.1.0: text-models-1 is a full release, newer than v0.0.10.
+        releases = gh(("text-models-1", False), ("v0.0.10", True), ("v0.0.9", True))
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.0.10", "pro_preview": "1"})
+
+    def test_pro_preview_is_off_once_the_newest_release_is_a_full_release(self):
+        releases = gh(("v0.1.0", False), ("text-models-1", False), ("v0.0.10", True))
+        outputs, why = kind.website(releases)
+        self.assertEqual(outputs, {"tag": "v0.1.0", "pro_preview": "0"})
+        self.assertIn("v0.1.0, is a full release", why)
+        # A newer text model's release changes nothing.
+        releases = gh(("text-models-2", False), ("v0.1.0", False), ("text-models-1", False))
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.0", "pro_preview": "0"})
+
+    def test_a_pre_release_after_a_full_release_is_followed(self):
+        releases = gh(("v0.1.1-beta.1", True), ("v0.1.0", False))
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.1-beta.1", "pro_preview": "1"})
+
+    def test_a_full_release_needs_both_its_tag_and_githubs_mark(self):
+        for releases in (gh(("v0.1.0", True)), gh(("v0.1.1-beta.1", False)), gh(("v0.0.10", False))):
+            self.assertEqual(kind.website(releases)[0]["pro_preview"], "1", releases)
+
+    def test_without_a_jellyfesh_release_pro_preview_stays_on(self):
+        self.assertEqual(kind.website([])[0], {"tag": "", "pro_preview": "1"})
+        self.assertEqual(kind.website(gh(("text-models-1", False)))[0], {"tag": "", "pro_preview": "1"})
+
+    def test_drafts_are_skipped(self):
+        releases = [{"tagName": "v0.2.0", "isPrerelease": False, "isDraft": True}] + gh(("v0.1.1-beta.1", True))
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.1-beta.1", "pro_preview": "1"})
+
+    def test_a_set_variable_wins(self):
+        full, beta = gh(("v0.1.0", False)), gh(("v0.0.10", True))
+        self.assertEqual(kind.website(beta, "0")[0]["pro_preview"], "0")
+        self.assertEqual(kind.website(full, "1")[0]["pro_preview"], "1")
+        self.assertEqual(kind.website([], "0")[0], {"tag": "", "pro_preview": "0"})
+        # As every build reads JF_PRO_PREVIEW, only 1 turns it on.
+        self.assertEqual(kind.website(beta, "yes")[0]["pro_preview"], "0")
+        self.assertIn("variable JF_PRO_PREVIEW", kind.website(full, "1")[1])
+
+    def test_a_list_it_cannot_read_is_a_problem(self):
+        for releases in ({"tagName": "v0.1.0"}, [{"name": "v0.1.0"}], [{"tagName": "v0.1.0"}]):
+            with self.assertRaises(kind.Problem):
+                kind.website(releases)
+
+
+class WebsiteCommand(unittest.TestCase):
+    def test_reads_gh_s_list_and_writes_the_outputs(self):
+        with tempfile.TemporaryDirectory() as d:
+            listing, path = os.path.join(d, "releases.json"), os.path.join(d, "output")
+            with open(listing, "w", encoding="utf-8") as f:
+                json.dump(gh(("v0.1.0", False), ("text-models-1", False)), f)
+            code, out = run("website", "--releases", listing, "--variable", "", "--output", path)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(lines(path), ["tag=v0.1.0", "pro_preview=0"])
+            self.assertIn("Pro Preview off in the website's Jellyfesh Web", out)
+
+    def test_a_list_that_is_not_json_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            listing = os.path.join(d, "releases.json")
+            with open(listing, "w", encoding="utf-8") as f:
+                f.write("HTTP 502")
+            code, out = run("website", "--releases", listing, "--output", os.path.join(d, "output"))
+            self.assertEqual(code, 1)
+            self.assertIn("::error::", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
