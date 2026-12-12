@@ -701,3 +701,56 @@ fn library_details_discover_and_quality() {
     let again = shelf("rediscover").expect("Rediscover");
     assert!(again.items.iter().any(|i| i.id == tone.id.to_string()));
 }
+
+/// Discover timings with a source whose every answer takes 150 ms (a local
+/// server that waits; the catalogue test plugin, debug build): its first
+/// visit, and a visit again (the kept page).
+#[test]
+#[ignore = "timings; run with --ignored --nocapture"]
+fn discover_timings_with_a_slow_source() {
+    const DELAY: Duration = Duration::from_millis(150);
+    let server = TestServer::start(|request| {
+        std::thread::sleep(DELAY);
+        let node = request.query("node").unwrap_or_default();
+        if node.is_empty() {
+            let folders: Vec<_> = (1..=6)
+                .map(|n| json!({ "id": format!("f{n}"), "kind": "folder", "title": format!("Folder {n}") }))
+                .collect();
+            return Response::json(json!({ "items": folders }));
+        }
+        let albums: Vec<_> = (1..=20)
+            .map(|n| json!({ "id": format!("{node}-{n}"), "kind": "album", "title": format!("Album {n}") }))
+            .collect();
+        Response::json(json!({ "items": albums }))
+    });
+    let env = Env::new();
+    env.plugin("catalog", &catalog_manifest(), CATALOG, &server.url());
+    let visit = |env: &Env| {
+        let started = std::time::Instant::now();
+        let id = env.core.send(Command::Discover {
+            source: CATALOG.into(),
+        });
+        wait_for(
+            &env.events,
+            Duration::from_secs(30),
+            |e| matches!(e, Event::Discover(p) if p.request == id),
+        );
+        started.elapsed()
+    };
+    let first = visit(&env);
+    // Let the refresh of the visit before finish.
+    std::thread::sleep(DELAY * 10);
+    let mut again: Vec<Duration> = (0..5)
+        .map(|_| {
+            let took = visit(&env);
+            std::thread::sleep(DELAY * 10);
+            took
+        })
+        .collect();
+    again.sort();
+    eprintln!(
+        "Discover of a source answering in {DELAY:?} (root and six folders): first visit {first:?}, \
+         a visit again shows the kept page after {:?} (median of 5)",
+        again[2]
+    );
+}

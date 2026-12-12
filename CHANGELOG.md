@@ -116,7 +116,9 @@ Design steps before the first code release are tagged `step-0.x`
   release plugins, measured in this container); the files are signed with a
   key in your keystore and only those are loaded.
 - **Faster Discover:** a source's Discover page shows the page it showed
-  last at once, then the fresh page when it differs, offline too; kept as
+  last at once, then the fresh page when it differs, offline too (a local
+  mock source answering in 150 ms, root and six folders: 0.9 ms instead of
+  1.07 s on a visit again); kept as
   each source's terms allow (in memory only where a service asks that
   nothing be kept, and never longer than it allows).
 ### Fixed
