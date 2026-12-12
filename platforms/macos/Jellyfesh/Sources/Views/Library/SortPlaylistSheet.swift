@@ -177,15 +177,23 @@ struct SortPlaylistSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(grouping.groups) { group in
-                        HStack {
-                            Text(AiSortingText.name(of: group, by: grouping.by))
-                                .typography(Tokens.TypeRoles.listTitle)
-                                .foregroundStyle(palette[Tokens.Ink.ink90])
-                                .lineLimit(1)
-                            Spacer(minLength: Tokens.Space.s3)
-                            Text(CountText.songs(group.songs.count))
-                                .typography(Tokens.TypeRoles.listSecondary)
-                                .foregroundStyle(palette[Tokens.Ink.ink70])
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(AiSortingText.name(of: group, by: grouping.by))
+                                    .typography(Tokens.TypeRoles.listTitle)
+                                    .foregroundStyle(palette[Tokens.Ink.ink90])
+                                    .lineLimit(1)
+                                Spacer(minLength: Tokens.Space.s3)
+                                Text(CountText.songs(group.songs.count))
+                                    .typography(Tokens.TypeRoles.listSecondary)
+                                    .foregroundStyle(palette[Tokens.Ink.ink70])
+                            }
+                            // Why they were not sorted (ADR-0035).
+                            if let reason = AiSortingText.reason(of: group) {
+                                Text(reason)
+                                    .typography(Tokens.TypeRoles.listSecondary)
+                                    .foregroundStyle(palette[Tokens.Ink.ink70])
+                            }
                         }
                         .padding(.horizontal, Tokens.Space.s3)
                         .frame(minHeight: 36)

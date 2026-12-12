@@ -112,7 +112,11 @@ struct FavoritesView: View {
         List(selection: $selection) {
             PageHeader(title: String(localized: "Favourites"),
                        subtitle: list.items.isEmpty ? nil : CountText.songs(list.items.count)) {
-                PlayShuffleButtons(collection: .favorites, disabled: list.items.isEmpty)
+                HStack(spacing: Tokens.Space.s2) {
+                    PlayShuffleButtons(collection: .favorites, disabled: list.items.isEmpty)
+                    // Radio (ADR-0035): songs like the liked ones, here and in the sources.
+                    RadioButton()
+                }
             }
             .padding(.vertical, Tokens.Space.s4)
             .trackListRow()

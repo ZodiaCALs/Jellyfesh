@@ -1496,7 +1496,14 @@ extension CoreState {
                   sources: SourcesState(s.sources), muted: s.muted, remote: RemoteSession(s.remote),
                   aiLyrics: AiLyricsState(s.aiLyrics), look: LookState(s.look), pro: ProState(s.pro),
                   update: UpdateState(s.update), sourceLibrary: SourceLibraryState(s.sourceLibrary),
-                  downloads: DownloadsState(s.downloads), aiSorting: AiSortingState(s.aiSorting))
+                  downloads: DownloadsState(s.downloads), aiSorting: AiSortingState(s.aiSorting),
+                  radio: RadioState(s.radio))
+    }
+}
+
+extension RadioState {
+    init(_ r: RadioSnapshot) {
+        self.init(version: r.version, on: r.on, seeds: r.seeds, finding: r.finding)
     }
 }
 
@@ -1536,6 +1543,7 @@ extension CoreEvent {
         case .playlistImport(let update): self = .playlistImport(PlaylistImportProgress(update))
         case .forYou(let snapshot): self = .forYou(ForYouState(snapshot))
         case .aiSorting(let snapshot): self = .aiSorting(AiSortingState(snapshot))
+        case .radio(let snapshot): self = .radio(RadioState(snapshot))
         }
     }
 }
@@ -1724,6 +1732,8 @@ extension CoreCommand {
             return .searchMore(plugin: plugin, kind: kind.ffi, cursor: cursor)
         case .refreshSourceLibrary(let plugin): return .refreshSourceLibrary(plugin: plugin)
         case .refreshForYou(let plugin): return .refreshForYou(plugin: plugin)
+        case .startRadio: return .startRadio
+        case .stopRadio: return .stopRadio
         case .groupSongs(let collection, let by): return .groupSongs(collection: collection.ffi, by: by.ffi)
         case .cancelGrouping: return .cancelGrouping
         case .sortPlaylistByGroups(let id): return .sortPlaylistByGroups(id: id)

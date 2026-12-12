@@ -165,6 +165,8 @@ enum AiSortingText {
     /// Instrumental.
     static func name(of group: SortedGroup, by: SortingGroupBy, locale: Locale = .current) -> String {
         let key = group.key
+        // Songs whose source keeps them out of AI, for any grouping (ADR-0035).
+        if key == notSorted { return String(localized: "Not Sorted") }
         switch by {
         case .language:
             if key == "zxx" { return String(localized: "Instrumental") }
@@ -179,6 +181,17 @@ enum AiSortingText {
         case .mood:
             return mood(key) ?? group.name?.nilIfEmpty ?? key
         }
+    }
+
+    /// The group of songs whose source keeps them out of AI.
+    static let notSorted = "not-sorted"
+
+    /// Why a group's songs were not sorted ("{name} doesn't allow its songs to be used with AI.");
+    /// nil for any other group.
+    static func reason(of group: SortedGroup) -> String? {
+        guard group.key == notSorted else { return nil }
+        let sources = group.name ?? ""
+        return String(localized: "\(sources) doesn't allow its songs to be used with AI.")
     }
 
     private static func style(_ key: String) -> String? {

@@ -266,10 +266,23 @@ private struct PlayerBarTools: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(Router.self) private var router
     @Environment(MiniPlayerStore.self) private var miniPlayer
+    @Environment(RadioStore.self) private var radio
     @Environment(\.effects) private var effects
 
     var body: some View {
         HStack(spacing: 2) {
+            // While Radio plays (ADR-0035): its glyph, "Playing from Radio", opening the queue.
+            if radio.isPlaying {
+                Button {
+                    router.showNowPlaying(true, panel: .queue, reduceMotion: !effects.animates)
+                } label: {
+                    Image(systemName: radioSymbol)
+                }
+                .buttonStyle(IconButtonStyle(size: 40, glyph: 15))
+                .accessibilityLabel(Text("Playing from Radio"))
+                .help(Text("Playing from Radio"))
+            }
+
             if let menu = playback.qualityMenu(chosen: settings.current.streamingQuality) {
                 QualityBadge(content: menu) { level in
                     settings.update { $0.streamingQuality = level }
