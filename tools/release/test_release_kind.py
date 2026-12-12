@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of release_kind.py (docs/github.md, "What a release holds"):
+"""Tests of release_kind.py (docs/github.md, "What a release holds"), and of how release.yml
+uses it:
 
     python3 tools/release/test_release_kind.py
 """
@@ -7,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -15,6 +17,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_kind as kind  # noqa: E402
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KEYS = "1:" + "ab" * 32
 
 
@@ -223,6 +226,48 @@ class WebsiteCommand(unittest.TestCase):
             code, out = run("website", "--releases", listing, "--output", os.path.join(d, "output"))
             self.assertEqual(code, 1)
             self.assertIn("::error::", out)
+
+
+def jobs(workflow):
+    """A workflow's jobs as {id: text}, read from the file's indentation (no YAML library on every
+    runner)."""
+    with open(os.path.join(ROOT, ".github", "workflows", workflow), encoding="utf-8") as f:
+        text = f.read()
+    found, current = {}, None
+    for line in text.split("jobs:\n", 1)[1].splitlines():
+        match = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+        if match:
+            current = match.group(1)
+            found[current] = ""
+        elif current:
+            found[current] += line + "\n"
+    return text, found
+
+
+class Workflows(unittest.TestCase):
+    """The workflows take their decisions from release_kind.py."""
+
+    PREVIEW = "JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}"
+
+    def test_release_yml_decides_in_its_first_job(self):
+        text, found = jobs("release.yml")
+        self.assertIn("tools/release/release_kind.py release", found["check"])
+        for output in ("prerelease", "make_latest", "pro_preview"):
+            self.assertIn(f"{output}: ${{{{ steps.kind.outputs.{output} }}}}", found["check"])
+        # One Pro Preview for the whole run, the first job's: none for the workflow as a whole.
+        self.assertNotRegex(text.split("jobs:\n", 1)[0].split("\nenv:\n", 1)[1], r"(?m)^  JF_PRO_PREVIEW:")
+
+    def test_every_job_that_builds_an_app_takes_the_first_jobs_pro_preview(self):
+        _, found = jobs("release.yml")
+        for job in ("macos-app", "windows-app", "android-app", "web-app", "flatpak", "publish"):
+            self.assertIn(self.PREVIEW, found[job], job)
+
+    def test_the_release_is_published_as_the_first_job_decided(self):
+        _, found = jobs("release.yml")
+        publish = found["publish"]
+        self.assertIn("softprops/action-gh-release@", publish)
+        self.assertIn("prerelease: ${{ needs.check.outputs.prerelease }}", publish)
+        self.assertIn("make_latest: ${{ needs.check.outputs.make_latest }}", publish)
 
 
 if __name__ == "__main__":

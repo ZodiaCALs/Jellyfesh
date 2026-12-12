@@ -19,18 +19,27 @@ name: Release
 # the person turns on Allow Unofficial Plugins; the store packages leave them out (ADR-0033 §1),
 # which tools/release/check_bundled_plugins.py checks in each package's job.
 #
-# * A version tag (vX.Y.Z) pushed on its own publishes the release (marked pre-release) and starts
-#   web.yml, which deploys the website with the new downloads. (GitHub starts no workflow for a
-#   push of more than three tags.)
+# * A version tag pushed on its own publishes the release and starts web.yml, which deploys the
+#   website with the new downloads. (GitHub starts no workflow for a push of more than three
+#   tags.) The tag decides the kind of release (tools/release/release_kind.py):
+#   - vX.Y.Z of 0.1.0 or later, with no pre-release part (v0.1.0, v0.2.3): a full release, marked
+#     as the repository's latest release, built without Pro Preview (JF_PRO_PREVIEW=0);
+#   - any other version tag (v0.1.1-beta.1, v0.0.11): a pre-release, as every release before
+#     0.1.0 was, built with Pro Preview (JF_PRO_PREVIEW=1: Pro features free).
 # * By hand, Actions -> Release -> Run workflow: builds the branch chosen there, or a version tag
 #   typed in (it must be on GitHub), and keeps the files on the run's page as one download,
 #   "Jellyfesh-<name>", even when some platforms fail. Nothing is published unless "Publish a
-#   GitHub release" is ticked, which needs a version tag. "Pro Preview" (ticked by default, and
-#   always on for pushed tags) builds with JF_PRO_PREVIEW=1: Pro features free in the beta.
+#   GitHub release" is ticked, which needs a version tag and publishes the kind of release the tag
+#   makes. "Pro Preview" (ticked by default) builds with JF_PRO_PREVIEW=1, except a full release,
+#   which is always built without it.
 #
-# A step that needs a secret says so in a notice and carries on when it is missing: the release
-# never fails for a missing secret. Secrets and variables (docs/github.md):
+# A step that needs a secret says so in a notice and carries on when it is missing, with two
+# exceptions: a full release stops in the first job, before anything is built, without the secret
+# JF_PLUGIN_SIGNING_KEY (its official plugins would count as unofficial and start turned off) or
+# the variable JF_LICENCE_PUBLIC_KEYS (no Pro code could unlock Pro). Secrets and variables
+# (docs/github.md):
 #   JF_PLUGIN_SIGNING_KEY        the plugin release key; without it the official plugins are unsigned
+#                                (a full release needs it)
 #   JF_SPOTIFY_CLIENT_ID         Jellyfesh's Spotify Client ID, built into the Spotify plugin
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #                                Jellyfesh's Android release key; without it there is no APK
@@ -47,7 +56,7 @@ name: Release
 #                                the Microsoft Store package's identity from Partner Center
 #   variable JF_LICENCE_PUBLIC_KEYS
 #                                the public keys that check the signed list of Pro codes (key-id:hex,
-#                                comma-separated)
+#                                comma-separated; a full release needs them)
 #   variable JF_PRO_CODES_URL    where the apps read that list; unset, this repository's pro-codes
 #                                branch on raw.githubusercontent.com (ADR-0032)
 
@@ -67,7 +76,7 @@ on:
         type: boolean
         default: false
       pro_preview:
-        description: Pro Preview, Pro features free during the public beta (JF_PRO_PREVIEW=1); untick for builds that need Jellyfesh Pro
+        description: Pro Preview, Pro features free (JF_PRO_PREVIEW=1), for a pre-release or a test build; untick for builds that need Jellyfesh Pro. A full release (vX.Y.Z of 0.1.0 or later) is always built without it
         required: false
         type: boolean
         default: true
@@ -82,8 +91,8 @@ env:
   REF: ${{ inputs.tag || github.sha }}
   # Every build here is the commercial edition (ADR-0021 §4, docs/github.md).
   JF_EDITION: commercial
-  # Pro Preview: always for a pushed tag, else the Run workflow box (ADR-0021 §2).
-  JF_PRO_PREVIEW: ${{ (github.event_name == 'push' || inputs.pro_preview) && '1' || '0' }}
+  # Pro Preview (ADR-0021 §2) is decided by the first job, from the tag, and every job that builds
+  # an app takes it as JF_PRO_PREVIEW.
   # The public keys every build checks the list of Pro codes with; not secret (ADR-0032 §2).
   JF_LICENCE_PUBLIC_KEYS: ${{ vars.JF_LICENCE_PUBLIC_KEYS }}
   # Where every build reads the list of Pro codes (ADR-0032 §2): the variable, else the list the
@@ -101,6 +110,11 @@ jobs:
       name: ${{ steps.what.outputs.name }}
       version: ${{ steps.what.outputs.version }}
       label: ${{ steps.what.outputs.label }}
+      # full, pre-release or test (nothing published), and how it is published and built.
+      kind: ${{ steps.kind.outputs.kind }}
+      prerelease: ${{ steps.kind.outputs.prerelease }}
+      make_latest: ${{ steps.kind.outputs.make_latest }}
+      pro_preview: ${{ steps.kind.outputs.pro_preview }}
     steps:
       - name: The tag is on GitHub
         if: inputs.tag != ''
@@ -153,7 +167,24 @@ jobs:
             echo "version=$version"
             echo "label=${name#v}"
           } >> "$GITHUB_OUTPUT"
+      # A full release stops here, with an error that names each setting it is missing.
+      - name: Full release or pre-release, and what it needs (tools/release/release_kind.py)
+        id: kind
+        env:
+          NAME: ${{ steps.what.outputs.name }}
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+          # The Run workflow box; empty for a pushed tag.
+          PRO_PREVIEW_BOX: ${{ inputs.pro_preview }}
+          # Only whether the secret is set: the key itself stays out of this job.
+          PLUGIN_SIGNING_KEY_SET: ${{ secrets.JF_PLUGIN_SIGNING_KEY != '' }}
+        shell: bash
+        run: >-
+          python3 tools/release/release_kind.py release --tag="$NAME" --publish="$PUBLISH"
+          --pro-preview-box="$PRO_PREVIEW_BOX" --plugin-signing-key="$PLUGIN_SIGNING_KEY_SET"
+          --licence-public-keys="$JF_LICENCE_PUBLIC_KEYS"
       - name: Edition, Pro Preview and the list of Pro codes
+        env:
+          JF_PRO_PREVIEW: ${{ steps.kind.outputs.pro_preview }}
         shell: bash
         run: |
           if [ -z "$JF_LICENCE_PUBLIC_KEYS" ]; then
@@ -235,6 +266,7 @@ jobs:
       notarized: ${{ steps.notarize.outputs.notarized }}
     env:
       LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -327,6 +359,7 @@ jobs:
       signed: ${{ steps.installer.outputs.signed }}
     env:
       LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
       JF_DISTRIBUTION: direct
       # whisper.cpp (core/jf-speech) with the static C runtime and optimised release flags, as in
       # ci.yml's Windows jobs and build.ps1 (Arm64 builds leave whisper.cpp out).
@@ -461,6 +494,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
       JF_DISTRIBUTION: direct
       PLAY_LICENSE_KEY: ${{ secrets.PLAY_LICENSE_KEY || vars.PLAY_LICENSE_KEY }}
     steps:
@@ -561,6 +595,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
       # The edition and distribution for the app (docs/github.md).
       VITE_JF_EDITION: commercial
       VITE_JF_DISTRIBUTION: web
@@ -612,6 +647,7 @@ jobs:
       options: --privileged
     env:
       LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -739,6 +775,7 @@ jobs:
     env:
       NAME: ${{ needs.check.outputs.name }}
       LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -763,10 +800,14 @@ jobs:
           python3 tools/release/release_body.py --version "$LABEL" --tag "$NAME" \
             --repository "$GITHUB_REPOSITORY" --files dist --out release-body.md "${flags[@]}"
           cat release-body.md
+      # A full release is published as the repository's latest release; a pre-release is marked so
+      # and never latest (the first job decided from the tag; GitHub cannot make a pre-release
+      # latest anyway).
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.check.outputs.name }}
-          prerelease: true
+          prerelease: ${{ needs.check.outputs.prerelease }}
+          make_latest: ${{ needs.check.outputs.make_latest }}
           body_path: release-body.md
           files: dist/*
       # The website lists the latest release's files: deploy it again now (a run
