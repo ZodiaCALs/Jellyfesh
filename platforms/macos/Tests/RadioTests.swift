@@ -7,9 +7,11 @@ import XCTest
 
 @MainActor
 final class RadioTests: XCTestCase {
-    private func store(_ client: FakeCoreClient = FakeCoreClient(), tracker: CommandTracker = CommandTracker(),
-                       toasts: ToastCenter = ToastCenter()) -> RadioStore {
-        RadioStore(client: client, tracker: tracker, toasts: toasts)
+    // The tracker and the toasts belong to the main actor: made here, not as default arguments.
+    private func store(_ client: FakeCoreClient? = nil, tracker: CommandTracker? = nil,
+                       toasts: ToastCenter? = nil) -> RadioStore {
+        RadioStore(client: client ?? FakeCoreClient(), tracker: tracker ?? CommandTracker(),
+                   toasts: toasts ?? ToastCenter())
     }
 
     func testTheCardAsksForLikedSongsThenStartsAndStops() {

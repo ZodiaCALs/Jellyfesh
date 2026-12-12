@@ -376,6 +376,8 @@ public class FfiMappingTests
         F.Command.AcknowledgeDownloads ack => new M.CoreCommand.AcknowledgeDownloads(ack.Plugin),
         F.Command.CancelPlaylistImport cpi => new M.CoreCommand.CancelPlaylistImport(cpi.Request),
         F.Command.RefreshForYou rfy => new M.CoreCommand.RefreshForYou(rfy.Plugin),
+        F.Command.StartRadio => new M.CoreCommand.StartRadio(),
+        F.Command.StopRadio => new M.CoreCommand.StopRadio(),
         F.Command.GroupSongs gs => new M.CoreCommand.GroupSongs(ToModel(gs.Collection), FfiMapping.ToModel(gs.By)),
         F.Command.CancelGrouping => new M.CoreCommand.CancelGrouping(),
         F.Command.SortPlaylistByGroups sp => new M.CoreCommand.SortPlaylistByGroups(sp.Id),
