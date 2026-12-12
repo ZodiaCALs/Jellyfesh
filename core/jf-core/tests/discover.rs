@@ -754,3 +754,57 @@ fn discover_timings_with_a_slow_source() {
         again[2]
     );
 }
+
+/// A library song's and album's details carry the cover's large thumbnail
+/// (made on a helper thread since ADR-0037, no longer on the core's own).
+#[test]
+fn library_details_carry_the_large_cover() {
+    use lofty::picture::{MimeType, Picture, PictureType};
+    let env = Env::new();
+    let music = env.dir.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    let flac = music.join("covered.flac");
+    std::fs::write(&flac, sine_flac(440.0, 0.5)).unwrap();
+    tag(&flac, |t| {
+        t.set_title("Covered Song".into());
+        t.set_artist("Invented Artist".into());
+        t.set_album("Covered Album".into());
+        t.push_picture(
+            Picture::unchecked(png([20, 120, 220], 1200))
+                .pic_type(PictureType::CoverFront)
+                .mime_type(MimeType::Png)
+                .build(),
+        );
+    });
+    env.run(Command::AddRoot { path: music }, |e| {
+        matches!(e, Event::Scan(jf_core::ScanStatus::Finished(_)))
+    });
+    let song = env
+        .core
+        .tracks(&TrackQuery {
+            limit: 10,
+            ..TrackQuery::default()
+        })
+        .unwrap()
+        .remove(0);
+    for item in [
+        ItemRef::Track { id: song.id },
+        ItemRef::Album {
+            id: song.album_id.unwrap(),
+        },
+    ] {
+        let events = env.run(Command::Details { item: item.clone() }, |e| {
+            matches!(e, Event::Details(_))
+        });
+        let details = last(&events, |e| match e {
+            Event::Details(d) => Some(d.clone()),
+            _ => None,
+        });
+        let Some(ArtworkRef::File(path)) = &details.image else {
+            panic!("{item:?}: {:?}", details.image);
+        };
+        assert!(path.ends_with("1024.jpg") && path.is_file(), "{path:?}");
+        let made = image::open(path).unwrap();
+        assert_eq!((made.width(), made.height()), (1024, 1024));
+    }
+}

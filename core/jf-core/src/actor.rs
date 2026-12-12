@@ -4350,17 +4350,13 @@ impl Actor {
         use crate::details::{LocalSong, SourceRequest};
         use crate::types::{DetailsPage, Fact, FactKey, ItemRef};
         let not_found = || CoreError::Other("that is not in the library".into());
-        let large = |hash: Option<&str>| {
-            hash.and_then(|h| self.library.artwork_thumbnail(h, 1024).ok().flatten())
-                .map(ArtworkRef::File)
-        };
+        // The large thumbnail is found here and made off the actor (ADR-0037).
+        let large =
+            |hash: Option<&str>| hash.and_then(|h| self.library.thumbnail_job(h, 1024).ok().flatten());
         match &item {
             ItemRef::Track { id: track } => {
                 let found = self.library.track(*track)?.ok_or_else(not_found)?;
-                let image = large(found.artwork_hash.as_deref()).and_then(|a| match a {
-                    ArtworkRef::File(path) => Some(path),
-                    ArtworkRef::Url(_) => None,
-                });
+                let image = large(found.artwork_hash.as_deref());
                 crate::details::local_song(
                     self.shared.clone(),
                     id,
@@ -4401,19 +4397,32 @@ impl Actor {
                         value: genre,
                     });
                 }
-                let page = DetailsPage {
+                let image = large(found.artwork_hash.as_deref());
+                let mut page = DetailsPage {
                     request: id,
                     item: item.clone(),
                     title: found.title,
                     subtitle: found.album_artist,
                     description: None,
-                    image: large(found.artwork_hash.as_deref()),
+                    image: None,
                     facts,
                     technical: None,
                     comment_count: None,
                     attribution: None,
                     error: None,
                 };
+                match image {
+                    Some(jf_library::ThumbnailJob::Ready(path)) => page.image = Some(ArtworkRef::File(path)),
+                    Some(job) => {
+                        let shared = self.shared.clone();
+                        thread::Builder::new().name("jf-details".into()).spawn(move || {
+                            page.image = job.make().ok().map(ArtworkRef::File);
+                            shared.emit(Event::Details(Arc::new(page)));
+                        })?;
+                        return Ok(());
+                    }
+                    None => {}
+                }
                 self.shared.emit(Event::Details(Arc::new(page)));
             }
             ItemRef::Artist { id: artist } => {
