@@ -13,13 +13,20 @@ namespace Jellyfesh.ViewModels;
 /// </summary>
 public static class GroupWords
 {
-    public static string Name(GroupBy by, SongGroup group, ILocalizer l) => by switch
+    /// <summary>The group of songs whose source keeps them out of AI, for any grouping (ADR-0035).</summary>
+    public const string NotSorted = "not-sorted";
+
+    public static string Name(GroupBy by, SongGroup group, ILocalizer l) => group.Key == NotSorted ? l.Get("Sorting_NotSorted") : by switch
     {
         GroupBy.Language => Language(group, l),
         GroupBy.Singer => string.IsNullOrWhiteSpace(group.Key) ? l.Get("Sorting_UnknownSinger") : group.Name ?? group.Key,
         GroupBy.Style => Style(group, l),
         _ => Mood(group, l),
     };
+
+    /// <summary>Why a group's songs were not sorted ("{name} doesn't allow its songs to be used with AI."); null for other groups.</summary>
+    public static string? Reason(SongGroup group, ILocalizer l) =>
+        group.Key == NotSorted ? l.Format("Sorting_NotSortedReason", group.Name ?? string.Empty) : null;
 
     /// <summary>Group By's choices.</summary>
     public static string Facet(GroupBy by, ILocalizer l) => by switch
@@ -321,6 +328,10 @@ public sealed partial class SortSheetViewModel : ObservableObject, IDisposable
             var item = new SortGroupItem(group.Key, GroupWords.Name(by, group, l), l.Plural("Count_Songs", group.Songs.Count), group.Songs.Any(s => s.Basis == GroupBasis.Model));
             Groups.Add(item);
             GroupLines.Add(l.Format(item.Guessed ? "Sorting_GroupLineGuessed" : "Sorting_GroupLine", item.Name, item.CountText));
+            if (GroupWords.Reason(group, l) is { } reason)
+            {
+                GroupLines.Add(reason);
+            }
         }
 
         switch (grouping.State)

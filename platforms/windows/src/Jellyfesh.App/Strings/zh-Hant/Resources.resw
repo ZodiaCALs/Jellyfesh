@@ -1898,6 +1898,27 @@
   <data name="Queue_UpNext.Text" xml:space="preserve">
     <value>接下來播放</value>
   </data>
+  <data name="Radio_About" xml:space="preserve">
+    <value>與你的最愛相似的歌，來自資料庫和你的來源。</value>
+  </data>
+  <data name="Radio_LikeFirst" xml:space="preserve">
+    <value>先將幾首歌加入最愛，再開始電台。</value>
+  </data>
+  <data name="Radio_Offline" xml:space="preserve">
+    <value>你已離線，而你最愛的歌曲都不在此裝置上。</value>
+  </data>
+  <data name="Radio_Playing" xml:space="preserve">
+    <value>正在從電台播放</value>
+  </data>
+  <data name="Radio_Start" xml:space="preserve">
+    <value>開始電台</value>
+  </data>
+  <data name="Radio_Stop" xml:space="preserve">
+    <value>停止電台</value>
+  </data>
+  <data name="Radio_Title" xml:space="preserve">
+    <value>電台</value>
+  </data>
   <data name="Remote_Devices" xml:space="preserve">
     <value>裝置</value>
   </data>
@@ -2272,6 +2293,12 @@
   </data>
   <data name="Sorting_NeedsModel" xml:space="preserve">
     <value>下載 {0} 文字模型（{1}）即可在此裝置上分類。</value>
+  </data>
+  <data name="Sorting_NotSorted" xml:space="preserve">
+    <value>未分類</value>
+  </data>
+  <data name="Sorting_NotSortedReason" xml:space="preserve">
+    <value>{0} 不允許其歌曲用於 AI。</value>
   </data>
   <data name="Sorting_Running" xml:space="preserve">
     <value>正在分類… {0}%</value>

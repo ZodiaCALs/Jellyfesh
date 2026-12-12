@@ -35,7 +35,12 @@ public static class FfiMapping
         s.Downloads is null ? M.DownloadsState.Initial : ToModel(s.Downloads))
     {
         AiSorting = s.AiSorting is null ? M.AiSortingState.Initial : ToModel(s.AiSorting),
+        Radio = s.Radio is null ? M.RadioState.Off : ToModel(s.Radio),
     };
+
+    // ---- Radio (v0.1.0, ADR-0035) ----
+
+    public static M.RadioState ToModel(F.RadioSnapshot r) => new(r.Version, r.On, r.Seeds, r.Finding);
 
     // ---- AI Sorting (ADR-0030) ----
 
@@ -139,6 +144,7 @@ public static class FfiMapping
             pi.Update.Request, pi.Update.Name, pi.Update.Total, pi.Update.Done, pi.Update.Found, pi.Update.Searching, pi.Update.Finished,
             pi.Update.Playlist, List(pi.Update.Missing, m => new M.MissingSong(m.Title, m.Artist)))),
         F.Event.AiSorting ais => new M.CoreEvent.AiSorting(ToModel(ais.Snapshot)),
+        F.Event.Radio radio => new M.CoreEvent.Radio(ToModel(radio.Snapshot)),
         F.Event.ForYou fy => new M.CoreEvent.ForYou(new M.ForYouSnapshot(
             fy.Snapshot.Version,
             List(fy.Snapshot.Sources, s => new M.ForYouSource(s.Plugin, s.Name, s.Attribution, List(s.Items, ToModel), s.RefreshedAtMs, s.Loading, s.Error)),
@@ -907,6 +913,8 @@ public static class FfiMapping
         M.CoreCommand.ImportPlaylist i => new F.Command.ImportPlaylist(i.Path),
         M.CoreCommand.CancelPlaylistImport cancel => new F.Command.CancelPlaylistImport(cancel.Request),
         M.CoreCommand.RefreshForYou r => new F.Command.RefreshForYou(r.Plugin),
+        M.CoreCommand.StartRadio => new F.Command.StartRadio(),
+        M.CoreCommand.StopRadio => new F.Command.StopRadio(),
         M.CoreCommand.GroupSongs gs => new F.Command.GroupSongs(ToFfi(gs.Collection), ToFfi(gs.By)),
         M.CoreCommand.CancelGrouping => new F.Command.CancelGrouping(),
         M.CoreCommand.SortPlaylistByGroups sp => new F.Command.SortPlaylistByGroups(sp.Id),

@@ -159,6 +159,15 @@
 
             <!-- The quality badge, Lyrics, Queue, the device button (remote sources), the volume, the mini player and More. -->
             <StackPanel x:Name="Tools" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" SizeChanged="OnToolsSizeChanged" Spacing="2">
+                <!-- While Radio plays (ADR-0035): its glyph, "Playing from Radio", opening the queue. -->
+                <Button
+                    AutomationProperties.Name="{x:Bind Shell.Radio.PlayingLabel}"
+                    Click="OnQueueClick"
+                    Style="{StaticResource JfIconButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind Shell.Radio.PlayingLabel}"
+                    Visibility="{x:Bind shell:Bind.Visible(Shell.Radio.IsPlaying), Mode=OneWay}">
+                    <controls:StrokeIcon Data="{StaticResource IconRadio}" Size="20" />
+                </Button>
                 <Button
                     x:Name="QualityBadge"
                     x:Uid="Bar_Quality"

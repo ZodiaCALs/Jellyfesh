@@ -1898,6 +1898,27 @@
   <data name="Queue_UpNext.Text" xml:space="preserve">
     <value>次に再生</value>
   </data>
+  <data name="Radio_About" xml:space="preserve">
+    <value>お気に入りに似た曲を、ライブラリとソースから。</value>
+  </data>
+  <data name="Radio_LikeFirst" xml:space="preserve">
+    <value>何曲かお気に入りにしてから、ラジオを開始してください。</value>
+  </data>
+  <data name="Radio_Offline" xml:space="preserve">
+    <value>オフラインで、お気に入りの曲がこのデバイスにありません。</value>
+  </data>
+  <data name="Radio_Playing" xml:space="preserve">
+    <value>ラジオから再生中</value>
+  </data>
+  <data name="Radio_Start" xml:space="preserve">
+    <value>ラジオを開始</value>
+  </data>
+  <data name="Radio_Stop" xml:space="preserve">
+    <value>ラジオを停止</value>
+  </data>
+  <data name="Radio_Title" xml:space="preserve">
+    <value>ラジオ</value>
+  </data>
   <data name="Remote_Devices" xml:space="preserve">
     <value>デバイス</value>
   </data>
@@ -2272,6 +2293,12 @@
   </data>
   <data name="Sorting_NeedsModel" xml:space="preserve">
     <value>このデバイスで分類するには、{0} テキストモデル（{1}）をダウンロードしてください。</value>
+  </data>
+  <data name="Sorting_NotSorted" xml:space="preserve">
+    <value>未分類</value>
+  </data>
+  <data name="Sorting_NotSortedReason" xml:space="preserve">
+    <value>{0}はAIでの曲の利用を許可していません。</value>
   </data>
   <data name="Sorting_Running" xml:space="preserve">
     <value>分類中… {0}%</value>

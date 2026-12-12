@@ -15,6 +15,7 @@ public sealed partial class QueueView : UserControl
     {
         Queue = AppHost.App.Queue;
         Player = AppHost.App.Player;
+        Radio = AppHost.App.Radio;
         InitializeComponent();
 
         // An entry's menu is its song's (docs/ui.md, "Song menu"): Go to Album, Go to Artist and Open
@@ -33,6 +34,11 @@ public sealed partial class QueueView : UserControl
 
     /// <summary>The player, for the remote session's message.</summary>
     public PlayerViewModel Player { get; }
+
+    /// <summary>Radio (ADR-0035): "Playing from Radio" and Stop Radio while it plays.</summary>
+    public RadioViewModel Radio { get; }
+
+    private void OnStopRadioClick(object sender, RoutedEventArgs e) => Radio.Stop();
 
     private void OnItemClick(object sender, ItemClickEventArgs e) => Queue.JumpToCommand.Execute(e.ClickedItem as QueueEntryItem);
 

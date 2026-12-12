@@ -279,4 +279,7 @@ public sealed record CoreSnapshot(
 
     /// <summary>The AiSorting slice (ADR-0030).</summary>
     public AiSortingState AiSorting { get; init; } = AiSortingState.Initial;
+
+    /// <summary>The Radio slice (v0.1.0, ADR-0035).</summary>
+    public RadioState Radio { get; init; } = RadioState.Off;
 }

@@ -1898,6 +1898,27 @@
   <data name="Queue_UpNext.Text" xml:space="preserve">
     <value>Up Next</value>
   </data>
+  <data name="Radio_About" xml:space="preserve">
+    <value>Songs like your favourites, from your library and your sources.</value>
+  </data>
+  <data name="Radio_LikeFirst" xml:space="preserve">
+    <value>Like a few songs, then start Radio.</value>
+  </data>
+  <data name="Radio_Offline" xml:space="preserve">
+    <value>You're offline, and none of your liked songs is on this device.</value>
+  </data>
+  <data name="Radio_Playing" xml:space="preserve">
+    <value>Playing from Radio</value>
+  </data>
+  <data name="Radio_Start" xml:space="preserve">
+    <value>Start Radio</value>
+  </data>
+  <data name="Radio_Stop" xml:space="preserve">
+    <value>Stop Radio</value>
+  </data>
+  <data name="Radio_Title" xml:space="preserve">
+    <value>Radio</value>
+  </data>
   <data name="Remote_Devices" xml:space="preserve">
     <value>Devices</value>
   </data>
@@ -2272,6 +2293,12 @@
   </data>
   <data name="Sorting_NeedsModel" xml:space="preserve">
     <value>Download the {0} text model ({1}) to sort on this device.</value>
+  </data>
+  <data name="Sorting_NotSorted" xml:space="preserve">
+    <value>Not Sorted</value>
+  </data>
+  <data name="Sorting_NotSortedReason" xml:space="preserve">
+    <value>{0} doesn't allow its songs to be used with AI.</value>
   </data>
   <data name="Sorting_Running" xml:space="preserve">
     <value>Sorting… {0}%</value>
