@@ -2784,6 +2784,7 @@ dependencies = [
  "cookie_store",
  "crossbeam-channel",
  "getrandom 0.4.3",
+ "hmac",
  "jf-plugin-model",
  "parking_lot",
  "rsa",

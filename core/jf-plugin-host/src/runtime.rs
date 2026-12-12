@@ -3,10 +3,9 @@
 //!
 //! * One [`Engine`] per host: Cranelift, component model, epoch interruption;
 //!   no WASI, no async, no fuel. Components are compiled when a plugin is
-//!   installed and again, lazily, on its first call after the app starts:
-//!   `Component::deserialize` is `unsafe` (it trusts the artifact), and the
-//!   workspace denies `unsafe_code`, so v0.0.3 does not cache compiled code
-//!   on disk (ADR-0003 step 3 waits for that).
+//!   installed and again, lazily, on its first call after the app starts,
+//!   unless the embedder keeps them on disk (`compiled`, ADR-0003 step 3,
+//!   ADR-0037; the apps do): then that first call loads the compiled code.
 //! * One long-lived instance per plugin, created on first use from a
 //!   pre-linked [`Prepared`] component. A trap or limit violation drops it;
 //!   the next call instantiates a fresh one ("restarted lazily").
@@ -361,6 +360,9 @@ pub(crate) struct Runtime {
     pub linker: Linker<HostState>,
     pub limits: Limits,
     pub clock_base: Instant,
+    /// Compiled components on disk, once the embedder turns them on
+    /// (`PluginHost::keep_compiled_components`).
+    pub compiled: std::sync::OnceLock<crate::compiled::CompiledCache>,
     ticker: EpochTicker,
 }
 
@@ -410,6 +412,7 @@ impl Runtime {
             linker,
             limits,
             clock_base: Instant::now(),
+            compiled: std::sync::OnceLock::new(),
             ticker,
         })
     }
@@ -424,12 +427,16 @@ impl Runtime {
     /// levels above lossless (`streaming`); others never are.
     pub(crate) fn prepare(
         &self,
+        plugin: &str,
         wasm: &[u8],
         capabilities: &[Capability],
         streaming: bool,
     ) -> Result<Prepared, HostError> {
-        let component =
-            Component::new(&self.engine, wasm).map_err(|e| HostError::InvalidComponent(format!("{e:#}")))?;
+        let component = match self.compiled.get() {
+            Some(compiled) => compiled.component(&self.engine, plugin, wasm),
+            None => Component::new(&self.engine, wasm),
+        }
+        .map_err(|e| HostError::InvalidComponent(format!("{e:#}")))?;
         let pre = self
             .linker
             .instantiate_pre(&component)

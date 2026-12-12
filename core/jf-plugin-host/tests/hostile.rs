@@ -5,7 +5,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use jf_plugin_host::{CallError, HostError, Limits};
+use jf_plugin_host::{CallError, HostError, Limits, SecretStore};
 use serde_json::json;
 
 const SPIN: &str = "org.jellyfesh.test.spin";
@@ -559,4 +559,104 @@ fn limits_are_configurable() {
     let (result, elapsed) = timed(|| recv(env.host.search(SPIN, "x", any(), page(10))));
     assert_eq!(result, Err(CallError::CpuLimit));
     assert!(elapsed < Duration::from_millis(1000), "took {elapsed:?}");
+}
+
+/// The compiled components the host keeps (ADR-0037).
+fn compiled_files(env: &Env) -> Vec<std::path::PathBuf> {
+    let mut files: Vec<_> = std::fs::read_dir(env.dir.path().join("cache").join("compiled"))
+        .map(|entries| entries.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+fn compiled_file(env: &Env, id: &str) -> std::path::PathBuf {
+    let files: Vec<_> = compiled_files(env)
+        .into_iter()
+        .filter(|f| {
+            f.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(&format!("{id}-")))
+        })
+        .collect();
+    assert_eq!(files.len(), 1, "{files:?}");
+    files[0].clone()
+}
+
+/// A plugin compiled once is loaded compiled at the next start, and its
+/// limits hold just the same.
+#[test]
+fn compiled_plugins_load_at_the_next_start_and_keep_their_limits() {
+    let env = Env::new();
+    env.host.keep_compiled_components();
+    env.install("spin", &spin_manifest(), SPIN, None);
+    assert_eq!(env.host.compile_counts(), (1, 0), "compiled once, at install");
+    compiled_file(&env, SPIN);
+
+    let host = env.reopen();
+    host.keep_compiled_components();
+    let (result, elapsed) = timed(|| recv(host.search(SPIN, "x", any(), page(10))));
+    assert_eq!(result, Err(CallError::CpuLimit), "the CPU budget still stops it");
+    assert!(elapsed < Duration::from_millis(1500), "took {elapsed:?}");
+    assert_eq!(host.compile_counts(), (0, 1), "loaded, not compiled again");
+    let page = recv(host.recommendations_for_user(SPIN, page(10))).unwrap();
+    assert_eq!(page.items[0].title, "Still alive");
+}
+
+/// Only files the host made itself, for this very component, are loaded: a
+/// changed file, another plugin's file in its place, or a file made under
+/// another key is compiled again; an uninstalled plugin's file goes.
+#[test]
+fn compiled_files_load_only_when_this_host_made_them_for_this_component() {
+    let env = Env::new();
+    env.host.keep_compiled_components();
+    let reopen = || {
+        let host = env.reopen();
+        host.keep_compiled_components();
+        host
+    };
+    let server = TestServer::start(|_| Response::json(json!([{ "id": "t1", "title": "echoed" }])));
+    env.install("echo", &echo_manifest(), ECHO, Some(&server.url()));
+    env.install("spin", &spin_manifest(), SPIN, None);
+    let echo = compiled_file(&env, ECHO);
+    let spin = compiled_file(&env, SPIN);
+    let works = |host: &jf_plugin_host::PluginHost| {
+        recv(host.search(ECHO, "q", any(), page(5))).map(|p| p.items[0].title.clone())
+    };
+
+    // One byte of the compiled code changed.
+    let mut bytes = std::fs::read(&echo).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0x55;
+    std::fs::write(&echo, &bytes).unwrap();
+    let host = reopen();
+    assert_eq!(works(&host).as_deref(), Ok("echoed"));
+    assert_eq!(host.compile_counts(), (1, 0), "compiled again");
+    assert_ne!(std::fs::read(&echo).unwrap(), bytes, "and kept again");
+    drop(host);
+
+    // Another plugin's file, tagged by this host, in its place: still echo.
+    std::fs::copy(&spin, &echo).unwrap();
+    let host = reopen();
+    assert_eq!(works(&host).as_deref(), Ok("echoed"), "never spin's code");
+    assert_eq!(host.compile_counts(), (1, 0));
+    drop(host);
+
+    // A key the files were not made with: everything compiles again.
+    env.secrets
+        .set(
+            "jellyfesh/~host/~compiled-code-key",
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        )
+        .unwrap();
+    let host = reopen();
+    assert_eq!(works(&host).as_deref(), Ok("echoed"));
+    let (result, _) = timed(|| recv(host.search(SPIN, "x", any(), page(10))));
+    assert_eq!(result, Err(CallError::CpuLimit));
+    assert_eq!(host.compile_counts(), (2, 0));
+
+    // Uninstalling a plugin deletes its file, and only its file.
+    host.uninstall(ECHO).unwrap();
+    let left = compiled_files(&env);
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert_eq!(left[0], compiled_file(&env, SPIN));
 }

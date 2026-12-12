@@ -83,8 +83,8 @@ pub struct HostConfig {
     /// Installed packages (`packages/<id>.jfpkg`) and per-plugin data
     /// (`data/<id>/`): app-private storage.
     pub dir: PathBuf,
-    /// Reserved for compiled-component caches (ADR-0003); v0.0.3 compiles on
-    /// load and stores nothing here yet.
+    /// Compiled components (`compiled/`, ADR-0003 step 3, ADR-0037), once
+    /// [`PluginHost::keep_compiled_components`] turns them on.
     pub cache_dir: PathBuf,
     /// Tokens, API keys and cookie-jar keys (the OS keystore in the app).
     pub secrets: Arc<dyn SecretStore>,
@@ -314,6 +314,7 @@ impl PluginHost {
         });
 
         let prepared = self.inner.runtime.prepare(
+            &id,
             &package.wasm,
             &package.manifest.capabilities,
             package.manifest.streams_beyond_lossless(),
@@ -365,10 +366,46 @@ impl PluginHost {
             .ok_or_else(|| HostError::NotInstalled(id.to_string()))?;
         close(&plugin);
         plugin.services.forget_all();
+        if let Some(compiled) = self.inner.runtime.compiled.get() {
+            compiled.forget(id);
+        }
         let _ = std::fs::remove_dir_all(&plugin.services.paths.data);
         std::fs::remove_file(self.package_path(id))?;
         tracing::info!(plugin = %id, "uninstalled plugin");
         Ok(())
+    }
+
+    /// Keeps compiled components in `<cache_dir>/compiled` from now on
+    /// (ADR-0003 step 3, ADR-0037): a plugin's first call after a start then
+    /// loads its compiled code (about a millisecond) instead of compiling it
+    /// (0.1–0.6 s). Each file is tagged with a key the host keeps in the
+    /// secret store (`jellyfesh/~host/~compiled-code-key`), and only files
+    /// that verify, made for the same component and engine, are loaded.
+    /// The apps turn it on; without it, every start compiles each plugin on
+    /// its first call.
+    pub fn keep_compiled_components(&self) {
+        let config = &self.inner.config;
+        let _ = self
+            .inner
+            .runtime
+            .compiled
+            .set(crate::compiled::CompiledCache::new(
+                &config.cache_dir,
+                config.secrets.clone(),
+                &self.inner.runtime.engine,
+            ));
+    }
+
+    /// How many components this host compiled, and how many it loaded
+    /// compiled from its cache instead (ADR-0037): what tests count.
+    #[doc(hidden)]
+    pub fn compile_counts(&self) -> (u64, u64) {
+        self.inner.runtime.compiled.get().map_or((0, 0), |compiled| {
+            (
+                compiled.compiled.load(Ordering::Relaxed),
+                compiled.loaded.load(Ordering::Relaxed),
+            )
+        })
     }
 
     /// Every installed plugin, by id.
