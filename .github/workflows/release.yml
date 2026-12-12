@@ -810,8 +810,9 @@ jobs:
           make_latest: ${{ needs.check.outputs.make_latest }}
           body_path: release-body.md
           files: dist/*
-      # The website lists the latest release's files: deploy it again now (a run
-      # started with this token is allowed to start web.yml).
+      # The website lists the files of the release it follows (the newest full release once
+      # there is one): deploy it again now (a run started with this token is allowed to start
+      # web.yml).
       - name: Deploy the website with this release
         env:
           GH_TOKEN: ${{ github.token }}

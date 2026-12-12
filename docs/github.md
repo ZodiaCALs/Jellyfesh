@@ -172,7 +172,9 @@ The release's text is a **Download** table, one row per platform with its
 file, requirements and how to install it, then a link to
 `docs/releases/vX.Y.Z.md` (`tools/release/release_body.py`). The website's
 download page lists the same files: `web.yml` reads them, with their
-checksums, from the newest Jellyfesh release.
+checksums, from the release the website follows: the newest full release
+once there is one, before that the newest release ([Full release or
+pre-release](#full-release-or-pre-release)).
 
 The apps carry their third-party notices, the official plugins come inside
 every app, and the website is deployed by `web.yml`, so releases carry none
@@ -209,10 +211,20 @@ The Apple, Windows and Android signing secrets stay optional for every
 release, each with its notice. A run by hand that publishes nothing is a
 test build: the box decides Pro Preview and nothing is required. Apps from
 a full release offer only newer full releases as updates; apps from a
-pre-release offer pre-releases too (ADR-0021 §5). The Jellyfesh Web the
-website serves follows the newest Jellyfesh release: Pro Preview off once
-it is a full release, on while it is a pre-release, unless the variable
-`JF_PRO_PREVIEW` is set.
+pre-release offer pre-releases too (ADR-0021 §5).
+
+The website follows one release, for its download list and for the Pro
+Preview of the Jellyfesh Web it serves (`web.yml`, with
+`tools/release/release_kind.py`):
+
+* once there is a full release, the newest one (the highest version), with
+  Pro Preview off: a later pre-release such as `v0.1.1-beta.1` changes
+  neither the downloads nor Pro Preview;
+* before the first full release, the newest release, pre-releases
+  included, with Pro Preview on.
+
+A set variable `JF_PRO_PREVIEW` decides Pro Preview there whatever the
+releases are; the downloads still follow the rule above.
 
 ## Secrets and variables
 
@@ -235,7 +247,7 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 | `MS_STORE_IDENTITY_NAME`, `MS_STORE_PUBLISHER`, `MS_STORE_PUBLISHER_NAME` | secrets | Partner Center → the app → Product identity: Package/Identity/Name, Package/Identity/Publisher (`CN=…`) and Package/Properties/PublisherDisplayName | No Microsoft Store package |
 | `JF_LICENCE_PUBLIC_KEYS` | variable | the public keys the list of Pro codes is checked with: `id:hex` entries (a key id of 0 to 255 and 64 hex digits) separated by commas, without spaces, the line `jf-licence keygen` prints (ADR-0032; public keys are not secret) | A full release stops at its first job; other builds accept no Pro code. A malformed value stops any release at its first job |
 | `JF_PRO_CODES_URL` | variable | where the apps read the list of Pro codes, an `https://` address; only to move the list elsewhere (ADR-0032 §2) | The list on this repository's `pro-codes` branch, `https://raw.githubusercontent.com/OWNER/NAME/pro-codes/pro-codes.json` |
-| `JF_PRO_PREVIEW` | variable | Pro Preview in the Jellyfesh Web the website serves (`web.yml`): `1` on, anything else (`0`) off, whatever the releases are | Pro Preview there follows the newest Jellyfesh release: on while it is a pre-release, off once it is a full release |
+| `JF_PRO_PREVIEW` | variable | Pro Preview in the Jellyfesh Web the website serves (`web.yml`): `1` on, anything else (`0`) off, whatever the releases are | Pro Preview there is off once there is a full release, and on before ([Full release or pre-release](#full-release-or-pre-release)) |
 
 The signing key (`jf-licence keygen`, below) never goes into the repository
 or a workflow: no workflow signs anything with it. Keep it in a password
@@ -333,7 +345,7 @@ Preview and accepting no Pro codes.
 | --- | --- | --- | --- |
 | `JF_EDITION` | `community` (the default), `commercial` | `release.yml` for every job; `web.yml`'s deploy | the apps; it no longer changes which plugins a build bundles (ADR-0033 §1) |
 | `JF_DISTRIBUTION` | `source` (the default), `direct`, `app-store`, `microsoft-store`, `google-play`, `web` | `release.yml` for each app; the store builds set their own | the apps, which give it to the core (`CoreConfig.distribution`); the store distributions' builds bundle no `community.unofficial.*` package (`tools/release/check_bundled_plugins.py` checks every package) |
-| `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml` from the tag: `0` for a full release, `1` for a pushed pre-release tag, else the **Pro Preview** box; `web.yml` from the variable `JF_PRO_PREVIEW`, else from the newest Jellyfesh release | every Rust build (the core), with `option_env!` |
+| `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml` from the tag: `0` for a full release, `1` for a pushed pre-release tag, else the **Pro Preview** box; `web.yml` from the variable `JF_PRO_PREVIEW`, else `0` once there is a full release and `1` before | every Rust build (the core), with `option_env!` |
 | `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's controller (`admin/config.json`) |
 | `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the controller |
 | `PLAY_LICENSE_KEY` | Play's base64 public key | the secret or variable of the same name | the Android build (`BuildConfig.PLAY_LICENSE_KEY`) |
