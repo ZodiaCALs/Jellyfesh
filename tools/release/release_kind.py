@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Full release or pre-release: what release.yml makes of a tag, and the Pro Preview of the
-Jellyfesh Web the website serves (docs/github.md, "What a release holds"):
+Jellyfesh Web the website serves (docs/github.md, "Full release or pre-release"):
 
     python3 tools/release/release_kind.py release --tag NAME --publish true|false
         [--pro-preview-box true|false] [--plugin-signing-key true|false]
