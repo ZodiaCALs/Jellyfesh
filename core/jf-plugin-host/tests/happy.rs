@@ -870,6 +870,66 @@ fn sources_answer_side_by_side() {
     assert!(four_after < DELAY * 16, "{four_after:?}");
 }
 
+/// A newer search drops the older one's calls that are still waiting for the
+/// plugin (it runs one call at a time): only the call already running
+/// reaches the service.
+#[test]
+fn a_cancelled_search_drops_its_calls_that_have_not_started() {
+    let gate = std::sync::Arc::new(std::sync::Mutex::new(false));
+    let server = {
+        let gate = gate.clone();
+        TestServer::start(move |request| {
+            if request.query("q").as_deref() == Some("slow") {
+                let started = std::time::Instant::now();
+                while !*gate.lock().unwrap() && started.elapsed() < Duration::from_secs(10) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+            Response::json(json!([{ "id": "t1", "title": "hit" }]))
+        })
+    };
+    let asked = |q: &str| {
+        server
+            .requests()
+            .iter()
+            .filter(|r| r.path() == "/search" && r.query("q").as_deref() == Some(q))
+            .count()
+    };
+    let env = Env::new();
+    env.install("echo", &echo_manifest(), ECHO, Some(&server.url()));
+    recv(env.host.search(ECHO, "warm", any(), page(5))).unwrap();
+
+    let cancel = jf_plugin_host::Cancel::new();
+    let running = env
+        .host
+        .search_unless(ECHO, "slow", any(), page(5), Some(cancel.clone()));
+    let started = std::time::Instant::now();
+    while asked("slow") == 0 {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the first call never ran"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let waiting: Vec<_> = (0..3)
+        .map(|_| {
+            env.host
+                .search_unless(ECHO, "old", any(), page(5), Some(cancel.clone()))
+        })
+        .collect();
+    let newer = env.host.search(ECHO, "new", any(), page(5));
+    cancel.cancel();
+    *gate.lock().unwrap() = true;
+    assert!(recv(running).is_ok(), "the call already running finishes");
+    for reply in waiting {
+        assert!(matches!(recv(reply), Err(CallError::Cancelled)));
+    }
+    assert!(recv(newer).is_ok(), "calls without the flag run");
+    assert_eq!((asked("slow"), asked("old"), asked("new")), (1, 0, 1));
+    let state = env.host.plugin(ECHO).unwrap();
+    assert!(state.enabled, "a dropped call is no strike against the plugin");
+}
+
 /// The same measurements for any build of the echo plugin, for example a
 /// release build: `cargo xtask plugin build jf-test-echo --release --out
 /// /tmp/echo.wasm`, then `JF_TIMING_COMPONENT=/tmp/echo.wasm cargo test -p
@@ -909,4 +969,111 @@ fn measure_component() {
         warm[warm.len() / 2],
         warm[warm.len() * 95 / 100],
     );
+}
+
+/// What each real plugin costs the host (release packages from
+/// `plugins/release.sh`): compiling its component, loading a compiled one
+/// instead (what a cache of compiled code would do), the first call after
+/// the app starts (compile, instantiate, settings, call) and a call to a
+/// live instance. `JF_PLUGIN_PACKAGES=dist/plugins cargo test --release -p
+/// jf-plugin-host --test happy -- --ignored --nocapture plugin_costs`.
+#[test]
+#[ignore = "manual measurement; needs JF_PLUGIN_PACKAGES"]
+#[allow(
+    unsafe_code,
+    reason = "times Component::deserialize of an artifact this test just made"
+)]
+fn plugin_costs() {
+    use std::time::Instant;
+    let dir = PathBuf::from(std::env::var("JF_PLUGIN_PACKAGES").expect("JF_PLUGIN_PACKAGES"));
+    let mut config = wasmtime::Config::new();
+    config.epoch_interruption(true);
+    config.wasm_component_model(true);
+    config.cranelift_opt_level(wasmtime::OptLevel::Speed);
+    let engine = wasmtime::Engine::new(&config).unwrap();
+    let median = |runs: usize, mut f: Box<dyn FnMut() + '_>| {
+        let mut times: Vec<Duration> = (0..runs)
+            .map(|_| {
+                let started = Instant::now();
+                f();
+                started.elapsed()
+            })
+            .collect();
+        times.sort();
+        times[runs / 2]
+    };
+    let mut packages: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "jfpkg"))
+        .collect();
+    packages.sort();
+    eprintln!(
+        "{:<40} {:>8} {:>10} {:>12} {:>14} {:>12}",
+        "package", "wasm KiB", "compile", "deserialize", "first call", "warm call"
+    );
+    for path in packages {
+        let bytes = std::fs::read(&path).unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+        let mut wasm = Vec::new();
+        zip.by_name("plugin.wasm")
+            .unwrap()
+            .read_to_end(&mut wasm)
+            .unwrap();
+        let compile = median(
+            3,
+            Box::new(|| {
+                wasmtime::component::Component::new(&engine, &wasm).unwrap();
+            }),
+        );
+        let artifact = engine.precompile_component(&wasm).unwrap();
+        let deserialize = median(
+            3,
+            Box::new(|| {
+                // SAFETY: the artifact was made just above by this engine.
+                unsafe { wasmtime::component::Component::deserialize(&engine, &artifact) }.unwrap();
+            }),
+        );
+        // The host: installed as the app installs the bundled packages, then
+        // opened again (as at the next start) and called.
+        let home = tempfile::tempdir().unwrap();
+        let open = || {
+            jf_plugin_host::PluginHost::with_options(
+                jf_plugin_host::HostConfig {
+                    dir: home.path().join("plugins"),
+                    cache_dir: home.path().join("cache"),
+                    secrets: std::sync::Arc::new(jf_plugin_host::MemorySecretStore::new()),
+                    allow_community: true,
+                },
+                jf_plugin_host::HostOptions::default(),
+            )
+            .unwrap()
+        };
+        let id = open().install_bundled(&path).unwrap().id;
+        let mut firsts = Vec::new();
+        for _ in 0..3 {
+            let host = open();
+            let started = Instant::now();
+            recv(host.capabilities(&id)).unwrap();
+            firsts.push(started.elapsed());
+        }
+        firsts.sort();
+        let host = open();
+        recv(host.capabilities(&id)).unwrap();
+        let warm = median(
+            101,
+            Box::new(|| {
+                recv(host.capabilities(&id)).unwrap();
+            }),
+        );
+        eprintln!(
+            "{:<40} {:>8} {:>10.1?} {:>12.2?} {:>14.1?} {:>12.1?}",
+            path.file_name().unwrap().to_string_lossy(),
+            wasm.len() / 1024,
+            compile,
+            deserialize,
+            firsts[1],
+            warm
+        );
+    }
 }
