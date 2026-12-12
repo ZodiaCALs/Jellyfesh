@@ -452,12 +452,7 @@ pub fn artist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
                     ..TrackQuery::default()
                 });
                 let albums = core.artist_albums(id).ok();
-                // jf-core has no artist(id): look the name up in the list.
-                let name = core
-                    .artists(0, 100_000)
-                    .ok()
-                    .and_then(|all| all.into_iter().find(|a| a.id == id))
-                    .map(|a| a.name);
+                let name = core.artist(id).ok().flatten().map(|a| a.name);
                 let rows: Option<Vec<ItemData>> = tracks
                     .as_ref()
                     .ok()
