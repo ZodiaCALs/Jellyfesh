@@ -167,30 +167,50 @@ class Website(unittest.TestCase):
         releases = gh(("text-models-1", False), ("v0.0.10", True), ("v0.0.9", True))
         self.assertEqual(kind.website(releases)[0], {"tag": "v0.0.10", "pro_preview": "1"})
 
-    def test_pro_preview_is_off_once_the_newest_release_is_a_full_release(self):
+    def test_before_the_first_full_release_the_newest_release_is_followed(self):
+        releases = gh(("v0.1.0-rc.2", True), ("text-models-1", False), ("v0.0.10", True))
+        outputs, why = kind.website(releases)
+        self.assertEqual(outputs, {"tag": "v0.1.0-rc.2", "pro_preview": "1"})
+        self.assertIn("no full release yet", why)
+
+    def test_once_there_is_a_full_release_the_website_follows_it_without_pro_preview(self):
         releases = gh(("v0.1.0", False), ("text-models-1", False), ("v0.0.10", True))
         outputs, why = kind.website(releases)
         self.assertEqual(outputs, {"tag": "v0.1.0", "pro_preview": "0"})
-        self.assertIn("v0.1.0, is a full release", why)
+        self.assertIn("v0.1.0 is the newest full release", why)
         # A newer text model's release changes nothing.
         releases = gh(("text-models-2", False), ("v0.1.0", False), ("text-models-1", False))
         self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.0", "pro_preview": "0"})
 
-    def test_a_pre_release_after_a_full_release_is_followed(self):
+    def test_a_later_pre_release_changes_neither_the_downloads_nor_pro_preview(self):
         releases = gh(("v0.1.1-beta.1", True), ("v0.1.0", False))
-        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.1-beta.1", "pro_preview": "1"})
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.0", "pro_preview": "0"})
+        releases = gh(("v0.2.0-rc.1", True), ("v0.1.2-beta.3", True), ("text-models-2", False),
+                      ("v0.1.1", False), ("v0.1.1-beta.1", True), ("v0.1.0", False), ("v0.0.10", True))
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.1", "pro_preview": "0"})
+
+    def test_the_newest_full_release_is_the_highest_version(self):
+        # A fix to an older line, published after the newer one.
+        releases = gh(("v0.1.5", False), ("v0.2.0", False), ("v0.1.4", False))
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.2.0", "pro_preview": "0"})
 
     def test_a_full_release_needs_both_its_tag_and_githubs_mark(self):
-        for releases in (gh(("v0.1.0", True)), gh(("v0.1.1-beta.1", False)), gh(("v0.0.10", False))):
-            self.assertEqual(kind.website(releases)[0]["pro_preview"], "1", releases)
+        # Until one has both, the newest release is followed, with Pro Preview, as before.
+        for tag, prerelease in (("v0.1.0", True), ("v0.1.1-beta.1", False), ("v0.0.10", False)):
+            self.assertEqual(kind.website(gh((tag, prerelease)))[0], {"tag": tag, "pro_preview": "1"})
+        # A newer release with a full release's tag but marked pre-release is passed over.
+        releases = gh(("v0.1.1", True), ("v0.1.0", False))
+        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.0", "pro_preview": "0"})
 
     def test_without_a_jellyfesh_release_pro_preview_stays_on(self):
         self.assertEqual(kind.website([])[0], {"tag": "", "pro_preview": "1"})
         self.assertEqual(kind.website(gh(("text-models-1", False)))[0], {"tag": "", "pro_preview": "1"})
 
     def test_drafts_are_skipped(self):
-        releases = [{"tagName": "v0.2.0", "isPrerelease": False, "isDraft": True}] + gh(("v0.1.1-beta.1", True))
-        self.assertEqual(kind.website(releases)[0], {"tag": "v0.1.1-beta.1", "pro_preview": "1"})
+        draft = [{"tagName": "v0.2.0", "isPrerelease": False, "isDraft": True}]
+        self.assertEqual(kind.website(draft + gh(("v0.1.1-beta.1", True)))[0],
+                         {"tag": "v0.1.1-beta.1", "pro_preview": "1"})
+        self.assertEqual(kind.website(draft + gh(("v0.1.0", False)))[0], {"tag": "v0.1.0", "pro_preview": "0"})
 
     def test_a_set_variable_wins(self):
         full, beta = gh(("v0.1.0", False)), gh(("v0.0.10", True))
@@ -200,6 +220,9 @@ class Website(unittest.TestCase):
         # As every build reads JF_PRO_PREVIEW, only 1 turns it on.
         self.assertEqual(kind.website(beta, "yes")[0]["pro_preview"], "0")
         self.assertIn("variable JF_PRO_PREVIEW", kind.website(full, "1")[1])
+        # The variable decides Pro Preview only: the downloads still follow the full release.
+        releases = gh(("v0.1.1-beta.1", True), ("v0.1.0", False))
+        self.assertEqual(kind.website(releases, "1")[0], {"tag": "v0.1.0", "pro_preview": "1"})
 
     def test_a_list_it_cannot_read_is_a_problem(self):
         for releases in ({"tagName": "v0.1.0"}, [{"name": "v0.1.0"}], [{"tagName": "v0.1.0"}]):
@@ -216,7 +239,7 @@ class WebsiteCommand(unittest.TestCase):
             code, out = run("website", "--releases", listing, "--variable", "", "--output", path)
             self.assertEqual(code, 0, out)
             self.assertEqual(lines(path), ["tag=v0.1.0", "pro_preview=0"])
-            self.assertIn("Pro Preview off in the website's Jellyfesh Web", out)
+            self.assertIn("The website follows v0.1.0; Pro Preview off in its Jellyfesh Web", out)
 
     def test_a_list_that_is_not_json_is_an_error(self):
         with tempfile.TemporaryDirectory() as d:
