@@ -77,7 +77,7 @@ jobs:
 
   # The release's packaging scripts, with no secret (docs/store-release.md): shellcheck, the
   # PowerShell parser, the dry runs that work on Linux (each signing script skips with a notice),
-  # and the website's legal pages against legal/.
+  # what release.yml makes of a tag, and the website's legal pages against legal/.
   packaging:
     name: Packaging scripts
     runs-on: ubuntu-24.04
@@ -107,6 +107,10 @@ jobs:
           platforms/macos/scripts/package-mas.sh Jellyfesh.app Jellyfesh.pkg
       - name: The packaging check's tests (tools/release/check_bundled_plugins.py)
         run: python3 tools/release/test_check_bundled_plugins.py
+      # Full release or pre-release from the tag, what a full release needs, and the website's
+      # Pro Preview (release.yml and web.yml take them from the script).
+      - name: The release's kind (tools/release/release_kind.py)
+        run: python3 tools/release/test_release_kind.py
       # Which packages install.sh (Linux) and bundle-plugins.sh (macOS) bundle, with stand-in
       # packages: every one in the direct downloads, whatever the edition, and none of the
       # unofficial ones in the Mac App Store build (ADR-0033 §1). The Windows and Android jobs check
