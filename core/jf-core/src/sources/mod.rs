@@ -98,7 +98,7 @@ const EXPIRY_MARGIN_MS: i64 = 60_000;
 /// Browse cursor tables kept.
 const CURSOR_TABLES: usize = 64;
 /// The artwork size asked of a plugin for theme colours and backdrops.
-const ARTWORK_SIZE: u32 = 600;
+pub(crate) const ARTWORK_SIZE: u32 = 600;
 
 /// Kinds a browse node is, most likely first (an id two kinds share).
 const NODE_KINDS: &[HostKind] = &[

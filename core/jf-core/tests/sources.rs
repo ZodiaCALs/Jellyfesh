@@ -3193,3 +3193,66 @@ fn sources_that_keep_nothing_leave_nothing_on_disk() {
         source.lists
     );
 }
+
+/// A plugin's `artwork` answers for a size (Subsonic's covers come at the size
+/// asked): a row's small picture asked for first no longer makes every
+/// larger size blurry. A larger size is fetched again at that size, and kept
+/// for the smaller ones.
+#[test]
+fn a_covers_larger_size_is_fetched_again_after_a_small_one() {
+    let server = TestServer::start(|request| match request.path() {
+        "/search" => Response::json(json!({ "items": [hit("t1", "Tone", "A", 1_000)], "next": null })),
+        "/artwork" => {
+            let size = request.query("size").unwrap_or_default();
+            Response::json(json!({
+                "url": format!("{}/art/t1.png?size={size}", base(request)),
+                "headers": [["x-art", "1"]],
+            }))
+        }
+        "/art/t1.png" => {
+            let size: u32 = request.query("size").and_then(|s| s.parse().ok()).unwrap_or(16);
+            Response::new(200, png([200, 30, 40], size)).header("content-type", "image/png")
+        }
+        _ => Response::new(404, "not found"),
+    });
+    let env = Env::new();
+    env.plugin("catalog", &catalog_manifest(), CATALOG, &server.url());
+    let results = searched(&env, "x", SearchScope::Plugin { id: CATALOG.into() });
+    let Some(ArtworkRef::Url(reference)) = find(&results[0].items, "Tone").artwork.clone() else {
+        panic!("a picture reference");
+    };
+    let picture = |size: u32| -> (u32, u32) {
+        let path = env.core.source_artwork(&reference, size).unwrap_or_else(|| {
+            let events = wait_for(
+                &env.events,
+                Duration::from_secs(30),
+                |e| matches!(e, Event::Artwork(a) if a.url == reference && a.size_px == size),
+            );
+            events
+                .iter()
+                .find_map(|e| match e {
+                    Event::Artwork(a) if a.url == reference && a.size_px == size => a.path.clone(),
+                    _ => None,
+                })
+                .expect("the picture")
+        });
+        let image = image::open(&path).unwrap();
+        (image.width(), image.height())
+    };
+    let asked = || -> Vec<String> {
+        server
+            .with_path("/artwork")
+            .iter()
+            .filter_map(|r| r.query("size"))
+            .collect()
+    };
+    assert_eq!(picture(64), (64, 64), "a row's picture first");
+    assert_eq!(
+        picture(512),
+        (512, 512),
+        "the album header is not the row's picture enlarged"
+    );
+    assert_eq!(asked(), ["64", "512"]);
+    assert_eq!(picture(128), (128, 128), "made from the kept 512 px picture");
+    assert_eq!(asked(), ["64", "512"], "without asking again");
+}
