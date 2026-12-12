@@ -4279,8 +4279,37 @@ impl Actor {
         }
         let shared = self.shared.clone();
         thread::Builder::new().name("jf-discover".into()).spawn(move || {
-            let page = crate::discover::source_page(&ctx, &source, id);
-            shared.emit(Event::Discover(Arc::new(page)));
+            use crate::discover::{KeptPage, page_of, source_shelves};
+            // The page shown last, at once (ADR-0037); then the fresh one, when
+            // it differs. A refresh that fails leaves the last page showing.
+            let info = ctx.host.plugin(&source);
+            let kept = info.as_ref().and_then(|info| ctx.kept_pages.get(info, unix_ms()));
+            if let Some(kept) = &kept {
+                shared.emit(Event::Discover(Arc::new(page_of(
+                    &ctx,
+                    &source,
+                    id,
+                    &kept.shelves,
+                ))));
+            }
+            let (shelves, error) = source_shelves(&ctx, &source);
+            if error.is_none()
+                && let Some(info) = &info
+            {
+                ctx.kept_pages.put(
+                    info,
+                    KeptPage {
+                        shelves: shelves.clone(),
+                        at_ms: unix_ms(),
+                    },
+                );
+            }
+            let shown = kept.is_some_and(|kept| error.is_some() || kept.shelves == shelves);
+            if !shown {
+                let mut page = page_of(&ctx, &source, id, &shelves);
+                page.error = error;
+                shared.emit(Event::Discover(Arc::new(page)));
+            }
         })?;
         Ok(())
     }

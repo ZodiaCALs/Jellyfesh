@@ -8,6 +8,10 @@
 //! Rediscover (songs played often, but not for a while). Each source's page
 //! holds only its own items, as its content policy asks; items the service
 //! will not play here stay marked unplayable.
+//!
+//! A source's last page is kept ([`KeptPages`], ADR-0037) and answers the
+//! next `Discover` at once; the fresh page follows when it differs, and a
+//! refresh that fails leaves the last page showing.
 
 use std::collections::HashSet;
 use std::time::Duration;
@@ -39,57 +43,35 @@ fn shelf_style(style: host::ShelfStyle) -> ShelfStyle {
     }
 }
 
-/// A source's Discover page: its own shelves, or a page made from its
-/// recommendations and browse root. Blocks on the plugin's calls. The items
-/// are remembered, so playing them and See All pass them back whole.
-pub(crate) fn source_page(ctx: &Ctx, plugin: &str, request: CommandId) -> DiscoverPage {
+/// A source's shelves as its plugin gave them (or as the core made them
+/// from its recommendations and browse root), with the page's error when
+/// there are none to show. Blocks on the plugin's calls.
+pub(crate) fn source_shelves(ctx: &Ctx, plugin: &str) -> (Vec<host::Shelf>, Option<String>) {
     let host = &ctx.host;
-    let links = ctx.links(plugin);
-    let mut page = DiscoverPage {
-        request,
-        source: plugin.to_owned(),
-        shelves: Vec::new(),
-        error: None,
-    };
     let Some(info) = host.plugin(plugin) else {
-        page.error = Some(format!("the source {plugin} is not installed"));
-        return page;
-    };
-    let rows = |items: &[host::Item]| -> Vec<SourceItem> {
-        ctx.remember(plugin, items);
-        items
-            .iter()
-            .map(|i| source_item(plugin, i, &links, ctx.finished()))
-            .collect()
+        return (Vec::new(), Some(format!("the source {plugin} is not installed")));
     };
     if info.capabilities.contains(&Capability::Discover) {
         match wait(&host.discover(plugin)) {
             Ok(shelves) => {
-                page.shelves = shelves
-                    .into_iter()
-                    .filter(|s| !s.items.is_empty())
-                    .map(|s| Shelf {
-                        id: s.id,
-                        title: s.title,
-                        style: shelf_style(s.style),
-                        items: rows(&s.items),
-                        more: s.more,
-                    })
-                    .collect();
-                return page;
+                return (
+                    shelves.into_iter().filter(|s| !s.items.is_empty()).collect(),
+                    None,
+                );
             }
             Err(e) => tracing::info!(%plugin, error = %e, "no Discover page from the plugin; making one"),
         }
     }
+    let mut shelves = Vec::new();
     let mut errors = Vec::new();
     let first = |limit| host::PageRequest { cursor: None, limit };
     if info.capabilities.contains(&Capability::Recommendations) {
         match wait(&host.recommendations_for_user(plugin, first(SHELF_ITEMS))) {
-            Ok(found) if !found.items.is_empty() => page.shelves.push(Shelf {
+            Ok(found) if !found.items.is_empty() => shelves.push(host::Shelf {
                 id: "for_you".into(),
                 title: "For You".into(),
-                style: ShelfStyle::Row,
-                items: rows(&found.items),
+                style: host::ShelfStyle::Row,
+                items: found.items,
                 more: None,
             }),
             Ok(_) => {}
@@ -106,11 +88,11 @@ pub(crate) fn source_page(ctx: &Ctx, plugin: &str, request: CommandId) -> Discov
                     .partition(|i| matches!(i.kind, host::ItemKind::Folder | host::ItemKind::Playlist));
                 for folder in folders.into_iter().take(ROOT_SHELVES) {
                     match wait(&host.browse(plugin, Some(folder.clone()), first(SHELF_ITEMS))) {
-                        Ok(found) if !found.items.is_empty() => page.shelves.push(Shelf {
+                        Ok(found) if !found.items.is_empty() => shelves.push(host::Shelf {
                             id: folder.id.clone(),
                             title: folder.title.clone(),
-                            style: ShelfStyle::Row,
-                            items: rows(&found.items),
+                            style: host::ShelfStyle::Row,
+                            items: found.items,
                             more: Some(folder.id),
                         }),
                         Ok(_) => {}
@@ -118,11 +100,11 @@ pub(crate) fn source_page(ctx: &Ctx, plugin: &str, request: CommandId) -> Discov
                     }
                 }
                 if !loose.is_empty() {
-                    page.shelves.push(Shelf {
+                    shelves.push(host::Shelf {
                         id: "browse".into(),
                         title: info.name.clone(),
-                        style: ShelfStyle::Grid,
-                        items: rows(&loose),
+                        style: host::ShelfStyle::Grid,
+                        items: loose,
                         more: None,
                     });
                 }
@@ -130,15 +112,167 @@ pub(crate) fn source_page(ctx: &Ctx, plugin: &str, request: CommandId) -> Discov
             Err(e) => errors.push(e.to_string()),
         }
     }
-    if page.shelves.is_empty() {
-        page.error = Some(
-            errors
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| format!("{} has nothing to discover", info.name)),
-        );
+    let error = shelves.is_empty().then(|| {
+        errors
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| format!("{} has nothing to discover", info.name))
+    });
+    (shelves, error)
+}
+
+/// A source's shelves as the page the apps show; the items are remembered,
+/// so playing them and See All pass them back whole.
+pub(crate) fn page_of(ctx: &Ctx, plugin: &str, request: CommandId, shelves: &[host::Shelf]) -> DiscoverPage {
+    let links = ctx.links(plugin);
+    let shelves = shelves
+        .iter()
+        .map(|s| {
+            ctx.remember(plugin, &s.items);
+            Shelf {
+                id: s.id.clone(),
+                title: s.title.clone(),
+                style: shelf_style(s.style),
+                items: s
+                    .items
+                    .iter()
+                    .map(|i| source_item(plugin, i, &links, ctx.finished()))
+                    .collect(),
+                more: s.more.clone(),
+            }
+        })
+        .collect();
+    DiscoverPage {
+        request,
+        source: plugin.to_owned(),
+        shelves,
+        error: None,
     }
-    page
+}
+
+/// The last Discover page of each source and account (ADR-0037), shown at
+/// once the next time it is asked for while a fresh one is fetched: in
+/// memory, and on disk (`<cache_dir>/discover/<plugin>/<account>.json`)
+/// unless the source's content policy keeps nothing (`library_storage =
+/// "none"`). A page older than the source's `metadata_ttl` is never shown.
+/// A source signed out of, or uninstalled, loses its pages.
+#[derive(Debug)]
+pub(crate) struct KeptPages {
+    dir: std::path::PathBuf,
+    memory: std::sync::Mutex<std::collections::HashMap<(String, String), KeptPage>>,
+}
+
+/// A source's shelves, and when they came (ms since the epoch).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct KeptPage {
+    pub shelves: Vec<host::Shelf>,
+    pub at_ms: i64,
+}
+
+/// The file name of the pages of a source without accounts.
+const NO_ACCOUNT: &str = "none";
+
+impl KeptPages {
+    pub(crate) fn new(cache_dir: &std::path::Path) -> KeptPages {
+        KeptPages {
+            dir: cache_dir.join("discover"),
+            memory: std::sync::Mutex::new(std::collections::HashMap::new()),
+        }
+    }
+
+    /// The source's active account (`none` without accounts), its content
+    /// policy, and its accounts.
+    fn account(info: &host::PluginInfo) -> String {
+        info.accounts
+            .iter()
+            .find(|a| a.active)
+            .map_or_else(|| NO_ACCOUNT.to_owned(), |a| a.id.clone())
+    }
+
+    fn file(&self, plugin: &str, account: &str) -> std::path::PathBuf {
+        self.dir.join(plugin).join(format!("{account}.json"))
+    }
+
+    /// The page kept for the source's active account, if one may be shown.
+    pub(crate) fn get(&self, info: &host::PluginInfo, now_ms: i64) -> Option<KeptPage> {
+        self.forget_gone(info);
+        let account = Self::account(info);
+        let key = (info.id.clone(), account.clone());
+        let mut memory = self.memory.lock().unwrap_or_else(|e| e.into_inner());
+        let kept = match memory.get(&key) {
+            Some(kept) => Some(kept.clone()),
+            None if info.content_policy.library_storage != host::LibraryStorage::None => {
+                let read = std::fs::read(self.file(&info.id, &account))
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<KeptPage>(&bytes).ok());
+                if let Some(page) = &read {
+                    memory.insert(key.clone(), page.clone());
+                }
+                read
+            }
+            None => None,
+        }?;
+        let fresh = info.content_policy.metadata_ttl_secs.is_none_or(|ttl| {
+            now_ms.saturating_sub(kept.at_ms) < i64::try_from(ttl).unwrap_or(i64::MAX).saturating_mul(1000)
+        });
+        if !fresh {
+            memory.remove(&key);
+            let _ = std::fs::remove_file(self.file(&info.id, &account));
+            return None;
+        }
+        Some(kept)
+    }
+
+    /// Keeps the source's page for its active account.
+    pub(crate) fn put(&self, info: &host::PluginInfo, page: KeptPage) {
+        let account = Self::account(info);
+        if info.content_policy.library_storage != host::LibraryStorage::None {
+            match serde_json::to_vec(&page) {
+                Ok(bytes) => {
+                    if let Err(error) = crate::sources::write_atomic(&self.file(&info.id, &account), &bytes) {
+                        tracing::info!(%error, "a Discover page could not be kept");
+                    }
+                }
+                Err(error) => tracing::info!(%error, "a Discover page could not be kept"),
+            }
+        }
+        self.memory
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert((info.id.clone(), account), page);
+    }
+
+    /// Drops the pages of accounts the source no longer has (signed out).
+    fn forget_gone(&self, info: &host::PluginInfo) {
+        let known = |account: &str| account == NO_ACCOUNT || info.accounts.iter().any(|a| a.id == account);
+        self.memory
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(plugin, account), _| plugin != &info.id || known(account));
+        let Ok(entries) = std::fs::read_dir(self.dir.join(&info.id)) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let account = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default()
+                .to_owned();
+            if !known(&account) {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+    }
+
+    /// Drops a source's pages (it was uninstalled).
+    pub(crate) fn forget_plugin(&self, plugin: &str) {
+        self.memory
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(kept, _), _| kept != plugin);
+        let _ = std::fs::remove_dir_all(self.dir.join(plugin));
+    }
 }
 
 pub(crate) fn track_row(track: &jf_library::Track) -> SourceItem {

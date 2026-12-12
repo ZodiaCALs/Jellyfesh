@@ -5,6 +5,8 @@
 mod common;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use common::*;
@@ -279,23 +281,216 @@ fn a_page_is_made_for_sources_without_their_own() {
     );
     assert_eq!(albums.items.len(), 20);
     assert!(albums.items.iter().all(|i| i.kind == ItemKind::Album));
-    // Signed out: the folders alone.
+    // Signed out: the page shown last at once, then the folders alone.
     env.secrets.delete(&format!("jellyfesh/{ECHO}/token")).unwrap();
-    let events = env.run(Command::Discover { source: ECHO.into() }, |e| {
-        matches!(e, Event::Discover(_))
-    });
-    let page = last(&events, |e| match e {
-        Event::Discover(p) => Some(p.clone()),
-        _ => None,
-    });
-    let ids: Vec<&str> = page.shelves.iter().map(|s| s.id.as_str()).collect();
-    assert_eq!(ids, ["albums"]);
+    let events = env.run(
+        Command::Discover { source: ECHO.into() },
+        |e| matches!(e, Event::Discover(p) if p.shelves.len() == 1),
+    );
+    let pages: Vec<Vec<String>> = events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Discover(p) => Some(p.shelves.iter().map(|s| s.id.clone()).collect()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(pages, [vec!["for_you", "albums"], vec!["albums"]]);
     // An unknown source says so.
     assert!(
         env.fails(Command::Discover {
             source: "org.nope".into()
         })
         .contains("not installed")
+    );
+}
+
+/// A source whose root lists one folder, "Picks", whose albums are
+/// `album {n}` for the `n` set here; its answers wait while `hold` is set.
+fn picks_server(n: Arc<AtomicU64>, hold: Arc<AtomicBool>) -> TestServer {
+    TestServer::start(move |request| {
+        if request.path() != "/browse" {
+            return Response::new(404, "");
+        }
+        while hold.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let node = request.query("node").unwrap_or_default();
+        if node.is_empty() {
+            return Response::json(
+                json!({ "items": [{ "id": "picks", "kind": "folder", "title": "Picks" }] }),
+            );
+        }
+        let n = n.load(Ordering::SeqCst);
+        Response::json(
+            json!({ "items": [{ "id": format!("al{n}"), "kind": "album", "title": format!("album {n}") }] }),
+        )
+    })
+}
+
+/// The albums on a page's "Picks" shelf, per Discover answer to `id`.
+fn picks(events: &[Event], id: jf_core::CommandId) -> Vec<Vec<String>> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Discover(p) if p.request == id => Some(
+                p.shelves
+                    .iter()
+                    .flat_map(|s| s.items.iter().map(|i| i.title.clone()))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The page shown last answers at once while the fresh one is fetched; the
+/// fresh one follows only when it differs; a refresh that fails leaves the
+/// last page; the page is on disk for the next start, as content policies
+/// allow (ADR-0037).
+#[test]
+fn a_sources_last_page_shows_at_once_and_the_fresh_one_follows() {
+    let (n, hold) = (Arc::new(AtomicU64::new(1)), Arc::new(AtomicBool::new(false)));
+    let server = picks_server(n.clone(), hold.clone());
+    let env = Env::new();
+    env.plugin("catalog", &catalog_manifest(), CATALOG, &server.url());
+    let ask = |env: &Env, done: &dyn Fn(&[Vec<String>]) -> bool| {
+        let id = env.core.send(Command::Discover {
+            source: CATALOG.into(),
+        });
+        let mut events = Vec::new();
+        loop {
+            let event = env
+                .events
+                .recv_timeout(Duration::from_secs(30))
+                .expect("a Discover answer");
+            events.push(event);
+            let answers = picks(&events, id);
+            if done(&answers) {
+                return answers;
+            }
+        }
+    };
+    // The first time: fetched.
+    assert_eq!(ask(&env, &|a| !a.is_empty()), [vec!["album 1"]]);
+    // Again, while the source is slow to answer: the last page at once.
+    hold.store(true, Ordering::SeqCst);
+    n.store(2, Ordering::SeqCst);
+    assert_eq!(
+        ask(&env, &|a| !a.is_empty()),
+        [vec!["album 1"]],
+        "shown while the source is held"
+    );
+    hold.store(false, Ordering::SeqCst);
+    let fresh = wait_for(&env.events, Duration::from_secs(30), |e| {
+        matches!(e, Event::Discover(_))
+    });
+    let Some(Event::Discover(fresh)) = fresh.last() else {
+        unreachable!()
+    };
+    assert_eq!(fresh.shelves[0].items[0].title, "album 2", "then the fresh page");
+    // Nothing new: the last page alone.
+    let asked = server.count("/browse");
+    let id = env.core.send(Command::Discover {
+        source: CATALOG.into(),
+    });
+    assert!(
+        until(Duration::from_secs(30), || server.count("/browse") == asked + 2),
+        "asked again all the same"
+    );
+    std::thread::sleep(Duration::from_millis(300));
+    let events: Vec<Event> = env.events.try_iter().collect();
+    assert_eq!(picks(&events, id), [vec!["album 2"]]);
+    // The source failing: the last page stays, with no failed page over it.
+    drop(server);
+    let id = env.core.send(Command::Discover {
+        source: CATALOG.into(),
+    });
+    let first = wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::Discover(p) if p.request == id),
+    );
+    assert_eq!(picks(&first, id), [vec!["album 2"]]);
+    std::thread::sleep(Duration::from_millis(1500));
+    let later: Vec<Event> = env.events.try_iter().collect();
+    assert!(picks(&later, id).is_empty(), "{later:?}");
+    // On disk for the next start.
+    let kept = env.dir.path().join("cache").join("discover").join(CATALOG);
+    assert!(kept.join("none.json").is_file());
+    let env = env.restart();
+    let id = env.core.send(Command::Discover {
+        source: CATALOG.into(),
+    });
+    let first = wait_for(&env.events, Duration::from_secs(30), |e| {
+        matches!(e, Event::Discover(_))
+    });
+    assert_eq!(
+        picks(&first, id),
+        [vec!["album 2"]],
+        "the last page, after a restart"
+    );
+}
+
+/// A source that keeps nothing (`library_storage = "none"`) has its page
+/// kept in memory only, and a page older than `metadata_ttl` is never shown.
+#[test]
+fn kept_pages_follow_the_sources_content_policy() {
+    let (n, hold) = (Arc::new(AtomicU64::new(1)), Arc::new(AtomicBool::new(false)));
+    let server = picks_server(n.clone(), hold.clone());
+    let env = Env::new();
+    let none = catalog_manifest() + "\n[content_policy]\nlibrary_storage = \"none\"\n";
+    env.plugin("catalog", &none, CATALOG, &server.url());
+    let id = env.core.send(Command::Discover {
+        source: CATALOG.into(),
+    });
+    wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::Discover(p) if p.request == id),
+    );
+    hold.store(true, Ordering::SeqCst);
+    let id = env.core.send(Command::Discover {
+        source: CATALOG.into(),
+    });
+    let first = wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::Discover(p) if p.request == id),
+    );
+    assert_eq!(picks(&first, id), [vec!["album 1"]], "kept in memory");
+    hold.store(false, Ordering::SeqCst);
+    assert!(
+        !env.dir
+            .path()
+            .join("cache")
+            .join("discover")
+            .join(CATALOG)
+            .exists(),
+        "never on disk"
+    );
+
+    // A metadata_ttl of one second: the kept page is not shown once older.
+    let other = "org.jellyfesh.test.ttl";
+    let ttl = catalog_manifest().replace(CATALOG, other) + "\n[content_policy]\nmetadata_ttl = \"1s\"\n";
+    env.plugin("catalog", &ttl, other, &server.url());
+    let id = env.core.send(Command::Discover { source: other.into() });
+    wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::Discover(p) if p.request == id),
+    );
+    std::thread::sleep(Duration::from_millis(1200));
+    n.store(3, Ordering::SeqCst);
+    let id = env.core.send(Command::Discover { source: other.into() });
+    let events = wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::Discover(p) if p.request == id),
+    );
+    assert_eq!(
+        picks(&events, id),
+        [vec!["album 3"]],
+        "expired: only the fresh page"
     );
 }
 
