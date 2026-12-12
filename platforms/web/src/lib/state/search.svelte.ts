@@ -91,13 +91,26 @@ export class Search {
     for (const plugin of plugins) void this.ask(plugin, text, generation, answered);
   }
 
-  /** Asks one source for each kind, within the deadline; hands what came back to the results. */
+  /**
+   * Asks one source for each kind, within the deadline; hands each kind to the results as it comes
+   * (the plugin answers one call at a time, so its songs no longer wait for its playlists), then
+   * what came back in all. Calls still waiting when a newer search starts are dropped.
+   */
   private async ask(plugin: Plugin, text: string, generation: number, answered: () => void) {
     const pages = new Map<ItemKind, ItemPage>();
     let failure: unknown = null;
+    const stale = () => generation !== this.generation;
+    // The kinds in the plan's order; a kind it could not answer (in time) is left out.
+    const ordered = () => this.plan.kinds.flatMap((kind) => (pages.has(kind) ? [[kind, pages.get(kind)]] : []));
     const calls = this.plan.kinds.map((kind) =>
-      plugin.search(text, this.plan.limit, SEARCH_MS, [kind]).then(
-        (page) => void pages.set(kind, page),
+      plugin.search(text, this.plan.limit, SEARCH_MS, [kind], null, stale).then(
+        (page) => {
+          pages.set(kind, page);
+          const policy: ContentPolicy | undefined = plugin.info?.content_policy;
+          if (stale() || !this.results || !policy || pages.size === this.plan.kinds.length) return;
+          this.results.partial(plugin.id, JSON.stringify(policy), JSON.stringify(ordered()));
+          answered();
+        },
         (error: unknown) => void (failure ??= error),
       ),
     );
@@ -105,12 +118,10 @@ export class Search {
     const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, SEARCH_MS)));
     await Promise.race([Promise.all(calls), late]);
     clearTimeout(timer);
-    if (generation !== this.generation || !this.results) return;
+    if (stale() || !this.results) return;
     const policy: ContentPolicy | undefined = plugin.info?.content_policy;
     if (pages.size > 0 && policy) {
-      // The kinds in the plan's order; a kind it could not answer in time is left out.
-      const ordered = this.plan.kinds.flatMap((kind) => (pages.has(kind) ? [[kind, pages.get(kind)]] : []));
-      this.results.answer(plugin.id, JSON.stringify(policy), JSON.stringify(ordered));
+      this.results.answer(plugin.id, JSON.stringify(policy), JSON.stringify(ordered()));
     } else {
       const why = failure ? await explain(failure, plugin) : t('{service} did not answer in time.', { service: plugin.name });
       if (generation !== this.generation || !this.results) return;

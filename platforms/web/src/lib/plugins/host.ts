@@ -159,7 +159,9 @@ export type CallErrorKind =
   | 'load'
   | 'invalid-response'
   /** A Jellyfesh Pro capability (making lyrics, the look) while Pro is inactive (ADR-0021). */
-  | 'pro-required';
+  | 'pro-required'
+  /** The caller no longer wanted the call when its turn came (`CallOptions.stale`). */
+  | 'cancelled';
 
 /** Why a call produced no result (the native `CallError`). */
 export class CallError extends Error {
@@ -192,6 +194,12 @@ export interface CallOptions {
   audio?: MakeAudio | null;
   /** The plugin read the song's audio (once per call). */
   onAudioRead?: () => void;
+  /**
+   * Whether the call is no longer wanted (a newer search): checked when its turn comes, and a
+   * stale call answers `cancelled` without running, so it does not hold up the calls behind it
+   * (a plugin runs one call at a time; ADR-0037).
+   */
+  stale?: () => boolean;
 }
 
 /** A plugin: its package, state, worker and calls. */
@@ -518,6 +526,7 @@ export class Plugin {
   /** Calls `method` (jco's `interface.function`) with jco-shaped arguments. */
   call<T>(method: string, args: unknown[], options: CallOptions = {}): Promise<T> {
     const run = async (): Promise<T> => {
+      if (options.stale?.()) throw new CallError('cancelled', 'No longer wanted.');
       const blocked = this.blocked;
       if (blocked) throw blocked;
       await this.start();
@@ -790,9 +799,16 @@ export class Plugin {
   }
 
   /** A page of search results: of the given kinds (all when none), from `cursor` (Show More). */
-  async search(query: string, limit = 50, wallMs = SEARCH_MS, kinds: ItemKind[] = [], cursor: string | null = null): Promise<ItemPage> {
+  async search(
+    query: string,
+    limit = 50,
+    wallMs = SEARCH_MS,
+    kinds: ItemKind[] = [],
+    cursor: string | null = null,
+    stale?: () => boolean,
+  ): Promise<ItemPage> {
     const filters = { kinds: kinds.map((kind) => kebab(kind)) };
-    const page = await this.call('catalog.search', [query, filters, pageRequestToJco(cursor, limit)], { wallMs });
+    const page = await this.call('catalog.search', [query, filters, pageRequestToJco(cursor, limit)], { wallMs, stale });
     return JSON.parse(this.checker().check_page(JSON.stringify(pageFromJco(page)), limit));
   }
 
