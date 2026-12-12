@@ -187,6 +187,17 @@ impl Search {
     /// (`(kind, page)`; a kind it could not answer is left out). Its
     /// content policy says whether its results may be merged.
     pub fn answer(&mut self, id: &str, policy: &ContentPolicy, pages: Vec<(ItemKind, ItemPage)>) {
+        self.take(id, policy, pages, true);
+    }
+
+    /// The kinds a source answered so far, while it is still asked for the
+    /// others (ADR-0037): its results show as each kind comes, in the place
+    /// of its first answer; [`Search::answer`] ends it.
+    pub fn partial(&mut self, id: &str, policy: &ContentPolicy, pages: Vec<(ItemKind, ItemPage)>) {
+        self.take(id, policy, pages, false);
+    }
+
+    fn take(&mut self, id: &str, policy: &ContentPolicy, pages: Vec<(ItemKind, ItemPage)>, last: bool) {
         let order = self.answered;
         let Some(source) = self.source_mut(id) else {
             return;
@@ -195,7 +206,9 @@ impl Search {
             return;
         }
         source.merged = policy.unified_search;
-        source.status = Status::Done;
+        if last {
+            source.status = Status::Done;
+        }
         source.groups = KINDS
             .iter()
             .filter_map(|kind| {
@@ -208,8 +221,10 @@ impl Search {
                 })
             })
             .collect();
-        source.answered = Some(order);
-        self.answered += 1;
+        if source.answered.is_none() {
+            source.answered = Some(order);
+            self.answered += 1;
+        }
     }
 
     /// A source failed, or ran out of time, with why.
@@ -451,6 +466,49 @@ mod tests {
         );
         let tabs: Vec<&str> = view.tabs.iter().map(|t| t.source.as_str()).collect();
         assert_eq!(tabs, ["b", "a"]);
+    }
+
+    #[test]
+    fn a_sources_kinds_show_as_they_come_in_the_place_of_its_first() {
+        let mut search = Search::new(Vec::new());
+        search.asking("a", "Subsonic");
+        search.asking("b", "Jellyfin");
+        let songs = |source: &str| {
+            (
+                ItemKind::Track,
+                page(vec![item(ItemKind::Track, &format!("{source}1"), "Night Ferry", source)], None),
+            )
+        };
+        // Jellyfin's songs first, while its albums are still asked for.
+        search.partial("b", &policy(true), vec![songs("b")]);
+        let view = search.view();
+        assert!(!view.done, "Jellyfin is still being asked");
+        assert_eq!(ids(&view.sections[0].rows), ["b1"], "its songs show at once");
+        assert_eq!(view.tabs.len(), 1);
+        search.answer("a", &policy(true), vec![songs("a")]);
+        // Then its albums: the songs and albums, still first among the sources.
+        search.answer(
+            "b",
+            &policy(true),
+            vec![
+                songs("b"),
+                (
+                    ItemKind::Album,
+                    page(vec![item(ItemKind::Album, "b-al", "Slow Tide", "b")], None),
+                ),
+            ],
+        );
+        let view = search.view();
+        assert!(view.done);
+        let sections: Vec<(&str, Vec<&str>)> = view
+            .sections
+            .iter()
+            .map(|g| (g.source.as_str(), ids(&g.rows)))
+            .collect();
+        assert_eq!(sections, [("b", vec!["b1", "b-al"]), ("a", vec!["a1"])]);
+        // A finished source takes no more partial answers.
+        search.partial("b", &policy(true), vec![songs("x")]);
+        assert_eq!(ids(&search.view().sections[0].rows), ["b1", "b-al"]);
     }
 
     #[test]

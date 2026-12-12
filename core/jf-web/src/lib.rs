@@ -2043,6 +2043,15 @@ impl SearchResults {
         Ok(())
     }
 
+    /// The kinds a source answered so far (as for `answer`), while it is
+    /// still asked for the others: shown at once; `answer` ends it.
+    pub fn partial(&mut self, source: &str, policy: &str, pages: &str) -> Result<(), JsError> {
+        let policy: ContentPolicy = parse(policy, "content policy")?;
+        let pages: Vec<(ItemKind, ItemPage)> = parse(pages, "pages")?;
+        self.inner.partial(source, &policy, pages);
+        Ok(())
+    }
+
     /// A source failed or ran out of time.
     pub fn fail(&mut self, source: &str, error: &str) {
         self.inner.fail(source, error);
