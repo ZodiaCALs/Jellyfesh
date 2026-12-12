@@ -188,7 +188,9 @@ pub(crate) struct LocalSong {
     /// The catalogue's title and artist, when it is in the library.
     pub title: Option<String>,
     pub artist: Option<String>,
-    pub image: Option<PathBuf>,
+    /// Its cover's large thumbnail, made on the helper thread (ADR-0037:
+    /// decoding a large cover takes tens of milliseconds).
+    pub image: Option<jf_library::ThumbnailJob>,
 }
 
 /// Describes a library song or a file on a helper thread and sends
@@ -197,13 +199,14 @@ pub(crate) fn local_song(shared: Arc<Shared>, request: CommandId, song: LocalSon
     std::thread::Builder::new()
         .name("jf-details".into())
         .spawn(move || {
-            let page = describe_file(request, &song);
+            let image = song.image.clone().and_then(|job| job.make().ok());
+            let page = describe_file(request, &song, image);
             shared.emit(Event::Details(Arc::new(page)));
         })
         .map(|_| ())
 }
 
-pub(crate) fn describe_file(request: CommandId, song: &LocalSong) -> DetailsPage {
+pub(crate) fn describe_file(request: CommandId, song: &LocalSong, image: Option<PathBuf>) -> DetailsPage {
     let fallback_title = song
         .path
         .file_stem()
@@ -220,7 +223,7 @@ pub(crate) fn describe_file(request: CommandId, song: &LocalSong) -> DetailsPage
                 .unwrap_or(fallback_title),
             subtitle: song.artist.clone().or_else(|| details.artist.clone()),
             description: None,
-            image: song.image.clone().map(ArtworkRef::File),
+            image: image.clone().map(ArtworkRef::File),
             facts: file_facts(&details),
             technical: Some(technical(&details, &song.path)),
             comment_count: None,
@@ -233,7 +236,7 @@ pub(crate) fn describe_file(request: CommandId, song: &LocalSong) -> DetailsPage
             title: song.title.clone().unwrap_or(fallback_title),
             subtitle: song.artist.clone(),
             description: None,
-            image: song.image.clone().map(ArtworkRef::File),
+            image: image.clone().map(ArtworkRef::File),
             facts: Vec::new(),
             technical: None,
             comment_count: None,
