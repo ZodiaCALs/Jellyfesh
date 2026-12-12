@@ -10,6 +10,11 @@
 //! pages (`SourceLibraryMore`) go to the app only. A list the source says it
 //! does not keep (`unsupported`: liked artists, say) is left out from then
 //! on.
+//!
+//! A source that keeps nothing (`library_storage = "none"`, as Spotify
+//! declares) has its lists in memory only, and no list is shown past its
+//! source's `metadata_ttl` ([`crate::keep`], ADR-0037); what an older
+//! version wrote for such a source is deleted at the next start.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -17,6 +22,7 @@ use std::path::{Path, PathBuf};
 use jf_plugin_host::Item;
 use serde::{Deserialize, Serialize};
 
+use crate::keep::Policies;
 use crate::types::{SourceItem, SourceLibraryEntry, SourceLibraryList, SourceLibraryPart};
 
 /// The entries of a list kept and published: its first page.
@@ -115,6 +121,8 @@ pub(crate) struct Lists {
     accounts: HashMap<String, Option<String>>,
     /// Read from disk on first use: the shown account's lists.
     sources: HashMap<String, Source>,
+    /// What each source lets the lists keep (memory or disk, how long).
+    policies: Policies,
 }
 
 /// The account that adopts the lists kept before accounts (ADR-0029 §1).
@@ -126,7 +134,13 @@ impl Lists {
             dir,
             accounts: HashMap::new(),
             sources: HashMap::new(),
+            policies: Policies::default(),
         }
+    }
+
+    /// What the sources let the lists keep, as their plugins say now.
+    pub(crate) fn set_policies(&mut self, policies: Policies) {
+        self.policies = policies;
     }
 
     fn file(&self, plugin: &str, account: Option<&str>) -> PathBuf {
@@ -163,6 +177,10 @@ impl Lists {
     /// adopts the lists kept before accounts.
     fn source(&mut self, plugin: &str) -> &mut Source {
         let path = self.path(plugin);
+        if !self.policies.get(plugin).disk {
+            // Kept in memory only; a file an older version wrote is not read.
+            return self.sources.entry(plugin.to_owned()).or_default();
+        }
         if self.account(plugin) == Some(FIRST_ACCOUNT) && !path.exists() {
             let before = self.file(plugin, None);
             if before.is_file()
@@ -198,6 +216,7 @@ impl Lists {
         now_ms: i64,
     ) {
         let path = self.path(plugin);
+        let disk = self.policies.get(plugin).disk;
         let source = self.source(plugin);
         match result {
             Ok(page) => {
@@ -224,6 +243,9 @@ impl Lists {
                 return;
             }
         }
+        if !disk {
+            return;
+        }
         if let Err(e) = write(&path, source) {
             tracing::warn!(%plugin, "could not keep the source's likes and playlists: {e}");
         }
@@ -235,18 +257,28 @@ impl Lists {
         &mut self,
         plugin: &str,
         row: impl Fn(&Item) -> SourceItem,
+        now_ms: i64,
     ) -> Vec<SourceLibraryList> {
+        let keep = self.policies.get(plugin);
         let source = self.source(plugin);
         PARTS
             .iter()
             .filter(|part| !source.unsupported.contains(part))
             .map(|part| {
-                let list = source
+                let mut list = source
                     .lists
                     .iter()
                     .find(|l| l.part == *part)
                     .cloned()
                     .unwrap_or_else(|| List::empty(*part));
+                // Past its source's `metadata_ttl`: not shown, as if never loaded.
+                if list.refreshed_at_ms.is_some_and(|at| !keep.fresh(at, now_ms)) {
+                    list = List {
+                        loading: list.loading,
+                        error: list.error,
+                        ..List::empty(*part)
+                    };
+                }
                 SourceLibraryList {
                     part: *part,
                     entries: list
@@ -310,6 +342,19 @@ impl Lists {
         if account.is_some() {
             // Gone once its last account's lists are.
             let _ = std::fs::remove_dir(self.dir.join(plugin));
+        }
+    }
+
+    /// Deletes the files of the sources that keep nothing (an older version
+    /// wrote them), leaving what is in memory.
+    pub(crate) fn delete_kept_nothing(&self) {
+        for (plugin, account) in self.kept() {
+            if !self.policies.get(&plugin).disk {
+                let _ = std::fs::remove_file(self.file(&plugin, account.as_deref()));
+                if account.is_some() {
+                    let _ = std::fs::remove_dir(self.dir.join(&plugin));
+                }
+            }
         }
     }
 
@@ -391,7 +436,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut lists = Lists::new(dir.path().to_path_buf());
         let plugin = "org.example.likes";
-        let shown = lists.lists(plugin, row);
+        let shown = lists.lists(plugin, row, 0);
         assert_eq!(shown.len(), 4, "every list until the source says otherwise");
         assert!(
             shown
@@ -400,7 +445,7 @@ mod tests {
         );
 
         lists.loading(plugin);
-        assert!(lists.lists(plugin, row).iter().all(|l| l.loading));
+        assert!(lists.lists(plugin, row, 0).iter().all(|l| l.loading));
         lists.loaded(
             plugin,
             SourceLibraryPart::LikedSongs,
@@ -422,7 +467,7 @@ mod tests {
             Err(Failure::Error("the server is down".into())),
             1_000,
         );
-        let shown = lists.lists(plugin, row);
+        let shown = lists.lists(plugin, row, 0);
         let parts: Vec<_> = shown.iter().map(|l| l.part).collect();
         assert_eq!(
             parts,
@@ -442,7 +487,7 @@ mod tests {
 
         // Another run reads them back, with their age and without the error.
         let mut again = Lists::new(dir.path().to_path_buf());
-        let shown = again.lists(plugin, row);
+        let shown = again.lists(plugin, row, 0);
         assert_eq!(shown.len(), 3);
         assert_eq!(shown[0].entries.len(), 2);
         assert_eq!(shown[0].refreshed_at_ms, Some(1_000));
@@ -451,7 +496,7 @@ mod tests {
 
         again.forget(plugin, None);
         assert!(again.kept().is_empty());
-        assert!(again.lists(plugin, row).iter().all(|l| l.entries.is_empty()));
+        assert!(again.lists(plugin, row, 0).iter().all(|l| l.entries.is_empty()));
     }
 
     #[test]
@@ -472,7 +517,7 @@ mod tests {
             !lists.set_account(plugin, Some("a1")),
             "the first choice is no switch"
         );
-        assert_eq!(lists.lists(plugin, row)[0].entries[0].item.id, "old");
+        assert_eq!(lists.lists(plugin, row, 0)[0].entries[0].item.id, "old");
         assert_eq!(lists.kept(), [(plugin.to_owned(), Some("a1".to_owned()))]);
         lists.loaded(
             plugin,
@@ -480,7 +525,7 @@ mod tests {
             Err(Failure::Unsupported),
             2,
         );
-        assert_eq!(lists.lists(plugin, row).len(), 3, "liked artists left out");
+        assert_eq!(lists.lists(plugin, row, 0).len(), 3, "liked artists left out");
         assert_eq!(
             lists.unsupported(plugin, Some("a1")),
             [SourceLibraryPart::LikedArtists]
@@ -493,7 +538,7 @@ mod tests {
         // Another account starts empty, with every list, and keeps its own.
         assert!(lists.set_account(plugin, Some("a2")));
         assert!(!lists.set_account(plugin, Some("a2")));
-        let shown = lists.lists(plugin, row);
+        let shown = lists.lists(plugin, row, 0);
         assert_eq!(shown.len(), 4);
         assert!(shown.iter().all(|l| l.entries.is_empty()));
         lists.loaded(
@@ -503,7 +548,7 @@ mod tests {
             3,
         );
         assert!(lists.set_account(plugin, Some("a1")));
-        assert_eq!(lists.lists(plugin, row)[0].entries[0].item.id, "old");
+        assert_eq!(lists.lists(plugin, row, 0)[0].entries[0].item.id, "old");
 
         // Signing out of one account deletes its lists only.
         lists.forget(plugin, Some("a1"));
@@ -511,5 +556,83 @@ mod tests {
         lists.forget(plugin, Some("a2"));
         assert!(lists.kept().is_empty());
         assert!(!dir.path().join(plugin).exists());
+    }
+
+    /// A source that keeps nothing (`library_storage = "none"`) has its lists
+    /// in memory only, a file an older version wrote for it is deleted and
+    /// never read, and no list is shown past its source's `metadata_ttl`
+    /// (ADR-0037).
+    #[test]
+    fn sources_that_keep_nothing_stay_in_memory_and_metadata_ttl_holds() {
+        use crate::keep::Keep;
+        let dir = tempfile::tempdir().unwrap();
+        let spotify = "org.example.keepsnothing";
+        let hourly = "org.example.hourly";
+        // What an older version wrote for the source that keeps nothing.
+        let mut old = Lists::new(dir.path().to_path_buf());
+        old.loaded(
+            spotify,
+            SourceLibraryPart::LikedSongs,
+            Ok(page(vec![entry("old", ItemKind::Track)], None)),
+            1_000,
+        );
+        assert_eq!(old.kept(), [(spotify.to_owned(), None)]);
+
+        let mut lists = Lists::new(dir.path().to_path_buf());
+        let hour = 60 * 60 * 1000;
+        lists.set_policies(Policies::from_rules(&[
+            (
+                spotify,
+                Keep {
+                    disk: false,
+                    ttl_ms: Some(hour),
+                },
+            ),
+            (
+                hourly,
+                Keep {
+                    disk: true,
+                    ttl_ms: Some(hour),
+                },
+            ),
+        ]));
+        assert!(
+            lists.lists(spotify, row, 2_000)[0].entries.is_empty(),
+            "the old file is not read"
+        );
+        lists.delete_kept_nothing();
+        assert!(lists.kept().is_empty(), "and goes at the next start");
+        for plugin in [spotify, hourly] {
+            lists.loaded(
+                plugin,
+                SourceLibraryPart::LikedSongs,
+                Ok(page(vec![entry("t1", ItemKind::Track)], None)),
+                2_000,
+            );
+            assert_eq!(
+                lists.lists(plugin, row, 3_000)[0].entries.len(),
+                1,
+                "{plugin}: shown"
+            );
+        }
+        assert_eq!(
+            lists.kept(),
+            [(hourly.to_owned(), None)],
+            "only the source that may keep its lists on disk"
+        );
+        lists.delete_kept_nothing();
+        assert_eq!(
+            lists.lists(spotify, row, 3_000)[0].entries.len(),
+            1,
+            "what is in memory stays"
+        );
+        // Past their metadata_ttl: shown as never loaded.
+        for plugin in [spotify, hourly] {
+            let list = &lists.lists(plugin, row, 2_000 + hour)[0];
+            assert!(
+                list.entries.is_empty() && list.refreshed_at_ms.is_none(),
+                "{plugin}"
+            );
+        }
     }
 }

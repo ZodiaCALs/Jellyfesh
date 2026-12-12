@@ -3138,3 +3138,58 @@ fn search_timings_with_slow_sources() {
         typed[2].0, typed[2].1
     );
 }
+
+/// Sources that keep nothing (`library_storage = "none"`, as Spotify and the
+/// official QQ Music plugin declare) have their For You shelf and their likes
+/// and playlists in memory only (ADR-0037): shown, never written, and asked
+/// for again after a restart.
+#[test]
+fn sources_that_keep_nothing_leave_nothing_on_disk() {
+    let env = Env::new();
+    let keeps_nothing = "\n[content_policy]\nlibrary_storage = \"none\"\n";
+    let server = echo_server();
+    env.plugin("echo", &(echo_manifest() + keeps_nothing), ECHO, &server.url());
+    qr_sign_in(&env, ECHO);
+    let library_server = TestServer::start(|_| Response::new(404, "nothing here"));
+    let library = library_manifest().replace(", \"download\"", "") + keeps_nothing;
+    env.plugin("library", &library, LIBRARY, &library_server.url());
+
+    let for_you = env.run(Command::RefreshForYou { plugin: None }, |e| {
+        matches!(e, Event::ForYou(p)
+            if p.sources.first().is_some_and(|s| !s.loading && !s.items.is_empty()) && !p.because_loading)
+    });
+    assert!(!for_you.is_empty());
+    let lists_loaded = |e: &Event| {
+        matches!(e, Event::SourceLibrary(s) if s.sources.iter().any(|x| x.plugin == LIBRARY
+            && x.lists.iter().all(|l| !l.loading && l.refreshed_at_ms.is_some())
+            && x.lists.iter().any(|l| !l.entries.is_empty())))
+    };
+    env.run(Command::RefreshSourceLibrary { plugin: None }, lists_loaded);
+
+    let data = env.dir.path().join("data");
+    let kept = std::fs::read_to_string(data.join("for-you.json")).expect("For You is kept");
+    assert!(!kept.contains(ECHO), "{kept}");
+    let lists = data.join("source-library");
+    assert!(
+        !lists.join(LIBRARY).exists() && !lists.join(format!("{LIBRARY}.json")).exists(),
+        "no likes or playlists on disk"
+    );
+
+    // After a restart there is nothing kept to show: both are asked again.
+    let env = env.restart();
+    let events = env.run(Command::RefreshForYou { plugin: None }, |e| {
+        matches!(e, Event::ForYou(_))
+    });
+    let Some(Event::ForYou(page)) = events.last() else {
+        unreachable!()
+    };
+    let echo = page.sources.iter().find(|s| s.plugin == ECHO).expect("its shelf");
+    assert!(echo.items.is_empty() && echo.loading, "{echo:?}");
+    let snapshot = env.core.snapshot().source_library;
+    let source = snapshot.sources.iter().find(|s| s.plugin == LIBRARY).unwrap();
+    assert!(
+        source.lists.iter().all(|l| l.entries.is_empty()),
+        "{:?}",
+        source.lists
+    );
+}

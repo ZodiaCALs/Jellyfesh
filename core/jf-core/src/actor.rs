@@ -656,7 +656,14 @@ impl Actor {
         )?;
 
         let source_lists = crate::source_library::Lists::new(config.data_dir.join("source-library"));
-        let for_you = crate::for_you::ForYou::new(&config.data_dir);
+        let for_you = crate::for_you::ForYou::new(
+            &config.data_dir,
+            sources
+                .ctx()
+                .map(|ctx| crate::keep::Policies::of_host(&ctx.host))
+                .unwrap_or_default(),
+            unix_ms(),
+        );
         let downloads = crate::downloads::Downloads::load(
             config.data_dir.join("downloads.json"),
             shared.finished.clone(),
@@ -2717,6 +2724,7 @@ impl Actor {
             } => {
                 // Lists asked for before a switch belong to the other account.
                 if self.source_lists.account(&plugin) == account.as_deref() {
+                    self.source_lists.set_policies(self.content_policies());
                     self.source_lists.loaded(&plugin, part, result, unix_ms());
                     self.publish_source_library();
                 }
@@ -3580,11 +3588,12 @@ impl Actor {
     /// Publishes the `SourceLibrary` slice: every source it covers, with its
     /// lists as kept (the core learns their items, to play and browse them).
     fn publish_source_library(&mut self) {
+        self.source_lists.set_policies(self.content_policies());
         let mut sources = Vec::new();
         for (plugin, name, attribution) in self.sources.library_sources() {
-            let lists = self
-                .source_lists
-                .lists(&plugin, |item| self.sources.known_item(&plugin, item));
+            let lists =
+                self.source_lists
+                    .lists(&plugin, |item| self.sources.known_item(&plugin, item), unix_ms());
             sources.push(SourceLibrary {
                 plugin,
                 name,
@@ -3610,6 +3619,10 @@ impl Actor {
     /// signed out (ADR-0029 §1). A source whose active account changed shows
     /// that account's kept lists and refreshes them.
     fn sync_source_library(&mut self) {
+        // What each source lets its lists keep: those of a source that keeps
+        // nothing stay in memory, and what an older version wrote goes.
+        self.source_lists.set_policies(self.content_policies());
+        self.source_lists.delete_kept_nothing();
         let covered: Vec<String> = self
             .sources
             .library_sources()
@@ -3780,12 +3793,24 @@ impl Actor {
         Ok(playlist)
     }
 
-    /// The sources For You covers now.
-    fn for_you_covered(&self) -> Vec<crate::for_you::Covered> {
+    /// What each installed source lets the core keep of its items
+    /// (ADR-0037).
+    fn content_policies(&self) -> crate::keep::Policies {
         self.sources
             .ctx()
-            .map(|ctx| crate::for_you::covered(&ctx))
+            .map(|ctx| crate::keep::Policies::of_host(&ctx.host))
             .unwrap_or_default()
+    }
+
+    /// The sources For You covers now. For You also learns what each source
+    /// lets it keep (ADR-0037).
+    fn for_you_covered(&mut self) -> Vec<crate::for_you::Covered> {
+        let Some(ctx) = self.sources.ctx() else {
+            return Vec::new();
+        };
+        self.for_you
+            .set_policies(crate::keep::Policies::of_host(&ctx.host));
+        crate::for_you::covered(&ctx)
     }
 
     /// `RefreshForYou`: loads what is stale, or one source at once; the
@@ -3870,6 +3895,11 @@ impl Actor {
     /// A For You helper thread answered.
     fn on_for_you(&mut self, msg: crate::for_you::ForYouMsg) {
         use crate::for_you::ForYouMsg;
+        // What each source lets For You keep, before its answer is kept.
+        if let Some(ctx) = self.sources.ctx() {
+            self.for_you
+                .set_policies(crate::keep::Policies::of_host(&ctx.host));
+        }
         match msg {
             ForYouMsg::Source {
                 plugin,
@@ -3888,7 +3918,9 @@ impl Actor {
     fn publish_for_you(&mut self) {
         let covered = self.for_you_covered();
         let ctx = self.sources.ctx();
-        let snapshot = self.for_you.snapshot(&covered, &self.library, ctx.as_deref());
+        let snapshot = self
+            .for_you
+            .snapshot(&covered, &self.library, ctx.as_deref(), unix_ms());
         self.shared.emit(Event::ForYou(Arc::new(snapshot)));
     }
 

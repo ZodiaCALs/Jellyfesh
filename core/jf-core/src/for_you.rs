@@ -17,7 +17,11 @@
 //!   are fewer shelves, never padded ones.
 //! * **Kept on disk** (`<data_dir>/for-you.json`), so the page shows the
 //!   last shelves at once, offline too, with their age. Library items are
-//!   kept by id and looked up again; one that has gone is left out.
+//!   kept by id and looked up again; one that has gone is left out. A
+//!   source that keeps nothing (`library_storage = "none"`) is kept in
+//!   memory only, and nothing of a source is shown, or kept, longer than its
+//!   `metadata_ttl` ([`crate::keep`], ADR-0037); what an older version wrote
+//!   for such a source goes when the page is read at start.
 //! * **Refreshing** (`RefreshForYou`): the apps send it when the page
 //!   opens. A source's shelf older than [`STALE_MS`] (or never loaded) is
 //!   loaded again, and so is Because You Played when there have been plays
@@ -35,6 +39,7 @@ use jf_plugin_host::{Capability, Item, ItemKind as HostKind, PageRequest};
 use jf_session::TrackRef;
 use serde::{Deserialize, Serialize};
 
+use crate::keep::Policies;
 use crate::sources::{Ctx, source_item};
 use crate::types::{BecauseYouPlayed, ForYouSnapshot, ForYouSource, SourceItem};
 
@@ -172,6 +177,8 @@ pub(crate) struct ForYou {
     version: u64,
     /// The sources the slice last covered.
     last: Vec<Covered>,
+    /// What each source lets the page keep (memory or disk, how long).
+    policies: Policies,
 }
 
 /// The sources For You covers: ready, declaring `recommendations`, in the
@@ -196,14 +203,17 @@ pub(crate) fn covered(ctx: &Ctx) -> Vec<Covered> {
 
 impl ForYou {
     /// The page kept in `<data_dir>/for-you.json` (empty when there is none
-    /// or it cannot be read).
-    pub(crate) fn new(data_dir: &Path) -> ForYou {
+    /// or it cannot be read), less what the sources' content policies do not
+    /// let it keep: what an older version wrote for a source that keeps
+    /// nothing, and what is older than a source's `metadata_ttl`, goes from
+    /// the file too.
+    pub(crate) fn new(data_dir: &Path, policies: Policies, now_ms: i64) -> ForYou {
         let file = data_dir.join("for-you.json");
         let kept = std::fs::read(&file)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        ForYou {
+        let mut page = ForYou {
             file,
             kept,
             loading: HashMap::new(),
@@ -211,7 +221,31 @@ impl ForYou {
             because_loading: false,
             version: 0,
             last: Vec::new(),
+            policies,
+        };
+        let before = page.kept.clone();
+        let policies = &page.policies;
+        page.kept.sources.retain(|s| {
+            policies.get(&s.plugin).disk && policies.get(&s.plugin).fresh(s.refreshed_at_ms, now_ms)
+        });
+        let made = page.kept.because_made_at_ms.unwrap_or(i64::MIN);
+        for shelf in &mut page.kept.because {
+            shelf.items.retain(|item| match item {
+                KeptItem::Source { plugin, .. } => {
+                    policies.get(plugin).disk && policies.get(plugin).fresh(made, now_ms)
+                }
+                _ => true,
+            });
         }
+        if page.kept != before {
+            page.save();
+        }
+        page
+    }
+
+    /// What the sources let the page keep, as their plugins say now.
+    pub(crate) fn set_policies(&mut self, policies: Policies) {
+        self.policies = policies;
     }
 
     /// Whether the slice has gone out: the apps asked for it.
@@ -234,13 +268,23 @@ impl ForYou {
         (self.last != covered, switched)
     }
 
+    /// Writes the page, less the items of sources that keep nothing on disk
+    /// (they stay in memory for this run).
     fn save(&self) {
+        let mut kept = self.kept.clone();
+        kept.sources.retain(|s| self.policies.get(&s.plugin).disk);
+        for shelf in &mut kept.because {
+            shelf.items.retain(|item| match item {
+                KeptItem::Source { plugin, .. } => self.policies.get(plugin).disk,
+                _ => true,
+            });
+        }
         let write = || -> std::io::Result<()> {
             if let Some(dir) = self.file.parent() {
                 std::fs::create_dir_all(dir)?;
             }
             let temp = self.file.with_extension("json.part");
-            std::fs::write(&temp, serde_json::to_vec(&self.kept).unwrap_or_default())?;
+            std::fs::write(&temp, serde_json::to_vec(&kept).unwrap_or_default())?;
             std::fs::rename(&temp, &self.file)
         };
         if let Err(e) = write() {
@@ -264,6 +308,13 @@ impl ForYou {
             .find(|s| s.plugin == plugin && s.account.as_deref() == account)
     }
 
+    /// The source's kept shelf, unless it is older than the source's
+    /// `metadata_ttl`.
+    fn showable_source(&self, plugin: &str, account: Option<&str>, now_ms: i64) -> Option<&KeptSource> {
+        self.kept_source(plugin, account)
+            .filter(|k| self.policies.get(plugin).fresh(k.refreshed_at_ms, now_ms))
+    }
+
     /// What `RefreshForYou { plugin }` starts: that source at once (Try
     /// Again), or, for the whole page, what is stale. Marks it loading.
     pub(crate) fn refresh(
@@ -282,7 +333,7 @@ impl ForYou {
                 continue;
             }
             let fresh = self
-                .kept_source(&source.plugin, source.account.as_deref())
+                .showable_source(&source.plugin, source.account.as_deref(), now_ms)
                 .is_some_and(|k| now_ms - k.refreshed_at_ms < STALE_MS);
             let failed = self.errors.contains_key(&source.plugin);
             if plugin.is_some() || !fresh || failed {
@@ -409,6 +460,7 @@ impl ForYou {
         covered: &[Covered],
         library: &Library,
         ctx: Option<&Ctx>,
+        now_ms: i64,
     ) -> ForYouSnapshot {
         self.version += 1;
         self.last = covered.to_vec();
@@ -428,7 +480,7 @@ impl ForYou {
             .iter()
             .filter(|source| !self.unsupported(source))
             .map(|source| {
-                let kept = self.kept_source(&source.plugin, source.account.as_deref());
+                let kept = self.showable_source(&source.plugin, source.account.as_deref(), now_ms);
                 ForYouSource {
                     plugin: source.plugin.clone(),
                     name: source.name.clone(),
@@ -459,9 +511,12 @@ impl ForYou {
                             .ok()
                             .flatten()
                             .map(|t| crate::discover::track_row(&t)),
-                        KeptItem::Source { plugin, item } => {
-                            rows(plugin, std::slice::from_ref(item.as_ref())).pop()
-                        }
+                        KeptItem::Source { plugin, item } => self
+                            .policies
+                            .get(plugin)
+                            .fresh(self.kept.because_made_at_ms.unwrap_or(i64::MIN), now_ms)
+                            .then(|| rows(plugin, std::slice::from_ref(item.as_ref())).pop())
+                            .flatten(),
                     })
                     .collect();
                 (items.len() >= MIN_ITEMS).then(|| BecauseYouPlayed {
@@ -690,7 +745,7 @@ mod tests {
     fn a_source_that_does_not_recommend_has_no_shelf_until_it_changes() {
         let dir = tempfile::tempdir().unwrap();
         let library = Library::open(&dir.path().join("library.sqlite"), &dir.path().join("cache")).unwrap();
-        let mut page = ForYou::new(dir.path());
+        let mut page = ForYou::new(dir.path(), Policies::default(), 0);
         let sources = [covered("jellyfin", Some("a1")), covered("other", None)];
         assert_eq!(page.refresh(None, &sources, None, 1_000).sources.len(), 2);
         page.on_source(
@@ -701,7 +756,7 @@ mod tests {
             1_000,
         );
         page.on_source("other", None, Err(Failure::Error("offline".into())), None, 1_000);
-        let shown = page.snapshot(&sources, &library, None);
+        let shown = page.snapshot(&sources, &library, None, 0);
         let plugins: Vec<&str> = shown.sources.iter().map(|s| s.plugin.as_str()).collect();
         assert_eq!(
             plugins,
@@ -714,7 +769,7 @@ mod tests {
             "other errors keep Try Again"
         );
         // Not asked again, later or after a restart; another account is asked.
-        let mut page = ForYou::new(dir.path());
+        let mut page = ForYou::new(dir.path(), Policies::default(), 0);
         let start = page.refresh(None, &sources, None, 1_000 + STALE_MS);
         assert_eq!(start.sources, vec![("other".into(), None)]);
         let other_account = [covered("jellyfin", Some("a2"))];
@@ -732,7 +787,7 @@ mod tests {
             Some("a1"),
             2_000,
         );
-        let shown = page.snapshot(std::slice::from_ref(&updated), &library, None);
+        let shown = page.snapshot(std::slice::from_ref(&updated), &library, None, 0);
         assert_eq!(shown.sources[0].items.len(), 1);
     }
 
@@ -746,7 +801,7 @@ mod tests {
     fn refreshes_what_is_stale_and_keeps_shelves_per_account() {
         let dir = tempfile::tempdir().unwrap();
         let library = Library::open(&dir.path().join("library.sqlite"), &dir.path().join("cache")).unwrap();
-        let mut page = ForYou::new(dir.path());
+        let mut page = ForYou::new(dir.path(), Policies::default(), 0);
         let sources = [covered("p", Some("a1")), covered("q", None)];
         let start = page.refresh(None, &sources, None, 1_000);
         assert_eq!(
@@ -754,7 +809,7 @@ mod tests {
             vec![("p".into(), Some("a1".into())), ("q".into(), None)]
         );
         assert!(start.because, "never made");
-        let shown = page.snapshot(&sources, &library, None);
+        let shown = page.snapshot(&sources, &library, None, 0);
         assert!(shown.sources.iter().all(|s| s.loading && s.items.is_empty()));
         assert!(shown.because_loading);
         // Asked again while loading: nothing new starts.
@@ -769,7 +824,7 @@ mod tests {
         );
         page.on_source("q", None, Err(Failure::Error("offline".into())), None, 2_000);
         page.on_because(Vec::new(), None, 2_000);
-        let shown = page.snapshot(&sources, &library, None);
+        let shown = page.snapshot(&sources, &library, None, 0);
         assert_eq!(shown.sources[0].items.len(), 2);
         assert_eq!(shown.sources[0].refreshed_at_ms, Some(2_000));
         assert_eq!(shown.sources[1].error.as_deref(), Some("offline"));
@@ -804,12 +859,12 @@ mod tests {
         );
 
         // Kept on disk, per account: another account shows nothing of a1's.
-        let again = ForYou::new(dir.path());
+        let again = ForYou::new(dir.path(), Policies::default(), 0);
         assert_eq!(again.kept_source("p", Some("a1")).unwrap().items.len(), 1);
         let mut again = again;
         let switched = [covered("p", Some("a2"))];
         assert!(
-            again.snapshot(&switched, &library, None).sources[0]
+            again.snapshot(&switched, &library, None, 0).sources[0]
                 .items
                 .is_empty()
         );
@@ -824,6 +879,118 @@ mod tests {
         assert!(again.kept_source("p", Some("a2")).is_none());
         again.prune(&|plugin, account| plugin == "p" && account == Some("a1"));
         assert!(again.kept_source("p", Some("a1")).is_none());
+    }
+
+    /// The file as it is on disk.
+    fn on_disk(dir: &Path) -> Kept {
+        serde_json::from_slice(&std::fs::read(dir.join("for-you.json")).unwrap()).unwrap()
+    }
+
+    fn source_shelf(plugin: &str, item: &Item) -> KeptShelf {
+        KeptShelf {
+            artist: "Someone".into(),
+            items: vec![
+                KeptItem::LibraryTrack { id: 1 },
+                KeptItem::Source {
+                    plugin: plugin.into(),
+                    item: Box::new(item.clone()),
+                },
+            ],
+        }
+    }
+
+    /// A source that keeps nothing (`library_storage = "none"`) has its
+    /// shelf, and its items on Because You Played, in memory only; what an
+    /// older version wrote for it goes at the next start; and nothing of a
+    /// source is shown or kept past its `metadata_ttl` (ADR-0037).
+    #[test]
+    fn sources_that_keep_nothing_stay_in_memory_and_metadata_ttl_holds() {
+        use crate::keep::Keep;
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(&dir.path().join("library.sqlite"), &dir.path().join("cache")).unwrap();
+        let none = Keep {
+            disk: false,
+            ttl_ms: Some(60 * 60 * 1000),
+        };
+        let hour = Keep {
+            disk: true,
+            ttl_ms: Some(60 * 60 * 1000),
+        };
+        let policies = Policies::from_rules(&[("spotify", none), ("hourly", hour)]);
+        let mut page = ForYou::new(dir.path(), policies.clone(), 0);
+        let sources = [
+            covered("spotify", None),
+            covered("hourly", None),
+            covered("full", None),
+        ];
+        page.refresh(None, &sources, None, 1_000);
+        for plugin in ["spotify", "hourly", "full"] {
+            page.on_source(plugin, None, Ok::<_, Failure>(vec![item(plugin)]), None, 1_000);
+        }
+        page.on_because(
+            vec![
+                source_shelf("spotify", &item("s")),
+                source_shelf("full", &item("f")),
+            ],
+            None,
+            1_000,
+        );
+        // Shown from memory, all of it.
+        let shown = page.snapshot(&sources, &library, None, 2_000);
+        assert!(shown.sources.iter().all(|s| s.items.len() == 1), "{shown:?}");
+        // On disk, nothing of the source that keeps nothing.
+        let kept = on_disk(dir.path());
+        let plugins: Vec<&str> = kept.sources.iter().map(|s| s.plugin.as_str()).collect();
+        assert_eq!(plugins, ["hourly", "full"]);
+        let shelf_items: Vec<usize> = kept.because.iter().map(|s| s.items.len()).collect();
+        assert_eq!(shelf_items, [1, 2], "its item left out of the shelf on disk");
+        assert!(
+            !std::fs::read_to_string(dir.path().join("for-you.json"))
+                .unwrap()
+                .contains("\"spotify\""),
+            "no item of it anywhere in the file"
+        );
+
+        // An hour later: the hourly source's shelf is neither shown nor fresh.
+        let later = 1_000 + 60 * 60 * 1000;
+        let shown = page.snapshot(&sources, &library, None, later);
+        let counts: Vec<(&str, usize)> = shown
+            .sources
+            .iter()
+            .map(|s| (s.plugin.as_str(), s.items.len()))
+            .collect();
+        assert_eq!(counts, [("spotify", 0), ("hourly", 0), ("full", 1)]);
+        let start = page.refresh(None, &sources, None, later);
+        assert!(start.sources.contains(&("hourly".into(), None)), "{start:?}");
+
+        // A file an older version wrote, with the source that keeps nothing in
+        // it: that source goes from the file at the next start, and the
+        // expired shelf too.
+        let mut old = on_disk(dir.path());
+        old.sources.push(KeptSource {
+            plugin: "spotify".into(),
+            account: None,
+            items: vec![item("old")],
+            refreshed_at_ms: 1_000,
+        });
+        old.because.push(source_shelf("spotify", &item("old")));
+        std::fs::write(dir.path().join("for-you.json"), serde_json::to_vec(&old).unwrap()).unwrap();
+        let restarted = ForYou::new(dir.path(), policies, later);
+        assert!(restarted.kept_source("spotify", None).is_none());
+        assert!(
+            restarted.kept_source("hourly", None).is_none(),
+            "past its metadata_ttl"
+        );
+        assert!(restarted.kept_source("full", None).is_some());
+        let kept = on_disk(dir.path());
+        let plugins: Vec<&str> = kept.sources.iter().map(|s| s.plugin.as_str()).collect();
+        assert_eq!(plugins, ["full"], "rewritten without them");
+        assert!(kept.because.iter().all(|shelf| {
+            shelf
+                .items
+                .iter()
+                .all(|i| !matches!(i, KeptItem::Source { plugin, .. } if plugin == "spotify"))
+        }));
     }
 
     #[test]

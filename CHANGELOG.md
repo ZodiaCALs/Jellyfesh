@@ -191,6 +191,12 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Fixed
 
+- For You and the sources' likes and playlists no longer write anything of
+  a source whose terms ask that nothing be kept (`library_storage = "none"`:
+  Spotify, the official QQ Music plugin) to disk: it stays in memory for the
+  run, and what an earlier version wrote for it is deleted at the next start.
+  Nothing of a source is shown past the time its terms allow
+  (`metadata_ttl`).
 - macOS: Now Playing's Library button, its Lyrics, Queue and Info control
   and its dock are in the window again over the Artwork and Blurred Cover
   backdrops, which laid them out as if the window were as tall as it is

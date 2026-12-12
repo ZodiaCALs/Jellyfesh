@@ -817,7 +817,10 @@ plays as a whole.
   list's first page as the plugin gave it, per account; a source's lists go
   when it signs out or is uninstalled, an account's when it signs out.
   Switching accounts shows that account's kept lists at once and refreshes
-  them.
+  them. From v0.1.0 (ADR-0037) a source that keeps nothing (`library_storage
+  = "none"`) has its lists in memory only (none after a restart; a file an
+  earlier version wrote for it is deleted at start), and no list shows past
+  its source's `metadata_ttl`.
 * `SourceLibraryMore { plugin, part, cursor: next }` answers with
   `Event::SourceLibraryPage { request, plugin, part, entries, next, error }`.
 * `SavePlaylistCopy { plugin, id, name }` makes a Jellyfesh playlist of the
@@ -973,6 +976,9 @@ because_loading, because_refreshed_at_ms })`.
 * Send `RefreshForYou { plugin: None }` whenever the page (desktops: the
   sidebar after Home) or the phone's Home section appears. The slice comes
   back at once with what is kept on disk, then again as each part loads.
+  From v0.1.0 (ADR-0037) what a source that keeps nothing (`library_storage =
+  "none"`) gave is kept in memory only (and what an earlier version wrote
+  for it goes at start), and nothing shows past its source's `metadata_ttl`.
   `RefreshForYou { plugin: Some(id) }` is Try Again for one source. The core
   never polls; staleness is 30 minutes.
 * `sources`: one `ForYouSource { plugin, name, attribution, items,
