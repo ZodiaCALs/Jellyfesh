@@ -39,6 +39,7 @@ import org.jellyfesh.logic.core.LyricFormat
 import org.jellyfesh.logic.core.LyricLine
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.LyricsSource
+import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.NowPlaying
 import org.jellyfesh.logic.core.PlaybackAnchor
 import org.jellyfesh.logic.core.PlaybackSnapshot
@@ -49,6 +50,7 @@ import org.jellyfesh.logic.core.QueueSnapshot
 import org.jellyfesh.logic.core.RepeatMode
 import org.jellyfesh.logic.core.SearchResults
 import org.jellyfesh.logic.core.Settings
+import org.jellyfesh.logic.core.ShownTemplate
 import org.jellyfesh.logic.core.SourcesSnapshot
 import org.jellyfesh.logic.core.Status
 import org.jellyfesh.logic.core.StoreEntitlement
@@ -313,6 +315,9 @@ private class SampleLibrary(media: File, private val now: () -> Long) : CoreClie
     override fun libraryVersion(): String = "sample"
     override fun addressIsLocal(address: String): Boolean = false
     override fun downloadPreview(template: String): String = template
+    // The screenshots never open the name picker: no parts and nothing to save.
+    override fun downloadTemplate(template: String): ShownTemplate = ShownTemplate.NONE
+    override fun editDownloadTemplate(template: String, edit: NameEdit): String = template
     override fun monotonicNowNs(): Long = now()
     override fun newDrawClock(): DrawClock = LinearClock()
     override fun shutdown() = Unit
