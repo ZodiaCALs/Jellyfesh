@@ -23,6 +23,8 @@ jellyfesh/
 │   ├── jf-web/                Jellyfesh Web's logic in WebAssembly (queue, rules, sign-in, lyrics,
 │   │                          themes); media/ (artwork, tags), sandbox/ (plugin checks, crypto)
 │   ├── jf-session/            queue, history, persistence, media-session state
+│   ├── jf-radio/              Radio's station (seeds, picks, no-repeat window, resting sources),
+│   │                          plain data shared by jf-core and jf-web (ADR-0035)
 │   ├── jf-core/               actor facade: Command in, Snapshot/Event out; settings; secrets trait
 │   ├── jf-tokens/             generated design tokens for Rust
 │   └── jf-ffi/                UniFFI scaffolding (Swift, Kotlin) + C# bindings (ADR-0002)

@@ -82,6 +82,9 @@ asks nothing.
 * **Artwork** for its own items and, matched by title, artist and length,
   for songs and albums from your other sources (the same matching finds
   lyrics for them).
+* **Radio** (Jellyfesh v0.1.0) mixes in your Liked Songs from it, but asks
+  it for no songs like a song: the web endpoints it uses have daily
+  recommendations and recommended playlists, nothing for one song.
 
 ## Settings
 
