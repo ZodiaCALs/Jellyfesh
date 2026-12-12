@@ -174,6 +174,16 @@ file, requirements and how to install it, then a link to
 download page lists the same files: `web.yml` reads them, with their
 checksums, from the newest Jellyfesh release.
 
+The apps carry their third-party notices, the official plugins come inside
+every app, and the website is deployed by `web.yml`, so releases carry none
+of them. The app stores' packages are not release files either: when their
+secrets are set, a run keeps `Jellyfesh-<version>-Mac-App-Store.pkg`,
+`-Microsoft-Store.msixbundle` and `-Google-Play.aab` on its page as the
+artifacts `store-macos`, `store-windows` and `store-android`, to upload as
+[`docs/store-release.md`](store-release.md) describes. The Windows portable
+zips stay on the run's page for two weeks (`windows-portable-zips`), for
+testing.
+
 ### Full release or pre-release
 
 The tag decides, in the release's first job (`tools/release/release_kind.py`):
@@ -203,16 +213,6 @@ pre-release offer pre-releases too (ADR-0021 §5). The Jellyfesh Web the
 website serves follows the newest Jellyfesh release: Pro Preview off once
 it is a full release, on while it is a pre-release, unless the variable
 `JF_PRO_PREVIEW` is set.
-
-The apps carry their third-party notices, the official plugins come inside
-every app, and the website is deployed by `web.yml`, so releases carry none
-of them. The app stores' packages are not release files either: when their
-secrets are set, a run keeps `Jellyfesh-<version>-Mac-App-Store.pkg`,
-`-Microsoft-Store.msixbundle` and `-Google-Play.aab` on its page as the
-artifacts `store-macos`, `store-windows` and `store-android`, to upload as
-[`docs/store-release.md`](store-release.md) describes. The Windows portable
-zips stay on the run's page for two weeks (`windows-portable-zips`), for
-testing.
 
 ## Secrets and variables
 
