@@ -673,6 +673,8 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
             PlayButtons(
                 onPlay = { graph.send(Command.PlayCollection(CollectionRef.Favorites, 0, false)) },
                 onShuffle = { graph.send(Command.PlayCollection(CollectionRef.Favorites, 0, true)) },
+                // Radio (v0.1.0, ADR-0035): songs like the liked ones, here and in the sources.
+                extra = { JfButton(stringResource(R.string.radio), { graph.send(Command.StartRadio) }, icon = R.drawable.ic_radio) },
             )
         }
         pagedStates(favourites, R.drawable.ic_heart, R.string.favourites_empty_title, R.string.favourites_empty_body)

@@ -229,6 +229,8 @@ object FfiMapping {
         Command.ClearSortingResults -> FCommand.ClearSortingResults
         is Command.CancelPlaylistImport -> FCommand.CancelPlaylistImport(request = command.request.toULong())
         is Command.RefreshForYou -> FCommand.RefreshForYou(plugin = command.plugin)
+        Command.StartRadio -> FCommand.StartRadio
+        Command.StopRadio -> FCommand.StopRadio
         is Command.Search -> FCommand.Search(query = command.query, scope = ffi(command.scope))
         is Command.Browse -> FCommand.Browse(plugin = command.plugin, node = command.node, page = command.page.u32())
         is Command.Remote -> FCommand.Remote(action = ffi(command.action))
@@ -473,6 +475,7 @@ object FfiMapping {
         is FEvent.AiSorting -> CoreEvent.AiSorting(with(FfiMappingV10) { snapshot.toLogic() })
         is FEvent.ForYou -> CoreEvent.ForYou(snapshot.toLogic())
         is FEvent.PlaylistImport -> CoreEvent.PlaylistImport(update.toLogic())
+        is FEvent.Radio -> CoreEvent.Radio(snapshot.toLogic())
         // Any event this app doesn't show yet is ignored, whether or not the bindings it is built
         // against have it.
         else -> CoreEvent.NotShownYet
@@ -508,6 +511,14 @@ object FfiMapping {
         missing = missing.map { org.jellyfesh.logic.core.MissingSong(it.title, it.artist) },
     )
 
+    /** Radio (v0.1.0, ADR-0035). */
+    fun org.jellyfesh.ffi.RadioSnapshot.toLogic(): org.jellyfesh.logic.core.RadioSnapshot = org.jellyfesh.logic.core.RadioSnapshot(
+        version = version.toLong(),
+        on = on,
+        seeds = seeds.toInt(),
+        finding = finding,
+    )
+
     fun FSnapshot.toLogic(lyrics: (org.jellyfesh.ffi.LyricTimeline) -> org.jellyfesh.logic.time.LyricTimelineLookup): CoreSnapshot = CoreSnapshot(
         playback = playback.toLogic(),
         queue = queue.toLogic(),
@@ -528,6 +539,7 @@ object FfiMapping {
         sourceLibrary = sourceLibrary.toLogic(),
         downloads = downloads.toLogic(),
         aiSorting = with(FfiMappingV10) { aiSorting.toLogic() },
+        radio = radio.toLogic(),
     )
 
     fun FTrackRef.toLogic(): TrackRef = when (this) {

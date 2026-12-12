@@ -181,6 +181,11 @@ private fun Groups(grouping: Grouping) {
                 JfText(groupText(context, grouping.by, group), style = JfType.listTitle, maxLines = 1, modifier = Modifier.weight(1f))
                 JfText(pluralStringResource(R.plurals.count_songs, group.songs.size, group.songs.size), style = JfType.small, color = colors.ink70)
             }
+            // Why they were not sorted (ADR-0035).
+            val word = AiSorting.word(grouping.by, group)
+            if (word is GroupWord.NotSorted) {
+                JfText(stringResource(R.string.group_not_sorted_reason, word.sources), style = JfType.small, color = colors.ink70, modifier = Modifier.padding(bottom = 10.dp))
+            }
         }
     }
 }
@@ -196,6 +201,7 @@ private fun groupByLabel(by: GroupBy): Int = when (by) {
 fun groupText(context: Context, by: GroupBy, group: SongGroup): String = when (val word = AiSorting.word(by, group)) {
     is GroupWord.Known -> context.getString(knownGroup(word.word))
     is GroupWord.Name -> word.text
+    is GroupWord.NotSorted -> context.getString(R.string.group_not_sorted)
     is GroupWord.Language -> {
         val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
         Locale.forLanguageTag(word.tag).getDisplayName(locale)

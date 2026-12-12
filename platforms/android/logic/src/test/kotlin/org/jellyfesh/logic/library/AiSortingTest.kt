@@ -83,6 +83,10 @@ class AiSortingTest {
         assertEquals(GroupWord.Known(KnownGroup.UnknownStyle), AiSorting.word(GroupBy.Style, SongGroup("und", null, emptyList())))
         assertEquals(GroupWord.Known(KnownGroup.NoLyrics), AiSorting.word(GroupBy.Mood, SongGroup("no-lyrics", null, emptyList())))
         assertEquals(GroupWord.Known(KnownGroup.Instrumental), AiSorting.word(GroupBy.Mood, SongGroup("zxx", null, emptyList())))
+        // Songs whose source keeps them out of AI, for every grouping (ADR-0035).
+        for (by in GroupBy.entries) {
+            assertEquals(GroupWord.NotSorted("Spotify"), AiSorting.word(by, SongGroup("not-sorted", "Spotify", emptyList())))
+        }
     }
 
     @Test

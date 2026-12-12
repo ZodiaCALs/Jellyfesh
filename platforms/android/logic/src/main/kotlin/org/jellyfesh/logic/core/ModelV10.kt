@@ -118,3 +118,23 @@ data class AiSortingSnapshot(
         val Empty = AiSortingSnapshot(0, available = false, plugin = null, engine = null, facets = emptyList(), models = emptyList(), grouping = null)
     }
 }
+
+// ---- Radio (v0.1.0, ADR-0035; docs/ui.md, "Radio") ------------------------------------------------
+
+/**
+ * The Radio slice: songs like the person's liked songs, from the library and the sources, a few
+ * queued at a time, until something else plays or Stop Radio. The core picks the songs.
+ */
+data class RadioSnapshot(
+    val version: Long,
+    /** Radio plays: the player and the queue say "Playing from Radio" and offer Stop Radio. */
+    val on: Boolean,
+    /** The liked songs Radio can start from; with none, "Like a few songs, then start Radio." */
+    val seeds: Int,
+    /** Radio is finding the next songs (asking the sources). */
+    val finding: Boolean,
+) {
+    companion object {
+        val Off = RadioSnapshot(0, on = false, seeds = 0, finding = false)
+    }
+}

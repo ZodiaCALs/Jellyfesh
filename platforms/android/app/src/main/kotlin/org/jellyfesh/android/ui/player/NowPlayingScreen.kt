@@ -101,6 +101,7 @@ import org.jellyfesh.logic.format.TimeFormat
 import org.jellyfesh.logic.player.NowPlayingMotion
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.player.PlayerTrack
+import org.jellyfesh.logic.player.RadioModel
 import org.jellyfesh.logic.player.RemoteModel
 import org.jellyfesh.logic.player.RemoteSession
 import org.jellyfesh.logic.seek.SeekGeometry
@@ -341,7 +342,7 @@ private fun PanelContent(panel: NowPlayingPanel, state: CoreState, track: Player
         NowPlayingPanel.Queue -> if (remote != null) {
             RemoteNote(R.drawable.ic_queue, stringResource(R.string.remote_queue, remote.service))
         } else {
-            QueueView(state.queue)
+            QueueView(state.queue, radio = state.radio)
         }
         NowPlayingPanel.Info -> InfoView(track, state.currentLyrics.takeIf { remote == null }, PlayerModel.durationUs(state))
         NowPlayingPanel.Comments -> CommentsView(
@@ -566,6 +567,9 @@ internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp, 
     val maker = rememberLyricsMaker()
     val makeAgain = stringResource(R.string.ai_make_again)
     val deleteMade = stringResource(R.string.ai_delete_made)
+    // While Radio plays (ADR-0035): Stop Radio.
+    val stopRadioLabel = stringResource(R.string.radio_stop)
+    val stopRadio = if (RadioModel.playing(state.radio)) SheetAction(stopRadioLabel, R.drawable.ic_radio) { graph.send(Command.StopRadio) } else null
     val miniPlayer = openMiniPlayer?.let { open -> SheetAction(stringResource(R.string.mini_player_open), R.drawable.ic_mini_player, onClick = open) }
     JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), {
         val link = track.link
@@ -583,14 +587,16 @@ internal fun MoreButton(state: CoreState, track: PlayerTrack, size: Dp = 44.dp, 
             target != null -> actions.showFor(
                 target,
                 // Lyrics AI Lyrics made: Make Again, and Delete Made Lyrics (which asks first).
-                extra = if (LyricsMakingModel.madeWith(state.currentLyrics) != null) {
-                    listOfNotNull(
-                        SheetAction(makeAgain, R.drawable.ic_sparkle) { maker.make(SongRef.Current) }.takeIf { state.aiLyrics.available },
-                        SheetAction(deleteMade, R.drawable.ic_trash, destructive = true) { maker.deleteMade(SongRef.Current) },
-                    )
-                } else {
-                    emptyList()
-                } + listOfNotNull(miniPlayer),
+                extra = listOfNotNull(stopRadio) + (
+                    if (LyricsMakingModel.madeWith(state.currentLyrics) != null) {
+                        listOfNotNull(
+                            SheetAction(makeAgain, R.drawable.ic_sparkle) { maker.make(SongRef.Current) }.takeIf { state.aiLyrics.available },
+                            SheetAction(deleteMade, R.drawable.ic_trash, destructive = true) { maker.deleteMade(SongRef.Current) },
+                        )
+                    } else {
+                        emptyList()
+                    }
+                    ) + listOfNotNull(miniPlayer),
             )
         }
     }, tint = Jf.colors.ink90, size = size, iconSize = if (size < 44.dp) 20.dp else 22.dp)

@@ -8,6 +8,7 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.Overlays
 import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.ScanStatus
+import org.jellyfesh.logic.player.RadioModel
 
 /**
  * Turns the core's discrete events into short messages: failed commands (a feature still being
@@ -45,10 +46,16 @@ fun SignalMessages(graph: AppGraph, overlays: Overlays) {
 
 /**
  * A command failure as the person reads it. The core's messages are English sentences for now;
- * the one the shell recognises is the "not available in this build yet" of features still being
- * integrated in this release.
+ * the ones the shell recognises are the "not available in this build yet" of features still being
+ * integrated in this release, and why Radio could not start (ADR-0035).
  */
-fun describeFailure(context: android.content.Context, error: String): String =
-    if (isNotAvailable(error)) context.getString(R.string.not_available_yet) else error
+fun describeFailure(context: android.content.Context, error: String): String = when {
+    isNotAvailable(error) -> context.getString(R.string.not_available_yet)
+    else -> when (RadioModel.refusal(error)) {
+        RadioModel.Refusal.LikeFirst -> context.getString(R.string.radio_like_first)
+        RadioModel.Refusal.Offline -> context.getString(R.string.radio_offline)
+        null -> error
+    }
+}
 
 fun isNotAvailable(error: String): Boolean = error.contains("not available", ignoreCase = true)

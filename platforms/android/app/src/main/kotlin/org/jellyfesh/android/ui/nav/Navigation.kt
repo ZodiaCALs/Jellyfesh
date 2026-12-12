@@ -110,6 +110,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.RepeatMode
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.player.PlayerTrack
+import org.jellyfesh.logic.player.RadioModel
 import org.jellyfesh.logic.player.RemoteModel
 import org.jellyfesh.logic.player.RemoteSession
 import org.jellyfesh.logic.seek.SeekGeometry
@@ -540,6 +541,10 @@ fun PlayerBar(state: CoreState, onOpen: (NowPlayingPanel?) -> Unit, modifier: Mo
                 },
                 end = {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // While Radio plays (ADR-0035): its glyph, "Playing from Radio", opening the queue.
+                        if (RadioModel.playing(state.radio)) {
+                            JfIconButton(R.drawable.ic_radio, stringResource(R.string.radio_playing), { onOpen(NowPlayingPanel.Queue) }, size = 40.dp, iconSize = 20.dp)
+                        }
                         QualityBadge(state, Modifier.padding(end = Tokens.Space.s1.dp))
                         if (tools.paneButtons) {
                             JfIconButton(R.drawable.ic_lyrics, stringResource(R.string.np_lyrics), { onOpen(NowPlayingPanel.Lyrics) }, size = 40.dp, iconSize = 20.dp)
