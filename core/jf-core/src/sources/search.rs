@@ -31,7 +31,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crossbeam_channel::{Receiver, RecvTimeoutError, Select, Sender};
+use crossbeam_channel::{Receiver, RecvError, RecvTimeoutError, Select, Sender, TryRecvError};
 use jf_plugin_host::{Cancel, ItemPage, PageRequest, Reply, SearchFilters};
 
 use super::Ctx;
@@ -204,27 +204,36 @@ fn ask(
     let deadline = Instant::now() + ctx.search_timeout;
     while !pending.is_empty() {
         let left = deadline.saturating_duration_since(Instant::now());
-        let received = {
+        let ready = {
             let mut select = Select::new();
             select.recv(jobs);
             for (_, _, reply) in &pending {
                 select.recv(reply);
             }
-            match select.select_timeout(left) {
-                Err(_) => None,
-                Ok(operation) if operation.index() == 0 => {
-                    // A newer search (or none: the core is shutting down).
-                    return operation.recv(jobs).ok();
-                }
-                Ok(operation) => {
-                    let index = operation.index() - 1;
-                    Some((index, operation.recv(&pending[index].2)))
-                }
-            }
+            select.ready_timeout(left)
         };
         // Out of time: the sources that have not finished are published below.
-        let Some((index, result)) = received else {
+        if ready.is_err() {
             break;
+        }
+        // A newer search (or none: the core is shutting down) ends this one.
+        match jobs.try_recv() {
+            Ok(newer) => return Some(newer),
+            Err(TryRecvError::Disconnected) => return None,
+            Err(TryRecvError::Empty) => {}
+        }
+        // Of the answers that came, the first asked (a source's kinds in the
+        // tab's order), so the updates come in the same order every time.
+        let Some((index, result)) = pending
+            .iter()
+            .enumerate()
+            .find_map(|(index, (_, _, reply))| match reply.try_recv() {
+                Ok(answer) => Some((index, Ok(answer))),
+                Err(TryRecvError::Disconnected) => Some((index, Err(RecvError))),
+                Err(TryRecvError::Empty) => None,
+            })
+        else {
+            continue;
         };
         let (source, kind, _) = pending.remove(index);
         let entry = &mut asked[source];
@@ -314,6 +323,10 @@ fn publish(ctx: &Ctx, job: &SearchJob, asked: &mut Asked, merged: &mut Merged, d
         cursors.push((*kind, page.next.clone(), page.total));
     }
     let answer = Answer::plugin(&plugin, items, &ctx.links(&plugin), ctx.finished());
+    if answer.rows.is_empty() && !asked.finished && !done {
+        // Nothing to show yet (its albums came before any song, say).
+        return;
+    }
     let groups: Vec<SearchGroup> = cursors
         .into_iter()
         .filter_map(|(kind, next, total)| {
