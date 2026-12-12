@@ -505,6 +505,12 @@ pub fn now_playing_menu(np: &jf_core::NowPlaying, album_id: Option<i64>) -> gio:
     if playing.n_items() > 0 {
         menu.append_section(None, &playing);
     }
+    // While Radio plays (ADR-0035).
+    if crate::logic::radio::playing(&app().radio.borrow()) {
+        let radio = gio::Menu::new();
+        radio.append(Some(&tr("Stop Radio")), Some("app.stop-radio"));
+        menu.append_section(None, &radio);
+    }
     let more = gio::Menu::new();
     if let Some(album) = album_id {
         entry(&more, &tr("Go to Album"), "win.show-album", album.to_variant());

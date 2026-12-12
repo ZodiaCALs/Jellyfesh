@@ -5,6 +5,8 @@
 //! (`RefreshForYou`), which answers at once with what it keeps and again as
 //! the sources answer; nothing polls.
 //!
+//! Radio's card comes first (ADR-0035; `ui::radio`).
+//!
 //! A source's shelf is titled with its name and icon, with its credit and
 //! "Updated {time} ago"; placeholders stand in while it loads with nothing
 //! kept, and a source that failed says why, with Try Again for that source
@@ -37,6 +39,7 @@ pub fn page() -> adw::NavigationPage {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
     body.add_css_class("for-you");
     body.append(&title);
+    body.append(&crate::ui::radio::card());
     let shelves = Shelves::new();
     body.append(&shelves.root);
     // At most 1,100 px wide, lined up with the page's start, as Home.
@@ -54,6 +57,7 @@ pub fn home_section() -> (gtk::Box, Rc<Shelves>) {
     let section = gtk::Box::new(gtk::Orientation::Vertical, 12);
     section.add_css_class("home-for-you");
     section.append(&heading(&tr("For You")));
+    section.append(&crate::ui::radio::card());
     let shelves = Shelves::new();
     section.append(&shelves.root);
     (section, shelves)

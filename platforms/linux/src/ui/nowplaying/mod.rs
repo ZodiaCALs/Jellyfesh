@@ -651,6 +651,7 @@ impl NowPlaying {
                     update_more(&inner);
                     update_comments_tab(&inner);
                 }
+                Change::Radio => update_more(&inner),
                 Change::Theme | Change::Settings => {
                     update_backdrop(&inner);
                     if matches!(change, Change::Settings) {
@@ -1085,8 +1086,10 @@ fn update_more(inner: &Inner) {
         let current = lyrics.as_deref().filter(|l| l.uid == np.uid);
         crate::logic::ailyrics::made_with(current).is_some()
     };
+    // Stop Radio follows Radio: part of the key.
+    let radio = crate::logic::radio::playing(&a.radio.borrow());
     let key = format!(
-        "local {} {album:?} {service} {:?} {desktop} {made}",
+        "local {} {album:?} {service} {:?} {desktop} {made} {radio}",
         np.uid, np.link
     );
     set_more(inner, key, || Some(actions::now_playing_menu(&np, album)));

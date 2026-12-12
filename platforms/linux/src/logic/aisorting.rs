@@ -9,6 +9,9 @@ use jf_core::{
     SongGroup, TextModelStatus,
 };
 
+/// The group of songs whose source keeps them out of AI, for any grouping.
+pub const NOT_SORTED: &str = "not-sorted";
+
 /// Group By's choices, in order.
 pub const FACETS: [GroupBy; 4] = [GroupBy::Language, GroupBy::Singer, GroupBy::Style, GroupBy::Mood];
 
@@ -179,6 +182,10 @@ pub enum GroupWord<'a> {
     /// A singer, a plugin's own tag or a key the app does not know, as
     /// written.
     Name(&'a str),
+    /// Songs whose sources (their names) keep them out of AI (ADR-0035):
+    /// "Not Sorted", and "{name} doesn't allow its songs to be used with
+    /// AI."
+    NotSorted(&'a str),
 }
 
 /// A group's name as written: the plugin's, or its key without `prefix`.
@@ -197,6 +204,9 @@ fn written<'a>(group: &'a SongGroup, prefix: &str) -> &'a str {
 /// The word for a group of songs grouped by `by`.
 pub fn group_word(by: GroupBy, group: &SongGroup) -> GroupWord<'_> {
     let key = group.key.trim();
+    if key == NOT_SORTED {
+        return GroupWord::NotSorted(written(group, ""));
+    }
     match by {
         GroupBy::Language => match key {
             "yue" => GroupWord::Cantonese,
@@ -477,6 +487,9 @@ mod tests {
         worded(GroupBy::Mood, "zxx", None, W::Instrumental);
         worded(GroupBy::Mood, "no-lyrics", None, W::Mood(Mood::NoLyrics));
         worded(GroupBy::Mood, "dreamy", None, W::Name("dreamy"));
+        for by in FACETS {
+            worded(by, "not-sorted", Some("Spotify"), W::NotSorted("Spotify"));
+        }
     }
 
     #[test]

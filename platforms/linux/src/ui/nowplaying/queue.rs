@@ -183,6 +183,8 @@ impl Queue {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 8);
         root.add_css_class("queue-panel");
         root.append(&head);
+        // While Radio plays (ADR-0035): "Playing from Radio", Stop Radio.
+        root.append(&crate::ui::radio::banner());
         root.append(&stack);
         let queue = Rc::new(Queue {
             root,

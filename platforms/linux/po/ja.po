@@ -3293,6 +3293,51 @@ msgstr "オーディオファイル"
 msgid "Open Files"
 msgstr "ファイルを開く"
 
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Like a few songs, then start Radio."
+msgstr "何曲かお気に入りにしてから、ラジオを開始してください。"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "You're offline, and none of your liked songs is on this device."
+msgstr "オフラインで、お気に入りの曲がこのデバイスにありません。"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Radio"
+msgstr "ラジオ"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Start Radio"
+msgstr "ラジオを開始"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Stop Radio"
+msgstr "ラジオを停止"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Playing from Radio"
+msgstr "ラジオから再生中"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Songs like your favourites, from your library and your sources."
+msgstr "お気に入りに似た曲を、ライブラリとソースから。"
+
+#: src/ui/sortsheet.rs
+#, no-c-format
+msgid "Not Sorted"
+msgstr "未分類"
+
+#: src/ui/sortsheet.rs
+#, no-c-format
+msgid "{name} doesn't allow its songs to be used with AI."
+msgstr "{name}はAIでの曲の利用を許可していません。"
+
 #, no-c-format
 #~ msgid "Jellyfesh Pro · Licence …{suffix}"
 #~ msgstr "Jellyfesh Pro · ライセンス …{suffix}"

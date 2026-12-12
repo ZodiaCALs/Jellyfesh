@@ -74,6 +74,7 @@ pub fn group_name(by: GroupBy, group: &SongGroup) -> String {
         GroupWord::Style(style) => style_word(style),
         GroupWord::Mood(mood) => mood_word(mood),
         GroupWord::Name(name) => name.to_owned(),
+        GroupWord::NotSorted(_) => tr("Not Sorted"),
     }
 }
 
@@ -487,6 +488,14 @@ impl SortSheet {
                 let row = adw::ActionRow::builder()
                     .title(gtk::glib::markup_escape_text(&name).as_str())
                     .build();
+                // Why its songs were not sorted (ADR-0035).
+                if let GroupWord::NotSorted(sources) = aisorting::group_word(g.by, group) {
+                    let why = trf(
+                        "{name} doesn't allow its songs to be used with AI.",
+                        &[("name", sources)],
+                    );
+                    row.set_subtitle(gtk::glib::markup_escape_text(&why).as_str());
+                }
                 let count = gtk::Label::new(Some(&detail));
                 count.add_css_class("dim-label");
                 row.add_suffix(&count);

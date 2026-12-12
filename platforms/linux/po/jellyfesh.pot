@@ -3266,3 +3266,48 @@ msgstr ""
 #, no-c-format
 msgid "Open Files"
 msgstr ""
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Like a few songs, then start Radio."
+msgstr ""
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "You're offline, and none of your liked songs is on this device."
+msgstr ""
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Radio"
+msgstr ""
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Start Radio"
+msgstr ""
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Stop Radio"
+msgstr ""
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Playing from Radio"
+msgstr ""
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Songs like your favourites, from your library and your sources."
+msgstr ""
+
+#: src/ui/sortsheet.rs
+#, no-c-format
+msgid "Not Sorted"
+msgstr ""
+
+#: src/ui/sortsheet.rs
+#, no-c-format
+msgid "{name} doesn't allow its songs to be used with AI."
+msgstr ""

@@ -3267,6 +3267,51 @@ msgstr "音訊檔案"
 msgid "Open Files"
 msgstr "開啟檔案"
 
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Like a few songs, then start Radio."
+msgstr "先將幾首歌加入最愛，再開始電台。"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "You're offline, and none of your liked songs is on this device."
+msgstr "你已離線，而你最愛的歌曲都不在此裝置上。"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Radio"
+msgstr "電台"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Start Radio"
+msgstr "開始電台"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Stop Radio"
+msgstr "停止電台"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Playing from Radio"
+msgstr "正在從電台播放"
+
+#: src/ui/radio.rs
+#, no-c-format
+msgid "Songs like your favourites, from your library and your sources."
+msgstr "與你的最愛相似的歌，來自資料庫和你的來源。"
+
+#: src/ui/sortsheet.rs
+#, no-c-format
+msgid "Not Sorted"
+msgstr "未分類"
+
+#: src/ui/sortsheet.rs
+#, no-c-format
+msgid "{name} doesn't allow its songs to be used with AI."
+msgstr "{name} 不允許其歌曲用於 AI。"
+
 #, no-c-format
 #~ msgid "Jellyfesh Pro · Licence …{suffix}"
 #~ msgstr "Jellyfesh Pro · 授權 …{suffix}"
