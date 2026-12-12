@@ -1,11 +1,22 @@
-//! Update checks for direct downloads (ADR-0021 §5).
+//! Update checks for direct downloads (ADR-0021 §5, amended for v0.1.0).
 //!
 //! Only builds with `Distribution::Direct` check: at most once a day while
 //! `Settings::check_for_updates` is on, and on `Command::CheckForUpdates`.
 //! The check reads GitHub's list of releases (`Config::update_url`) and
-//! offers the newest release newer than this build, pre-releases included
-//! while Jellyfesh is in beta. Nothing is downloaded or installed. The
-//! request carries no identifier beyond what any HTTPS request does.
+//! offers the newest release newer than this build that this build may be
+//! offered:
+//!
+//! * a full release (0.1.0 or later, with no pre-release part, such as
+//!   0.1.0 itself) is offered only newer full releases: it skips releases
+//!   GitHub marks as pre-releases and versions with a pre-release part
+//!   (`0.1.1-beta.1`);
+//! * a pre-release (a version with a pre-release part, or any 0.0.x of the
+//!   public beta, which were all GitHub pre-releases) is offered
+//!   pre-releases and full releases alike, as before 0.1.0.
+//!
+//! Drafts and tags that are not versions never count. Nothing is downloaded
+//! or installed. The request carries no identifier beyond what any HTTPS
+//! request does.
 //!
 //! A thread of its own does the waiting and the asking, and publishes the
 //! `Update` slice itself. When the last check was is kept in
@@ -49,14 +60,28 @@ struct Release {
     html_url: String,
     #[serde(default)]
     draft: bool,
+    /// Marked as a pre-release on GitHub (every release before 0.1.0 was).
+    #[serde(default)]
+    prerelease: bool,
+}
+
+/// Whether `version` is a full release: 0.1.0 or later, with no pre-release
+/// part. The versions before 0.1.0 were the public beta, published as
+/// GitHub pre-releases, as release.yml still publishes every other tag.
+pub(crate) fn is_full_release(version: &semver::Version) -> bool {
+    version.pre.is_empty() && (version.major, version.minor, version.patch) >= (0, 1, 0)
 }
 
 /// The newest release in `body` (GitHub's JSON list) that is newer than
-/// `current`, pre-releases included. Tags may start with `v`; releases
-/// whose tag is not a version, and drafts, are skipped.
+/// `current` and may be offered to it. A full release (`is_full_release`)
+/// is offered only full releases: GitHub pre-releases and versions with a
+/// pre-release part are skipped. A pre-release is offered pre-releases too.
+/// Tags may start with `v`; releases whose tag is not a version, and drafts,
+/// are skipped.
 pub(crate) fn newest(body: &[u8], current: &semver::Version) -> Result<Option<UpdateInfo>, String> {
     let releases: Vec<Release> =
         serde_json::from_slice(body).map_err(|e| format!("the release list could not be read: {e}"))?;
+    let full_releases_only = is_full_release(current);
     let best = releases
         .iter()
         .filter(|r| !r.draft)
@@ -64,6 +89,7 @@ pub(crate) fn newest(body: &[u8], current: &semver::Version) -> Result<Option<Up
             let version = semver::Version::parse(r.tag_name.trim().trim_start_matches(['v', 'V'])).ok()?;
             Some((version, r))
         })
+        .filter(|(version, release)| !full_releases_only || (!release.prerelease && version.pre.is_empty()))
         .filter(|(version, _)| version > current)
         .max_by(|a, b| a.0.cmp(&b.0));
     Ok(best.map(|(version, release)| UpdateInfo {
@@ -238,52 +264,168 @@ pub(crate) fn spawn(
 mod tests {
     use super::*;
 
-    fn list(tags: &[(&str, bool)]) -> Vec<u8> {
-        let releases: Vec<serde_json::Value> = tags
+    /// How a release is published on GitHub.
+    #[derive(Clone, Copy)]
+    enum Kind {
+        /// A full release.
+        Full,
+        /// Marked as a pre-release.
+        Pre,
+        /// A draft (only people with push access see one).
+        Draft,
+    }
+    use Kind::{Draft, Full, Pre};
+
+    /// A releases list as GitHub's API gives it, with invented releases.
+    fn list(releases: &[(&str, Kind)]) -> Vec<u8> {
+        let releases: Vec<serde_json::Value> = releases
             .iter()
-            .map(|(tag, draft)| {
+            .map(|(tag, kind)| {
                 serde_json::json!({
                     "tag_name": tag,
                     "html_url": format!("https://github.com/ZodiaCALs/Jellyfesh/releases/tag/{tag}"),
-                    "draft": draft,
-                    "prerelease": tag.contains('-'),
+                    "draft": matches!(kind, Draft),
+                    "prerelease": matches!(kind, Pre),
                 })
             })
             .collect();
         serde_json::to_vec(&releases).unwrap()
     }
 
+    fn version(text: &str) -> semver::Version {
+        semver::Version::parse(text).unwrap()
+    }
+
+    /// The version a build of `current` is offered from the list, or "nothing".
+    fn offered(releases: &[(&str, Kind)], current: &str) -> String {
+        newest(&list(releases), &version(current))
+            .unwrap()
+            .map_or_else(|| "nothing".into(), |update| update.version)
+    }
+
     #[test]
-    fn picks_the_newest_newer_release_pre_releases_included() {
-        let current = semver::Version::parse("0.0.7").unwrap();
+    fn full_releases_are_0_1_0_or_later_without_a_pre_release_part() {
+        for full in ["0.1.0", "0.1.1", "0.2.0", "0.10.3", "1.0.0", "0.1.0+build.5"] {
+            assert!(is_full_release(&version(full)), "{full}");
+        }
+        for beta in [
+            "0.0.0",
+            "0.0.7",
+            "0.0.10",
+            "0.1.0-rc.1",
+            "0.1.1-beta.1",
+            "1.0.0-alpha",
+        ] {
+            assert!(!is_full_release(&version(beta)), "{beta}");
+        }
+    }
+
+    #[test]
+    fn a_beta_build_is_offered_the_newest_newer_release_pre_releases_included() {
+        // The public beta, as before 0.1.0: every release was a pre-release.
         let body = list(&[
-            ("v0.0.6", false),
-            ("v0.0.8-beta.1", false),
-            ("v0.0.7", false),
-            ("nightly", false),
+            ("v0.0.6", Pre),
+            ("v0.0.8-beta.1", Pre),
+            ("v0.0.7", Pre),
+            ("nightly", Full),
         ]);
-        let found = newest(&body, &current).unwrap().unwrap();
+        let found = newest(&body, &version("0.0.7")).unwrap().unwrap();
         assert_eq!(found.version, "0.0.8-beta.1");
         assert!(found.url.ends_with("/v0.0.8-beta.1"));
+        assert_eq!(offered(&[("v0.0.11", Pre), ("v0.0.10", Pre)], "0.0.10"), "0.0.11");
         // A release beats its own pre-releases; drafts never count.
-        let body = list(&[("v0.0.8-beta.1", false), ("v0.0.8", false), ("v0.1.0", true)]);
-        assert_eq!(newest(&body, &current).unwrap().unwrap().version, "0.0.8");
+        assert_eq!(
+            offered(
+                &[("v0.0.8-beta.1", Pre), ("v0.0.8", Pre), ("v0.1.0", Draft)],
+                "0.0.7"
+            ),
+            "0.0.8"
+        );
+        // 0.1.0, the first full release, reaches the betas; text-models-1 is not a version.
+        let after = [("text-models-1", Full), ("v0.1.0", Full), ("v0.0.10", Pre)];
+        assert_eq!(offered(&after, "0.0.10"), "0.1.0");
+        // A pre-release newer than that is offered to them as well.
+        assert_eq!(
+            offered(&[("v0.1.1-beta.1", Pre), ("v0.1.0", Full)], "0.0.10"),
+            "0.1.1-beta.1"
+        );
         // Nothing newer, or only older releases.
-        assert_eq!(
-            newest(&list(&[("v0.0.7", false), ("0.0.5", false)]), &current).unwrap(),
-            None
-        );
+        assert_eq!(offered(&[("v0.0.7", Pre), ("0.0.5", Pre)], "0.0.7"), "nothing");
         // A pre-release of this version is older than it.
-        assert_eq!(newest(&list(&[("v0.0.7-rc.1", false)]), &current).unwrap(), None);
-        // A pre-release build sees its release as newer.
-        let beta = semver::Version::parse("0.0.7-beta.2").unwrap();
+        assert_eq!(offered(&[("v0.0.7-rc.1", Pre)], "0.0.7"), "nothing");
+    }
+
+    #[test]
+    fn a_pre_release_build_is_offered_pre_releases_and_its_full_release() {
+        let beta = "0.1.1-beta.1";
         assert_eq!(
-            newest(&list(&[("v0.0.7", false)]), &beta)
-                .unwrap()
-                .unwrap()
-                .version,
-            "0.0.7"
+            offered(&[("v0.1.1-beta.2", Pre), ("v0.1.0", Full)], beta),
+            "0.1.1-beta.2"
         );
+        // The full release newer than the installed beta, which beats the pre-releases before it.
+        assert_eq!(offered(&[("v0.1.1", Full)], beta), "0.1.1");
+        assert_eq!(
+            offered(
+                &[("v0.1.1-beta.2", Pre), ("v0.1.1", Full), ("v0.1.1-beta.1", Pre)],
+                beta
+            ),
+            "0.1.1"
+        );
+        // And a pre-release newer than that full release.
+        assert_eq!(
+            offered(&[("v0.1.2-beta.1", Pre), ("v0.1.1", Full)], beta),
+            "0.1.2-beta.1"
+        );
+        // The full release before it is older.
+        assert_eq!(
+            offered(&[("v0.1.0", Full), ("v0.1.1-beta.1", Pre)], beta),
+            "nothing"
+        );
+    }
+
+    #[test]
+    fn a_full_release_is_offered_only_newer_full_releases() {
+        let installed = "0.1.0";
+        assert_eq!(offered(&[("v0.1.1", Full), ("v0.1.0", Full)], installed), "0.1.1");
+        // Pre-releases newer than it are skipped: marked so on GitHub with a pre-release part, a
+        // pre-release part alone, or the mark alone.
+        assert_eq!(offered(&[("v0.1.1-beta.1", Pre)], installed), "nothing");
+        assert_eq!(offered(&[("v0.2.0-rc.1", Full)], installed), "nothing");
+        assert_eq!(offered(&[("v0.1.2", Pre)], installed), "nothing");
+        // The newest full release, even with newer pre-releases above it.
+        let body = [
+            ("v0.3.0-beta.1", Pre),
+            ("v0.2.1", Pre),
+            ("text-models-2", Full),
+            ("v0.2.0", Full),
+            ("v0.1.1-beta.1", Pre),
+            ("v0.1.0", Full),
+        ];
+        let found = newest(&list(&body), &version(installed)).unwrap().unwrap();
+        assert_eq!(found.version, "0.2.0");
+        assert!(found.url.ends_with("/v0.2.0"));
+        // Drafts, older releases and tags that are not versions never count.
+        let none_newer = [
+            ("v0.2.0", Draft),
+            ("text-models-1", Full),
+            ("v0.1.0", Full),
+            ("v0.0.10", Pre),
+        ];
+        assert_eq!(offered(&none_newer, installed), "nothing");
+        // So for every later full release.
+        assert_eq!(
+            offered(&[("v1.0.0-rc.1", Pre), ("v0.9.0", Full)], "0.5.3"),
+            "0.9.0"
+        );
+        // A list without the pre-release mark still skips versions with a pre-release part.
+        let unmarked =
+            br#"[{"tag_name": "v0.2.0-beta.1", "html_url": "https://example.invalid/v0.2.0-beta.1"}]"#;
+        assert_eq!(newest(unmarked, &version(installed)).unwrap(), None);
+    }
+
+    #[test]
+    fn a_list_that_is_not_a_release_list_is_an_error() {
+        let current = version("0.1.0");
         assert!(newest(b"not json", &current).is_err());
         assert!(newest(b"{}", &current).is_err());
     }

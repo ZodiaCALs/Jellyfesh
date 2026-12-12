@@ -474,7 +474,9 @@ fn the_look_comes_from_the_appearance_plugin_while_pro_is_active() {
     assert_eq!(env.core.snapshot().look.plugin, None);
 }
 
-/// A releases list as GitHub's API gives it, with invented releases.
+/// A releases list as GitHub's API gives it, with invented releases. Every build is offered
+/// v99.0.0, a beta (which is offered pre-releases too) as well as a full release (which is not):
+/// the pre-release is older. `update.rs`'s tests hold the rules for each.
 fn releases() -> serde_json::Value {
     let release = |tag: &str, draft: bool| {
         json!({
@@ -486,6 +488,7 @@ fn releases() -> serde_json::Value {
     };
     json!([
         release("v99.1.0", true),
+        release("v99.0.0", false),
         release("v99.0.0-beta.1", false),
         release("v0.0.1", false)
     ])
@@ -513,8 +516,8 @@ fn direct_downloads_check_for_updates() {
     let update = env.core.snapshot().update;
     assert!(update.supported && update.auto && !update.checking);
     let available = update.available.clone().unwrap();
-    assert_eq!(available.version, "99.0.0-beta.1", "drafts never count");
-    assert!(available.url.ends_with("/v99.0.0-beta.1"));
+    assert_eq!(available.version, "99.0.0", "drafts never count");
+    assert!(available.url.ends_with("/v99.0.0"));
     assert!(update.last_checked_ms.is_some());
     assert_eq!(server.count("/releases"), 1);
 
