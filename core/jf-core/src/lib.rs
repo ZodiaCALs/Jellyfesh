@@ -255,6 +255,11 @@ impl Core {
         Ok(self.library()?.artists(offset, limit)?)
     }
 
+    /// One artist by id (its name and track count), or `None`.
+    pub fn artist(&self, id: i64) -> Result<Option<Artist>, CoreError> {
+        Ok(self.library()?.artist(id)?)
+    }
+
     pub fn search(&self, text: &str, limit: usize) -> Result<SearchResults, CoreError> {
         Ok(self.library()?.search(text, limit)?)
     }
