@@ -747,4 +747,13 @@
     <string name="group_romantic">浪漫</string>
     <string name="group_unclear">不明确</string>
     <string name="group_no_lyrics">没有歌词</string>
+    <string name="radio">电台</string>
+    <string name="radio_start">开始电台</string>
+    <string name="radio_stop">停止电台</string>
+    <string name="radio_playing">正在从电台播放</string>
+    <string name="radio_about">与你收藏的歌曲相似的歌，来自资料库和你的来源。</string>
+    <string name="radio_like_first">先收藏几首歌，再开始电台。</string>
+    <string name="radio_offline">你已离线，而你收藏的歌曲都不在此设备上。</string>
+    <string name="group_not_sorted">未分类</string>
+    <string name="group_not_sorted_reason">%1$s 不允许其歌曲用于 AI。</string>
 </resources>

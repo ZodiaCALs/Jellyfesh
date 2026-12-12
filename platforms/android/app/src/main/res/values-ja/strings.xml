@@ -747,4 +747,13 @@
     <string name="group_romantic">ロマンチック</string>
     <string name="group_unclear">判別不能</string>
     <string name="group_no_lyrics">歌詞がありません</string>
+    <string name="radio">ラジオ</string>
+    <string name="radio_start">ラジオを開始</string>
+    <string name="radio_stop">ラジオを停止</string>
+    <string name="radio_playing">ラジオから再生中</string>
+    <string name="radio_about">お気に入りに似た曲を、ライブラリとソースから。</string>
+    <string name="radio_like_first">何曲かお気に入りにしてから、ラジオを開始してください。</string>
+    <string name="radio_offline">オフラインで、お気に入りの曲がこのデバイスにありません。</string>
+    <string name="group_not_sorted">未分類</string>
+    <string name="group_not_sorted_reason">%1$sはAIでの曲の利用を許可していません。</string>
 </resources>

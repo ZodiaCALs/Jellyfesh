@@ -29,6 +29,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.ui.components.EmptyState
+import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.ScreenTitle
@@ -37,11 +38,15 @@ import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.sources.PluginIcon
 import org.jellyfesh.android.ui.sources.ShelfContent
 import org.jellyfesh.android.ui.sources.ShelfPlaceholders
+import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
+import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.statusBarFade
+import org.jellyfesh.logic.core.RadioSnapshot
 import org.jellyfesh.logic.core.Shelf
 import org.jellyfesh.logic.core.ShelfStyle
+import org.jellyfesh.logic.player.RadioModel
 import org.jellyfesh.logic.sources.ForYouModel
 import org.jellyfesh.logic.sources.ForYouShelf
 import org.jellyfesh.logic.state.CoreState
@@ -87,6 +92,8 @@ fun RefreshForYouOnShow() {
  */
 fun LazyListScope.forYouShelves(state: CoreState, nested: Boolean = false) {
     val titleStyle = if (nested) JfType.nowPlayingArtist else JfType.section
+    // Radio's card comes first (v0.1.0, ADR-0035).
+    item(key = "fy-radio") { RadioCard(state.radio, titleStyle) }
     val shelves = ForYouModel.shelves(state.forYou)
     if (shelves.isEmpty()) {
         item(key = "fy-empty") {
@@ -115,6 +122,40 @@ fun LazyListScope.forYouShelves(state: CoreState, nested: Boolean = false) {
                 item(key = shelf.key) { ShelfContent(Shelf(shelf.key, shelf.because.artist, ShelfStyle.Row, shelf.because.items, null), state) }
             }
             is ForYouShelf.BecausePlaceholder -> item(key = shelf.key) { ShelfPlaceholders(shelves = 1) }
+        }
+    }
+}
+
+/**
+ * Radio's card (docs/ui.md, "Radio"; [RadioModel]): its glyph, "Radio" in [titleStyle], a line,
+ * and Start Radio, or Stop Radio while it plays; with nothing to start from, "Like a few songs,
+ * then start Radio." and no button.
+ */
+@Composable
+private fun RadioCard(radio: RadioSnapshot, titleStyle: TextStyle) {
+    val graph = LocalGraph.current
+    val colors = Jf.colors
+    val card = RadioModel.card(radio)
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        JfIcon(R.drawable.ic_radio, colors.accent)
+        Column(Modifier.weight(1f)) {
+            JfText(stringResource(R.string.radio), style = titleStyle, maxLines = 1, modifier = Modifier.semantics { heading() })
+            val line = when (card.text) {
+                RadioModel.CardText.Playing -> R.string.radio_playing
+                RadioModel.CardText.About -> R.string.radio_about
+                RadioModel.CardText.LikeFirst -> R.string.radio_like_first
+            }
+            JfText(stringResource(line), style = JfType.small, color = colors.ink70)
+        }
+        val command = RadioModel.command(card.action)
+        if (command != null) {
+            val label = if (card.action == RadioModel.CardAction.Stop) R.string.radio_stop else R.string.radio_start
+            val style = if (card.action == RadioModel.CardAction.Stop) ButtonStyle.Tonal else ButtonStyle.Accent
+            JfButton(stringResource(label), { graph.send(command) }, style = style)
         }
     }
 }

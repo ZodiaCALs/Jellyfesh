@@ -178,6 +178,15 @@ sealed interface Command {
     /** For You's shelves: every part ([plugin] null) as the page shows, or one source's again (Try Again). */
     data class RefreshForYou(val plugin: String?) : Command
 
+    /**
+     * Start Radio (v0.1.0, ADR-0035): the queue becomes one of the liked songs, and songs like them
+     * follow a few at a time. Fails without liked songs ("Like a few songs, then start Radio.").
+     */
+    data object StartRadio : Command
+
+    /** Stop Radio: the songs Radio queued after the one playing go; the one playing plays on. */
+    data object StopRadio : Command
+
     /** The person accepted "Download from {Service}?": the plugin's downloads stop asking (v0.0.10). */
     data class AcknowledgeDownloads(val plugin: String) : Command
 

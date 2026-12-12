@@ -21,6 +21,12 @@ sealed interface GroupWord {
 
     /** A name the core gives (a singer, a style tag). */
     data class Name(val text: String) : GroupWord
+
+    /**
+     * Songs whose sources ([sources], their names) keep them out of AI (ADR-0035): "Not Sorted",
+     * and "{name} doesn't allow its songs to be used with AI."
+     */
+    data class NotSorted(val sources: String) : GroupWord
 }
 
 enum class KnownGroup {
@@ -111,7 +117,16 @@ object AiSorting {
         (model?.state as? org.jellyfesh.logic.core.TextModelStatus.Failed)?.message
 
     /** A group's word: languages by the platform's name for their tag, styles and moods in the app's words, singers by name. */
-    fun word(by: GroupBy, group: SongGroup): GroupWord = when (by) {
+    /** The group of songs whose source keeps them out of AI, for any grouping (ADR-0035). */
+    const val NOT_SORTED = "not-sorted"
+
+    fun word(by: GroupBy, group: SongGroup): GroupWord = if (group.key == NOT_SORTED) {
+        GroupWord.NotSorted(group.name?.takeIf { it.isNotBlank() } ?: "")
+    } else {
+        known(by, group)
+    }
+
+    private fun known(by: GroupBy, group: SongGroup): GroupWord = when (by) {
         GroupBy.Language -> when (group.key) {
             "yue" -> GroupWord.Known(KnownGroup.Cantonese)
             "zxx" -> GroupWord.Known(KnownGroup.Instrumental)

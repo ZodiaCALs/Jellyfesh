@@ -60,9 +60,11 @@ import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.QueueItem
 import org.jellyfesh.logic.core.QueueSnapshot
+import org.jellyfesh.logic.core.RadioSnapshot
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.format.Labels
 import org.jellyfesh.logic.library.DownloadsModel
+import org.jellyfesh.logic.player.RadioModel
 import org.jellyfesh.logic.queue.QueueDrag
 import org.jellyfesh.logic.queue.QueueModel
 import org.jellyfesh.logic.queue.UpNextTail
@@ -72,6 +74,21 @@ import org.jellyfesh.android.ui.theme.rounded
 
 private val ROW_HEIGHT = 64.dp
 
+/** "Playing from Radio", with Stop Radio (ADR-0035). */
+@Composable
+private fun RadioLine(onStop: () -> Unit) {
+    val colors = Jf.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        JfIcon(R.drawable.ic_radio, colors.ink70, size = 20.dp)
+        JfText(stringResource(R.string.radio_playing), style = JfType.small, color = colors.ink70, maxLines = 1, modifier = Modifier.weight(1f))
+        JfButton(stringResource(R.string.radio_stop), onStop, style = ButtonStyle.Quiet)
+    }
+}
+
 /**
  * Up Next: every entry after the current one, in playback order. The Queue slice carries the next
  * 50; the rest is read from the core in pages as it scrolls into view (`queue_window`, read again
@@ -79,10 +96,11 @@ private val ROW_HEIGHT = 64.dp
  * it: a drop within the slice's rows shows at once, and every drop becomes `MoveInQueue`, which
  * the next Queue slice confirms (QueueModel). TalkBack gets "Move up" and "Move down" on each row.
  * Each row's More, a long press or a right-click opens the song menu with Remove from Queue
- * (docs/ui.md, "Rows and cards").
+ * (docs/ui.md, "Rows and cards"). While Radio plays ([radio], ADR-0035): "Playing from Radio" and
+ * Stop Radio under the heading.
  */
 @Composable
-fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier) {
+fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier, radio: RadioSnapshot = RadioSnapshot.Off) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
     val actions = rememberTrackActions()
@@ -115,6 +133,9 @@ fun QueueView(queue: QueueSnapshot, modifier: Modifier = Modifier) {
                     }, style = ButtonStyle.Quiet)
                 }
             }
+        }
+        if (RadioModel.playing(radio)) {
+            item(key = "radio") { RadioLine { graph.send(Command.StopRadio) } }
         }
         if (count == 0) {
             item(key = "empty") { EmptyState(R.drawable.ic_queue, stringResource(R.string.queue_empty_title), stringResource(R.string.queue_empty_body)) }

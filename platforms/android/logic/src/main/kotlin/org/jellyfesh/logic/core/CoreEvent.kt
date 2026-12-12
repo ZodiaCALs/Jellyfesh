@@ -14,6 +14,9 @@ sealed interface CoreEvent {
     /** A CSV import moved on, or finished (v0.0.10). */
     data class PlaylistImport(val update: PlaylistImportUpdate) : CoreEvent
 
+    /** Radio's slice changed (v0.1.0, ADR-0035). */
+    data class Radio(val snapshot: RadioSnapshot) : CoreEvent
+
     data class Playback(val snapshot: PlaybackSnapshot) : CoreEvent
     data class Queue(val snapshot: QueueSnapshot) : CoreEvent
     data class NowPlayingChanged(val snapshot: NowPlaying?) : CoreEvent

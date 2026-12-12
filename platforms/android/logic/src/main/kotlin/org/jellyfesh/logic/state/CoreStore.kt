@@ -68,6 +68,8 @@ data class CoreState(
     val aiSorting: org.jellyfesh.logic.core.AiSortingSnapshot = org.jellyfesh.logic.core.AiSortingSnapshot.Empty,
     /** For You's shelves (v0.0.10): events only, empty until the page asks for them. */
     val forYou: org.jellyfesh.logic.core.ForYouSnapshot = org.jellyfesh.logic.core.ForYouSnapshot.Empty,
+    /** Radio (v0.1.0, ADR-0035). */
+    val radio: org.jellyfesh.logic.core.RadioSnapshot = org.jellyfesh.logic.core.RadioSnapshot.Off,
 ) {
     /** The lyrics of the track playing now (a slice for another track is not shown). */
     val currentLyrics: LyricsSnapshot?
@@ -121,6 +123,8 @@ object CoreReducer {
             if (event.snapshot.version >= state.aiSorting.version) state.copy(aiSorting = event.snapshot) else state
         is CoreEvent.ForYou ->
             if (event.snapshot.version >= state.forYou.version) state.copy(forYou = event.snapshot) else state
+        is CoreEvent.Radio ->
+            if (event.snapshot.version >= state.radio.version) state.copy(radio = event.snapshot) else state
         is CoreEvent.Auth, is CoreEvent.SearchResults, is CoreEvent.BrowsePage, is CoreEvent.CommandFailed,
         is CoreEvent.Error, is CoreEvent.PlaylistCreated, is CoreEvent.Discover, is CoreEvent.Details,
         is CoreEvent.Comments, is CoreEvent.Artwork, is CoreEvent.SearchPage, is CoreEvent.SourceLibraryPage,
@@ -152,6 +156,7 @@ object CoreReducer {
         sourceLibrary = newer(state.sourceLibrary, snapshot.sourceLibrary) { it.version },
         downloads = newer(state.downloads, snapshot.downloads) { it.version },
         aiSorting = newer(state.aiSorting, snapshot.aiSorting) { it.version },
+        radio = newer(state.radio, snapshot.radio) { it.version },
     )
 
     /**

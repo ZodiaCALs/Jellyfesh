@@ -792,4 +792,14 @@
     <string name="group_romantic">Romantic</string>
     <string name="group_unclear">Unclear</string>
     <string name="group_no_lyrics">No Lyrics</string>
+    <!-- Radio (v0.1.0, ADR-0035) and AI Sorting's Not Sorted. -->
+    <string name="radio">Radio</string>
+    <string name="radio_start">Start Radio</string>
+    <string name="radio_stop">Stop Radio</string>
+    <string name="radio_playing">Playing from Radio</string>
+    <string name="radio_about">Songs like your favourites, from your library and your sources.</string>
+    <string name="radio_like_first">Like a few songs, then start Radio.</string>
+    <string name="radio_offline">You’re offline, and none of your liked songs is on this device.</string>
+    <string name="group_not_sorted">Not Sorted</string>
+    <string name="group_not_sorted_reason">%1$s doesn’t allow its songs to be used with AI.</string>
 </resources>
