@@ -48,8 +48,10 @@ final class CoreAnswers {
         return id
     }
 
+    /// A Discover answer. The asker keeps listening: the core answers with the page shown last at
+    /// once, then with the fresh page when it differs (ADR-0037).
     func apply(discover answer: DiscoverAnswer) {
-        discoverHandlers.removeValue(forKey: answer.request)?(answer)
+        discoverHandlers[answer.request]?(answer)
     }
 
     func apply(details answer: DetailsAnswer) {

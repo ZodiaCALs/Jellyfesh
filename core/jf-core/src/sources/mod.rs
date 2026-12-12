@@ -270,6 +270,8 @@ pub(crate) struct Ctx {
     /// The newest search's query, which Show More continues.
     latest_query: Mutex<String>,
     search_timeout: Duration,
+    /// The sources' last Discover pages (ADR-0037).
+    pub(crate) kept_pages: crate::discover::KeptPages,
 }
 
 impl std::fmt::Debug for Ctx {
@@ -719,6 +721,7 @@ impl Sources {
             latest_search: AtomicU64::new(0),
             latest_query: Mutex::new(String::new()),
             search_timeout: config.sources.search_timeout,
+            kept_pages: crate::discover::KeptPages::new(&config.cache_dir),
         });
         match search::spawn(ctx.clone()) {
             Ok(searches) => sources.searches = Some(searches),
@@ -1084,6 +1087,9 @@ impl Sources {
     pub(crate) fn uninstalled(&mut self, plugin: &str) -> bool {
         self.icons.forget(plugin);
         self.logins.retain(|_, l| l.plugin != plugin);
+        if let Some(ctx) = &self.ctx {
+            ctx.kept_pages.forget_plugin(plugin);
+        }
         self.bundled.contains(plugin) && self.declined.insert(plugin.to_owned())
     }
 

@@ -203,6 +203,10 @@ final class UpdatesAndAnswersTests: XCTestCase {
         XCTAssertNil(got, "another request's answer")
         answers.apply(discover: DiscoverAnswer(request: id, source: "library", shelves: [], error: nil))
         XCTAssertEqual(got?.request, id)
+        // The page shown last comes first, then the fresh one, to the same asker (ADR-0037).
+        got = nil
+        answers.apply(discover: DiscoverAnswer(request: id, source: "library", shelves: [], error: "fresh"))
+        XCTAssertEqual(got?.error, "fresh")
 
         var failure: String?
         let details = answers.details(.track(id: 4), onAnswer: { _ in XCTFail("no answer") }, onFailure: { failure = $0 })
