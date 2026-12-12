@@ -249,14 +249,64 @@ fn thumbnail_path(dir: &Path, url: &str, size_px: u32) -> PathBuf {
     folder(dir, url).join(format!("{}.jpg", jf_library::thumbnail_size(size_px)))
 }
 
-fn original_path(dir: &Path, url: &str) -> PathBuf {
-    folder(dir, url).join("original")
+/// The picture as fetched: `original` for a URL that has one size (the
+/// picture a plugin listed), `original-<px>` for one a plugin's `artwork`
+/// gave for a size (Subsonic's covers come at the size asked). One per
+/// picture: keeping one removes the others.
+fn original_path(dir: &Path, url: &str, asked: Option<u32>) -> PathBuf {
+    folder(dir, url).join(match asked {
+        None => "original".to_owned(),
+        Some(px) => format!("original-{px}"),
+    })
 }
 
-/// Keeps a picture's bytes (fetched elsewhere, such as Now Playing's) and
-/// makes its large JPEG, which it returns.
+/// The kept original that can make a thumbnail of `size` px: one asked at
+/// that size or larger, or one of a single size. A plain `original` of an
+/// item reference is not used: before v0.1.0 it held whatever size was asked
+/// first (a 64 px row's), so the picture is fetched again at the size asked.
+fn kept_original(dir: &Path, url: &str, size: u32) -> Option<Vec<u8>> {
+    let folder = folder(dir, url);
+    let asked = std::fs::read_dir(&folder)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            entry
+                .file_name()
+                .to_str()?
+                .strip_prefix("original-")?
+                .parse::<u32>()
+                .ok()
+        })
+        .max();
+    match asked {
+        Some(px) if px >= size => std::fs::read(original_path(dir, url, Some(px))).ok(),
+        _ if parse_item_ref(url).is_none() => std::fs::read(original_path(dir, url, None)).ok(),
+        _ => None,
+    }
+}
+
+/// Keeps a picture as fetched (`asked`: the size a plugin's `artwork` gave it
+/// for), in place of any other original of it.
+fn keep_original(dir: &Path, url: &str, asked: Option<u32>, bytes: &[u8]) -> Result<(), String> {
+    let path = original_path(dir, url, asked);
+    crate::sources::write_atomic(&path, bytes).map_err(|e| e.to_string())?;
+    if let Ok(entries) = std::fs::read_dir(folder(dir, url)) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if (name == "original" || name.starts_with("original-")) && entry.path() != path {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Keeps a picture's bytes (Now Playing's, which the plugin's `artwork`
+/// gave for its theme's size, or the picture listed) and makes its large
+/// JPEG, which it returns.
 pub(crate) fn store_now_playing(dir: &Path, url: &str, bytes: &[u8]) -> Result<PathBuf, String> {
-    crate::sources::write_atomic(&original_path(dir, url), bytes).map_err(|e| e.to_string())?;
+    keep_original(dir, url, Some(crate::sources::ARTWORK_SIZE), bytes)?;
     let path = thumbnail_path(dir, url, NOW_PLAYING_PX);
     jf_library::make_thumbnail(bytes, NOW_PLAYING_PX, &path).map_err(|e| e.to_string())?;
     Ok(path)
@@ -293,38 +343,42 @@ fn plugin_artwork(
 }
 
 /// The picture to fetch for a URL a list stored (from an earlier run, its
-/// headers gone): the plugin's `artwork` answer for its item, else the URL
-/// itself while the plugin's allowlist covers it.
-fn image_for_stored(ctx: Option<&Ctx>, url: &str, size_px: u32) -> Result<ImageRef, String> {
+/// headers gone): the plugin's `artwork` answer for its item (with the size
+/// it was asked for), else the URL itself while the plugin's allowlist
+/// covers it.
+fn image_for_stored(ctx: Option<&Ctx>, url: &str, size_px: u32) -> Result<(ImageRef, Option<u32>), String> {
     let (plugin, kind, id) = owner_of(url).ok_or("not a picture a source gave")?;
     let ctx = ctx.ok_or("online sources are off")?;
     if covers(&plugin)
         && let Ok(image) = plugin_artwork(ctx, &plugin, kind, &id, size_px)
     {
-        return Ok(image);
+        return Ok((image, Some(jf_library::thumbnail_size(size_px))));
     }
     ctx.host
         .checked_image(&plugin, url)
+        .map(|image| (image, None))
         .ok_or_else(|| format!("{url} is not on its source's allowlist"))
 }
 
-/// Fetches (or reads the kept original of) a picture and makes its JPEG.
+/// Fetches (or reads the kept original of) a picture and makes its JPEG. A
+/// plugin's `artwork` answers for a size, so a larger size than the original
+/// was asked for is fetched again at that size, and kept in its place.
 fn make(dir: &Path, ctx: Option<&Ctx>, url: &str, size_px: u32) -> Result<PathBuf, String> {
     let path = thumbnail_path(dir, url, size_px);
     if path.is_file() {
         return Ok(path);
     }
-    let original = original_path(dir, url);
-    let bytes = match std::fs::read(&original) {
-        Ok(bytes) => bytes,
-        Err(_) => {
-            let image = match image_for(url) {
-                Some(image) => image,
-                None if parse_item_ref(url).is_some() => image_from_plugin(ctx, url, size_px)?,
+    let size = jf_library::thumbnail_size(size_px);
+    let bytes = match kept_original(dir, url, size) {
+        Some(bytes) => bytes,
+        None => {
+            let (image, asked) = match image_for(url) {
+                Some(image) => (image, None),
+                None if parse_item_ref(url).is_some() => (image_from_plugin(ctx, url, size_px)?, Some(size)),
                 None => image_for_stored(ctx, url, size_px)?,
             };
             let bytes = crate::sources::fetch_image(&image)?;
-            crate::sources::write_atomic(&original, &bytes).map_err(|e| e.to_string())?;
+            keep_original(dir, url, asked, &bytes)?;
             bytes
         }
     };
@@ -597,6 +651,40 @@ mod tests {
             Some(("org.example.storedcovers".into(), HostKind::Track, "t9".into()))
         );
         note_covers("org.example.storedcovers", false);
+    }
+
+    #[test]
+    fn originals_asked_for_a_size_serve_that_size_and_smaller() {
+        let dir = tempfile::tempdir().unwrap();
+        let reference = item_ref("org.example.sized", HostKind::Album, "al1");
+        let listed = "https://img.example.com/listed-original.jpg";
+        // A plain original (before v0.1.0, whatever size was asked first) of an
+        // item reference is not used; of a picture listed with one size, it is.
+        std::fs::create_dir_all(folder(dir.path(), &reference)).unwrap();
+        std::fs::write(original_path(dir.path(), &reference, None), b"old").unwrap();
+        assert_eq!(kept_original(dir.path(), &reference, 64), None);
+        keep_original(dir.path(), listed, None, b"listed").unwrap();
+        assert_eq!(
+            kept_original(dir.path(), listed, 1024).as_deref(),
+            Some(&b"listed"[..])
+        );
+        // Asked at 128: it serves 64 and 128, not 512; a 512 one replaces it.
+        keep_original(dir.path(), &reference, Some(128), b"128").unwrap();
+        assert!(
+            !original_path(dir.path(), &reference, None).exists(),
+            "one original per picture"
+        );
+        assert_eq!(
+            kept_original(dir.path(), &reference, 64).as_deref(),
+            Some(&b"128"[..])
+        );
+        assert_eq!(kept_original(dir.path(), &reference, 512), None);
+        keep_original(dir.path(), &reference, Some(512), b"512").unwrap();
+        assert!(!original_path(dir.path(), &reference, Some(128)).exists());
+        assert_eq!(
+            kept_original(dir.path(), &reference, 512).as_deref(),
+            Some(&b"512"[..])
+        );
     }
 
     #[test]
