@@ -310,9 +310,22 @@ fn unified_search_merges_the_library_with_the_sources() {
     let order: Vec<(&str, bool)> = updates.iter().map(|u| (u.source.as_str(), u.done)).collect();
     assert_eq!(
         order,
-        vec![("library", false), ("library", false), (CATALOG, true)],
-        "the library at once; when the plugin answers, the library again (two of its tracks are \
-         online too), then the plugin's own section"
+        vec![
+            ("library", false),
+            ("library", false),
+            (CATALOG, false),
+            (CATALOG, false),
+            (CATALOG, true)
+        ],
+        "the library at once; when the plugin's songs answer, the library again (two of its \
+         tracks are online too), then the plugin's own section with its songs; it grows when \
+         its album comes, and its last update ends the search"
+    );
+    let songs_first: Vec<&str> = updates[2].items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(
+        songs_first,
+        vec!["Blue Only Online", "Blue Locked"],
+        "the songs show before the other kinds have answered"
     );
     let first = &updates[0];
     assert!(
@@ -324,7 +337,7 @@ fn unified_search_merges_the_library_with_the_sources() {
     let library = &updates[1];
     assert!(library.items.iter().all(|i| i.source == "library"));
     assert_eq!(library.error, None);
-    let catalog = &updates[2];
+    let catalog = &updates[4];
     assert_eq!(catalog.error, None);
     assert!(catalog.items.iter().all(|i| i.source == CATALOG));
 
@@ -366,11 +379,19 @@ fn unified_search_merges_the_library_with_the_sources() {
     );
     assert_eq!(find(&catalog.items, "Blue Album").kind, ItemKind::Album);
 
-    // One source alone.
+    // One source alone. Its answers to "blue" a moment ago show at once, and
+    // its fresh answers (the same) end the search.
+    let asked = server.count("/search");
     let only = searched(&env, "blue", SearchScope::Plugin { id: CATALOG.into() });
-    assert_eq!(only.len(), 1);
-    assert!(only[0].done && only[0].items.iter().all(|i| i.source == CATALOG));
-    assert_eq!(only[0].items.len(), 5);
+    assert_eq!(only.len(), 2, "{only:#?}");
+    assert!(
+        !only[0].done && only[0].items.len() == 5,
+        "the recent answers first"
+    );
+    let last = &only[1];
+    assert!(last.done && last.items.iter().all(|i| i.source == CATALOG));
+    assert_eq!(last.items, only[0].items);
+    assert_eq!(server.count("/search"), asked + 4, "asked again all the same");
 
     // The library alone does not ask the plugin.
     let asked = server.count("/search");
@@ -2873,4 +2894,247 @@ fn for_you_shows_each_sources_recommendations_without_padding() {
         |e| matches!(e, Event::ForYou(p) if p.sources[0].loading),
     );
     assert!(page(&events).sources[0].loading);
+}
+
+/// A catalogue that holds its answers to some searches until the test lets
+/// them go: `hold(query, kind)` decides which.
+fn held_catalog(hold: impl Fn(&str, &str) -> bool + Send + Sync + 'static) -> (TestServer, Arc<Mutex<bool>>) {
+    let open = Arc::new(Mutex::new(false));
+    let gate = open.clone();
+    let server = TestServer::start(move |request| {
+        if request.path() != "/search" {
+            return Response::new(404, "not found");
+        }
+        let query = request.query("q").unwrap_or_default();
+        let kind = request.query("kind").unwrap_or_default();
+        if hold(&query, &kind) {
+            let started = Instant::now();
+            while !*gate.lock().unwrap() && started.elapsed() < Duration::from_secs(20) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        let items = match kind.as_str() {
+            "track" => vec![hit(
+                &format!("{query}-s"),
+                &format!("{query} song"),
+                "Held",
+                1_000,
+            )],
+            other => vec![
+                json!({ "id": format!("{query}-{other}"), "kind": other, "title": format!("{query} {other}") }),
+            ],
+        };
+        Response::json(json!({ "items": items, "next": null }))
+    });
+    (server, open)
+}
+
+#[test]
+fn a_sources_songs_show_before_its_other_kinds_answer() {
+    let env = Env::new();
+    let (server, open) = held_catalog(|_, kind| kind != "track");
+    env.plugin("catalog", &catalog_manifest(), CATALOG, &server.url());
+    let request = env.core.send(Command::Search {
+        query: "held".into(),
+        scope: SearchScope::Plugin { id: CATALOG.into() },
+    });
+    let first = wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::SearchResults(u) if u.request == request && u.source == CATALOG),
+    );
+    let Some(Event::SearchResults(songs)) = first.last() else {
+        unreachable!()
+    };
+    let titles: Vec<&str> = songs.items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["held song"],
+        "the songs, while the albums are still held"
+    );
+    assert!(!songs.done);
+    *open.lock().unwrap() = true;
+    let rest = wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::SearchResults(u) if u.request == request && u.done),
+    );
+    let Some(Event::SearchResults(last)) = rest.last() else {
+        unreachable!()
+    };
+    let kinds: Vec<ItemKind> = last.groups.iter().map(|g| g.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            ItemKind::Track,
+            ItemKind::Album,
+            ItemKind::Artist,
+            ItemKind::Playlist
+        ]
+    );
+}
+
+#[test]
+fn a_newer_search_drops_the_calls_of_the_one_before_that_have_not_started() {
+    let env = Env::new();
+    let (server, open) = held_catalog(|query, kind| query == "old" && kind == "track");
+    env.plugin("catalog", &catalog_manifest(), CATALOG, &server.url());
+    let asked = |query: &str| {
+        server
+            .with_path("/search")
+            .iter()
+            .filter(|r| r.query("q").as_deref() == Some(query))
+            .count()
+    };
+    env.core.send(Command::Search {
+        query: "old".into(),
+        scope: SearchScope::Plugin { id: CATALOG.into() },
+    });
+    assert!(
+        until(Duration::from_secs(30), || asked("old") == 1),
+        "the older search's songs reach the service"
+    );
+    let newer = env.core.send(Command::Search {
+        query: "new".into(),
+        scope: SearchScope::Plugin { id: CATALOG.into() },
+    });
+    // The newer search reaches the plugin while the older one's songs are held.
+    std::thread::sleep(Duration::from_millis(300));
+    *open.lock().unwrap() = true;
+    wait_for(
+        &env.events,
+        Duration::from_secs(30),
+        |e| matches!(e, Event::SearchResults(u) if u.request == newer && u.done),
+    );
+    assert_eq!(
+        (asked("old"), asked("new")),
+        (1, 4),
+        "only the older search's call that was running reached the service"
+    );
+}
+
+/// A catalogue whose every search answer takes `delay` (a service across the
+/// internet): four songs, an album, an artist and a playlist for any query.
+fn slow_catalog(delay: Duration) -> TestServer {
+    TestServer::start(move |request| {
+        if request.path() != "/search" {
+            return Response::new(404, "not found");
+        }
+        std::thread::sleep(delay);
+        let query = request.query("q").unwrap_or_default();
+        let kind = request.query("kind").unwrap_or_default();
+        let items: Vec<serde_json::Value> = match kind.as_str() {
+            "track" | "" => (1..=4)
+                .map(|n| {
+                    hit(
+                        &format!("{query}-s{n}"),
+                        &format!("{query} song {n}"),
+                        "Slow Artist",
+                        1_000 * n,
+                    )
+                })
+                .collect(),
+            other => vec![
+                json!({ "id": format!("{query}-{other}"), "kind": other, "title": format!("{query} {other}") }),
+            ],
+        };
+        Response::json(json!({ "items": items, "next": null }))
+    })
+}
+
+/// Installs `count` copies of the catalogue plugin, each with its own slow server.
+fn slow_sources(env: &Env, count: usize, delay: Duration) -> (Vec<String>, Vec<TestServer>) {
+    let mut ids = Vec::new();
+    let mut servers = Vec::new();
+    for n in 1..=count {
+        let id = format!("org.jellyfesh.test.slow{n}");
+        let server = slow_catalog(delay);
+        env.plugin(
+            "catalog",
+            &catalog_manifest().replace(CATALOG, &id),
+            &id,
+            &server.url(),
+        );
+        ids.push(id);
+        servers.push(server);
+    }
+    (ids, servers)
+}
+
+/// When each source's first rows and its last answer came, after a search was
+/// sent, and when the search was done.
+fn search_timeline(env: &Env, query: &str, ids: &[String]) -> (Vec<Duration>, Vec<Duration>, Duration) {
+    let started = Instant::now();
+    let request = env.core.send(Command::Search {
+        query: query.into(),
+        scope: SearchScope::All,
+    });
+    let mut first = vec![None; ids.len()];
+    let mut last = vec![Duration::ZERO; ids.len()];
+    let done = loop {
+        let event = env
+            .events
+            .recv_timeout(Duration::from_secs(30))
+            .expect("search events");
+        let Event::SearchResults(update) = event else {
+            continue;
+        };
+        if update.request != request {
+            continue;
+        }
+        if let Some(i) = ids.iter().position(|id| *id == update.source) {
+            if !update.items.is_empty() || !update.groups.is_empty() {
+                first[i].get_or_insert(started.elapsed());
+            }
+            last[i] = started.elapsed();
+        }
+        if update.done {
+            break started.elapsed();
+        }
+    };
+    (first.into_iter().map(|f| f.unwrap_or(done)).collect(), last, done)
+}
+
+/// Search timings with three sources whose every answer takes 150 ms (a local
+/// server that waits; the test plugins, debug builds): when each source's first
+/// rows show, and when a search typed after a pause shows, while the one before
+/// it is still being answered.
+#[test]
+#[ignore = "timings; run with --ignored --nocapture"]
+fn search_timings_with_slow_sources() {
+    const DELAY: Duration = Duration::from_millis(150);
+    let env = Env::new();
+    let (ids, _servers) = slow_sources(&env, 3, DELAY);
+    // Compiled and started before anything is timed.
+    let (_, _, warm) = search_timeline(&env, "warm", &ids);
+    eprintln!("first search after installing (starts the plugins): done in {warm:?}");
+    let mut firsts = Vec::new();
+    let mut dones = Vec::new();
+    for n in 0..5 {
+        let (first, _, done) = search_timeline(&env, &format!("blue{n}"), &ids);
+        firsts.push(*first.iter().max().unwrap());
+        dones.push(done);
+    }
+    firsts.sort();
+    dones.sort();
+    eprintln!(
+        "three sources at {DELAY:?} an answer: every source's first rows by {:?}, done in {:?} (medians of 5)",
+        firsts[2], dones[2]
+    );
+    // Typing: "bea", a pause long enough for it to go out, then "beatles".
+    let mut typed = Vec::new();
+    for n in 0..5 {
+        env.core.send(Command::Search {
+            query: format!("bea{n}"),
+            scope: SearchScope::All,
+        });
+        std::thread::sleep(Duration::from_millis(250));
+        let (first, _, done) = search_timeline(&env, &format!("beatles{n}"), &ids);
+        typed.push((*first.iter().max().unwrap(), done));
+    }
+    typed.sort();
+    eprintln!(
+        "a search typed 250 ms after the one before: first rows from every source by {:?}, done in {:?} (median of 5)",
+        typed[2].0, typed[2].1
+    );
 }
