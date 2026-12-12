@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of release_kind.py (docs/github.md, "What a release holds"), and of how release.yml and
-web.yml use it:
+"""Tests of release_kind.py (docs/github.md, "Full release or pre-release"), and of how
+release.yml and web.yml use it:
 
     python3 tools/release/test_release_kind.py
 """

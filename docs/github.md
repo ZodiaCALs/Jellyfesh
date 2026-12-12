@@ -60,7 +60,11 @@ pushes `main`, and then pushes the newest version tag **on its own**, which
 starts the release. Add `--dry-run` first to see every step without changing
 anything, `--all-tags` to push the older tags too (in one push, for which
 GitHub starts no workflow, so old releases are not rebuilt), `--ssh` to push
-over SSH. `--help` lists the options.
+over SSH. `--help` lists the options. When the newest tag is a full release
+(`v0.1.0` or later), it also needs the variable `JF_LICENCE_PUBLIC_KEYS`,
+which the script does not set: set it first ([Jellyfesh Pro codes: the
+owner's steps](#jellyfesh-pro-codes-the-owners-steps)), or the release stops
+at its first job and says so.
 
 ## Without a terminal (GitHub Desktop and the website)
 
