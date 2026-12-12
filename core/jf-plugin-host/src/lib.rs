@@ -175,7 +175,7 @@ pub(crate) mod error {
 
 pub use auth::AuthFlow;
 pub use error::{CallError, HostError, plugin_error_text};
-pub use host::{HostConfig, HostOptions, PluginHost, wait};
+pub use host::{Cancel, HostConfig, HostOptions, PluginHost, wait};
 pub use imports::{MAX_TEXT_BYTES, MAX_TEXTS, MAX_WAV_MS};
 pub use maker::{MakeJob, MakeStage, MakerAccess};
 pub use net::{Resolve, SystemResolver};

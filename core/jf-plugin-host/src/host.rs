@@ -56,6 +56,27 @@ impl Global {
 /// Track handles of `maker.make` calls: each call gets a new one.
 static NEXT_TRACK: AtomicU64 = AtomicU64::new(1);
 
+/// Set once to drop the calls given it that have not started yet
+/// ([`PluginHost::search_unless`]). A call already running finishes.
+/// Clones share the flag.
+#[derive(Debug, Clone, Default)]
+pub struct Cancel(Arc<AtomicBool>);
+
+impl Cancel {
+    pub fn new() -> Cancel {
+        Cancel::default()
+    }
+
+    /// Drops the calls that have not started.
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
 /// Where the host keeps its files and secrets.
 #[derive(Debug, Clone)]
 pub struct HostConfig {
@@ -570,6 +591,18 @@ impl PluginHost {
         capability: Option<Capability>,
         f: impl FnOnce(&mut JobContext<'_>) -> Result<T, CallError> + Send + 'static,
     ) -> Reply<T> {
+        self.call_unless(id, capability, None, f)
+    }
+
+    /// Like [`PluginHost::call`]; once `cancel` is set, the call answers
+    /// [`CallError::Cancelled`] without running if it has not started.
+    fn call_unless<T: Send + 'static>(
+        &self,
+        id: &str,
+        capability: Option<Capability>,
+        cancel: Option<Cancel>,
+        f: impl FnOnce(&mut JobContext<'_>) -> Result<T, CallError> + Send + 'static,
+    ) -> Reply<T> {
         let (tx, rx) = crossbeam_channel::bounded(1);
         match self.callable(id, capability) {
             Err(error) => {
@@ -577,6 +610,10 @@ impl PluginHost {
             }
             Ok(plugin) => {
                 let job: Job = Box::new(move |ctx: &mut JobContext<'_>| {
+                    if cancel.as_ref().is_some_and(Cancel::is_cancelled) {
+                        let _ = tx.send(Err(CallError::Cancelled));
+                        return;
+                    }
                     // It may have been turned off while the call waited.
                     let result = check_enabled(ctx.plugin).and_then(|()| f(ctx));
                     let _ = tx.send(result);
@@ -622,9 +659,24 @@ impl PluginHost {
         filters: SearchFilters,
         page: PageRequest,
     ) -> Reply<ItemPage> {
+        self.search_unless(id, query, filters, page, None)
+    }
+
+    /// `catalog.search`, dropped before it starts once `cancel` is set: a
+    /// newer search makes an older one's waiting calls pointless, and they
+    /// would hold up the newer one's (a plugin runs one call at a time). A
+    /// dropped call answers [`CallError::Cancelled`].
+    pub fn search_unless(
+        &self,
+        id: &str,
+        query: &str,
+        filters: SearchFilters,
+        page: PageRequest,
+        cancel: Option<Cancel>,
+    ) -> Reply<ItemPage> {
         let query = sanitize::text(query, 1024);
         let page = clamp_page(page);
-        self.call(id, Some(Capability::Search), move |ctx| {
+        self.call_unless(id, Some(Capability::Search), cancel, move |ctx| {
             let budget = Budget::call(&ctx.runtime.limits);
             let (filters, request) = (
                 catalog::SearchFilters::from(filters),
