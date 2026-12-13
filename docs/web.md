@@ -386,9 +386,10 @@ cannot be played, the player says so and goes on to the next.
 
 ## Hosting it yourself
 
-Each release from the next one on has `jellyfesh-web-v<version>.zip`: the
-static folder, with the official plugins and `THIRD_PARTY_NOTICES.txt` (the
-licences of what it contains, linked from Settings › About) inside. Unpack it anywhere a web server serves static files
+Each release has `Jellyfesh-<version>-Web.zip`: the static folder, with its
+plugins (the official ones, and the two unofficial ones, off until Allow
+Unofficial Plugins is on) and `THIRD_PARTY_NOTICES.txt` (the licences of
+what it contains, linked from Settings › About) inside. Unpack it anywhere a web server serves static files
 (nginx, Caddy, Apache, the server's own reverse proxy), at any path: every
 URL in it is relative. Notes:
 
@@ -849,4 +850,4 @@ there is one, with Pro Preview off unless the variable `JF_PRO_PREVIEW` is
 set, and before that the newest release, with Pro Preview on
 ([`docs/github.md`](github.md), "Full release or pre-release"). Pages must
 be enabled in the repository's settings with "GitHub Actions" as the
-source. `release.yml` builds the release's `jellyfesh-web-v<version>.zip`.
+source. `release.yml` builds the release's `Jellyfesh-<version>-Web.zip`.
