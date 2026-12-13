@@ -34,6 +34,7 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
     private string _folder = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TagsApply))]
     private int _qualityIndex;
 
     /// <summary>File Names: the template as the picker made it or as typed (Edit as Text).</summary>
@@ -59,6 +60,7 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
 
     /// <summary>Add Missing Tags: original files gain the checked tags they lack (off: kept byte for byte).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TagsApply))]
     private bool _addMissingTags;
 
     [ObservableProperty]
@@ -90,6 +92,14 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
 
     /// <summary>The tags' checkboxes, in the order Settings lists them.</summary>
     public IReadOnlyList<TagChoice> TagChoices => _tagChoices ??= NameWords.Tags(s.L, OnTagChanged);
+
+    /// <summary>
+    /// Whether the tags' checkboxes change anything (ADR-0034 §3): converted files always take the checked tags,
+    /// originals only with Add Missing Tags on. At Original quality with it off no file gets a tag, so the
+    /// checkboxes are greyed, as in Jellyfesh Web.
+    /// </summary>
+    public bool TagsApply =>
+        Qualities[Math.Clamp(QualityIndex, 0, Qualities.Count - 1)] != DownloadQuality.Original || AddMissingTags;
 
     /// <summary>Use Default shows while File Names is not the core's default.</summary>
     public bool CanUseDefault => NameTemplate.Trim() != DownloadSettings.Default.NameTemplate;

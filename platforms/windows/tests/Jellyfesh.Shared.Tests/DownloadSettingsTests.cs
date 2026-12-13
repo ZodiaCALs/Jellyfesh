@@ -219,6 +219,41 @@ public class DownloadSettingsTests
     }
 
     [Fact]
+    public void The_tags_are_greyed_while_they_change_nothing()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var downloads = new DownloadSettingsViewModel(h.S);
+        downloads.Apply(AppSettings.Default, new DownloadsState(1, Folder, [], 0, null));
+        // Original quality with Add Missing Tags off: original files stay byte for byte.
+        Assert.False(downloads.TagsApply);
+
+        var changed = new List<string?>();
+        downloads.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        downloads.AddMissingTags = true;
+        Assert.True(downloads.TagsApply);
+        Assert.Contains(nameof(DownloadSettingsViewModel.TagsApply), changed);
+        downloads.AddMissingTags = false;
+        Assert.False(downloads.TagsApply);
+
+        changed.Clear();
+        downloads.QualityIndex = 1; // High: converted files take the checked tags
+        Assert.True(downloads.TagsApply);
+        Assert.Contains(nameof(DownloadSettingsViewModel.TagsApply), changed);
+
+        // The settings coming back decide too.
+        downloads.Apply(
+            AppSettings.Default with { Downloads = DownloadSettings.Default with { Quality = DownloadQuality.Low } },
+            new DownloadsState(1, Folder, [], 0, null));
+        Assert.True(downloads.TagsApply);
+        downloads.Apply(AppSettings.Default, new DownloadsState(1, Folder, [], 0, null));
+        Assert.False(downloads.TagsApply);
+        downloads.Apply(
+            AppSettings.Default with { Downloads = DownloadSettings.Default with { AddMissingTags = true } },
+            new DownloadsState(1, Folder, [], 0, null));
+        Assert.True(downloads.TagsApply);
+    }
+
+    [Fact]
     public void Settings_follow_the_downloads_slice()
     {
         using var h = new AppHarness(English.Instance).Started();
