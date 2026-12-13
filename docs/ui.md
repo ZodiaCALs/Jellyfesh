@@ -274,8 +274,8 @@ every screen; Now Playing becomes a stage.
   (`type-roles.now-playing-title`); lyrics 40 px bold, line height 1.18
   (`lyrics.line`), inactive lines at 92 % (`lyrics.scale-inactive`), the
   cascade 40 ms apart (`lyrics.stagger`); every control in one floating
-  Veil **dock** (radius 40, 80 high on desktops; a rounded dock card on
-  phones): shuffle, previous, play, next, repeat, the scrubber with times,
+  Veil **dock** (radius 40, 80 high on desktops; a dock card with radius 32
+  on phones): shuffle, previous, play, next, repeat, the scrubber with times,
   volume, and on the right the device button and More.
 * **Type and covers.** Page titles 48 px (`type.text-h1`); grid covers with
   radius 16 (`artwork.radius-grid`), `shadow-2`, lifting 4 px on hover or
