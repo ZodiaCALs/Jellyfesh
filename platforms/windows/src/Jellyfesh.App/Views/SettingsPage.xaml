@@ -894,7 +894,8 @@
                                 </StackPanel>
                                 <ToggleSwitch x:Uid="Downloads_AddMissing" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Add Missing Tags" IsOn="{x:Bind ViewModel.Downloads.AddMissingTags, Mode=TwoWay}" />
                             </Grid>
-                            <ItemsControl x:Uid="Downloads_TagList" AutomationProperties.Name="Tags" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.TagChoices}">
+                            <!-- Greyed while they change nothing: Original quality with Add Missing Tags off. -->
+                            <ItemsControl x:Uid="Downloads_TagList" AutomationProperties.Name="Tags" IsEnabled="{x:Bind ViewModel.Downloads.TagsApply, Mode=OneWay}" IsTabStop="False" ItemsSource="{x:Bind ViewModel.Downloads.TagChoices}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <controls:WrapPanel />
