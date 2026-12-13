@@ -15,19 +15,24 @@
 //!   false`, remote playback) and QQ Music's official plugin (links only)
 //!   never join Radio.
 //! * **Picks** ([`Station::plan`], [`Station::pick`]): each song Radio adds is,
-//!   one time in [`LIKED_ONE_IN`], one of the liked songs; otherwise a random
+//!   one time in [`LIKED_ONE_IN`], one of the liked songs (a refill plans no
+//!   more of them than liked songs that may be picked); otherwise a random
 //!   seed is taken and one of the songs like it is picked at random: for a
 //!   library song (or a file) from the library (the same artist, a shared
 //!   genre; the caller's query), for a source's song from that source's
 //!   `similar` export, asked for [`ASK`] songs. Up to [`TRIES`] seeds are
 //!   tried for a song; when none gives a song that may play, a liked song
-//!   takes its place, and when there is none either the song is left out.
+//!   takes its place; when none may play either, a song of any answer the
+//!   station has for its seeds (this refill's, or one kept from an earlier
+//!   refill); and when there is none, the song is left out.
 //! * **No repeats**: a song is not picked while it is among the station's
 //!   latest songs (queued or played), compared by its identity and by its
 //!   title and main artist as search merges them. The window holds
 //!   [`RECENT`] songs, or all but one of the songs the station has seen when
 //!   it has seen fewer, and while it picks, all but one of the songs that
-//!   may play now (so a small library or offline Radio never runs dry); at
+//!   may play now: the liked songs and the songs of every answer it has for
+//!   them. So a small library or offline Radio never runs dry, and while
+//!   songs it knows have not played, none comes back within the window; at
 //!   least one: a song never follows itself, and a few songs take turns, each
 //!   back only after all the others.
 //! * **The queue**: Radio keeps [`AHEAD`] songs queued after the one playing,
@@ -313,7 +318,10 @@ impl Station {
 
     /// What a refill of `need` songs asks for. Draws the slots and the seeds
     /// to try, leaving out sources that may not be asked now (offline,
-    /// resting, silent, not suggesting). Once [`CALLS`] sources' seeds are
+    /// resting, silent, not suggesting). A liked slot is drawn one time in
+    /// [`LIKED_ONE_IN`] while liked songs that may be picked (usable, not
+    /// among the latest) outnumber the liked slots drawn; the others are
+    /// similar slots. Once [`CALLS`] sources' seeds are
     /// to be asked, later tries take the seeds already asked, the library's
     /// or those whose answer is kept from an earlier refill, which is used
     /// instead of asking again.
@@ -321,11 +329,19 @@ impl Station {
         self.see(seeds);
         let mut rng = self.next_rng();
         let askable: Vec<&Song> = seeds.iter().filter(|s| self.askable(s, ctx)).collect();
+        // No more liked slots than liked songs that may be picked: past them,
+        // a slot asks for similar songs rather than bring a liked one back.
+        let mut liked_left = seeds
+            .iter()
+            .filter(|s| self.usable(s, ctx) && !self.recent(s))
+            .count();
         let mut calls = 0;
         let mut asks: Vec<Song> = Vec::new();
         let mut slots = Vec::with_capacity(need);
         for _ in 0..need {
-            if askable.is_empty() || rng.random_ratio(1, LIKED_ONE_IN) {
+            let liked = rng.random_ratio(1, LIKED_ONE_IN) && liked_left > 0;
+            if askable.is_empty() || liked {
+                liked_left = liked_left.saturating_sub(1);
                 slots.push(Slot::Liked);
                 continue;
             }
@@ -421,22 +437,22 @@ impl Station {
                 self.failed(&source, ctx.now_ms);
             }
         }
-        // The window never holds every song that may play now: with a few of
-        // them (a small library, offline) they take turns instead of none
-        // coming back.
-        let mut pool: BTreeSet<String> = BTreeSet::new();
-        let kept: Vec<Song> = plan
-            .slots
+        // Every answer the station has for the seeds now: this refill's, and
+        // those kept from earlier refills, whichever seeds this plan tried. A
+        // liked slot with no liked song left takes a song from any of them.
+        let mut answered: BTreeMap<String, Vec<Song>> = self
+            .answers
             .iter()
-            .filter_map(|slot| match slot {
-                Slot::Similar { seeds: tried } => Some(tried),
-                Slot::Liked => None,
-            })
-            .flatten()
-            .filter_map(|id| self.kept(id, ctx).map(|k| k.songs.clone()))
-            .flatten()
+            .filter(|(seed, kept)| by_id.contains_key(*seed) && ctx.now_ms - kept.at_ms < ANSWER_KEPT_MS)
+            .map(|(seed, kept)| (seed.clone(), kept.songs.clone()))
             .collect();
-        for song in seeds.iter().chain(fresh.values().flatten()).chain(&kept) {
+        answered.extend(fresh);
+        // The window never holds every song that may play now (the liked
+        // songs and all those answers): with a few of them (a small library,
+        // offline) they take turns instead of none coming back, and with
+        // many, none comes back while others have not played.
+        let mut pool: BTreeSet<String> = BTreeSet::new();
+        for song in seeds.iter().chain(answered.values().flatten()) {
             if self.usable(song, ctx) {
                 pool.insert(song.key());
             }
@@ -451,11 +467,7 @@ impl Station {
                     let Some(seed) = by_id.get(&id) else {
                         continue;
                     };
-                    let answer = fresh
-                        .get(&id)
-                        .cloned()
-                        .or_else(|| self.kept(&id, ctx).map(|k| k.songs.clone()));
-                    let Some(answer) = answer else {
+                    let Some(answer) = answered.get(&id) else {
                         continue;
                     };
                     let key = seed.key();
@@ -475,8 +487,8 @@ impl Station {
             }
             if song.is_none() {
                 // No liked song may play now (few of them, all recent): any
-                // song this refill's answers gave.
-                song = self.answered(&fresh, &by_id, &picked, ctx, &mut rng);
+                // song the station's answers gave.
+                song = self.answered(&answered, &by_id, &picked, ctx, &mut rng);
             }
             if let Some(song) = song {
                 self.remember(&song);
@@ -487,24 +499,23 @@ impl Station {
         picked
     }
 
-    /// A random song of this refill's answers that may be picked, other than
-    /// the seeds asked about and their songs by title and artist; the
-    /// answers in their seeds' order, so the same answers pick the same song.
+    /// A random song of the answers the station has for its seeds that may
+    /// be picked, other than the seeds asked about and their songs by title
+    /// and artist; the answers in their seeds' order, so the same answers
+    /// pick the same song.
     fn answered(
         &self,
-        fresh: &HashMap<String, Vec<Song>>,
+        answered: &BTreeMap<String, Vec<Song>>,
         by_id: &HashMap<String, &Song>,
         picked: &[Song],
         ctx: &Context,
         rng: &mut StdRng,
     ) -> Option<Song> {
-        let mut ids: Vec<&String> = fresh.keys().collect();
-        ids.sort();
-        let candidates: Vec<&Song> = ids
-            .into_iter()
-            .flat_map(|id| {
+        let candidates: Vec<&Song> = answered
+            .iter()
+            .flat_map(|(id, songs)| {
                 let key = by_id.get(id).map(|seed| seed.key()).unwrap_or_default();
-                fresh[id].iter().filter(move |s| s.id() != *id && s.key() != key)
+                songs.iter().filter(move |s| s.id() != *id && s.key() != key)
             })
             .filter(|s| self.may_pick(s, picked, ctx))
             .collect();

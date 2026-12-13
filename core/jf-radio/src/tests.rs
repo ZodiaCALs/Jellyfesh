@@ -312,6 +312,116 @@ fn with_two_liked_songs_refills_stay_full_from_the_answers() {
 }
 
 #[test]
+fn a_refill_plans_no_more_liked_songs_than_may_play() {
+    let liked = vec![
+        source(JELLYFIN, "a"),
+        source(JELLYFIN, "b"),
+        source(JELLYFIN, "c"),
+    ];
+    for seed in 0..300 {
+        let mut station = Station::new(seed);
+        station.start(&liked, &ctx()).unwrap();
+        // The first song is among the latest: two liked songs may be picked.
+        let plan = station.plan(&liked, AHEAD, &ctx());
+        let liked_slots = plan.slots.iter().filter(|slot| **slot == Slot::Liked).count();
+        assert!(liked_slots <= 2, "station {seed}: {:?}", plan.slots);
+        assert!(
+            !plan.asks.is_empty(),
+            "station {seed}: the other slots ask for similar songs"
+        );
+    }
+}
+
+#[test]
+fn liked_slots_take_answers_kept_from_earlier_refills_rather_than_repeat() {
+    let liked = vec![
+        source(JELLYFIN, "a"),
+        source(JELLYFIN, "b"),
+        source(JELLYFIN, "c"),
+    ];
+    let mut station = Station::new(1);
+    let mut played = vec![station.start(&liked, &ctx()).unwrap()];
+    // A refill asks about every liked song; their answers are kept.
+    let plan = Plan {
+        slots: liked
+            .iter()
+            .map(|song| Slot::Similar {
+                seeds: vec![song.id()],
+            })
+            .collect(),
+        asks: liked.clone(),
+        rng: 1,
+    };
+    let answers = answer_all(&plan, ASK as usize);
+    played.extend(station.pick(plan, answers, &liked, &ctx()));
+    // Then the other liked songs play: all three are among the latest.
+    for song in &liked {
+        if !played.iter().any(|p| p.id() == song.id()) {
+            station.played(song);
+            played.push(song.clone());
+        }
+    }
+    assert_eq!(played.len(), 6);
+    // A refill that draws only liked slots asks nothing: the kept answers fill
+    // it. (The window was all but one of the three liked songs, so they came
+    // back while sixty songs like them had not played.)
+    let plan = Plan {
+        slots: vec![Slot::Liked; 3],
+        asks: Vec::new(),
+        rng: 2,
+    };
+    let picked = station.pick(plan, Vec::new(), &liked, &ctx());
+    assert_eq!(picked.len(), 3, "kept answers fill the liked slots");
+    for song in &picked {
+        assert!(
+            !played.iter().any(|p| p.id() == song.id()),
+            "{} came back",
+            song.id()
+        );
+    }
+}
+
+/// Jellyfesh Web's Radio unit test, for many stations: three liked songs of
+/// one source that answers twenty songs like each; the first song and five
+/// after it, then twelve songs played, the queue refilled as each starts.
+/// Sixty-three songs to play: none comes back, and every refill is full.
+#[test]
+fn three_liked_songs_and_their_answers_play_eighteen_songs_without_a_repeat() {
+    const MUSIC: &str = "org.example.music";
+    let liked = vec![source(MUSIC, "a"), source(MUSIC, "b"), source(MUSIC, "c")];
+    let ctx = Context {
+        now_ms: 1_000_000,
+        online: true,
+        suggest: vec![MUSIC.into()],
+    };
+    for seed in 0..200 {
+        let mut station = Station::new(seed);
+        let first = station.start(&liked, &ctx).unwrap();
+        let mut queue = vec![first.clone()];
+        // Starting fills the queue; the first song starts meanwhile.
+        let plan = station.plan(&liked, refill(0, false, false), &ctx);
+        let answers = answer_all(&plan, ASK as usize);
+        station.played(&first);
+        queue.extend(station.pick(plan, answers, &liked, &ctx));
+        assert_eq!(queue.len(), 1 + AHEAD, "station {seed}");
+        for position in 1..=12 {
+            station.played(&queue[position]);
+            let need = refill(queue.len() - position - 1, false, false);
+            if need > 0 {
+                let plan = station.plan(&liked, need, &ctx);
+                let answers = answer_all(&plan, ASK as usize);
+                let picked = station.pick(plan, answers, &liked, &ctx);
+                assert_eq!(picked.len(), need, "station {seed}: a full refill");
+                queue.extend(picked);
+            }
+        }
+        assert_eq!(queue.len(), 18, "station {seed}");
+        let distinct: BTreeSet<String> = queue.iter().map(Song::id).collect();
+        assert_eq!(distinct.len(), queue.len(), "station {seed}: {:?}", ids(&queue));
+    }
+}
+
+#[test]
 fn a_few_songs_each_come_back_only_after_all_the_others() {
     let liked = vec![library(1, "a"), library(2, "b"), library(3, "c"), library(4, "d")];
     let mut station = Station::new(11);
