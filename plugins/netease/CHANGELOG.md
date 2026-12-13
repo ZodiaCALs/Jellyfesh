@@ -57,7 +57,7 @@
   leaves such a shelf out. Pages end where NetEase's `recordCount` says.
 * Not yet tested against the live service.
 
-## 0.0.8 — unreleased
+## 0.0.8 (Jellyfesh v0.0.8, 2026-11-27)
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh
   v0.0.8).

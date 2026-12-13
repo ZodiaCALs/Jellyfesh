@@ -9,7 +9,7 @@
   leaves Spotify's songs in Not Sorted and AI Lyrics refuses them. Radio
   leaves Spotify out too, as `mixed_queue = false` already says.
 
-## 0.0.8 — unreleased
+## 0.0.8 (Jellyfesh v0.0.8, 2026-11-27)
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh
   v0.0.8).

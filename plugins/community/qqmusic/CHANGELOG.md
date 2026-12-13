@@ -1,6 +1,6 @@
 # Changelog: QQ Music (Unofficial) plugin
 
-## 0.1.4 — unreleased
+## 0.1.4 (Jellyfesh v0.0.10, 2026-12-06)
 
 * With Jellyfesh v0.0.10: plugin API 1.4 (the package needs Jellyfesh
   v0.0.10). **Hi-Res and Master** in the quality menu: the master
@@ -31,7 +31,7 @@
   translation no longer shows as a second line). Without a translation,
   LRC as before.
 
-## 0.1.3 — unreleased
+## 0.1.3 (Jellyfesh v0.0.8, 2026-11-27)
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh
   v0.0.8).

@@ -18,7 +18,7 @@
   (`/Items/{id}/InstantMix`), asking for one more than wanted, since the
   song comes first in its own mix, and leaving the song out.
 
-## 0.0.8 — unreleased
+## 0.0.8 (Jellyfesh v0.0.8, 2026-11-27)
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh
   v0.0.8).

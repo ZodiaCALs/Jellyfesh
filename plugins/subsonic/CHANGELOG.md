@@ -30,7 +30,7 @@
   song's id, then `getSimilarSongs2` with its artist's id when that finds
   nothing. Servers before API 1.11 have neither and answer `unsupported`.
 
-## 0.0.8 — unreleased
+## 0.0.8 (Jellyfesh v0.0.8, 2026-11-27)
 
 * With Jellyfesh v0.0.8: plugin API 1.3 (the package needs Jellyfesh
   v0.0.8).
