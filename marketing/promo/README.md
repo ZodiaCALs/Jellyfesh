@@ -1,10 +1,12 @@
 # Jellyfesh v0.0.7 promo video
 
 The public beta's promotion video: 70 seconds, 1920 × 1080, 60 fps, H.264
-with an original music bed, no voice-over. The finished file is published
-with the website, at
+with an original music bed, no voice-over. Since v0.1.0, the first full
+release, the website no longer shows it (it says "Public Beta v0.0.7" and
+that Pro is free during the beta), so the finished file is no longer kept in
+the repository. `render.mjs` still writes it to
 `website/assets/video/jellyfesh-v0.0.7-public-beta.mp4` (with `poster.jpg`
-next to it). This folder holds only what makes it.
+next to it) when run. This folder holds only what makes it.
 
 | Path | What it is |
 | --- | --- |
