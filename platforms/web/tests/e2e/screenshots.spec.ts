@@ -1,9 +1,11 @@
 // The reference screenshots in docs/screenshots/web/ (ADR-0023 §5: every reference page, light and
-// dark, desktop and phone), and the v0.0.10 screens the website shows (For You, a CSV import, a
-// source's accounts, Download in an album's menu, the Blurred Cover backdrop and AI Sorting), taken
-// from the app running against the mock servers and a generated music folder (invented names,
-// generated tones and gradient covers): every file name ends in -mock-server.png, and the website
-// captions the ones it shows as sample music. Only with JF_SCREENSHOTS=1:
+// dark, desktop and phone), the v0.0.10 screens the website shows (For You, a CSV import, a
+// source's accounts, Download in an album's menu, the Blurred Cover backdrop and AI Sorting) and
+// v0.1.0's (Allow Unofficial Plugins' one warning, Radio's queue, Settings › Downloads' File Names,
+// Sign In with QR Code and the Pro sheet), taken from the app running against the mock servers and a
+// generated music folder (invented names, generated tones and gradient covers): every file name
+// ends in -mock-server.png, and the website captions the ones it shows as sample music or sample
+// data. Only with JF_SCREENSHOTS=1:
 //
 //   JF_SCREENSHOTS=1 npx playwright test screenshots --trace off
 //
@@ -21,21 +23,28 @@
 //
 //   It waits for the "Jellyfesh Pro is on." notice to go before it shoots, and it runs last, so Pro
 //   and the playlist it sorts show in no other screenshot.
+// * This build's plugins are unsigned, so every one of them counts as unofficial and shows the
+//   Community · unofficial badge where the releases, signed, show Official. The v0.1.0 pictures keep
+//   those badges out of sight: Allow Unofficial Plugins is shot at the end of Settings › Sources,
+//   below the official plugins, the QR code from the Jellyfin server's own page, and Pro from the Pro
+//   sheet over a playlist rather than from Settings › Extensions.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { png, taggedWav } from '../mock/media.mjs';
 import { TEST_CODE } from '../mock/procodes.mjs';
 import {
+  JELLYFIN,
   NEWCOMER,
   nav,
   openAlbum,
   openApp,
+  openSignIn,
+  openSourcesSettings,
   PASSWORD,
-  signInJellyfinQuickConnect,
   signInSubsonic,
   sourceCard,
   USER,
@@ -44,6 +53,20 @@ import {
 
 test.skip(!process.env.JF_SCREENSHOTS, 'screenshots only with JF_SCREENSHOTS=1');
 test.describe.configure({ mode: 'serial' });
+
+/**
+ * The mock Jellyfin server under a name, as the person's devices know a server on their network:
+ * Sign In with QR Code leaves the QR code out for 127.0.0.1, which no phone could open. This
+ * browser maps the name to the mock server, as sign-in.spec.ts does, and Jellyfin is signed in to
+ * at that name throughout, so that Add Account… shows the QR code without changing the address.
+ */
+const NAMED_JELLYFIN = 'http://jellyfin.test:4620';
+test.use({
+  launchOptions: {
+    args: ['--autoplay-policy=no-user-gesture-required', '--host-resolver-rules=MAP jellyfin.test 127.0.0.1'],
+    executablePath: process.env.JF_CHROMIUM || undefined,
+  },
+});
 
 const OUT = fileURLToPath(new URL('../../../../docs/screenshots/web/', import.meta.url));
 const DESKTOP = { width: 1280, height: 800 };
@@ -104,13 +127,14 @@ const FOLDER_SONGS: FolderSong[] = [
   { path: 'Singles/Yuhou de Chezhan.wav', title: '雨后的车站', artist: 'Ora Vale', album: null, track: null, hz: 698, cover: [[110, 150, 200], [40, 100, 110]] },
 ];
 
+let context: BrowserContext;
 let page: Page;
 let root: string;
 
 type Backdrop = 'artwork' | 'blurred_cover' | 'misty';
 
-async function setLook(appearance: 'light' | 'dark', style: Backdrop = 'artwork', language: string | null = null) {
-  await page.evaluate(
+async function setLook(appearance: 'light' | 'dark', style: Backdrop = 'artwork', language: string | null = null, on: Page = page) {
+  await on.evaluate(
     ({ appearance, style, language }) =>
       (globalThis as any).jellyfesh.settings.update((d: any) => {
         d.appearance = appearance;
@@ -119,7 +143,7 @@ async function setLook(appearance: 'light' | 'dark', style: Backdrop = 'artwork'
       }),
     { appearance, style, language },
   );
-  await page.waitForTimeout(700);
+  await on.waitForTimeout(700);
 }
 
 /** Goes to a place (Home, Albums, … Settings) the way either layout's navigation does. */
@@ -163,13 +187,57 @@ async function toTop() {
 }
 
 /** Takes a screenshot, with the pointer parked where it hovers nothing unless `hovering`. */
-async function shot(name: string, hovering = false) {
+async function shot(name: string, hovering = false, on: Page = page) {
   if (!hovering) {
-    const size = page.viewportSize()!;
-    await page.mouse.move(size.width - 1, 1);
+    const size = on.viewportSize()!;
+    await on.mouse.move(size.width - 1, 1);
   }
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}${name}-mock-server.png` });
+  await on.waitForTimeout(400);
+  await on.screenshot({ path: `${OUT}${name}-mock-server.png` });
+}
+
+/** Quick Connect with the mock Jellyfin server at its name: the app shows a code, the "person"
+ * approves it on the mock server (helpers.ts's signInJellyfinQuickConnect, at NAMED_JELLYFIN). */
+async function signInJellyfinByName() {
+  const sheet = await openSignIn(page, 'Jellyfin');
+  await sheet.getByLabel('Server Address').fill(NAMED_JELLYFIN);
+  await sheet.getByRole('button', { name: 'Continue' }).click();
+  await sheet.getByRole('button', { name: 'Sign In with QR Code' }).click();
+  const code = sheet.locator('.code');
+  await expect(code).toHaveText(/^\d{3} ?\d{3}$/);
+  const digits = (await code.textContent())!.replace(/\s/g, '');
+  const approved = await page.request.post(`${JELLYFIN}/__mock/approve`, { data: { Code: digits } });
+  expect(approved.status()).toBe(204);
+  await expect(sheet.getByText(`Signed in as ${USER}.`)).toBeVisible({ timeout: 30_000 });
+  await sheet.getByRole('button', { name: 'Done' }).click();
+}
+
+/**
+ * Allow Unofficial Plugins and its one warning (ADR-0033), before anything has turned the switch
+ * on: the end of Settings › Sources, where the unofficial NetEase Cloud Music and QQ Music plugins
+ * the app comes with are listed, turned off, above the switch. The warning is accepted, as the first
+ * sign-in would ask anyway (this build's plugins are all unofficial).
+ */
+async function shootUnofficialWarning() {
+  await openSourcesSettings(page);
+  // The unofficial plugins' cards at the top, the official ones (unsigned here) scrolled above.
+  await sourceCard(page, 'NetEase Cloud Music (Unofficial)').evaluate((element) => {
+    element.scrollIntoView({ block: 'start' });
+    document.getElementById('main')?.scrollBy(0, -24);
+  });
+  const section = page.getByRole('region', { name: 'Unofficial Plugins' });
+  const allow = section.getByRole('switch', { name: 'Allow Unofficial Plugins' });
+  await expect(allow).not.toBeChecked();
+  await allow.click();
+  const warning = page.getByRole('dialog', { name: 'Allow Unofficial Plugins?' });
+  await expect(warning.getByText('Plugins you install from files are not made or checked by Jellyfesh.')).toBeVisible();
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`unofficial-plugins-${appearance}-desktop`);
+  }
+  await setLook('light');
+  await warning.getByRole('button', { name: 'I Understand, Allow' }).click();
+  await expect(allow).toBeChecked();
 }
 
 /** A page in both appearances on both forms: `<stem>-<light|dark>-<desktop|phone>`. */
@@ -198,14 +266,17 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
     );
     if (song.lyrics) writeFileSync(file.replace(/\.wav$/, '.lrc'), `${song.lyrics}\n`);
   }
-  page = await browser.newPage({ viewport: DESKTOP, deviceScaleFactor: 1 });
+  // A context of its own, so that Settings › Downloads can open a second page in it.
+  context = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 1 });
+  page = await context.newPage();
   // The folder picker of browsers that keep no folders (Playwright cannot drive the native one).
   await page.addInitScript(() => {
     delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
   });
   await openApp(page);
+  await shootUnofficialWarning();
   await signInSubsonic(page);
-  await signInJellyfinQuickConnect(page);
+  await signInJellyfinByName();
   await nav(page, 'Settings').click();
   await page.getByRole('tab', { name: 'Library' }).click();
   const chooser = page.waitForEvent('filechooser');
@@ -250,7 +321,7 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
 });
 
 test.afterAll(async () => {
-  await page.close();
+  await context.close();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -261,9 +332,10 @@ test('the library places', async () => {
       await expect(page.getByRole('region', { name: source }).getByRole('button', { name: 'Open Albums' })).toBeVisible();
     }
     await expect(page.getByRole('region', { name: 'Recently Played' })).toBeVisible();
-    // On a phone, For You is a section of Home, after the library's size.
+    // On a phone, For You is a section of Home, after the library's size, with Radio's card first.
     if (form === 'phone') {
       const forYou = page.getByRole('region', { name: 'For You' });
+      await expect(forYou.getByRole('region', { name: 'Radio' }).getByRole('button', { name: 'Start Radio' })).toBeVisible();
       await expect(forYou.getByRole('heading', { name: 'Because You Played Paper Moth', level: 3 })).toBeVisible({ timeout: 30_000 });
       await expect(forYou.getByRole('heading', { name: 'Because You Played Lumen Drift', level: 3 })).toBeVisible();
     }
@@ -274,6 +346,8 @@ test('the library places', async () => {
     async () => {
       await go('foryou');
       await expect(page.getByRole('heading', { name: 'For You', level: 1 })).toBeVisible();
+      // Radio's card first (ADR-0035), with Start Radio: there are liked songs to start from.
+      await expect(page.getByRole('region', { name: 'Radio' }).getByRole('button', { name: 'Start Radio' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Because You Played Paper Moth', level: 2 })).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('heading', { name: 'Because You Played Lumen Drift', level: 2 })).toBeVisible();
     },
@@ -439,6 +513,55 @@ test('Now Playing on a phone', async () => {
   await setLook('light');
 });
 
+test('Radio, started from Favourites', async () => {
+  // Radio (ADR-0035) from the liked songs (two of the folder's, two of the server's): it plays one
+  // of them and queues songs like them. Its picks are random, so the queue differs from run to run.
+  await go('favourites');
+  await page.getByRole('button', { name: 'Radio', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (globalThis as any).jellyfesh.player.queue.length), { timeout: 30_000 }).toBeGreaterThan(3);
+  await page.evaluate(() => (globalThis as any).jellyfesh.player.pause());
+  // The player bar's Radio glyph opens Now Playing's queue, which says it plays from Radio.
+  await page.getByRole('region', { name: 'Now Playing' }).getByRole('button', { name: 'Playing from Radio' }).click();
+  const status = page.getByRole('status').filter({ hasText: 'Playing from Radio' });
+  await expect(status.getByRole('button', { name: 'Stop Radio' })).toBeVisible();
+  // The rows' covers load as they come into view.
+  await page.waitForTimeout(1500);
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`radio-queue-${appearance}-desktop`);
+  }
+  await setLook('light');
+  await status.getByRole('button', { name: 'Stop Radio' }).click();
+  await expect(status).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
+  // The later pictures' player bar holds Morning Harbour, as before Radio.
+  await holdOnLyrics();
+});
+
+test('Settings › Downloads', async () => {
+  // File Names as name parts (ADR-0034), with the Folder row as Chrome and Edge show it: in a
+  // second page of the same browser profile, which keeps Chromium's folder picker (the first page's
+  // is taken away so that Add Folder… takes files).
+  const second = await context.newPage();
+  try {
+    await openApp(second);
+    await nav(second, 'Settings').click();
+    await second.getByRole('tab', { name: 'Downloads' }).click();
+    await expect(second.getByRole('list', { name: 'Name Parts' }).getByRole('button')).toHaveText(['Album Artist', '/', 'Album', '/', 'Track Number', '␣', 'Title']);
+    await expect(second.getByText('Preview: Album Artist/Album/01 Title.flac')).toBeVisible();
+    await expect(second.getByRole('button', { name: 'Choose Folder…' })).toBeVisible();
+    for (const appearance of APPEARANCES) {
+      await setLook(appearance, 'artwork', null, second);
+      await shot(`downloads-names-${appearance}-desktop`, false, second);
+    }
+    await setLook('light', 'artwork', null, second);
+  } finally {
+    await second.close();
+  }
+  await setLook('light');
+});
+
 test('a CSV playlist imported', async () => {
   // Columns as Exportify names them (invented rows): songs in the folder, on the server, and two
   // that are nowhere, which the sheet lists.
@@ -516,6 +639,31 @@ test('Download in a song’s menu', async () => {
   await setLook('light');
 });
 
+test('Sign In with QR Code', async () => {
+  // Add Account… on the Jellyfin server's page (ADR-0036): the sheet starts at the server's name,
+  // where Sign In with QR Code shows the Quick Connect code with a QR code of the server's Quick
+  // Connect page under it. The sheet is closed before anything is approved, so no account is added.
+  await go('sources');
+  await page.getByRole('region', { name: 'Your Sources' }).getByRole('button', { name: /^Jellyfin/ }).click();
+  await expect(page.getByRole('heading', { name: 'Jellyfin', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Favourites' })).toBeVisible();
+  await toTop();
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Add Account…' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sign In to Jellyfin' });
+  await sheet.getByRole('button', { name: 'Sign In with QR Code' }).click();
+  await expect(sheet.getByRole('img', { name: 'Sign-in QR code' })).toHaveAttribute('data-page', new RegExp(`^${NAMED_JELLYFIN}/web/#/quickconnect\\?code=\\d{6}$`));
+  await expect(sheet.getByText('Waiting for approval…')).toBeVisible();
+  await toTop();
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`sign-in-qr-${appearance}-desktop`);
+  }
+  await setLook('light');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});
+
 // Last: Pro and the playlist it sorts show in no other screenshot.
 test('AI Sorting groups a playlist by language', async () => {
   await go('settings');
@@ -525,13 +673,7 @@ test('AI Sorting groups a playlist by language', async () => {
   // on Allow Unofficial Plugins, and every unofficial plugin with it.
   const enabled = card.getByRole('switch', { name: 'Enabled' });
   await expect(enabled).toBeChecked();
-  await page.getByRole('button', { name: 'Enter Code…' }).click();
-  const entry = page.getByRole('dialog', { name: 'Enter Code' });
-  await entry.getByLabel('Code').fill(TEST_CODE);
-  await entry.getByRole('button', { name: 'Activate' }).click();
-  await expect(entry).toBeHidden();
-  await expect(page.getByText('Pro is on · code …-JFWEB · checked today')).toBeVisible();
-  await expect(page.getByText('Jellyfesh Pro is on.')).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.')).toBeVisible();
 
   // A playlist of songs in several languages, from the folder and the server.
   const name = 'Window Seat';
@@ -561,6 +703,27 @@ test('AI Sorting groups a playlist by language', async () => {
   await go('playlists');
   await page.getByRole('button', { name: `Open ${name}`, exact: true }).click();
   await expect(page.getByRole('list', { name }).getByRole('listitem')).toHaveCount(7);
+
+  // Without Pro, Sort… opens the Pro sheet (ADR-0032): what Pro adds, and Enter Code…, for the
+  // website.
+  await page.getByRole('button', { name: `More for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Sort…' }).click();
+  const offer = page.getByRole('dialog', { name: 'Jellyfesh Pro' });
+  await expect(offer.getByText(/^AI Lyrics makes synced lyrics for any song\./)).toBeVisible();
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`pro-sheet-${appearance}-desktop`);
+  }
+  await setLook('light');
+  // The test code, which the mock list lists (tests/mock/procodes.mjs).
+  await offer.getByRole('button', { name: 'Enter Code…' }).click();
+  const entry = page.getByRole('dialog', { name: 'Enter Code' });
+  await entry.getByLabel('Code').fill(TEST_CODE);
+  await entry.getByRole('button', { name: 'Activate' }).click();
+  await expect(entry).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (globalThis as any).jellyfesh.pro.snapshot.active)).toBe(true);
+  await expect(page.getByText('Jellyfesh Pro is on.')).toBeHidden({ timeout: 10_000 });
+
   await page.getByRole('button', { name: `More for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Sort…' }).click();
   const sheet = page.getByRole('dialog', { name: `Sort “${name}”` });
