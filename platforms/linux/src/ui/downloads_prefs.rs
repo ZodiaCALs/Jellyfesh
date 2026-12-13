@@ -127,6 +127,9 @@ pub fn page() -> gtk::Box {
         .homogeneous(true)
         .build();
     checks.add_css_class("tag-checks");
+    // Greyed while they change nothing: Original quality with Add Missing
+    // Tags off (names::tags_apply).
+    let tag_box = checks.downgrade();
     let tag_checks: Vec<gtk::CheckButton> = names::TAGS
         .iter()
         .map(|name| {
@@ -266,6 +269,9 @@ pub fn page() -> gtk::Box {
             if let Some(check) = check.upgrade() {
                 check.set_active(on);
             }
+        }
+        if let Some(tag_box) = tag_box.upgrade() {
+            tag_box.set_sensitive(names::tags_apply(d));
         }
         let switches = [
             (rows.1.upgrade(), d.add_missing_tags),

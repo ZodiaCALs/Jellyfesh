@@ -61,6 +61,14 @@ pub fn tag_values(tags: &jf_core::DownloadTags) -> [bool; 10] {
     ]
 }
 
+/// Whether the tags' checkboxes change anything (ADR-0034 §3): converted
+/// files always take the checked tags, original files only with Add Missing
+/// Tags on. At Original quality with Add Missing Tags off no file gets a
+/// tag, so Settings greys the checkboxes, as Jellyfesh Web does.
+pub fn tags_apply(downloads: &jf_core::DownloadSettings) -> bool {
+    downloads.quality != jf_core::DownloadQuality::Original || downloads.add_missing_tags
+}
+
 /// The tags with the one at `index` ([`TAGS`] order) set to `on`.
 pub fn with_tag(mut tags: jf_core::DownloadTags, index: usize, on: bool) -> jf_core::DownloadTags {
     let slot = match index {
@@ -288,6 +296,34 @@ mod tests {
         for (index, name) in TAGS.iter().enumerate() {
             let off = with_tag(all, index, false);
             assert_eq!(tag_values(&off).iter().filter(|on| !**on).count(), 1, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_tags_apply_unless_original_files_are_kept_as_they_are() {
+        use jf_core::DownloadQuality;
+        let mut downloads = jf_core::DownloadSettings::default();
+        assert_eq!(downloads.quality, DownloadQuality::Original);
+        assert!(!downloads.add_missing_tags);
+        assert!(!tags_apply(&downloads), "originals stay byte for byte: greyed");
+        downloads.add_missing_tags = true;
+        assert!(
+            tags_apply(&downloads),
+            "originals gain the checked tags they lack"
+        );
+        for quality in [
+            DownloadQuality::High,
+            DownloadQuality::Normal,
+            DownloadQuality::Low,
+        ] {
+            downloads.quality = quality;
+            downloads.add_missing_tags = false;
+            assert!(
+                tags_apply(&downloads),
+                "{quality:?}: converted files take the checked tags"
+            );
+            downloads.add_missing_tags = true;
+            assert!(tags_apply(&downloads), "{quality:?}");
         }
     }
 }
