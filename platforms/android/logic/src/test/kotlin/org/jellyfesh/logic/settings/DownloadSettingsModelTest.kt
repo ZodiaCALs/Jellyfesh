@@ -8,6 +8,8 @@ import kotlin.test.assertTrue
 import org.jellyfesh.logic.core.CoreSnapshot
 import org.jellyfesh.logic.core.DevicesSnapshot
 import org.jellyfesh.logic.core.DownloadItem
+import org.jellyfesh.logic.core.DownloadQuality
+import org.jellyfesh.logic.core.DownloadSettings
 import org.jellyfesh.logic.core.DownloadState
 import org.jellyfesh.logic.core.DownloadTags
 import org.jellyfesh.logic.core.DownloadsSnapshot
@@ -102,6 +104,19 @@ class DownloadSettingsModelTest {
             assertEquals(DownloadSettingsModel.TAGS.size - i - 1, DownloadSettingsModel.TAGS.count { it.of(tags) }, tag.key)
         }
         assertEquals(DownloadTags(false, false, false, false, false, false, false, false, false, false), tags)
+    }
+
+    @Test
+    fun theTagsApplyUnlessOriginalFilesAreKeptAsTheyAre() {
+        val defaults = DownloadSettings()
+        assertEquals(DownloadQuality.Original, defaults.quality)
+        assertFalse(defaults.addMissingTags)
+        assertFalse(DownloadSettingsModel.tagsApply(defaults), "originals stay byte for byte: greyed")
+        assertTrue(DownloadSettingsModel.tagsApply(defaults.copy(addMissingTags = true)), "originals gain the checked tags they lack")
+        for (quality in listOf(DownloadQuality.High, DownloadQuality.Normal, DownloadQuality.Low)) {
+            assertTrue(DownloadSettingsModel.tagsApply(defaults.copy(quality = quality)), "$quality: converted files take the checked tags")
+            assertTrue(DownloadSettingsModel.tagsApply(defaults.copy(quality = quality, addMissingTags = true)), "$quality")
+        }
     }
 
     @Test

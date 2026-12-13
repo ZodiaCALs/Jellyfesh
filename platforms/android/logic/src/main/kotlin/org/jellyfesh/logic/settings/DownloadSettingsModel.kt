@@ -1,6 +1,7 @@
 package org.jellyfesh.logic.settings
 
 import org.jellyfesh.logic.core.CoreClient
+import org.jellyfesh.logic.core.DownloadQuality
 import org.jellyfesh.logic.core.DownloadSettings
 import org.jellyfesh.logic.core.DownloadTags
 import org.jellyfesh.logic.core.DownloadsSnapshot
@@ -12,8 +13,8 @@ import org.jellyfesh.logic.core.NameSeparator
 
 /**
  * Settings › Downloads (ADR-0025 §2, ADR-0034; docs/ui.md, "Settings"): the name picker's fields,
- * folder break and separators, its draft ([NameDraft]), the tags' checkboxes, Downloads at Once
- * kept within 1 to 4, and whether Remove All Downloads… has anything to remove. A template's parts,
+ * folder break and separators, its draft ([NameDraft]), the tags' checkboxes and when they apply,
+ * Downloads at Once kept within 1 to 4, and whether Remove All Downloads… has anything to remove. A template's parts,
  * issues, edits and preview, the folder and the space used are the core's.
  */
 object DownloadSettingsModel {
@@ -60,6 +61,14 @@ object DownloadSettingsModel {
         TagOption("cover", { it.cover }, { t, on -> t.copy(cover = on) }),
         TagOption("lyrics", { it.lyrics }, { t, on -> t.copy(lyrics = on) }),
     )
+
+    /**
+     * Whether the tags' checkboxes change anything (ADR-0034 §3): converted files always take the checked
+     * tags, originals only with Add Missing Tags on. At Original quality with it off no file gets a tag, so
+     * Settings greys the checkboxes, as Jellyfesh Web does.
+     */
+    fun tagsApply(settings: DownloadSettings): Boolean =
+        settings.quality != DownloadQuality.Original || settings.addMissingTags
 
     const val AT_ONCE_MIN = 1
     const val AT_ONCE_MAX = 4
