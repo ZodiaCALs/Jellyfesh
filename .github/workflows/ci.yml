@@ -111,6 +111,11 @@ jobs:
       # Pro Preview (release.yml and web.yml take them from the script).
       - name: The release's kind (tools/release/release_kind.py)
         run: python3 tools/release/test_release_kind.py
+      # The website's sources, without building it: every string in all four languages, every
+      # linked file there, the pictures sample content, the controller unlinked, and no page
+      # calling Jellyfesh a public beta.
+      - name: The website's sources (tools/release/test_site.py)
+        run: python3 tools/release/test_site.py
       # Which packages install.sh (Linux) and bundle-plugins.sh (macOS) bundle, with stand-in
       # packages: every one in the direct downloads, whatever the edition, and none of the
       # unofficial ones in the Mac App Store build (ADR-0033 §1). The Windows and Android jobs check
