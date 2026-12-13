@@ -94,11 +94,15 @@ PAGE_SHOTS = [
     *[(f"{page}-{look}-desktop", f"{page}-{look}-desktop", None)
       for page in ("home", "sources", "discover", "source-accounts", "search-source", "favourites",
                    "for-you", "csv-import", "ai-sorting", "quality-menu", "now-playing-info",
-                   "download-menu", "now-playing-blurred-cover", "album")
+                   "download-menu", "now-playing-blurred-cover", "album",
+                   # v0.1.0: Radio's queue, File Names, the QR code, the unofficial plugins' switch
+                   # and the Pro sheet.
+                   "radio-queue", "downloads-names", "sign-in-qr", "unofficial-plugins", "pro-sheet")
       for look in ("light", "dark")],
     ("now-playing-artwork-light-desktop", "now-playing-artwork-light-desktop", None),
     ("now-playing-misty-dark-desktop", "now-playing-misty-dark-desktop", None),
-    *[(f"{page}-{look}-phone", f"{page}-{look}-phone", None) for page in ("home", "album") for look in ("light", "dark")],
+    *[(f"{page}-{look}-phone", f"{page}-{look}-phone", None)
+      for page in ("home", "album", "favourites") for look in ("light", "dark")],
 ]
 
 # Words for the parts of the Linux screenshots' file names.
