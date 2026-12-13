@@ -155,19 +155,44 @@
       </div>
     </section>
 
-    <!-- For You (v0.0.10): the sources' recommendations and Because You Played, on its page and,
-         on a phone, as a section of Home. -->
+    <!-- Radio (v0.1.0, free): songs like the liked ones, from the library and the sources that
+         suggest songs (Jellyfin, Subsonic and Navidrome, NetEase); started from Favourites or For
+         You's card, and said in the player bar and the queue. Spotify's terms keep it out. -->
+    <section class="feature radio" id="radio" aria-labelledby="radio-title">
+      <div class="wrap">
+        <header class="head reveal">
+          <p class="eyebrow" data-i18n="radio.eyebrow">Radio</p>
+          <h2 class="title" id="radio-title" data-i18n="radio.title">Songs like the ones you love</h2>
+          <p class="lead" data-i18n="radio.lead">Radio starts from a song you’ve liked, in your library or in one of your sources, and keeps finding songs like it. Your library gives songs by the same artists and in the same genres; Jellyfin, Navidrome and other Subsonic servers, and NetEase Cloud Music’s official plugin (in beta), suggest their own. A liked song comes back now and then, never one you just heard. Radio is free.</p>
+        </header>
+        <figure class="duo reveal" data-scrub>
+          <span class="glow" id="g-radio" aria-hidden="true"></span>
+          <div class="device desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/radio-queue-dark-desktop-mock-server.webp"><img src="assets/shots/radio-queue-light-desktop-mock-server.webp" data-tint="g-radio" data-i18n-alt="alt.radioQueue" alt="Now Playing’s queue: Playing from Radio and Stop Radio over the songs Radio found" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+          <div class="device phone drift deep"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/favourites-dark-phone-mock-server.webp"><img src="assets/shots/favourites-light-phone-mock-server.webp" data-i18n-alt="alt.favsPhone" alt="Favourites on a phone, with Play, Shuffle and Radio over the liked songs" width="390" height="844" loading="lazy" decoding="async"></picture></div>
+          <figcaption data-i18n="radio.cap">Radio in Jellyfesh Web: the queue playing from Radio, and Radio on a phone’s Favourites, with sample music.</figcaption>
+        </figure>
+        <div class="grid cards">
+          <article class="card reveal"><h3 data-i18n="radio.start.t">Start from your likes</h3><p data-i18n="radio.start.d">Radio on Favourites, or the Radio card at the top of For You, starts from one of your liked songs.</p></article>
+          <article class="card reveal"><h3 data-i18n="radio.on.t">Playing from Radio</h3><p data-i18n="radio.on.d">The player bar and the queue say so, with Stop Radio. Playing something else ends it too.</p></article>
+          <article class="card reveal"><h3 data-i18n="radio.offline.t">Offline too</h3><p data-i18n="radio.offline.d">Offline, Radio keeps to the songs on your device, and a source that fails rests for a while.</p></article>
+          <article class="card reveal"><h3 data-i18n="radio.mix.t">Spotify stays out</h3><p data-i18n="radio.mix.d">Radio mixes only sources whose terms let their songs share a queue and that play in Jellyfesh, so Spotify stays out.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- For You (v0.0.10): Radio's card, the sources' recommendations and Because You Played, on
+         its page and, on a phone, as a section of Home. -->
     <section class="feature foryou" id="for-you" aria-labelledby="foryou-title">
       <div class="wrap">
         <header class="head reveal">
           <p class="eyebrow" data-i18n="for.eyebrow">For You</p>
           <h2 class="title" id="foryou-title" data-i18n="for.title">Picked for you</h2>
-          <p class="lead" data-i18n="for.lead">Each signed-in source that recommends music, such as QQ Music and NetEase Cloud Music, gets a shelf of its picks under its own name. Then come Because You Played shelves: more by the artists you played lately, from your library and the songs’ sources. On a phone, For You is a section of Home.</p>
+          <p class="lead" data-i18n="for.lead">Radio’s card comes first. Then each signed-in source that recommends music, such as QQ Music and NetEase Cloud Music, gets a shelf of its picks under its own name, and Because You Played shelves bring more by the artists you played lately, from your library and the songs’ sources. On a phone, For You is a section of Home.</p>
         </header>
         <figure class="duo reveal" data-scrub>
           <span class="glow" id="g-foryou" aria-hidden="true"></span>
-          <div class="device desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/for-you-dark-desktop-mock-server.webp"><img src="assets/shots/for-you-light-desktop-mock-server.webp" data-tint="g-foryou" data-i18n-alt="alt.forYou" alt="For You: Because You Played shelves of two artists, with their albums and songs" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
-          <div class="device phone drift deep"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark-phone-mock-server.webp"><img src="assets/shots/home-light-phone-mock-server.webp" data-i18n-alt="alt.homePhone" alt="Home on a phone: For You after the library’s size, and the tabs at the bottom" width="390" height="844" loading="lazy" decoding="async"></picture></div>
+          <div class="device desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/for-you-dark-desktop-mock-server.webp"><img src="assets/shots/for-you-light-desktop-mock-server.webp" data-tint="g-foryou" data-i18n-alt="alt.forYou" alt="For You: the Radio card with Start Radio, then Because You Played shelves of two artists, with their albums and songs" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+          <div class="device phone drift deep"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/home-dark-phone-mock-server.webp"><img src="assets/shots/home-light-phone-mock-server.webp" data-i18n-alt="alt.homePhone" alt="Home on a phone: For You after the library’s size, with the Radio card first, and the tabs at the bottom" width="390" height="844" loading="lazy" decoding="async"></picture></div>
           <figcaption data-i18n="for.cap">For You in Jellyfesh Web, on a computer and on a phone’s Home, with sample music.</figcaption>
         </figure>
       </div>
@@ -259,12 +284,63 @@
             <figcaption data-i18n="off.cap">Download in a song’s menu in Jellyfesh Web, with sample music.</figcaption>
           </figure>
         </div>
+        <!-- v0.1.0: File Names as a picker of name parts, in every app and in Jellyfesh Web. -->
+        <div class="row flip">
+          <div class="text reveal">
+            <h3 class="subtitle" data-i18n="off.names.t">Names, part by part</h3>
+            <p class="lead" data-i18n="off.names.d">File Names is a picker: each file’s name as parts in order, such as Album Artist, Album, Track Number and Title, with a / for a folder. Add a part with a button, move or remove one from its menu, and the preview shows the name, and anything wrong with it, before it’s saved. Edit as Text takes a typed template too.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-names" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/downloads-names-dark-desktop-mock-server.webp"><img src="assets/shots/downloads-names-light-desktop-mock-server.webp" data-tint="g-names" data-i18n-alt="alt.names" alt="Settings › Downloads: File Names with its parts as chips, the buttons that add a part and the preview" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="off.names.cap">File Names in Jellyfesh Web’s Settings › Downloads, with sample data.</figcaption>
+          </figure>
+        </div>
         <div class="grid cards">
-          <article class="card reveal"><h3 data-i18n="off.files.t">Your folder, your names</h3><p data-i18n="off.files.d">Choose the folder, how files are named and whether cover, lyrics and tags are added. Original keeps the file byte for byte; High, Normal and Low are your server’s conversion.</p></article>
+          <article class="card reveal"><h3 data-i18n="off.tags.t">Tags, lyrics and cover</h3><p data-i18n="off.tags.d">Choose the tags written, from title and artist to genre, cover and lyrics, and save the synced lyrics and the album’s cover as files beside each song. Original files stay byte for byte unless Add Missing Tags is on.</p></article>
           <article class="card reveal"><h3 data-i18n="off.queue.t">Downloads that keep going</h3><p data-i18n="off.queue.d">They resume where they stopped, retry after network errors, wait while you’re offline and can pause on metered connections. A downloaded song plays its file and carries the Downloaded mark.</p></article>
+          <article class="card reveal"><h3 data-i18n="off.web.t">In your browser too</h3><p data-i18n="off.web.d">Jellyfesh Web has Settings › Downloads too. In Chrome and Edge on a computer, Choose Folder… saves songs in a folder you pick, in the folders their names make, with their lyrics and cover beside them; other browsers save each song in their downloads.</p></article>
           <article class="card reveal"><h3 data-i18n="off.community.t">From community plugins too</h3><p data-i18n="off.community.d">The unofficial QQ Music and NetEase Cloud Music plugins can download songs your account can already play, once you allow unofficial plugins after their one warning. Previews and protected files are refused, and nothing is ever decrypted.</p></article>
         </div>
-        <p class="note reveal" data-i18n="off.note">Spotify and the official QQ Music and NetEase Cloud Music plugins offer no downloads. Jellyfesh Web saves a song’s file through your browser instead.</p>
+        <p class="note reveal" data-i18n="off.note">Spotify and the official QQ Music and NetEase Cloud Music plugins offer no downloads.</p>
+      </div>
+    </section>
+
+    <!-- Signing in (v0.1.0): a QR code beside Jellyfin's Quick Connect code and API keys for
+         Navidrome; then the unofficial plugins the apps come with, behind one switch. -->
+    <section class="feature signin" id="sign-in" aria-labelledby="signin-title">
+      <div class="wrap">
+        <div class="row">
+          <div class="text reveal">
+            <p class="eyebrow" data-i18n="si.eyebrow">Signing in</p>
+            <h2 class="title" id="signin-title" data-i18n="si.title">Sign in from your phone</h2>
+            <p class="lead" data-i18n="si.lead">Sign In with QR Code shows Jellyfin’s Quick Connect code and, beside it, a QR code of your server’s Quick Connect page with the code filled in. Scan it, sign in to your server on your phone, then approve.</p>
+            <p class="fine" data-i18n="si.fine">Your phone must reach the server at the same address as this device, so a server you reach as localhost gets no QR code. The code still works in any Jellyfin app.</p>
+            <article class="card follow"><h3 data-i18n="si.key.t">API keys for Navidrome</h3><p data-i18n="si.key.d">Enter API Key signs in to Navidrome, and other servers that offer OpenSubsonic API keys, without your password, and says in words why a key was refused.</p></article>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-qr" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/sign-in-qr-dark-desktop-mock-server.webp"><img src="assets/shots/sign-in-qr-light-desktop-mock-server.webp" data-tint="g-qr" data-i18n-alt="alt.qr" alt="Sign In to Jellyfin: the Quick Connect code, a QR code under it and Waiting for approval…" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="si.cap">Sign In with QR Code in Jellyfesh Web, with a sample server.</figcaption>
+          </figure>
+        </div>
+        <div class="row flip">
+          <div class="text reveal">
+            <h3 class="subtitle" data-i18n="si.unofficial.t">Unofficial plugins, behind one switch</h3>
+            <p class="lead" data-i18n="si.unofficial.d">The unofficial NetEase Cloud Music and QQ Music plugins come with the apps and with Jellyfesh Web, installed and off. Allow Unofficial Plugins, in Settings › Sources, shows one warning that says what they are, then turns them all on. Off stops them all and keeps their accounts.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-unofficial" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/unofficial-plugins-dark-desktop-mock-server.webp"><img src="assets/shots/unofficial-plugins-light-desktop-mock-server.webp" data-tint="g-unofficial" data-i18n-alt="alt.unofficial" alt="Settings › Sources: Allow Unofficial Plugins? and its warning, over the unofficial plugins, turned off" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="si.unofficial.cap">Allow Unofficial Plugins and its one warning in Jellyfesh Web, with sample data.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -309,6 +385,33 @@
       </div>
     </section>
 
+    <!-- Jellyfesh Pro (v0.1.0, ADR-0032): what Pro adds and where a code goes. Everything else is
+         free. No prices and no shop here. -->
+    <section class="feature jfpro" id="pro" aria-labelledby="pro-title">
+      <div class="wrap">
+        <div class="row">
+          <div class="text reveal">
+            <p class="eyebrow" data-i18n="pro.t">Jellyfesh Pro</p>
+            <h2 class="title" id="pro-title" data-i18n="pro.title">What Pro adds</h2>
+            <p class="lead" data-i18n="pro.lead">Jellyfesh is free, with your library, your sources, Radio, downloads and everything else. Jellyfesh Pro adds AI Lyrics, AI Sorting and Customize.</p>
+            <article class="card follow"><h3 data-i18n="pro.code.t">Enter a code</h3><p data-i18n="pro.code.d">Enter your code with Enter Code…, in Settings › Extensions › Jellyfesh Pro or in the sheet any Pro feature opens while Pro is off. Settings then shows whether Pro is on and when the code was last checked.</p><p class="fine" data-i18n="pro.code.fine">Jellyfesh checks the code against a public list on GitHub; the check sends no code and nothing that identifies you.</p></article>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-pro" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/pro-sheet-dark-desktop-mock-server.webp"><img src="assets/shots/pro-sheet-light-desktop-mock-server.webp" data-tint="g-pro" data-i18n-alt="alt.pro" alt="The Jellyfesh Pro sheet over a playlist: what AI Lyrics, AI Sorting and Customize do, with Enter Code… and Not Now" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="pro.cap">The Jellyfesh Pro sheet, opened from Sort… in Jellyfesh Web, with sample music.</figcaption>
+          </figure>
+        </div>
+        <div class="grid cards">
+          <article class="card reveal"><h3><a href="#lyrics" data-i18n="ly.ai.t">AI Lyrics</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.ly.d">Synced lyrics for songs that have none, and timing for plain lyrics, on your device or with your own key.</p></article>
+          <article class="card reveal"><h3><a href="#playlists" data-i18n="pl.ai.t">AI Sorting</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.sort.d">A playlist grouped by language, singer, style or mood, then sorted group by group or made into a playlist for each group.</p></article>
+          <article class="card reveal"><h3><a href="#design" data-i18n="des.cz.t">Customize</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.cz.d">Corners, glass, aurora, type, lyrics and layout, the way you like them.</p></article>
+        </div>
+      </div>
+    </section>
+
     <section class="feature every" id="everywhere" aria-labelledby="every-title">
       <div class="wrap">
         <header class="head reveal">
@@ -349,6 +452,7 @@
           <article class="card reveal"><h3 data-i18n="f3.t">Your servers, sandboxed</h3><p data-i18n="pv.sandbox.d">Every online source is a WebAssembly plugin that can reach only the servers its manifest names, within strict CPU, memory and time limits.</p></article>
           <article class="card reveal"><h3 data-i18n="pv.keys.t">Sign-ins in your keychain</h3><p data-i18n="pv.keys.d">Sign-in tokens are kept in your system’s keychain; passwords are never stored.</p></article>
           <article class="card reveal"><h3 data-i18n="pv.community.t">Unofficial plugins stay off</h3><p data-i18n="pv.community.d">Unofficial plugins come with the apps and stay off until you turn on Allow Unofficial Plugins, after one warning that says what they are.</p></article>
+          <article class="card reveal"><h3 data-i18n="pv.radio.t">Radio stays on your device</h3><p data-i18n="pv.radio.d">Radio picks its songs on your device, from your liked songs, and asks only your own sources for songs like them.</p></article>
         </div>
         <p class="more reveal"><a href="privacy.html" data-i18n="pv.more">Read the privacy notes</a></p>
       </div>
