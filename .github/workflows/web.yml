@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: ALSA headers
         # jf-web's tests compare its rules with jf-core's and jf-engine's, which link ALSA.
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        run: tools/ci/apt-install.sh libasound2-dev
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
           targets: wasm32-unknown-unknown
