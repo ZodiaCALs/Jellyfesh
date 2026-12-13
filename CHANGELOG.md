@@ -126,8 +126,12 @@ Design steps before the first code release are tagged `step-0.x`
   tells errors 42, 43 and 44 apart in words, each with the server's own
   help address when it gives one, and on Navidrome says where keys are made
   (Players & API keys). The key is still offered only when the server lists
-  the extension and is sent as `apiKey`, never with a user name; the
-  password sign-in is unchanged.
+  the extension and is sent as `apiKey`, never with a user name.
+- **Subsonic and Navidrome: the password beside the API key.** A server
+  that lists API keys (Navidrome 0.65 and later, which still take tokens)
+  offers **Sign In** with your user name and password too, after **Enter
+  API Key**, and its form says the key is the recommended way; until now
+  such a server refused the password and asked for a key (ADR-0036 §4).
 - NetEase Cloud Music (official): when NetEase gives no QR code, the
   message adds that other developers report its open platform may answer
   only NetEase's own command-line client, which Jellyfesh does not pretend
