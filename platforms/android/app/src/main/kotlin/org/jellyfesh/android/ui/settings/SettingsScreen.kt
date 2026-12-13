@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -922,8 +923,10 @@ private fun LazyListScope.downloadTags(settings: Settings) {
                 JfSwitch(downloads.addMissingTags, { on -> edit { copy(downloads = this.downloads.copy(addMissingTags = on)) } })
             }
             Divider()
+            // Greyed while they change nothing: Original quality with Add Missing Tags off.
+            val apply = DownloadSettingsModel.tagsApply(downloads)
             DownloadSettingsModel.TAGS.forEach { tag ->
-                TagCheckRow(downloadTagName(tag.key), tag.of(downloads.tags)) { on ->
+                TagCheckRow(downloadTagName(tag.key), tag.of(downloads.tags), enabled = apply) { on ->
                     edit { copy(downloads = this.downloads.copy(tags = tag.with(this.downloads.tags, on))) }
                 }
             }
@@ -948,16 +951,17 @@ private fun downloadTagName(key: String): String = stringResource(
     },
 )
 
-/** A checkbox row: the whole row toggles, and TalkBack reads it as a checkbox. */
+/** A checkbox row: the whole row toggles, and TalkBack reads it as a checkbox; greyed and inert when not [enabled]. */
 @Composable
-private fun TagCheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun TagCheckRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val colors = Jf.colors
     val box = RoundedCornerShape(6.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
+            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
