@@ -611,6 +611,11 @@ struct DownloadOptions: Hashable, Sendable {
     /// Downloads at Once, 1–4.
     var atOnce: UInt32
 
+    /// Whether the tags' checkboxes change anything (ADR-0034 §3): converted files always take the
+    /// checked tags, originals only with Add Missing Tags on. At Original quality with it off no file
+    /// gets a tag, so Settings greys the checkboxes, as Jellyfesh Web does.
+    var tagsApply: Bool { quality != .original || addMissingTags }
+
     /// The core's defaults (ADR-0025 §2, ADR-0034).
     static let defaults = DownloadOptions(folder: nil, quality: .original,
                                           nameTemplate: "{album_artist}/{album}/{track} {title}",

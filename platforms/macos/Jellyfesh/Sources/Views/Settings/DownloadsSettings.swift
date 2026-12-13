@@ -42,6 +42,8 @@ struct DownloadsSettings: View {
                         .toggleStyle(.checkbox)
                     }
                 }
+                // Greyed while they change nothing: Original quality with Add Missing Tags off.
+                .disabled(!settings.current.downloads.tagsApply)
                 .padding(.vertical, Tokens.Space.s3)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(Text("Tags"))

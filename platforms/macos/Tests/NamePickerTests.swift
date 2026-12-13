@@ -76,6 +76,22 @@ final class NameWordsTests: XCTestCase {
                                                         cover: false, lyrics: false))
     }
 
+    func testTheTagsApplyUnlessOriginalFilesAreKeptAsTheyAre() {
+        var options = DownloadOptions.defaults
+        XCTAssertEqual(options.quality, .original)
+        XCTAssertFalse(options.addMissingTags)
+        XCTAssertFalse(options.tagsApply, "originals stay byte for byte: the checkboxes are greyed")
+        options.addMissingTags = true
+        XCTAssertTrue(options.tagsApply, "originals gain the checked tags they lack")
+        for quality in [DownloadQualityOption.high, .normal, .low] {
+            options.quality = quality
+            options.addMissingTags = false
+            XCTAssertTrue(options.tagsApply, "converted files take the checked tags: \(quality)")
+            options.addMissingTags = true
+            XCTAssertTrue(options.tagsApply, "\(quality)")
+        }
+    }
+
     private static func checked(_ tags: DownloadTagOptions) -> Int {
         [tags.title, tags.artist, tags.album, tags.albumArtist, tags.track, tags.disc, tags.year, tags.genre,
          tags.cover, tags.lyrics].filter { $0 }.count
