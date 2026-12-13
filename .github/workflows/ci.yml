@@ -37,7 +37,7 @@ jobs:
         # jf-ffi builds whisper.cpp (core/jf-speech, feature whisper): CMake, and libclang for
         # bindgen. macOS and Windows runners have both.
         run: >-
-          sudo apt-get update && sudo apt-get install -y libasound2-dev
+          tools/ci/apt-install.sh libasound2-dev
           libgtk-4-dev libadwaita-1-dev gettext cmake libclang-dev
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
@@ -151,7 +151,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Audio tools
         run: >-
-          sudo apt-get update && sudo apt-get install -y libasound2-dev pulseaudio
+          tools/ci/apt-install.sh libasound2-dev pulseaudio
           pulseaudio-utils libasound2-plugins flac lame vorbis-tools
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2
@@ -173,7 +173,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: espeak-ng, FFmpeg, CMake and libclang (bindgen in whisper-rs-sys)
-        run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg cmake libclang-dev
+        run: tools/ci/apt-install.sh espeak-ng ffmpeg cmake libclang-dev
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2
       - name: Speech to recognise
@@ -220,7 +220,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: ALSA headers, CMake and libclang (whisper.cpp in jf-ffi)
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev cmake libclang-dev
+        run: tools/ci/apt-install.sh libasound2-dev cmake libclang-dev
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-java@v6
@@ -414,7 +414,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: ALSA headers (host build of the bindings), CMake and libclang (whisper.cpp in jf-ffi)
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev cmake libclang-dev
+        run: tools/ci/apt-install.sh libasound2-dev cmake libclang-dev
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
           targets: aarch64-linux-android, x86_64-linux-android
