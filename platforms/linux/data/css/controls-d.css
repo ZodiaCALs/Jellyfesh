@@ -171,9 +171,10 @@ volumebar:focus-visible {
 }
 
 /* Luminous: every Now Playing control in one floating Veil dock, 80 px
- * high with fully rounded ends (radius 40); in narrow windows a rounded
- * card with the seek bar on top. Without live glass the dock keeps the
- * Veil tint, unblurred, over the backdrop. */
+ * high with fully rounded ends (radius 40); in narrow windows a card with
+ * the seek bar on top and Jellyfesh Web's and Android's 32 px corners.
+ * Without live glass the dock keeps the Veil tint, unblurred, over the
+ * backdrop. */
 .np-dock-holder {
   margin: 0 {{space.s6}} {{space.s5}};
 }
@@ -191,7 +192,7 @@ volumebar:focus-visible {
 
 .np-dock.dock-card {
   padding: {{space.s4}} {{space.s5}} {{space.s3}};
-  border-radius: {{radius.r-2xl}};
+  border-radius: 32px;
 }
 
 .np-dock .np-volume {
