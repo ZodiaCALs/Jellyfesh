@@ -12,6 +12,17 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-13
+
+The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
+Sorting and Customize; everything else is free), Radio, a QR code beside
+Jellyfin's Quick Connect code, download settings you can pick, the
+unofficial plugins included behind Allow Unofficial Plugins, and faster
+pages, covers, search and sources, with the Mac's Now Playing back in its
+window, rounded corners across the apps and Linux at phone sizes
+([release notes](docs/releases/v0.1.0.md); ADR-0032, ADR-0033, ADR-0034,
+ADR-0035, ADR-0036, ADR-0037).
+
 ### Added
 
 - **Jellyfesh Pro codes** (ADR-0032). Settings › Extensions › Jellyfesh
@@ -90,7 +101,10 @@ Design steps before the first code release are tagged `step-0.x`
 - **Add Missing Cover and Lyrics** is now **Add Missing Tags**: with it
   on, original files gain the checked tags they lack; off, they stay byte
   for byte. Converted files get exactly the checked tags. Settings from
-  earlier versions carry over, the Lyrics switch included.
+  earlier versions carry over, the Lyrics switch included. In every app the
+  tags' checkboxes are greyed while they change nothing: at Original
+  quality with Add Missing Tags off (in Jellyfesh Web, which saves
+  originals, whenever Add Missing Tags is off).
 - Spotify 0.0.9 declares `ai_processing = false`: AI Sorting leaves its
   songs unsorted, in a **Not Sorted** group that says why ("Spotify doesn't
   allow its songs to be used with AI."), and AI Lyrics doesn't make lyrics
@@ -157,6 +171,11 @@ Design steps before the first code release are tagged `step-0.x`
 - **Check for Updates** in a full release offers only newer full releases;
   a pre-release, the 0.0.x betas included, still offers pre-releases and
   full releases.
+- Pro Preview builds, which are now pre-releases and test builds, say "Pro
+  features are free in this preview build." instead of naming the public
+  beta, with one translation in every app; the release's text, the licence
+  agreement's and terms of sale's drafts (still drafts) and docs/web.md (the
+  Web download is `Jellyfesh-<version>-Web.zip`) follow.
 - Once there is a full release, the website follows the newest one: its
   downloads, and Jellyfesh Web without Pro Preview unless the repository
   variable `JF_PRO_PREVIEW` says otherwise. A later pre-release changes
@@ -220,7 +239,8 @@ Design steps before the first code release are tagged `step-0.x`
   Appearance pictures nest on the radius scale; Linux's player bar gives
   its cover and open area the other apps' 12 and 16 px; Windows' Add a
   Source rows and source cards take r-md and r-xl instead of 10 px; and
-  Android's notices are capsules.
+  Android's notices are capsules; Linux's phone layout gives Now Playing's
+  dock card the web's and Android's 32 px corners instead of 24.
 - Converted MP3 downloads (and WAV) get their lyrics in the tags: ID3v2
   keeps unsynced lyrics as USLT, which Jellyfesh did not write before.
 - Linux: at phone sizes Home, For You, Discover, Search and the album,
@@ -247,6 +267,8 @@ Design steps before the first code release are tagged `step-0.x`
 - serde_json 1.0.157 (RUSTSEC-2026-0649 and -0650). Both advisories need
   serde_json's raw JSON values, which only Jellyfesh Web's plugin workers
   build in; the apps were not affected.
+- serde 1.0.230, as 1.0.229 was yanked from crates.io (cargo-deny refuses a
+  yanked version).
 
 ## [0.0.10] - 2026-12-06
 
@@ -781,7 +803,8 @@ First code release: the Rust core and `jf`, a command-line player
   online sources report, risk register, milestone plan, repository layout,
   lyrics model, proposed design tokens on Misty 1.1 and five icon concepts.
 
-[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.0.10...HEAD
+[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.0
 [0.0.10]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.10
 [0.0.9]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.9
 [0.0.8]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.8
