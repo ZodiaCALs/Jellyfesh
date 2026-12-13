@@ -9,8 +9,10 @@
 //! * **User name and password**: the password is turned into one salt and
 //!   `md5(password + salt)` pair, checked with `ping`, and only the pair is
 //!   kept in the keystore. It works like a password for this one server.
-//!   When the server offers API keys, the plugin asks for one instead: the
-//!   Subsonic API has no call that turns a password into a key.
+//!   Offered beside the API key when the server lists keys too (Navidrome
+//!   0.65 still takes tokens), with the form saying the key is the
+//!   recommended way: the Subsonic API has no call that turns a password
+//!   into a key, and a server that refuses tokens says so (41, 42).
 //!
 //! Either way the sign-in is tied to the server address it was made for.
 
@@ -38,13 +40,7 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
     };
     Ok(match flow.kind {
         AuthKind::PasswordExchange => {
-            if info.has(API_KEYS) {
-                FlowStep::failed(format!(
-                    "{} supports API keys, which are safer than signing in with your password. \
-                     Create an API key in the server's settings, then sign in with \u{201c}Enter API Key\u{201d}.",
-                    info.describe()
-                ))
-            } else if info.api_at_least(1, 13) == Some(false) {
+            if info.api_at_least(1, 13) == Some(false) {
                 FlowStep::failed(format!(
                     "{} speaks Subsonic API {}; Jellyfesh needs 1.13.0 or newer to sign in without \
                      keeping your password. Update the server.",
@@ -56,8 +52,9 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
                 user.placeholder = Some("Your user name on the server".into());
                 let mut password = FieldSpec::secret("password", "Password");
                 password.help = Some(format!(
-                    "Jellyfesh keeps a token made from your password, not the password. The token \
+                    "{}Jellyfesh keeps a token made from your password, not the password. The token \
                      works like a password for this server only, so it stays in your system's keystore.{}",
+                    keys_first(&info),
                     http_warning(&base)
                 ));
                 FlowStep::new(Step::AskFields(vec![user, password]))
@@ -82,6 +79,21 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
         }
         _ => FlowStep::failed("This way of signing in is not supported."),
     })
+}
+
+/// What the password form says first when the server offers API keys too:
+/// the key is the recommended way (ADR-0036 §4), the password a choice
+/// beside it.
+fn keys_first(info: &api::ServerInfo) -> String {
+    if info.has(API_KEYS) {
+        format!(
+            "{} supports API keys, which are safer than signing in with your password, so \
+             \u{201c}Enter API Key\u{201d} is the recommended way. ",
+            info.describe()
+        )
+    } else {
+        String::new()
+    }
 }
 
 /// Where the person makes an API key: Navidrome (0.65.0 and later) keeps

@@ -44,16 +44,19 @@ the sign-in that keeps your password off this device.
 1. In Jellyfesh's Sources settings, open **Subsonic** and enter the server
    address.
 2. Sign in:
-   * **API key** (**Enter API Key**): paste the key. If your server offers
-     API keys, this is the only way offered, as the OpenSubsonic API
-     recommends. Jellyfesh sends it as `apiKey`, never with a user name
-     (`u`), checks it with `ping` and reads the account's name with
-     `tokenInfo`. A server that does not list `apiKeyAuthentication` is
+   * **API key** (**Enter API Key**, the first way offered): paste the key.
+     If your server offers API keys, this is the recommended way, as the
+     OpenSubsonic API recommends. Jellyfesh sends it as `apiKey`, never with
+     a user name (`u`), checks it with `ping` and reads the account's name
+     with `tokenInfo`. A server that does not list `apiKeyAuthentication` is
      told to use the user name and password instead.
-   * **User name and password** (servers without API keys): Jellyfesh makes
-     one token from your password on your device, checks it with the server
-     and keeps only the token. It works like a password for this server, so
-     it stays in your system's keystore.
+   * **User name and password** (**Sign In**): Jellyfesh makes one token
+     from your password on your device, checks it with the server and keeps
+     only the token. It works like a password for this server, so it stays
+     in your system's keystore. From Jellyfesh v0.1.0 it is offered beside
+     the API key on servers that offer keys too (Navidrome 0.65 still takes
+     tokens), and its form says the key is the recommended way; a server
+     that no longer takes tokens says so.
 
 If the address uses plain `http` and is not on your local network, the form
 says so: your sign-in would travel unencrypted, so use `https` if the
@@ -141,7 +144,6 @@ everywhere, revoke it in your server's settings.
 | No Subsonic server answers at this address (HTTP 404) | Use the address you open the server at, without a page path. |
 | The address answered HTTP 401 (or 403) before reaching a Subsonic server | A proxy in front of the server asks for its own sign-in. Let `/rest/` through to the server. |
 | Wrong user name or password. | Check them on the server's web page. |
-| … supports API keys … sign in with "API key" | Create an API key in the server's settings and use it. |
 | This server does not accept token sign-in | Common for LDAP accounts. Create an API key on the server. Jellyfesh never keeps your password, so without token sign-in or API keys it cannot sign in. |
 | The server speaks Subsonic API 1.12.0; Jellyfesh needs 1.13.0 or newer | Update the server. |
 | Your password is part of your user name … | Change the password on the server, or use an API key. |

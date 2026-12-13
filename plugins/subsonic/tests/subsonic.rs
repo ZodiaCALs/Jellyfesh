@@ -230,14 +230,89 @@ fn form_post_keeps_credentials_out_of_urls() {
     assert!(server.requests().iter().all(|r| r.method == "GET"));
 }
 
+/// The password field's help in the user name and password form.
+fn password_help(env: &Env) -> String {
+    let flow = login(&env.host, ID, AuthKind::PasswordExchange);
+    let AuthStep::AskFields { fields: form } = next_step(&flow) else {
+        panic!("expected the user name and password form");
+    };
+    flow.cancel();
+    assert_eq!(form.len(), 2);
+    assert_eq!(form[0].name, "username");
+    assert!(form[1].secret && form[1].name == "password");
+    form[1].help.clone().unwrap_or_default()
+}
+
 #[test]
-fn password_sign_in_prefers_api_keys() {
+fn password_sign_in_is_offered_beside_api_keys() {
+    // A server like Navidrome 0.65: it lists API keys and still takes tokens.
+    let server = Mock {
+        api_keys: true,
+        token_auth: true,
+        ..Mock::navidrome_like()
+    }
+    .start();
+    let env = env_for(&server);
+    // The key stays first (the manifest's order) and the form recommends it.
+    assert_eq!(
+        env.host.plugin(ID).unwrap().auth_kinds,
+        vec![AuthKind::ApiKey, AuthKind::PasswordExchange]
+    );
+    let help = password_help(&env);
+    assert!(help.starts_with("mocksonic"), "{help}");
+    assert!(help.contains("supports API keys"), "{help}");
+    assert!(
+        help.contains("\u{201c}Enter API Key\u{201d} is the recommended way"),
+        "{help}"
+    );
+    assert!(help.contains("token made from your password"), "{help}");
+
+    // The password signs in with a token, never with the key's parameter.
+    sign_in_with_password(&env);
+    server.clear();
+    recv(env.host.search(ID, "polar", kinds(&[]), page(10))).unwrap();
+    let signed = mock::all_params(&server);
+    assert!(!signed.is_empty());
+    for (path, params) in signed {
+        if path == "/rest/getOpenSubsonicExtensions.view" {
+            continue;
+        }
+        assert_eq!(params.get("u").map(String::as_str), Some("alice"), "{path}");
+        assert!(params.contains_key("t") && params.contains_key("s"), "{path}");
+        for absent in ["apiKey", "p"] {
+            assert!(!params.contains_key(absent), "{path} carries {absent}");
+        }
+    }
+    assert!(!env.secrets.any_value_contains(password()));
+    assert!(!env.secrets.any_value_contains(API_KEY));
+
+    // Signing in with the key still works on the same server.
+    let env = env_for(&server);
+    sign_in_with_key(&env);
+}
+
+#[test]
+fn password_sign_in_beside_api_keys_says_when_the_server_refuses_tokens() {
+    // Lists API keys and refuses tokens (as for LDAP accounts): the form is
+    // offered, and the refusal names the key.
     let server = Mock::with_api_keys().start();
     let env = env_for(&server);
     let flow = login(&env.host, ID, AuthKind::PasswordExchange);
+    let _form = next_step(&flow);
+    flow.submit(fields(&[("username", "alice"), ("password", password())]));
     let message = failure(&flow);
-    assert!(message.contains("API key"), "{message}");
-    assert!(message.contains("mocksonic"), "{message}");
+    assert!(message.contains("does not accept token sign-in"), "{message}");
+    assert!(message.contains("\u{201c}Enter API Key\u{201d}"), "{message}");
+    assert!(env.secrets.keys().is_empty());
+}
+
+#[test]
+fn password_form_without_api_keys_does_not_mention_them() {
+    let server = Mock::navidrome_like().start();
+    let env = env_for(&server);
+    let help = password_help(&env);
+    assert!(help.starts_with("Jellyfesh keeps a token"), "{help}");
+    assert!(!help.contains("API key"), "{help}");
 }
 
 #[test]

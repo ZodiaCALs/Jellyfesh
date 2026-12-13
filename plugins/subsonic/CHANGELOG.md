@@ -14,9 +14,16 @@
   was an internal error) and 44 (the key is not valid: mistyped or
   revoked). On Navidrome the API Key field says where keys are made
   (Players & API keys).
+* **User name and password beside the API key**: on a server that lists
+  API keys, signing in with your user name and password is offered too
+  (Navidrome 0.65 still takes tokens), and its form says the API key is
+  the recommended way; the key stays first. Before, such a server refused
+  the password with a sentence telling you to make a key. A server that
+  takes no tokens still says so (41, 42). Tests: the form and a token
+  sign-in on a server with keys, its refusal on one without tokens, and a
+  form that names no key on a server without keys.
 * Unchanged: the API key is offered only when the server lists the
-  extension, and the user name and password sign-in stays for servers
-  without it.
+  extension.
 * **Similar songs** for Radio (ADR-0035): `getSonicSimilarTracks` on
   servers that offer the OpenSubsonic extension `sonicSimilarity`
   (Navidrome with a sonic-analysis plugin), else `getSimilarSongs` with the

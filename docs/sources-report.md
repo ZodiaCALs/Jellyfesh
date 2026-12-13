@@ -66,7 +66,9 @@ re-verify them.
 * **Auth (decided 2026-11-05):** the API key where the server supports it;
   otherwise a salt + token pair stored in the keystore with a clear note that
   it is password-equivalent; switch to the API key automatically when the
-  server gains the extension.
+  server gains the extension. From v0.1.0 (ADR-0036 §4) a server that lists
+  API keys is offered the password beside the key, the key first and
+  recommended, since Navidrome 0.65 still accepts tokens.
 
 ## Jellyfin
 

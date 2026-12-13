@@ -745,6 +745,11 @@ or Paste Cookies (docs/web.md says why).
     help address as "More: …" when it gives one: the key is not valid
     (error 44), the server does not take keys (42), or two kinds of
     sign-in arrived at once (43).
+  * **Sign In** for Subsonic and Navidrome: User Name and Password. From
+    v0.1.0 it is offered beside Enter API Key on a server that lists keys
+    too, after it, and the password's help then starts with "{server}
+    supports API keys, which are safer than signing in with your password,
+    so “Enter API Key” is the recommended way."
 * **Waiting**: the plugin's progress text.
 * **Done**: "Signed in as {account}." and **Done**.
 * **Failed**: the plugin's or the core's message alone, with **Try Again**

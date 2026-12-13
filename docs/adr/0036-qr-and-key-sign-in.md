@@ -118,12 +118,14 @@ jellyfin-web drops it, the page opens empty and the person types the code.
   open Players & API keys, choose or create a player and generate an API key
   for it." (Navidrome's own words for the page and button, read in its
   sources of 2026-11-29, the day of the 0.65.0 release.)
-* **Password sign-in is kept**, as ADR-0015 decided: for servers without
-  API keys. A server that lists API keys is still asked for a key instead
-  (the extension recommends that servers drop token sign-in, and a token is
-  password-equivalent). Whether Navidrome 0.65 servers, which list the
-  extension but still accept tokens, should offer the password too is a
-  question for the owner (below).
+* **Password sign-in is kept**, as ADR-0015 decided. *Amended for v0.1.0 by
+  the owner's answer below:* a server that lists API keys is offered the
+  password beside the key, not refused it. The key stays first, and the
+  password form says the key is the recommended way ("{server} supports API
+  keys, which are safer than signing in with your password, so “Enter API
+  Key” is the recommended way."), since the extension recommends that
+  servers drop token sign-in and a token is password-equivalent. A server
+  that no longer takes tokens says so in words (41, 42).
 
 ### 5. Where no QR code is possible, nothing suggests one
 
@@ -170,8 +172,9 @@ jellyfin-web drops it, the page opens empty and the person types the code.
   server, the web's flow and sheet (unit and Playwright), and each app's
   logic.
 
-## Open question for the owner
+## The owner's answer
 
-* Should the Subsonic plugin also offer the password sign-in on servers that
-  list API keys (Navidrome 0.65 and later still accept tokens)? Today, as
-  ADR-0015 decided, those servers are asked for an API key.
+* Asked whether the Subsonic plugin should also offer the password sign-in
+  on servers that list API keys (Navidrome 0.65 and later still accept
+  tokens): yes, for v0.1.0, beside the API key, with the key first and
+  recommended (§4; Subsonic plugin 0.0.9).
