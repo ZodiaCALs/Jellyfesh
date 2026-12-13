@@ -41,10 +41,11 @@ Sorting, which groups a playlist's songs, and Customize, which changes
 Jellyfesh's look and layout.
 
 Pro is unlocked by a purchase in an app store or by a Jellyfesh Pro code, as the
-[Terms of Sale](TERMS-OF-SALE.md) describe. During the public beta, some
-builds of Jellyfesh are marked **Pro Preview**: they unlock the Pro
-features for free and say so in Settings. Pro Preview is not a purchase and
-gives no right to Pro features in later versions.
+[Terms of Sale](TERMS-OF-SALE.md) describe. Some preview builds of
+Jellyfesh (pre-releases and test builds, never a full release) are marked
+**Pro Preview**: they unlock the Pro features for free and say so in
+Settings. Pro Preview is not a purchase and gives no right to Pro features
+in later versions.
 
 If Pro stops being active (for example, you remove your code, or the code
 is no longer on the list of valid codes),
@@ -126,12 +127,14 @@ lyrics you use with AI Lyrics, and for how you use the lyrics it makes.
 Made lyrics are kept on your device for your own listening; do not publish
 or share lyrics that you have no right to publish or share.
 
-## 8. Updates and the beta
+## 8. Updates and preview builds
 
-Jellyfesh is in a public beta: features may be unfinished, may change and
-may not work as described. Copies downloaded from our website or our
-releases page can check for updates, which you can turn off in Settings;
-copies from an app store update through that store. We may add, change or
+Besides full releases, we may publish preview builds (pre-releases) of
+Jellyfesh: their features may be unfinished, may change and may not work as
+described. Copies downloaded from our website or our releases page can
+check for updates, which you can turn off in Settings: a full release
+offers newer full releases, and a preview build newer preview builds too.
+Copies from an app store update through that store. We may add, change or
 remove features in new versions. Your rights to Pro features you have paid
 for are described in the [Terms of Sale](TERMS-OF-SALE.md).
 
