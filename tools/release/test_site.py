@@ -13,7 +13,10 @@
   one below the hero loads lazily;
 * the owner's Pro codes controller (admin/, ADR-0032 §4) is linked from no
   page, asks search engines to leave it out, talks only to GitHub's API, and
-  build_site.py gives it the list the apps of the build read.
+  build_site.py gives it the list the apps of the build read;
+* no page and no string calls Jellyfesh a public beta, in any language: v0.1.0
+  is a full release (the legal drafts, which legal_pages.py turns into
+  website/legal/, are checked with legal/).
 """
 import json
 import os
@@ -154,11 +157,22 @@ def test_controller_stays_out_of_sight(problems):
             problems.append(f"build_site.pro_codes_config({environ}) gave {got}")
 
 
+def test_no_public_beta(problems):
+    words = re.compile(r"public beta|公开测试|公開測試|パブリックベータ", re.I)
+    for name in sorted(os.listdir(WEBSITE)):
+        if name.endswith(".html") and words.search(open(os.path.join(WEBSITE, name), encoding="utf-8").read()):
+            problems.append(f"{name}: calls Jellyfesh a public beta")
+    for lang, table in strings().items():
+        for key, text in sorted(table.items()):
+            if words.search(text):
+                problems.append(f"site.js: {key} calls Jellyfesh a public beta in {lang}")
+
+
 def main():
     problems = []
     for test in (test_every_string_in_every_language, test_links_and_pictures,
                  test_screenshots_are_labelled_samples, test_pictures_keep_their_place,
-                 test_controller_stays_out_of_sight):
+                 test_controller_stays_out_of_sight, test_no_public_beta):
         test(problems)
     for problem in problems:
         print(problem)
