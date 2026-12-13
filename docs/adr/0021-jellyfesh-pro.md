@@ -74,7 +74,9 @@ dependency.
      pre-release keeps it on for a pushed tag, and by hand the input
      decides. The website's Jellyfesh Web has Pro Preview off once there
      is a full release, whatever pre-releases come after it, unless the
-     repository variable `JF_PRO_PREVIEW` is set (docs/github.md).
+     repository variable `JF_PRO_PREVIEW` is set (docs/github.md). Since
+     only previews have it now, the apps say "Pro features are free in this
+     preview build." instead of naming the public beta.
 
    The `Pro` slice: `active`, `source` (None, Preview, Store { store },
    Licence { id suffix, issued }), `preview`, `licence_error`

@@ -109,7 +109,7 @@ final class ProStoreTests: XCTestCase {
         // Preview and purchases say so, whatever a code kept says.
         state.origin = .preview
         state.preview = true
-        XCTAssertEqual(ProText.status(state), String(localized: "Pro features are free during the public beta."))
+        XCTAssertEqual(ProText.status(state), String(localized: "Pro features are free in this preview build."))
         XCTAssertFalse(ProText.canCheckAgain(state))
         XCTAssertTrue(ProText.hasCode(state))
     }

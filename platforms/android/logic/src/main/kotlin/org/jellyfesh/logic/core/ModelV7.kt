@@ -28,7 +28,7 @@ data class StoreEntitlement(
 sealed interface ProSource {
     data object None : ProSource
 
-    /** "Pro features are free during the public beta." */
+    /** "Pro features are free in this preview build." */
     data object Preview : ProSource
 
     /** "Jellyfesh Pro · Purchased". */

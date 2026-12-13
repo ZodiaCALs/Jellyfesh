@@ -900,8 +900,8 @@ this order:
    stay. Install from File… of an unofficial plugin needs it on.
 
 **Extensions** (v0.0.7; ADR-0019, ADR-0020, ADR-0021, ADR-0032)
-1. **Jellyfesh Pro**: with Pro Preview, "Pro features are free during the
-   public beta."; bought in a store, "Jellyfesh Pro · Purchased"; with a
+1. **Jellyfesh Pro**: with Pro Preview, "Pro features are free in this
+   preview build."; bought in a store, "Jellyfesh Pro · Purchased"; with a
    code, its status line, **Check Again** while its last check failed
    (Checking… while one runs) and **Remove Code…** (asks first):
 

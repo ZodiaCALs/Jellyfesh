@@ -637,7 +637,7 @@ group together); `docs/plugins/authoring.md` has the details.
 ## Jellyfesh Pro (ADR-0021, ADR-0032)
 
 The `Pro` slice: `active`, `source` (`None`; `Preview`: "Pro features are
-free during the public beta."; `Store { store }`: "Jellyfesh Pro ·
+free in this preview build."; `Store { store }`: "Jellyfesh Pro ·
 Purchased"; `Code { suffix }`: a code from the owner's list), `preview` (a
 Pro Preview build), `stores` (where this build can sell Pro: show Buy and
 Restore Purchases only for these), `codes` (show Enter Code… only when true:
