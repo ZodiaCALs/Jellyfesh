@@ -1,4 +1,4 @@
-# The core API (v0.0.10)
+# The core API (v0.1.0)
 
 Every UI (the Linux app in Rust, the macOS, Windows and Android apps through
 the FFI bindings, and the `jf` CLI) talks to `jf-core` the same way, and
@@ -906,12 +906,18 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 ## Status in this release's development
 
-v0.1.0 (in development): Jellyfesh Pro codes replace licence keys
+v0.1.0: the types and commands of the sections above are the contract, and
+all of them are implemented: Jellyfesh Pro codes in place of licence keys
 (`EnterCode`, `RemoveCode`, `CheckCode`, the `Pro` slice's `codes`, `code`,
-`entering` and `code_error`; ADR-0032). Radio (`StartRadio`, `StopRadio`,
-the `Radio` slice; ADR-0035) works, and AI Sorting and AI Lyrics leave out
-songs whose source sets `content_policy.ai_processing = false` (plugin API
-1.5).
+`entering` and `code_error`; ADR-0032), Allow Unofficial Plugins
+(`AllowCommunityPlugins`, `SourcesSnapshot::community_warning`; ADR-0033),
+the download settings (`add_missing_tags`, `tags`, `save_cover_image`,
+`download_template` and `edit_download_template`; ADR-0034), Radio
+(`StartRadio`, `StopRadio`, the `Radio` slice; ADR-0035), AI Sorting and AI
+Lyrics leaving out songs whose source sets `content_policy.ai_processing =
+false` (plugin API 1.5), the QR code beside a code (`AuthStep::ShowCode`'s
+`qr`; ADR-0036), and the `artist(id)` query, search sections sent as each
+kind answers and `Discover` answering twice (ADR-0037).
 
 v0.0.10: the types and commands of the sections above are
 the contract, and all of them are implemented: several accounts per source,
