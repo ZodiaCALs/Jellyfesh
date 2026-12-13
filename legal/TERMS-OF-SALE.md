@@ -51,7 +51,7 @@ shop's checkout says who the seller is, shows the price, including any
 taxes, and processes your payment; the shop's own terms also apply. Your
 code is delivered by email to the address you give at checkout. A code
 unlocks Pro in the Jellyfesh apps that let you enter one (Settings ›
-Extensions › **Enter Code…**): the copies for macOS, Windows, Linux and
+Extensions › Jellyfesh Pro › **Enter Code…**): the copies for macOS, Windows, Linux and
 Android downloaded from our website or our releases page, and Jellyfesh
 Web. **On Linux and in Jellyfesh Web, a code is the only way to get Pro.**
 Copies of Jellyfesh from Apple's App Store and Google Play do not accept
