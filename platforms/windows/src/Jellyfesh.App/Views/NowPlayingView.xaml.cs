@@ -413,7 +413,9 @@ public sealed partial class NowPlayingView : UserControl
         VolumeGroup.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         VolumeSlider.Width = medium ? 100 : 140;
         DockGrid.ColumnSpacing = narrow ? 8 : medium ? 14 : 20;
-        Dock.CornerRadius = new CornerRadius(narrow ? TokenValues.Number("Radius.2xl") : TokenValues.Number("Radius.Full"));
+        // Narrow: a card with Jellyfesh Web's, Android's and Linux's 32 px corners (off the radius
+        // scale, as there); wide: the capsule.
+        Dock.CornerRadius = new CornerRadius(narrow ? 32 : TokenValues.Number("Radius.Full"));
         Dock.Margin = narrow ? new Thickness(12, 0, 12, 12) : medium ? new Thickness(32, 0, 32, 20) : new Thickness(64, 0, 64, 24);
     }
 
