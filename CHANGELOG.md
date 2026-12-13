@@ -158,6 +158,11 @@ Design steps before the first code release are tagged `step-0.x`
   variable `JF_PRO_PREVIEW` says otherwise. A later pre-release changes
   neither; before the first full release the website follows the newest
   release, as before.
+- The website's home page shows Radio, File Names, the QR code beside
+  Quick Connect, the unofficial plugins' switch and what Jellyfesh Pro
+  adds, with new pictures of Jellyfesh Web and the Linux app playing
+  sample music; it no longer calls Jellyfesh a public beta, and the v0.0.7
+  film goes.
 - **Faster library pages** (ADR-0037; measured on a synthetic library of
   50,000 generated tracks in this repository's tests, release build, a shared
   4-vCPU cloud container, not on real libraries): Songs sorted by artist,
