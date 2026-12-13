@@ -48,7 +48,7 @@ pub fn utc_offset_s() -> i64 {
 /// The Jellyfesh Pro group's status line.
 pub fn status_text(status: &Status) -> String {
     match status {
-        Status::Preview => tr("Pro features are free during the public beta."),
+        Status::Preview => tr("Pro features are free in this preview build."),
         Status::Purchased => tr("Jellyfesh Pro · Purchased"),
         Status::On {
             suffix,

@@ -1193,7 +1193,7 @@ struct ProEntitlement: Hashable, Sendable {
 /// Where Pro comes from (`ProSource`).
 enum ProOrigin: Hashable, Sendable {
     case none
-    /// A Pro Preview build: "Pro features are free during the public beta."
+    /// A Pro Preview build: "Pro features are free in this preview build."
     case preview
     /// "Jellyfesh Pro · Purchased".
     case store(ProShop)

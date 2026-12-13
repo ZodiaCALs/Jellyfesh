@@ -2904,7 +2904,7 @@ pub struct LookSnapshot {
 #[serde(tag = "type")]
 pub enum ProSource {
     None,
-    /// "Pro features are free during the public beta."
+    /// "Pro features are free in this preview build."
     Preview,
     /// "Jellyfesh Pro · Purchased".
     Store {
