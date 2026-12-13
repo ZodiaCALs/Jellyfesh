@@ -168,6 +168,10 @@ through the browser, named by the default template's last part.
   of **title, artist, album, album artist, track, disc, year, genre, cover
   and lyrics**, all on by default. The Tags group shows them as checkboxes,
   in that order. **Lyrics** (`lyrics_in_tags`) becomes the Lyrics checkbox.
+  *Added in v0.1.0's release prep:* the apps grey the checkboxes while they
+  change nothing, at Original quality with Add Missing Tags off, as
+  Jellyfesh Web greys them while Add Missing Tags is off (§4); each app's
+  logic holds the rule, with its tests.
 * **Add Missing Tags** replaces Add Missing Cover and Lyrics
   (`add_missing_cover_and_lyrics` becomes `add_missing_tags`, off by
   default): "Original files are kept as they are unless this is on."
