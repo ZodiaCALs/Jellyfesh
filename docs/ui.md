@@ -869,7 +869,9 @@ this order:
    * **Add Missing Tags** (off): "Original files are kept as they are unless
      this is on.";
    * a checkbox per tag, all on: Title, Artist, Album, Album Artist, Track
-     Number, Disc Number, Year, Genre, Cover, Lyrics.
+     Number, Disc Number, Year, Genre, Cover, Lyrics. They are greyed while
+     they change nothing: at Original quality with Add Missing Tags off
+     (v0.1.0; the rule is each app's logic, tested; Jellyfesh Web below).
 5. **Lyrics and Cover Files**:
    * **Save .lrc Files** (off): "Synced lyrics in an .lrc file beside each
      song.";
