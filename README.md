@@ -14,14 +14,14 @@
   <a href="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml"><img src="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml/badge.svg?branch=main" alt="Jellyfesh Web status"></a>
 </p>
 
-> **Public Beta: v0.0.10 "Lantern".** Several accounts for each source,
-> For You with your sources' recommendations, playlists imported from and
-> exported to CSV, AI Sorting (Pro), Master and Hi-Res, downloads from
-> community plugins, Now Playing on its blurred cover and Misty 1.2, on top
-> of v0.0.9's player bar, row menus and Go to Album and Go to Artist.
-> Jellyfesh is ready for daily listening and still changing quickly: read
-> the [release notes](docs/releases/v0.0.10.md) for what is new, what has
-> been tested and what is known not to work yet.
+> **v0.1.0 "Overture", the first full release.** Jellyfesh Pro unlocked
+> with a code (AI Lyrics, AI Sorting and Customize; everything else is
+> free), Radio from your liked songs, a QR code beside Jellyfin's Quick
+> Connect code, downloads named and tagged your way, the unofficial NetEase
+> Cloud Music and QQ Music plugins behind one switch, and faster pages,
+> covers, search and sources. Read the
+> [release notes](docs/releases/v0.1.0.md) for what is new, what has been
+> tested and what is known not to work yet.
 
 ## Highlights
 
@@ -30,6 +30,9 @@
   (including short Chinese and Japanese queries) and folders that stay up to
   date by themselves. Playlists import from other services' CSV exports and
   export to CSV.
+- **Radio.** Songs like your liked songs, a few at a time, from your
+  library and your sources, with a liked song now and then and never one
+  you just heard.
 - **Lyrics that follow every word.** Word-timed lyrics from LRC, enhanced
   LRC, TTML and WebVTT, with translations and romanization, synchronised to
   within about 10 ms of what you hear, in Now Playing, a lyrics bar and a
@@ -43,18 +46,21 @@
   density, lyrics style and layout, applied live in every app.
 - **Servers and services in one place.** Jellyfin, Navidrome and other
   Subsonic servers; QQ Music, Spotify and NetEase Cloud Music through
-  official plugins; Apple Music on macOS. Every source opens on its own
-  Discover page; Get Info shows the sound's real quality; your library and
-  servers answer one search together, with a tab for each source; your
-  sources' likes, albums, artists and playlists sit beside your own; For You
-  gathers their recommendations; each source can hold several accounts; each
-  service keeps its own view where its terms ask for it.
+  official plugins; Apple Music on macOS. Sign in to Jellyfin from your
+  phone with a QR code, or to Navidrome with an API key. Every source opens
+  on its own Discover page; Get Info shows the sound's real quality; your
+  library and servers answer one search together, with a tab for each
+  source; your sources' likes, albums, artists and playlists sit beside
+  your own; For You gathers their recommendations; each source can hold
+  several accounts; each service keeps its own view where its terms ask
+  for it.
 - **Offline and in your control.** Download albums and playlists from your
-  own Jellyfin or Navidrome server to play offline, with the folder, file
-  names, quality and tags you choose, and songs your account can already play
-  from community plugins. Pick the streaming quality from the player bar, up
-  to Master and Hi-Res where a source offers them, and keep a mini player
-  above your other windows.
+  own Jellyfin or Navidrome server to play offline, and songs your account
+  can already play from the unofficial plugins, with the folder, quality and
+  tags you choose, file names put together part by part, and the cover and
+  lyrics saved beside each song. Pick the streaming quality from the player
+  bar, up to Master and Hi-Res where a source offers them, and keep a mini
+  player above your other windows.
 - **Luminous design.** The colour of the cover fills the room: an aurora at
   the artwork's hue, glass where it helps, and a Now Playing stage with
   large lyrics and every control in one floating dock. Light and dark, with
@@ -73,21 +79,22 @@
 
 ## Platforms
 
-| App | Requirements | Status in v0.0.10 |
+| App | Requirements | Status in v0.1.0 |
 | --- | --- | --- |
-| **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Beta. Built and tested by CI; not yet signed or notarized. |
-| **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Beta. One installer; built, tested and started by CI on every change; not yet signed. |
-| **Linux** (GTK 4, libadwaita) | GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Debian 13, Fedora 40 and later) | Beta. Flatpak (with its GNOME runtime from Flathub); `platforms/linux/packaging/` also makes a tarball. |
-| **Android** (Jetpack Compose) | Android 8 or later | Beta. Built and tested by CI; asks for Local Network access on Android 17. |
-| **Jellyfesh Web** (Svelte, WebAssembly) | A current Chromium-based browser (others untested) | Beta. Online at the website's `/app/` and as a static folder to host yourself. |
+| **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Released. Built and tested by CI; signed and notarized when the release has the Apple signing secrets. |
+| **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Released. One installer; built, tested and started by CI on every change; signed when the release has the Windows signing secrets. |
+| **Linux** (GTK 4, libadwaita) | GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Debian 13, Fedora 40 and later) | Released. Flatpak (with its GNOME runtime from Flathub); `platforms/linux/packaging/` also makes a tarball. |
+| **Android** (Jetpack Compose) | Android 8 or later | Released. Built and tested by CI; asks for Local Network access on Android 17. |
+| **Jellyfesh Web** (Svelte, WebAssembly) | A current Chromium-based browser (others untested) | Released. Online at the website's `/app/` and as a static folder to host yourself. |
 
 The macOS, Windows and Android apps are built and tested by continuous
 integration on every change (the Windows app is also started there) but
 have not yet been run on physical devices by the project; see the release
-notes' known limitations. Jellyfesh is free; **Jellyfesh Pro** adds AI
-Lyrics, AI Sorting and Customize and is free for everyone during the public
-beta
-([ADR-0021](docs/adr/0021-jellyfesh-pro.md)).
+notes' known limitations. Jellyfesh is free, Radio, downloads and QR
+sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting and
+Customize, unlocked with a code in Settings › Extensions › Jellyfesh Pro
+([ADR-0021](docs/adr/0021-jellyfesh-pro.md),
+[ADR-0032](docs/adr/0032-pro-codes.md)).
 
 ## Sources
 
