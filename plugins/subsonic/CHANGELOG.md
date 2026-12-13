@@ -1,6 +1,6 @@
 # Changelog: Subsonic plugin
 
-## 0.0.9 — unreleased
+## 0.0.9 (Jellyfesh v0.1.0, 2026-12-13)
 
 * With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
   v0.1.0).

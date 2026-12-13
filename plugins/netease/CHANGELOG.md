@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music plugin
 
-## 0.0.11 — unreleased
+## 0.0.11 (Jellyfesh v0.1.0, 2026-12-13)
 
 * With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
   v0.1.0).
