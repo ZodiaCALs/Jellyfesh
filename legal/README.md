@@ -82,8 +82,9 @@ Jellyfesh changes what leaves the device:
   successful one; a removed code turns Pro off at the next check. The
   list's notes are encrypted with the owner's key. Privacy §4 and §5 and
   Terms of Sale §5 describe this.
-* **Editions** (ADR-0021 §4): app store copies and release builds do not
-  include the unofficial community plugins.
+* **Editions** (ADR-0021 §4, ADR-0033): the direct downloads include the
+  unofficial community plugins, off until Allow Unofficial Plugins is on;
+  app store copies do not include them.
 * **Website:** GitHub Pages, no cookies, the language choice in local
   storage (`website/assets/site.js`). **Jellyfesh Web:** docs/web.md,
   "Privacy and storage".
