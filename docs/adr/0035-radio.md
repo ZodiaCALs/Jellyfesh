@@ -87,24 +87,30 @@ builds for `wasm32-unknown-unknown`.
     plugin sees only its active account's sign-in, so another account's
     likes could not play.
 * **Picks** (`Station::plan`, `Station::pick`), for each song a refill adds:
-  * One time in four (`LIKED_ONE_IN`), a random liked song.
+  * One time in four (`LIKED_ONE_IN`), a random liked song; a refill plans
+    no more of them than liked songs that may be picked (usable, not among
+    the latest), and past them the slot asks for similar songs.
   * Otherwise a random seed, and a random one of the songs like it:
     * a library song or a file: from the library (its artists' other songs
       and the songs sharing a genre, split at `;` `/` `,` `|`; at most 50 of
       each, chosen at random, `Library::tracks_like`);
     * a source's song: from its source's `similar`, asked for 20 songs.
   * Up to three seeds are tried (`TRIES`). When none gives a song that may
-    play, a liked song takes its place, and when there is none either, the
-    song is left out.
+    play, a liked song takes its place; when none may play either, a song of
+    any answer the station has for its seeds (this refill's, or one kept
+    from an earlier refill); and when there is none, the song is left out.
 * **No repeats:**
   * A song is not picked while it is among the station's latest songs,
     queued or played: by identity, and by its title and main artist as
     search merges them (the same song from two sources is one song).
   * The window is 50 songs (`RECENT`), or all but one of the songs the
     station has seen when it has seen fewer, and while a refill picks, all
-    but one of the songs that may play then; at least one. A song never
+    but one of the songs that may play then (the liked songs and the songs
+    of every answer the station has for them); at least one. A song never
     follows itself, a few songs take turns (each back only after all the
-    others), and a small library or offline Radio never runs dry.
+    others), a small library or offline Radio never runs dry, and while
+    songs the station knows have not played, none comes back within the
+    window.
 * **Calls and failures:**
   * At most three `similar` calls per refill (`CALLS`); later tries in the
     refill reuse the seeds already asked. Each answer is kept for half an
