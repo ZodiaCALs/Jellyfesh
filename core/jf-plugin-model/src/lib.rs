@@ -61,5 +61,8 @@ pub const API_MAJOR: u64 = 1;
 /// 1.4 the `streaming` export with the levels `hi-res` and `master`
 /// (ADR-0029 §2), the `text` import and the `sorter` export (ADR-0030); 1.5
 /// the `code-link` export and the manifest's `[qr] code_link` (ADR-0036),
-/// and the `similar` export and `content_policy.ai_processing` (ADR-0035).
-pub const API_MINOR: u64 = 5;
+/// and the `similar` export and `content_policy.ai_processing` (ADR-0035);
+/// 1.6 settings schema profile 1.6, whose `"format": "font"` is the
+/// interface font (ADR-0039). 1.6 changed no WIT interface: the WIT package
+/// stays 1.5.0, and plugins built with SDK 1.5 may declare 1.6.
+pub const API_MINOR: u64 = 6;

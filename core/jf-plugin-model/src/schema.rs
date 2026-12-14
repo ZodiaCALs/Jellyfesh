@@ -49,11 +49,23 @@
 //!
 //! Older packages that use them are refused. Translations of the titles live
 //! in the package (`crate::l10n`).
+//!
+//! # Profile 1.6
+//!
+//! Packages with `api_version = "1.6"` or later ([`Profile::V1_6`], ADR-0039)
+//! may also use `"format": "font"` on a string: the interface font, shown as a
+//! searchable picker of the property's choices (`oneOf` or `enum`, such as
+//! System, Rounded, Serif and Monospaced) followed by the fonts installed on the
+//! device. Its value is one of the choices or a font's family name (1–128
+//! characters). An appearance plugin's font setting is read by the host itself
+//! ([`SettingsSchema::font_family`]): a family name becomes the look's font.
 
 use serde_json::{Map, Value};
 
 /// Longest string value unless `maxLength` says less.
 const MAX_STRING: u64 = 2048;
+/// Longest font family name a `format: font` setting takes.
+pub const MAX_FONT_NAME: usize = 128;
 /// Most properties in a schema.
 const MAX_PROPERTIES: usize = 32;
 /// Largest settings object, serialised.
@@ -67,12 +79,16 @@ pub enum Profile {
     /// API 1.2: also colours, slider steps, ordered checklists, `oneOf`
     /// choices with titles and groups (ADR-0020).
     V1_2,
+    /// API 1.6: also `"format": "font"` (ADR-0039).
+    V1_6,
 }
 
 impl Profile {
     /// The profile of a package's `api_version`.
     pub fn for_api(api: crate::manifest::ApiVersion) -> Profile {
-        if api.major > 1 || api.minor >= 2 {
+        if api.major > 1 || api.minor >= 6 {
+            Profile::V1_6
+        } else if api.minor >= 2 {
             Profile::V1_2
         } else {
             Profile::V1_1
@@ -148,6 +164,8 @@ pub enum Format {
     Email,
     /// `#RRGGBB` (profile 1.2).
     Color,
+    /// The interface font: one of the choices, or a font's family name (profile 1.6).
+    Font,
 }
 
 impl SettingsSchema {
@@ -266,6 +284,26 @@ impl SettingsSchema {
         Value::Object(out)
     }
 
+    /// The font family the first `"format": "font"` setting names in `settings`: its value when
+    /// that is not one of the property's choices (a preset such as `system` or `serif`, which
+    /// the plugin's look gives as its typeface) but a font's name, trimmed, 1–128 characters
+    /// without control characters. `None` without such a setting or value.
+    pub fn font_family(&self, settings: &Value) -> Option<String> {
+        let property = self.properties.iter().find(|p| p.format == Some(Format::Font))?;
+        let value = settings
+            .get(&property.name)
+            .or(property.default.as_ref())?
+            .as_str()?;
+        if property
+            .choices
+            .as_ref()
+            .is_some_and(|c| c.iter().any(|c| c == value))
+        {
+            return None;
+        }
+        font_name(value).map(str::to_owned)
+    }
+
     /// Stored settings made to fit this schema (after a plugin update):
     /// values that still validate are kept, others fall back to their
     /// defaults, unknown keys are dropped; `required` is not enforced.
@@ -362,7 +400,14 @@ impl Property {
                 if s.chars().any(char::is_control) {
                     return Err(format!("{name} contains control characters"));
                 }
-                if let Some(choices) = &self.choices
+                if self.format == Some(Format::Font) {
+                    let chosen = self.choices.as_ref().is_some_and(|c| c.iter().any(|c| c == s));
+                    if !chosen && font_name(s).is_none() {
+                        return Err(format!(
+                            "{name} must be one of its choices or a font's name (1–{MAX_FONT_NAME} characters)"
+                        ));
+                    }
+                } else if let Some(choices) = &self.choices
                     && !choices.iter().any(|c| c == s)
                 {
                     return Err(format!("{name} must be one of {}", choices.join(", ")));
@@ -426,6 +471,14 @@ impl Property {
     pub fn is_slider(&self) -> bool {
         self.minimum.is_some() && self.maximum.is_some()
     }
+}
+
+/// A font's family name as a `format: font` setting may hold it: trimmed, 1–128 characters,
+/// no control characters.
+pub fn font_name(text: &str) -> Option<&str> {
+    let name = text.trim();
+    let count = name.chars().count();
+    ((1..=MAX_FONT_NAME).contains(&count) && !name.chars().any(char::is_control)).then_some(name)
 }
 
 /// `#RRGGBB`.
@@ -552,6 +605,12 @@ fn parse_property(name: &str, schema: &Value, profile: Profile) -> Result<Proper
         Some(Value::String(f)) if f == "color" => {
             return Err(format!(
                 "{name}.format color needs api_version 1.2 (settings schema profile 1.2)"
+            ));
+        }
+        Some(Value::String(f)) if f == "font" && profile >= Profile::V1_6 => Some(Format::Font),
+        Some(Value::String(f)) if f == "font" => {
+            return Err(format!(
+                "{name}.format font needs api_version 1.6 (settings schema profile 1.6)"
             ));
         }
         Some(other) => return Err(format!("{name}.format {other} is not supported (uri, email)")),
@@ -706,6 +765,84 @@ mod tests {
         "required": ["server_url"],
         "additionalProperties": false
     }"#;
+
+    /// A Customize-like typeface: four presets, or any installed font (profile 1.6, ADR-0039).
+    const FONT: &str = r#"{
+        "type": "object",
+        "properties": {
+            "typeface": {
+                "type": "string",
+                "format": "font",
+                "oneOf": [
+                    { "const": "system", "title": "System" },
+                    { "const": "rounded", "title": "Rounded" },
+                    { "const": "serif", "title": "Serif" },
+                    { "const": "mono", "title": "Monospaced" }
+                ],
+                "default": "system"
+            }
+        }
+    }"#;
+
+    #[test]
+    fn a_font_setting_takes_a_preset_or_a_family() {
+        let schema = SettingsSchema::parse_with(FONT, Profile::V1_6).unwrap();
+        let typeface = schema.property("typeface").unwrap();
+        assert_eq!(typeface.format, Some(Format::Font));
+        assert_eq!(typeface.choice_titles.len(), 4);
+        for value in [
+            "serif",
+            "Inter",
+            "Noto Sans CJK JP",
+            "  Avenir Next  ",
+            "源ノ角ゴシック",
+        ] {
+            assert!(schema.validate(&json!({ "typeface": value })).is_ok(), "{value}");
+        }
+        for value in [
+            json!(""),
+            json!("   "),
+            json!("a\u{7}b"),
+            json!("x".repeat(129)),
+            json!(3),
+        ] {
+            assert!(schema.validate(&json!({ "typeface": value })).is_err(), "{value}");
+        }
+        // A preset is the plugin's typeface; only a family name is the host's to read.
+        assert_eq!(schema.font_family(&json!({ "typeface": "rounded" })), None);
+        assert_eq!(schema.font_family(&json!({})), None, "the default is a preset");
+        assert_eq!(
+            schema
+                .font_family(&json!({ "typeface": "  Avenir Next " }))
+                .as_deref(),
+            Some("Avenir Next")
+        );
+        assert_eq!(schema.font_family(&json!({ "typeface": 7 })), None);
+        // Stored settings keep a family across an update, and lose a broken one.
+        assert_eq!(schema.fit(&json!({ "typeface": "Inter" }))["typeface"], "Inter");
+        assert_eq!(schema.fit(&json!({ "typeface": "" }))["typeface"], "system");
+        // Without a font setting there is no family.
+        let plain = SettingsSchema::parse(SCHEMA).unwrap();
+        assert_eq!(plain.font_family(&json!({ "quality": "Inter" })), None);
+    }
+
+    #[test]
+    fn the_font_format_needs_api_1_6() {
+        let err = SettingsSchema::parse_with(FONT, Profile::V1_2).unwrap_err();
+        assert!(err.contains("format font needs api_version 1.6"), "{err}");
+        let api = |minor| crate::manifest::ApiVersion { major: 1, minor };
+        assert_eq!(Profile::for_api(api(5)), Profile::V1_2);
+        assert_eq!(Profile::for_api(api(6)), Profile::V1_6);
+        assert_eq!(Profile::for_api(api(1)), Profile::V1_1);
+        // Everything profile 1.2 allows is still allowed.
+        let groups = FONT.replace(
+            "\"default\": \"system\"",
+            "\"default\": \"system\", \"x-jf-group\": \"Look\"",
+        );
+        assert!(SettingsSchema::parse_with(&groups, Profile::V1_6).is_ok());
+        assert!(font_name(&"字".repeat(128)).is_some());
+        assert!(font_name(&"字".repeat(129)).is_none());
+    }
 
     #[test]
     fn forms_get_the_text_with_the_plugins_order() {
