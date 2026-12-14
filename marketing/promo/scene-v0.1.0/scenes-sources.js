@@ -172,7 +172,7 @@
       <div class="step field-step" style="display:none"><div class="sfield"><label>API Key</label><span class="input">${'•'.repeat(24)}</span><p class="help">In Navidrome, open Players &amp; API keys, choose or create a player and generate an API key for it.</p></div>
         <p class="error">The server did not accept this API key. Check that you copied all of it and that it was not revoked; you can make a new one in the server’s settings.</p>
         ${K.btn('Sign In', { kind: 'primary', id: 'signin' })}</div></div>`;
-    const sheetBox = el(`<div class="abs sheet-float top" style="left:700px;top:350px;${K.themeVars(theme, 'light')}">${K.sheet('Sign In to Navidrome', body, { width: 520 })}</div>`);
+    const sheetBox = el(`<div class="abs sheet-float top" style="left:700px;top:350px;${K.themeVars(theme, 'light')}">${K.sheet('Connect to Navidrome', body, { width: 520 })}</div>`);
     node.appendChild(sheetBox);
     const choose = $(sheetBox, '.choose-step');
     const fields = $(sheetBox, '.field-step');
