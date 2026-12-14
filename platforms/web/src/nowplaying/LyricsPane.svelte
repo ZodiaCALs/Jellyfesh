@@ -9,11 +9,11 @@
   // cascade. The pane jumps to its new scroll position, every line on screen is put back where it
   // was drawn with a translate, and CSS transitions (dur-3 Fluid) bring them home, each line
   // lyrics.stagger (40 ms) after the one above (a per-line transition-delay). Lines are
-  // lyrics.line (40 px bold where the pane is wide, line height 1.18); the active line is ink-90
-  // at full size, the others fade to lyrics.ink-inactive (sung ones ink-30) through opacity and
-  // scale to lyrics.scale-inactive (92 %) from their start edge: transform and opacity only, which
-  // the compositor runs, and no blur. Size and alignment follow the settings; tapping a line seeks
-  // to it. Reduced motion: lines jump, words light up whole.
+  // lyrics.line (40 px bold where the pane is wide, line height 1.18); the active line is ink-90,
+  // the others fade to lyrics.ink-inactive (sung ones ink-30) through opacity alone. Lines stay
+  // crisp (ADR-0038): every line keeps its size, and nothing is blurred, scaled or glows. Size and
+  // alignment follow the settings; tapping a line seeks to it. Reduced motion: lines jump, words
+  // light up whole.
   import { tick, untrack } from 'svelte';
   import { useApp } from '../lib/app';
   import type { Line, Lyrics } from '../lib/core/types';
@@ -282,52 +282,30 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 60px;
     translate: 0 var(--dy);
-    scale: var(--jf-lyrics-scale-inactive);
     opacity: var(--jf-lyrics-dim, 0.67);
-    transform-origin: left center;
     transition:
       translate var(--jf-motion-dur-3) var(--jf-motion-ease-fluid) calc(var(--k) * var(--jf-lyrics-stagger)),
-      scale var(--jf-motion-dur-3) var(--jf-motion-ease-fluid),
       opacity var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
   }
   /* Put back where it was drawn, before the cascade brings it home. */
   .line:global(.jump) {
-    transition:
-      scale var(--jf-motion-dur-3) var(--jf-motion-ease-fluid),
-      opacity var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
+    transition: opacity var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
   }
   .line.sung {
     opacity: var(--jf-lyrics-dim-sung, 0.38);
   }
   .line.active,
   .lyrics:not(.synced) .line {
-    scale: 1;
     opacity: 1;
-  }
-  /* The look's glow around the sung line (none by default: v0.0.6 had none). */
-  .line.active .text {
-    text-shadow: 0 0 calc(18px * var(--jf-lyrics-glow, 0))
-      color-mix(in srgb, var(--jf-lyrics-highlight, var(--jf-ink-90)) calc(var(--jf-lyrics-glow, 0) * 60%), transparent);
-  }
-  .line.rtl {
-    transform-origin: right center;
   }
   .line.end {
     align-items: flex-end;
     text-align: end;
-    transform-origin: right center;
-  }
-  .line.end.rtl {
-    transform-origin: left center;
   }
   .center .line,
   .center .line.end {
     align-items: center;
     text-align: center;
-    transform-origin: center;
-  }
-  .reduced .line {
-    scale: 1;
   }
   .text {
     display: block;

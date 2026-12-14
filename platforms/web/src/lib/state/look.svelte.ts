@@ -2,11 +2,13 @@
 // while Pro is active, asked for again when it, its version or its settings change; the
 // Luminous defaults otherwise. jf-web resolves it (core/jf-web/src/look.rs, after the core's);
 // this applies it live: corner radii, glass, the aurora, typeface, text size, density, the lyrics'
-// weight, glow and highlight as custom properties, and the places, Home, Now Playing and the
-// mini-player through `value`. From v0.1.1 (ADR-0039) also the font the plugin's Typeface names
-// (a family, after the common stacks, ending with the system's font), the glass style's blur and
-// saturation (its tints are the theme's: theme.svelte.ts) and the Now Playing backdrop to draw
-// (Fluid needs Pro, like the glass styles): settings of the page, resolved again when they change.
+// weight and highlight as custom properties (lyrics have no glow, ADR-0038 §1), and the places,
+// Home, Now Playing and the mini-player through `value`. From v0.1.1 (ADR-0039) also the font the
+// plugin's Typeface names (a family, after the common stacks, ending with the system's font), the
+// glass style's blur and saturation (its tints are the theme's: theme.svelte.ts) and the Now
+// Playing backdrop to draw (Fluid needs Pro, like the glass styles), and the vinyl record while the
+// Vinyl setting is on and Pro is active (ADR-0038 §4): settings of the page, resolved again when
+// they change.
 
 import tokens from '../../../generated/tokens.css?raw';
 import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, WebSettings } from '../core/types';
@@ -26,7 +28,6 @@ export interface LookValue {
   density: 'Compact' | 'Standard' | 'Roomy';
   density_scale: number;
   lyrics_weight: 'Regular' | 'Medium' | 'Semibold' | 'Bold' | 'Heavy';
-  lyrics_glow: number;
   lyrics_highlight: 'Artwork' | 'Accent' | { Custom: number };
   sidebar: Place[];
   home: HomeSection[];
@@ -43,6 +44,8 @@ export interface LookValue {
   backdrop: BackdropStyle;
   /** While the backdrop is Fluid: how its glows move. */
   fluid: FluidSpec | null;
+  /** Now Playing's artwork as a turning record: the Vinyl setting while Pro is active. */
+  vinyl: boolean;
 }
 
 /** The tokens a look scales, with their base values (px), from the generated tokens' text. */
@@ -82,8 +85,6 @@ export function lookCss(look: LookValue, scaled = TOKENS, system = SYSTEM_SANS):
   const face = look.font_family ? stackFor(look.font_family, system) : FACES[look.typeface];
   if (face) css += `--jf-font-sans:${face};`;
   css += `--jf-lyrics-line-weight:${WEIGHTS[look.lyrics_weight]};`;
-  // v0.0.6 had no glow: only a customized look draws one.
-  css += `--jf-lyrics-glow:${look.customized ? look.lyrics_glow : 0};`;
   const highlight = look.lyrics_highlight;
   css +=
     highlight === 'Artwork'
@@ -101,6 +102,7 @@ export function lookInputs(settings: WebSettings, pro: boolean, fontFamily: stri
     glass_style: settings.glass_style,
     backdrop: settings.style,
     fluid_motion: settings.fluid_motion,
+    vinyl: settings.vinyl === true,
     pro,
   });
 }
@@ -139,6 +141,15 @@ export class Look {
     const inputs = this.inputs();
     this.shown = inputs;
     this.set(JSON.parse(this.jf.resolve_look(this.plugged?.look, this.plugged?.plugin, inputs)));
+  }
+
+  /** The vinyl record's switch (Now Playing's Vinyl button): without Pro, the Pro sheet. */
+  toggleVinyl() {
+    if (!this.pro.active) {
+      this.pro.sheet = true;
+      return;
+    }
+    this.settings.update((draft) => (draft.vinyl = !this.value.vinyl));
   }
 
   /** The appearance plugin in charge: the first enabled one that runs, while Pro is active. */
