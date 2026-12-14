@@ -670,6 +670,15 @@
   <data name="Downloads_AddParts.Text" xml:space="preserve">
     <value>追加</value>
   </data>
+  <data name="Downloads_Ask.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>毎回確認</value>
+  </data>
+  <data name="Downloads_AskHint.Text" xml:space="preserve">
+    <value>ダウンロードのたびに、フォルダ、音質、含める内容を選びます。</value>
+  </data>
+  <data name="Downloads_AskTitle.Text" xml:space="preserve">
+    <value>毎回確認</value>
+  </data>
   <data name="Downloads_AtOnce.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>同時ダウンロード数</value>
   </data>
@@ -933,6 +942,72 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>待機中</value>
+  </data>
+  <data name="DownloadSheet_AddMissing" xml:space="preserve">
+    <value>不足しているタグを追加</value>
+  </data>
+  <data name="DownloadSheet_AddMissingHint" xml:space="preserve">
+    <value>これがオフのときは、オリジナルのファイルをそのまま保存します。</value>
+  </data>
+  <data name="DownloadSheet_Change" xml:space="preserve">
+    <value>変更…</value>
+  </data>
+  <data name="DownloadSheet_Cover" xml:space="preserve">
+    <value>ジャケット画像を保存</value>
+  </data>
+  <data name="DownloadSheet_CoverHint" xml:space="preserve">
+    <value>各アルバムのフォルダにジャケット画像を保存します。複数のアルバムが同じフォルダに入る場合は、曲と同じ名前で保存します。</value>
+  </data>
+  <data name="DownloadSheet_DontAskAgain" xml:space="preserve">
+    <value>今後は確認しない</value>
+  </data>
+  <data name="DownloadSheet_DontAskNote" xml:space="preserve">
+    <value>次回からは、この設定ですぐにダウンロードを始めます。「毎回確認」は設定 › ダウンロードでもう一度オンにできます。</value>
+  </data>
+  <data name="DownloadSheet_FileNames" xml:space="preserve">
+    <value>ファイル名</value>
+  </data>
+  <data name="DownloadSheet_Folder" xml:space="preserve">
+    <value>フォルダ</value>
+  </data>
+  <data name="DownloadSheet_High" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="DownloadSheet_Low" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="DownloadSheet_Lrc" xml:space="preserve">
+    <value>.lrc ファイルを保存</value>
+  </data>
+  <data name="DownloadSheet_LrcHint" xml:space="preserve">
+    <value>同期歌詞を、各曲の隣に .lrc ファイルとして保存します。</value>
+  </data>
+  <data name="DownloadSheet_Normal" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="DownloadSheet_Original" xml:space="preserve">
+    <value>オリジナル</value>
+  </data>
+  <data name="DownloadSheet_OriginalHint" xml:space="preserve">
+    <value>サーバーに保存されているままのファイルです。</value>
+  </data>
+  <data name="DownloadSheet_Quality" xml:space="preserve">
+    <value>音質</value>
+  </data>
+  <data name="DownloadSheet_Tags" xml:space="preserve">
+    <value>タグ</value>
+  </data>
+  <data name="DownloadSheet_TagsHint" xml:space="preserve">
+    <value>変換されたファイルには、チェックしたタグが書き込まれます。オリジナルのファイルには、「不足しているタグを追加」がオンのとき、足りないタグだけが追加されます。</value>
+  </data>
+  <data name="DownloadSheet_Title" xml:space="preserve">
+    <value>「{0}」をダウンロード</value>
+  </data>
+  <data name="DownloadSheet_UseNextTime" xml:space="preserve">
+    <value>次回もこの設定を使う</value>
+  </data>
+  <data name="DownloadSheet_WhatToInclude" xml:space="preserve">
+    <value>含める内容</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>低音強調</value>

@@ -48,8 +48,9 @@ public sealed record DownloadTags(
     public static DownloadTags All { get; } = new(true, true, true, true, true, true, true, true, true, true);
 }
 
-/// <summary>Settings › Downloads (ADR-0025 §2, ADR-0034). A null <paramref name="Folder"/> is the default (the Downloads
-/// slice's folder). <paramref name="AddMissingTags"/> off keeps original files byte for byte.</summary>
+/// <summary>Settings › Downloads (ADR-0025 §2, ADR-0034, ADR-0041). A null <paramref name="Folder"/> is the default (the
+/// Downloads slice's folder). <paramref name="AddMissingTags"/> off keeps original files byte for byte.
+/// <paramref name="AskEachTime"/> (on by default) opens the Download sheet before each download.</summary>
 public sealed record DownloadSettings(
     string? Folder,
     DownloadQuality Quality,
@@ -59,7 +60,8 @@ public sealed record DownloadSettings(
     bool SaveLrcFiles,
     bool SaveCoverImage,
     bool WifiOnly,
-    uint AtOnce)
+    uint AtOnce,
+    bool AskEachTime = true)
 {
     public const uint MinAtOnce = 1;
     public const uint MaxAtOnce = 4;
@@ -67,6 +69,26 @@ public sealed record DownloadSettings(
     /// <summary>The core's defaults, which settings saved before v0.0.8 read as.</summary>
     public static DownloadSettings Default { get; } = new(
         null, DownloadQuality.Original, "{album_artist}/{album}/{track} {title}", false, DownloadTags.All, false, false, true, 2);
+}
+
+/// <summary>
+/// What the Download sheet chose for one download (ADR-0041; the core's DownloadChoices): the folder (null keeps the
+/// settings'), the quality and what to include. They apply to that download only, unless <paramref name="UseNextTime"/>
+/// or <paramref name="DontAskAgain"/> (which also turns Ask Each Time off) keeps them as Settings › Downloads.
+/// </summary>
+public sealed record DownloadChoices(
+    string? Folder,
+    DownloadQuality Quality,
+    bool AddMissingTags,
+    DownloadTags Tags,
+    bool SaveLrcFiles,
+    bool SaveCoverImage,
+    bool UseNextTime = false,
+    bool DontAskAgain = false)
+{
+    /// <summary>The sheet's first choices: Settings › Downloads as they are, the folder left to them, nothing kept.</summary>
+    public static DownloadChoices From(DownloadSettings settings) =>
+        new(null, settings.Quality, settings.AddMissingTags, settings.Tags, settings.SaveLrcFiles, settings.SaveCoverImage);
 }
 
 /// <summary>A field of a File Names template (ADR-0034 §1; the core's TemplateField).</summary>

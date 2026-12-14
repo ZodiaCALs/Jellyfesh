@@ -60,7 +60,7 @@ internal sealed class TrackMenu
         {
             if (DownloadActions.For(_s.Hub.State.Sources, _item) is { } target)
             {
-                DownloadActions.Download(_s, target);
+                _ = DownloadActions.DownloadAsync(_s, target, _item!.Title);
             }
         });
         _goToAlbum = Item(l.Get("Menu_GoToAlbum"), GoToAlbum);

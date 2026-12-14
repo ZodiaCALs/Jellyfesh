@@ -670,6 +670,15 @@
   <data name="Downloads_AddParts.Text" xml:space="preserve">
     <value>加入</value>
   </data>
+  <data name="Downloads_Ask.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>每次詢問</value>
+  </data>
+  <data name="Downloads_AskHint.Text" xml:space="preserve">
+    <value>每次下載時選擇資料夾、音質和包含的內容。</value>
+  </data>
+  <data name="Downloads_AskTitle.Text" xml:space="preserve">
+    <value>每次詢問</value>
+  </data>
   <data name="Downloads_AtOnce.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>同時下載數</value>
   </data>
@@ -933,6 +942,72 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>等待中</value>
+  </data>
+  <data name="DownloadSheet_AddMissing" xml:space="preserve">
+    <value>補上缺少的標籤</value>
+  </data>
+  <data name="DownloadSheet_AddMissingHint" xml:space="preserve">
+    <value>關閉此項時，原始檔案保持原樣。</value>
+  </data>
+  <data name="DownloadSheet_Change" xml:space="preserve">
+    <value>更改…</value>
+  </data>
+  <data name="DownloadSheet_Cover" xml:space="preserve">
+    <value>儲存封面圖片</value>
+  </data>
+  <data name="DownloadSheet_CoverHint" xml:space="preserve">
+    <value>在每張專輯的資料夾中儲存封面圖片；多張專輯共用一個資料夾時，則以歌曲名稱命名。</value>
+  </data>
+  <data name="DownloadSheet_DontAskAgain" xml:space="preserve">
+    <value>不再詢問</value>
+  </data>
+  <data name="DownloadSheet_DontAskNote" xml:space="preserve">
+    <value>之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。</value>
+  </data>
+  <data name="DownloadSheet_FileNames" xml:space="preserve">
+    <value>檔案名稱</value>
+  </data>
+  <data name="DownloadSheet_Folder" xml:space="preserve">
+    <value>資料夾</value>
+  </data>
+  <data name="DownloadSheet_High" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="DownloadSheet_Low" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="DownloadSheet_Lrc" xml:space="preserve">
+    <value>儲存 .lrc 檔案</value>
+  </data>
+  <data name="DownloadSheet_LrcHint" xml:space="preserve">
+    <value>將同步歌詞另存為每首歌旁邊的 .lrc 檔案。</value>
+  </data>
+  <data name="DownloadSheet_Normal" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="DownloadSheet_Original" xml:space="preserve">
+    <value>原版</value>
+  </data>
+  <data name="DownloadSheet_OriginalHint" xml:space="preserve">
+    <value>與伺服器上儲存的檔案完全相同。</value>
+  </data>
+  <data name="DownloadSheet_Quality" xml:space="preserve">
+    <value>音質</value>
+  </data>
+  <data name="DownloadSheet_Tags" xml:space="preserve">
+    <value>標籤</value>
+  </data>
+  <data name="DownloadSheet_TagsHint" xml:space="preserve">
+    <value>轉換後的檔案會寫入已勾選的標籤；開啟「補上缺少的標籤」後，原始檔案只補上缺少的標籤。</value>
+  </data>
+  <data name="DownloadSheet_Title" xml:space="preserve">
+    <value>下載「{0}」</value>
+  </data>
+  <data name="DownloadSheet_UseNextTime" xml:space="preserve">
+    <value>下次也使用這些設定</value>
+  </data>
+  <data name="DownloadSheet_WhatToInclude" xml:space="preserve">
+    <value>包含的內容</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>低音增強</value>

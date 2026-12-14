@@ -7,7 +7,7 @@ using Jellyfesh.Formatting;
 namespace Jellyfesh.ViewModels;
 
 /// <summary>
-/// Settings › Downloads (ADR-0025 §2, ADR-0034; docs/ui.md "Settings"): the folder (Change… and Show in
+/// Settings › Downloads (ADR-0025 §2, ADR-0034, ADR-0041; docs/ui.md "Settings"): Ask Each Time, the folder (Change… and Show in
 /// Explorer), Quality, File Names (the name picker: the template's parts as chips with Move Left, Move Right
 /// and Remove, buttons that add a part at the end, the core's live preview and what is wrong, Edit as Text
 /// and Use Default), Tags (Add Missing Tags and the tags written), Lyrics and Cover Files, Network (Pause on
@@ -27,6 +27,10 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
     private IReadOnlyList<NamePart> _chips = [];
     private IReadOnlyList<NameChoice>? _nameChoices;
     private IReadOnlyList<TagChoice>? _tagChoices;
+
+    /// <summary>Ask Each Time (ADR-0041): Download opens the Download sheet first. On by default.</summary>
+    [ObservableProperty]
+    private bool _askEachTime = true;
 
     /// <summary>Where downloads go: the person's folder, or the default one (the Downloads slice).</summary>
     [ObservableProperty]
@@ -111,6 +115,7 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
         _syncing = true;
         try
         {
+            AskEachTime = d.AskEachTime;
             Folder = downloads.Folder.Length > 0 ? downloads.Folder : d.Folder ?? string.Empty;
             QualityIndex = Math.Max(0, Qualities.ToList().IndexOf(d.Quality));
             if (NameTemplate == _savedTemplate)
@@ -202,6 +207,8 @@ public sealed partial class DownloadSettingsViewModel(ShellServices s) : Observa
             Change(d => d with { Quality = Qualities[value] });
         }
     }
+
+    partial void OnAskEachTimeChanged(bool value) => Change(d => d with { AskEachTime = value });
 
     partial void OnAddMissingTagsChanged(bool value) => Change(d => d with { AddMissingTags = value });
 

@@ -31,4 +31,7 @@ public interface IShellPlatform
 
     /// <summary>Asks for one line of text (a playlist name), or null when cancelled.</summary>
     Task<string?> PromptTextAsync(string title, string initial, string primary);
+
+    /// <summary>Shows the Download sheet (ADR-0041) over <paramref name="sheet"/>; true for its Download.</summary>
+    Task<bool> ShowDownloadSheetAsync(ViewModels.DownloadSheetViewModel sheet);
 }

@@ -493,12 +493,14 @@ public class FfiMappingTests
         F.Command.RefreshSourceLibrary r => new M.CoreCommand.RefreshSourceLibrary(r.Plugin),
         F.Command.SourceLibraryMore m => new M.CoreCommand.SourceLibraryMore(m.Plugin, FfiMapping.ToModel(m.Part), m.Cursor),
         F.Command.SavePlaylistCopy s => new M.CoreCommand.SavePlaylistCopy(s.Plugin, s.Id, s.Name),
-        F.Command.Download d => new M.CoreCommand.Download(d.Target switch
-        {
-            F.DownloadTarget.Track track => new M.DownloadTarget.Track(FfiMapping.ToModel(track.Value)),
-            F.DownloadTarget.Collection col => new M.DownloadTarget.Collection(col.Plugin, col.Id, FfiMapping.ToModel(col.ItemKind)),
-            _ => throw new Xunit.Sdk.XunitException("unknown download target"),
-        }),
+        F.Command.Download d => new M.CoreCommand.Download(
+            d.Target switch
+            {
+                F.DownloadTarget.Track track => new M.DownloadTarget.Track(FfiMapping.ToModel(track.Value)),
+                F.DownloadTarget.Collection col => new M.DownloadTarget.Collection(col.Plugin, col.Id, FfiMapping.ToModel(col.ItemKind)),
+                _ => throw new Xunit.Sdk.XunitException("unknown download target"),
+            },
+            d.Choices is null ? null : FfiMapping.ToModel(d.Choices)),
         F.Command.CancelDownload x => new M.CoreCommand.CancelDownload(x.Id),
         F.Command.RetryDownload r => new M.CoreCommand.RetryDownload(r.Id),
         F.Command.RemoveDownload r => new M.CoreCommand.RemoveDownload(r.Id),
