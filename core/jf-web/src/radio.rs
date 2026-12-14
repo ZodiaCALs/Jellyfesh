@@ -1,16 +1,17 @@
-//! Radio (ADR-0035) in the page, by the core's rules: `jf_radio`'s station
-//! (the same seeds, picks, no-repeat window and resting sources), fed with
-//! what the page keeps:
+//! Radio (ADR-0035, ADR-0040) in the page, by the core's rules: `jf_radio`'s
+//! station (the same seeds, reach, picks, no-repeat window and resting
+//! sources), fed with what the page keeps:
 //!
 //! * the seeds: the page's favourites (library songs still in the library,
 //!   and songs of sources Radio may play), then each such source's liked
 //!   songs as the page keeps them ([`SourceLibraries`]);
 //! * a library song's similar songs: the library's songs by one of its
 //!   artists, and those sharing one of its genres (split as `jf-library`
-//!   splits them), as the core's library answers;
-//! * a source song's: its plugin's `similar`, which the page asks through
-//!   its plugin worker ([`WebRadio::asks`]) and hands back
-//!   ([`WebRadio::pick`]).
+//!   splits them), as the core's library answers; its artists' other songs:
+//!   the first part alone;
+//! * a source song's: its plugin's `similar`, or for its artists' other
+//!   songs the page of its album (`browse`), which the page asks through its
+//!   plugin worker ([`WebRadio::asks`]) and hands back ([`WebRadio::pick`]).
 //!
 //! The page queues library songs as files (`/library/<key>`), as its session
 //! does, and source songs as the core does.
@@ -19,7 +20,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use jf_plugin_model::{Capability, ContentPolicy, Item, ItemKind, PlaybackMode};
-use jf_radio::{Answer, Context, Failure, Plan, Song, Station};
+use jf_radio::{Answer, Context, Failure, Plan, Song, Station, Want};
 use jf_session::TrackRef;
 use serde::{Deserialize, Serialize};
 
@@ -144,6 +145,19 @@ pub fn seeds(
 /// artists, then those sharing one of its genres, at most [`LIBRARY_LIKE`]
 /// of each, in key order, each once, the song itself left out.
 pub fn library_like(library: &Library, key: &str) -> Vec<Song> {
+    library_songs(library, key, true)
+}
+
+/// The library song `key`'s artists' other songs (ADR-0040): the library's
+/// songs by one of its artists, at most [`LIBRARY_LIKE`], in key order, the
+/// song itself left out, as the core's `tracks_of_artists` answers.
+pub fn library_artists(library: &Library, key: &str) -> Vec<Song> {
+    library_songs(library, key, false)
+}
+
+/// The library's songs by one of the song `key`'s artists, and with
+/// `genres` those sharing one of its genres.
+fn library_songs(library: &Library, key: &str, with_genres: bool) -> Vec<Song> {
     let Some(seed) = library.track(key) else {
         return Vec::new();
     };
@@ -165,10 +179,11 @@ pub fn library_like(library: &Library, key: &str) -> Vec<Song> {
         if shares_artist && by_artist.len() < LIBRARY_LIKE {
             by_artist.push(track.key.clone());
         }
-        let shares_genre = track
-            .genre
-            .as_deref()
-            .is_some_and(|g| genres(g).iter().any(|g| wanted.contains(g)));
+        let shares_genre = with_genres
+            && track
+                .genre
+                .as_deref()
+                .is_some_and(|g| genres(g).iter().any(|g| wanted.contains(g)));
         if shares_genre && by_genre.len() < LIBRARY_LIKE {
             by_genre.push(track.key.clone());
         }
@@ -197,28 +212,69 @@ pub fn entry(song: &Song) -> Option<NewEntry> {
     }
 }
 
-/// A source song whose similar songs the page asks its plugin for.
+/// A source song whose songs the page asks its plugin for: `similar` for
+/// songs like it (`want` `like`), the album's page through `browse` for its
+/// artists' other songs (`want` `artist`, `item` the album).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Ask {
     /// The seed's id, to hand back with the answer.
     pub seed: String,
+    pub want: Want,
     pub plugin: String,
-    /// The song as its plugin listed it.
+    /// The song as its plugin listed it, or its album.
     pub item: Item,
     /// How many songs to ask for.
     pub count: u32,
 }
 
-/// How a source's `similar` call ended, as the page hands it back.
+/// How a source's call ended, as the page hands it back (with the ask's
+/// `seed` and `want`; `like` when it is missing).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Asked {
-    /// The checked songs it answered with.
-    Songs { seed: String, items: Vec<Item> },
-    /// It answered `unsupported` (or does not declare `similar`).
-    Unsupported { seed: String },
+    /// The checked songs it answered with (an album's: its playable songs).
+    Songs {
+        seed: String,
+        #[serde(default)]
+        want: Want,
+        items: Vec<Item>,
+    },
+    /// It answered `unsupported` (or does not declare the call).
+    Unsupported {
+        seed: String,
+        #[serde(default)]
+        want: Want,
+    },
     /// Any other failure: an error, a timeout, a broken limit.
-    Failed { seed: String, message: String },
+    Failed {
+        seed: String,
+        #[serde(default)]
+        want: Want,
+        message: String,
+    },
+}
+
+/// An album of a source, as the page asks its plugin to list it.
+fn album_item(track: &jf_session::SourceTrack, album: &str) -> Item {
+    Item {
+        id: album.to_owned(),
+        kind: ItemKind::Album,
+        title: track.album.clone().unwrap_or_else(|| album.to_owned()),
+        artist: track.artist.clone(),
+        album: None,
+        album_id: None,
+        artist_id: track.artist_id.clone(),
+        duration_ms: None,
+        track_number: None,
+        disc_number: None,
+        year: None,
+        child_count: None,
+        isrc: None,
+        artwork: None,
+        explicit: false,
+        playable: false,
+        unplayable: None,
+    }
 }
 
 /// Radio's station in the page, with the refill on its way.
@@ -258,34 +314,45 @@ impl WebRadio {
     }
 
     /// Plans a refill of `need` songs: the library's answers at once, and
-    /// the source songs whose similar songs the page asks its plugins for
-    /// (none: [`WebRadio::pick`] may be called at once). A refill still
-    /// waiting is replaced.
+    /// the source songs whose songs the page asks its plugins for (none:
+    /// [`WebRadio::pick`] may be called at once). A refill still waiting is
+    /// replaced.
     pub fn asks(&mut self, seeds: Vec<Song>, need: usize, ctx: &Context, library: &Library) -> Vec<Ask> {
         let plan = self.station.plan(&seeds, need, ctx);
         let mut answers = Vec::new();
         let mut asks = Vec::new();
         for ask in &plan.asks {
-            match &ask.track {
+            let (seed, want) = (ask.seed.id(), ask.want);
+            match &ask.seed.track {
                 TrackRef::File(path) => {
                     let key = path
                         .to_string_lossy()
                         .strip_prefix("/library/")
                         .map(str::to_owned)
                         .unwrap_or_default();
+                    let songs = match want {
+                        Want::Like => library_like(library, &key),
+                        Want::Artist => library_artists(library, &key),
+                    };
                     answers.push(Answer {
-                        seed: ask.id(),
-                        result: Ok(library_like(library, &key)),
+                        seed,
+                        want,
+                        result: Ok(songs),
                     });
                 }
                 TrackRef::Library(_) => answers.push(Answer {
-                    seed: ask.id(),
+                    seed,
+                    want,
                     result: Ok(Vec::new()),
                 }),
                 TrackRef::Source(track) => asks.push(Ask {
-                    seed: ask.id(),
+                    seed,
+                    want,
                     plugin: track.plugin.clone(),
-                    item: crate::session::item_from(track),
+                    item: match ask.album() {
+                        Some(album) => album_item(track, album),
+                        None => crate::session::item_from(track),
+                    },
                     count: jf_radio::ASK,
                 }),
             }
@@ -301,25 +368,34 @@ impl WebRadio {
             return Vec::new();
         };
         for answer in asked {
-            let (seed, result) = match answer {
-                Asked::Songs { seed, items } => {
+            let (seed, want, result) = match answer {
+                Asked::Songs { seed, want, items } => {
+                    // The seed's source: a liked song, or a song found (a second hop).
                     let plugin = pending
                         .seeds
                         .iter()
+                        .chain(self.station.found())
                         .find(|s| s.id() == seed)
                         .and_then(Song::source)
                         .unwrap_or_default()
                         .to_owned();
-                    let songs = items.iter().map(|i| source_song(&plugin, i)).collect();
-                    (seed, Ok(songs))
+                    let songs = items
+                        .iter()
+                        .filter(|i| i.kind == ItemKind::Track && i.playable)
+                        .map(|i| source_song(&plugin, i))
+                        .collect();
+                    (seed, want, Ok(songs))
                 }
-                Asked::Unsupported { seed } => (seed, Err(Failure::Unsupported)),
-                Asked::Failed { seed, message } => (seed, Err(Failure::Failed(message))),
+                Asked::Unsupported { seed, want } => (seed, want, Err(Failure::Unsupported)),
+                Asked::Failed { seed, want, message } => (seed, want, Err(Failure::Failed(message))),
             };
-            pending.answers.push(Answer { seed, result });
+            pending.answers.push(Answer { seed, want, result });
         }
         self.station
             .pick(pending.plan, pending.answers, &pending.seeds, ctx)
+            .into_iter()
+            .map(|p| p.song)
+            .collect()
     }
 
     /// A song started playing while Radio is on.

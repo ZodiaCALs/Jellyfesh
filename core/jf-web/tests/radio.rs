@@ -290,6 +290,8 @@ fn web_radio(music: &Path) -> Vec<String> {
         now_ms: 1_000_000,
         online: true,
         suggest: Vec::new(),
+        browse: Vec::new(),
+        explore: jf_radio::Explore::default(),
     };
     let mut station = WebRadio::new(SEED);
     let first = station.start(&seeds, &ctx).unwrap();

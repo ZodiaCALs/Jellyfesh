@@ -1,15 +1,16 @@
-//! Radio (ADR-0035) in the actor: seeds from the library's favourites and
-//! the sources' liked songs, refills when the queue runs low, the library's
-//! answers at once and the sources' `similar` on a `jf-radio` thread, and
-//! the end of Radio when something else plays. The station's rules are
-//! `jf_radio`'s; `crate::radio` keeps its state.
+//! Radio (ADR-0035, ADR-0040) in the actor: seeds from the library's
+//! favourites and the sources' liked songs, refills when the queue runs low,
+//! the library's answers at once and the sources' (`similar`, and an album's
+//! page for an artist's songs) on a `jf-radio` thread, and the end of Radio
+//! when something else plays. The station's rules are `jf_radio`'s;
+//! `crate::radio` keeps its state.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use jf_library::PlaylistItem;
-use jf_plugin_host::{CallError, Capability, Item, PluginError};
-use jf_radio::{Answer, Context, Failure, Song};
+use jf_plugin_host::{CallError, Capability, Item, ItemKind, PageRequest, PluginError};
+use jf_radio::{Answer, Context, Failure, Song, Want};
 use jf_session::{RepeatMode, TrackRef};
 
 use super::{Actor, Msg, unix_ms};
@@ -20,8 +21,8 @@ use crate::types::{Event, Status};
 
 /// Songs like a library song the library is asked for (each part).
 const LIBRARY_LIKE: usize = 50;
-/// Longest a refill waits for a source's `similar` (its own limit is 10 s,
-/// and a call may wait behind the plugin's other calls).
+/// Longest a refill waits for a source's call (its own limit is 10 s, and a
+/// call may wait behind the plugin's other calls).
 const SIMILAR_WAIT: Duration = Duration::from_secs(25);
 
 /// What Radio says when it has nothing to start from.
@@ -29,11 +30,13 @@ pub(crate) const NO_SEEDS: &str = "Like a few songs, then start Radio.";
 /// What Radio says offline when no liked song plays without the network.
 pub(crate) const NOTHING_OFFLINE: &str = "You're offline, and none of your liked songs is on this device.";
 
-/// A source Radio may play: ready, mixing (`jf_radio::source_mixes`), and
-/// whether it suggests songs (`similar`).
+/// A source Radio may play: ready, mixing (`jf_radio::source_mixes`),
+/// whether it suggests songs (`similar`) and whether it lists an album's
+/// songs for Radio (`jf_radio::source_browses`).
 struct Mixing {
     plugin: String,
     suggests: bool,
+    browses: bool,
 }
 
 impl Actor {
@@ -52,6 +55,7 @@ impl Actor {
             })
             .map(|p| Mixing {
                 suggests: jf_radio::source_suggests(&p.capabilities),
+                browses: jf_radio::source_browses(&p.capabilities),
                 plugin: p.id,
             })
             .collect()
@@ -114,15 +118,20 @@ impl Actor {
 
     /// What the station needs to know now.
     fn radio_ctx(&self) -> Context {
+        let sources = self.radio_sources();
+        let listed = |want: fn(&Mixing) -> bool| -> Vec<String> {
+            sources
+                .iter()
+                .filter(|m| want(m))
+                .map(|m| m.plugin.clone())
+                .collect()
+        };
         Context {
             now_ms: unix_ms(),
             online: self.network.online,
-            suggest: self
-                .radio_sources()
-                .into_iter()
-                .filter(|m| m.suggests)
-                .map(|m| m.plugin)
-                .collect(),
+            suggest: listed(|m| m.suggests),
+            browse: listed(|m| m.browses),
+            explore: jf_radio::Explore::default(),
         }
     }
 
@@ -231,20 +240,34 @@ impl Actor {
         };
         let plan = on.station.plan(&seeds, need, &ctx);
         let mut answers = Vec::new();
-        let mut asks: Vec<(String, Item, String)> = Vec::new();
+        let mut asks: Vec<SourceAsk> = Vec::new();
         for ask in &plan.asks {
-            let result = match &ask.track {
-                TrackRef::Library(id) => self.library.tracks_like(*id, LIBRARY_LIKE),
-                TrackRef::File(_) => match ask.artist.as_deref() {
+            let result = match (&ask.seed.track, ask.want) {
+                (TrackRef::Library(id), Want::Like) => self.library.tracks_like(*id, LIBRARY_LIKE),
+                (TrackRef::Library(id), Want::Artist) => self.library.tracks_of_artists(*id, LIBRARY_LIKE),
+                (TrackRef::File(_), _) => match ask.seed.artist.as_deref() {
                     Some(artist) => self.library.tracks_by_artist(artist, LIBRARY_LIKE),
                     None => Ok(Vec::new()),
                 },
-                TrackRef::Source(track) => {
-                    let item = match self.sources.ctx() {
-                        Some(ctx) => ctx.track_item(track),
-                        None => sources::track_item(track),
+                (TrackRef::Source(track), want) => {
+                    let ctx = self.sources.ctx();
+                    let item = match (want, ask.album()) {
+                        // An artist's songs: the other songs of the song's album.
+                        (Want::Artist, Some(album)) => match ctx {
+                            Some(ctx) => ctx.item(&track.plugin, album, ItemKind::Album),
+                            None => sources::bare_item(album, ItemKind::Album),
+                        },
+                        _ => match ctx {
+                            Some(ctx) => ctx.track_item(track),
+                            None => sources::track_item(track),
+                        },
                     };
-                    asks.push((track.plugin.clone(), item, ask.id()));
+                    asks.push(SourceAsk {
+                        plugin: track.plugin.clone(),
+                        item,
+                        seed: ask.seed.id(),
+                        want,
+                    });
                     continue;
                 }
             };
@@ -252,7 +275,8 @@ impl Actor {
                 .map(|tracks| tracks.iter().map(library_song).collect())
                 .map_err(|e| Failure::Failed(e.to_string()));
             answers.push(Answer {
-                seed: ask.id(),
+                seed: ask.seed.id(),
+                want: ask.want,
                 result: songs,
             });
         }
@@ -276,10 +300,15 @@ impl Actor {
             .spawn(move || {
                 let mut msg = msg;
                 if let Some(ctx) = ctx {
-                    for (plugin, item, seed) in asks {
+                    for ask in asks {
+                        let result = match ask.want {
+                            Want::Like => similar(&ctx, &ask.plugin, ask.item, &finished),
+                            Want::Artist => album_songs(&ctx, &ask.plugin, ask.item, &finished),
+                        };
                         msg.answers.push(Answer {
-                            seed,
-                            result: similar(&ctx, &plugin, item, &finished),
+                            seed: ask.seed,
+                            want: ask.want,
+                            result,
                         });
                     }
                 }
@@ -305,7 +334,12 @@ impl Actor {
             return; // a station since stopped or started
         }
         on.refilling = None;
-        let picks = on.station.pick(msg.plan, msg.answers, &msg.seeds, &ctx);
+        let picks: Vec<Song> = on
+            .station
+            .pick(msg.plan, msg.answers, &msg.seeds, &ctx)
+            .into_iter()
+            .map(|p| p.song)
+            .collect();
         on.quiet = picks.is_empty();
         if !picks.is_empty() {
             let uids = self
@@ -488,6 +522,16 @@ impl Actor {
     }
 }
 
+/// A source call a refill makes on the `jf-radio` thread.
+struct SourceAsk {
+    plugin: String,
+    /// The seed song for `similar`, its album for an artist's songs.
+    item: Item,
+    /// The seed's id, to hand back with the answer.
+    seed: String,
+    want: Want,
+}
+
 /// Whether the last refill found nothing (Radio is quiet), or Radio is off.
 fn picks_empty(actor: &Actor) -> bool {
     actor.radio.on.as_ref().is_none_or(|on| on.quiet)
@@ -531,6 +575,44 @@ fn similar(
             ctx.remember(plugin, &items);
             Ok(items.iter().map(|i| source_song(plugin, i, finished)).collect())
         }
+        Err(CallError::Plugin(PluginError::Unsupported) | CallError::NotDeclared(_)) => {
+            Err(Failure::Unsupported)
+        }
+        Err(e) => Err(Failure::Failed(e.to_string())),
+    }
+}
+
+/// The songs of a source's album, for a liked song's artists' other songs
+/// (ADR-0040): one page of the album through `browse` (as many songs as
+/// `similar` is asked for), its playable songs. An album the source cannot
+/// find has no songs; it does not make the source rest. Blocks on the
+/// plugin.
+fn album_songs(
+    ctx: &Ctx,
+    plugin: &str,
+    album: Item,
+    finished: &crate::downloads::Finished,
+) -> Result<Vec<Song>, Failure> {
+    let page = PageRequest {
+        cursor: None,
+        limit: jf_radio::ASK,
+    };
+    let answer = ctx
+        .host
+        .browse(plugin, Some(album), page)
+        .recv_timeout(SIMILAR_WAIT)
+        .unwrap_or(Err(CallError::Timeout));
+    match answer {
+        Ok(found) => {
+            ctx.remember(plugin, &found.items);
+            Ok(found
+                .items
+                .iter()
+                .filter(|i| i.kind == ItemKind::Track && i.playable)
+                .map(|i| source_song(plugin, i, finished))
+                .collect())
+        }
+        Err(CallError::Plugin(PluginError::NotFound)) => Ok(Vec::new()),
         Err(CallError::Plugin(PluginError::Unsupported) | CallError::NotDeclared(_)) => {
             Err(Failure::Unsupported)
         }
