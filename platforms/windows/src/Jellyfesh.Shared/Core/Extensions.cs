@@ -272,7 +272,7 @@ public abstract record ProSource
 
     public sealed record None : ProSource;
 
-    /// <summary>A Pro Preview build: "Pro features are free in this preview build."</summary>
+    /// <summary>A Pro Preview build: "Pro features are free in this version."</summary>
     public sealed record Preview : ProSource;
 
     /// <summary>"Jellyfesh Pro · Purchased".</summary>

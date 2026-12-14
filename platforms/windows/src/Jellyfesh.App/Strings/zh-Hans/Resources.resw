@@ -1913,7 +1913,7 @@
     <value>AI 歌词可为任何歌曲制作同步歌词。AI 分类可按语言、歌手、风格和情绪为歌单分组。自定义让 Jellyfesh 成为你的风格：圆角、玻璃、字体、歌词和布局。</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
-    <value>在此预览版中，Pro 功能免费。</value>
+    <value>在此版本中，Pro 功能免费。</value>
   </data>
   <data name="Pro_Purchased" xml:space="preserve">
     <value>Jellyfesh Pro · 已购买</value>

@@ -1913,7 +1913,7 @@
     <value>AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
-    <value>このプレビュー版では、Pro の機能は無料です。</value>
+    <value>このバージョンでは、Pro の機能は無料です。</value>
   </data>
   <data name="Pro_Purchased" xml:space="preserve">
     <value>Jellyfesh Pro · 購入済み</value>
