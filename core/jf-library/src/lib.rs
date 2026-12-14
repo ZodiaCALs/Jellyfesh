@@ -600,6 +600,14 @@ impl Library {
         query::tracks_like(&self.conn, id, limit)
     }
 
+    /// Radio's songs by a library track's artists (ADR-0040): other tracks
+    /// credited to one of its artists, chosen at random, at most `limit`, in
+    /// id order (the first part of [`Library::tracks_like`]). Empty for an
+    /// unknown track.
+    pub fn tracks_of_artists(&self, id: TrackId, limit: usize) -> Result<Vec<Track>, LibraryError> {
+        query::tracks_of_artists(&self.conn, id, limit)
+    }
+
     /// Radio's songs like a file outside the catalogue: tracks credited to
     /// the artist called `name` (compared as search compares), at random, at
     /// most `limit`, in id order.
