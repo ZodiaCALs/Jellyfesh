@@ -18,7 +18,7 @@ pub enum Checked {
 /// The Jellyfesh Pro group's status line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
-    /// A Pro Preview build: "Pro features are free in this preview build."
+    /// A Pro Preview build: "Pro features are free in this version."
     Preview,
     /// "Jellyfesh Pro · Purchased".
     Purchased,

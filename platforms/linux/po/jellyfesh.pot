@@ -2556,7 +2556,7 @@ msgstr ""
 
 #: src/ui/pro.rs:49
 #, no-c-format
-msgid "Pro features are free in this preview build."
+msgid "Pro features are free in this version."
 msgstr ""
 
 #: src/ui/pro.rs:50

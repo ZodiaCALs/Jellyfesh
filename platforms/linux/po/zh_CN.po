@@ -2551,8 +2551,8 @@ msgstr "无法检查激活码：无法验证激活码列表。请更新 Jellyfes
 
 #: src/ui/pro.rs:49
 #, no-c-format
-msgid "Pro features are free in this preview build."
-msgstr "在此预览版中，Pro 功能免费。"
+msgid "Pro features are free in this version."
+msgstr "在此版本中，Pro 功能免费。"
 
 #: src/ui/pro.rs:50
 #, no-c-format
