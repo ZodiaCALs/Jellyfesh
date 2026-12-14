@@ -498,7 +498,6 @@ export interface Look {
   text_scale: number | null;
   density: Density | null;
   lyrics_weight: LyricsWeight | null;
-  lyrics_glow: number | null;
   lyrics_highlight: Highlight | null;
   sidebar: Place[] | null;
   home: HomeSection[] | null;
@@ -692,6 +691,8 @@ export interface WebSettings {
   downloads: WebDownloadSettings;
   /** Settings › Playback › Radio › Explore (ADR-0040): how far Radio reaches; `balanced` by default. */
   radio_explore: RadioExplore;
+  /** Vinyl (Now Playing's vinyl button, ADR-0038 §4); shown only while Pro is active. Off by default. */
+  vinyl: boolean;
 }
 
 /** How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous. */

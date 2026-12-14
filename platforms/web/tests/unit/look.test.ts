@@ -46,8 +46,10 @@ describe('look layout', () => {
 });
 
 describe('look on the page', () => {
-  const resolve = (look?: object): LookValue =>
-    JSON.parse(jf.resolve_look(look ? JSON.stringify(look) : undefined, look ? 'org.jellyfesh.customize' : undefined));
+  const resolve = (look?: object, vinyl = false, pro = true): LookValue =>
+    JSON.parse(
+      jf.resolve_look(look ? JSON.stringify(look) : undefined, look ? 'org.jellyfesh.customize' : undefined, JSON.stringify({ vinyl, pro })),
+    );
 
   it('changes nothing the tokens set with the defaults', () => {
     const defaults = resolve();
@@ -56,7 +58,7 @@ describe('look on the page', () => {
     const css = lookCss(defaults, TOKENS);
     expect(css).not.toMatch(/--jf-radius-r-lg/);
     expect(css).not.toMatch(/--jf-space-s4/);
-    expect(css).toContain('--jf-lyrics-glow:0;');
+    expect(css).not.toContain('glow');
     expect(css).toContain('--jf-lyrics-highlight:var(--jf-ink-90);');
     expect(css).toContain('--jf-text-scale:1;');
   });
@@ -69,6 +71,7 @@ describe('look on the page', () => {
       density: 'Roomy',
       typeface: 'Serif',
       lyrics_weight: 'Heavy',
+      // A plugin made before v0.1.1 may still send a glow: it is ignored (ADR-0038).
       lyrics_glow: 1,
       lyrics_highlight: { Custom: 0xff8800 },
     });
@@ -82,7 +85,16 @@ describe('look on the page', () => {
     expect(css).toContain('--jf-text-scale:1.2');
     expect(css).toMatch(/--jf-font-sans:ui-serif/);
     expect(css).toContain('--jf-lyrics-line-weight:800;');
-    expect(css).toContain('--jf-lyrics-glow:1;');
+    expect(css).not.toContain('glow');
+    expect('lyrics_glow' in look).toBe(false);
     expect(css).toContain('--jf-lyrics-highlight:#ff8800;');
+  });
+
+  it('shows the vinyl record while the setting is on and Pro is active, with or without a plugin', () => {
+    expect(resolve(undefined, true, true).vinyl).toBe(true);
+    expect(resolve(undefined, true, true).customized).toBe(false);
+    expect(resolve(undefined, true, false).vinyl).toBe(false);
+    expect(resolve({ corner_scale: 2 }, true, true).vinyl).toBe(true);
+    expect(resolve({ corner_scale: 2 }, false, true).vinyl).toBe(false);
   });
 });

@@ -379,7 +379,7 @@ export function lookFromJco(l: Jco): Look {
     text_scale: opt(l.textScale),
     density: l.density ? (pascal(l.density) as Look['density']) : null,
     lyrics_weight: l.lyricsWeight ? (pascal(l.lyricsWeight) as Look['lyrics_weight']) : null,
-    lyrics_glow: opt(l.lyricsGlow),
+    // The record's lyrics-glow is ignored: lyrics have no glow (ADR-0038).
     lyrics_highlight: highlight as Look['lyrics_highlight'],
     sidebar: list(l.sidebar),
     home: list(l.home),
