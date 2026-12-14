@@ -40,23 +40,7 @@ pub fn extract_hue(img: &DynamicImage, min_chroma: f32, fallback_hue: f32) -> Hu
         chroma,
         from_artwork: false,
     };
-    let Some((width, height)) = scaled_size(img.width(), img.height(), 1.0, ANALYSIS_EDGE) else {
-        return fallback(0.0);
-    };
-    let linear = srgb8_to_linear();
-    let samples: Vec<Sample> = downscale_rgba(img, width, height)
-        .chunks_exact(4)
-        .filter(|px| px[3] > 0)
-        .map(|px| {
-            let lab = linear_srgb_to_oklab([0, 1, 2].map(|c| linear[usize::from(px[c])])).map(|v| v as f32);
-            let area = f32::from(px[3]) / 255.0;
-            Sample {
-                lab,
-                area,
-                weight: area * (chroma(lab) + CHROMA_FLOOR),
-            }
-        })
-        .collect();
+    let samples = samples(img);
     if samples.is_empty() {
         return fallback(0.0);
     }
@@ -82,6 +66,47 @@ pub fn extract_hue(img: &DynamicImage, min_chroma: f32, fallback_hue: f32) -> Hu
         chroma: picked,
         from_artwork: true,
     }
+}
+
+/// The artwork's pixels as weighted OKLab samples: area-averaged to at most 64 × 64, each
+/// weighted by its area (alpha) and chroma; fully transparent pixels are left out.
+fn samples(img: &DynamicImage) -> Vec<Sample> {
+    let Some((width, height)) = scaled_size(img.width(), img.height(), 1.0, ANALYSIS_EDGE) else {
+        return Vec::new();
+    };
+    let linear = srgb8_to_linear();
+    downscale_rgba(img, width, height)
+        .chunks_exact(4)
+        .filter(|px| px[3] > 0)
+        .map(|px| {
+            let lab = linear_srgb_to_oklab([0, 1, 2].map(|c| linear[usize::from(px[c])])).map(|v| v as f32);
+            let area = f32::from(px[3]) / 255.0;
+            Sample {
+                lab,
+                area,
+                weight: area * (chroma(lab) + CHROMA_FLOOR),
+            }
+        })
+        .collect()
+}
+
+/// The artwork's colour clusters (the same weighted k-means as [`extract_hue`], with `k`
+/// clusters): each centroid in OKLab with its share of the artwork's area, the most prominent
+/// (area × chroma) first. Empty when the image has no opaque pixel.
+pub(crate) fn clusters(img: &DynamicImage, k: usize) -> Vec<([f32; 3], f32)> {
+    let samples = samples(img);
+    if samples.is_empty() {
+        return Vec::new();
+    }
+    let total: f32 = samples.iter().map(|s| s.area).sum();
+    let mut out: Vec<([f32; 3], f32)> = weighted_kmeans(&samples, k)
+        .into_iter()
+        .filter(|c| c.area > 0.0)
+        .map(|c| (c.centroid, c.area / total))
+        .collect();
+    let prominence = |(lab, share): &([f32; 3], f32)| share * (chroma(*lab) + CHROMA_FLOOR);
+    out.sort_by(|a, b| prominence(b).total_cmp(&prominence(a)));
+    out
 }
 
 /// Decode artwork (JPEG or PNG) and find its hue with the `brand.hue-min-chroma` and

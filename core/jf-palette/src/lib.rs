@@ -9,12 +9,16 @@
 //!   ink-90 keeps 4.5:1 on every pixel.
 //! * [`bake_blurred_cover`] makes the "Blurred Cover" background: the cover at 96 px, blurred,
 //!   under the smallest scrim that keeps the same contrast (ADR-0029 §6).
+//! * [`glass_recipe`] says how each glass style (ADR-0039) draws Misty's grades, and
+//!   [`fluid_palette`] and [`fluid_spec`] give the Fluid backdrop's colours and motion.
 
 mod backdrop;
 mod blurred;
 mod color;
+mod fluid;
 mod hue;
 mod scale;
+mod styles;
 mod theme;
 
 pub use backdrop::{
@@ -27,7 +31,12 @@ pub use blurred::{
 pub use color::{
     Oklch, composite, contrast_ratio, hex, oklch_to_srgb, relative_luminance, srgb_to_oklch, to_rgba8,
 };
+pub use fluid::{
+    FLUID_COLORS, FLUID_STOPS, FluidGlow, FluidKeyframe, FluidMotion, FluidPalette, FluidSpec, fluid_palette,
+    fluid_palette_for_hue, fluid_palette_from_bytes, fluid_spec,
+};
 pub use hue::{HuePick, extract_hue, extract_hue_from_bytes};
+pub use styles::{GlassRecipe, GlassStyle, glass_recipe, styled_alpha};
 pub use theme::{Appearance, GLASS_TINTS, Theme, glass_alpha, resolve_color, resolve_theme};
 
 /// The `image` crate this API takes and returns images from.
