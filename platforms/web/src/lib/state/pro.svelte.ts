@@ -214,7 +214,7 @@ export function statusText(
   date: (ms: number) => string,
   now: number = Date.now(),
 ): string {
-  if (pro.preview || pro.source === 'Preview') return t('Pro features are free in this preview build.');
+  if (pro.preview || pro.source === 'Preview') return t('Pro features are free in this version.');
   const code = pro.code;
   if (!code) return t('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
   switch (code.state) {

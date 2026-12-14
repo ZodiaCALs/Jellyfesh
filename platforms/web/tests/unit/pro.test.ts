@@ -111,7 +111,7 @@ describe('Pro codes in the page', () => {
     const base: ProSnapshot = { active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null };
     const code = { suffix: 'ABCDE', active: true, checked_ms: T0, until_ms: null, problem: null, check_at_launch: true } as const;
     expect(statusText(base, t, date, T0)).toBe('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
-    expect(statusText({ ...base, preview: true, source: 'Preview' }, t, date, T0)).toBe('Pro features are free in this preview build.');
+    expect(statusText({ ...base, preview: true, source: 'Preview' }, t, date, T0)).toBe('Pro features are free in this version.');
     expect(statusText({ ...base, code: { ...code, state: 'On' } }, t, date, T0 + 1000)).toBe('Pro is on · code …-ABCDE · checked today');
     expect(statusText({ ...base, code: { ...code, state: 'On' } }, t, date, T0 + 2 * DAY)).toBe('Pro is on · code …-ABCDE · checked 2026-12-08');
     expect(statusText({ ...base, code: { ...code, state: 'Unchecked', until_ms: T0 + 14 * DAY, problem: 'Offline' } }, t, date, T0)).toBe(
