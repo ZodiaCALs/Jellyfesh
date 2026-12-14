@@ -72,7 +72,7 @@ fn settings_become_the_look() {
         ID,
         json!({
             "corners": 0.5, "glass": 0.4, "aurora": 0.75, "typeface": "rounded", "text_size": 1.2,
-            "density": "compact", "lyrics_weight": "medium", "lyrics_glow": 0.9,
+            "density": "compact", "lyrics_weight": "medium",
             "highlight": "custom", "highlight_colour": "#336699",
             "sidebar": ["search", "sources"], "home": ["most-played", "favourites"],
             "now_playing": "artwork", "mini_player": "compact"
@@ -86,7 +86,6 @@ fn settings_become_the_look() {
     assert_eq!(look.text_scale, Some(1.2));
     assert_eq!(look.density, Some(Density::Compact));
     assert_eq!(look.lyrics_weight, Some(LyricsWeight::Medium));
-    assert_eq!(look.lyrics_glow, Some(0.9));
     assert_eq!(look.lyrics_highlight, Some(Highlight::Custom(0x336699)));
     // The host keeps a place of the library in the sidebar.
     assert_eq!(
@@ -100,7 +99,12 @@ fn settings_become_the_look() {
     assert_eq!(look.now_playing, Some(NowPlayingLayout::Artwork));
     assert_eq!(look.mini_player, Some(MiniPlayerStyle::Compact));
 
-    // Values the schema does not allow never reach the plugin.
+    // Values the schema does not allow never reach the plugin, the glow included (ADR-0038).
+    assert!(
+        env.host
+            .set_settings(ID, &json!({ "lyrics_glow": 0.6 }).to_string())
+            .is_err()
+    );
     assert!(
         env.host
             .set_settings(ID, &json!({ "corners": 2.5 }).to_string())
@@ -128,4 +132,32 @@ fn settings_become_the_look() {
         recv(env.host.appearance_look(ID)).unwrap(),
         jf_plugin_host::Look::default()
     );
+}
+
+/// Settings kept by Customize 0.0.7 still have a glow (ADR-0038): the next start drops it and
+/// keeps the rest, and the look has no glow.
+#[test]
+fn a_glow_kept_from_before_is_dropped() {
+    let env = env();
+    env.settings(ID, json!({ "corners": 0.5, "lyrics_weight": "heavy" }));
+    let stored = env.files_containing("\"lyrics_weight\"");
+    let stored = stored
+        .iter()
+        .find(|p| p.file_name().is_some_and(|n| n == "settings.json"))
+        .expect("the stored settings");
+    let mut old: Value = serde_json::from_slice(&std::fs::read(stored).unwrap()).unwrap();
+    old["lyrics_glow"] = json!(0.9);
+    std::fs::write(stored, old.to_string()).unwrap();
+
+    let host = env.reopen();
+    let settings = host.plugin(ID).unwrap().settings;
+    assert_eq!(settings.get("lyrics_glow"), None);
+    assert_eq!(settings["corners"], 0.5);
+    assert_eq!(settings["lyrics_weight"], "heavy");
+    host.set_pro(true);
+    let look = recv(host.appearance_look(ID)).unwrap();
+    assert_eq!(look.corner_scale, Some(0.5));
+    assert_eq!(look.lyrics_weight, Some(LyricsWeight::Heavy));
+    // What the person saves next is the schema's: the glow is not among it.
+    host.set_settings(ID, &settings.to_string()).unwrap();
 }

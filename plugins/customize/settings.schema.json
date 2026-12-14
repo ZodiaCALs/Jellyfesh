@@ -120,16 +120,6 @@
       "default": "bold",
       "x-jf-group": "Lyrics"
     },
-    "lyrics_glow": {
-      "type": "number",
-      "title": "Glow",
-      "description": "The soft light around the line being sung.",
-      "minimum": 0,
-      "maximum": 1,
-      "multipleOf": 0.05,
-      "default": 0.6,
-      "x-jf-group": "Lyrics"
-    },
     "highlight": {
       "type": "string",
       "title": "Highlight",
