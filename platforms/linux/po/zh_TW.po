@@ -3473,6 +3473,41 @@ msgstr "未分類"
 msgid "{name} doesn't allow its songs to be used with AI."
 msgstr "{name} 不允許其歌曲用於 AI。"
 
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Ask Each Time"
+msgstr "每次詢問"
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Choose the folder, quality and what to include each time you download."
+msgstr "每次下載時選擇資料夾、音質和包含的內容。"
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Download “{name}”"
+msgstr "下載「{name}」"
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "What to Include"
+msgstr "包含的內容"
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Use These Settings Next Time"
+msgstr "下次也使用這些設定"
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Don’t Ask Again"
+msgstr "不再詢問"
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads."
+msgstr "之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。"
+
 #, no-c-format
 #~ msgid "Jellyfesh Pro · Licence …{suffix}"
 #~ msgstr "Jellyfesh Pro · 授權 …{suffix}"

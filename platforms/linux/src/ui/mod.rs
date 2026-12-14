@@ -11,6 +11,7 @@ mod details;
 mod devices;
 mod dnd;
 mod downloads_prefs;
+mod downloadsheet;
 mod extensions;
 mod fields;
 pub mod i18n;

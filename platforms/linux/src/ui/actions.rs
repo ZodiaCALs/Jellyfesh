@@ -139,6 +139,13 @@ impl SortArgs {
     }
 }
 
+/// Download: what it downloads, and its name for the Download sheet's title.
+#[derive(Serialize, Deserialize)]
+struct DownloadArgs {
+    target: jf_core::DownloadTarget,
+    name: String,
+}
+
 /// Save as Playlist…: a source's playlist, and the name it starts with.
 #[derive(Serialize, Deserialize)]
 struct SaveCopyArgs {
@@ -238,10 +245,11 @@ pub fn artist_page(data: &ItemData) -> Option<Page> {
     })
 }
 
-/// Downloads `target`. A community plugin asks nothing first: Allow
+/// Download on `target`, named `name`: the Download sheet first while Ask
+/// Each Time is on (ADR-0041). A community plugin asks nothing more: Allow
 /// Unofficial Plugins' one warning covered its downloads (ADR-0033).
-pub fn download(target: jf_core::DownloadTarget) {
-    app().send(Command::Download { target, choices: None });
+pub fn download(target: jf_core::DownloadTarget, name: String) {
+    crate::ui::downloadsheet::open(target, name);
 }
 
 /// The item's link and the name of the service it opens in, for Open in
@@ -342,12 +350,15 @@ fn build_menu(data: &ItemData, own_page: bool) -> gio::Menu {
     }
     // Download (ADR-0025): a song, album or playlist of a source that offers
     // downloads, after Go to Artist (docs/ui.md, "Rows and cards").
-    if let Some(target) = data
-        .source
-        .as_deref()
-        .and_then(|s| crate::logic::downloads::target_of(s, app().source_offers_downloads(&s.source)))
+    if let Some(source) = data.source.as_deref()
+        && let Some(target) =
+            crate::logic::downloads::target_of(source, app().source_offers_downloads(&source.source))
     {
-        entry(&more, &tr("Download"), "win.download", json_target(&target));
+        let args = DownloadArgs {
+            target,
+            name: source.title.clone(),
+        };
+        entry(&more, &tr("Download"), "win.download", json_target(&args));
     }
     // Open in {Service}, after Go to Artist (docs/ui.md).
     if let Some((link, service)) = link_of(data) {
@@ -633,8 +644,8 @@ pub fn install(window: &adw::ApplicationWindow) {
         }
     }));
     window.add_action(&string_action("download", |json| {
-        if let Ok(target) = serde_json::from_str::<jf_core::DownloadTarget>(json) {
-            download(target);
+        if let Ok(args) = serde_json::from_str::<DownloadArgs>(json) {
+            download(args.target, args.name);
         }
     }));
     window.add_action(&string_action("favorite", |json| {

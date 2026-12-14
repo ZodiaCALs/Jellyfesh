@@ -9,6 +9,7 @@ src/ui/details.rs
 src/ui/devices.rs
 src/ui/dnd.rs
 src/ui/downloads_prefs.rs
+src/ui/downloadsheet.rs
 src/ui/extensions.rs
 src/ui/fields.rs
 src/ui/i18n.rs
