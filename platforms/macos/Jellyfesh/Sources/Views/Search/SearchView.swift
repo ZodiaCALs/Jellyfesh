@@ -432,7 +432,7 @@ struct SourceContainerActions: View {
         }
         if let download = SourcePage.downloadRequest(plugin: item.source, item: item,
                                                      offered: sources.offersDownloads(item.source)) {
-            Button("Download") { downloads.download(download) }
+            Button("Download") { downloads.start([download], name: item.title) }
         }
         OpenInServiceButton(link: item.link, source: item.source)
     }

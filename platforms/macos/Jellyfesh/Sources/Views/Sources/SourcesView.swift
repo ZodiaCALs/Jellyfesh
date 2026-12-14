@@ -424,7 +424,7 @@ struct BrowseView: View {
             SourcePageMoreMenu(plugin: plugin, collection: playable ? collection : nil, tracks: tracks, link: link,
                                addsCollection: addsCollection, info: info,
                                saveCopy: saveCopyAction(for: item, offered: savesCopy), download: download,
-                               sort: sort)
+                               downloadName: title, sort: sort)
         }
     }
 
@@ -583,6 +583,8 @@ private struct SourcePageMoreMenu: View {
     var saveCopy: (() -> Void)? = nil
     /// Download, for an album or playlist of a source that offers downloads.
     var download: DownloadRequest? = nil
+    /// Its name, in the Download sheet's title.
+    var downloadName = ""
     /// Sort…, for a source playlist while AI Sorting is on.
     var sort: SortRequest? = nil
 
@@ -615,7 +617,7 @@ private struct SourcePageMoreMenu: View {
             }
             if let download {
                 Button("Download") {
-                    downloads.download(download)
+                    downloads.start([download], name: downloadName)
                 }
             }
             if let sort {

@@ -2349,6 +2349,28 @@
         }
       }
     },
+    "Ask Each Time": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎回確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次询问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次詢問"
+          }
+        }
+      }
+    },
     "Audio": {
       "localizations": {
         "ja": {
@@ -2961,6 +2983,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇下載資料夾"
+          }
+        }
+      }
+    },
+    "Choose the folder, quality and what to include each time you download.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードのたびに、フォルダ、音質、含める内容を選びます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次下载时选择文件夹、音质和包含的内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次下載時選擇資料夾、音質和包含的內容。"
           }
         }
       }
@@ -4241,6 +4285,28 @@
         }
       }
     },
+    "Don’t Ask Again": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今後は確認しない"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再询问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不再詢問"
+          }
+        }
+      }
+    },
     "Dot": {
       "localizations": {
         "ja": {
@@ -4347,6 +4413,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "下載 %1$@ 文字模型（%2$@）即可在此裝置上分類。"
+          }
+        }
+      }
+    },
+    "Download “%@”": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」をダウンロード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載「%@」"
           }
         }
       }
@@ -6547,6 +6635,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次掃描"
+          }
+        }
+      }
+    },
+    "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次回からは、この設定ですぐにダウンロードを始めます。「毎回確認」は設定 › ダウンロードでもう一度オンにできます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后的下载会直接按这些设置开始。可以在“设置 › 下载”中重新打开“每次询问”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。"
           }
         }
       }
@@ -14251,6 +14361,28 @@
         }
       }
     },
+    "Use These Settings Next Time": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次回もこの設定を使う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次也使用这些设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次也使用這些設定"
+          }
+        }
+      }
+    },
     "Vendor playback": {
       "localizations": {
         "ja": {
@@ -14621,6 +14753,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 為 Jellyfesh 提供的內容"
+          }
+        }
+      }
+    },
+    "What to Include": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含める内容"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含的内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含的內容"
           }
         }
       }
