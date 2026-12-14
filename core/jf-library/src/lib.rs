@@ -69,6 +69,7 @@ pub use artwork::folder_art_among;
 pub use error::LibraryError;
 pub use fs::{FileEntry, FileSystem, PathKind, ReadSeek, StdFileSystem};
 pub use query::genres;
+pub use tags::ArtistPiece;
 pub use watch::{LibraryWatcher, WatchErrorKind};
 pub use write::{SongTags, TagMode, TagSelection, apply_song_tags, write_song_tags};
 
@@ -77,7 +78,7 @@ pub use write::{SongTags, TagMode, TagSelection, apply_song_tags, write_song_tag
 #[doc(hidden)]
 pub mod rules {
     pub use crate::normalize::normalize;
-    pub use crate::tags::{parse_year, split_artists};
+    pub use crate::tags::{artist_pieces, parse_year, split_artist_spans, split_artists};
 }
 
 /// Row id of a track. Stable while the file keeps its path.
@@ -589,6 +590,28 @@ impl Library {
     /// One artist by id.
     pub fn artist(&self, id: i64) -> Result<Option<Artist>, LibraryError> {
         query::artist(&self.conn, id)
+    }
+
+    /// A track's artists, in the order its artist tag names them; empty for
+    /// an unknown track.
+    pub fn track_artists(&self, id: TrackId) -> Result<Vec<Artist>, LibraryError> {
+        query::track_artists(&self.conn, id)
+    }
+
+    /// A track's artist tag cut into its artists' names, each with its
+    /// [`Artist`], and the text between them ([`tags::artist_pieces`]): what
+    /// Now Playing shows, each name a link (ADR-0038 §3). Empty for an
+    /// unknown track and one without artists.
+    pub fn artist_pieces(&self, id: TrackId) -> Result<Vec<ArtistPiece>, LibraryError> {
+        let Some(track) = self.track(id)? else {
+            return Ok(Vec::new());
+        };
+        let artists: Vec<(i64, String)> = self
+            .track_artists(id)?
+            .into_iter()
+            .map(|artist| (artist.id, artist.name))
+            .collect();
+        Ok(tags::artist_pieces(track.artist.as_deref(), &artists))
     }
 
     /// Radio's songs like a library track (ADR-0035): other tracks credited
