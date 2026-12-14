@@ -14,11 +14,11 @@
       ['devices', 'Output devices', 'Switch while playing'],
       ['note', 'Opus and AAC', 'Gapless at every join'],
       ['play', 'Resume Playback', 'Start where you left off'],
-      ['mini-player', 'Mini player', 'Above your other windows; picture-in-picture on Android and in the browser'],
-      ['keyboard', 'Keyboard shortcuts', 'The same keys on desktops and the web'],
+      ['mini-player', 'Mini player', 'On top, or picture-in-picture'],
       ['play', 'Media keys', 'And the system’s media controls'],
     ],
     [
+      ['keyboard', 'Keyboard shortcuts', 'The same keys on desktops and the web'],
       ['folder', 'Your own folders', 'Albums, artists, songs and playlists'],
       ['refresh', 'Watch Folders', 'The library updates itself'],
       ['search', 'Fast search', 'Even short Chinese and Japanese queries'],
@@ -26,50 +26,52 @@
       ['heart', 'The heart on every row', 'And in the player bar'],
       ['more', 'Right-click menus', 'Play Next, Play Last, Add to Playlist…'],
       ['album', 'Go to Album', 'And Go to Artist, from any song'],
-      ['file', 'CSV and M3U8', 'Import and export playlists, other services’ exports included'],
-      ['file', 'Open Files…', 'Play files without adding them'],
-      ['phone', 'Phone layout', 'Tabs on narrow screens'],
+      ['file', 'CSV and M3U8', 'Import other services’ exports'],
     ],
     [
-      ['lyrics', 'LRC, TTML, WebVTT', 'Word-timed lyrics from your files and sources'],
+      ['file', 'Open Files…', 'Play files without adding them'],
+      ['phone', 'Phone layout', 'Tabs on narrow screens'],
+      ['lyrics', 'LRC, TTML, WebVTT', 'Word-timed lyrics from your files'],
       ['type', 'Translations', 'And romanization'],
       ['lyrics', 'Tap a line', 'And the song goes there'],
       ['type', 'Lyrics size', 'And alignment'],
-      ['spark', 'Create Automatically', 'AI Lyrics for songs that start without them, with Pro'],
+      ['spark', 'Create Automatically', 'AI Lyrics as songs start, with Pro'],
       ['image', 'Three backdrops', 'Artwork, Blurred Cover and Misty'],
       ['contrast', 'Colour from the cover', 'An aurora at the artwork’s hue'],
+    ],
+    [
       ['sun', 'Light and dark', 'Or the same as your system'],
       ['spark', 'Accent colour', 'Follow the artwork, or pick a hue'],
       ['windows', 'Panel Material', 'Solid or Frosted'],
-    ],
-    [
       ['eye', 'Reduce Motion', 'And Transparency'],
-      ['image', 'App icons', 'Pick yours on macOS, Windows and Android'],
+      ['image', 'App icons', 'On macOS, Windows and Android'],
       ['contrast', 'Misty 1.2', 'One edge, one shadow'],
       ['globe', 'Four languages', 'English, Simplified and Traditional Chinese, Japanese'],
       ['phone', 'Linux at phone size', 'Fits a 360 px window'],
       ['gauge', 'Light and quick', 'Nothing is drawn while nothing moves'],
+    ],
+    [
       ['globe', 'Jellyfesh Web', 'Your folders, in the browser'],
       ['globe', 'A relay of your own', 'For services browsers can’t reach'],
       ['refresh', 'Check for Updates', 'Full releases only, from now on'],
       ['phone', 'Local Network', 'Android 17 asks before home servers'],
-    ],
-    [
       ['devices', 'Spotify', 'Jellyfesh as the remote, with Premium · beta'],
       ['sources', 'QQ Music', 'Charts and daily picks; songs open in QQ Music · beta'],
       ['sources', 'NetEase Cloud Music', 'Your playlists, streamed · beta'],
       ['comments', 'Comments', 'Where a source has them'],
       ['artist', 'Artist and album pages', 'For a source’s songs too'],
+    ],
+    [
       ['heart', 'Your sources’ likes', 'Beside your own, offline too'],
       ['playlist', 'Save as Playlist…', 'Keep a copy of a source’s playlist'],
       ['external', 'Open in the service', 'Songs, albums, artists and playlists'],
       ['info', 'What each source gives', 'Listed on its page'],
       ['install', 'Install from File…', 'Add a plugin yourself'],
-    ],
-    [
       ['install', 'Downloads page', 'In progress, then by album'],
       ['refresh', 'Downloads keep going', 'They resume, retry and wait for a connection'],
       ['gauge', 'Download quality', 'Original, High, Normal or Low'],
+    ],
+    [
       ['install', 'From unofficial plugins', 'Songs your account can already play'],
       ['play', 'Play offline', 'With the Downloaded mark'],
       ['refresh', 'Community plugin updates', 'A notice when a newer one ships'],
@@ -83,31 +85,30 @@
   K.WALL = ROWS;
 
   // ===== 18. And so much more (bars 54–59) =====
+  // The headline, then the wall: seven rows that rest a moment, then slide, each shown end to
+  // end (left-moving rows from their first tile to their last, right-moving rows the other way),
+  // easing in and out so the tiles at both ends rest too. Every tile is fully on screen, clear of
+  // the headline, for at least about a second and a half (README, coverage).
   K.define('wall', (node, S, End, at) => {
     const hl = K.headline(node, { text: 'And so much more.', dark: false, size: 196, y: 410 });
     const TW = 440;
-    const TH = 136;
+    const TH = 122;
     const GAP = 18;
+    const PITCH = TH + 12;
     const TOP = 112;
     const wall = el('<div class="abs wall" style="inset:0"></div>');
     node.appendChild(wall);
-    // A soft light behind the headline while the rows start to move; the rows' ends stay clear.
-    const haze = el('<div class="abs wall-haze" style="inset:0"></div>');
-    node.appendChild(haze);
     node.appendChild(hl);
     const rows = ROWS.map((tiles, r) => {
-      const rowNode = el(`<div class="wall-row" style="top:${TOP + r * (TH + GAP)}px"></div>`);
-      rowNode.innerHTML = tiles.map(([g, t1, t2]) => `<div class="tile" style="width:${TW}px;height:${TH}px"><div class="th"><span class="tg tg${r}">${icon(g, 22)}</span><span class="tt">${esc(t1)}</span></div><p class="ts">${esc(t2)}</p></div>`).join('');
+      const rowNode = el(`<div class="wall-row" style="top:${TOP + r * PITCH}px"></div>`);
+      rowNode.innerHTML = tiles.map(([g, t1, t2]) => `<div class="tile" style="width:${TW}px;height:${TH}px"><div class="th"><span class="tg tg${r % 6}">${icon(g, 22)}</span><span class="tt">${esc(t1)}</span></div><p class="ts">${esc(t2)}</p></div>`).join('');
       wall.appendChild(rowNode);
       const width = tiles.length * (TW + GAP) - GAP;
       return { node: rowNode, width, dir: r % 2 === 0 ? -1 : 1, tiles: $$(rowNode, '.tile') };
     });
-    // The rows slide from under the headline to the end, each shown end to end: left-moving rows
-    // from their first tile at the left edge to their last at the right, right-moving rows the
-    // other way. The motion eases in and out, so the tiles at both ends rest a moment.
-    const W0 = at(1.2);
-    const W1 = End - 0.7;
-    const RAMP = 0.12;
+    const M0 = at(3.6);
+    const M1 = End - 1.0;
+    const RAMP = 0.14;
     const ramp = (x) => {
       x = K.clamp(x);
       const k = 1 / (2 * RAMP * (1 - RAMP));
@@ -115,28 +116,26 @@
       if (x > 1 - RAMP) return 1 - k * (1 - x) * (1 - x);
       return (x - RAMP / 2) / (1 - RAMP);
     };
+    const MARGIN = 150;
+    K.wallTiming = { S, End, at, M0, M1, RAMP, MARGIN, TW, GAP, rows: ROWS.map((r) => r.length) };
     return (t) => {
       K.title(hl, t, at(0) + 0.05);
-      const hOut = E.inout(seg(t, at(3.3), at(4.2)));
+      const hOut = E.inout(seg(t, at(1.8), at(2.5)));
       setStyle(hl, 'opacity', (1 - hOut).toFixed(3));
-      setStyle(hl, 'transform', `scale(${(1 + 0.3 * E.in(seg(t, at(3.3), at(4.2)))).toFixed(4)})`);
+      setStyle(hl, 'transform', `scale(${(1 + 0.25 * E.in(seg(t, at(1.8), at(2.5)))).toFixed(4)})`);
       show(hl, hOut < 1);
-      const hz = E.fluid(seg(t, at(0.5), at(1.3))) * (1 - hOut);
-      show(haze, hz > 0.001);
-      setStyle(haze, 'opacity', hz.toFixed(3));
-      const wIn = E.fluid(seg(t, at(0.8), at(1.8)));
+      const wIn = E.fluid(seg(t, at(1.9), at(2.7)));
       show(wall, wIn > 0.001);
       setStyle(wall, 'opacity', wIn.toFixed(3));
-      setStyle(wall, 'transform', `scale(${lerp(1.06, 1, E.expo(seg(t, at(0.8), at(3)))).toFixed(4)})`);
-      const u = ramp((t - W0) / (W1 - W0));
+      setStyle(wall, 'transform', `scale(${lerp(1.05, 1, E.expo(seg(t, at(1.9), at(3.6)))).toFixed(4)})`);
+      const u = ramp((t - M0) / (M1 - M0));
       rows.forEach((row, r) => {
-        const travel = row.width - 1920 + 240;
+        const travel = row.width - 1920 + 2 * MARGIN;
         const p = row.dir < 0 ? u : 1 - u;
-        const x = 120 - travel * p;
-        setStyle(row.node, 'transform', `translate3d(${x.toFixed(1)}px, 0, 0)`);
+        setStyle(row.node, 'transform', `translate3d(${(MARGIN - travel * p).toFixed(1)}px, 0, 0)`);
         row.tiles.forEach((tile, i) => {
-          const a = at(0.8) + r * 0.08 + (i % 5) * 0.04;
-          setStyle(tile, 'opacity', E.fluid(seg(t, a, a + 0.6)).toFixed(3));
+          const a = at(1.9) + r * 0.05 + (i % 5) * 0.03;
+          setStyle(tile, 'opacity', E.fluid(seg(t, a, a + 0.5)).toFixed(3));
         });
       });
     };
