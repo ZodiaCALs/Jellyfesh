@@ -63,6 +63,8 @@
   }
 
   async function download() {
+    // Read before the sheet closes: once `sheets.downloading` is null, so is `asking`.
+    const { plugin, item } = asking;
     const chosen: DownloadChoices = { ...($state.snapshot(rest) as typeof rest), folder };
     // The folder first, while this click still lets the page ask for its permission.
     const target =
@@ -76,7 +78,7 @@
       if (keptAs !== undefined) await folders.use(keptAs);
     }
     onclose();
-    await downloadSong(app, asking.plugin, asking.item, toast, { settings: used, folder: target });
+    await downloadSong(app, plugin, item, toast, { settings: used, folder: target });
   }
 </script>
 
