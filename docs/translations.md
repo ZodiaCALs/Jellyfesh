@@ -343,4 +343,4 @@ Connect). `{name}` is the source's name. Approve is 承認 / 批准 / 核准, as
 | Couldn’t check the code: connect to the internet and try again. | コードを確認できませんでした。インターネットに接続して、もう一度お試しください。 | 无法检查激活码：请连接互联网后再试。 | 無法檢查啟用碼：請連上網際網路後再試。 |
 | Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again later. | コードを確認できませんでした。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。 | 无法检查激活码：Jellyfesh 无法获取激活码列表。请稍后再试。 | 無法檢查啟用碼：Jellyfesh 無法取得啟用碼清單。請稍後再試。 |
 | Couldn’t check the code: the code list couldn’t be verified. Update Jellyfesh, then try again. | コードを確認できませんでした。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。 | 无法检查激活码：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。 | 無法檢查啟用碼：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。 |
-| Pro features are free in this preview build. (Pro Preview; it was “…during the public beta.” before v0.1.0) | このプレビュー版では、Pro の機能は無料です。 | 在此预览版中，Pro 功能免费。 | 在此預覽版中，Pro 功能免費。 |
+| Pro features are free in this version. (Pro Preview: v0.1.0, which ships with Pro free for everyone, and later betas; it was “…during the public beta.”, then “…in this preview build.”) | このバージョンでは、Pro の機能は無料です。 | 在此版本中，Pro 功能免费。 | 在此版本中，Pro 功能免費。 |

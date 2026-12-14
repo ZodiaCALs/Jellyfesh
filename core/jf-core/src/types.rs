@@ -2685,7 +2685,7 @@ impl LookSnapshot {
 pub enum ProSource {
     /// Pro is inactive.
     None,
-    /// A Pro Preview build: "Pro features are free in this preview build."
+    /// A Pro Preview build: "Pro features are free in this version."
     Preview,
     /// Bought in a store: "Jellyfesh Pro · Purchased".
     Store { store: Store },
@@ -2773,8 +2773,9 @@ pub struct ProSnapshot {
     /// Pro features work.
     pub active: bool,
     pub source: ProSource,
-    /// This build treats Pro as active (Pro Preview: pre-releases and test
-    /// builds that ask for it, never a full release).
+    /// This build treats Pro as active (Pro Preview: pre-releases, test
+    /// builds that ask for it, and the full releases of versions that ship
+    /// with Pro free for everyone, such as v0.1.0).
     pub preview: bool,
     /// The stores this build can sell Pro in (show Buy and Restore
     /// Purchases only for these).

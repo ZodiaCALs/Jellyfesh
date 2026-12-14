@@ -250,7 +250,7 @@ plugin settings applied with **Save**.
   for Updates Automatically** and "Jellyfesh {version} Is Available" with
   **View Release**.
 * **Settings › Extensions** (v0.0.7): Jellyfesh Pro (the Pro slice in words:
-  "Pro features are free in this preview build.", "Jellyfesh Pro ·
+  "Pro features are free in this version.", "Jellyfesh Pro ·
   Purchased", a code's status line (ADR-0032; `ProWords` and `ProViewModel`
   in `ViewModels/ProViewModels.cs`) with **Check Again** while its last check
   failed and **Remove Code…**, which asks first, or "AI Lyrics, AI Sorting
