@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::io::{self, BufReader, Read, Seek};
+use std::ops::Range;
 use std::path::Path;
 
 use lofty::config::ParseOptions;
@@ -489,17 +490,109 @@ pub fn parse_year(text: &str) -> Option<i32> {
 /// ("Simon & Garfunkel", "Earth, Wind & Fire"). A tag with several values, or an
 /// explicit ARTISTS tag, is used as given instead.
 pub fn split_artists(text: &str) -> Vec<String> {
-    let mut parts = Vec::new();
+    split_artist_spans(text)
+        .into_iter()
+        .map(|span| text[span].to_owned())
+        .collect()
+}
+
+/// [`split_artists`] as byte ranges of `text`: where each artist's name is in
+/// the tag, in order, so the text between them can be kept as written (Now
+/// Playing links each name, ADR-0038 §3).
+pub fn split_artist_spans(text: &str) -> Vec<Range<usize>> {
+    let mut spans = Vec::new();
     let (main, featured) = split_featuring(text);
     for piece in [Some(main), featured].into_iter().flatten() {
         for name in piece.split([';', '；']).flat_map(|chunk| chunk.split(" / ")) {
             let name = name.trim();
             if !name.is_empty() {
-                parts.push(name.to_owned());
+                let start = offset_within(text, name);
+                spans.push(start..start + name.len());
             }
         }
     }
-    parts
+    spans
+}
+
+/// Where `part`, a slice of `text`, starts in it.
+fn offset_within(text: &str, part: &str) -> usize {
+    (part.as_ptr() as usize) - (text.as_ptr() as usize)
+}
+
+/// One piece of a track's artist tag as Now Playing shows it (ADR-0038 §3):
+/// an artist's name with the library artist it names, or the text around and
+/// between the names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArtistPiece {
+    pub text: String,
+    /// The library artist (`Artist::id`) the piece names; `None` for the text
+    /// between names and for a name none of the track's artists has.
+    pub artist: Option<i64>,
+}
+
+/// `text`, a track's artist tag, cut into pieces: each name [`split_artist_spans`]
+/// finds, with the one of `artists` (the track's, as id and name, in order)
+/// whose name it is as search compares them, and the text between the names,
+/// as written. Adjacent plain pieces are one piece, so the pieces' texts
+/// joined give `text` back. When no name matches: the whole text for a single
+/// artist, else the artists' names joined by ", " (an ARTISTS tag the text
+/// does not spell out). Empty without text and artists.
+pub fn artist_pieces(text: Option<&str>, artists: &[(i64, String)]) -> Vec<ArtistPiece> {
+    fn push(pieces: &mut Vec<ArtistPiece>, text: &str, artist: Option<i64>) {
+        if text.is_empty() {
+            return;
+        }
+        match pieces.last_mut() {
+            Some(last) if artist.is_none() && last.artist.is_none() => last.text.push_str(text),
+            _ => pieces.push(ArtistPiece {
+                text: text.to_owned(),
+                artist,
+            }),
+        }
+    }
+    let mut pieces: Vec<ArtistPiece> = Vec::new();
+    let text = text.map(str::trim).filter(|t| !t.is_empty());
+    let mut linked = 0;
+    if let Some(text) = text {
+        let mut used = vec![false; artists.len()];
+        let mut at = 0;
+        for span in split_artist_spans(text) {
+            let norm = crate::normalize::normalize(&text[span.clone()]);
+            let found = artists
+                .iter()
+                .enumerate()
+                .find(|(i, (_, name))| !used[*i] && crate::normalize::normalize(name) == norm);
+            let Some((index, (id, _))) = found else {
+                continue;
+            };
+            used[index] = true;
+            linked += 1;
+            push(&mut pieces, &text[at..span.start], None);
+            push(&mut pieces, &text[span.clone()], Some(*id));
+            at = span.end;
+        }
+        push(&mut pieces, &text[at..], None);
+    }
+    if linked > 0 {
+        return pieces;
+    }
+    match (text, artists) {
+        (_, []) => pieces,
+        (Some(text), [(id, _)]) => vec![ArtistPiece {
+            text: text.to_owned(),
+            artist: Some(*id),
+        }],
+        (_, artists) => {
+            let mut joined = Vec::new();
+            for (index, (id, name)) in artists.iter().enumerate() {
+                if index > 0 {
+                    push(&mut joined, ", ", None);
+                }
+                push(&mut joined, name, Some(*id));
+            }
+            joined
+        }
+    }
 }
 
 fn split_featuring(text: &str) -> (&str, Option<&str>) {
@@ -562,6 +655,65 @@ mod tests {
         assert_eq!(split_artists("Soft Cell"), ["Soft Cell"]);
         assert_eq!(split_artists("feat. B"), ["feat. B"]);
         assert_eq!(split_artists(" ; "), Vec::<String>::new());
+    }
+
+    #[test]
+    fn artist_spans_point_into_the_tag() {
+        let text = "A [featuring B / C]";
+        let names: Vec<&str> = split_artist_spans(text).into_iter().map(|s| &text[s]).collect();
+        assert_eq!(names, ["A", "B", "C"]);
+        let text = " 周杰倫；Lara ";
+        let names: Vec<&str> = split_artist_spans(text).into_iter().map(|s| &text[s]).collect();
+        assert_eq!(names, ["周杰倫", "Lara"]);
+        assert!(split_artist_spans(" ; ").is_empty());
+    }
+
+    fn piece(text: &str, artist: Option<i64>) -> ArtistPiece {
+        ArtistPiece {
+            text: text.into(),
+            artist,
+        }
+    }
+
+    #[test]
+    fn artist_pieces_link_each_name_and_keep_the_text_between() {
+        let artists = [(1, "A".to_owned()), (2, "B".to_owned())];
+        assert_eq!(
+            artist_pieces(Some("A feat. B"), &artists),
+            [piece("A", Some(1)), piece(" feat. ", None), piece("B", Some(2))]
+        );
+        assert_eq!(
+            artist_pieces(Some("A (feat. b)"), &artists),
+            [
+                piece("A", Some(1)),
+                piece(" (feat. ", None),
+                piece("b", Some(2)),
+                piece(")", None)
+            ],
+            "names compare as search compares them; the text stays as written"
+        );
+        // A name without an artist stays plain, beside the others.
+        assert_eq!(
+            artist_pieces(Some("A; X"), &artists),
+            [piece("A", Some(1)), piece("; X", None)]
+        );
+        // One artist the text spells differently: the whole text.
+        assert_eq!(
+            artist_pieces(Some("The A"), &artists[..1]),
+            [piece("The A", Some(1))]
+        );
+        // Several the text does not spell out (an ARTISTS tag): their names.
+        assert_eq!(
+            artist_pieces(Some("Various"), &artists),
+            [piece("A", Some(1)), piece(", ", None), piece("B", Some(2))]
+        );
+        assert_eq!(
+            artist_pieces(Some("Simon & Garfunkel"), &[]),
+            [piece("Simon & Garfunkel", None)]
+        );
+        assert_eq!(artist_pieces(None, &artists[1..]), [piece("B", Some(2))]);
+        assert!(artist_pieces(None, &[]).is_empty());
+        assert!(artist_pieces(Some("  "), &[]).is_empty());
     }
 
     #[test]

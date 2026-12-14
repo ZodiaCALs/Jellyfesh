@@ -353,6 +353,19 @@ pub(crate) fn artist(conn: &Connection, id: i64) -> Result<Option<Artist>, Libra
         .optional()?)
 }
 
+/// A track's artists, in the order its tag names them.
+pub(crate) fn track_artists(conn: &Connection, track: i64) -> Result<Vec<Artist>, LibraryError> {
+    let rows = conn
+        .prepare_cached(
+            "SELECT ar.id, ar.name, (SELECT COUNT(*) FROM track_artists WHERE artist_id = ar.id)
+             FROM track_artists ta JOIN artists ar ON ar.id = ta.artist_id
+             WHERE ta.track_id = ?1 ORDER BY ta.position, ar.id",
+        )?
+        .query_map([track], artist_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 /// The artist whose normalised name is `name_norm`.
 pub(crate) fn artist_named(conn: &Connection, name_norm: &str) -> Result<Option<Artist>, LibraryError> {
     Ok(conn
