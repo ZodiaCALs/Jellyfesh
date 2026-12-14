@@ -7,6 +7,9 @@
   1.6, settings schema profile 1.6's `"format": "font"`; ADR-0039). The app
   falls back to the system font where the chosen font is missing. Its
   description says so in every language.
+* Lyrics have no glow (ADR-0038): the Glow setting is gone, and a glow kept
+  from 0.0.7 is ignored; the other settings stay as they were. The look
+  never sets `lyrics-glow`.
 
 ## 0.0.7 — 2026-11-18
 

@@ -2,8 +2,10 @@
 //! (ADR-0020 §4), a Jellyfesh Pro capability (`appearance`).
 //!
 //! Three groups of settings: **Look** (Corners, Glass, Aurora, Typeface,
-//! Text Size, Density), **Lyrics** (Weight, Glow, Highlight, Highlight
-//! Colour) and **Layout** (Sidebar, Home, Now Playing, Mini-Player). The
+//! Text Size, Density), **Lyrics** (Weight, Highlight, Highlight Colour) and
+//! **Layout** (Sidebar, Home, Now Playing, Mini-Player). Lyrics have no glow
+//! since 0.0.8 (ADR-0038): a `lyrics_glow` kept from 0.0.7 is ignored, and
+//! the host drops it from the stored settings when it loads the plugin. The
 //! host calls `look` when the plugin loads and after its settings change;
 //! [`look`] leaves out every value at its Luminous default, so the app keeps
 //! following its own defaults for them. The host clamps the numbers, drops
@@ -49,7 +51,6 @@ const CORNERS: f32 = 1.0;
 const GLASS: f32 = 1.0;
 const AURORA: f32 = 0.75;
 const TEXT_SIZE: f32 = 1.0;
-const GLOW: f32 = 0.6;
 
 /// The settings, as the schema has them.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,7 +62,6 @@ struct Settings {
     text_size: f32,
     density: Density,
     lyrics_weight: LyricsWeight,
-    lyrics_glow: f32,
     /// `artwork`, `accent` or `custom`.
     highlight: String,
     highlight_colour: Option<u32>,
@@ -81,7 +81,6 @@ impl Default for Settings {
             text_size: TEXT_SIZE,
             density: Density::Standard,
             lyrics_weight: LyricsWeight::Bold,
-            lyrics_glow: GLOW,
             highlight: "artwork".into(),
             highlight_colour: Some(0xFF8A3D),
             sidebar: PLACES.iter().map(|(_, p)| *p).collect(),
@@ -141,7 +140,6 @@ impl Settings {
                 "heavy" => LyricsWeight::Heavy,
                 _ => LyricsWeight::Bold,
             },
-            lyrics_glow: number("lyrics_glow", GLOW),
             highlight: match text("highlight") {
                 value @ ("accent" | "custom") => value.to_owned(),
                 _ => defaults.highlight,
@@ -197,7 +195,7 @@ fn look(settings: &Settings) -> Look {
         text_scale: changed(settings.text_size, TEXT_SIZE),
         density: unless(settings.density, Density::Standard),
         lyrics_weight: unless(settings.lyrics_weight, LyricsWeight::Bold),
-        lyrics_glow: changed(settings.lyrics_glow, GLOW),
+        lyrics_glow: None,
         lyrics_highlight: match settings.highlight.as_str() {
             "accent" => Some(Highlight::Accent),
             "custom" => settings.highlight_colour.map(Highlight::Custom),
@@ -278,14 +276,18 @@ mod tests {
             .map(|(name, p)| (name.clone(), p["default"].clone()))
             .collect();
         assert_eq!(Settings::parse(&Value::Object(defaults)), Settings::default());
-        assert_eq!(schema["properties"].as_object().unwrap().len(), 14);
+        assert_eq!(schema["properties"].as_object().unwrap().len(), 13);
+        assert!(
+            schema["properties"].get("lyrics_glow").is_none(),
+            "no glow (ADR-0038)"
+        );
     }
 
     #[test]
     fn each_setting_maps_to_its_part_of_the_look() {
         let settings = Settings::parse(&json!({
             "corners": 1.5, "glass": 0.25, "aurora": 0.0, "typeface": "serif", "text_size": 1.15,
-            "density": "roomy", "lyrics_weight": "heavy", "lyrics_glow": 0.0,
+            "density": "roomy", "lyrics_weight": "heavy", "lyrics_glow": 0.9,
             "highlight": "custom", "highlight_colour": "#12AbEF",
             "sidebar": ["search", "albums", "sources"], "home": ["favourites", "summary"],
             "now_playing": "lyrics", "mini_player": "floating"
@@ -298,7 +300,7 @@ mod tests {
         assert_eq!(look.text_scale, Some(1.15));
         assert_eq!(look.density, Some(Density::Roomy));
         assert_eq!(look.lyrics_weight, Some(LyricsWeight::Heavy));
-        assert_eq!(look.lyrics_glow, Some(0.0));
+        assert_eq!(look.lyrics_glow, None, "a glow kept from 0.0.7 is ignored");
         assert_eq!(look.lyrics_highlight, Some(Highlight::Custom(0x12ABEF)));
         assert_eq!(
             look.sidebar,
@@ -343,10 +345,8 @@ mod tests {
             Some(Vec::new()),
             "the host keeps a place of the library"
         );
-        let nearly = look(&Settings::parse(
-            &json!({ "corners": 1.000_01, "lyrics_glow": 0.6 }),
-        ));
-        assert_eq!((nearly.corner_scale, nearly.lyrics_glow), (None, None));
+        let nearly = look(&Settings::parse(&json!({ "corners": 1.000_01 })));
+        assert_eq!(nearly.corner_scale, None);
     }
 
     /// An installed font is the host's to read (ADR-0039): the look leaves the
