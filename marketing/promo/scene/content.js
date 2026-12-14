@@ -192,7 +192,7 @@ window.CONTENT.overture = {
 
   // AI Sorting: a playlist and its groups.
   playlist: { name: 'Late Night Drive', songs: 28 },
-  languageGroups: [['English', 14], ['Japanese', 6], ['Korean', 4], ['Mandarin', 3], ['Unknown Language', 1]],
+  languageGroups: [['English', 14], ['Japanese', 6], ['Korean', 3], ['Chinese', 3], ['Cantonese', 1], ['Unknown Language', 1]],
   moodGroups: [['Calm', 9], ['Romantic', 7], ['Upbeat', 6], ['Sad', 4], ['Instrumental', 2]],
 
   // Jellyfesh Pro: an invented code (codes are checked against the owner's list; this is not one).

@@ -66,13 +66,13 @@
       caps(t);
       // Add a Source.
       const aOut = E.inout(seg(t, at(3.6), at(4.05)));
-      K.float(add, t, at(0.5), { dy: 90, tilt: 14, scale: 1.12 });
+      K.float(add, t, at(0.5), { dy: 90, tilt: 14, scale: 1.12, drift: 6 });
       if (aOut > 0) setStyle(add, 'opacity', (1 - aOut).toFixed(3));
       show(add, t > at(0.45) && aOut < 1);
       presetRows.forEach((r, i) => appear(r, E.fluid(seg(t, at(0.9) + i * 0.08, at(1.4) + i * 0.08)), { dy: 12, s0: 1 }));
       // Search: the All tab, then a source's tab.
       const sOut = E.inout(seg(t, at(7.6), at(8.05)));
-      K.float(search, t, at(4), { dy: 70, tilt: 10 });
+      K.float(search, t, at(4), { dy: 70, tilt: 10, drift: 6 });
       if (sOut > 0) setStyle(search, 'opacity', (1 - sOut).toFixed(3));
       show(search, t > at(3.95) && sOut < 1);
       const tabP = E.inout(seg(t, at(5.6), at(6.0)));
@@ -84,7 +84,7 @@
       tabNodes.forEach((n, i) => toggle(n, 'on', i === (tabP < 0.5 ? 0 : 2)));
       results.forEach((r, i) => appear(r, E.fluid(seg(t, at(4.5) + i * 0.05, at(5) + i * 0.05)) * (1 - 0.6 * during(t, at(5.6), at(6.3), 0.15, 0.3)), { dy: 10, s0: 1 }));
       // Accounts.
-      K.float(acc, t, at(8), { dy: 70, tilt: 10, scale: 1.14 });
+      K.float(acc, t, at(8), { dy: 70, tilt: 10, scale: 1.14, drift: 6 });
       K.press(accBtn, t, at(9));
       toggle(accBtn, 'lit', t >= at(9.1));
       const mp = E.fluid(seg(t, at(9.2), at(9.7)));
@@ -133,18 +133,18 @@
       setStyle(hl, 'opacity', (1 - hOut).toFixed(3));
       setStyle(hl, 'transform', `translate3d(0, ${(-50 * hOut).toFixed(1)}px, 0) scale(${(1 - 0.04 * hOut).toFixed(4)})`);
       show(hl, hOut < 1);
-      K.float(sheetBox, t, at(3.4), { dy: 100, tilt: 14, scale: 1.22, rotY: -10 });
+      K.float(sheetBox, t, at(3.4), { dy: 100, tilt: 14, scale: 1.22, rotY: -10, drift: 5 });
       K.riseWords(stepEyebrow, t, at(3.8), 0.05, 0.7);
       // The scan: a band of light down the code.
-      const sp = seg(t, at(5), at(6.6));
+      const sp = seg(t, at(4.4), at(6));
       show(scan, sp > 0 && sp < 1);
       setStyle(scan, 'transform', `translate3d(0, ${(E.inout(sp) * 196).toFixed(1)}px, 0)`);
       setStyle(scan, 'opacity', Math.sin(Math.PI * sp).toFixed(3));
       setStyle(ring, 'transform', `rotate(${((t - S) * 300) % 360}deg)`);
-      stepLines.forEach((l, i) => K.riseWords(l, t, at(5.8 + i), 0.05, 0.7));
+      stepLines.forEach((l, i) => K.riseWords(l, t, at(5 + i), 0.05, 0.7));
       show(steps, t > at(3.75));
       // Approved: the sheet's last step.
-      const done = E.inout(seg(t, at(8.6), at(9)));
+      const done = E.inout(seg(t, at(8), at(8.4)));
       // The code step keeps its place, so the sheet keeps its size under the approved state.
       setStyle(codeStep, 'opacity', (1 - done).toFixed(3));
       setStyle(doneStep, 'opacity', done.toFixed(3));
@@ -184,7 +184,7 @@
     return (t) => {
       K.title(hl, t, at(0) + 0.05);
       caps(t);
-      K.float(sheetBox, t, at(0.4), { dy: 90, tilt: 12, scale: 1.3 });
+      K.float(sheetBox, t, at(0.4), { dy: 90, tilt: 12, scale: 1.3, drift: 5 });
       K.press(keyKind, t, at(1.9));
       const f = E.inout(seg(t, at(2.15), at(2.5)));
       setStyle(choose, 'opacity', (1 - f).toFixed(3));
@@ -247,7 +247,7 @@
       const lp = K.lift(hl, t, at(2.6), at(3.5), -215, 0.6);
       setStyle($(hl, '.hl-sub'), 'opacity', (1 - clamp(lp * 2.5)).toFixed(3));
       caps(t);
-      K.float(panel, t, at(2.9), { dy: 110, tilt: 14, scale: 1.12 });
+      K.float(panel, t, at(3.3), { dy: 110, tilt: 14, scale: 1.12, drift: 5 });
       K.press(allow, t, at(4.6), 0.08);
       // The warning, then the switch on.
       const w = E.fluid(seg(t, at(4.9), at(5.4))) * (1 - E.inout(seg(t, at(7.6), at(7.95))));
@@ -346,7 +346,7 @@
     const folderName = $(web, '.folder-name');
     const folderHelp = $(web, '.folder-help');
     const folderBtns = $(web, '.folder-btns');
-    const fine = K.footnote(node, 'Downloads come from servers that allow them. In Jellyfesh Web, Choose Folder… needs Chrome or Edge on a computer.', { dark: false });
+    const fine = K.footnote(node, 'Downloads come from sources that allow them. In Jellyfesh Web, Choose Folder… needs Chrome or Edge on a computer.', { dark: false });
     // The camera over the page: each group in turn, at 1.45 times.
     const SC = 1.45;
     // [shift left, group, scale]
@@ -414,7 +414,7 @@
       // Lyrics and Cover Files, then what they save.
       K.setSwitch(page, 'lrc', t >= at(12.8));
       K.setSwitch(page, 'coverimg', t >= at(13.4));
-      const fp = K.float(files, t, at(13.8), { dy: 60, tilt: 0, rotY: -18, scale: 1.12 });
+      const fp = K.float(files, t, at(13.8), { dy: 60, tilt: 0, rotY: -18, scale: 1.12, drift: 6 });
       setStyle(files, 'opacity', (E.fluid(seg(t, at(13.8), at(14.3))) * (1 - webIn)).toFixed(3));
       show(files, t > at(13.75) && webIn < 1);
       frows.forEach((r, i) => setStyle(r, 'opacity', E.fluid(seg(t, at(14.1) + i * 0.1, at(14.5) + i * 0.1)).toFixed(3)));

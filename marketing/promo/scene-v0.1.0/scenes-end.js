@@ -15,7 +15,7 @@
       ['note', 'Opus and AAC', 'Gapless at every join'],
       ['play', 'Resume Playback', 'Start where you left off'],
       ['mini-player', 'Mini player', 'Above your other windows; picture-in-picture on Android and in the browser'],
-      ['keyboard', 'Keyboard shortcuts', 'The same keys in every app'],
+      ['keyboard', 'Keyboard shortcuts', 'The same keys on desktops and the web'],
       ['play', 'Media keys', 'And the system’s media controls'],
     ],
     [
@@ -35,7 +35,7 @@
       ['type', 'Translations', 'And romanization'],
       ['lyrics', 'Tap a line', 'And the song goes there'],
       ['type', 'Lyrics size', 'And alignment'],
-      ['spark', 'Create Automatically', 'AI Lyrics for new songs, with Pro'],
+      ['spark', 'Create Automatically', 'AI Lyrics for songs that start without them, with Pro'],
       ['image', 'Three backdrops', 'Artwork, Blurred Cover and Misty'],
       ['contrast', 'Colour from the cover', 'An aurora at the artwork’s hue'],
       ['sun', 'Light and dark', 'Or the same as your system'],

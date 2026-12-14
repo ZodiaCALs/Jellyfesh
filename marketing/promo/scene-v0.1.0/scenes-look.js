@@ -436,7 +436,7 @@
       $$(hl, '.hl-sub, .hl-eyebrow').forEach((n) => setStyle(n, 'opacity', (1 - clamp(lp * 2.2)).toFixed(3)));
       caps(t);
       const slide = E.inout(seg(t, at(9.0), at(9.8)));
-      K.float(sheetBox, t, at(3.4), { dy: 100, tilt: 14, scale: 1.3, x: -330 * slide });
+      K.float(sheetBox, t, at(3.4), { dy: 100, tilt: 14, scale: 1.3, x: -330 * slide, drift: 5 });
       // Language first, then Mood.
       const byMood = t >= at(7);
       segs.forEach((s) => toggle(s, 'on', s.dataset.v === (byMood ? 'Mood' : 'Language')));
@@ -514,7 +514,7 @@
       setStyle(three, 'opacity', (1 - clamp(lp * 2)).toFixed(3));
       show(three, lp < 0.5);
       caps(t);
-      K.float(panel, t, at(4.0), { dy: 100, tilt: 14, scale: 1.16 });
+      K.float(panel, t, at(4.0), { dy: 100, tilt: 14, scale: 1.16, drift: 5 });
       K.press(enter, t, at(5));
       // The sheet, the code typed in, Activate, Checking…
       const sp = E.fluid(seg(t, at(5.2), at(5.6))) * (1 - E.inout(seg(t, at(8.1), at(8.4))));

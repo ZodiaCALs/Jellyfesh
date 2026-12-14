@@ -127,14 +127,14 @@
       caps(t);
       // The screens leave for the last bar.
       const away = E.inout(seg(t, at(15.6), at(16.1)));
-      const fp = K.float(favPanel, t, at(3.7), { dy: 100, tilt: 12, scale: 1.2 });
+      const fp = K.float(favPanel, t, at(3.7), { dy: 100, tilt: 12, scale: 1.2, drift: 6 });
       const favOut = E.inout(seg(t, at(13.6), at(14.2)));
       setStyle(favPanel, 'opacity', (Math.min(fp, 1) * (1 - favOut)).toFixed(3));
       if (favOut > 0) setStyle(favPanel, 'transform', `translate3d(${(-60 * favOut).toFixed(1)}px, 0, 0) scale(${(1.2 - 0.04 * favOut).toFixed(4)})`);
       show(favPanel, t > at(3.65) && favOut < 1);
       K.press(radioBtn, t, at(6));
       toggle(radioBtn, 'lit', t >= at(6.1));
-      K.float(queuePanel, t, at(6.5), { dy: 40, tilt: 0, x: 0, rotY: -14, scale: 1.16 });
+      K.float(queuePanel, t, at(6.5), { dy: 40, tilt: 0, x: 0, rotY: -14, scale: 1.16, drift: 4 });
       // For You's card: Start Radio, pressed, then "Playing from Radio" and Stop Radio.
       const qOut = E.inout(seg(t, at(15), at(15.4)));
       setStyle(queuePanel, 'opacity', (fadeIn(t, at(6.5), 0.45) * (1 - Math.max(away, qOut * 0.75))).toFixed(3));
@@ -148,7 +148,7 @@
       const glow = during(t, at(12.4), at(15.5), 0.3, 0.4);
       toggle(likedRow, 'glow', glow > 0.01);
       setStyle(likedRow, '--g', glow.toFixed(3));
-      K.float(forYou, t, at(14.1), { dy: 70, tilt: 10, scale: 1.2 });
+      K.float(forYou, t, at(14.1), { dy: 70, tilt: 10, scale: 1.2, drift: 6 });
       K.press(startBtn(), t, at(15.1));
       const playing = t >= at(15.3);
       setText(rcLine, playing ? 'Playing from Radio' : 'Songs like your favourites, from your library and your sources.');
@@ -271,8 +271,8 @@
       [at(7.3), [978, 304, 1.84], E.inout],
       [at(8), [800, 450, 1.1]],
       [at(9.6), [800, 452, 1.13], E.inout],
-      [at(10.6), [900, 500, 1.9]],
-      [at(11.6), [905, 503, 1.94], E.inout],
+      [at(10.6), [975, 500, 1.9]],
+      [at(11.6), [978, 503, 1.94], E.inout],
       [at(12.4), [800, 450, 1.04]],
       [at(16), [800, 450, 1.07]],
     ]);
@@ -444,7 +444,7 @@
       setStyle(menu, 'opacity', mp.toFixed(3));
       setStyle(menu, 'transform', `translate3d(1166px, ${(800 - 14 - menu.offsetHeight * 1.24 + (1 - mp) * 18).toFixed(1)}px, 0) scale(${(1.24 * lerp(0.94, 1, mp)).toFixed(4)})`);
       items.forEach((it, i) => setStyle(it, 'opacity', E.fluid(seg(t, at(2.05) + i * 0.05, at(2.45) + i * 0.05)).toFixed(3)));
-      const ip = K.float(info, t, at(4), { dy: 80, tilt: 12, scale: 1.28 });
+      const ip = K.float(info, t, at(4), { dy: 80, tilt: 12, scale: 1.28, drift: 6 });
       audioRows.forEach((r, i) => setStyle(r, 'opacity', E.fluid(seg(t, at(4.4) + Math.floor(i / 2) * 0.07, at(4.8) + Math.floor(i / 2) * 0.07)).toFixed(3)));
       void ip;
     };
