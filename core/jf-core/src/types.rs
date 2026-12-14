@@ -719,10 +719,11 @@ pub enum Command {
     /// their folder, quality, tags and files instead of Settings ›
     /// Downloads', which stay as they are unless the choices say to keep
     /// them. `None` (Ask Each Time off, or an app without the sheet) uses the
-    /// settings as they are when the download starts.
+    /// settings as they are when the download starts. Boxed, so every
+    /// command stays as small as before.
     Download {
         target: DownloadTarget,
-        choices: Option<DownloadChoices>,
+        choices: Option<Box<DownloadChoices>>,
     },
     /// Stops a download that has not finished and forgets it.
     CancelDownload {

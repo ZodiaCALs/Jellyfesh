@@ -1656,7 +1656,7 @@ fn the_download_sheets_choices_apply_to_that_download_only() {
         env.run(
             Command::Download {
                 target: DownloadTarget::Track { track: song(n) },
-                choices,
+                choices: choices.map(Box::new),
             },
             |e| matches!(e, Event::Downloads(s) if done(s, n)),
         );

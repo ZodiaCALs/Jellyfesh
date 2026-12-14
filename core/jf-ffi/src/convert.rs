@@ -86,6 +86,19 @@ impl<K: Ord + Hash + Eq, A: Conv<B>, B> Conv<BTreeMap<K, B>> for HashMap<K, A> {
     }
 }
 
+/// The Download sheet's choices: boxed in the core's `Command::Download`, a record here.
+impl Conv<Box<jf::DownloadChoices>> for DownloadChoices {
+    fn conv(self) -> Box<jf::DownloadChoices> {
+        Box::new(self.into())
+    }
+}
+
+impl Conv<DownloadChoices> for Box<jf::DownloadChoices> {
+    fn conv(self) -> DownloadChoices {
+        (*self).into()
+    }
+}
+
 /// `SubmitLogin` fields: pairs in the core, a map across the FFI.
 impl Conv<HashMap<String, String>> for Vec<(String, String)> {
     fn conv(self) -> HashMap<String, String> {
