@@ -52,6 +52,11 @@
     external: 'M13.5 4.5h6v6M19.5 4.5 11 13M17.5 13.5v5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h5',
     // Radio: a point sending waves both ways.
     radio: 'M12 10.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM8.75 8.5a5 5 0 0 0 0 7M15.25 8.5a5 5 0 0 1 0 7M5.75 5.75a9 9 0 0 0 0 12.5M18.25 5.75a9 9 0 0 1 0 12.5',
+    // Now Playing's vinyl record (ADR-0038): a disc, a groove on each side, and its label.
+    vinyl:
+      'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM16.2 7.8a6 6 0 0 1 1.8 4.2M7.8 16.2A6 6 0 0 1 6 12',
+    // Show Translations: a character beside an A.
+    translate: 'M4 5.5h7.5M7.75 4v1.5M5.5 5.5c.9 2.9 2.8 5 5.5 6M10 5.5c-.9 2.9-2.8 5-5.5 6M12.5 20l3.75-9 3.75 9M13.9 16.8h4.7',
   };
   const FILLED: Record<string, string> = {
     // A favourite (the heart, filled): a state, as play and pause are.

@@ -127,6 +127,8 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | Search Fonts | フォントを検索 | 搜索字体 | 搜尋字體 | Typeface's picker (v0.1.1). |
 | Fonts on This Device | このデバイスのフォント | 此设备上的字体 | 此裝置上的字體 |  |
 | No Fonts Found | フォントが見つかりません | 未找到字体 | 找不到字體 |  |
+| Vinyl (Now Playing's button: the artwork as a turning record, v0.1.1, ADR-0038) | レコード | 黑胶唱片 | 黑膠唱片 | The record itself, not the material: not ビニール, 乙烯基. |
+| Show Translations (Now Playing's button since v0.1.1, as the Lyrics setting) | 翻訳を表示 | 显示翻译 | 顯示翻譯 | One string for the setting and the button. |
 
 ### Radio
 

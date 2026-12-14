@@ -14,6 +14,11 @@
   // between songs, and the whole view opens with Deeper and closes with Back (src/lib/motion.ts).
   // The dock is the view's one live blur layer; the top controls are Veil without blur.
   // From v0.1.1 the Fluid backdrop too (ADR-0039, Pro: the look says which backdrop to draw).
+  // ADR-0038: the artist names and the album under the title open their pages (the library's, or
+  // the song's source's when it gave their ids; plain text otherwise), closing Now Playing; at the
+  // top right, Show Translations (while the lyrics have a translation; T on the keyboard) and Vinyl,
+  // which turns the artwork into a record turning while music plays (Pro: the Pro sheet without
+  // it; Vinyl.svelte).
   import { MediaQuery } from 'svelte/reactivity';
   import Art from '../components/Art.svelte';
   import Icon from '../components/Icon.svelte';
@@ -24,7 +29,8 @@
   import Volume from '../components/Volume.svelte';
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
-  import { nowPlayingMenu } from '../lib/items';
+  import { nowPlayingMenu, nowPlayingNames, type NamePiece } from '../lib/items';
+  import { hasTranslation, playingLyrics, toggleTranslations } from '../lib/nowPlaying';
   import type { Saved } from '../lib/core/types';
   import { refusalText } from '../lib/state/collections.svelte';
   import { toast } from '../lib/state/toast.svelte';
@@ -38,6 +44,7 @@
   import InfoPane from './InfoPane.svelte';
   import LyricsPane from './LyricsPane.svelte';
   import QueuePane from './QueuePane.svelte';
+  import Vinyl from './Vinyl.svelte';
 
   const app = useApp();
   const { player, theme, nav } = app;
@@ -52,6 +59,11 @@
   // The heart for the song playing (kept in this browser; a dropped file has none).
   const saved = $derived<Saved | null>(row ? (JSON.parse(app.core.saved(row.uid)) as Saved | null) : null);
   const favourite = $derived(saved !== null && (void app.collections.revision, app.collections.isFavorite(saved.plugin, saved.item.id)));
+  /** The artists and the album under the title, each a link to its page where it has one. */
+  const names = $derived(row ? (void app.sources.revision, void app.library.revision, nowPlayingNames(app, row)) : null);
+  /** Show Translations: only while the lyrics have a translation. */
+  const translatable = $derived(hasTranslation(playingLyrics(app)));
+  const vinyl = $derived(app.look.value.vinyl);
   function heart() {
     if (!saved) return;
     try {
@@ -152,22 +164,48 @@
         </button>
       {/each}
     </div>
+    <div class="tools">
+      {#if translatable}
+        <button
+          class="tool glass-veil-flat"
+          aria-pressed={app.settings.value.show_translation}
+          aria-label={t('Show Translations')}
+          title={t('Show Translations')}
+          onclick={() => toggleTranslations(app)}
+        >
+          <Icon name="translate" />
+        </button>
+      {/if}
+      <button
+        class="tool glass-veil-flat"
+        aria-pressed={vinyl}
+        aria-label={t('Vinyl')}
+        title={t('Vinyl')}
+        onclick={() => app.look.toggleVinyl()}
+      >
+        <Icon name="vinyl" />
+      </button>
+    </div>
   </header>
 
   <main class="stage" class:cover-layout={arranged === 'cover'} class:wide-pane={arranged === 'wide-pane'}>
     <section class="player" aria-label={t('Player')}>
       <div class="hero" class:paused={!player.playing}>
-        {#each theme.artwork ? [theme.artwork] : [] as url (url)}
-          <img
-            class="cover"
-            src={url}
-            alt={t('Artwork of {title}', { title: row?.title ?? '' })}
-            referrerpolicy="no-referrer"
-            transition:crossfade
-          />
+        {#if vinyl}
+          <Vinyl url={theme.artwork} label={t('Artwork of {title}', { title: row?.title ?? '' })} playing={player.playing} />
         {:else}
-          <Art kind="Album" size={380} radius="hero" />
-        {/each}
+          {#each theme.artwork ? [theme.artwork] : [] as url (url)}
+            <img
+              class="cover"
+              src={url}
+              alt={t('Artwork of {title}', { title: row?.title ?? '' })}
+              referrerpolicy="no-referrer"
+              transition:crossfade
+            />
+          {:else}
+            <Art kind="Album" size={380} radius="hero" />
+          {/each}
+        {/if}
       </div>
       <div class="titles">
         <div class="title-row">
@@ -186,7 +224,9 @@
           {/if}
         </div>
         <p class="artist">
-          {#if row}{[row.artist ?? t('Unknown Artist'), row.album].filter(Boolean).join(' · ')}{:else}{t(
+          {#if row && names}{#each names.artists as piece, i (i)}{@render name(piece, t('Go to Artist'))}{:else}{t(
+                'Unknown Artist',
+              )}{/each}{#if names.album}{' · '}{@render name(names.album, t('Go to Album'))}{/if}{:else}{t(
               'Pick a song, an album or a playlist.',
             )}{/if}
         </p>
@@ -237,6 +277,10 @@
     {/if}
   </div>
 </div>
+
+{#snippet name(piece: NamePiece, hint: string)}
+  {#if piece.go}<button class="link" title={hint} onclick={piece.go}>{piece.text}</button>{:else}<span>{piece.text}</span>{/if}
+{/snippet}
 
 <style>
   .np {
@@ -350,6 +394,31 @@
   .seg-icon {
     display: none;
   }
+  /* Show Translations and Vinyl, at the top right. */
+  .tools {
+    grid-column: 3;
+    justify-self: end;
+    display: flex;
+    gap: var(--jf-space-s2);
+  }
+  .tool {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--jf-radius-r-full);
+    color: var(--jf-ink-90);
+    cursor: pointer;
+  }
+  .tool:hover {
+    background: var(--jf-fill-hover);
+  }
+  .tool[aria-pressed='true'] {
+    background: var(--jf-accent-soft);
+    color: var(--jf-accent-text);
+  }
   button:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);
@@ -401,14 +470,22 @@
     /* Springs back to full size when playing (dur-3 Spring)... */
     transition: scale var(--jf-motion-dur-3) var(--jf-motion-ease-spring);
   }
+  /* The vinyl record (ADR-0038 §4) takes the cover's place and size, round. */
+  .hero :global(.vinyl) {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+    transition: scale var(--jf-motion-dur-3) var(--jf-motion-ease-spring);
+  }
   /* ...and settles at 0.88 when paused (dur-3 Fluid). Reduced motion: no scaling. */
   .paused .cover,
-  .paused :global(.art) {
+  .paused :global(.art),
+  .paused :global(.vinyl) {
     scale: var(--jf-player-artwork-paused-scale);
     transition-timing-function: var(--jf-motion-ease-fluid);
   }
   :global(:root[data-motion='reduced']) .hero .cover,
-  :global(:root[data-motion='reduced']) .hero :global(.art) {
+  :global(:root[data-motion='reduced']) .hero :global(.art),
+  :global(:root[data-motion='reduced']) .hero :global(.vinyl) {
     scale: none;
   }
   /* Grows out of the player's artwork as Now Playing opens (src/lib/motion.ts, viewTransition). */
@@ -470,6 +547,28 @@
     font-weight: 500;
     color: var(--jf-ink-70);
     overflow-wrap: anywhere;
+  }
+  /* An artist or the album with a page: underlined while pointed at, as the rows' links. */
+  .link {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--jf-radius-r-xs);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+  .link:hover {
+    color: var(--jf-ink-90);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  .link:focus-visible {
+    outline: none;
+    box-shadow: var(--jf-elevation-focus);
   }
   .problem {
     display: flex;
@@ -614,6 +713,11 @@
     }
     .segmented {
       grid-column: 3;
+    }
+    .tools {
+      grid-column: 2;
+      grid-row: 1;
+      margin-inline-end: var(--jf-space-s2);
     }
     .segmented button {
       width: 44px;

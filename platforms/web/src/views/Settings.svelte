@@ -173,6 +173,7 @@
     ['Ctrl + P', 'Now Playing'],
     ['Ctrl + L', 'Lyrics'],
     ['Ctrl + U', 'Queue'],
+    ['T', 'Show Translations'],
     ['Ctrl + F', 'Search'],
     ['Esc', 'Back'],
   ];
