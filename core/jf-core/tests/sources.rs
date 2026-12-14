@@ -1366,6 +1366,7 @@ fn songs_download_from_a_source_that_offers_it_and_play_offline() {
     env.run(
         Command::Download {
             target: DownloadTarget::Track { track: song(1) },
+            choices: None,
         },
         |e| matches!(e, Event::Downloads(s) if state(s, "tr:1") == Some(DownloadState::Done)),
     );
@@ -1418,6 +1419,7 @@ fn songs_download_from_a_source_that_offers_it_and_play_offline() {
                 id: "pl:mine".into(),
                 item_kind: ItemKind::Playlist,
             },
+            choices: None,
         },
         |e| {
             matches!(e, Event::Downloads(s)
@@ -1494,6 +1496,7 @@ fn downloads_save_each_albums_cover_once_and_keep_originals_byte_for_byte() {
         env.run(
             Command::Download {
                 target: DownloadTarget::Track { track: song(n) },
+                choices: None,
             },
             |e| matches!(e, Event::Downloads(s) if done(s, &format!("tr:{n}"))),
         );
@@ -1596,6 +1599,154 @@ fn downloads_save_each_albums_cover_once_and_keep_originals_byte_for_byte() {
         Some("Invented Song 4")
     );
     assert_eq!(tag.pictures().len(), 1);
+}
+
+/// The Download sheet's choices (ADR-0041): another folder, quality and files for one download,
+/// the settings untouched, unless the person keeps the choices.
+#[test]
+fn the_download_sheets_choices_apply_to_that_download_only() {
+    use jf_core::{
+        DownloadChoices, DownloadQuality, DownloadState, DownloadTarget, DownloadsSnapshot, SourceTrack,
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let downloads = folder.path().join("Jellyfesh");
+    let elsewhere = folder.path().join("Elsewhere");
+    let env = Env::with(|c| c.downloads_dir = Some(downloads.clone()));
+    let flac = sine_flac(440.0, 0.5);
+    let cover = png([40, 120, 200], 8);
+    let (served, art) = (flac.clone(), cover.clone());
+    let server = TestServer::start(move |request| {
+        let path = request.path().to_owned();
+        if path.starts_with("/files/") && path.ends_with(".flac") {
+            Response::ranged(request, &served, "audio/flac")
+        } else if path.starts_with("/files/") && path.ends_with(".opus") {
+            // The server's conversion (the test serves the same bytes).
+            Response::ranged(request, &served, "audio/ogg")
+        } else if path == "/art/al-1.png" {
+            Response::new(200, art.clone()).header("content-type", "image/png")
+        } else {
+            Response::new(404, "no such file")
+        }
+    });
+    env.plugin("library", &library_manifest(), LIBRARY, &server.url());
+    let before = env.core.snapshot().settings.downloads.clone();
+    assert!(before.ask_each_time, "asks by default");
+    assert!(!before.save_cover_image && before.quality == DownloadQuality::Original);
+    let art_url = format!("{}/art/al-1.png", server.url());
+    let song = |n: usize| {
+        TrackRef::Source(SourceTrack {
+            plugin: LIBRARY.into(),
+            id: format!("tr:{n}"),
+            title: format!("Invented Song {n}"),
+            artist: Some("Invented Artist".into()),
+            album: Some("Invented Album".into()),
+            duration_ms: Some(1_500),
+            artwork_url: Some(art_url.clone()),
+            isrc: None,
+            artist_id: None,
+            album_id: None,
+        })
+    };
+    let done = |s: &DownloadsSnapshot, n: usize| {
+        s.items
+            .iter()
+            .any(|i| i.track.id == format!("tr:{n}") && i.state == DownloadState::Done)
+    };
+    let download = |n: usize, choices: Option<DownloadChoices>| {
+        env.run(
+            Command::Download {
+                target: DownloadTarget::Track { track: song(n) },
+                choices,
+            },
+            |e| matches!(e, Event::Downloads(s) if done(s, n)),
+        );
+        env.core
+            .snapshot()
+            .downloads
+            .items
+            .iter()
+            .find(|i| i.track.id == format!("tr:{n}"))
+            .cloned()
+            .unwrap()
+    };
+
+    // Another folder, High quality and a cover file, for this download only.
+    let chosen = DownloadChoices {
+        folder: Some(elsewhere.clone()),
+        quality: DownloadQuality::High,
+        save_cover_image: true,
+        ..DownloadChoices::from_settings(&before)
+    };
+    let first = download(1, Some(chosen.clone()));
+    let album = elsewhere.join("Invented Artist").join("Invented Album");
+    assert_eq!(
+        first.path.as_deref(),
+        Some(album.join("Invented Song 1.opus").as_path())
+    );
+    assert!(!first.original, "the server's conversion");
+    assert_eq!(server.count("/files/tr-1.opus"), 1);
+    assert_eq!(std::fs::read(album.join("cover.png")).unwrap(), cover);
+    assert_eq!(
+        env.core.snapshot().settings.downloads,
+        before,
+        "the settings stay as they were"
+    );
+    assert_eq!(
+        env.core.snapshot().downloads.folder,
+        downloads,
+        "the downloads folder is the same"
+    );
+    // The chosen folder joins the library as the downloads folder does.
+    wait_for(&env.events, Duration::from_secs(30), |e| {
+        matches!(e, Event::Downloads(s)
+            if s.items.iter().any(|i| i.track.id == "tr:1" && i.library_id.is_some()))
+    });
+    assert!(env.core.roots().unwrap().contains(&elsewhere));
+
+    // Without choices (Ask Each Time off): the settings, as before.
+    let second = download(2, None);
+    let path = second.path.expect("the file");
+    assert_eq!(
+        path,
+        downloads.join("Invented Artist/Invented Album/Invented Song 2.flac")
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), flac, "the original, byte for byte");
+    assert!(!path.with_file_name("cover.png").exists(), "no cover file");
+
+    // Use These Settings Next Time: the choices become the settings; it still asks.
+    download(
+        3,
+        Some(DownloadChoices {
+            use_next_time: true,
+            ..chosen.clone()
+        }),
+    );
+    let after = env.core.snapshot().settings.downloads.clone();
+    assert_eq!(after.folder.as_deref(), Some(elsewhere.as_path()));
+    assert_eq!(after.quality, DownloadQuality::High);
+    assert!(after.save_cover_image && after.ask_each_time);
+    assert_eq!(
+        after.name_template, before.name_template,
+        "what the sheet does not show stays"
+    );
+    assert_eq!(env.core.snapshot().downloads.folder, elsewhere);
+
+    // Don't Ask Again: Ask Each Time goes off, and the choices are kept too.
+    let fourth = download(
+        4,
+        Some(DownloadChoices {
+            quality: DownloadQuality::Original,
+            dont_ask_again: true,
+            ..DownloadChoices::from_settings(&after)
+        }),
+    );
+    let last = env.core.snapshot().settings.downloads.clone();
+    assert!(!last.ask_each_time);
+    assert_eq!(last.quality, DownloadQuality::Original);
+    assert_eq!(
+        fourth.path.as_deref(),
+        Some(album.join("Invented Song 4.flac").as_path())
+    );
 }
 
 /// A library plugin with sign-in: each account's liked songs carry its name.
@@ -1768,6 +1919,7 @@ fn community_downloads_need_only_the_switch_and_keep_only_whole_plain_songs() {
     };
     let download = |n| Command::Download {
         target: DownloadTarget::Track { track: song(n) },
+        choices: None,
     };
     // No warning of its own before the first download: the switch's covered it.
     let state =

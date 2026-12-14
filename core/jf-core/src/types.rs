@@ -715,9 +715,14 @@ pub enum Command {
     },
     /// Downloads a song, or every song of an album or playlist, from a
     /// source that offers downloads (ADR-0025); the `Downloads` slice shows
-    /// it.
+    /// it. `choices` are the Download sheet's (ADR-0041): that download uses
+    /// their folder, quality, tags and files instead of Settings ›
+    /// Downloads', which stay as they are unless the choices say to keep
+    /// them. `None` (Ask Each Time off, or an app without the sheet) uses the
+    /// settings as they are when the download starts.
     Download {
         target: DownloadTarget,
+        choices: Option<DownloadChoices>,
     },
     /// Stops a download that has not finished and forgets it.
     CancelDownload {
@@ -1154,10 +1159,10 @@ impl Default for DownloadTags {
     }
 }
 
-/// Settings › Downloads (ADR-0025 §2, ADR-0034). Saved before a field
-/// existed, it reads with the field's default; settings saved before v0.1.0
-/// read their Add Missing Cover and Lyrics as Add Missing Tags, and Lyrics
-/// off as the Lyrics tag off.
+/// Settings › Downloads (ADR-0025 §2, ADR-0034, ADR-0041). Saved before a
+/// field existed, it reads with the field's default; settings saved before
+/// v0.1.0 read their Add Missing Cover and Lyrics as Add Missing Tags, and
+/// Lyrics off as the Lyrics tag off.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "StoredDownloadSettings")]
 pub struct DownloadSettings {
@@ -1191,6 +1196,12 @@ pub struct DownloadSettings {
     pub wifi_only: bool,
     /// Downloads at Once: 1–4 (the core keeps it within them), 2 by default.
     pub at_once: u32,
+    /// Ask Each Time (ADR-0041): Download opens the Download sheet, with
+    /// these settings as its choices, before anything downloads. On by
+    /// default (the owner chose "Choose at each download"); off, Download
+    /// starts at once with these settings. The apps decide; the core keeps
+    /// it.
+    pub ask_each_time: bool,
 }
 
 impl Default for DownloadSettings {
@@ -1205,7 +1216,98 @@ impl Default for DownloadSettings {
             save_cover_image: false,
             wifi_only: true,
             at_once: 2,
+            ask_each_time: true,
         }
+    }
+}
+
+/// What the Download sheet chose for one download (ADR-0041): the folder,
+/// the quality and what to include. The sheet starts from Settings ›
+/// Downloads ([`DownloadChoices::from_settings`]); its choices apply to that
+/// download only, unless `use_next_time` or `dont_ask_again` keeps them as
+/// the settings too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DownloadChoices {
+    /// The folder; `None` keeps the settings' (the folder
+    /// [`DownloadsSnapshot::folder`] names). A folder that is not the
+    /// downloads folder joins the library as that one does.
+    pub folder: Option<PathBuf>,
+    pub quality: DownloadQuality,
+    /// Add Missing Tags, for this download's original files.
+    pub add_missing_tags: bool,
+    /// The tags written (converted files always, originals with Add Missing
+    /// Tags).
+    pub tags: DownloadTags,
+    /// Save .lrc Files, for this download.
+    pub save_lrc_files: bool,
+    /// Save Cover Image, for this download.
+    pub save_cover_image: bool,
+    /// Use These Settings Next Time: the choices also become Settings ›
+    /// Downloads (its folder, quality, Add Missing Tags, tags and files).
+    pub use_next_time: bool,
+    /// Don't Ask Again: Ask Each Time goes off, and the choices become
+    /// Settings › Downloads as with `use_next_time` (later downloads use them
+    /// without asking).
+    pub dont_ask_again: bool,
+}
+
+impl Default for DownloadChoices {
+    fn default() -> Self {
+        DownloadChoices::from_settings(&DownloadSettings::default())
+    }
+}
+
+impl DownloadChoices {
+    /// The sheet's first choices: Settings › Downloads as they are, the
+    /// folder left to them, nothing kept.
+    pub fn from_settings(settings: &DownloadSettings) -> DownloadChoices {
+        DownloadChoices {
+            folder: None,
+            quality: settings.quality,
+            add_missing_tags: settings.add_missing_tags,
+            tags: settings.tags,
+            save_lrc_files: settings.save_lrc_files,
+            save_cover_image: settings.save_cover_image,
+            use_next_time: false,
+            dont_ask_again: false,
+        }
+    }
+
+    /// Whether the choices become Settings › Downloads: Use These Settings
+    /// Next Time, or Don't Ask Again (later downloads use the settings
+    /// without asking, so they must be what was chosen).
+    pub fn kept(&self) -> bool {
+        self.use_next_time || self.dont_ask_again
+    }
+
+    /// `settings` with these choices: what one download uses. The name
+    /// template, the network settings and Downloads at Once stay the
+    /// settings'.
+    pub fn applied_to(&self, settings: &DownloadSettings) -> DownloadSettings {
+        DownloadSettings {
+            folder: self.folder.clone().or_else(|| settings.folder.clone()),
+            quality: self.quality,
+            add_missing_tags: self.add_missing_tags,
+            tags: self.tags,
+            save_lrc_files: self.save_lrc_files,
+            save_cover_image: self.save_cover_image,
+            ..settings.clone()
+        }
+    }
+
+    /// The settings after this download, when the choices are kept
+    /// ([`Self::kept`]): the choices, and Ask Each Time off with Don't Ask
+    /// Again. `None` when they change nothing.
+    pub fn settings_after(&self, settings: &DownloadSettings) -> Option<DownloadSettings> {
+        if !self.kept() {
+            return None;
+        }
+        let mut after = self.applied_to(settings);
+        if self.dont_ask_again {
+            after.ask_each_time = false;
+        }
+        (after != *settings).then_some(after)
     }
 }
 
@@ -1238,6 +1340,8 @@ struct StoredDownloadSettings {
     save_cover_image: bool,
     wifi_only: bool,
     at_once: u32,
+    /// Saved before v0.1.1: on, as for a new person (ADR-0041).
+    ask_each_time: bool,
 }
 
 impl Default for StoredDownloadSettings {
@@ -1254,6 +1358,7 @@ impl Default for StoredDownloadSettings {
             save_cover_image: d.save_cover_image,
             wifi_only: d.wifi_only,
             at_once: d.at_once,
+            ask_each_time: d.ask_each_time,
         }
     }
 }
@@ -1274,6 +1379,7 @@ impl From<StoredDownloadSettings> for DownloadSettings {
             save_cover_image: stored.save_cover_image,
             wifi_only: stored.wifi_only,
             at_once: stored.at_once,
+            ask_each_time: stored.ask_each_time,
         }
     }
 }
@@ -3292,6 +3398,7 @@ pub struct DownloadsSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn settings_saved_before_a_field_existed_take_its_default() {
@@ -3424,6 +3531,141 @@ mod tests {
         assert_eq!(json["radio_explore"], "adventurous");
         let back: Settings = serde_json::from_value(json).unwrap();
         assert_eq!(back.radio_explore, RadioExplore::Adventurous);
+    }
+
+    #[test]
+    fn ask_each_time_is_on_for_settings_saved_before_it() {
+        assert!(DownloadSettings::default().ask_each_time);
+        // v0.1.0 saved no `ask_each_time`: it reads as on, as for a new person (ADR-0041).
+        let mut saved = serde_json::to_value(DownloadSettings {
+            ask_each_time: false,
+            save_lrc_files: true,
+            ..DownloadSettings::default()
+        })
+        .unwrap();
+        assert_eq!(saved["ask_each_time"], false);
+        saved.as_object_mut().unwrap().remove("ask_each_time");
+        let read: DownloadSettings = serde_json::from_value(saved).unwrap();
+        assert!(read.ask_each_time && read.save_lrc_files);
+        let off: DownloadSettings =
+            serde_json::from_value(serde_json::json!({ "ask_each_time": false })).unwrap();
+        assert!(!off.ask_each_time);
+    }
+
+    #[test]
+    fn download_choices_start_from_the_settings_and_apply_to_one_download() {
+        let settings = DownloadSettings {
+            folder: Some("/music/Jellyfesh".into()),
+            quality: DownloadQuality::High,
+            name_template: "{artist}/{title}".into(),
+            save_lrc_files: true,
+            wifi_only: false,
+            at_once: 3,
+            ..DownloadSettings::default()
+        };
+        let first = DownloadChoices::from_settings(&settings);
+        assert_eq!(first.folder, None, "the settings' folder");
+        assert_eq!(first.quality, DownloadQuality::High);
+        assert!(first.save_lrc_files && !first.save_cover_image && !first.add_missing_tags);
+        assert_eq!(first.tags, settings.tags);
+        assert!(!first.kept());
+        // Unchanged choices download as the settings say, and keep nothing.
+        assert_eq!(first.applied_to(&settings), settings);
+        assert_eq!(first.settings_after(&settings), None);
+
+        let chosen = DownloadChoices {
+            folder: Some("/elsewhere".into()),
+            quality: DownloadQuality::Original,
+            add_missing_tags: true,
+            tags: DownloadTags {
+                genre: false,
+                ..DownloadTags::default()
+            },
+            save_lrc_files: false,
+            save_cover_image: true,
+            ..first.clone()
+        };
+        let used = chosen.applied_to(&settings);
+        assert_eq!(used.folder.as_deref(), Some(Path::new("/elsewhere")));
+        assert_eq!(used.quality, DownloadQuality::Original);
+        assert!(used.add_missing_tags && !used.tags.genre && used.tags.title);
+        assert!(!used.save_lrc_files && used.save_cover_image);
+        // What the sheet does not show stays the settings'.
+        assert_eq!(used.name_template, "{artist}/{title}");
+        assert!(!used.wifi_only && used.at_once == 3 && used.ask_each_time);
+        // For this download only: the settings stay.
+        assert_eq!(chosen.settings_after(&settings), None);
+        // No folder chosen keeps the settings' folder.
+        let here = DownloadChoices {
+            folder: None,
+            ..chosen.clone()
+        };
+        assert_eq!(here.applied_to(&settings).folder, settings.folder);
+    }
+
+    #[test]
+    fn kept_download_choices_become_the_settings() {
+        let settings = DownloadSettings::default();
+        let chosen = DownloadChoices {
+            folder: Some("/elsewhere".into()),
+            quality: DownloadQuality::Low,
+            save_cover_image: true,
+            use_next_time: true,
+            ..DownloadChoices::from_settings(&settings)
+        };
+        let next = chosen.settings_after(&settings).expect("kept");
+        assert_eq!(next.folder.as_deref(), Some(Path::new("/elsewhere")));
+        assert_eq!(next.quality, DownloadQuality::Low);
+        assert!(next.save_cover_image);
+        assert!(next.ask_each_time, "Use These Settings Next Time still asks");
+        // Don't Ask Again keeps the choices too, and stops asking.
+        let quiet = DownloadChoices {
+            use_next_time: false,
+            dont_ask_again: true,
+            ..chosen.clone()
+        };
+        assert!(quiet.kept());
+        let next = quiet.settings_after(&settings).expect("kept");
+        assert!(!next.ask_each_time);
+        assert_eq!(next.quality, DownloadQuality::Low);
+        // With the settings' own choices, Don't Ask Again only stops asking.
+        let same = DownloadChoices {
+            dont_ask_again: true,
+            ..DownloadChoices::from_settings(&settings)
+        };
+        assert_eq!(
+            same.settings_after(&settings),
+            Some(DownloadSettings {
+                ask_each_time: false,
+                ..settings.clone()
+            })
+        );
+        // The settings' folder stays when none was chosen.
+        let mut chosen_before = settings.clone();
+        chosen_before.folder = Some("/music".into());
+        let kept = DownloadChoices {
+            quality: DownloadQuality::High,
+            use_next_time: true,
+            ..DownloadChoices::from_settings(&chosen_before)
+        };
+        assert_eq!(
+            kept.settings_after(&chosen_before).unwrap().folder.as_deref(),
+            Some(Path::new("/music"))
+        );
+    }
+
+    #[test]
+    fn download_choices_saved_with_some_fields_take_the_defaults_for_the_rest() {
+        let partial: DownloadChoices =
+            serde_json::from_value(serde_json::json!({ "quality": "low" })).unwrap();
+        assert_eq!(partial.quality, DownloadQuality::Low);
+        assert_eq!(partial.tags, DownloadTags::default());
+        assert!(!partial.kept() && partial.folder.is_none());
+        let json = serde_json::to_value(DownloadChoices::default()).unwrap();
+        assert_eq!(
+            serde_json::from_value::<DownloadChoices>(json).unwrap(),
+            DownloadChoices::default()
+        );
     }
 
     #[test]

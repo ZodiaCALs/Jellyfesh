@@ -208,7 +208,7 @@ pub(crate) struct StreamFacts {
 }
 
 /// What to do with a fetched collection.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) enum Then {
     Play {
         start: usize,
@@ -217,8 +217,11 @@ pub(crate) enum Then {
     Enqueue {
         play_next: bool,
     },
-    /// Download its songs (ADR-0025).
-    Download,
+    /// Download its songs (ADR-0025), with the Download sheet's choices
+    /// when it asked (ADR-0041).
+    Download {
+        choices: Option<crate::types::DownloadChoices>,
+    },
     /// Add its playable songs to a playlist (ADR-0028 §1).
     AddToPlaylist {
         playlist: i64,
@@ -1712,7 +1715,10 @@ impl Sources {
             .spawn(move || match then {
                 // Playing starts with the first page (the one with `start`); the rest follows.
                 Then::Play { start, .. } => stream_collection(&ctx, id, &plugin, &item, start, then),
-                Then::Enqueue { .. } | Then::Download | Then::AddToPlaylist { .. } | Then::Group { .. } => {
+                Then::Enqueue { .. }
+                | Then::Download { .. }
+                | Then::AddToPlaylist { .. }
+                | Then::Group { .. } => {
                     let result = collection_items(&ctx, &plugin, &item);
                     ctx.send(SourcesMsg::Collection {
                         id,
@@ -2159,7 +2165,7 @@ fn stream_collection(ctx: &Ctx, id: CommandId, plugin: &str, node: &Item, start:
                         ctx.send(SourcesMsg::Collection {
                             id,
                             plugin: plugin.to_owned(),
-                            then,
+                            then: then.clone(),
                             result: Err(error),
                             more: false,
                         });
@@ -2170,7 +2176,7 @@ fn stream_collection(ctx: &Ctx, id: CommandId, plugin: &str, node: &Item, start:
                     ctx.send(SourcesMsg::Collection {
                         id,
                         plugin: plugin.to_owned(),
-                        then,
+                        then: then.clone(),
                         result: Ok(batch),
                         more: !last || failed,
                     });
