@@ -86,7 +86,7 @@ jobs:
       - name: shellcheck
         run: >-
           shellcheck --severity=warning plugins/release.sh platforms/macos/scripts/*.sh
-          platforms/android/scripts/build.sh platforms/linux/packaging/*.sh tools/ci/*.sh
+          platforms/android/scripts/*.sh platforms/linux/packaging/*.sh tools/ci/*.sh
       - name: The PowerShell scripts parse
         shell: pwsh
         run: |
@@ -468,6 +468,12 @@ jobs:
             --store "$RUNNER_TEMP/android-google-play"
       - name: Build the APK (platforms/android/scripts/build.sh)
         run: platforms/android/scripts/build.sh
+      # Without the release keystore's secrets, release.yml publishes the APK as an unofficial
+      # build signed with a temporary key: the same script, on this build's APK.
+      - name: Sign the APK as an unofficial build (platforms/android/scripts/sign-unofficial.sh)
+        run: >-
+          platforms/android/scripts/sign-unofficial.sh dist/android/jellyfesh-*-android-unsigned.apk
+          "$RUNNER_TEMP/jellyfesh-unofficial.apk"
       # Robolectric draws the app on the JVM with an invented library (app/src/test,
       # docs/testing.md "Screenshots"); the pictures are kept as an artifact.
       - name: Screenshots (sample data)
