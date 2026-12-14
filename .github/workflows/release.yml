@@ -577,9 +577,10 @@ jobs:
           trap 'rm -f "$keystore"' EXIT
           (umask 077 && base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$keystore")
           name="Jellyfesh-${LABEL}-Android.apk"
+          # No v4 signature: its .idsig file serves incremental installs, not a download.
           "$APKSIGNER" sign --ks "$keystore" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --key-pass env:ANDROID_KEY_PASSWORD --out "upload/$name" "${apks[0]}"
+            --key-pass env:ANDROID_KEY_PASSWORD --v4-signing-enabled false --out "upload/$name" "${apks[0]}"
           "$APKSIGNER" verify --print-certs "upload/$name"
           # The App Bundle for Google Play, signed with the same key as its upload key
           # (apksigner does not sign bundles).

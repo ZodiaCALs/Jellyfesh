@@ -30,7 +30,9 @@ keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -alias unofficial \
   -keyalg RSA -keysize 3072 -validity 10000 \
   -dname "CN=Jellyfesh unofficial build, OU=Not signed by Jellyfesh, O=Unofficial" \
   -storepass:env UNOFFICIAL_PASSWORD -keypass:env UNOFFICIAL_PASSWORD
+# No v4 signature: its .idsig file serves incremental installs from a computer, not a download.
 "$apksigner" sign --ks "$keystore" --ks-pass env:UNOFFICIAL_PASSWORD \
-  --ks-key-alias unofficial --key-pass env:UNOFFICIAL_PASSWORD --out "$out" "$in"
+  --ks-key-alias unofficial --key-pass env:UNOFFICIAL_PASSWORD --v4-signing-enabled false \
+  --out "$out" "$in"
 "$apksigner" verify --print-certs "$out"
 echo "sign-unofficial: wrote $out, an unofficial build signed with a key that is now gone"

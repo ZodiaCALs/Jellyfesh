@@ -470,10 +470,16 @@ jobs:
         run: platforms/android/scripts/build.sh
       # Without the release keystore's secrets, release.yml publishes the APK as an unofficial
       # build signed with a temporary key: the same script, on this build's APK.
+      # It writes no .idsig file beside the APK (a v4 signature, for installs from a computer), which
+      # the release would otherwise publish too.
       - name: Sign the APK as an unofficial build (platforms/android/scripts/sign-unofficial.sh)
-        run: >-
-          platforms/android/scripts/sign-unofficial.sh dist/android/jellyfesh-*-android-unsigned.apk
-          "$RUNNER_TEMP/jellyfesh-unofficial.apk"
+        run: |
+          platforms/android/scripts/sign-unofficial.sh dist/android/jellyfesh-*-android-unsigned.apk \
+            "$RUNNER_TEMP/jellyfesh-unofficial.apk"
+          if [ -e "$RUNNER_TEMP/jellyfesh-unofficial.apk.idsig" ]; then
+            echo "::error::sign-unofficial.sh wrote an .idsig file, which the release would publish"
+            exit 1
+          fi
       # Robolectric draws the app on the JVM with an invented library (app/src/test,
       # docs/testing.md "Screenshots"); the pictures are kept as an artifact.
       - name: Screenshots (sample data)
