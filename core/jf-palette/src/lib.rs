@@ -32,8 +32,8 @@ pub use color::{
     Oklch, composite, contrast_ratio, hex, oklch_to_srgb, relative_luminance, srgb_to_oklch, to_rgba8,
 };
 pub use fluid::{
-    FLUID_COLORS, FLUID_STOPS, FluidGlow, FluidKeyframe, FluidMotion, FluidPalette, FluidSpec, fluid_palette,
-    fluid_palette_for_hue, fluid_palette_from_bytes, fluid_spec,
+    FLUID_COLORS, FLUID_STOPS, FluidGlow, FluidKeyframe, FluidMotion, FluidPalette, FluidSpec, fluid_offset,
+    fluid_palette, fluid_palette_for_hue, fluid_palette_from_bytes, fluid_spec,
 };
 pub use hue::{HuePick, extract_hue, extract_hue_from_bytes};
 pub use styles::{GlassRecipe, GlassStyle, glass_recipe, styled_alpha};
