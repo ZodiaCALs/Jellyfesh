@@ -1,5 +1,6 @@
-//! Settings › Downloads (docs/ui.md, "Settings"; ADR-0025 §2, ADR-0034):
-//! Folder, Quality, File Names (the name picker: the template's parts as
+//! Settings › Downloads (docs/ui.md, "Settings"; ADR-0025 §2, ADR-0034,
+//! ADR-0041): Ask Each Time and the Folder, Quality, File Names (the name
+//! picker: the template's parts as
 //! chips, buttons that add parts, the live preview and what is wrong, Edit
 //! as Text and Use Default), Tags (Add Missing Tags and the tags written),
 //! Lyrics and Cover Files, Network (Pause on Metered Connections, which the
@@ -21,14 +22,14 @@ use crate::ui::prefs::{WrapRow, block_row, combo, follow_settings, group, sectio
 use crate::ui::state::{Change, app, spawn};
 
 /// The qualities in the menu's order.
-const QUALITIES: [DownloadQuality; 4] = [
+pub(crate) const QUALITIES: [DownloadQuality; 4] = [
     DownloadQuality::Original,
     DownloadQuality::High,
     DownloadQuality::Normal,
     DownloadQuality::Low,
 ];
 
-fn quality_name(q: DownloadQuality) -> String {
+pub(crate) fn quality_name(q: DownloadQuality) -> String {
     match q {
         DownloadQuality::Original => tr("Original"),
         DownloadQuality::High => tr("High"),
@@ -37,7 +38,7 @@ fn quality_name(q: DownloadQuality) -> String {
     }
 }
 
-fn quality_note(q: DownloadQuality) -> String {
+pub(crate) fn quality_note(q: DownloadQuality) -> String {
     match q {
         DownloadQuality::Original => tr("The file exactly as your server keeps it."),
         DownloadQuality::High => tr("About 320 kbit/s"),
@@ -50,8 +51,16 @@ pub fn page() -> gtk::Box {
     let p = section("downloads");
     let guard = Rc::new(Cell::new(false));
 
-    // Folder: where downloads go, with Change… and Show in Files.
+    // Ask Each Time (ADR-0041), then the folder: where downloads go, with
+    // Change… and Show in Files.
     let folder_group = group(&tr("Folder"), None);
+    let ask = adw::SwitchRow::builder()
+        .title(tr("Ask Each Time"))
+        .subtitle(tr(
+            "Choose the folder, quality and what to include each time you download.",
+        ))
+        .build();
+    folder_group.add(&ask);
     let show = gtk::Button::builder()
         .label(tr("Show in Files"))
         .valign(gtk::Align::Center)
@@ -227,6 +236,7 @@ pub fn page() -> gtk::Box {
             }
         });
     };
+    switch(&ask, |d, on| d.ask_each_time = on);
     switch(&add_missing, |d, on| d.add_missing_tags = on);
     switch(&lrc, |d, on| d.save_lrc_files = on);
     switch(&cover, |d, on| d.save_cover_image = on);
@@ -255,6 +265,7 @@ pub fn page() -> gtk::Box {
         cover.downgrade(),
         metered.downgrade(),
         at_once.downgrade(),
+        ask.downgrade(),
     );
     let checks: Vec<_> = tag_checks.iter().map(|c| c.downgrade()).collect();
     follow_settings(&p, guard, move |s| {
@@ -278,6 +289,7 @@ pub fn page() -> gtk::Box {
             (rows.2.upgrade(), d.save_lrc_files),
             (rows.3.upgrade(), d.save_cover_image),
             (rows.4.upgrade(), d.wifi_only),
+            (rows.6.upgrade(), d.ask_each_time),
         ];
         for (row, on) in switches {
             if let Some(row) = row {
@@ -542,7 +554,7 @@ impl Picker {
 
 /// A name-picker or tag word of `logic::names`, translated (written out here
 /// so gettext finds each).
-fn word(id: &str) -> String {
+pub(crate) fn word(id: &str) -> String {
     match id {
         "Artist" => tr("Artist"),
         "Album Artist" => tr("Album Artist"),

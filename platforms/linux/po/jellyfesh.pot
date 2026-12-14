@@ -3495,3 +3495,38 @@ msgstr ""
 #, no-c-format
 msgid "{name} doesn't allow its songs to be used with AI."
 msgstr ""
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Ask Each Time"
+msgstr ""
+
+#: src/ui/downloads_prefs.rs
+#, no-c-format
+msgid "Choose the folder, quality and what to include each time you download."
+msgstr ""
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Download “{name}”"
+msgstr ""
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "What to Include"
+msgstr ""
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Use These Settings Next Time"
+msgstr ""
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Don’t Ask Again"
+msgstr ""
+
+#: src/ui/downloadsheet.rs
+#, no-c-format
+msgid "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads."
+msgstr ""

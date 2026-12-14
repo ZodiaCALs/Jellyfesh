@@ -2,11 +2,14 @@
 //! `Downloads` slice: In Progress (each "Waiting", its percentage, or why it
 //! failed), why downloads wait when they do, then the downloaded songs by
 //! album. The core keeps the downloads and their order; this only arranges
-//! them.
+//! them. And Download itself (ADR-0041): at once, or the Download sheet's
+//! choices first.
+
+use std::path::Path;
 
 use jf_core::{
-    DownloadError, DownloadItem, DownloadState, DownloadTarget, DownloadsPaused, DownloadsSnapshot, ItemKind,
-    SourceItem, TrackRef,
+    Command, DownloadChoices, DownloadError, DownloadItem, DownloadQuality, DownloadSettings, DownloadState,
+    DownloadTarget, DownloadsPaused, DownloadsSnapshot, ItemKind, SourceItem, TrackRef,
 };
 
 /// The downloads that have not finished, in the core's queue order.
@@ -124,6 +127,85 @@ pub fn target_of(item: &SourceItem, offered: bool) -> Option<DownloadTarget> {
 /// the core works one out.
 pub fn default_folder(music: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
     music.filter(|m| m.is_absolute()).map(|m| m.join("Jellyfesh"))
+}
+
+/// What choosing Download does (ADR-0041 §3).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Start {
+    /// Ask Each Time is off: this command, with the settings as they are.
+    Now(Command),
+    /// The Download sheet, starting from the settings.
+    Ask(Sheet),
+}
+
+/// Download on `target`, named `name` (the song's, album's or playlist's).
+pub fn start(target: DownloadTarget, name: String, settings: &DownloadSettings) -> Start {
+    if settings.ask_each_time {
+        Start::Ask(Sheet::new(target, name, settings))
+    } else {
+        Start::Now(Command::Download {
+            target,
+            choices: None,
+        })
+    }
+}
+
+/// The Download sheet (ADR-0041 §1): one download's folder, quality and
+/// what to include, starting from Settings › Downloads; Use These Settings
+/// Next Time and Don't Ask Again keep them as the settings too.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sheet {
+    pub target: DownloadTarget,
+    /// The title's name: "Download “{name}”".
+    pub name: String,
+    pub choices: DownloadChoices,
+}
+
+impl Sheet {
+    pub fn new(target: DownloadTarget, name: String, settings: &DownloadSettings) -> Sheet {
+        Sheet {
+            target,
+            name,
+            choices: DownloadChoices::from_settings(settings),
+        }
+    }
+
+    /// The folder the row shows: the one chosen for this download, else the
+    /// folder in use (`DownloadsSnapshot::folder`).
+    pub fn folder<'a>(&'a self, in_use: &'a Path) -> &'a Path {
+        self.choices.folder.as_deref().unwrap_or(in_use)
+    }
+
+    /// Whether the tags' checkboxes change anything, by Settings' rule
+    /// (ADR-0034 §3): converted files take them always, originals only with
+    /// Add Missing Tags on.
+    pub fn tags_apply(&self) -> bool {
+        self.choices.quality != DownloadQuality::Original || self.choices.add_missing_tags
+    }
+
+    /// Use These Settings Next Time as shown: ticked, and whether the
+    /// person can untick it. Don't Ask Again ticks it and holds it: without
+    /// the sheet, later downloads use the settings, so they must be these.
+    pub fn use_next_time(&self) -> (bool, bool) {
+        let locked = self.choices.dont_ask_again;
+        (self.choices.use_next_time || locked, !locked)
+    }
+
+    /// The note under Don't Ask Again, while it is ticked.
+    pub fn shows_dont_ask_note(&self) -> bool {
+        self.choices.dont_ask_again
+    }
+
+    /// Download: the command, with these choices.
+    pub fn command(&self) -> Command {
+        Command::Download {
+            target: self.target.clone(),
+            choices: Some(Box::new(DownloadChoices {
+                use_next_time: self.use_next_time().0,
+                ..self.choices.clone()
+            })),
+        }
+    }
 }
 
 /// What a downloaded song plays: its library track once the library has
@@ -311,6 +393,90 @@ mod tests {
         let mut library = item(ItemKind::Album, false);
         library.source = crate::logic::search::LIBRARY.into();
         assert_eq!(target_of(&library, true), None);
+    }
+
+    fn album() -> DownloadTarget {
+        DownloadTarget::Collection {
+            plugin: "j".into(),
+            id: "al-1".into(),
+            item_kind: ItemKind::Album,
+        }
+    }
+
+    #[test]
+    fn download_asks_first_while_ask_each_time_is_on() {
+        let settings = DownloadSettings::default();
+        assert!(settings.ask_each_time, "on by default");
+        let Start::Ask(sheet) = start(album(), "Slow Tide".into(), &settings) else {
+            panic!("asks");
+        };
+        assert_eq!(sheet.name, "Slow Tide");
+        assert_eq!(sheet.choices, DownloadChoices::from_settings(&settings));
+        let quiet = DownloadSettings {
+            ask_each_time: false,
+            ..settings
+        };
+        assert_eq!(
+            start(album(), "Slow Tide".into(), &quiet),
+            Start::Now(Command::Download {
+                target: album(),
+                choices: None
+            })
+        );
+    }
+
+    #[test]
+    fn the_sheet_starts_from_the_settings_and_sends_its_choices() {
+        let settings = DownloadSettings {
+            quality: DownloadQuality::High,
+            save_lrc_files: true,
+            ..DownloadSettings::default()
+        };
+        let mut sheet = Sheet::new(album(), "Slow Tide".into(), &settings);
+        let in_use = PathBuf::from("/home/ann/Music/Jellyfesh");
+        assert_eq!(sheet.folder(&in_use), in_use.as_path(), "the folder in use");
+        assert!(sheet.tags_apply(), "a converted file takes the tags");
+        sheet.choices.quality = DownloadQuality::Original;
+        assert!(
+            !sheet.tags_apply(),
+            "an original without Add Missing Tags: greyed"
+        );
+        sheet.choices.add_missing_tags = true;
+        assert!(sheet.tags_apply());
+        sheet.choices.folder = Some("/media/usb/Music".into());
+        assert_eq!(sheet.folder(&in_use), Path::new("/media/usb/Music"));
+        let Command::Download { target, choices } = sheet.command() else {
+            panic!("a download");
+        };
+        assert_eq!(target, album());
+        let choices = choices.expect("the sheet's");
+        assert_eq!(choices.folder.as_deref(), Some(Path::new("/media/usb/Music")));
+        assert_eq!(choices.quality, DownloadQuality::Original);
+        assert!(choices.add_missing_tags && choices.save_lrc_files);
+        assert!(
+            !choices.use_next_time && !choices.dont_ask_again,
+            "for this download only"
+        );
+    }
+
+    #[test]
+    fn dont_ask_again_keeps_the_choices_too() {
+        let mut sheet = Sheet::new(album(), "Slow Tide".into(), &DownloadSettings::default());
+        assert_eq!(sheet.use_next_time(), (false, true));
+        assert!(!sheet.shows_dont_ask_note());
+        sheet.choices.dont_ask_again = true;
+        assert_eq!(sheet.use_next_time(), (true, false), "ticked and held");
+        assert!(sheet.shows_dont_ask_note());
+        let Command::Download { choices, .. } = sheet.command() else {
+            panic!("a download");
+        };
+        let choices = choices.unwrap();
+        assert!(choices.use_next_time && choices.dont_ask_again);
+        // Unticked again, Use These Settings Next Time is as the person left it.
+        sheet.choices.dont_ask_again = false;
+        assert_eq!(sheet.use_next_time(), (false, true));
+        sheet.choices.use_next_time = true;
+        assert_eq!(sheet.use_next_time(), (true, true));
     }
 
     #[test]
