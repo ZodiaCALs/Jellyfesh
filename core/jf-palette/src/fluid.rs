@@ -238,6 +238,14 @@ pub struct FluidKeyframe {
 }
 
 /// One glow of the Fluid backdrop.
+///
+/// At `t` ms its centre is offset from (`x`, `y`) by, in shares of the window's longer side,
+///
+/// * `dx = travel_x · cos(2π·t / period + phase_x)`,
+/// * `dy = travel_y · sin(4π·t / period + phase_y)` (twice as fast: a slanted figure of eight),
+///
+/// and it is scaled by `1 + pulse · sin(2π·t / period + phase_y)` ([`fluid_offset`]). `path`
+/// is the same curve sampled at eight equal times, for animation APIs that take keyframes.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FluidGlow {
     /// The colour: an index into the palette (0 is the base colour, drawn last over the others
@@ -250,9 +258,28 @@ pub struct FluidGlow {
     pub radius: f32,
     /// One round of its path, in ms.
     pub period_ms: u32,
+    /// How far it travels across and up and down, shares of the window's longer side.
+    pub travel_x: f32,
+    pub travel_y: f32,
+    /// How much it grows and shrinks (a share of its size).
+    pub pulse: f32,
+    /// Where on its path it starts, in radians.
+    pub phase_x: f32,
+    pub phase_y: f32,
     /// Its path: keyframes at equal times through one period; the path is closed (after the
-    /// last comes the first). Interpolate smoothly (Catmull-Rom, or ease-in-out between them).
+    /// last comes the first). Interpolate smoothly (Catmull-Rom).
     pub path: Vec<FluidKeyframe>,
+}
+
+/// Where `glow` is `t_ms` into its motion: its offset and scale (the formula on [`FluidGlow`]).
+pub fn fluid_offset(glow: &FluidGlow, t_ms: f64) -> FluidKeyframe {
+    let period = f64::from(glow.period_ms.max(1));
+    let theta = std::f64::consts::TAU * (t_ms.rem_euclid(period) / period);
+    FluidKeyframe {
+        dx: (f64::from(glow.travel_x) * (theta + f64::from(glow.phase_x)).cos()) as f32,
+        dy: (f64::from(glow.travel_y) * (2.0 * theta + f64::from(glow.phase_y)).sin()) as f32,
+        scale: (1.0 + f64::from(glow.pulse) * (theta + f64::from(glow.phase_y)).sin()) as f32,
+    }
 }
 
 /// How the Fluid backdrop moves for a preset: draw the base colour, then each glow in order as a
@@ -269,6 +296,10 @@ pub const FLUID_STOPS: [(f32, f32); 4] = [(0.0, 1.0), (0.35, 0.78), (0.7, 0.26),
 
 /// Keyframes per path.
 const KEYFRAMES: usize = 8;
+/// Up and down against across.
+const TRAVEL_Y: f32 = 0.75;
+/// How much a glow grows and shrinks.
+const PULSE: f32 = 0.06;
 
 /// Each glow's colour, rest position, radius, period factor and path phases.
 const GLOWS: [(u8, f32, f32, f32, f32, f32, f32); 4] = [
@@ -284,25 +315,24 @@ pub fn fluid_spec(motion: FluidMotion) -> FluidSpec {
     let glows = GLOWS
         .iter()
         .map(|&(color, x, y, radius, factor, phase_x, phase_y)| {
-            let path = (0..KEYFRAMES)
-                .map(|k| {
-                    let theta = std::f32::consts::TAU * k as f32 / KEYFRAMES as f32;
-                    FluidKeyframe {
-                        // A slanted figure of eight: round in x once, in y twice per period.
-                        dx: travel * (theta + phase_x).cos(),
-                        dy: travel * 0.75 * (2.0 * theta + phase_y).sin(),
-                        scale: 1.0 + 0.06 * (theta + phase_y).sin(),
-                    }
-                })
-                .collect();
-            FluidGlow {
+            let mut glow = FluidGlow {
                 color,
                 x,
                 y,
                 radius,
                 period_ms: (motion.period_ms() as f32 * factor).round() as u32,
-                path,
-            }
+                travel_x: travel,
+                travel_y: travel * TRAVEL_Y,
+                pulse: PULSE,
+                phase_x,
+                phase_y,
+                path: Vec::new(),
+            };
+            let period = f64::from(glow.period_ms);
+            glow.path = (0..KEYFRAMES)
+                .map(|k| fluid_offset(&glow, period * k as f64 / KEYFRAMES as f64))
+                .collect();
+            glow
         })
         .collect();
     FluidSpec { motion, glows }
@@ -450,6 +480,28 @@ mod tests {
             let mut periods: Vec<u32> = spec.glows.iter().map(|g| g.period_ms).collect();
             periods.dedup();
             assert_eq!(periods.len(), 4);
+        }
+    }
+
+    #[test]
+    fn the_formula_and_the_path_agree() {
+        let spec = fluid_spec(FluidMotion::Flowing);
+        for glow in &spec.glows {
+            let period = f64::from(glow.period_ms);
+            for (k, key) in glow.path.iter().enumerate() {
+                let at = fluid_offset(glow, period * k as f64 / KEYFRAMES as f64);
+                assert!((at.dx - key.dx).abs() < 1e-6 && (at.dy - key.dy).abs() < 1e-6);
+            }
+            // Closed: one period later it is where it started, and it never stands still.
+            let start = fluid_offset(glow, 0.0);
+            let round = fluid_offset(glow, period);
+            assert!((start.dx - round.dx).abs() < 1e-5 && (start.dy - round.dy).abs() < 1e-5);
+            let quarter = fluid_offset(glow, period / 4.0);
+            assert!((start.dx - quarter.dx).abs() + (start.dy - quarter.dy).abs() > 0.01);
+            assert_eq!(
+                (glow.travel_x, glow.pulse),
+                (FluidMotion::Flowing.travel(), PULSE)
+            );
         }
     }
 
