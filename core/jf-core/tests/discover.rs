@@ -649,13 +649,21 @@ fn library_details_discover_and_quality() {
     assert_eq!(quality.codec.as_deref(), Some("pcm"));
 
     // Played to the end, the songs count for Most Played; songs played often long ago come back
-    // in Rediscover.
+    // in Rediscover. The hi-res tone above may have ended after its NowPlaying was read, so its
+    // Ended can still be waiting among the events: the song's own end is the first Ended after
+    // the song shows in Now Playing.
+    let mut song_started = false;
     env.run(
         Command::PlayTracks {
             tracks: vec![TrackRef::Library(song.id)],
             start: 0,
         },
-        |e| matches!(e, Event::Playback(p) if p.status == Status::Ended),
+        |e| {
+            if matches!(e, Event::NowPlaying(Some(n)) if n.track == TrackRef::Library(song.id)) {
+                song_started = true;
+            }
+            song_started && matches!(e, Event::Playback(p) if p.status == Status::Ended)
+        },
     );
     let old = jf_library::Library::open(
         &env.dir.path().join("data/library.sqlite"),
