@@ -6,7 +6,8 @@ name: Release
 #   Jellyfesh-<version>-macOS.dmg               universal; signed and notarized with the Apple secrets
 #   Jellyfesh-<version>-Windows-Setup.exe       one installer for x64 and Arm64, per user, no admin
 #   Jellyfesh-<version>-Linux.flatpak           its GNOME runtime installs from Flathub
-#   Jellyfesh-<version>-Android.apk             only with the Android signing secrets
+#   Jellyfesh-<version>-Android.apk             signed with the Android signing secrets; without
+#   Jellyfesh-<version>-Android-Unofficial.apk  them, an unofficial build with a temporary key
 #   Jellyfesh-<version>-Web.zip                 Jellyfesh Web to host yourself
 #   Jellyfesh-<version>-Community-Plugins.zip   the unofficial plugins the apps bundle, as files
 #   SHA256SUMS.txt
@@ -42,7 +43,8 @@ name: Release
 #                                (a full release needs it)
 #   JF_SPOTIFY_CLIENT_ID         Jellyfesh's Spotify Client ID, built into the Spotify plugin
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-#                                Jellyfesh's Android release key; without it there is no APK
+#                                Jellyfesh's Android release key; without it the APK is an
+#                                unofficial build, signed with a temporary key
 #   PLAY_LICENSE_KEY             (secret or variable) Play Console's licence key for purchases
 #   APPLE_DEVELOPER_ID_P12, APPLE_DEVELOPER_ID_PASSWORD, APPLE_TEAM_ID
 #                                Developer ID signing of the macOS app and disk image
@@ -546,9 +548,14 @@ jobs:
           python3 tools/release/check_bundled_plugins.py
           --direct dist/android/jellyfesh-*-android-unsigned.apk
           --store dist/android/jellyfesh-*-google-play-unsigned.aab
-      # Jellyfesh's APKs are only ever signed with its own release key: without the secrets this
-      # build has no APK, and the release says it is coming.
-      - name: Sign with Jellyfesh's release key (skipped with a notice without the Android secrets)
+      # The APK is signed with Jellyfesh's own release key. Without the Android secrets it is an
+      # unofficial build instead (the owner's decision of 2026-12-14, "make android release
+      # unofficial for now"): Jellyfesh-<version>-Android-Unofficial.apk, signed with a key made here
+      # for this build only and thrown away, never with a key that could pass for Jellyfesh's own.
+      # Android installs an update only over an app signed with the same key, so a later APK can't
+      # install over it: the release's text and the website say so. There is no Google Play bundle
+      # then.
+      - name: Sign the APK (Jellyfesh's release key, else a temporary key for an unofficial build)
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -557,13 +564,26 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p upload store
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] ||
-             [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "::notice title=No Android APK::The Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are not set, so this build has no APK and the release says the APK is coming (docs/github.md)"
-            exit 0
-          fi
           apks=(dist/android/jellyfesh-*-android-unsigned.apk)
           bundles=(dist/android/jellyfesh-*-google-play-unsigned.aab)
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] ||
+             [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            name="Jellyfesh-${LABEL}-Android-Unofficial.apk"
+            echo "::notice title=Unofficial Android APK::The Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are not set, so the APK is an unofficial build, $name, signed with a temporary key made for this build, and there is no Google Play bundle (docs/github.md)"
+            keystore="$RUNNER_TEMP/unofficial.p12"
+            trap 'rm -f "$keystore"' EXIT
+            UNOFFICIAL_PASSWORD=$(openssl rand -hex 32)
+            echo "::add-mask::$UNOFFICIAL_PASSWORD"
+            export UNOFFICIAL_PASSWORD
+            keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -alias unofficial \
+              -keyalg RSA -keysize 3072 -validity 10000 \
+              -dname "CN=Jellyfesh unofficial build, OU=Not signed by Jellyfesh, O=Unofficial" \
+              -storepass:env UNOFFICIAL_PASSWORD -keypass:env UNOFFICIAL_PASSWORD
+            "$APKSIGNER" sign --ks "$keystore" --ks-pass env:UNOFFICIAL_PASSWORD \
+              --ks-key-alias unofficial --key-pass env:UNOFFICIAL_PASSWORD --out "upload/$name" "${apks[0]}"
+            "$APKSIGNER" verify --print-certs "upload/$name"
+            exit 0
+          fi
           keystore="$RUNNER_TEMP/release.keystore"
           trap 'rm -f "$keystore"' EXIT
           (umask 077 && base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$keystore")
