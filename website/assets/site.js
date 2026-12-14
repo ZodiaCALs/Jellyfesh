@@ -37,6 +37,7 @@ const STRINGS = {
     "os.linux.note": "Install it with flatpak install --user and the file’s name; the GNOME runtime comes from Flathub.",
     "os.android": "Android", "os.android.req": "Android 8.0 or later",
     "os.android.note": "Allow installing apps from this source when Android asks.",
+    "os.android.unofficial": "An unofficial build, signed with a temporary key instead of Jellyfesh’s own. A later version can’t install over it: uninstall this one first, which removes its settings and sign-ins. Allow installing apps from this source when Android asks.", "dl.unofficial": "Unofficial build",
     "privacy.title": "Privacy",
     "privacy.p1": "Jellyfesh has no account, no analytics and no tracking. It sends nothing about you or your library anywhere.",
     "privacy.p2": "Your library, playlists, settings and play history are stored on your device.",
@@ -115,6 +116,7 @@ const STRINGS = {
     "os.linux.note": "用 flatpak install --user 加文件名安装；GNOME 运行时来自 Flathub。",
     "os.android": "Android", "os.android.req": "Android 8.0 或更高版本",
     "os.android.note": "Android 询问时，请允许安装来自此来源的应用。",
+    "os.android.unofficial": "非官方版本：使用临时密钥签名，而非 Jellyfesh 自己的密钥。之后的版本无法覆盖安装：请先卸载此版本，这会删除它的设置和登录信息。Android 询问时，请允许安装来自此来源的应用。", "dl.unofficial": "非官方版本",
     "privacy.title": "隐私",
     "privacy.p1": "Jellyfesh 无需账号，没有统计分析，也没有追踪。它不会向任何地方发送关于你或你的音乐库的信息。",
     "privacy.p2": "你的音乐库、播放列表、设置和播放记录都保存在你的设备上。",
@@ -193,6 +195,7 @@ const STRINGS = {
     "os.linux.note": "用 flatpak install --user 加上檔案名稱安裝；GNOME 執行環境來自 Flathub。",
     "os.android": "Android", "os.android.req": "Android 8.0 或更新版本",
     "os.android.note": "Android 詢問時，請允許安裝來自此來源的應用程式。",
+    "os.android.unofficial": "非官方版本：使用臨時金鑰簽署，而非 Jellyfesh 自己的金鑰。之後的版本無法覆蓋安裝：請先解除安裝此版本，這會刪除它的設定和登入資訊。Android 詢問時，請允許安裝來自此來源的應用程式。", "dl.unofficial": "非官方版本",
     "privacy.title": "隱私",
     "privacy.p1": "Jellyfesh 無需帳號，沒有統計分析，也沒有追蹤。它不會向任何地方傳送關於你或你的音樂庫的資訊。",
     "privacy.p2": "你的音樂庫、播放清單、設定與播放紀錄都儲存在你的裝置上。",
@@ -271,6 +274,7 @@ const STRINGS = {
     "os.linux.note": "flatpak install --user にファイル名を付けてインストールしてください。GNOME ランタイムは Flathub から入ります。",
     "os.android": "Android", "os.android.req": "Android 8.0 以降",
     "os.android.note": "Android に確認されたら、このソースからのインストールを許可してください。",
+    "os.android.unofficial": "非公式ビルドです。Jellyfesh 自身の鍵ではなく、一時的な鍵で署名されています。今後のバージョンは上書きインストールできないため、先にこのバージョンをアンインストールしてください（設定とサインイン情報は削除されます）。Android に確認されたら、このソースからのインストールを許可してください。", "dl.unofficial": "非公式ビルド",
     "privacy.title": "プライバシー",
     "privacy.p1": "Jellyfesh にはアカウントも、解析も、トラッキングもありません。あなたやライブラリに関する情報をどこにも送信しません。",
     "privacy.p2": "ライブラリ、プレイリスト、設定、再生履歴はあなたのデバイスに保存されます。",
@@ -418,8 +422,16 @@ async function setupDownloads() {
       const h3 = document.createElement("h3");
       const title = document.createElement("span");
       const own = platform === "community" || platform === "web";
+      // An unofficial build: the APK signed with a temporary key (build_site.py).
+      const unofficial = files.some((f) => f.unofficial);
       title.textContent = own ? t(`dl.${platform}`) : t(`os.${platform}`);
       h3.append(title);
+      if (unofficial) {
+        const b = document.createElement("span");
+        b.className = "badge soon";
+        b.textContent = t("dl.unofficial");
+        h3.append(b);
+      }
       if (platform === mine) {
         const b = document.createElement("span");
         b.className = "badge";
@@ -466,7 +478,7 @@ async function setupDownloads() {
         card.append(ul);
         const note = document.createElement("p");
         note.className = "note";
-        note.textContent = own ? t(`dl.${platform}.note`) : t(`os.${platform}.note`);
+        note.textContent = own ? t(`dl.${platform}.note`) : t(unofficial ? `os.${platform}.unofficial` : `os.${platform}.note`);
         card.append(note);
       } else if (platform === "web") {
         const note = document.createElement("p");

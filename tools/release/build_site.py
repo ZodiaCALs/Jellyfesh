@@ -9,7 +9,9 @@
   site/downloads/ (or links to --base-url, e.g. the GitHub release page's
   download URL, instead of copying). A release has one file per platform:
   Jellyfesh-<version>-macOS.dmg, -Windows-Setup.exe, -Linux.flatpak,
-  -Android.apk, -Web.zip and -Community-Plugins.zip;
+  -Android.apk (or -Android-Unofficial.apk, an unofficial build signed with
+  a temporary key, marked "unofficial" in releases.json), -Web.zip and
+  -Community-Plugins.zip;
 * with --app, puts Jellyfesh Web at site/app/: PATH is its built folder
   (platforms/web/dist) or the Jellyfesh-<version>-Web.zip of a release;
 * with --release-assets and --sums, takes the download list from a published
@@ -62,9 +64,22 @@ FILES = [
     (r"Jellyfesh-{v}-Windows-Setup\.exe", "windows", "Jellyfesh {v} Setup for Windows (.exe)"),
     (r"Jellyfesh-{v}-Linux\.flatpak", "linux", "Jellyfesh {v} for Linux (Flatpak)"),
     (r"Jellyfesh-{v}-Android\.apk", "android", "Jellyfesh {v} for Android (.apk)"),
+    # Without Jellyfesh's Android signing key, release.yml signs the APK with a temporary key.
+    (r"Jellyfesh-{v}-Android-Unofficial\.apk", "android", "Jellyfesh {v} for Android, unofficial build (.apk)"),
     (r"Jellyfesh-{v}-Web\.zip", "web", "Jellyfesh Web {v} to host yourself (.zip)"),
     (r"Jellyfesh-{v}-Community-Plugins\.zip", "community", "Community plugins {v} (.zip)"),
 ]
+
+
+
+
+def download(platform, label, version, name, url, size, digest):
+    """A releases.json entry; an unofficial build (signed with a temporary key) says so."""
+    entry = {"platform": platform, "label": label.replace("{v}", version), "name": name, "url": url,
+             "size": size, "sha256": digest}
+    if "-Unofficial." in name:
+        entry["unofficial"] = True
+    return entry
 
 
 # The list of Pro codes (ADR-0032 §2), as jf_licence::list's PROJECT_REPOSITORY, BRANCH and FILE.
@@ -231,9 +246,8 @@ def release_files(version, assets_path, sums_path, base_url):
         rx = re.compile("^" + pattern.replace("{v}", re.escape(version)) + "$")
         for name in sorted(assets):
             if rx.match(name):
-                files.append({"platform": platform, "label": label.replace("{v}", version), "name": name,
-                              "url": f"{base_url}/{name}", "size": assets[name].get("size", 0),
-                              "sha256": sums.get(name, "")})
+                files.append(download(platform, label, version, name, f"{base_url}/{name}",
+                                      assets[name].get("size", 0), sums.get(name, "")))
     return files
 
 
@@ -373,8 +387,7 @@ def main():
                     os.makedirs(os.path.join(site, "downloads"), exist_ok=True)
                     shutil.copy2(path, os.path.join(site, "downloads", name))
                     url = f"downloads/{name}"
-                files.append({"platform": platform, "label": label.replace("{v}", version), "name": name,
-                              "url": url, "size": os.path.getsize(path), "sha256": sha256(path)})
+                files.append(download(platform, label, version, name, url, os.path.getsize(path), sha256(path)))
     manifest = {"version": version, "files": files}
     if app:
         add_app(app, site)
