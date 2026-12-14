@@ -295,6 +295,11 @@ struct LookState {
     /// The appearance plugin and its version, while Pro is active.
     plugin: Option<(String, String)>,
     generation: u64,
+    /// The plugin's last look and its id, published with the settings' glass
+    /// style and backdrop again when those change.
+    last: Option<(jf_plugin_host::Look, String)>,
+    /// The family the plugin's font setting names (ADR-0039).
+    font_family: Option<String>,
 }
 
 impl Shared {
@@ -765,6 +770,9 @@ impl Actor {
 
     pub(crate) fn run(mut self, rx: Receiver<Msg>) {
         self.resume_on_launch();
+        // The glass style and the backdrop the settings kept, with Pro as it
+        // starts (ADR-0039); the appearance plugin's look follows when it loads.
+        self.republish_look();
         loop {
             let save_timer = match self.save_due {
                 Some(due) => after(due.saturating_duration_since(Instant::now())),
@@ -1807,6 +1815,16 @@ impl Actor {
         self.preamp_db = settings.preamp_db;
         let devices_changed = settings.output_device != self.settings.output_device;
         let hue_changed = settings.hue_source != self.settings.hue_source;
+        // The Look slice says which glass style and backdrop to draw (ADR-0039).
+        let look_changed = (
+            settings.glass_style,
+            settings.now_playing_background,
+            settings.fluid_motion,
+        ) != (
+            self.settings.glass_style,
+            self.settings.now_playing_background,
+            self.settings.fluid_motion,
+        );
         let community_changed = settings.allow_community_plugins != self.settings.allow_community_plugins;
         let updates_changed = settings.check_for_updates != self.settings.check_for_updates;
         let quality_changed = settings.streaming_quality != self.settings.streaming_quality;
@@ -1827,6 +1845,9 @@ impl Actor {
         self.shared.emit(Event::Settings(snapshot));
         if quality_changed {
             self.update_streaming_level(true);
+        }
+        if look_changed {
+            self.republish_look();
         }
         if hue_changed {
             self.publish_theme(true);
@@ -3371,6 +3392,7 @@ fn idle_theme(hue: f32) -> ThemeSnapshot {
         backdrop_dark: None,
         blurred_cover_light: None,
         blurred_cover_dark: None,
+        fluid: jf_palette::fluid_palette_for_hue(hue),
     }
 }
 
@@ -4029,6 +4051,9 @@ impl Actor {
             self.sorting.publish(&self.shared);
         }
         self.refresh_look(false);
+        // The glass style and the Fluid backdrop need Pro, with or without an
+        // appearance plugin (ADR-0039).
+        self.republish_look();
     }
 
     /// Enter Code (ADR-0032): a text that is not a code fails at once; a code
@@ -4103,6 +4128,15 @@ impl Actor {
             self.publish_look(None, None);
             return;
         };
+        // Its font setting is read here, from its settings (plugin API 1.6).
+        self.look.font_family = host.plugin(&plugin).and_then(|info| {
+            jf_plugin_host::schema::SettingsSchema::parse_with(
+                &info.settings_schema_text,
+                jf_plugin_host::schema::Profile::V1_6,
+            )
+            .ok()?
+            .font_family(&info.settings)
+        });
         let (generation, tx) = (self.look.generation, self.tx.clone());
         let spawned = thread::Builder::new().name("jf-look".into()).spawn(move || {
             let result = match host.appearance_look(&plugin).recv_timeout(LOOK_WAIT) {
@@ -4135,8 +4169,25 @@ impl Actor {
     }
 
     fn publish_look(&mut self, look: Option<&jf_plugin_host::Look>, plugin: Option<&str>) {
+        self.look.last = look.cloned().zip(plugin.map(str::to_owned));
+        self.republish_look();
+    }
+
+    /// Publishes the `Look` slice again from the plugin's last look, the
+    /// settings and Pro (ADR-0039: the glass style and the backdrop follow
+    /// the settings, and need Pro).
+    fn republish_look(&mut self) {
         self.look.version += 1;
-        let snapshot = Arc::new(crate::look::resolve(look, plugin, self.look.version));
+        let (look, plugin) = match &self.look.last {
+            Some((look, plugin)) => (Some(look), Some(plugin.as_str())),
+            None => (None, None),
+        };
+        let extras = crate::look::Extras {
+            font_family: self.look.font_family.as_deref(),
+            settings: &self.settings,
+            pro: self.pro.active(),
+        };
+        let snapshot = Arc::new(crate::look::resolve(look, plugin, extras, self.look.version));
         self.shared.update(|s| s.look = snapshot.clone());
         self.shared.emit(Event::Look(snapshot));
     }
@@ -4952,6 +5003,7 @@ fn spawn_media_worker(
                 backdrop_dark,
                 blurred_cover_light,
                 blurred_cover_dark,
+                fluid: t.fluid,
             };
             let _ = tx.send(Msg::Media(MediaMsg::Theme(Box::new(snapshot))));
         }

@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use common::*;
 use jf_core::{
-    CodeError, CodeProblem, CodeState, Command, Config, Distribution, Event, ProClock, ProCodeStatus,
-    ProConfig, ProSource, SecretStore, Settings, Status, Store, StoreEntitlement, Typeface,
+    CodeError, CodeProblem, CodeState, Command, Config, Distribution, Event, FluidMotion, GlassStyle,
+    NowPlayingBackground, ProClock, ProCodeStatus, ProConfig, ProSource, SecretStore, Settings, Status,
+    Store, StoreEntitlement, Typeface,
 };
 use jf_licence::check::{DAY_MS, GRACE_MS};
 use jf_licence::codes::Code;
@@ -472,6 +473,91 @@ fn the_look_comes_from_the_appearance_plugin_while_pro_is_active() {
         |e| matches!(e, Event::Look(l) if !l.customized),
     );
     assert_eq!(env.core.snapshot().look.plugin, None);
+}
+
+/// A look plugin of API 1.6 whose schema has a font setting (ADR-0039).
+const FONT_SCHEMA: &str = r#"{
+    "type": "object",
+    "properties": {
+        "look": { "type": "string", "maxLength": 4096, "default": "{}" },
+        "nan_glass": { "type": "boolean", "default": false },
+        "typeface": {
+            "type": "string",
+            "format": "font",
+            "oneOf": [{ "const": "system", "title": "System" }, { "const": "serif", "title": "Serif" }],
+            "default": "system"
+        }
+    }
+}"#;
+
+#[test]
+fn the_glass_style_the_fluid_backdrop_and_the_font_follow_pro() {
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    let manifest = look_manifest().replace("api_version = \"1.2\"", "api_version = \"1.6\"");
+    env.install_with_schema("appearance", &manifest, LOOK, FONT_SCHEMA);
+    env.settings(LOOK, json!({ "typeface": "Avenir Next" }));
+    let settings = Settings {
+        glass_style: GlassStyle::Smoked,
+        now_playing_background: NowPlayingBackground::Fluid,
+        fluid_motion: FluidMotion::Calm,
+        ..env.core.snapshot().settings.as_ref().clone()
+    };
+    env.run(
+        Command::SetSettings { settings },
+        |e| matches!(e, Event::Settings(s) if s.glass_style == GlassStyle::Smoked),
+    );
+    // Without Pro: Standard glass and the Artwork backdrop; the choices are kept.
+    let look = env.core.snapshot().look;
+    assert_eq!(
+        (
+            look.glass_style,
+            look.backdrop,
+            look.fluid.is_none(),
+            look.font_family.is_none()
+        ),
+        (GlassStyle::Standard, NowPlayingBackground::Artwork, true, true)
+    );
+    assert_eq!(env.core.snapshot().settings.glass_style, GlassStyle::Smoked);
+
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Look(l) if l.customized && l.glass_style == GlassStyle::Smoked),
+    );
+    let look = env.core.snapshot().look;
+    assert_eq!(look.backdrop, NowPlayingBackground::Fluid);
+    assert_eq!(look.fluid, Some(jf_core::fluid_spec(FluidMotion::Calm)));
+    assert_eq!(look.glass_recipe, jf_core::glass_recipe(GlassStyle::Smoked));
+    assert_eq!(
+        look.font_family.as_deref(),
+        Some("Avenir Next"),
+        "read from the plugin's settings"
+    );
+    assert_eq!(look.typeface, Typeface::System);
+    // The theme carries the Fluid backdrop's colours even before anything plays.
+    let theme = env.core.snapshot().theme;
+    assert!(theme.is_none_or(|t| t.fluid.light.iter().all(|c| c[3] == 255)));
+
+    // A preset is the plugin's again.
+    let id = env.core.send(Command::SetPluginSettings {
+        id: LOOK.into(),
+        settings_json: json!({ "typeface": "serif" }).to_string(),
+    });
+    wait_for(&env.events, Duration::from_secs(20), |e| {
+        assert!(!matches!(e, Event::CommandFailed { id: failed, .. } if *failed == id));
+        matches!(e, Event::Look(l) if l.customized && l.font_family.is_none())
+    });
+
+    // Without Pro again, back to Standard and Artwork.
+    env.run(
+        Command::RemoveCode,
+        |e| matches!(e, Event::Look(l) if l.glass_style == GlassStyle::Standard),
+    );
+    let look = env.core.snapshot().look;
+    assert_eq!(
+        (look.backdrop, look.fluid.clone()),
+        (NowPlayingBackground::Artwork, None)
+    );
 }
 
 /// A releases list as GitHub's API gives it, with invented releases. Every build is offered

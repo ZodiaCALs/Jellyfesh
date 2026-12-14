@@ -10,6 +10,10 @@ use jf_engine::{
 use jf_library::{ScanProgress, ScanReport};
 use jf_lyrics::{LyricDoc, LyricTimeline};
 use jf_palette::Theme;
+/// Glass styles and the Fluid backdrop's motion presets and colours (ADR-0039).
+pub use jf_palette::{
+    FluidGlow, FluidKeyframe, FluidMotion, FluidPalette, FluidSpec, GlassRecipe, GlassStyle,
+};
 use jf_plugin_host::{HostOptions, SecretStore};
 use jf_session::{RepeatMode, TrackRef};
 use serde::{Deserialize, Serialize};
@@ -1017,6 +1021,13 @@ pub struct Settings {
     /// panels on solid Cloud or a 90% frosted fill
     /// (`jf_tokens::panel::FROSTED_ALPHA`). The apps apply it.
     pub panel_material: PanelMaterial,
+    /// Glass Style (Settings › Appearance › Transparency; ADR-0039, Jellyfesh
+    /// Pro). The apps draw [`LookSnapshot::glass_style`], which is Standard
+    /// while Pro is off; this keeps the person's choice.
+    pub glass_style: GlassStyle,
+    /// Fluid Motion (Settings › Appearance › Now Playing Backdrop, with the
+    /// Fluid backdrop; ADR-0039): Calm, Flowing or Lively.
+    pub fluid_motion: FluidMotion,
 }
 
 /// What Now Playing shows behind it (ADR-0029 §6).
@@ -1031,6 +1042,10 @@ pub enum NowPlayingBackground {
     BlurredCover,
     /// Misty's field at the theme's hue.
     Misty,
+    /// Soft glows in the artwork's colours drifting behind Now Playing
+    /// (`ThemeSnapshot::fluid`, `jf_palette::fluid_spec`; ADR-0039). Jellyfesh
+    /// Pro: while Pro is off, [`LookSnapshot::backdrop`] is Artwork.
+    Fluid,
 }
 
 /// What settings panels are made of (Misty 1.2 MAT-05).
@@ -1052,7 +1067,9 @@ impl Settings {
     pub(crate) fn backdrop_in_step(&mut self, before: Option<&Settings>) {
         let style = |background| match background {
             NowPlayingBackground::Misty => BackdropStyle::Misty,
-            NowPlayingBackground::Artwork | NowPlayingBackground::BlurredCover => BackdropStyle::Artwork,
+            NowPlayingBackground::Artwork
+            | NowPlayingBackground::BlurredCover
+            | NowPlayingBackground::Fluid => BackdropStyle::Artwork,
         };
         match before {
             Some(before) if self.now_playing_background != before.now_playing_background => {
@@ -1342,6 +1359,8 @@ impl Default for Settings {
             mini_player: MiniPlayerSettings::default(),
             now_playing_background: NowPlayingBackground::Artwork,
             panel_material: PanelMaterial::Solid,
+            glass_style: GlassStyle::Standard,
+            fluid_motion: FluidMotion::Flowing,
         }
     }
 }
@@ -2104,6 +2123,9 @@ pub struct ThemeSnapshot {
     /// `BlurredCover`.
     pub blurred_cover_light: Option<PathBuf>,
     pub blurred_cover_dark: Option<PathBuf>,
+    /// The Fluid backdrop's four colours for each appearance (ADR-0039): from
+    /// the artwork, or the field's colours at `hue` without one.
+    pub fluid: FluidPalette,
 }
 
 /// Library scan progress.
@@ -2608,9 +2630,12 @@ pub enum MiniPlayerStyle {
 }
 
 /// The `Look` slice: every value resolved, defaults filled in, so the apps
-/// apply one thing (ADR-0020 §2). With `customized` false every value is the
-/// Luminous default. Reduce Transparency and the Transparency setting still
-/// win over `glass`; Reduce Motion still wins over motion.
+/// apply one thing (ADR-0020 §2). With `customized` false every value the
+/// appearance plugin gives is the Luminous default. Reduce Transparency and the
+/// Transparency setting still win over `glass`; Reduce Motion still wins over
+/// motion. From v0.1.1 (ADR-0039) it also says the font family, the glass
+/// style and the Now Playing backdrop to draw: those follow Jellyfesh Pro, not
+/// `customized` (the glass style and the backdrop are settings of the app).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LookSnapshot {
     pub version: u64,
@@ -2638,6 +2663,23 @@ pub struct LookSnapshot {
     pub customized: bool,
     /// That plugin.
     pub plugin: Option<String>,
+    /// The font for the whole interface: a family the appearance plugin's font
+    /// setting names (Customize's Typeface), or `None` for `typeface`. Apps
+    /// fall back to the system font where the family is missing.
+    pub font_family: Option<String>,
+    /// The glass style to draw (`Settings::glass_style` while Pro is active,
+    /// else Standard).
+    pub glass_style: GlassStyle,
+    /// How that style draws Misty's grades (`jf_palette::glass_recipe`): each
+    /// grade's tint alpha and blur ×, the saturation behind it, its own tint
+    /// and a thickness step for platform materials.
+    pub glass_recipe: GlassRecipe,
+    /// The Now Playing backdrop to draw: `Settings::now_playing_background`,
+    /// with Fluid read as Artwork while Pro is off.
+    pub backdrop: NowPlayingBackground,
+    /// While `backdrop` is Fluid: how its glows move, for `Settings::fluid_motion`
+    /// (`jf_palette::fluid_spec`); their colours are `ThemeSnapshot::fluid`.
+    pub fluid: Option<FluidSpec>,
 }
 
 impl LookSnapshot {
@@ -2674,6 +2716,11 @@ impl LookSnapshot {
             mini_player: MiniPlayerStyle::Bar,
             customized: false,
             plugin: None,
+            font_family: None,
+            glass_style: GlassStyle::Standard,
+            glass_recipe: jf_palette::glass_recipe(GlassStyle::Standard),
+            backdrop: NowPlayingBackground::Artwork,
+            fluid: None,
         }
     }
 }

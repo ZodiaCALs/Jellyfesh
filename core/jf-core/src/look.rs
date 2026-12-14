@@ -1,18 +1,54 @@
 //! The `Look` slice (ADR-0020 §2): the active appearance plugin's look,
 //! checked by the plugin host, with the Luminous defaults filled in for
-//! everything it leaves out.
+//! everything it leaves out; and from v0.1.1 (ADR-0039) the font family its
+//! font setting names, and the glass style and Now Playing backdrop the
+//! settings choose, which need Jellyfesh Pro.
 
 use jf_plugin_host as host;
 
 use crate::types::{
-    Density, HomeSection, LookSnapshot, LyricsHighlight, LyricsWeight, MiniPlayerStyle, NowPlayingLayout,
-    Place, Typeface,
+    Density, GlassStyle, HomeSection, LookSnapshot, LyricsHighlight, LyricsWeight, MiniPlayerStyle,
+    NowPlayingBackground, NowPlayingLayout, Place, Settings, Typeface,
 };
 
+/// What the slice is made from besides the plugin's look.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Extras<'a> {
+    /// The family the plugin's font setting names (its settings, read by the
+    /// host: `SettingsSchema::font_family`).
+    pub font_family: Option<&'a str>,
+    pub settings: &'a Settings,
+    /// Jellyfesh Pro is active.
+    pub pro: bool,
+}
+
 /// The slice for `look` from `plugin` (already checked by the host), or the
-/// defaults when there is none.
-pub(crate) fn resolve(look: Option<&host::Look>, plugin: Option<&str>, version: u64) -> LookSnapshot {
-    let defaults = LookSnapshot::defaults(version);
+/// defaults when there is none, with the settings' glass style and backdrop
+/// (Pro) and the plugin's font family.
+pub(crate) fn resolve(
+    look: Option<&host::Look>,
+    plugin: Option<&str>,
+    extras: Extras<'_>,
+    version: u64,
+) -> LookSnapshot {
+    let settings = extras.settings;
+    let glass_style = if extras.pro {
+        settings.glass_style
+    } else {
+        GlassStyle::Standard
+    };
+    let backdrop = match settings.now_playing_background {
+        NowPlayingBackground::Fluid if !extras.pro => NowPlayingBackground::Artwork,
+        chosen => chosen,
+    };
+    let defaults = LookSnapshot {
+        glass_style,
+        glass_recipe: jf_palette::glass_recipe(glass_style),
+        backdrop,
+        fluid: (backdrop == NowPlayingBackground::Fluid)
+            .then(|| jf_palette::fluid_spec(settings.fluid_motion)),
+        ..LookSnapshot::defaults(version)
+    };
     let (Some(look), Some(plugin)) = (look, plugin) else {
         return defaults;
     };
@@ -37,6 +73,11 @@ pub(crate) fn resolve(look: Option<&host::Look>, plugin: Option<&str>, version: 
         mini_player: look.mini_player.map_or(defaults.mini_player, mini_player),
         customized: true,
         plugin: Some(plugin.to_owned()),
+        font_family: extras
+            .font_family
+            .and_then(jf_plugin_host::schema::font_name)
+            .map(str::to_owned),
+        ..defaults
     }
 }
 
@@ -117,6 +158,15 @@ fn mini_player(m: host::MiniPlayerStyle) -> MiniPlayerStyle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::FluidMotion;
+
+    fn extras(settings: &Settings, pro: bool) -> Extras<'_> {
+        Extras {
+            font_family: None,
+            settings,
+            pro,
+        }
+    }
 
     #[test]
     fn defaults_fill_what_the_plugin_leaves_out() {
@@ -127,7 +177,8 @@ mod tests {
             lyrics_highlight: Some(host::Highlight::Custom(0x00ff_8800)),
             ..host::Look::default()
         };
-        let resolved = resolve(Some(&look), Some("org.x"), 3);
+        let settings = Settings::default();
+        let resolved = resolve(Some(&look), Some("org.x"), extras(&settings, true), 3);
         assert!(resolved.customized);
         assert_eq!(resolved.corner_scale, 1.5);
         assert_eq!(resolved.glass, 1.0);
@@ -140,8 +191,100 @@ mod tests {
             LyricsHighlight::Custom { rgb: 0x00ff_8800 }
         );
         assert_eq!(resolved.plugin.as_deref(), Some("org.x"));
-        let none = resolve(None, None, 4);
+        assert_eq!(resolved.font_family, None);
+        let none = resolve(None, None, extras(&settings, false), 4);
         assert_eq!(none, LookSnapshot::defaults(4));
         assert!(!none.customized);
+    }
+
+    /// The font family comes with the plugin's look: without one (Pro off, or
+    /// no appearance plugin) the app's own font stays (ADR-0039).
+    #[test]
+    fn the_font_family_needs_the_plugins_look() {
+        let settings = Settings::default();
+        fn with<'a>(font: Option<&'a str>, settings: &'a Settings) -> Extras<'a> {
+            Extras {
+                font_family: font,
+                settings,
+                pro: true,
+            }
+        }
+        let look = host::Look::default();
+        let resolved = resolve(
+            Some(&look),
+            Some("org.x"),
+            with(Some("  Avenir Next "), &settings),
+            1,
+        );
+        assert_eq!(resolved.font_family.as_deref(), Some("Avenir Next"));
+        assert_eq!(resolved.typeface, Typeface::System);
+        assert_eq!(
+            resolve(Some(&look), Some("org.x"), with(Some("   "), &settings), 1).font_family,
+            None
+        );
+        let long = "x".repeat(200);
+        assert_eq!(
+            resolve(Some(&look), Some("org.x"), with(Some(&long), &settings), 1).font_family,
+            None
+        );
+        assert_eq!(
+            resolve(None, None, with(Some("Avenir Next"), &settings), 1).font_family,
+            None
+        );
+    }
+
+    /// The glass style and the Fluid backdrop are Pro: with Pro off they read
+    /// as Standard and Artwork, and the choices are kept (ADR-0039).
+    #[test]
+    fn glass_styles_and_the_fluid_backdrop_need_pro() {
+        let settings = Settings {
+            glass_style: GlassStyle::Smoked,
+            now_playing_background: NowPlayingBackground::Fluid,
+            fluid_motion: FluidMotion::Lively,
+            ..Settings::default()
+        };
+        let on = resolve(None, None, extras(&settings, true), 1);
+        assert_eq!(
+            (on.glass_style, on.backdrop),
+            (GlassStyle::Smoked, NowPlayingBackground::Fluid)
+        );
+        assert_eq!(on.glass_recipe, jf_palette::glass_recipe(GlassStyle::Smoked));
+        assert_eq!(on.fluid, Some(jf_palette::fluid_spec(FluidMotion::Lively)));
+        assert!(!on.customized, "no appearance plugin is needed");
+        let off = resolve(None, None, extras(&settings, false), 1);
+        assert_eq!(
+            (off.glass_style, off.backdrop, off.fluid.is_none()),
+            (GlassStyle::Standard, NowPlayingBackground::Artwork, true)
+        );
+        assert_eq!(off.glass_recipe, jf_palette::glass_recipe(GlassStyle::Standard));
+        // The free backdrops stay as chosen without Pro.
+        for free in [
+            NowPlayingBackground::Artwork,
+            NowPlayingBackground::BlurredCover,
+            NowPlayingBackground::Misty,
+        ] {
+            let settings = Settings {
+                now_playing_background: free,
+                ..Settings::default()
+            };
+            let look = resolve(None, None, extras(&settings, false), 1);
+            assert_eq!((look.backdrop, look.fluid), (free, None));
+        }
+        // A plugin's look keeps them too.
+        let look = host::Look::default();
+        let with_plugin = resolve(Some(&look), Some("org.x"), extras(&settings, true), 1);
+        assert_eq!(with_plugin.glass_style, GlassStyle::Smoked);
+        assert_eq!(with_plugin.backdrop, NowPlayingBackground::Fluid);
+    }
+
+    #[test]
+    fn fluid_keeps_the_artwork_style_in_step() {
+        let before = Settings::default();
+        let mut after = Settings {
+            now_playing_background: NowPlayingBackground::Fluid,
+            ..before.clone()
+        };
+        after.backdrop_in_step(Some(&before));
+        assert_eq!(after.style, crate::types::BackdropStyle::Artwork);
     }
 }
