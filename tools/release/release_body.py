@@ -5,9 +5,10 @@ to the release notes (release.yml's publish job; docs/github.md).
     python3 tools/release/release_body.py --version 0.0.7 --tag v0.0.7 --repository OWNER/NAME
         --files DIR [--notarized] [--windows-signed] [--pro-preview] [--out FILE]
 
-DIR holds the release's files, named Jellyfesh-<version>-<Platform>.<ext>. A platform whose file
-is missing says it is coming (the Android APK when the signing key is not set) instead of
-linking to nothing. --notarized and --windows-signed say whether the macOS disk image is
+DIR holds the release's files, named Jellyfesh-<version>-<Platform>.<ext>. Without Jellyfesh's
+Android signing key the APK is an unofficial build, Jellyfesh-<version>-Android-Unofficial.apk,
+signed with a temporary key (release.yml), and its row says so. A platform whose file is missing
+says it is coming instead of linking to nothing. --notarized and --windows-signed say whether the macOS disk image is
 notarized and the Windows installer signed; without them, the row says how to open an unsigned
 download. --pro-preview says Pro features are free in these builds.
 """
@@ -24,6 +25,9 @@ ROWS = [
     ("Web", "Web.zip", "A current browser; a web server of your own"),
     ("Community plugins", "Community-Plugins.zip", "The macOS, Windows, Linux or Android app"),
 ]
+# A platform's file when the release was built without Jellyfesh's signing key for it: an
+# unofficial build, signed with a temporary key made for that build (release.yml).
+UNOFFICIAL = {"Android": "Android-Unofficial.apk"}
 
 
 def how_to(platform, name, args):
@@ -53,10 +57,17 @@ def how_to(platform, name, args):
     raise ValueError(platform)
 
 
-def coming(platform):
+def how_to_unofficial(platform):
+    """The 'How to install' cell of a platform whose file is an unofficial build."""
     if platform == "Android":
-        return ("Coming soon: this release was built without Jellyfesh's Android signing key, so it has"
-                " no APK yet.")
+        return ("**Unofficial build**, signed with a temporary key made for this release, not Jellyfesh's"
+                " Android release key. Open it on your device and allow installing apps from this source"
+                " when Android asks. A later version can't install over it: uninstall this one first,"
+                " which removes Jellyfesh's settings and sign-ins on the device.")
+    raise ValueError(platform)
+
+
+def coming(platform):
     return "Coming soon: not in this release yet."
 
 
@@ -81,11 +92,16 @@ def main():
     ]
     for platform, suffix, requirements in ROWS:
         name = f"Jellyfesh-{args.version}-{suffix}"
+        unofficial = f"Jellyfesh-{args.version}-{UNOFFICIAL[platform]}" if platform in UNOFFICIAL else None
+        title = f"**{platform}**"
         if os.path.isfile(os.path.join(args.files, name)):
             cell, install = f"[{name}]({base}/{name})", how_to(platform, name, args)
+        elif unofficial and os.path.isfile(os.path.join(args.files, unofficial)):
+            title += " (unofficial)"
+            cell, install = f"[{unofficial}]({base}/{unofficial})", how_to_unofficial(platform)
         else:
             cell, install = "—", coming(platform)
-        lines.append(f"| **{platform}** | {cell} | {requirements} | {install} |")
+        lines.append(f"| {title} | {cell} | {requirements} | {install} |")
     lines += [
         "",
         "Every file's SHA-256 is in [SHA256SUMS.txt]"

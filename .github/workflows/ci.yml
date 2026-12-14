@@ -133,12 +133,10 @@ jobs:
           done
           python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/linux/app/share/jellyfesh/plugins" \
             --direct "$RUNNER_TEMP/macos-direct" --store "$RUNNER_TEMP/macos-app-store"
-      - name: The release's text
-        run: |
-          mkdir -p "$RUNNER_TEMP/files"
-          touch "$RUNNER_TEMP/files/Jellyfesh-0.0.0-macOS.dmg"
-          python3 tools/release/release_body.py --version 0.0.0 --tag v0.0.0 \
-            --repository "$GITHUB_REPOSITORY" --files "$RUNNER_TEMP/files" --pro-preview
+      # The release's Download table: each platform's row, the Android APK official, unofficial or
+      # missing, and the Jellyfesh Pro line.
+      - name: The release's text (tools/release/release_body.py)
+        run: python3 tools/release/test_release_body.py
       - name: The website's legal pages match legal/
         run: python3 tools/release/legal_pages.py --check
 
