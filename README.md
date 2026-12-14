@@ -14,12 +14,12 @@
   <a href="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml"><img src="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml/badge.svg?branch=main" alt="Jellyfesh Web status"></a>
 </p>
 
-> **v0.1.0 "Overture", the first full release.** Every Jellyfesh Pro
-> feature (AI Lyrics, AI Sorting and Customize) free for everyone, with no
-> code needed, Radio from your liked songs, a QR code beside Jellyfin's
-> Quick Connect code, downloads named and tagged your way, the unofficial
-> NetEase Cloud Music and QQ Music plugins behind one switch, and faster
-> pages, covers, search and sources. Read the
+> **v0.1.0 "Overture", the first full release.** Jellyfesh Pro unlocked
+> with a code (AI Lyrics, AI Sorting and Customize; everything else is
+> free), Radio from your liked songs, a QR code beside Jellyfin's Quick
+> Connect code, downloads named and tagged your way, the unofficial NetEase
+> Cloud Music and QQ Music plugins behind one switch, and faster pages,
+> covers, search and sources. Read the
 > [release notes](docs/releases/v0.1.0.md) for what is new, what has been
 > tested and what is known not to work yet.
 
@@ -92,8 +92,7 @@ integration on every change (the Windows app is also started there) but
 have not yet been run on physical devices by the project; see the release
 notes' known limitations. Jellyfesh is free, Radio, downloads and QR
 sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting and
-Customize, free for everyone in v0.1.0. A later version will unlock Pro
-with a code entered in Settings › Extensions › Jellyfesh Pro
+Customize, unlocked with a code in Settings › Extensions › Jellyfesh Pro
 ([ADR-0021](docs/adr/0021-jellyfesh-pro.md),
 [ADR-0032](docs/adr/0032-pro-codes.md)).
 

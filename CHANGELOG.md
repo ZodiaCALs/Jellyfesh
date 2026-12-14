@@ -14,25 +14,19 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [0.1.0] - 2026-12-14
 
-The first full release: every Jellyfesh Pro feature (AI Lyrics, AI Sorting
-and Customize) free for everyone, with the Pro codes a later version will
-need, Radio, a QR code beside Jellyfin's Quick Connect code, download
-settings you can pick, the unofficial plugins included behind Allow
-Unofficial Plugins, and faster pages, covers, search and sources, with the
-Mac's Now Playing back in its window, rounded corners across the apps and
-Linux at phone sizes ([release notes](docs/releases/v0.1.0.md); ADR-0032,
-ADR-0033, ADR-0034, ADR-0035, ADR-0036, ADR-0037).
+The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
+Sorting and Customize; everything else is free), Radio, a QR code beside
+Jellyfin's Quick Connect code, download settings you can pick, the
+unofficial plugins included behind Allow Unofficial Plugins, and faster
+pages, covers, search and sources, with the Mac's Now Playing back in its
+window, rounded corners across the apps and Linux at phone sizes
+([release notes](docs/releases/v0.1.0.md); ADR-0032, ADR-0033, ADR-0034,
+ADR-0035, ADR-0036, ADR-0037).
 
 ### Added
 
-- **Jellyfesh Pro is free for everyone in this version** (the owner's
-  decision of 2026-12-14): AI Lyrics, AI Sorting and Customize work in all
-  five apps with no code needed, and Settings › Extensions › Jellyfesh Pro
-  says "Pro features are free in this version." A later version will
-  unlock Pro with a code, as below.
-- **Jellyfesh Pro codes** (ADR-0032), for the versions that require Pro;
-  in this one, where Pro is free, Enter Code… doesn't show. Settings ›
-  Extensions › Jellyfesh Pro › **Enter Code…** takes a 20-character code
+- **Jellyfesh Pro codes** (ADR-0032). Settings › Extensions › Jellyfesh
+  Pro › **Enter Code…** takes a 20-character code
   (`XXXXX-XXXXX-XXXXX-XXXXX`; case, spaces and dashes don't matter) and
   checks it against the owner's signed list of code hashes on GitHub. The
   status line says whether Pro is on and when the code was last checked,
@@ -167,36 +161,31 @@ ADR-0033, ADR-0034, ADR-0035, ADR-0036, ADR-0037).
   warning first (`--yes` accepts it).
 - **Full releases.** A tag `vX.Y.Z` of 0.1.0 or later is published as a
   full GitHub release, marked as the latest release and built without Pro
-  Preview, unless `tools/release/release_kind.py` lists its version as one
-  that ships with Pro free for everyone (`PRO_FREE`, which holds 0.1.0):
-  then it is built with Pro Preview. A tag with a pre-release part
-  (`v0.1.1-beta.1`) is still a pre-release with Pro Preview, as every
-  earlier release was. A full release stops before anything is built when
-  the secret `JF_PLUGIN_SIGNING_KEY` (without it the official plugins would
-  count as unofficial and start turned off) or, for a version that is not
-  Pro free, the variable `JF_LICENCE_PUBLIC_KEYS` (without it no Pro code
-  could unlock Pro) is missing, and names it; a Pro-free version without the
-  variable gets a notice instead (docs/github.md, "Full release or
-  pre-release").
+  Preview; a tag with a pre-release part (`v0.1.1-beta.1`) is still a
+  pre-release with Pro Preview, as every earlier release was. A full
+  release stops before anything is built when the secret
+  `JF_PLUGIN_SIGNING_KEY` (without it the official plugins would count as
+  unofficial and start turned off) or the variable `JF_LICENCE_PUBLIC_KEYS`
+  (without it no Pro code could unlock Pro) is missing, and names it
+  (docs/github.md, "Full release or pre-release").
 - **Check for Updates** in a full release offers only newer full releases;
   a pre-release, the 0.0.x betas included, still offers pre-releases and
   full releases.
-- Pro Preview builds (this version, pre-releases and test builds) say
-  "Pro features are free in this version." instead of naming the public
+- Pro Preview builds, which are now pre-releases and test builds, say "Pro
+  features are free in this preview build." instead of naming the public
   beta, with one translation in every app; the release's text, the licence
   agreement's and terms of sale's drafts (still drafts) and docs/web.md (the
   Web download is `Jellyfesh-<version>-Web.zip`) follow.
 - Once there is a full release, the website follows the newest one: its
-  downloads, and Jellyfesh Web with Pro Preview as that release has it (on
-  for this version, where Pro is free; off for a release that requires a
-  code) unless the repository variable `JF_PRO_PREVIEW` says otherwise. A
-  later pre-release changes neither; before the first full release the
-  website follows the newest release, as before.
+  downloads, and Jellyfesh Web without Pro Preview unless the repository
+  variable `JF_PRO_PREVIEW` says otherwise. A later pre-release changes
+  neither; before the first full release the website follows the newest
+  release, as before.
 - The website's home page shows Radio, File Names, the QR code beside
   Quick Connect, the unofficial plugins' switch and what Jellyfesh Pro
-  adds, free for everyone in this version, with new pictures of Jellyfesh
-  Web and the Linux app playing sample music; it no longer calls Jellyfesh
-  a public beta, and the v0.0.7 film goes.
+  adds, with new pictures of Jellyfesh Web and the Linux app playing
+  sample music; it no longer calls Jellyfesh a public beta, and the v0.0.7
+  film goes.
 - **Faster library pages** (ADR-0037; measured on a synthetic library of
   50,000 generated tracks in this repository's tests, release build, a shared
   4-vCPU cloud container, not on real libraries): Songs sorted by artist,
