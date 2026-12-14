@@ -26,6 +26,7 @@
   import { type App as AppState, provideApp } from './lib/app';
   import { t } from './lib/i18n/index.svelte';
   import { bottomPlayer, type Place, placesInOrder } from './lib/look';
+  import { toggleTranslations } from './lib/nowPlaying';
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
   import { sheets } from './lib/state/sheets.svelte';
   import { toast, toasts } from './lib/state/toast.svelte';
@@ -201,6 +202,12 @@
       if (element.closest('button, a, [role="slider"], [role="switch"], summary')) return;
       player.toggle();
       event.preventDefault();
+      return;
+    }
+    // Show Translations: T, while the song playing has a translation (ADR-0038 §2; browsers keep
+    // Ctrl+T and Ctrl+Shift+T for their tabs).
+    if (event.code === 'KeyT' && !mod && !event.altKey && !event.shiftKey) {
+      if (toggleTranslations(app)) event.preventDefault();
       return;
     }
     if (event.shiftKey && !mod && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {

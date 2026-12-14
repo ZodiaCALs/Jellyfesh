@@ -113,6 +113,8 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | Panel Material | パネルの素材 | 面板材质 | 面板材質 |  |
 | Solid | 不透明 | 不透明 | 不透明 |  |
 | Frosted | すりガラス | 磨砂 | 磨砂 |  |
+| Vinyl (Now Playing's button: the artwork as a turning record, v0.1.1, ADR-0038) | レコード | 黑胶唱片 | 黑膠唱片 | The record itself, not the material: not ビニール, 乙烯基. |
+| Show Translations (Now Playing's button since v0.1.1, as the Lyrics setting) | 翻訳を表示 | 显示翻译 | 顯示翻譯 | One string for the setting and the button. |
 
 ### AI Sorting
 

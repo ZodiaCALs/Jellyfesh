@@ -328,6 +328,42 @@ function listedSong(app: App, row: Row): { plugin: string; item: Item } | null {
   return song?.plugin === LIBRARY ? song : null;
 }
 
+/** A name in Now Playing's line under the title (ADR-0038 §3): its text, and what choosing it does
+ *  (`null` for plain text). */
+export interface NamePiece {
+  text: string;
+  go: (() => void) | null;
+}
+
+/** The artist line in pieces, as jf-web gives them: each name with the id of the page it opens. */
+interface ArtistPiece {
+  text: string;
+  artist: string | null;
+}
+
+/**
+ * Now Playing's names for the song playing (ADR-0038 §3): the artist line in pieces and the album.
+ * A library song's artists each open the library's artist page; a source's song's primary artist
+ * opens the source's artist page when the source gave its id (plugins name no other), the rest of
+ * the line is plain text; the album opens its page when the song knows it. A dropped file's names
+ * are plain text. Choosing one closes Now Playing and opens the page; Back returns to it.
+ */
+export function nowPlayingNames(app: App, row: Row): { artists: NamePiece[]; album: NamePiece | null } {
+  const song = listedSong(app, row);
+  let pieces: ArtistPiece[];
+  if (!song) pieces = row.artist ? [{ text: row.artist, artist: null }] : [];
+  else if (song.plugin === LIBRARY) pieces = JSON.parse(app.library.catalogue.artist_pieces(song.item.id)) as ArtistPiece[];
+  else pieces = JSON.parse(app.jf.source_artist_pieces(song.item.artist ?? undefined, song.item.artist_id ?? undefined)) as ArtistPiece[];
+  // A library song the catalogue no longer has: its artist as plain text.
+  if (pieces.length === 0 && row.artist) pieces = [{ text: row.artist, artist: null }];
+  const artists = pieces.map(({ text, artist }) => ({
+    text,
+    go: song && artist ? () => app.nav.open({ view: 'browse', plugin: song.plugin, item: stub('Artist', artist, text, null) }) : null,
+  }));
+  const album = row.album ? { text: row.album, go: song ? goToAlbum(app, song.plugin, song.item) : null } : null;
+  return { artists, album };
+}
+
 /**
  * The heart of the song playing, for the player bar and the capsule (docs/ui.md, "The player bar
  * takes the rows' heart and links"): the rows' heart, for any song but a dropped file.
