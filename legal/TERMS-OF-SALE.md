@@ -60,14 +60,15 @@ codes, as those stores' rules require.
 A purchase in one store does not carry over to another store or to a code,
 and a code does not carry over to an app store purchase.
 
-## 4. Pro Preview in preview builds
+## 4. Pro Preview
 
-Some preview builds of Jellyfesh (pre-releases and test builds) are marked
-**Pro Preview**. They unlock the Pro features for free and say "Pro
-features are free in this preview build" in Settings. Full releases are
-never Pro Preview. Pro Preview is not a purchase. A later version may end
-it; you then need Jellyfesh Pro to keep using the Pro features. When Pro
-stops being active, Jellyfesh returns its look to the standard one and
+Some versions of Jellyfesh are marked **Pro Preview**: versions we release
+with the Pro features free for everyone, such as Jellyfesh v0.1.0, and some
+preview builds (pre-releases and test builds). They unlock the Pro features
+for free, with no code needed, and say "Pro features are free in this
+version" in Settings. Pro Preview is not a purchase. A later version may
+end it; you then need Jellyfesh Pro to keep using the Pro features. When
+Pro stops being active, Jellyfesh returns its look to the standard one and
 stops running Pro features; nothing you made with Pro features is
 deleted.
 

@@ -41,9 +41,10 @@ Sorting, which groups a playlist's songs, and Customize, which changes
 Jellyfesh's look and layout.
 
 Pro is unlocked by a purchase in an app store or by a Jellyfesh Pro code, as the
-[Terms of Sale](TERMS-OF-SALE.md) describe. Some preview builds of
-Jellyfesh (pre-releases and test builds, never a full release) are marked
-**Pro Preview**: they unlock the Pro features for free and say so in
+[Terms of Sale](TERMS-OF-SALE.md) describe. Some versions of Jellyfesh are
+marked **Pro Preview**: versions we release with the Pro features free for
+everyone, such as Jellyfesh v0.1.0, and some preview builds (pre-releases
+and test builds). They unlock the Pro features for free and say so in
 Settings. Pro Preview is not a purchase and gives no right to Pro features
 in later versions.
 
