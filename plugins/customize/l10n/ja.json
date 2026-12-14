@@ -11,7 +11,7 @@
   "properties.aurora.description": "すべての画面の背後に、アートワークの色で光るグローの強さ。",
   "properties.aurora.x-jf-group": "外観",
   "properties.typeface.title": "書体",
-  "properties.typeface.description": "システムに入っているこのスタイルのフォントを使います。フォントは追加しません。",
+  "properties.typeface.description": "アプリ全体のフォントです。システムに入っているこのスタイルのフォント、またはこのデバイスにインストールされている任意のフォントを使います。Jellyfesh はフォントを追加せず、選んだフォントがない場合はシステムフォントを使います。",
   "properties.typeface.x-jf-group": "外観",
   "properties.text_size.title": "文字サイズ",
   "properties.text_size.description": "すべての文字の大きさ。85% から 130% まで。",
