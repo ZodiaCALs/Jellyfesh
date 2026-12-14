@@ -91,3 +91,110 @@ window.CONTENT = {
     ['ferrylights', 'Oct 28, 2026', '512', 'Saving this one for long drives.'],
   ],
 };
+
+// ---------- The v0.1.0 "Overture" film (scene-v0.1.0/) ----------
+// More invented albums (abstract covers from tools/make_assets.py), and the film's songs, lyric
+// lines, playlists, accounts and servers, all made up. The servers' addresses are in
+// 192.0.2.0/24, a block kept for documentation (RFC 5737) that no real server uses, so the QR
+// code on screen leads nowhere.
+Object.assign(window.CONTENT.albums, {
+  'tin-roof': { title: 'Tin Roof Weather', artist: 'The Gable Hours', year: 2026 },
+  'paper-moons': { title: 'Paper Moons', artist: 'Odile & the Orchard', year: 2026 },
+  'citrus-hour': { title: 'Citrus Hour', artist: 'Marigold Static', year: 2025 },
+  'slow-orbit': { title: 'Slow Orbit', artist: 'Kestrel Bay', year: 2026 },
+  fernlight: { title: 'Fernlight', artist: 'Aster Holm', year: 2026 },
+  'glass-kites': { title: 'Glass Kites', artist: 'Miro Hale', year: 2025 },
+});
+
+window.CONTENT.overture = {
+  // Accounts and servers.
+  jellyfin: { account: 'sam', server: 'http://192.0.2.10:8096', code: '482 913' },
+  navidrome: { account: 'robin', other: 'sam', server: 'http://192.0.2.24:4533' },
+
+  // Radio: liked songs, then the songs Radio finds, a few at a time.
+  favourites: [
+    ['Tidewater Hours', 'low-tide', '3:48'],
+    ['Lilac Wire', 'saltglass', '3:05'],
+    ['Paper Moons', 'paper-moons', '3:36'],
+    ['Slow Satellites', 'northern-arcade', '4:12'],
+    ['Colour Runs', 'velvet', '3:31'],
+  ],
+  radio: [
+    ['Low Light Ferry', 'night-ferry', '3:52'],
+    ['Undertow Letters', 'low-tide', '4:05'],
+    ['Kites Over Water', 'glass-kites', '3:27'],
+    ['Lilac Wire', 'saltglass', '3:05'],
+    ['Fernlight', 'fernlight', '3:44'],
+    ['Copper Morning', 'copper', '3:18'],
+    ['Rain on Tin', 'tin-roof', '4:21'],
+    ['Second Orbit', 'slow-orbit', '3:59'],
+    ['Weightless', 'weightless', '3:33'],
+  ],
+
+  // For You: Because You Played shelves.
+  becauseYouPlayed: [
+    ['Juniper Atlas', ['low-tide', 'paper-moons', 'glass-kites', 'saltglass', 'fernlight', 'weightless', 'night-ferry']],
+    ['Cassia Drift', ['velvet', 'citrus-hour', 'afterglow', 'glasshouse', 'signal-fires', 'copper', 'moth-light']],
+  ],
+  // Discover on a Navidrome server.
+  discover: {
+    recentlyAdded: ['slow-orbit', 'tin-roof', 'citrus-hour', 'fernlight', 'glass-kites', 'paper-moons', 'northern-arcade'],
+    mostPlayed: [
+      ['Second Orbit', 'slow-orbit', '3:59'],
+      ['Rain on Tin', 'tin-roof', '4:21'],
+      ['Citrus Hour', 'citrus-hour', '3:12'],
+      ['Kites Over Water', 'glass-kites', '3:27'],
+    ],
+    random: ['moth-light', 'greenhouse', 'afterglow', 'velvet', 'copper', 'signal-fires', 'saltglass'],
+  },
+
+  // AI Lyrics: a song without lyrics.
+  aiSong: {
+    title: 'Paper Moons',
+    album: 'paper-moons',
+    lines: [
+      'Fold the night into a paper moon',
+      'Hang it where the morning comes too soon',
+      'Every crease a place we used to know',
+      'Light it up and let the river glow',
+    ],
+    engine: 'Whisper Base on this device',
+  },
+  // The lyrics bar and Desktop Lyrics.
+  barSong: {
+    title: 'Second Orbit',
+    album: 'slow-orbit',
+    line: 'We go round and round the quiet sun',
+    desktop: ['Count the satellites before we sleep', 'Every one a promise that we keep'],
+  },
+  // Customize.
+  lookSong: {
+    title: 'Citrus Hour',
+    album: 'citrus-hour',
+    lines: ['Pour the summer in a tall glass', 'Watch the afternoon go slowly past', 'Turn the music up to something bright', 'Hold the hour till it turns to light'],
+  },
+  // The Mac's Now Playing.
+  macSong: { title: 'Kites Over Water', album: 'glass-kites', lines: ['Paper wings above the harbour wall', 'Hold the string and never let them fall'] },
+
+  // Search by source.
+  search: {
+    query: 'orbit',
+    songs: [
+      ['Second Orbit', 'slow-orbit', '3:59'],
+      ['Orbit Lights', 'northern-arcade', '3:41'],
+      ['Low Orbit Lullaby', 'glass-kites', '2:58'],
+    ],
+    albums: ['slow-orbit', 'northern-arcade', 'weightless', 'night-ferry'],
+  },
+
+  // Downloads: the song a file name is made for.
+  download: { album: 'low-tide', title: 'Tidewater Hours', track: '03', format: 'flac' },
+
+  // AI Sorting: a playlist and its groups.
+  playlist: { name: 'Late Night Drive', songs: 28 },
+  languageGroups: [['English', 14], ['Japanese', 6], ['Korean', 4], ['Mandarin', 3], ['Unknown Language', 1]],
+  moodGroups: [['Calm', 9], ['Romantic', 7], ['Upbeat', 6], ['Sad', 4], ['Instrumental', 2]],
+
+  // Jellyfesh Pro: an invented code (codes are checked against the owner's list; this is not one).
+  proCode: '7KQ2M-XW4RD-PN8TB-3HJ6F',
+};

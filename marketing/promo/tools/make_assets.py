@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the promo's sample artwork and the colours Jellyfesh gives it.
 
-    python3 marketing/promo/tools/make_assets.py [--jf PATH]
+    python3 marketing/promo/tools/make_assets.py [--jf PATH] [--only ID,ID]
 
 * assets/covers/<id>.jpg: an abstract gradient cover for every invented
   album in ALBUMS (nothing photographic, no text, no real releases);
@@ -14,6 +14,8 @@ The covers are deterministic (no randomness that depends on the machine).
 `jf` is the command-line edition of Jellyfesh, built with
 `cargo build -p jf-cli` (target/debug/jf); pass --jf to use another build.
 Without it, only the covers are made and the existing themes stay.
+`--only` makes just the albums named (their ids, comma-separated), so adding
+an album leaves the files of the others as they are.
 """
 import json
 import os
@@ -46,6 +48,13 @@ ALBUMS = [
     ("signal-fires", "Signal Fires", "Fern & Forsythe", "blobs", ("#2a2f3a", "#111318"), ["#ff7a1a", "#ffb15c", "#ff4d2e"]),
     ("moth-light", "Moth Light", "Ivory Tides", "rings", ("#efe6cf", "#a99f8a"), ["#fff6d6", "#d9c08a", "#8c8fa8"]),
     ("velvet", "Velvet Static", "Cassia Drift", "beam", ("#3a0f3f", "#140616"), ["#ff6fb5", "#ff9a7a", "#b86bff"]),
+    # Added for the v0.1.0 film (scene-v0.1.0/).
+    ("tin-roof", "Tin Roof Weather", "The Gable Hours", "rings", ("#2b3a55", "#0d1424"), ["#8fb3ff", "#4d6bd8", "#e4ecff"]),
+    ("paper-moons", "Paper Moons", "Odile & the Orchard", "horizon", ("#f0cdb8", "#a9787a"), ["#fff1e0", "#e58f78", "#fffaf2"]),
+    ("citrus-hour", "Citrus Hour", "Marigold Static", "blobs", ("#ffcf5c", "#ff7a3d"), ["#fff2a8", "#ff5f6d", "#ffd36e"]),
+    ("slow-orbit", "Slow Orbit", "Kestrel Bay", "beam", ("#10243f", "#050b18"), ["#5cf2ff", "#3a6cff", "#a3fff0"]),
+    ("fernlight", "Fernlight", "Aster Holm", "blobs", ("#9fe0b0", "#1f7a50"), ["#d9ffcc", "#3fc47a", "#c8fff0"]),
+    ("glass-kites", "Glass Kites", "Miro Hale", "rings", ("#e8e3ff", "#8f84cc"), ["#ffffff", "#c9b8ff", "#7fd1ff"]),
 ]
 
 
@@ -120,6 +129,12 @@ def cover(index, style, base, glows):
 
 def main():
     jf = None
+    only = None
+    if "--only" in sys.argv:
+        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+        unknown = only - {album[0] for album in ALBUMS}
+        if unknown:
+            sys.exit(f"unknown album ids: {', '.join(sorted(unknown))}")
     if "--jf" in sys.argv:
         jf = sys.argv[sys.argv.index("--jf") + 1]
     else:
@@ -136,6 +151,8 @@ def main():
     env = dict(os.environ, JF_DATA_DIR=os.path.join(work, "data"), JF_CACHE_DIR=os.path.join(work, "cache"))
     try:
         for i, (cid, title, artist, style, base, glows) in enumerate(ALBUMS):
+            if only is not None and cid not in only:
+                continue
             path = os.path.join(covers, f"{cid}.jpg")
             cover(i, style, base, glows).save(path, quality=92, subsampling=0, optimize=True)
             if not jf:
