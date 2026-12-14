@@ -145,8 +145,8 @@
       show(steps, t > at(3.75));
       // Approved: the sheet's last step.
       const done = E.inout(seg(t, at(8.6), at(9)));
+      // The code step keeps its place, so the sheet keeps its size under the approved state.
       setStyle(codeStep, 'opacity', (1 - done).toFixed(3));
-      show(codeStep, done < 1);
       setStyle(doneStep, 'opacity', done.toFixed(3));
       show(doneStep, done > 0);
       fine(t, at(4.4), End);
@@ -319,7 +319,7 @@
     const tagsBox = $(page, '.tags2');
     const groups = $$(page, '.sgroup');
     // What lands on disk: the folders the name makes, the song, its lyrics and the cover.
-    const files = el(`<div class="files-card" style="left:1180px;top:430px">
+    const files = el(`<div class="files-card" style="left:1190px;top:400px">
       <p class="crumb">${icon('folder', 20)}<span>${esc(A.artist)}</span>${icon('forward', 16)}<span>${esc(A.title)}</span></p>
       <div class="frow"><span class="fthumb"><img src="${K.cover(D.album)}" alt=""></span><span>cover.jpg</span></div>
       <div class="frow"><span class="fglyph">${icon('note', 22)}</span><span>${D.track} ${esc(D.title)}.${D.format}</span></div>
@@ -349,13 +349,14 @@
     const fine = K.footnote(node, 'Downloads come from servers that allow them. In Jellyfesh Web, Choose Folder… needs Chrome or Edge on a computer.', { dark: false });
     // The camera over the page: each group in turn, at 1.45 times.
     const SC = 1.45;
+    // [shift left, group, scale]
     const camTrack = track([
-      [at(3.4), [0, -30]],
-      [at(7.7), [0, 0], E.inout],
-      [at(8.3), [0, 1], E.inout],
-      [at(11.7), [0, 1], E.inout],
-      [at(12.3), [-0.8, 2], E.inout],
-      [at(20), [-0.8, 2]],
+      [at(3.4), [0, 0, SC]],
+      [at(7.7), [0, 0, SC], E.inout],
+      [at(8.3), [0, 1, SC], E.inout],
+      [at(11.7), [0, 1, SC], E.inout],
+      [at(12.4), [-1, 2, 1.12], E.inout],
+      [at(20), [-1, 2, 1.12]],
     ]);
     let tops = null;
     return (t) => {
@@ -366,19 +367,19 @@
       if (!tops) tops = groups.map((g) => [g.offsetTop, g.offsetHeight]);
       // The page: in from below, then scrolled group by group; left for the files at bar 4.
       const inP = E.expo(seg(t, at(3.4), at(4.6)));
-      const [shift, gi] = camTrack(t);
+      const [shift, gi, sc] = camTrack(t);
       const gFloat = clamp(gi, 0, 2);
       const i0 = Math.floor(gFloat);
       const i1 = Math.min(2, i0 + 1);
       const f = gFloat - i0;
       const centre = lerp(tops[i0][0] + tops[i0][1] / 2, tops[i1][0] + tops[i1][1] / 2, f);
       const pw = 880;
-      const px = 960 - (pw / 2) * SC + shift * 300;
-      const py = 640 - centre * SC + (1 - inP) * 160;
+      const px = 960 - (pw / 2) * sc + shift * 420;
+      const py = 640 - centre * sc + (1 - inP) * 160;
       const webIn = E.inout(seg(t, at(15.6), at(16.1)));
       show(pageBox, t > at(3.35) && webIn < 1);
       setStyle(pageBox, 'opacity', (E.fluid(seg(t, at(3.4), at(4.1))) * (1 - webIn)).toFixed(3));
-      setStyle(pageBox, 'transform', `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) perspective(2400px) rotateX(${((1 - inP) * 12).toFixed(2)}deg) scale(${SC})`);
+      setStyle(pageBox, 'transform', `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) perspective(2400px) rotateX(${((1 - inP) * 12).toFixed(2)}deg) scale(${sc.toFixed(4)})`);
       groups.forEach((g, i) => setStyle(g, 'opacity', (0.35 + 0.65 * clamp(1 - Math.abs(gFloat - i) * 1.6)).toFixed(3)));
       // File Names: the parts, two by two, and the preview with them.
       const steps = [at(4.5), at(5.3), at(6.1), at(6.9)];
@@ -413,7 +414,7 @@
       // Lyrics and Cover Files, then what they save.
       K.setSwitch(page, 'lrc', t >= at(12.8));
       K.setSwitch(page, 'coverimg', t >= at(13.4));
-      const fp = K.float(files, t, at(13.8), { dy: 60, tilt: 0, rotY: -18, scale: 1.25 });
+      const fp = K.float(files, t, at(13.8), { dy: 60, tilt: 0, rotY: -18, scale: 1.12 });
       setStyle(files, 'opacity', (E.fluid(seg(t, at(13.8), at(14.3))) * (1 - webIn)).toFixed(3));
       show(files, t > at(13.75) && webIn < 1);
       frows.forEach((r, i) => setStyle(r, 'opacity', E.fluid(seg(t, at(14.1) + i * 0.1, at(14.5) + i * 0.1)).toFixed(3)));

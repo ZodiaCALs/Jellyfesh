@@ -390,7 +390,7 @@
       const dIn = E.fluid(seg(t, at(4.6), at(5.4)));
       show(dl, dIn > 0.001);
       setStyle(dl, 'opacity', dIn.toFixed(3));
-      setStyle(dl, 'transform', `translate3d(${(1430 - dl.offsetWidth / 2).toFixed(1)}px, ${(560 - dl.offsetHeight / 2 + (1 - dIn) * 24).toFixed(1)}px, 0)`);
+      setStyle(dl, 'transform', `translate3d(${(1390 - dl.offsetWidth / 2).toFixed(1)}px, ${(560 - dl.offsetHeight / 2 + (1 - dIn) * 24).toFixed(1)}px, 0)`);
       K.sweep(dlNow, dlTimes, t);
       const hover = fadeIn(t, at(8.1), 0.3);
       setStyle(dlBg, 'opacity', hover.toFixed(3));
