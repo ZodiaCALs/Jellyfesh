@@ -2,7 +2,8 @@
 //! checked by the plugin host, with the Luminous defaults filled in for
 //! everything it leaves out; and from v0.1.1 (ADR-0039) the font family its
 //! font setting names, and the glass style and Now Playing backdrop the
-//! settings choose, which need Jellyfesh Pro.
+//! settings choose, which need Jellyfesh Pro; and the vinyl record (ADR-0038
+//! §4), which needs Pro but no plugin. Lyrics have no glow (ADR-0038 §1).
 
 use jf_plugin_host as host;
 
@@ -23,8 +24,8 @@ pub(crate) struct Extras<'a> {
 }
 
 /// The slice for `look` from `plugin` (already checked by the host), or the
-/// defaults when there is none, with the settings' glass style and backdrop
-/// (Pro) and the plugin's font family.
+/// defaults when there is none, with the settings' glass style, backdrop and
+/// vinyl record (Pro) and the plugin's font family.
 pub(crate) fn resolve(
     look: Option<&host::Look>,
     plugin: Option<&str>,
@@ -47,6 +48,7 @@ pub(crate) fn resolve(
         backdrop,
         fluid: (backdrop == NowPlayingBackground::Fluid)
             .then(|| jf_palette::fluid_spec(settings.fluid_motion)),
+        vinyl: settings.vinyl && extras.pro,
         ..LookSnapshot::defaults(version)
     };
     let (Some(look), Some(plugin)) = (look, plugin) else {
@@ -61,7 +63,6 @@ pub(crate) fn resolve(
         text_scale: look.text_scale.unwrap_or(defaults.text_scale),
         density: look.density.map_or(defaults.density, density),
         lyrics_weight: look.lyrics_weight.map_or(defaults.lyrics_weight, weight),
-        lyrics_glow: look.lyrics_glow.unwrap_or(defaults.lyrics_glow),
         lyrics_highlight: look.lyrics_highlight.map_or(defaults.lyrics_highlight, highlight),
         sidebar: look.sidebar.as_ref().map_or(defaults.sidebar, |places| {
             places.iter().map(|p| place(*p)).collect()
@@ -286,5 +287,31 @@ mod tests {
         };
         after.backdrop_in_step(Some(&before));
         assert_eq!(after.style, crate::types::BackdropStyle::Artwork);
+    }
+
+    /// The vinyl record is the setting while Pro is active, with or without an
+    /// appearance plugin (ADR-0038 §4).
+    #[test]
+    fn vinyl_needs_pro_but_no_appearance_plugin() {
+        let settings = Settings {
+            vinyl: true,
+            ..Settings::default()
+        };
+        let without = resolve(None, None, extras(&settings, true), 5);
+        assert!(without.vinyl);
+        assert!(!without.customized);
+        assert_eq!(
+            without,
+            LookSnapshot {
+                vinyl: true,
+                ..LookSnapshot::defaults(5)
+            },
+            "everything else stays Luminous"
+        );
+        let with = resolve(Some(&host::Look::default()), Some("org.x"), extras(&settings, true), 6);
+        assert!(with.vinyl && with.customized);
+        assert!(!resolve(None, None, extras(&settings, false), 7).vinyl, "Pro is needed");
+        let off = Settings::default();
+        assert!(!resolve(Some(&host::Look::default()), Some("org.x"), extras(&off, true), 8).vinyl);
     }
 }

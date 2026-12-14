@@ -560,6 +560,52 @@ fn the_glass_style_the_fluid_backdrop_and_the_font_follow_pro() {
     );
 }
 
+/// The vinyl record (ADR-0038 §4) is part of Customize: the look shows it while Pro is active and
+/// the person chose it, with no appearance plugin, and keeps the choice while Pro is off.
+#[test]
+fn the_vinyl_record_needs_pro_and_follows_its_setting() {
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    let chosen = Settings {
+        vinyl: true,
+        ..(*env.core.snapshot().settings).clone()
+    };
+    env.run(
+        Command::SetSettings {
+            settings: chosen.clone(),
+        },
+        |e| matches!(e, Event::Settings(s) if s.vinyl),
+    );
+    assert!(!env.core.snapshot().look.vinyl, "without Pro the cover stays");
+
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Look(l) if l.vinyl),
+    );
+    assert!(
+        !env.core.snapshot().look.customized,
+        "no appearance plugin is needed"
+    );
+    env.run(
+        Command::SetSettings {
+            settings: Settings {
+                vinyl: false,
+                ..chosen.clone()
+            },
+        },
+        |e| matches!(e, Event::Look(l) if !l.vinyl),
+    );
+    env.run(
+        Command::SetSettings { settings: chosen },
+        |e| matches!(e, Event::Look(l) if l.vinyl),
+    );
+    env.run(Command::RemoveCode, |e| matches!(e, Event::Look(l) if !l.vinyl));
+    assert!(
+        env.core.snapshot().settings.vinyl,
+        "the choice is kept for when Pro comes back"
+    );
+}
+
 /// A releases list as GitHub's API gives it, with invented releases. Every build is offered
 /// v99.0.0, a beta (which is offered pre-releases too) as well as a full release (which is not):
 /// the pre-release is older. `update.rs`'s tests hold the rules for each.

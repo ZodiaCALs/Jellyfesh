@@ -1816,15 +1816,18 @@ impl Actor {
         self.preamp_db = settings.preamp_db;
         let devices_changed = settings.output_device != self.settings.output_device;
         let hue_changed = settings.hue_source != self.settings.hue_source;
-        // The Look slice says which glass style and backdrop to draw (ADR-0039).
+        // The Look slice says which glass style and backdrop to draw (ADR-0039)
+        // and whether Now Playing shows the vinyl record (ADR-0038 §4).
         let look_changed = (
             settings.glass_style,
             settings.now_playing_background,
             settings.fluid_motion,
+            settings.vinyl,
         ) != (
             self.settings.glass_style,
             self.settings.now_playing_background,
             self.settings.fluid_motion,
+            self.settings.vinyl,
         );
         let community_changed = settings.allow_community_plugins != self.settings.allow_community_plugins;
         let updates_changed = settings.check_for_updates != self.settings.check_for_updates;
@@ -2543,6 +2546,14 @@ impl Actor {
                         album_peak: rg.album_peak,
                     }),
                 };
+                // Each artist's name opens its page (ADR-0038 §3); without them, plain text.
+                let artists = match self.library.artist_pieces(*id) {
+                    Ok(pieces) => crate::names::library_artists(pieces),
+                    Err(error) => {
+                        tracing::warn!(%error, "no artist links for a library track");
+                        crate::names::plain_artists(track.artist.as_deref())
+                    }
+                };
                 let now = NowPlaying {
                     uid: item.uid,
                     track: item.track.clone(),
@@ -2554,6 +2565,8 @@ impl Actor {
                     artwork: artwork.map(ArtworkRef::File),
                     format: None,
                     link: None,
+                    artists,
+                    album_page: crate::names::library_album(track.album.as_deref(), track.album_id),
                     quality: None,
                     qualities: Vec::new(),
                     quality_note: Some(QualityNote::FilesPlayAsTheyAre),
@@ -2595,6 +2608,8 @@ impl Actor {
                     track: item.track.clone(),
                     path: Some(path.clone()),
                     title,
+                    artists: crate::names::plain_artists(tags.artist.as_deref()),
+                    album_page: None,
                     artist: tags.artist,
                     album: tags.album,
                     duration_ms: tags.duration_ms,
@@ -4077,8 +4092,8 @@ impl Actor {
             self.sorting.publish(&self.shared);
         }
         self.refresh_look(false);
-        // The glass style and the Fluid backdrop need Pro, with or without an
-        // appearance plugin (ADR-0039).
+        // The glass style, the Fluid backdrop and the vinyl record need Pro,
+        // with or without an appearance plugin (ADR-0039, ADR-0038 §4).
         self.republish_look();
     }
 
@@ -4201,7 +4216,7 @@ impl Actor {
 
     /// Publishes the `Look` slice again from the plugin's last look, the
     /// settings and Pro (ADR-0039: the glass style and the backdrop follow
-    /// the settings, and need Pro).
+    /// the settings, and need Pro; ADR-0038 §4: so does the vinyl record).
     fn republish_look(&mut self) {
         self.look.version += 1;
         let (look, plugin) = match &self.look.last {
@@ -4665,7 +4680,10 @@ impl Actor {
 
 /// What to show for a source track: the metadata it was listed with.
 fn source_now_playing(item: &QueueItem, track: &SourceTrack, link: Option<String>) -> NowPlaying {
+    let (artists, album_page) = crate::names::source_track(track);
     NowPlaying {
+        artists,
+        album_page,
         uid: item.uid,
         track: item.track.clone(),
         path: None,

@@ -13,8 +13,9 @@
 //! | `library.likes` (API 1.3) | `GET /likes?kind=&cursor=&limit=` | a page as for `search`; 501 for `unsupported` |
 //! | `similar` (API 1.5) | `GET /similar?id=&count=` | `{"items": [hit]}`; 501 for `unsupported` |
 //!
-//! A hit is `{"id", "kind", "title", "artist"?, "album"?, "duration_ms"?,
-//! "isrc"?, "artwork"?, "playable"?, "reason"?}` (`kind` is `track`,
+//! A hit is `{"id", "kind", "title", "artist"?, "album"?, "artist_id"?,
+//! "album_id"?, "duration_ms"?, "isrc"?, "artwork"?, "playable"?, "reason"?}`
+//! (`kind` is `track`,
 //! `album`, `artist`, `playlist` or `folder`; `reason` is `paywall` or
 //! `region`).
 
@@ -45,6 +46,9 @@ struct Hit {
     title: String,
     artist: Option<String>,
     album: Option<String>,
+    #[serde(default)]
+    artist_id: Option<String>,
+    #[serde(default)]
     album_id: Option<String>,
     duration_ms: Option<u32>,
     isrc: Option<String>,
@@ -100,6 +104,7 @@ fn item(hit: Hit) -> Item {
     let mut item = Item::new(kind, hit.id, hit.title);
     item.artist = hit.artist;
     item.album = hit.album;
+    item.artist_id = hit.artist_id;
     item.album_id = hit.album_id;
     item.duration_ms = hit.duration_ms;
     item.isrc = hit.isrc;

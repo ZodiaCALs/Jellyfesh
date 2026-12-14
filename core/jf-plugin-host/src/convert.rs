@@ -619,6 +619,7 @@ impl From<appearance::Highlight> for model::Highlight {
     }
 }
 
+/// The plugin's `lyrics-glow` is dropped: lyrics have no glow (ADR-0038 §1).
 impl From<appearance::AppearanceLook> for model::Look {
     fn from(l: appearance::AppearanceLook) -> Self {
         model::Look {
@@ -629,7 +630,6 @@ impl From<appearance::AppearanceLook> for model::Look {
             text_scale: l.text_scale,
             density: l.density.map(Into::into),
             lyrics_weight: l.lyrics_weight.map(Into::into),
-            lyrics_glow: l.lyrics_glow,
             lyrics_highlight: l.lyrics_highlight.map(Into::into),
             sidebar: l.sidebar.map(list),
             home: l.home.map(list),
