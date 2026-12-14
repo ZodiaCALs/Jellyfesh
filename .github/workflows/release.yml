@@ -23,7 +23,9 @@ name: Release
 #   website with the new downloads. (GitHub starts no workflow for a push of more than three
 #   tags.) The tag decides the kind of release (tools/release/release_kind.py):
 #   - vX.Y.Z of 0.1.0 or later, with no pre-release part (v0.1.0, v0.2.3): a full release, marked
-#     as the repository's latest release, built without Pro Preview (JF_PRO_PREVIEW=0);
+#     as the repository's latest release, built without Pro Preview (JF_PRO_PREVIEW=0), unless
+#     the script's PRO_FREE lists its version as one that ships with Pro free for everyone
+#     (v0.1.0), which is built with it (JF_PRO_PREVIEW=1);
 #   - any other version tag (v0.1.1-beta.1, v0.0.11): a pre-release, as every release before
 #     0.1.0 was, built with Pro Preview (JF_PRO_PREVIEW=1: Pro features free).
 # * By hand, Actions -> Release -> Run workflow: builds the branch chosen there, or a version tag
@@ -31,15 +33,15 @@ name: Release
 #   "Jellyfesh-<name>", even when some platforms fail. Nothing is published unless "Publish a
 #   GitHub release" is ticked, which needs a version tag and publishes the kind of release the tag
 #   makes. "Pro Preview" (ticked by default) builds with JF_PRO_PREVIEW=1, except a full release,
-#   which is always built without it.
+#   which the tag decides as above whatever the box says.
 #
 # A step that needs a secret says so in a notice and carries on when it is missing, with two
 # exceptions: a full release stops in the first job, before anything is built, without the secret
-# JF_PLUGIN_SIGNING_KEY (its official plugins would count as unofficial and start turned off) or
-# the variable JF_LICENCE_PUBLIC_KEYS (no Pro code could unlock Pro). Secrets and variables
-# (docs/github.md):
+# JF_PLUGIN_SIGNING_KEY (its official plugins would count as unofficial and start turned off) or,
+# unless PRO_FREE lists its version, the variable JF_LICENCE_PUBLIC_KEYS (no Pro code could
+# unlock Pro). Secrets and variables (docs/github.md):
 #   JF_PLUGIN_SIGNING_KEY        the plugin release key; without it the official plugins are unsigned
-#                                (a full release needs it)
+#                                (every full release needs it)
 #   JF_SPOTIFY_CLIENT_ID         Jellyfesh's Spotify Client ID, built into the Spotify plugin
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #                                Jellyfesh's Android release key; without it there is no APK
@@ -56,7 +58,7 @@ name: Release
 #                                the Microsoft Store package's identity from Partner Center
 #   variable JF_LICENCE_PUBLIC_KEYS
 #                                the public keys that check the signed list of Pro codes (key-id:hex,
-#                                comma-separated; a full release needs them)
+#                                comma-separated; a full release needs them, unless Pro is free in it)
 #   variable JF_PRO_CODES_URL    where the apps read that list; unset, this repository's pro-codes
 #                                branch on raw.githubusercontent.com (ADR-0032)
 
@@ -76,7 +78,7 @@ on:
         type: boolean
         default: false
       pro_preview:
-        description: Pro Preview, Pro features free (JF_PRO_PREVIEW=1), for a pre-release or a test build; untick for builds that need Jellyfesh Pro. A full release (vX.Y.Z of 0.1.0 or later) is always built without it
+        description: Pro Preview, Pro features free (JF_PRO_PREVIEW=1), for a pre-release or a test build; untick for builds that need Jellyfesh Pro. A full release (vX.Y.Z of 0.1.0 or later) ignores it, built with it when tools/release/release_kind.py lists its version as Pro free (v0.1.0) and without it otherwise
         required: false
         type: boolean
         default: true
@@ -91,8 +93,9 @@ env:
   REF: ${{ inputs.tag || github.sha }}
   # Every build here is the commercial edition (ADR-0021 §4, docs/github.md).
   JF_EDITION: commercial
-  # Pro Preview (ADR-0021 §2) is decided by the first job, from the tag, and every job that builds
-  # an app takes it as JF_PRO_PREVIEW.
+  # Pro Preview (ADR-0021 §2) is decided by the first job, from the tag and the versions that ship
+  # with Pro free (release_kind.py's PRO_FREE), and every job that builds an app takes it as
+  # JF_PRO_PREVIEW.
   # The public keys every build checks the list of Pro codes with; not secret (ADR-0032 §2).
   JF_LICENCE_PUBLIC_KEYS: ${{ vars.JF_LICENCE_PUBLIC_KEYS }}
   # Where every build reads the list of Pro codes (ADR-0032 §2): the variable, else the list the

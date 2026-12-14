@@ -9,10 +9,11 @@ name: Web
 # Pages needs a public repository). Secret: JF_PLUGIN_SIGNING_KEY (as in release.yml); without it
 # the plugins in the deployed app are unsigned and show as Community. Variables for the deployed
 # app (docs/github.md): JF_LICENCE_PUBLIC_KEYS, JF_PRO_PREVIEW (when set, 1 turns Pro Preview on
-# there and anything else off; unset, Pro Preview is off once there is a full release) and
-# JF_PRO_CODES_URL (where the list of Pro codes is read; this repository's pro-codes branch if
-# unset). Once there is a full release, the site follows the newest one, downloads and Pro Preview
-# alike; before that, the newest release.
+# there and anything else off; unset, Pro Preview is off once there is a full release, unless that
+# release ships with Pro free for everyone, as v0.1.0 does) and JF_PRO_CODES_URL (where the list
+# of Pro codes is read; this repository's pro-codes branch if unset). Once there is a full release,
+# the site follows the newest one, downloads and Pro Preview alike; before that, the newest
+# release.
 
 on:
   push:
@@ -152,9 +153,10 @@ jobs:
       - uses: actions/checkout@v7
       # The release the site follows gives the download list and, unless the variable
       # JF_PRO_PREVIEW is set, Jellyfesh Web's Pro Preview (docs/github.md, "Full release or
-      # pre-release"): once there is a full release, the newest one, with Pro Preview off, whatever
-      # pre-releases came after it; before that, the newest release, with Pro Preview on. So it is
-      # read before Jellyfesh Web is built.
+      # pre-release"): once there is a full release, the newest one, whatever pre-releases came
+      # after it, with Pro Preview on when it ships with Pro free for everyone (v0.1.0) and off
+      # otherwise; before that, the newest release, with Pro Preview on. So it is read before
+      # Jellyfesh Web is built.
       - name: The release the site follows, and Pro Preview (tools/release/release_kind.py)
         id: followed
         env:
