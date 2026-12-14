@@ -222,6 +222,10 @@ pub struct WebSettings {
     pub mini_player: MiniPlayerSettings,
     /// Settings › Downloads (ADR-0034 §4).
     pub downloads: WebDownloadSettings,
+    /// Vinyl (Now Playing's vinyl button; ADR-0038 §4): the artwork as a turning record. Part
+    /// of Customize: the look shows it only while Pro is active (`look::resolve`). Off by
+    /// default, as in the core.
+    pub vinyl: bool,
 }
 
 impl Default for WebSettings {
@@ -248,6 +252,7 @@ impl Default for WebSettings {
             desktop_lyrics: false,
             mini_player: MiniPlayerSettings::default(),
             downloads: WebDownloadSettings::default(),
+            vinyl: false,
         }
     }
 }

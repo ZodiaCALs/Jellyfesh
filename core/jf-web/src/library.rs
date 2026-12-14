@@ -45,17 +45,137 @@ pub fn normalize(text: &str) -> String {
 /// Splits an artist tag into artists, conservatively (`jf_library` `split_artists`): at `;`,
 /// `；`, ` / ` and featuring markers, never at `&`, `,`, `and`, `x` or `vs.`.
 pub fn split_artists(text: &str) -> Vec<String> {
-    let mut parts = Vec::new();
+    split_artist_spans(text)
+        .into_iter()
+        .map(|span| text[span].to_owned())
+        .collect()
+}
+
+/// [`split_artists`] as byte ranges of `text` (`jf_library` `split_artist_spans`), so the text
+/// between the names can be kept as written.
+pub fn split_artist_spans(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut spans = Vec::new();
     let (main, featured) = split_featuring(text);
     for piece in [Some(main), featured].into_iter().flatten() {
         for name in piece.split([';', '；']).flat_map(|chunk| chunk.split(" / ")) {
             let name = name.trim();
             if !name.is_empty() {
-                parts.push(name.to_owned());
+                // `name` is a slice of `text`.
+                let start = (name.as_ptr() as usize) - (text.as_ptr() as usize);
+                spans.push(start..start + name.len());
             }
         }
     }
-    parts
+    spans
+}
+
+/// A piece of Now Playing's artist line (ADR-0038 §3; `jf_library` `ArtistPiece`): an artist's
+/// name with the page it opens, or plain text. For the library `artist` is the artist's id (its
+/// normalised name); for a source's song, the source's id of its artist.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ArtistPiece {
+    pub text: String,
+    pub artist: Option<String>,
+}
+
+/// A track's artist tag in pieces (`jf_library` `artist_pieces`): each name
+/// [`split_artist_spans`] finds, with the one of `artists` (id and name, in order) whose name it
+/// is as search compares them, and the text between, as written. When no name matches: the whole
+/// text for a single artist, else the artists' names joined by ", ".
+pub fn artist_pieces(text: Option<&str>, artists: &[(String, String)]) -> Vec<ArtistPiece> {
+    fn push(pieces: &mut Vec<ArtistPiece>, text: &str, artist: Option<&str>) {
+        if text.is_empty() {
+            return;
+        }
+        match pieces.last_mut() {
+            Some(last) if artist.is_none() && last.artist.is_none() => last.text.push_str(text),
+            _ => pieces.push(ArtistPiece {
+                text: text.to_owned(),
+                artist: artist.map(str::to_owned),
+            }),
+        }
+    }
+    let mut pieces = Vec::new();
+    let text = text.map(str::trim).filter(|t| !t.is_empty());
+    let mut linked = 0;
+    if let Some(text) = text {
+        let mut used = vec![false; artists.len()];
+        let mut at = 0;
+        for span in split_artist_spans(text) {
+            let norm = normalize(&text[span.clone()]);
+            let found = artists
+                .iter()
+                .enumerate()
+                .find(|(i, (_, name))| !used[*i] && normalize(name) == norm);
+            let Some((index, (id, _))) = found else {
+                continue;
+            };
+            used[index] = true;
+            linked += 1;
+            push(&mut pieces, &text[at..span.start], None);
+            push(&mut pieces, &text[span.clone()], Some(id));
+            at = span.end;
+        }
+        push(&mut pieces, &text[at..], None);
+    }
+    if linked > 0 {
+        return pieces;
+    }
+    match (text, artists) {
+        (_, []) => pieces,
+        (Some(text), [(id, _)]) => vec![ArtistPiece {
+            text: text.to_owned(),
+            artist: Some(id.clone()),
+        }],
+        (_, artists) => {
+            let mut joined = Vec::new();
+            for (index, (id, name)) in artists.iter().enumerate() {
+                if index > 0 {
+                    push(&mut joined, ", ", None);
+                }
+                push(&mut joined, name, Some(id));
+            }
+            joined
+        }
+    }
+}
+
+/// A source's song's artist line (ADR-0038 §3; the core's `names::source_artists`): its primary
+/// artist (`merge::primary_artist_name`) with `artist_id` when the source gave one, the rest of the
+/// text plain. Plugins name only the primary artist.
+pub fn source_artist_pieces(artist: Option<&str>, artist_id: Option<&str>) -> Vec<ArtistPiece> {
+    let Some(text) = artist.map(str::trim).filter(|t| !t.is_empty()) else {
+        return Vec::new();
+    };
+    let plain = |text: &str| ArtistPiece {
+        text: text.to_owned(),
+        artist: None,
+    };
+    let Some(id) = artist_id.filter(|id| !id.trim().is_empty()) else {
+        return vec![plain(text)];
+    };
+    let primary = jf_plugin_model::merge::primary_artist_name(text);
+    if primary.is_empty() {
+        return vec![ArtistPiece {
+            text: text.to_owned(),
+            artist: Some(id.to_owned()),
+        }];
+    }
+    // `primary` is a slice of `text`.
+    let start = (primary.as_ptr() as usize) - (text.as_ptr() as usize);
+    let end = start + primary.len();
+    let mut pieces = Vec::new();
+    if start > 0 {
+        pieces.push(plain(&text[..start]));
+    }
+    pieces.push(ArtistPiece {
+        text: primary.to_owned(),
+        artist: Some(id.to_owned()),
+    });
+    if end < text.len() {
+        pieces.push(plain(&text[end..]));
+    }
+    pieces
 }
 
 fn split_featuring(text: &str) -> (&str, Option<&str>) {
@@ -345,6 +465,22 @@ impl Library {
     pub fn track(&self, key: &str) -> Option<&LibTrack> {
         let i = self.tracks.binary_search_by(|t| t.key.as_str().cmp(key)).ok()?;
         self.tracks.get(i)
+    }
+
+    /// The track's artist line in pieces, each artist's name with its id (ADR-0038 §3): the
+    /// artists it is credited to, matched in its ARTIST text. Empty for an unknown track.
+    pub fn artist_pieces(&self, key: &str) -> Vec<ArtistPiece> {
+        let Some(track) = self.track(key) else {
+            return Vec::new();
+        };
+        let artists: Vec<(String, String)> = artists_of(&track.artist_values, &track.explicit_artists)
+            .into_iter()
+            .filter_map(|name| {
+                let id = normalize(&name);
+                (!id.is_empty()).then_some((id, name))
+            })
+            .collect();
+        artist_pieces(track.artist.as_deref(), &artists)
     }
 
     pub fn len(&self) -> usize {
@@ -1008,5 +1144,48 @@ mod tests {
         let mut t = track("1/x/Some Song.mp3", "", "A", None);
         t.title = None;
         assert_eq!(t.display_title(), "Some Song");
+    }
+
+    #[test]
+    fn a_sources_primary_artist_is_the_link() {
+        let pieces = source_artist_pieces(Some("Main, Guest feat. Other"), Some("a1"));
+        assert_eq!(
+            pieces,
+            [
+                ArtistPiece {
+                    text: "Main".into(),
+                    artist: Some("a1".into()),
+                },
+                ArtistPiece {
+                    text: ", Guest feat. Other".into(),
+                    artist: None,
+                },
+            ]
+        );
+        assert_eq!(
+            source_artist_pieces(Some("Solo"), None),
+            [ArtistPiece {
+                text: "Solo".into(),
+                artist: None,
+            }]
+        );
+        assert!(source_artist_pieces(None, Some("a1")).is_empty());
+    }
+
+    #[test]
+    fn a_tracks_artists_open_their_pages() {
+        let mut library = Library::new();
+        library.load(vec![track("1/a.flac", "Two", "Aurora feat. Bo", Some("Lights"))]);
+        let pieces = library.artist_pieces("1/a.flac");
+        let shown: Vec<(&str, Option<&str>)> = pieces
+            .iter()
+            .map(|p| (p.text.as_str(), p.artist.as_deref()))
+            .collect();
+        assert_eq!(
+            shown,
+            [("Aurora", Some("aurora")), (" feat. ", None), ("Bo", Some("bo"))]
+        );
+        assert!(library.artist("bo").is_some(), "the id opens the artist's page");
+        assert!(library.artist_pieces("1/missing.flac").is_empty());
     }
 }

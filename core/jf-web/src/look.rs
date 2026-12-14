@@ -1,7 +1,8 @@
 //! The look (ADR-0020 §2), resolved as the core resolves it (`jf-core/src/look.rs`, the
 //! reference): the active appearance plugin's look, checked by `jf_plugin_model::sanitize::look`,
 //! with the Luminous defaults for everything it leaves out; the defaults alone without one, or
-//! while Pro is off. The page applies the resolved values.
+//! while Pro is off. The vinyl record (ADR-0038 §4) needs Pro but no plugin. Lyrics have no glow
+//! (ADR-0038 §1). The page applies the resolved values.
 
 use jf_plugin_model::{
     Density, Highlight, HomeSection, Look, LyricsWeight, MiniPlayerStyle, NowPlayingLayout, Place, Typeface,
@@ -22,8 +23,6 @@ pub struct LookSnapshot {
     pub text_scale: f32,
     pub density: Density,
     pub lyrics_weight: LyricsWeight,
-    /// The glow around the sung line (0–1).
-    pub lyrics_glow: f32,
     pub lyrics_highlight: Highlight,
     /// The places shown, in order (Settings is never listed, always shown).
     pub sidebar: Vec<Place>,
@@ -31,6 +30,8 @@ pub struct LookSnapshot {
     pub home: Vec<HomeSection>,
     pub now_playing: NowPlayingLayout,
     pub mini_player: MiniPlayerStyle,
+    /// Now Playing's artwork as a turning record: the Vinyl setting while Pro is active.
+    pub vinyl: bool,
     /// An appearance plugin sets the look (Pro active).
     pub customized: bool,
     /// That plugin.
@@ -48,21 +49,25 @@ impl LookSnapshot {
             text_scale: 1.0,
             density: Density::Standard,
             lyrics_weight: LyricsWeight::Bold,
-            lyrics_glow: 0.6,
             lyrics_highlight: Highlight::Artwork,
             sidebar: Place::ALL.to_vec(),
             home: HomeSection::DEFAULT.to_vec(),
             now_playing: NowPlayingLayout::Stage,
             mini_player: MiniPlayerStyle::Bar,
+            vinyl: false,
             customized: false,
             plugin: None,
         }
     }
 }
 
-/// The look from `plugin` (checked here as the host checks it), or the defaults without one.
-pub fn resolve(look: Option<Look>, plugin: Option<&str>) -> LookSnapshot {
-    let defaults = LookSnapshot::defaults();
+/// The look from `plugin` (checked here as the host checks it), or the defaults without one;
+/// the vinyl record when the person chose it (`vinyl`) and Pro is active (`pro`).
+pub fn resolve(look: Option<Look>, plugin: Option<&str>, vinyl: bool, pro: bool) -> LookSnapshot {
+    let defaults = LookSnapshot {
+        vinyl: vinyl && pro,
+        ..LookSnapshot::defaults()
+    };
     let (Some(look), Some(plugin)) = (look, plugin) else {
         return defaults;
     };
@@ -75,12 +80,12 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>) -> LookSnapshot {
         text_scale: look.text_scale.unwrap_or(defaults.text_scale),
         density: look.density.unwrap_or(defaults.density),
         lyrics_weight: look.lyrics_weight.unwrap_or(defaults.lyrics_weight),
-        lyrics_glow: look.lyrics_glow.unwrap_or(defaults.lyrics_glow),
         lyrics_highlight: look.lyrics_highlight.unwrap_or(defaults.lyrics_highlight),
         sidebar: look.sidebar.unwrap_or(defaults.sidebar),
         home: look.home.unwrap_or(defaults.home),
         now_playing: look.now_playing.unwrap_or(defaults.now_playing),
         mini_player: look.mini_player.unwrap_or(defaults.mini_player),
+        vinyl: defaults.vinyl,
         customized: true,
         plugin: Some(plugin.to_owned()),
     }
@@ -109,7 +114,7 @@ mod tests {
             lyrics_highlight: Some(Highlight::Custom(0x00ff_8800)),
             ..Look::default()
         };
-        let resolved = resolve(Some(look), Some("org.x"));
+        let resolved = resolve(Some(look), Some("org.x"), false, true);
         assert!(resolved.customized);
         assert_eq!(resolved.corner_scale, 1.5);
         assert_eq!(resolved.glass, 1.0);
@@ -119,14 +124,23 @@ mod tests {
         assert_eq!(resolved.home, LookSnapshot::defaults().home);
         assert_eq!(resolved.lyrics_highlight, Highlight::Custom(0x00ff_8800));
         assert_eq!(resolved.plugin.as_deref(), Some("org.x"));
-        let none = resolve(None, None);
+        let none = resolve(None, None, false, true);
         assert_eq!(none, LookSnapshot::defaults());
         assert!(!none.customized);
         assert_eq!(
-            resolve(Some(Look::default()), None),
+            resolve(Some(Look::default()), None, false, true),
             LookSnapshot::defaults(),
             "no plugin, no look"
         );
+    }
+
+    #[test]
+    fn the_vinyl_record_needs_pro_but_no_plugin() {
+        let alone = resolve(None, None, true, true);
+        assert!(alone.vinyl && !alone.customized);
+        assert!(!resolve(None, None, true, false).vinyl, "without Pro");
+        assert!(resolve(Some(Look::default()), Some("org.x"), true, true).vinyl);
+        assert!(!resolve(Some(Look::default()), Some("org.x"), false, true).vinyl);
     }
 
     #[test]
@@ -136,7 +150,7 @@ mod tests {
             text_scale: Some(0.1),
             ..Look::default()
         };
-        let resolved = resolve(Some(look), Some("org.x"));
+        let resolved = resolve(Some(look), Some("org.x"), false, true);
         assert!(resolved.corner_scale <= 2.0);
         assert!(resolved.text_scale >= 0.85);
         assert_eq!(density_scale(Density::Roomy), 1.2);
