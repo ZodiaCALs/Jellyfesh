@@ -61,6 +61,22 @@ internal sealed class FakePlatform : IShellPlatform
     }
 
     public Task<string?> PromptTextAsync(string title, string initial, string primary) => Task.FromResult(Prompt);
+
+    /// <summary>The Download sheet's answer: true for Download.</summary>
+    public bool DownloadSheetAnswer { get; set; } = true;
+
+    /// <summary>What the person changes in the Download sheet before answering.</summary>
+    public Action<DownloadSheetViewModel>? InDownloadSheet { get; set; }
+
+    /// <summary>The Download sheets shown, in order.</summary>
+    public List<DownloadSheetViewModel> DownloadSheets { get; } = [];
+
+    public Task<bool> ShowDownloadSheetAsync(DownloadSheetViewModel sheet)
+    {
+        DownloadSheets.Add(sheet);
+        InDownloadSheet?.Invoke(sheet);
+        return Task.FromResult(DownloadSheetAnswer);
+    }
 }
 
 /// <summary>An AppViewModel over a FakeCore, with a dispatcher, clock and timer the test drives.</summary>

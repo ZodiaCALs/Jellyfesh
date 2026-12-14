@@ -30,13 +30,33 @@ public static class DownloadActions
         entry is null ? null : For(sources, entry.Item.Source, entry.Item.Id, entry.Item.Kind, entry.SongsListed);
 
     /// <summary>
-    /// Download. A community plugin asks nothing first: Allow Unofficial Plugins' one warning covered its
-    /// downloads (ADR-0033).
+    /// Download on <paramref name="target"/>, named <paramref name="name"/> (ADR-0041): the Download sheet while Ask Each
+    /// Time is on, starting from Settings › Downloads; otherwise at once with them.
     /// </summary>
-    public static void Download(ShellServices s, DownloadTarget target) => Send(s, target);
+    public static async Task DownloadAsync(ShellServices s, DownloadTarget target, string name)
+    {
+        var settings = s.Hub.State.Settings.Downloads ?? DownloadSettings.Default;
+        if (!settings.AskEachTime)
+        {
+            Send(s, target, null);
+            return;
+        }
 
-    private static void Send(ShellServices s, DownloadTarget target) =>
-        s.Send(new CoreCommand.Download(target), message =>
+        var sheet = new DownloadSheetViewModel(s, target, name, settings, s.Hub.State.Downloads.Folder);
+        if (await s.Platform.ShowDownloadSheetAsync(sheet))
+        {
+            Send(s, target, sheet.Choices);
+        }
+    }
+
+    /// <summary>
+    /// Download at once with Settings › Downloads. A community plugin asks nothing first: Allow Unofficial Plugins'
+    /// one warning covered its downloads (ADR-0033).
+    /// </summary>
+    public static void Download(ShellServices s, DownloadTarget target) => Send(s, target, null);
+
+    private static void Send(ShellServices s, DownloadTarget target, DownloadChoices? choices) =>
+        s.Send(new CoreCommand.Download(target, choices), message =>
         {
             if (SearchViewModel.IsNotAvailableMessage(message))
             {

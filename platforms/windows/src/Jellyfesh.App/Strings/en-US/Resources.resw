@@ -670,6 +670,15 @@
   <data name="Downloads_AddParts.Text" xml:space="preserve">
     <value>Add</value>
   </data>
+  <data name="Downloads_Ask.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Ask Each Time</value>
+  </data>
+  <data name="Downloads_AskHint.Text" xml:space="preserve">
+    <value>Choose the folder, quality and what to include each time you download.</value>
+  </data>
+  <data name="Downloads_AskTitle.Text" xml:space="preserve">
+    <value>Ask Each Time</value>
+  </data>
   <data name="Downloads_AtOnce.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Downloads at Once</value>
   </data>
@@ -933,6 +942,72 @@
   </data>
   <data name="Downloads_Waiting" xml:space="preserve">
     <value>Waiting</value>
+  </data>
+  <data name="DownloadSheet_AddMissing" xml:space="preserve">
+    <value>Add Missing Tags</value>
+  </data>
+  <data name="DownloadSheet_AddMissingHint" xml:space="preserve">
+    <value>Original files are kept as they are unless this is on.</value>
+  </data>
+  <data name="DownloadSheet_Change" xml:space="preserve">
+    <value>Change…</value>
+  </data>
+  <data name="DownloadSheet_Cover" xml:space="preserve">
+    <value>Save Cover Image</value>
+  </data>
+  <data name="DownloadSheet_CoverHint" xml:space="preserve">
+    <value>A cover image in each album’s folder, or one named after the song when albums share a folder.</value>
+  </data>
+  <data name="DownloadSheet_DontAskAgain" xml:space="preserve">
+    <value>Don’t Ask Again</value>
+  </data>
+  <data name="DownloadSheet_DontAskNote" xml:space="preserve">
+    <value>Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads.</value>
+  </data>
+  <data name="DownloadSheet_FileNames" xml:space="preserve">
+    <value>File Names</value>
+  </data>
+  <data name="DownloadSheet_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="DownloadSheet_High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="DownloadSheet_Low" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="DownloadSheet_Lrc" xml:space="preserve">
+    <value>Save .lrc Files</value>
+  </data>
+  <data name="DownloadSheet_LrcHint" xml:space="preserve">
+    <value>Synced lyrics in an .lrc file beside each song.</value>
+  </data>
+  <data name="DownloadSheet_Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="DownloadSheet_Original" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="DownloadSheet_OriginalHint" xml:space="preserve">
+    <value>The file exactly as your server keeps it.</value>
+  </data>
+  <data name="DownloadSheet_Quality" xml:space="preserve">
+    <value>Quality</value>
+  </data>
+  <data name="DownloadSheet_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="DownloadSheet_TagsHint" xml:space="preserve">
+    <value>Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on.</value>
+  </data>
+  <data name="DownloadSheet_Title" xml:space="preserve">
+    <value>Download “{0}”</value>
+  </data>
+  <data name="DownloadSheet_UseNextTime" xml:space="preserve">
+    <value>Use These Settings Next Time</value>
+  </data>
+  <data name="DownloadSheet_WhatToInclude" xml:space="preserve">
+    <value>What to Include</value>
   </data>
   <data name="Eq_BassBoost" xml:space="preserve">
     <value>Bass Boost</value>

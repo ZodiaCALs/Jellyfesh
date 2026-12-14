@@ -265,8 +265,9 @@ public abstract record CoreCommand
     /// <summary>Save as Playlist…: a Jellyfesh playlist of a source playlist's songs, answered by <see cref="CoreEvent.PlaylistCreated"/>.</summary>
     public sealed record SavePlaylistCopy(string Plugin, string Id, string Name) : CoreCommand;
 
-    /// <summary>Downloads a song, or every song of an album or playlist.</summary>
-    public sealed record Download(DownloadTarget Target) : CoreCommand;
+    /// <summary>Downloads a song, or every song of an album or playlist, with the Download sheet's choices or, null,
+    /// with Settings › Downloads (ADR-0041).</summary>
+    public sealed record Download(DownloadTarget Target, DownloadChoices? Choices = null) : CoreCommand;
 
     /// <summary>Stops an unfinished download and forgets it.</summary>
     public sealed record CancelDownload(ulong Id) : CoreCommand;

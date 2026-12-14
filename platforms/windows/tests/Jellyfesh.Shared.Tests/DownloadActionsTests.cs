@@ -40,7 +40,12 @@ public class DownloadActionsTests
         Assert.True(album.CanDownload);
         Assert.True(album.HasMore);
         album.DownloadCommand.Execute(null);
-        Assert.Equal(new CoreCommand.Download(new DownloadTarget.Collection("org.jellyfin", "a1", ItemKind.Album)), h.Core.Sent[^1]);
+        // The Download sheet asks first (Ask Each Time is on by default), starting from the settings.
+        var sheet = Assert.Single(h.Platform.DownloadSheets);
+        Assert.Equal("Download “Night Swim”", sheet.Title);
+        Assert.Equal(
+            new CoreCommand.Download(new DownloadTarget.Collection("org.jellyfin", "a1", ItemKind.Album), DownloadChoices.From(DownloadSettings.Default)),
+            h.Core.Sent[^1]);
 
         Assert.False(h.App.CreateSourceBrowse(new SourceTarget("org.spotify", "a1", "Night Swim", ItemKind.Album)).CanDownload);
     }

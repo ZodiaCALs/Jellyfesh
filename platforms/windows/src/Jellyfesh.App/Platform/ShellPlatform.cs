@@ -133,6 +133,8 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         return await ShowAsync(dialog) == ContentDialogResult.Primary;
     }
 
+    public Task<bool> ShowDownloadSheetAsync(Jellyfesh.ViewModels.DownloadSheetViewModel sheet) => DownloadSheetDialog.ShowAsync(sheet, ShowAsync);
+
     public async Task<string?> PromptTextAsync(string title, string initial, string primary)
     {
         var box = new TextBox { Text = initial, SelectionStart = 0, SelectionLength = initial.Length };

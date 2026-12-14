@@ -782,10 +782,21 @@
 
                 <!-- ===== Downloads (ADR-0025 §2, ADR-0034): Folder, Quality, File Names, Tags, Lyrics and Cover Files, Network, Space Used ===== -->
                 <StackPanel x:Name="DownloadsPanel" Spacing="16" Visibility="Collapsed">
-                    <!-- Folder: where downloads go, with Change… and Show in Explorer. -->
+                    <!-- Folder: Ask Each Time (ADR-0041: the Download sheet first), then where downloads go, with Change… and Show in Explorer. -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Downloads_Folder" Style="{StaticResource CardHeading}" Text="Folder" />
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Downloads_AskTitle" Style="{StaticResource RowTitle}" Text="Ask Each Time" />
+                                    <TextBlock x:Uid="Downloads_AskHint" Style="{StaticResource JfSecondaryBodyText}" Text="Choose the folder, quality and what to include each time you download." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch x:Uid="Downloads_Ask" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Ask Each Time" IsOn="{x:Bind ViewModel.Downloads.AskEachTime, Mode=TwoWay}" />
+                            </Grid>
                             <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource JfBodyText}" Text="{x:Bind ViewModel.Downloads.Folder, Mode=OneWay}" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button x:Uid="Downloads_ChangeFolder" Command="{x:Bind ViewModel.Downloads.ChangeFolderCommand}" Content="Change…" Style="{StaticResource JfChipButtonStyle}" />

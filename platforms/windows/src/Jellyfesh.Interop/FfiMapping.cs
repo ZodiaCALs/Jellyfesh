@@ -771,7 +771,12 @@ public static class FfiMapping
 
     public static M.DownloadSettings ToModel(F.DownloadSettings d) => new(
         d.Folder, ToModel(d.Quality), d.NameTemplate, d.AddMissingTags, ToModel(d.Tags ?? new F.DownloadTags()), d.SaveLrcFiles,
-        d.SaveCoverImage, d.WifiOnly, d.AtOnce);
+        d.SaveCoverImage, d.WifiOnly, d.AtOnce, d.AskEachTime);
+
+    /// <summary>The Download sheet's choices (ADR-0041); null tags are all on.</summary>
+    public static M.DownloadChoices ToModel(F.DownloadChoices c) => new(
+        c.Folder, ToModel(c.Quality), c.AddMissingTags, ToModel(c.Tags ?? new F.DownloadTags()), c.SaveLrcFiles, c.SaveCoverImage,
+        c.UseNextTime, c.DontAskAgain);
 
     public static M.MiniPlayerSettings ToModel(F.MiniPlayerSettings m) =>
         new(m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip);
@@ -897,7 +902,11 @@ public static class FfiMapping
 
     public static F.DownloadSettings ToFfi(M.DownloadSettings d) => new(
         d.Folder, ToFfi(d.Quality), d.NameTemplate, d.AddMissingTags, ToFfi(d.Tags), d.SaveLrcFiles, d.SaveCoverImage, d.WifiOnly,
-        Math.Clamp(d.AtOnce, M.DownloadSettings.MinAtOnce, M.DownloadSettings.MaxAtOnce));
+        Math.Clamp(d.AtOnce, M.DownloadSettings.MinAtOnce, M.DownloadSettings.MaxAtOnce), d.AskEachTime);
+
+    /// <summary>The Download sheet's choices (ADR-0041).</summary>
+    public static F.DownloadChoices ToFfi(M.DownloadChoices c) => new(
+        c.Folder, ToFfi(c.Quality), c.AddMissingTags, ToFfi(c.Tags), c.SaveLrcFiles, c.SaveCoverImage, c.UseNextTime, c.DontAskAgain);
 
     public static F.MiniPlayerSettings ToFfi(M.MiniPlayerSettings m) =>
         new(m.KeepOnTop, m.OpenWhenWindowClosed, m.ShowLyricsLine, m.AndroidPip);
@@ -1044,7 +1053,7 @@ public static class FfiMapping
         M.CoreCommand.RefreshSourceLibrary r => new F.Command.RefreshSourceLibrary(r.Plugin),
         M.CoreCommand.SourceLibraryMore m => new F.Command.SourceLibraryMore(m.Plugin, ToFfi(m.Part), m.Cursor),
         M.CoreCommand.SavePlaylistCopy s => new F.Command.SavePlaylistCopy(s.Plugin, s.Id, s.Name),
-        M.CoreCommand.Download d => new F.Command.Download(ToFfi(d.Target)),
+        M.CoreCommand.Download d => new F.Command.Download(ToFfi(d.Target), d.Choices is null ? null : ToFfi(d.Choices)),
         M.CoreCommand.CancelDownload x => new F.Command.CancelDownload(x.Id),
         M.CoreCommand.RetryDownload r => new F.Command.RetryDownload(r.Id),
         M.CoreCommand.RemoveDownload r => new F.Command.RemoveDownload(r.Id),

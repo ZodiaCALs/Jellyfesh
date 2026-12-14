@@ -358,13 +358,14 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
         }
     }
 
-    /// <summary>Download: the core downloads every song of this album or playlist.</summary>
+    /// <summary>Download: the core downloads every song of this album or playlist, after the Download sheet while
+    /// Ask Each Time is on (ADR-0041).</summary>
     [RelayCommand]
-    private void Download()
+    private async Task Download()
     {
         if (DownloadTarget is { } target)
         {
-            DownloadActions.Download(S, target);
+            await DownloadActions.DownloadAsync(S, target, Title);
         }
     }
 
