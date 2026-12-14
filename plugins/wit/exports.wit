@@ -591,7 +591,8 @@ interface appearance {
         text-scale: option<f32>,
         density: option<density>,
         lyrics-weight: option<lyrics-weight>,
-        /// The glow around the sung line, 0–1.
+        /// Ignored since Jellyfesh v0.1.1: lyrics have no glow (ADR-0038). Kept
+        /// so plugins made for API 1.2–1.5 still load; leave it none.
         lyrics-glow: option<f32>,
         lyrics-highlight: option<highlight>,
         /// The places shown, in order.

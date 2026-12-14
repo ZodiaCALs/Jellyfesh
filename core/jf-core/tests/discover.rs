@@ -548,6 +548,85 @@ fn library(env: &Env) -> (PathBuf, PathBuf, PathBuf) {
     (flac, wav, hi_res)
 }
 
+/// Now Playing's names (ADR-0038 §3): each of a library song's artists opens the library's artist
+/// page, its album the album page; a file outside the library has no pages.
+#[test]
+fn now_playing_links_each_artist_and_the_album() {
+    let env = Env::new();
+    let music = env.dir.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    let flac = music.join("duet.flac");
+    std::fs::write(&flac, sine_flac(440.0, 0.5)).unwrap();
+    tag(&flac, |t| {
+        t.set_title("Invented Duet".into());
+        t.set_artist("Invented Singer feat. Invented Guest".into());
+        t.set_album("Invented Duets".into());
+    });
+    let outside = env.dir.path().join("outside.flac");
+    std::fs::write(&outside, sine_flac(330.0, 0.5)).unwrap();
+    tag(&outside, |t| {
+        t.set_title("Invented Single".into());
+        t.set_artist("Invented Singer".into());
+        t.set_album("Invented Duets".into());
+    });
+    env.run(Command::AddRoot { path: music }, |e| {
+        matches!(e, Event::Scan(jf_core::ScanStatus::Finished(_)))
+    });
+    let song = env.core.tracks(&TrackQuery::default()).unwrap().remove(0);
+
+    let events = env.run(
+        Command::PlayTracks {
+            tracks: vec![TrackRef::Library(song.id)],
+            start: 0,
+        },
+        |e| matches!(e, Event::NowPlaying(Some(_))),
+    );
+    let Some(Event::NowPlaying(Some(now))) = events.last() else {
+        panic!("the last event is the one that matched");
+    };
+    let names: Vec<(&str, bool)> = now
+        .artists
+        .iter()
+        .map(|a| (a.text.as_str(), a.page.is_some()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Invented Singer", true),
+            (" feat. ", false),
+            ("Invented Guest", true)
+        ]
+    );
+    let Some(ItemRef::Artist { id: guest }) = now.artists[2].page else {
+        panic!("the library's artist page: {:?}", now.artists[2].page);
+    };
+    assert_eq!(env.core.artist(guest).unwrap().unwrap().name, "Invented Guest");
+    assert_eq!(
+        now.album_page,
+        Some(ItemRef::Album {
+            id: song.album_id.unwrap()
+        })
+    );
+
+    let events = env.run(
+        Command::PlayTracks {
+            tracks: vec![TrackRef::File(outside)],
+            start: 0,
+        },
+        |e| matches!(e, Event::NowPlaying(Some(n)) if n.title == "Invented Single"),
+    );
+    let Some(Event::NowPlaying(Some(now))) = events.last() else {
+        panic!("the last event is the one that matched");
+    };
+    assert_eq!(now.artists.len(), 1);
+    assert_eq!(
+        (now.artists[0].text.as_str(), &now.artists[0].page),
+        ("Invented Singer", &None),
+        "a file's names are plain text"
+    );
+    assert_eq!(now.album_page, None);
+}
+
 #[test]
 fn library_details_discover_and_quality() {
     let env = Env::new();

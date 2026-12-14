@@ -400,7 +400,6 @@ pub fn look(look: Look) -> Look {
         text_scale: look.text_scale.and_then(|v| unit(v, 0.85, 1.30)),
         density: look.density,
         lyrics_weight: look.lyrics_weight,
-        lyrics_glow: look.lyrics_glow.and_then(|v| unit(v, 0.0, 1.0)),
         lyrics_highlight: look.lyrics_highlight.filter(|h| match h {
             crate::types::Highlight::Custom(rgb) => *rgb <= 0xFF_FFFF,
             _ => true,
@@ -1016,7 +1015,6 @@ mod tests {
             glass: Some(f32::NAN),
             aurora: Some(-1.0),
             text_scale: Some(2.0),
-            lyrics_glow: Some(f32::INFINITY),
             lyrics_highlight: Some(Highlight::Custom(0x1FF_FFFF)),
             sidebar: Some(vec![Place::Search, Place::Home, Place::Search, Place::Sources]),
             home: Some(vec![
@@ -1032,7 +1030,6 @@ mod tests {
         assert_eq!(checked.glass, None, "NaN is ignored");
         assert_eq!(checked.aurora, Some(0.0));
         assert_eq!(checked.text_scale, Some(1.30));
-        assert_eq!(checked.lyrics_glow, None);
         assert_eq!(checked.lyrics_highlight, None, "not a colour");
         assert_eq!(
             checked.sidebar,

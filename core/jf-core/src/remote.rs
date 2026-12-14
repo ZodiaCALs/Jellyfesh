@@ -412,6 +412,8 @@ pub(crate) fn ended(version: u64, error: Option<String>) -> RemoteSnapshot {
         source_name: None,
         status: Status::Stopped,
         item: None,
+        artists: Vec::new(),
+        album_page: None,
         context: None,
         anchor: PlaybackAnchor {
             track_generation: 0,
@@ -911,6 +913,8 @@ fn chosen_device(shared: &Shared, source: &str) -> Option<String> {
 fn snapshot(version: u64, source: &Source, model: &Model, finished: &Finished) -> RemoteSnapshot {
     let state = model.state.as_ref();
     let item = state.and_then(|s| s.item.as_ref());
+    let shown = item.map(|i| source_item(&source.id, i, &source.links, finished));
+    let (artists, album_page) = crate::names::remote_item(shown.as_ref());
     RemoteSnapshot {
         version,
         source: Some(source.id.clone()),
@@ -920,7 +924,9 @@ fn snapshot(version: u64, source: &Source, model: &Model, finished: &Finished) -
             Some(_) => Status::Paused,
             None => Status::Stopped,
         },
-        item: item.map(|i| source_item(&source.id, i, &source.links, finished)),
+        item: shown,
+        artists,
+        album_page,
         context: state
             .and_then(|s| s.context.as_ref())
             .map(|c| source_item(&source.id, c, &source.links, finished)),

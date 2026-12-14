@@ -31,6 +31,7 @@ mod keep;
 mod look;
 pub mod lyrics;
 mod made;
+mod names;
 mod network;
 pub mod paths;
 mod playlist_import;
