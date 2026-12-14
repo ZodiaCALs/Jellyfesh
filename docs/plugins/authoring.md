@@ -497,6 +497,32 @@ ai_processing = false
 * `jf-plugin pack` refuses a manifest that declares `similar` without the
   `similar` export of SDK 1.5.
 
+### API 1.6: the interface font
+
+API 1.6 (ADR-0039) changes only the settings schema; the WIT package stays
+1.5.0, so a plugin built with SDK 1.5 may declare `api_version = "1.6"`.
+Settings schema profile 1.6 adds `"format": "font"` on a string: the
+interface font. The apps show it as a searchable picker: the property's
+choices first (`oneOf` or `enum`), then the fonts installed on the device
+(Jellyfesh Web: a list of common font stacks, and the installed fonts where
+the browser lets it read them). Its value is one of the choices or a font's
+family name (1–128 characters, no control characters).
+
+```json
+"typeface": {
+  "type": "string",
+  "format": "font",
+  "oneOf": [{ "const": "system", "title": "System" }, { "const": "serif", "title": "Serif" }],
+  "default": "system"
+}
+```
+
+In an appearance plugin, the host reads the first font setting itself: a
+family name becomes the look's `font_family` (the apps fall back to the
+system font where that font is missing), and a choice stays the plugin's to
+map, as its `look` answers `typeface` (an unknown value should read as
+`system`). Customize's Typeface works this way.
+
 ## 3. Build
 
 ```sh
