@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Renders the promo: every frame of scene/index.html in Chromium (Playwright), encoded by ffmpeg.
+// Renders a promo film: every frame of its scene page in Chromium (Playwright), encoded by ffmpeg.
 //
-//   node marketing/promo/render.mjs                          the whole video, with the music
+//   node marketing/promo/render.mjs                          the v0.1.0 film, with its music
+//   node marketing/promo/render.mjs --scene v0.0.7           the v0.0.7 film, as it was made
 //   node marketing/promo/render.mjs --fps 30                 another frame rate (default 60)
 //   node marketing/promo/render.mjs --from 7 --to 20         a part, no music (build/part.mp4)
 //   node marketing/promo/render.mjs --stills 1,12.4,33       PNG stills (build/stills/)
@@ -9,11 +10,12 @@
 //   --workers N   pages rendering at once (default 3)
 //
 // The page draws the frame for a time t that this script sets (window.renderAt), so the result
-// is the same however long a frame takes. The whole video is rendered once to JPEG frames
-// (quality 98) and encoded in two passes to a fixed bitrate, so it stays under 25 MB; the frames
-// are deleted afterwards. The music comes from music/make_music.py. Output:
-// website/assets/video/jellyfesh-v0.0.7-public-beta.mp4 and poster.jpg (H.264 High, yuv420p,
-// BT.709, +faststart, AAC 192 kb/s).
+// is the same however long a frame takes. The whole film is rendered once to JPEG frames
+// (quality 98) and encoded in two passes to a fixed bitrate, so its size is known; the frames
+// are deleted afterwards. Each film's music comes from its script in music/. Output (H.264
+// High, yuv420p, BT.709, +faststart, AAC 192 kb/s): for v0.1.0, build/jellyfesh-v0.1.0-promo.mp4
+// and build/jellyfesh-v0.1.0-poster.jpg; for v0.0.7, website/assets/video/
+// jellyfesh-v0.0.7-public-beta.mp4 and poster.jpg, as before.
 import { spawn, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, promises as fsp, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -50,7 +52,41 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : fallback;
 };
-const DURATION = 70;
+const BUILD = path.resolve(opt('build', path.join(HERE, 'build')));
+const VIDEO_DIR = path.join(ROOT, 'website', 'assets', 'video');
+// The films: their page, length, music, bitrate and where the video and its poster go.
+const FILMS = {
+  'v0.1.0': {
+    page: 'marketing/promo/scene-v0.1.0/index.html',
+    duration: 148.8,
+    music: 'make_music_v0.1.0.py',
+    wav: 'music-v0.1.0.wav',
+    // 148.8 s at about 2.85 Mb/s of video and 192 kb/s of music stays under 60 MB.
+    kbps: 2850,
+    out: path.join(BUILD, 'jellyfesh-v0.1.0-promo.mp4'),
+    poster: path.join(BUILD, 'jellyfesh-v0.1.0-poster.jpg'),
+    // The lettering, with the release under it.
+    posterAt: 5.9,
+  },
+  'v0.0.7': {
+    page: 'marketing/promo/scene/index.html',
+    duration: 70,
+    music: 'make_music.py',
+    wav: 'music.wav',
+    // 70 s at about 2.55 Mb/s of video and 192 kb/s of music stays under 25 MB.
+    kbps: 2550,
+    out: path.join(VIDEO_DIR, 'jellyfesh-v0.0.7-public-beta.mp4'),
+    poster: path.join(VIDEO_DIR, 'poster.jpg'),
+    posterAt: 6.3,
+  },
+};
+const FILM_NAME = opt('scene', 'v0.1.0');
+const FILM = FILMS[FILM_NAME];
+if (!FILM) {
+  console.error(`Unknown --scene ${FILM_NAME}: one of ${Object.keys(FILMS).join(', ')}`);
+  process.exit(2);
+}
+const DURATION = FILM.duration;
 const FPS = Number(opt('fps', '60'));
 const FROM = Number(opt('from', '0'));
 const TO = Number(opt('to', String(DURATION)));
@@ -60,11 +96,9 @@ const WORKERS = Number(opt('workers', '3'));
 // each page is replaced after this many frames; a page then stays under about 2 GB.
 const RECYCLE = Number(opt('recycle', '120'));
 const WHOLE = FROM === 0 && TO === DURATION && !STILLS;
-const BUILD = path.resolve(opt('build', path.join(HERE, 'build')));
-const VIDEO_DIR = path.join(ROOT, 'website', 'assets', 'video');
-const OUT = path.resolve(opt('out', WHOLE ? path.join(VIDEO_DIR, 'jellyfesh-v0.0.7-public-beta.mp4') : path.join(BUILD, 'part.mp4')));
-// 70 s at about 2.55 Mb/s of video and 192 kb/s of music stays under 25 MB.
-const VIDEO_KBPS = Number(opt('kbps', '2550'));
+const OUT = path.resolve(opt('out', WHOLE ? FILM.out : path.join(BUILD, 'part.mp4')));
+const POSTER = path.resolve(opt('poster', opt('out', null) ? path.join(path.dirname(OUT), `${path.basename(OUT, path.extname(OUT))}-poster.jpg`) : FILM.poster));
+const VIDEO_KBPS = Number(opt('kbps', String(FILM.kbps)));
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
@@ -114,7 +148,7 @@ async function main() {
   mkdirSync(BUILD, { recursive: true });
   const { chromium } = playwright();
   const server = await serve();
-  const url = `http://127.0.0.1:${server.address().port}/marketing/promo/scene/index.html`;
+  const url = `http://127.0.0.1:${server.address().port}/${FILM.page}`;
   const browser = await chromium.launch();
   const started = Date.now();
 
@@ -157,7 +191,7 @@ async function main() {
   }
 
   // The whole video: frames from several pages at once, kept as JPEG for the two passes.
-  const frameDir = path.join(BUILD, 'frames');
+  const frameDir = path.join(BUILD, `frames-${FILM_NAME}`);
   rmSync(frameDir, { recursive: true, force: true });
   mkdirSync(frameDir, { recursive: true });
   let done = 0;
@@ -196,12 +230,13 @@ async function main() {
   if (!args.includes('--keep-frames')) rmSync(frameDir, { recursive: true, force: true });
 
   // The music, then the two together.
-  const wav = path.join(BUILD, 'music.wav');
-  if (!existsSync(wav)) run('python3', [path.join(HERE, 'music', 'make_music.py'), wav]);
+  const wav = path.join(BUILD, FILM.wav);
+  if (!existsSync(wav)) run('python3', [path.join(HERE, 'music', FILM.music), wav]);
   mkdirSync(path.dirname(OUT), { recursive: true });
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', OUT]);
-  // The poster: the end card, with the name and the address.
-  run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', opt('poster-at', '6.3'), '-i', OUT, '-frames:v', '1', '-q:v', '2', path.join(path.dirname(OUT), 'poster.jpg')]);
+  // The poster.
+  mkdirSync(path.dirname(POSTER), { recursive: true });
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', opt('poster-at', String(FILM.posterAt)), '-i', OUT, '-frames:v', '1', '-q:v', '2', POSTER]);
   console.log(`${OUT}: ${(statSync(OUT).size / 1e6).toFixed(2)} MB, ${((Date.now() - started) / 1000).toFixed(0)} s in all`);
 }
 
