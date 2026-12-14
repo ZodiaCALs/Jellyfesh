@@ -221,13 +221,15 @@ fn settings_without_newer_fields_take_their_defaults() {
     // Downloads without the v0.1.0 fields (ADR-0034): every tag on, no cover file, originals
     // untouched; an app that leaves out its null tags (C#) gets the same.
     let downloads = fields["downloads"].as_object_mut().unwrap();
-    for key in ["tags", "save_cover_image", "add_missing_tags"] {
+    for key in ["tags", "save_cover_image", "add_missing_tags", "ask_each_time"] {
         assert!(downloads.remove(key).is_some(), "downloads.{key} is written");
     }
     let read: Settings = serde_json::from_value(json).unwrap();
     assert!(read.check_for_updates);
     assert!(read.show_lyrics_bar);
     assert!(!read.desktop_lyrics);
+    // Ask Each Time (ADR-0041): on for settings from before it.
+    assert!(read.downloads.ask_each_time);
     assert_eq!(read.downloads.tags, DownloadTags::default());
     assert!(read.downloads.tags.genre && read.downloads.tags.lyrics);
     assert!(!read.downloads.save_cover_image && !read.downloads.add_missing_tags);
@@ -244,6 +246,45 @@ fn settings_without_newer_fields_take_their_defaults() {
     let core = jf::Settings::from(set.clone());
     assert!(!core.show_lyrics_bar && core.desktop_lyrics);
     assert_eq!(Settings::from(core), set);
+}
+
+/// The Download sheet's choices over the FFI (ADR-0041): a command written before them (an older
+/// app, or C# leaving out a null) downloads with the settings, and choices cross both ways.
+#[test]
+fn download_choices_cross_the_ffi() {
+    let target = DownloadTarget::Collection {
+        plugin: "org.jellyfesh.jellyfin".into(),
+        id: "album-9".into(),
+        item_kind: ItemKind::Album,
+    };
+    let old = serde_json::json!({
+        "type": "Download",
+        "target": serde_json::to_value(&target).unwrap(),
+    });
+    let read: Command = serde_json::from_value(old).unwrap();
+    assert_eq!(
+        read,
+        Command::Download {
+            target: target.clone(),
+            choices: None
+        }
+    );
+    assert!(matches!(
+        jf::Command::from(read),
+        jf::Command::Download { choices: None, .. }
+    ));
+    // Choices with only some fields take the settings' defaults for the rest.
+    let partial: DownloadChoices = serde_json::from_value(serde_json::json!({ "quality": "High" })).unwrap();
+    assert_eq!(partial.quality, DownloadQuality::High);
+    assert_eq!(partial.tags, DownloadTags::default());
+    assert!(partial.folder.is_none() && !partial.use_next_time && !partial.dont_ask_again);
+    assert_eq!(DownloadChoices::default(), jf::DownloadChoices::default().into());
+    let chosen = jf::DownloadChoices {
+        folder: Some("/music/Gifts".into()),
+        dont_ask_again: true,
+        ..jf::DownloadChoices::default()
+    };
+    check::<jf::DownloadChoices, DownloadChoices>(chosen);
 }
 
 /// Allow Unofficial Plugins over the FFI (ADR-0033): the command is a bare tag both ways, the
