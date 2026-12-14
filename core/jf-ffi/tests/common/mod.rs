@@ -496,7 +496,7 @@ pub fn commands() -> Vec<jf::Command> {
                 id: "album-9".into(),
                 item_kind: jf::ItemKind::Album,
             },
-            choices: Some(jf::DownloadChoices {
+            choices: Some(Box::new(jf::DownloadChoices {
                 folder: Some("/home/listener/Music/Gifts".into()),
                 quality: jf::DownloadQuality::High,
                 add_missing_tags: true,
@@ -508,7 +508,7 @@ pub fn commands() -> Vec<jf::Command> {
                 save_cover_image: true,
                 use_next_time: true,
                 dont_ask_again: false,
-            }),
+            })),
         },
         CancelDownload { id: 4 },
         RetryDownload { id: 5 },

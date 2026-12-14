@@ -1412,7 +1412,7 @@ impl Actor {
                 }
                 self.sources.copy_playlist(id, plugin, playlist, name)?;
             }
-            Command::Download { target, choices } => self.download(id, target, choices)?,
+            Command::Download { target, choices } => self.download(id, target, choices.map(|c| *c))?,
             Command::CancelDownload { id: download } => {
                 self.downloads.cancel(download).map_err(CoreError::Other)?;
                 self.pump_downloads();
