@@ -6,6 +6,9 @@
   Store and Google Play builds hide **Enter Code…** as they hid **Enter
   Licence Key…**), §6 (the privacy policy names the launch check)
 * Numbered 0032: ADR-0031 is CSV playlists, For You and faster sources.
+* Amended by: the owner's decision of 2026-12-14 (v0.1.0 ships with every
+  Pro feature free for everyone, built with Pro Preview; the codes stay for
+  later versions: §3)
 
 ## Context
 
@@ -171,6 +174,18 @@ keystore is unavailable keeps working.
   entry, and the core refuses `EnterCode` there. The Pro Preview defaults
   in `release.yml` and `web.yml` stay; v0.1.0's release prep turns Preview
   off.
+
+  *Amended by the owner's decision of 2026-12-14,* "first release with all
+  pro functions available": v0.1.0 is built with Pro Preview after all.
+  `tools/release/release_kind.py` lists the versions that ship with every
+  Pro feature free for everyone (`PRO_FREE`, which holds 0.1.0), and their
+  full releases are Pro Preview builds that need no
+  `JF_LICENCE_PUBLIC_KEYS`. Since Preview comes first, Pro is active for
+  everyone in them and Enter Code… doesn't show; their status line says
+  "Pro features are free in this version." The codes, the list, the check
+  and the controller stay as decided here for later versions: a full
+  release of a version left off the list is built without Pro Preview and
+  requires them (docs/github.md, "Full release or pre-release").
 
 The request is a plain `GET` of a public file: no code, no hash, no
 identifier, no cookie (the core sends `User-Agent: jellyfesh/<version>`,

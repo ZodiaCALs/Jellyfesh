@@ -7,7 +7,9 @@
   licence keys in the apps; §2, §4, §6); v0.1.0's release mechanics
   (2026-12-12: full releases are built without Pro Preview, §2, and offer
   only full releases as updates, §5; docs/github.md, "Full release or
-  pre-release")
+  pre-release"); the owner's decision of 2026-12-14 (v0.1.0 ships with
+  every Pro feature free for everyone: a full release of a version listed
+  in `PRO_FREE` is built with Pro Preview, §2)
 
 ## Context
 
@@ -77,6 +79,19 @@ dependency.
      repository variable `JF_PRO_PREVIEW` is set (docs/github.md). Since
      only previews have it now, the apps say "Pro features are free in this
      preview build." instead of naming the public beta.
+
+     *Amended by the owner's decision of 2026-12-14,* "first release with
+     all pro functions available": v0.1.0 ships with every Pro feature free
+     for everyone, with no code needed. `tools/release/release_kind.py`
+     lists the versions that do (`PRO_FREE`, which holds 0.1.0); a full
+     release of a listed version is built with Pro Preview whatever the
+     input says, and needs no `JF_LICENCE_PUBLIC_KEYS` (a notice says when
+     it is missing). A full release of any other version is built without
+     it, as above, and the website's Jellyfesh Web has Pro Preview on while
+     the full release it follows is a listed one. Since a full release can
+     be a Pro Preview build again, the apps say "Pro features are free in
+     this version.", which fits v0.1.0 and the betas after it. Codes
+     (ADR-0032) stay for the versions left off the list.
 
    The `Pro` slice: `active`, `source` (None, Preview, Store { store },
    Licence { id suffix, issued }), `preview`, `licence_error`
