@@ -147,8 +147,8 @@
   transform-origin: 50% 0;
 }
 .page-mask {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 250px, black 330px);
-  mask-image: linear-gradient(to bottom, transparent 0, transparent 250px, black 330px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 272px, black 352px);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent 272px, black 352px);
 }
 .bar-stage {
   transform-origin: 0 0;

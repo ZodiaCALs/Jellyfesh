@@ -413,7 +413,7 @@
       <div class="sorting-step"><p class="line"></p><div class="progress"><span></span></div></div>
       ${groupsHtml(O.languageGroups, 'lang')}${groupsHtml(O.moodGroups, 'mood')}
       <div class="sheet-actions">${K.btn('Done')}${K.btn('Make a Playlist for Each Group', { id: 'make' })}${K.btn('Sort Playlist', { kind: 'primary' })}</div></div>`;
-    const sheetBox = el(`<div class="abs sheet-float" style="left:560px;top:330px;${K.themeVars(theme, 'light')}">${K.sheet(`Sort “${P.name}”`, body, { width: 680 })}</div>`);
+    const sheetBox = el(`<div class="abs sheet-float" style="left:560px;top:376px;${K.themeVars(theme, 'light')}">${K.sheet(`Sort “${P.name}”`, body, { width: 680 })}</div>`);
     node.appendChild(sheetBox);
     const segs = $$(sheetBox, '.seg span');
     const line = $(sheetBox, '.line');
