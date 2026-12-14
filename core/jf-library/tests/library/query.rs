@@ -201,3 +201,57 @@ fn track_names_and_artists_by_name() {
     assert!(fx.lib.artist_named("Nobody").unwrap().is_none());
     assert!(fx.lib.artist_named(" ").unwrap().is_none());
 }
+
+/// Now Playing's artist links (ADR-0038 §3): each of a track's artists with
+/// its id, and the tag's text between them as written.
+#[test]
+fn a_tracks_artists_and_their_pieces() {
+    let fx = Fixture::new();
+    standard::build(&fx);
+    fx.scan();
+
+    let gain = fx
+        .all_tracks()
+        .into_iter()
+        .find(|t| t.title == "Gain Check")
+        .unwrap();
+    let artists = fx.lib.track_artists(gain.id).unwrap();
+    let names: Vec<&str> = artists.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["Alpha", "Beta"], "in the tag's order");
+    let pieces = fx.lib.artist_pieces(gain.id).unwrap();
+    assert_eq!(
+        pieces,
+        [
+            jf_library::ArtistPiece {
+                text: "Alpha".into(),
+                artist: Some(artists[0].id),
+            },
+            jf_library::ArtistPiece {
+                text: " feat. ".into(),
+                artist: None,
+            },
+            jf_library::ArtistPiece {
+                text: "Beta".into(),
+                artist: Some(artists[1].id),
+            },
+        ]
+    );
+    assert_eq!(
+        fx.lib.artist(artists[1].id).unwrap().unwrap().name,
+        "Beta",
+        "the id opens the artist's page"
+    );
+
+    let ludwig = fx
+        .all_tracks()
+        .into_iter()
+        .find(|t| t.artist.as_deref() == Some("Ludwig"))
+        .unwrap();
+    let pieces = fx.lib.artist_pieces(ludwig.id).unwrap();
+    assert_eq!(pieces.len(), 1);
+    assert_eq!(pieces[0].text, "Ludwig");
+    assert!(pieces[0].artist.is_some());
+
+    assert!(fx.lib.track_artists(i64::MAX).unwrap().is_empty());
+    assert!(fx.lib.artist_pieces(i64::MAX).unwrap().is_empty());
+}
