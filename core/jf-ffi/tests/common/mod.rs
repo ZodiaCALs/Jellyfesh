@@ -182,6 +182,7 @@ pub fn settings() -> jf::Settings {
         radio_explore: jf::RadioExplore::Adventurous,
         glass_style: jf::GlassStyle::Smoked,
         fluid_motion: jf::FluidMotion::Lively,
+        vinyl: true,
     }
 }
 
@@ -1000,7 +1001,6 @@ pub fn look() -> jf::LookSnapshot {
         text_scale: 1.15,
         density: jf::Density::Roomy,
         lyrics_weight: jf::LyricsWeight::Heavy,
-        lyrics_glow: 0.8,
         lyrics_highlight: jf::LyricsHighlight::Custom { rgb: 0x00ff_8800 },
         sidebar: vec![jf::Place::Songs, jf::Place::Home, jf::Place::Search],
         home: vec![jf::HomeSection::Favourites, jf::HomeSection::Summary],
@@ -1013,6 +1013,7 @@ pub fn look() -> jf::LookSnapshot {
         glass_recipe: jf::glass_recipe(jf::GlassStyle::Smoked),
         backdrop: jf::NowPlayingBackground::Fluid,
         fluid: Some(jf::fluid_spec(jf::FluidMotion::Lively)),
+        vinyl: true,
     }
 }
 
@@ -1237,7 +1238,7 @@ pub fn track_row() -> jf::TrackRow {
     jf::TrackRow {
         track: jf::TrackRef::Library(42),
         title: "Lantern".into(),
-        artist: Some("Sample Artist".into()),
+        artist: Some("Sample Artist feat. Guest".into()),
         album: Some("Night Swim".into()),
         duration_ms: Some(184_000),
         // Library rows carry a hash; the URL, ids and link are for source rows (all set to
@@ -1425,6 +1426,21 @@ pub fn now_playing() -> jf::NowPlaying {
             bits_per_sample: Some(16),
         }),
         link: None,
+        artists: vec![
+            jf::ArtistLink {
+                text: "Sample Artist".into(),
+                page: Some(jf::ItemRef::Artist { id: 7 }),
+            },
+            jf::ArtistLink {
+                text: " feat. ".into(),
+                page: None,
+            },
+            jf::ArtistLink {
+                text: "Guest".into(),
+                page: Some(jf::ItemRef::Artist { id: 8 }),
+            },
+        ],
+        album_page: Some(jf::ItemRef::Album { id: 3 }),
         quality: Some(audio_format()),
         qualities: vec![
             jf::StreamingQuality::Auto,
@@ -1463,6 +1479,25 @@ pub fn remote() -> jf::RemoteSnapshot {
             source: "org.x".into(),
             id: "t9".into(),
             ..source_item()
+        }),
+        artists: vec![
+            jf::ArtistLink {
+                text: "Sample Artist".into(),
+                page: Some(jf::ItemRef::Source {
+                    plugin: "org.x".into(),
+                    item_kind: jf::ItemKind::Artist,
+                    id: "ar1".into(),
+                }),
+            },
+            jf::ArtistLink {
+                text: ", Guest".into(),
+                page: None,
+            },
+        ],
+        album_page: Some(jf::ItemRef::Source {
+            plugin: "org.x".into(),
+            item_kind: jf::ItemKind::Album,
+            id: "al3".into(),
         }),
         context: Some(jf::SourceItem {
             source: "org.x".into(),
@@ -1821,6 +1856,8 @@ pub fn events() -> Vec<jf::Event> {
             source_name: None,
             status: jf::Status::Stopped,
             item: None,
+            artists: Vec::new(),
+            album_page: None,
             context: None,
             device: None,
             devices: Vec::new(),
