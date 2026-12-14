@@ -497,6 +497,7 @@ mirror_struct!(jf::Settings => Settings {
     radio_explore,
     glass_style,
     fluid_motion,
+    vinyl,
 });
 
 use jf::NowPlayingBackground as CoreNowPlayingBackground;
@@ -988,11 +989,14 @@ mirror_struct!(jf::NowPlaying => NowPlaying {
     artwork,
     format,
     link,
+    artists,
+    album_page,
     quality,
     qualities,
     quality_note,
     quality_level,
 });
+mirror_struct!(jf::ArtistLink => ArtistLink { text, page });
 
 use jf::QualityNote as CoreQualityNote;
 mirror_enum!(CoreQualityNote => QualityNote { FilesPlayAsTheyAre, SetInService { service } });
@@ -1010,6 +1014,8 @@ mirror_struct!(jf::RemoteSnapshot => RemoteSnapshot {
     source_name,
     status,
     item,
+    artists,
+    album_page,
     context,
     anchor,
     shuffle,
@@ -1305,7 +1311,6 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     text_scale,
     density,
     lyrics_weight,
-    lyrics_glow,
     lyrics_highlight,
     sidebar,
     home,
@@ -1318,6 +1323,7 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     glass_recipe,
     backdrop,
     fluid,
+    vinyl,
 });
 
 use jf::ProSource as CoreProSource;

@@ -797,6 +797,11 @@ pub struct Settings {
     /// Fluid Motion (with the Fluid backdrop; ADR-0039): Calm, Flowing (by default) or Lively.
     #[serde(default)]
     pub fluid_motion: FluidMotion,
+    /// Vinyl (Now Playing's vinyl button; ADR-0038 §4): the artwork as a turning record. Part of
+    /// Customize: draw it only while `LookSnapshot.vinyl` says so (Pro active). Off by default.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub vinyl: bool,
 }
 
 /// How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous.
@@ -1963,6 +1968,18 @@ pub struct NowPlaying {
     pub format: Option<TrackInfo>,
     /// Opens the track in its service, for source tracks whose plugin declares links.
     pub link: Option<String>,
+    /// `artist` in pieces, each artist's name with the page it opens (ADR-0038 §3): a library
+    /// song's artists open the library's artist pages, a source song's primary artist the
+    /// source's (when the plugin gave its id); the rest is plain text. Joined, the pieces'
+    /// texts are the artist line. Empty without an artist.
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub artists: Vec<ArtistLink>,
+    /// The page `album` opens: `ItemRef::Album` (the library's) or `ItemRef::Source` with
+    /// `item_kind: Album` (the source's, when the plugin gave its id). `None` for files.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub album_page: Option<ItemRef>,
     /// What is playing, as decoded: codec, sample rate, bit depth, channels, bitrate and the
     /// quality label, once the engine has opened it. The facts of the quality menu's format line.
     #[serde(default)]
@@ -1977,6 +1994,15 @@ pub struct NowPlaying {
     /// The level the stream was asked for (`Auto` resolved); `None` for files.
     #[serde(default)]
     pub quality_level: Option<StreamingQuality>,
+}
+
+/// A piece of Now Playing's artist line (ADR-0038 §3): an artist's name and the page it opens
+/// (`ItemRef::Artist`, or `ItemRef::Source` with `item_kind: Artist`), or plain text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct ArtistLink {
+    pub text: String,
+    /// The page the name opens; `None` for plain text.
+    pub page: Option<ItemRef>,
 }
 
 /// Why the quality menu offers no levels; the apps word it.
@@ -2271,6 +2297,14 @@ pub struct RemoteSnapshot {
     pub status: Status,
     /// The track playing, as the service reports it.
     pub item: Option<SourceItem>,
+    /// `item`'s artist line in pieces, as `NowPlaying.artists` (ADR-0038 §3).
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub artists: Vec<ArtistLink>,
+    /// `item`'s album page in the source, as `NowPlaying.album_page`.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub album_page: Option<ItemRef>,
     /// The album or playlist it plays from, when the service says.
     pub context: Option<SourceItem>,
     /// Time base for the progress bar, like the playback slice's.
@@ -3034,7 +3068,7 @@ pub enum MiniPlayerStyle {
     Floating,
 }
 
-/// The `Look` slice: every value resolved (ADR-0020 §2).
+/// The `Look` slice: every value resolved (ADR-0020 §2). Lyrics have no glow (ADR-0038 §1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct LookSnapshot {
     pub version: u64,
@@ -3045,7 +3079,6 @@ pub struct LookSnapshot {
     pub text_scale: f32,
     pub density: Density,
     pub lyrics_weight: LyricsWeight,
-    pub lyrics_glow: f32,
     pub lyrics_highlight: LyricsHighlight,
     pub sidebar: Vec<Place>,
     pub home: Vec<HomeSection>,
@@ -3074,6 +3107,12 @@ pub struct LookSnapshot {
     #[uniffi(default = None)]
     #[serde(default)]
     pub fluid: Option<FluidSpec>,
+    /// Now Playing's artwork as a turning record (ADR-0038 §4): `Settings.vinyl` while Pro is
+    /// active, false without Pro (the vinyl button then opens the Pro sheet). Needs no appearance
+    /// plugin, so it may be true while `customized` is false.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub vinyl: bool,
 }
 
 fn standard_recipe() -> GlassRecipe {
