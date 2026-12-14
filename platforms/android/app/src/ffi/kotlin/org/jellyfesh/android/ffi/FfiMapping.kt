@@ -256,7 +256,7 @@ object FfiMapping {
         is Command.SourceLibraryMore ->
             FCommand.SourceLibraryMore(plugin = command.plugin, part = FfiMappingV8.ffi(command.part), cursor = command.cursor)
         is Command.SavePlaylistCopy -> FCommand.SavePlaylistCopy(plugin = command.plugin, id = command.id, name = command.name)
-        is Command.Download -> FCommand.Download(target = FfiMappingV8.ffi(command.target))
+        is Command.Download -> FCommand.Download(target = FfiMappingV8.ffi(command.target), choices = command.choices?.let(FfiMappingV8::ffi))
         // Download ids are the core's u64s carried in a Long, so the round trip keeps every bit.
         is Command.CancelDownload -> FCommand.CancelDownload(id = command.id.toULong())
         is Command.RetryDownload -> FCommand.RetryDownload(id = command.id.toULong())

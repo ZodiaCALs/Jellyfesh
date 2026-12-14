@@ -62,6 +62,27 @@ data class DownloadSettings(
     val wifiOnly: Boolean = true,
     /** Downloads at Once, 1–4. */
     val atOnce: Int = 2,
+    /** Ask Each Time (ADR-0041): Download opens the Download sheet first. On by default. */
+    val askEachTime: Boolean = true,
+)
+
+/**
+ * What the Download sheet chose for one download (ADR-0041): the folder (null keeps the settings'; on
+ * Android always the settings', Music/Jellyfesh), the quality and what to include. They apply to that
+ * download only, unless [useNextTime] or [dontAskAgain] (which also turns Ask Each Time off) keeps them as
+ * Settings › Downloads.
+ */
+data class DownloadChoices(
+    val folder: String? = null,
+    val quality: DownloadQuality = DownloadQuality.Original,
+    val addMissingTags: Boolean = false,
+    val tags: DownloadTags = DownloadTags(),
+    val saveLrcFiles: Boolean = false,
+    val saveCoverImage: Boolean = false,
+    /** Use These Settings Next Time. */
+    val useNextTime: Boolean = false,
+    /** Don't Ask Again. */
+    val dontAskAgain: Boolean = false,
 )
 
 // ---- File Names' name picker (v0.1.0, ADR-0034 §1) ----------------------------------------------

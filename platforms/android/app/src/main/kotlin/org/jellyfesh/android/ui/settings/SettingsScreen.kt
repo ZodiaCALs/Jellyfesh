@@ -715,10 +715,18 @@ private fun LazyListScope.streaming(state: CoreState) {
 // The core keeps each setting and decides what it means (the folder, the file names, whether a
 // download waits); the page shows them and sends changes.
 
-/** Folder: where downloads go, the core's (Music/Jellyfesh in shared storage). */
+/**
+ * Folder: Ask Each Time (ADR-0041: Download opens the Download sheet first), then where downloads go, the
+ * core's (Music/Jellyfesh in shared storage).
+ */
 private fun LazyListScope.downloadFolder(state: CoreState) {
     item(key = "download-folder") {
+        val edit = rememberEdit(state.settings)
         SettingsCard(stringResource(R.string.download_folder)) {
+            SettingRow(stringResource(R.string.download_ask_each_time), description = stringResource(R.string.download_ask_each_time_desc)) {
+                JfSwitch(state.settings.downloads.askEachTime, { on -> edit { copy(downloads = this.downloads.copy(askEachTime = on)) } })
+            }
+            Divider()
             SettingColumn(null, state.downloads.folder.ifBlank { null }) {}
             // Android 8 and 9 once storage access was refused (ADR-0025 §2).
             org.jellyfesh.android.ui.library.StorageOffNotice()
@@ -747,7 +755,7 @@ private fun LazyListScope.downloadQuality(settings: Settings) {
     }
 }
 
-private fun downloadQualityName(quality: DownloadQuality): Int = when (quality) {
+internal fun downloadQualityName(quality: DownloadQuality): Int = when (quality) {
     DownloadQuality.Original -> R.string.download_original
     DownloadQuality.High -> R.string.streaming_high
     DownloadQuality.Normal -> R.string.streaming_normal
@@ -936,7 +944,7 @@ private fun LazyListScope.downloadTags(settings: Settings) {
 
 /** A tag's name: the fields' names, Genre, Cover and Lyrics. */
 @Composable
-private fun downloadTagName(key: String): String = stringResource(
+internal fun downloadTagName(key: String): String = stringResource(
     when (key) {
         "title" -> R.string.download_field_title
         "artist" -> R.string.download_field_artist
@@ -953,7 +961,7 @@ private fun downloadTagName(key: String): String = stringResource(
 
 /** A checkbox row: the whole row toggles, and TalkBack reads it as a checkbox; greyed and inert when not [enabled]. */
 @Composable
-private fun TagCheckRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun TagCheckRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val colors = Jf.colors
     val box = RoundedCornerShape(6.dp)
     Row(

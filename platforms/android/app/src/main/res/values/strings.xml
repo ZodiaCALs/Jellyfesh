@@ -838,4 +838,11 @@
     <string name="radio_offline">You’re offline, and none of your liked songs is on this device.</string>
     <string name="group_not_sorted">Not Sorted</string>
     <string name="group_not_sorted_reason">%1$s doesn’t allow its songs to be used with AI.</string>
+    <string name="download_sheet_title">Download “%1$s”</string>
+    <string name="download_what_to_include">What to Include</string>
+    <string name="download_use_next_time">Use These Settings Next Time</string>
+    <string name="download_dont_ask_again">Don’t Ask Again</string>
+    <string name="download_dont_ask_note">Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads.</string>
+    <string name="download_ask_each_time">Ask Each Time</string>
+    <string name="download_ask_each_time_desc">Choose the quality and what to include each time you download.</string>
 </resources>

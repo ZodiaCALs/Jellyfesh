@@ -162,8 +162,11 @@ sealed interface Command {
     /** Save as Playlist…: a Jellyfesh playlist of a source playlist's songs; answered by [CoreEvent.PlaylistCreated]. */
     data class SavePlaylistCopy(val plugin: String, val id: String, val name: String) : Command
 
-    /** Downloads a song, or every song of an album or playlist (ADR-0025). */
-    data class Download(val target: DownloadTarget) : Command
+    /**
+     * Downloads a song, or every song of an album or playlist (ADR-0025), with the Download sheet's
+     * [choices] (ADR-0041) or, null, with Settings › Downloads.
+     */
+    data class Download(val target: DownloadTarget, val choices: DownloadChoices? = null) : Command
 
     // AI Sorting (ADR-0030): the core groups and keeps the results; the app words the groups.
     data class GroupSongs(val collection: CollectionRef, val by: GroupBy) : Command

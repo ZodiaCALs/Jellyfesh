@@ -792,4 +792,11 @@
     <string name="radio_offline">你已离线，而你收藏的歌曲都不在此设备上。</string>
     <string name="group_not_sorted">未分类</string>
     <string name="group_not_sorted_reason">%1$s 不允许其歌曲用于 AI。</string>
+    <string name="download_sheet_title">下载“%1$s”</string>
+    <string name="download_what_to_include">包含的内容</string>
+    <string name="download_use_next_time">下次也使用这些设置</string>
+    <string name="download_dont_ask_again">不再询问</string>
+    <string name="download_dont_ask_note">之后的下载会直接按这些设置开始。可以在“设置 › 下载”中重新打开“每次询问”。</string>
+    <string name="download_ask_each_time">每次询问</string>
+    <string name="download_ask_each_time_desc">每次下载时选择音质和包含的内容。</string>
 </resources>

@@ -52,6 +52,9 @@ import org.jellyfesh.logic.library.ArtistMatch
 import org.jellyfesh.logic.library.CollectionMenu
 import org.jellyfesh.android.ui.library.LocalDownloadGate
 import org.jellyfesh.logic.library.DownloadMenus
+import org.jellyfesh.logic.library.DownloadSheets
+import org.jellyfesh.logic.library.DownloadStart
+import org.jellyfesh.logic.core.DownloadTarget
 import org.jellyfesh.logic.library.GoTo
 import org.jellyfesh.logic.library.GoToPlaces
 import org.jellyfesh.logic.library.SourceLibraryModel
@@ -149,6 +152,28 @@ class TrackActions internal constructor(
 ) {
     private fun s(id: Int, vararg args: Any): String = context.getString(id, *args)
 
+    /**
+     * Download on [target], named [name] (ADR-0041): the Download sheet while Ask Each Time is on, starting
+     * from Settings › Downloads; otherwise the download at once. Either goes through [download].
+     */
+    private fun startDownload(target: DownloadTarget, name: String) {
+        val state = graph.store.state.value
+        when (val start = DownloadSheets.start(target, name, state.settings.downloads)) {
+            is DownloadStart.Now -> download(start.command)
+            is DownloadStart.Ask -> {
+                val preview = runCatching { graph.client?.downloadTemplate(state.settings.downloads.nameTemplate)?.preview }.getOrNull()
+                org.jellyfesh.android.ui.library.showDownloadSheet(
+                    overlays,
+                    s(R.string.download_sheet_title, name),
+                    start.sheet,
+                    state.downloads.folder,
+                    preview,
+                    download,
+                )
+            }
+        }
+    }
+
     fun playNext(tracks: List<TrackRef>) {
         graph.send(Command.Enqueue(tracks, playNext = true))
         overlays.toast(s(R.string.toast_plays_next))
@@ -233,7 +258,7 @@ class TrackActions internal constructor(
         val actions = items.mapNotNull { item ->
             when (item) {
                 TrackMenuItem.PlayNext -> SheetAction(s(R.string.action_play_next), R.drawable.ic_play_next) { playNext(listOf(target.track)) }
-                TrackMenuItem.Download -> SheetAction(s(R.string.action_download), R.drawable.ic_download) { download(DownloadMenus.download(target.track)) }
+                TrackMenuItem.Download -> SheetAction(s(R.string.action_download), R.drawable.ic_download) { startDownload(DownloadTarget.Track(target.track), target.title) }
                 TrackMenuItem.PlayLast -> SheetAction(s(R.string.action_play_last), R.drawable.ic_queue) { playLast(listOf(target.track)) }
                 TrackMenuItem.AddToPlaylist -> SheetAction(s(R.string.action_add_to_playlist), R.drawable.ic_playlist) { addToPlaylist(listOf(target.track)) }
                 TrackMenuItem.AddToFavourites -> SheetAction(s(R.string.action_favourite), R.drawable.ic_heart) { graph.send(Command.SetFavorite(target.track, true)) }
@@ -359,7 +384,9 @@ class TrackActions internal constructor(
                     }
                 }
                 CollectionMenuItem.Download -> (collection as? CollectionRef.Source)?.let { source ->
-                    SheetAction(s(R.string.action_download), R.drawable.ic_download) { download(DownloadMenus.download(source)) }
+                    SheetAction(s(R.string.action_download), R.drawable.ic_download) {
+                        startDownload(DownloadTarget.Collection(source.plugin, source.id, source.kind), title)
+                    }
                 }
                 CollectionMenuItem.OpenLink -> linkAction
             }
