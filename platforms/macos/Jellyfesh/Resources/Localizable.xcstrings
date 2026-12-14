@@ -9521,24 +9521,24 @@
         }
       }
     },
-    "Pro features are free in this preview build.": {
+    "Pro features are free in this version.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このプレビュー版では、Pro の機能は無料です。"
+            "value": "このバージョンでは、Pro の機能は無料です。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在此预览版中，Pro 功能免费。"
+            "value": "在此版本中，Pro 功能免费。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在此預覽版中，Pro 功能免費。"
+            "value": "在此版本中，Pro 功能免費。"
           }
         }
       }

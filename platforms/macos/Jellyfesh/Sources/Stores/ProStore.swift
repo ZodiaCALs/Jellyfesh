@@ -177,7 +177,7 @@ enum ProText {
     /// or what Pro holds. "Today" is `calendar`'s day of `now`.
     static func status(_ state: ProState, now: Date = Date(), calendar: Calendar = .current) -> String {
         switch state.origin {
-        case .preview: return String(localized: "Pro features are free in this preview build.")
+        case .preview: return String(localized: "Pro features are free in this version.")
         case .store: return String(localized: "Jellyfesh Pro · Purchased")
         case .code, .none: break
         }
