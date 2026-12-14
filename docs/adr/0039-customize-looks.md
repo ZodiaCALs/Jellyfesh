@@ -66,7 +66,8 @@ preset (System for a family).
 | Web | the presets, 20 common font stacks (each named after its first family), and, where the browser has the Local Font Access API (Chrome and Edge on a computer, after the person allows it), `queryLocalFonts()` | a searchable list with **Show Fonts on This Device…** | every stack ends with the tokens' system stack; a canvas measure says "{font} isn't on this device, so Jellyfesh uses the system font." |
 
 **Lyrics follow the interface font.** Customize has no lyrics typeface (it
-sets the lyrics' weight, glow and highlight), so Now Playing's lyrics and the
+sets the lyrics' weight and highlight; its glow went with ADR-0038), so Now
+Playing's lyrics and the
 lyrics bar draw in the interface font, as they already drew in the
 typeface's face. A separate lyrics font would be a later decision.
 
