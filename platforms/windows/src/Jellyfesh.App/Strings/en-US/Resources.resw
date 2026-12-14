@@ -1913,7 +1913,7 @@
     <value>AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.</value>
   </data>
   <data name="Pro_Preview" xml:space="preserve">
-    <value>Pro features are free in this version.</value>
+    <value>Pro features are free in this preview build.</value>
   </data>
   <data name="Pro_Purchased" xml:space="preserve">
     <value>Jellyfesh Pro · Purchased</value>

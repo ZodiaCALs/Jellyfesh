@@ -2146,7 +2146,7 @@ public abstract record ProSource
 
     public sealed record None : ProSource;
 
-    /// <summary>"Pro features are free in this version."</summary>
+    /// <summary>"Pro features are free in this preview build."</summary>
     public sealed record Preview : ProSource;
 
     /// <summary>"Jellyfesh Pro · Purchased" (the Rust field is `store`).</summary>

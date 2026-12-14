@@ -2553,8 +2553,8 @@ msgstr "無法檢查啟用碼：無法驗證啟用碼清單。請更新 Jellyfes
 
 #: src/ui/pro.rs:49
 #, no-c-format
-msgid "Pro features are free in this version."
-msgstr "在此版本中，Pro 功能免費。"
+msgid "Pro features are free in this preview build."
+msgstr "在此預覽版中，Pro 功能免費。"
 
 #: src/ui/pro.rs:50
 #, no-c-format

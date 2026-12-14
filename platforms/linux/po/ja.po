@@ -2574,8 +2574,8 @@ msgstr "コードを確認できませんでした。コードの一覧を検証
 
 #: src/ui/pro.rs:49
 #, no-c-format
-msgid "Pro features are free in this version."
-msgstr "このバージョンでは、Pro の機能は無料です。"
+msgid "Pro features are free in this preview build."
+msgstr "このプレビュー版では、Pro の機能は無料です。"
 
 #: src/ui/pro.rs:50
 #, no-c-format

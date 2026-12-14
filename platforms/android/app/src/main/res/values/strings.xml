@@ -498,7 +498,7 @@
     <string name="action_delete">Delete</string>
     <string name="pro_title">Jellyfesh Pro</string>
     <string name="pro_badge">Pro</string>
-    <string name="pro_preview">Pro features are free in this version.</string>
+    <string name="pro_preview">Pro features are free in this preview build.</string>
     <string name="pro_purchased">Jellyfesh Pro · Purchased</string>
     <string name="pro_enter_code">Enter Code…</string>
     <string name="pro_code_on_today">Pro is on · code …-%1$s · checked today</string>
