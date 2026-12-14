@@ -440,9 +440,15 @@ pub enum Command {
         id: String,
         name: String,
     },
-    /// Downloads a song, or every song of an album or playlist (ADR-0025).
+    /// Downloads a song, or every song of an album or playlist (ADR-0025). `choices` are the
+    /// Download sheet's (ADR-0041): that download uses them instead of Settings › Downloads,
+    /// which stay as they are unless the choices keep them. `None` (Ask Each Time off) uses the
+    /// settings.
     Download {
         target: DownloadTarget,
+        #[serde(default)]
+        #[uniffi(default)]
+        choices: Option<DownloadChoices>,
     },
     /// Stops an unfinished download and forgets it.
     CancelDownload {
@@ -913,11 +919,45 @@ pub struct DownloadSettings {
     pub wifi_only: bool,
     /// Downloads at Once, 1–4 (2 by default).
     pub at_once: u32,
+    /// Ask Each Time (ADR-0041): Download opens the Download sheet first (on by default; off,
+    /// Download starts at once with these settings).
+    #[uniffi(default = true)]
+    pub ask_each_time: bool,
 }
 
 impl Default for DownloadSettings {
     fn default() -> Self {
         jf_core::DownloadSettings::default().into()
+    }
+}
+
+/// What the Download sheet chose for one download (ADR-0041): the folder, the quality and what
+/// to include, starting from Settings › Downloads. They apply to that download only, unless
+/// `use_next_time` or `dont_ask_again` keeps them as the settings too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+#[serde(default)]
+pub struct DownloadChoices {
+    /// The folder; `None` keeps the settings' (`DownloadsSnapshot.folder`).
+    #[uniffi(default)]
+    pub folder: Option<String>,
+    pub quality: DownloadQuality,
+    /// Add Missing Tags, for this download's original files.
+    pub add_missing_tags: bool,
+    /// The tags written (converted files always, originals with Add Missing Tags).
+    pub tags: DownloadTags,
+    pub save_lrc_files: bool,
+    pub save_cover_image: bool,
+    /// Use These Settings Next Time: the choices also become Settings › Downloads.
+    #[uniffi(default = false)]
+    pub use_next_time: bool,
+    /// Don't Ask Again: Ask Each Time goes off, and the choices become Settings › Downloads.
+    #[uniffi(default = false)]
+    pub dont_ask_again: bool,
+}
+
+impl Default for DownloadChoices {
+    fn default() -> Self {
+        jf_core::DownloadChoices::default().into()
     }
 }
 

@@ -406,8 +406,10 @@ public abstract record Command
     /// Event.PlaylistCreated.</summary>
     public sealed record SavePlaylistCopy(string Plugin, string Id, string Name) : Command;
 
-    /// <summary>Downloads a song, or every song of an album or playlist.</summary>
-    public sealed record Download(DownloadTarget Target) : Command;
+    /// <summary>Downloads a song, or every song of an album or playlist. Choices are the Download
+    /// sheet's (ADR-0041): that download uses them instead of Settings › Downloads, which stay as
+    /// they are unless the choices keep them; null (Ask Each Time off) uses the settings.</summary>
+    public sealed record Download(DownloadTarget Target, DownloadChoices? Choices = null) : Command;
 
     /// <summary>Stops an unfinished download and forgets it.</summary>
     public sealed record CancelDownload(ulong Id) : Command;
@@ -803,7 +805,24 @@ public sealed record DownloadSettings(
     bool SaveLrcFiles = false,
     bool SaveCoverImage = false,
     bool WifiOnly = true,
-    uint AtOnce = 2);
+    uint AtOnce = 2,
+    bool AskEachTime = true);
+
+/// <summary>What the Download sheet chose for one download (ADR-0041): the folder (null keeps the
+/// settings', DownloadsSnapshot.Folder), the quality and what to include, starting from Settings ›
+/// Downloads. They apply to that download only, unless UseNextTime (Use These Settings Next Time)
+/// or DontAskAgain (Don't Ask Again, which also turns Ask Each Time off) keeps them as the
+/// settings. Null Tags are all on.</summary>
+public sealed record DownloadChoices(
+    string? Folder = null,
+    DownloadQuality Quality = DownloadQuality.Original,
+    bool AddMissingTags = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DownloadTags? Tags = null,
+    bool SaveLrcFiles = false,
+    bool SaveCoverImage = false,
+    bool UseNextTime = false,
+    bool DontAskAgain = false);
 
 /// <summary>A field of a File Names template (ADR-0034 §1): show it as "Artist", "Album Artist",
 /// "Album", "Title", "Track Number", "Disc Number", "Year", "Source".</summary>

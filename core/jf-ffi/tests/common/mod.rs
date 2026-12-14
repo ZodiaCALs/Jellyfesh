@@ -169,6 +169,7 @@ pub fn settings() -> jf::Settings {
             save_cover_image: true,
             wifi_only: false,
             at_once: 3,
+            ask_each_time: false,
         },
         mini_player: jf::MiniPlayerSettings {
             keep_on_top: false,
@@ -478,6 +479,7 @@ pub fn commands() -> Vec<jf::Command> {
             target: jf::DownloadTarget::Track {
                 track: jf::TrackRef::Source(source_track()),
             },
+            choices: None,
         },
         Download {
             target: jf::DownloadTarget::Collection {
@@ -485,6 +487,29 @@ pub fn commands() -> Vec<jf::Command> {
                 id: "album-9".into(),
                 item_kind: jf::ItemKind::Album,
             },
+            choices: None,
+        },
+        // With the Download sheet's choices (ADR-0041): another folder, High quality, the
+        // cover file, every tag but the genre, kept for next time.
+        Download {
+            target: jf::DownloadTarget::Collection {
+                plugin: "org.jellyfesh.jellyfin".into(),
+                id: "album-9".into(),
+                item_kind: jf::ItemKind::Album,
+            },
+            choices: Some(jf::DownloadChoices {
+                folder: Some("/home/listener/Music/Gifts".into()),
+                quality: jf::DownloadQuality::High,
+                add_missing_tags: true,
+                tags: jf::DownloadTags {
+                    genre: false,
+                    ..jf::DownloadTags::default()
+                },
+                save_lrc_files: false,
+                save_cover_image: true,
+                use_next_time: true,
+                dont_ask_again: false,
+            }),
         },
         CancelDownload { id: 4 },
         RetryDownload { id: 5 },

@@ -338,7 +338,7 @@ mirror_enum!(CoreCommand => Command {
     RefreshForYou { plugin },
     SourceLibraryMore { plugin, part, cursor },
     SavePlaylistCopy { plugin, id, name },
-    Download { target },
+    Download { target, choices },
     CancelDownload { id },
     RetryDownload { id },
     RemoveDownload { id },
@@ -522,6 +522,18 @@ mirror_struct!(jf::DownloadSettings => DownloadSettings {
     save_cover_image,
     wifi_only,
     at_once,
+    ask_each_time,
+});
+
+mirror_struct!(jf::DownloadChoices => DownloadChoices {
+    folder,
+    quality,
+    add_missing_tags,
+    tags,
+    save_lrc_files,
+    save_cover_image,
+    use_next_time,
+    dont_ask_again,
 });
 
 use jf::TemplateField as CoreTemplateField;

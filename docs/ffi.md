@@ -78,6 +78,18 @@ may have the key `not-sorted` (songs whose source keeps them out of AI), its
 `tests/contract/ffi-types.json` follow; the apps' mirrors give `radio` a
 default (off), so stand-ins that build a snapshot need no change.
 
+From v0.1.1, the Download sheet (ADR-0041; `core-api.md`, "Downloads"):
+`Command::Download { target, choices }`, where `choices: Option<DownloadChoices>`
+defaults to `None` (Swift `nil`, Kotlin `null`, C# `Choices = null`, and JSON
+without the field), which downloads with Settings › Downloads as before.
+`DownloadChoices { folder, quality, add_missing_tags, tags, save_lrc_files,
+save_cover_image, use_next_time, dont_ask_again }` is one download's folder
+(`None` keeps the settings'), quality and what to include, and whether the
+choices also become the settings. `DownloadSettings` gains `ask_each_time`
+(on by default, and for settings saved without it). The C# mirror
+(`DownloadChoices`, null `Tags` all on; `DownloadSettings.AskEachTime = true`)
+and `tests/contract/ffi-types.json` follow.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.
