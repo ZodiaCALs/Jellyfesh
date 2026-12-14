@@ -797,4 +797,11 @@
     <string name="radio_explore_adventurous">冒険的</string>
     <string name="group_not_sorted">未分類</string>
     <string name="group_not_sorted_reason">%1$sはAIでの曲の利用を許可していません。</string>
+    <string name="download_sheet_title">「%1$s」をダウンロード</string>
+    <string name="download_what_to_include">含める内容</string>
+    <string name="download_use_next_time">次回もこの設定を使う</string>
+    <string name="download_dont_ask_again">今後は確認しない</string>
+    <string name="download_dont_ask_note">次回からは、この設定ですぐにダウンロードを始めます。「毎回確認」は設定 › ダウンロードでもう一度オンにできます。</string>
+    <string name="download_ask_each_time">毎回確認</string>
+    <string name="download_ask_each_time_desc">ダウンロードのたびに、音質と含める内容を選びます。</string>
 </resources>

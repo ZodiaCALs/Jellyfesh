@@ -5,6 +5,7 @@ package org.jellyfesh.android.ffi
 // FfiMapping. Like it, the only code that names these generated types, so a renamed field is
 // fixed here.
 
+import org.jellyfesh.ffi.DownloadChoices as FDownloadChoices
 import org.jellyfesh.ffi.DownloadError as FDownloadError
 import org.jellyfesh.ffi.DownloadItem as FDownloadItem
 import org.jellyfesh.ffi.DownloadQuality as FDownloadQuality
@@ -33,6 +34,7 @@ import org.jellyfesh.ffi.TemplatePart as FTemplatePart
 import org.jellyfesh.ffi.TemplateSeparator as FTemplateSeparator
 import org.jellyfesh.android.ffi.FfiMapping.toLogic
 import org.jellyfesh.android.ffi.FfiMappingV7.toLogicKind
+import org.jellyfesh.logic.core.DownloadChoices
 import org.jellyfesh.logic.core.DownloadError
 import org.jellyfesh.logic.core.DownloadItem
 import org.jellyfesh.logic.core.DownloadQuality
@@ -134,6 +136,19 @@ object FfiMappingV8 {
         saveCoverImage = settings.saveCoverImage,
         wifiOnly = settings.wifiOnly,
         atOnce = settings.atOnce.coerceIn(1, 4).toUInt(),
+        askEachTime = settings.askEachTime,
+    )
+
+    /** The Download sheet's choices (ADR-0041). */
+    fun ffi(choices: DownloadChoices): FDownloadChoices = FDownloadChoices(
+        folder = choices.folder,
+        quality = ffi(choices.quality),
+        addMissingTags = choices.addMissingTags,
+        tags = ffi(choices.tags),
+        saveLrcFiles = choices.saveLrcFiles,
+        saveCoverImage = choices.saveCoverImage,
+        useNextTime = choices.useNextTime,
+        dontAskAgain = choices.dontAskAgain,
     )
 
     fun ffi(settings: MiniPlayerSettings): FMiniPlayerSettings = FMiniPlayerSettings(
@@ -234,6 +249,7 @@ object FfiMappingV8 {
         saveCoverImage = saveCoverImage,
         wifiOnly = wifiOnly,
         atOnce = atOnce.toInt(),
+        askEachTime = askEachTime,
     )
 
     fun FMiniPlayerSettings.toLogic(): MiniPlayerSettings =

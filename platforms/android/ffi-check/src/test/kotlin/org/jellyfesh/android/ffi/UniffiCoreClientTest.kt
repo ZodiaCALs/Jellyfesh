@@ -294,6 +294,35 @@ class UniffiCoreClientTest {
             org.jellyfesh.ffi.Command.Download(org.jellyfesh.ffi.DownloadTarget.Track(FfiMapping.ffi(song))),
             FfiMapping.ffi(Command.Download(DownloadTarget.Track(song))),
         )
+        // The Download sheet's choices (ADR-0041) cross with every field.
+        assertEquals(
+            org.jellyfesh.ffi.Command.Download(
+                org.jellyfesh.ffi.DownloadTarget.Collection("p", "al-1", org.jellyfesh.ffi.ItemKind.ALBUM),
+                org.jellyfesh.ffi.DownloadChoices(
+                    folder = null,
+                    quality = org.jellyfesh.ffi.DownloadQuality.HIGH,
+                    addMissingTags = true,
+                    tags = org.jellyfesh.ffi.DownloadTags(true, true, true, true, true, true, true, false, true, true),
+                    saveLrcFiles = false,
+                    saveCoverImage = true,
+                    useNextTime = true,
+                    dontAskAgain = true,
+                ),
+            ),
+            FfiMapping.ffi(
+                Command.Download(
+                    DownloadTarget.Collection("p", "al-1", ItemKind.Album),
+                    org.jellyfesh.logic.core.DownloadChoices(
+                        quality = org.jellyfesh.logic.core.DownloadQuality.High,
+                        addMissingTags = true,
+                        tags = org.jellyfesh.logic.core.DownloadTags(genre = false),
+                        saveCoverImage = true,
+                        useNextTime = true,
+                        dontAskAgain = true,
+                    ),
+                ),
+            ),
+        )
         // Download ids are the core's u64s carried in a Long: every bit survives.
         assertEquals(org.jellyfesh.ffi.Command.CancelDownload(ULong.MAX_VALUE), FfiMapping.ffi(Command.CancelDownload(-1)))
         assertEquals(org.jellyfesh.ffi.Command.RetryDownload(7uL), FfiMapping.ffi(Command.RetryDownload(7)))
