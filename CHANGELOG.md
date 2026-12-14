@@ -12,7 +12,7 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-13
+## [0.1.0] - 2026-12-14
 
 The first full release: every Jellyfesh Pro feature (AI Lyrics, AI Sorting
 and Customize) free for everyone, with the Pro codes a later version will

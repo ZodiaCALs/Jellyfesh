@@ -53,7 +53,7 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.1.0" date="2026-12-13">
+    <release version="0.1.0" date="2026-12-14">
       <description>
         <p>The first full release. Radio plays songs like your liked songs,
         from your library and your sources. Jellyfin sign-in shows a QR code
