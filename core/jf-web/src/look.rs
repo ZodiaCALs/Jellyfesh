@@ -2,8 +2,9 @@
 //! reference): the active appearance plugin's look, checked by `jf_plugin_model::sanitize::look`,
 //! with the Luminous defaults for everything it leaves out; the defaults alone without one, or
 //! while Pro is off. From v0.1.1 (ADR-0039) also the font family the plugin's font setting
-//! names, and the glass style and Now Playing backdrop the settings choose, which need Pro. The
-//! page applies the resolved values.
+//! names, and the glass style and Now Playing backdrop the settings choose, which need Pro; and
+//! the vinyl record (ADR-0038 §4), which needs Pro but no plugin. Lyrics have no glow (ADR-0038
+//! §1). The page applies the resolved values.
 
 use jf_palette::{FluidMotion, FluidSpec, GlassRecipe, GlassStyle};
 use jf_plugin_model::{
@@ -25,6 +26,8 @@ pub struct LookInputs {
     pub backdrop: BackdropStyle,
     /// Fluid Motion.
     pub fluid_motion: FluidMotion,
+    /// Vinyl (Now Playing's button, ADR-0038 §4): the turning record, shown while Pro is active.
+    pub vinyl: bool,
     /// Jellyfesh Pro is active.
     pub pro: bool,
 }
@@ -43,8 +46,6 @@ pub struct LookSnapshot {
     pub text_scale: f32,
     pub density: Density,
     pub lyrics_weight: LyricsWeight,
-    /// The glow around the sung line (0–1).
-    pub lyrics_glow: f32,
     pub lyrics_highlight: Highlight,
     /// The places shown, in order (Settings is never listed, always shown).
     pub sidebar: Vec<Place>,
@@ -67,6 +68,8 @@ pub struct LookSnapshot {
     pub backdrop: BackdropStyle,
     /// While `backdrop` is Fluid: how its glows move.
     pub fluid: Option<FluidSpec>,
+    /// Now Playing's artwork as a turning record: the Vinyl setting while Pro is active.
+    pub vinyl: bool,
 }
 
 impl LookSnapshot {
@@ -80,7 +83,6 @@ impl LookSnapshot {
             text_scale: 1.0,
             density: Density::Standard,
             lyrics_weight: LyricsWeight::Bold,
-            lyrics_glow: 0.6,
             lyrics_highlight: Highlight::Artwork,
             sidebar: Place::ALL.to_vec(),
             home: HomeSection::DEFAULT.to_vec(),
@@ -93,6 +95,7 @@ impl LookSnapshot {
             glass_recipe: jf_palette::glass_recipe(GlassStyle::Standard),
             backdrop: BackdropStyle::Artwork,
             fluid: None,
+            vinyl: false,
         }
     }
 }
@@ -107,7 +110,7 @@ pub fn font_family(schema: &str, settings: &serde_json::Value) -> Option<String>
 }
 
 /// The look from `plugin` (checked here as the host checks it), or the defaults without one,
-/// with the settings' glass style and backdrop (Pro) and the plugin's font family.
+/// with the settings' glass style, backdrop and vinyl record (Pro) and the plugin's font family.
 pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) -> LookSnapshot {
     let glass_style = if inputs.pro {
         inputs.glass_style
@@ -123,6 +126,7 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) ->
         glass_recipe: jf_palette::glass_recipe(glass_style),
         backdrop,
         fluid: (backdrop == BackdropStyle::Fluid).then(|| jf_palette::fluid_spec(inputs.fluid_motion)),
+        vinyl: inputs.vinyl && inputs.pro,
         ..LookSnapshot::defaults()
     };
     let (Some(look), Some(plugin)) = (look, plugin) else {
@@ -137,7 +141,6 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) ->
         text_scale: look.text_scale.unwrap_or(defaults.text_scale),
         density: look.density.unwrap_or(defaults.density),
         lyrics_weight: look.lyrics_weight.unwrap_or(defaults.lyrics_weight),
-        lyrics_glow: look.lyrics_glow.unwrap_or(defaults.lyrics_glow),
         lyrics_highlight: look.lyrics_highlight.unwrap_or(defaults.lyrics_highlight),
         sidebar: look.sidebar.unwrap_or(defaults.sidebar),
         home: look.home.unwrap_or(defaults.home),
@@ -198,6 +201,28 @@ mod tests {
     }
 
     #[test]
+    fn the_vinyl_record_needs_pro_but_no_plugin() {
+        let chosen = LookInputs {
+            vinyl: true,
+            pro: true,
+            ..LookInputs::default()
+        };
+        let alone = resolve(None, None, &chosen);
+        assert!(alone.vinyl && !alone.customized);
+        let without_pro = LookInputs {
+            pro: false,
+            ..chosen.clone()
+        };
+        assert!(!resolve(None, None, &without_pro).vinyl, "without Pro");
+        assert!(resolve(Some(Look::default()), Some("org.x"), &chosen).vinyl);
+        let off = LookInputs {
+            vinyl: false,
+            ..chosen
+        };
+        assert!(!resolve(Some(Look::default()), Some("org.x"), &off).vinyl);
+    }
+
+    #[test]
     fn the_plugins_values_are_checked() {
         let look = Look {
             corner_scale: Some(9.0),
@@ -219,6 +244,7 @@ mod tests {
             glass_style: GlassStyle::Deep,
             backdrop: BackdropStyle::Fluid,
             fluid_motion: FluidMotion::Calm,
+            vinyl: false,
             pro: true,
         };
         let on = resolve(Some(Look::default()), Some("org.x"), &inputs);

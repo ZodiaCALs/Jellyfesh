@@ -116,6 +116,7 @@ fn settings_share_the_cores_names_and_defaults() {
         "radio_explore",
         "glass_style",
         "fluid_motion",
+        "vinyl",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
@@ -229,5 +230,54 @@ fn library_text_rules_match_the_library() {
             jf_library::rules::split_artists(text),
             "{text:?}"
         );
+    }
+    // Now Playing's artist line (ADR-0038 §3): the same spans, and the same pieces for the same
+    // artists (ids stand for the library's).
+    for text in [
+        "A feat. B",
+        "A [featuring B / C]",
+        " A ; b ",
+        "Simon & Garfunkel",
+        "AC/DC",
+        "",
+    ] {
+        assert_eq!(
+            jf_web::library::split_artist_spans(text),
+            jf_library::rules::split_artist_spans(text),
+            "{text:?}"
+        );
+    }
+    let names = ["A", "b", "C"];
+    for (text, credited) in [
+        (Some("A feat. B"), &names[..2]),
+        (Some("A (feat. b) / C"), &names[..]),
+        (Some("The A"), &names[..1]),
+        (Some("Various"), &names[..2]),
+        (Some("A; X"), &names[..1]),
+        (None, &names[1..2]),
+        (Some("Solo"), &names[..0]),
+    ] {
+        let ours: Vec<(String, Option<String>)> = jf_web::library::artist_pieces(
+            text,
+            &credited
+                .iter()
+                .map(|n| (n.to_lowercase(), (*n).to_owned()))
+                .collect::<Vec<_>>(),
+        )
+        .into_iter()
+        .map(|p| (p.text, p.artist))
+        .collect();
+        let core: Vec<(String, Option<String>)> = jf_library::rules::artist_pieces(
+            text,
+            &credited
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (i as i64, (*n).to_owned()))
+                .collect::<Vec<_>>(),
+        )
+        .into_iter()
+        .map(|p| (p.text, p.artist.map(|i| credited[i as usize].to_lowercase())))
+        .collect();
+        assert_eq!(ours, core, "{text:?}");
     }
 }

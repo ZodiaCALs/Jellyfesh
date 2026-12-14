@@ -541,6 +541,22 @@ impl Library {
         let keys: Vec<String> = parse(keys, "keys")?;
         Ok(json(&self.0.tracks_by_key(&keys)))
     }
+
+    /// Now Playing's artist line for a track (ADR-0038 §3): `[{text, artist}]`, `artist` the
+    /// library artist's id a name opens, `null` for plain text; `[]` for an unknown track.
+    pub fn artist_pieces(&self, key: &str) -> String {
+        json(&self.0.artist_pieces(key))
+    }
+}
+
+/// Now Playing's artist line for a source's song (ADR-0038 §3): `[{text, artist}]`, the primary
+/// artist with the source's `artist_id` (when it gave one), the rest plain.
+#[wasm_bindgen]
+pub fn source_artist_pieces(artist: Option<String>, artist_id: Option<String>) -> String {
+    json(&library::source_artist_pieces(
+        artist.as_deref(),
+        artist_id.as_deref(),
+    ))
 }
 
 /// The artists a track is credited to (`library::artists_of`), for the page to show.
@@ -1248,7 +1264,7 @@ impl AiSorting {
 /// The look to apply (`look::LookSnapshot` plus `density_scale`): an appearance plugin's answer
 /// (`jf_plugin_model::Look`) checked and with the Luminous defaults filled in, or the defaults
 /// when there is none (no plugin, or Pro off); with `inputs` (`look::LookInputs`: the plugin's
-/// font family, the settings' glass style, backdrop and Fluid motion, and Pro).
+/// font family, the settings' glass style, backdrop, Fluid motion and Vinyl, and Pro).
 #[wasm_bindgen]
 pub fn resolve_look(
     look: Option<String>,

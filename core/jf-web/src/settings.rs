@@ -237,6 +237,10 @@ pub struct WebSettings {
     /// Settings › Playback › Radio › Explore (ADR-0040): how far Radio
     /// reaches from the liked songs; Balanced by default, as in the core.
     pub radio_explore: jf_radio::Explore,
+    /// Vinyl (Now Playing's vinyl button; ADR-0038 §4): the artwork as a turning record. Part
+    /// of Customize: the look shows it only while Pro is active (`look::resolve`). Off by
+    /// default, as in the core.
+    pub vinyl: bool,
 }
 
 impl Default for WebSettings {
@@ -266,6 +270,7 @@ impl Default for WebSettings {
             mini_player: MiniPlayerSettings::default(),
             downloads: WebDownloadSettings::default(),
             radio_explore: jf_radio::Explore::Balanced,
+            vinyl: false,
         }
     }
 }
