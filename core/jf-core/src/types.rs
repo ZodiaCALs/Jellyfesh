@@ -11,6 +11,7 @@ use jf_library::{ScanProgress, ScanReport};
 use jf_lyrics::{LyricDoc, LyricTimeline};
 use jf_palette::Theme;
 use jf_plugin_host::{HostOptions, SecretStore};
+use jf_radio::Explore as RadioExplore;
 use jf_session::{RepeatMode, TrackRef};
 use serde::{Deserialize, Serialize};
 
@@ -1017,6 +1018,10 @@ pub struct Settings {
     /// panels on solid Cloud or a 90% frosted fill
     /// (`jf_tokens::panel::FROSTED_ALPHA`). The apps apply it.
     pub panel_material: PanelMaterial,
+    /// Explore (Settings › Playback › Radio; ADR-0040): how far Radio
+    /// reaches from the liked songs, from Familiar to Adventurous; Balanced
+    /// by default. A change applies from Radio's next refill.
+    pub radio_explore: RadioExplore,
 }
 
 /// What Now Playing shows behind it (ADR-0029 §6).
@@ -1342,6 +1347,7 @@ impl Default for Settings {
             mini_player: MiniPlayerSettings::default(),
             now_playing_background: NowPlayingBackground::Artwork,
             panel_material: PanelMaterial::Solid,
+            radio_explore: RadioExplore::Balanced,
         }
     }
 }
@@ -3402,6 +3408,22 @@ mod tests {
         .normalized();
         assert_eq!(blank.name_template, "{album_artist}/{album}/{track} {title}");
         assert_eq!(blank.at_once, 4);
+    }
+
+    #[test]
+    fn radios_explore_is_balanced_unless_chosen() {
+        // Saved before v0.1.1: Balanced, the wider default.
+        let saved: Settings = serde_json::from_value(serde_json::json!({ "style": "misty" })).unwrap();
+        assert_eq!(saved.radio_explore, RadioExplore::Balanced);
+        assert_eq!(Settings::default().radio_explore, RadioExplore::Balanced);
+        let chosen = Settings {
+            radio_explore: RadioExplore::Adventurous,
+            ..Settings::default()
+        };
+        let json = serde_json::to_value(&chosen).unwrap();
+        assert_eq!(json["radio_explore"], "adventurous");
+        let back: Settings = serde_json::from_value(json).unwrap();
+        assert_eq!(back.radio_explore, RadioExplore::Adventurous);
     }
 
     #[test]

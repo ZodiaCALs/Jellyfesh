@@ -4,8 +4,11 @@
 //! refills as they play, never repeats one, leaves out sources whose terms
 //! forbid mixing or that cannot play here, plays only local songs offline,
 //! rests a source that fails, ends when something else plays, and comes back
-//! after a restart. The "services" are test servers answering the catalog
-//! test plugin (`tests/plugins/catalog`); all audio is generated here.
+//! after a restart. Its reach (ADR-0040): Explore is a setting kept with the
+//! others; Adventurous asks for songs like the songs Radio found (a second
+//! hop), Familiar never does and lists a liked song's album for its artist's
+//! other songs. The "services" are test servers answering the catalog test
+//! plugin (`tests/plugins/catalog`); all audio is generated here.
 
 mod common;
 
@@ -16,8 +19,8 @@ use std::time::Duration;
 
 use common::*;
 use jf_core::{
-    Command, Config, Event, OutputKind, RadioSnapshot, RepeatMode, ScanStatus, SourceLibrarySnapshot,
-    TrackRef, TrackRow,
+    Command, Config, Event, OutputKind, RadioExplore, RadioSnapshot, RepeatMode, ScanStatus, Settings,
+    SourceLibrarySnapshot, TrackRef, TrackRow,
 };
 use serde_json::json;
 
@@ -42,7 +45,7 @@ fn base(request: &Request) -> String {
 
 fn song(id: &str) -> serde_json::Value {
     json!({ "id": id, "kind": "track", "title": format!("Song {id}"), "artist": format!("Artist {id}"),
-            "duration_ms": 250 })
+            "duration_ms": 250, "album_id": format!("album-{id}") })
 }
 
 fn service(likes: &[&str]) -> Arc<Service> {
@@ -63,6 +66,12 @@ fn server(service: Arc<Service>) -> TestServer {
                 Response::json(json!({ "items": items, "total": items.len() }))
             }
             "/likes" => Response::new(501, "not kept"),
+            // A liked song's album: three more songs of it (ADR-0040).
+            "/browse" if request.query("kind").as_deref() == Some("album") => {
+                let album = request.query("node").unwrap_or_default();
+                let items: Vec<_> = (0..3).map(|n| song(&format!("{album}-track-{n}"))).collect();
+                Response::json(json!({ "items": items }))
+            }
             "/similar" => match service.similar_status.load(Ordering::SeqCst) {
                 200 => {
                     let count: usize = request.query("count").and_then(|c| c.parse().ok()).unwrap_or(10);
@@ -265,6 +274,101 @@ fn radio_mixes_liked_songs_and_similar_songs_from_every_source_and_refills() {
     assert!(ahead <= jf_radio::AHEAD, "{ahead} songs ahead");
 
     env.run(Command::StopRadio, |e| matches!(e, Event::Radio(r) if !r.on));
+}
+
+/// Chooses how far Radio reaches (Settings › Playback › Radio › Explore).
+fn set_explore(env: &Env, explore: RadioExplore) {
+    let settings = Settings {
+        radio_explore: explore,
+        ..(*env.core.snapshot().settings).clone()
+    };
+    env.run(
+        Command::SetSettings { settings },
+        |e| matches!(e, Event::Settings(s) if s.radio_explore == explore),
+    );
+}
+
+/// The `similar` calls for songs Radio found (a second hop): their seed is
+/// itself a song like another.
+fn second_hops(server: &TestServer) -> usize {
+    server
+        .with_path("/similar")
+        .iter()
+        .filter(|r| r.query("id").is_some_and(|id| id.contains("-like-")))
+        .count()
+}
+
+#[test]
+fn adventurous_radio_takes_a_second_hop_and_explore_is_kept_with_the_settings() {
+    let env = radio_env(true);
+    assert_eq!(env.core.snapshot().settings.radio_explore, RadioExplore::Balanced);
+    let likes = service(&["e1", "e2", "e3", "e4"]);
+    let server = server(likes);
+    liked_source(&env, RADIO_SOURCE, PLAYS, "", &server);
+    set_explore(&env, RadioExplore::Adventurous);
+
+    env.run(Command::StartRadio, |e| matches!(e, Event::Radio(r) if r.on));
+    let songs = played(&env, 16);
+    let distinct: HashSet<&String> = songs.iter().collect();
+    assert_eq!(distinct.len(), songs.len(), "no song twice: {songs:?}");
+    assert!(second_hops(&server) > 0, "songs like a song Radio found");
+    let queued: Vec<String> = env
+        .core
+        .queue_window(0, 1000)
+        .iter()
+        .map(|i| name(&env, &i.track))
+        .collect();
+    assert!(
+        queued.iter().any(|s| s.matches("-like-").count() >= 2),
+        "a second hop's song joins the queue: {queued:?}"
+    );
+    let albums = server
+        .with_path("/browse")
+        .iter()
+        .filter(|r| r.query("kind").as_deref() == Some("album"))
+        .count();
+    assert_eq!(albums, 0, "Adventurous takes no artist's album songs");
+    env.core.send(Command::Pause);
+    assert!(until(Duration::from_secs(10), || !radio(&env).finding));
+
+    // Kept with the settings: Adventurous after a restart.
+    let env = env.restart_with(|c| radio_config(c, true));
+    assert_eq!(
+        env.core.snapshot().settings.radio_explore,
+        RadioExplore::Adventurous
+    );
+}
+
+#[test]
+fn familiar_radio_lists_a_liked_songs_album_and_takes_no_second_hop() {
+    let env = radio_env(false);
+    let likes = service(&["f1", "f2", "f3", "f4", "f5"]);
+    let server = server(likes);
+    liked_source(&env, RADIO_SOURCE, PLAYS, "", &server);
+    set_explore(&env, RadioExplore::Familiar);
+
+    env.run(Command::StartRadio, |e| matches!(e, Event::Radio(r) if r.on));
+    let songs = played(&env, 16);
+    let distinct: HashSet<&String> = songs.iter().collect();
+    assert_eq!(distinct.len(), songs.len(), "no song twice: {songs:?}");
+    assert_eq!(second_hops(&server), 0, "Familiar stays close to the liked songs");
+    // A liked song's artist's other songs: its album's page, by the album's id.
+    let albums = server.with_path("/browse");
+    assert!(!albums.is_empty(), "an album was listed");
+    assert!(albums.iter().all(|r| {
+        r.query("kind").as_deref() == Some("album")
+            && r.query("node").is_some_and(|n| n.starts_with("album-f"))
+    }));
+    let queued: Vec<String> = env
+        .core
+        .queue_window(0, 1000)
+        .iter()
+        .map(|i| name(&env, &i.track))
+        .collect();
+    assert!(
+        queued.iter().any(|s| s.contains("-track-")),
+        "an album's song joins the queue: {queued:?}"
+    );
 }
 
 #[test]

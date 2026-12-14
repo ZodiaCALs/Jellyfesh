@@ -481,6 +481,7 @@ mirror_struct!(jf::Settings => Settings {
     mini_player,
     now_playing_background,
     panel_material,
+    radio_explore,
 });
 
 use jf::NowPlayingBackground as CoreNowPlayingBackground;
@@ -488,6 +489,9 @@ mirror_enum!(CoreNowPlayingBackground => NowPlayingBackground { Artwork, Blurred
 
 use jf::PanelMaterial as CorePanelMaterial;
 mirror_enum!(CorePanelMaterial => PanelMaterial { Solid, Frosted });
+
+use jf::RadioExplore as CoreRadioExplore;
+mirror_enum!(CoreRadioExplore => RadioExplore { Familiar, Balanced, Adventurous });
 
 use jf::StreamingQuality as CoreStreamingQuality;
 mirror_enum!(CoreStreamingQuality => StreamingQuality { Auto, Master, HiRes, Lossless, High, Normal, Low });

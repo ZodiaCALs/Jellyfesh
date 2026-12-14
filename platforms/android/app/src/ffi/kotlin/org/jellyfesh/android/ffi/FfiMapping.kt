@@ -64,6 +64,7 @@ import org.jellyfesh.ffi.SearchUpdate as FSearchUpdate
 import org.jellyfesh.ffi.Settings as FSettings
 import org.jellyfesh.ffi.NowPlayingBackground as FNowPlayingBackground
 import org.jellyfesh.ffi.PanelMaterial as FPanelMaterial
+import org.jellyfesh.ffi.RadioExplore as FRadioExplore
 import org.jellyfesh.ffi.Snapshot as FSnapshot
 import org.jellyfesh.ffi.SourceItem as FSourceItem
 import org.jellyfesh.ffi.SourcePreset as FSourcePreset
@@ -145,6 +146,7 @@ import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceItem
 import org.jellyfesh.logic.core.SourceAccount
 import org.jellyfesh.logic.core.NowPlayingBackground
+import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.logic.core.SourceOffer
 import org.jellyfesh.logic.core.SourcePreset
@@ -400,6 +402,11 @@ object FfiMapping {
         panelMaterial = when (settings.panelMaterial) {
             PanelMaterial.Solid -> FPanelMaterial.SOLID
             PanelMaterial.Frosted -> FPanelMaterial.FROSTED
+        },
+        radioExplore = when (settings.radioExplore) {
+            RadioExplore.Familiar -> FRadioExplore.FAMILIAR
+            RadioExplore.Balanced -> FRadioExplore.BALANCED
+            RadioExplore.Adventurous -> FRadioExplore.ADVENTUROUS
         },
     )
 
@@ -793,6 +800,11 @@ object FfiMapping {
         panelMaterial = when (panelMaterial) {
             FPanelMaterial.SOLID -> PanelMaterial.Solid
             FPanelMaterial.FROSTED -> PanelMaterial.Frosted
+        },
+        radioExplore = when (radioExplore) {
+            FRadioExplore.FAMILIAR -> RadioExplore.Familiar
+            FRadioExplore.BALANCED -> RadioExplore.Balanced
+            FRadioExplore.ADVENTUROUS -> RadioExplore.Adventurous
         },
     )
 
