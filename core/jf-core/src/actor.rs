@@ -1810,6 +1810,7 @@ impl Actor {
         let community_changed = settings.allow_community_plugins != self.settings.allow_community_plugins;
         let updates_changed = settings.check_for_updates != self.settings.check_for_updates;
         let quality_changed = settings.streaming_quality != self.settings.streaming_quality;
+        let vinyl_changed = settings.vinyl != self.settings.vinyl;
         let switch_output = devices_changed
             && matches!(self.config.output, OutputKind::Device { name: None })
             && self.engine.is_some();
@@ -1827,6 +1828,9 @@ impl Actor {
         self.shared.emit(Event::Settings(snapshot));
         if quality_changed {
             self.update_streaming_level(true);
+        }
+        if vinyl_changed {
+            self.refresh_vinyl();
         }
         if hue_changed {
             self.publish_theme(true);
@@ -2521,6 +2525,14 @@ impl Actor {
                         album_peak: rg.album_peak,
                     }),
                 };
+                // Each artist's name opens its page (ADR-0038 §3); without them, plain text.
+                let artists = match self.library.artist_pieces(*id) {
+                    Ok(pieces) => crate::names::library_artists(pieces),
+                    Err(error) => {
+                        tracing::warn!(%error, "no artist links for a library track");
+                        crate::names::plain_artists(track.artist.as_deref())
+                    }
+                };
                 let now = NowPlaying {
                     uid: item.uid,
                     track: item.track.clone(),
@@ -2532,6 +2544,8 @@ impl Actor {
                     artwork: artwork.map(ArtworkRef::File),
                     format: None,
                     link: None,
+                    artists,
+                    album_page: crate::names::library_album(track.album.as_deref(), track.album_id),
                     quality: None,
                     qualities: Vec::new(),
                     quality_note: Some(QualityNote::FilesPlayAsTheyAre),
@@ -2573,6 +2587,8 @@ impl Actor {
                     track: item.track.clone(),
                     path: Some(path.clone()),
                     title,
+                    artists: crate::names::plain_artists(tags.artist.as_deref()),
+                    album_page: None,
                     artist: tags.artist,
                     album: tags.album,
                     duration_ms: tags.duration_ms,
@@ -4029,6 +4045,7 @@ impl Actor {
             self.sorting.publish(&self.shared);
         }
         self.refresh_look(false);
+        self.refresh_vinyl();
     }
 
     /// Enter Code (ADR-0032): a text that is not a code fails at once; a code
@@ -4136,7 +4153,41 @@ impl Actor {
 
     fn publish_look(&mut self, look: Option<&jf_plugin_host::Look>, plugin: Option<&str>) {
         self.look.version += 1;
-        let snapshot = Arc::new(crate::look::resolve(look, plugin, self.look.version));
+        let snapshot = Arc::new(crate::look::resolve(
+            look,
+            plugin,
+            self.vinyl(),
+            self.look.version,
+        ));
+        self.shared.update(|s| s.look = snapshot.clone());
+        self.shared.emit(Event::Look(snapshot));
+    }
+
+    /// The vinyl record shows (ADR-0038 §4): the person's choice, while Pro
+    /// is active.
+    fn vinyl(&self) -> bool {
+        self.settings.vinyl && self.pro.active()
+    }
+
+    /// The vinyl choice or Pro changed: the look follows, the rest as it is.
+    fn refresh_vinyl(&mut self) {
+        let vinyl = self.vinyl();
+        let current = self
+            .shared
+            .snapshot
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .look
+            .clone();
+        if current.vinyl == vinyl {
+            return;
+        }
+        self.look.version += 1;
+        let snapshot = Arc::new(crate::types::LookSnapshot {
+            version: self.look.version,
+            vinyl,
+            ..(*current).clone()
+        });
         self.shared.update(|s| s.look = snapshot.clone());
         self.shared.emit(Event::Look(snapshot));
     }
@@ -4588,7 +4639,10 @@ impl Actor {
 
 /// What to show for a source track: the metadata it was listed with.
 fn source_now_playing(item: &QueueItem, track: &SourceTrack, link: Option<String>) -> NowPlaying {
+    let (artists, album_page) = crate::names::source_track(track);
     NowPlaying {
+        artists,
+        album_page,
         uid: item.uid,
         track: item.track.clone(),
         path: None,

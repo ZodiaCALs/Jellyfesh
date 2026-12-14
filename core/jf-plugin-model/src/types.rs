@@ -690,7 +690,8 @@ pub enum MiniPlayerStyle {
 }
 
 /// `appearance.look`: what an appearance plugin sets; `None` keeps the
-/// default.
+/// default. The record's `lyrics-glow` is not here: lyrics have no glow
+/// since v0.1.1 (ADR-0038 §1), so the host drops what a plugin says.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Look {
     pub corner_scale: Option<f32>,
@@ -700,7 +701,6 @@ pub struct Look {
     pub text_scale: Option<f32>,
     pub density: Option<Density>,
     pub lyrics_weight: Option<LyricsWeight>,
-    pub lyrics_glow: Option<f32>,
     pub lyrics_highlight: Option<Highlight>,
     pub sidebar: Option<Vec<Place>>,
     pub home: Option<Vec<HomeSection>>,

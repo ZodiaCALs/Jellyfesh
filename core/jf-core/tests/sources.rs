@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 use common::*;
 use jf_core::{
     ArtworkRef, AuthFieldKind, AuthMethod, AuthStep, Collection, Command, Distribution, Event, ItemKind,
-    LyricsSource, PluginBadge, SearchScope, SearchUpdate, SecretStorage, Settings, SourceItem, Status,
-    StreamingQuality, TrackRef,
+    ItemRef, LyricsSource, PluginBadge, SearchScope, SearchUpdate, SecretStorage, Settings, SourceItem,
+    Status, StreamingQuality, TrackRef,
 };
 use serde_json::json;
 
@@ -517,8 +517,9 @@ fn plays_a_source_track_with_lyrics_and_theme_from_its_plugin() {
     });
     let server = catalog_server(Service {
         hits: vec![
-            json!({ "id": "t1", "kind": "track", "title": "Tone One", "artist": "Test Artist",
-                           "album": "Tones", "duration_ms": 1_500, "artwork": "{base}/listed.png" }),
+            json!({ "id": "t1", "kind": "track", "title": "Tone One", "artist": "Test Artist, Guest",
+                           "album": "Tones", "artist_id": "ar1", "album_id": "al1",
+                           "duration_ms": 1_500, "artwork": "{base}/listed.png" }),
         ],
         audio: HashMap::from([("t1".to_string(), sine_flac(440.0, 1.5))]),
         lyrics: HashMap::from([("t1".to_string(), "[00:00.50]A test line\n".to_string())]),
@@ -552,7 +553,28 @@ fn plays_a_source_track_with_lyrics_and_theme_from_its_plugin() {
     assert_eq!(np.track, track);
     assert_eq!(
         (np.title.as_str(), np.artist.as_deref(), np.album.as_deref()),
-        ("Tone One", Some("Test Artist"), Some("Tones"))
+        ("Tone One", Some("Test Artist, Guest"), Some("Tones"))
+    );
+    // Its primary artist and its album open the source's pages (ADR-0038 §3); the plugin names
+    // no other artist, so the guest is plain text.
+    let artist_page = ItemRef::Source {
+        plugin: CATALOG.into(),
+        item_kind: ItemKind::Artist,
+        id: "ar1".into(),
+    };
+    let names: Vec<(&str, Option<&ItemRef>)> = np
+        .artists
+        .iter()
+        .map(|a| (a.text.as_str(), a.page.as_ref()))
+        .collect();
+    assert_eq!(names, [("Test Artist", Some(&artist_page)), (", Guest", None)]);
+    assert_eq!(
+        np.album_page,
+        Some(ItemRef::Source {
+            plugin: CATALOG.into(),
+            item_kind: ItemKind::Album,
+            id: "al1".into(),
+        })
     );
     assert_eq!(np.duration_ms, Some(1_500));
     assert_eq!(np.path, None);
