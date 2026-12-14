@@ -127,6 +127,6 @@ public class QrAndSettingsTests
         Assert.Equal(new Rgba(0x00, 0x59, 0xA7, 0xFF), light["accent.accent"]);
         var dark = AppearanceResolver.Palette(null, Core.Appearance.Dark);
         Assert.Equal(new Rgba(0x7A, 0xBD, 0xFF, 0xFF), dark["accent.accent"]);
-        Assert.Equal(42, dark.Colors.Count);
+        Assert.Equal(45, dark.Colors.Count);
     }
 }
