@@ -498,7 +498,6 @@ export interface Look {
   text_scale: number | null;
   density: Density | null;
   lyrics_weight: LyricsWeight | null;
-  lyrics_glow: number | null;
   lyrics_highlight: Highlight | null;
   sidebar: Place[] | null;
   home: HomeSection[] | null;
@@ -683,6 +682,8 @@ export interface WebSettings {
   mini_player: MiniPlayerSettings;
   /** Settings › Downloads (ADR-0034 §4): the core's names and defaults. */
   downloads: WebDownloadSettings;
+  /** Vinyl (Now Playing's vinyl button, ADR-0038 §4); shown only while Pro is active. Off by default. */
+  vinyl: boolean;
 }
 
 /** The tags Jellyfesh writes into downloads (all on by default). */

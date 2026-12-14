@@ -119,7 +119,7 @@ export async function createApp(): Promise<App> {
   pro.onChange((active) => {
     host.proActive = active;
   });
-  const look = new Look(jf, host, pro);
+  const look = new Look(jf, host, pro, settings);
   const aiLyrics = new AiLyrics(jf, host, pro, player);
   const aiSorting = new AiSorting(jf, host, pro, store, collections, library, files, aiLyrics);
   look.onChange((value) => theme.setGlass(value.glass));

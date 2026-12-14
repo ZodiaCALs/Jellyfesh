@@ -1,15 +1,17 @@
 // The look (ADR-0020; docs/ui.md "The Look slice"): the first enabled appearance plugin's look
 // while Pro is active, asked for again when it, its version or its settings change; the
-// Luminous defaults otherwise. jf-web resolves it (core/jf-web/src/look.rs, after the core's);
-// this applies it live: corner radii, glass, the aurora, typeface, text size, density, the lyrics'
-// weight, glow and highlight as custom properties, and the places, Home, Now Playing and the
-// mini-player through `value`.
+// Luminous defaults otherwise. jf-web resolves it (core/jf-web/src/look.rs, after the core's),
+// with the vinyl record while the Vinyl setting is on and Pro is active (ADR-0038 §4); this
+// applies it live: corner radii, glass, the aurora, typeface, text size, density, the lyrics'
+// weight and highlight as custom properties (lyrics have no glow, ADR-0038 §1), and the places,
+// Home, Now Playing, the mini-player and the vinyl record through `value`.
 
 import tokens from '../../../generated/tokens.css?raw';
 import type { Jf } from '../core/wasm';
 import type { HomeSection, MiniPlayerStyle, NowPlayingLayout, Place } from '../look';
 import type { Plugin, PluginHost } from '../plugins/host';
 import type { Pro } from './pro.svelte';
+import type { Settings } from './settings.svelte';
 
 export interface LookValue {
   corner_scale: number;
@@ -20,12 +22,13 @@ export interface LookValue {
   density: 'Compact' | 'Standard' | 'Roomy';
   density_scale: number;
   lyrics_weight: 'Regular' | 'Medium' | 'Semibold' | 'Bold' | 'Heavy';
-  lyrics_glow: number;
   lyrics_highlight: 'Artwork' | 'Accent' | { Custom: number };
   sidebar: Place[];
   home: HomeSection[];
   now_playing: NowPlayingLayout;
   mini_player: MiniPlayerStyle;
+  /** Now Playing's artwork as a turning record: the Vinyl setting while Pro is active. */
+  vinyl: boolean;
   customized: boolean;
   plugin: string | null;
 }
@@ -61,8 +64,6 @@ export function lookCss(look: LookValue, scaled = TOKENS): string {
   const face = FACES[look.typeface];
   if (face) css += `--jf-font-sans:${face};`;
   css += `--jf-lyrics-line-weight:${WEIGHTS[look.lyrics_weight]};`;
-  // v0.0.6 had no glow: only a customized look draws one.
-  css += `--jf-lyrics-glow:${look.customized ? look.lyrics_glow : 0};`;
   const highlight = look.lyrics_highlight;
   css +=
     highlight === 'Artwork'
@@ -83,14 +84,26 @@ export class Look {
     private readonly jf: Jf,
     private readonly host: PluginHost,
     private readonly pro: Pro,
+    private readonly settings: Settings,
   ) {
-    this.defaults = JSON.parse(jf.resolve_look(undefined, undefined));
+    this.defaults = JSON.parse(jf.resolve_look(undefined, undefined, false, false));
     this.value = this.defaults;
     this.style = typeof document === 'undefined' ? null : document.head.appendChild(document.createElement('style'));
     if (this.style) this.style.id = 'jf-look';
     this.apply();
     host.onChange(() => void this.refresh());
     pro.onChange(() => void this.refresh());
+    settings.onChange(() => void this.refresh());
+    void this.refresh();
+  }
+
+  /** The vinyl record's switch (Now Playing's Vinyl button): without Pro, the Pro sheet. */
+  toggleVinyl() {
+    if (!this.pro.active) {
+      this.pro.sheet = true;
+      return;
+    }
+    this.settings.update((draft) => (draft.vinyl = !this.value.vinyl));
   }
 
   /** The appearance plugin in charge: the first enabled one that runs, while Pro is active. */
@@ -102,19 +115,22 @@ export class Look {
   /** Asks the plugin again when it, its version or its settings changed. */
   async refresh() {
     const plugin = this.active();
-    const key = plugin ? `${plugin.id}\u0000${plugin.info?.version ?? plugin.entry.version}\u0000${JSON.stringify(plugin.state.settings ?? null)}` : '';
+    const vinyl = this.settings.value.vinyl === true;
+    const pro = this.pro.active;
+    const key = `${vinyl}\u0000${pro}\u0000${plugin ? `${plugin.id}\u0000${plugin.info?.version ?? plugin.entry.version}\u0000${JSON.stringify(plugin.state.settings ?? null)}` : ''}`;
     if (key === this.key) return;
     this.key = key;
+    const without = () => JSON.parse(this.jf.resolve_look(undefined, undefined, vinyl, pro)) as LookValue;
     if (!plugin) {
-      this.set(this.defaults);
+      this.set(without());
       return;
     }
     try {
       const look = await plugin.look();
       if (this.key !== key) return;
-      this.set(JSON.parse(this.jf.resolve_look(JSON.stringify(look), plugin.id)));
+      this.set(JSON.parse(this.jf.resolve_look(JSON.stringify(look), plugin.id, vinyl, pro)));
     } catch {
-      if (this.key === key) this.set(this.defaults);
+      if (this.key === key) this.set(without());
     }
   }
 
