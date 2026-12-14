@@ -168,6 +168,13 @@ ADR-0035, ADR-0036, ADR-0037).
   unofficial and start turned off) or the variable `JF_LICENCE_PUBLIC_KEYS`
   (without it no Pro code could unlock Pro) is missing, and names it
   (docs/github.md, "Full release or pre-release").
+- **An unofficial Android APK** when the release keystore's secrets are not
+  set, in place of no APK: `Jellyfesh-<version>-Android-Unofficial.apk`,
+  signed with a key the release workflow makes for that build and throws
+  away, never one that could pass for Jellyfesh's own. The release's text
+  and the website label it and say a later version can't install over it
+  (uninstall it first). v0.1.0's APK is one, for now (the owner's decision
+  of 2026-12-14).
 - **Check for Updates** in a full release offers only newer full releases;
   a pre-release, the 0.0.x betas included, still offers pre-releases and
   full releases.

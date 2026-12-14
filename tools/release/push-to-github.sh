@@ -107,7 +107,7 @@ if [ -n "$keys" ]; then
     run gh secret set ANDROID_KEY_ALIAS --repo "$repo" --body jellyfesh
     [ "$dry" -eq 1 ] || echo "set ANDROID_KEY_ALIAS"
   else
-    echo "No Android keystore in $android: the release will have no APK."
+    echo "No Android keystore in $android: the release's APK will be an unofficial build, signed with a temporary key."
   fi
 fi
 

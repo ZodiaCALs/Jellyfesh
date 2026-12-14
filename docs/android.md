@@ -488,8 +488,10 @@ check that every ABI's folder holds the two libraries, and the script checks the
 Jellyfesh release keystore from the repository secrets `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` (certificate SHA-256
 `71:8D:02:2E:77:C3:09:7F:FD:F4:E0:B6:E4:FB:DB:62:FF:B3:EF:92:A8:9C:2B:3E:E3:57:F2:58:B7:13:56:46`)
-and publishes it as `Jellyfesh-<version>-Android.apk`; without those secrets a release has no APK
-and its text says the APK is coming (it is never signed with another key). With `--play-bundle`
+and publishes it as `Jellyfesh-<version>-Android.apk`. Without those secrets the APK is an
+unofficial build, `Jellyfesh-<version>-Android-Unofficial.apk`, signed with a key the workflow makes
+for that build and throws away (never one that could pass for Jellyfesh's): a later version can't
+install over it, and the release's text says so (docs/github.md). With `--play-bundle`
 the script also builds the App Bundle for Google Play, which the workflow signs with the same
 keystore as `Jellyfesh-<version>-Google-Play.aab`, a run artifact for Play Console
 (docs/store-release.md), never a release file. Without `-Pjellyfesh.skipCargo=true` Gradle

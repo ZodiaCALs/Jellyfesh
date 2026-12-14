@@ -31,9 +31,9 @@ whose **release workflow** builds and publishes each version, and whose
    | --- | --- | --- |
    | `JF_PLUGIN_SIGNING_KEY` | `plugin-release-key/jellyfesh-release-signing-key.hex` | A full release stops before anything is built; other builds' plugins ship unsigned and count as unofficial |
    | `JF_SPOTIFY_CLIENT_ID` | the Client ID of your Spotify app (see `docs/plugins/spotify.md`) | The Spotify plugin asks each person for their own Client ID |
-   | `ANDROID_KEYSTORE_BASE64` | `android-release-keystore/ANDROID_KEYSTORE_BASE64.txt` | No APK in the release (its text says the APK is coming) |
-   | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | `android-release-keystore/keystore-password.txt` (both) | No APK |
-   | `ANDROID_KEY_ALIAS` | `jellyfesh` | No APK |
+   | `ANDROID_KEYSTORE_BASE64` | `android-release-keystore/ANDROID_KEYSTORE_BASE64.txt` | An unofficial APK, signed with a temporary key (`Jellyfesh-<version>-Android-Unofficial.apk`) |
+   | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | `android-release-keystore/keystore-password.txt` (both) | An unofficial APK |
+   | `ANDROID_KEY_ALIAS` | `jellyfesh` | An unofficial APK |
 
    Selling Jellyfesh adds the secrets and variables of
    [Secrets and variables](#secrets-and-variables) (Apple, Windows, the
@@ -163,7 +163,8 @@ One file for each platform, named after the version, and nothing else:
 | `Jellyfesh-<version>-macOS.dmg` | The app for Apple silicon and Intel Macs; signed with the Developer ID and notarized when the Apple secrets are set |
 | `Jellyfesh-<version>-Windows-Setup.exe` | One installer for x64 and Arm64 PCs (Inno Setup, `platforms/windows/installer/`): for the current user without administrator rights, with a Start menu shortcut and an uninstaller, over any earlier version; signed when the Windows secrets are set |
 | `Jellyfesh-<version>-Linux.flatpak` | The Flatpak bundle: `flatpak install --user` fetches its GNOME runtime from Flathub (`flatpak build-bundle --runtime-repo`) |
-| `Jellyfesh-<version>-Android.apk` | Signed with Jellyfesh's own release key. Without the Android secrets there is none, and the release's text says the APK is coming: it is never signed with another key |
+| `Jellyfesh-<version>-Android.apk` | Signed with Jellyfesh's own release key |
+| `Jellyfesh-<version>-Android-Unofficial.apk` | In place of the one above when the Android secrets are not set (the owner's decision of 2026-12-14, "make android release unofficial for now"): an unofficial build, signed with a key the workflow makes for that build and throws away, never with a key that could pass for Jellyfesh's own. Android installs an update only over an app signed with the same key, so a later version can't install over it: the release's text and the website say to uninstall it first, which removes its settings and sign-ins. There is no Google Play bundle then |
 | `Jellyfesh-<version>-Web.zip` | Jellyfesh Web to host yourself |
 | `Jellyfesh-<version>-Community-Plugins.zip` | The unofficial NetEase Cloud Music and QQ Music plugins as files. The downloads above bundle them, off until **Allow Unofficial Plugins** is on (ADR-0033); the zip, with its README, is for installing one again with Install from File… after uninstalling it, or into an older version |
 | `SHA256SUMS.txt` | The SHA-256 of each file above |
@@ -236,7 +237,7 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 | --- | --- | --- | --- |
 | `JF_PLUGIN_SIGNING_KEY` | secret | the plugin release key (above) | A full release stops at its first job; other builds' official plugins are unsigned and count as unofficial, off until Allow Unofficial Plugins is on |
 | `JF_SPOTIFY_CLIENT_ID` | secret | the Client ID of Jellyfesh's Spotify app | Each person enters their own Client ID |
-| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | Jellyfesh's Android release keystore (above); it also signs the Google Play bundle as its upload key | No APK (the release says it is coming) and no Google Play bundle |
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | Jellyfesh's Android release keystore (above); it also signs the Google Play bundle as its upload key | The APK is an unofficial build signed with a temporary key (`Jellyfesh-<version>-Android-Unofficial.apk`), and there is no Google Play bundle |
 | `PLAY_LICENSE_KEY` | secret or variable | Play Console → Monetize with Play → Monetization setup → Licensing: the app's base64 public key (not secret) | `BuildConfig.PLAY_LICENSE_KEY` is empty and the app cannot check the signatures of Play purchases |
 | `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_PASSWORD` | secrets | the Developer ID Application certificate with its private key (.p12, base64) and its password | The macOS app is ad-hoc signed and not notarized |
 | `APPLE_TEAM_ID` | secret | the 10-character team ID | The identities of any team in the .p12 files are used |
@@ -370,7 +371,7 @@ release, add the secret (Secrets, above), then Actions → **Release** → Run
 workflow → type its tag (for example `v0.0.7`), tick **Publish a GitHub
 release** → Run workflow. It builds every file again, now with signed
 plugins, and replaces the release's files and text. Likewise for the
-Android keystore secrets, without which a release has no APK, and for the
+Android keystore secrets, without which a release's APK is an unofficial build, and for the
 Apple and Windows signing secrets. A full release is
 built again without Pro Preview whatever the box says; for a pre-release,
 leave **Pro Preview** as the release was built. Publishing an older full
