@@ -105,7 +105,8 @@ final class AppModel {
         router = Router()
         system = SystemState()
         library = LibraryStore(client: client, tracker: tracker, toasts: toasts)
-        settings = SettingsStore(client: client, tracker: tracker, toasts: toasts)
+        let settings = SettingsStore(client: client, tracker: tracker, toasts: toasts)
+        self.settings = settings
         theme = ThemeStore()
         lyrics = LyricsStore()
         queue = QueueStore(client: client)
@@ -121,7 +122,10 @@ final class AppModel {
         desktopLyrics = DesktopLyricsStore()
         miniPlayer = MiniPlayerStore()
         sourceLibrary = SourceLibraryStore(client: client, tracker: tracker, toasts: toasts)
-        downloads = DownloadsStore(client: client, tracker: tracker, toasts: toasts)
+        let downloads = DownloadsStore(client: client, tracker: tracker, toasts: toasts)
+        // Download asks first while Ask Each Time is on, from the settings as they are (ADR-0041).
+        downloads.currentOptions = { [settings] in settings.current.downloads }
+        self.downloads = downloads
         forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
         aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
         radio = RadioStore(client: client, tracker: tracker, toasts: toasts)
@@ -156,6 +160,7 @@ final class AppModel {
             model.library.folderAccess = folderAccess
             model.movedFolders = moved
             model.downloads.folderAccess = downloadAccess
+            model.downloads.musicFolderAccess = folderAccess
             model.movedDownloadFolder = downloadMoves.last?.to
             model.desktopLyrics.attach(DesktopLyricsWindow { [unowned model] in
                 AnyView(DesktopLyricsView().stores(model))

@@ -1,5 +1,6 @@
-// Settings › Downloads (ADR-0025, ADR-0034, docs/ui.md "Settings"), as the web's cards
-// (SettingsCards): where downloads go, with Show in Finder and Change… (a folder chosen in the
+// Settings › Downloads (ADR-0025, ADR-0034, ADR-0041, docs/ui.md "Settings"), as the web's cards
+// (SettingsCards): Ask Each Time (Download opens the Download sheet first); where downloads go, with
+// Show in Finder and Change… (a folder chosen in the
 // sandboxed build is kept with a security-scoped bookmark); their quality; how the files are named
 // (the name picker: the template's parts as chips, buttons that add parts, the live preview and
 // what is wrong, Edit as Text and Use Default); the tags written; the lyrics and cover files saved
@@ -18,6 +19,10 @@ struct DownloadsSettings: View {
     var body: some View {
         SettingsCardsColumn {
             SettingsCard {
+                SettingsToggleRow("Ask Each Time",
+                                  help: "Choose the folder, quality and what to include each time you download.",
+                                  isOn: binding(\.askEachTime))
+                SettingsDivider()
                 folderRow
                 SettingsDivider()
                 qualityRow

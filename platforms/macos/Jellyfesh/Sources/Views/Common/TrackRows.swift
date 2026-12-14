@@ -855,7 +855,8 @@ struct TrackActionsMenu: View {
         let songs = downloadable
         if !songs.isEmpty {
             Button("Download") {
-                for song in songs { downloads.download(.track(song)) }
+                let name = songs.count == 1 ? songs[0].title : String(localized: "\(songs.count) songs")
+                downloads.start(songs.map { .track($0) }, name: name)
             }
         }
         if items.count == 1, let item = items.first {

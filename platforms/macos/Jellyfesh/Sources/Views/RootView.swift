@@ -72,6 +72,11 @@ struct RootView: View {
                              set: { if $0 == nil { model.aiSorting.close() } })) { request in
             SortPlaylistSheet(request: request)
         }
+        // Download's sheet while Ask Each Time is on (ADR-0041).
+        .sheet(item: Binding(get: { model.downloads.sheet },
+                             set: { if $0 == nil { model.downloads.closeSheet() } })) { request in
+            DownloadSheet(request: request)
+        }
         // A CSV playlist import: its progress, then what it found (ADR-0031).
         .sheet(isPresented: Binding(get: { model.library.playlistImport != nil },
                                     set: { if !$0 { model.library.dismissPlaylistImport() } })) {

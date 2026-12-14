@@ -610,17 +610,63 @@ struct DownloadOptions: Hashable, Sendable {
     var wifiOnly: Bool
     /// Downloads at Once, 1–4.
     var atOnce: UInt32
+    /// Ask Each Time (ADR-0041): Download opens the Download sheet first. On by default.
+    var askEachTime: Bool = true
 
     /// Whether the tags' checkboxes change anything (ADR-0034 §3): converted files always take the
     /// checked tags, originals only with Add Missing Tags on. At Original quality with it off no file
     /// gets a tag, so Settings greys the checkboxes, as Jellyfesh Web does.
     var tagsApply: Bool { quality != .original || addMissingTags }
 
-    /// The core's defaults (ADR-0025 §2, ADR-0034).
+    /// The core's defaults (ADR-0025 §2, ADR-0034, ADR-0041).
     static let defaults = DownloadOptions(folder: nil, quality: .original,
                                           nameTemplate: "{album_artist}/{album}/{track} {title}",
                                           addMissingTags: false, tags: DownloadTagOptions(), saveLrcFiles: false,
-                                          saveCoverImage: false, wifiOnly: true, atOnce: 2)
+                                          saveCoverImage: false, wifiOnly: true, atOnce: 2, askEachTime: true)
+}
+
+/// What the Download sheet chose for one download (`DownloadChoices`, ADR-0041): the folder (nil keeps
+/// the settings'), the quality and what to include. They apply to that download only, unless Use These
+/// Settings Next Time or Don't Ask Again (which also turns Ask Each Time off) keeps them as Settings ›
+/// Downloads. Don't Ask Again ticks and holds Use These Settings Next Time: without the sheet, later
+/// downloads use the settings, so they must be these.
+struct DownloadChoiceSet: Hashable, Sendable {
+    var folder: String?
+    var quality: DownloadQualityOption
+    var addMissingTags: Bool
+    var tags: DownloadTagOptions
+    var saveLrcFiles: Bool
+    var saveCoverImage: Bool
+    /// Use These Settings Next Time, as the person ticked it.
+    var useNextTime = false
+    /// Don't Ask Again.
+    var dontAskAgain = false
+
+    /// The sheet's first choices: Settings › Downloads as they are, the folder left to them.
+    init(_ options: DownloadOptions) {
+        folder = nil
+        quality = options.quality
+        addMissingTags = options.addMissingTags
+        tags = options.tags
+        saveLrcFiles = options.saveLrcFiles
+        saveCoverImage = options.saveCoverImage
+    }
+
+    /// Whether the tags' checkboxes change anything, by Settings' rule (ADR-0034 §3).
+    var tagsApply: Bool { quality != .original || addMissingTags }
+
+    /// Use These Settings Next Time as shown: ticked while the person ticked it or Don't Ask Again holds it.
+    var keepsForNextTime: Bool { useNextTime || dontAskAgain }
+
+    /// Whether the person can change Use These Settings Next Time.
+    var nextTimeIsFree: Bool { !dontAskAgain }
+
+    /// What Download sends: these choices, with Use These Settings Next Time as shown.
+    var sent: DownloadChoiceSet {
+        var sent = self
+        sent.useNextTime = keepsForNextTime
+        return sent
+    }
 }
 
 // MARK: - File Names' name picker (ADR-0034 §1)
@@ -2009,7 +2055,8 @@ enum CoreCommand: Equatable, Sendable {
     case sourceLibraryMore(plugin: String, part: SourceListPart, cursor: String)
     /// Save as Playlist…: a Jellyfesh playlist of a source playlist's songs.
     case savePlaylistCopy(plugin: String, id: String, name: String)
-    case download(DownloadRequest)
+    /// Download, with the Download sheet's choices, or nil for Settings › Downloads (ADR-0041).
+    case download(DownloadRequest, choices: DownloadChoiceSet? = nil)
     case cancelDownload(id: UInt64)
     case retryDownload(id: UInt64)
     /// Remove Download… (asked first).

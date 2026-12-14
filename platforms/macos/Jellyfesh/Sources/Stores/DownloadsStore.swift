@@ -1,10 +1,21 @@
 // Downloads (ADR-0025, docs/ui.md "Downloads"): the core's queue and the songs it has downloaded,
 // for the Downloads page, Settings › Downloads and the Download menu items. The core downloads,
 // resumes, retries with backoff, waits while offline and keeps the files; this keeps what it
-// reports, words it, and sends the person's choices.
+// reports, words it, and sends the person's choices. Download opens the Download sheet first while
+// Ask Each Time is on (ADR-0041): its choices go with that download only unless the person keeps
+// them.
 
 import Foundation
 import Observation
+
+/// The Download sheet's request (ADR-0041): what Download downloads, the name in its title ("Download
+/// “{name}”"), and the sheet's first choices (Settings › Downloads).
+struct DownloadSheetRequest: Identifiable, Hashable {
+    let id = UUID()
+    var requests: [DownloadRequest]
+    var name: String
+    var choices: DownloadChoiceSet
+}
 
 /// Finished downloads of one album, as the Downloads page lists them.
 struct DownloadedAlbum: Identifiable, Hashable {
@@ -23,8 +34,16 @@ final class DownloadsStore {
     private let toasts: ToastCenter
 
     private(set) var state: DownloadsState = .empty
+    /// The Download sheet while it is open (ADR-0041).
+    var sheet: DownloadSheetRequest?
     /// Sandboxed builds' hold on the folder the person chose (FolderAccess, its downloads key).
     @ObservationIgnored var folderAccess: FolderAccess?
+    /// Sandboxed builds' hold on the music folders (FolderAccess, its default key): a folder chosen in
+    /// the Download sheet becomes one (the core makes it a library folder), so it is kept there.
+    @ObservationIgnored var musicFolderAccess: FolderAccess?
+    /// Settings › Downloads as they are now (SettingsStore's): whether Download asks first, and the
+    /// sheet's first choices.
+    @ObservationIgnored var currentOptions: @MainActor () -> DownloadOptions = { .defaults }
 
     init(client: CoreClient, tracker: CommandTracker, toasts: ToastCenter) {
         self.client = client
@@ -124,8 +143,45 @@ final class DownloadsStore {
 
     // MARK: The person's choices
 
-    /// Download: a source's song, album or playlist. A community plugin asks nothing first: Allow
-    /// Unofficial Plugins' one warning covered its downloads (ADR-0033).
+    /// Download on a source's songs, album or playlist, named `name` in the sheet's title: the
+    /// Download sheet while Ask Each Time is on, else at once with Settings › Downloads (ADR-0041).
+    func start(_ requests: [DownloadRequest], name: String) {
+        guard !requests.isEmpty else { return }
+        let options = currentOptions()
+        if options.askEachTime {
+            sheet = DownloadSheetRequest(requests: requests, name: name, choices: DownloadChoiceSet(options))
+        } else {
+            requests.forEach(download)
+        }
+    }
+
+    /// The sheet's Download: each request with the choices. A folder chosen in the sheet (`folder`)
+    /// stays reachable in the sandboxed build: as the downloads folder when the choices are kept,
+    /// else among the music folders it joins.
+    func confirm(_ choices: DownloadChoiceSet, folder: URL?) {
+        guard let request = sheet else { return }
+        sheet = nil
+        let sent = choices.sent
+        if let folder {
+            if sent.keepsForNextTime {
+                keepAccess(to: folder)
+            } else {
+                musicFolderAccess?.remember(folder)
+            }
+        }
+        for target in request.requests {
+            watch(client.send(.download(target, choices: sent)))
+        }
+    }
+
+    /// The sheet's Cancel, or closing it.
+    func closeSheet() {
+        sheet = nil
+    }
+
+    /// Download at once with Settings › Downloads: a source's song, album or playlist. A community
+    /// plugin asks nothing first: Allow Unofficial Plugins' one warning covered its downloads
+    /// (ADR-0033).
     func download(_ request: DownloadRequest) {
         watch(client.send(.download(request)))
     }

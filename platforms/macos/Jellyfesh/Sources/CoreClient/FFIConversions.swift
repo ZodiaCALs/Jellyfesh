@@ -771,14 +771,22 @@ extension DownloadOptions {
         self.init(folder: d.folder, quality: DownloadQualityOption(d.quality), nameTemplate: d.nameTemplate,
                   addMissingTags: d.addMissingTags, tags: DownloadTagOptions(d.tags),
                   saveLrcFiles: d.saveLrcFiles, saveCoverImage: d.saveCoverImage, wifiOnly: d.wifiOnly,
-                  atOnce: d.atOnce)
+                  atOnce: d.atOnce, askEachTime: d.askEachTime)
     }
 
     var ffi: DownloadSettings {
         DownloadSettings(folder: folder, quality: quality.ffi, nameTemplate: nameTemplate,
                          addMissingTags: addMissingTags, tags: tags.ffi,
                          saveLrcFiles: saveLrcFiles, saveCoverImage: saveCoverImage, wifiOnly: wifiOnly,
-                         atOnce: atOnce)
+                         atOnce: atOnce, askEachTime: askEachTime)
+    }
+}
+
+extension DownloadChoiceSet {
+    var ffi: DownloadChoices {
+        DownloadChoices(folder: folder, quality: quality.ffi, addMissingTags: addMissingTags, tags: tags.ffi,
+                        saveLrcFiles: saveLrcFiles, saveCoverImage: saveCoverImage, useNextTime: useNextTime,
+                        dontAskAgain: dontAskAgain)
     }
 }
 
@@ -1746,7 +1754,7 @@ extension CoreCommand {
         case .sourceLibraryMore(let plugin, let part, let cursor):
             return .sourceLibraryMore(plugin: plugin, part: part.ffi, cursor: cursor)
         case .savePlaylistCopy(let plugin, let id, let name): return .savePlaylistCopy(plugin: plugin, id: id, name: name)
-        case .download(let request): return .download(target: request.ffi)
+        case .download(let request, let choices): return .download(target: request.ffi, choices: choices?.ffi)
         case .cancelDownload(let id): return .cancelDownload(id: id)
         case .retryDownload(let id): return .retryDownload(id: id)
         case .removeDownload(let id): return .removeDownload(id: id)
