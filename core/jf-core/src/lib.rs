@@ -62,7 +62,10 @@ pub use jf_library::{
     TrackSort,
 };
 pub use jf_lyrics::{AuxKind, AuxTrack, Cursor, Line, LyricDoc, LyricTimeline, Word};
-pub use jf_palette::{Appearance, Theme};
+pub use jf_palette::{
+    Appearance, FLUID_COLORS, FLUID_STOPS, Theme, fluid_offset, fluid_palette_for_hue, fluid_spec,
+    glass_recipe,
+};
 /// What embedders need of the plugin host: the secret store they may pass
 /// in [`SourcesConfig::secrets`], and the knobs in [`SourcesConfig::host`].
 pub use jf_plugin_host::{

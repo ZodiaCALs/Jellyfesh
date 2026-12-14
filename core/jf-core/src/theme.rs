@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use jf_palette::{Appearance, HuePick, Theme};
+use jf_palette::{Appearance, FluidPalette, HuePick, Theme};
 
 use crate::CoreError;
 
@@ -23,28 +23,44 @@ const TRIM_EVERY: u32 = 32;
 /// Backdrops baked in this process, for [`TRIM_EVERY`].
 static BAKED: AtomicU32 = AtomicU32::new(0);
 
-/// Misty theme for one hue in both appearances.
+/// Misty theme for one hue in both appearances, and the Fluid backdrop's
+/// colours (ADR-0039).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArtworkTheme {
     pub pick: HuePick,
     pub light: Theme,
     pub dark: Theme,
+    pub fluid: FluidPalette,
 }
 
 /// The theme for artwork bytes, or for the fallback hue when there is no
 /// artwork or it cannot be decoded.
 pub fn theme_for_artwork(bytes: Option<&[u8]>) -> ArtworkTheme {
-    let pick = bytes
-        .and_then(|b| jf_palette::extract_hue_from_bytes(b).ok())
+    // Decoded once for the hue and the Fluid backdrop's colours.
+    let img = bytes.and_then(|b| jf_palette::image::load_from_memory(b).ok());
+    let pick = img
+        .as_ref()
+        .map(|img| {
+            jf_palette::extract_hue(
+                img,
+                jf_tokens::brand::HUE_MIN_CHROMA,
+                jf_tokens::brand::HUE_FALLBACK,
+            )
+        })
         .unwrap_or(HuePick {
             hue: jf_tokens::DEFAULT_HUE,
             chroma: 0.0,
             from_artwork: false,
         });
+    let fluid = img.as_ref().map_or_else(
+        || jf_palette::fluid_palette_for_hue(pick.hue),
+        |img| jf_palette::fluid_palette(img, jf_tokens::brand::HUE_FALLBACK),
+    );
     ArtworkTheme {
         light: jf_palette::resolve_theme(pick.hue, Appearance::Light),
         dark: jf_palette::resolve_theme(pick.hue, Appearance::Dark),
         pick,
+        fluid,
     }
 }
 
