@@ -23,11 +23,13 @@ consoles change their menus often, so follow the words, not the exact path.
   code. Pro is one non-consumable purchase: product id `org.jellyfesh.pro`
   (Google Play: `pro`).
 * **Builds that sell Pro are built without Pro Preview.** Every full release
-  (a tag `vX.Y.Z` of 0.1.0 or later) is, whatever the **Pro Preview** box
-  says; for a pre-release or a test build, run the release workflow with the
-  box unticked ([`docs/github.md`](github.md), "Full release or
-  pre-release"). A Pro Preview build treats Pro as active and never offers
-  to buy it.
+  that requires Pro is (a tag `vX.Y.Z` of 0.1.0 or later whose version
+  `tools/release/release_kind.py` leaves off `PRO_FREE`: v0.1.1 and later),
+  whatever the **Pro Preview** box says; for a pre-release or a test build,
+  run the release workflow with the box unticked ([`docs/github.md`](github.md),
+  "Full release or pre-release"). A Pro Preview build treats Pro as active
+  and never offers to buy it: v0.1.0 ships with every Pro feature free for
+  everyone, so its store packages sell nothing.
 * **Pro codes** (ADR-0032; the owner's steps are in
   [`docs/github.md`](github.md), "Jellyfesh Pro codes"). `tools/jf-licence`
   makes the signing key pair (`keygen --key-id 1 --out <a path outside the
