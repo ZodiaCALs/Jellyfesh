@@ -9,8 +9,7 @@ DIR holds the release's files, named Jellyfesh-<version>-<Platform>.<ext>. A pla
 is missing says it is coming (the Android APK when the signing key is not set) instead of
 linking to nothing. --notarized and --windows-signed say whether the macOS disk image is
 notarized and the Windows installer signed; without them, the row says how to open an unsigned
-download. --pro-preview says Pro is free for everyone in this version: the release was built with
-Pro Preview, as v0.1.0 and pre-releases are (tools/release/release_kind.py).
+download. --pro-preview says Pro features are free in these builds.
 """
 import argparse
 import os
@@ -95,9 +94,9 @@ def main():
         "",
     ]
     if args.pro_preview:
-        lines.append("**Jellyfesh Pro** (AI Lyrics, AI Sorting and Customize) is free for everyone in this"
-                     " version, with no code needed. Versions that require Jellyfesh Pro unlock it with a code"
-                     " entered in Settings › Extensions › Jellyfesh Pro.")
+        lines.append("**Jellyfesh Pro** (AI Lyrics, AI Sorting and Customize) is free in these preview builds"
+                     " (Pro Preview). In full releases it is a one-time purchase: in the app stores, or with"
+                     " a Pro code, which is the only way on Linux and in Jellyfesh Web.")
     else:
         lines.append("**Jellyfesh Pro** (AI Lyrics, AI Sorting and Customize) is a one-time purchase, unlocked in these apps"
                      " with a Pro code (Settings › Extensions › Jellyfesh Pro › Enter Code…); on Linux and in"

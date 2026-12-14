@@ -846,10 +846,8 @@ pushes to `main`, after each release (`release.yml` starts it) and when
 started by hand, it deploys the website to GitHub Pages with Jellyfesh Web
 at `/app/` (plugins signed when the `JF_PLUGIN_SIGNING_KEY` secret is set)
 and the downloads of the release it follows: the newest full release once
-there is one, with Pro Preview as its version has it (on for v0.1.0, which
-ships with Pro free for everyone; off for one that requires codes) unless
-the variable `JF_PRO_PREVIEW` is set, and before that the newest release,
-with Pro Preview on
+there is one, with Pro Preview off unless the variable `JF_PRO_PREVIEW` is
+set, and before that the newest release, with Pro Preview on
 ([`docs/github.md`](github.md), "Full release or pre-release"). Pages must
 be enabled in the repository's settings with "GitHub Actions" as the
 source. `release.yml` builds the release's `Jellyfesh-<version>-Web.zip`.

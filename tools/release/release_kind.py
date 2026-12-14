@@ -10,16 +10,11 @@ pre-release"):
         [--output FILE]
 
 * A full release is a tag vX.Y.Z of 0.1.0 or later with no pre-release part (v0.1.0, v1.2.3).
-  It is published as a GitHub release that is not a pre-release and is marked latest, and it
-  needs the secret JF_PLUGIN_SIGNING_KEY, checked before anything is built (without it the
-  official plugins are unsigned, count as unofficial and start turned off behind Allow
-  Unofficial Plugins). PRO_FREE, below, lists the versions that ship with every Pro feature free
-  for everyone, and decides the rest, whatever the Run workflow box says:
-  - a full release of a listed version (v0.1.0) is built with Pro Preview (JF_PRO_PREVIEW=1)
-    and needs no Pro code, so without the variable JF_LICENCE_PUBLIC_KEYS it gets a notice, not
-    an error;
-  - a full release of any other version is built without Pro Preview (JF_PRO_PREVIEW=0) and also
-    needs the variable JF_LICENCE_PUBLIC_KEYS (without it no Pro code can unlock Jellyfesh Pro).
+  It is published as a GitHub release that is not a pre-release and is marked latest, it is
+  built without Pro Preview (JF_PRO_PREVIEW=0), and it needs two settings, checked before
+  anything is built: the secret JF_PLUGIN_SIGNING_KEY (without it the official plugins are
+  unsigned, count as unofficial and start turned off behind Allow Unofficial Plugins) and the
+  variable JF_LICENCE_PUBLIC_KEYS (without it no Pro code can unlock Jellyfesh Pro).
 * Every other version tag (v0.0.11, v0.1.1-beta.1) is a pre-release, as every release before
   0.1.0 was: marked pre-release and not latest, with Pro Preview on for a pushed tag and as the
   Run workflow box says when started by hand.
@@ -36,11 +31,11 @@ tagName,isPrerelease`, newest first, and picks the release the website follows: 
 list, and the Pro Preview of the Jellyfesh Web it serves. Jellyfesh's own releases are those whose
 tag is a version (v and a digit): text-models-1, the release AI Sorting's model comes from, is not
 one. Once there is a full release (not marked pre-release on GitHub, with a full release's tag),
-the website follows the newest full release, the highest version, with Pro Preview on when
-PRO_FREE lists its version and off otherwise: a later pre-release changes neither. Before the
-first one, it follows the newest Jellyfesh release, pre-releases included, with Pro Preview on. A
-set repository variable JF_PRO_PREVIEW (--variable) decides Pro Preview whatever the releases
-are. It writes tag (the release followed, or nothing) and pro_preview.
+the website follows the newest full release, the highest version, with Pro Preview off: a later
+pre-release changes neither. Before the first one, it follows the newest Jellyfesh release,
+pre-releases included, with Pro Preview on. A set repository variable JF_PRO_PREVIEW
+(--variable) decides Pro Preview whatever the releases are. It writes tag (the release followed,
+or nothing) and pro_preview.
 
 Both write to FILE, by default $GITHUB_OUTPUT when it is set, else standard output, and print
 what they decided. Runs on the Python 3 of every runner, 3.9 and later.
@@ -57,14 +52,6 @@ FULL_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 FIRST_FULL = (0, 1, 0)
 # A tag web.yml takes for one of Jellyfesh's own releases (v0.0.10, v0.1.0, …).
 JELLYFESH_TAG = re.compile(r"v[0-9]")
-# The versions that ship with every Pro feature (AI Lyrics, AI Sorting, Customize) free for
-# everyone, with no code needed. The owner's decision of 2026-12-14: "first release with all pro
-# functions available", so v0.1.0, the first full release, is one. A full release of a listed
-# version is built with Pro Preview (JF_PRO_PREVIEW=1; ADR-0021 §2, ADR-0032 §3: Preview comes
-# first) and needs no JF_LICENCE_PUBLIC_KEYS, and the website follows it with Pro Preview on. The
-# Pro codes (ADR-0032) stay for later versions: a full release of a version left off this list
-# requires a code (docs/github.md, "Full release or pre-release").
-PRO_FREE = {"0.1.0"}
 DOCS = "docs/github.md"
 
 
@@ -82,12 +69,6 @@ def is_full_release(tag):
     """Whether a tag names a full release: vX.Y.Z of 0.1.0 or later, with no pre-release part."""
     version = full_version(tag)
     return version is not None and version >= FIRST_FULL
-
-
-def pro_free(tag):
-    """Whether a tag names a full release of a version that ships with Pro free for everyone
-    (PRO_FREE)."""
-    return is_full_release(tag) and tag[1:] in PRO_FREE
 
 
 def boolean(text, name):
@@ -113,13 +94,8 @@ def release(tag, publish, box=None, signing_key=False, public_keys=""):
         kind = "pre-release"
     full = kind == "full"
     if full:
-        free = pro_free(tag)
-        preview = "1" if free else "0"
-        if free and box is False:
-            notices.append(("Pro Preview on", f"{tag} ships with Pro free for everyone (PRO_FREE in"
-                            " tools/release/release_kind.py), so it is built with Pro Preview whatever the"
-                            f" Pro Preview box says ({DOCS})"))
-        elif not free and box:
+        preview = "0"
+        if box:
             notices.append(("Pro Preview off", f"{tag} is a full release, built without Pro Preview whatever the"
                             f" Pro Preview box says ({DOCS})"))
         if not signing_key:
@@ -129,17 +105,11 @@ def release(tag, publish, box=None, signing_key=False, public_keys=""):
                            f" Allow Unofficial Plugins. Add the secret ({DOCS}, \"Secrets and variables\")"
                            " and run the release again"))
         if not public_keys.strip():
-            if free:
-                notices.append(("JF_LICENCE_PUBLIC_KEYS", f"{tag} ships with Pro free for everyone and needs no"
-                                " Pro code, so it is built without the repository variable JF_LICENCE_PUBLIC_KEYS,"
-                                " which is not set: its apps accept no Pro code. Set the variable before a release"
-                                f" that requires codes ({DOCS}, \"Jellyfesh Pro codes: the owner's steps\")"))
-            else:
-                errors.append(("JF_LICENCE_PUBLIC_KEYS", f"{tag} is a full release and the repository variable"
-                               " JF_LICENCE_PUBLIC_KEYS is not set. Without it the apps accept no Pro code, so"
-                               " nothing could unlock Jellyfesh Pro in a release built without Pro Preview. Set"
-                               f" the variable ({DOCS}, \"Jellyfesh Pro codes: the owner's steps\") and run the"
-                               " release again"))
+            errors.append(("JF_LICENCE_PUBLIC_KEYS", f"{tag} is a full release and the repository variable"
+                           " JF_LICENCE_PUBLIC_KEYS is not set. Without it the apps accept no Pro code, so"
+                           " nothing could unlock Jellyfesh Pro in a release built without Pro Preview. Set"
+                           f" the variable ({DOCS}, \"Jellyfesh Pro codes: the owner's steps\") and run the"
+                           " release again"))
     else:
         # A pushed tag has no box: Pro Preview on, as for every release before 0.1.0.
         preview = "1" if box is None or box else "0"
@@ -155,8 +125,7 @@ def release(tag, publish, box=None, signing_key=False, public_keys=""):
 def describe_release(tag, outputs):
     on = "on" if outputs["pro_preview"] == "1" else "off"
     if outputs["kind"] == "full":
-        free = ", as Pro is free for everyone in this version" if on == "on" else ""
-        return f"{tag}: a full release, published as the latest release (not a pre-release); Pro Preview {on}{free}"
+        return f"{tag}: a full release, published as the latest release (not a pre-release); Pro Preview off"
     if outputs["kind"] == "pre-release":
         return f"{tag}: a pre-release, published marked pre-release and not as the latest release; Pro Preview {on}"
     return f"{tag}: a test build, nothing is published; Pro Preview {on}"
@@ -208,8 +177,6 @@ def website(releases, variable=""):
         why = f"the repository variable JF_PRO_PREVIEW is {variable!r}"
     elif followed is None:
         preview, why = "1", "there is no Jellyfesh release yet"
-    elif is_full(followed) and pro_free(tag):
-        preview, why = "1", f"{tag} is the newest full release, and it ships with Pro free for everyone (PRO_FREE)"
     elif is_full(followed):
         preview, why = "0", f"{tag} is the newest full release"
     else:
