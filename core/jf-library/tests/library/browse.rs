@@ -408,7 +408,7 @@ fn browsing_stays_fast_on_50k_tracks() {
 
 /// Radio's songs like a library song (ADR-0035): the same artists' other
 /// songs and the songs sharing one of its genres, each once, in id order;
-/// a file's by its artist's name.
+/// a file's by its artist's name; and its artists' songs alone (ADR-0040).
 #[test]
 fn radio_finds_songs_by_the_same_artists_and_genres() {
     let fx = Fixture::new();
@@ -469,4 +469,13 @@ fn radio_finds_songs_by_the_same_artists_and_genres() {
     by_kai.sort();
     assert_eq!(by_kai, ["By Kai", "Seed"]);
     assert!(fx.lib.tracks_by_artist("  ", 50).unwrap().is_empty());
+    // Its artists' other songs alone (ADR-0040): every artist it credits, no genre, in id order.
+    let artists = fx.lib.tracks_of_artists(id("Seed"), 50).unwrap();
+    assert!(artists.windows(2).all(|w| w[0].id < w[1].id));
+    let mut artists = titles(artists);
+    artists.sort();
+    assert_eq!(artists, ["By Kai", "By Nova"]);
+    assert_eq!(fx.lib.tracks_of_artists(id("Seed"), 1).unwrap().len(), 1);
+    assert!(fx.lib.tracks_of_artists(id("Unrelated"), 50).unwrap().is_empty());
+    assert!(fx.lib.tracks_of_artists(999_999, 50).unwrap().is_empty());
 }

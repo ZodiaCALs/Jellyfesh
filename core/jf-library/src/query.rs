@@ -402,17 +402,8 @@ pub(crate) fn tracks_like(conn: &Connection, id: TrackId, limit: usize) -> Resul
     let Some(seed) = track(conn, id)? else {
         return Ok(Vec::new());
     };
+    let mut found = by_artists_of(conn, id, limit)?;
     let limit = to_i64(limit);
-    let mut found: Vec<Track> = conn
-        .prepare_cached(&format!(
-            "SELECT {TRACK_COLUMNS} FROM tracks t
-             WHERE t.id != ?1 AND t.id IN (
-                 SELECT track_id FROM track_artists WHERE artist_id IN (
-                     SELECT artist_id FROM track_artists WHERE track_id = ?1))
-             ORDER BY random() LIMIT ?2"
-        ))?
-        .query_map(params![id, limit], track_from_row)?
-        .collect::<Result<Vec<_>, _>>()?;
     let wanted = seed.genre.as_deref().map(genres).unwrap_or_default();
     for genre in &wanted {
         // `instr` narrows the rows down; the tag's own genres decide.
@@ -432,6 +423,33 @@ pub(crate) fn tracks_like(conn: &Connection, id: TrackId, limit: usize) -> Resul
     found.sort_by_key(|t| t.id);
     found.dedup_by_key(|t| t.id);
     Ok(found)
+}
+
+/// Radio's songs by a library track's artists (ADR-0040): other tracks
+/// credited to one of its artists, at random, at most `limit`, in id order.
+pub(crate) fn tracks_of_artists(
+    conn: &Connection,
+    id: TrackId,
+    limit: usize,
+) -> Result<Vec<Track>, LibraryError> {
+    let mut found = by_artists_of(conn, id, limit)?;
+    found.sort_by_key(|t| t.id);
+    Ok(found)
+}
+
+/// Other tracks credited to one of track `id`'s artists, at random, at most
+/// `limit`.
+fn by_artists_of(conn: &Connection, id: TrackId, limit: usize) -> Result<Vec<Track>, LibraryError> {
+    Ok(conn
+        .prepare_cached(&format!(
+            "SELECT {TRACK_COLUMNS} FROM tracks t
+             WHERE t.id != ?1 AND t.id IN (
+                 SELECT track_id FROM track_artists WHERE artist_id IN (
+                     SELECT artist_id FROM track_artists WHERE track_id = ?1))
+             ORDER BY random() LIMIT ?2"
+        ))?
+        .query_map(params![id, to_i64(limit)], track_from_row)?
+        .collect::<Result<Vec<_>, _>>()?)
 }
 
 /// Radio's songs like a song outside the catalogue (a file): tracks
