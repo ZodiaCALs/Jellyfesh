@@ -718,7 +718,8 @@ public sealed record Settings(
     DownloadSettings? Downloads = null,
     MiniPlayerSettings? MiniPlayer = null,
     NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
-    PanelMaterial PanelMaterial = PanelMaterial.Solid);
+    PanelMaterial PanelMaterial = PanelMaterial.Solid,
+    bool Vinyl = false);
 
 /// <summary>What Now Playing shows behind it (ADR-0029): the backdrop, the Blurred Cover or Misty's field.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<NowPlayingBackground>))]
@@ -1398,6 +1399,9 @@ public sealed record TrackInfo(string Codec, uint SampleRate, ushort Channels, l
 /// <summary>What is playing, with display metadata.</summary>
 /// <param name="Link">Opens the track in its service, for source tracks whose plugin declares
 /// links.</param>
+/// <param name="Artists">The artist line in pieces, each artist's name with the page it opens
+/// (ADR-0038 §3); joined, the pieces' texts are the artist line.</param>
+/// <param name="AlbumPage">The page the album opens: ItemRef.Album or ItemRef.Source (Album).</param>
 public sealed record NowPlaying(
     ulong Uid,
     TrackRef Track,
@@ -1412,7 +1416,13 @@ public sealed record NowPlaying(
     AudioFormat? Quality = null,
     IReadOnlyList<StreamingQuality>? Qualities = null,
     QualityNote? QualityNote = null,
-    StreamingQuality? QualityLevel = null);
+    StreamingQuality? QualityLevel = null,
+    IReadOnlyList<ArtistLink>? Artists = null,
+    ItemRef? AlbumPage = null);
+
+/// <summary>A piece of Now Playing's artist line (ADR-0038 §3): an artist's name and the page it
+/// opens (ItemRef.Artist, or ItemRef.Source with ItemKind.Artist), or plain text (Page null).</summary>
+public sealed record ArtistLink(string Text, ItemRef? Page);
 
 /// <summary>Why the quality menu offers no levels; the apps word it.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -1472,7 +1482,9 @@ public sealed record RemoteSnapshot(
     RemoteDevice? Device,
     IReadOnlyList<RemoteDevice> Devices,
     string? Error,
-    QualityNote? QualityNote = null);
+    QualityNote? QualityNote = null,
+    IReadOnlyList<ArtistLink>? Artists = null,
+    ItemRef? AlbumPage = null);
 
 // ---- lyrics ---------------------------------------------------------------------------------
 
@@ -2113,7 +2125,9 @@ public enum MiniPlayerStyle
 }
 
 /// <summary>The Look slice: every value resolved (ADR-0020 §2); with Customized false, the
-/// Luminous defaults.</summary>
+/// Luminous defaults, except Vinyl. Lyrics have no glow (ADR-0038 §1).</summary>
+/// <param name="Vinyl">Now Playing's artwork as a turning record (ADR-0038 §4): Settings.Vinyl
+/// while Pro is active; false without Pro, when the vinyl button opens the Pro sheet.</param>
 public sealed record LookSnapshot(
     ulong Version,
     float CornerScale,
@@ -2123,14 +2137,14 @@ public sealed record LookSnapshot(
     float TextScale,
     Density Density,
     LyricsWeight LyricsWeight,
-    float LyricsGlow,
     LyricsHighlight LyricsHighlight,
     IReadOnlyList<Place> Sidebar,
     IReadOnlyList<HomeSection> Home,
     NowPlayingLayout NowPlaying,
     MiniPlayerStyle MiniPlayer,
     bool Customized,
-    string? Plugin);
+    string? Plugin,
+    bool Vinyl = false);
 
 // ---- Jellyfesh Pro (ADR-0021, ADR-0032) -----------------------------------------------------
 

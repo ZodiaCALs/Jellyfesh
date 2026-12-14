@@ -481,6 +481,7 @@ mirror_struct!(jf::Settings => Settings {
     mini_player,
     now_playing_background,
     panel_material,
+    vinyl,
 });
 
 use jf::NowPlayingBackground as CoreNowPlayingBackground;
@@ -904,11 +905,14 @@ mirror_struct!(jf::NowPlaying => NowPlaying {
     artwork,
     format,
     link,
+    artists,
+    album_page,
     quality,
     qualities,
     quality_note,
     quality_level,
 });
+mirror_struct!(jf::ArtistLink => ArtistLink { text, page });
 
 use jf::QualityNote as CoreQualityNote;
 mirror_enum!(CoreQualityNote => QualityNote { FilesPlayAsTheyAre, SetInService { service } });
@@ -926,6 +930,8 @@ mirror_struct!(jf::RemoteSnapshot => RemoteSnapshot {
     source_name,
     status,
     item,
+    artists,
+    album_page,
     context,
     anchor,
     shuffle,
@@ -1181,12 +1187,12 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     text_scale,
     density,
     lyrics_weight,
-    lyrics_glow,
     lyrics_highlight,
     sidebar,
     home,
     now_playing,
     mini_player,
+    vinyl,
     customized,
     plugin,
 });
