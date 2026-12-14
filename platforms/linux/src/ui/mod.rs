@@ -103,6 +103,10 @@ fn config() -> Option<Config> {
     let data = jf_core::paths::default_data_dir()?;
     let cache = jf_core::paths::default_cache_dir()?;
     let mut config = Config::new(data, cache);
+    // Downloads go to Jellyfesh in the Music folder under its own name, the
+    // folder the Flatpak may write (ADR-0041 §5).
+    config.downloads_dir =
+        crate::logic::downloads::default_folder(glib::user_special_dir(glib::UserDirectory::Music));
     // For tests and machines without sound: a paced null output.
     if std::env::var_os("JELLYFESH_NULL_OUTPUT").is_some_and(|v| !v.is_empty() && v != "0") {
         config.output = OutputKind::Null { realtime: true };

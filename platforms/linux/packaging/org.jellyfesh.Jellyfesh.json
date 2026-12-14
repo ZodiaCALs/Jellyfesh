@@ -15,6 +15,7 @@
     "--socket=pulseaudio",
     "--device=dri",
     "--filesystem=xdg-music:ro",
+    "--filesystem=xdg-music/Jellyfesh:create",
     "--own-name=org.mpris.MediaPlayer2.Jellyfesh",
     "--talk-name=org.freedesktop.secrets"
   ],
