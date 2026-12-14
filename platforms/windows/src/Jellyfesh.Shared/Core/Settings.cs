@@ -25,6 +25,20 @@ public enum NowPlayingBackground
     Misty,
 }
 
+/// <summary>
+/// How far Radio reaches from the liked songs: Settings › Playback › Radio › Explore (ADR-0040).
+/// The core picks the songs; a change applies from Radio's next refill.
+/// </summary>
+public enum RadioExplore
+{
+    /// <summary>Close to the liked songs: more of them and of their artists' other songs.</summary>
+    Familiar,
+    /// <summary>The default, wider than v0.1.0's Radio.</summary>
+    Balanced,
+    /// <summary>Further: more songs like the songs Radio found, and other artists first.</summary>
+    Adventurous,
+}
+
 /// <summary>Where the theme hue comes from.</summary>
 public abstract record HueSource
 {
@@ -73,6 +87,7 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
 /// <param name="MiniPlayer">Settings › Appearance › Mini Player (ADR-0026). Null (a record built without it) reads as <see cref="MiniPlayerSettings.Default"/>.</param>
 /// <param name="NowPlayingBackground">Settings › Appearance › Now Playing Backdrop (v0.0.10); the core keeps <see cref="Style"/> in step.</param>
 /// <param name="PanelMaterial">Settings › Appearance › Transparency › Panel Material (v0.0.10): what menus and popovers open on.</param>
+/// <param name="RadioExplore">Settings › Playback › Radio › Explore (v0.1.1, ADR-0040): how far Radio reaches.</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
     BackdropStyle Style,
@@ -99,7 +114,8 @@ public sealed record AppSettings(
     DownloadSettings? Downloads = null,
     MiniPlayerSettings? MiniPlayer = null,
     NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
-    global::Jellyfesh.Appearance.PanelMaterial PanelMaterial = global::Jellyfesh.Appearance.PanelMaterial.Solid)
+    global::Jellyfesh.Appearance.PanelMaterial PanelMaterial = global::Jellyfesh.Appearance.PanelMaterial.Solid,
+    RadioExplore RadioExplore = RadioExplore.Balanced)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
     public const float DefaultTransparency = 0.5f;

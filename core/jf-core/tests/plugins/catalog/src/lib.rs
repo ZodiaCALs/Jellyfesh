@@ -45,6 +45,7 @@ struct Hit {
     title: String,
     artist: Option<String>,
     album: Option<String>,
+    album_id: Option<String>,
     duration_ms: Option<u32>,
     isrc: Option<String>,
     artwork: Option<String>,
@@ -99,6 +100,7 @@ fn item(hit: Hit) -> Item {
     let mut item = Item::new(kind, hit.id, hit.title);
     item.artist = hit.artist;
     item.album = hit.album;
+    item.album_id = hit.album_id;
     item.duration_ms = hit.duration_ms;
     item.isrc = hit.isrc;
     if let Some(url) = hit.artwork {

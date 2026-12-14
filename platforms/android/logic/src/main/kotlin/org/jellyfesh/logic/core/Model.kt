@@ -79,6 +79,12 @@ enum class BackdropStyle { Artwork, Misty }
  */
 enum class NowPlayingBackground { Artwork, BlurredCover, Misty }
 
+/**
+ * Explore (Settings › Playback › Radio; ADR-0040): how far Radio reaches from the liked songs, from
+ * Familiar to Adventurous. The core picks the songs; a change applies from Radio's next refill.
+ */
+enum class RadioExplore { Familiar, Balanced, Adventurous }
+
 sealed interface HueSource {
     data object Artwork : HueSource
     data class Fixed(val hue: Float) : HueSource
@@ -174,6 +180,8 @@ data class Settings(
     val nowPlayingBackground: NowPlayingBackground = NowPlayingBackground.Artwork,
     /** Settings › Appearance › Transparency › Panel Material (Misty 1.2 MAT-05). */
     val panelMaterial: org.jellyfesh.logic.theme.PanelMaterial = org.jellyfesh.logic.theme.PanelMaterial.Solid,
+    /** Settings › Playback › Radio › Explore (ADR-0040): Balanced by default, as in the core. */
+    val radioExplore: RadioExplore = RadioExplore.Balanced,
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */

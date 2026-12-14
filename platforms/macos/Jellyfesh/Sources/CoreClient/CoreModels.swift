@@ -566,6 +566,14 @@ struct AppSettings: Hashable, Sendable {
     var miniPlayer: MiniPlayerOptions = .defaults
     /// Settings › Appearance › Panel Material (Misty 1.2 MAT-05).
     var panelMaterial: PanelMaterial = .solid
+    /// Settings › Playback › Radio › Explore (ADR-0040): how far Radio reaches.
+    var radioExplore: RadioExploreOption = .balanced
+}
+
+/// How far Radio reaches from the liked songs (`RadioExplore`, ADR-0040), from Familiar to
+/// Adventurous. The core picks the songs; a change applies from Radio's next refill.
+enum RadioExploreOption: Hashable, Sendable, CaseIterable {
+    case familiar, balanced, adventurous
 }
 
 /// The quality downloads are asked for (`DownloadQuality`): the server's original file, or its

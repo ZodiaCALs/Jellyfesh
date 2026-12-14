@@ -244,6 +244,7 @@ public class FfiMappingTests
             Crossfade = new M.CrossfadeSettings(true, 4_000, false),
             Eq = Samples.Eq(true, -1.5f, 6, 5, 4),
             OutputDevice = "wasapi:speakers",
+            RadioExplore = M.RadioExplore.Adventurous,
         };
         var back = FfiMapping.ToModel(FfiMapping.ToFfi(settings));
         Assert.Equal(settings with { Eq = back.Eq }, back);
@@ -266,6 +267,19 @@ public class FfiMappingTests
         Assert.Equal((0.75f, size, align), (back.Transparency, back.LyricsSize, back.LyricsAlign));
     }
 
+    [Theory]
+    [InlineData(M.RadioExplore.Familiar, "Familiar")]
+    [InlineData(M.RadioExplore.Balanced, "Balanced")]
+    [InlineData(M.RadioExplore.Adventurous, "Adventurous")]
+    public void Radios_explore_reaches_the_core(M.RadioExplore explore, string jsonName)
+    {
+        var settings = M.AppSettings.Default with { RadioExplore = explore };
+        var json = JsonSerializer.Serialize(FfiMapping.ToFfi(new M.CoreCommand.SetSettings(settings)), F.JellyfeshJsonContext.Default.Command);
+        Assert.Contains($"\"radio_explore\":\"{jsonName}\"", json, StringComparison.Ordinal);
+        var command = Assert.IsType<F.Command.SetSettings>(JsonSerializer.Deserialize(json, F.JellyfeshJsonContext.Default.Command));
+        Assert.Equal(explore, FfiMapping.ToModel(command.Settings).RadioExplore);
+    }
+
     [Fact]
     public void Default_settings_match_the_core()
     {
@@ -273,6 +287,7 @@ public class FfiMappingTests
         Assert.Equal(M.LyricsSize.Medium, M.AppSettings.Default.LyricsSize);
         Assert.Equal(M.LyricsAlign.Start, M.AppSettings.Default.LyricsAlign);
         Assert.Equal(M.StreamingQuality.Auto, M.AppSettings.Default.StreamingQuality);
+        Assert.Equal(M.RadioExplore.Balanced, M.AppSettings.Default.RadioExplore);
 
         // The binding's defaults are the core's (tests/contract/ffi-types.json's default SetSettings).
         Assert.Equal(new F.DownloadSettings(Tags: new F.DownloadTags()), FfiMapping.ToFfi(M.DownloadSettings.Default));

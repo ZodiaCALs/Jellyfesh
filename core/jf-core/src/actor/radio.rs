@@ -131,7 +131,7 @@ impl Actor {
             online: self.network.online,
             suggest: listed(|m| m.suggests),
             browse: listed(|m| m.browses),
-            explore: jf_radio::Explore::default(),
+            explore: self.settings.radio_explore,
         }
     }
 

@@ -718,7 +718,17 @@ public sealed record Settings(
     DownloadSettings? Downloads = null,
     MiniPlayerSettings? MiniPlayer = null,
     NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
-    PanelMaterial PanelMaterial = PanelMaterial.Solid);
+    PanelMaterial PanelMaterial = PanelMaterial.Solid,
+    RadioExplore RadioExplore = RadioExplore.Balanced);
+
+/// <summary>How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous; Balanced by default.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<RadioExplore>))]
+public enum RadioExplore
+{
+    Familiar,
+    Balanced,
+    Adventurous,
+}
 
 /// <summary>What Now Playing shows behind it (ADR-0029): the backdrop, the Blurred Cover or Misty's field.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<NowPlayingBackground>))]

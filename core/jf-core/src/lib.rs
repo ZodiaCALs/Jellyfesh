@@ -68,6 +68,7 @@ pub use jf_palette::{Appearance, Theme};
 pub use jf_plugin_host::{
     HostOptions, Limits, MemorySecretStore, SecretError, SecretStore, trust::TrustList,
 };
+pub use jf_radio::Explore as RadioExplore;
 pub use jf_session::{HistoryEntry, RepeatMode, SourceTrack, TrackRef};
 pub use network::address_is_local;
 pub use timing::{DisplayClock, LyricsBar, lyrics_bar};

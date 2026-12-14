@@ -335,7 +335,13 @@ public static class FfiMapping
             F.NowPlayingBackground.Misty => M.NowPlayingBackground.Misty,
             _ => M.NowPlayingBackground.Artwork,
         },
-        s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid);
+        s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid,
+        s.RadioExplore switch
+        {
+            F.RadioExplore.Familiar => M.RadioExplore.Familiar,
+            F.RadioExplore.Adventurous => M.RadioExplore.Adventurous,
+            _ => M.RadioExplore.Balanced,
+        });
 
     public static M.DevicesState ToModel(F.DevicesSnapshot d) => new(d.Version, List(d.Devices, ToModel), d.Selected);
 
@@ -1201,7 +1207,13 @@ public static class FfiMapping
             M.NowPlayingBackground.Misty => F.NowPlayingBackground.Misty,
             _ => F.NowPlayingBackground.Artwork,
         },
-        s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid);
+        s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid,
+        s.RadioExplore switch
+        {
+            M.RadioExplore.Familiar => F.RadioExplore.Familiar,
+            M.RadioExplore.Adventurous => F.RadioExplore.Adventurous,
+            _ => F.RadioExplore.Balanced,
+        });
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 

@@ -544,7 +544,8 @@ extension AppSettings {
             streamingQuality: StreamingQualityOption(s.streamingQuality),
             downloads: DownloadOptions(s.downloads),
             miniPlayer: MiniPlayerOptions(s.miniPlayer),
-            panelMaterial: PanelMaterial(s.panelMaterial)
+            panelMaterial: PanelMaterial(s.panelMaterial),
+            radioExplore: RadioExploreOption(s.radioExplore)
         )
     }
 
@@ -598,8 +599,27 @@ extension AppSettings {
             downloads: downloads.ffi,
             miniPlayer: miniPlayer.ffi,
             nowPlayingBackground: nowPlayingBackground.ffi,
-            panelMaterial: panelMaterial.ffi
+            panelMaterial: panelMaterial.ffi,
+            radioExplore: radioExplore.ffi
         )
+    }
+}
+
+extension RadioExploreOption {
+    init(_ e: RadioExplore) {
+        switch e {
+        case .familiar: self = .familiar
+        case .balanced: self = .balanced
+        case .adventurous: self = .adventurous
+        }
+    }
+
+    var ffi: RadioExplore {
+        switch self {
+        case .familiar: return .familiar
+        case .balanced: return .balanced
+        case .adventurous: return .adventurous
+        }
     }
 }
 

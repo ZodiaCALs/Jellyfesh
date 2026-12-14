@@ -780,6 +780,22 @@ pub struct Settings {
     /// frosted fill (`Tokens.Panel.frostedAlpha`).
     #[serde(default)]
     pub panel_material: PanelMaterial,
+    /// Explore (Settings › Playback › Radio; ADR-0040): how far Radio reaches from the liked
+    /// songs. Balanced by default; a change applies from Radio's next refill.
+    #[serde(default)]
+    pub radio_explore: RadioExplore,
+}
+
+/// How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum RadioExplore {
+    /// Close to the liked songs: more of them and of their artists' other songs, no second hop.
+    Familiar,
+    /// Wider than v0.1.0's Radio: a second hop now and then, an artist's songs now and then.
+    #[default]
+    Balanced,
+    /// Further: fewer liked songs, more second hops, other artists first.
+    Adventurous,
 }
 
 /// What Now Playing shows behind it (ADR-0029).
