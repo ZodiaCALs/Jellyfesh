@@ -2,7 +2,7 @@
 name = "jf-customize"
 description = "Jellyfesh's Customize plugin: the app's look and layout from its settings (ADR-0020)."
 # The plugin's own version: keep it equal to `version` in manifest.toml.
-version = "0.0.7"
+version = "0.0.8"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true

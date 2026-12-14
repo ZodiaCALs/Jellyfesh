@@ -1,6 +1,6 @@
 id = "org.jellyfesh.customize"
 name = "Customize"
-version = "0.0.7"
+version = "0.0.8"
 api_version = "1.2"
 author = "Jellyfesh"
 description = "The app's look and layout: corners, glass, typeface, lyrics style, sidebar, Home, Now Playing and the mini-player"

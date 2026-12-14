@@ -1,5 +1,11 @@
 # Changelog: Customize plugin
 
+## 0.0.8 — 2026-12-14
+
+* Lyrics have no glow (Jellyfesh v0.1.1, ADR-0038): the Glow setting is
+  gone, and a glow kept from 0.0.7 is ignored; the other settings stay as
+  they were. The look never sets `lyrics-glow`.
+
 ## 0.0.7 — 2026-11-18
 
 * First release, with Jellyfesh v0.0.7 (plugin API 1.2, a Jellyfesh Pro
