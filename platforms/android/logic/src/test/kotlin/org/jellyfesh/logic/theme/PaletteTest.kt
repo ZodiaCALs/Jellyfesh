@@ -32,7 +32,7 @@ class PaletteTest {
         assertEquals(0xFF0A1016.toInt(), FallbackTheme.dark.getValue("field.sky"))
         assertEquals(0xFF7ABDFF.toInt(), FallbackTheme.dark.getValue("accent.accent"))
         assertEquals(FallbackTheme.light.keys, FallbackTheme.dark.keys)
-        assertEquals(42, FallbackTheme.light.size)
+        assertEquals(45, FallbackTheme.light.size)
     }
 
     @Test

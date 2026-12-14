@@ -40,6 +40,9 @@ pub const THEME_COLORS: &[ColorDef] = &[
     glass::TINT_CLEAR,
     glass::TINT_MIST,
     glass::TINT_VEIL,
+    glass_styles::DEEP,
+    glass_styles::MILK,
+    glass_styles::SMOKE,
     ink::INK_06,
     ink::INK_10,
     ink::INK_30,
@@ -285,6 +288,26 @@ pub mod field {
     };
 }
 
+/// The Fluid backdrop (ADR-0039, Jellyfesh Pro): soft glows in four colours of the artwork drifting over the first of them, behind Now Playing. A motion preset sets how long a glow takes to go round its path and how far it travels (a share of the window's longer side). Its colours keep the backdrop's lightness bands (backdrop.l-band-dark and l-band-light), so ink keeps 4.5:1 on every pixel. Still under Reduce Motion; paused while the window is hidden.
+pub mod fluid_backdrop {
+    /// Calm: one round of a glow's path.
+    pub const CALM_PERIOD_MS: u32 = 56000;
+    /// Calm: how far a glow travels, a share of the window's longer side.
+    pub const CALM_TRAVEL: f32 = 0.06;
+    /// The most chroma a glow keeps in the dark appearance.
+    pub const CHROMA_DARK: f32 = 0.13;
+    /// The most chroma a glow keeps in the light appearance (pastel, so dark ink reads).
+    pub const CHROMA_LIGHT: f32 = 0.09;
+    /// Flowing (the default): one round of a glow's path.
+    pub const FLOWING_PERIOD_MS: u32 = 28000;
+    /// Flowing: how far a glow travels.
+    pub const FLOWING_TRAVEL: f32 = 0.11;
+    /// Lively: one round of a glow's path.
+    pub const LIVELY_PERIOD_MS: u32 = 13000;
+    /// Lively: how far a glow travels.
+    pub const LIVELY_TRAVEL: f32 = 0.16;
+}
+
 /// Type stacks. Native platforms use their own interface face instead.
 pub mod font {
     pub const FONT_MONO: &[&str] = &[
@@ -389,6 +412,66 @@ pub mod glass_budget {
     pub const LIVE_LAYERS_DESKTOP: f32 = 3.0;
     /// Most live backdrop-blur layers on one screen (Android).
     pub const LIVE_LAYERS_MOBILE: f32 = 2.0;
+}
+
+/// Glass styles (ADR-0039, Jellyfesh Pro), chosen in Settings › Appearance › Transparency: recipes over Misty's grades. A style multiplies each grade's tint alpha (`*-alpha`) and blur (`*-blur`) and sets the saturation behind the glass (`*-sat`); Smoked, Milky and Deep tint with a colour of their own (`smoke`, `milk`, `deep`: only its colour, the alpha stays the grade's, scaled). The Transparency setting and Customize's Glass still scale the result, and Reduce Motion and Transparency still makes glass solid Cloud.
+pub mod glass_styles {
+    use crate::{ColorDef, Lcha};
+
+    /// Clear: a thin tint over a light blur, so what is behind reads through. Tint alpha ×.
+    pub const CLEAR_ALPHA: f32 = 0.55;
+    /// Clear: a thin tint over a light blur, so what is behind reads through. Blur radius ×.
+    pub const CLEAR_BLUR: f32 = 0.5;
+    /// Clear: a thin tint over a light blur, so what is behind reads through. Saturation behind the glass.
+    pub const CLEAR_SAT: f32 = 1.5;
+    /// Deep's tint: the theme's hue, deeper in colour than the grades' tints.
+    pub const DEEP: ColorDef = ColorDef {
+        name: "glass-styles.deep",
+        light: Lcha::relative(0.965, 0.035, 0.0, 1.0),
+        dark: Lcha::relative(0.25, 0.065, 0.0, 1.0),
+    };
+    /// Deep: the deepest blur and the richest colour, under a tint in the theme's hue (`deep`). Tint alpha ×.
+    pub const DEEP_ALPHA: f32 = 0.95;
+    /// Deep: the deepest blur and the richest colour, under a tint in the theme's hue (`deep`). Blur radius ×.
+    pub const DEEP_BLUR: f32 = 1.8;
+    /// Deep: the deepest blur and the richest colour, under a tint in the theme's hue (`deep`). Saturation behind the glass.
+    pub const DEEP_SAT: f32 = 2.3;
+    /// Frosted: a heavy, cool blur under a slightly fuller tint, with little colour. Tint alpha ×.
+    pub const FROSTED_ALPHA: f32 = 1.15;
+    /// Frosted: a heavy, cool blur under a slightly fuller tint, with little colour. Blur radius ×.
+    pub const FROSTED_BLUR: f32 = 1.6;
+    /// Frosted: a heavy, cool blur under a slightly fuller tint, with little colour. Saturation behind the glass.
+    pub const FROSTED_SAT: f32 = 1.2;
+    /// Milky's tint: nearly white in the light appearance, a soft grey in the dark.
+    pub const MILK: ColorDef = ColorDef {
+        name: "glass-styles.milk",
+        light: Lcha::relative(0.985, 0.008, 0.0, 1.0),
+        dark: Lcha::relative(0.34, 0.014, 0.0, 1.0),
+    };
+    /// Milky: a soft, nearly opaque fill (`milk`) over a gentle blur. Tint alpha ×.
+    pub const MILKY_ALPHA: f32 = 1.45;
+    /// Milky: a soft, nearly opaque fill (`milk`) over a gentle blur. Blur radius ×.
+    pub const MILKY_BLUR: f32 = 1.25;
+    /// Milky: a soft, nearly opaque fill (`milk`) over a gentle blur. Saturation behind the glass.
+    pub const MILKY_SAT: f32 = 1.1;
+    /// Smoked's tint: a grey that stays light enough for ink in the light appearance (ink-90 keeps 4.5:1 over it on any backdrop) and darkens the dark one.
+    pub const SMOKE: ColorDef = ColorDef {
+        name: "glass-styles.smoke",
+        light: Lcha::relative(0.66, 0.008, 0.0, 1.0),
+        dark: Lcha::relative(0.13, 0.012, 0.0, 1.0),
+    };
+    /// Smoked: a grey tint (`smoke`) that mutes the colours behind it. Tint alpha ×.
+    pub const SMOKED_ALPHA: f32 = 1.1;
+    /// Smoked: a grey tint (`smoke`) that mutes the colours behind it. Blur radius ×.
+    pub const SMOKED_BLUR: f32 = 1.15;
+    /// Smoked: a grey tint (`smoke`) that mutes the colours behind it. Saturation behind the glass.
+    pub const SMOKED_SAT: f32 = 0.8;
+    /// Standard: Misty's grades as they are (glass.glass-sat is 1.75). Tint alpha ×.
+    pub const STANDARD_ALPHA: f32 = 1.0;
+    /// Standard: Misty's grades as they are (glass.glass-sat is 1.75). Blur radius ×.
+    pub const STANDARD_BLUR: f32 = 1.0;
+    /// Standard: Misty's grades as they are (glass.glass-sat is 1.75). Saturation behind the glass.
+    pub const STANDARD_SAT: f32 = 1.75;
 }
 
 /// Text and icon colours: one tinted ink at several alphas.

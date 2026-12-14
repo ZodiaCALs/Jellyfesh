@@ -9,8 +9,9 @@ Source of truth: [`design/tokens.json`](../design/tokens.json), built by
 [`design/tools/import_misty.py`](../design/tools/import_misty.py) from the
 Misty token file (1.2.0; Apache-2.0; attribution in [`NOTICE`](../NOTICE)) plus
 the Jellyfesh groups `brand`, `type-roles`, `lyrics`, `artwork`, `backdrop`,
-`edge-blur`, `glass-budget`, `player` and `panel` (the settings panel's 90%
-frosted fill, Misty 1.2 MAT-05). Later additions were made in the token file
+`edge-blur`, `glass-budget`, `player`, `panel` (the settings panel's 90%
+frosted fill, Misty 1.2 MAT-05), and from v0.1.1 `glass-styles` and
+`fluid-backdrop` (ADR-0039). Later additions were made in the token file
 itself, so re-running the import needs them carried over by hand.
 
 ## How colour works
@@ -53,6 +54,8 @@ same conversion as the Misty packages) and sends sRGB to every UI.
 | Glass budget | ≤ 3 live blur layers per screen on desktop, ≤ 2 on Android |
 | Lyrics motion | Line advance 380 ms Fluid, active line at 38% of the viewport; word sweep is progress, so Linear. Inactive lines change colour only (ink-50; unsung words in the active line ink-70): no blur, no scale |
 | Player | Mini-player 64 pt (72 dp Android), track rows 52 pt, scrubber track 4, thumb 14 with a 44 pt hit area; Now Playing opens with Misty's Deeper (320 ms), closes with Back (300 ms) |
+| Glass styles (v0.1.1, ADR-0039) | Recipes over the grades: tint alpha ×, blur ×, saturation, and for three of them a tint of their own. Standard 1 · 1 · 175% (Misty); Clear 0.55 · 0.5 · 150%; Frosted 1.15 · 1.6 · 120%; Smoked 1.1 · 1.15 · 80% with `smoke` (L 0.66 light, 0.13 dark); Milky 1.45 · 1.25 · 110% with `milk` (L 0.985, 0.34); Deep 0.95 · 1.8 · 230% with `deep` (L 0.965 C 0.035, 0.25 C 0.065, the theme's hue) |
+| Fluid backdrop (v0.1.1, ADR-0039) | Calm 56 s a round, travelling 6% of the window's longer side; Flowing 28 s, 11%; Lively 13 s, 16%. Glows keep the backdrop's lightness bands, with chroma at most 0.09 (light) or 0.13 (dark) |
 
 ## Where your brief and Misty disagree
 
