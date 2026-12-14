@@ -115,6 +115,17 @@ pub fn target_of(item: &SourceItem, offered: bool) -> Option<DownloadTarget> {
     }
 }
 
+/// The downloads folder when the person chose none (ADR-0025 §2, ADR-0041
+/// §5): `Jellyfesh` in the Music folder as the desktop names it (GLib's
+/// `user_special_dir(Music)`, from `user-dirs.dirs`: `~/音楽` in Japanese,
+/// `~/Musik` in German). In the Flatpak that is the folder its manifest
+/// makes writable (`xdg-music/Jellyfesh:create`); Flatpak writes the real
+/// Music folder into the sandbox's `user-dirs.dirs`. Without a Music folder
+/// the core works one out.
+pub fn default_folder(music: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
+    music.filter(|m| m.is_absolute()).map(|m| m.join("Jellyfesh"))
+}
+
 /// What a downloaded song plays: its library track once the library has
 /// it, else the source's song, which plays the file too (ADR-0025 §4).
 pub fn track(item: &DownloadItem) -> TrackRef {
@@ -300,6 +311,24 @@ mod tests {
         let mut library = item(ItemKind::Album, false);
         library.source = crate::logic::search::LIBRARY.into();
         assert_eq!(target_of(&library, true), None);
+    }
+
+    #[test]
+    fn downloads_go_to_jellyfesh_in_the_music_folder_by_its_own_name() {
+        assert_eq!(
+            default_folder(Some(PathBuf::from("/home/ann/音楽"))),
+            Some(PathBuf::from("/home/ann/音楽/Jellyfesh"))
+        );
+        assert_eq!(
+            default_folder(Some(PathBuf::from("/home/ann/Music"))),
+            Some(PathBuf::from("/home/ann/Music/Jellyfesh"))
+        );
+        assert_eq!(default_folder(None), None, "the core works one out");
+        assert_eq!(
+            default_folder(Some(PathBuf::from("Music"))),
+            None,
+            "never a relative folder"
+        );
     }
 
     #[test]
