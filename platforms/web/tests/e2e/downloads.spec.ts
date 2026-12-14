@@ -1,8 +1,9 @@
 // Settings › Downloads in Jellyfesh Web (ADR-0034 §4), against the mock Subsonic server: the name
 // picker (its chips and their menus, the buttons that add parts, the preview and what is wrong, Edit
 // as Text, Use Default); the settings kept after a reload; a download into a chosen folder with its
-// .lrc and the album's cover; and a browser download, after which the .lrc and the cover are offered
-// one click at a time. The browser's folder picker is its own window, so here it answers with a
+// .lrc and the album's cover; the Download sheet (ADR-0041), its choices for one song and Don't Ask
+// Again; and a browser download, after which the .lrc and the cover are offered one click at a
+// time. The browser's folder picker is its own window, so here it answers with a
 // folder in the page's private file system (OPFS), which the test reads back. That folder needs no
 // permission, so the stand-in answers "granted" as a browser does for a folder kept with "Allow on
 // every visit" (asking Chromium about a private folder restored from IndexedDB closed the headless
@@ -49,8 +50,22 @@ async function openDownloadsSettings() {
 }
 
 /** The settings as the page keeps them. */
-function saved(): Promise<{ name_template: string; save_lrc_files: boolean; save_cover_image: boolean; add_missing_tags: boolean; tags: Record<string, boolean> }> {
+function saved(): Promise<{
+  name_template: string;
+  save_lrc_files: boolean;
+  save_cover_image: boolean;
+  add_missing_tags: boolean;
+  ask_each_time: boolean;
+  tags: Record<string, boolean>;
+}> {
   return page.evaluate(() => (globalThis as any).jellyfesh.settings.value.downloads);
+}
+
+/** Download on a song of the open album: its menu, then the Download sheet's Download (ADR-0041). */
+async function downloadSong(title: string) {
+  await page.getByRole('button', { name: `More for ${title}` }).click();
+  await page.getByRole('menuitem', { name: 'Download' }).click();
+  await page.getByRole('dialog', { name: `Download “${title}”` }).getByRole('button', { name: 'Download', exact: true }).click();
 }
 
 /** Every file under Music in the page's private file system, by path, with its size. */
@@ -161,12 +176,10 @@ test('downloads into the chosen folder, with the lyrics file and the album’s c
   const count = () => (browserDownloads += 1);
   page.on('download', count);
   await openAlbum(page, 'Subsonic', 'Slow Tide');
-  await page.getByRole('button', { name: 'More for Morning Harbour' }).click();
-  await page.getByRole('menuitem', { name: 'Download' }).click();
+  await downloadSong('Morning Harbour');
   await expect(page.getByText('Saved “Morning Harbour” in Music/Glass Harbour/Slow Tide/01 Morning Harbour.wav.')).toBeVisible({ timeout: 30_000 });
   // The album's second song finds the cover there.
-  await page.getByRole('button', { name: 'More for Rope and Mast' }).click();
-  await page.getByRole('menuitem', { name: 'Download' }).click();
+  await downloadSong('Rope and Mast');
   await expect(page.getByText('Saved “Rope and Mast” in Music/Glass Harbour/Slow Tide/02 Rope and Mast.wav.')).toBeVisible({ timeout: 30_000 });
   page.off('download', count);
   expect(browserDownloads).toBe(0);
@@ -202,6 +215,58 @@ test('the chosen folder is kept for the next visit', async () => {
   await next.close();
 });
 
+test('the Download sheet’s choices go with one song, and Don’t Ask Again stops it', async () => {
+  await openAlbum(page, 'Subsonic', 'Slow Tide');
+  await page.getByRole('button', { name: 'More for Morning Harbour' }).click();
+  await page.getByRole('menuitem', { name: 'Download' }).click();
+  // It starts from the settings: the chosen folder, the lyrics and cover files on, the tags greyed
+  // (Jellyfesh Web saves originals, and Add Missing Tags is off).
+  const sheet = page.getByRole('dialog', { name: 'Download “Morning Harbour”' });
+  await expect(sheet.getByText('Music', { exact: true })).toBeVisible();
+  await expect(sheet.getByRole('switch', { name: 'Save .lrc Files' })).toBeChecked();
+  await expect(sheet.getByRole('switch', { name: 'Save Cover Image' })).toBeChecked();
+  await expect(sheet.getByRole('checkbox', { name: 'Genre' })).toBeDisabled();
+  await expect(sheet.getByText('Preview: Album Artist/Album/01 Title.flac')).toBeVisible();
+  // No .lrc for this song only.
+  await sheet.getByRole('switch', { name: 'Save .lrc Files' }).uncheck();
+  await sheet.getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(page.getByText('Saved “Morning Harbour” in Music/Glass Harbour/Slow Tide/01 Morning Harbour (2).wav.')).toBeVisible({ timeout: 30_000 });
+  let files = Object.keys(await folderFiles());
+  expect(files).toContain('Glass Harbour/Slow Tide/01 Morning Harbour (2).wav');
+  expect(files).not.toContain('Glass Harbour/Slow Tide/01 Morning Harbour (2).lrc');
+  expect((await saved()).save_lrc_files).toBe(true);
+
+  // Don't Ask Again holds Use These Settings Next Time, says how to bring the sheet back, and keeps
+  // the choices.
+  await page.getByRole('button', { name: 'More for Rope and Mast' }).click();
+  await page.getByRole('menuitem', { name: 'Download' }).click();
+  const next = page.getByRole('dialog', { name: 'Download “Rope and Mast”' });
+  const keep = next.getByRole('checkbox', { name: 'Use These Settings Next Time' });
+  await expect(keep).not.toBeChecked();
+  await next.getByRole('checkbox', { name: 'Don’t Ask Again' }).check();
+  await expect(keep).toBeChecked();
+  await expect(keep).toBeDisabled();
+  await expect(next.getByText('You can turn Ask Each Time back on in Settings › Downloads.')).toBeVisible();
+  await next.getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(page.getByText('Saved “Rope and Mast” in Music/Glass Harbour/Slow Tide/02 Rope and Mast (2).wav.')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await saved()).ask_each_time).toBe(false);
+
+  // The next Download asks nothing.
+  await page.getByRole('button', { name: 'More for Lanterns' }).click();
+  await page.getByRole('menuitem', { name: 'Download' }).click();
+  await expect(page.getByText('Saved “Lanterns” in Music/Glass Harbour/Slow Tide/03 Lanterns.wav.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('dialog', { name: 'Download “Lanterns”' })).toBeHidden();
+  files = Object.keys(await folderFiles());
+  expect(files).toContain('Glass Harbour/Slow Tide/03 Lanterns.wav');
+
+  // Ask Each Time in Settings › Downloads brings it back.
+  await openDownloadsSettings();
+  const ask = page.getByRole('switch', { name: 'Ask Each Time' });
+  await expect(ask).not.toBeChecked();
+  await ask.check();
+  await expect.poll(async () => (await saved()).ask_each_time).toBe(true);
+});
+
 test('a browser download offers the lyrics file and the cover, one click each', async () => {
   await openDownloadsSettings();
   await page.getByRole('button', { name: 'Use Browser Downloads' }).click();
@@ -210,8 +275,7 @@ test('a browser download offers the lyrics file and the cover, one click each', 
 
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   const song = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'More for Morning Harbour' }).click();
-  await page.getByRole('menuitem', { name: 'Download' }).click();
+  await downloadSong('Morning Harbour');
   const file = await song;
   expect(file.suggestedFilename()).toBe('01 Morning Harbour.wav');
   expect(readFileSync((await file.path())!).subarray(0, 4).toString('latin1')).toBe('RIFF');

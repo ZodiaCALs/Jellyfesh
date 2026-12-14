@@ -4,7 +4,8 @@
 // The folder's handle is kept in IndexedDB. The browser keeps its permission as far as it allows
 // (Chrome's "Allow on every visit", or an installed app); otherwise the next Download asks again
 // during its click, before anything is fetched. Without a folder, or where the browser has no
-// picker, songs go to the browser's own downloads.
+// picker, songs go to the browser's own downloads. The Download sheet (ADR-0041) may pick a folder
+// for one download: it is kept only when the person keeps the sheet's choices.
 
 /** The part of a folder handle the downloads use: a FileSystemDirectoryHandle, or a test's. */
 export interface Folder {
@@ -138,28 +139,36 @@ export class DownloadsFolder {
     this.permission = await query(folder);
   }
 
-  /** Choose Folder… and Change…: a folder to read and write; false when the person cancelled. */
-  async choose(): Promise<boolean> {
+  /** A folder to read and write, from the browser's picker; null when the person cancelled. */
+  async pick(): Promise<Folder | null> {
     const pick = picker();
-    if (!pick) return false;
-    let folder: Folder;
+    if (!pick) return null;
     try {
-      folder = await pick({ id: 'jellyfesh-downloads', mode: 'readwrite', startIn: 'music' });
+      return await pick({ id: 'jellyfesh-downloads', mode: 'readwrite', startIn: 'music' });
     } catch (error) {
-      if ((error as DOMException).name === 'AbortError') return false;
+      if ((error as DOMException).name === 'AbortError') return null;
       throw error;
     }
-    this.folder = folder;
-    this.permission = await query(folder);
-    await keep(folder);
+  }
+
+  /** Choose Folder… and Change…: a folder to read and write; false when the person cancelled. */
+  async choose(): Promise<boolean> {
+    const folder = await this.pick();
+    if (!folder) return false;
+    await this.use(folder);
     return true;
+  }
+
+  /** Makes `folder` the downloads folder, kept for later visits; null uses the browser's downloads. */
+  async use(folder: Folder | null): Promise<void> {
+    this.folder = folder;
+    this.permission = folder ? await query(folder) : null;
+    await keep(folder);
   }
 
   /** Use Browser Downloads: the folder is forgotten. */
   async forget(): Promise<void> {
-    this.folder = null;
-    this.permission = null;
-    await keep(null);
+    await this.use(null);
   }
 
   /**
@@ -170,9 +179,18 @@ export class DownloadsFolder {
     await this.restored;
     const folder = this.folder;
     if (!folder) return null;
-    let permission = await query(folder);
-    if (permission === 'prompt') permission = await ask(folder);
-    this.permission = permission;
+    const permission = await this.allowed(folder);
+    if (this.folder === folder) this.permission = permission;
     return permission === 'granted' ? folder : null;
+  }
+
+  /** The same for a folder the Download sheet chose for one download. */
+  async readyFor(folder: Folder): Promise<Folder | null> {
+    return (await this.allowed(folder)) === 'granted' ? folder : null;
+  }
+
+  private async allowed(folder: Folder): Promise<FolderPermission> {
+    const permission = await query(folder);
+    return permission === 'prompt' ? ask(folder) : permission;
   }
 }

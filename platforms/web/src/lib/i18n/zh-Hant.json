@@ -638,5 +638,12 @@
   "Songs like your favourites, from your library and your sources.": "與你的最愛相似的歌，來自資料庫和你的來源。",
   "You’re offline, and none of your liked songs is on this device.": "你已離線，而你最愛的歌曲都不在此裝置上。",
   "Not Sorted": "未分類",
-  "{name} doesn’t allow its songs to be used with AI.": "{name} 不允許其歌曲用於 AI。"
+  "{name} doesn’t allow its songs to be used with AI.": "{name} 不允許其歌曲用於 AI。",
+  "Download “{name}”": "下載「{name}」",
+  "What to Include": "包含的內容",
+  "Use These Settings Next Time": "下次也使用這些設定",
+  "Don’t Ask Again": "不再詢問",
+  "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads.": "之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。",
+  "Ask Each Time": "每次詢問",
+  "Choose the folder and what to include each time you download.": "每次下載時選擇資料夾和包含的內容。"
 }

@@ -11,6 +11,17 @@ import type { DownloadPlan, DownloadTemplate, Item, TemplateEdit, WebDownloadSet
 import type { Folder, FolderFile } from '../../src/lib/downloads/folder.svelte';
 import { chip, FIELDS, issueWords, MARKS, moves, TAGS } from '../../src/lib/downloads/names';
 import { offers, saveInFolder } from '../../src/lib/downloads/save';
+import {
+  asks,
+  choicesFrom,
+  type DownloadChoices,
+  folderName,
+  keptFolder,
+  keptSettings,
+  settingsFor,
+  tagsApply,
+  useNextTime,
+} from '../../src/lib/downloads/sheet';
 
 beforeAll(() => {
   const wasm = fileURLToPath(new URL('../../generated/wasm/jf_web_bg.wasm', import.meta.url));
@@ -237,5 +248,75 @@ describe('saving downloads', () => {
     expect(on.tags?.genre).toBe(true);
     expect(on.needs).toEqual({ lyrics: true, tag_cover: true, cover_file: false, genre: true });
     expect(on.song).toMatchObject({ title: 'Lanterns', artist: 'Glass Harbour', album_artist: 'Glass Harbour', track: 3, year: 2025 });
+  });
+});
+
+// Download's sheet (ADR-0041 §4): it starts from the settings, its choices go with one song, and Use
+// These Settings Next Time or Don't Ask Again keeps them.
+describe('the Download sheet', () => {
+  it('opens while Ask Each Time is on, which it is by default', () => {
+    expect(settings().ask_each_time).toBe(true);
+    expect(asks(settings())).toBe(true);
+    expect(asks(settings({ ask_each_time: false }))).toBe(false);
+  });
+
+  it('starts from the settings, with their folder', () => {
+    const downloads = settings({ save_lrc_files: true });
+    const first = choicesFrom(downloads);
+    expect(first.folder).toEqual({ kind: 'settings' });
+    expect([first.add_missing_tags, first.save_lrc_files, first.save_cover_image]).toEqual([false, true, false]);
+    expect(first.tags).toEqual(downloads.tags);
+    expect([first.use_next_time, first.dont_ask_again]).toEqual([false, false]);
+    expect(settingsFor(first, downloads)).toEqual(downloads);
+    expect(keptSettings(first, downloads)).toBeNull();
+    expect(keptFolder(first)).toBeUndefined();
+    // The folder row: the kept folder's name, or the browser's downloads (null).
+    expect(folderName(first, 'Music')).toBe('Music');
+    expect(folderName(first, null)).toBeNull();
+    expect(folderName({ ...first, folder: { kind: 'browser' } }, 'Music')).toBeNull();
+    expect(folderName({ ...first, folder: { kind: 'chosen', folder: new MemoryFolder('Gifts') } }, 'Music')).toBe('Gifts');
+  });
+
+  it('greys the tags while Add Missing Tags is off: the web saves originals', () => {
+    const first = choicesFrom(settings());
+    expect(tagsApply(first)).toBe(false);
+    expect(tagsApply({ ...first, add_missing_tags: true })).toBe(true);
+  });
+
+  it('applies its choices to one song only', () => {
+    const downloads = settings();
+    const chosen: DownloadChoices = {
+      ...choicesFrom(downloads),
+      add_missing_tags: true,
+      tags: { ...downloads.tags, genre: false },
+      save_cover_image: true,
+    };
+    const used = settingsFor(chosen, downloads);
+    expect([used.add_missing_tags, used.tags.genre, used.tags.title, used.save_cover_image]).toEqual([true, false, true, true]);
+    expect(used.name_template).toBe(DEFAULT);
+    expect(keptSettings(chosen, downloads)).toBeNull();
+    // The core plans the song with them: the cover beside it in the browser, the tags it lacks.
+    const planned = plan(song('Lanterns', 3), used, false);
+    expect(planned.cover).toBe('beside_song');
+    expect(planned.tags?.genre).toBe(false);
+    expect(planned.needs).toEqual({ lyrics: true, tag_cover: true, cover_file: true, genre: false });
+    expect(plan(song('Lanterns', 3), downloads, false).tags).toBeNull();
+  });
+
+  it('keeps its choices with Use These Settings Next Time, and stops asking with Don’t Ask Again', () => {
+    const downloads = settings();
+    const gifts = new MemoryFolder('Gifts');
+    const next: DownloadChoices = { ...choicesFrom(downloads), save_lrc_files: true, use_next_time: true, folder: { kind: 'chosen', folder: gifts } };
+    expect(useNextTime(next)).toEqual({ ticked: true, free: true });
+    expect(keptSettings(next, downloads)).toEqual({ ...downloads, save_lrc_files: true });
+    expect(keptFolder(next)).toBe(gifts);
+    expect(keptFolder({ ...next, folder: { kind: 'browser' } })).toBeNull();
+    expect(keptFolder({ ...next, folder: { kind: 'settings' } })).toBeUndefined();
+
+    const quiet: DownloadChoices = { ...choicesFrom(downloads), dont_ask_again: true };
+    expect(useNextTime(quiet)).toEqual({ ticked: true, free: false });
+    expect(keptSettings(quiet, downloads)).toEqual({ ...downloads, ask_each_time: false });
+    // Unticked again, Use These Settings Next Time is as the person left it.
+    expect(useNextTime({ ...quiet, dont_ask_again: false })).toEqual({ ticked: false, free: true });
   });
 });

@@ -1,8 +1,10 @@
 // The sheets the library's menus open over any page (App.svelte draws them): a playlist's name
-// (New Playlist…, Rename…, Save as Playlist…), the playlist to add songs to (Add to Playlist…) and
-// Delete Playlist…, which asks first (docs/ui.md, "Steps that ask first").
+// (New Playlist…, Rename…, Save as Playlist…), the playlist to add songs to (Add to Playlist…),
+// Delete Playlist…, which asks first (docs/ui.md, "Steps that ask first"), and Download's sheet
+// (ADR-0041).
 
-import type { Saved } from '../core/types';
+import type { Item, Saved } from '../core/types';
+import type { DownloadChoices } from '../downloads/sheet';
 
 /** What asks for a name, and what happens with it (it throws the core's refusal). */
 export interface Naming {
@@ -36,7 +38,15 @@ export interface Asking {
   answer: (yes: boolean | 'other') => void;
 }
 
+/** Download's sheet: this song of this source, and the sheet's first choices. */
+export interface Downloading {
+  plugin: string;
+  item: Item;
+  choices: DownloadChoices;
+}
+
 class Sheets {
+  downloading = $state.raw<Downloading | null>(null);
   naming = $state.raw<Naming | null>(null);
   picking = $state.raw<Picking | null>(null);
   deleting = $state.raw<Deleting | null>(null);

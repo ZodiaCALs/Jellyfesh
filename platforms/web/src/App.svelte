@@ -10,6 +10,7 @@
   // the content, which fades out just above them.
   import { MediaQuery } from 'svelte/reactivity';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
+  import DownloadSheet from './components/DownloadSheet.svelte';
   import ForYouView from './views/ForYou.svelte';
   import CsvImportSheet from './components/CsvImportSheet.svelte';
   import { csvImports } from './lib/csv.svelte';
@@ -405,6 +406,11 @@
   />
 {/if}
 
+{#if sheets.downloading}
+  {#key sheets.downloading}
+    <DownloadSheet asking={sheets.downloading} onclose={() => (sheets.downloading = null)} />
+  {/key}
+{/if}
 {#if sheets.naming}
   {@const naming = sheets.naming}
   <NameSheet {naming} onclose={() => (sheets.naming = null)} />
