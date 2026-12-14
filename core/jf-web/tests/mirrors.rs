@@ -126,6 +126,7 @@ fn settings_share_the_cores_names_and_defaults() {
         "tags",
         "save_lrc_files",
         "save_cover_image",
+        "ask_each_time",
     ] {
         assert_eq!(ours["downloads"][key], core["downloads"][key], "downloads.{key}");
     }

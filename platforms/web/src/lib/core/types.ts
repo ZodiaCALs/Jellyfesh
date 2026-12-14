@@ -713,6 +713,8 @@ export interface WebDownloadSettings {
   tags: DownloadTags;
   save_lrc_files: boolean;
   save_cover_image: boolean;
+  /** Ask Each Time (ADR-0041): Download opens the Download sheet first; on by default. */
+  ask_each_time: boolean;
 }
 
 export interface MiniPlayerSettings {

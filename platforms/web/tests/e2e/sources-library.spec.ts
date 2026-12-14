@@ -101,8 +101,9 @@ test('downloads a song’s file, and says when the server refuses one', async ()
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'More for Lanterns' }).click();
   await page.getByRole('menuitem', { name: 'Download' }).click();
-  // Nothing asks first, from an unofficial plugin either (an unsigned build's): Allow Unofficial
-  // Plugins' one warning covered downloads (ADR-0033 §2).
+  // The Download sheet (ADR-0041); nothing else asks first, from an unofficial plugin either (an
+  // unsigned build's): Allow Unofficial Plugins' one warning covered downloads (ADR-0033 §2).
+  await page.getByRole('dialog', { name: 'Download “Lanterns”' }).getByRole('button', { name: 'Download', exact: true }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('03 Lanterns.wav');
   expect(readFileSync((await file.path())!).subarray(0, 4).toString('latin1')).toBe('RIFF');
@@ -113,6 +114,7 @@ test('downloads a song’s file, and says when the server refuses one', async ()
   await openAlbum(page, 'Subsonic', 'Paper Lanterns');
   await page.getByRole('button', { name: 'More for 海の灯' }).click();
   await page.getByRole('menuitem', { name: 'Download' }).click();
+  await page.getByRole('dialog', { name: 'Download “海の灯”' }).getByRole('button', { name: 'Download', exact: true }).click();
   await expect(page.getByText('Couldn’t download “海の灯”: Your Subsonic server doesn’t allow downloads for this account.')).toBeVisible();
   expect(saved).toBe(0);
 });

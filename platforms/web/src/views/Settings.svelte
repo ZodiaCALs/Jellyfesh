@@ -1,8 +1,8 @@
 <script lang="ts">
   // Settings in the sections every app has (docs/ui.md), one at a time: Appearance (theme, accent
   // colour, transparency, the Now Playing backdrop, lyrics, language), Playback (crossfade, volume
-  // levelling, equalizer, streaming quality, Radio's Explore, startup), Library (music folders), Downloads (the
-  // folder, file names, tags, lyrics and cover files; ADR-0034 §4), Sources (adding, installing and
+  // levelling, equalizer, streaming quality, Radio's Explore, startup), Library (music folders), Downloads (Ask
+  // Each Time, the folder, file names, tags, lyrics and cover files; ADR-0034 §4, ADR-0041), Sources (adding, installing and
   // managing sources) and About (keyboard shortcuts, version, notices). Every change applies at once
   // and goes through the core, which keeps the values in range.
   import Icon from '../components/Icon.svelte';
@@ -660,6 +660,9 @@
   <section class="group" aria-labelledby="g-download-folder">
     <h2 id="g-download-folder" class="section">{t('Folder')}</h2>
     <div class="card">
+      {@render toggle(t('Ask Each Time'), t('Choose the folder and what to include each time you download.'), s.downloads.ask_each_time, (on) =>
+        set((d) => (d.downloads.ask_each_time = on)),
+      )}
       {#if downloads.supported}
         <div class="row">
           <span class="text">

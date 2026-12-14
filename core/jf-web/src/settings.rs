@@ -168,6 +168,9 @@ pub struct WebDownloadSettings {
     pub tags: DownloadTags,
     pub save_lrc_files: bool,
     pub save_cover_image: bool,
+    /// Ask Each Time (ADR-0041): Download opens the Download sheet first. On
+    /// by default, as in the core, and for settings kept before it.
+    pub ask_each_time: bool,
 }
 
 impl Default for WebDownloadSettings {
@@ -178,6 +181,7 @@ impl Default for WebDownloadSettings {
             tags: DownloadTags::default(),
             save_lrc_files: false,
             save_cover_image: false,
+            ask_each_time: true,
         }
     }
 }
@@ -347,6 +351,9 @@ mod tests {
             !s.downloads.add_missing_tags,
             "originals stay as they are by default"
         );
+        assert!(s.downloads.ask_each_time, "kept before v0.1.1: Ask Each Time on (ADR-0041)");
+        let quiet: WebSettings = serde_json::from_str(r#"{"downloads": {"ask_each_time": false}}"#).unwrap();
+        assert!(!quiet.downloads.ask_each_time);
         let s = s.normalized();
         assert_eq!(
             s.downloads.name_template,

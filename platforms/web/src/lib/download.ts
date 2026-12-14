@@ -12,11 +12,14 @@
 // A community plugin asks nothing first: Allow Unofficial Plugins' one warning covered its
 // downloads (ADR-0033). Its file must be plain audio (never a protected one) and the whole song
 // (never a preview), as jf-web's rules check (ADR-0029 §3).
+// While Ask Each Time is on, Download opens the Download sheet first (ADR-0041): its choices go with
+// that one song (`downloadSong`'s `how`), and into the settings only when the person keeps them.
 
 import type { App } from './app';
-import type { DownloadInfo, DownloadPlan, Item, Lyrics, SongTags } from './core/types';
+import type { DownloadInfo, DownloadPlan, Item, Lyrics, SongTags, WebDownloadSettings } from './core/types';
 import type { Folder } from './downloads/folder.svelte';
 import { offers, saveInFolder, type Offered } from './downloads/save';
+import { asks, choicesFrom } from './downloads/sheet';
 import { t } from './i18n/index.svelte';
 import { writeTags } from './media/client';
 import { CallError, type Plugin } from './plugins/host';
@@ -174,13 +177,30 @@ async function offerExtras(title: string, extras: Offered[]) {
 }
 
 /**
- * Download: saves the song's original file into the chosen folder, or through the browser. The
- * folder's permission is asked first, while the click still lets the page ask.
+ * Download (ADR-0041): the Download sheet while Ask Each Time is on, starting from the settings;
+ * otherwise the song is saved at once as the settings say.
  */
-export async function downloadSong(app: App, plugin: string, item: Item, toast: (text: string) => void) {
+export function startDownload(app: App, plugin: string, item: Item, toast: (text: string) => void) {
+  const settings = app.settings.value.downloads;
+  if (asks(settings)) sheets.downloading = { plugin, item, choices: choicesFrom(settings) };
+  else void downloadSong(app, plugin, item, toast);
+}
+
+/** How one song is saved: the settings it uses and its folder (null: through the browser). */
+export interface DownloadHow {
+  settings: WebDownloadSettings;
+  folder: Folder | null;
+}
+
+/**
+ * Download: saves the song's original file into the chosen folder, or through the browser. The
+ * folder's permission is asked first, while the click still lets the page ask; `how` (the Download
+ * sheet's) has done that already.
+ */
+export async function downloadSong(app: App, plugin: string, item: Item, toast: (text: string) => void, how?: DownloadHow) {
   const source = app.sources.get(plugin);
   if (!source) return;
-  const folder: Folder | null = await app.downloads.ready();
+  const folder: Folder | null = how ? how.folder : await app.downloads.ready();
   toast(t('Downloading “{title}”…', { title: item.title }));
   try {
     const info = await source.download(item);
@@ -192,7 +212,7 @@ export async function downloadSong(app: App, plugin: string, item: Item, toast: 
         throw new Refused(t('{service} only lets your account play a preview of this song.', { service: source.name }));
       }
     }
-    const settings = app.settings.value.downloads;
+    const settings = how?.settings ?? app.settings.value.downloads;
     const plan: DownloadPlan = JSON.parse(
       app.jf.download_plan(JSON.stringify(item), source.name, info.container, JSON.stringify(settings), folder !== null),
     );

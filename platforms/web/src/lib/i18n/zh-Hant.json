@@ -643,5 +643,12 @@
   "Adventurous": "冒險",
   "How far Radio reaches beyond your liked songs.": "電台從你最愛的歌曲向外延伸多遠。",
   "Not Sorted": "未分類",
-  "{name} doesn’t allow its songs to be used with AI.": "{name} 不允許其歌曲用於 AI。"
+  "{name} doesn’t allow its songs to be used with AI.": "{name} 不允許其歌曲用於 AI。",
+  "Download “{name}”": "下載「{name}」",
+  "What to Include": "包含的內容",
+  "Use These Settings Next Time": "下次也使用這些設定",
+  "Don’t Ask Again": "不再詢問",
+  "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads.": "之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。",
+  "Ask Each Time": "每次詢問",
+  "Choose the folder and what to include each time you download.": "每次下載時選擇資料夾和包含的內容。"
 }

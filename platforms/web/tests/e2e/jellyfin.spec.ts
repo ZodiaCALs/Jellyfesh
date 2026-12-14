@@ -60,8 +60,9 @@ test('lists the account’s favourites, and downloads a song with its Authorizat
   const download = page.waitForEvent('download');
   await section.getByRole('button', { name: 'More for Still Water' }).click();
   await page.getByRole('menuitem', { name: 'Download' }).click();
-  // Nothing asks first, from an unofficial plugin either (an unsigned build's): Allow Unofficial
-  // Plugins' one warning covered downloads (ADR-0033 §2).
+  // The Download sheet (ADR-0041); nothing else asks first, from an unofficial plugin either (an
+  // unsigned build's): Allow Unofficial Plugins' one warning covered downloads (ADR-0033 §2).
+  await page.getByRole('dialog', { name: 'Download “Still Water”' }).getByRole('button', { name: 'Download', exact: true }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('04 Still Water.wav');
   expect(readFileSync((await file.path())!).subarray(0, 4).toString('latin1')).toBe('RIFF');

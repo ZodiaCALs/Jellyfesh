@@ -643,5 +643,12 @@
   "Adventurous": "冒険的",
   "How far Radio reaches beyond your liked songs.": "ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。",
   "Not Sorted": "未分類",
-  "{name} doesn’t allow its songs to be used with AI.": "{name}はAIでの曲の利用を許可していません。"
+  "{name} doesn’t allow its songs to be used with AI.": "{name}はAIでの曲の利用を許可していません。",
+  "Download “{name}”": "「{name}」をダウンロード",
+  "What to Include": "含める内容",
+  "Use These Settings Next Time": "次回もこの設定を使う",
+  "Don’t Ask Again": "今後は確認しない",
+  "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads.": "次回からは、この設定ですぐにダウンロードを始めます。「毎回確認」は設定 › ダウンロードでもう一度オンにできます。",
+  "Ask Each Time": "毎回確認",
+  "Choose the folder and what to include each time you download.": "ダウンロードのたびに、フォルダと含める内容を選びます。"
 }
