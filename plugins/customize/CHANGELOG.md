@@ -1,5 +1,13 @@
 # Changelog: Customize plugin
 
+## 0.0.8 — unreleased (Jellyfesh v0.1.1)
+
+* Typeface takes any font installed on the device as well as System,
+  Rounded, Serif and Monospaced: a searchable picker in every app (plugin API
+  1.6, settings schema profile 1.6's `"format": "font"`; ADR-0039). The app
+  falls back to the system font where the chosen font is missing. Its
+  description says so in every language.
+
 ## 0.0.7 — 2026-11-18
 
 * First release, with Jellyfesh v0.0.7 (plugin API 1.2, a Jellyfesh Pro

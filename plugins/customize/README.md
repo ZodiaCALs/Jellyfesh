@@ -17,7 +17,7 @@ the answer live in every window.
 | Look | Corners | 1 (Luminous); 0 (square) to 2 |
 | Look | Glass | 1; 0 (solid panels) to 1 |
 | Look | Aurora | 0.75; 0 to 1 |
-| Look | Typeface | System, Rounded, Serif, Monospaced (the platform's own fonts) |
+| Look | Typeface | System, Rounded, Serif, Monospaced (the platform's own fonts), or any font installed on the device (from 0.0.8; a searchable picker) |
 | Look | Text Size | 100%; 85% to 130% |
 | Look | Density | Standard, Compact, Roomy |
 | Lyrics | Weight | Bold, Regular, Medium, Semibold, Heavy |

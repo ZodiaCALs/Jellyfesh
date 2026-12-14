@@ -36,8 +36,9 @@
     },
     "typeface": {
       "type": "string",
+      "format": "font",
       "title": "Typeface",
-      "description": "Your system's own fonts in this style; none are added.",
+      "description": "The font for the whole app: your system's own fonts in this style, or any font installed on this device. Jellyfesh adds none, and uses the system font where the chosen one is missing.",
       "oneOf": [
         {
           "const": "system",

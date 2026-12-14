@@ -11,7 +11,7 @@
   "properties.aurora.description": "每個畫面後方以封面色彩發出的光暈有多強。",
   "properties.aurora.x-jf-group": "外觀",
   "properties.typeface.title": "字體",
-  "properties.typeface.description": "使用系統內建的這種風格字體，不另外加入字體。",
+  "properties.typeface.description": "整個 App 使用的字體：系統內建的這種風格字體，或此裝置上安裝的任何字體。Jellyfesh 不另外加入字體；所選字體不存在時會使用系統字體。",
   "properties.typeface.x-jf-group": "外觀",
   "properties.text_size.title": "文字大小",
   "properties.text_size.description": "所有文字的大小，從 85% 到 130%。",

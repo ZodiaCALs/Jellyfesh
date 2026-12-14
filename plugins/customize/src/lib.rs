@@ -8,6 +8,10 @@
 //! [`look`] leaves out every value at its Luminous default, so the app keeps
 //! following its own defaults for them. The host clamps the numbers, drops
 //! duplicates and keeps a place of the library in the sidebar. No network.
+//!
+//! Typeface is a font setting (`"format": "font"`, API 1.6, ADR-0039): the
+//! four presets map to the look's typeface here; a font's family name reads
+//! as System here, and the host takes the family from the settings itself.
 
 use std::cell::RefCell;
 
@@ -343,6 +347,18 @@ mod tests {
             &json!({ "corners": 1.000_01, "lyrics_glow": 0.6 }),
         ));
         assert_eq!((nearly.corner_scale, nearly.lyrics_glow), (None, None));
+    }
+
+    /// An installed font is the host's to read (ADR-0039): the look leaves the
+    /// typeface at System and changes nothing else.
+    #[test]
+    fn an_installed_font_leaves_the_typeface_to_the_host() {
+        let look = look(&Settings::parse(&json!({ "typeface": "Avenir Next" })));
+        assert_eq!(look, untouched());
+        let schema: Value = serde_json::from_str(include_str!("../settings.schema.json")).unwrap();
+        assert_eq!(schema["properties"]["typeface"]["format"], "font");
+        let manifest = include_str!("../manifest.toml");
+        assert!(manifest.lines().any(|l| l == "api_version = \"1.6\""));
     }
 
     #[test]
