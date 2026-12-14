@@ -267,8 +267,9 @@ pub(crate) struct Actor {
     imports: crate::playlist_import::Imports,
     /// For You (ADR-0031 §2), kept on disk.
     for_you: crate::for_you::ForYou,
-    /// The downloads folder was made a library root in this run.
-    downloads_root: Option<PathBuf>,
+    /// The folders downloads went to (the downloads folder, and folders
+    /// the Download sheet chose) that were made library roots in this run.
+    downloads_roots: Vec<PathBuf>,
     downloads_version: u64,
     /// A source collection whose first pages play while the rest arrives:
     /// its request and its queue entries so far. It stops growing once none
@@ -720,7 +721,7 @@ impl Actor {
             downloads,
             imports: crate::playlist_import::Imports::default(),
             for_you,
-            downloads_root: None,
+            downloads_roots: Vec::new(),
             downloads_version: 0,
             growing: None,
             reopening: None,
@@ -1411,7 +1412,7 @@ impl Actor {
                 }
                 self.sources.copy_playlist(id, plugin, playlist, name)?;
             }
-            Command::Download { target } => self.download(id, target)?,
+            Command::Download { target, choices } => self.download(id, target, choices)?,
             Command::CancelDownload { id: download } => {
                 self.downloads.cancel(download).map_err(CoreError::Other)?;
                 self.pump_downloads();
@@ -3041,7 +3042,7 @@ impl Actor {
                 self.start_current()?;
                 return Ok(Some(uids));
             }
-            Then::Download => {
+            Then::Download { choices } => {
                 let tracks: Vec<SourceTrack> = items
                     .iter()
                     .filter(|i| {
@@ -3052,7 +3053,8 @@ impl Actor {
                 if tracks.is_empty() {
                     return Err(CoreError::Other("nothing to download".into()));
                 }
-                self.downloads.add(tracks, self.sources.display_name(plugin));
+                self.downloads
+                    .add(tracks, self.sources.display_name(plugin), choices);
                 self.pump_downloads();
                 self.publish_downloads();
             }
@@ -3456,11 +3458,14 @@ impl Actor {
     }
 
     /// `Download`: a song, or every song of a collection (fetched first),
-    /// from a source that offers downloads.
+    /// from a source that offers downloads, with the Download sheet's
+    /// `choices` when it asked (ADR-0041). Choices the person keeps become
+    /// Settings › Downloads once the source can download.
     fn download(
         &mut self,
         request: CommandId,
         target: crate::types::DownloadTarget,
+        choices: Option<crate::types::DownloadChoices>,
     ) -> Result<(), CoreError> {
         use crate::types::DownloadTarget;
         match target {
@@ -3468,8 +3473,9 @@ impl Actor {
                 track: TrackRef::Source(track),
             } => {
                 self.sources.check_download_song(&track)?;
+                self.keep_download_choices(choices.as_ref());
                 let source = self.sources.display_name(&track.plugin);
-                self.downloads.add(vec![track], source);
+                self.downloads.add(vec![track], source, choices);
                 self.pump_downloads();
                 self.publish_downloads();
                 Ok(())
@@ -3483,9 +3489,23 @@ impl Actor {
                 item_kind,
             } => {
                 self.sources.check_download(&plugin)?;
+                self.keep_download_choices(choices.as_ref());
                 self.sources
-                    .fetch_collection(request, plugin, id, item_kind, Then::Download)
+                    .fetch_collection(request, plugin, id, item_kind, Then::Download { choices })
             }
+        }
+    }
+
+    /// Use These Settings Next Time and Don't Ask Again (ADR-0041): the
+    /// sheet's choices become Settings › Downloads, saved and published as
+    /// `SetSettings` would.
+    fn keep_download_choices(&mut self, choices: Option<&crate::types::DownloadChoices>) {
+        if let Some(downloads) = choices.and_then(|c| c.settings_after(&self.settings.downloads)) {
+            let settings = Settings {
+                downloads,
+                ..self.settings.clone()
+            };
+            self.apply_settings(settings);
         }
     }
 
@@ -3513,14 +3533,20 @@ impl Actor {
         use crate::downloads::DownloadMsg;
         let progress = matches!(msg, DownloadMsg::Progress { .. });
         let finished = match &msg {
-            DownloadMsg::Finished { path, .. } => Some(path.clone()),
+            DownloadMsg::Finished { id, path, .. } => {
+                let folder = self.downloads_folder();
+                Some((
+                    path.clone(),
+                    self.downloads.folder_of(*id, &folder).unwrap_or(folder),
+                ))
+            }
             _ => None,
         };
         let offline = !self.network.online;
         if self.downloads.on_msg(msg, offline)
-            && let Some(path) = finished
+            && let Some((path, folder)) = finished
         {
-            self.download_to_library(path);
+            self.download_to_library(path, folder);
         }
         if !progress {
             self.pump_downloads();
@@ -3528,11 +3554,11 @@ impl Actor {
         self.publish_downloads();
     }
 
-    /// A finished download joins the library: the downloads folder becomes a
-    /// library root (once), and later files are scanned.
-    fn download_to_library(&mut self, path: PathBuf) {
-        let folder = self.downloads_folder();
-        let covered = self.downloads_root.as_ref() == Some(&folder)
+    /// A finished download joins the library: the folder it went to (the
+    /// downloads folder, or one the Download sheet chose) becomes a library
+    /// root (once), and later files are scanned.
+    fn download_to_library(&mut self, path: PathBuf, folder: PathBuf) {
+        let covered = self.downloads_roots.contains(&folder)
             || self
                 .library
                 .roots()
@@ -3540,7 +3566,7 @@ impl Actor {
         let job = if covered {
             LibraryJob::ScanPaths(vec![path])
         } else {
-            self.downloads_root = Some(folder.clone());
+            self.downloads_roots.push(folder.clone());
             LibraryJob::AddRoot(CommandId(0), folder)
         };
         if let Err(e) = self.library_job(job) {

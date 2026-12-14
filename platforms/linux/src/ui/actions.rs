@@ -241,7 +241,7 @@ pub fn artist_page(data: &ItemData) -> Option<Page> {
 /// Downloads `target`. A community plugin asks nothing first: Allow
 /// Unofficial Plugins' one warning covered its downloads (ADR-0033).
 pub fn download(target: jf_core::DownloadTarget) {
-    app().send(Command::Download { target });
+    app().send(Command::Download { target, choices: None });
 }
 
 /// The item's link and the name of the service it opens in, for Open in

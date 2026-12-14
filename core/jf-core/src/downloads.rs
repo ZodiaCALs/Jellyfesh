@@ -15,6 +15,9 @@
 //! * Finished files join the library (the downloads folder is a library
 //!   root), linked to their source songs: those play the file, offline too,
 //!   and rows show the Downloaded mark ([`Finished`]).
+//! * A download asked with the Download sheet's choices (ADR-0041) keeps
+//!   them, across a restart too: its folder, quality, tags and files are
+//!   those, the rest Settings › Downloads'.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -32,8 +35,8 @@ use serde::{Deserialize, Serialize};
 use crate::actor::Msg;
 use crate::sources::Ctx;
 use crate::types::{
-    DownloadError, DownloadItem, DownloadQuality, DownloadSettings, DownloadState, DownloadTags,
-    DownloadsPaused,
+    DownloadChoices, DownloadError, DownloadItem, DownloadQuality, DownloadSettings, DownloadState,
+    DownloadTags, DownloadsPaused,
 };
 
 /// Attempts at a download before it fails (network errors only).
@@ -134,6 +137,10 @@ struct Entry {
     /// The files it saved beside its song (ADR-0034 §2).
     #[serde(default, skip_serializing_if = "Extras::is_empty")]
     extras: Extras,
+    /// The Download sheet's choices it was asked with (ADR-0041); `None`
+    /// follows Settings › Downloads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    choices: Option<DownloadChoices>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -256,9 +263,22 @@ impl Downloads {
         *self.finished.0.write().unwrap_or_else(|e| e.into_inner()) = map;
     }
 
-    /// Queues songs; one already queued, running or done is left as it is.
-    /// Returns how many were added.
-    pub(crate) fn add(&mut self, tracks: Vec<SourceTrack>, source: String) -> usize {
+    /// Queues songs, with the Download sheet's `choices` when it asked
+    /// (ADR-0041); one already queued, running or done is left as it is,
+    /// and a failed one is queued again with these choices. Returns how many
+    /// were added.
+    pub(crate) fn add(
+        &mut self,
+        tracks: Vec<SourceTrack>,
+        source: String,
+        choices: Option<DownloadChoices>,
+    ) -> usize {
+        // Kept with each download: only what it downloads with.
+        let choices = choices.map(|c| DownloadChoices {
+            use_next_time: false,
+            dont_ask_again: false,
+            ..c
+        });
         let mut added = 0;
         for track in tracks {
             let known = self
@@ -270,6 +290,16 @@ impl Downloads {
                     if matches!(entry.status, Status::Failed { .. }) {
                         entry.status = Status::Queued;
                         entry.source = Some(source.clone());
+                        if entry.choices != choices {
+                            // Another folder or kind of file: named afresh,
+                            // and what came before goes.
+                            if let Some(path) = entry.path.take() {
+                                let _ = std::fs::remove_file(partial(&path));
+                            }
+                            entry.bytes_done = 0;
+                            entry.bytes_total = None;
+                        }
+                        entry.choices = choices.clone();
                         added += 1;
                     }
                 }
@@ -285,6 +315,7 @@ impl Downloads {
                         original: false,
                         source: Some(source.clone()),
                         extras: Extras::default(),
+                        choices: choices.clone(),
                     });
                     self.next_id += 1;
                     added += 1;
@@ -296,7 +327,8 @@ impl Downloads {
     }
 
     /// Starts queued downloads while fewer than `at_once` run (none while
-    /// `paused`).
+    /// `paused`). Each runs with `settings` and `folder`, or with the
+    /// choices it was asked with over them.
     pub(crate) fn pump(
         &mut self,
         ctx: Option<&Arc<Ctx>>,
@@ -330,8 +362,11 @@ impl Downloads {
                     .is_none_or(|info| !info.official),
                 item: ctx.track_item(&entry.track),
                 track: entry.track.clone(),
-                settings: settings.clone(),
-                folder: folder.to_path_buf(),
+                settings: entry
+                    .choices
+                    .as_ref()
+                    .map_or_else(|| settings.clone(), |c| c.applied_to(settings)),
+                folder: entry_folder(entry, folder),
                 path: entry.path.clone(),
                 stop: stop.clone(),
             };
@@ -409,6 +444,15 @@ impl Downloads {
             self.note_finished();
         }
         finished
+    }
+
+    /// The folder a download goes to: the one its choices name, else
+    /// `folder` (the downloads folder). `None` for no such download.
+    pub(crate) fn folder_of(&self, id: u64, folder: &Path) -> Option<PathBuf> {
+        self.items
+            .iter()
+            .find(|e| e.id == id)
+            .map(|e| entry_folder(e, folder))
     }
 
     /// Notes the library tracks of finished files (after the library scanned
@@ -580,6 +624,15 @@ pub(crate) fn paused(online: bool, metered: bool, settings: &DownloadSettings) -
     } else {
         None
     }
+}
+
+/// The folder `entry` downloads to: its choices', else `folder`.
+fn entry_folder(entry: &Entry, folder: &Path) -> PathBuf {
+    entry
+        .choices
+        .as_ref()
+        .and_then(|c| c.folder.clone())
+        .unwrap_or_else(|| folder.to_path_buf())
 }
 
 fn file_size(path: &Path) -> u64 {
@@ -1156,8 +1209,8 @@ mod tests {
         let file = dir.path().join("downloads.json");
         let finished = Finished::default();
         let mut queue = Downloads::load(file.clone(), finished.clone());
-        assert_eq!(queue.add(vec![song("a"), song("b")], "Server".into()), 2);
-        assert_eq!(queue.add(vec![song("a")], "Server".into()), 0, "once");
+        assert_eq!(queue.add(vec![song("a"), song("b")], "Server".into(), None), 2);
+        assert_eq!(queue.add(vec![song("a")], "Server".into(), None), 0, "once");
         queue.items[0].status = Status::Downloading;
         let done = dir.path().join("Song b.flac");
         std::fs::write(&done, b"fLaC").unwrap();
@@ -1186,6 +1239,96 @@ mod tests {
             items[0].source, "org.example.server?",
             "kept from before: the plugin's name now"
         );
+    }
+
+    #[test]
+    fn downloads_keep_the_choices_they_were_asked_with() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("downloads.json");
+        let default_folder = dir.path().join("Jellyfesh");
+        let mut queue = Downloads::load(file.clone(), Finished::default());
+        let chosen = DownloadChoices {
+            folder: Some(dir.path().join("Elsewhere")),
+            quality: DownloadQuality::High,
+            save_cover_image: true,
+            use_next_time: true,
+            dont_ask_again: true,
+            ..DownloadChoices::default()
+        };
+        assert_eq!(
+            queue.add(vec![song("a")], "Server".into(), Some(chosen.clone())),
+            1
+        );
+        assert_eq!(queue.add(vec![song("b")], "Server".into(), None), 1);
+        let (a, b) = (queue.items[0].id, queue.items[1].id);
+        // Kept across a restart, without what was only for the settings.
+        let again = Downloads::load(file.clone(), Finished::default());
+        let kept = again.items[0].choices.clone().expect("kept with it");
+        assert_eq!(
+            kept,
+            DownloadChoices {
+                use_next_time: false,
+                dont_ask_again: false,
+                ..chosen.clone()
+            }
+        );
+        assert_eq!(again.items[1].choices, None, "follows the settings");
+        // Its folder is the chosen one; the other goes to the downloads folder.
+        assert_eq!(
+            again.folder_of(a, &default_folder),
+            Some(dir.path().join("Elsewhere"))
+        );
+        assert_eq!(again.folder_of(b, &default_folder), Some(default_folder.clone()));
+        assert_eq!(again.folder_of(99, &default_folder), None);
+        // A queue kept before v0.1.1 has no choices and reads as before.
+        let old = r#"{"next_id":2,"items":[{"id":1,"track":{"plugin":"p","id":"t","title":"T","artist":null,"album":null,"duration_ms":null,"artwork_url":null,"isrc":null},"status":{"state":"queued"},"bytes_done":0,"bytes_total":null,"path":null,"library_id":null,"original":false}]}"#;
+        std::fs::write(&file, old).unwrap();
+        let read = Downloads::load(file, Finished::default());
+        assert_eq!(read.items.len(), 1);
+        assert_eq!(read.items[0].choices, None);
+    }
+
+    #[test]
+    fn a_failed_download_asked_again_takes_the_new_choices() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut queue = Downloads::load(dir.path().join("downloads.json"), Finished::default());
+        queue.add(vec![song("a")], "Server".into(), None);
+        let path = dir.path().join("Someone/Album/Song a.flac");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(partial(&path), b"half").unwrap();
+        queue.items[0].path = Some(path.clone());
+        queue.items[0].bytes_done = 4;
+        queue.items[0].status = Status::Failed {
+            failure: Failure::Network {
+                message: "gone".into(),
+            },
+        };
+        // The same choices resume what came.
+        assert_eq!(queue.add(vec![song("a")], "Server".into(), None), 1);
+        assert_eq!(queue.items[0].status, Status::Queued);
+        assert_eq!(queue.items[0].path.as_deref(), Some(path.as_path()));
+        assert!(partial(&path).exists());
+        // Other choices: another folder, so the file is named afresh.
+        queue.items[0].status = Status::Failed {
+            failure: Failure::Network {
+                message: "gone".into(),
+            },
+        };
+        let elsewhere = DownloadChoices {
+            folder: Some(dir.path().join("Elsewhere")),
+            ..DownloadChoices::default()
+        };
+        assert_eq!(
+            queue.add(vec![song("a")], "Server".into(), Some(elsewhere.clone())),
+            1
+        );
+        assert_eq!(queue.items[0].choices, Some(elsewhere));
+        assert_eq!(queue.items[0].path, None);
+        assert_eq!(queue.items[0].bytes_done, 0);
+        assert!(!partial(&path).exists(), "the partial file goes");
+        // One queued already keeps its own choices.
+        assert_eq!(queue.add(vec![song("a")], "Server".into(), None), 0);
+        assert!(queue.items[0].choices.is_some());
     }
 
     #[test]
@@ -1367,7 +1510,7 @@ mod tests {
         let album = dir.path().join("Someone").join("Album");
         std::fs::create_dir_all(&album).unwrap();
         let mut queue = Downloads::load(dir.path().join("downloads.json"), Finished::default());
-        queue.add(vec![song("a"), song("b"), song("c")], "Server".into());
+        queue.add(vec![song("a"), song("b"), song("c")], "Server".into(), None);
         let file = |name: &str| {
             let path = album.join(name);
             std::fs::write(&path, b"x").unwrap();
@@ -1427,7 +1570,7 @@ mod tests {
     fn remove_all_deletes_the_files_beside_the_songs() {
         let dir = tempfile::tempdir().unwrap();
         let mut queue = Downloads::load(dir.path().join("downloads.json"), Finished::default());
-        queue.add(vec![song("a")], "Server".into());
+        queue.add(vec![song("a")], "Server".into(), None);
         let (song_file, cover, lrc) = (
             dir.path().join("a.flac"),
             dir.path().join("cover.png"),
