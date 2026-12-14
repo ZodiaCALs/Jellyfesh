@@ -9,8 +9,9 @@ Source of truth: [`design/tokens.json`](../design/tokens.json), built by
 [`design/tools/import_misty.py`](../design/tools/import_misty.py) from the
 Misty token file (1.2.0; Apache-2.0; attribution in [`NOTICE`](../NOTICE)) plus
 the Jellyfesh groups `brand`, `type-roles`, `lyrics`, `artwork`, `backdrop`,
-`edge-blur`, `glass-budget`, `player` and `panel` (the settings panel's 90%
-frosted fill, Misty 1.2 MAT-05). Later additions were made in the token file
+`edge-blur`, `glass-budget`, `player`, `vinyl` (Now Playing's vinyl record,
+v0.1.1, ADR-0038) and `panel` (the settings panel's 90% frosted fill, Misty
+1.2 MAT-05). Later additions were made in the token file
 itself, so re-running the import needs them carried over by hand.
 
 ## How colour works
@@ -51,7 +52,8 @@ same conversion as the Misty packages) and sends sRGB to every UI.
 | Backdrop bake | Downsample to 1/4 (long edge ≤ 256 px), Gaussian σ ≈ 8.5% of the short edge, chroma ×1.2, OKLab lightness clamped to 0.16–0.34 (dark) or 0.86–0.95 (light), 1-step dither. Crossfade 600 ms Fluid on track change |
 | Edge blur | Top 56 pt under chrome, bottom 48 pt above the mini-player; Veil blur (32) and tint (62%) at the edge, falling to 0 on a smoothstep ramp |
 | Glass budget | ≤ 3 live blur layers per screen on desktop, ≤ 2 on Android |
-| Lyrics motion | Line advance 380 ms Fluid, active line at 38% of the viewport; word sweep is progress, so Linear. Inactive lines change colour only (ink-50; unsung words in the active line ink-70): no blur, no scale |
+| Lyrics motion | Line advance 380 ms Fluid, active line at 38% of the viewport; word sweep is progress, so Linear. Inactive lines change colour only (ink-50; unsung words in the active line ink-70): no blur, no scale, no glow. Luminous (v0.0.6) scaled them to 92% (`lyrics.scale-inactive`) and Customize added a glow; both went in v0.1.1 (ADR-0038), so lines stay crisp |
+| Vinyl | Now Playing's vinyl record (v0.1.1, ADR-0038): one turn every 10 s (`vinyl.turn`, 6 rpm), the cover label 42% of the disc (`vinyl.label`), a 3% spindle hole, grooves every 1.2% of the diameter in white at 7%, on a #141416 disc in both appearances |
 | Player | Mini-player 64 pt (72 dp Android), track rows 52 pt, scrubber track 4, thumb 14 with a 44 pt hit area; Now Playing opens with Misty's Deeper (320 ms), closes with Back (300 ms) |
 
 ## Where your brief and Misty disagree

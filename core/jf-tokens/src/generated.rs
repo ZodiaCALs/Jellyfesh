@@ -510,8 +510,6 @@ pub mod lyrics {
     pub const LINE_GAP: f32 = 20.0;
     /// Romanization track under a line.
     pub const ROMANIZATION: Typography = Typography::new(15.0, 1.45, 500);
-    /// Lines other than the active one, scaled from their start edge (or centre when centred).
-    pub const SCALE_INACTIVE: f32 = 0.92;
     /// Lyrics size Large: line, translation and romanization sizes multiply by this.
     pub const SCALE_LARGE: f32 = 1.2;
     /// Lyrics size Small: line, translation and romanization sizes multiply by this.
@@ -701,4 +699,18 @@ pub mod type_roles {
     pub const NOW_PLAYING_TITLE: Typography = Typography::new(32.0, 1.1, 700);
     /// Section headings in Library and Search (Misty Heading).
     pub const SECTION: Typography = Typography::new(20.0, 1.2, 700);
+}
+
+/// Now Playing's vinyl record (ADR-0038 §4): the artwork as a dark disc with grooves, the cover as its label, turning while music plays. Drawn by each app; it turns as a GPU transform, stops where it is when paused, and stays still under Reduce Motion. The disc is #141416 in light and dark.
+pub mod vinyl {
+    /// The grooves' opacity: hairline rings of white over the disc.
+    pub const GROOVE_ALPHA: f32 = 0.07;
+    /// The space between grooves, as a share of the record's diameter: thin rings from the label's edge to the rim.
+    pub const GROOVE_STEP: f32 = 0.012;
+    /// The spindle hole in the label's centre (the disc's colour), as a share of the record's diameter.
+    pub const HOLE: f32 = 0.03;
+    /// The cover label's diameter, as a share of the record's.
+    pub const LABEL: f32 = 0.42;
+    /// One turn of the record while music plays: 6 rpm, slow enough to read the cover.
+    pub const TURN_MS: u32 = 10000;
 }
