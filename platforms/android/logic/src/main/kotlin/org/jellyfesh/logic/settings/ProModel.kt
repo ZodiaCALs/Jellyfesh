@@ -12,7 +12,7 @@ import org.jellyfesh.logic.core.Store
 
 /** The line Settings › Extensions › Jellyfesh Pro starts with (docs/ui.md, ADR-0032 §5). */
 sealed interface ProLine {
-    /** "Pro features are free in this preview build." */
+    /** "Pro features are free in this version." */
     data object Preview : ProLine
 
     /** "Jellyfesh Pro · Purchased". */

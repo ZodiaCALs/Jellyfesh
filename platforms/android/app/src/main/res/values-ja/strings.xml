@@ -455,7 +455,7 @@
     <string name="action_delete">削除</string>
     <string name="pro_title">Jellyfesh Pro</string>
     <string name="pro_badge">Pro</string>
-    <string name="pro_preview">このプレビュー版では、Pro の機能は無料です。</string>
+    <string name="pro_preview">このバージョンでは、Pro の機能は無料です。</string>
     <string name="pro_purchased">Jellyfesh Pro · 購入済み</string>
     <string name="pro_enter_code">コードを入力…</string>
     <string name="pro_code_on_today">Pro はオン · コード …-%1$s · 今日確認済み</string>

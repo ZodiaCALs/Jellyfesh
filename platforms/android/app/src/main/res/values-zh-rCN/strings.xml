@@ -455,7 +455,7 @@
     <string name="action_delete">删除</string>
     <string name="pro_title">Jellyfesh Pro</string>
     <string name="pro_badge">Pro</string>
-    <string name="pro_preview">在此预览版中，Pro 功能免费。</string>
+    <string name="pro_preview">在此版本中，Pro 功能免费。</string>
     <string name="pro_purchased">Jellyfesh Pro · 已购买</string>
     <string name="pro_enter_code">输入激活码…</string>
     <string name="pro_code_on_today">Pro 已开启 · 激活码 …-%1$s · 今天已检查</string>
