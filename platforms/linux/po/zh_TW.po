@@ -159,6 +159,76 @@ msgstr "授權合約"
 msgid "Privacy Policy"
 msgstr "隱私權政策"
 
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Where Jellyfesh Is Installed"
+msgstr "Jellyfesh 的安裝位置"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Jellyfesh is installed here:"
+msgstr "Jellyfesh 安裝在這裡："
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Installed with Flatpak."
+msgstr "透過 Flatpak 安裝。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Your library and settings are kept apart from the app, so they stay when you remove or move it."
+msgstr "你的資料庫和設定與應用程式分開儲存，因此移除或移動應用程式後仍會保留。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "What’s Free"
+msgstr "免費功能"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, downloads, the equalizer and every setting."
+msgstr "除 Jellyfesh Pro 外的一切：你的資料庫和來源、歌詞、電台、下載、等化器以及所有設定。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…"
+msgstr "可使用啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro › 輸入啟用碼…"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Buy it in Settings › Extensions › Jellyfesh Pro."
+msgstr "可在「設定 › 延伸功能 › Jellyfesh Pro」中購買。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code."
+msgstr "App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用碼。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Privacy"
+msgstr "隱私"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device."
+msgstr "無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded."
+msgstr "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Continue"
+msgstr "繼續"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Welcome Guide…"
+msgstr "歡迎指南…"
+
 #: src/ui/about.rs:259
 #, no-c-format
 msgid "Design"

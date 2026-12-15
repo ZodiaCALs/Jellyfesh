@@ -39,6 +39,7 @@ mod state;
 mod style;
 mod thumbs;
 mod transport;
+mod welcome;
 mod widgets;
 mod window;
 
@@ -199,6 +200,8 @@ fn startup(application: &adw::Application) {
     desktoplyrics::follow();
     window::build(application, &state);
     window::listen();
+    // The welcome guide, once, over the window activate presents (ADR-0042).
+    glib::idle_add_local_once(welcome::present_if_due);
     mpris::start();
     devices::watch();
     // The network, for Auto quality and downloads (ADR-0026 §1).
