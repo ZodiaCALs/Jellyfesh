@@ -114,6 +114,16 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | Solid | 不透明 | 不透明 | 不透明 |  |
 | Frosted | すりガラス | 磨砂 | 磨砂 |  |
 
+### Radio
+
+| English | ja | zh-Hans | zh-Hant | Notes |
+|---|---|---|---|---|
+| Radio | ラジオ | 电台 | 電台 | ADR-0035; also in Start Radio, Stop Radio, Playing from Radio. |
+| Explore | 探索の範囲 | 探索范围 | 探索範圍 | Radio's setting (Settings › Playback › Radio; ADR-0040), always the whole phrase. zh-Hant: 探索 alone is Discover, so never shorten it. Not 冒険度, 发现, 探索程度. |
+| Familiar | おなじみ | 熟悉 | 熟悉 | An Explore step: close to the liked songs. Not 定番, 保守. |
+| Balanced | バランス | 均衡 | 均衡 | An Explore step, the default. Not 標準, 平衡. |
+| Adventurous | 冒険的 | 冒险 | 冒險 | An Explore step: further from the liked songs. Not アドベンチャー, 大胆. |
+
 ### AI Sorting
 
 | English | ja | zh-Hans | zh-Hant | Notes |
@@ -177,6 +187,15 @@ The v0.0.10 and v0.1.0 sentences, as every app words them. Placeholders are the 
 | Because You Played {artist} | {artist} を再生したあなたへ | 因为你听过 {artist} | 因為你聽過 {artist} |
 | Nothing for You Yet | おすすめはまだありません | 暂无推荐 | 尚無推薦 |
 | Play some music or sign in to a source to see recommendations here. | 音楽を再生するか、ソースにサインインすると、ここにおすすめが表示されます。 | 播放一些音乐，或登录一个来源，即可在这里看到推荐。 | 播放一些音樂，或登入一個來源，即可在這裡看到推薦。 |
+
+### Radio (v0.1.1, ADR-0040)
+
+Settings › Playback › Radio, under Explore. "Liked songs" keeps Radio's
+words: お気に入りの曲, 收藏的歌曲, 最愛的歌曲.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| How far Radio reaches beyond your liked songs. | ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。 | 电台从你收藏的歌曲向外延伸多远。 | 電台從你最愛的歌曲向外延伸多遠。 |
 
 ### What {service} Gives Jellyfesh
 

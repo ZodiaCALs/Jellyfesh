@@ -189,7 +189,9 @@ smoothly; `Misty`: the field. `style` is kept in step: Misty is Misty,
 Artwork and Blurred Cover are Artwork; ADR-0029 §6) and panel_material
 (`Solid`, the default: settings panels on Cloud; `Frosted`: a 90% fill,
 `jf_tokens::panel::FROSTED_ALPHA`, over the toolbar's blur; Misty 1.2
-MAT-05). The core applies playback, library, source and
+MAT-05), and from v0.1.1 radio_explore (`RadioExplore`: `Familiar`,
+`Balanced`, the default, or `Adventurous`: how far Radio reaches, applied
+from its next refill; see "Radio"). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
 read with its default (nested objects field by field).
@@ -1002,11 +1004,12 @@ because_loading, because_refreshed_at_ms })`.
 * Switching a source's account shows that account's kept shelf and loads
   it; signing out drops it. For You is free, not Pro.
 
-## Radio (ADR-0035)
+## Radio (ADR-0035, ADR-0040)
 
 Songs like the person's liked songs, from the library and the sources, a
 few at a time; the words and places are in docs/ui.md, "Radio". Free, not
 Pro. `Event::Radio(RadioSnapshot { version, on, seeds, finding })`.
+`Settings::radio_explore` sets how far it reaches (below).
 
 * `StartRadio` replaces the queue with one of the liked songs, playing (shuffle
   and repeat off), and fills it up. It fails with "Like a few songs, then
@@ -1024,17 +1027,27 @@ Pro. `Event::Radio(RadioSnapshot { version, on, seeds, finding })`.
   the one playing plays on. Playing anything else (`PlayTracks`,
   `PlayCollection`, `ClearQueue`, a remote session) ends Radio too.
 * The core keeps five songs after the one playing and adds more when fewer
-  than three are left. Each refill picks a random liked song and asks for
-  songs like it: the library's songs by the same artists or with the same
-  genres for a library song, the source's `similar` (plugin API 1.5) for a
-  source's song. About one song in four is a liked song. No song (by
-  identity, or by title and main artist) comes back among the latest ones:
-  all but one of the songs Radio has seen, and of the songs that may play
-  then (the liked songs and every answer kept for them), at most 50; a
-  refill plans no more liked songs than may play. Answers are kept for 30
-  minutes; a source that fails rests for 2 minutes, doubling to 30; one that
-  answers `unsupported` is not asked again. A refill that finds nothing waits
-  for the next song to start.
+  than three are left. Each song a refill adds is a liked song; one of a
+  liked song's artists' other songs (the library's songs by its artists, or
+  the other songs of a source song's album, through `browse`); a song like a
+  liked song (the library's songs by the same artists or with the same
+  genres for a library song, the source's `similar`, plugin API 1.5, for a
+  source's song); or, from v0.1.1, a song like a song Radio found that way
+  (a second hop). Seeds not asked lately come first. How often each comes,
+  and how long one artist waits before it comes again, is the Explore step
+  (ADR-0040 §2): `Familiar` (a liked song one time in three, the artists'
+  songs often, no second hop, two songs between one artist's), `Balanced`
+  (one in four, a second hop for a third of the songs like a song, four
+  songs), `Adventurous` (one in six, a second hop for half, eight songs,
+  other artists first). No song (by identity, or by title and main artist)
+  comes back among the latest ones: all but one of the songs Radio has seen,
+  and of the songs that may play then (the liked songs and every answer kept
+  for its seeds), at most 50; a refill plans no more liked songs than may
+  play. A refill makes at most three source calls (`similar` and album pages
+  together), and only sources that declare `similar` are asked. Answers are
+  kept for 30 minutes; a source that fails rests for 2 minutes, doubling to
+  30; one whose `similar` answers `unsupported` is not asked for it again. A
+  refill that finds nothing waits for the next song to start.
 * Offline, only songs on the device play (library songs, files, downloads).
 * Skipping and moving entries work as in any queue; removing Radio's songs
   makes it refill. Radio comes back with the queue after a restart.

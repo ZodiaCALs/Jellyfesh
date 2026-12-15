@@ -83,6 +83,7 @@ acting.
 | Sort… · Group By · Sort Playlist · Make a Playlist for Each Group · Clear Sorting Results (AI Sorting) | Smart Sort, AI Sort |
 | {n} of {m} songs found (after Import Playlist…) | Matched, Imported {n} |
 | Radio · Start Radio · Stop Radio · Playing from Radio | Station, Mix, Autoplay, Smart Shuffle |
+| Explore · Familiar · Balanced · Adventurous (Radio's reach) | Discovery, Variety, Range, Mode, Conservative, Wild |
 | Not Sorted (AI Sorting's group of songs kept out of AI) | Skipped, Excluded |
 
 ## Navigation
@@ -786,6 +787,13 @@ Songs like the person's liked songs, from the library and the sources
   liked songs is on this device."
 * The glyph: a point sending waves both ways (Jellyfesh Web's; SF Symbol
   `dot.radiowaves.left.and.right` on macOS).
+* **Explore** (v0.1.1, ADR-0040), in Settings › Playback › Radio: how far
+  Radio reaches beyond the liked songs, three steps in a segmented control,
+  **Familiar**, **Balanced** (the default) and **Adventurous**, with "How
+  far Radio reaches beyond your liked songs." Familiar keeps close to the
+  liked songs and their artists; Adventurous takes more songs like the songs
+  Radio found and other artists. The core applies a change from Radio's next
+  refill; nothing else on the Radio card or in the queue changes.
 
 ## Settings
 
@@ -829,7 +837,10 @@ this order:
    source offers them, v0.0.10), Lossless, High, Normal, Low. "Auto plays
    lossless, or High on a metered connection." The same setting as the bar's
    quality menu.
-6. **Startup**: Resume Playback, "Start playing where you left off when
+6. **Radio** (v0.1.1, ADR-0040): **Explore**: Familiar, Balanced,
+   Adventurous (a segmented control; Balanced by default). "How far Radio
+   reaches beyond your liked songs."
+7. **Startup**: Resume Playback, "Start playing where you left off when
    Jellyfesh opens."
 
 **Library**
