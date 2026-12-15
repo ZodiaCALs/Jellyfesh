@@ -1105,12 +1105,13 @@ fn every_step_keeps_the_budget_and_asks_only_sources_that_suggest() {
 
 #[test]
 fn more_of_the_liked_songs_seed_radio_before_any_is_asked_again() {
-    // Two hundred liked songs and answers kept all along: each call goes to a liked song not
-    // asked before (v0.1.0 drew them at random, so about one call in four asked one again).
+    // Two hundred liked songs, ten minutes a refill, so answers expire after three refills: each
+    // call goes to a liked song not asked before. v0.1.0 drew any liked song, so once answers
+    // expired, about one call in five asked one again.
     let liked: Vec<Song> = (0..200).map(|n| source(JELLYFIN, &format!("liked{n}"))).collect();
     for explore in Explore::ALL {
         let mut station = Station::new(77);
-        let ctx = Context { explore, ..ctx() };
+        let mut ctx = Context { explore, ..ctx() };
         let mut asked: Vec<String> = Vec::new();
         for _ in 0..40 {
             let plan = station.plan(&liked, AHEAD, &ctx);
@@ -1124,6 +1125,7 @@ fn more_of_the_liked_songs_seed_radio_before_any_is_asked_again() {
             for song in songs(station.pick(plan, answers, &liked, &ctx)) {
                 station.played(&song);
             }
+            ctx.now_ms += 10 * 60 * 1000;
         }
         let distinct: BTreeSet<&String> = asked.iter().collect();
         println!(
@@ -1131,7 +1133,7 @@ fn more_of_the_liked_songs_seed_radio_before_any_is_asked_again() {
             asked.len(),
             distinct.len()
         );
-        assert!(asked.len() > 40, "{explore:?}: {}", asked.len());
+        assert!(asked.len() > 60, "{explore:?}: {}", asked.len());
         assert_eq!(
             distinct.len(),
             asked.len(),
