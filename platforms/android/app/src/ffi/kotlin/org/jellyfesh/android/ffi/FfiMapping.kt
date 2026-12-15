@@ -11,6 +11,7 @@ import org.jellyfesh.ffi.AgentKind as FAgentKind
 import org.jellyfesh.ffi.Appearance as FAppearance
 import org.jellyfesh.ffi.AppearancePref as FAppearancePref
 import org.jellyfesh.ffi.Artist as FArtist
+import org.jellyfesh.ffi.ArtistLink as FArtistLink
 import org.jellyfesh.ffi.ArtworkRef as FArtworkRef
 import org.jellyfesh.ffi.AuthField as FAuthField
 import org.jellyfesh.ffi.AuthFieldKind as FAuthFieldKind
@@ -87,6 +88,7 @@ import org.jellyfesh.logic.core.AgentKind
 import org.jellyfesh.logic.core.Appearance
 import org.jellyfesh.logic.core.AppearancePref
 import org.jellyfesh.logic.core.Artist
+import org.jellyfesh.logic.core.ArtistLink
 import org.jellyfesh.logic.core.ArtworkRef
 import org.jellyfesh.logic.core.AuthField
 import org.jellyfesh.logic.core.AuthFieldKind
@@ -401,6 +403,7 @@ object FfiMapping {
             PanelMaterial.Solid -> FPanelMaterial.SOLID
             PanelMaterial.Frosted -> FPanelMaterial.FROSTED
         },
+        vinyl = settings.vinyl,
     )
 
     fun ffi(sort: TrackSort): FTrackSort = when (sort) {
@@ -636,7 +639,12 @@ object FfiMapping {
         qualities = qualities.map { it.toLogic() },
         qualityNote = qualityNote?.toLogic(),
         qualityLevel = qualityLevel?.toLogic(),
+        artists = artists.map { it.toLogic() },
+        albumPage = albumPage?.toLogic(),
     )
+
+    /** A piece of Now Playing's artist line (ADR-0038 §3). */
+    fun FArtistLink.toLogic(): ArtistLink = ArtistLink(text, page?.toLogic())
 
     private fun FWord.toLogic(): LyricWord = LyricWord(startMs.toLong(), endMs.toLong(), text, joinsNext)
 
@@ -794,6 +802,7 @@ object FfiMapping {
             FPanelMaterial.SOLID -> PanelMaterial.Solid
             FPanelMaterial.FROSTED -> PanelMaterial.Frosted
         },
+        vinyl = vinyl,
     )
 
     fun FDeviceInfo.toLogic(): DeviceInfo = DeviceInfo(id, name, isDefault, sampleRates.map { it.toInt() })
@@ -964,6 +973,8 @@ object FfiMapping {
         devices = devices.map { it.toLogic() },
         error = error,
         qualityNote = qualityNote?.toLogic(),
+        artists = artists.map { it.toLogic() },
+        albumPage = albumPage?.toLogic(),
     )
 
     fun FSearchUpdate.toLogic(): SearchUpdate =

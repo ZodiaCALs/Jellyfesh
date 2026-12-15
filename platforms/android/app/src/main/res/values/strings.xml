@@ -244,6 +244,7 @@
 
     <!-- Now Playing -->
     <string name="np_close">Close Now Playing</string>
+    <string name="np_vinyl">Vinyl</string>
     <string name="np_views">Now Playing views</string>
     <string name="np_lyrics">Lyrics</string>
     <string name="np_queue">Queue</string>

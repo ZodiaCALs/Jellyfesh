@@ -249,6 +249,13 @@ class UniffiCoreClientTest {
             devices = listOf(kitchen, tv),
             error = null,
             qualityNote = org.jellyfesh.ffi.QualityNote.SetInService(service = "Spotify"),
+            artists = listOf(
+                org.jellyfesh.ffi.ArtistLink(
+                    text = "Saskia Merrowhill",
+                    page = org.jellyfesh.ffi.ItemRef.Source("spotify", org.jellyfesh.ffi.ItemKind.ARTIST, "ar-3"),
+                ),
+            ),
+            albumPage = null,
         )
         val event = with(FfiMapping) { org.jellyfesh.ffi.Event.Remote(slice).toLogic { PortLyricTimeline(it) } }
         val remote = (event as CoreEvent.Remote).snapshot
@@ -263,6 +270,17 @@ class UniffiCoreClientTest {
         assertNull(remote.devices[1].volumePercent)
         // The quality menu's note while the session runs.
         assertEquals(QualityNote.SetInService("Spotify"), remote.qualityNote)
+        // Its artist links to the source's page (ADR-0038 §3).
+        assertEquals(
+            listOf(
+                org.jellyfesh.logic.core.ArtistLink(
+                    "Saskia Merrowhill",
+                    org.jellyfesh.logic.core.ItemRef.Source("spotify", org.jellyfesh.logic.core.ItemKind.Artist, "ar-3"),
+                ),
+            ),
+            remote.artists,
+        )
+        assertNull(remote.albumPage)
     }
 
     /** v0.0.8's commands, with what each carries, and the settings' new groups both ways. */

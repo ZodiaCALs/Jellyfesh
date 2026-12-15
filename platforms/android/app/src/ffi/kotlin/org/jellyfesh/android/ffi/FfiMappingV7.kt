@@ -269,7 +269,6 @@ object FfiMappingV7 {
             FLyricsWeight.BOLD -> LyricsWeight.Bold
             FLyricsWeight.HEAVY -> LyricsWeight.Heavy
         },
-        lyricsGlow = lyricsGlow,
         lyricsHighlight = when (val h = lyricsHighlight) {
             is FLyricsHighlight.Artwork -> LyricsHighlight.Artwork
             is FLyricsHighlight.Accent -> LyricsHighlight.Accent
@@ -308,6 +307,7 @@ object FfiMappingV7 {
         },
         customized = customized,
         plugin = plugin,
+        vinyl = vinyl,
     )
 
     fun FProSnapshot.toLogic(): ProSnapshot = ProSnapshot(
