@@ -2259,6 +2259,10 @@ msgstr "中央揃え"
 msgid "Show Translations"
 msgstr "翻訳を表示"
 
+#: src/ui/nowplaying/mod.rs:220
+msgid "Vinyl"
+msgstr "レコード"
+
 #: src/ui/prefs.rs:509
 #, no-c-format
 msgid ""

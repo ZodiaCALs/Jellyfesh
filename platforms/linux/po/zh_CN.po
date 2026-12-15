@@ -2241,6 +2241,10 @@ msgstr "居中"
 msgid "Show Translations"
 msgstr "显示翻译"
 
+#: src/ui/nowplaying/mod.rs:220
+msgid "Vinyl"
+msgstr "黑胶唱片"
+
 #: src/ui/prefs.rs:509
 #, no-c-format
 msgid ""

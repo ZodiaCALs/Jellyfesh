@@ -2245,6 +2245,10 @@ msgstr ""
 msgid "Show Translations"
 msgstr ""
 
+#: src/ui/nowplaying/mod.rs:220
+msgid "Vinyl"
+msgstr ""
+
 #: src/ui/prefs.rs:509
 #, no-c-format
 msgid ""
