@@ -113,6 +113,7 @@ fn settings_share_the_cores_names_and_defaults() {
         "desktop_lyrics",
         "streaming_quality",
         "mini_player",
+        "welcome_seen",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
