@@ -85,7 +85,7 @@ pub fn glass_recipe(style: GlassStyle) -> GlassRecipe {
 }
 
 /// A grade's tint alpha in `style`, before the Transparency setting: the grade's alpha × the
-/// recipe's, at most 1. NaN reads as the grade's alpha.
+/// recipe's, at most 1. A NaN alpha reads as clear (0).
 pub fn styled_alpha(grade_alpha: f32, style: GlassStyle) -> f32 {
     let alpha = if grade_alpha.is_finite() {
         grade_alpha.clamp(0.0, 1.0)

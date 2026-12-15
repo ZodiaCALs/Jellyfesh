@@ -12,6 +12,31 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Added
+
+- **Customize looks** (ADR-0039, Jellyfesh Pro, like the rest of
+  Customize; without Pro the choices open the Pro sheet):
+  - **The interface font.** Customize's Typeface takes any font installed
+    on the device as well as System, Rounded, Serif and Monospaced, in a
+    searchable list: CoreText's families on macOS, DirectWrite's on Windows,
+    the system's font files on Android, Pango's on Linux, and on the web
+    common font stacks plus, in Chrome and Edge on a computer, the fonts the
+    person lets the page read. Lyrics follow the interface font. A missing
+    font falls back to the system's, and the list says so. Jellyfesh adds no
+    fonts.
+  - **Glass styles.** Settings › Appearance › Transparency › **Glass Style**:
+    Standard, Clear, Frosted, Smoked, Milky and Deep, recipes over Misty's
+    glass from new design tokens, drawn with each platform's own blur and
+    materials.
+  - **The Fluid backdrop.** Now Playing Backdrop gains **Fluid**: the cover's
+    colours in soft glows that drift slowly behind Now Playing, with **Fluid
+    Motion** Calm, Flowing or Lively. Its colours keep ink readable at 4.5:1;
+    it rests under Reduce Motion, stops while Now Playing cannot be seen, and
+    moves by compositor animations wherever the platform has them.
+- **Plugin API 1.6**: settings schema profile 1.6 adds `"format": "font"`, a
+  preset or the family name of an installed font. The WIT interface stays
+  1.5.0. Customize 0.0.8 uses it for Typeface.
+
 ## [0.1.0] - 2026-12-14
 
 The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
