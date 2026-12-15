@@ -1,11 +1,20 @@
-; The Windows installer of Jellyfesh, Jellyfesh-<version>-Windows-Setup.exe (docs/windows.md):
+; The Windows installer of Jellyfesh, Jellyfesh-<version>-Windows-Setup.exe (docs/windows.md,
+; docs/install.md, ADR-0042):
 ;
 ;   * one Setup for x64 and Arm64 PCs, which installs the build made for the PC's own processor;
-;   * for the current user, without administrator rights, in %LOCALAPPDATA%\Programs\Jellyfesh;
+;   * for the current user (the default, without administrator rights, in
+;     %LOCALAPPDATA%\Programs\Jellyfesh) or, as the person chooses at Setup's start, for all users
+;     (in C:\Program Files\Jellyfesh, with an administrator's permission);
+;   * the guide (installer/guide/<language>.txt, written by tools/release/install_guide.py) before
+;     the folder is chosen: what Jellyfesh is, where it installs, what is free, what Jellyfesh Pro
+;     adds and how it is unlocked, privacy in short, and links to the legal texts on the website
+;     (links only: they are drafts until final, so there is no licence to accept);
+;   * the folder chosen on Select Destination Location, which only a new, empty or earlier
+;     Jellyfesh folder may be, as an update empties it first; the Ready to Install page shows it;
 ;   * a Start menu shortcut, and an uninstaller listed in Settings > Apps;
-;   * over any earlier version: the folder's old files are removed first; the settings, library
-;     and caches live elsewhere (%APPDATA%\Jellyfesh, %LOCALAPPDATA%\Jellyfesh) and are kept,
-;     also when Jellyfesh is uninstalled.
+;   * over any earlier version, in the folder it is in: the folder's old files are removed first;
+;     the settings, library and caches live elsewhere (%APPDATA%\Jellyfesh,
+;     %LOCALAPPDATA%\Jellyfesh) and are kept, also when Jellyfesh is uninstalled.
 ;
 ; scripts/installer.ps1 compiles it with Inno Setup 6.3 or later from the folders that
 ; scripts/build.ps1 publishes:
@@ -22,6 +31,11 @@
   #error Pass /DJfVersion, /DJfFileVersion, /DJfX64 and /DJfArm64 (scripts/installer.ps1 does)
 #endif
 
+; Chinese has been an official translation since Inno Setup 7.0; with an older compiler Setup is in
+; English and Japanese only.
+#define JfChineseSimplified FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
+#define JfChineseTraditional FileExists(AddBackslash(CompilerPath) + "Languages\ChineseTraditional.isl")
+
 [Setup]
 ; Windows and every later installer recognise Jellyfesh by this id: never change it.
 AppId={{9AC75CB1-82E8-4F40-B9EB-72E1AB627A4E}
@@ -35,10 +49,17 @@ AppSupportURL={#JfWebsite}
 VersionInfoVersion={#JfFileVersion}
 VersionInfoProductName=Jellyfesh
 VersionInfoDescription=Jellyfesh Setup
-; Per user, never asking for administrator rights.
+; Per user by default, never asking for administrator rights; Setup's first dialog (or /ALLUSERS,
+; /CURRENTUSER) may install for all users instead. An update keeps the way the earlier version was
+; installed (UsePreviousPrivileges, the default).
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+; {autopf} is %LOCALAPPDATA%\Programs per user, C:\Program Files for all users.
 DefaultDirName={autopf}\Jellyfesh
-DisableDirPage=yes
+; The person chooses the folder; an update installs where Jellyfesh already is (UsePreviousAppDir,
+; the default), so the page shows only the first time. The Ready to Install page always shows it.
+DisableDirPage=auto
+AlwaysShowDirOnReadyPage=yes
 DisableProgramGroupPage=yes
 ; 64-bit Windows 10 version 1809 or later, on x64 or Arm64 processors.
 ArchitecturesAllowed=x64compatible or arm64
@@ -62,20 +83,47 @@ SignedUninstaller=yes
 #endif
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
-; Chinese has been an official translation since Inno Setup 7.0.
-#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+; Each with the guide in its language, shown before the folder is chosen.
+Name: "english"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "guide\en.txt"
+#if JfChineseSimplified
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"; InfoBeforeFile: "guide\zh-Hans.txt"
 #endif
-#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseTraditional.isl")
-Name: "chinesetraditional"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
+#if JfChineseTraditional
+Name: "chinesetraditional"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"; InfoBeforeFile: "guide\zh-Hant.txt"
 #endif
-Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"; InfoBeforeFile: "guide\ja.txt"
+
+[CustomMessages]
+english.JfReadyFor=Installed for:
+english.JfForYou=you only
+english.JfForAll=all users of this PC
+english.JfReadyData=Your settings, library and sign-ins stay apart from the app, in %APPDATA%\Jellyfesh and %LOCALAPPDATA%\Jellyfesh, also after an uninstall.
+english.JfFolderInUse=This folder already holds other files. Choose a new or empty folder for Jellyfesh: an update replaces everything in its folder.
+japanese.JfReadyFor=インストール対象：
+japanese.JfForYou=自分だけ
+japanese.JfForAll=この PC のすべてのユーザー
+japanese.JfReadyData=設定、ライブラリ、サインイン情報はアプリとは別に %APPDATA%\Jellyfesh と %LOCALAPPDATA%\Jellyfesh に保存され、アンインストールしても残ります。
+japanese.JfFolderInUse=このフォルダにはすでにほかのファイルがあります。Jellyfesh には新しいフォルダか空のフォルダを選んでください。アップデートではフォルダの中身がすべて置き換わります。
+#if JfChineseSimplified
+chinesesimplified.JfReadyFor=安装对象：
+chinesesimplified.JfForYou=只为你
+chinesesimplified.JfForAll=这台电脑的所有用户
+chinesesimplified.JfReadyData=你的设置、资料库和登录信息与应用分开保存在 %APPDATA%\Jellyfesh 和 %LOCALAPPDATA%\Jellyfesh 中，卸载后仍会保留。
+chinesesimplified.JfFolderInUse=此文件夹中已有其他文件。请为 Jellyfesh 选择新的或空的文件夹：更新会替换其文件夹中的所有内容。
+#endif
+#if JfChineseTraditional
+chinesetraditional.JfReadyFor=安裝對象：
+chinesetraditional.JfForYou=只為你
+chinesetraditional.JfForAll=這台電腦的所有使用者
+chinesetraditional.JfReadyData=你的設定、資料庫和登入資訊與應用程式分開儲存在 %APPDATA%\Jellyfesh 和 %LOCALAPPDATA%\Jellyfesh 中，解除安裝後仍會保留。
+chinesetraditional.JfFolderInUse=此資料夾中已有其他檔案。請為 Jellyfesh 選擇新的或空的資料夾：更新會取代其資料夾中的所有內容。
+#endif
 
 [InstallDelete]
-; The folder holds only what this installer put there (its location cannot be changed), so an
-; upgrade empties it first: nothing an older version had and this one has not stays behind.
-Type: filesandordirs; Name: "{app}\*"
+; An update empties the folder first, so nothing an older version had and this one has not stays
+; behind. Only a Jellyfesh folder (one with Jellyfesh.exe): the folder page accepts no other folder
+; that holds files (NextButtonClick below), and this checks again.
+Type: filesandordirs; Name: "{app}\*"; Check: IsJellyfeshFolder(ExpandConstant('{app}'))
 
 [Files]
 Source: "{#JfX64}\*"; DestDir: "{app}"; Check: not IsArm64; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -85,4 +133,70 @@ Source: "{#JfArm64}\*"; DestDir: "{app}"; Check: IsArm64; Flags: ignoreversion r
 Name: "{autoprograms}\Jellyfesh"; Filename: "{app}\Jellyfesh.exe"; WorkingDir: "{app}"
 
 [Run]
+; As the person who started Setup, also after an install for all users (postinstall's default).
 Filename: "{app}\Jellyfesh.exe"; Description: "{cm:LaunchProgram,Jellyfesh}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Whether Dir holds Jellyfesh: an earlier version installed there.
+function IsJellyfeshFolder(const Dir: String): Boolean;
+begin
+  Result := FileExists(AddBackslash(Dir) + 'Jellyfesh.exe');
+end;
+
+// Whether Dir is missing or holds nothing.
+function IsEmptyOrMissing(const Dir: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := True;
+  if not DirExists(Dir) then
+    Exit;
+  if FindFirst(AddBackslash(Dir) + '*', FindRec) then
+  begin
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+        begin
+          Result := False;
+          Break;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+// Select Destination Location (and /DIR= in a silent install, which Setup then ends): only a new,
+// empty or earlier Jellyfesh folder, as an update replaces everything in it.
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Dir: String;
+begin
+  Result := True;
+  if CurPageID = wpSelectDir then
+  begin
+    Dir := WizardDirValue;
+    if not IsEmptyOrMissing(Dir) and not IsJellyfeshFolder(Dir) then
+    begin
+      SuppressibleMsgBox(CustomMessage('JfFolderInUse'), mbError, MB_OK, IDOK);
+      Result := False;
+    end;
+  end;
+end;
+
+// Ready to Install: the folder, for whom, and where the settings stay.
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+var
+  ForWhom: String;
+begin
+  if IsAdminInstallMode then
+    ForWhom := CustomMessage('JfForAll')
+  else
+    ForWhom := CustomMessage('JfForYou');
+  Result := MemoDirInfo + NewLine + NewLine + CustomMessage('JfReadyFor') + NewLine + Space + ForWhom
+    + NewLine + NewLine + CustomMessage('JfReadyData');
+  if MemoTasksInfo <> '' then
+    Result := Result + NewLine + NewLine + MemoTasksInfo;
+end;
