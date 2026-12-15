@@ -3,10 +3,7 @@ package org.jellyfesh.android.ui.player
 import org.jellyfesh.android.ui.theme.sungInk
 import org.jellyfesh.android.ui.theme.fontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -40,7 +37,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -88,9 +84,9 @@ import org.jellyfesh.tokens.Tokens
 /**
  * The lyrics of the track playing (docs/lyrics-model.md, "Display behaviour"; Luminous in
  * v0.0.6): bold lines up to 40 sp (lyrics.line, scaled for phones as its fluid range allows), the
- * active line in ink-90 at full size, lines still to come in lyrics.ink-inactive (ink-50) and sung
- * ones in ink-30, both at 92 % from their start edge, the karaoke sweep filling words linearly as
- * they are sung. The active line sits at 38 % of the view and moves there in 380 ms (Fluid), each
+ * active line in ink-90, lines still to come in lyrics.ink-inactive (ink-50) and sung ones in
+ * ink-30, every line at the same size and crisp (no glow, no blur: ADR-0038), the karaoke sweep
+ * filling words linearly as they are sung. The active line sits at 38 % of the view and moves there in 380 ms (Fluid), each
  * following line starting 40 ms after the one above so they settle in a cascade; scrolling by
  * hand pauses that for 4 s. The Lyrics size and alignment settings apply
  * live. Under reduced motion there is no sweep, no cascade and no scrolling animation: the
@@ -235,8 +231,8 @@ private suspend fun scrollToAnchor(state: LazyListState, index: Int, anchorPx: F
 }
 
 /**
- * One lyric line: its ink and scale from its [role], drawn lower by the cascade's lag while the
- * list scrolls ([lag]: the change and this line's index), scaled from its start edge (or centre).
+ * One lyric line: its ink from its [role], drawn lower by the cascade's lag while the
+ * list scrolls ([lag]: the change and this line's index).
  */
 @Composable
 private fun LyricLine(
@@ -251,7 +247,6 @@ private fun LyricLine(
     onClick: (() -> Unit)?,
 ) {
     val colors = Jf.colors
-    val reduce = Jf.effects.reduceMotion
     val active = role == LyricLineRole.Active
     val dir = when (row.direction) {
         TextDir.Ltr -> TextDirection.Ltr
@@ -259,7 +254,8 @@ private fun LyricLine(
         TextDir.Auto -> TextDirection.Content
     }
     val textAlign = if (centred) TextAlign.Center else TextAlign.Start
-    // The look's weight, face, highlight and glow (ADR-0020); Luminous's while not customized.
+    // The look's weight, face and highlight (ADR-0020); Luminous's while not customized. Lines
+    // stay crisp (ADR-0038): no glow, no blur, every line at the same size.
     val look = Jf.look
     val sung = sungInk()
     val base = JfType.lyricLine(fontSize, row.cjk).copy(
@@ -268,19 +264,12 @@ private fun LyricLine(
         fontWeight = FontWeight(look.lyricsWeight(Tokens.Lyrics.line.weight)),
         fontFamily = look.fontFamily(),
     )
-    val glow = with(LocalDensity.current) { look.glowRadius(fontSize.toPx()) }
-    val lit = if (glow > 0f && active && synced) base.copy(shadow = Shadow(sung.copy(alpha = 0.5f), Offset.Zero, glow)) else base
     val inactive = if (role == LyricLineRole.Sung) colors.ink30 else colors.ink50
     val lineColor = when {
         !synced -> colors.ink90
         active -> sung
         else -> inactive
     }
-    val lineScale by animateFloatAsState(
-        if (synced) NowPlayingMotion.lineScale(role) else 1f,
-        JfMotion.fluid(Tokens.Motion.dur3Ms, reduce),
-        label = "line-scale",
-    )
     val offset = remember { Animatable(0f) }
     LaunchedEffect(lag?.first?.serial) {
         val (change, index) = lag ?: return@LaunchedEffect
@@ -296,17 +285,10 @@ private fun LyricLine(
             },
         )
     }
-    val rtl = row.direction == TextDir.Rtl || LocalLayoutDirection.current == LayoutDirection.Rtl && row.direction != TextDir.Ltr
-    val originX = if (centred) 0.5f else if (rtl) 1f else 0f
     Column(
         Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                translationY = offset.value
-                scaleX = lineScale
-                scaleY = lineScale
-                transformOrigin = TransformOrigin(originX, 0.5f)
-            }
+            .graphicsLayer { translationY = offset.value }
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics { selected = active },
         horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
@@ -318,12 +300,12 @@ private fun LyricLine(
                 SweepText(
                     row,
                     { LyricsLayout.sweep(row, cursor.value, reduceMotion = false) },
-                    lit,
+                    base,
                     sung = sung,
                     unsung = colors.ink70,
                     rtl = row.direction == TextDir.Rtl || LocalLayoutDirection.current == LayoutDirection.Rtl && row.direction == TextDir.Auto,
                 )
-            else -> BasicText(row.text, style = (if (active) lit else base).copy(color = lineColor))
+            else -> BasicText(row.text, style = base.copy(color = lineColor))
         }
         val aux = if (active || !synced) colors.ink70 else inactive
         val translation = JfType.lyricTranslation.let { it.copy(fontSize = it.fontSize * scale, color = aux, textDirection = TextDirection.Content, textAlign = textAlign) }
