@@ -3,13 +3,15 @@
 // invented sources. Radio starts from a liked song, keeps songs queued after the one playing and
 // refills as they play, never repeats a song, leaves out a source whose terms forbid mixing, rests
 // a source that fails, ends when something else plays, takes its songs to come out on Stop Radio,
-// and comes back with the queue.
+// and comes back with the queue. Its reach (ADR-0040): Explore is a setting, Balanced by default;
+// Adventurous asks for songs like the songs it found (a second hop), Familiar never does and asks
+// for a liked song's album through `browse`.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
-import type { ContentPolicy, Item, NewEntry, QueueSnapshot, Row } from '../../src/lib/core/types';
+import type { ContentPolicy, Item, ItemPage, NewEntry, QueueSnapshot, RadioExplore, Row } from '../../src/lib/core/types';
 import type { Jf } from '../../src/lib/core/wasm';
 import { CallError } from '../../src/lib/plugins/host';
 import type { Collections } from '../../src/lib/state/collections.svelte';
@@ -48,14 +50,14 @@ const POLICY: ContentPolicy = {
   qualities: [],
 };
 
-function song(id: string, artist = `Artist ${id}`): Item {
+function song(id: string, artist = `Artist ${id}`, album: string | null = null): Item {
   return {
     id,
     kind: 'Track',
     title: `Song ${id}`,
     artist,
-    album: null,
-    album_id: null,
+    album,
+    album_id: album,
     artist_id: null,
     duration_ms: 200_000,
     track_number: null,
@@ -87,6 +89,13 @@ function source(id: string, policy: ContentPolicy = POLICY) {
       if (plugin.answer === 'fail') throw new CallError('plugin', 'network error: down', { Network: 'down' });
       if (plugin.answer === 'unsupported') throw new CallError('plugin', 'not supported by this plugin', 'Unsupported');
       return Array.from({ length: count }, (_, n) => song(`${item.id}-like-${n}`));
+    },
+    /** The albums listed for an artist's other songs. */
+    browsed: [] as { node: Item | null; limit: number }[],
+    browse: async (node: Item | null, _cursor: string | null, limit: number): Promise<ItemPage> => {
+      plugin.browsed.push({ node, limit });
+      const items = Array.from({ length: 3 }, (_, n) => song(`${node?.id}-track-${n}`, node?.artist ?? 'Someone', node?.id ?? null));
+      return { items, next: null, total: null };
     },
   };
   return plugin;
@@ -176,6 +185,11 @@ class FakePlayer {
 }
 
 function setUp(...plugins: ReturnType<typeof source>[]) {
+  return setUpExploring('balanced', ...plugins);
+}
+
+/** The page with Settings › Playback › Radio › Explore at `explore`. */
+function setUpExploring(explore: RadioExplore, ...plugins: ReturnType<typeof source>[]) {
   const player = new FakePlayer();
   const sources = {
     usable: (capability: string) => plugins.filter((p) => p.declares(capability)),
@@ -188,11 +202,12 @@ function setUp(...plugins: ReturnType<typeof source>[]) {
   } as unknown as Collections;
   const library = { catalogue: new jf.Library() } as unknown as Library;
   const lists = { kept: new jf.SourceLibraries(undefined) } as unknown as SourceLibraries;
-  const radio = new Radio(jf as unknown as Jf, player as unknown as Player, sources, library, collections, lists);
-  const like = (plugin: string, ...ids: string[]) => {
-    for (const id of ids) favourites.set_favorite(JSON.stringify({ plugin, item: song(id) }), true, Date.now());
+  const radio = new Radio(jf as unknown as Jf, player as unknown as Player, sources, library, collections, lists, () => explore);
+  const likeItems = (plugin: string, ...items: Item[]) => {
+    for (const item of items) favourites.set_favorite(JSON.stringify({ plugin, item }), true, Date.now());
   };
-  return { player, radio, like };
+  const like = (plugin: string, ...ids: string[]) => likeItems(plugin, ...ids.map((id) => song(id)));
+  return { player, radio, like, likeItems };
 }
 
 /** Lets the refill's plugin calls answer. */
@@ -314,5 +329,51 @@ describe('Radio on the page', () => {
     expect(again.radio.on).toBe(true);
     again.radio.stop();
     expect(again.player.queue.length).toBe(1);
+  });
+
+  it('keeps Explore in the settings, Balanced unless chosen', () => {
+    const core = new jf.Core(1, 2);
+    expect(JSON.parse(core.settings()).radio_explore).toBe('balanced');
+    const chosen = { ...JSON.parse(core.settings()), radio_explore: 'adventurous' };
+    expect(JSON.parse(core.set_settings(JSON.stringify(chosen))).radio_explore).toBe('adventurous');
+  });
+
+  it('asks for songs like the songs it found when Adventurous', async () => {
+    const music = source(MUSIC);
+    const { radio, player, like } = setUpExploring('adventurous', music);
+    like(MUSIC, 'a', 'b', 'c');
+    await radio.start();
+    player.start();
+    await settle();
+    for (let played = 0; played < 16; played++) {
+      player.next();
+      await settle();
+    }
+    // A second hop: a song like a liked one ("a-like-3") is a seed in turn.
+    expect(music.asked.some((a) => a.item.id.includes('-like-'))).toBe(true);
+    expect(player.ids.some((id) => id.split('-like-').length > 2)).toBe(true);
+    expect(music.browsed).toEqual([]);
+    const ids = player.ids;
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('lists a liked song’s album and takes no second hop when Familiar', async () => {
+    const music = source(MUSIC);
+    const { radio, player, likeItems } = setUpExploring('familiar', music);
+    likeItems(MUSIC, ...['a', 'b', 'c', 'd'].map((id) => song(id, `Artist ${id}`, `album-${id}`)));
+    await radio.start();
+    player.start();
+    await settle();
+    for (let played = 0; played < 16; played++) {
+      player.next();
+      await settle();
+    }
+    expect(music.asked.some((a) => a.item.id.includes('-like-'))).toBe(false);
+    expect(music.browsed.length).toBeGreaterThan(0);
+    // The album, by its id, as an album; its songs join the queue.
+    expect(music.browsed.every((b) => b.node?.kind === 'Album' && b.node.id.startsWith('album-'))).toBe(true);
+    expect(player.ids.some((id) => id.includes('-track-'))).toBe(true);
+    const ids = player.ids;
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

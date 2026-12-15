@@ -113,6 +113,7 @@ fn settings_share_the_cores_names_and_defaults() {
         "desktop_lyrics",
         "streaming_quality",
         "mini_player",
+        "radio_explore",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
@@ -149,9 +150,11 @@ fn settings_share_the_cores_names_and_defaults() {
             enabled: true,
             ..Default::default()
         },
+        radio_explore: jf_core::RadioExplore::Familiar,
         ..Default::default()
     };
     let loaded: WebSettings = serde_json::from_value(as_json(&core_settings)).unwrap();
+    assert_eq!(loaded.radio_explore, jf_radio::Explore::Familiar);
     // The streaming levels are the core's, with the same JSON.
     for (ours, core) in [
         (

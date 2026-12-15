@@ -683,7 +683,12 @@ export interface WebSettings {
   mini_player: MiniPlayerSettings;
   /** Settings › Downloads (ADR-0034 §4): the core's names and defaults. */
   downloads: WebDownloadSettings;
+  /** Settings › Playback › Radio › Explore (ADR-0040): how far Radio reaches; `balanced` by default. */
+  radio_explore: RadioExplore;
 }
+
+/** How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous. */
+export type RadioExplore = 'familiar' | 'balanced' | 'adventurous';
 
 /** The tags Jellyfesh writes into downloads (all on by default). */
 export interface DownloadTags {

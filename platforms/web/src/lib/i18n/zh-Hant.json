@@ -637,6 +637,11 @@
   "Like a few songs, then start Radio.": "先將幾首歌加入最愛，再開始電台。",
   "Songs like your favourites, from your library and your sources.": "與你的最愛相似的歌，來自資料庫和你的來源。",
   "You’re offline, and none of your liked songs is on this device.": "你已離線，而你最愛的歌曲都不在此裝置上。",
+  "Explore": "探索範圍",
+  "Familiar": "熟悉",
+  "Balanced": "均衡",
+  "Adventurous": "冒險",
+  "How far Radio reaches beyond your liked songs.": "電台從你最愛的歌曲向外延伸多遠。",
   "Not Sorted": "未分類",
   "{name} doesn’t allow its songs to be used with AI.": "{name} 不允許其歌曲用於 AI。"
 }
