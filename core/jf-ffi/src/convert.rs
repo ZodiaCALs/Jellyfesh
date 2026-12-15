@@ -27,7 +27,7 @@ macro_rules! identity {
         })*
     };
 }
-identity!((), bool, u8, u16, u32, u64, i32, i64, f32, String);
+identity!((), bool, u8, u16, u32, u64, i8, i32, i64, f32, String);
 
 impl Conv<String> for PathBuf {
     fn conv(self) -> String {
@@ -481,10 +481,65 @@ mirror_struct!(jf::Settings => Settings {
     mini_player,
     now_playing_background,
     panel_material,
+    glass_style,
+    fluid_motion,
 });
 
 use jf::NowPlayingBackground as CoreNowPlayingBackground;
-mirror_enum!(CoreNowPlayingBackground => NowPlayingBackground { Artwork, BlurredCover, Misty });
+mirror_enum!(CoreNowPlayingBackground => NowPlayingBackground { Artwork, BlurredCover, Misty, Fluid });
+
+// ---- glass styles and the Fluid backdrop (ADR-0039) ---------------------------------------------
+
+use jf::GlassStyle as CoreGlassStyle;
+mirror_enum!(CoreGlassStyle => GlassStyle { Standard, Clear, Frosted, Smoked, Milky, Deep });
+use jf::FluidMotion as CoreFluidMotion;
+mirror_enum!(CoreFluidMotion => FluidMotion { Calm, Flowing, Lively });
+
+impl From<jf::GlassRecipe> for GlassRecipe {
+    fn from(r: jf::GlassRecipe) -> Self {
+        GlassRecipe {
+            alpha: r.alpha,
+            blur: r.blur,
+            saturation: r.saturation,
+            tint: r.tint.map(str::to_owned),
+            thickness: r.thickness,
+        }
+    }
+}
+impl From<GlassRecipe> for jf::GlassRecipe {
+    fn from(r: GlassRecipe) -> Self {
+        // The core's tints are its theme's keys: a key it does not know reads as none.
+        let tint = r.tint.and_then(|key| {
+            jf::GlassStyle::ALL
+                .iter()
+                .find_map(|style| jf::glass_recipe(*style).tint.filter(|known| *known == key))
+        });
+        jf::GlassRecipe {
+            alpha: r.alpha,
+            blur: r.blur,
+            saturation: r.saturation,
+            tint,
+            thickness: r.thickness,
+        }
+    }
+}
+conv_via_from!(jf::GlassRecipe => GlassRecipe);
+
+mirror_struct!(jf::FluidKeyframe => FluidKeyframe { dx, dy, scale });
+mirror_struct!(jf::FluidGlow => FluidGlow {
+    color,
+    x,
+    y,
+    radius,
+    period_ms,
+    travel_x,
+    travel_y,
+    pulse,
+    phase_x,
+    phase_y,
+    path,
+});
+mirror_struct!(jf::FluidSpec => FluidSpec { motion, glows });
 
 use jf::PanelMaterial as CorePanelMaterial;
 mirror_enum!(CorePanelMaterial => PanelMaterial { Solid, Frosted });
@@ -1015,17 +1070,57 @@ use jf::Appearance as CoreAppearance;
 mirror_enum!(CoreAppearance => Appearance { Light, Dark });
 
 mirror_struct!(jf::Theme => Theme { hue, appearance, colors });
-mirror_struct!(jf::ThemeSnapshot => ThemeSnapshot {
-    uid,
-    hue,
-    from_artwork,
-    light,
-    dark,
-    backdrop_light,
-    backdrop_dark,
-    blurred_cover_light,
-    blurred_cover_dark,
-});
+impl From<jf::ThemeSnapshot> for ThemeSnapshot {
+    fn from(t: jf::ThemeSnapshot) -> Self {
+        let pack = |colours: [[u8; 4]; jf_core::FLUID_COLORS]| {
+            colours.iter().map(|c| u32::from_be_bytes(*c)).collect()
+        };
+        ThemeSnapshot {
+            uid: t.uid,
+            hue: t.hue,
+            from_artwork: t.from_artwork,
+            light: t.light.conv(),
+            dark: t.dark.conv(),
+            backdrop_light: t.backdrop_light.conv(),
+            backdrop_dark: t.backdrop_dark.conv(),
+            blurred_cover_light: t.blurred_cover_light.conv(),
+            blurred_cover_dark: t.blurred_cover_dark.conv(),
+            fluid_light: pack(t.fluid.light),
+            fluid_dark: pack(t.fluid.dark),
+        }
+    }
+}
+impl From<ThemeSnapshot> for jf::ThemeSnapshot {
+    fn from(t: ThemeSnapshot) -> Self {
+        // Four colours, or the field's at the hue when they are missing.
+        let fallback = jf_core::fluid_palette_for_hue(t.hue);
+        let unpack = |colours: &[u32], fallback: [[u8; 4]; jf_core::FLUID_COLORS]| {
+            let mut out = fallback;
+            if colours.len() >= jf_core::FLUID_COLORS {
+                for (slot, rgba) in out.iter_mut().zip(colours) {
+                    *slot = rgba.to_be_bytes();
+                }
+            }
+            out
+        };
+        jf::ThemeSnapshot {
+            uid: t.uid,
+            hue: t.hue,
+            from_artwork: t.from_artwork,
+            fluid: jf_core::FluidPalette {
+                light: unpack(&t.fluid_light, fallback.light),
+                dark: unpack(&t.fluid_dark, fallback.dark),
+            },
+            light: t.light.conv(),
+            dark: t.dark.conv(),
+            backdrop_light: t.backdrop_light.conv(),
+            backdrop_dark: t.backdrop_dark.conv(),
+            blurred_cover_light: t.blurred_cover_light.conv(),
+            blurred_cover_dark: t.blurred_cover_dark.conv(),
+        }
+    }
+}
+conv_via_from!(jf::ThemeSnapshot => ThemeSnapshot);
 
 // ---- snapshot and events ------------------------------------------------------------------------
 
@@ -1189,6 +1284,11 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     mini_player,
     customized,
     plugin,
+    font_family,
+    glass_style,
+    glass_recipe,
+    backdrop,
+    fluid,
 });
 
 use jf::ProSource as CoreProSource;

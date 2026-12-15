@@ -178,6 +178,8 @@ pub fn settings() -> jf::Settings {
         },
         now_playing_background: jf::NowPlayingBackground::BlurredCover,
         panel_material: jf::PanelMaterial::Frosted,
+        glass_style: jf::GlassStyle::Smoked,
+        fluid_motion: jf::FluidMotion::Lively,
     }
 }
 
@@ -980,6 +982,11 @@ pub fn look() -> jf::LookSnapshot {
         mini_player: jf::MiniPlayerStyle::Floating,
         customized: true,
         plugin: Some("org.jellyfesh.customize".into()),
+        font_family: Some("Avenir Next".into()),
+        glass_style: jf::GlassStyle::Smoked,
+        glass_recipe: jf::glass_recipe(jf::GlassStyle::Smoked),
+        backdrop: jf::NowPlayingBackground::Fluid,
+        fluid: Some(jf::fluid_spec(jf::FluidMotion::Lively)),
     }
 }
 
@@ -1473,6 +1480,20 @@ pub fn theme_snapshot() -> jf::ThemeSnapshot {
         backdrop_dark: Some("/cache/backdrop/ab12cd-dark.png".into()),
         blurred_cover_light: Some("/cache/backdrop/ab12cd-blur-v1-light.png".into()),
         blurred_cover_dark: Some("/cache/backdrop/ab12cd-blur-v1-dark.png".into()),
+        fluid: jf::FluidPalette {
+            light: [
+                [0xfe, 0xd8, 0xd2, 0xff],
+                [0xd0, 0xe1, 0xfe, 0xff],
+                [0xfe, 0xe9, 0xa4, 0xff],
+                [0xae, 0xf5, 0xcc, 0xff],
+            ],
+            dark: [
+                [0x4d, 0x00, 0x03, 0xff],
+                [0x00, 0x1b, 0x55, 0xff],
+                [0x3c, 0x30, 0x00, 0xff],
+                [0x01, 0x2d, 0x19, 0xff],
+            ],
+        },
     }
 }
 
