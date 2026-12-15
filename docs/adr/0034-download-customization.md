@@ -8,6 +8,11 @@
   differences), [`../web.md`](../web.md) (Download)
 * Numbered 0034: ADR-0032 is Pro codes, and 0033 is kept for unofficial
   plugins.
+* Amended by: ADR-0041 (v0.1.1: the Download sheet chooses the folder, the
+  quality, the tags written and the lyrics and cover files for one
+  download, starting from these settings; Settings › Downloads gains Ask
+  Each Time; §4: Jellyfesh Web's Download opens the sheet too, with the
+  folder, the tags and the files)
 
 ## Context
 
@@ -195,6 +200,11 @@ through the browser, named by the default template's last part.
 * Tags are written in the file's main tag.
 
 ### 4. Jellyfesh Web: Settings › Downloads
+
+*Amended by ADR-0041 §4:* Download opens the Download sheet first while Ask
+Each Time is on (`WebDownloadSettings::ask_each_time`, on by default): its
+folder, tags and lyrics and cover files go with that song only, and a folder
+picked there is kept only when the person keeps the choices.
 
 * **The section** sits where the apps have it: Appearance · Playback ·
   Library · **Downloads** · Sources · Extensions · About. Its settings are

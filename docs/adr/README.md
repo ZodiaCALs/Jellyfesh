@@ -46,6 +46,7 @@ holds the pinned versions.
 | [0036](0036-qr-and-key-sign-in.md) | QR and key sign-in: a QR code beside Jellyfin's Quick Connect code (plugin API 1.5), API keys for Subsonic, and where no QR code is possible | Your "QR code sign-in for every service" request (v0.1.0) | Accepted |
 | [0037](0037-faster-pages-covers-search-sources.md) | Faster pages, covers, search and sources: read indexes, thumbnails off the library's lock, search kind by kind, compiled plugins kept, Discover's last page at once | Your v0.1.0 speed request (2026-12-07) | Accepted (§4 Proposed) |
 | [0040](0040-radio-range-and-explore.md) | Radio's range: a second hop, the artists' songs, the liked songs in turn, one artist at a time, and Explore (Familiar, Balanced, Adventurous) | Your v0.1.1 "allow radio to reach songs in a wider range" request: both wider by default and Explore | Accepted |
+| [0041](0041-choose-at-each-download.md) | Choose at each download: the Download sheet, Ask Each Time, and the Flatpak's downloads folder | Your v0.1.1 download request ("Choose at each download") | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).

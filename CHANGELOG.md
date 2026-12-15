@@ -12,6 +12,30 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Added
+
+- **Explore** in Settings › Playback › Radio (ADR-0040): **Familiar**,
+  **Balanced** (the default) or **Adventurous**, in all five apps and four
+  languages. Familiar stays close to your liked songs and their artists;
+  Adventurous plays fewer liked songs, more songs like the songs Radio
+  found, and artists you haven't liked. A change applies from the next songs
+  Radio adds.
+- **Choose at each download** (ADR-0041). Download on a song, an album or
+  a playlist opens a Download sheet, "Download “{name}”", before anything
+  downloads: the **Folder** with **Change…**, the **Quality**, **What to
+  Include** (Add Missing Tags, the tags written and the lyrics and cover
+  files) and the file name's preview, starting from Settings › Downloads.
+  The choices go with that download only, across a restart too; **Use
+  These Settings Next Time** keeps them as the settings, and **Don't Ask
+  Again** keeps them and stops the sheet. A folder chosen for one download
+  joins the library as the downloads folder does. In all five apps and
+  four languages: Android's folder stays Music/Jellyfesh, and Jellyfesh
+  Web's sheet has the folder (the chosen one or the browser's downloads),
+  the tags and the lyrics and cover files, with no quality.
+- **Ask Each Time** in Settings › Downloads, on by default (also for
+  settings saved before it): turn it off, or tick Don't Ask Again, to
+  download at once with the settings as before.
+
 ### Changed
 
 - **Radio reaches further** (ADR-0040). Besides your liked songs and songs
@@ -23,15 +47,14 @@ Design steps before the first code release are tagged `step-0.x`
   It still makes at most three calls to your sources per refill, Spotify
   and QQ Music's official plugin stay out, and unofficial plugins only add
   their liked songs. Jellyfesh Web's Radio does the same.
+- **Linux Flatpak:** the app may now write the `Jellyfesh` folder in your
+  Music folder (`--filesystem=xdg-music/Jellyfesh:create`; the rest of
+  Music stays read-only), so downloads to the default folder no longer fail
+  until you choose another one. The default downloads folder is `Jellyfesh`
+  in the Music folder as your desktop names it (`~/音楽`, `~/音乐`,
+  `~/Musik`…), the same folder the Flatpak allows; downloads made before
+  stay where they are ([docs/linux.md](docs/linux.md)).
 
-### Added
-
-- **Explore** in Settings › Playback › Radio (ADR-0040): **Familiar**,
-  **Balanced** (the default) or **Adventurous**, in all five apps and four
-  languages. Familiar stays close to your liked songs and their artists;
-  Adventurous plays fewer liked songs, more songs like the songs Radio
-  found, and artists you haven't liked. A change applies from the next songs
-  Radio adds.
 
 ## [0.1.0] - 2026-12-14
 

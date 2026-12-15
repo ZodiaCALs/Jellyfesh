@@ -7,7 +7,10 @@
 * Amended by: ADR-0029 §3 (community plugins may download songs the account
   can play, after a one-time warning), ADR-0034 (v0.1.0: File Names as
   parts, the lyrics and cover files, the tags written, and Settings ›
-  Downloads in Jellyfesh Web)
+  Downloads in Jellyfesh Web), ADR-0041 (v0.1.1: the Download sheet chooses
+  the folder, quality and what to include for one download; Ask Each Time;
+  the Linux default folder is `Jellyfesh` in GLib's Music folder, which the
+  Flatpak may now write)
 
 ## Context
 
