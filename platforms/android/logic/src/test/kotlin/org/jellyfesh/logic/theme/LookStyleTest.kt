@@ -24,7 +24,6 @@ class LookStyleTest {
         textScale = 1.2f,
         density = Density.Compact,
         lyricsWeight = LyricsWeight.Heavy,
-        lyricsGlow = 0.5f,
         lyricsHighlight = LyricsHighlight.Custom(0x11FF8A3D),
         sidebar = listOf(Place.Home, Place.Songs, Place.Albums, Place.Songs, Place.Search),
         home = listOf(HomeSection.MostPlayed, HomeSection.Summary, HomeSection.MostPlayed),
@@ -44,7 +43,7 @@ class LookStyleTest {
         assertEquals(1f, style.densityScale)
         assertEquals(700, style.lyricsWeight(700))
         assertEquals(SungInk.Token, style.sungInk)
-        assertEquals(0f, style.glowRadius(40f))
+        assertFalse(style.vinyl)
         assertEquals(Place.entries, style.places)
         assertEquals(LookSnapshot.Default.home, style.home)
         assertEquals(NowPlayingLayout.Stage, style.nowPlaying)
@@ -63,7 +62,6 @@ class LookStyleTest {
         assertEquals(8f, style.spacing(10f), 1e-6f)
         assertEquals(800, style.lyricsWeight(700))
         assertEquals(SungInk.Custom(0xFF8A3D), style.sungInk)
-        assertEquals(7f, style.glowRadius(40f), 1e-4f)
         assertEquals(listOf(Place.Home, Place.Songs, Place.Albums, Place.Search), style.places)
         assertEquals(listOf(HomeSection.MostPlayed, HomeSection.Summary), style.home)
         assertEquals(NowPlayingLayout.Lyrics, style.nowPlaying)
@@ -92,5 +90,13 @@ class LookStyleTest {
         assertEquals(LibrarySection.entries, LookPlaces.librarySections(LookStyle.Luminous))
         assertFalse(LookPlaces.summaryUnderTitle(style))
         assertTrue(LookPlaces.summaryUnderTitle(LookStyle.Luminous))
+    }
+
+    @Test
+    fun theVinylRecordNeedsProButNoAppearancePlugin() {
+        // ADR-0038 §4: the core sets `vinyl` only while Pro is active, with or without a plugin.
+        assertTrue(LookStyle(LookSnapshot.Default.copy(vinyl = true)).vinyl)
+        assertTrue(LookStyle(custom.copy(vinyl = true)).vinyl)
+        assertFalse(LookStyle(custom).vinyl)
     }
 }

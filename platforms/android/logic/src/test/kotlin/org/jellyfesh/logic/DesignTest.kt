@@ -17,6 +17,7 @@ import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.player.CubicBezier
 import org.jellyfesh.logic.player.LyricLineRole
 import org.jellyfesh.logic.player.NowPlayingMotion
+import org.jellyfesh.logic.player.VinylSpin
 import org.jellyfesh.logic.seek.SeekBarState
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
@@ -54,7 +55,13 @@ class DesignTest {
         assertEquals(token("player", "mini-radius"), SeekGeometry.MINI_RADIUS.toDouble())
         assertEquals(token("player", "bar-height"), SeekGeometry.BAR_HEIGHT.toDouble())
         assertEquals(token("player", "artwork-paused-scale"), NowPlayingMotion.ARTWORK_PAUSED_SCALE.toDouble(), 1e-6)
-        assertEquals(token("lyrics", "scale-inactive"), NowPlayingMotion.INACTIVE_LINE_SCALE.toDouble(), 1e-6)
+        // Every lyric line keeps its size (ADR-0038): no inactive-line scale any more.
+        assertEquals(null, tokens.getValue("lyrics").jsonObject["scale-inactive"])
+        assertEquals(token("vinyl", "turn"), VinylSpin.TURN_MS.toDouble())
+        assertEquals(token("vinyl", "label"), VinylSpin.LABEL.toDouble(), 1e-6)
+        assertEquals(token("vinyl", "hole"), VinylSpin.HOLE.toDouble(), 1e-6)
+        assertEquals(token("vinyl", "groove-step"), VinylSpin.GROOVE_STEP.toDouble(), 1e-6)
+        assertEquals(token("vinyl", "groove-alpha"), VinylSpin.GROOVE_ALPHA.toDouble(), 1e-6)
         assertEquals(token("lyrics", "scale-small"), NowPlayingMotion.SMALL_LYRICS.toDouble(), 1e-6)
         assertEquals(token("lyrics", "scale-large"), NowPlayingMotion.LARGE_LYRICS.toDouble(), 1e-6)
         assertEquals(token("lyrics", "stagger"), NowPlayingMotion.STAGGER_MS.toDouble())
@@ -136,9 +143,7 @@ class DesignTest {
         assertEquals(LyricLineRole.Active, NowPlayingMotion.role(3, 3))
         assertEquals(LyricLineRole.Upcoming, NowPlayingMotion.role(4, 3))
         assertEquals(LyricLineRole.Upcoming, NowPlayingMotion.role(0, null))
-        // Luminous: inactive lines at 92 %, the cascade 40 ms apart.
-        assertEquals(0.92f, NowPlayingMotion.lineScale(LyricLineRole.Upcoming))
-        assertEquals(1f, NowPlayingMotion.lineScale(LyricLineRole.Active))
+        // Luminous: the cascade 40 ms apart.
         assertEquals(0, NowPlayingMotion.cascadeDelayMs(3, 3))
         assertEquals(80, NowPlayingMotion.cascadeDelayMs(5, 3))
         assertEquals(320, NowPlayingMotion.cascadeDelayMs(50, 3))

@@ -231,7 +231,8 @@ enum class NowPlayingLayout { Stage, Artwork, Lyrics }
 
 enum class MiniPlayerStyle { Bar, Compact, Floating }
 
-/** The Look slice: every value resolved, so the app applies one thing (ADR-0020 §2). */
+/** The Look slice: every value resolved, so the app applies one thing (ADR-0020 §2). Lyrics have no
+ *  glow (ADR-0038 §1). */
 data class LookSnapshot(
     val version: Long,
     /** Radii ×, 0–2. */
@@ -245,8 +246,6 @@ data class LookSnapshot(
     val textScale: Float,
     val density: Density,
     val lyricsWeight: LyricsWeight,
-    /** 0–1. */
-    val lyricsGlow: Float,
     val lyricsHighlight: LyricsHighlight,
     /** The places shown, in order (Settings is never listed). */
     val sidebar: List<Place>,
@@ -254,7 +253,7 @@ data class LookSnapshot(
     val home: List<HomeSection>,
     val nowPlaying: NowPlayingLayout,
     val miniPlayer: MiniPlayerStyle,
-    /** An appearance plugin sets the look; false: every value it gives is the Luminous default. */
+    /** An appearance plugin sets the look; false: every value it gives is the Luminous default (and [vinyl] follows Pro alone). */
     val customized: Boolean,
     val plugin: String?,
     /** The interface font: a family the plugin's Typeface names (ADR-0039), or null for [typeface]. */
@@ -266,6 +265,8 @@ data class LookSnapshot(
     val backdrop: NowPlayingBackground = NowPlayingBackground.Artwork,
     /** While [backdrop] is Fluid: how its glows move. */
     val fluid: FluidSpec? = null,
+    /** Now Playing's artwork as a turning record (ADR-0038 §4): the Vinyl setting while Pro is active. */
+    val vinyl: Boolean = false,
 ) {
     companion object {
         /** The Luminous defaults (`LookSnapshot::defaults`), before the core's first Look slice. */
@@ -278,7 +279,6 @@ data class LookSnapshot(
             textScale = 1f,
             density = Density.Standard,
             lyricsWeight = LyricsWeight.Bold,
-            lyricsGlow = 0.6f,
             lyricsHighlight = LyricsHighlight.Artwork,
             sidebar = Place.entries,
             home = listOf(HomeSection.Summary, HomeSection.RecentlyAdded, HomeSection.RecentlyPlayed, HomeSection.MostPlayed),

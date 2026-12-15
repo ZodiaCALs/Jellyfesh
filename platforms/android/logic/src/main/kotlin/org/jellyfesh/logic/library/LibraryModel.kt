@@ -234,6 +234,9 @@ sealed interface GoTo {
     /** The library's artist of this name, which the library's search finds ([ArtistMatch]): songs and albums carry the name only. */
     data class LibraryArtist(val name: String) : GoTo
 
+    /** The library's artist page by its id (Now Playing's artist links, ADR-0038 §3). */
+    data class LibraryArtistPage(val id: Long, val name: String) : GoTo
+
     /** A source's album or artist page (ADR-0022), by the source's id of it. */
     data class SourcePage(val plugin: String, val id: String, val kind: ItemKind, val title: String, val subtitle: String? = null) : GoTo
 }
