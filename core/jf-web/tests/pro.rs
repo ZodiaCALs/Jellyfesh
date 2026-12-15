@@ -194,6 +194,8 @@ fn start_core(dir: &std::path::Path, url: &str, public: jf_licence::PublicKey, n
         preview: false,
         keys: vec![public],
         codes_url: url.to_owned(),
+        server_url: None,
+        server_keys: Vec::new(),
         clock: ProClock::manual(now_ms),
     };
     Core::start(c).unwrap()
