@@ -123,14 +123,17 @@ For v0.1.1 the owner asked four things of Now Playing, with their decisions:
 * **Motion:** one turn every **10 s** (`vinyl.turn`, 6 rpm), linear, while
   playing; when paused or stopped it stops where it is and goes on from
   there; under Reduce Motion (the system's, or Reduce Motion and
-  Transparency) it does not turn. Each app turns it on the GPU with no work
-  per frame where it can: a CSS animation with `animation-play-state` (web),
-  a Core Animation layer paused through its speed and time offset (macOS), a
-  Composition animation paused through its controller (Windows); a
-  `graphicsLayer` rotation read in the draw phase (Android) and a widget
-  whose snapshot is a cached texture under a rotation, redrawn on the frame
-  clock without layout (Linux). The paused-artwork scale (88 %) applies to
-  the record as to the cover.
+  Transparency) it does not turn. Each app turns it on the GPU without
+  drawing the record or laying anything out again: a CSS animation with
+  `animation-play-state` (web); a compositor animation of the label's
+  rotation, stopped at the angle the app reckons and started again from it
+  (Windows; the rings look the same at any angle); a rotation of the record,
+  drawn once and flattened, from a timeline that pauses while it is still
+  (macOS); a `graphicsLayer` rotation read in the draw phase (Android) and a
+  widget whose disc is a node recorded once per size under a rotation,
+  redrawn on the frame clock without layout (Linux). The paused-artwork
+  scale (88 %) applies to the record as to the cover. Grooves are at least
+  2 px apart, so a small record's rings do not run together.
 
 ## Consequences
 

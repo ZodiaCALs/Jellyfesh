@@ -168,8 +168,7 @@ private struct VinylDisc: View, Equatable {
                 context.fill(Path(ellipseIn: rect), with: .color(disc))
                 let center = CGPoint(x: rect.midX, y: rect.midY)
                 var grooves = Path()
-                for share in VinylMotion.grooveRadii() {
-                    let r = share * side
+                for r in VinylMotion.grooveRadii(diameter: side) {
                     grooves.addEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
                 }
                 context.stroke(grooves, with: .color(.white.opacity(VinylMotion.grooveAlpha)), lineWidth: 1)
