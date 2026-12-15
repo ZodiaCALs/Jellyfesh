@@ -1,16 +1,26 @@
-//! Jellyfesh Pro (ADR-0021, ADR-0032): where it comes from, the Pro code
-//! and its checks, and the `Pro` slice.
+//! Jellyfesh Pro (ADR-0021, ADR-0032, ADR-0043): where it comes from, the
+//! Pro code and its checks, and the `Pro` slice.
 //!
 //! Sources, strongest first: a Pro Preview build (`JF_PRO_PREVIEW=1` when
 //! the core was built), an active store entitlement the app reported, a code
 //! the person entered. A code is accepted only when the owner's signed list
 //! lists it, and checked again at every launch while the list's switch is on
-//! (`jf_licence::check` holds the rules, which Jellyfesh Web shares). The
-//! list is read by a thread of its own, so start-up never waits for it.
+//! (`jf_licence::check` holds the rules, which Jellyfesh Web shares).
 //!
-//! What the check needs is kept in `<data>/pro-code.json`: the code's hash
-//! and last group, never the code. The code itself goes to the keystore
-//! entry [`CODE_SECRET`], where the core keeps the other secrets.
+//! Builds with a Pro server (ADR-0043: `JF_PRO_SERVER_URL` and
+//! `JF_PRO_SERVER_KEYS`) ask it instead: Enter Code signs this device in,
+//! within the code's device limit, and the launch check asks whether it is
+//! still signed in; Remove Code signs it out. The requests carry the code's
+//! hash and proof (never the code), this install's random id and the device
+//! the app describes ([`crate::DeviceDetails`]); the server's answers are
+//! signed and checked against the request. While the switch is off the list
+//! is still read, a plain GET, only for the switch.
+//!
+//! A thread of its own reads the list and talks to the server, so start-up
+//! never waits for them. What the check needs is kept in
+//! `<data>/pro-code.json`: the code's hash, proof and last group and the
+//! install's id, never the code. The code itself goes to the keystore entry
+//! [`CODE_SECRET`], where the core keeps the other secrets.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -19,15 +29,16 @@ use std::time::Duration;
 
 use crossbeam_channel::{Sender, unbounded};
 use jf_licence::check::{self, Fetched, Kept, Plan};
-use jf_licence::codes::Code;
+use jf_licence::codes::{Code, CodeHash, CodeProof};
 use jf_licence::list::List;
+use jf_licence::server::{self as pro_server, Answer, Kind};
 use jf_licence::{PublicKey, list};
 use jf_plugin_host::SecretStore;
 
 use crate::actor::Msg;
 use crate::types::{
-    CodeError, CodeProblem, CodeState, CommandId, Distribution, ProClock, ProCodeStatus, ProConfig,
-    ProSnapshot, ProSource, Store, StoreEntitlement,
+    CodeError, CodeProblem, CodeState, CommandId, DeviceDetails, Distribution, ProClock, ProCodeStatus,
+    ProConfig, ProSnapshot, ProSource, Store, StoreEntitlement,
 };
 
 /// The keystore entry of the code entered. Plugin secrets are
@@ -54,12 +65,60 @@ fn product(store: Store) -> &'static str {
 
 /// What the code thread does.
 pub(crate) enum CodeJob {
-    /// Read the list for `purpose`.
-    Read(Purpose),
+    /// Read the list for `purpose`, or ask the Pro server when `server` says
+    /// what.
+    Read {
+        purpose: Purpose,
+        server: Option<ServerAsk>,
+    },
+    /// Tell the Pro server this device leaves the code (Remove Code); the
+    /// answer only goes to the log.
+    Leave(ServerAsk),
     /// Keep the code entered with the other secrets.
     Store(Code),
     /// Forget it.
     Forget,
+}
+
+/// A request to the Pro server about the code: what it asks, and the code's
+/// hash and proof with this install's id.
+#[derive(Debug, Clone)]
+pub(crate) struct ServerAsk {
+    kind: Kind,
+    hash: CodeHash,
+    proof: CodeProof,
+    device_id: String,
+}
+
+/// The Pro server as the code thread knows it.
+#[derive(Debug, Clone)]
+pub(crate) struct Server {
+    url: String,
+    keys: Vec<PublicKey>,
+    device: pro_server::Device,
+}
+
+impl Server {
+    /// The server `config` names, if it has one, with this device as `device`
+    /// describes it (the platform the core was built for when the app left
+    /// it out).
+    pub(crate) fn for_config(config: &ProConfig, device: &DeviceDetails) -> Option<Server> {
+        if !config.has_server() {
+            return None;
+        }
+        let device = pro_server::Device {
+            platform: device.platform.clone(),
+            os: device.os.clone(),
+            model: device.model.clone(),
+            app: env!("CARGO_PKG_VERSION").to_owned(),
+        }
+        .tidy(std::env::consts::OS);
+        Some(Server {
+            url: config.server_url.clone()?,
+            keys: config.server_keys.clone(),
+            device,
+        })
+    }
 }
 
 /// Why the list is read.
@@ -71,17 +130,26 @@ pub(crate) enum Purpose {
     Enter(u64),
 }
 
-/// The list as the code thread read it.
+/// What the code thread got: the list, or the server's answer.
+#[derive(Debug)]
+pub(crate) enum Got {
+    List(List),
+    Server(Answer),
+}
+
+/// The list or the server's answer as the code thread got it.
 #[derive(Debug)]
 pub(crate) struct CodeRead {
     purpose: Purpose,
-    result: Result<List, check::Problem>,
+    result: Result<Got, check::Problem>,
 }
 
-/// Starts the thread that reads the list and keeps the code in `secrets`.
+/// Starts the thread that reads the list, talks to the Pro server (when the
+/// build has one) and keeps the code in `secrets`.
 pub(crate) fn spawn(
     url: String,
     keys: Vec<PublicKey>,
+    server: Option<Server>,
     secrets: Option<Arc<dyn SecretStore>>,
     tx: Sender<Msg>,
 ) -> std::io::Result<Sender<CodeJob>> {
@@ -91,10 +159,25 @@ pub(crate) fn spawn(
         .spawn(move || {
             for job in rx {
                 match job {
-                    CodeJob::Read(purpose) => {
-                        let result = read_list(&url, &keys);
+                    CodeJob::Read { purpose, server: ask } => {
+                        let result = match (&server, ask) {
+                            (Some(server), Some(ask)) => ask_server(server, &ask).map(Got::Server),
+                            _ => read_list(&url, &keys).map(Got::List),
+                        };
                         if tx.send(Msg::ProCode(CodeRead { purpose, result })).is_err() {
                             return;
+                        }
+                    }
+                    CodeJob::Leave(ask) => {
+                        if let Some(server) = &server {
+                            match ask_server(server, &ask) {
+                                Ok(answer) => {
+                                    tracing::info!(verdict = ?answer.verdict, "signed out of the Pro server")
+                                }
+                                Err(problem) => {
+                                    tracing::info!(?problem, "could not sign out of the Pro server")
+                                }
+                            }
                         }
                     }
                     CodeJob::Store(code) => {
@@ -147,6 +230,54 @@ fn read_list(url: &str, keys: &[PublicKey]) -> Result<List, check::Problem> {
     })
 }
 
+/// Asks the Pro server (ADR-0043): a POST of the code's hash and proof,
+/// this install's id, a fresh nonce and the device; the answer must be signed
+/// by a server key and repeat the nonce, hash and id.
+fn ask_server(server: &Server, ask: &ServerAsk) -> Result<Answer, check::Problem> {
+    let nonce = pro_server::new_nonce();
+    let body = pro_server::request_body(&ask.hash, &ask.proof, &ask.device_id, &nonce, &server.device);
+    let url = pro_server::endpoint(&server.url, ask.kind);
+    let mut response = crate::sources::http_agent()
+        .post(&url)
+        .header("content-type", "application/json")
+        .send(body.as_bytes())
+        .map_err(|e| {
+            tracing::info!(%e, "could not reach the Pro server");
+            check::Problem::Offline
+        })?;
+    let status = response.status().as_u16();
+    if status != 200 {
+        tracing::info!(status, "the Pro server answered without an answer");
+        return Err(check::Problem::Unavailable);
+    }
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(pro_server::MAX_ANSWER_BYTES as u64)
+        .read_to_vec()
+        .map_err(|e| match e {
+            ureq::Error::BodyExceedsLimit(_) => check::Problem::Invalid,
+            e => {
+                tracing::info!(%e, "the Pro server's answer was cut off");
+                check::Problem::Offline
+            }
+        })?;
+    let hash = ask.hash.to_hex();
+    pro_server::verify_answer(
+        &body,
+        &server.keys,
+        &pro_server::Expected {
+            nonce: &nonce,
+            hash: &hash,
+            device: &ask.device_id,
+        },
+    )
+    .map_err(|e| {
+        tracing::warn!(%e, "the Pro server's answer was not accepted");
+        check::Problem::from(e)
+    })
+}
+
 /// Enter Code while it reads the list.
 #[derive(Debug)]
 struct Entering {
@@ -161,6 +292,8 @@ pub(crate) struct Pro {
     preview: bool,
     distribution: Distribution,
     clock: ProClock,
+    /// This build signs devices in with a Pro server (ADR-0043).
+    server: bool,
     /// What each store said last.
     entitlements: BTreeMap<StoreKey, bool>,
     /// The code's hash, the last answer and the switch, as kept.
@@ -174,6 +307,8 @@ pub(crate) struct Pro {
     entering: Option<Entering>,
     generation: u64,
     code_error: Option<CodeError>,
+    /// With `code_error` Limit: the devices the code is signed in on.
+    devices_in_use: Option<u32>,
     version: u64,
 }
 
@@ -205,10 +340,11 @@ impl Pro {
                     .ok()
             })
             .unwrap_or_default();
-        Pro {
+        let mut pro = Pro {
             preview: config.preview,
             distribution,
             clock: config.clock.clone(),
+            server: config.has_server(),
             entitlements: BTreeMap::new(),
             kept,
             file: persist.then_some(file),
@@ -217,8 +353,20 @@ impl Pro {
             entering: None,
             generation: 0,
             code_error: None,
+            devices_in_use: None,
             version: 1,
+        };
+        // In a build with a server, a code counts only while this device is signed in with it:
+        // one kept without a proof (entered in a build without one) is entered again.
+        if pro.server
+            && let Some(code) = pro.kept.code.as_mut()
+            && code.proof.is_none()
+            && !code.signed_out
+        {
+            code.signed_out = true;
+            pro.save();
         }
+        pro
     }
 
     /// Whether codes work in this build (not in App Store and Google Play
@@ -276,6 +424,10 @@ impl Pro {
             code: self.code_status().map(code_status),
             entering: self.entering.is_some(),
             code_error: self.code_error,
+            devices_in_use: self
+                .devices_in_use
+                .filter(|_| self.code_error == Some(CodeError::Limit)),
+            signs_in: self.server && self.codes(),
         }
     }
 
@@ -296,13 +448,13 @@ impl Pro {
         }
     }
 
-    /// Asks the code thread to read the list for `purpose`; without the
-    /// thread, the list counts as not reached.
-    fn read(&mut self, purpose: Purpose) -> Option<CodeRead> {
+    /// Asks the code thread to read the list, or ask the server, for
+    /// `purpose`; without the thread, neither counts as reached.
+    fn read(&mut self, purpose: Purpose, server: Option<ServerAsk>) -> Option<CodeRead> {
         let sent = self
             .jobs
             .as_ref()
-            .is_some_and(|jobs| jobs.send(CodeJob::Read(purpose)).is_ok());
+            .is_some_and(|jobs| jobs.send(CodeJob::Read { purpose, server }).is_ok());
         if sent {
             None
         } else {
@@ -313,15 +465,36 @@ impl Pro {
         }
     }
 
-    /// Starts a check for `plan` unless one runs; returns an answer to apply
-    /// at once when the list cannot be read at all.
+    /// The request to the server about the kept code, in builds with one.
+    fn server_ask(&self, kind: Kind) -> Option<ServerAsk> {
+        if !self.server {
+            return None;
+        }
+        let code = self.kept.code.as_ref()?;
+        Some(ServerAsk {
+            kind,
+            hash: CodeHash::from_hex(&code.hash)?,
+            proof: CodeProof::from_hex(code.proof.as_deref()?)?,
+            device_id: self.kept.device_id.clone()?,
+        })
+    }
+
+    /// Starts a check for `plan` unless one runs: a check goes to the server
+    /// in builds with one, a read of the switch always to the list. Returns
+    /// an answer to apply at once when neither can be asked.
     fn start_check(&mut self, plan: Plan) -> Option<CodeRead> {
         if plan == Plan::Nothing || self.checking.is_some() || !self.codes() {
             return None;
         }
+        let server = match plan {
+            // Without anything to ask with, nothing is asked (Pro::new marks such a code to be
+            // entered again).
+            Plan::Check if self.server => Some(self.server_ask(Kind::Check)?),
+            _ => None,
+        };
         self.checking = Some(plan);
         self.changed();
-        self.read(Purpose::Check(plan))
+        self.read(Purpose::Check(plan), server)
     }
 
     /// The launch check (ADR-0032 §3): in the background, never waited for.
@@ -385,17 +558,29 @@ impl Pro {
         };
         self.generation += 1;
         let generation = self.generation;
+        let server = self.server.then(|| {
+            let device_id = check::device_id(&mut self.kept);
+            self.save();
+            ServerAsk {
+                kind: Kind::Activate,
+                hash: code.hash(),
+                proof: code.proof(),
+                device_id,
+            }
+        });
         self.entering = Some(Entering { id, code, generation });
         self.code_error = None;
-        Ok(self.read(Purpose::Enter(generation)))
+        self.devices_in_use = None;
+        Ok(self.read(Purpose::Enter(generation), server))
     }
 
-    /// The list the code thread read. For a refused code, returns the
-    /// command to fail and why.
+    /// What the code thread got. For a refused code, returns the command to
+    /// fail and why.
     pub(crate) fn on_read(&mut self, read: CodeRead) -> Option<(CommandId, String)> {
         let now = self.clock.now_ms();
         let fetched = match &read.result {
-            Ok(list) => Fetched::List(list),
+            Ok(Got::List(list)) => Fetched::List(list),
+            Ok(Got::Server(answer)) => Fetched::Server(answer),
             Err(problem) => Fetched::Failed(*problem),
         };
         match read.purpose {
@@ -404,9 +589,24 @@ impl Pro {
                     return None;
                 }
                 self.checking = None;
-                check::apply(&mut self.kept, plan, fetched, now);
+                let follow = check::apply(&mut self.kept, plan, fetched, now);
                 self.save();
                 self.changed();
+                // The switch is on again: check now. Without a server the list just read
+                // answers; with one, the server is asked.
+                if follow == Plan::Check {
+                    match &read.result {
+                        Ok(Got::List(list)) if !self.server => {
+                            check::apply(&mut self.kept, Plan::Check, Fetched::List(list), now);
+                            self.save();
+                        }
+                        _ => {
+                            if let Some(read) = self.start_check(Plan::Check) {
+                                return self.on_read(read);
+                            }
+                        }
+                    }
+                }
                 None
             }
             Purpose::Enter(generation) => {
@@ -417,6 +617,7 @@ impl Pro {
                 match result {
                     Ok(()) => {
                         self.code_error = None;
+                        self.devices_in_use = None;
                         if let Some(jobs) = &self.jobs {
                             let _ = jobs.send(CodeJob::Store(entering.code));
                         }
@@ -425,6 +626,10 @@ impl Pro {
                     Err(error) => {
                         let error = entry_error(error);
                         self.code_error = Some(error);
+                        self.devices_in_use = match &read.result {
+                            Ok(Got::Server(answer)) if error == CodeError::Limit => Some(answer.devices),
+                            _ => None,
+                        };
                         Some((entering.id, code_error_text(error).into()))
                     }
                 }
@@ -432,11 +637,21 @@ impl Pro {
         }
     }
 
-    /// Remove Code: forgets the code, here and in the keystore.
+    /// Remove Code: forgets the code, here and in the keystore; in builds
+    /// with a server, tells it this device leaves the code, so its place in
+    /// the device limit is free (when it can't be reached, the owner can sign
+    /// the device out).
     pub(crate) fn remove_code(&mut self) {
+        if let Some(ask) = self.server_ask(Kind::Leave)
+            && !self.kept.code.as_ref().is_some_and(|code| code.signed_out)
+            && let Some(jobs) = &self.jobs
+        {
+            let _ = jobs.send(CodeJob::Leave(ask));
+        }
         check::remove(&mut self.kept);
         self.entering = None;
         self.code_error = None;
+        self.devices_in_use = None;
         self.checking = None;
         self.save();
         self.changed();
@@ -475,11 +690,15 @@ fn code_status(status: check::CodeStatus) -> ProCodeStatus {
             check::CodeState::Unchecked => CodeState::Unchecked,
             check::CodeState::Paused => CodeState::Paused,
             check::CodeState::Removed => CodeState::Removed,
+            check::CodeState::Expired => CodeState::Expired,
+            check::CodeState::SignedOut => CodeState::SignedOut,
         },
         checked_at_ms: status.checked_ms,
         until_ms: status.until_ms,
         problem: status.problem.map(problem),
         check_at_launch: status.check_at_launch,
+        expires_ms: status.expires_ms,
+        signed_in: status.signed_in,
     }
 }
 
@@ -498,6 +717,8 @@ fn entry_error(error: check::EntryError) -> CodeError {
         check::EntryError::Offline => CodeError::Offline,
         check::EntryError::Unavailable => CodeError::Unavailable,
         check::EntryError::Invalid => CodeError::Invalid,
+        check::EntryError::Limit => CodeError::Limit,
+        check::EntryError::Expired => CodeError::Expired,
     }
 }
 
@@ -510,5 +731,7 @@ pub(crate) fn code_error_text(error: CodeError) -> &'static str {
         CodeError::Offline => "could not check the code: the code list could not be reached",
         CodeError::Unavailable => "could not check the code: the code list is not available",
         CodeError::Invalid => "could not check the code: the code list could not be verified",
+        CodeError::Limit => "this code is signed in on as many devices as it allows",
+        CodeError::Expired => "this code has expired",
     }
 }
