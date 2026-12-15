@@ -376,6 +376,8 @@ pub enum Picture {
     BlurredCover,
     /// Now Playing over the Misty field.
     Misty,
+    /// Now Playing over the Fluid backdrop, standing still (ADR-0039).
+    Fluid,
     /// A glass panel over colour, at the preview's transparency.
     Glass,
 }
@@ -475,7 +477,9 @@ impl Preview {
                 snapshot.pop();
             }
             Picture::Theme(dark) => self.app_window(snapshot, &colors(dark, None), w, h),
-            Picture::Artwork | Picture::BlurredCover | Picture::Misty => self.now_playing(snapshot, w, h),
+            Picture::Artwork | Picture::BlurredCover | Picture::Misty | Picture::Fluid => {
+                self.now_playing(snapshot, w, h);
+            }
             Picture::Glass => self.glass(snapshot, w, h),
         }
         snapshot.pop();
@@ -547,6 +551,21 @@ impl Preview {
             );
             let veil = pick(&c, "elevation.scrim");
             snapshot.append_color(&veil, &full);
+        } else if self.imp().picture.get() == Picture::Fluid {
+            // The cover's colours in soft glows, at rest.
+            let dark = dark_now();
+            let palette = try_app()
+                .and_then(|a| {
+                    a.theme
+                        .borrow()
+                        .as_ref()
+                        .map(|t| if dark { t.fluid.dark } else { t.fluid.light })
+                })
+                .unwrap_or_else(|| {
+                    let p = jf_core::fluid_palette_for_hue(jf_tokens::DEFAULT_HUE);
+                    if dark { p.dark } else { p.light }
+                });
+            crate::ui::nowplaying::fluid::draw_still(snapshot, &palette, w, h);
         } else if self.imp().picture.get() == Picture::BlurredCover {
             // The cover itself, filling the room, soft, under a layer of
             // the field's sky that keeps the text readable.

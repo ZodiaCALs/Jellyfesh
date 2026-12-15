@@ -289,10 +289,34 @@ pub fn theme_for(app: &App, dark: bool) -> jf_core::Theme {
     }
 }
 
-/// An appearance's colours with the glass grades set for the Transparency
-/// setting (also for previews of the other appearance in Settings).
+/// An appearance's colours with the glass grades in the glass style and set
+/// for the Transparency setting (also for previews of the other appearance
+/// in Settings).
 pub fn colors_for(app: &App, dark: bool) -> Colors {
-    theme_for(app, dark).with_transparency(transparency(app)).colors
+    crate::logic::look::styled_theme(&theme_for(app, dark), &app.look.borrow())
+        .with_transparency(transparency(app))
+        .colors
+}
+
+/// The font families Pango knows on this computer (fontconfig's), read once:
+/// the font picker lists them and the look applies a family only while it
+/// is one of them (ADR-0039).
+pub fn installed_families() -> Vec<String> {
+    thread_local! {
+        static FAMILIES: std::cell::OnceCell<Vec<String>> = const { std::cell::OnceCell::new() };
+    }
+    FAMILIES.with(|f| {
+        f.get_or_init(|| {
+            let label = gtk::Label::new(None);
+            label
+                .pango_context()
+                .list_families()
+                .iter()
+                .map(|family| family.name().to_string())
+                .collect()
+        })
+        .clone()
+    })
 }
 
 /// The colours for the current settings, theme slice and appearance.
@@ -354,7 +378,7 @@ pub fn apply_look() {
     let look = app.look.borrow().clone();
     let s = style();
     let key = format!(
-        "{} {} {} {} {:?} {} {:?} {:?}",
+        "{} {} {} {} {:?} {} {:?} {:?} {:?} {:?}",
         look.customized,
         look.corner_scale,
         look.glass,
@@ -362,7 +386,9 @@ pub fn apply_look() {
         look.typeface,
         look.text_scale,
         look.density,
-        look.lyrics_weight
+        look.lyrics_weight,
+        look.font_family,
+        look.glass_style
     );
     if *s.look_key.borrow() == key {
         return;
@@ -428,10 +454,12 @@ fn rgba_of([r, g, b, a]: [u8; 4]) -> gdk::RGBA {
 
 impl Style {
     /// A stylesheet for the look: the build's own while it is not
-    /// customized, else its template expanded with the look's tokens.
+    /// customized in Standard glass, else its template expanded with the
+    /// look's tokens (ADR-0020, ADR-0039).
     fn sheet_for(&self, built: &'static str, template: &str) -> std::borrow::Cow<'static, str> {
         let look = try_app().map(|a| a.look.borrow().clone());
-        let Some(look) = look.filter(|l| l.customized) else {
+        let Some(look) = look.filter(|l| l.customized || l.glass_style != jf_core::GlassStyle::Standard)
+        else {
             return std::borrow::Cow::Borrowed(built);
         };
         let mut tokens = self.tokens.borrow_mut();
@@ -441,7 +469,7 @@ impl Style {
         let Some(base) = tokens.as_ref() else {
             return std::borrow::Cow::Borrowed(built);
         };
-        match crate::logic::look::stylesheet(template, base, &look) {
+        match crate::logic::look::stylesheet(template, base, &look, &installed_families()) {
             Ok(css) => std::borrow::Cow::Owned(css),
             Err(e) => {
                 tracing::warn!("the look's stylesheet: {e}");
