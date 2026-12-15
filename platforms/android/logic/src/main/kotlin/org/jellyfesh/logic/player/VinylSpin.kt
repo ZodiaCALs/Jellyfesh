@@ -50,13 +50,19 @@ data class VinylSpin(
         /** The record turns: the look shows it, music plays, and motion is allowed. */
         fun turns(vinyl: Boolean, playing: Boolean, reduceMotion: Boolean): Boolean = vinyl && playing && !reduceMotion
 
-        /** The grooves' radii, as shares of the diameter: from just outside the label to just inside the rim. */
-        fun grooveRadii(): List<Float> {
+        /**
+         * The grooves' radii in px for a record [diameter] px across: a hairline every [GROOVE_STEP]
+         * of the diameter, at least [minGap] px apart (2 dp, so a small record's rings do not run
+         * together), from just outside the label to just inside the rim.
+         */
+        fun grooveRadii(diameter: Float, minGap: Float): List<Float> {
+            if (diameter <= 0f) return emptyList()
+            val step = maxOf(diameter * GROOVE_STEP, minGap)
             val out = mutableListOf<Float>()
-            var r = LABEL / 2f + 0.02f
-            while (r <= 0.48f + 1e-6f) {
+            var r = diameter * (LABEL / 2f + 0.02f)
+            while (r <= diameter * 0.48f + 1e-3f) {
                 out += r
-                r += GROOVE_STEP
+                r += step
             }
             return out
         }
