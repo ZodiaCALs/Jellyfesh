@@ -301,6 +301,26 @@ time); `{folder}` is the chosen folder's name, `{title}` the song's:
 | Save the Cover? | ジャケットも保存しますか？ | 同时保存封面？ | 同時儲存封面？ |
 | Save .lrc File | .lrc ファイルを保存 | 保存 .lrc 文件 | 儲存 .lrc 檔案 |
 | Saved “{title}” in {folder}. | 「{title}」を {folder} に保存しました。 | 已将“{title}”保存到 {folder}。 | 已將「{title}」儲存到 {folder}。 |
+### Choose at each download (v0.1.1, ADR-0041)
+
+The Download sheet and Settings › Downloads › Ask Each Time. `{name}` is
+the song's, album's or playlist's name. The sheet's other words are Settings
+› Downloads' (above). Ask Each Time's caption has three forms: the
+desktops' (folder, quality and what to include), Jellyfesh Web's (no
+quality) and Android's (no folder to choose); each app has its own.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Download “{name}” | 「{name}」をダウンロード | 下载“{name}” | 下載「{name}」 |
+| What to Include | 含める内容 | 包含的内容 | 包含的內容 |
+| Use These Settings Next Time | 次回もこの設定を使う | 下次也使用这些设置 | 下次也使用這些設定 |
+| Don’t Ask Again | 今後は確認しない | 不再询问 | 不再詢問 |
+| Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads. | 次回からは、この設定ですぐにダウンロードを始めます。「毎回確認」は設定 › ダウンロードでもう一度オンにできます。 | 之后的下载会直接按这些设置开始。可以在“设置 › 下载”中重新打开“每次询问”。 | 之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。 |
+| Ask Each Time | 毎回確認 | 每次询问 | 每次詢問 |
+| Choose the folder, quality and what to include each time you download. | ダウンロードのたびに、フォルダ、音質、含める内容を選びます。 | 每次下载时选择文件夹、音质和包含的内容。 | 每次下載時選擇資料夾、音質和包含的內容。 |
+| Choose the folder and what to include each time you download. | ダウンロードのたびに、フォルダと含める内容を選びます。 | 每次下载时选择文件夹和包含的内容。 | 每次下載時選擇資料夾和包含的內容。 |
+| Choose the quality and what to include each time you download. | ダウンロードのたびに、音質と含める内容を選びます。 | 每次下载时选择音质和包含的内容。 | 每次下載時選擇音質和包含的內容。 |
+
 ### Signing in with a code (v0.1.0, ADR-0036)
 
 Under the QR code beside a code to type elsewhere (Jellyfin's Quick
