@@ -1412,18 +1412,23 @@ private fun LazyListScope.communityPlugins(state: CoreState) {
 // ---- About ----------------------------------------------------------------------------------------
 
 /**
- * About: the version from the build (never typed in), and the website with its third-party
- * notices, the Licence Agreement and the Privacy Policy when the build knows the website
- * (BuildConfig.WEBSITE, app/build.gradle.kts).
+ * About: the version from the build (never typed in), Welcome Guide… (ADR-0042), and the website
+ * with its third-party notices, the Licence Agreement and the Privacy Policy when the build knows
+ * the website (BuildConfig.WEBSITE, app/build.gradle.kts).
  */
 private fun LazyListScope.about() {
     item(key = "about") {
         val context = LocalContext.current
         val core = rememberQuery(Unit) { it.libraryVersion() }
         val links = remember { AboutInfo.links(BuildConfig.WEBSITE) }
+        val welcome = rememberWelcomeGuide()
         SettingsCard(null) {
             SettingRow(stringResource(R.string.about_version_title)) {
                 JfText(AboutInfo.version(BuildConfig.VERSION_NAME, core.ok), style = JfType.small, color = Jf.colors.ink70)
+            }
+            Divider()
+            SettingRow(stringResource(R.string.about_welcome_guide), onClick = { welcome.open() }) {
+                JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink30, size = 18.dp)
             }
             if (links != null) {
                 Divider()

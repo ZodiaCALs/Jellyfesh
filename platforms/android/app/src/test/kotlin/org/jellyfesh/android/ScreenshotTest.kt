@@ -269,7 +269,8 @@ private class SampleLibrary(media: File, private val now: () -> Long) : CoreClie
             ),
             libraryRevision = 1,
             scanning = false,
-            settings = Settings(),
+            // The pictures show the app with the welcome guide closed (ADR-0042).
+            settings = Settings(welcomeSeen = true),
             devices = DevicesSnapshot.Empty,
             sources = SourcesSnapshot.Empty,
             muted = false,
