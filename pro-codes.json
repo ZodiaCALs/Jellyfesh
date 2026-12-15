@@ -1,6 +1,6 @@
 {
   "format": 1,
   "key_id": 1,
-  "payload": "{\"version\":1,\"updated_ms\":1797273020476,\"check_at_launch\":true,\"codes\":[{\"hash\":\"2ece7975daf1dbbb82c1cba78f594fcee05d44b64f589b113fd0b64b7187afcb\",\"added\":\"2026-12-14\"}]}",
-  "signature": "ede122c991478251856c7959e9fe4462d45939a02859662e815b5e042bd3c7ef9a93c24fe5370aef5cf8ee4c43d8949eceab04b2094e3075de872ecc1d2ac707"
+  "payload": "{\"version\":2,\"updated_ms\":1797334936581,\"check_at_launch\":true,\"codes\":[{\"hash\":\"2ece7975daf1dbbb82c1cba78f594fcee05d44b64f589b113fd0b64b7187afcb\",\"added\":\"2026-12-14\"},{\"hash\":\"be4adebafc17107225d90fd9a98a88e7581c46e0e0c308cb96924264aee8d26a\",\"added\":\"2026-12-15\"}]}",
+  "signature": "ea03b8cb8f0bc66a7082c8f3c6d6ccaab5240f80fbdcdd1f7094bce4fbd84750f2d829385fe18934cdcbea92dbcc411408afef44ea8dd51318d11f0848ecfd06"
 }
