@@ -1,0 +1,61 @@
+Jellyfesh へようこそ
+
+Jellyfesh は、手持ちの音楽とあなたのサーバー（Subsonic、Navidrome、Jellyfin）
+のための音楽プレーヤーです。歌詞は一語ずつ、聞こえる音に合わせて表示されます。
+
+インストール
+tarball を展開し、そのフォルダで ./install.sh を実行します。このガイドを表示し
+てから、インストール先を尋ねます：
+  • 自分だけ：~/.local（標準）。パスワードは不要です。
+  • このコンピュータの全員：/usr/local。sudo を使います（パスワードを求められ
+    ます）。
+  • ほかのフォルダ：/opt/jellyfesh など、指定した任意のフォルダ。
+アプリケーションメニューに Jellyfesh をアイコンと AppStream メタデータ付きで追
+加し、アンインストール用スクリプトを書き出します。./install.sh --prefix フォル
+ダ で、尋ねずにインストールします。./install.sh --help でオプションの一覧を表
+示します。もう一度実行すると、その場で Jellyfesh をアップデートします。
+設定とライブラリはアプリとは別に ~/.local/share/jellyfesh と ~/.cache/jellyfesh
+に保存され、アンインストールしても残ります。
+アンインストールするには、install.sh が書き出したスクリプト
+<prefix>/share/org.jellyfesh.Jellyfesh/uninstall.sh を実行します（場所は
+install.sh が表示します）。
+もうひとつの方法は Flatpak（Jellyfesh-<version>-Linux.flatpak）です：flatpak
+install --user とファイル名。
+
+必要なもの
+x86_64 の PC と、GTK 4.14 以降、libadwaita 1.5 以降、ALSA、glibc {glibc} 以降
+（Ubuntu 24.04、Debian 13、Fedora 40 以降）。インストールするには sudo apt
+install libgtk-4-1 libadwaita-1-0 libasound2t64（Ubuntu、Debian）、sudo dnf
+install gtk4 libadwaita alsa-lib（Fedora）、sudo pacman -S gtk4 libadwaita
+alsa-lib（Arch）を実行します。サインイン情報は、デスクトップの Secret Service
+（GNOME Keyring または KWallet）が保管します。
+
+無料で使える機能
+Jellyfesh Pro 以外のすべて：ライブラリとソース、歌詞、ラジオ、ダウンロード、イ
+コライザ、すべての設定。
+
+Jellyfesh Pro
+AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌
+手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、
+歌詞、レイアウトを自分好みにできます。
+コードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro › コードを入力…
+App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売さ
+れ、コードは使えません。
+
+プライバシー
+アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情
+報はこのデバイスに保存されます。
+Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識
+別する情報も送信しません。コードがなければ、何もダウンロードされません。
+この Jellyfesh は、「アップデートを自動的に確認」がオンのとき、1 日に 1 回
+GitHub で新しいバージョンを確認します。
+
+法的情報
+使用許諾契約、プライバシーポリシー、販売条件は Jellyfesh のウェブサイトで読め
+ます：
+  使用許諾契約：https://zodiacals.github.io/Jellyfesh/legal/eula.html
+  プライバシーポリシー：https://zodiacals.github.io/Jellyfesh/legal/privacy.html
+  販売条件：https://zodiacals.github.io/Jellyfesh/legal/terms-of-sale.html
+
+すべてのシステムのインストールガイド：
+  https://zodiacals.github.io/Jellyfesh/install.html

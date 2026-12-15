@@ -1,0 +1,34 @@
+Jellyfesh へようこそ
+
+Jellyfesh は、手持ちの音楽とあなたのサーバー（Subsonic、Navidrome、Jellyfin）のための音楽プレーヤーです。歌詞は一語ずつ、聞こえる音に合わせて表示されます。
+
+Jellyfesh のインストール先
+Jellyfesh は、自分だけ、またはこの PC のすべてのユーザー向けにインストールできます（セットアップの最初に選びます）。インストール先のフォルダは次のページで選びます：
+  • 自分だけ：%LOCALAPPDATA%\Programs\Jellyfesh。管理者権限は不要です。
+  • すべてのユーザー：C:\Program Files\Jellyfesh。Windows が管理者の許可を求めます。
+  • ほかのフォルダ：次のページの「参照」で選びます。新しいフォルダか空のフォルダを選んでください。アップデートでは Jellyfesh のフォルダの中身がすべて置き換わるため、ほかのファイルがあるフォルダは選べません。
+アップデートは、Jellyfesh がすでにあるフォルダにインストールされます。移動するときは、先にアンインストールしてください。コピーを始める前に、「インストール準備完了」ページでフォルダを確認できます。
+設定、ライブラリ、サインイン情報はアプリとは別に保存され（%APPDATA%\Jellyfesh、%LOCALAPPDATA%\Jellyfesh、Windows の資格情報マネージャー）、アンインストールしても残ります。
+アンインストール：設定 › アプリ › インストールされているアプリ › Jellyfesh › アンインストール。
+
+無料で使える機能
+Jellyfesh Pro 以外のすべて：ライブラリとソース、歌詞、ラジオ、ダウンロード、イコライザ、すべての設定。
+
+Jellyfesh Pro
+AI 歌詞は、どんな曲にも同期歌詞を作ります。AI 分類は、プレイリストを言語、歌手、スタイル、ムードでグループ分けします。カスタマイズでは、角、ガラス、書体、歌詞、レイアウトを自分好みにできます。
+コードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro › コードを入力…
+App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売され、コードは使えません。
+
+プライバシー
+アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。
+Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。
+この Jellyfesh は、「アップデートを自動的に確認」がオンのとき、1 日に 1 回 GitHub で新しいバージョンを確認します。
+
+法的情報
+使用許諾契約、プライバシーポリシー、販売条件は Jellyfesh のウェブサイトで読めます：
+  使用許諾契約：https://zodiacals.github.io/Jellyfesh/legal/eula.html
+  プライバシーポリシー：https://zodiacals.github.io/Jellyfesh/legal/privacy.html
+  販売条件：https://zodiacals.github.io/Jellyfesh/legal/terms-of-sale.html
+
+すべてのシステムのインストールガイド：
+  https://zodiacals.github.io/Jellyfesh/install.html
