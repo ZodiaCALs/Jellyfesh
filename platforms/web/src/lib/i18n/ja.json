@@ -637,6 +637,11 @@
   "Like a few songs, then start Radio.": "何曲かお気に入りにしてから、ラジオを開始してください。",
   "Songs like your favourites, from your library and your sources.": "お気に入りに似た曲を、ライブラリとソースから。",
   "You’re offline, and none of your liked songs is on this device.": "オフラインで、お気に入りの曲がこのデバイスにありません。",
+  "Explore": "探索の範囲",
+  "Familiar": "おなじみ",
+  "Balanced": "バランス",
+  "Adventurous": "冒険的",
+  "How far Radio reaches beyond your liked songs.": "ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。",
   "Not Sorted": "未分類",
   "{name} doesn’t allow its songs to be used with AI.": "{name}はAIでの曲の利用を許可していません。"
 }

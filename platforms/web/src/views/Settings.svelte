@@ -1,7 +1,7 @@
 <script lang="ts">
   // Settings in the sections every app has (docs/ui.md), one at a time: Appearance (theme, accent
   // colour, transparency, the Now Playing backdrop, lyrics, language), Playback (crossfade, volume
-  // levelling, equalizer, streaming quality, startup), Library (music folders), Downloads (the
+  // levelling, equalizer, streaming quality, Radio's Explore, startup), Library (music folders), Downloads (the
   // folder, file names, tags, lyrics and cover files; ADR-0034 §4), Sources (adding, installing and
   // managing sources) and About (keyboard shortcuts, version, notices). Every change applies at once
   // and goes through the core, which keeps the values in range.
@@ -12,7 +12,7 @@
   import ExtensionsSettings from './ExtensionsSettings.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
   import { useApp } from '../lib/app';
-  import type { EqSettings, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
+  import type { EqSettings, RadioExplore, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
   import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
   import { levelName, streamingLevels } from '../lib/details';
   import { TAGS } from '../lib/downloads/names';
@@ -93,6 +93,12 @@
   const PANEL_MATERIALS = $derived<[PanelMaterial, string][]>([
     ['solid', t('Solid')],
     ['frosted', t('Frosted')],
+  ]);
+  // Radio's Explore (ADR-0040): how far it reaches from the liked songs, three steps.
+  const EXPLORE_STEPS = $derived<[RadioExplore, string][]>([
+    ['familiar', t('Familiar')],
+    ['balanced', t('Balanced')],
+    ['adventurous', t('Adventurous')],
   ]);
   const BACKDROP_NAMES = $derived<Record<Backdrop, string>>({
     artwork: t('Artwork'),
@@ -609,6 +615,31 @@
             <option value={level}>{levelName(level)}</option>
           {/each}
         </select>
+      </div>
+    </div>
+  </section>
+  <section class="group" aria-labelledby="g-radio">
+    <h2 id="g-radio" class="section">{t('Radio')}</h2>
+    <div class="card">
+      <div class="row">
+        <span class="text">
+          <span class="label" id="seg-explore">{t('Explore')}</span>
+          <span class="help">{t('How far Radio reaches beyond your liked songs.')}</span>
+        </span>
+        <div class="segmented" role="radiogroup" aria-labelledby="seg-explore">
+          {#each EXPLORE_STEPS as [id, text] (id)}
+            <label class:on={s.radio_explore === id}>
+              <input
+                type="radio"
+                name="seg-explore"
+                value={id}
+                checked={s.radio_explore === id}
+                onchange={() => set((d) => (d.radio_explore = id))}
+              />
+              <span>{text}</span>
+            </label>
+          {/each}
+        </div>
       </div>
     </div>
   </section>

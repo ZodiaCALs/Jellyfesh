@@ -3,7 +3,8 @@
 //! compares them with `jf_core::Settings`), plus one of its own: the
 //! interface language. Settings saved before v0.0.8 kept the streaming
 //! quality as `quality` (`"Lossless"`…); they read as `streaming_quality`.
-//! From v0.1.0 Settings › Downloads is here too (ADR-0034 §4).
+//! From v0.1.0 Settings › Downloads is here too (ADR-0034 §4), and from
+//! v0.1.1 Radio's Explore (ADR-0040).
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -222,6 +223,9 @@ pub struct WebSettings {
     pub mini_player: MiniPlayerSettings,
     /// Settings › Downloads (ADR-0034 §4).
     pub downloads: WebDownloadSettings,
+    /// Settings › Playback › Radio › Explore (ADR-0040): how far Radio
+    /// reaches from the liked songs; Balanced by default, as in the core.
+    pub radio_explore: jf_radio::Explore,
 }
 
 impl Default for WebSettings {
@@ -248,6 +252,7 @@ impl Default for WebSettings {
             desktop_lyrics: false,
             mini_player: MiniPlayerSettings::default(),
             downloads: WebDownloadSettings::default(),
+            radio_explore: jf_radio::Explore::Balanced,
         }
     }
 }

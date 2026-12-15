@@ -1,10 +1,12 @@
-// Radio (ADR-0035; docs/ui.md "Radio"), by jf-web's rules (core/jf-web/src/radio.rs, after the
-// core's): songs like the person's liked songs, from the library and the sources. The seeds are
-// the favourites, then the liked songs of each ready source whose terms let its songs share a
-// queue and that plays here. The station (jf-radio, shared with the core) picks a random seed and
-// asks for songs like it: the library for a library song (the same artists, the same genres), the
-// song's source for a source's song (`similar`, API 1.5), with a liked song now and then, never one
-// of the latest. A few songs stay queued after the one playing and more come as they play.
+// Radio (ADR-0035, ADR-0040; docs/ui.md "Radio"), by jf-web's rules (core/jf-web/src/radio.rs,
+// after the core's): songs like the person's liked songs, from the library and the sources. The
+// seeds are the favourites, then the liked songs of each ready source whose terms let its songs
+// share a queue and that plays here. The station (jf-radio, shared with the core) picks a random
+// seed and asks for songs like it: the library for a library song (the same artists, the same
+// genres), the song's source for a source's song (`similar`, API 1.5), or the songs of its album
+// (`browse`) for its artist's other songs; and songs like the songs it found (a second hop), with a
+// liked song now and then, never one of the latest. How far it reaches is Settings › Playback ›
+// Radio › Explore. A few songs stay queued after the one playing and more come as they play.
 //
 // Radio ends when something else is played or the queue is cleared, and with Stop Radio, which
 // takes its songs still to come out of the queue. It comes back with the queue after a reload (the
@@ -13,7 +15,7 @@
 // song to start, so nothing loops.
 
 import type { Jf } from '../core/wasm';
-import type { ContentPolicy, Item, NewEntry, QueueSnapshot } from '../core/types';
+import type { ContentPolicy, Item, NewEntry, QueueSnapshot, RadioExplore } from '../core/types';
 import { t } from '../i18n/index.svelte';
 import { CallError, type Plugin } from '../plugins/host';
 import type { Collections } from './collections.svelte';
@@ -34,19 +36,24 @@ interface Song {
   local: boolean;
 }
 
-/** A source song whose similar songs the page asks its plugin for (`radio::Ask`). */
+/** What a seed is asked for: songs like it, or its artist's other songs (its album's). */
+type Want = 'like' | 'artist';
+
+/** A source song whose songs the page asks its plugin for (`radio::Ask`): `similar` for songs
+ *  like it, the album (`item`) through `browse` for its artist's other songs. */
 interface Ask {
   seed: string;
+  want: Want;
   plugin: string;
   item: Item;
   count: number;
 }
 
-/** How a source's `similar` call ended (`radio::Asked`). */
+/** How a source's call ended (`radio::Asked`). */
 type Asked =
-  | { kind: 'songs'; seed: string; items: Item[] }
-  | { kind: 'unsupported'; seed: string }
-  | { kind: 'failed'; seed: string; message: string };
+  | { kind: 'songs'; seed: string; want: Want; items: Item[] }
+  | { kind: 'unsupported'; seed: string; want: Want }
+  | { kind: 'failed'; seed: string; want: Want; message: string };
 
 interface Kept {
   station: string;
@@ -116,6 +123,8 @@ export class Radio {
     private readonly library: Library,
     private readonly collections: Collections,
     private readonly sourceLibraries: SourceLibraries,
+    /** Settings › Playback › Radio › Explore, read at each refill. */
+    private readonly explore: () => RadioExplore = () => 'balanced',
   ) {
     player.radio = {
       replaced: () => this.end(),
@@ -243,14 +252,15 @@ export class Radio {
     return this.collections.radioSeeds(this.library.catalogue, this.sourceLibraries.kept, JSON.stringify(this.rules()));
   }
 
-  /** The moment: the time, the network, and the sources asked for songs like their own. */
+  /** The moment: the time, the network, the sources asked for songs like their own and for an
+   *  album's songs (those that also browse), and how far Radio reaches. */
   private context(): string {
-    const suggest = this.rules()
-      .filter((s) => mixes(s) && s.capabilities.includes('Similar'))
-      .map((s) => s.plugin);
+    const suggesting = this.rules().filter((s) => mixes(s) && s.capabilities.includes('Similar'));
+    const suggest = suggesting.map((s) => s.plugin);
+    const browse = suggesting.filter((s) => s.capabilities.includes('Browse')).map((s) => s.plugin);
     // Where the browser cannot tell, online.
     const online = typeof navigator === 'undefined' || navigator.onLine !== false;
-    return JSON.stringify({ now_ms: Date.now(), online, suggest });
+    return JSON.stringify({ now_ms: Date.now(), online, suggest, browse, explore: this.explore() });
   }
 
   /** Fills the queue up when few of Radio's songs are left after the one playing. */
@@ -290,17 +300,27 @@ export class Radio {
     }
   }
 
-  /** Asks a source for songs like one of its own; never throws. */
+  /** Asks a source for songs like one of its own, or for the songs of one of its albums; never
+   *  throws. An album it cannot find has no songs (its source does not rest for it). */
   private async ask(ask: Ask): Promise<Asked> {
+    const { seed, want } = ask;
     const plugin = this.sources.get(ask.plugin);
-    if (!plugin || !plugin.declares('Similar')) return { kind: 'unsupported', seed: ask.seed };
+    const needs = want === 'artist' ? 'Browse' : 'Similar';
+    if (!plugin || !plugin.declares(needs)) return { kind: 'unsupported', seed, want };
     try {
-      return { kind: 'songs', seed: ask.seed, items: await plugin.similar(ask.item, ask.count) };
+      const items =
+        want === 'artist'
+          ? (await plugin.browse(ask.item, null, ask.count)).items.filter((i) => i.kind === 'Track' && i.playable)
+          : await plugin.similar(ask.item, ask.count);
+      return { kind: 'songs', seed, want, items };
     } catch (error) {
-      if (error instanceof CallError && (error.kind === 'not-declared' || error.plugin === 'Unsupported')) {
-        return { kind: 'unsupported', seed: ask.seed };
+      if (error instanceof CallError && want === 'artist' && error.plugin === 'NotFound') {
+        return { kind: 'songs', seed, want, items: [] };
       }
-      return { kind: 'failed', seed: ask.seed, message: error instanceof Error ? error.message : String(error) };
+      if (error instanceof CallError && (error.kind === 'not-declared' || error.plugin === 'Unsupported')) {
+        return { kind: 'unsupported', seed, want };
+      }
+      return { kind: 'failed', seed, want, message: error instanceof Error ? error.message : String(error) };
     }
   }
 
