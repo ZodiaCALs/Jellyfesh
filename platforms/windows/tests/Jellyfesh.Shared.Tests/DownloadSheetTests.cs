@@ -26,7 +26,7 @@ public class DownloadSheetTests
     }
 
     [Fact]
-    public void Download_asks_first_and_sends_the_sheets_choices()
+    public async Task Download_asks_first_and_sends_the_sheets_choices()
     {
         Assert.True(DownloadSettings.Default.AskEachTime);
         using var h = Harness();
@@ -35,7 +35,7 @@ public class DownloadSheetTests
             sheet.QualityIndex = 1; // High
             sheet.SaveCoverImage = true;
         };
-        DownloadActions.DownloadAsync(h.S, Album, "Night Swim").GetAwaiter().GetResult();
+        await DownloadActions.DownloadAsync(h.S, Album, "Night Swim");
         var shown = Assert.Single(h.Platform.DownloadSheets);
         Assert.Equal("Download “Night Swim”", shown.Title);
         Assert.Equal("C:\\Users\\ann\\Music\\Jellyfesh", shown.Folder);
@@ -45,11 +45,11 @@ public class DownloadSheetTests
     }
 
     [Fact]
-    public void Without_Ask_Each_Time_Download_goes_at_once_and_Cancel_sends_nothing()
+    public async Task Without_Ask_Each_Time_Download_goes_at_once_and_Cancel_sends_nothing()
     {
         using (var h = Harness(DownloadSettings.Default with { AskEachTime = false }))
         {
-            DownloadActions.DownloadAsync(h.S, Album, "Night Swim").GetAwaiter().GetResult();
+            await DownloadActions.DownloadAsync(h.S, Album, "Night Swim");
             Assert.Empty(h.Platform.DownloadSheets);
             Assert.Equal(new CoreCommand.Download(Album), h.Core.Sent[^1]);
         }
@@ -57,7 +57,7 @@ public class DownloadSheetTests
         using var cancelled = Harness();
         cancelled.Platform.DownloadSheetAnswer = false;
         var before = cancelled.Core.Sent.Count;
-        DownloadActions.DownloadAsync(cancelled.S, Album, "Night Swim").GetAwaiter().GetResult();
+        await DownloadActions.DownloadAsync(cancelled.S, Album, "Night Swim");
         Assert.Single(cancelled.Platform.DownloadSheets);
         Assert.Equal(before, cancelled.Core.Sent.Count);
     }
