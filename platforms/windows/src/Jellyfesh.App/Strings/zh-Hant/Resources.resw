@@ -1531,8 +1531,20 @@
   <data name="NowPlaying_Seek.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>播放位置</value>
   </data>
+  <data name="NowPlaying_Translations.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>顯示翻譯</value>
+  </data>
+  <data name="NowPlaying_Translations.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>顯示翻譯 (Ctrl+Shift+T)</value>
+  </data>
   <data name="NowPlaying_Views.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>正在播放檢視</value>
+  </data>
+  <data name="NowPlaying_Vinyl.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>黑膠唱片</value>
+  </data>
+  <data name="NowPlaying_Vinyl.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>黑膠唱片</value>
   </data>
   <data name="NowPlaying_Volume.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>音量</value>
