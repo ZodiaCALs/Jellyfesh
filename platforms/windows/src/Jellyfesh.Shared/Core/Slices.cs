@@ -46,7 +46,16 @@ public sealed record NowPlayingInfo(
     AudioFormat? Quality = null,
     IReadOnlyList<StreamingQuality>? Qualities = null,
     QualityNote? QualityNote = null,
-    StreamingQuality? QualityLevel = null);
+    StreamingQuality? QualityLevel = null,
+    IReadOnlyList<ArtistLink>? Artists = null,
+    ItemRef? AlbumPage = null);
+
+/// <summary>
+/// A piece of Now Playing's artist line (ADR-0038 §3): an artist's name and the page it opens
+/// (<see cref="ItemRef.Artist"/>, or <see cref="ItemRef.Source"/> with an artist), or plain text
+/// (<paramref name="Page"/> null). Joined, the pieces' texts are the artist line.
+/// </summary>
+public sealed record ArtistLink(string Text, ItemRef? Page);
 
 public enum LyricTiming
 {
@@ -251,7 +260,9 @@ public sealed record RemoteState(
     RemoteDevice? Device,
     IReadOnlyList<RemoteDevice> Devices,
     string? Error,
-    QualityNote? QualityNote = null)
+    QualityNote? QualityNote = null,
+    IReadOnlyList<ArtistLink>? Artists = null,
+    ItemRef? AlbumPage = null)
 {
     public static RemoteState Initial { get; } =
         new(0, null, null, PlaybackStatus.Stopped, null, null, default, false, RepeatMode.Off, null, [], null);

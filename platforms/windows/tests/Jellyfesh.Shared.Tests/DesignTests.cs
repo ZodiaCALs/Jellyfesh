@@ -32,7 +32,12 @@ public class DesignTests
         Assert.Equal(SeekGeometry.MiniHeight, Dim("player", "mini-height"));
         Assert.Equal(SeekGeometry.BarHeight, Dim("player", "bar-height"));
         Assert.Equal(NowPlayingMotion.ArtworkPausedScale, Num("player", "artwork-paused-scale"));
-        Assert.Equal(NowPlayingMotion.InactiveLineScale, Num("lyrics", "scale-inactive"));
+        // Every lyric line keeps its size (ADR-0038); the record's numbers are the vinyl tokens.
+        Assert.Equal(VinylMotion.TurnMs, Dim("vinyl", "turn"));
+        Assert.Equal(VinylMotion.Label, Num("vinyl", "label"), 9);
+        Assert.Equal(VinylMotion.Hole, Num("vinyl", "hole"), 9);
+        Assert.Equal(VinylMotion.GrooveStep, Num("vinyl", "groove-step"), 9);
+        Assert.Equal(VinylMotion.GrooveAlpha, Num("vinyl", "groove-alpha"), 9);
         Assert.Equal(NowPlayingMotion.SmallLyrics, Num("lyrics", "scale-small"));
         Assert.Equal(NowPlayingMotion.LargeLyrics, Num("lyrics", "scale-large"));
         Assert.Equal(NowPlayingMotion.Stagger.TotalMilliseconds, Dim("lyrics", "stagger"));
@@ -117,8 +122,6 @@ public class DesignTests
         Assert.Equal(LyricLineRole.Active, NowPlayingMotion.Role(3, 3));
         Assert.Equal(LyricLineRole.Upcoming, NowPlayingMotion.Role(4, 3));
         Assert.Equal(LyricLineRole.Upcoming, NowPlayingMotion.Role(0, -1)); // before the first line
-        Assert.Equal(1, NowPlayingMotion.LineScale(LyricLineRole.Active));
-        Assert.Equal(0.92, NowPlayingMotion.LineScale(LyricLineRole.Sung)); // Luminous
         Assert.Equal(0.8, NowPlayingMotion.LyricsScale(LyricsSize.Small));
         Assert.Equal(1, NowPlayingMotion.LyricsScale(LyricsSize.Medium));
         Assert.Equal(1.2, NowPlayingMotion.LyricsScale(LyricsSize.Large));

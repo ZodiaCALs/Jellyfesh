@@ -65,6 +65,10 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private LookState _look = LookState.Default;
 
+    /// <summary>Now Playing shows Show Translations (ADR-0038 §2): the song's lyrics have a translation with a line.</summary>
+    [ObservableProperty]
+    private bool _hasTranslation;
+
     public AppViewModel(
         ICoreClient core,
         IUiDispatcher ui,
@@ -214,6 +218,32 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Show Translations (Now Playing's button, Ctrl+Shift+T; ADR-0038 §2): switches Settings ›
+    /// Appearance › Lyrics › Show Translations while the song has a translation; nothing otherwise,
+    /// as the button is hidden then.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleTranslations()
+    {
+        if (HasTranslation)
+        {
+            var settings = Services.Hub.State.Settings;
+            Services.Send(new CoreCommand.SetSettings(settings with { ShowTranslation = !settings.ShowTranslation }));
+        }
+    }
+
+    /// <summary>
+    /// Vinyl (Now Playing's button; ADR-0038 §4): part of Customize, so with Pro it switches the
+    /// setting the core keeps with the look, and without Pro it opens the Pro sheet.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleVinyl() => Pro.Require(() =>
+    {
+        var settings = Services.Hub.State.Settings;
+        Services.Send(new CoreCommand.SetSettings(settings with { Vinyl = !settings.Vinyl }));
+    });
+
     private void OnChanged(SliceChange changes)
     {
         var state = Services.Hub.State;
@@ -256,6 +286,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
             Lyrics.Load(remote ? null : state.Lyrics, remote ? null : state.NowPlaying?.Uid);
             LyricsBar.Load(remote ? null : state.Lyrics, remote ? null : state.NowPlaying?.Uid);
             Services.Ticker.Invalidate();
+            HasTranslation = !remote && state.Lyrics is { } lyrics && lyrics.Uid == state.NowPlaying?.Uid && NowPlayingNames.HasTranslation(lyrics.Doc);
         }
 
         if (changes.HasFlag(SliceChange.Settings))

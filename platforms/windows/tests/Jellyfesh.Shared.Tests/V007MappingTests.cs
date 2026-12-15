@@ -51,7 +51,7 @@ public class V007MappingTests
         var looks = Events("Look").Cast<M.CoreEvent.Look>().Select(l => l.State).ToList();
         var custom = looks.Single(l => l.Customized);
         Assert.Equal((1.5f, 0.25f, 0.5f, M.Typeface.Rounded, 1.15f), (custom.CornerScale, custom.Glass, custom.Aurora, custom.Typeface, custom.TextScale));
-        Assert.Equal((M.Density.Roomy, M.LyricsWeight.Heavy, 0.8f), (custom.Density, custom.LyricsWeight, custom.LyricsGlow));
+        Assert.Equal((M.Density.Roomy, M.LyricsWeight.Heavy, true), (custom.Density, custom.LyricsWeight, custom.Vinyl));
         Assert.Equal(new M.LyricsHighlight.Custom(0xFF8800), custom.LyricsHighlight);
         Assert.Equal([M.Place.Songs, M.Place.Home, M.Place.Search], custom.Sidebar);
         Assert.Equal([M.HomeSection.Favourites, M.HomeSection.Summary], custom.Home);

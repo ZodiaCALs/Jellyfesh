@@ -224,7 +224,12 @@ public static class FfiMapping
         n.Quality is null ? null : ToModel(n.Quality),
         n.Qualities is null ? null : List(n.Qualities, ToModel),
         n.QualityNote is null ? null : ToModel(n.QualityNote),
-        n.QualityLevel is { } level ? ToModel(level) : null);
+        n.QualityLevel is { } level ? ToModel(level) : null,
+        n.Artists is null ? null : List(n.Artists, ToModel),
+        n.AlbumPage is null ? null : ToModel(n.AlbumPage));
+
+    /// <summary>A piece of Now Playing's artist line (ADR-0038 §3).</summary>
+    public static M.ArtistLink ToModel(F.ArtistLink a) => new(a.Text, a.Page is null ? null : ToModel(a.Page));
 
     public static M.ArtworkRef ToModel(F.ArtworkRef a) => a switch
     {
@@ -339,7 +344,8 @@ public static class FfiMapping
             _ => M.RadioExplore.Balanced,
         },
         ToModel(s.GlassStyle),
-        ToModel(s.FluidMotion));
+        ToModel(s.FluidMotion),
+        s.Vinyl);
 
     public static M.NowPlayingBackground ToModel(F.NowPlayingBackground b) => b switch
     {
@@ -488,7 +494,9 @@ public static class FfiMapping
         r.Device is null ? null : ToModel(r.Device),
         List(r.Devices, ToModel),
         r.Error,
-        r.QualityNote is null ? null : ToModel(r.QualityNote));
+        r.QualityNote is null ? null : ToModel(r.QualityNote),
+        r.Artists is null ? null : List(r.Artists, ToModel),
+        r.AlbumPage is null ? null : ToModel(r.AlbumPage));
 
     public static M.RemoteDevice ToModel(F.RemoteDevice d) => new(
         d.Id,
@@ -607,7 +615,6 @@ public static class FfiMapping
             F.LyricsWeight.Heavy => M.LyricsWeight.Heavy,
             _ => M.LyricsWeight.Bold,
         },
-        l.LyricsGlow,
         l.LyricsHighlight switch
         {
             F.LyricsHighlight.Accent => new M.LyricsHighlight.Accent(),
@@ -651,7 +658,8 @@ public static class FfiMapping
         ToModel(l.GlassStyle),
         l.GlassRecipe is null ? null : ToModel(l.GlassRecipe),
         ToModel(l.Backdrop),
-        l.Fluid is null ? null : ToModel(l.Fluid));
+        l.Fluid is null ? null : ToModel(l.Fluid),
+        l.Vinyl);
 
     public static M.ProState ToModel(F.ProSnapshot p) => new(
         p.Version,
@@ -1272,7 +1280,8 @@ public static class FfiMapping
             M.FluidMotion.Calm => F.FluidMotion.Calm,
             M.FluidMotion.Lively => F.FluidMotion.Lively,
             _ => F.FluidMotion.Flowing,
-        });
+        },
+        Vinyl: s.Vinyl);
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 
