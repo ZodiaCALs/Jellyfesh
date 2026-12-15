@@ -838,4 +838,22 @@
     <string name="radio_offline">You’re offline, and none of your liked songs is on this device.</string>
     <string name="group_not_sorted">Not Sorted</string>
     <string name="group_not_sorted_reason">%1$s doesn’t allow its songs to be used with AI.</string>
+    <!-- Customize looks (v0.1.1, ADR-0039): glass styles, the Fluid backdrop, the font picker. -->
+    <string name="glass_style">Glass Style</string>
+    <string name="glass_style_desc">How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.</string>
+    <string name="glass_standard">Standard</string>
+    <string name="glass_clear">Clear</string>
+    <string name="glass_smoked">Smoked</string>
+    <string name="glass_milky">Milky</string>
+    <string name="glass_deep">Deep</string>
+    <string name="style_fluid">Fluid</string>
+    <string name="style_fluid_desc">Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.</string>
+    <string name="fluid_motion">Fluid Motion</string>
+    <string name="fluid_calm">Calm</string>
+    <string name="fluid_flowing">Flowing</string>
+    <string name="fluid_lively">Lively</string>
+    <string name="font_search">Search Fonts</string>
+    <string name="font_device">Fonts on This Device</string>
+    <string name="font_none">No Fonts Found</string>
+    <string name="font_missing">%1$s isn’t on this device, so Jellyfesh uses the system font.</string>
 </resources>

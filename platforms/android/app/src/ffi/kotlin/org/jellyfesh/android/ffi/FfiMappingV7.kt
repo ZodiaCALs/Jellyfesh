@@ -308,6 +308,11 @@ object FfiMappingV7 {
         },
         customized = customized,
         plugin = plugin,
+        fontFamily = fontFamily,
+        glassStyle = with(FfiMappingV11) { glassStyle.toLogic() },
+        glassRecipe = with(FfiMappingV11) { glassRecipe.toLogic() },
+        backdrop = with(FfiMappingV11) { backdrop.toLogic() },
+        fluid = fluid?.let { with(FfiMappingV11) { it.toLogic() } },
     )
 
     fun FProSnapshot.toLogic(): ProSnapshot = ProSnapshot(

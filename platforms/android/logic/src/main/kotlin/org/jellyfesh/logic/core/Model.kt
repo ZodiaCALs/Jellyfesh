@@ -77,7 +77,14 @@ enum class BackdropStyle { Artwork, Misty }
  * Now Playing Background (ADR-0029 §6): the baked artwork backdrop, the Blurred Cover (the cover
  * itself, baked blurred by the core), or Misty's field. The core keeps [BackdropStyle] in step.
  */
-enum class NowPlayingBackground { Artwork, BlurredCover, Misty }
+/** Now Playing Backdrop; Fluid (v0.1.1, ADR-0039) needs Jellyfesh Pro: [LookSnapshot.backdrop] says what to draw. */
+enum class NowPlayingBackground { Artwork, BlurredCover, Misty, Fluid }
+
+/** Glass Style (Settings › Appearance › Transparency; ADR-0039, Jellyfesh Pro), in Settings' order. */
+enum class GlassStyle { Standard, Clear, Frosted, Smoked, Milky, Deep }
+
+/** How the Fluid backdrop moves (ADR-0039), slowest first. */
+enum class FluidMotion { Calm, Flowing, Lively }
 
 sealed interface HueSource {
     data object Artwork : HueSource
@@ -174,6 +181,10 @@ data class Settings(
     val nowPlayingBackground: NowPlayingBackground = NowPlayingBackground.Artwork,
     /** Settings › Appearance › Transparency › Panel Material (Misty 1.2 MAT-05). */
     val panelMaterial: org.jellyfesh.logic.theme.PanelMaterial = org.jellyfesh.logic.theme.PanelMaterial.Solid,
+    /** Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro). */
+    val glassStyle: GlassStyle = GlassStyle.Standard,
+    /** Fluid Motion, with the Fluid backdrop (ADR-0039). */
+    val fluidMotion: FluidMotion = FluidMotion.Flowing,
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */
@@ -750,10 +761,14 @@ data class ThemeSnapshot(
     /** The Blurred Cover baked for each appearance (ADR-0029 §6): a small file, drawn scaled up. */
     val blurredCoverLight: String? = null,
     val blurredCoverDark: String? = null,
+    /** The Fluid backdrop's four colours (ARGB, the base first) for each appearance (ADR-0039). */
+    val fluidLight: List<Int> = emptyList(),
+    val fluidDark: List<Int> = emptyList(),
 ) {
     fun theme(dark: Boolean): Theme = if (dark) this.dark else light
     fun backdrop(dark: Boolean): String? = if (dark) backdropDark else backdropLight
     fun blurredCover(dark: Boolean): String? = if (dark) blurredCoverDark else blurredCoverLight
+    fun fluid(dark: Boolean): List<Int> = if (dark) fluidDark else fluidLight
 }
 
 /** Everything a UI mirrors, as `snapshot()` returns it. */

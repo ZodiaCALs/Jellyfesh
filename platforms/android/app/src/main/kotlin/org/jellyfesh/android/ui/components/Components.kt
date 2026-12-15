@@ -767,7 +767,14 @@ fun SettingRow(
  * in sheets and 16 dp in a [Panel].
  */
 @Composable
-fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, inset: Dp = 20.dp) {
+fun ChoiceRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    inset: Dp = 20.dp,
+    fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
+) {
     val colors = Jf.colors
     Row(
         modifier
@@ -780,7 +787,7 @@ fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
     ) {
         JfText(
             label,
-            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize),
+            style = JfType.listTitle.copy(fontSize = JfType.body.fontSize, fontFamily = fontFamily),
             color = if (selected) colors.accentText else colors.ink90,
             maxLines = 1,
             modifier = Modifier.weight(1f),

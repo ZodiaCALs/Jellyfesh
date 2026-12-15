@@ -140,10 +140,16 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
         val width = maxWidth
         val height = maxHeight
         val wide = width >= 720.dp && width > height
+        // The look says the backdrop to draw (Fluid needs Pro, ADR-0039). The Fluid backdrop moves, so it stays out of
+        // the glass's capture (taken once per theme): the dock shows it live through its tint, with no stale blur.
+        val backdrop = NowPlayingBackdrops.of(state.settings, state.theme, dark, PlayerModel.isRemote(state), Jf.look.state)
+        if (backdrop is NowPlayingBackdrop.Fluid) {
+            org.jellyfesh.android.ui.theme.FluidBackdrop(backdrop.spec, backdrop.colours, moving = !Jf.effects.reduceMotion)
+        }
         GlassBackdrop(Modifier.fillMaxSize(), invalidateKey = state.theme) {
             // Now Playing Background (v0.0.10): the artwork backdrop, the Blurred Cover or the field. The core
             // bakes none for a remote session's song: the field stands in rather than another song's.
-            Backdrop(NowPlayingBackdrops.of(state.settings, state.theme, dark, PlayerModel.isRemote(state)))
+            if (backdrop !is NowPlayingBackdrop.Fluid) Backdrop(backdrop)
             // The next song may show no comments: the pane goes back to the layout's own.
             if (panel == NowPlayingPanel.Comments && !CommentsModel.offered(state.sources, track?.local?.track)) panel = null
             // The look's layout (ADR-0020): Stage (v0.0.6), Artwork or Lyrics.
@@ -225,6 +231,8 @@ private fun Backdrop(backdrop: NowPlayingBackdrop) {
     Crossfade(backdrop, animationSpec = tween(if (reduce) 0 else Tokens.Motion.dur4Ms, easing = JfMotion.Fluid), label = "backdrop") { shown ->
         when (shown) {
             NowPlayingBackdrop.Misty -> MistyField(Modifier.fillMaxSize())
+            // Drawn behind the glass's capture instead (see above).
+            is NowPlayingBackdrop.Fluid -> Unit
             is NowPlayingBackdrop.Image -> {
                 val image = rememberArtwork(graph.images, ArtKey.File(shown.path), 256)
                 if (image == null) {

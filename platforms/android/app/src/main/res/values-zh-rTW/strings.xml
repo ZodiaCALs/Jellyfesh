@@ -792,4 +792,22 @@
     <string name="radio_offline">你已離線，而你最愛的歌曲都不在此裝置上。</string>
     <string name="group_not_sorted">未分類</string>
     <string name="group_not_sorted_reason">%1$s 不允許其歌曲用於 AI。</string>
+    <!-- Customize looks (v0.1.1, ADR-0039): glass styles, the Fluid backdrop, the font picker. -->
+    <string name="glass_style">玻璃樣式</string>
+    <string name="glass_style_desc">整個 App 中玻璃的外觀：標準是 Misty 的玻璃，其他樣式會改變模糊、色調和色彩。</string>
+    <string name="glass_standard">標準</string>
+    <string name="glass_clear">透明</string>
+    <string name="glass_smoked">煙灰</string>
+    <string name="glass_milky">乳白</string>
+    <string name="glass_deep">深邃</string>
+    <string name="style_fluid">流體</string>
+    <string name="style_fluid_desc">流體會讓封面的顏色在正在播放背景中緩緩流動。減少動態效果時保持靜止。</string>
+    <string name="fluid_motion">流體動態</string>
+    <string name="fluid_calm">平靜</string>
+    <string name="fluid_flowing">流暢</string>
+    <string name="fluid_lively">活潑</string>
+    <string name="font_search">搜尋字體</string>
+    <string name="font_device">此裝置上的字體</string>
+    <string name="font_none">找不到字體</string>
+    <string name="font_missing">「%1$s」不在此裝置上，因此 Jellyfesh 使用系統字體。</string>
 </resources>

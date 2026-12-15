@@ -88,6 +88,9 @@ sealed interface NowPlayingBackdrop {
 
     /** Misty's field. */
     data object Misty : NowPlayingBackdrop
+
+    /** The Fluid backdrop (ADR-0039, Jellyfesh Pro): [spec]'s glows in [colours] (ARGB, the base first). */
+    data class Fluid(val spec: org.jellyfesh.logic.core.FluidSpec, val colours: List<Int>) : NowPlayingBackdrop
 }
 
 /**
@@ -96,12 +99,32 @@ sealed interface NowPlayingBackdrop {
  * use. Without its image (no cover yet, a remote session's song) the field stands in.
  */
 object NowPlayingBackdrops {
-    fun of(settings: org.jellyfesh.logic.core.Settings, theme: org.jellyfesh.logic.core.ThemeSnapshot?, dark: Boolean, remote: Boolean): NowPlayingBackdrop {
+    /**
+     * The backdrop to draw: the look's (ADR-0039: Fluid needs Pro, so the core says Artwork while it is off), or
+     * without a look the settings' with Fluid as Artwork. Fluid takes the theme's four colours.
+     */
+    fun of(
+        settings: org.jellyfesh.logic.core.Settings,
+        theme: org.jellyfesh.logic.core.ThemeSnapshot?,
+        dark: Boolean,
+        remote: Boolean,
+        look: org.jellyfesh.logic.core.LookSnapshot? = null,
+    ): NowPlayingBackdrop {
         if (remote || theme == null) return NowPlayingBackdrop.Misty
-        return when (settings.nowPlayingBackground) {
+        val chosen = look?.backdrop ?: settings.nowPlayingBackground
+        return when (chosen) {
             org.jellyfesh.logic.core.NowPlayingBackground.Artwork -> theme.backdrop(dark)?.let { NowPlayingBackdrop.Image(it, blurredCover = false) }
             org.jellyfesh.logic.core.NowPlayingBackground.BlurredCover -> theme.blurredCover(dark)?.let { NowPlayingBackdrop.Image(it, blurredCover = true) }
             org.jellyfesh.logic.core.NowPlayingBackground.Misty -> null
+            org.jellyfesh.logic.core.NowPlayingBackground.Fluid -> {
+                val spec = look?.fluid
+                val colours = theme.fluid(dark)
+                if (spec != null && colours.size >= 4) {
+                    NowPlayingBackdrop.Fluid(spec, colours.take(4))
+                } else {
+                    theme.backdrop(dark)?.let { NowPlayingBackdrop.Image(it, blurredCover = false) }
+                }
+            }
         } ?: NowPlayingBackdrop.Misty
     }
 

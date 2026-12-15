@@ -75,6 +75,20 @@ sealed interface SchemaField {
         }
     }
 
+    /**
+     * The interface font (`"format": "font"`, profile 1.6; ADR-0039): one of [presets] (value and title) or a font's
+     * family name, picked from a searchable list of the presets and the device's fonts.
+     */
+    data class Font(
+        override val key: String,
+        override val title: String,
+        override val description: String?,
+        override val required: Boolean,
+        val presets: List<Pair<String, String>>,
+        val default: String?,
+        override val group: String? = null,
+    ) : SchemaField
+
     data class Toggle(
         override val key: String,
         override val title: String,
@@ -157,6 +171,10 @@ object SettingsSchema {
             val options = options(items) ?: return null
             val default = (node["default"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
             return SchemaField.Checklist(key, title, description, required, options, default, group)
+        }
+        if (node.string("type") == "string" && node.string("format") == "font") {
+            val presets = options(node).orEmpty().mapNotNull { o -> o.value.contentOrNull?.let { it to o.label } }
+            return SchemaField.Font(key, title, description, required, presets, node.string("default"), group)
         }
         options(node)?.let { options ->
             return SchemaField.Choice(key, title, description, required, options, node["default"] as? JsonPrimitive, group)
@@ -270,6 +288,7 @@ object SettingsSchema {
                 is SchemaField.Toggle -> (v?.booleanOrNull ?: f.default).toString()
                 is SchemaField.Choice -> (v ?: f.default)?.contentOrNull.orEmpty()
                 is SchemaField.Colour -> v?.contentOrNull?.let(ColourWell::normalise) ?: f.default.orEmpty()
+                is SchemaField.Font -> v?.contentOrNull ?: f.default.orEmpty()
                 is SchemaField.Checklist -> checklistText(
                     (current[f.key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: f.default,
                 )
@@ -306,6 +325,8 @@ object SettingsSchema {
                 is SchemaField.Toggle -> null
                 is SchemaField.Choice -> if (f.options.none { it.value.contentOrNull == text }) FieldError.NotAnOption else null
                 is SchemaField.Colour -> if (ColourWell.parse(text) == null) FieldError.NotAColour else null
+                // A preset or a family name (plugin API 1.6: 1–128 characters).
+                is SchemaField.Font -> if (text.isBlank() || text.trim().length > org.jellyfesh.logic.settings.Fonts.MAX_NAME) FieldError.TooLong else null
                 is SchemaField.Checklist -> {
                     val items = checklist(text)
                     val known = f.options.mapNotNull { it.value.contentOrNull }.toSet()
@@ -329,6 +350,7 @@ object SettingsSchema {
                 is SchemaField.Toggle -> JsonPrimitive(text.toBoolean())
                 is SchemaField.Choice -> f.options.firstOrNull { it.value.contentOrNull == text }?.value ?: JsonNull
                 is SchemaField.Colour -> ColourWell.normalise(text)?.let(::JsonPrimitive) ?: JsonNull
+                is SchemaField.Font -> JsonPrimitive(text.trim())
                 is SchemaField.Checklist -> JsonArray(checklist(text).map(::JsonPrimitive))
             }
         }

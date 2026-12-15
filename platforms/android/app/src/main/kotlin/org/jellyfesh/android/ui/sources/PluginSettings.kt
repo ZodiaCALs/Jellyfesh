@@ -176,6 +176,77 @@ private fun FieldControl(field: SchemaField, value: String, error: String?, onCh
         }
         is SchemaField.Colour -> ColourField(field, value, error, onChange)
         is SchemaField.Checklist -> ChecklistField(field, value, error, onChange)
+        is SchemaField.Font -> FontField(field, value, error, onChange)
+    }
+}
+
+/**
+ * `format: font` (ADR-0039): the font in use, drawn in itself, and a searchable list of the presets and the device's
+ * fonts. A family the device lacks says so; the system's font stands in for it.
+ */
+@Composable
+private fun FontField(field: SchemaField.Font, value: String, error: String?, onChange: (String) -> Unit) {
+    val overlays = LocalOverlays.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { org.jellyfesh.android.system.DeviceFonts.load() }
+    val fonts = org.jellyfesh.android.system.DeviceFonts
+    val missing = fonts.loaded && org.jellyfesh.logic.settings.Fonts.isFamily(value, field.presets) && !fonts.installed(value)
+    val missingText = androidx.compose.ui.res.stringResource(R.string.font_missing, value)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .bleed(16.dp)
+                .heightIn(min = 52.dp)
+                .clickable(role = Role.Button) {
+                    overlays.showSheet(field.title) { dismiss -> FontList(field, value) { chosen -> onChange(chosen); dismiss() } }
+                }
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            JfText(field.title, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize), modifier = Modifier.weight(1f))
+            JfText(
+                org.jellyfesh.logic.settings.Fonts.title(value, field.presets),
+                style = JfType.small.copy(fontFamily = fonts.family(value)),
+                color = Jf.colors.ink70,
+                maxLines = 1,
+            )
+            JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink50, size = 18.dp)
+        }
+        FieldNotes(if (missing) missingText else field.description, error)
+    }
+}
+
+/** The picker: a search field over the presets, then the device's fonts, each in its own face. */
+@Composable
+private fun FontList(field: SchemaField.Font, value: String, choose: (String) -> Unit) {
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val fonts = org.jellyfesh.android.system.DeviceFonts
+    val choices = org.jellyfesh.logic.settings.Fonts.choices(field.presets, fonts.families, query)
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        org.jellyfesh.android.ui.theme.JfTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = androidx.compose.ui.res.stringResource(R.string.font_search),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+            items(choices.size, key = { "${choices[it].family}:${choices[it].value}" }) { index ->
+                val choice = choices[index]
+                if (choice.family && (index == 0 || !choices[index - 1].family)) {
+                    JfText(
+                        androidx.compose.ui.res.stringResource(R.string.font_device),
+                        style = JfType.label,
+                        color = Jf.colors.ink70,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+                    )
+                }
+                ChoiceRow(choice.title, choice.value == value, { choose(choice.value) }, fontFamily = if (choice.family) fonts.family(choice.value) else null)
+            }
+            if (choices.isEmpty()) {
+                item { JfText(androidx.compose.ui.res.stringResource(R.string.font_none), style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(16.dp)) }
+            }
+        }
     }
 }
 

@@ -792,4 +792,22 @@
     <string name="radio_offline">オフラインで、お気に入りの曲がこのデバイスにありません。</string>
     <string name="group_not_sorted">未分類</string>
     <string name="group_not_sorted_reason">%1$sはAIでの曲の利用を許可していません。</string>
+    <!-- Customize looks (v0.1.1, ADR-0039): glass styles, the Fluid backdrop, the font picker. -->
+    <string name="glass_style">ガラスのスタイル</string>
+    <string name="glass_style_desc">アプリ全体のガラスの見た目です。標準は Misty のガラスで、ほかのスタイルはぼかし、色合い、彩度を変えます。</string>
+    <string name="glass_standard">標準</string>
+    <string name="glass_clear">透明</string>
+    <string name="glass_smoked">スモーク</string>
+    <string name="glass_milky">乳白</string>
+    <string name="glass_deep">ディープ</string>
+    <string name="style_fluid">流体</string>
+    <string name="style_fluid_desc">流体は、ジャケットの色を再生中の背景でゆっくり動かします。動きを減らす設定がオンのときは止まったままです。</string>
+    <string name="fluid_motion">流体の動き</string>
+    <string name="fluid_calm">穏やか</string>
+    <string name="fluid_flowing">なめらか</string>
+    <string name="fluid_lively">軽快</string>
+    <string name="font_search">フォントを検索</string>
+    <string name="font_device">このデバイスのフォント</string>
+    <string name="font_none">フォントが見つかりません</string>
+    <string name="font_missing">「%1$s」はこのデバイスにないため、Jellyfesh はシステムフォントを使います。</string>
 </resources>

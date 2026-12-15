@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
@@ -82,6 +83,9 @@ class JfColors internal constructor(
     val danger: Color get() = get(Tokens.Semantic.danger)
     val warning: Color get() = get(Tokens.Semantic.warning)
     val success: Color get() = get(Tokens.Semantic.success)
+
+    /** A theme colour by its name (a glass style's own tint, `glass-styles.smoke`), as ARGB. */
+    fun argb(name: String): Int = get(ThemeColorKey(name)).toArgb()
 }
 
 /** Durations and curves (Tokens.Motion), and the rule that reduced motion completes at once (MOT-12). */
@@ -180,6 +184,9 @@ fun JfTheme(
     }
     val colors = remember(from, to) { JfColors(from, to, progress.asState()) }
     val indication = remember(colors) { PressFill(colors) }
+    // Typeface names a font on the device (ADR-0039): its files are read once, off the main thread.
+    val family = look.state.fontFamily
+    LaunchedEffect(family) { if (family != null) org.jellyfesh.android.system.DeviceFonts.load() }
     // The look's text size scales every sp (the person's own font size stays under it).
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scaled = remember(density, look.textScale) {
