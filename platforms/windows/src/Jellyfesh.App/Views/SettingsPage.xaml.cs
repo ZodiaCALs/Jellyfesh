@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
 using Jellyfesh.App.Controls;
+using Jellyfesh.App.Platform;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
 using Jellyfesh.Appearance;
@@ -196,6 +197,11 @@ public sealed partial class SettingsPage : JfPage
             ArtworkStyle.IsChecked = ViewModel.StyleIndex == 0;
             BlurredCoverStyle.IsChecked = ViewModel.StyleIndex == 1;
             MistyStyle.IsChecked = ViewModel.StyleIndex == 2;
+            FluidStyle.IsChecked = ViewModel.StyleIndex == 3;
+            FluidCalm.IsChecked = ViewModel.FluidMotionIndex == 0;
+            FluidFlowing.IsChecked = ViewModel.FluidMotionIndex == 1;
+            FluidLively.IsChecked = ViewModel.FluidMotionIndex == 2;
+            GlassStyleBox.SelectedIndex = ViewModel.GlassStyleIndex;
             SystemMode.IsChecked = ViewModel.AppearanceIndex == 0;
             LightMode.IsChecked = ViewModel.AppearanceIndex == 1;
             DarkMode.IsChecked = ViewModel.AppearanceIndex == 2;
@@ -232,7 +238,8 @@ public sealed partial class SettingsPage : JfPage
             or nameof(SettingsViewModel.AppearanceIndex) or nameof(SettingsViewModel.SwatchIndex)
             or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
             or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
-            or nameof(SettingsViewModel.RadioExplore))
+            or nameof(SettingsViewModel.RadioExplore)
+            or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex))
         {
             SyncChoices();
         }
@@ -287,7 +294,33 @@ public sealed partial class SettingsPage : JfPage
     {
         if (!_syncing)
         {
-            ViewModel.StyleIndex = ReferenceEquals(sender, MistyStyle) ? 2 : ReferenceEquals(sender, BlurredCoverStyle) ? 1 : 0;
+            ViewModel.StyleIndex = ReferenceEquals(sender, FluidStyle) ? 3
+                : ReferenceEquals(sender, MistyStyle) ? 2
+                : ReferenceEquals(sender, BlurredCoverStyle) ? 1
+                : 0;
+            DispatcherQueue.TryEnqueue(SyncChoices); // Fluid without Pro: the backdrop in use again
+        }
+    }
+
+    /// <summary>
+    /// Glass Style (ADR-0039): the view model opens the Pro sheet for a style that needs Pro while it
+    /// is off and keeps the style in use, which the box then shows again.
+    /// </summary>
+    private void OnGlassStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing && GlassStyleBox.SelectedIndex >= 0)
+        {
+            ViewModel.GlassStyleIndex = GlassStyleBox.SelectedIndex;
+            DispatcherQueue.TryEnqueue(SyncChoices);
+        }
+    }
+
+    /// <summary>Fluid Motion (ADR-0039): Calm, Flowing or Lively.</summary>
+    private void OnFluidMotionChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.FluidMotionIndex = ReferenceEquals(sender, FluidCalm) ? 0 : ReferenceEquals(sender, FluidLively) ? 2 : 1;
         }
     }
 
@@ -383,6 +416,35 @@ public sealed partial class SettingsPage : JfPage
         // The Blurred Cover as the core baked it for this appearance; the Misty field without a cover.
         var blurred = AppHost.App.BlurredCoverPath;
         BlurredCoverStylePreview.Source = blurred is null ? null : new BitmapImage(new Uri(blurred));
+        ShowFluidPreview();
+    }
+
+    /// <summary>Fluid's preview: the cover's colours in three still glows over the first (ADR-0039).</summary>
+    private void ShowFluidPreview()
+    {
+        var colours = AppHost.App.FluidColors;
+        FluidPreview.Children.Clear();
+        if (colours.Count < 4)
+        {
+            return;
+        }
+
+        FluidPreview.Background = new SolidColorBrush(ThemeBrushes.ToColor(colours[0]));
+        foreach (var (index, x, y) in new[] { (1, 0.2, 0.25), (2, 0.85, 0.3), (3, 0.3, 0.9) })
+        {
+            var c = ThemeBrushes.ToColor(colours[index]);
+            var glow = new RadialGradientBrush
+            {
+                Center = new Windows.Foundation.Point(x, y),
+                GradientOrigin = new Windows.Foundation.Point(x, y),
+                RadiusX = 0.6,
+                RadiusY = 0.9,
+                MappingMode = BrushMappingMode.RelativeToBoundingBox,
+            };
+            glow.GradientStops.Add(new GradientStop { Color = c, Offset = 0 });
+            glow.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, c.R, c.G, c.B), Offset = 1 });
+            FluidPreview.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = glow });
+        }
     }
 
     private void ShowHuePreview()
@@ -437,6 +499,65 @@ public sealed partial class SettingsPage : JfPage
             item.IsChecked = box.IsChecked == true;
         }
     }
+
+    // ---- font fields (profile 1.6, ADR-0039): the presets, then this PC's families, searchable ----
+
+    /// <summary>A font field takes focus: every choice is listed.</summary>
+    private async void OnFontFieldFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is AutoSuggestBox { DataContext: SettingField field } box)
+        {
+            var installed = await SystemFonts.FamiliesAsync();
+            box.ItemsSource = FontChoices.Suggestions(field.Options, installed, string.Empty);
+            box.IsSuggestionListOpen = true;
+            ShowFontNote(field, installed);
+        }
+    }
+
+    /// <summary>Typing narrows the choices (case and accents aside).</summary>
+    private async void OnFontFieldTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput && sender.DataContext is SettingField field)
+        {
+            var installed = await SystemFonts.FamiliesAsync();
+            sender.ItemsSource = FontChoices.Suggestions(field.Options, installed, sender.Text);
+        }
+    }
+
+    private async void OnFontFieldChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (sender.DataContext is SettingField field && args.SelectedItem is SettingChoice choice)
+        {
+            field.ChooseFont(choice.Value);
+            ShowFontNote(field, await SystemFonts.FamiliesAsync());
+        }
+    }
+
+    /// <summary>Enter takes the chosen suggestion, else the first that matches; the box shows the choice in use.</summary>
+    private async void OnFontFieldSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        if (sender.DataContext is not SettingField field)
+        {
+            return;
+        }
+
+        var installed = await SystemFonts.FamiliesAsync();
+        var choice = args.ChosenSuggestion as SettingChoice
+            ?? FontChoices.Suggestions(field.Options, installed, args.QueryText).FirstOrDefault();
+        if (choice is not null)
+        {
+            field.ChooseFont(choice.Value);
+        }
+
+        sender.Text = field.FontTitle;
+        ShowFontNote(field, installed);
+    }
+
+    /// <summary>"{font} isn’t on this device, so Jellyfesh uses the system font." for a family this PC lacks.</summary>
+    private static void ShowFontNote(SettingField field, IReadOnlyList<string> installed) =>
+        field.Note = installed.Count > 0 && FontChoices.IsMissing(field.Text, field.Options, installed)
+            ? AppHost.L.Format("Settings_FontMissing", field.FontTitle)
+            : null;
 
     /// <summary>A colour well opens on the field's colour.</summary>
     private void OnColorFlyoutOpening(object sender, object e)

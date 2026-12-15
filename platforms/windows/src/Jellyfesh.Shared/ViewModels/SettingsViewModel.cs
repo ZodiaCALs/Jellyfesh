@@ -171,6 +171,15 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     private PanelMaterial _panelMaterial;
 
+    /// <summary>Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro): its index in <see cref="GlassStyles.All"/>.</summary>
+    [ObservableProperty]
+    private int _glassStyleIndex;
+
+    /// <summary>Settings › Appearance › Fluid Motion (with the Fluid backdrop): its index in <see cref="FluidMotions.All"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFluidMotion))]
+    private int _fluidMotionIndex = 1;
+
     /// <summary>The system keeps glass solid (transparency effects off, high contrast, battery saver): the window says.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
@@ -358,6 +367,17 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>The Customize… row's Pro badge: Customize is part of Pro.</summary>
     public bool CustomizeNeedsPro => !Pro.IsActive;
 
+    /// <summary>The glass styles' and Fluid's Pro badges (ADR-0039): they are part of Customize.</summary>
+    public bool LooksNeedPro => !Pro.IsActive;
+
+    /// <summary>The glass styles' names, in <see cref="GlassStyles.All"/>'s order.</summary>
+    public IReadOnlyList<string> GlassStyleNames => _glassStyleNames ??= GlassStyles.All.Select(g => S.L.Get(GlassStyles.NameKey(g))).ToArray();
+
+    private IReadOnlyList<string>? _glassStyleNames;
+
+    /// <summary>Fluid Motion shows while the backdrop is Fluid and Pro is active.</summary>
+    public bool ShowFluidMotion => StyleIndex == 3 && Pro.IsActive;
+
     /// <summary>Raised by Customize… to show Settings › Extensions.</summary>
     public event Action? ExtensionsRequested;
 
@@ -425,6 +445,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             SyncPlugins(state);
             Updates.Update(state.Update, state.Settings);
             OnPropertyChanged(nameof(CustomizeNeedsPro));
+            OnPropertyChanged(nameof(LooksNeedPro));
+            OnPropertyChanged(nameof(ShowFluidMotion));
         }
 
         if (changes.HasFlag(SliceChange.Scan) && !state.Scanning)
@@ -457,13 +479,51 @@ public sealed partial class SettingsViewModel : PageViewModel
         },
     });
 
-    /// <summary>Now Playing Backdrop: Artwork (0), Blurred Cover (1), Misty (2), with the style kept in step.</summary>
-    partial void OnStyleIndexChanged(int value) => Change(s => NowPlayingBackdrops.Choose(s, value switch
+    /// <summary>
+    /// Now Playing Backdrop: Artwork (0), Blurred Cover (1), Misty (2), with the style kept in step,
+    /// or Fluid (3; ADR-0039), which needs Jellyfesh Pro: without it the Pro sheet opens and the
+    /// choice goes back to the one in use.
+    /// </summary>
+    partial void OnStyleIndexChanged(int value)
     {
-        1 => NowPlayingBackground.BlurredCover,
-        2 => NowPlayingBackground.Misty,
-        _ => NowPlayingBackground.Artwork,
-    }));
+        OnPropertyChanged(nameof(ShowFluidMotion));
+        var background = value switch
+        {
+            1 => NowPlayingBackground.BlurredCover,
+            2 => NowPlayingBackground.Misty,
+            3 => NowPlayingBackground.Fluid,
+            _ => NowPlayingBackground.Artwork,
+        };
+        if (!_syncing && NowPlayingBackdrops.NeedsPro(background) && !Pro.Require(() => Change(s => NowPlayingBackdrops.Choose(s, background))))
+        {
+            Apply(S.Hub.State); // the Pro sheet is open: the choice in use stays
+            return;
+        }
+
+        if (!NowPlayingBackdrops.NeedsPro(background))
+        {
+            Change(s => NowPlayingBackdrops.Choose(s, background));
+        }
+    }
+
+    /// <summary>Glass Style (ADR-0039): Standard, or a style that needs Jellyfesh Pro (the Pro sheet opens without it).</summary>
+    partial void OnGlassStyleIndexChanged(int value)
+    {
+        var style = GlassStyles.All[Math.Clamp(value, 0, GlassStyles.All.Count - 1)];
+        if (!_syncing && GlassStyles.NeedsPro(style) && !Pro.Require(() => Change(s => s with { GlassStyle = style })))
+        {
+            Apply(S.Hub.State);
+            return;
+        }
+
+        if (!GlassStyles.NeedsPro(style))
+        {
+            Change(s => s with { GlassStyle = style });
+        }
+    }
+
+    partial void OnFluidMotionIndexChanged(int value) =>
+        Change(s => s with { FluidMotion = FluidMotions.All[Math.Clamp(value, 0, FluidMotions.All.Count - 1)] });
 
     partial void OnHueFromArtworkChanged(bool value) => Change(s => s with
     {
@@ -906,8 +966,11 @@ public sealed partial class SettingsViewModel : PageViewModel
             {
                 NowPlayingBackground.BlurredCover => 1,
                 NowPlayingBackground.Misty => 2,
+                NowPlayingBackground.Fluid => 3,
                 _ => 0,
             };
+            GlassStyleIndex = Math.Max(0, GlassStyles.All.ToList().IndexOf(s.GlassStyle));
+            FluidMotionIndex = Math.Max(0, FluidMotions.All.ToList().IndexOf(s.FluidMotion));
             PanelMaterial = s.PanelMaterial;
             HueFromArtwork = s.HueSource is HueSource.Artwork;
             var lookEchoes = Environment.TickCount64 - _lastLookEditMs <= EchoGuard.TotalMilliseconds;

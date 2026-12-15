@@ -180,11 +180,34 @@
                 </ItemsRepeater>
             </StackPanel>
         </DataTemplate>
+        <!-- Profile 1.6 (ADR-0039): "format": "font", a searchable list of the presets, then this PC's font families. -->
+        <DataTemplate x:Key="FieldFont" x:DataType="settings:SettingField">
+            <StackPanel Spacing="4">
+                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <AutoSuggestBox
+                    x:Uid="Settings_FontSearch"
+                    MinWidth="260"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.Name="{x:Bind Label}"
+                    GotFocus="OnFontFieldFocus"
+                    Header="{x:Bind Label}"
+                    PlaceholderText="Search Fonts"
+                    QueryIcon="Find"
+                    QuerySubmitted="OnFontFieldSubmitted"
+                    SuggestionChosen="OnFontFieldChosen"
+                    Text="{x:Bind FontTitle, Mode=OneWay}"
+                    TextChanged="OnFontFieldTextChanged"
+                    UpdateTextOnSelect="False" />
+                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Note, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Note), Mode=OneWay}" />
+                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+            </StackPanel>
+        </DataTemplate>
         <shell:SettingFieldTemplates
             x:Key="FieldTemplates"
             Checklist="{StaticResource FieldChecklist}"
             Choice="{StaticResource FieldChoice}"
             Color="{StaticResource FieldColor}"
+            Font="{StaticResource FieldFont}"
             Secret="{StaticResource FieldSecret}"
             Slider="{StaticResource FieldSlider}"
             Text="{StaticResource FieldText}"
@@ -342,6 +365,31 @@
                                 <TextBlock x:Uid="Appearance_TransparencyClear" Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="Clear" />
                                 <TextBlock Grid.Column="3" MinWidth="40" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.TransparencyText, Mode=OneWay}" TextAlignment="Right" />
                             </Grid>
+                            <!-- Glass Style (ADR-0039, Jellyfesh Pro): a recipe over every grade; without Pro the Pro sheet opens. -->
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_GlassStyle" Style="{StaticResource JfBodyText}" Text="Glass Style" />
+                                    <TextBlock x:Uid="Appearance_GlassStyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border Grid.Column="1" Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                    <TextBlock x:Uid="Pro_Badge" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
+                                </Border>
+                                <ComboBox
+                                    x:Name="GlassStyleBox"
+                                    x:Uid="Appearance_GlassStyleChoice"
+                                    Grid.Column="2"
+                                    MinWidth="160"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Glass Style"
+                                    IsEnabled="{x:Bind shell:Bind.Not(ViewModel.ReduceEffects), Mode=OneWay}"
+                                    ItemsSource="{x:Bind ViewModel.GlassStyleNames}"
+                                    SelectionChanged="OnGlassStyleChanged" />
+                            </Grid>
                             <!-- Panel Material: what menus and popovers open on, Solid (the default) or Frosted; solid anyway while glass is. -->
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -365,13 +413,18 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Now Playing Backdrop: Artwork, Blurred Cover (v0.0.10) or Misty, with previews. -->
+                    <!-- Now Playing Backdrop: Artwork, Blurred Cover (v0.0.10), Misty or Fluid (v0.1.1, Pro), with previews; Fluid Motion. -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <Grid ColumnSpacing="16" RowSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                 <TextBlock x:Uid="Appearance_Style" Style="{StaticResource CardHeading}" Text="Now Playing Backdrop" />
                                 <TextBlock x:Uid="Appearance_StyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour." TextWrapping="Wrap" />
@@ -405,8 +458,36 @@
                                             <TextBlock x:Uid="Appearance_StyleMistyLabel" HorizontalAlignment="Center" Text="Misty" />
                                         </StackPanel>
                                     </RadioButton>
+                                    <!-- Fluid (ADR-0039, Jellyfesh Pro): a still picture of the cover's colours in glows. -->
+                                    <RadioButton x:Name="FluidStyle" x:Uid="Appearance_StyleFluid" Height="Auto" Padding="10,6" AutomationProperties.Name="Fluid" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfSegmentStyle}">
+                                        <StackPanel Spacing="4">
+                                            <Grid x:Name="FluidPreview" Width="64" Height="40" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" />
+                                            <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="4">
+                                                <TextBlock x:Uid="Appearance_StyleFluidLabel" Text="Fluid" />
+                                                <Border Padding="5,0" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                                    <TextBlock x:Uid="Pro_Badge" FontSize="10" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
+                                                </Border>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </RadioButton>
                                 </StackPanel>
                             </Border>
+                            <TextBlock x:Uid="Appearance_StyleFluidHint" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource JfSecondaryBodyText}" Text="Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced." TextWrapping="Wrap" />
+                            <!-- Fluid Motion: how the Fluid backdrop moves, while it is chosen. -->
+                            <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="16" Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowFluidMotion), Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="Appearance_FluidMotion" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Fluid Motion" />
+                                <Border Grid.Column="1" Style="{StaticResource JfSegmentGroupStyle}">
+                                    <StackPanel x:Uid="Appearance_FluidMotionChoice" AutomationProperties.Name="Fluid Motion" Orientation="Horizontal">
+                                        <RadioButton x:Name="FluidCalm" x:Uid="Appearance_FluidCalm" Checked="OnFluidMotionChecked" Content="Calm" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="FluidFlowing" x:Uid="Appearance_FluidFlowing" Checked="OnFluidMotionChecked" Content="Flowing" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="FluidLively" x:Uid="Appearance_FluidLively" Checked="OnFluidMotionChecked" Content="Lively" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </Grid>
                     </Border>
 

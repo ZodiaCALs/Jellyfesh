@@ -60,6 +60,8 @@
             <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
             <Rectangle Fill="{ThemeResource JfAuroraGlow4}" />
         </Grid>
+        <!-- Fluid (ADR-0039, Jellyfesh Pro): the cover's colours in glows the compositor moves, over the field. -->
+        <controls:FluidBackdrop x:Name="Fluid" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
         <!-- Artwork style: the baked backdrop, two images so a new one can crossfade in. -->
         <Image x:Name="BackdropA" IsHitTestVisible="False" Opacity="0" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
         <Image x:Name="BackdropB" IsHitTestVisible="False" Opacity="0" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />

@@ -22,7 +22,9 @@ namespace Jellyfesh.App.Theming;
 /// 90 % Cloud fill over in-app acrylic; solid whenever glass is (transparency off, high contrast,
 /// battery saver, Reduce Motion and Transparency). The system's menu and flyout presenters take it
 /// through their lightweight-styling resources, with one hairline edge (line-soft) and radius r-lg;
-/// their own shadow is the one shadow.
+/// their own shadow is the one shadow. A glass style (v0.1.1, ADR-0039, Jellyfesh Pro) scales each
+/// grade's tint alpha and, for Smoked, Milky and Deep, tints every grade with its own colour; in-app
+/// acrylic keeps the system's blur and saturation (GlassStyles).
 /// </summary>
 internal static class ThemeBrushes
 {
@@ -41,6 +43,7 @@ internal static class ThemeBrushes
     private static bool _rendering;
     private static bool _solidGlass;
     private static float _transparency = global::Jellyfesh.Shared.Glass.DefaultTransparency;
+    private static GlassRecipe _recipe = GlassRecipe.Standard;
 
     /// <summary>Adds the brushes to the application's resources (before any XAML that uses them loads).</summary>
     public static void Install(ResourceDictionary resources)
@@ -149,6 +152,21 @@ internal static class ThemeBrushes
         ApplySurfaces();
     }
 
+    /// <summary>The glass style's recipe (ADR-0039), from the look: re-tints the three grades and the grouped surfaces.</summary>
+    public static void SetGlassStyle(GlassRecipe recipe)
+    {
+        if (recipe == _recipe)
+        {
+            return;
+        }
+
+        _recipe = recipe;
+        ApplyGlass("JfGlassClear", "JfTintClear");
+        ApplyGlass("JfGlassMist", "JfTintMist");
+        ApplyGlass("JfGlassVeil", "JfTintVeil");
+        ApplySurfaces();
+    }
+
     /// <summary>High contrast: the system's colours instead of the theme's.</summary>
     public static void ApplyHighContrast(UISettings ui)
     {
@@ -241,10 +259,11 @@ internal static class ThemeBrushes
             return; // during Install
         }
 
-        var alpha = global::Jellyfesh.Shared.Glass.Alpha(mist.Color.A / 255f, _transparency);
+        var tint = StyleTint() ?? mist.Color;
+        var alpha = global::Jellyfesh.Shared.Glass.Alpha(GlassStyles.StyledAlpha(mist.Color.A / 255f, _recipe), _transparency);
         MistSurface.Color = _solidGlass || alpha >= 0.999f
             ? cloud.Color
-            : Color.FromArgb((byte)Math.Round(alpha * 255), mist.Color.R, mist.Color.G, mist.Color.B);
+            : Color.FromArgb((byte)Math.Round(alpha * 255), tint.R, tint.G, tint.B);
         var c = sky.Color;
         ContentFade.GradientStops[0].Color = Color.FromArgb(0, c.R, c.G, c.B);
         ContentFade.GradientStops[1].Color = Color.FromArgb(178, c.R, c.G, c.B);
@@ -274,14 +293,34 @@ internal static class ThemeBrushes
             return; // during Install, before every grade exists
         }
 
-        var tint = Solid[tintKey].Color;
-        var alpha = global::Jellyfesh.Shared.Glass.Alpha(tint.A / 255f, _transparency);
+        var grade = Solid[tintKey].Color;
+        var tint = StyleTint() ?? grade;
+        var alpha = global::Jellyfesh.Shared.Glass.Alpha(GlassStyles.StyledAlpha(grade.A / 255f, _recipe), _transparency);
         brush.TintColor = Color.FromArgb(255, tint.R, tint.G, tint.B);
         brush.TintOpacity = alpha;
         brush.TintLuminosityOpacity = alpha;
         brush.FallbackColor = Solid["JfCloud"].Color;
         // Opaque glass is the solid Cloud look (and costs no blur).
         brush.AlwaysUseFallback = _solidGlass || alpha >= 0.999f;
+    }
+
+    /// <summary>The glass style's own tint (Smoked, Milky, Deep) as it crossfades with the theme, or null for each grade's.</summary>
+    private static Color? StyleTint()
+    {
+        if (_recipe.Tint is not { } name)
+        {
+            return null;
+        }
+
+        foreach (var (key, color) in TokenValues.Brushes)
+        {
+            if (color == name && Solid.TryGetValue(key, out var brush))
+            {
+                return brush.Color;
+            }
+        }
+
+        return null;
     }
 
     private static RadialGradientBrush Aurora(AuroraGlow glow, double strength)

@@ -281,7 +281,8 @@ public static class FfiMapping
         t.WordOffsets.ToArray(), t.WordStarts.ToArray(), t.WordEnds.ToArray());
 
     public static M.ThemeState ToModel(F.ThemeSnapshot t) => new(
-        t.Uid, t.Hue, t.FromArtwork, ToModel(t.Light), ToModel(t.Dark), t.BackdropLight, t.BackdropDark, t.BlurredCoverLight, t.BlurredCoverDark);
+        t.Uid, t.Hue, t.FromArtwork, ToModel(t.Light), ToModel(t.Dark), t.BackdropLight, t.BackdropDark, t.BlurredCoverLight, t.BlurredCoverDark,
+        List(t.FluidLight ?? [], M.Rgba.FromPacked), List(t.FluidDark ?? [], M.Rgba.FromPacked));
 
     public static M.ThemePalette ToModel(F.Theme t)
     {
@@ -329,19 +330,47 @@ public static class FfiMapping
         ToModel(s.StreamingQuality),
         s.Downloads is null ? M.DownloadSettings.Default : ToModel(s.Downloads),
         s.MiniPlayer is null ? M.MiniPlayerSettings.Default : ToModel(s.MiniPlayer),
-        s.NowPlayingBackground switch
-        {
-            F.NowPlayingBackground.BlurredCover => M.NowPlayingBackground.BlurredCover,
-            F.NowPlayingBackground.Misty => M.NowPlayingBackground.Misty,
-            _ => M.NowPlayingBackground.Artwork,
-        },
+        ToModel(s.NowPlayingBackground),
         s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid,
         s.RadioExplore switch
         {
             F.RadioExplore.Familiar => M.RadioExplore.Familiar,
             F.RadioExplore.Adventurous => M.RadioExplore.Adventurous,
             _ => M.RadioExplore.Balanced,
-        });
+        },
+        ToModel(s.GlassStyle),
+        ToModel(s.FluidMotion));
+
+    public static M.NowPlayingBackground ToModel(F.NowPlayingBackground b) => b switch
+    {
+        F.NowPlayingBackground.BlurredCover => M.NowPlayingBackground.BlurredCover,
+        F.NowPlayingBackground.Misty => M.NowPlayingBackground.Misty,
+        F.NowPlayingBackground.Fluid => M.NowPlayingBackground.Fluid,
+        _ => M.NowPlayingBackground.Artwork,
+    };
+
+    public static M.GlassStyle ToModel(F.GlassStyle g) => g switch
+    {
+        F.GlassStyle.Clear => M.GlassStyle.Clear,
+        F.GlassStyle.Frosted => M.GlassStyle.Frosted,
+        F.GlassStyle.Smoked => M.GlassStyle.Smoked,
+        F.GlassStyle.Milky => M.GlassStyle.Milky,
+        F.GlassStyle.Deep => M.GlassStyle.Deep,
+        _ => M.GlassStyle.Standard,
+    };
+
+    public static M.FluidMotion ToModel(F.FluidMotion m) => m switch
+    {
+        F.FluidMotion.Calm => M.FluidMotion.Calm,
+        F.FluidMotion.Lively => M.FluidMotion.Lively,
+        _ => M.FluidMotion.Flowing,
+    };
+
+    public static M.GlassRecipe ToModel(F.GlassRecipe r) => new(r.Alpha, r.Blur, r.Saturation, r.Tint, r.Thickness);
+
+    public static M.FluidSpec ToModel(F.FluidSpec s) => new(
+        ToModel(s.Motion),
+        List(s.Glows, g => new M.FluidGlow(g.Color, g.X, g.Y, g.Radius, g.PeriodMs, g.TravelX, g.TravelY, g.Pulse, g.PhaseX, g.PhaseY)));
 
     public static M.DevicesState ToModel(F.DevicesSnapshot d) => new(d.Version, List(d.Devices, ToModel), d.Selected);
 
@@ -617,7 +646,12 @@ public static class FfiMapping
             _ => M.MiniPlayerStyle.Bar,
         },
         l.Customized,
-        l.Plugin);
+        l.Plugin,
+        l.FontFamily,
+        ToModel(l.GlassStyle),
+        l.GlassRecipe is null ? null : ToModel(l.GlassRecipe),
+        ToModel(l.Backdrop),
+        l.Fluid is null ? null : ToModel(l.Fluid));
 
     public static M.ProState ToModel(F.ProSnapshot p) => new(
         p.Version,
@@ -1214,6 +1248,7 @@ public static class FfiMapping
         {
             M.NowPlayingBackground.BlurredCover => F.NowPlayingBackground.BlurredCover,
             M.NowPlayingBackground.Misty => F.NowPlayingBackground.Misty,
+            M.NowPlayingBackground.Fluid => F.NowPlayingBackground.Fluid,
             _ => F.NowPlayingBackground.Artwork,
         },
         s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid,
@@ -1222,6 +1257,21 @@ public static class FfiMapping
             M.RadioExplore.Familiar => F.RadioExplore.Familiar,
             M.RadioExplore.Adventurous => F.RadioExplore.Adventurous,
             _ => F.RadioExplore.Balanced,
+        },
+        s.GlassStyle switch
+        {
+            M.GlassStyle.Clear => F.GlassStyle.Clear,
+            M.GlassStyle.Frosted => F.GlassStyle.Frosted,
+            M.GlassStyle.Smoked => F.GlassStyle.Smoked,
+            M.GlassStyle.Milky => F.GlassStyle.Milky,
+            M.GlassStyle.Deep => F.GlassStyle.Deep,
+            _ => F.GlassStyle.Standard,
+        },
+        s.FluidMotion switch
+        {
+            M.FluidMotion.Calm => F.FluidMotion.Calm,
+            M.FluidMotion.Lively => F.FluidMotion.Lively,
+            _ => F.FluidMotion.Flowing,
         });
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
