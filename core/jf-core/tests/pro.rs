@@ -316,6 +316,284 @@ fn with_the_switch_off_nothing_is_revoked_and_the_switch_is_read_once_a_day() {
     assert_eq!(env.core.snapshot().pro.code_error, Some(CodeError::Offline));
 }
 
+// ---- the Pro server (ADR-0043) --------------------------------------------------------------------
+
+/// This install's device id, from the server's first request.
+fn device_of(server: &ProServer) -> String {
+    let requests = server.server.with_path("/v1/");
+    let body: serde_json::Value = serde_json::from_slice(&requests[0].body).unwrap();
+    body["device"].as_str().unwrap().to_owned()
+}
+
+/// A config like `server.direct(list, at)`, but with the server unreachable (a closed port).
+fn server_unreachable(server: &ProServer, list: &CodeList, at: i64) -> impl FnOnce(&mut Config) + use<> {
+    let direct = server.direct(list, at);
+    move |c: &mut Config| {
+        direct(c);
+        c.pro.server_url = Some("http://127.0.0.1:9".into());
+    }
+}
+
+#[test]
+fn a_server_signs_this_device_in_and_each_launch_asks_whether_it_still_is() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), Some(2), None)], true);
+    let env = Env::with(server.direct(&list, T0));
+    let pro = env.core.snapshot().pro;
+    assert!(
+        pro.signs_in,
+        "this build signs devices in: Settings says what is sent"
+    );
+    assert!(!pro.active);
+    enter(&env, CODE);
+    // One request: the code's hash and proof, this install's id, a nonce and the device. Never
+    // the code, no cookie, no account.
+    let requests = server.server.with_path("/v1/activate");
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert_eq!(request.method, "POST");
+    let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+    assert_eq!(body["hash"], code().hash().to_hex());
+    assert_eq!(body["proof"], code().proof().to_hex());
+    assert_eq!(
+        (&body["platform"], &body["os"], &body["model"], &body["app"]),
+        (
+            &json!("macos"),
+            &json!("macOS 15.2"),
+            &json!("Mac14,2"),
+            &json!(env!("CARGO_PKG_VERSION"))
+        )
+    );
+    assert_eq!(body.as_object().unwrap().len(), 8, "nothing else: {body}");
+    let text = String::from_utf8_lossy(&request.body);
+    assert!(
+        !text.to_uppercase().contains("7K3QF") && !text.contains("0CBND"),
+        "{text}"
+    );
+    for (name, value) in &request.headers {
+        assert!(name != "cookie" && name != "authorization", "{name}");
+        assert!(!value.to_uppercase().contains("7K3QF"), "{name}: {value}");
+    }
+    assert!(request.header("user-agent").unwrap().starts_with("jellyfesh/"));
+    let device = device_of(&server);
+    let status = env.core.snapshot().pro.code.clone().unwrap();
+    assert_eq!(status.state, CodeState::On);
+    assert!(status.signed_in);
+    assert_eq!(list.reads(), 0, "the server reads the list, not this device");
+    let file = std::fs::read_to_string(env.dir.path().join("data/pro-code.json")).unwrap();
+    assert!(!file.contains("7K3QF") && file.contains(&device), "{file}");
+
+    // The next launch asks the server, with the same id.
+    let env = env.restart_with(server.direct(&list, T0 + DAY_MS));
+    let status = checked(&env, T0 + DAY_MS);
+    assert!(status.state == CodeState::On && status.signed_in);
+    let checks = server.server.with_path("/v1/check");
+    assert_eq!(checks.len(), 1);
+    let body: serde_json::Value = serde_json::from_slice(&checks[0].body).unwrap();
+    assert_eq!(body["device"], device.as_str());
+    assert_ne!(
+        body["nonce"],
+        serde_json::from_slice::<serde_json::Value>(&request.body).unwrap()["nonce"],
+        "a fresh nonce for each request"
+    );
+    assert_eq!(list.reads(), 0);
+
+    // The owner signs this device out: the next launch turns Pro off, and the one after asks
+    // nothing more.
+    server.sign_out(&code(), &device);
+    let env = env.restart_with(server.direct(&list, T0 + 2 * DAY_MS));
+    assert!(!settled(&env, CodeState::SignedOut));
+    assert_eq!(env.core.snapshot().pro.source, ProSource::None);
+    let asked = server.server.requests().len();
+    let env = env.restart_with(server.direct(&list, T0 + 3 * DAY_MS));
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        server.server.requests().len(),
+        asked,
+        "a signed-out device stops asking"
+    );
+    assert!(!settled(&env, CodeState::SignedOut));
+    assert!(env.fails(Command::CheckCode).contains("no code to check"));
+    // Entering the code again signs it back in, under the same id.
+    enter(&env, CODE);
+    let last = server.server.with_path("/v1/activate").pop().unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&last.body).unwrap();
+    assert_eq!(body["device"], device.as_str());
+    assert!(env.core.snapshot().pro.code.clone().unwrap().signed_in);
+}
+
+#[test]
+fn a_code_at_its_device_limit_is_refused_and_remove_code_frees_its_place() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), Some(1), None)], true);
+    let elsewhere = "ffffffffffffffffffffffffffffffff";
+    server.sign_in_elsewhere(&code(), elsewhere);
+    let env = Env::with(server.direct(&list, T0));
+    let error = env.fails(Command::EnterCode { code: CODE.into() });
+    assert!(error.contains("as many devices"), "{error}");
+    let pro = env.core.snapshot().pro;
+    assert_eq!(pro.code_error, Some(CodeError::Limit));
+    assert_eq!(pro.devices_in_use, Some(1));
+    assert!(pro.code.is_none() && !pro.active);
+    // The other device signs out (Remove Code there, or the owner): there is room.
+    server.sign_out(&code(), elsewhere);
+    enter(&env, CODE);
+    let pro = env.core.snapshot().pro;
+    assert_eq!((pro.code_error, pro.devices_in_use), (None, None));
+    // Remove Code here tells the server, which frees this device's place.
+    let device = device_of(&server);
+    env.run(
+        Command::RemoveCode,
+        |e| matches!(e, Event::Pro(p) if !p.active && p.code.is_none()),
+    );
+    assert!(until(Duration::from_secs(10), || server.count("/v1/leave") == 1));
+    let leave: serde_json::Value =
+        serde_json::from_slice(&server.server.with_path("/v1/leave")[0].body).unwrap();
+    assert_eq!(
+        (leave["device"].as_str(), leave["hash"].as_str()),
+        (Some(device.as_str()), Some(code().hash().to_hex().as_str()))
+    );
+    assert!(
+        server
+            .devices(&code())
+            .iter()
+            .any(|(id, info)| *id == device && !info.active)
+    );
+    // The install keeps its id for the next code.
+    let file = std::fs::read_to_string(env.dir.path().join("data/pro-code.json")).unwrap();
+    assert!(file.contains(&device));
+}
+
+#[test]
+fn an_expired_code_stops_and_the_offline_grace_never_runs_past_its_expiry() {
+    let list = CodeList::start(&[&code()], true);
+    let expires = T0 + 5 * DAY_MS;
+    let server = ProServer::start(&[(&code(), None, Some(expires))], true);
+    let env = Env::with(server.direct(&list, T0));
+    enter(&env, CODE);
+    assert_eq!(
+        env.core.snapshot().pro.code.clone().unwrap().expires_ms,
+        Some(expires)
+    );
+    // Unreachable three days later: Pro stays on until the expiry, not for 14 days.
+    let env = env.restart_with(server_unreachable(&server, &list, T0 + 3 * DAY_MS));
+    assert!(settled(&env, CodeState::Unchecked));
+    let status = env.core.snapshot().pro.code.clone().unwrap();
+    assert_eq!(
+        (status.until_ms, status.problem),
+        (Some(expires), Some(CodeProblem::Offline))
+    );
+    // Past it: off, still unreachable or not.
+    let env = env.restart_with(server_unreachable(&server, &list, T0 + 6 * DAY_MS));
+    assert!(!settled(&env, CodeState::Expired));
+    // The owner extends it: the next launch brings Pro back.
+    server.set_expiry(&code(), Some(T0 + 60 * DAY_MS));
+    let env = env.restart_with(server.direct(&list, T0 + 7 * DAY_MS));
+    assert_eq!(checked(&env, T0 + 7 * DAY_MS).state, CodeState::On);
+    assert!(env.core.snapshot().pro.active);
+    // Shortened to the past: the next launch turns it off, and an expired code can't be entered.
+    server.set_expiry(&code(), Some(T0 + DAY_MS));
+    let env = env.restart_with(server.direct(&list, T0 + 8 * DAY_MS));
+    assert!(!settled(&env, CodeState::Expired));
+    env.run(
+        Command::RemoveCode,
+        |e| matches!(e, Event::Pro(p) if p.code.is_none()),
+    );
+    let error = env.fails(Command::EnterCode { code: CODE.into() });
+    assert!(error.contains("expired"), "{error}");
+    assert_eq!(env.core.snapshot().pro.code_error, Some(CodeError::Expired));
+}
+
+#[test]
+fn with_the_switch_off_the_server_hears_nothing_until_it_is_on_again() {
+    let list = CodeList::start(&[&code()], false);
+    let server = ProServer::start(&[(&code(), Some(3), None)], false);
+    let env = Env::with(server.direct(&list, T0));
+    // Entering a code always asks the server.
+    enter(&env, CODE);
+    assert_eq!(server.count("/v1/activate"), 1);
+    // Launches read the list once a day for the switch (a plain GET) and ask the server nothing.
+    let env = env.restart_with(server.direct(&list, T0 + DAY_MS));
+    reads(&list, 1);
+    assert!(until(Duration::from_secs(30), || saved_state(&env)
+        .switch_read_ms
+        == Some(T0 + DAY_MS)));
+    assert_eq!(server.count("/v1/check"), 0);
+    assert!(settled(&env, CodeState::On));
+    // The owner turns it on: the read that sees it asks the server at once.
+    list.publish(&[&code()], true);
+    server.set_check_at_launch(true);
+    let env = env.restart_with(server.direct(&list, T0 + 2 * DAY_MS + 1));
+    assert!(until(Duration::from_secs(30), || server.count("/v1/check") == 1));
+    assert_eq!(checked(&env, T0 + 2 * DAY_MS + 1).state, CodeState::On);
+}
+
+#[test]
+fn an_answer_that_does_not_verify_or_does_not_come_keeps_the_grace_period() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), None, None)], true);
+    let env = Env::with(server.direct(&list, T0));
+    enter(&env, CODE);
+    // Signed by another key: not verified.
+    server.answer(ListMode::BadSignature);
+    let env = env.restart_with(server.direct(&list, T0 + DAY_MS));
+    assert!(settled(&env, CodeState::Unchecked));
+    let status = env.core.snapshot().pro.code.clone().unwrap();
+    assert_eq!(
+        (status.problem, status.until_ms),
+        (Some(CodeProblem::Invalid), Some(T0 + GRACE_MS))
+    );
+    // The server down: unavailable, and past 14 days paused.
+    server.answer(ListMode::Status(503));
+    let env = env.restart_with(server.direct(&list, T0 + 15 * DAY_MS));
+    let status = code_until(&env, |c| c.problem == Some(CodeProblem::Unavailable));
+    assert_eq!(status.state, CodeState::Paused);
+    // Back: Check Again turns Pro on.
+    server.answer(ListMode::Serve);
+    env.run(Command::CheckCode, |e| matches!(e, Event::Pro(p) if p.active));
+    // Entering a code while the server is down says so.
+    server.answer(ListMode::Status(503));
+    env.run(
+        Command::RemoveCode,
+        |e| matches!(e, Event::Pro(p) if p.code.is_none()),
+    );
+    let error = env.fails(Command::EnterCode { code: CODE.into() });
+    assert!(error.contains("not available"), "{error}");
+}
+
+#[test]
+fn store_builds_and_builds_without_a_server_send_it_nothing() {
+    let list = CodeList::start(&[&code()], true);
+    let server = ProServer::start(&[(&code(), None, None)], true);
+    let env = Env::with(|c| {
+        server.direct(&list, T0)(c);
+        c.distribution = Distribution::GooglePlay;
+    });
+    let pro = env.core.snapshot().pro;
+    assert!(!pro.codes && !pro.signs_in);
+    assert!(
+        env.fails(Command::EnterCode { code: CODE.into() })
+            .contains("store")
+    );
+    // Without the server's keys the build reads the list alone, and sends nothing.
+    let env = env.restart_with(|c| {
+        server.direct(&list, T0)(c);
+        c.pro.server_keys.clear();
+    });
+    assert!(!env.core.snapshot().pro.signs_in);
+    enter(&env, CODE);
+    assert_eq!(list.reads(), 1);
+    let status = env.core.snapshot().pro.code.clone().unwrap();
+    assert!(status.state == CodeState::On && !status.signed_in);
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(server.server.requests().is_empty(), "the server heard nothing");
+    // A code entered without the server is entered again once the build has one.
+    let env = env.restart_with(server.direct(&list, T0 + DAY_MS));
+    assert!(!settled(&env, CodeState::SignedOut));
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(server.server.requests().is_empty());
+}
+
 #[test]
 fn store_builds_take_pro_from_their_store_only() {
     let list = CodeList::start(&[&code()], true);
@@ -411,6 +689,10 @@ fn preview_builds_have_pro_for_everyone() {
             "{}",
             build.codes_url
         );
+    }
+    if option_env!("JF_PRO_SERVER_URL").is_none_or(str::is_empty) {
+        assert_eq!(build.server_url, None, "no server unless the build names one");
+        assert!(!build.has_server());
     }
     assert_eq!(build.clock, ProClock::system());
 }

@@ -375,6 +375,8 @@ impl Shared {
                     code: None,
                     entering: false,
                     code_error: None,
+                    devices_in_use: None,
+                    signs_in: false,
                 }),
                 update: Arc::new(crate::types::UpdateSnapshot {
                     version: 0,
@@ -591,6 +593,7 @@ impl Actor {
         let code_jobs = crate::pro::spawn(
             config.pro.codes_url.clone(),
             config.pro.keys.clone(),
+            crate::pro::Server::for_config(&config.pro, &config.device),
             sources.secret_store(),
             tx.clone(),
         )

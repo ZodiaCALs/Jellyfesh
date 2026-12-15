@@ -228,6 +228,8 @@ impl Native {
             preview: pro,
             keys: Vec::new(),
             codes_url: "http://127.0.0.1:9/pro-codes.json".into(),
+            server_url: None,
+            server_keys: Vec::new(),
             clock: jf_core::ProClock::system(),
         };
         c.update_url = "http://127.0.0.1:9/releases".into();

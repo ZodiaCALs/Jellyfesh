@@ -86,9 +86,28 @@ pub struct Config {
     /// The seed of Radio's stations (ADR-0035), so a test can follow its
     /// picks; `None` (the default) draws a new one for each station.
     pub radio_seed: Option<u64>,
+    /// What the Jellyfesh Pro server is told about this device when a code
+    /// signs it in (ADR-0043 §2). The app fills it in; what it leaves empty
+    /// stays out.
+    pub device: DeviceDetails,
 }
 
-/// Jellyfesh Pro in this build (ADR-0021, ADR-0032).
+/// This device, as the Jellyfesh Pro server sees it (ADR-0043 §2): only in
+/// builds with a server, and only once a code is entered.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DeviceDetails {
+    /// `macos`, `windows`, `linux` or `android`; empty (or anything else):
+    /// the platform the core was built for.
+    pub platform: String,
+    /// The system and its version, as the platform names them: "macOS
+    /// 15.2", "Windows 11 (10.0.26100)", "Ubuntu 24.04.1 LTS", "Android 15".
+    pub os: String,
+    /// The device's model, never the name its owner gave it: "Mac14,2",
+    /// "Pixel 9". Empty when unknown.
+    pub model: String,
+}
+
+/// Jellyfesh Pro in this build (ADR-0021, ADR-0032, ADR-0043).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProConfig {
     /// Pro features work for everyone (a Pro Preview build).
@@ -97,6 +116,12 @@ pub struct ProConfig {
     pub keys: Vec<jf_licence::PublicKey>,
     /// Where the code list is read (ADR-0032 §2).
     pub codes_url: String,
+    /// The Jellyfesh Pro server that signs devices in with a code (ADR-0043):
+    /// its address. Without it, or without `server_keys`, codes are checked
+    /// against the list alone and nothing is sent.
+    pub server_url: Option<String>,
+    /// The public keys the server's answers are checked against.
+    pub server_keys: Vec<jf_licence::PublicKey>,
     /// The time the code check reads: the system's, or a test's.
     pub clock: ProClock,
 }
@@ -104,14 +129,23 @@ pub struct ProConfig {
 impl ProConfig {
     /// What this build was made with: Preview when `JF_PRO_PREVIEW=1`, the
     /// keys from `JF_LICENCE_PUBLIC_KEYS` and the list at `JF_PRO_CODES_URL`
-    /// (else the repository's `pro-codes` branch) at build time.
+    /// (else the repository's `pro-codes` branch), and the server at
+    /// `JF_PRO_SERVER_URL` with the keys `JF_PRO_SERVER_KEYS`, at build time.
     pub fn for_this_build() -> ProConfig {
         ProConfig {
             preview: crate::pro::preview_build(),
             keys: jf_licence::release_keys(),
             codes_url: jf_licence::list::release_url(),
+            server_url: jf_licence::server::release_url(),
+            server_keys: jf_licence::server::release_keys(),
             clock: ProClock::system(),
         }
+    }
+
+    /// Whether this build signs devices in with a Pro server: it knows where
+    /// one is and how to check its answers.
+    pub fn has_server(&self) -> bool {
+        self.server_url.is_some() && !self.server_keys.is_empty()
     }
 }
 
@@ -195,6 +229,7 @@ impl std::fmt::Debug for Config {
             .field("speech_store", &self.speech_store)
             .field("downloads_dir", &self.downloads_dir)
             .field("radio_seed", &self.radio_seed)
+            .field("device", &self.device)
             .finish()
     }
 }
@@ -225,6 +260,7 @@ impl Config {
             text_access: None,
             downloads_dir: None,
             radio_seed: None,
+            device: DeviceDetails::default(),
         }
     }
 }
@@ -2712,6 +2748,12 @@ pub enum CodeState {
     Paused,
     /// No longer listed: "This code was removed, so Pro is off."
     Removed,
+    /// Its expiry has passed (ADR-0043 §4): "This code expired on {date},
+    /// so Pro is off." (`expires_ms`).
+    Expired,
+    /// The Pro server signed this device out (ADR-0043 §3): "This device was
+    /// signed out of this code, so Pro is off." Enter Code signs it in again.
+    SignedOut,
 }
 
 /// Why a check of the code could not answer.
@@ -2745,6 +2787,12 @@ pub struct ProCodeStatus {
     /// The controller's switch as the newest list said: codes are checked
     /// at every launch.
     pub check_at_launch: bool,
+    /// When the code stops working, if it has an expiry (ADR-0043 §4): "This
+    /// code works until {date}."
+    pub expires_ms: Option<i64>,
+    /// This device is signed in with the Pro server (ADR-0043): "Pro is on ·
+    /// code …-{suffix} · signed in on this device · checked today".
+    pub signed_in: bool,
 }
 
 /// Why Enter Code refused a code. The apps word them (ADR-0032 §5).
@@ -2764,6 +2812,13 @@ pub enum CodeError {
     /// "Couldn't check the code: the code list couldn't be verified. Update
     /// Jellyfesh, then try again."
     Invalid,
+    /// The code is signed in on as many devices as it allows (ADR-0043 §3):
+    /// "This code has reached its device limit ({count}). Remove it from one
+    /// of its devices, or ask the seller to sign one out."
+    /// (`ProSnapshot::devices_in_use`).
+    Limit,
+    /// The code's expiry has passed: "This code has expired."
+    Expired,
 }
 
 /// The `Pro` slice.
@@ -2790,6 +2845,11 @@ pub struct ProSnapshot {
     /// Why the last code entered was refused, until a code is accepted or
     /// removed, or another is entered.
     pub code_error: Option<CodeError>,
+    /// With `code_error` `Limit`: how many devices the code is signed in on.
+    pub devices_in_use: Option<u32>,
+    /// Entering a code signs this device in with the Jellyfesh Pro server
+    /// (ADR-0043): Settings says what that sends.
+    pub signs_in: bool,
 }
 
 // ---- updates (ADR-0021 §5) -------------------------------------------------------------------------
