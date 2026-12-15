@@ -683,6 +683,8 @@ export interface WebSettings {
   mini_player: MiniPlayerSettings;
   /** Settings › Downloads (ADR-0034 §4): the core's names and defaults. */
   downloads: WebDownloadSettings;
+  /** The welcome guide has been seen (ADR-0042); off by default, as in the core. */
+  welcome_seen: boolean;
 }
 
 /** The tags Jellyfesh writes into downloads (all on by default). */

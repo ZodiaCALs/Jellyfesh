@@ -20,6 +20,7 @@
   import PlaylistPicker from './components/PlaylistPicker.svelte';
   import ProSheet from './components/ProSheet.svelte';
   import SortSheet from './components/SortSheet.svelte';
+  import WelcomeSheet from './components/WelcomeSheet.svelte';
   import Icon from './components/Icon.svelte';
   import Capsule from './components/Capsule.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
@@ -29,6 +30,7 @@
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
   import { sheets } from './lib/state/sheets.svelte';
   import { toast, toasts } from './lib/state/toast.svelte';
+  import { welcome } from './lib/state/welcome.svelte';
   import NowPlaying from './nowplaying/NowPlaying.svelte';
   import Albums from './views/Albums.svelte';
   import Artists from './views/Artists.svelte';
@@ -49,6 +51,9 @@
   provideApp(app);
   // svelte-ignore state_referenced_locally
   const { nav, player, files } = app;
+  // The welcome guide, once, when the page first opens (ADR-0042).
+  // svelte-ignore state_referenced_locally
+  welcome.start(app.settings, location.search);
 
   const wide = new MediaQuery('min-width: 900px');
   let fileInput: HTMLInputElement | undefined = $state();
@@ -371,6 +376,10 @@
     {/each}
   </nav>
 </div>
+
+{#if welcome.open}
+  <WelcomeSheet onclose={() => welcome.close(app.settings)} />
+{/if}
 
 {#if app.pro.sheet}
   <ProSheet onclose={() => (app.pro.sheet = false)} />
