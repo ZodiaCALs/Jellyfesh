@@ -12,8 +12,8 @@ namespace Jellyfesh.App.Controls;
 /// <summary>
 /// A word that fills as it is sung (Now Playing's lines and the lyrics bar): an unsung copy and a
 /// sung copy whose clip slides open, swept by a linear compositor animation over the time the word
-/// has left (Misty MOT-06), so no app code runs per frame. The look's glow (ADR-0020) sits behind
-/// the sung copy, inside the same clip, so it follows the sweep; the clip leaves it room.
+/// has left (Misty MOT-06), so no app code runs per frame. Both copies are crisp: no glow, blur or
+/// shadow (ADR-0038 §1).
 /// </summary>
 internal sealed class SweptWord
 {
@@ -21,21 +21,17 @@ internal sealed class SweptWord
     private readonly TextBlock _lit;
     private readonly TranslateTransform _slide = new();
     private readonly RectangleGeometry _clip;
-    private readonly TextGlow _glow;
     private readonly bool _rtl;
     private double _progress;
-    private double _pad;
 
     public SweptWord(string text, Brush unsung, Brush sung, bool rtl)
     {
         _rtl = rtl;
         _base = new TextBlock { Text = text, Foreground = unsung, FontWeight = FontWeights.Bold, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
         _lit = new TextBlock { Text = text, Foreground = sung, FontWeight = FontWeights.Bold, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
-        var glowHost = new Canvas();
-        var litLayer = new Grid { Children = { glowHost, _lit } };
+        var litLayer = new Grid { Children = { _lit } };
         _clip = new RectangleGeometry { Transform = _slide };
         litLayer.Clip = _clip;
-        _glow = new TextGlow(_lit, glowHost);
         Root = new Grid { Children = { _base, litLayer } };
         AutomationProperties.SetAccessibilityView(Root, AccessibilityView.Raw);
         _lit.SizeChanged += (_, _) =>
@@ -58,19 +54,6 @@ internal sealed class SweptWord
 
     /// <summary>The colour the word lights up in.</summary>
     public void SetSung(Brush sung) => _lit.Foreground = sung;
-
-    /// <summary>The glow behind the sung copy (0 for none); the clip grows by its radius so it is not cut off.</summary>
-    public void SetGlow(Windows.UI.Color color, double amount)
-    {
-        var pad = amount > 0 ? LyricsLook.GlowRadius * amount : 0;
-        _glow.Set(color, amount);
-        if (pad != _pad)
-        {
-            _pad = pad;
-            UpdateClip();
-            Show(_progress);
-        }
-    }
 
     /// <summary>Shows the word sung up to <paramref name="progress"/> (0 to 1), without animation.</summary>
     public void Show(double progress)
@@ -103,13 +86,13 @@ internal sealed class SweptWord
         return storyboard;
     }
 
-    /// <summary>The sung copy's box, grown by the glow's radius on every side.</summary>
-    private void UpdateClip() => _clip.Rect = new Rect(-_pad, -_pad, _lit.ActualWidth + (2 * _pad), _lit.ActualHeight + (2 * _pad));
+    /// <summary>The sung copy's box.</summary>
+    private void UpdateClip() => _clip.Rect = new Rect(0, 0, _lit.ActualWidth, _lit.ActualHeight);
 
-    /// <summary>How far the clip is slid away at <paramref name="progress"/>: all of it (word and glow room) at 0, none at 1.</summary>
+    /// <summary>How far the clip is slid away at <paramref name="progress"/>: all of the word at 0, none at 1.</summary>
     private double Offset(double progress)
     {
-        var hidden = (1 - progress) * (_lit.ActualWidth + (2 * _pad));
+        var hidden = (1 - progress) * _lit.ActualWidth;
         return _rtl ? hidden : -hidden;
     }
 }

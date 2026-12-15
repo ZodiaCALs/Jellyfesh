@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The lyrics (docs/lyrics-model.md, lyrics tokens, docs/design-controls.md "v0.0.4", Luminous): the
-    active line in ink-90 at full size (40 epx bold in a wide pane), the others at 92 %, held at 38 %
+    active line in ink-90 (40 epx bold in a wide pane), the others quieter in colour at the same
+    size, crisp (ADR-0038), held at 38 %
     of the viewport by a 380 ms Fluid scroll in which each following line starts 40 ms after the
     one above (a cascade), the sung word swept linearly while it is sung, translation and
     romanization under each line, sized and aligned by the Lyrics settings. Scrolling by hand

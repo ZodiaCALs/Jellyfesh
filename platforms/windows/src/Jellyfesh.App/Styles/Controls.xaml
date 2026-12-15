@@ -39,6 +39,10 @@
     <!-- A failure's reason (a source that did not answer), as the web's alert. -->
     <x:String x:Key="IconAlert">M12 4 L21 19.5 H3 Z M12 10 v4.5 M12 17 h0.01</x:String>
     <x:String x:Key="IconMiniPlayer">M4 6 h16 v12 H4 z M12 12 h6 v4 h-6 z</x:String>
+    <!-- Now Playing's top bar (ADR-0038), the web's glyphs: Show Translations (a character beside an A)
+         and Vinyl (a record: the disc, a groove on each side, its label). -->
+    <x:String x:Key="IconTranslate">M4 5.5 h7.5 M7.75 4 v1.5 M5.5 5.5 c0.9 2.9 2.8 5 5.5 6 M10 5.5 c-0.9 2.9 -2.8 5 -5.5 6 M12.5 20 l3.75 -9 l3.75 9 M13.9 16.8 h4.7</x:String>
+    <x:String x:Key="IconVinyl">M12 3.5 a8.5 8.5 0 1 1 0 17 a8.5 8.5 0 0 1 0 -17 z M12 9.5 a2.5 2.5 0 1 1 0 5 a2.5 2.5 0 0 1 0 -5 z M16.2 7.8 a6 6 0 0 1 1.8 4.2 M7.8 16.2 A6 6 0 0 1 6 12</x:String>
     <x:String x:Key="IconExpand">M14 4 h6 v6 M20 4 l-7 7 M10 20 H4 v-6 M4 20 l7 -7</x:String>
     <!-- Devices a remote source plays on (Devices, the device button); speakers use IconSpeaker. -->
     <x:String x:Key="IconDeviceComputer">M5 6 h14 v9 H5 z M3 18 h18</x:String>
@@ -350,6 +354,82 @@
         <Setter Property="Background" Value="{ThemeResource JfMistSurface}" />
         <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdgeSoft}" />
         <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!-- A floating round toggle on Now Playing's stage (Show Translations, Vinyl; ADR-0038): the stage
+         button's Mist tint at rest, accent-soft with an accent glyph when on (COL-05/06). -->
+    <Style x:Key="JfStageToggleButtonStyle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
+        <Setter Property="Background" Value="{ThemeResource JfMistSurface}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource JfSky}" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualSecondaryThickness" Value="2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="Scale" />
+                        </Grid.RenderTransform>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource JfFillHover}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource JfFillPress}" />
+                                        <Setter Target="Scale.ScaleX" Value="0.92" />
+                                        <Setter Target="Scale.ScaleY" Value="0.92" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Content.Foreground" Value="{ThemeResource JfInk30}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource JfAccentSoft}" />
+                                        <Setter Target="Content.Foreground" Value="{ThemeResource JfAccentText}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource JfAccentSoft}" />
+                                        <Setter Target="Content.Foreground" Value="{ThemeResource JfAccentText}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource JfAccentSoft}" />
+                                        <Setter Target="Content.Foreground" Value="{ThemeResource JfAccentText}" />
+                                        <Setter Target="Scale.ScaleX" Value="0.92" />
+                                        <Setter Target="Scale.ScaleY" Value="0.92" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Content.Foreground" Value="{ThemeResource JfInk30}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- The album grid's play button: a 36 px Mist glass circle in the cover's bottom start corner. -->
