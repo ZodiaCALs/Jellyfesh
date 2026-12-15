@@ -90,6 +90,7 @@ struct RootView: View {
         .frame(minWidth: ShellLayout.minimumWidth, minHeight: ShellLayout.minimumHeight)
         .proSheet(in: .main)
         .getInfoSheet()
+        .welcomeSheet()
         .environment(\.palette, palette)
         .environment(\.effects, effects)
         .environment(\.look, style)
