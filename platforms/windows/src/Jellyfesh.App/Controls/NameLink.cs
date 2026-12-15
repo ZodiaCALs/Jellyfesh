@@ -12,7 +12,8 @@ namespace Jellyfesh.App.Controls;
 /// Artist), underlined while the pointer is over it (Styles/Controls.xaml, JfNameLinkStyle). A name
 /// without a page, or one the layout leaves as text (phones), is not hit-testable, so a click on it
 /// is a click on its row or the bar. A touch screen's tap falls through the same way: names are not
-/// links on touch screens. Narrator can still invoke it.
+/// links on touch screens. Narrator can still invoke it. Now Playing's names (ADR-0038 §3) have
+/// nothing under them to fall through to: they are Tab stops and take taps (<see cref="OpensOnTouch"/>).
 /// </summary>
 public sealed partial class NameLink : Button
 {
@@ -56,6 +57,9 @@ public sealed partial class NameLink : Button
     /// <summary>It opens a page now.</summary>
     public bool IsLink => HasPage && LinksShown;
 
+    /// <summary>A tap on a touch screen opens the page too (Now Playing, where no row lies under the name).</summary>
+    public bool OpensOnTouch { get; set; }
+
     /// <summary>The hand while the pointer is over a link: set as the pointer enters, when the element is live.</summary>
     protected override void OnPointerEntered(PointerRoutedEventArgs e)
     {
@@ -69,7 +73,7 @@ public sealed partial class NameLink : Button
     protected override void OnPointerPressed(PointerRoutedEventArgs e)
     {
         // A tap on a touch screen is the row's (or the bar's): leave it unhandled for them.
-        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch && !OpensOnTouch)
         {
             return;
         }

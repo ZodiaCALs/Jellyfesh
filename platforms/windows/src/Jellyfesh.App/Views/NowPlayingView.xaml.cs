@@ -44,6 +44,7 @@ public sealed partial class NowPlayingView : UserControl
     private Storyboard? _transition;
     private Storyboard? _backdropFade;
     private bool _artworkFromSource;
+    private bool _vinyl;
 
     /// <summary>The key of the artwork's connected animation (mini player or player bar to here).</summary>
     private const string ArtworkAnimation = "jf-artwork";
@@ -90,15 +91,22 @@ public sealed partial class NowPlayingView : UserControl
         SungLine.Line = bar.Line;
         SungLine.Highlight = LyricsLook.BarHighlight(Shell.Look);
 
-        // The look's Now Playing layout, live (ADR-0020).
+        // The look's Now Playing layout and its vinyl record, live (ADR-0020, ADR-0038).
         Shell.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(AppViewModel.Look))
             {
                 SungLine.Highlight = LyricsLook.BarHighlight(Shell.Look);
                 UpdatePanels();
+                ApplyVinyl();
+            }
+            else if (e.PropertyName == nameof(AppViewModel.ReduceMotion))
+            {
+                ApplyVinyl();
             }
         };
+        ShowNames();
+        ApplyVinyl();
     }
 
     public AppViewModel Shell { get; }
@@ -123,6 +131,7 @@ public sealed partial class NowPlayingView : UserControl
     public void Open(bool animate, NowPlayingPanel panel = NowPlayingPanel.Default)
     {
         _open = true;
+        ApplyVinyl();
         Visibility = Visibility.Visible;
         ShowPanel(panel);
         ApplyTheme();
@@ -211,6 +220,7 @@ public sealed partial class NowPlayingView : UserControl
     public void Close(bool animate)
     {
         _open = false;
+        ApplyVinyl();
         Animate(opening: false, animate);
     }
 
@@ -497,19 +507,120 @@ public sealed partial class NowPlayingView : UserControl
     /// </summary>
     private void ApplyFrame()
     {
-        var misty = NowPlayingBackdrops.Of(Shell.Settings) == NowPlayingBackground.Misty && !_widePane;
+        // The record (ADR-0038 §4) is round, on the artwork's shadow, without Misty's frame.
+        var misty = NowPlayingBackdrops.Of(Shell.Settings) == NowPlayingBackground.Misty && !_widePane && !_vinyl;
         ArtFrame.Padding = new Thickness(misty ? 12 : 0);
         ArtFrame.BorderThickness = new Thickness(misty ? 1 : 0);
         ArtFrame.Background = misty ? (Brush)Application.Current.Resources["JfGlassClear"] : null;
-        ArtBorder.CornerRadius = new CornerRadius(TokenValues.Number(_widePane ? "Artwork.RadiusGrid" : "Artwork.RadiusHero"));
+        ArtBorder.CornerRadius = _vinyl ? (CornerRadius)Application.Current.Resources["JfFullRadius"]
+            : new CornerRadius(TokenValues.Number(_widePane ? "Artwork.RadiusGrid" : "Artwork.RadiusHero"));
+        ArtBorder.Background = _vinyl ? new SolidColorBrush(VinylRecord.DiscColor) : (Brush)Application.Current.Resources["JfFill"];
         Elevation.Cast(ArtBorder, misty ? 0 : Elevation.Shadow3, Elevation.Stage);
     }
 
+    /// <summary>
+    /// The vinyl record (ADR-0038 §4) in the artwork's place while the look says so (Pro and the
+    /// Vinyl setting). Its label turns while music plays and Now Playing is open, unless motion is
+    /// reduced; otherwise it holds where it is.
+    /// </summary>
+    private void ApplyVinyl()
+    {
+        if (Record is null)
+        {
+            return; // during InitializeComponent
+        }
+
+        var vinyl = LookRules.Vinyl(Shell.Look);
+        if (vinyl != _vinyl)
+        {
+            _vinyl = vinyl;
+            Record.Visibility = vinyl ? Visibility.Visible : Visibility.Collapsed;
+            Art.Visibility = ArtPlaceholder.Visibility = vinyl ? Visibility.Collapsed : Visibility.Visible;
+            if (!vinyl)
+            {
+                Record.Reset();
+            }
+
+            ApplyFrame();
+        }
+
+        Record.SetTurning(VinylMotion.Turns(vinyl, Player.IsPlaying, _open, Shell.ReduceMotion));
+    }
+
+    /// <summary>Vinyl: with Pro it switches the setting, without Pro it opens the Pro sheet (and stays as the look is).</summary>
+    private void OnVinylClick(object sender, RoutedEventArgs e)
+    {
+        var on = LookRules.Vinyl(Shell.Look);
+        var expected = Shell.Pro.IsActive ? !on : on;
+        Shell.ToggleVinylCommand.Execute(null);
+        VinylToggle.IsChecked = expected;
+    }
+
+    /// <summary>
+    /// The artists and the album under the title (ADR-0038 §3): each name with a page a link (a Tab
+    /// stop, underlined while pointed at) that closes Now Playing and opens that page, as the player
+    /// bar's names do; the others plain text.
+    /// </summary>
+    private void ShowNames()
+    {
+        Names.Children.Clear();
+        foreach (var part in Player.ArtistParts)
+        {
+            Names.Children.Add(NamePiece(part, "Menu_GoToArtist"));
+        }
+
+        if (Player.AlbumPart is { } album)
+        {
+            Names.Children.Add(PlainName(" · "));
+            Names.Children.Add(NamePiece(album, "Menu_GoToAlbum"));
+        }
+    }
+
+    private UIElement NamePiece(NamePart part, string hint)
+    {
+        if (part.Page is not { } page)
+        {
+            return PlainName(part.Text);
+        }
+
+        var link = new NameLink
+        {
+            Text = part.Text,
+            FontSize = TokenValues.Number("Type.NowPlayingArtist"),
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            IsTabStop = true,
+            UseSystemFocusVisuals = true,
+            OpensOnTouch = true,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, Shell.Services.L.Get(hint));
+        link.Click += async (_, _) =>
+        {
+            try
+            {
+                SongPlaces.Open(await NowPlayingNames.PageToOpenAsync(Shell.Services, page));
+            }
+            catch (Exception ex)
+            {
+                // async void: an exception would end the app.
+                AppLog.Write("Opening a name failed", ex);
+            }
+        };
+        return link;
+    }
+
+    private static TextBlock PlainName(string text) => new() { Text = text, Style = (Style)Application.Current.Resources["JfNowPlayingArtistText"] };
+
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PlayerViewModel.IsPlaying))
+        switch (e.PropertyName)
         {
-            ScaleArtwork(animate: true);
+            case nameof(PlayerViewModel.IsPlaying):
+                ScaleArtwork(animate: true);
+                ApplyVinyl();
+                break;
+            case nameof(PlayerViewModel.ArtistParts) or nameof(PlayerViewModel.AlbumPart):
+                ShowNames();
+                break;
         }
     }
 

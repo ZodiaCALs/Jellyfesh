@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Numerics;
 using Jellyfesh.App.Theming;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
@@ -18,14 +17,14 @@ namespace Jellyfesh.App.Controls;
 
 /// <summary>
 /// One lyric line (after Apple Music, docs/design-controls.md "v0.0.4"; Luminous: 40 epx bold at
-/// line height 1.18). Lines still to come are lyrics.ink-inactive (ink-50), sung ones ink-30, both
-/// at lyrics.scale-inactive (92 %) scaled from their start edge; the active line is ink-90 at full
-/// size, and when it has word timing its words
-/// are laid out separately so the word being sung can be swept: a clip slides across a sung-colour
-/// copy of the word with a linear, compositor-run animation over the word's remaining duration
-/// (Misty MOT-06: progress is linear). Scale changes run dur-3 Fluid on the compositor. No app
-/// code runs per frame; the view is told again only when the word, the line or the anchor
-/// changes. Reduced motion lights the whole line at once. Scaling never reflows (lyrics tokens).
+/// line height 1.18). Every line keeps its size and is crisp: lines still to come are
+/// lyrics.ink-inactive (ink-50), sung ones ink-30, the active line ink-90 (or the look's
+/// highlight), with no glow, blur, shadow or scale (ADR-0038 §1). When the active line has word
+/// timing its words are laid out separately so the word being sung can be swept: a clip slides
+/// across a sung-colour copy of the word with a linear, compositor-run animation over the word's
+/// remaining duration (Misty MOT-06: progress is linear). No app code runs per frame; the view is
+/// told again only when the word, the line or the anchor changes. Reduced motion lights the whole
+/// line at once.
 /// </summary>
 public sealed partial class LyricLineView : StackPanel
 {
@@ -42,7 +41,6 @@ public sealed partial class LyricLineView : StackPanel
     private readonly TextBlock _romanization = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.Medium };
     private readonly List<SweptWord> _parts = [];
     private readonly Grid _plainLayer;
-    private readonly TextGlow _plainGlow;
     private Storyboard? _sweep;
     private LyricsAlign _align;
     private LyricsLook? _look;
@@ -51,10 +49,7 @@ public sealed partial class LyricLineView : StackPanel
     {
         Spacing = 4;
 
-        // The look's glow sits behind the line's text (a host the text's shadow is drawn in).
-        var glowHost = new Canvas();
-        _plainLayer = new Grid { Children = { glowHost, _plain } };
-        _plainGlow = new TextGlow(_plain, glowHost);
+        _plainLayer = new Grid { Children = { _plain } };
         Children.Add(_plainLayer);
         Children.Add(_words);
         Children.Add(_background);
@@ -63,7 +58,6 @@ public sealed partial class LyricLineView : StackPanel
         AutomationProperties.SetAccessibilityView(_words, AccessibilityView.Raw);
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent); // the whole line takes taps
         Tapped += OnTapped;
-        SizeChanged += (_, _) => ApplyScale(animate: false);
         ApplyTypography();
     }
 
@@ -99,7 +93,7 @@ public sealed partial class LyricLineView : StackPanel
         }
     }
 
-    /// <summary>The look's lyrics (ADR-0020): the lines' weight, the current line's colour and glow; null is Luminous.</summary>
+    /// <summary>The look's lyrics (ADR-0020): the lines' weight and the current line's colour; null is Luminous.</summary>
     internal LyricsLook? Look
     {
         get => _look;
@@ -175,7 +169,6 @@ public sealed partial class LyricLineView : StackPanel
         ApplyTypography();
         UpdateAuxVisibility();
         UpdateActive();
-        ApplyScale(animate: false);
     }
 
     private void OnLinePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -187,7 +180,6 @@ public sealed partial class LyricLineView : StackPanel
                 break;
             case nameof(LyricLineViewModel.Role):
                 UpdateInk();
-                ApplyScale(animate: !ReduceMotion);
                 break;
             case nameof(LyricLineViewModel.TranslationVisible) or nameof(LyricLineViewModel.RomanizationVisible):
                 UpdateAuxVisibility();
@@ -235,7 +227,7 @@ public sealed partial class LyricLineView : StackPanel
         UpdateInk();
     }
 
-    /// <summary>The look's weight for the line's text and its lit colour for the words; then the inks and the glow.</summary>
+    /// <summary>The look's weight for the line's text and its lit colour for the words; then the inks.</summary>
     private void ApplyLook()
     {
         var weight = _look?.Weight ?? FontWeights.Bold;
@@ -266,25 +258,6 @@ public sealed partial class LyricLineView : StackPanel
         _translation.Foreground = ink;
         _romanization.Foreground = ink;
         _background.Foreground = (Brush)res[role == LyricLineRole.Sung ? "JfInk30" : "JfInk50"];
-
-        // Only the current line glows, and only in a look that asks for it.
-        var glow = role == LyricLineRole.Active ? _look?.Glow ?? 0 : 0;
-        var color = _look?.GlowColor ?? default;
-        _plainGlow.Set(color, glow);
-        foreach (var part in _parts)
-        {
-            part.SetGlow(color, glow);
-        }
-    }
-
-    /// <summary>Full size for the active line, 92 % for the others, from the start edge (the centre when centred).</summary>
-    private void ApplyScale(bool animate)
-    {
-        var role = Line?.IsActive == true ? LyricLineRole.Active : Line?.Role ?? LyricLineRole.Upcoming;
-        var x = _align == LyricsAlign.Center ? ActualWidth / 2 : 0; // FlowDirection mirrors the start edge
-        CenterPoint = new Vector3((float)x, (float)(ActualHeight / 2), 0);
-        var duration = animate ? TokenValues.Duration(3) : TimeSpan.Zero;
-        Motion.Scale(this, (float)NowPlayingMotion.LineScale(role), duration, TokenValues.Fluid);
     }
 
     /// <summary>The Lyrics alignment setting; a second singer in a duet keeps to the other side when lines start at the edge.</summary>
@@ -295,7 +268,6 @@ public sealed partial class LyricLineView : StackPanel
         _plain.TextAlignment = _background.TextAlignment = _translation.TextAlignment = _romanization.TextAlignment = text;
         _words.HorizontalAlignment = centre ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         HorizontalAlignment = !centre && Line?.IsAlternateVoice == true ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
-        ApplyScale(animate: false);
     }
 
     private void BuildWords(LyricLineViewModel line)

@@ -88,7 +88,7 @@ public sealed partial class LyricsView : UserControl
         }
         else if (e.PropertyName == nameof(AppViewModel.Look))
         {
-            // The look's weight, highlight and glow, live (ADR-0020).
+            // The look's weight and highlight, live (ADR-0020).
             _look = LyricsLook.From(_app.Look);
             ForEachLine(view => view.Look = _look);
         }
