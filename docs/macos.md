@@ -778,6 +778,12 @@ not called); `Snapshot.aiLyrics`/`look`/`pro`/`update` and their events, `Event.
 `transfer(device:)`, all `throws`), `ExternalItem` (`artworkUrl`), `ExternalState`,
 `ExternalPlayerError.Failed(reason:)`, and `JellyfeshCore.registerExternalPlayer(id:name:player:)`
 (throws) / `unregisterExternalPlayer(id:)`.
+* v0.1.1, the Download sheet (ADR-0041): `Command.download(target:choices:)` (`choices` defaults
+  to `nil`), `DownloadChoices(folder:quality:addMissingTags:tags:saveLrcFiles:saveCoverImage:useNextTime:dontAskAgain:)`
+  and `DownloadSettings(…, atOnce:askEachTime:)`, which CI's build of the app compiled against the
+  generated bindings. The app's own `CoreCommand.download(_:choices:)`, `DownloadChoiceSet` and
+  `DownloadsStore.start(_:name:)`, `confirm(_:folder:)` and `closeSheet()` drive the sheet
+  (`Views/Library/DownloadSheet.swift`).
 
 ## Known gaps
 
