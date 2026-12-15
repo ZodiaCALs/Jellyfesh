@@ -1,0 +1,146 @@
+{
+  "about": "Golden vectors of the Jellyfesh Pro server and format 2 code lists (ADR-0043), for the Rust side (core/jf-licence/tests/devices.rs, which writes this file with UPDATE_GOLDEN=1), the controller's (website/admin, platforms/web/tests/unit/proAdmin.test.ts) and the Worker's (server/pro/test). The keys are fixed TEST SEEDS, never release keys: the list's [7; 32] as key 3, the server's [5; 32] as key 1.",
+  "admin": "{\"key_id\":3,\"payload\":\"{\\\"op\\\":\\\"devices\\\",\\\"at_ms\\\":1796688001234,\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\"}\",\"signature\":\"25f4203944093610f66dc7861aae7149acad55dbc65f7614cb2dc1477aebd3f736143b5a34607fb8964d765c145140fca9e18cadac121d8916bc10bfbfb0f00b\"}",
+  "admin_payload": "{\"op\":\"devices\",\"at_ms\":1796688001234,\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\"}",
+  "answers": [
+    {
+      "answer": {
+        "at_ms": 1796688001234,
+        "check_at_launch": true,
+        "device": "0123456789abcdef0123456789abcdef",
+        "devices": 2,
+        "expires_ms": 1799280000000,
+        "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+        "limit": 3,
+        "list_ms": 1796688000000,
+        "nonce": "00112233445566778899aabbccddeeff",
+        "verdict": "active"
+      },
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"active\\\",\\\"devices\\\":2,\\\"limit\\\":3,\\\"expires_ms\\\":1799280000000,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"7d567c8a767bf9f4b8732504c0317fd3bf02edc336226f139be9f2256ee04b4dfac5df71b13c81bf3b0c8c75a2e4247f9962ee891c2df4ade36c7fd2bad8160c\"}",
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"active\",\"devices\":2,\"limit\":3,\"expires_ms\":1799280000000,\"check_at_launch\":true,\"list_ms\":1796688000000}"
+    },
+    {
+      "answer": {
+        "at_ms": 1796688001234,
+        "check_at_launch": true,
+        "device": "0123456789abcdef0123456789abcdef",
+        "devices": 3,
+        "expires_ms": null,
+        "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+        "limit": 3,
+        "list_ms": 1796688000000,
+        "nonce": "00112233445566778899aabbccddeeff",
+        "verdict": "limit"
+      },
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"limit\\\",\\\"devices\\\":3,\\\"limit\\\":3,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"2ab2bef5675d3e9a2c3636ec6fab6cce0521dcaf10365892045501ac07dfbd707d1180c6a4710b036c4c17e7314c5df353b1b199b261460243bd15c81d76960e\"}",
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"limit\",\"devices\":3,\"limit\":3,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}"
+    },
+    {
+      "answer": {
+        "at_ms": 1796688001234,
+        "check_at_launch": true,
+        "device": "0123456789abcdef0123456789abcdef",
+        "devices": 1,
+        "expires_ms": null,
+        "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+        "limit": 3,
+        "list_ms": 1796688000000,
+        "nonce": "00112233445566778899aabbccddeeff",
+        "verdict": "signed_out"
+      },
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"signed_out\\\",\\\"devices\\\":1,\\\"limit\\\":3,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"f648c84883472808833c21612055b1d93a531fa23a442885e89a42f98ea19c2f2742869c8e48f62c49b3f7ed62fc21ca6bf02d1fabc66845107a2949a73ae906\"}",
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"signed_out\",\"devices\":1,\"limit\":3,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}"
+    },
+    {
+      "answer": {
+        "at_ms": 1796688001234,
+        "check_at_launch": true,
+        "device": "0123456789abcdef0123456789abcdef",
+        "devices": 0,
+        "expires_ms": 1796601600000,
+        "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+        "limit": null,
+        "list_ms": 1796688000000,
+        "nonce": "00112233445566778899aabbccddeeff",
+        "verdict": "expired"
+      },
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"expired\\\",\\\"devices\\\":0,\\\"limit\\\":null,\\\"expires_ms\\\":1796601600000,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"c4430ab0e35c9e420a5f06228754e845ad62de54a0ae7cb81ab611786a6271a0dd6c8e0b009c1407ae1b264d1445cb1ed6dc14100efe79f7734e6a62e7c19a01\"}",
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"expired\",\"devices\":0,\"limit\":null,\"expires_ms\":1796601600000,\"check_at_launch\":true,\"list_ms\":1796688000000}"
+    },
+    {
+      "answer": {
+        "at_ms": 1796688001234,
+        "check_at_launch": true,
+        "device": "0123456789abcdef0123456789abcdef",
+        "devices": 0,
+        "expires_ms": null,
+        "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+        "limit": null,
+        "list_ms": 1796688000000,
+        "nonce": "00112233445566778899aabbccddeeff",
+        "verdict": "not_listed"
+      },
+      "file": "{\"format\":1,\"key_id\":1,\"payload\":\"{\\\"nonce\\\":\\\"00112233445566778899aabbccddeeff\\\",\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\",\\\"device\\\":\\\"0123456789abcdef0123456789abcdef\\\",\\\"at_ms\\\":1796688001234,\\\"verdict\\\":\\\"not_listed\\\",\\\"devices\\\":0,\\\"limit\\\":null,\\\"expires_ms\\\":null,\\\"check_at_launch\\\":true,\\\"list_ms\\\":1796688000000}\",\"signature\":\"19b36314e041dcec77f74fd9511417db9ff8f92346fe83666c9c8ef004c426bfba58b1de81e92e68722e7ccd0dc4319cd62accd56a1c8b0a7044be0c0bd6cf08\"}",
+      "payload": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"device\":\"0123456789abcdef0123456789abcdef\",\"at_ms\":1796688001234,\"verdict\":\"not_listed\",\"devices\":0,\"limit\":null,\"expires_ms\":null,\"check_at_launch\":true,\"list_ms\":1796688000000}"
+    }
+  ],
+  "code_key": "c62a29957367e6c67c89bf07193ce6c5343016e0b73b8dcb801b4bf5d01398b6",
+  "codes": [
+    {
+      "code": "7K3QF-9XH2M-R4TWZ-0CBND",
+      "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+      "lock": "2f508fcf5dcd1f3c1d629e68de4d3bc2d33df4024d9d05fa48b41cc996116874",
+      "proof": "b93ed84350e590d70c718d93a3a6e3206f834c8857dfe043293b95b3da996525"
+    },
+    {
+      "code": "A1B2C-D3E4F-G5H6J-K7M8N",
+      "hash": "c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c",
+      "lock": "2e189915d4b97e498c4d1b673c397d42e94fb0402407e49bf95714bf4bf9d40f",
+      "proof": "592790c04952f0f98a1c5ef366903925ccc65f7cb6f3882bbae6765f0d4197a2"
+    },
+    {
+      "code": "ZZZZZ-YYYYY-XXXXX-WWWWW",
+      "hash": "725627142489d18002fb459d7266afae2cafc08500c1f9734d2033e13491c5cc",
+      "lock": "5018acc82000ff05b7a8728d379997c9b510b263e947dea817189975acfec9d3",
+      "proof": "cc88747ad29e36c661f815364ab166fb3f1274736b9eb9b6e7309265e6963dc4"
+    }
+  ],
+  "contexts": {
+    "admin": "jellyfesh pro admin v1\\0",
+    "answer": "jellyfesh pro server v1\\0",
+    "hash": "jellyfesh pro code v1\\0",
+    "list_v2": "jellyfesh pro codes v2\\0",
+    "lock": "jellyfesh pro code lock v1\\0",
+    "proof": "jellyfesh pro code proof v1\\0"
+  },
+  "device": "0123456789abcdef0123456789abcdef",
+  "list": "{\n  \"format\": 2,\n  \"key_id\": 3,\n  \"payload\": \"{\\\"version\\\":9,\\\"updated_ms\\\":1796688000000,\\\"check_at_launch\\\":true,\\\"codes\\\":[{\\\"hash\\\":\\\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\\\",\\\"lock\\\":\\\"2f508fcf5dcd1f3c1d629e68de4d3bc2d33df4024d9d05fa48b41cc996116874\\\",\\\"added\\\":\\\"2026-12-07\\\",\\\"expires_ms\\\":1799280000000,\\\"devices\\\":3,\\\"note\\\":\\\"AQEBAQEBAQEBAQEB5XxRuxrmhSyyPHnolMYCdBTw8lllq/tfAo+wx49Dpiag+9K/Bo2e\\\",\\\"code\\\":\\\"BAQEBAQEBAQEBAQE4h9PENgiQRA8gE/yiwGHcbUbmougIKbiUEXegN2395Pb8Glk\\\"},{\\\"hash\\\":\\\"c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c\\\",\\\"lock\\\":\\\"2e189915d4b97e498c4d1b673c397d42e94fb0402407e49bf95714bf4bf9d40f\\\",\\\"added\\\":\\\"2026-12-06\\\",\\\"devices\\\":1,\\\"code\\\":\\\"BQUFBQUFBQUFBQUF4Ea03bRTYvQs37w1zcGtZOQtC1UjVQwPcjlW/gl7eSIj8lOj\\\"},{\\\"hash\\\":\\\"725627142489d18002fb459d7266afae2cafc08500c1f9734d2033e13491c5cc\\\",\\\"lock\\\":\\\"5018acc82000ff05b7a8728d379997c9b510b263e947dea817189975acfec9d3\\\",\\\"added\\\":\\\"2026-12-05\\\",\\\"removed\\\":\\\"2026-12-08\\\",\\\"code\\\":\\\"BgYGBgYGBgYGBgYGBI7V8MJlLmTCQ2XBvUU+VjexwW2eGlaK6kZmxtNYxounV9nK\\\"}]}\",\n  \"signature\": \"931abc1f7736884107e66bd893c27b0821e9fa98ad3b9c163e4bed8cbf497e042c11dd0c6984cea697173c0a25e320f048e02a3f066b14c17e2734d758e7e002\"\n}\n",
+  "nonce": "00112233445566778899aabbccddeeff",
+  "now_ms": 1796688000000,
+  "payload": "{\"version\":9,\"updated_ms\":1796688000000,\"check_at_launch\":true,\"codes\":[{\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"lock\":\"2f508fcf5dcd1f3c1d629e68de4d3bc2d33df4024d9d05fa48b41cc996116874\",\"added\":\"2026-12-07\",\"expires_ms\":1799280000000,\"devices\":3,\"note\":\"AQEBAQEBAQEBAQEB5XxRuxrmhSyyPHnolMYCdBTw8lllq/tfAo+wx49Dpiag+9K/Bo2e\",\"code\":\"BAQEBAQEBAQEBAQE4h9PENgiQRA8gE/yiwGHcbUbmougIKbiUEXegN2395Pb8Glk\"},{\"hash\":\"c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c\",\"lock\":\"2e189915d4b97e498c4d1b673c397d42e94fb0402407e49bf95714bf4bf9d40f\",\"added\":\"2026-12-06\",\"devices\":1,\"code\":\"BQUFBQUFBQUFBQUF4Ea03bRTYvQs37w1zcGtZOQtC1UjVQwPcjlW/gl7eSIj8lOj\"},{\"hash\":\"725627142489d18002fb459d7266afae2cafc08500c1f9734d2033e13491c5cc\",\"lock\":\"5018acc82000ff05b7a8728d379997c9b510b263e947dea817189975acfec9d3\",\"added\":\"2026-12-05\",\"removed\":\"2026-12-08\",\"code\":\"BgYGBgYGBgYGBgYGBI7V8MJlLmTCQ2XBvUU+VjexwW2eGlaK6kZmxtNYxounV9nK\"}]}",
+  "public_key": "3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "request": "{\"hash\":\"1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1\",\"proof\":\"b93ed84350e590d70c718d93a3a6e3206f834c8857dfe043293b95b3da996525\",\"device\":\"0123456789abcdef0123456789abcdef\",\"nonce\":\"00112233445566778899aabbccddeeff\",\"platform\":\"macos\",\"os\":\"macOS 15.2\",\"model\":\"Mac14,2\",\"app\":\"0.1.1\"}",
+  "sealed_codes": [
+    {
+      "code": "7K3QF9XH2MR4TWZ0CBND",
+      "hash": "1204d1da73cc3c84bfbc32c745933bae98a653c95800829362d36e11ce67e8a1",
+      "nonce": "040404040404040404040404",
+      "sealed": "BAQEBAQEBAQEBAQE4h9PENgiQRA8gE/yiwGHcbUbmougIKbiUEXegN2395Pb8Glk"
+    },
+    {
+      "code": "A1B2CD3E4FG5H6JK7M8N",
+      "hash": "c89086de02036d95185f6f0fb9f5560d55379969b02f95fa8afb637ca0aca78c",
+      "nonce": "050505050505050505050505",
+      "sealed": "BQUFBQUFBQUFBQUF4Ea03bRTYvQs37w1zcGtZOQtC1UjVQwPcjlW/gl7eSIj8lOj"
+    },
+    {
+      "code": "ZZZZZYYYYYXXXXXWWWWW",
+      "hash": "725627142489d18002fb459d7266afae2cafc08500c1f9734d2033e13491c5cc",
+      "nonce": "060606060606060606060606",
+      "sealed": "BgYGBgYGBgYGBgYGBI7V8MJlLmTCQ2XBvUU+VjexwW2eGlaK6kZmxtNYxounV9nK"
+    }
+  ],
+  "server_key": "1:6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+  "server_seed": "0505050505050505050505050505050505050505050505050505050505050505",
+  "test_seed": "0707070707070707070707070707070707070707070707070707070707070707"
+}
