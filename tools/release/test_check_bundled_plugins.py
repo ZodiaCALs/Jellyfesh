@@ -7,6 +7,7 @@ import contextlib
 import io
 import os
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -82,10 +83,27 @@ class Expected(unittest.TestCase):
 class Folders(unittest.TestCase):
     def test_a_direct_download_with_both_passes(self):
         with tempfile.TemporaryDirectory() as d:
-            files(d, [f"share/jellyfesh/plugins/{n}" for n in (SUBSONIC, NETEASE, QQMUSIC)])
+            files(d, [f"share/org.jellyfesh.Jellyfesh/plugins/{n}" for n in (SUBSONIC, NETEASE, QQMUSIC)])
             code, out, err = run("--direct", d)
             self.assertEqual(code, 0, err)
             self.assertIn(NETEASE, out)
+
+    def test_the_linux_tarball_is_read_without_extracting_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            top = os.path.join(d, "Jellyfesh-0.1.1-Linux-x86_64")
+            files(top, [f"files/share/org.jellyfesh.Jellyfesh/plugins/{n}" for n in (SUBSONIC, NETEASE, QQMUSIC)])
+            tarball = os.path.join(d, "Jellyfesh-0.1.1-Linux-x86_64.tar.gz")
+            with tarfile.open(tarball, "w:gz") as archive:
+                archive.add(top, arcname=os.path.basename(top))
+            code, out, err = run("--direct", tarball)
+            self.assertEqual(code, 0, err)
+            self.assertIn(QQMUSIC, out)
+            broken = os.path.join(d, "broken.tar.gz")
+            with open(broken, "wb") as f:
+                f.write(b"not a tarball")
+            code, _, err = run("--direct", broken)
+            self.assertEqual(code, 1)
+            self.assertIn("not a gzipped tarball", err)
 
     def test_a_direct_download_without_one_fails_and_names_it(self):
         with tempfile.TemporaryDirectory() as d:
