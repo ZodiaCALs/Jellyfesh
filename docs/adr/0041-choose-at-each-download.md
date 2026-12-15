@@ -90,7 +90,8 @@ its rows are, in this order:
 7. **Don't Ask Again** (off). Ticked, it ticks and greys Use These Settings
    Next Time, and says "Later downloads start at once with these settings.
    You can turn Ask Each Time back on in Settings › Downloads."
-8. **Cancel** and **Download** (the default button: Return downloads).
+8. **Cancel** and **Download** (in the desktop apps the default button:
+   Return downloads).
 
 **For this download only.** The choices apply to the download Download
 starts, and to nothing else: Settings › Downloads stay as they were. A
@@ -155,8 +156,8 @@ v0.1.0.
 * People upgrading from v0.1.0 see the sheet once, already filled in with
   their own settings, with Don't Ask Again right there: one more click for
   that download, and none after it if they tick it.
-* Return downloads with what the sheet shows, so the extra step costs one
-  key.
+* On a desktop, Return downloads with what the sheet shows, so the extra
+  step costs one key.
 
 The core keeps the setting; each app decides whether to show the sheet
 (its logic layer, tested).
