@@ -43,9 +43,9 @@ use crate::logic::layout;
 use crate::logic::lyrics as lyrics_logic;
 use crate::logic::motion::{self, artwork_plan, artwork_scale};
 use crate::logic::nowplaying::{self as names, NamePage};
-use crate::logic::vinyl::{self, Spin};
 use crate::logic::remote::{self, RemoteView};
 use crate::logic::seek::Times;
+use crate::logic::vinyl::{self, Spin};
 use crate::ui::actions;
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trf};
@@ -1041,7 +1041,9 @@ fn update_track(inner: &Inner) {
         None => {
             inner.title.set_label(&tr("Nothing Playing"));
             *inner.names.borrow_mut() = Names::default();
-            inner.subtitle.set_text(&tr("Pick a song, an album or a playlist."));
+            inner
+                .subtitle
+                .set_text(&tr("Pick a song, an album or a playlist."));
             inner.subtitle.set_visible(true);
             inner.art.set_art(None);
             inner.corner_art.set_art(None);
@@ -1068,7 +1070,12 @@ fn show_remote(inner: &Inner, view: &RemoteView) {
     inner.title.set_label(&title);
     // The session's track links to its pages in the source (ADR-0038 §3).
     let remote = app().remote.borrow().clone();
-    show_names(inner, &remote.artists, view.album.as_deref(), remote.album_page.clone());
+    show_names(
+        inner,
+        &remote.artists,
+        view.album.as_deref(),
+        remote.album_page.clone(),
+    );
     inner
         .subtitle
         .set_visible(view.artist.is_some() || view.album.is_some());
@@ -1106,9 +1113,12 @@ fn show_remote(inner: &Inner, view: &RemoteView) {
 /// album, each a link where the core says where it leads (ADR-0038 §3).
 fn show_names(inner: &Inner, artists: &[ArtistLink], album: Option<&str>, album_page: Option<ItemRef>) {
     let unknown = convert::unknown_artist();
-    inner
-        .subtitle
-        .set_markup(&names::names_markup(artists, &unknown, album, album_page.is_some()));
+    inner.subtitle.set_markup(&names::names_markup(
+        artists,
+        &unknown,
+        album,
+        album_page.is_some(),
+    ));
     inner
         .corner_artist
         .set_markup(&names::names_markup(artists, &unknown, None, false));
@@ -1138,8 +1148,7 @@ fn open_name(inner: &Inner, key: &str) {
 /// Whether the song playing has a translation to show (ADR-0038 §2).
 fn translatable() -> bool {
     let a = app();
-    !a.is_remote()
-        && names::has_translation(a.lyrics.borrow().as_ref().and_then(|l| l.doc.as_ref()))
+    !a.is_remote() && names::has_translation(a.lyrics.borrow().as_ref().and_then(|l| l.doc.as_ref()))
 }
 
 /// Show Translations: shown while the lyrics have a translation, pressed
@@ -1215,7 +1224,9 @@ fn update_spin(inner: &Rc<Inner>) {
             glib::ControlFlow::Continue
         });
         *inner.spin_tick.borrow_mut() = Some(id);
-    } else if !spin.turning() && let Some(id) = inner.spin_tick.borrow_mut().take() {
+    } else if !spin.turning()
+        && let Some(id) = inner.spin_tick.borrow_mut().take()
+    {
         id.remove();
     }
 }
