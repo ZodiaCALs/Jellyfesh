@@ -23,9 +23,10 @@ sealed interface SungInk {
  * The look (ADR-0020, docs/ui.md "The Look slice") as the numbers the views draw with: radii ×
  * the corner scale, glass that the Transparency setting and Reduce Transparency still overrule,
  * the aurora's strength, the platform's own faces at the text scale, spacing for the density, the
- * lyrics' weight, glow and highlight, the order of the library's places and of Home, and the Now
- * Playing layout and mini-player style. With `customized` false every value is the Luminous
- * default, whatever the slice holds, so the app draws exactly as in v0.0.6.
+ * lyrics' weight and highlight (lyrics have no glow, ADR-0038), the order of the library's places
+ * and of Home, the Now Playing layout and mini-player style, and the vinyl record. With
+ * `customized` false every value is the Luminous default, whatever the slice holds, so the app
+ * draws exactly as in v0.0.6; the vinyl record needs Pro but no appearance plugin.
  */
 data class LookStyle(val state: LookSnapshot) {
     val customized: Boolean get() = state.customized
@@ -74,8 +75,8 @@ data class LookStyle(val state: LookSnapshot) {
         is LyricsHighlight.Custom -> SungInk.Custom(h.rgb and 0xFFFFFF)
     }
 
-    /** The soft light around the line being sung: its blur radius for a font of [size] (none while not customized). */
-    fun glowRadius(size: Float): Float = if (customized) size * 0.35f * clamp(state.lyricsGlow, 0f, 1f, 0f) else 0f
+    /** Now Playing's artwork as a turning record (ADR-0038 §4): the core sets it only while Pro is active. */
+    val vinyl: Boolean get() = state.vinyl
 
     /** The places shown, in order, each once; all of them when none of the library's would be left. */
     val places: List<Place> get() {

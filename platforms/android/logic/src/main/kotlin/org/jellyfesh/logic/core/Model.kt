@@ -174,6 +174,8 @@ data class Settings(
     val nowPlayingBackground: NowPlayingBackground = NowPlayingBackground.Artwork,
     /** Settings › Appearance › Transparency › Panel Material (Misty 1.2 MAT-05). */
     val panelMaterial: org.jellyfesh.logic.theme.PanelMaterial = org.jellyfesh.logic.theme.PanelMaterial.Solid,
+    /** Vinyl (Now Playing's vinyl button, ADR-0038 §4): shown only while [LookSnapshot.vinyl] says so (Pro). */
+    val vinyl: Boolean = false,
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */
@@ -599,7 +601,18 @@ data class NowPlaying(
     val qualityNote: QualityNote? = null,
     /** The level the stream was asked for (Auto resolved); null for files. */
     val qualityLevel: StreamingQuality? = null,
+    /** [artist] in pieces, each artist's name with the page it opens (ADR-0038 §3). */
+    val artists: List<ArtistLink> = emptyList(),
+    /** The page [album] opens: [ItemRef.Album] or [ItemRef.Source] (an album); null for files. */
+    val albumPage: ItemRef? = null,
 )
+
+/**
+ * A piece of Now Playing's artist line (ADR-0038 §3): an artist's name and the page it opens
+ * ([ItemRef.Artist], or [ItemRef.Source] with an artist), or plain text ([page] null). The pieces'
+ * texts, joined, are the artist line.
+ */
+data class ArtistLink(val text: String, val page: ItemRef?)
 
 // ---- lyrics --------------------------------------------------------------------------------------
 
@@ -710,6 +723,10 @@ data class RemoteSnapshot(
     val error: String?,
     /** The quality menu's note while a session runs ("Quality is set in {service}."). */
     val qualityNote: QualityNote? = null,
+    /** [item]'s artist line in pieces, as [NowPlaying.artists]. */
+    val artists: List<ArtistLink> = emptyList(),
+    /** [item]'s album page in the source, as [NowPlaying.albumPage]. */
+    val albumPage: ItemRef? = null,
 ) {
     /** Whether a remote session runs (the player views show it). */
     val isActive: Boolean get() = source != null
