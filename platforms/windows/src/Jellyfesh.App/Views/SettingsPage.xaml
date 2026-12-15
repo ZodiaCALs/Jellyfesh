@@ -684,6 +684,30 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Radio (ADR-0040): Explore, how far Radio reaches from the liked songs. -->
+                    <Border Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="12">
+                            <TextBlock x:Uid="Playback_Radio" Style="{StaticResource CardHeading}" Text="Radio" />
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Playback_RadioExplore" Style="{StaticResource RowTitle}" Text="Explore" />
+                                    <TextBlock x:Uid="Playback_RadioExploreHint" Style="{StaticResource JfSecondaryBodyText}" Text="How far Radio reaches beyond your liked songs." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSegmentGroupStyle}">
+                                    <StackPanel x:Uid="Playback_RadioExploreChoice" AutomationProperties.Name="Explore" Orientation="Horizontal">
+                                        <RadioButton x:Name="ExploreFamiliar" x:Uid="Playback_RadioFamiliar" Checked="OnExploreChecked" Content="Familiar" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="ExploreBalanced" x:Uid="Playback_RadioBalanced" Checked="OnExploreChecked" Content="Balanced" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="ExploreAdventurous" x:Uid="Playback_RadioAdventurous" Checked="OnExploreChecked" Content="Adventurous" GroupName="RadioExplore" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Startup: Resume Playback. -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">

@@ -1726,6 +1726,27 @@
   <data name="Playback_StreamingHint.Text" xml:space="preserve">
     <value>“自动”以无损播放，在按流量计费的网络上以“高”播放。</value>
   </data>
+  <data name="Playback_Radio.Text" xml:space="preserve">
+    <value>电台</value>
+  </data>
+  <data name="Playback_RadioExplore.Text" xml:space="preserve">
+    <value>探索范围</value>
+  </data>
+  <data name="Playback_RadioExploreHint.Text" xml:space="preserve">
+    <value>电台从你收藏的歌曲向外延伸多远。</value>
+  </data>
+  <data name="Playback_RadioExploreChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>探索范围</value>
+  </data>
+  <data name="Playback_RadioFamiliar.Content" xml:space="preserve">
+    <value>熟悉</value>
+  </data>
+  <data name="Playback_RadioBalanced.Content" xml:space="preserve">
+    <value>均衡</value>
+  </data>
+  <data name="Playback_RadioAdventurous.Content" xml:space="preserve">
+    <value>冒险</value>
+  </data>
   <data name="Player_ArtistAlbum" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>

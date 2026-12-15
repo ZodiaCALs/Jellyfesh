@@ -179,6 +179,22 @@ public class MistyRowsTests
     }
 
     [Fact]
+    public void Settings_keeps_radios_explore_in_the_cores_settings()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var settings = h.App.CreateSettings(_ => null);
+        settings.Activate();
+        Assert.Equal(RadioExplore.Balanced, settings.RadioExplore);
+
+        settings.RadioExplore = RadioExplore.Adventurous;
+        var set = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]);
+        Assert.Equal(RadioExplore.Adventurous, set.Settings.RadioExplore);
+
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { RadioExplore = RadioExplore.Familiar }));
+        Assert.Equal(RadioExplore.Familiar, settings.RadioExplore);
+    }
+
+    [Fact]
     public void A_frosted_choice_this_device_kept_moves_to_the_core_once()
     {
         var folder = Path.Combine(Path.GetTempPath(), "jf-device-" + Guid.NewGuid().ToString("N"));

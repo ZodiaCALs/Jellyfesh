@@ -206,6 +206,9 @@ public sealed partial class SettingsPage : JfPage
             LyricsCentre.IsChecked = ViewModel.LyricsAlignIndex == 1;
             PanelSolid.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Solid;
             PanelFrosted.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Frosted;
+            ExploreFamiliar.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Familiar;
+            ExploreBalanced.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Balanced;
+            ExploreAdventurous.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Adventurous;
             foreach (var child in SwatchPanel.Children)
             {
                 if (child is RadioButton { Tag: AccentSwatch swatch } button)
@@ -228,7 +231,8 @@ public sealed partial class SettingsPage : JfPage
         if (e.PropertyName is nameof(SettingsViewModel.StyleIndex) or nameof(SettingsViewModel.SelectedIcon)
             or nameof(SettingsViewModel.AppearanceIndex) or nameof(SettingsViewModel.SwatchIndex)
             or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
-            or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial))
+            or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
+            or nameof(SettingsViewModel.RadioExplore))
         {
             SyncChoices();
         }
@@ -292,6 +296,16 @@ public sealed partial class SettingsPage : JfPage
         if (!_syncing)
         {
             ViewModel.AppearanceIndex = ReferenceEquals(sender, DarkMode) ? 2 : ReferenceEquals(sender, LightMode) ? 1 : 0;
+        }
+    }
+
+    private void OnExploreChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.RadioExplore = ReferenceEquals(sender, ExploreFamiliar) ? global::Jellyfesh.Core.RadioExplore.Familiar
+                : ReferenceEquals(sender, ExploreAdventurous) ? global::Jellyfesh.Core.RadioExplore.Adventurous
+                : global::Jellyfesh.Core.RadioExplore.Balanced;
         }
     }
 
