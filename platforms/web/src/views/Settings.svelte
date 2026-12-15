@@ -17,7 +17,8 @@
   import { levelName, streamingLevels } from '../lib/details';
   import { TAGS } from '../lib/downloads/names';
   import { cssColour, type Rgba } from '../lib/state/glass';
-  import { BACKDROPS, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
+  import { BACKDROPS, FLUID_MOTIONS, GLASS_STYLES, type Backdrop, type PanelMaterial } from '../lib/state/surfaces.svelte';
+  import type { FluidMotion, GlassStyle } from '../lib/core/types';
   import type { SettingsSection } from '../lib/state/nav.svelte';
   import { toast } from '../lib/state/toast.svelte';
 
@@ -98,7 +99,31 @@
     artwork: t('Artwork'),
     blurred_cover: t('Blurred Cover'),
     misty: t('Misty'),
+    fluid: t('Fluid'),
   });
+  // Glass styles and the Fluid backdrop (ADR-0039): Jellyfesh Pro.
+  const GLASS_STYLE_NAMES = $derived<Record<GlassStyle, string>>({
+    standard: t('Standard'),
+    clear: pt('glass', 'Clear'),
+    frosted: t('Frosted'),
+    smoked: t('Smoked'),
+    milky: t('Milky'),
+    deep: t('Deep'),
+  });
+  const FLUID_MOTION_NAMES = $derived<Record<FluidMotion, string>>({
+    calm: t('Calm'),
+    flowing: t('Flowing'),
+    lively: t('Lively'),
+  });
+  const proActive = $derived(app.pro.active);
+  /** A choice that needs Pro was refused (the Pro sheet opens): the radio goes back to the one in use. */
+  function keepChoice(event: Event, current: string) {
+    const input = event.currentTarget as HTMLInputElement;
+    input.checked = false;
+    const kept = input.form?.querySelector<HTMLInputElement>(`input[name="${input.name}"][value="${current}"]`)
+      ?? document.querySelector<HTMLInputElement>(`input[name="${input.name}"][value="${current}"]`);
+    if (kept) kept.checked = true;
+  }
   function set(change: (draft: WebSettings) => void) {
     settings.update(change);
   }
@@ -312,6 +337,37 @@
           </div>
         </div>
       </div>
+      <div class="row stacked" class:off={s.reduce_effects}>
+        <span class="text">
+          <span class="label" id="glass-style-label">
+            {t('Glass Style')}
+            {#if !proActive}<span class="pro-badge" aria-label="Jellyfesh Pro">Pro</span>{/if}
+          </span>
+          <span class="help">{t('How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.')}</span>
+        </span>
+        <div class="tiles glass-styles" role="radiogroup" aria-labelledby="glass-style-label">
+          {#each GLASS_STYLES as id (id)}
+            <label class="tile" class:on={app.surfaces.glassStyle === id}>
+              <input
+                type="radio"
+                name="glass-style"
+                value={id}
+                checked={app.surfaces.glassStyle === id}
+                disabled={s.reduce_effects}
+                onchange={(e) => {
+                  if (!app.surfaces.setGlassStyle(id)) keepChoice(e, app.surfaces.glassStyle);
+                }}
+              />
+              <span class="preview glass-style {id}" aria-hidden="true" style={previewStyle(app.theme.appearance)}>
+                <span class="blob one"></span>
+                <span class="blob two"></span>
+                <span class="pane"></span>
+              </span>
+              <span class="name">{GLASS_STYLE_NAMES[id]}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
       <div class="row" class:off={app.surfaces.solidOnly}>
         <span class="text">
           <span class="label" id="seg-panel">{t('Panel Material')}</span>
@@ -361,18 +417,43 @@
                 name="background"
                 value={id}
                 checked={app.surfaces.backdrop === id}
-                onchange={() => app.surfaces.chooseBackdrop(id)}
+                onchange={(e) => {
+                  if (!app.surfaces.chooseBackdrop(id)) keepChoice(e, app.surfaces.backdrop);
+                }}
               />
               <span class="preview backdrop {id}" aria-hidden="true" style={previewStyle(app.theme.appearance)}>
                 {#if id === 'artwork' && app.theme.backdrop}<img src={app.theme.backdrop} alt="" />{/if}
                 {#if id === 'blurred_cover' && app.theme.blurredCover}<img src={app.theme.blurredCover} alt="" />{/if}
                 <span class="pv-cover"></span>
               </span>
-              <span class="name">{BACKDROP_NAMES[id]}</span>
+              <span class="name">
+                {BACKDROP_NAMES[id]}
+                {#if id === 'fluid' && !proActive}<span class="pro-badge" aria-label="Jellyfesh Pro">Pro</span>{/if}
+              </span>
             </label>
           {/each}
         </div>
+        <span class="help">{t('Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.')}</span>
       </div>
+      {#if app.surfaces.backdrop === 'fluid' && proActive}
+        <div class="row">
+          <span class="text"><span class="label" id="seg-fluid">{t('Fluid Motion')}</span></span>
+          <div class="segmented" role="radiogroup" aria-labelledby="seg-fluid">
+            {#each FLUID_MOTIONS as id (id)}
+              <label class:on={app.surfaces.fluidMotion === id}>
+                <input
+                  type="radio"
+                  name="seg-fluid"
+                  value={id}
+                  checked={app.surfaces.fluidMotion === id}
+                  onchange={() => app.surfaces.setFluidMotion(id)}
+                />
+                <span>{FLUID_MOTION_NAMES[id]}</span>
+              </label>
+            {/each}
+          </div>
+        </div>
+      {/if}
     </div>
 
   </section>
@@ -1013,6 +1094,79 @@
   /* Blurred Cover: the baked cover (a stand-in gradient without one). */
   .backdrop.blurred_cover {
     background: radial-gradient(60% 70% at 30% 40%, var(--pv-accent), var(--pv-aurora-2));
+  }
+  /* Fluid (ADR-0039): the cover's colours in soft glows (a still picture of it). */
+  .backdrop.fluid {
+    background:
+      radial-gradient(60% 70% at 20% 25%, var(--jf-fluid-1, var(--pv-aurora-1)) 0%, transparent 72%),
+      radial-gradient(60% 70% at 85% 30%, var(--jf-fluid-2, var(--pv-aurora-2)) 0%, transparent 72%),
+      radial-gradient(55% 65% at 30% 90%, var(--jf-fluid-3, var(--pv-accent)) 0%, transparent 72%),
+      var(--jf-fluid-0, var(--pv-sky));
+  }
+  /* The glass styles (ADR-0039): a pane in each style over the same colours. Their recipes are the
+     tokens' (glass-styles.*): tint alpha and blur ×, saturation, and three tints of their own. */
+  .glass-styles .preview {
+    width: 88px;
+    height: 60px;
+    background: var(--pv-sky);
+  }
+  .glass-style .pane {
+    inset: 12px 10px 12px 22px;
+    --style-tint: var(--jf-cloud);
+    --style-alpha: var(--jf-glass-styles-standard-alpha);
+    --style-blur: var(--jf-glass-styles-standard-blur);
+    --style-sat: var(--jf-glass-styles-standard-sat);
+    background: color-mix(in srgb, var(--style-tint) calc(var(--jf-glass-veil-alpha, 0.62) * var(--style-alpha) * 100%), transparent);
+    backdrop-filter: blur(calc(8px * var(--style-blur))) saturate(var(--style-sat));
+  }
+  .glass-style.clear .pane {
+    --style-alpha: var(--jf-glass-styles-clear-alpha);
+    --style-blur: var(--jf-glass-styles-clear-blur);
+    --style-sat: var(--jf-glass-styles-clear-sat);
+  }
+  .glass-style.frosted .pane {
+    --style-alpha: var(--jf-glass-styles-frosted-alpha);
+    --style-blur: var(--jf-glass-styles-frosted-blur);
+    --style-sat: var(--jf-glass-styles-frosted-sat);
+  }
+  .glass-style.smoked .pane {
+    --style-tint: var(--jf-smoke);
+    --style-alpha: var(--jf-glass-styles-smoked-alpha);
+    --style-blur: var(--jf-glass-styles-smoked-blur);
+    --style-sat: var(--jf-glass-styles-smoked-sat);
+  }
+  .glass-style.milky .pane {
+    --style-tint: var(--jf-milk);
+    --style-alpha: var(--jf-glass-styles-milky-alpha);
+    --style-blur: var(--jf-glass-styles-milky-blur);
+    --style-sat: var(--jf-glass-styles-milky-sat);
+  }
+  .glass-style.deep .pane {
+    --style-tint: var(--jf-deep);
+    --style-alpha: var(--jf-glass-styles-deep-alpha);
+    --style-blur: var(--jf-glass-styles-deep-blur);
+    --style-sat: var(--jf-glass-styles-deep-sat);
+  }
+  .glass-styles .blob.one {
+    left: 6px;
+    top: 8px;
+    width: 34px;
+    height: 34px;
+  }
+  .glass-styles .blob.two {
+    width: 42px;
+    height: 42px;
+  }
+  .pro-badge {
+    display: inline-block;
+    margin-inline-start: 6px;
+    padding: 1px 7px;
+    border-radius: var(--jf-radius-r-full);
+    background: var(--jf-accent-soft);
+    color: var(--jf-accent-text);
+    font-size: calc(11px * var(--jf-text-scale, 1));
+    font-weight: 700;
+    vertical-align: middle;
   }
   .pv-cover {
     position: absolute;

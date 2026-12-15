@@ -13,7 +13,8 @@ import type { ImageRef, Theme as CoreTheme, Themes, WebSettings } from '../core/
 import { analyseArtwork } from '../media/client';
 import type { RelayConfig } from '../plugins/relay';
 import { fetchDirect, fetchRelayed } from './artwork';
-import { cssColour as rgba, inkOpacity, withTransparency } from './glass';
+import { cssColour as rgba, fluidCss, inkOpacity, withGlassStyle, withTransparency } from './glass';
+import type { GlassRecipe } from '../core/types';
 
 export type Appearance = 'light' | 'dark';
 
@@ -81,7 +82,8 @@ export class Theme {
     this.style.id = 'jf-theme';
     document.head.append(this.style);
     this.themes = this.fixedThemes();
-    this.registerColours(Object.keys(this.themes.light.colors));
+    // The theme's colours and the Fluid backdrop's four (ADR-0039) crossfade alike.
+    this.registerColours([...Object.keys(this.themes.light.colors), ...[0, 1, 2, 3].map((i) => `fluid.fluid-${i}`)]);
     this.apply(false);
   }
 
@@ -118,9 +120,13 @@ export class Theme {
   /** The look's glass (alpha × this, 0–1; ADR-0020). */
   private glassScale = 1;
 
-  setGlass(scale: number) {
-    if (scale === this.glassScale) return;
+  /** The glass style's recipe (ADR-0039): its tints and alpha; the look sets its blur. */
+  private glassRecipe: GlassRecipe | null = null;
+
+  setGlass(scale: number, recipe: GlassRecipe | null = null) {
+    if (scale === this.glassScale && JSON.stringify(recipe) === JSON.stringify(this.glassRecipe)) return;
     this.glassScale = scale;
+    this.glassRecipe = recipe;
     this.apply(false);
   }
 
@@ -229,9 +235,12 @@ export class Theme {
     // The look's glass scales the glass tints' alpha (the Transparency setting and Reduce
     // Transparency still win: solid stays solid).
     const glass = this.settings.reduce_effects ? 1 : this.glassScale;
-    const colors = withTransparency(theme.colors, transparency, (a, t) => this.jf.glass_alpha(a, t) * glass);
+    // The glass style's tints and alpha come first; the Transparency setting still wins.
+    const styled = withGlassStyle(theme.colors, this.settings.reduce_effects ? null : this.glassRecipe);
+    const colors = withTransparency(styled, transparency, (a, t) => this.jf.glass_alpha(a, t) * glass);
     let css = ':root{';
     for (const [token, colour] of Object.entries(colors)) css += `${cssName(token)}:${rgba(colour)};`;
+    css += fluidCss(this.themes.fluid?.[this.appearance]);
     css += `--jf-hue:${theme.hue};`;
     // The lyric inks as opacities of ink-90 (LyricsPane fades lines with opacity, not colour).
     css += `--jf-lyrics-dim:${inkOpacity(colors, 'ink.ink-50').toFixed(3)};`;
