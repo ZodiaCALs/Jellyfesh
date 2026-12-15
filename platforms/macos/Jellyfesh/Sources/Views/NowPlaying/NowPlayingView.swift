@@ -8,7 +8,9 @@
 // session's track (ADR-0018). A customized look may lay it out as a large cover with the line
 // being sung below it (Artwork) or as the pane across the window with a small cover in the corner
 // (Lyrics; ADR-0020). From v0.1.1 the backdrop may be Fluid (ADR-0039, Jellyfesh Pro): the look
-// says whether the core draws it.
+// says whether the core draws it. ADR-0038: the artists and the album under the title are links to
+// their pages (NowPlayingExtras.swift); Show Translations and Vinyl sit beside the mini player
+// button; the vinyl record takes the artwork's place while the look says so.
 
 import SwiftUI
 
@@ -214,6 +216,8 @@ struct NowPlayingBar: View {
                 .help(Text("Back to Library"))
                 .nowPlayingFrame("Library")
                 Spacer(minLength: 0)
+                NowPlayingToolButtons()
+                    .nowPlayingFrame("tools")
                 NowPlayingMiniPlayerButton()
                     .nowPlayingFrame("mini player")
             }
@@ -285,25 +289,31 @@ extension View {
     }
 }
 
-/// The Lyrics layout's small cover in the corner, with the title and the artist under it.
+/// The Lyrics layout's small cover in the corner (or the record), with the title and the names
+/// under it.
 private struct CornerCover: View {
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.palette) private var palette
+    @Environment(\.look) private var look
 
     var body: some View {
         let item = playback.playing
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            ArtworkView(source: item?.artwork, size: 120, cornerRadius: Tokens.Artwork.radiusGrid)
-                .elevation(Tokens.Elevation.shadow2)
+            if look.vinyl {
+                VinylRecordView(source: item?.artwork, size: 120, playing: playback.isPlaying)
+            } else {
+                ArtworkView(source: item?.artwork, size: 120, cornerRadius: Tokens.Artwork.radiusGrid)
+                    .elevation(Tokens.Elevation.shadow2)
+            }
             Text(item?.title ?? "")
                 .typography(Tokens.TypeRoles.listTitle)
                 .foregroundStyle(palette[Tokens.Ink.ink90])
                 .lineLimit(2)
                 .accessibilityAddTraits(.isHeader)
-            Text(CountText.joined([item?.artist, item?.album]))
-                .typography(Tokens.TypeRoles.listSecondary)
-                .foregroundStyle(palette[Tokens.Ink.ink70])
-                .lineLimit(2)
+            if let item {
+                NowPlayingNamesText(item: item, lineLimit: 2)
+                    .typography(Tokens.TypeRoles.listSecondary)
+            }
         }
         .frame(width: 140, alignment: .leading)
         .padding(.top, Tokens.Space.s4)
@@ -339,10 +349,10 @@ struct StageArtwork: View {
                         .foregroundStyle(palette[Tokens.Ink.ink90])
                         .lineLimit(2)
                         .accessibilityAddTraits(.isHeader)
-                    Text(CountText.joined([item?.artist, item?.album]))
-                        .typography(Tokens.TypeRoles.nowPlayingArtist)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                        .lineLimit(2)
+                    if let item {
+                        NowPlayingNamesText(item: item, lineLimit: 2)
+                            .typography(Tokens.TypeRoles.nowPlayingArtist)
+                    }
                     if let remote = item?.remote {
                         Text(RemoteText.playingOn(remote))
                             .lookFont(size: 13, weight: .semibold)
@@ -387,7 +397,10 @@ struct StageArtwork: View {
 
     @ViewBuilder private func artwork(_ item: PlayingItem?) -> some View {
         let source = item?.artwork
-        if style == .misty {
+        if look.vinyl {
+            // The vinyl record (ADR-0038 §4), turning while music plays.
+            VinylRecordView(source: source, size: side, playing: playback.isPlaying)
+        } else if style == .misty {
             // Misty style: the artwork is hero media on a Clear frame.
             ArtworkView(source: source, size: side - 2 * Tokens.Space.s3, cornerRadius: Tokens.Artwork.radiusHero)
                 .padding(Tokens.Space.s3)

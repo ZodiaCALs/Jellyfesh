@@ -4,7 +4,9 @@
 // (docs/ui.md, "Keyboard"). Space (play and pause), Shift-Right and Shift-Left (skip 5 seconds)
 // and Esc (back) go through SharedKeyMonitor instead of key equivalents, so text fields keep them;
 // the skip items also answer Option-Command-arrows, as before. Items that show a page open the main
-// window first, as it may be closed while music plays. View › Open Mini Player is ⌥⌘M.
+// window first, as it may be closed while music plays. View › Open Mini Player is ⌥⌘M; View › Show
+// Translations is ⌥⌘T, beside Lyrics (⌥⌘L) and Up Next (⌥⌘U), while the song has a translation
+// (ADR-0038).
 
 import SwiftUI
 
@@ -179,6 +181,16 @@ private struct ViewMenuItems: View {
         }
         .keyboardShortcut("u", modifiers: [.command, .option])
         .disabled(!model.playback.hasTrack)
+
+        // Show Translations, as Now Playing's button (ADR-0038 §2): the setting, while the lyrics
+        // of the song playing have a translation.
+        Toggle("Show Translations", isOn: Binding(
+            get: { model.settings.current.showTranslation },
+            set: { model.settings.setShowTranslation($0) }
+        ))
+        .keyboardShortcut("t", modifiers: [.command, .option])
+        .disabled(model.playback.isRemote
+                  || !NowPlayingNames.hasTranslation(model.lyrics.document(for: model.playback.nowPlaying?.uid)))
 
         Divider()
 
