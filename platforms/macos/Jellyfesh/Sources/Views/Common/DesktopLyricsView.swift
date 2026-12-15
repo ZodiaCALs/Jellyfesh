@@ -1,10 +1,10 @@
 // Desktop Lyrics (ADR-0022 §6, docs/ui.md "Lyrics, word by word"): the line being sung, filling
-// word by word in the highlight colour, and the next line under it, in light ink with a soft
-// shadow so they read over any desktop. Before the first line the song's title stands in for it;
-// without timed lyrics (or while another device plays) the title and the artist show, and with
-// nothing playing, "Nothing Playing". Unlocked, pointing at the window shows a backdrop with Lock
-// and Close; locked, clicks pass through it, and View › Unlock Desktop Lyrics unlocks it. The
-// window is Platform/DesktopLyricsWindow.swift.
+// word by word in the highlight colour, and the next line under it, in light ink on a dark plate
+// so they read over any desktop, crisp, with no soft shadow (ADR-0038). Before the first line the
+// song's title stands in for it; without timed lyrics (or while another device plays) the title
+// and the artist show, and with nothing playing, "Nothing Playing". Unlocked, pointing at the
+// window darkens the plate and shows Lock and Close; locked, clicks pass through it, and View ›
+// Unlock Desktop Lyrics unlocks it. The window is Platform/DesktopLyricsWindow.swift.
 
 import SwiftUI
 
@@ -24,10 +24,10 @@ struct DesktopLyricsView: View {
         let look = LookStyle(state: lookStore.state)
         let chrome = hovering && !desktop.locked
         ZStack(alignment: .topTrailing) {
-            // Unlocked, the faintest fill keeps the whole window under the pointer (the system
-            // passes clicks through pixels nothing is drawn in).
+            // The plate the lines read on over any desktop (as on acrylic on Windows), darker
+            // while pointed at; it also keeps the whole window under the pointer while unlocked.
             RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.r2xl), style: .continuous)
-                .fill(Color.black.opacity(chrome ? 0.45 : desktop.locked ? 0 : 0.01))
+                .fill(Color.black.opacity(chrome ? 0.6 : 0.45))
             DesktopLyricsLines(scale: NowPlayingMotion.lyricsScale(settings.current.lyricsSize))
                 .padding(.horizontal, Tokens.Space.s8)
                 .padding(.vertical, Tokens.Space.s3)
@@ -118,7 +118,6 @@ private struct DesktopLyricsLines: View {
                 first(String(localized: "Nothing Playing"))
             }
         }
-        .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
         .accessibilityElement(children: .combine)
     }
 

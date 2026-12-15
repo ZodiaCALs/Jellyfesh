@@ -324,7 +324,14 @@ extension NowPlayingInfo {
                   artwork: n.artwork.map(ArtworkLocation.init), format: n.format.map(StreamFormat.init),
                   link: n.link, quality: n.quality.map(AudioQuality.init),
                   qualities: n.qualities.map(StreamingQualityOption.init),
-                  qualityNote: n.qualityNote.map(QualityNoteOption.init))
+                  qualityNote: n.qualityNote.map(QualityNoteOption.init),
+                  artists: n.artists.map(ArtistLink.init), albumPage: n.albumPage.map(ItemReference.init))
+    }
+}
+
+extension ArtistLink {
+    init(_ link: JellyfeshFFI.ArtistLink) {
+        self.init(text: link.text, page: link.page.map(ItemReference.init))
     }
 }
 
@@ -544,7 +551,8 @@ extension AppSettings {
             streamingQuality: StreamingQualityOption(s.streamingQuality),
             downloads: DownloadOptions(s.downloads),
             miniPlayer: MiniPlayerOptions(s.miniPlayer),
-            panelMaterial: PanelMaterial(s.panelMaterial)
+            panelMaterial: PanelMaterial(s.panelMaterial),
+            vinyl: s.vinyl
         )
     }
 
@@ -598,7 +606,8 @@ extension AppSettings {
             downloads: downloads.ffi,
             miniPlayer: miniPlayer.ffi,
             nowPlayingBackground: nowPlayingBackground.ffi,
-            panelMaterial: panelMaterial.ffi
+            panelMaterial: panelMaterial.ffi,
+            vinyl: vinyl
         )
     }
 }
@@ -1124,7 +1133,8 @@ extension RemoteSession {
                   item: r.item.map(SourceResult.init), context: r.context.map(SourceResult.init),
                   anchor: Anchor(r.anchor), shuffle: r.shuffle, repeatMode: RepeatOption(r.`repeat`),
                   device: r.device.map(ServiceDevice.init), devices: r.devices.map(ServiceDevice.init),
-                  error: r.error, qualityNote: r.qualityNote.map(QualityNoteOption.init))
+                  error: r.error, qualityNote: r.qualityNote.map(QualityNoteOption.init),
+                  artists: r.artists.map(ArtistLink.init), albumPage: r.albumPage.map(ItemReference.init))
     }
 }
 
@@ -1395,9 +1405,9 @@ extension LookState {
         }
         self.init(version: l.version, cornerScale: l.cornerScale, glass: l.glass, aurora: l.aurora,
                   typeface: typeface, textScale: l.textScale, density: density, lyricsWeight: weight,
-                  lyricsGlow: l.lyricsGlow, lyricsHighlight: highlight, sidebar: l.sidebar.map(LookPlace.init),
+                  lyricsHighlight: highlight, sidebar: l.sidebar.map(LookPlace.init),
                   home: l.home.map(LookHomeSection.init), nowPlaying: layout, miniPlayer: mini,
-                  customized: l.customized, plugin: l.plugin)
+                  customized: l.customized, plugin: l.plugin, vinyl: l.vinyl)
     }
 }
 

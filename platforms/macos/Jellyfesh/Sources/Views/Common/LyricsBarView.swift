@@ -121,7 +121,6 @@ struct LyricsBarLine: View {
             }
         }
         .font(look.font(size: fontSize, weight: weight))
-        .lyricsGlow(look, palette: palette, size: look.size(fontSize))
     }
 
     /// The words' progress now, every frame while one is sung.

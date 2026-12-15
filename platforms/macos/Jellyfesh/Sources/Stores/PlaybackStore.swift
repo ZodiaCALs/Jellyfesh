@@ -25,6 +25,10 @@ struct PlayingItem: Equatable {
     var track: TrackReference?
     /// A remote session: "Playing on {Device}", and the error it last had.
     var remote: Remote?
+    /// The artist line in pieces, each artist's name with the page it opens, and the album's page
+    /// (ADR-0038 §3), as the core says.
+    var artists: [ArtistLink] = []
+    var albumPage: ItemReference? = nil
 
     struct Remote: Equatable {
         /// The service's name (Open in {Service}, the Lyrics and Queue panes).
@@ -201,7 +205,9 @@ final class PlaybackStore {
                 source: remote.source,
                 uid: nil,
                 track: nil,
-                remote: PlayingItem.Remote(service: remoteService, device: device?.nilIfEmpty, error: error?.nilIfEmpty)
+                remote: PlayingItem.Remote(service: remoteService, device: device?.nilIfEmpty, error: error?.nilIfEmpty),
+                artists: remote.artists,
+                albumPage: remote.albumPage
             )
         }
         guard let now = nowPlaying else { return nil }
@@ -209,7 +215,8 @@ final class PlaybackStore {
         if case .source(let song) = now.track { source = song.plugin }
         return PlayingItem(title: now.title, artist: now.artist, album: now.album,
                            artwork: now.artwork.flatMap { ArtworkSource(hash: nil, location: $0) },
-                           link: now.link, source: source, uid: now.uid, track: now.track, remote: nil)
+                           link: now.link, source: source, uid: now.uid, track: now.track, remote: nil,
+                           artists: now.artists, albumPage: now.albumPage)
     }
 
     /// The quality badge and its menu for what plays (ADR-0026 §3): the core's levels and note,

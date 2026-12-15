@@ -1,10 +1,10 @@
 // Lyrics (docs/lyrics-model.md, "Display behaviour"; docs/design-controls.md, "v0.0.4"): one size
 // for every line, scaled by the Lyrics size setting and aligned to the start or the centre. The
-// active line is ink-90 at full size; the others are ink-50 (sung ones ink-30) at 92 % (Luminous),
-// scaled from their start edge; on a wide stage lines are 40 pt bold at line height 1.18
+// active line is ink-90; the others are ink-50 (sung ones ink-30), at the same size and crisp: no
+// glow, blur or scale (ADR-0038); on a wide stage lines are 40 pt bold at line height 1.18
 // (`lyrics.line`). In word-timed lyrics each word fills over its own duration, as the core's
-// timing helper says (`LyricsTimeline.bar`, shared with the lyrics bar), in the look's highlight,
-// weight and glow. The view wakes only when a line or word changes (LyricsSchedule) and draws per
+// timing helper says (`LyricsTimeline.bar`, shared with the lyrics bar), in the look's highlight
+// and weight. The view wakes only when a line or word changes (LyricsSchedule) and draws per
 // frame only while a word is being sung. The active line scrolls to 38 % of the panel in 380 ms
 // and the lines below follow 40 ms apart (the cascade); manual scrolling pauses that for 4 s.
 // Under reduced motion there is no cascade and the view jumps; under the system's Reduce Motion
@@ -156,8 +156,6 @@ private struct LyricsScroller: View {
                             timeline: timeline
                         )
                         .equatable()
-                        .scaleEffect(NowPlayingMotion.lineScale(role), anchor: scaleAnchor(for: line))
-                        .animation(effects.animates ? Motion.lyricScroll : nil, value: role)
                         .modifier(CascadeOffset(
                             cascade: cascade,
                             delayMs: effects.animates
@@ -229,12 +227,6 @@ private struct LyricsScroller: View {
         if let start = line.startMs {
             playback.seek(toUs: Int64(start) * 1_000)
         }
-    }
-
-    /// Inactive lines shrink towards their start edge, or their centre when centred.
-    private func scaleAnchor(for line: LyricsLine) -> UnitPoint {
-        if look.centred { return .center }
-        return line.direction == .rightToLeft ? .trailing : .leading
     }
 
     /// About how far the lines scroll when the active line moves from `from` to `to`: the lines
@@ -397,7 +389,6 @@ private struct LyricLineView: View, Equatable {
                 SweptWords(words: line.words, fills: liveFills(sweep), fontSize: fontSize, weight: weight,
                            lineHeight: lineHeight, centred: look.centred)
             }
-            .lyricsGlow(style, palette: palette, size: fontSize)
         } else {
             Text(line.text)
                 .font(.system(size: fontSize, weight: weight, design: style.fontDesign))
@@ -406,7 +397,6 @@ private struct LyricLineView: View, Equatable {
                 .multilineTextAlignment(textAlignment)
                 .environment(\.layoutDirection, line.direction == .rightToLeft ? .rightToLeft : .leftToRight)
                 .fixedSize(horizontal: false, vertical: true)
-                .lyricsGlow(style, palette: palette, size: isActive ? fontSize : 0)
         }
     }
 

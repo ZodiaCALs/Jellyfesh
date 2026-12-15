@@ -35,7 +35,7 @@ final class LookStyleTests: XCTestCase {
         XCTAssertEqual(look.densityScale, 1)
         XCTAssertEqual(look.lyricsWeight(token: 700), .bold)
         XCTAssertEqual(resolved(look.sungInk(palette)), resolved(Color(rgba: 0x1020_30FF)))
-        XCTAssertEqual(look.glowRadius(forSize: 40), 0)
+        XCTAssertFalse(look.vinyl)
         XCTAssertEqual(look.sidebar, LookPlace.allCases)
         XCTAssertEqual(look.home, [.summary, .recentlyAdded, .recentlyPlayed, .mostPlayed])
     }
@@ -50,7 +50,6 @@ final class LookStyleTests: XCTestCase {
         state.textScale = 1.3
         state.density = .roomy
         state.lyricsWeight = .regular
-        state.lyricsGlow = 1
         state.lyricsHighlight = .accent
         state.sidebar = [.songs]
         state.home = [.favourites]
@@ -64,8 +63,15 @@ final class LookStyleTests: XCTestCase {
         XCTAssertEqual(look.home, [.summary, .recentlyAdded, .recentlyPlayed, .mostPlayed])
         XCTAssertEqual(look.aurora, Tokens.Field.auroraStrength, accuracy: 1e-9)
         XCTAssertEqual(look.lyricsWeight(token: 700), .bold)
-        XCTAssertEqual(look.glowRadius(forSize: 40), 0)
         XCTAssertEqual(resolved(look.sungInk(palette)), resolved(Color(rgba: 0x1020_30FF)))
+    }
+
+    func testTheVinylRecordNeedsProButNoAppearancePlugin() {
+        // ADR-0038 §4: the core sets `vinyl` only while Pro is active, with or without a plugin.
+        var state = LookState.luminous
+        state.vinyl = true
+        XCTAssertTrue(LookStyle(state: state).vinyl)
+        XCTAssertFalse(LookStyle(state: .luminous).vinyl)
     }
 
     func testACustomizedLookScalesWithinItsRanges() {
@@ -112,8 +118,6 @@ final class LookStyleTests: XCTestCase {
                        resolved(Color(rgba: 0x4050_60FF)))
         XCTAssertEqual(resolved(customized { $0.lyricsHighlight = .custom(rgb: 0xFF8800) }.sungInk(palette)),
                        resolved(Color(rgba: 0xFF88_00FF)))
-        XCTAssertEqual(customized { $0.lyricsGlow = 1 }.glowRadius(forSize: 40), 14, accuracy: 1e-5)
-        XCTAssertEqual(customized { $0.lyricsGlow = 0 }.glowRadius(forSize: 40), 0)
     }
 
     func testPlacesShowOnceInTheirOrder() {
