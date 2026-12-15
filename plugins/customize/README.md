@@ -21,7 +21,6 @@ the answer live in every window.
 | Look | Text Size | 100%; 85% to 130% |
 | Look | Density | Standard, Compact, Roomy |
 | Lyrics | Weight | Bold, Regular, Medium, Semibold, Heavy |
-| Lyrics | Glow | 0.6; 0 to 1 |
 | Lyrics | Highlight | Artwork, Accent Colour, Custom Colour |
 | Lyrics | Highlight Colour | #FF8A3D (for Custom Colour) |
 | Layout | Sidebar | Home, Albums, Artists, Songs, Playlists, Favourites, Search, Sources: shown ones in order |
@@ -38,6 +37,10 @@ aurora. **Reset to Defaults** under the plugin's settings restores them.
 
 The settings come in English, Simplified and Traditional Chinese and
 Japanese (`l10n/`).
+
+From 0.0.8 there is no Glow (ADR-0038): the look never sets `lyrics-glow`,
+and a glow kept in the settings from 0.0.7 is dropped when the host fits
+the stored settings to the schema at load.
 
 ## Tests
 

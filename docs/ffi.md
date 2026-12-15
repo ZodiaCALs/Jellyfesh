@@ -90,6 +90,16 @@ choices also become the settings. `DownloadSettings` gains `ask_each_time`
 (`DownloadChoices`, null `Tags` all on; `DownloadSettings.AskEachTime = true`)
 and `tests/contract/ffi-types.json` follow.
 
+From v0.1.1, Now Playing (ADR-0038; `core-api.md`, "The look" and "Now
+Playing's names"): `LookSnapshot` loses `lyrics_glow` and gains `vinyl`;
+`Settings` gains `vinyl`; `NowPlaying` and `RemoteSnapshot` gain `artists`
+(`Vec<ArtistLink>`, `ArtistLink { text, page: Option<ItemRef> }`) and
+`album_page` (`Option<ItemRef>`). The new fields have UniFFI defaults
+(`[]`, `None`, `false`), so Swift and Kotlin code that builds these records
+needs no change beyond the glow; the C# mirror (`ArtistLink`,
+`IReadOnlyList<ArtistLink>? Artists = null`, `ItemRef? AlbumPage = null`,
+`bool Vinyl = false`) and `tests/contract/ffi-types.json` follow.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.

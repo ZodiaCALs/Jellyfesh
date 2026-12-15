@@ -57,6 +57,26 @@ Design steps before the first code release are tagged `step-0.x`
 - **Plugin API 1.6**: settings schema profile 1.6 adds `"format": "font"`, a
   preset or the family name of an installed font. The WIT interface stays
   1.5.0. Customize 0.0.8 uses it for Typeface.
+- **Show Translations on Now Playing** (ADR-0038). While the song's lyrics
+  have a translation, Now Playing's top bar has a **Show Translations**
+  toggle, the same switch as Settings › Appearance › Lyrics › Show
+  Translations; it is hidden otherwise. Keys: ⌥⌘T on the Mac (View › Show
+  Translations), Ctrl+T on Linux, Ctrl+Shift+T on Windows and T in
+  Jellyfesh Web. In all five apps and four languages.
+- **Artist and album links on Now Playing** (ADR-0038). The artists and the
+  album under the title (and beside the Lyrics layout's small cover) open
+  their pages, closing Now Playing: the library's for library songs, the
+  source's when its plugin gives the ids (a source song's primary artist and
+  its album), plain text otherwise. With several artists, each is its own
+  link. The core says where each name leads (`NowPlaying.artists`,
+  `album_page`), also for a remote session's song.
+- **Vinyl** (ADR-0038, part of Customize, so with Jellyfesh Pro): a Now
+  Playing button turns the artwork into a record (a dark disc with fine
+  grooves, the cover as its label) that turns once every 10 seconds while
+  music plays, stops where it is when paused and stays still with Reduce
+  Motion. The core keeps the choice with the look (`Settings.vinyl`,
+  `LookSnapshot.vinyl`); without Pro the button opens the Pro sheet. It
+  turns on the GPU, without laying anything out again.
 
 ### Changed
 
@@ -77,6 +97,20 @@ Design steps before the first code release are tagged `step-0.x`
   `~/Musik`…), the same folder the Flatpak allows; downloads made before
   stay where they are ([docs/linux.md](docs/linux.md)).
 
+- **Crisp lyrics** (ADR-0038). Lyrics have no glow, blur, shadow or depth
+  any more, in Now Playing, the line under the cover, the lyrics bar, the
+  mini player and Desktop Lyrics, in every app: inactive lines keep their
+  size (no more 92 %) and differ only by colour; the sung line by colour
+  and weight. Desktop Lyrics sit on a dark plate on the Mac and Linux
+  instead of a soft shadow.
+- **Customize 0.0.8** also has no Glow setting. A glow chosen before is dropped at
+  the next start; everything else stays. Plugins that still send a glow
+  load and work; it is ignored.
+
+### Removed
+
+- `LookSnapshot.lyrics_glow` (in the core, the FFI and Jellyfesh Web's
+  core) and the design token `lyrics.scale-inactive` (ADR-0038).
 
 ## [0.1.0] - 2026-12-14
 
