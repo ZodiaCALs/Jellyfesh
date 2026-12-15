@@ -23,10 +23,16 @@ public static class NowPlayingNames
     };
 
     /// <summary>The artist pieces, each with its page.</summary>
-    public static IReadOnlyList<NamePart> Artists(IReadOnlyList<ArtistLink>? artists, string? fallback) =>
-        artists is { Count: > 0 }
-            ? artists.Select(a => new NamePart(a.Text, a.Page is null ? null : PageOf(a.Page, a.Text))).ToList()
-            : string.IsNullOrWhiteSpace(fallback) ? [] : [new NamePart(fallback, null)];
+    public static IReadOnlyList<NamePart> Artists(IReadOnlyList<ArtistLink>? artists, string? fallback)
+    {
+        if (artists is { Count: > 0 })
+        {
+            return artists.Select(a => new NamePart(a.Text, a.Page is null ? null : PageOf(a.Page, a.Text))).ToList();
+        }
+
+        // A core without pieces (a file, an older slice): the artist line, unlinked.
+        return string.IsNullOrWhiteSpace(fallback) ? Array.Empty<NamePart>() : new[] { new NamePart(fallback, null) };
+    }
 
     /// <summary>The album with its page, or null without an album.</summary>
     public static NamePart? Album(string? album, ItemRef? page) =>
