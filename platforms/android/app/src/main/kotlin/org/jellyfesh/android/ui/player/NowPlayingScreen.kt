@@ -48,6 +48,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,6 +112,10 @@ import org.jellyfesh.logic.core.RepeatMode
 import org.jellyfesh.logic.core.TrackRef
 import org.jellyfesh.logic.format.TimeFormat
 import org.jellyfesh.logic.player.NowPlayingMotion
+import org.jellyfesh.logic.player.NowPlayingNames
+import org.jellyfesh.logic.player.PlayingNames
+import org.jellyfesh.logic.player.VinylSpin
+import org.jellyfesh.android.ui.settings.rememberProSheets
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.player.PlayerTrack
 import org.jellyfesh.logic.player.RadioModel
@@ -126,7 +143,10 @@ import org.jellyfesh.android.ui.theme.rounded
  * one live glass layer; the top controls take the tint alone. While a remote session runs, the
  * views show its song (PlayerModel.track) and its controls reach the service's player (the core
  * routes the usual commands). [requestedPanel] is the panel the player bar's Lyrics or Queue
- * button asked for.
+ * button asked for. ADR-0038: the artists and the album under the title open their pages (the
+ * library's, or the song's source's as the core says), closing Now Playing; the top controls add
+ * Show Translations (while the lyrics have a translation) and Vinyl, which turns the artwork into
+ * a record turning while music plays (Pro: the Pro sheet without it).
  */
 @Composable
 fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowPlayingPanel? = null) {
@@ -162,6 +182,7 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
                     onClose = onClose,
                     // Comments for a song from a source that shows them (docs/ui.md, "Comments").
                     panels = NowPlayingPanel.entries.filter { it != NowPlayingPanel.Comments || CommentsModel.offered(state.sources, track?.local?.track) },
+                    tools = { NowPlayingTools(state) },
                 )
                 Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
                     if (track == null) {
@@ -254,18 +275,28 @@ private fun Backdrop(backdrop: NowPlayingBackdrop) {
  * nothing.
  */
 @Composable
-private fun TopControls(panel: NowPlayingPanel?, compact: Boolean, onPanel: (NowPlayingPanel) -> Unit, onClose: () -> Unit, panels: List<NowPlayingPanel> = NowPlayingPanel.entries) {
+private fun TopControls(
+    panel: NowPlayingPanel?,
+    compact: Boolean,
+    onPanel: (NowPlayingPanel) -> Unit,
+    onClose: () -> Unit,
+    panels: List<NowPlayingPanel> = NowPlayingPanel.entries,
+    tools: @Composable () -> Unit = {},
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         GlassSurface(grade = GlassGrade.Veil, shape = CircleShape, blur = false) {
             JfIconButton(R.drawable.ic_chevron_down, stringResource(R.string.np_close), onClose, tint = Jf.colors.ink90)
         }
+        Spacer(Modifier.weight(1f))
+        // Show Translations and Vinyl (ADR-0038), before the panels.
+        tools()
         if (compact) {
             PanelButtons(panel, onPanel, panels)
         } else {
@@ -294,7 +325,7 @@ private fun PanelButtons(selected: NowPlayingPanel?, onSelect: (NowPlayingPanel)
                 val label = stringResource(panelLabel(option))
                 Box(
                     Modifier
-                        .size(width = TouchTarget, height = 44.dp)
+                        .size(width = 44.dp, height = 44.dp)
                         .clip(CircleShape)
                         .background(if (on) colors[Tokens.Line.fillHover] else Color.Transparent)
                         .selectable(on, role = Role.Tab) { onSelect(option) }
@@ -382,7 +413,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.HeroArea(state: CoreS
     Box(modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         BoxWithConstraints {
             val artSize = minOf(maxWidth, maxHeight, artMax).coerceAtLeast(96.dp)
-            HeroArtwork(ArtKey.of(track.artwork), track.title, artSize, NowPlayingBackdrops.framesArtwork(state.settings), PlayerModel.isPlaying(PlayerModel.status(state)))
+            HeroArtwork(
+                ArtKey.of(track.artwork),
+                track.title,
+                artSize,
+                NowPlayingBackdrops.framesArtwork(state.settings),
+                PlayerModel.isPlaying(PlayerModel.status(state)),
+                vinyl = Jf.look.vinyl,
+            )
         }
     }
 }
@@ -393,13 +431,136 @@ private fun androidx.compose.foundation.layout.ColumnScope.HeroArea(state: CoreS
  * motion it stays at full size.
  */
 @Composable
-private fun HeroArtwork(key: ArtKey?, title: String, size: Dp, framed: Boolean, playing: Boolean) {
+private fun HeroArtwork(key: ArtKey?, title: String, size: Dp, framed: Boolean, playing: Boolean, vinyl: Boolean = false) {
     val colors = Jf.colors
     val reduce = Jf.effects.reduceMotion
     val scale by animateFloatAsState(NowPlayingMotion.artworkScale(playing, reduce), JfMotion.spring(Tokens.Motion.dur3Ms, reduce), label = "artwork")
     Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-        HeroArtworkImage(key, title, size, framed, colors)
+        if (vinyl) VinylRecord(key, title, size, playing) else HeroArtworkImage(key, title, size, framed, colors)
     }
+}
+
+/** Where the record is between frames: kept out of composition, so turning it recomposes nothing. */
+private class SpinHolder {
+    var spin = VinylSpin()
+}
+
+/**
+ * The vinyl record (ADR-0038 §4) in place of the artwork: a #141416 disc with hairline grooves,
+ * the cover as its round label with a spindle hole, the artwork's shadow. It turns once every
+ * vinyl.turn (10 s) while music plays: the angle is read in a `graphicsLayer` block, so each frame
+ * only turns the layer, with nothing recomposed, measured or drawn again. Paused it stays where it
+ * is; with reduced motion it does not turn.
+ */
+@Composable
+private fun VinylRecord(key: ArtKey?, title: String, size: Dp, playing: Boolean) {
+    val turning = VinylSpin.turns(vinyl = true, playing = playing, reduceMotion = Jf.effects.reduceMotion)
+    val holder = remember { SpinHolder() }
+    val angle = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(turning) {
+        val now = System.nanoTime() / 1_000_000
+        holder.spin = holder.spin.turning(turning, now)
+        angle.floatValue = holder.spin.angle(now)
+        while (turning) {
+            withFrameNanos { frame -> angle.floatValue = holder.spin.angle(frame / 1_000_000) }
+        }
+    }
+    Box(
+        Modifier
+            .size(size)
+            .jfShadow(3, CircleShape)
+            .graphicsLayer { rotationZ = angle.floatValue }
+            .semantics { contentDescription = title },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val diameter = this.size.minDimension
+            drawCircle(Color(VinylSpin.DISC_ARGB), radius = diameter / 2f)
+            val groove = Color.White.copy(alpha = VinylSpin.GROOVE_ALPHA)
+            val line = Stroke(width = 1.dp.toPx())
+            for (share in VinylSpin.grooveRadii()) drawCircle(groove, radius = share * diameter, style = line)
+        }
+        ArtworkImage(key, title, size * VinylSpin.LABEL, CircleShape)
+        Box(Modifier.size(size * VinylSpin.HOLE).background(Color(VinylSpin.DISC_ARGB), CircleShape))
+    }
+}
+
+/**
+ * Show Translations (while the lyrics have a translation, ADR-0038 §2) and Vinyl (§4: with Pro it
+ * turns the artwork into a record; without, the Pro sheet), in one glass capsule.
+ */
+@Composable
+private fun NowPlayingTools(state: CoreState) {
+    val graph = LocalGraph.current
+    val pro = rememberProSheets()
+    val translatable = !PlayerModel.isRemote(state) && NowPlayingNames.hasTranslation(state.currentLyrics?.doc)
+    val vinyl = Jf.look.vinyl
+    val on = stringResource(R.string.state_on)
+    val off = stringResource(R.string.state_off)
+    GlassSurface(grade = GlassGrade.Veil, shape = CircleShape, blur = false) {
+        Row(Modifier.padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+            if (translatable) {
+                val shown = state.settings.showTranslation
+                JfToggleIconButton(
+                    icon = R.drawable.ic_translate,
+                    description = stringResource(R.string.show_translation),
+                    stateText = if (shown) on else off,
+                    checked = shown,
+                    onToggle = { graph.send(Command.SetSettings(state.settings.copy(showTranslation = it))) },
+                    size = 40.dp,
+                )
+            }
+            JfToggleIconButton(
+                icon = R.drawable.ic_vinyl,
+                description = stringResource(R.string.np_vinyl),
+                stateText = if (vinyl) on else off,
+                checked = vinyl,
+                onToggle = { if (pro.require(state.pro)) graph.send(Command.SetSettings(state.settings.copy(vinyl = !vinyl))) },
+                size = 40.dp,
+            )
+        }
+    }
+}
+
+/**
+ * The names under the title (ADR-0038 §3): the artist line in pieces and the album, " · " between,
+ * each name with a page a link (underlined while hovered or focused) that opens it, closing Now
+ * Playing. Plain text for what has no page.
+ */
+@Composable
+private fun NamesText(state: CoreState, track: PlayerTrack, style: TextStyle, maxLines: Int) {
+    val actions = rememberTrackActions()
+    val names: PlayingNames = NowPlayingNames.of(state) ?: run {
+        track.subtitle?.let { JfText(it, style = style, color = Jf.colors.ink70, maxLines = maxLines) }
+        return
+    }
+    val unknown = stringResource(R.string.unknown_artist)
+    val linkStyles = TextLinkStyles(
+        style = SpanStyle(),
+        focusedStyle = SpanStyle(textDecoration = TextDecoration.Underline),
+        hoveredStyle = SpanStyle(textDecoration = TextDecoration.Underline),
+    )
+    val text = buildAnnotatedString {
+        if (names.artists.none { it.text.isNotBlank() }) append(unknown)
+        names.artists.forEachIndexed { i, part ->
+            val place = part.goTo
+            if (place == null) {
+                append(part.text)
+            } else {
+                withLink(LinkAnnotation.Clickable("artist$i", linkStyles) { actions.goTo(place) }) { append(part.text) }
+            }
+        }
+        names.album?.let { album ->
+            append(" · ")
+            val place = album.goTo
+            if (place == null) {
+                append(album.text)
+            } else {
+                withLink(LinkAnnotation.Clickable("album", linkStyles) { actions.goTo(place) }) { append(album.text) }
+            }
+        }
+    }
+    BasicText(text, style = style.copy(color = Jf.colors.ink70), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -437,7 +598,7 @@ private fun TitleBlock(state: CoreState, track: PlayerTrack, widthDp: Float, mod
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             JfText(track.title, style = titleStyle, maxLines = 2, modifier = Modifier.semantics { heading() })
-            track.subtitle?.let { JfText(it, style = JfType.nowPlayingArtist, color = colors.ink70, maxLines = 2) }
+            NamesText(state, track, JfType.nowPlayingArtist, maxLines = 2)
             RemoteLines(remote)
             if (remote == null && state.isBuffering) JfText(stringResource(R.string.np_buffering), style = JfType.caption, color = colors.ink50)
         }
@@ -452,7 +613,7 @@ private fun CornerCover(state: CoreState, track: PlayerTrack, modifier: Modifier
         ArtworkImage(ArtKey.of(track.artwork), track.title, 56.dp, rounded(Tokens.Radius.rMd.dp))
         Column(Modifier.weight(1f)) {
             JfText(track.title, style = JfType.listTitle, maxLines = 1, modifier = Modifier.semantics { heading() })
-            track.subtitle?.let { JfText(it, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1) }
+            NamesText(state, track, JfType.listSecondary, maxLines = 1)
         }
         Favourite(state, track)
     }

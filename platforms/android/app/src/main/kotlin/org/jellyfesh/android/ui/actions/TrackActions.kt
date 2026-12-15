@@ -330,9 +330,13 @@ class TrackActions internal constructor(
         when (place) {
             is GoTo.LibraryAlbum -> nav.openAlbum(place.id, place.title)
             is GoTo.LibraryArtist -> goToArtist(place.name)
+            is GoTo.LibraryArtistPage -> nav.openArtist(place.id, place.name)
             is GoTo.SourcePage -> nav.push(Screen.SourceBrowse(place.plugin, place.id, place.title, kind = place.kind, subtitle = place.subtitle))
         }
     }
+
+    /** Opens a name's page from Now Playing (ADR-0038 §3); opening a page closes Now Playing. */
+    fun goTo(place: GoTo) = go(place)
 
     /**
      * The More menu of an album, an artist or a playlist ([CollectionMenu]): Play Next, Play Last

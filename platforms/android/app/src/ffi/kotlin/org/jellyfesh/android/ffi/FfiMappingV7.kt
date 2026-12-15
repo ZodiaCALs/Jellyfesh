@@ -269,7 +269,6 @@ object FfiMappingV7 {
             FLyricsWeight.BOLD -> LyricsWeight.Bold
             FLyricsWeight.HEAVY -> LyricsWeight.Heavy
         },
-        lyricsGlow = lyricsGlow,
         lyricsHighlight = when (val h = lyricsHighlight) {
             is FLyricsHighlight.Artwork -> LyricsHighlight.Artwork
             is FLyricsHighlight.Accent -> LyricsHighlight.Accent
@@ -313,6 +312,7 @@ object FfiMappingV7 {
         glassRecipe = with(FfiMappingV11) { glassRecipe.toLogic() },
         backdrop = with(FfiMappingV11) { backdrop.toLogic() },
         fluid = fluid?.let { with(FfiMappingV11) { it.toLogic() } },
+        vinyl = vinyl,
     )
 
     fun FProSnapshot.toLogic(): ProSnapshot = ProSnapshot(
