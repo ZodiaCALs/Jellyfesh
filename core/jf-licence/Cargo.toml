@@ -1,6 +1,6 @@
 [package]
 name = "jf-licence"
-description = "Jellyfesh Pro's keys (ADR-0021) and codes (ADR-0032): JFP1 licence keys, Pro codes and the signed list of valid codes, checked against the public keys built in, and the launch check's rules."
+description = "Jellyfesh Pro's keys (ADR-0021) and codes (ADR-0032, ADR-0043): JFP1 licence keys, Pro codes, the signed list of valid codes and the Pro server's signed answers, checked against the public keys built in, and the launch check's rules."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,7 +19,9 @@ serde.workspace = true
 serde_json.workspace = true
 # Codes' hashes; the notes' key (HKDF-SHA256).
 sha2.workspace = true
-getrandom = { workspace = true, optional = true }
+# Device ids and nonces for the Pro server's requests (ADR-0043); Jellyfesh Web turns on its
+# browser backend (`wasm_js`) for wasm32.
+getrandom.workspace = true
 # The controller's side, for tests and tools: notes sealed with AES-256-GCM under an HKDF key.
 hkdf = { workspace = true, optional = true }
 aes-gcm = { workspace = true, optional = true }
@@ -29,7 +31,7 @@ base64 = { workspace = true, optional = true }
 default = []
 # Making key pairs, issuing keys, making codes and signing code lists with sealed notes, for
 # tools/jf-licence and tests. Never in the apps.
-issue = ["dep:getrandom", "dep:hkdf", "dep:aes-gcm", "dep:base64"]
+issue = ["dep:hkdf", "dep:aes-gcm", "dep:base64"]
 
 [dev-dependencies]
 # The tests issue keys with a key pair they make.
