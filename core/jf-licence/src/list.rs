@@ -567,7 +567,11 @@ mod tests {
                 "\"jellyfesh \" then 'p' against 'l'"
             );
         }
-        assert_eq!(first_difference(LIST_CONTEXT, LIST_CONTEXT_V2), 21, "v1 against v2");
+        assert_eq!(
+            first_difference(LIST_CONTEXT, LIST_CONTEXT_V2),
+            21,
+            "v1 against v2"
+        );
         assert_eq!(LIST_CONTEXT.len(), LIST_CONTEXT_V2.len());
     }
 }
