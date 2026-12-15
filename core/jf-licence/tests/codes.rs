@@ -142,8 +142,13 @@ fn every_list_error() {
     ] {
         assert!(matches!(check(bad), Err(ListError::Malformed(_))), "{what}");
     }
-    assert!(matches!(
+    // A format 1 list relabelled as format 2 is checked in format 2's domain, and fails there.
+    assert_eq!(
         check(&with_field(&good, "format", 2.into())),
+        Err(ListError::BadSignature)
+    );
+    assert!(matches!(
+        check(&with_field(&good, "format", 3.into())),
         Err(ListError::Malformed(_))
     ));
     assert!(matches!(
