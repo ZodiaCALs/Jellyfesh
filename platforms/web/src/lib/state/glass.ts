@@ -33,6 +33,30 @@ export function withTransparency(
 }
 
 /**
+ * `colors` with the glass tints drawn in a glass style (ADR-0039): each grade's alpha × the
+ * recipe's (at most 1), and its colour the recipe's own tint where it has one (Smoked, Milky,
+ * Deep; a key of the theme). Apply before `withTransparency`, as the apps do.
+ */
+export function withGlassStyle(colors: Record<string, Rgba>, recipe: { alpha: number; tint: string | null } | null): Record<string, Rgba> {
+  if (!recipe) return colors;
+  const out = { ...colors };
+  const tint = recipe.tint ? colors[recipe.tint] : undefined;
+  for (const name of GLASS_TINTS) {
+    const colour = colors[name];
+    if (!colour) continue;
+    const [r, g, b] = tint ?? colour;
+    const alpha = Math.round(Math.min(1, Math.max(0, (colour[3] / 255) * recipe.alpha)) * 255);
+    out[name] = [r, g, b, alpha];
+  }
+  return out;
+}
+
+/** The Fluid backdrop's colours as custom properties (`--jf-fluid-0` … `-3`), the base first. */
+export function fluidCss(colours: Rgba[] | undefined): string {
+  return (colours ?? []).map((c, i) => `--jf-fluid-${i}:${cssColour(c)};`).join('');
+}
+
+/**
  * How opaque text in `ink` looks next to text in `full`, as an opacity: lyric lines are drawn in
  * ink-90 and faded to ink-50 or ink-30 with `opacity`, which the compositor animates (a colour
  * would be repainted every frame). ink-90 at this opacity is exactly `ink`.

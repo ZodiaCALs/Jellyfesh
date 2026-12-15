@@ -3,13 +3,19 @@
 // Luminous defaults otherwise. jf-web resolves it (core/jf-web/src/look.rs, after the core's);
 // this applies it live: corner radii, glass, the aurora, typeface, text size, density, the lyrics'
 // weight, glow and highlight as custom properties, and the places, Home, Now Playing and the
-// mini-player through `value`.
+// mini-player through `value`. From v0.1.1 (ADR-0039) also the font the plugin's Typeface names
+// (a family, after the common stacks, ending with the system's font), the glass style's blur and
+// saturation (its tints are the theme's: theme.svelte.ts) and the Now Playing backdrop to draw
+// (Fluid needs Pro, like the glass styles): settings of the page, resolved again when they change.
 
 import tokens from '../../../generated/tokens.css?raw';
+import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, WebSettings } from '../core/types';
 import type { Jf } from '../core/wasm';
+import { stackFor } from '../fonts';
 import type { HomeSection, MiniPlayerStyle, NowPlayingLayout, Place } from '../look';
 import type { Plugin, PluginHost } from '../plugins/host';
 import type { Pro } from './pro.svelte';
+import type { Settings } from './settings.svelte';
 
 export interface LookValue {
   corner_scale: number;
@@ -28,6 +34,15 @@ export interface LookValue {
   mini_player: MiniPlayerStyle;
   customized: boolean;
   plugin: string | null;
+  /** The interface font the plugin's Typeface names (a family), or null for `typeface`. */
+  font_family: string | null;
+  /** The glass style to draw (Standard while Pro is off). */
+  glass_style: GlassStyle;
+  glass_recipe: GlassRecipe;
+  /** The Now Playing backdrop to draw (Fluid reads as Artwork while Pro is off). */
+  backdrop: BackdropStyle;
+  /** While the backdrop is Fluid: how its glows move. */
+  fluid: FluidSpec | null;
 }
 
 /** The tokens a look scales, with their base values (px), from the generated tokens' text. */
@@ -40,6 +55,8 @@ export function scaledTokens(text: string): { radii: [string, number][]; spaces:
   };
 }
 const TOKENS = scaledTokens(tokens);
+/** The tokens' own interface stack: every chosen font falls back to it. */
+const SYSTEM_SANS = /--jf-font-sans:\s*([^;]+);/.exec(tokens)?.[1]?.trim() ?? 'system-ui, sans-serif';
 
 const FACES: Record<LookValue['typeface'], string | null> = {
   System: null,
@@ -50,15 +67,19 @@ const FACES: Record<LookValue['typeface'], string | null> = {
 const WEIGHTS: Record<LookValue['lyrics_weight'], number> = { Regular: 400, Medium: 500, Semibold: 600, Bold: 700, Heavy: 800 };
 
 /** The custom properties for a look (the defaults change nothing the tokens set). */
-export function lookCss(look: LookValue, scaled = TOKENS): string {
+export function lookCss(look: LookValue, scaled = TOKENS, system = SYSTEM_SANS): string {
   let css = ':root{';
   if (look.corner_scale !== 1) for (const [name, px] of scaled.radii) css += `${name}:${(px * look.corner_scale).toFixed(2)}px;`;
   if (look.density_scale !== 1) for (const [name, px] of scaled.spaces) css += `${name}:${(px * look.density_scale).toFixed(2)}px;`;
-  if (look.glass !== 1) for (const [name, px] of scaled.blurs) css += `${name}:${(px * look.glass).toFixed(2)}px;`;
+  // Blur × the look's glass × the glass style's (ADR-0039).
+  const blur = look.glass * (look.glass_recipe?.blur ?? 1);
+  if (blur !== 1) for (const [name, px] of scaled.blurs) css += `${name}:${(px * blur).toFixed(2)}px;`;
+  if (look.glass_recipe && look.glass_recipe.saturation !== 1.75) css += `--jf-glass-sat:${look.glass_recipe.saturation};`;
   css += `--jf-look-glass:${look.glass};`;
   css += `--jf-field-aurora-strength:${look.aurora};`;
   css += `--jf-text-scale:${look.text_scale};`;
-  const face = FACES[look.typeface];
+  // A family from Typeface (a common stack, or the family, then the system's font), else the preset.
+  const face = look.font_family ? stackFor(look.font_family, system) : FACES[look.typeface];
   if (face) css += `--jf-font-sans:${face};`;
   css += `--jf-lyrics-line-weight:${WEIGHTS[look.lyrics_weight]};`;
   // v0.0.6 had no glow: only a customized look draws one.
@@ -73,24 +94,51 @@ export function lookCss(look: LookValue, scaled = TOKENS): string {
   return `${css}}`;
 }
 
+/** What the look takes from the page's settings and Pro (jf-web's LookInputs). */
+export function lookInputs(settings: WebSettings, pro: boolean, fontFamily: string | null): string {
+  return JSON.stringify({
+    font_family: fontFamily,
+    glass_style: settings.glass_style,
+    backdrop: settings.style,
+    fluid_motion: settings.fluid_motion,
+    pro,
+  });
+}
+
 export class Look {
   value = $state.raw<LookValue>() as LookValue;
-  private readonly defaults: LookValue;
   private key = '';
   private readonly style: HTMLStyleElement | null;
+  /** The plugin's last look (checked) and its id; the family its Typeface names. */
+  private plugged: { look: string; plugin: string; font: string | null } | null = null;
+  /** The settings the last resolve took, so other changes resolve nothing again. */
+  private shown = '';
 
   constructor(
     private readonly jf: Jf,
     private readonly host: PluginHost,
     private readonly pro: Pro,
+    private readonly settings: Settings,
   ) {
-    this.defaults = JSON.parse(jf.resolve_look(undefined, undefined));
-    this.value = this.defaults;
     this.style = typeof document === 'undefined' ? null : document.head.appendChild(document.createElement('style'));
     if (this.style) this.style.id = 'jf-look';
-    this.apply();
+    this.resolve();
     host.onChange(() => void this.refresh());
     pro.onChange(() => void this.refresh());
+    settings.onChange(() => {
+      if (this.inputs() !== this.shown) this.resolve();
+    });
+  }
+
+  private inputs(): string {
+    return lookInputs(this.settings.value, this.pro.active, this.plugged?.font ?? null);
+  }
+
+  /** Resolves the look again from the plugin's last look, the settings and Pro. */
+  private resolve() {
+    const inputs = this.inputs();
+    this.shown = inputs;
+    this.set(JSON.parse(this.jf.resolve_look(this.plugged?.look, this.plugged?.plugin, inputs)));
   }
 
   /** The appearance plugin in charge: the first enabled one that runs, while Pro is active. */
@@ -99,22 +147,33 @@ export class Look {
     return this.host.plugins.find((p) => p.state.enabled && !p.blocked && p.declares('Appearance'));
   }
 
-  /** Asks the plugin again when it, its version or its settings changed. */
+  /** Asks the plugin again when it, its version or its settings changed (and Pro, for the rest). */
   async refresh() {
     const plugin = this.active();
     const key = plugin ? `${plugin.id}\u0000${plugin.info?.version ?? plugin.entry.version}\u0000${JSON.stringify(plugin.state.settings ?? null)}` : '';
-    if (key === this.key) return;
+    if (key === this.key) {
+      // Pro may have changed the glass style and the backdrop.
+      if (this.inputs() !== this.shown) this.resolve();
+      return;
+    }
     this.key = key;
     if (!plugin) {
-      this.set(this.defaults);
+      this.plugged = null;
+      this.resolve();
       return;
     }
     try {
       const look = await plugin.look();
       if (this.key !== key) return;
-      this.set(JSON.parse(this.jf.resolve_look(JSON.stringify(look), plugin.id)));
+      // Typeface's family is read from the settings (plugin API 1.6), not from the plugin's look.
+      const font = plugin.info ? (this.jf.look_font_family(JSON.stringify(plugin.info.settings_schema), JSON.stringify(plugin.settings)) ?? null) : null;
+      this.plugged = { look: JSON.stringify(look), plugin: plugin.id, font };
+      this.resolve();
     } catch {
-      if (this.key === key) this.set(this.defaults);
+      if (this.key === key) {
+        this.plugged = null;
+        this.resolve();
+      }
     }
   }
 

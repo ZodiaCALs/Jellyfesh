@@ -119,10 +119,12 @@ export async function createApp(): Promise<App> {
   pro.onChange((active) => {
     host.proActive = active;
   });
-  const look = new Look(jf, host, pro);
+  const look = new Look(jf, host, pro, settings);
+  // The glass styles and the Fluid backdrop are Pro (ADR-0039): without it they open the Pro sheet.
+  surfaces.pro = pro;
   const aiLyrics = new AiLyrics(jf, host, pro, player);
   const aiSorting = new AiSorting(jf, host, pro, store, collections, library, files, aiLyrics);
-  look.onChange((value) => theme.setGlass(value.glass));
+  look.onChange((value) => theme.setGlass(value.glass, value.glass_recipe));
   settings.onChange((value) => {
     theme.setSettings(value);
     player.applySettings(value);

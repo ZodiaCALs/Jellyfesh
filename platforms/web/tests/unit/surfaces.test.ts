@@ -44,8 +44,8 @@ describe('the Panel Material (MAT-05)', () => {
 });
 
 describe('the Now Playing backdrop', () => {
-  it('lists Artwork, Blurred Cover and Misty, in that order, as the settings name them', () => {
-    expect([...BACKDROPS]).toEqual(['artwork', 'blurred_cover', 'misty']);
+  it('lists Artwork, Blurred Cover, Misty and Fluid, in that order, as the settings name them', () => {
+    expect([...BACKDROPS]).toEqual(['artwork', 'blurred_cover', 'misty', 'fluid']);
     const { settings } = settingsOf({});
     const surfaces = new Surfaces(settings);
     surfaces.chooseBackdrop('blurred_cover');

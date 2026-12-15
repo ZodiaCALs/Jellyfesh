@@ -513,8 +513,8 @@ export interface SettingSpec {
   description?: string;
   default?: unknown;
   enum?: string[];
-  /** Profile 1.2: `color` is `#RRGGBB` (a colour well). */
-  format?: 'uri' | 'email' | 'color';
+  /** Profile 1.2: `color` is `#RRGGBB` (a colour well); profile 1.6: `font`, a font picker (ADR-0039). */
+  format?: 'uri' | 'email' | 'color' | 'font';
   minLength?: number;
   maxLength?: number;
   minimum?: number;
@@ -653,12 +653,19 @@ export interface CrossfadeSettings {
 export type LyricsSize = 'small' | 'medium' | 'large';
 export type LyricsAlign = 'start' | 'center';
 
+/** The Now Playing backdrop (Blurred Cover from v0.0.10, ADR-0029 §6; Fluid from v0.1.1, ADR-0039, Pro). */
+export type BackdropStyle = 'artwork' | 'blurred_cover' | 'misty' | 'fluid';
+
 export interface WebSettings {
   appearance: 'system' | 'light' | 'dark';
-  /** The Now Playing backdrop (Blurred Cover from v0.0.10, ADR-0029 §6). */
-  style: 'artwork' | 'blurred_cover' | 'misty';
+  /** The Now Playing backdrop (Blurred Cover from v0.0.10, ADR-0029 §6; Fluid from v0.1.1, ADR-0039, Pro). */
+  style: BackdropStyle;
   /** Settings › Appearance › Panel Material (Misty 1.2 MAT-05). */
   panel_material: 'solid' | 'frosted';
+  /** Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro). */
+  glass_style: GlassStyle;
+  /** How the Fluid backdrop moves (ADR-0039). */
+  fluid_motion: FluidMotion;
   hue_source: { kind: 'artwork' } | { kind: 'fixed'; hue: number };
   reduce_effects: boolean;
   /** How see-through glass is: 0 solid … 1 clearest, 0.5 the tokens' own alphas (clamped by the core). */
@@ -852,6 +859,64 @@ export interface Themes {
   from_artwork: boolean;
   light: Theme;
   dark: Theme;
+  /** The Fluid backdrop's four colours per appearance, the base first (ADR-0039). */
+  fluid?: FluidPalette;
+}
+
+// ---- glass styles and the Fluid backdrop (ADR-0039) -------------------------------------------
+
+/** A glass style (Settings › Appearance › Transparency; Jellyfesh Pro). */
+export type GlassStyle = 'standard' | 'clear' | 'frosted' | 'smoked' | 'milky' | 'deep';
+
+/** How the Fluid backdrop moves. */
+export type FluidMotion = 'calm' | 'flowing' | 'lively';
+
+/** How a glass style draws Misty's grades (jf_palette::GlassRecipe). */
+export interface GlassRecipe {
+  /** Each grade's tint alpha × this, before the Transparency setting. */
+  alpha: number;
+  /** Each grade's blur radius × this. */
+  blur: number;
+  /** The saturation behind the glass. */
+  saturation: number;
+  /** The theme colour that tints every grade (`glass-styles.smoke`), or each grade's own. */
+  tint: string | null;
+  /** Steps thicker or thinner, for platform materials (unused on the web). */
+  thickness: number;
+}
+
+/** The Fluid backdrop's colours, RGBA bytes, the base first. */
+export interface FluidPalette {
+  light: [number, number, number, number][];
+  dark: [number, number, number, number][];
+}
+
+/** One keyframe of a glow's path (shares of the window's longer side). */
+export interface FluidKeyframe {
+  dx: number;
+  dy: number;
+  scale: number;
+}
+
+/** One glow of the Fluid backdrop (jf_palette::FluidGlow, whose comment has the formula). */
+export interface FluidGlow {
+  color: number;
+  x: number;
+  y: number;
+  radius: number;
+  period_ms: number;
+  travel_x: number;
+  travel_y: number;
+  pulse: number;
+  phase_x: number;
+  phase_y: number;
+  path: FluidKeyframe[];
+}
+
+/** How the Fluid backdrop moves for a preset. */
+export interface FluidSpec {
+  motion: FluidMotion;
+  glows: FluidGlow[];
 }
 
 // ---- the music library (jf_web::library) ----------------------------------------------------------

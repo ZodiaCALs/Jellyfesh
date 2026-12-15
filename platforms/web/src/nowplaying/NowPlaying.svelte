@@ -13,6 +13,7 @@
   // artwork scales to 0.88 while paused and springs back when playing, the backdrop crossfades
   // between songs, and the whole view opens with Deeper and closes with Back (src/lib/motion.ts).
   // The dock is the view's one live blur layer; the top controls are Veil without blur.
+  // From v0.1.1 the Fluid backdrop too (ADR-0039, Pro: the look says which backdrop to draw).
   import { MediaQuery } from 'svelte/reactivity';
   import Art from '../components/Art.svelte';
   import Icon from '../components/Icon.svelte';
@@ -31,6 +32,7 @@
   import type { Pane } from '../lib/state/nav.svelte';
   import { arrangement } from '../lib/look';
   import CommentsPane from './CommentsPane.svelte';
+  import Fluid from './Fluid.svelte';
   import MakeLyrics from './MakeLyrics.svelte';
   import SungLine from './SungLine.svelte';
   import InfoPane from './InfoPane.svelte';
@@ -39,8 +41,8 @@
 
   const app = useApp();
   const { player, theme, nav } = app;
-  /** The backdrop: Artwork, Blurred Cover or Misty. */
-  const backdrop = $derived(app.surfaces.backdrop);
+  /** The backdrop: Artwork, Blurred Cover, Misty or Fluid (the look's: Fluid needs Pro). */
+  const backdrop = $derived(app.look.value.backdrop);
   const row = $derived(player.current);
   /** On a phone the pane replaces the artwork while one is chosen. */
   let phonePane = $state(false);
@@ -126,6 +128,7 @@
 >
   <div class="backdrop" aria-hidden="true">
     <div class="field"></div>
+    {#if backdrop === 'fluid' && app.look.value.fluid}<Fluid spec={app.look.value.fluid} />{/if}
     {#each layers as layer (layer.id)}
       <img class="layer" class:blurred={layer.blurred} src={layer.url} alt="" />
     {/each}

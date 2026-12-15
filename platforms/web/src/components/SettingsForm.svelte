@@ -3,10 +3,12 @@
   // the others behind "More Settings". Schema profile 1.2 (docs/plugins/authoring.md) adds choices
   // with titles (`oneOf`), colours (`format: color`, a colour well), sliders (`minimum` and
   // `maximum`, `multipleOf` the step), ordered checklists (an array of known items: the value lists
-  // the shown items in order) and group headings (`x-jf-group`). The core checks the values
-  // (validate_settings).
+  // the shown items in order) and group headings (`x-jf-group`). Profile 1.6 adds fonts
+  // (`format: font`, a searchable font picker: the choices, common font stacks and the fonts on
+  // this device; ADR-0039). The core checks the values (validate_settings).
   import type { SettingSpec, SettingsSchema } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
+  import FontPicker from './FontPicker.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -134,6 +136,16 @@
           </li>
         {/each}
       </ul>
+    {:else if spec.format === 'font'}
+      <label for={id}>{spec.title ?? name}</label>
+      <FontPicker
+        {id}
+        {name}
+        label={spec.title ?? name}
+        value={String(value ?? '')}
+        presets={choicesOf(spec).map(([v, title]) => ({ value: String(v), title }))}
+        describedby={spec.description ? `${id}-help` : undefined}
+      />
     {:else}
       <label for={id}>{spec.title ?? name}</label>
       {#if spec.enum || spec.oneOf}
