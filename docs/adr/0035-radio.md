@@ -5,6 +5,12 @@
 * Amends: ADR-0004 (plugin API 1.5: the `similar` export and
   `content_policy.ai_processing`), ADR-0019 (AI Lyrics refuses songs whose
   source forbids AI), ADR-0030 (AI Sorting leaves those songs out)
+* Amended by: [ADR-0040](0040-radio-range-and-explore.md) (v0.1.1): the
+  picks reach a liked song's artists' other songs (a source's album) and
+  songs like the songs Radio found (a second hop), seeds are asked in turn,
+  one artist waits for others, and Settings › Playback › Radio › Explore
+  (Familiar, Balanced by default, Adventurous) sets how far. §2's picks and
+  calls below are v0.1.0's; the budget, the window and who is asked stay.
 
 ## Context
 
@@ -86,7 +92,9 @@ builds for `wasm32-unknown-unknown`.
   * A source's liked songs are those kept for its **active** account: a
     plugin sees only its active account's sign-in, so another account's
     likes could not play.
-* **Picks** (`Station::plan`, `Station::pick`), for each song a refill adds:
+* **Picks** (`Station::plan`, `Station::pick`), for each song a refill adds
+  (v0.1.0; ADR-0040 adds an artist's songs, second hops, seeds in turn and
+  the artist gap, by Explore step):
   * One time in four (`LIKED_ONE_IN`), a random liked song; a refill plans
     no more of them than liked songs that may be picked (usable, not among
     the latest), and past them the slot asks for similar songs.
@@ -112,7 +120,8 @@ builds for `wasm32-unknown-unknown`.
     songs the station knows have not played, none comes back within the
     window.
 * **Calls and failures:**
-  * At most three `similar` calls per refill (`CALLS`); later tries in the
+  * At most three `similar` calls per refill (`CALLS`; from v0.1.1, album
+    pages included, ADR-0040); later tries in the
     refill reuse the seeds already asked. Each answer is kept for half an
     hour (`ANSWER_KEPT_MS`) and used instead of asking again.
   * A source that answers `unsupported` is not asked again by the station.

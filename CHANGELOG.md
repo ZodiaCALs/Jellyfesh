@@ -12,6 +12,27 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Changed
+
+- **Radio reaches further** (ADR-0040). Besides your liked songs and songs
+  like them, Radio now plays your liked artists' other songs (the library's
+  songs by them, and the other songs of a liked song's album from its
+  source) and songs like the songs it found (a second hop). It goes
+  through your liked songs in turn instead of asking the same ones again,
+  and an artist waits for a few other artists' songs before coming back.
+  It still makes at most three calls to your sources per refill, Spotify
+  and QQ Music's official plugin stay out, and unofficial plugins only add
+  their liked songs. Jellyfesh Web's Radio does the same.
+
+### Added
+
+- **Explore** in Settings › Playback › Radio (ADR-0040): **Familiar**,
+  **Balanced** (the default) or **Adventurous**, in all five apps and four
+  languages. Familiar stays close to your liked songs and their artists;
+  Adventurous plays fewer liked songs, more songs like the songs Radio
+  found, and artists you haven't liked. A change applies from the next songs
+  Radio adds.
+
 ## [0.1.0] - 2026-12-14
 
 The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
