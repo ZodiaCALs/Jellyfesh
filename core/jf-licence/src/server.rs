@@ -141,7 +141,13 @@ struct RequestOut<'a> {
 
 /// A request's JSON body. `device_id` and `nonce` are [`DEVICE_ID_BYTES`]
 /// and [`NONCE_BYTES`] of hex ([`new_device_id`], [`new_nonce`]).
-pub fn request_body(hash: &CodeHash, proof: &CodeProof, device_id: &str, nonce: &str, device: &Device) -> String {
+pub fn request_body(
+    hash: &CodeHash,
+    proof: &CodeProof,
+    device_id: &str,
+    nonce: &str,
+    device: &Device,
+) -> String {
     serde_json::to_string(&RequestOut {
         hash: hash.to_hex(),
         proof: proof.to_hex(),
@@ -176,7 +182,10 @@ pub fn new_device_id() -> String {
 
 /// Whether `text` is `bytes` bytes of lower-case hex: a device id or nonce.
 pub fn is_hex_id(text: &str, bytes: usize) -> bool {
-    text.len() == 2 * bytes && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    text.len() == 2 * bytes
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// What the server says about the code and this device.
@@ -286,7 +295,11 @@ struct PayloadJson {
 
 /// Checks an answer against the server's public `keys` and the request it
 /// answers.
-pub fn verify_answer(file: &[u8], keys: &[PublicKey], expected: &Expected<'_>) -> Result<Answer, AnswerError> {
+pub fn verify_answer(
+    file: &[u8],
+    keys: &[PublicKey],
+    expected: &Expected<'_>,
+) -> Result<Answer, AnswerError> {
     if file.len() > MAX_ANSWER_BYTES {
         return Err(AnswerError::Malformed("it is larger than 64 KiB"));
     }
@@ -457,13 +470,25 @@ mod tests {
             endpoint(" https://pro.example.workers.dev ", Kind::Check),
             "https://pro.example.workers.dev/v1/check"
         );
-        assert_eq!(endpoint("http://127.0.0.1:9", Kind::Leave), "http://127.0.0.1:9/v1/leave");
+        assert_eq!(
+            endpoint("http://127.0.0.1:9", Kind::Leave),
+            "http://127.0.0.1:9/v1/leave"
+        );
         assert_eq!(
             url_for(Some(" https://pro.example.workers.dev/ ")).as_deref(),
             Some("https://pro.example.workers.dev")
         );
-        assert_eq!(url_for(Some("http://127.0.0.1:4651")).as_deref(), Some("http://127.0.0.1:4651"));
-        for refused in [None, Some(""), Some("  "), Some("http://pro.example.com"), Some("ftp://x")] {
+        assert_eq!(
+            url_for(Some("http://127.0.0.1:4651")).as_deref(),
+            Some("http://127.0.0.1:4651")
+        );
+        for refused in [
+            None,
+            Some(""),
+            Some("  "),
+            Some("http://pro.example.com"),
+            Some("ftp://x"),
+        ] {
             assert_eq!(url_for(refused), None, "{refused:?}");
         }
         if option_env!("JF_PRO_SERVER_URL").is_none_or(str::is_empty) {
