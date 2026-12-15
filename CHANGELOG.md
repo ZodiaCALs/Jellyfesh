@@ -12,6 +12,34 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Added
+
+- **Choose at each download** (ADR-0041). Download on a song, an album or
+  a playlist opens a Download sheet, "Download “{name}”", before anything
+  downloads: the **Folder** with **Change…**, the **Quality**, **What to
+  Include** (Add Missing Tags, the tags written and the lyrics and cover
+  files) and the file name's preview, starting from Settings › Downloads.
+  The choices go with that download only, across a restart too; **Use
+  These Settings Next Time** keeps them as the settings, and **Don't Ask
+  Again** keeps them and stops the sheet. A folder chosen for one download
+  joins the library as the downloads folder does. In all five apps and
+  four languages: Android's folder stays Music/Jellyfesh, and Jellyfesh
+  Web's sheet has the folder (the chosen one or the browser's downloads),
+  the tags and the lyrics and cover files, with no quality.
+- **Ask Each Time** in Settings › Downloads, on by default (also for
+  settings saved before it): turn it off, or tick Don't Ask Again, to
+  download at once with the settings as before.
+
+### Changed
+
+- **Linux Flatpak:** the app may now write the `Jellyfesh` folder in your
+  Music folder (`--filesystem=xdg-music/Jellyfesh:create`; the rest of
+  Music stays read-only), so downloads to the default folder no longer fail
+  until you choose another one. The default downloads folder is `Jellyfesh`
+  in the Music folder as your desktop names it (`~/音楽`, `~/音乐`,
+  `~/Musik`…), the same folder the Flatpak allows; downloads made before
+  stay where they are ([docs/linux.md](docs/linux.md)).
+
 ## [0.1.0] - 2026-12-14
 
 The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
