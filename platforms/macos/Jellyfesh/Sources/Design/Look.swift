@@ -1,13 +1,13 @@
 // The look (ADR-0020, docs/ui.md "The Look slice"): the core's resolved values as the numbers the
 // views draw with: radii × the corner scale, glass that the Transparency setting and Reduce
 // Transparency still overrule, the aurora's strength, the platform's own faces (SF, SF Rounded,
-// New York, SF Mono) at the text scale, spacing for the density, the lyrics' weight, glow and
-// highlight, and the order of the sidebar and Home. With `customized` false every value is the
-// Luminous default, whatever the slice holds, and the app draws exactly as in v0.0.6. From v0.1.1
-// (ADR-0039) also a font family Customize's Typeface names, drawn where it is installed (lyrics
-// too: they follow the interface font), and two settings the core resolves with Jellyfesh Pro,
-// customized or not: the glass style's recipe and the Now Playing backdrop. The rules are pure,
-// for tests.
+// New York, SF Mono) at the text scale, spacing for the density, the lyrics' weight and highlight
+// (lyrics have no glow: ADR-0038), and the order of the sidebar and Home. With `customized` false
+// every value is the Luminous default, whatever the slice holds, and the app draws exactly as in
+// v0.0.6. From v0.1.1 (ADR-0039) also a font family Customize's Typeface names, drawn where it is
+// installed (lyrics too: they follow the interface font), and settings the core resolves with
+// Jellyfesh Pro, customized or not: the glass style's recipe, the Now Playing backdrop and the
+// vinyl record (ADR-0038 §4). The rules are pure, for tests.
 
 import SwiftUI
 
@@ -146,16 +146,9 @@ struct LookStyle: Equatable {
         }
     }
 
-    /// The soft light around a sung line: its radius for a font size (none while not customized).
-    func glowRadius(forSize size: CGFloat) -> CGFloat {
-        guard customized else { return 0 }
-        return size * 0.35 * CGFloat(Self.clamp(state.lyricsGlow, 0, 1, otherwise: 0))
-    }
-
-    /// The glow's colour: the highlight, half seen.
-    func glowColor(_ palette: Palette) -> Color {
-        customized ? sungInk(palette).opacity(0.5) : .clear
-    }
+    /// Now Playing's artwork as a turning record (ADR-0038 §4): the core sets it only while Pro is
+    /// active, with or without an appearance plugin.
+    var vinyl: Bool { state.vinyl }
 
     // MARK: Layout
 
@@ -211,20 +204,6 @@ private struct LookFont: ViewModifier {
     }
 }
 
-/// The soft light around sung lyrics, when the look has one.
-private struct LyricsGlow: ViewModifier {
-    var color: Color
-    var radius: CGFloat
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if radius > 0 {
-            content.shadow(color: color, radius: radius)
-        } else {
-            content
-        }
-    }
-}
-
 /// A page's margins (Luminous: s7 at the sides, s6 above and below) at the look's density.
 private struct PagePadding: ViewModifier {
     @Environment(\.look) private var look
@@ -259,10 +238,5 @@ extension View {
     /// A page's margins at the look's density.
     func pagePadding() -> some View {
         modifier(PagePadding())
-    }
-
-    /// The look's glow around sung lyrics drawn at `size` points (none while not customized).
-    func lyricsGlow(_ look: LookStyle, palette: Palette, size: CGFloat) -> some View {
-        modifier(LyricsGlow(color: look.glowColor(palette), radius: look.glowRadius(forSize: size)))
     }
 }

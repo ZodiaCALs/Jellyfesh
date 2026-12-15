@@ -371,6 +371,18 @@ struct NowPlayingInfo: Hashable, Sendable {
     /// choice, and `qualityNote` says why.
     var qualities: [StreamingQualityOption] = []
     var qualityNote: QualityNoteOption? = nil
+    /// `artist` in pieces, each artist's name with the page it opens (ADR-0038 §3).
+    var artists: [ArtistLink] = []
+    /// The page `album` opens: `.album(id:)` (the library's) or `.source(…, kind: .album, …)`.
+    var albumPage: ItemReference? = nil
+}
+
+/// A piece of Now Playing's artist line (`ArtistLink`, ADR-0038 §3): an artist's name and the page
+/// it opens (`.artist(id:)`, or `.source(…, kind: .artist, …)`), or plain text (`page` nil). The
+/// pieces' texts, joined, are the artist line.
+struct ArtistLink: Hashable, Sendable {
+    var text: String
+    var page: ItemReference?
 }
 
 /// Why the quality menu offers no levels (`QualityNote`); the app words it.
@@ -632,6 +644,9 @@ struct AppSettings: Hashable, Sendable {
     var glassStyle: GlassStyleOption = .standard
     /// Settings › Appearance › Fluid Motion, with the Fluid backdrop (ADR-0039).
     var fluidMotion: FluidMotionOption = .flowing
+    /// Vinyl (Now Playing's vinyl button, ADR-0038 §4): shown only while `LookState.vinyl` says so
+    /// (Pro active).
+    var vinyl: Bool = false
 }
 
 /// How far Radio reaches from the liked songs (`RadioExplore`, ADR-0040), from Familiar to
@@ -1270,6 +1285,9 @@ struct RemoteSession: Equatable, Sendable {
     var error: String?
     /// The quality menu's note while the session runs ("Quality is set in {service}.").
     var qualityNote: QualityNoteOption? = nil
+    /// `item`'s artist line in pieces and its album page in the source (ADR-0038 §3).
+    var artists: [ArtistLink] = []
+    var albumPage: ItemReference? = nil
 
     static let idle = RemoteSession(version: 0, source: nil, sourceName: nil, status: .stopped, item: nil,
                                     context: nil, anchor: .zero, shuffle: false, repeatMode: .off, device: nil,
@@ -1557,7 +1575,8 @@ enum LookMiniPlayerStyle: Hashable, Sendable {
     case bar, compact, floating
 }
 
-/// The `Look` slice: every value resolved, so the app applies one thing (ADR-0020).
+/// The `Look` slice: every value resolved, so the app applies one thing (ADR-0020). Lyrics have no
+/// glow (ADR-0038 §1).
 struct LookState: Hashable, Sendable {
     var version: UInt64
     /// Radii ×, 0–2.
@@ -1571,15 +1590,13 @@ struct LookState: Hashable, Sendable {
     var textScale: Float
     var density: LookDensity
     var lyricsWeight: LookLyricsWeight
-    /// 0–1.
-    var lyricsGlow: Float
     var lyricsHighlight: LookHighlight
     /// The places shown, in order; Settings is never listed and always shown.
     var sidebar: [LookPlace]
     var home: [LookHomeSection]
     var nowPlaying: LookNowPlayingLayout
     var miniPlayer: LookMiniPlayerStyle
-    /// An appearance plugin sets the look; false: every value is the Luminous default.
+    /// An appearance plugin sets the look; false: every value but `vinyl` is the Luminous default.
     var customized: Bool
     var plugin: String?
     /// The font for the whole interface (ADR-0039): a family Customize's Typeface names, or nil
@@ -1594,11 +1611,14 @@ struct LookState: Hashable, Sendable {
     var backdrop: BackdropOption = .artwork
     /// While `backdrop` is Fluid: how its glows move.
     var fluid: FluidBackdropSpec? = nil
+    /// Now Playing's artwork as a turning record (ADR-0038 §4): the Vinyl setting while Pro is
+    /// active, with or without an appearance plugin.
+    var vinyl: Bool = false
 
     /// The Luminous look (`LookSnapshot::defaults`).
     static let luminous = LookState(
         version: 0, cornerScale: 1, glass: 1, aurora: 0.75, typeface: .system, textScale: 1,
-        density: .standard, lyricsWeight: .bold, lyricsGlow: 0.6, lyricsHighlight: .artwork,
+        density: .standard, lyricsWeight: .bold, lyricsHighlight: .artwork,
         sidebar: LookPlace.allCases, home: [.summary, .recentlyAdded, .recentlyPlayed, .mostPlayed],
         nowPlaying: .stage, miniPlayer: .bar, customized: false, plugin: nil
     )
