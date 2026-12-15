@@ -49,9 +49,6 @@ object NowPlayingMotion {
     /** player.artwork-paused-scale. */
     const val ARTWORK_PAUSED_SCALE = 0.88f
 
-    /** lyrics.scale-inactive (Luminous: 92 %). */
-    const val INACTIVE_LINE_SCALE = 0.92f
-
     /** lyrics.scale-small. */
     const val SMALL_LYRICS = 0.8f
 
@@ -81,8 +78,6 @@ object NowPlayingMotion {
         index < active -> LyricLineRole.Sung
         else -> LyricLineRole.Upcoming
     }
-
-    fun lineScale(role: LyricLineRole): Float = if (role == LyricLineRole.Active) 1f else INACTIVE_LINE_SCALE
 
     /** How much later than the scroll line [index] starts moving: 0 at and above [active], then 40 ms per line. */
     fun cascadeDelayMs(index: Int, active: Int?): Int =
