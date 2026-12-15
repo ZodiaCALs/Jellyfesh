@@ -1,37 +1,59 @@
-//! The Pro code list (ADR-0032 §2): one JSON file on the repository's
-//! `pro-codes` branch, signed by a key in `JF_LICENCE_PUBLIC_KEYS`.
+//! The Pro code list (ADR-0032 §2, ADR-0043 §2): one JSON file on the
+//! repository's `pro-codes` branch, signed by a key in
+//! `JF_LICENCE_PUBLIC_KEYS`.
 //!
 //! ```json
-//! {"format": 1, "key_id": 1, "payload": "{…}", "signature": "128 hex digits"}
+//! {"format": 2, "key_id": 1, "payload": "{…}", "signature": "128 hex digits"}
 //! ```
 //!
 //! The payload is a JSON text kept as a string: the signature is Ed25519
-//! over [`LIST_CONTEXT`] followed by its exact UTF-8 bytes, so nothing is
-//! re-serialised before checking. It holds `version`, `updated_ms`,
-//! `check_at_launch` and `codes`, each `{hash, added, note}`. Licence keys
-//! sign [`crate::CONTEXT`] and a 16-byte payload; the two prefixes differ
-//! at their 11th byte, so no message is valid as both.
+//! over the format's context followed by its exact UTF-8 bytes, so nothing
+//! is re-serialised before checking. It holds `version`, `updated_ms`,
+//! `check_at_launch` and `codes`.
 //!
-//! Notes are for the owner: AES-256-GCM under a key derived from the signing
-//! seed ([`note_key`]), with the entry's hash as additional data. The apps
-//! never read them.
+//! * **Format 1** (v0.1.0, [`LIST_CONTEXT`]): each code is `{hash, added,
+//!   note}`.
+//! * **Format 2** (v0.1.1, [`LIST_CONTEXT_V2`]): each code is `{hash, lock,
+//!   added, expires_ms, devices, removed, note, code}`: the proof's
+//!   [`CodeLock`] the Pro server checks, when the code stops working, how
+//!   many devices it may be signed in on, the day the owner removed it (a
+//!   removed entry stays, so the controller can show and restore it; apps
+//!   treat it as not listed), and the owner's note and the code itself,
+//!   sealed. Builds of v0.1.0 read only format 1 and refuse this one as a
+//!   list they cannot verify, which tells their users to update.
+//!
+//! Licence keys sign [`crate::CONTEXT`] and a 16-byte payload; the list
+//! prefixes differ from it at their 11th byte and from each other at their
+//! 22nd, so no message is valid in two of them.
+//!
+//! Notes and codes are for the owner: AES-256-GCM under keys derived from
+//! the signing seed ([`note_key`], [`code_key`]), with the entry's hash as
+//! additional data. The apps never read them.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::Deserialize;
 
 use crate::PublicKey;
-use crate::codes::CodeHash;
+use crate::codes::{CodeHash, CodeLock};
 
-/// The signed-message prefix of a list.
+/// The signed-message prefix of a format 1 list.
 pub const LIST_CONTEXT: &[u8] = b"jellyfesh pro codes v1\0";
-/// The file format this crate reads and writes.
+/// The signed-message prefix of a format 2 list.
+pub const LIST_CONTEXT_V2: &[u8] = b"jellyfesh pro codes v2\0";
+/// The first file format (v0.1.0): still read.
 pub const LIST_FORMAT: u32 = 1;
+/// The file format the controller writes since v0.1.1 (ADR-0043).
+pub const LIST_FORMAT_V2: u32 = 2;
 /// The most of a list an app reads.
 pub const MAX_LIST_BYTES: usize = 4 * 1024 * 1024;
+/// The most devices a code's limit may name.
+pub const MAX_DEVICES: u32 = 1000;
 /// The HKDF `info` of the notes' key.
 pub const NOTE_KEY_INFO: &[u8] = b"jellyfesh pro code notes v1";
+/// The HKDF `info` of the key that seals the codes themselves (ADR-0043 §5).
+pub const CODE_KEY_INFO: &[u8] = b"jellyfesh pro code text v1";
 /// The repository's file the apps read, on the branch [`BRANCH`].
 pub const FILE: &str = "pro-codes.json";
 /// The branch that holds [`FILE`], and nothing else.
@@ -44,28 +66,74 @@ pub const PROJECT_REPOSITORY: &str = "ZodiaCALs/Jellyfesh";
 pub struct List {
     /// The signing key's id.
     pub key_id: u8,
+    /// [`LIST_FORMAT`] or [`LIST_FORMAT_V2`].
+    pub format: u32,
     /// One more at each publish.
     pub version: u64,
     /// When it was published, in ms since the Unix epoch.
     pub updated_ms: i64,
     /// The controller's switch: check codes at every launch.
     pub check_at_launch: bool,
-    hashes: BTreeSet<CodeHash>,
+    entries: BTreeMap<CodeHash, Listed>,
+}
+
+/// What the list says about one code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Listed {
+    /// The lock the Pro server checks a proof against (format 2).
+    pub lock: Option<CodeLock>,
+    /// When the code stops working, in ms since the Unix epoch.
+    pub expires_ms: Option<i64>,
+    /// How many devices it may be signed in on at once; `None`: no limit.
+    pub devices: Option<u32>,
+    /// The owner removed it: apps treat it as not listed.
+    pub removed: bool,
+}
+
+/// What a list says about a code at a moment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Standing {
+    /// Listed and working, until `expires_ms` if it has an expiry.
+    Listed { expires_ms: Option<i64> },
+    /// Listed, but its expiry has passed.
+    Expired { expires_ms: i64 },
+    /// Not listed, or removed.
+    NotListed,
 }
 
 impl List {
-    /// Whether `hash` is listed.
-    pub fn contains(&self, hash: &CodeHash) -> bool {
-        self.hashes.contains(hash)
+    /// The entry of `hash`, removed or not.
+    pub fn entry(&self, hash: &CodeHash) -> Option<&Listed> {
+        self.entries.get(hash)
     }
 
-    /// How many codes are listed.
+    /// Whether `hash` is listed and not removed (whatever its expiry).
+    pub fn contains(&self, hash: &CodeHash) -> bool {
+        self.entry(hash).is_some_and(|entry| !entry.removed)
+    }
+
+    /// What the list says about `hash` at `now_ms`: a code works while
+    /// `now_ms` is before its expiry.
+    pub fn standing(&self, hash: &CodeHash, now_ms: i64) -> Standing {
+        match self.entry(hash) {
+            None => Standing::NotListed,
+            Some(entry) if entry.removed => Standing::NotListed,
+            Some(Listed {
+                expires_ms: Some(at), ..
+            }) if now_ms >= *at => Standing::Expired { expires_ms: *at },
+            Some(entry) => Standing::Listed {
+                expires_ms: entry.expires_ms,
+            },
+        }
+    }
+
+    /// How many codes are listed (removed ones not counted).
     pub fn len(&self) -> usize {
-        self.hashes.len()
+        self.entries.values().filter(|entry| !entry.removed).count()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.hashes.is_empty()
+        self.len() == 0
     }
 }
 
@@ -110,29 +178,43 @@ struct PayloadJson {
     codes: Vec<EntryJson>,
 }
 
-/// An entry; `added` and `note` are the controller's and only checked for
-/// their type.
+/// An entry; `added`, `note` and `code` are the controller's and only
+/// checked for their type. Format 1 entries have only `hash`, `added` and
+/// `note`; fields this build does not know are ignored.
 #[derive(Deserialize)]
 struct EntryJson {
     hash: String,
     #[serde(default)]
+    lock: Option<String>,
+    #[serde(default)]
     #[allow(dead_code)]
     added: Option<String>,
     #[serde(default)]
+    expires_ms: Option<i64>,
+    #[serde(default)]
+    devices: Option<u32>,
+    #[serde(default)]
+    removed: Option<String>,
+    #[serde(default)]
     #[allow(dead_code)]
     note: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    code: Option<String>,
 }
 
-/// Checks a list file against `keys` and reads it.
+/// Checks a list file (format 1 or 2) against `keys` and reads it.
 pub fn verify(file: &[u8], keys: &[PublicKey]) -> Result<List, ListError> {
     if file.len() > MAX_LIST_BYTES {
         return Err(ListError::Malformed("it is larger than 4 MiB"));
     }
     let file: FileJson =
         serde_json::from_slice(file).map_err(|_| ListError::Malformed("not the list's JSON"))?;
-    if file.format != LIST_FORMAT {
-        return Err(ListError::Malformed("another format"));
-    }
+    let context = match file.format {
+        LIST_FORMAT => LIST_CONTEXT,
+        LIST_FORMAT_V2 => LIST_CONTEXT_V2,
+        _ => return Err(ListError::Malformed("another format")),
+    };
     let key_id = u8::try_from(file.key_id).map_err(|_| ListError::Malformed("a key id over 255"))?;
     let key = keys
         .iter()
@@ -143,29 +225,55 @@ pub fn verify(file: &[u8], keys: &[PublicKey]) -> Result<List, ListError> {
         .ok_or(ListError::Malformed("the signature is not 128 hex digits"))?;
     let signature = Signature::from_bytes(&signature);
     verifying
-        .verify(&signed_message(&file.payload), &signature)
+        .verify(&signed_message(context, &file.payload), &signature)
         .map_err(|_| ListError::BadSignature)?;
     let payload: PayloadJson =
         serde_json::from_str(&file.payload).map_err(|_| ListError::Malformed("not the payload's JSON"))?;
-    let mut hashes = BTreeSet::new();
-    for entry in &payload.codes {
+    let mut entries = BTreeMap::new();
+    for entry in payload.codes {
         let hash =
             CodeHash::from_hex(&entry.hash).ok_or(ListError::Malformed("a hash is not 64 hex digits"))?;
-        hashes.insert(hash);
+        let listed = if file.format == LIST_FORMAT {
+            // Format 1 had none of these: a code listed there works on any number of devices,
+            // with no expiry.
+            Listed::default()
+        } else {
+            let lock = match entry.lock.as_deref() {
+                None => None,
+                Some(text) => Some(
+                    CodeLock::from_hex(text).ok_or(ListError::Malformed("a lock is not 64 hex digits"))?,
+                ),
+            };
+            if entry.devices.is_some_and(|n| n == 0 || n > MAX_DEVICES) {
+                return Err(ListError::Malformed("a device limit is not from 1 to 1000"));
+            }
+            Listed {
+                lock,
+                expires_ms: entry.expires_ms,
+                devices: entry.devices,
+                removed: entry.removed.is_some(),
+            }
+        };
+        // Format 1 lists merged repeated hashes; a format 2 entry says too much to guess which
+        // of two is meant.
+        if entries.insert(hash, listed).is_some() && file.format == LIST_FORMAT_V2 {
+            return Err(ListError::Malformed("a hash is listed twice"));
+        }
     }
     Ok(List {
         key_id,
+        format: file.format,
         version: payload.version,
         updated_ms: payload.updated_ms,
         check_at_launch: payload.check_at_launch,
-        hashes,
+        entries,
     })
 }
 
 /// What a list's signature covers.
-fn signed_message(payload: &str) -> Vec<u8> {
-    let mut message = Vec::with_capacity(LIST_CONTEXT.len() + payload.len());
-    message.extend_from_slice(LIST_CONTEXT);
+fn signed_message(context: &[u8], payload: &str) -> Vec<u8> {
+    let mut message = Vec::with_capacity(context.len() + payload.len());
+    message.extend_from_slice(context);
     message.extend_from_slice(payload.as_bytes());
     message
 }
@@ -242,13 +350,24 @@ pub fn payload(version: u64, updated_ms: i64, check_at_launch: bool, codes: &[En
 
 /// The list file for `payload`, signed with `secret` as key `key_id`:
 /// pretty JSON with two-space indents and a final newline, as the
-/// controller writes it.
+/// controller writes it (format 1, as v0.1.0's controller did).
 #[cfg(feature = "issue")]
 pub fn sign(payload: &str, secret: &[u8; 32], key_id: u8) -> String {
+    sign_format(LIST_FORMAT, LIST_CONTEXT, payload, secret, key_id)
+}
+
+/// [`sign`] for a format 2 payload ([`payload_v2`]).
+#[cfg(feature = "issue")]
+pub fn sign_v2(payload: &str, secret: &[u8; 32], key_id: u8) -> String {
+    sign_format(LIST_FORMAT_V2, LIST_CONTEXT_V2, payload, secret, key_id)
+}
+
+#[cfg(feature = "issue")]
+fn sign_format(format: u32, context: &[u8], payload: &str, secret: &[u8; 32], key_id: u8) -> String {
     use ed25519_dalek::Signer;
-    let signature = ed25519_dalek::SigningKey::from_bytes(secret).sign(&signed_message(payload));
+    let signature = ed25519_dalek::SigningKey::from_bytes(secret).sign(&signed_message(context, payload));
     let file = FileOut {
-        format: LIST_FORMAT,
+        format,
         key_id,
         payload,
         signature: crate::hex(&signature.to_bytes()),
@@ -258,42 +377,106 @@ pub fn sign(payload: &str, secret: &[u8; 32], key_id: u8) -> String {
     text
 }
 
-/// The notes' AES-256-GCM key: HKDF-SHA256 of the signing seed, no salt,
-/// info [`NOTE_KEY_INFO`].
+/// A format 2 entry as the controller writes it (ADR-0043 §2), its fields
+/// in the controller's order; the ones it leaves out are `None`.
 #[cfg(feature = "issue")]
-pub fn note_key(secret: &[u8; 32]) -> [u8; 32] {
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
+pub struct EntryV2 {
+    /// [`CodeHash::to_hex`].
+    pub hash: String,
+    /// [`CodeLock::to_hex`] of the code's proof.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock: Option<String>,
+    /// The day it was added, `YYYY-MM-DD` (UTC).
+    pub added: String,
+    /// When it stops working, in ms since the Unix epoch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_ms: Option<i64>,
+    /// How many devices it may be signed in on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub devices: Option<u32>,
+    /// The day the owner removed it, `YYYY-MM-DD` (UTC).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub removed: Option<String>,
+    /// [`seal_note`]'s output.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// [`seal_code`]'s output.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+#[cfg(feature = "issue")]
+#[derive(serde::Serialize)]
+struct PayloadV2Out<'a> {
+    version: u64,
+    updated_ms: i64,
+    check_at_launch: bool,
+    codes: &'a [EntryV2],
+}
+
+/// A format 2 payload's text, as the controller writes it with
+/// `JSON.stringify`.
+#[cfg(feature = "issue")]
+pub fn payload_v2(version: u64, updated_ms: i64, check_at_launch: bool, codes: &[EntryV2]) -> String {
+    serde_json::to_string(&PayloadV2Out {
+        version,
+        updated_ms,
+        check_at_launch,
+        codes,
+    })
+    .expect("a payload serialises")
+}
+
+/// HKDF-SHA256 of the signing seed, no salt, with `info`: 32 bytes.
+#[cfg(feature = "issue")]
+fn derived_key(secret: &[u8; 32], info: &[u8]) -> [u8; 32] {
     let mut key = [0u8; 32];
     hkdf::Hkdf::<sha2::Sha256>::new(None, secret)
-        .expand(NOTE_KEY_INFO, &mut key)
+        .expand(info, &mut key)
         .expect("32 bytes is a valid HKDF length");
     key
 }
 
-/// A note sealed for the entry `hash`: base64 of the 12-byte `nonce`, the
-/// ciphertext and the tag.
+/// The notes' AES-256-GCM key: HKDF-SHA256 of the signing seed, no salt,
+/// info [`NOTE_KEY_INFO`].
 #[cfg(feature = "issue")]
-pub fn seal_note(secret: &[u8; 32], hash: &str, note: &str, nonce: [u8; 12]) -> String {
+pub fn note_key(secret: &[u8; 32]) -> [u8; 32] {
+    derived_key(secret, NOTE_KEY_INFO)
+}
+
+/// The sealed codes' AES-256-GCM key: HKDF-SHA256 of the signing seed, no
+/// salt, info [`CODE_KEY_INFO`]. Apart from the notes' key, so a note can
+/// never open as a code or the reverse.
+#[cfg(feature = "issue")]
+pub fn code_key(secret: &[u8; 32]) -> [u8; 32] {
+    derived_key(secret, CODE_KEY_INFO)
+}
+
+/// `text` sealed with `key` for the entry `hash`: base64 of the 12-byte
+/// `nonce`, the ciphertext and the tag.
+#[cfg(feature = "issue")]
+fn seal(key: &[u8; 32], hash: &str, text: &str, nonce: [u8; 12]) -> String {
     use aes_gcm::aead::{Aead, KeyInit, Payload};
     use base64::Engine as _;
-    let cipher = aes_gcm::Aes256Gcm::new_from_slice(&note_key(secret)).expect("a 32-byte key");
+    let cipher = aes_gcm::Aes256Gcm::new_from_slice(key).expect("a 32-byte key");
     let sealed = cipher
         .encrypt(
             &aes_gcm::Nonce::from(nonce),
             Payload {
-                msg: note.as_bytes(),
+                msg: text.as_bytes(),
                 aad: hash.as_bytes(),
             },
         )
-        .expect("AES-GCM seals any note");
+        .expect("AES-GCM seals any text");
     let mut out = nonce.to_vec();
     out.extend_from_slice(&sealed);
     base64::engine::general_purpose::STANDARD.encode(out)
 }
 
-/// A note [`seal_note`] made for `hash`, or `None` when it was sealed with
-/// another key, for another entry, or changed.
+/// What [`seal`] sealed with `key` for `hash`, or `None`.
 #[cfg(feature = "issue")]
-pub fn open_note(secret: &[u8; 32], hash: &str, sealed: &str) -> Option<String> {
+fn open(key: &[u8; 32], hash: &str, sealed: &str) -> Option<String> {
     use aes_gcm::aead::{Aead, KeyInit, Payload};
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD.decode(sealed).ok()?;
@@ -301,7 +484,7 @@ pub fn open_note(secret: &[u8; 32], hash: &str, sealed: &str) -> Option<String> 
         return None;
     }
     let (nonce, sealed) = bytes.split_at(12);
-    let cipher = aes_gcm::Aes256Gcm::new_from_slice(&note_key(secret)).ok()?;
+    let cipher = aes_gcm::Aes256Gcm::new_from_slice(key).ok()?;
     let plain = cipher
         .decrypt(
             &aes_gcm::Nonce::try_from(nonce).ok()?,
@@ -312,6 +495,33 @@ pub fn open_note(secret: &[u8; 32], hash: &str, sealed: &str) -> Option<String> 
         )
         .ok()?;
     String::from_utf8(plain).ok()
+}
+
+/// A note sealed for the entry `hash`: base64 of the 12-byte `nonce`, the
+/// ciphertext and the tag.
+#[cfg(feature = "issue")]
+pub fn seal_note(secret: &[u8; 32], hash: &str, note: &str, nonce: [u8; 12]) -> String {
+    seal(&note_key(secret), hash, note, nonce)
+}
+
+/// A note [`seal_note`] made for `hash`, or `None` when it was sealed with
+/// another key, for another entry, or changed.
+#[cfg(feature = "issue")]
+pub fn open_note(secret: &[u8; 32], hash: &str, sealed: &str) -> Option<String> {
+    open(&note_key(secret), hash, sealed)
+}
+
+/// A code (its 20 characters) sealed for its own entry `hash`, so the
+/// controller can show it again (ADR-0043 §5).
+#[cfg(feature = "issue")]
+pub fn seal_code(secret: &[u8; 32], hash: &str, code: &str, nonce: [u8; 12]) -> String {
+    seal(&code_key(secret), hash, code, nonce)
+}
+
+/// A code [`seal_code`] sealed for `hash`, or `None`.
+#[cfg(feature = "issue")]
+pub fn open_code(secret: &[u8; 32], hash: &str, sealed: &str) -> Option<String> {
+    open(&code_key(secret), hash, sealed)
 }
 
 #[cfg(test)]
@@ -346,14 +556,18 @@ mod tests {
     }
 
     #[test]
-    fn the_two_signing_domains_never_meet() {
-        assert_ne!(LIST_CONTEXT, crate::CONTEXT);
-        assert!(!LIST_CONTEXT.starts_with(crate::CONTEXT) && !crate::CONTEXT.starts_with(LIST_CONTEXT));
-        let first_difference = LIST_CONTEXT
-            .iter()
-            .zip(crate::CONTEXT)
-            .position(|(a, b)| a != b)
-            .unwrap();
-        assert_eq!(first_difference, 10, "\"jellyfesh \" then 'p' against 'l'");
+    fn the_signing_domains_never_meet() {
+        let first_difference = |a: &[u8], b: &[u8]| a.iter().zip(b).position(|(x, y)| x != y).unwrap();
+        for list in [LIST_CONTEXT, LIST_CONTEXT_V2] {
+            assert_ne!(list, crate::CONTEXT);
+            assert!(!list.starts_with(crate::CONTEXT) && !crate::CONTEXT.starts_with(list));
+            assert_eq!(
+                first_difference(list, crate::CONTEXT),
+                10,
+                "\"jellyfesh \" then 'p' against 'l'"
+            );
+        }
+        assert_eq!(first_difference(LIST_CONTEXT, LIST_CONTEXT_V2), 21, "v1 against v2");
+        assert_eq!(LIST_CONTEXT.len(), LIST_CONTEXT_V2.len());
     }
 }
