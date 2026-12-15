@@ -1,0 +1,524 @@
+//! The Jellyfesh Pro server (ADR-0043): what the apps send it and how they
+//! check what it answers.
+//!
+//! The server is a Cloudflare Worker on the owner's account
+//! (`server/pro/`). It signs devices in with a code, enforces the code's
+//! device limit, and remembers each device until the owner signs it out.
+//! Its address is built into each app (`JF_PRO_SERVER_URL`), with the public
+//! keys of its answers (`JF_PRO_SERVER_KEYS`, written like
+//! `JF_LICENCE_PUBLIC_KEYS`). A build without both reads only the list
+//! ([`crate::list`]) and sends nothing.
+//!
+//! * **Requests** are `POST {server}/v1/activate` (Enter Code),
+//!   `/v1/check` (the launch check) and `/v1/leave` (Remove Code), with
+//!   [`request_body`]: the code's hash and [`CodeProof`] (never the code), a
+//!   random id of this install, a random nonce, and the device's platform,
+//!   system, model and Jellyfesh version.
+//! * **Answers** are signed like the list, by the server's own key, over
+//!   [`ANSWER_CONTEXT`] and the payload's exact bytes:
+//!   `{"format": 1, "key_id": 1, "payload": "{…}", "signature": "…"}`. The
+//!   payload repeats the nonce, hash and device id it answers, so an answer
+//!   can't be replayed to another request or device, and a proxy that
+//!   intercepts the connection can't write one.
+//! * **Admin requests** from the owner's controller are signed with the
+//!   owner's list key over [`ADMIN_CONTEXT`], with the time and a nonce
+//!   (the Worker checks both); the Rust side only makes them for the golden
+//!   vectors.
+
+use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use serde::{Deserialize, Serialize};
+
+use crate::PublicKey;
+use crate::codes::{CodeHash, CodeProof};
+
+/// The signed-message prefix of the server's answers.
+pub const ANSWER_CONTEXT: &[u8] = b"jellyfesh pro server v1\0";
+/// The signed-message prefix of the controller's admin requests.
+pub const ADMIN_CONTEXT: &[u8] = b"jellyfesh pro admin v1\0";
+/// The answer format this crate reads and writes.
+pub const ANSWER_FORMAT: u32 = 1;
+/// The most of an answer an app reads.
+pub const MAX_ANSWER_BYTES: usize = 64 * 1024;
+/// Random bytes in a request's nonce.
+pub const NONCE_BYTES: usize = 16;
+/// Random bytes in an install's device id.
+pub const DEVICE_ID_BYTES: usize = 16;
+/// The longest system or model text a request carries.
+pub const MAX_TEXT: usize = 64;
+
+/// What a request asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// Enter Code: sign this device in.
+    Activate,
+    /// The launch check: is this device still signed in?
+    Check,
+    /// Remove Code: sign this device out.
+    Leave,
+}
+
+impl Kind {
+    /// The path, after the server's address.
+    pub fn path(self) -> &'static str {
+        match self {
+            Kind::Activate => "/v1/activate",
+            Kind::Check => "/v1/check",
+            Kind::Leave => "/v1/leave",
+        }
+    }
+}
+
+/// `server` (`JF_PRO_SERVER_URL`) with the path of `kind`.
+pub fn endpoint(server: &str, kind: Kind) -> String {
+    format!("{}{}", server.trim().trim_end_matches('/'), kind.path())
+}
+
+/// The platforms the server knows.
+pub const PLATFORMS: &[&str] = &["macos", "windows", "linux", "android", "web"];
+
+/// What a request says about the device (ADR-0043 §2).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Device {
+    /// One of [`PLATFORMS`].
+    pub platform: String,
+    /// The system and its version: "macOS 15.2", "Android 15".
+    pub os: String,
+    /// The device's model, never the name its owner gave it: "Mac14,2",
+    /// "Pixel 9". Empty when unknown.
+    pub model: String,
+    /// The Jellyfesh version.
+    pub app: String,
+}
+
+impl Device {
+    /// The device as a request carries it: a known platform (else
+    /// `fallback`), the texts without control characters, trimmed and cut to
+    /// [`MAX_TEXT`] characters, and the version cut to 32.
+    pub fn tidy(&self, fallback: &str) -> Device {
+        let platform = self.platform.trim().to_ascii_lowercase();
+        let platform = if PLATFORMS.contains(&platform.as_str()) {
+            platform
+        } else {
+            fallback.to_owned()
+        };
+        Device {
+            platform,
+            os: tidy_text(&self.os, MAX_TEXT),
+            model: tidy_text(&self.model, MAX_TEXT),
+            app: self
+                .app
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'))
+                .take(32)
+                .collect(),
+        }
+    }
+}
+
+/// `text` without control characters, its runs of white space as one space,
+/// trimmed, at most `max` characters.
+fn tidy_text(text: &str, max: usize) -> String {
+    text.split(|c: char| c.is_whitespace() || c.is_control())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(max)
+        .collect()
+}
+
+#[derive(Serialize)]
+struct RequestOut<'a> {
+    hash: String,
+    proof: String,
+    device: &'a str,
+    nonce: &'a str,
+    platform: &'a str,
+    os: &'a str,
+    model: &'a str,
+    app: &'a str,
+}
+
+/// A request's JSON body. `device_id` and `nonce` are [`DEVICE_ID_BYTES`]
+/// and [`NONCE_BYTES`] of hex ([`new_device_id`], [`new_nonce`]).
+pub fn request_body(hash: &CodeHash, proof: &CodeProof, device_id: &str, nonce: &str, device: &Device) -> String {
+    serde_json::to_string(&RequestOut {
+        hash: hash.to_hex(),
+        proof: proof.to_hex(),
+        device: device_id,
+        nonce,
+        platform: &device.platform,
+        os: &device.os,
+        model: &device.model,
+        app: &device.app,
+    })
+    .expect("a request serialises")
+}
+
+/// `N` random bytes as lower-case hex.
+fn random_hex<const N: usize>() -> String {
+    let mut bytes = [0u8; N];
+    // Without the system's random numbers nothing secure can be made; this happens only on
+    // platforms Jellyfesh does not run on.
+    getrandom::fill(&mut bytes).expect("the system's random numbers");
+    crate::hex(&bytes)
+}
+
+/// A new random nonce for one request.
+pub fn new_nonce() -> String {
+    random_hex::<NONCE_BYTES>()
+}
+
+/// A new random id for this install.
+pub fn new_device_id() -> String {
+    random_hex::<DEVICE_ID_BYTES>()
+}
+
+/// Whether `text` is `bytes` bytes of lower-case hex: a device id or nonce.
+pub fn is_hex_id(text: &str, bytes: usize) -> bool {
+    text.len() == 2 * bytes && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// What the server says about the code and this device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// This device is signed in with the code.
+    Active,
+    /// The code is signed in on as many devices as it allows (`devices`):
+    /// this one wasn't signed in.
+    Limit,
+    /// This device was signed out (by the owner, or by Remove Code).
+    SignedOut,
+    /// The code's expiry has passed.
+    Expired,
+    /// The code isn't listed, was removed, or the proof doesn't match.
+    NotListed,
+    /// The server doesn't know this device for the code (its record was
+    /// deleted): it signs in again only with Enter Code.
+    Unknown,
+    /// Remove Code: this device is signed out.
+    Left,
+}
+
+/// An answer whose signature, nonce, hash and device id checked out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Answer {
+    /// The server key that signed it.
+    pub key_id: u8,
+    pub verdict: Verdict,
+    /// The devices the code is signed in on now.
+    pub devices: u32,
+    /// The code's device limit, if it has one.
+    pub limit: Option<u32>,
+    /// When the code stops working, if it has an expiry.
+    pub expires_ms: Option<i64>,
+    /// The controller's switch, as the list the server read says it.
+    pub check_at_launch: bool,
+    /// `updated_ms` of the list the server read.
+    pub list_ms: i64,
+    /// The server's clock when it answered.
+    pub at_ms: i64,
+}
+
+/// Why an answer was not accepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AnswerError {
+    /// Not an answer this build reads.
+    Malformed(&'static str),
+    /// Signed by a key this build does not know.
+    UnknownKey,
+    /// The signature does not match.
+    BadSignature,
+    /// A valid answer to another request: another nonce, code or device.
+    NotOurs,
+}
+
+impl std::fmt::Display for AnswerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AnswerError::Malformed(what) => write!(f, "the Pro server's answer could not be read: {what}"),
+            AnswerError::UnknownKey => {
+                f.write_str("the Pro server's answer is signed with a key this build does not know")
+            }
+            AnswerError::BadSignature => f.write_str("the Pro server's answer's signature does not match"),
+            AnswerError::NotOurs => f.write_str("the Pro server's answer is for another request"),
+        }
+    }
+}
+
+impl std::error::Error for AnswerError {}
+
+/// What the answer must repeat.
+#[derive(Debug, Clone, Copy)]
+pub struct Expected<'a> {
+    /// The request's nonce.
+    pub nonce: &'a str,
+    /// The code's hash, as hex.
+    pub hash: &'a str,
+    /// This install's device id.
+    pub device: &'a str,
+}
+
+#[derive(Deserialize)]
+struct FileJson {
+    format: u32,
+    key_id: u32,
+    payload: String,
+    signature: String,
+}
+
+#[derive(Deserialize)]
+struct PayloadJson {
+    nonce: String,
+    hash: String,
+    device: String,
+    at_ms: i64,
+    verdict: Verdict,
+    devices: u32,
+    #[serde(default)]
+    limit: Option<u32>,
+    #[serde(default)]
+    expires_ms: Option<i64>,
+    check_at_launch: bool,
+    list_ms: i64,
+}
+
+/// Checks an answer against the server's public `keys` and the request it
+/// answers.
+pub fn verify_answer(file: &[u8], keys: &[PublicKey], expected: &Expected<'_>) -> Result<Answer, AnswerError> {
+    if file.len() > MAX_ANSWER_BYTES {
+        return Err(AnswerError::Malformed("it is larger than 64 KiB"));
+    }
+    let file: FileJson =
+        serde_json::from_slice(file).map_err(|_| AnswerError::Malformed("not an answer's JSON"))?;
+    if file.format != ANSWER_FORMAT {
+        return Err(AnswerError::Malformed("another format"));
+    }
+    let key_id = u8::try_from(file.key_id).map_err(|_| AnswerError::Malformed("a key id over 255"))?;
+    let key = keys
+        .iter()
+        .find(|k| k.id == key_id)
+        .ok_or(AnswerError::UnknownKey)?;
+    let verifying = VerifyingKey::from_bytes(&key.bytes).map_err(|_| AnswerError::UnknownKey)?;
+    let signature = crate::unhex::<64>(&file.signature)
+        .ok_or(AnswerError::Malformed("the signature is not 128 hex digits"))?;
+    verifying
+        .verify(
+            &signed(ANSWER_CONTEXT, &file.payload),
+            &Signature::from_bytes(&signature),
+        )
+        .map_err(|_| AnswerError::BadSignature)?;
+    let payload: PayloadJson =
+        serde_json::from_str(&file.payload).map_err(|_| AnswerError::Malformed("not an answer's payload"))?;
+    if payload.nonce != expected.nonce
+        || !payload.hash.eq_ignore_ascii_case(expected.hash)
+        || payload.device != expected.device
+    {
+        return Err(AnswerError::NotOurs);
+    }
+    Ok(Answer {
+        key_id,
+        verdict: payload.verdict,
+        devices: payload.devices,
+        limit: payload.limit,
+        expires_ms: payload.expires_ms,
+        check_at_launch: payload.check_at_launch,
+        list_ms: payload.list_ms,
+        at_ms: payload.at_ms,
+    })
+}
+
+/// `context ‖ payload`.
+fn signed(context: &[u8], payload: &str) -> Vec<u8> {
+    let mut message = Vec::with_capacity(context.len() + payload.len());
+    message.extend_from_slice(context);
+    message.extend_from_slice(payload.as_bytes());
+    message
+}
+
+// ---- the server built in ---------------------------------------------------------------------
+
+/// `JF_PRO_SERVER_KEYS` at build time: `id:hex,id:hex`, as
+/// `JF_LICENCE_PUBLIC_KEYS`; empty or unset means none.
+const RELEASE_SERVER_KEY_TEXT: &str = match option_env!("JF_PRO_SERVER_KEYS") {
+    Some(text) => text,
+    None => "",
+};
+
+/// The server keys, parsed while compiling: a malformed variable stops the
+/// build.
+const RELEASE_SERVER_KEYS: ([PublicKey; crate::MAX_RELEASE_KEYS], usize) =
+    crate::parse_keys(RELEASE_SERVER_KEY_TEXT);
+
+/// The server's address for a build: `explicit` (`JF_PRO_SERVER_URL`)
+/// when it is an `https://` address (or `http://` to this computer, for
+/// tests), else none.
+pub fn url_for(explicit: Option<&str>) -> Option<String> {
+    let url = explicit.map(str::trim).filter(|u| !u.is_empty())?;
+    let local = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
+        .iter()
+        .any(|prefix| url.starts_with(prefix));
+    (url.starts_with("https://") || local).then(|| url.trim_end_matches('/').to_owned())
+}
+
+/// Where this build's Pro server is, if it has one (ADR-0043 §1).
+pub fn release_url() -> Option<String> {
+    url_for(option_env!("JF_PRO_SERVER_URL"))
+}
+
+/// The public keys of the server's answers built into this build.
+pub fn release_keys() -> Vec<PublicKey> {
+    RELEASE_SERVER_KEYS.0[..RELEASE_SERVER_KEYS.1].to_vec()
+}
+
+// ---- answers and admin requests (the server's and the controller's side, for tests) ----------
+
+/// An answer's payload as the server writes it, its fields in the server's
+/// order.
+#[cfg(feature = "issue")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AnswerOut {
+    pub nonce: String,
+    pub hash: String,
+    pub device: String,
+    pub at_ms: i64,
+    pub verdict: Verdict,
+    pub devices: u32,
+    pub limit: Option<u32>,
+    pub expires_ms: Option<i64>,
+    pub check_at_launch: bool,
+    pub list_ms: i64,
+}
+
+#[cfg(feature = "issue")]
+#[derive(Serialize)]
+struct FileOut<'a> {
+    format: u32,
+    key_id: u8,
+    payload: &'a str,
+    signature: String,
+}
+
+/// `payload` signed with `secret` as key `key_id` in `context`, as compact
+/// JSON.
+#[cfg(feature = "issue")]
+fn sign_with(context: &[u8], payload: &str, secret: &[u8; 32], key_id: u8) -> String {
+    use ed25519_dalek::Signer;
+    let signature = ed25519_dalek::SigningKey::from_bytes(secret).sign(&signed(context, payload));
+    serde_json::to_string(&FileOut {
+        format: ANSWER_FORMAT,
+        key_id,
+        payload,
+        signature: crate::hex(&signature.to_bytes()),
+    })
+    .expect("an answer serialises")
+}
+
+/// An answer signed as the server signs it.
+#[cfg(feature = "issue")]
+pub fn sign_answer(answer: &AnswerOut, secret: &[u8; 32], key_id: u8) -> String {
+    let payload = serde_json::to_string(answer).expect("an answer serialises");
+    sign_with(ANSWER_CONTEXT, &payload, secret, key_id)
+}
+
+/// An admin request's body: `payload` (the operation's JSON text) signed
+/// with the owner's list key, as the controller signs it:
+/// `{"key_id", "payload", "signature"}`.
+#[cfg(feature = "issue")]
+pub fn sign_admin(payload: &str, secret: &[u8; 32], key_id: u8) -> String {
+    use ed25519_dalek::Signer;
+    #[derive(Serialize)]
+    struct AdminOut<'a> {
+        key_id: u8,
+        payload: &'a str,
+        signature: String,
+    }
+    let signature = ed25519_dalek::SigningKey::from_bytes(secret).sign(&signed(ADMIN_CONTEXT, payload));
+    serde_json::to_string(&AdminOut {
+        key_id,
+        payload,
+        signature: crate::hex(&signature.to_bytes()),
+    })
+    .expect("an admin request serialises")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_go_to_the_server_built_in() {
+        assert_eq!(
+            endpoint("https://pro.example.workers.dev/", Kind::Activate),
+            "https://pro.example.workers.dev/v1/activate"
+        );
+        assert_eq!(
+            endpoint(" https://pro.example.workers.dev ", Kind::Check),
+            "https://pro.example.workers.dev/v1/check"
+        );
+        assert_eq!(endpoint("http://127.0.0.1:9", Kind::Leave), "http://127.0.0.1:9/v1/leave");
+        assert_eq!(
+            url_for(Some(" https://pro.example.workers.dev/ ")).as_deref(),
+            Some("https://pro.example.workers.dev")
+        );
+        assert_eq!(url_for(Some("http://127.0.0.1:4651")).as_deref(), Some("http://127.0.0.1:4651"));
+        for refused in [None, Some(""), Some("  "), Some("http://pro.example.com"), Some("ftp://x")] {
+            assert_eq!(url_for(refused), None, "{refused:?}");
+        }
+        if option_env!("JF_PRO_SERVER_URL").is_none_or(str::is_empty) {
+            assert_eq!(release_url(), None, "builds without the variable send nothing");
+        }
+        if option_env!("JF_PRO_SERVER_KEYS").is_none_or(str::is_empty) {
+            assert!(release_keys().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_device_is_tidied_before_it_is_sent() {
+        let device = Device {
+            platform: " MacOS ".into(),
+            os: "macOS\t15.2\n(24C101)".into(),
+            model: format!("Mac14,2{}", " x".repeat(100)),
+            app: "0.1.1-beta.1; rm -rf".into(),
+        }
+        .tidy("linux");
+        assert_eq!(device.platform, "macos");
+        assert_eq!(device.os, "macOS 15.2 (24C101)");
+        assert_eq!(device.model.chars().count(), MAX_TEXT);
+        assert_eq!(device.app, "0.1.1-beta.1rm-rf");
+        assert_eq!(
+            Device {
+                platform: "beos".into(),
+                ..Device::default()
+            }
+            .tidy("linux")
+            .platform,
+            "linux"
+        );
+    }
+
+    #[test]
+    fn ids_and_nonces_are_random_hex() {
+        let (a, b) = (new_nonce(), new_nonce());
+        assert_ne!(a, b);
+        assert!(is_hex_id(&a, NONCE_BYTES) && is_hex_id(&new_device_id(), DEVICE_ID_BYTES));
+        assert!(!is_hex_id(&a.to_uppercase(), NONCE_BYTES));
+        assert!(!is_hex_id(&a[1..], NONCE_BYTES));
+    }
+
+    #[test]
+    fn the_server_and_admin_domains_meet_no_other() {
+        for (a, b) in [
+            (ANSWER_CONTEXT, ADMIN_CONTEXT),
+            (ANSWER_CONTEXT, crate::list::LIST_CONTEXT),
+            (ANSWER_CONTEXT, crate::list::LIST_CONTEXT_V2),
+            (ADMIN_CONTEXT, crate::list::LIST_CONTEXT),
+            (ADMIN_CONTEXT, crate::list::LIST_CONTEXT_V2),
+            (ADMIN_CONTEXT, crate::CONTEXT),
+            (ANSWER_CONTEXT, crate::CONTEXT),
+        ] {
+            assert!(!a.starts_with(b) && !b.starts_with(a), "{a:?} {b:?}");
+        }
+    }
+}

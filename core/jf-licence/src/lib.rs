@@ -26,13 +26,16 @@
 //! [`codes`] reads and hashes them, [`list`] checks the signed list of
 //! valid codes the owner publishes (signed by the same keys, in another
 //! domain), and [`check`] holds the launch check's rules, which the core and
-//! Jellyfesh Web share.
+//! Jellyfesh Web share. Since v0.1.1 (ADR-0043) builds with a Pro server
+//! sign devices in with it ([`server`]): codes can carry an expiry and a
+//! device limit, and the owner can sign a device out.
 
 #![forbid(unsafe_code)]
 
 pub mod check;
 pub mod codes;
 pub mod list;
+pub mod server;
 
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 
@@ -316,13 +319,14 @@ const fn hex_value(c: u8) -> u8 {
         b'0'..=b'9' => c - b'0',
         b'a'..=b'f' => c - b'a' + 10,
         b'A'..=b'F' => c - b'A' + 10,
-        _ => panic!("JF_LICENCE_PUBLIC_KEYS: a key is not 64 hex digits"),
+        _ => panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: a key is not 64 hex digits"),
     }
 }
 
 /// Parses `id:hex,id:hex` in a constant, so a malformed value fails the
-/// build. Exposed for tests through [`parse_public_keys`].
-const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], usize) {
+/// build. Exposed for tests through [`parse_public_keys`]; the Pro server's
+/// keys ([`server::release_keys`]) are written the same way.
+pub(crate) const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], usize) {
     let bytes = text.as_bytes();
     let mut keys = [PublicKey {
         id: 0,
@@ -335,7 +339,7 @@ const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], usize) {
     }
     loop {
         if count == MAX_RELEASE_KEYS {
-            panic!("JF_LICENCE_PUBLIC_KEYS: more than 16 keys");
+            panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: more than 16 keys");
         }
         // The id: 1–3 decimal digits, at most 255.
         let mut id: u32 = 0;
@@ -343,18 +347,18 @@ const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], usize) {
         while i < bytes.len() && bytes[i] != b':' {
             let c = bytes[i];
             if c < b'0' || c > b'9' || digits == 3 {
-                panic!("JF_LICENCE_PUBLIC_KEYS: an id is not a number 0-255 (the format is id:hex,id:hex)");
+                panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: an id is not a number 0-255 (the format is id:hex,id:hex)");
             }
             id = id * 10 + (c - b'0') as u32;
             digits += 1;
             i += 1;
         }
         if digits == 0 || id > 255 || i == bytes.len() {
-            panic!("JF_LICENCE_PUBLIC_KEYS: expected id:hex (an id 0-255, a colon, 64 hex digits)");
+            panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: expected id:hex (an id 0-255, a colon, 64 hex digits)");
         }
         i += 1; // the colon
         if i + 64 > bytes.len() {
-            panic!("JF_LICENCE_PUBLIC_KEYS: a key is not 64 hex digits");
+            panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: a key is not 64 hex digits");
         }
         let mut key = [0u8; 32];
         let mut k = 0;
@@ -366,7 +370,7 @@ const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], usize) {
         let mut j = 0;
         while j < count {
             if keys[j].id == id as u8 {
-                panic!("JF_LICENCE_PUBLIC_KEYS: two keys have the same id");
+                panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: two keys have the same id");
             }
             j += 1;
         }
@@ -379,7 +383,7 @@ const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], usize) {
             break;
         }
         if bytes[i] != b',' {
-            panic!("JF_LICENCE_PUBLIC_KEYS: keys are separated by commas, without spaces");
+            panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: keys are separated by commas, without spaces");
         }
         i += 1;
     }
