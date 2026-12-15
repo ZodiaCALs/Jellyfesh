@@ -1044,6 +1044,13 @@ pub struct Settings {
     /// draw it only while [`LookSnapshot::vinyl`] says so (Pro active). Off
     /// by default.
     pub vinyl: bool,
+    /// The welcome guide has been seen (ADR-0042): every app shows it once,
+    /// at the first launch after which this is still off, and turns it on
+    /// when the person closes it; Settings › About › Welcome Guide… opens it
+    /// again without changing this. Off by default, also for settings saved
+    /// before v0.1.1. Once on, it stays on: a `SetSettings` copy made before
+    /// the guide was closed cannot turn it off again.
+    pub welcome_seen: bool,
 }
 
 /// What Now Playing shows behind it (ADR-0029 §6).
@@ -1480,6 +1487,7 @@ impl Default for Settings {
             glass_style: GlassStyle::Standard,
             fluid_motion: FluidMotion::Flowing,
             vinyl: false,
+            welcome_seen: false,
         }
     }
 }
