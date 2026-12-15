@@ -112,8 +112,9 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
 * **v0.0.8:** `SetNetworkState { online, metered }` (see "Streaming quality"),
   `SearchMore { plugin, kind, cursor }`, `RefreshSourceLibrary { plugin }`,
   `SourceLibraryMore { plugin, part, cursor }`, `SavePlaylistCopy { plugin, id,
-  name }`, `Download { target }`, `CancelDownload { id }`, `RetryDownload { id
-  }`, `RemoveDownload { id }`, `RemoveAllDownloads`.
+  name }`, `Download { target }` (from v0.1.1 `Download { target, choices }`),
+  `CancelDownload { id }`, `RetryDownload { id }`, `RemoveDownload { id }`,
+  `RemoveAllDownloads`.
 * **CSV playlists and For You (ADR-0031):** `CancelPlaylistImport { request }`,
   `RefreshForYou { plugin }`. See "CSV playlists" and "For You".
 * **Radio (v0.1.0, ADR-0035):** `StartRadio`, `StopRadio`. See "Radio".
@@ -178,7 +179,9 @@ one is saved as the default), `add_missing_tags` (off; read from v0.0.10's
 `album`, `album_artist`, `track`, `disc`, `year`, `genre`, `cover`, `lyrics`,
 all on; v0.0.10's `lyrics_in_tags` off reads as `lyrics` off),
 `save_lrc_files` (off), `save_cover_image` (off, v0.1.0), `wifi_only` (on),
-`at_once` (1–4, 2; the core keeps it within them))
+`at_once` (1–4, 2; the core keeps it within them), `ask_each_time` (on,
+v0.1.1, also for settings saved before it: the apps open the Download sheet
+before each download; see "Downloads"))
 mini_player (`MiniPlayerSettings`: `keep_on_top` (on),
 `open_when_window_closed` (off), `show_lyrics_line` (on), `android_pip`
 (off); the apps apply them), and from v0.0.10 now_playing_background
@@ -837,9 +840,26 @@ Only songs
 the source lists as playable download; a community file that is not plain
 audio fails with `DownloadError::Protected { service }`, and one shorter
 than half the song's listed length with `Preview { service }`.
-`DownloadItem::source` names the source each download came from. `Download { target }` takes `DownloadTarget::Track { track }` (a
+`DownloadItem::source` names the source each download came from.
+`Download { target, choices }` takes `DownloadTarget::Track { track }` (a
 `TrackRef::Source`) or `DownloadTarget::Collection { plugin, id, item_kind }`
-(an album or playlist). The `Downloads` slice: `folder` (the person's folder,
+(an album or playlist), and from v0.1.1 the Download sheet's `choices`
+(ADR-0041; `None`, or a command without them, downloads with the settings
+as they are when it starts). `DownloadChoices { folder, quality,
+add_missing_tags, tags, save_lrc_files, save_cover_image, use_next_time,
+dont_ask_again }` is one download's folder (`None` keeps the settings'), its
+quality and what it includes; `DownloadChoices::from_settings` gives the
+sheet's first choices, `applied_to(settings)` what one download uses (the
+name template, `wifi_only` and `at_once` stay the settings'), and
+`settings_after(settings)` the settings that `use_next_time` or
+`dont_ask_again` keeps (`dont_ask_again` also turns `ask_each_time` off).
+The core keeps them once the source can download, saved and published as
+`SetSettings` would. Each download keeps its choices in `downloads.json`
+until it finishes (Try Again uses them); a failed download asked again
+takes the new ones. A folder chosen this way becomes a library root, as the
+downloads folder does. In Rust `choices` is an `Option<Box<DownloadChoices>>`,
+which keeps `Command` small; the FFI carries a plain optional record.
+The `Downloads` slice: `folder` (the person's folder,
 else `Config::downloads_dir`, the app's default `Jellyfesh` folder in Music,
 else one the core works out), `items` (in progress in queue order, then the
 finished ones by album), `bytes_used` and `paused` (`Offline`, or `Metered`
@@ -905,6 +925,10 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 (they would need a DNS lookup).
 
 ## Status in this release's development
+
+v0.1.1 (in progress): the Download sheet's choices (`Command::Download`'s
+`choices`, `DownloadChoices`) and `DownloadSettings::ask_each_time` are
+implemented (ADR-0041).
 
 v0.1.0: the types and commands of the sections above are the contract, and
 all of them are implemented: Jellyfesh Pro codes in place of licence keys

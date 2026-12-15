@@ -136,6 +136,29 @@ song.
 * Albums, playlists and songs from a source that allows downloads have
   **Download** in their More menu (ADR-0025). A downloaded song shows the
   Downloaded mark.
+* **Download** (v0.1.1, ADR-0041) opens the **Download sheet** first while
+  Settings › Downloads › Ask Each Time is on (it is by default), starting
+  from Settings › Downloads:
+  1. the title **Download “{name}”** (the song's, album's or playlist's);
+  2. **Folder**: the folder in use, with **Change…** for this download;
+  3. **Quality**: Original, High, Normal, Low ("The file exactly as your
+     server keeps it." under Original);
+  4. **What to Include**: Settings' Tags caption, **Add Missing Tags**,
+     the tags' checkboxes (greyed while they change nothing, by Settings'
+     rule), then **Save .lrc Files** and **Save Cover Image**;
+  5. **File Names**: "Preview: Album Artist/Album/01 Title.flac" (the
+     template is changed in Settings only);
+  6. **Use These Settings Next Time** and **Don’t Ask Again**, off. Don't
+     Ask Again ticks and greys Use These Settings Next Time, and says "Later
+     downloads start at once with these settings. You can turn Ask Each
+     Time back on in Settings › Downloads.";
+  7. **Cancel** and **Download** (the default button).
+
+  The choices apply to that download only (each song of an album or
+  playlist, across a restart too); the settings change only with Use These
+  Settings Next Time or Don't Ask Again. A folder chosen there joins the
+  library as the downloads folder does. With Ask Each Time off, Download
+  starts at once with the settings.
 
 **Playlists.** **New Playlist…** asks for a name first. Import Playlist… and
 Export Playlist… (M3U8) in every app. Songs reorder by dragging (a handle on
@@ -842,9 +865,14 @@ this order:
 3. **Rescan Library**: "Look for new, changed and removed files.", with the
    scan's progress and Last Scan.
 
-**Downloads** (v0.0.8, ADR-0025; v0.1.0, ADR-0034)
-1. **Folder**: the folder, with **Change…** and Show in Finder / Explorer /
-   Files. Android saves to Music/Jellyfesh.
+**Downloads** (v0.0.8, ADR-0025; v0.1.0, ADR-0034; v0.1.1, ADR-0041)
+1. **Folder**: **Ask Each Time** (on): "Choose the folder, quality and
+   what to include each time you download." (Android: "Choose the quality
+   and what to include each time you download."; Jellyfesh Web: "Choose
+   the folder and what to include each time you download."). Off, Download
+   starts at once with these settings, without the Download sheet (Pages,
+   "Album, artist and playlist pages"). Then the folder, with **Change…**
+   and Show in Finder / Explorer / Files. Android saves to Music/Jellyfesh.
 2. **Quality**: Original ("The file exactly as your server keeps it."),
    High, Normal, Low.
 3. **File Names**: "The parts of each file’s name, in order. A / starts a
@@ -1002,10 +1030,19 @@ own conventions and must not reuse these keys.
 
 * **Web:**
   * Remove Folder… says only "Its songs leave the library.".
+  * The Download sheet (ADR-0041 §4) has no Quality (the web saves
+    originals). Its Folder is the chosen folder or "Your browser’s
+    downloads", with **Change…** (**Choose Folder…** for the browser's
+    downloads) and **Use Browser Downloads** where the browser can save
+    into a folder, and the browser's note elsewhere; a folder picked there
+    is kept only with Use These Settings Next Time or Don't Ask Again. The
+    tags' checkboxes are greyed while Add Missing Tags is off; without a
+    folder, the preview has the note "Without a folder, only the part after
+    the last / names the file."
   * Hearts, playlists and history are kept in the browser.
   * No Output Device: a browser decides where sound goes.
-  * No Downloads place. Settings › Downloads has Folder, File Names, Tags
-    and Lyrics and Cover Files only (no Quality, Network or Space Used: the
+  * No Downloads place. Settings › Downloads has Ask Each Time, Folder,
+    File Names, Tags and Lyrics and Cover Files only (no Quality, Network or Space Used: the
     web saves originals one at a time and keeps no list of downloads):
     * Folder: **Choose Folder…** where the browser can save into a folder
       (Chrome and Edge on a computer), then **Change…** and **Use Browser
@@ -1056,6 +1093,8 @@ own conventions and must not reuse these keys.
 * **Android:**
   * It asks for access to music and offers "Find Music on This Phone" before
     folders.
+  * The Download sheet's Folder is Music/Jellyfesh without Change…, as in
+    Settings › Downloads (the core writes there by path, ADR-0025 §2).
   * It asks for **Local Network** access before connecting to a server on
     the home network (Android 17).
   * No Desktop Lyrics: the lyrics bar above the capsule shows the line being
