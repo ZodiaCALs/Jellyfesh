@@ -21,6 +21,7 @@
   import type { FluidMotion, GlassStyle } from '../lib/core/types';
   import type { SettingsSection } from '../lib/state/nav.svelte';
   import { toast } from '../lib/state/toast.svelte';
+  import { welcome } from '../lib/state/welcome.svelte';
 
   let { installPrompt, oninstall }: { installPrompt: boolean; oninstall: () => void } = $props();
 
@@ -846,6 +847,7 @@
     <div class="card padded">
       <p>{t('Version {version}', { version })} · {t('An elegant, lightweight music player.')}</p>
       <p>{t('Designed with the Misty design language.')}</p>
+      <p><button class="button" onclick={() => welcome.show()}>{t('Welcome Guide…')}</button></p>
       <p><a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">{t('Third-party notices')}</a></p>
       {#if site}
         <p class="links">

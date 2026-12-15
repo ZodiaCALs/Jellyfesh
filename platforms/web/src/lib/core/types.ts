@@ -693,6 +693,8 @@ export interface WebSettings {
   radio_explore: RadioExplore;
   /** Vinyl (Now Playing's vinyl button, ADR-0038 §4); shown only while Pro is active. Off by default. */
   vinyl: boolean;
+  /** The welcome guide has been seen (ADR-0042); off by default, as in the core. */
+  welcome_seen: boolean;
 }
 
 /** How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous. */
