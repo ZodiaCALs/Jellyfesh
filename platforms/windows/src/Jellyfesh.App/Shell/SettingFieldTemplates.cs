@@ -24,6 +24,9 @@ public sealed partial class SettingFieldTemplates : DataTemplateSelector
     /// <summary>Profile 1.2: an ordered checklist.</summary>
     public DataTemplate? Checklist { get; set; }
 
+    /// <summary>Profile 1.6 (ADR-0039): a font, in a searchable list of the presets and this PC's families.</summary>
+    public DataTemplate? Font { get; set; }
+
     protected override DataTemplate? SelectTemplateCore(object item) => Pick(item);
 
     protected override DataTemplate? SelectTemplateCore(object item, DependencyObject container) => Pick(item);
@@ -37,6 +40,7 @@ public sealed partial class SettingFieldTemplates : DataTemplateSelector
             SettingFieldKind.Slider => Slider,
             SettingFieldKind.Color => Color,
             SettingFieldKind.Checklist => Checklist,
+            SettingFieldKind.Font => Font,
             _ => Text, // text, URL and numbers: a text box the form validates
         }
         : Text;

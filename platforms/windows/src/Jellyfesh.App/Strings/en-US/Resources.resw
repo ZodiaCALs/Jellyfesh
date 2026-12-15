@@ -233,6 +233,30 @@
   <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
     <value>The line being sung and the next one, in a window that stays above other apps.</value>
   </data>
+  <data name="Appearance_FluidCalm.Content" xml:space="preserve">
+    <value>Calm</value>
+  </data>
+  <data name="Appearance_FluidFlowing.Content" xml:space="preserve">
+    <value>Flowing</value>
+  </data>
+  <data name="Appearance_FluidLively.Content" xml:space="preserve">
+    <value>Lively</value>
+  </data>
+  <data name="Appearance_FluidMotion.Text" xml:space="preserve">
+    <value>Fluid Motion</value>
+  </data>
+  <data name="Appearance_FluidMotionChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Fluid Motion</value>
+  </data>
+  <data name="Appearance_GlassStyle.Text" xml:space="preserve">
+    <value>Glass Style</value>
+  </data>
+  <data name="Appearance_GlassStyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Glass Style</value>
+  </data>
+  <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
+    <value>How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Hue</value>
   </data>
@@ -385,6 +409,15 @@
   </data>
   <data name="Appearance_StyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Now Playing Backdrop</value>
+  </data>
+  <data name="Appearance_StyleFluid.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Fluid</value>
+  </data>
+  <data name="Appearance_StyleFluidHint.Text" xml:space="preserve">
+    <value>Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.</value>
+  </data>
+  <data name="Appearance_StyleFluidLabel.Text" xml:space="preserve">
+    <value>Fluid</value>
   </data>
   <data name="Appearance_StyleHint.Text" xml:space="preserve">
     <value>Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.</value>
@@ -1030,6 +1063,15 @@
   <data name="Favorites_Title.Text" xml:space="preserve">
     <value>Favourites</value>
   </data>
+  <data name="Fluid_Calm" xml:space="preserve">
+    <value>Calm</value>
+  </data>
+  <data name="Fluid_Flowing" xml:space="preserve">
+    <value>Flowing</value>
+  </data>
+  <data name="Fluid_Lively" xml:space="preserve">
+    <value>Lively</value>
+  </data>
   <data name="Format_CodecRate" xml:space="preserve">
     <value>{0} · {1} kHz</value>
   </data>
@@ -1053,6 +1095,24 @@
   </data>
   <data name="ForYou_TryAgain.Content" xml:space="preserve">
     <value>Try Again</value>
+  </data>
+  <data name="Glass_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Glass_Deep" xml:space="preserve">
+    <value>Deep</value>
+  </data>
+  <data name="Glass_Frosted" xml:space="preserve">
+    <value>Frosted</value>
+  </data>
+  <data name="Glass_Milky" xml:space="preserve">
+    <value>Milky</value>
+  </data>
+  <data name="Glass_Smoked" xml:space="preserve">
+    <value>Smoked</value>
+  </data>
+  <data name="Glass_Standard" xml:space="preserve">
+    <value>Standard</value>
   </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>Add a Source</value>
@@ -2151,6 +2211,12 @@
   </data>
   <data name="Section_Sources" xml:space="preserve">
     <value>Sources</value>
+  </data>
+  <data name="Settings_FontMissing" xml:space="preserve">
+    <value>{0} isn’t on this device, so Jellyfesh uses the system font.</value>
+  </data>
+  <data name="Settings_FontSearch.PlaceholderText" xml:space="preserve">
+    <value>Search Fonts</value>
   </data>
   <data name="Settings_MoveDown.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Move Down</value>

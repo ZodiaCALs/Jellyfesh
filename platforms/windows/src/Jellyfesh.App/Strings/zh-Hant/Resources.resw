@@ -233,6 +233,30 @@
   <data name="Appearance_DesktopLyricsHint.Text" xml:space="preserve">
     <value>在一個始終位於其他 App 上方的視窗中，顯示正在唱的一行和下一行。</value>
   </data>
+  <data name="Appearance_FluidCalm.Content" xml:space="preserve">
+    <value>平靜</value>
+  </data>
+  <data name="Appearance_FluidFlowing.Content" xml:space="preserve">
+    <value>流暢</value>
+  </data>
+  <data name="Appearance_FluidLively.Content" xml:space="preserve">
+    <value>活潑</value>
+  </data>
+  <data name="Appearance_FluidMotion.Text" xml:space="preserve">
+    <value>流體動態</value>
+  </data>
+  <data name="Appearance_FluidMotionChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>流體動態</value>
+  </data>
+  <data name="Appearance_GlassStyle.Text" xml:space="preserve">
+    <value>玻璃樣式</value>
+  </data>
+  <data name="Appearance_GlassStyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>玻璃樣式</value>
+  </data>
+  <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
+    <value>整個 App 中玻璃的外觀：標準是 Misty 的玻璃，其他樣式會改變模糊、色調和色彩。</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>色相</value>
   </data>
@@ -385,6 +409,15 @@
   </data>
   <data name="Appearance_StyleChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>正在播放背景</value>
+  </data>
+  <data name="Appearance_StyleFluid.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>流體</value>
+  </data>
+  <data name="Appearance_StyleFluidHint.Text" xml:space="preserve">
+    <value>流體會讓封面的顏色在正在播放背景中緩緩流動。減少動態效果時保持靜止。</value>
+  </data>
+  <data name="Appearance_StyleFluidLabel.Text" xml:space="preserve">
+    <value>流體</value>
   </data>
   <data name="Appearance_StyleHint.Text" xml:space="preserve">
     <value>「封面」在正在播放畫面後方鋪上封面的色調；「模糊封面」顯示模糊後的封面本身；「Misty」則使用同色調的 Misty 背景。</value>
@@ -1030,6 +1063,15 @@
   <data name="Favorites_Title.Text" xml:space="preserve">
     <value>最愛</value>
   </data>
+  <data name="Fluid_Calm" xml:space="preserve">
+    <value>平靜</value>
+  </data>
+  <data name="Fluid_Flowing" xml:space="preserve">
+    <value>流暢</value>
+  </data>
+  <data name="Fluid_Lively" xml:space="preserve">
+    <value>活潑</value>
+  </data>
   <data name="Format_CodecRate" xml:space="preserve">
     <value>{0} · {1} kHz</value>
   </data>
@@ -1053,6 +1095,24 @@
   </data>
   <data name="ForYou_TryAgain.Content" xml:space="preserve">
     <value>再試一次</value>
+  </data>
+  <data name="Glass_Clear" xml:space="preserve">
+    <value>透明</value>
+  </data>
+  <data name="Glass_Deep" xml:space="preserve">
+    <value>深邃</value>
+  </data>
+  <data name="Glass_Frosted" xml:space="preserve">
+    <value>磨砂</value>
+  </data>
+  <data name="Glass_Milky" xml:space="preserve">
+    <value>乳白</value>
+  </data>
+  <data name="Glass_Smoked" xml:space="preserve">
+    <value>煙灰</value>
+  </data>
+  <data name="Glass_Standard" xml:space="preserve">
+    <value>標準</value>
   </data>
   <data name="Home_AddSource.Content" xml:space="preserve">
     <value>新增來源</value>
@@ -2151,6 +2211,12 @@
   </data>
   <data name="Section_Sources" xml:space="preserve">
     <value>來源</value>
+  </data>
+  <data name="Settings_FontMissing" xml:space="preserve">
+    <value>「{0}」不在此裝置上，因此 Jellyfesh 使用系統字體。</value>
+  </data>
+  <data name="Settings_FontSearch.PlaceholderText" xml:space="preserve">
+    <value>搜尋字體</value>
   </data>
   <data name="Settings_MoveDown.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>下移</value>

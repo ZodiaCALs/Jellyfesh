@@ -206,6 +206,11 @@ public enum MiniPlayerStyle
 /// <param name="Sidebar">The places shown, in order.</param>
 /// <param name="Home">Home's sections, in order.</param>
 /// <param name="Plugin">The appearance plugin that made it.</param>
+/// <param name="FontFamily">The interface font (ADR-0039): a family Customize's Typeface names, or null for <see cref="Typeface"/>.</param>
+/// <param name="GlassStyle">The glass style to draw: the setting while Pro is active, else Standard (ADR-0039).</param>
+/// <param name="GlassRecipe">How that style draws the grades; null reads as <see cref="GlassRecipe.Standard"/>.</param>
+/// <param name="Backdrop">The Now Playing backdrop the core resolves: the setting, with Fluid read as Artwork while Pro is off.</param>
+/// <param name="Fluid">While <paramref name="Backdrop"/> is Fluid: how its glows move.</param>
 public sealed record LookState(
     ulong Version,
     float CornerScale,
@@ -222,7 +227,12 @@ public sealed record LookState(
     NowPlayingLayout NowPlaying,
     MiniPlayerStyle MiniPlayer,
     bool Customized,
-    string? Plugin)
+    string? Plugin,
+    string? FontFamily = null,
+    GlassStyle GlassStyle = GlassStyle.Standard,
+    GlassRecipe? GlassRecipe = null,
+    NowPlayingBackground Backdrop = NowPlayingBackground.Artwork,
+    FluidSpec? Fluid = null)
 {
     /// <summary>The token field.aurora-strength, the default aurora.</summary>
     public const float DefaultAurora = 0.75f;
@@ -244,7 +254,8 @@ public sealed record LookState(
         NowPlayingLayout.Stage,
         MiniPlayerStyle.Bar,
         Customized: false,
-        Plugin: null);
+        Plugin: null,
+        GlassRecipe: GlassRecipe.Standard);
 
     /// <summary>The spacing factor of <see cref="Density"/>.</summary>
     public double Spacing => Density switch
@@ -253,7 +264,46 @@ public sealed record LookState(
         Density.Roomy => 1.2,
         _ => 1.0,
     };
+
+    /// <summary>The glass style's recipe: Standard's when the core sent none.</summary>
+    public GlassRecipe Recipe => GlassRecipe ?? GlassRecipe.Standard;
 }
+
+/// <summary>
+/// How a glass style draws Misty's grades (ADR-0039; the core's jf_palette::glass_recipe).
+/// </summary>
+/// <param name="Alpha">Each grade's tint alpha × this (at most opaque), before the Transparency setting.</param>
+/// <param name="Blur">Each grade's blur ×. In-app acrylic has the system's own blur, so Windows keeps it.</param>
+/// <param name="Saturation">The saturation behind the glass (Misty's is 1.75); acrylic keeps its own.</param>
+/// <param name="Tint">The theme colour (glass-styles.smoke, .milk, .deep) that tints every grade, or null for each grade's own.</param>
+/// <param name="Thickness">For materials that come in thicknesses (macOS): steps thicker (+) or thinner (−).</param>
+public sealed record GlassRecipe(float Alpha, float Blur, float Saturation, string? Tint, int Thickness)
+{
+    /// <summary>Misty's grades as they are.</summary>
+    public static GlassRecipe Standard { get; } = new(1f, 1f, 1.75f, null, 0);
+}
+
+/// <summary>
+/// One glow of the Fluid backdrop (ADR-0039): a radial gradient of colour <paramref name="Color"/>
+/// (0 is the base) resting at <paramref name="X"/>, <paramref name="Y"/> (shares of the width and
+/// height) with <paramref name="Radius"/> (a share of the longer side). At t ms its centre moves by
+/// TravelX·cos(2π·t/PeriodMs + PhaseX) across and TravelY·sin(4π·t/PeriodMs + PhaseY) down (shares
+/// of the longer side), and it scales by 1 + Pulse·sin(2π·t/PeriodMs + PhaseY).
+/// </summary>
+public sealed record FluidGlow(
+    int Color,
+    float X,
+    float Y,
+    float Radius,
+    uint PeriodMs,
+    float TravelX,
+    float TravelY,
+    float Pulse,
+    float PhaseX,
+    float PhaseY);
+
+/// <summary>How the Fluid backdrop moves: fill with colour 0, then draw each glow in order.</summary>
+public sealed record FluidSpec(FluidMotion Motion, IReadOnlyList<FluidGlow> Glows);
 
 // ---- Jellyfesh Pro and updates --------------------------------------------------------------
 
@@ -436,6 +486,16 @@ public static class LookRules
         Typeface.Mono => "Cascadia Mono, Consolas",
         _ => "Segoe UI Variable Text, Segoe UI",
     };
+
+    /// <summary>
+    /// The interface font for the look (ADR-0039): the family Customize's Typeface names, then the
+    /// typeface's own faces, so XAML falls back to them where the family is missing (and for
+    /// characters it lacks). Lyrics follow it like the rest of the interface.
+    /// </summary>
+    public static string FontFamily(LookState look) =>
+        global::Jellyfesh.Appearance.FontChoices.ForXaml(look.FontFamily) is { Length: > 0 } family
+            ? $"{family}, {FontFamily(look.Typeface)}"
+            : FontFamily(look.Typeface);
 
     /// <summary>The aurora field's opacity: its glows are drawn at the default strength, scaled down (never up) to the slice's.</summary>
     public static double AuroraOpacity(LookState look) => Math.Clamp(look.Aurora / LookState.DefaultAurora, 0, 1);

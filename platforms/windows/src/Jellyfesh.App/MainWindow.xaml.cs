@@ -734,6 +734,7 @@ public sealed partial class MainWindow : Window
             Mini.UpdateSteps();
         }
         _vm.Lyrics.IsActive = _visible && _nowPlayingOpen && !_compact && NowPlaying.ShowsLyrics;
+        NowPlaying.FluidActive = _visible && _nowPlayingOpen && !_compact;
         _vm.Services.Ticker.Invalidate();
     }
 
@@ -781,15 +782,17 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// The Look slice, live (ADR-0020 §2): the sidebar's places in its order (a separator before
     /// Search and Sources), the phone tabs and the Library switcher in the same order, the platform's
-    /// face for its typeface, the aurora's strength, the glass (the Transparency setting times the
-    /// look's glass) and Desktop Lyrics' highlight. The lyrics, the lyrics bar, Now Playing's layout
-    /// and the bottom player's style follow it in their views.
+    /// face for its typeface (or the family Customize's Typeface names, with the typeface's faces
+    /// after it where it is missing; ADR-0039), the aurora's strength, the glass (the Transparency
+    /// setting times the look's glass, in the glass style's recipe) and Desktop Lyrics' highlight.
+    /// The lyrics, the lyrics bar, Now Playing's layout and backdrop and the bottom player's style
+    /// follow it in their views.
     /// </summary>
     private void ApplyLook()
     {
         var look = _vm.Look;
         BuildPlaces();
-        var face = new Microsoft.UI.Xaml.Media.FontFamily(LookRules.FontFamily(look.Typeface));
+        var face = new Microsoft.UI.Xaml.Media.FontFamily(LookRules.FontFamily(look));
         ContentFrame.FontFamily = face;
         OpenFilesButton.FontFamily = face;
         foreach (var item in _places.Values.Concat(_tabs.Values).Concat(_libraryTabs.Values).Append(_settingsItem))
@@ -803,6 +806,7 @@ public sealed partial class MainWindow : Window
         Field.Opacity = LookRules.AuroraOpacity(look);
         UpdateActivity(); // the mini-player style: the bar, a compact bar or the floating capsule
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(look, _vm.Settings.Transparency));
+        ThemeBrushes.SetGlassStyle(look.Recipe);
         if (_desktopLyrics is { } desktop)
         {
             desktop.Highlight = LyricsLook.BarHighlight(look);

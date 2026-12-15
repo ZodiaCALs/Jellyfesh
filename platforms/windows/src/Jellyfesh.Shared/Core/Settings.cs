@@ -16,13 +16,38 @@ public enum BackdropStyle
 
 /// <summary>
 /// What Now Playing shows behind it (docs/ui.md v0.0.10, ADR-0029 §6): the baked backdrop, the
-/// Blurred Cover the core bakes beside it, or Misty's field.
+/// Blurred Cover the core bakes beside it, or Misty's field; from v0.1.1 Fluid (ADR-0039, Jellyfesh
+/// Pro), the cover's colours in soft glows that move slowly.
 /// </summary>
 public enum NowPlayingBackground
 {
     Artwork,
     BlurredCover,
     Misty,
+    Fluid,
+}
+
+/// <summary>
+/// A glass style (ADR-0039, Jellyfesh Pro), Settings › Appearance › Transparency › Glass Style: a
+/// recipe over Misty's grades (<see cref="GlassRecipe"/>). The look says which recipe to draw:
+/// Standard while Pro is off.
+/// </summary>
+public enum GlassStyle
+{
+    Standard,
+    Clear,
+    Frosted,
+    Smoked,
+    Milky,
+    Deep,
+}
+
+/// <summary>How the Fluid backdrop moves (ADR-0039): slow and close, the default, or quicker and wider.</summary>
+public enum FluidMotion
+{
+    Calm,
+    Flowing,
+    Lively,
 }
 
 /// <summary>Where the theme hue comes from.</summary>
@@ -73,6 +98,8 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
 /// <param name="MiniPlayer">Settings › Appearance › Mini Player (ADR-0026). Null (a record built without it) reads as <see cref="MiniPlayerSettings.Default"/>.</param>
 /// <param name="NowPlayingBackground">Settings › Appearance › Now Playing Backdrop (v0.0.10); the core keeps <see cref="Style"/> in step.</param>
 /// <param name="PanelMaterial">Settings › Appearance › Transparency › Panel Material (v0.0.10): what menus and popovers open on.</param>
+/// <param name="GlassStyle">Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro).</param>
+/// <param name="FluidMotion">Settings › Appearance › Fluid Motion, with the Fluid backdrop (ADR-0039).</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
     BackdropStyle Style,
@@ -99,7 +126,9 @@ public sealed record AppSettings(
     DownloadSettings? Downloads = null,
     MiniPlayerSettings? MiniPlayer = null,
     NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
-    global::Jellyfesh.Appearance.PanelMaterial PanelMaterial = global::Jellyfesh.Appearance.PanelMaterial.Solid)
+    global::Jellyfesh.Appearance.PanelMaterial PanelMaterial = global::Jellyfesh.Appearance.PanelMaterial.Solid,
+    GlassStyle GlassStyle = GlassStyle.Standard,
+    FluidMotion FluidMotion = FluidMotion.Flowing)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
     public const float DefaultTransparency = 0.5f;

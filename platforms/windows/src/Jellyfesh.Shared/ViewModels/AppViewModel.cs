@@ -43,6 +43,10 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string? _blurredCoverPath;
 
+    /// <summary>The Fluid backdrop's four colours for the appearance in use, the base first (ADR-0039).</summary>
+    [ObservableProperty]
+    private IReadOnlyList<Rgba> _fluidColors = [];
+
     private bool _panelMaterialMoved;
 
     [ObservableProperty]
@@ -275,7 +279,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
             Services.Thumbnails.Clear();
         }
 
-        if (changes.HasFlag(SliceChange.Theme) || changes.HasFlag(SliceChange.Settings))
+        // The look says whether Fluid is drawn (Jellyfesh Pro, ADR-0039).
+        if (changes.HasFlag(SliceChange.Theme) || changes.HasFlag(SliceChange.Settings) || changes.HasFlag(SliceChange.Look))
         {
             UpdateAppearance(state);
         }
@@ -309,7 +314,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Palette = AppearanceResolver.Palette(state.Theme, appearance);
         BackdropPath = state.Theme?.BackdropFor(appearance);
         BlurredCoverPath = state.Theme?.BlurredCoverFor(appearance);
-        NowPlayingBackdropPath = NowPlayingBackdrops.PathFor(state.Settings, state.Theme, appearance);
+        NowPlayingBackdropPath = NowPlayingBackdrops.PathFor(state.Settings, state.Theme, appearance, state.Look);
+        FluidColors = FluidField.Colors(state.Theme, Palette, appearance);
         AppIcon = AppIcons.Resolve(state.Settings.AppIcon, appearance);
         ThemeChanged?.Invoke();
     }

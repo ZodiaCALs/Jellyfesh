@@ -23,6 +23,12 @@ public enum SettingFieldKind
 
     /// <summary>An array of unique choices (profile 1.2): an ordered checklist; the value lists the shown items in order.</summary>
     Checklist,
+
+    /// <summary>
+    /// "format": "font" (profile 1.6, ADR-0039): one of the presets (<see cref="SettingField.Options"/>)
+    /// or the family name of an installed font, in a searchable picker.
+    /// </summary>
+    Font,
 }
 
 /// <summary>A choice of a settings field: the value saved and the title shown (oneOf, or enum values as they are).</summary>
@@ -64,6 +70,10 @@ public sealed partial class SettingField : ObservableObject
 
     [ObservableProperty]
     private string? _error;
+
+    /// <summary>A font field's note: the chosen family is not on this PC, so the system's font stands in.</summary>
+    [ObservableProperty]
+    private string? _note;
 
     public required string Name { get; init; }
 
@@ -113,6 +123,16 @@ public sealed partial class SettingField : ObservableObject
 
     /// <summary>A slider's value as text, at its step's precision ("0.75").</summary>
     public string ValueText => Value.ToString(Step is { } step && step < 1 ? "0." + new string('0', Decimals(step)) : "0", CultureInfo.CurrentCulture);
+
+    /// <summary>A font field's value as the picker shows it: a preset's title, else the family name.</summary>
+    public string FontTitle => Appearance.FontChoices.Title(Text, Options);
+
+    /// <summary>A font field: the value chosen in the picker (a preset's value or a family name).</summary>
+    public void ChooseFont(string value)
+    {
+        Text = value.Trim();
+        OnPropertyChanged(nameof(FontTitle));
+    }
 
     /// <summary>The chosen option (Choice), for a combo box.</summary>
     public SettingChoice? SelectedOption
@@ -266,6 +286,9 @@ public sealed class PluginSettingsForm
                     case SettingFieldKind.Color when f.Text.Length > 0 || f.Required:
                         w.WriteString(f.Name, f.Text.ToUpperInvariant());
                         break;
+                    case SettingFieldKind.Font when f.Text.Trim().Length > 0:
+                        w.WriteString(f.Name, f.Text.Trim());
+                        break;
                     case SettingFieldKind.Checklist:
                         w.WriteStartArray(f.Name);
                         foreach (var item in f.Items.Where(i => i.IsChecked))
@@ -302,6 +325,7 @@ public sealed class PluginSettingsForm
             ("number" or "integer", _) when ranged => SettingFieldKind.Slider, // ADR-0020 §3, as the other apps
             ("integer", _) => SettingFieldKind.Integer,
             ("number", _) => SettingFieldKind.Number,
+            ("string", "font") => SettingFieldKind.Font, // profile 1.6: its oneOf are the presets
             ("string", _) when choices.Count > 0 => SettingFieldKind.Choice,
             ("string", "color") => SettingFieldKind.Color,
             ("string", "password") => SettingFieldKind.Secret,

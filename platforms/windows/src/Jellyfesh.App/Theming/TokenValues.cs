@@ -129,6 +129,10 @@ internal static class TokenValues
         ("JfTintClear", Tokens.Glass.TintClear.Name),
         ("JfTintMist", Tokens.Glass.TintMist.Name),
         ("JfTintVeil", Tokens.Glass.TintVeil.Name),
+        // The glass styles' own tints (ADR-0039): Smoked, Milky and Deep tint every grade with one.
+        ("JfGlassSmoke", Tokens.GlassStyles.Smoke.Name),
+        ("JfGlassMilk", Tokens.GlassStyles.Milk.Name),
+        ("JfGlassDeep", Tokens.GlassStyles.Deep.Name),
         ("JfScrim", Tokens.Elevation.Scrim.Name),
         ("JfDanger", Tokens.Semantic.Danger.Name),
         ("JfSuccess", Tokens.Semantic.Success.Name),

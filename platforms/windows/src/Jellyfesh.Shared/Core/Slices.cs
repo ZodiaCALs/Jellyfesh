@@ -166,7 +166,8 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A)
 
 /// <summary>
 /// The <c>Theme</c> slice: Misty colours at the artwork hue and baked backdrops, with the Blurred
-/// Cover baked beside them for each appearance (v0.0.10; null without a cover).
+/// Cover baked beside them for each appearance (v0.0.10; null without a cover), and the Fluid
+/// backdrop's four colours, the base first (v0.1.1, ADR-0039; empty from an older core).
 /// </summary>
 public sealed record ThemeState(
     ulong? Uid,
@@ -177,8 +178,13 @@ public sealed record ThemeState(
     string? BackdropLight,
     string? BackdropDark,
     string? BlurredCoverLight = null,
-    string? BlurredCoverDark = null)
+    string? BlurredCoverDark = null,
+    IReadOnlyList<Rgba>? FluidLight = null,
+    IReadOnlyList<Rgba>? FluidDark = null)
 {
+    /// <summary>The Fluid backdrop's colours for <paramref name="appearance"/> (empty from an older core).</summary>
+    public IReadOnlyList<Rgba> FluidFor(Appearance appearance) => (appearance == Appearance.Dark ? FluidDark : FluidLight) ?? [];
+
     public ThemePalette For(Appearance appearance) => appearance == Appearance.Dark ? Dark : Light;
 
     public string? BackdropFor(Appearance appearance) => appearance == Appearance.Dark ? BackdropDark : BackdropLight;

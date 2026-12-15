@@ -44,6 +44,7 @@ public sealed partial class NowPlayingView : UserControl
     private Storyboard? _transition;
     private Storyboard? _backdropFade;
     private bool _artworkFromSource;
+    private bool _fluidActive;
 
     /// <summary>The key of the artwork's connected animation (mini player or player bar to here).</summary>
     private const string ArtworkAnimation = "jf-artwork";
@@ -97,6 +98,7 @@ public sealed partial class NowPlayingView : UserControl
             {
                 SungLine.Highlight = LyricsLook.BarHighlight(Shell.Look);
                 UpdatePanels();
+                ShowFluid();
             }
         };
     }
@@ -215,13 +217,31 @@ public sealed partial class NowPlayingView : UserControl
     }
 
     /// <summary>
+    /// Whether Now Playing can be seen (open, the window shown, not the compact player): the Fluid
+    /// backdrop moves only then (ADR-0039).
+    /// </summary>
+    public bool FluidActive
+    {
+        get => _fluidActive;
+        set
+        {
+            if (_fluidActive != value)
+            {
+                _fluidActive = value;
+                ShowFluid();
+            }
+        }
+    }
+
+    /// <summary>
     /// The background (Artwork, Blurred Cover or Misty; v0.0.10) for the current theme: the core's
     /// baked picture, scaled up to fill the window and crossfaded like Artwork, never blurred here;
-    /// none shows the Misty field behind it.
+    /// none shows the Misty field behind it, and Fluid (v0.1.1, Pro) its glows over the field.
     /// </summary>
     public void ApplyTheme()
     {
         ApplyFrame();
+        ShowFluid();
 
         var path = Shell.NowPlayingBackdropPath;
         if (path != _backdropPath)
@@ -232,6 +252,21 @@ public sealed partial class NowPlayingView : UserControl
     }
 
     // ---- backdrop ----
+
+    /// <summary>The Fluid backdrop while the look draws it (Jellyfesh Pro): its glows in the theme's colours, at rest under reduced motion.</summary>
+    private void ShowFluid()
+    {
+        var drawn = NowPlayingBackdrops.Drawn(Shell.Settings, Shell.Look) == NowPlayingBackground.Fluid;
+        Fluid.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
+        if (drawn && Shell.Look.Fluid is { } spec)
+        {
+            Fluid.Show(spec, Shell.FluidColors, moving: _fluidActive && !Shell.ReduceMotion);
+        }
+        else if (Fluid.Visibility == Visibility.Collapsed && Shell.Look.Fluid is { } resting)
+        {
+            Fluid.Show(resting, Shell.FluidColors, moving: false);
+        }
+    }
 
     /// <summary>Crossfades to the baked backdrop over dur-4 with the Fluid curve; blur never animates (MAT-10).</summary>
     private void ShowBackdrop(string? path, bool animate)
