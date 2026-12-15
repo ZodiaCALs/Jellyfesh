@@ -309,6 +309,8 @@ fn install_actions(application: &adw::Application) {
     simple(application, "queue", &["<Primary>u"], || {
         toggle_tab(nowplaying::Tab::Queue);
     });
+    // Show Translations (ADR-0038 §2), while the song playing has a translation.
+    simple(application, "translations", &["<Primary>t"], nowplaying::toggle_translations);
     // Radio (ADR-0035): Start Radio and Stop Radio, from menus.
     simple(application, "start-radio", &[], radio::start);
     simple(application, "stop-radio", &[], radio::stop);

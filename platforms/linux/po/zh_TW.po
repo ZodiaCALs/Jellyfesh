@@ -2242,6 +2242,10 @@ msgstr "置中"
 msgid "Show Translations"
 msgstr "顯示翻譯"
 
+#: src/ui/nowplaying/mod.rs:220
+msgid "Vinyl"
+msgstr "黑膠唱片"
+
 #: src/ui/prefs.rs:509
 #, no-c-format
 msgid ""

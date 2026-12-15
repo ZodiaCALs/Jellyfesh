@@ -11,6 +11,14 @@
 //! artwork scales to 0.88 while paused and springs back when playing; play
 //! and pause morph into each other.
 //!
+//! ADR-0038: the artists and the album under the title (and in the Lyrics
+//! layout's corner) are links to their pages, the library's or the song's
+//! source's as the core says, closing Now Playing; the top bar's end holds
+//! Show Translations (while the lyrics have a translation; Ctrl+T) and
+//! Vinyl, which turns the artwork into a record turning while music plays
+//! (Pro; the Pro sheet without it), drawn by `Art` and turned on the frame
+//! clock with nothing laid out again.
+//!
 //! While a remote session runs (ADR-0018) the stage shows its track with
 //! "Playing on {Device}" (and its error in a quieter line); the dock's
 //! controls send the usual commands, the device button opens Devices, More
@@ -29,12 +37,13 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{BackdropStyle, Command, NowPlayingBackground, ThemeSnapshot};
+use jf_core::{ArtistLink, BackdropStyle, Command, ItemRef, NowPlayingBackground, ThemeSnapshot};
 
-use crate::logic::format;
 use crate::logic::layout;
 use crate::logic::lyrics as lyrics_logic;
 use crate::logic::motion::{self, artwork_plan, artwork_scale};
+use crate::logic::nowplaying::{self as names, NamePage};
+use crate::logic::vinyl::{self, Spin};
 use crate::logic::remote::{self, RemoteView};
 use crate::logic::seek::Times;
 use crate::ui::actions;
@@ -80,14 +89,33 @@ impl Tab {
 /// The queue entry (uid) whose album More knows, and that album.
 type AlbumOf = Option<(u64, Option<i64>)>;
 
+/// The names under the title and the pages they open (ADR-0038 §3).
+#[derive(Default)]
+struct Names {
+    artists: Vec<ArtistLink>,
+    album: Option<String>,
+    album_page: Option<ItemRef>,
+}
+
 struct Inner {
     root: adw::BreakpointBin,
     backdrop: Backdrop,
     art: Art,
+    /// The artwork's frame (Misty's glass), round with the record.
+    art_frame: gtk::Box,
     /// The artwork and its frame, scaled while paused.
     art_bin: MotionBin,
     title: gtk::Label,
+    /// The artists and the album, each a link to its page.
     subtitle: gtk::Label,
+    names: RefCell<Names>,
+    /// Show Translations, while the lyrics have a translation.
+    translation: gtk::Button,
+    /// Vinyl: the artwork as a turning record (Pro).
+    vinyl: gtk::Button,
+    /// Where the record is, and the frame clock's callback while it turns.
+    spin: Cell<Spin>,
+    spin_tick: RefCell<Option<gtk::TickCallbackId>>,
     /// "Playing on {Device}" while a remote session runs, with the
     /// device's glyph.
     device_line: gtk::Box,
@@ -187,10 +215,25 @@ impl NowPlaying {
             segmented.append(&b);
             tabs.push((tab, b));
         }
+        // The end: Show Translations and Vinyl (ADR-0038).
+        let translation = glyph::button("translate", 20, &tr("Show Translations"));
+        let vinyl_button = glyph::button("vinyl", 20, &tr("Vinyl"));
+        let tools = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        tools.add_css_class("np-tools");
+        for b in [&translation, &vinyl_button] {
+            b.add_css_class("np-capsule");
+            b.add_css_class("np-tool");
+            b.set_valign(gtk::Align::Center);
+            tools.append(b);
+        }
+        translation.set_visible(false);
+        translation.connect_clicked(|_| toggle_translations());
+        vinyl_button.connect_clicked(|_| toggle_vinyl());
         let topbar = gtk::CenterBox::new();
         topbar.add_css_class("np-topbar");
         topbar.set_start_widget(Some(&back));
         topbar.set_center_widget(Some(&segmented));
+        topbar.set_end_widget(Some(&tools));
 
         // The player column: the artwork, then the titles.
         let art = Art::new(ART_MAX, jf_tokens::artwork::RADIUS_HERO);
@@ -217,8 +260,12 @@ impl NowPlaying {
         let subtitle = gtk::Label::builder()
             .xalign(0.0)
             .ellipsize(gtk::pango::EllipsizeMode::End)
+            .use_markup(true)
             .build();
         subtitle.add_css_class("np-subtitle");
+        // The names are links, reached with Tab too (ADR-0038 §3).
+        subtitle.set_focusable(true);
+        crate::ui::rows::underline_hovered(&subtitle);
         let device_glyph = Glyph::new("speaker", 16);
         let device_label = gtk::Label::builder()
             .xalign(0.0)
@@ -385,8 +432,11 @@ impl NowPlaying {
             .xalign(0.0)
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .max_width_chars(18)
+            .use_markup(true)
             .build();
         corner_artist.add_css_class("np-corner-artist");
+        corner_artist.set_focusable(true);
+        crate::ui::rows::underline_hovered(&corner_artist);
         let corner = gtk::Box::new(gtk::Orientation::Vertical, 8);
         corner.add_css_class("np-corner");
         corner.set_valign(gtk::Align::Start);
@@ -434,9 +484,15 @@ impl NowPlaying {
             root,
             backdrop,
             art,
+            art_frame,
             art_bin,
             title,
             subtitle,
+            names: RefCell::new(Names::default()),
+            translation,
+            vinyl: vinyl_button,
+            spin: Cell::new(Spin::default()),
+            spin_tick: RefCell::new(None),
             device_line,
             device_glyph,
             device_label,
@@ -508,6 +564,15 @@ impl NowPlaying {
 
     fn wire(&self, player_clamp: &adw::Clamp, panel_clamp: &adw::Clamp) {
         let inner = &self.0;
+        // The names open their pages, closing Now Playing.
+        for label in [&inner.subtitle, &inner.corner_artist] {
+            let weak = Rc::downgrade(&self.0);
+            crate::ui::rows::connect_name_links(label, move |key| {
+                if let Some(inner) = weak.upgrade() {
+                    open_name(&inner, key);
+                }
+            });
+        }
         // The favourite heart sends the opposite of what the core said.
         let weak = Rc::downgrade(&self.0);
         inner.heart.connect_clicked(move |_| {
@@ -626,11 +691,15 @@ impl NowPlaying {
                     transport::update_toggles(&inner.shuffle, &inner.repeat);
                 }
                 Change::Library => update_favorite(&inner),
-                Change::Playback | Change::Muted => update_transport(&inner),
+                Change::Playback | Change::Muted => {
+                    update_transport(&inner);
+                    update_spin(&inner);
+                }
                 Change::Queue => transport::update_toggles(&inner.shuffle, &inner.repeat),
                 Change::Lyrics => {
                     inner.lyrics.set_lyrics(app().lyrics.borrow().clone());
                     inner.lyrics.update_making();
+                    update_translation(&inner);
                     update_more(&inner);
                     if !app().is_remote() {
                         inner
@@ -643,6 +712,7 @@ impl NowPlaying {
                 Change::AiLyrics | Change::Pro => inner.lyrics.update_making(),
                 Change::Look => {
                     inner.lyrics.apply_look();
+                    update_vinyl(&inner);
                     relayout(&inner);
                     refit_after_layout(&inner);
                 }
@@ -656,6 +726,9 @@ impl NowPlaying {
                     update_backdrop(&inner);
                     if matches!(change, Change::Settings) {
                         update_more(&inner);
+                        update_translation(&inner);
+                        // Reduce Motion and Transparency may stop the record.
+                        update_spin(&inner);
                         // The Misty frame takes room from the artwork.
                         fit_art(&inner);
                         refit_after_layout(&inner);
@@ -668,6 +741,7 @@ impl NowPlaying {
         });
         update_track(&self.0);
         update_transport(&self.0);
+        update_vinyl(&self.0);
         transport::update_toggles(&inner.shuffle, &inner.repeat);
         update_backdrop(&self.0);
         inner.lyrics.set_lyrics(a.lyrics.borrow().clone());
@@ -953,16 +1027,12 @@ fn update_track(inner: &Inner) {
     match &now {
         Some(np) => {
             inner.title.set_label(&np.title);
-            let artist = np.artist.clone().unwrap_or_else(convert::unknown_artist);
-            inner
-                .subtitle
-                .set_label(&format::dot_join([Some(artist.as_str()), np.album.as_deref()]));
+            show_names(inner, &np.artists, np.album.as_deref(), np.album_page.clone());
             inner.subtitle.set_visible(true);
             let key = convert::art_of(np.artwork.as_ref());
             inner.corner_art.set_art(key.clone());
             inner.art.set_art(key);
             inner.corner_title.set_label(&np.title);
-            inner.corner_artist.set_label(&artist);
             inner.art.update_property(&[gtk::accessible::Property::Label(&trf(
                 "Artwork of {title}",
                 &[("title", &np.title)],
@@ -970,16 +1040,16 @@ fn update_track(inner: &Inner) {
         }
         None => {
             inner.title.set_label(&tr("Nothing Playing"));
-            inner
-                .subtitle
-                .set_label(&tr("Pick a song, an album or a playlist."));
+            *inner.names.borrow_mut() = Names::default();
+            inner.subtitle.set_text(&tr("Pick a song, an album or a playlist."));
             inner.subtitle.set_visible(true);
             inner.art.set_art(None);
             inner.corner_art.set_art(None);
             inner.corner_title.set_label(&tr("Nothing Playing"));
-            inner.corner_artist.set_label("");
+            inner.corner_artist.set_text("");
         }
     }
+    update_translation(inner);
     inner.info.update(now.as_ref(), a.lyrics.borrow().as_ref());
     inner.comments.update(now.as_ref());
     update_comments_tab(inner);
@@ -996,20 +1066,18 @@ fn update_track(inner: &Inner) {
 fn show_remote(inner: &Inner, view: &RemoteView) {
     let title = view.title.clone().unwrap_or_else(|| view.service.clone());
     inner.title.set_label(&title);
-    inner
-        .subtitle
-        .set_label(&format::dot_join([view.artist.as_deref(), view.album.as_deref()]));
+    // The session's track links to its pages in the source (ADR-0038 §3).
+    let remote = app().remote.borrow().clone();
+    show_names(inner, &remote.artists, view.album.as_deref(), remote.album_page.clone());
     inner
         .subtitle
         .set_visible(view.artist.is_some() || view.album.is_some());
+    update_translation(inner);
     // Artwork URLs are not fetched by the app (networking stays in the
     // core): the placeholder shows.
     inner.art.set_art(convert::art_of(view.artwork.as_ref()));
     inner.corner_art.set_art(convert::art_of(view.artwork.as_ref()));
     inner.corner_title.set_label(&title);
-    inner
-        .corner_artist
-        .set_label(view.artist.as_deref().unwrap_or_default());
     inner.art.update_property(&[gtk::accessible::Property::Label(&trf(
         "Artwork of {title}",
         &[("title", &title)],
@@ -1032,6 +1100,124 @@ fn show_remote(inner: &Inner, view: &RemoteView) {
     inner.queue.set_remote(Some(&view.service));
     let key = format!("remote {} {:?}", view.service, view.link);
     set_more(inner, key, || Some(actions::remote_menu(view)));
+}
+
+/// The names under the title and in the corner: the artist pieces and the
+/// album, each a link where the core says where it leads (ADR-0038 §3).
+fn show_names(inner: &Inner, artists: &[ArtistLink], album: Option<&str>, album_page: Option<ItemRef>) {
+    let unknown = convert::unknown_artist();
+    inner
+        .subtitle
+        .set_markup(&names::names_markup(artists, &unknown, album, album_page.is_some()));
+    inner
+        .corner_artist
+        .set_markup(&names::names_markup(artists, &unknown, None, false));
+    *inner.names.borrow_mut() = Names {
+        artists: artists.to_vec(),
+        album: album.map(str::to_owned),
+        album_page,
+    };
+}
+
+/// Opens the page a name's link leads to; the window closes Now Playing.
+fn open_name(inner: &Inner, key: &str) {
+    let page = {
+        let n = inner.names.borrow();
+        names::page_for_link(key, &n.artists, n.album.as_deref(), n.album_page.as_ref())
+    };
+    match page {
+        Some(NamePage::LibraryArtist(id)) => window::show_artist(id, None),
+        Some(NamePage::LibraryAlbum(id)) => window::show_album(id, None),
+        Some(NamePage::Source(container)) => {
+            window::show_source(&container.plugin, Some(container.item()), &container.title);
+        }
+        None => {}
+    }
+}
+
+/// Whether the song playing has a translation to show (ADR-0038 §2).
+fn translatable() -> bool {
+    let a = app();
+    !a.is_remote()
+        && names::has_translation(a.lyrics.borrow().as_ref().and_then(|l| l.doc.as_ref()))
+}
+
+/// Show Translations: shown while the lyrics have a translation, pressed
+/// while they show.
+fn update_translation(inner: &Inner) {
+    let shown = translatable();
+    inner.translation.set_visible(shown);
+    let on = app().settings.borrow().show_translation;
+    set_on(&inner.translation, on, &tr("Show Translations"));
+}
+
+/// Show Translations (the button and Ctrl+T): switches the setting, while
+/// the song playing has a translation.
+pub fn toggle_translations() {
+    if translatable() {
+        app().update_settings(|s| s.show_translation = !s.show_translation);
+    }
+}
+
+/// Vinyl: switches the record (ADR-0038 §4); without Pro, the Pro sheet.
+fn toggle_vinyl() {
+    let a = app();
+    if !a.pro.borrow().active {
+        crate::ui::pro::present_sheet();
+        return;
+    }
+    let on = a.look.borrow().vinyl;
+    a.update_settings(|s| s.vinyl = !on);
+}
+
+/// The record or the cover, as the look says, and its button.
+fn update_vinyl(inner: &Rc<Inner>) {
+    let on = vinyl_shown();
+    inner.art.set_vinyl(on);
+    if on {
+        inner.art_frame.add_css_class("vinyl");
+    } else {
+        inner.art_frame.remove_css_class("vinyl");
+    }
+    set_on(&inner.vinyl, on, &tr("Vinyl"));
+    update_spin(inner);
+}
+
+fn vinyl_shown() -> bool {
+    crate::logic::look::vinyl(&app().look.borrow())
+}
+
+/// The frame clock's time, or the monotonic clock's off screen.
+fn frame_time(widget: &impl IsA<gtk::Widget>) -> i64 {
+    widget
+        .frame_clock()
+        .map_or_else(glib::monotonic_time, |clock| clock.frame_time())
+}
+
+/// Turns the record while music plays (and motion is allowed), on the
+/// frame clock: each frame only redraws it at its new angle. Paused, it
+/// stays where it is.
+fn update_spin(inner: &Rc<Inner>) {
+    let turning = vinyl::turns(vinyl_shown(), app().is_playing(), style::animations_enabled());
+    let now = frame_time(&inner.art);
+    let mut spin = inner.spin.get();
+    spin.set_turning(turning, now);
+    inner.spin.set(spin);
+    inner.art.set_angle(spin.angle(now) as f32);
+    let running = inner.spin_tick.borrow().is_some();
+    if spin.turning() && !running {
+        let weak = Rc::downgrade(inner);
+        let id = inner.art.add_tick_callback(move |art, clock| {
+            let Some(inner) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            art.set_angle(inner.spin.get().angle(clock.frame_time()) as f32);
+            glib::ControlFlow::Continue
+        });
+        *inner.spin_tick.borrow_mut() = Some(id);
+    } else if !spin.turning() && let Some(id) = inner.spin_tick.borrow_mut().take() {
+        id.remove();
+    }
 }
 
 /// The Comments tab shows for a song whose source shows comments; when it
