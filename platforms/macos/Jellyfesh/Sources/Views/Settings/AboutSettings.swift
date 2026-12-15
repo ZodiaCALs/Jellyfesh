@@ -1,14 +1,15 @@
 // Settings › About (docs/ui.md, "About"; the app menu's About Jellyfesh opens it): Keyboard
 // Shortcuts, the keys every Jellyfesh shares with ⌘ for Ctrl; then the icon and name, the version
-// from the build, what Jellyfesh is, the website, the third-party licences, the Licence Agreement
-// and the Privacy Policy where the build knows where they are published (AboutInfo); the update
-// check for direct downloads (ADR-0021 §5); and the design credits.
+// from the build, what Jellyfesh is, Welcome Guide… (ADR-0042), the website, the third-party
+// licences, the Licence Agreement and the Privacy Policy where the build knows where they are
+// published (AboutInfo); the update check for direct downloads (ADR-0021 §5); and the design credits.
 
 import AppKit
 import SwiftUI
 
 struct AboutSettings: View {
     @Environment(UpdatesStore.self) private var updates
+    @Environment(WelcomeStore.self) private var welcome
     @Environment(\.palette) private var palette
 
     private let links = AboutInfo.links(website: AboutInfo.buildWebsite())
@@ -53,6 +54,14 @@ struct AboutSettings: View {
                             .lookFont(size: 13)
                             .foregroundStyle(palette[Tokens.Ink.ink90])
                     }
+                }
+                .padding(.vertical, Tokens.Space.s3)
+                SettingsDivider()
+                HStack {
+                    Button("Welcome Guide…") {
+                        welcome.show()
+                    }
+                    Spacer(minLength: 0)
                 }
                 .padding(.vertical, Tokens.Space.s3)
                 if let links {
