@@ -31,6 +31,8 @@ pub enum BackdropStyle {
     Artwork,
     BlurredCover,
     Misty,
+    /// The Fluid backdrop (ADR-0039, Jellyfesh Pro): Artwork while Pro is off.
+    Fluid,
 }
 
 /// Settings › Appearance › Panel Material (Misty 1.2 MAT-05): menus and popovers on solid Cloud,
@@ -194,6 +196,11 @@ pub struct WebSettings {
     pub style: BackdropStyle,
     /// Settings › Appearance › Transparency › Panel Material.
     pub panel_material: PanelMaterial,
+    /// Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro), as the
+    /// core's `Settings::glass_style`.
+    pub glass_style: jf_palette::GlassStyle,
+    /// Settings › Appearance › Now Playing Backdrop › Fluid Motion (ADR-0039).
+    pub fluid_motion: jf_palette::FluidMotion,
     pub hue_source: HueSource,
     /// Fewer translucent layers and shorter motion, beyond the system setting.
     pub reduce_effects: bool,
@@ -238,6 +245,8 @@ impl Default for WebSettings {
             appearance: AppearancePref::System,
             style: BackdropStyle::Artwork,
             panel_material: PanelMaterial::Solid,
+            glass_style: jf_palette::GlassStyle::Standard,
+            fluid_motion: jf_palette::FluidMotion::Flowing,
             hue_source: HueSource::Artwork,
             reduce_effects: false,
             transparency: 0.5,
@@ -417,5 +426,23 @@ mod tests {
         let json = serde_json::to_value(WebSettings::default()).unwrap();
         assert_eq!(json["style"], "artwork");
         assert_eq!(json["panel_material"], "solid");
+    }
+
+    #[test]
+    fn glass_styles_and_the_fluid_backdrop_are_settings() {
+        let s: WebSettings =
+            serde_json::from_str(r#"{"style": "fluid", "glass_style": "milky", "fluid_motion": "calm"}"#)
+                .unwrap();
+        assert_eq!(s.style, BackdropStyle::Fluid);
+        assert_eq!(s.glass_style, jf_palette::GlassStyle::Milky);
+        assert_eq!(s.fluid_motion, jf_palette::FluidMotion::Calm);
+        let before: WebSettings = serde_json::from_str(r#"{"style": "misty"}"#).unwrap();
+        assert_eq!(before.glass_style, jf_palette::GlassStyle::Standard);
+        assert_eq!(before.fluid_motion, jf_palette::FluidMotion::Flowing);
+        let json = serde_json::to_value(WebSettings::default()).unwrap();
+        assert_eq!(
+            (json["glass_style"].as_str(), json["fluid_motion"].as_str()),
+            (Some("standard"), Some("flowing"))
+        );
     }
 }

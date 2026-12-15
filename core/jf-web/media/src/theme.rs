@@ -6,7 +6,7 @@
 //! the apps compute them from the same pixels (ADR-0013).
 
 use jf_palette::image::{DynamicImage, RgbaImage};
-use jf_palette::{Appearance, BackdropParams, HuePick, Theme};
+use jf_palette::{Appearance, BackdropParams, FluidPalette, HuePick, Theme};
 use serde::Serialize;
 
 /// The themes of one hue.
@@ -18,6 +18,9 @@ pub struct Themes {
     pub from_artwork: bool,
     pub light: Theme,
     pub dark: Theme,
+    /// The Fluid backdrop's four colours per appearance (ADR-0039), `[r, g, b, a]`, the base
+    /// first, as the core's `ThemeSnapshot::fluid`.
+    pub fluid: FluidPalette,
 }
 
 /// The themes for a fixed hue (no artwork, or a fixed-hue setting).
@@ -27,6 +30,7 @@ pub fn for_hue(hue: f32) -> Themes {
         from_artwork: false,
         light: jf_palette::resolve_theme(hue, Appearance::Light),
         dark: jf_palette::resolve_theme(hue, Appearance::Dark),
+        fluid: jf_palette::fluid_palette_for_hue(hue),
     }
 }
 
@@ -47,6 +51,7 @@ pub fn for_artwork(img: &DynamicImage) -> Themes {
     );
     Themes {
         from_artwork,
+        fluid: jf_palette::fluid_palette(img, jf_tokens::brand::HUE_FALLBACK),
         ..for_hue(hue)
     }
 }

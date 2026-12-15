@@ -114,6 +114,8 @@ fn settings_share_the_cores_names_and_defaults() {
         "streaming_quality",
         "mini_player",
         "radio_explore",
+        "glass_style",
+        "fluid_motion",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");

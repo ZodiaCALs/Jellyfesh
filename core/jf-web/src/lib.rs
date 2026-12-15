@@ -1247,17 +1247,35 @@ impl AiSorting {
 
 /// The look to apply (`look::LookSnapshot` plus `density_scale`): an appearance plugin's answer
 /// (`jf_plugin_model::Look`) checked and with the Luminous defaults filled in, or the defaults
-/// when there is none (no plugin, or Pro off).
+/// when there is none (no plugin, or Pro off); with `inputs` (`look::LookInputs`: the plugin's
+/// font family, the settings' glass style, backdrop and Fluid motion, and Pro).
 #[wasm_bindgen]
-pub fn resolve_look(look: Option<String>, plugin: Option<String>) -> Result<String, JsError> {
+pub fn resolve_look(
+    look: Option<String>,
+    plugin: Option<String>,
+    inputs: Option<String>,
+) -> Result<String, JsError> {
     let look: Option<jf_plugin_model::Look> = match look {
         Some(text) => Some(parse(&text, "look")?),
         None => None,
     };
-    let resolved = look::resolve(look, plugin.as_deref());
+    let inputs: look::LookInputs = match inputs {
+        Some(text) => parse(&text, "inputs")?,
+        None => look::LookInputs::default(),
+    };
+    let resolved = look::resolve(look, plugin.as_deref(), &inputs);
     let mut value = serde_json::to_value(&resolved).map_err(error)?;
     value["density_scale"] = serde_json::json!(look::density_scale(resolved.density));
     Ok(json(&value))
+}
+
+/// The family an appearance plugin's font setting names (`format: font`, ADR-0039), from its
+/// schema as the package wrote it and its settings JSON; `undefined` when it names a preset or
+/// it has none.
+#[wasm_bindgen]
+pub fn look_font_family(schema: &str, settings: &str) -> Option<String> {
+    let settings: serde_json::Value = serde_json::from_str(settings).ok()?;
+    look::font_family(schema, &settings)
 }
 
 // ---- Jellyfesh Pro ---------------------------------------------------------------------------
@@ -2318,8 +2336,8 @@ pub fn pair_sidecars(files: &str) -> Result<String, JsError> {
     Ok(json(&lyrics::pair_sidecars(&files)))
 }
 
-/// The themes of a fixed hue: `{hue, from_artwork, light, dark}` (artwork
-/// themes come from `jf-web-media`).
+/// The themes of a fixed hue: `{hue, from_artwork, light, dark, fluid}` (artwork
+/// themes come from `jf-web-media`; `fluid` is the Fluid backdrop's colours, ADR-0039).
 #[wasm_bindgen]
 pub fn theme_for_hue(hue: f32) -> String {
     #[derive(Serialize)]
@@ -2328,12 +2346,14 @@ pub fn theme_for_hue(hue: f32) -> String {
         from_artwork: bool,
         light: jf_palette::Theme,
         dark: jf_palette::Theme,
+        fluid: jf_palette::FluidPalette,
     }
     json(&Themes {
         hue,
         from_artwork: false,
         light: jf_palette::resolve_theme(hue, jf_palette::Appearance::Light),
         dark: jf_palette::resolve_theme(hue, jf_palette::Appearance::Dark),
+        fluid: jf_palette::fluid_palette_for_hue(hue),
     })
 }
 

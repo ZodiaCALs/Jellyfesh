@@ -1,12 +1,33 @@
 //! The look (ADR-0020 §2), resolved as the core resolves it (`jf-core/src/look.rs`, the
 //! reference): the active appearance plugin's look, checked by `jf_plugin_model::sanitize::look`,
 //! with the Luminous defaults for everything it leaves out; the defaults alone without one, or
-//! while Pro is off. The page applies the resolved values.
+//! while Pro is off. From v0.1.1 (ADR-0039) also the font family the plugin's font setting
+//! names, and the glass style and Now Playing backdrop the settings choose, which need Pro. The
+//! page applies the resolved values.
 
+use jf_palette::{FluidMotion, FluidSpec, GlassRecipe, GlassStyle};
 use jf_plugin_model::{
     Density, Highlight, HomeSection, Look, LyricsWeight, MiniPlayerStyle, NowPlayingLayout, Place, Typeface,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+use crate::settings::BackdropStyle;
+
+/// What the look is made from besides the plugin's answer: the page's settings and Pro.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct LookInputs {
+    /// The family the plugin's font setting names ([`font_family`]).
+    pub font_family: Option<String>,
+    /// Settings › Appearance › Transparency › Glass Style.
+    pub glass_style: GlassStyle,
+    /// Settings › Appearance › Now Playing Backdrop.
+    pub backdrop: BackdropStyle,
+    /// Fluid Motion.
+    pub fluid_motion: FluidMotion,
+    /// Jellyfesh Pro is active.
+    pub pro: bool,
+}
 
 /// The look, every value resolved (the core's `LookSnapshot`, without its version).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -35,6 +56,17 @@ pub struct LookSnapshot {
     pub customized: bool,
     /// That plugin.
     pub plugin: Option<String>,
+    /// The font for the whole page: a family the plugin's font setting names, or `None` for
+    /// `typeface`.
+    pub font_family: Option<String>,
+    /// The glass style to draw (Standard while Pro is off).
+    pub glass_style: GlassStyle,
+    /// How it draws the grades.
+    pub glass_recipe: GlassRecipe,
+    /// The Now Playing backdrop to draw (Fluid reads as Artwork while Pro is off).
+    pub backdrop: BackdropStyle,
+    /// While `backdrop` is Fluid: how its glows move.
+    pub fluid: Option<FluidSpec>,
 }
 
 impl LookSnapshot {
@@ -56,13 +88,43 @@ impl LookSnapshot {
             mini_player: MiniPlayerStyle::Bar,
             customized: false,
             plugin: None,
+            font_family: None,
+            glass_style: GlassStyle::Standard,
+            glass_recipe: jf_palette::glass_recipe(GlassStyle::Standard),
+            backdrop: BackdropStyle::Artwork,
+            fluid: None,
         }
     }
 }
 
-/// The look from `plugin` (checked here as the host checks it), or the defaults without one.
-pub fn resolve(look: Option<Look>, plugin: Option<&str>) -> LookSnapshot {
-    let defaults = LookSnapshot::defaults();
+/// The family an appearance plugin's font setting names (`format: font`, plugin API 1.6): its
+/// schema as the package wrote it and its settings.
+pub fn font_family(schema: &str, settings: &serde_json::Value) -> Option<String> {
+    let schema =
+        jf_plugin_model::schema::SettingsSchema::parse_with(schema, jf_plugin_model::schema::Profile::V1_6)
+            .ok()?;
+    schema.font_family(settings)
+}
+
+/// The look from `plugin` (checked here as the host checks it), or the defaults without one,
+/// with the settings' glass style and backdrop (Pro) and the plugin's font family.
+pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) -> LookSnapshot {
+    let glass_style = if inputs.pro {
+        inputs.glass_style
+    } else {
+        GlassStyle::Standard
+    };
+    let backdrop = match inputs.backdrop {
+        BackdropStyle::Fluid if !inputs.pro => BackdropStyle::Artwork,
+        chosen => chosen,
+    };
+    let defaults = LookSnapshot {
+        glass_style,
+        glass_recipe: jf_palette::glass_recipe(glass_style),
+        backdrop,
+        fluid: (backdrop == BackdropStyle::Fluid).then(|| jf_palette::fluid_spec(inputs.fluid_motion)),
+        ..LookSnapshot::defaults()
+    };
     let (Some(look), Some(plugin)) = (look, plugin) else {
         return defaults;
     };
@@ -83,6 +145,12 @@ pub fn resolve(look: Option<Look>, plugin: Option<&str>) -> LookSnapshot {
         mini_player: look.mini_player.unwrap_or(defaults.mini_player),
         customized: true,
         plugin: Some(plugin.to_owned()),
+        font_family: inputs
+            .font_family
+            .as_deref()
+            .and_then(jf_plugin_model::schema::font_name)
+            .map(str::to_owned),
+        ..defaults
     }
 }
 
@@ -109,7 +177,7 @@ mod tests {
             lyrics_highlight: Some(Highlight::Custom(0x00ff_8800)),
             ..Look::default()
         };
-        let resolved = resolve(Some(look), Some("org.x"));
+        let resolved = resolve(Some(look), Some("org.x"), &LookInputs::default());
         assert!(resolved.customized);
         assert_eq!(resolved.corner_scale, 1.5);
         assert_eq!(resolved.glass, 1.0);
@@ -119,11 +187,11 @@ mod tests {
         assert_eq!(resolved.home, LookSnapshot::defaults().home);
         assert_eq!(resolved.lyrics_highlight, Highlight::Custom(0x00ff_8800));
         assert_eq!(resolved.plugin.as_deref(), Some("org.x"));
-        let none = resolve(None, None);
+        let none = resolve(None, None, &LookInputs::default());
         assert_eq!(none, LookSnapshot::defaults());
         assert!(!none.customized);
         assert_eq!(
-            resolve(Some(Look::default()), None),
+            resolve(Some(Look::default()), None, &LookInputs::default()),
             LookSnapshot::defaults(),
             "no plugin, no look"
         );
@@ -136,9 +204,51 @@ mod tests {
             text_scale: Some(0.1),
             ..Look::default()
         };
-        let resolved = resolve(Some(look), Some("org.x"));
+        let resolved = resolve(Some(look), Some("org.x"), &LookInputs::default());
         assert!(resolved.corner_scale <= 2.0);
         assert!(resolved.text_scale >= 0.85);
         assert_eq!(density_scale(Density::Roomy), 1.2);
+    }
+
+    /// As jf-core's look tests (ADR-0039): the font comes with the plugin's look, the glass style
+    /// and the Fluid backdrop need Pro.
+    #[test]
+    fn fonts_glass_styles_and_the_fluid_backdrop() {
+        let inputs = LookInputs {
+            font_family: Some(" Avenir Next ".into()),
+            glass_style: GlassStyle::Deep,
+            backdrop: BackdropStyle::Fluid,
+            fluid_motion: FluidMotion::Calm,
+            pro: true,
+        };
+        let on = resolve(Some(Look::default()), Some("org.x"), &inputs);
+        assert_eq!(on.font_family.as_deref(), Some("Avenir Next"));
+        assert_eq!(
+            (on.glass_style, on.backdrop),
+            (GlassStyle::Deep, BackdropStyle::Fluid)
+        );
+        assert_eq!(on.glass_recipe, jf_palette::glass_recipe(GlassStyle::Deep));
+        assert_eq!(on.fluid, Some(jf_palette::fluid_spec(FluidMotion::Calm)));
+        assert_eq!(
+            resolve(None, None, &inputs).font_family,
+            None,
+            "no plugin, no font"
+        );
+        let off = resolve(None, None, &LookInputs { pro: false, ..inputs });
+        assert_eq!(
+            (off.glass_style, off.backdrop, off.fluid),
+            (GlassStyle::Standard, BackdropStyle::Artwork, None)
+        );
+        let schema = r#"{"type": "object", "properties": {"typeface": {"type": "string", "format": "font",
+            "oneOf": [{"const": "system", "title": "System"}], "default": "system"}}}"#;
+        assert_eq!(
+            font_family(schema, &serde_json::json!({"typeface": "Inter"})).as_deref(),
+            Some("Inter")
+        );
+        assert_eq!(
+            font_family(schema, &serde_json::json!({"typeface": "system"})),
+            None
+        );
+        assert_eq!(font_family("{}", &serde_json::json!({})), None);
     }
 }
