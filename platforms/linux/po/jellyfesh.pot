@@ -3293,7 +3293,9 @@ msgstr ""
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
-msgid "Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on."
+msgid ""
+"Converted files get the checked tags. Original files get the ones they lack "
+"when Add Missing Tags is on."
 msgstr ""
 
 #: src/ui/downloads_prefs.rs
@@ -3318,7 +3320,9 @@ msgstr ""
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
-msgid "A cover image in each album’s folder, or one named after the song when albums share a folder."
+msgid ""
+"A cover image in each album’s folder, or one named after the song when "
+"albums share a folder."
 msgstr ""
 
 #: src/ui/downloads_prefs.rs
@@ -3528,5 +3532,86 @@ msgstr ""
 
 #: src/ui/downloadsheet.rs
 #, no-c-format
-msgid "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads."
+msgid ""
+"Later downloads start at once with these settings. You can turn Ask Each "
+"Time back on in Settings › Downloads."
+msgstr ""
+
+#: src/ui/fields.rs:193
+#, no-c-format
+msgid "{font} isn’t on this device, so Jellyfesh uses the system font."
+msgstr ""
+
+#: src/ui/fields.rs:225 src/ui/fields.rs:228
+#, no-c-format
+msgid "Search Fonts"
+msgstr ""
+
+#: src/ui/fields.rs:260
+#, no-c-format
+msgid "Fonts on This Device"
+msgstr ""
+
+#: src/ui/fields.rs:291
+#, no-c-format
+msgid "No Fonts Found"
+msgstr ""
+
+#: src/ui/prefs.rs:493
+#, no-c-format
+msgid "Glass Style"
+msgstr ""
+
+#: src/ui/prefs.rs:494
+#, no-c-format
+msgid ""
+"How glass looks everywhere: Standard is Misty’s; the others change its blur, "
+"tint and colour."
+msgstr ""
+
+#: src/ui/prefs.rs:497
+msgctxt "glass"
+msgid "Clear"
+msgstr ""
+
+#: src/ui/prefs.rs:499
+#, no-c-format
+msgid "Smoked"
+msgstr ""
+
+#: src/ui/prefs.rs:500
+#, no-c-format
+msgid "Milky"
+msgstr ""
+
+#: src/ui/prefs.rs:501
+#, no-c-format
+msgid "Deep"
+msgstr ""
+
+#: src/ui/prefs.rs:524
+#, no-c-format
+msgid "Fluid"
+msgstr ""
+
+#: src/ui/prefs.rs:543
+#, no-c-format
+msgid ""
+"Fluid moves the cover’s colours slowly behind Now Playing. It stays still "
+"while motion is reduced."
+msgstr ""
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Fluid Motion"
+msgstr ""
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Flowing"
+msgstr ""
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Lively"
 msgstr ""

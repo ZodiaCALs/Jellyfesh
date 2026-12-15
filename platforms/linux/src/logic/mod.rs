@@ -23,6 +23,8 @@ pub mod discover;
 pub mod downloads;
 pub mod easing;
 pub mod eq;
+pub mod fluid;
+pub mod fonts;
 pub mod format;
 pub mod foryou;
 pub mod hue;

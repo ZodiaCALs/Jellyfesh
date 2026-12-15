@@ -18,6 +18,7 @@
 //! panes say that the service has them.
 
 mod comments;
+pub(crate) mod fluid;
 mod info;
 mod lyrics;
 mod making;
@@ -645,6 +646,8 @@ impl NowPlaying {
                     inner.lyrics.apply_look();
                     relayout(&inner);
                     refit_after_layout(&inner);
+                    // The look says the backdrop to draw (Fluid needs Pro, ADR-0039).
+                    update_backdrop(&inner);
                 }
                 Change::Failed(id, message) => inner.comments.failed(*id, message),
                 Change::Sources => {
@@ -1187,9 +1190,19 @@ fn update_art_scale(inner: &Inner) {
 /// also shows while a picture is missing. Pictures crossfade.
 fn update_backdrop(inner: &Inner) {
     let a = app();
-    let background = a.settings.borrow().now_playing_background;
+    // The look's backdrop: the setting's, with Fluid as Artwork while Pro is off.
+    let look = a.look.borrow().clone();
+    let background = look.backdrop;
     let theme = a.theme.borrow().clone();
     let dark = adw::StyleManager::default().is_dark();
+    // Fluid (ADR-0039): the glows in the artwork's colours, over the field.
+    let fluid = &inner.backdrop.fluid;
+    fluid.set_visible(background == NowPlayingBackground::Fluid);
+    fluid.set_spec(look.fluid.clone());
+    if let Some(t) = theme.as_deref() {
+        fluid.set_palette(if dark { t.fluid.dark } else { t.fluid.light }, true);
+    }
+    fluid.follow_motion();
     let path = match (background, theme.as_deref()) {
         (NowPlayingBackground::Artwork, Some(t)) => backdrop_path(t, dark),
         (NowPlayingBackground::BlurredCover, Some(t)) => {
@@ -1219,9 +1232,11 @@ fn backdrop_path(theme: &ThemeSnapshot, dark: bool) -> Option<PathBuf> {
     }
 }
 
-/// The baked artwork backdrop, crossfaded over the Misty field.
+/// The baked artwork backdrop, crossfaded over the Misty field; the Fluid
+/// backdrop between them (ADR-0039).
 struct Backdrop {
     root: gtk::Overlay,
+    fluid: fluid::FluidView,
     pictures: [gtk::Picture; 2],
     front: Cell<usize>,
     path: RefCell<Option<PathBuf>>,
@@ -1234,6 +1249,9 @@ impl Backdrop {
         field.add_css_class("np-field");
         let root = gtk::Overlay::new();
         root.set_child(Some(&field));
+        let fluid = fluid::FluidView::new();
+        fluid.set_visible(false);
+        root.add_overlay(&fluid);
         let pictures = [gtk::Picture::new(), gtk::Picture::new()];
         for p in &pictures {
             p.set_content_fit(gtk::ContentFit::Cover);
@@ -1246,6 +1264,7 @@ impl Backdrop {
         root.set_can_target(false);
         Backdrop {
             root,
+            fluid,
             pictures,
             front: Cell::new(0),
             path: RefCell::new(None),

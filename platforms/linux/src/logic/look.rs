@@ -10,12 +10,41 @@
 //! [`extra_css`] adds the typeface. Glass alpha is the Transparency
 //! setting × the glass ([`transparency`]); the glow and the highlight are
 //! drawn in code; the sidebar, Home and the layouts are widgets.
+//!
+//! From v0.1.1 (ADR-0039) the slice also says the glass style, the font
+//! family and the backdrop, which follow Pro rather than `customized`: the
+//! style's recipe tints the grades ([`styled_theme`]) and scales their blur
+//! and saturation ([`tokens`]); a family Typeface names is the font of
+//! every window while it is installed ([`font_css`]).
 
 use jf_core::{
     Density, HomeSection, LookSnapshot, LyricsHighlight, LyricsWeight, MiniPlayerStyle, NowPlayingLayout,
-    Place, Typeface,
+    Place, Theme, Typeface,
 };
 use serde_json::Value;
+
+/// `theme` with its glass grades drawn in the look's glass style: each
+/// grade's alpha × the recipe's (at most 1), and its colour the recipe's
+/// own tint where it has one. Apply before the Transparency setting
+/// (`Theme::with_transparency`), which still wins.
+pub fn styled_theme(theme: &Theme, look: &LookSnapshot) -> Theme {
+    let recipe = &look.glass_recipe;
+    let mut out = theme.clone();
+    let tint = recipe.tint.and_then(|key| theme.colors.get(key).copied());
+    for name in jf_palette_tints() {
+        if let Some(colour) = out.colors.get_mut(*name) {
+            let [r, g, b] = tint.map_or([colour[0], colour[1], colour[2]], |t| [t[0], t[1], t[2]]);
+            let alpha = (f32::from(colour[3]) / 255.0 * recipe.alpha).clamp(0.0, 1.0);
+            *colour = [r, g, b, (alpha * 255.0).round() as u8];
+        }
+    }
+    out
+}
+
+/// The glass grades' tint colours (`jf_palette::GLASS_TINTS`).
+fn jf_palette_tints() -> &'static [&'static str] {
+    &["glass.tint-clear", "glass.tint-mist", "glass.tint-veil"]
+}
 
 /// The colour of sung words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +149,18 @@ pub fn glow_radius(look: &LookSnapshot, font_size: f64) -> f64 {
     } else {
         0.0
     }
+}
+
+/// The font of every window as CSS: a family Typeface names while it is
+/// one of `installed` (Pango's families), else the typeface's
+/// ([`font_family`]); `None` keeps the system font.
+pub fn font_css(look: &LookSnapshot, installed: &[String]) -> Option<String> {
+    if let Some(family) = look.font_family.as_deref()
+        && crate::logic::fonts::installed(family, installed)
+    {
+        return Some(crate::logic::fonts::css_family(family.trim()));
+    }
+    font_family(look).map(str::to_owned)
 }
 
 /// The typeface as a CSS font family: the system's own faces. GNOME has no
@@ -244,9 +285,24 @@ fn each(tokens: &mut Value, group: &str, kind: &str, f: impl Fn(&str, &mut Value
 /// The design tokens with the look applied: radii × the corner scale (not
 /// the pill radius), spacing × the density, every type size × the text
 /// scale, the aurora's strength, glass blur × the glass, and the lyrics'
-/// weight. Not customized, the tokens are as they are.
+/// weight; and, customized or not, the glass style's blur × and saturation
+/// (ADR-0039). Not customized in Standard glass, the tokens are as they are.
 pub fn tokens(base: &Value, look: &LookSnapshot) -> Value {
     let mut t = base.clone();
+    let recipe = &look.glass_recipe;
+    if (recipe.blur - 1.0).abs() > 1e-6 {
+        let blur = f64::from(recipe.blur);
+        each(&mut t, "glass", "dimension", |name, token| {
+            if name.starts_with("glass-blur") {
+                scale_dimension(token, blur);
+            }
+        });
+    }
+    if (recipe.saturation - jf_tokens::glass::GLASS_SAT).abs() > 1e-6
+        && let Some(v) = t.pointer_mut("/glass/glass-sat/$value")
+    {
+        *v = Value::from(f64::from(recipe.saturation));
+    }
     if !look.customized {
         return t;
     }
@@ -298,11 +354,11 @@ pub fn tokens(base: &Value, look: &LookSnapshot) -> Value {
 /// (`.lyrics-<px>`, the Lyrics pane).
 const LYRIC_SIZES: std::ops::RangeInclusive<u32> = 19..=48;
 
-/// What the tokens cannot say: the typeface for every window, the Lyrics
-/// pane's fluid sizes at the text scale, and the lyrics' weight where the
-/// stylesheet gives one of its own (the lyrics bar and Desktop Lyrics).
-/// Empty while not customized.
-pub fn extra_css(look: &LookSnapshot) -> String {
+/// What the tokens cannot say: the typeface or font for every window (a
+/// family only while it is `installed`), the Lyrics pane's fluid sizes at
+/// the text scale, and the lyrics' weight where the stylesheet gives one of
+/// its own (the lyrics bar and Desktop Lyrics). Empty while not customized.
+pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
     use crate::logic::tokens_css::num;
     let mut css = String::new();
     let k = text_scale(look);
@@ -328,7 +384,9 @@ pub fn extra_css(look: &LookSnapshot) -> String {
             ));
         }
     }
-    if let Some(family) = font_family(look) {
+    if look.customized
+        && let Some(family) = font_css(look, installed)
+    {
         css.push_str(&format!(
             "window, popover, tooltip {{ font-family: {family}; }}\n"
         ));
@@ -342,10 +400,15 @@ pub fn extra_css(look: &LookSnapshot) -> String {
 }
 
 /// A stylesheet template expanded with the look: the build's own CSS while
-/// not customized.
-pub fn stylesheet(template: &str, base: &Value, look: &LookSnapshot) -> Result<String, String> {
+/// not customized in Standard glass. `installed` is Pango's families.
+pub fn stylesheet(
+    template: &str,
+    base: &Value,
+    look: &LookSnapshot,
+    installed: &[String],
+) -> Result<String, String> {
     let mut css = crate::logic::tokens_css::expand(template, &tokens(base, look))?;
-    css.push_str(&extra_css(look));
+    css.push_str(&extra_css(look, installed));
     Ok(css)
 }
 
@@ -406,9 +469,9 @@ mod tests {
         };
         assert_eq!(sung(&look), Sung::Ink);
         assert_eq!(tokens(&base(), &look), base());
-        assert_eq!(extra_css(&look), "");
+        assert_eq!(extra_css(&look, &[]), "");
         assert_eq!(
-            stylesheet(TEMPLATE, &base(), &look).unwrap(),
+            stylesheet(TEMPLATE, &base(), &look, &[]).unwrap(),
             crate::logic::tokens_css::expand(TEMPLATE, &base()).unwrap(),
             "the build's own stylesheet"
         );
@@ -441,7 +504,7 @@ mod tests {
             typeface: Typeface::Serif,
             ..custom()
         };
-        let css = stylesheet(TEMPLATE, &base(), &look).unwrap();
+        let css = stylesheet(TEMPLATE, &base(), &look, &[]).unwrap();
         // 12 px × 1.5; the pill stays a pill.
         assert!(
             css.contains(".card { border-radius: 18px; padding: 9.6px; }"),

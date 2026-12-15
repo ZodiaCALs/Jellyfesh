@@ -4,7 +4,10 @@
 //! core keeps every value (`SetSettings`); these functions only map
 //! controls to settings and back.
 
-use jf_core::{AppearancePref, HueSource, LyricsAlign, LyricsSize, NowPlayingBackground, PanelMaterial};
+use jf_core::{
+    AppearancePref, FluidMotion, GlassStyle, HueSource, LyricsAlign, LyricsSize, NowPlayingBackground,
+    PanelMaterial,
+};
 
 /// The accent swatches' hues in the order shown: blue, sky, teal, green,
 /// lime, amber, orange, red, pink, violet.
@@ -107,12 +110,14 @@ pub fn appearance_at(index: u32) -> AppearancePref {
     }
 }
 
-/// Now Playing Backdrop (v0.0.10): Artwork · Blurred Cover · Misty.
+/// Now Playing Backdrop (v0.0.10): Artwork · Blurred Cover · Misty, and
+/// from v0.1.1 Fluid (ADR-0039, Jellyfesh Pro).
 pub fn background_index(background: NowPlayingBackground) -> u32 {
     match background {
         NowPlayingBackground::Artwork => 0,
         NowPlayingBackground::BlurredCover => 1,
         NowPlayingBackground::Misty => 2,
+        NowPlayingBackground::Fluid => 3,
     }
 }
 
@@ -120,8 +125,34 @@ pub fn background_at(index: u32) -> NowPlayingBackground {
     match index {
         1 => NowPlayingBackground::BlurredCover,
         2 => NowPlayingBackground::Misty,
+        3 => NowPlayingBackground::Fluid,
         _ => NowPlayingBackground::Artwork,
     }
+}
+
+/// Glass Style (ADR-0039): Standard · Clear · Frosted · Smoked · Milky · Deep.
+pub fn glass_style_index(style: GlassStyle) -> u32 {
+    GlassStyle::ALL.iter().position(|s| *s == style).unwrap_or(0) as u32
+}
+
+pub fn glass_style_at(index: u32) -> GlassStyle {
+    GlassStyle::ALL.get(index as usize).copied().unwrap_or_default()
+}
+
+/// Fluid Motion (ADR-0039): Calm · Flowing · Lively.
+pub fn fluid_motion_index(motion: FluidMotion) -> u32 {
+    FluidMotion::ALL.iter().position(|m| *m == motion).unwrap_or(1) as u32
+}
+
+pub fn fluid_motion_at(index: u32) -> FluidMotion {
+    FluidMotion::ALL.get(index as usize).copied().unwrap_or_default()
+}
+
+/// Whether choosing this needs Jellyfesh Pro (ADR-0039): the Fluid backdrop
+/// and every glass style but Standard. Without Pro the Pro sheet opens and
+/// the setting stays as it was.
+pub fn needs_pro(background: Option<NowPlayingBackground>, style: Option<GlassStyle>) -> bool {
+    background == Some(NowPlayingBackground::Fluid) || style.is_some_and(|s| s != GlassStyle::Standard)
 }
 
 /// Lyrics size: Small · Medium · Large.
@@ -232,11 +263,26 @@ mod tests {
 
     #[test]
     fn the_backdrop_choices_in_order() {
-        for i in 0..3 {
+        for i in 0..4 {
             assert_eq!(background_index(background_at(i)), i);
         }
         assert_eq!(background_at(1), NowPlayingBackground::BlurredCover);
+        assert_eq!(background_at(3), NowPlayingBackground::Fluid);
         assert_eq!(background_at(9), NowPlayingBackground::Artwork);
+        for i in 0..6 {
+            assert_eq!(glass_style_index(glass_style_at(i)), i);
+        }
+        assert_eq!(glass_style_at(4), GlassStyle::Milky);
+        assert_eq!(glass_style_at(99), GlassStyle::Standard);
+        assert_eq!(fluid_motion_at(0), FluidMotion::Calm);
+        assert_eq!(fluid_motion_index(FluidMotion::Lively), 2);
+        assert_eq!(fluid_motion_at(7), FluidMotion::Flowing);
+        assert!(needs_pro(Some(NowPlayingBackground::Fluid), None));
+        assert!(!needs_pro(
+            Some(NowPlayingBackground::Misty),
+            Some(GlassStyle::Standard)
+        ));
+        assert!(needs_pro(None, Some(GlassStyle::Deep)));
     }
 
     #[test]

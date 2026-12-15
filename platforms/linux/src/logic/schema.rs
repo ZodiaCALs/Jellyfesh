@@ -9,7 +9,9 @@
 //! (`#RRGGBB`, a colour well), sliders (a number with `minimum` and
 //! `maximum`, `multipleOf` its step), ordered checklists (an array of
 //! unique strings from an `enum` or `oneOf`: the value lists the shown
-//! items in order) and `x-jf-group` headings. Unknown property types are
+//! items in order) and `x-jf-group` headings; profile 1.6 (ADR-0039)
+//! `"format": "font"`, a font picker of the `oneOf` presets and the
+//! computer's font families. Unknown property types are
 //! skipped. Properties keep the schema's order.
 
 use std::fmt;
@@ -52,6 +54,11 @@ pub enum FieldKind {
     /// shown ones in order.
     Checklist {
         options: Vec<(String, String)>,
+    },
+    /// The interface font (`"format": "font"`): one of the presets
+    /// (`oneOf`, value and title) or a font's family name.
+    Font {
+        presets: Vec<(String, String)>,
     },
 }
 
@@ -133,6 +140,16 @@ pub fn fields(schema_json: &str) -> Result<Vec<Field>, String> {
 }
 
 fn kind_of(prop: &Value) -> Option<FieldKind> {
+    if prop.get("type").and_then(Value::as_str) == Some("string")
+        && prop.get("format").and_then(Value::as_str) == Some("font")
+    {
+        let presets = choices(prop)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(value, title)| Some((value.as_str()?.to_owned(), title)))
+            .collect();
+        return Some(FieldKind::Font { presets });
+    }
     if let Some(options) = choices(prop) {
         return Some(FieldKind::Choice { options });
     }
@@ -456,6 +473,31 @@ mod tests {
             "loose": { "type": "boolean" }
         }
     }"##;
+
+    #[test]
+    fn a_font_setting_is_a_font_picker() {
+        let schema = r#"{"type": "object", "properties": {
+            "typeface": { "type": "string", "format": "font", "title": "Typeface",
+                "oneOf": [{ "const": "system", "title": "System" }, { "const": "serif", "title": "Serif" }],
+                "default": "system", "x-jf-group": "Look" }
+        }}"#;
+        let found = fields(schema).unwrap();
+        assert_eq!(
+            found[0].kind,
+            FieldKind::Font {
+                presets: vec![
+                    ("system".into(), "System".into()),
+                    ("serif".into(), "Serif".into())
+                ]
+            }
+        );
+        assert_eq!(found[0].group.as_deref(), Some("Look"));
+        let plain = r#"{"type": "object", "properties": { "f": { "type": "string", "format": "font" } }}"#;
+        assert_eq!(
+            fields(plain).unwrap()[0].kind,
+            FieldKind::Font { presets: vec![] }
+        );
+    }
 
     #[test]
     fn profile_1_2_fields() {

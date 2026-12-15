@@ -3295,8 +3295,12 @@ msgstr "按順序排列每個檔案名稱的組成部分。/ 表示新增一層�
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
-msgid "Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on."
-msgstr "轉換後的檔案會寫入已勾選的標籤；開啟「補上缺少的標籤」後，原始檔案只補上缺少的標籤。"
+msgid ""
+"Converted files get the checked tags. Original files get the ones they lack "
+"when Add Missing Tags is on."
+msgstr ""
+"轉換後的檔案會寫入已勾選的標籤；開啟「補上缺少的標籤」後，原始檔案只補上缺少"
+"的標籤。"
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
@@ -3320,8 +3324,12 @@ msgstr "儲存封面圖片"
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
-msgid "A cover image in each album’s folder, or one named after the song when albums share a folder."
-msgstr "在每張專輯的資料夾中儲存封面圖片；多張專輯共用一個資料夾時，則以歌曲名稱命名。"
+msgid ""
+"A cover image in each album’s folder, or one named after the song when "
+"albums share a folder."
+msgstr ""
+"在每張專輯的資料夾中儲存封面圖片；多張專輯共用一個資料夾時，則以歌曲名稱命"
+"名。"
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
@@ -3530,8 +3538,91 @@ msgstr "不再詢問"
 
 #: src/ui/downloadsheet.rs
 #, no-c-format
-msgid "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads."
-msgstr "之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。"
+msgid ""
+"Later downloads start at once with these settings. You can turn Ask Each "
+"Time back on in Settings › Downloads."
+msgstr ""
+"之後的下載會直接按這些設定開始。可以在「設定 › 下載」中重新開啟「每次詢問」。"
+
+#: src/ui/fields.rs:193
+#, no-c-format
+msgid "{font} isn’t on this device, so Jellyfesh uses the system font."
+msgstr "「{font}」不在此裝置上，因此 Jellyfesh 使用系統字體。"
+
+#: src/ui/fields.rs:225 src/ui/fields.rs:228
+#, no-c-format
+msgid "Search Fonts"
+msgstr "搜尋字體"
+
+#: src/ui/fields.rs:260
+#, no-c-format
+msgid "Fonts on This Device"
+msgstr "此裝置上的字體"
+
+#: src/ui/fields.rs:291
+#, no-c-format
+msgid "No Fonts Found"
+msgstr "找不到字體"
+
+#: src/ui/prefs.rs:493
+#, no-c-format
+msgid "Glass Style"
+msgstr "玻璃樣式"
+
+#: src/ui/prefs.rs:494
+#, no-c-format
+msgid ""
+"How glass looks everywhere: Standard is Misty’s; the others change its blur, "
+"tint and colour."
+msgstr ""
+"整個 App 中玻璃的外觀：標準是 Misty 的玻璃，其他樣式會改變模糊、色調和色彩。"
+
+#: src/ui/prefs.rs:497
+msgctxt "glass"
+msgid "Clear"
+msgstr "透明"
+
+#: src/ui/prefs.rs:499
+#, no-c-format
+msgid "Smoked"
+msgstr "煙灰"
+
+#: src/ui/prefs.rs:500
+#, no-c-format
+msgid "Milky"
+msgstr "乳白"
+
+#: src/ui/prefs.rs:501
+#, no-c-format
+msgid "Deep"
+msgstr "深邃"
+
+#: src/ui/prefs.rs:524
+#, no-c-format
+msgid "Fluid"
+msgstr "流體"
+
+#: src/ui/prefs.rs:543
+#, no-c-format
+msgid ""
+"Fluid moves the cover’s colours slowly behind Now Playing. It stays still "
+"while motion is reduced."
+msgstr "流體會讓封面的顏色在正在播放背景中緩緩流動。減少動態效果時保持靜止。"
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Fluid Motion"
+msgstr "流體動態"
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Flowing"
+msgstr "流暢"
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Lively"
+msgstr "活潑"
 
 #, no-c-format
 #~ msgid "Jellyfesh Pro · Licence …{suffix}"

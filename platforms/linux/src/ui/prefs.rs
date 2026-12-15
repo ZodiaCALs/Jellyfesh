@@ -325,6 +325,26 @@ impl WrapRow {
 }
 
 /// A row with a segmented control (`WrapRow`).
+/// The Pro badge beside a choice that needs Jellyfesh Pro, shown while Pro
+/// is inactive (as on Customize…).
+fn pro_badge() -> gtk::Label {
+    let badge = gtk::Label::new(Some("Pro"));
+    badge.add_css_class("badge");
+    badge.add_css_class("pro");
+    badge.set_valign(gtk::Align::Center);
+    badge.update_property(&[gtk::accessible::Property::Label("Jellyfesh Pro")]);
+    badge.set_visible(!app().pro.borrow().active);
+    let shown = badge.downgrade();
+    app().listen_for(&badge, move |c| {
+        if matches!(c, Change::Pro)
+            && let Some(b) = shown.upgrade()
+        {
+            b.set_visible(!app().pro.borrow().active);
+        }
+    });
+    badge
+}
+
 fn segmented_row(title: &str, labels: &[String]) -> (WrapRow, Vec<gtk::ToggleButton>) {
     let (control, buttons) = segmented(labels, title);
     (WrapRow::new(title, &control), buttons)
@@ -468,7 +488,25 @@ pub fn appearance_page() -> gtk::Box {
             "Solid surfaces instead of glass, and short fades instead of movement.",
         ))
         .build();
+    // Glass Style (ADR-0039, Jellyfesh Pro): a recipe over the grades.
+    let glass_styles = combo(
+        &tr("Glass Style"),
+        Some(&tr(
+            "How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.",
+        )),
+        &[
+            tr("Standard"),
+            trc("glass", "Clear"),
+            tr("Frosted"),
+            tr("Smoked"),
+            tr("Milky"),
+            tr("Deep"),
+        ],
+    );
+    let glass_badge = pro_badge();
+    glass_styles.add_suffix(&glass_badge);
     glass_group.add(&transparency_row);
+    glass_group.add(&glass_styles);
     glass_group.add(&panel_row.row);
     glass_group.add(&reduce);
     p.append(&glass_group);
@@ -485,10 +523,37 @@ pub fn appearance_page() -> gtk::Box {
             (Picture::Artwork, tr("Artwork")),
             (Picture::BlurredCover, tr("Blurred Cover")),
             (Picture::Misty, tr("Misty")),
+            (Picture::Fluid, tr("Fluid")),
         ],
         &tr("Now Playing Backdrop"),
     );
-    backdrop_group.add(&block_row(&tr("Now Playing Backdrop"), false, &style_box));
+    // Fluid (ADR-0039, Jellyfesh Pro): the Pro badge on its choice, a note,
+    // and its motion while it is chosen.
+    let fluid_badge = pro_badge();
+    fluid_badge.set_halign(gtk::Align::End);
+    fluid_badge.set_valign(gtk::Align::Start);
+    if let Some(fluid) = styles.last()
+        && let Some(content) = fluid.child()
+    {
+        let overlay = gtk::Overlay::new();
+        fluid.set_child(None::<&gtk::Widget>);
+        overlay.set_child(Some(&content));
+        overlay.add_overlay(&fluid_badge);
+        fluid.set_child(Some(&overlay));
+    }
+    let fluid_note = gtk::Label::new(Some(&tr(
+        "Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.",
+    )));
+    fluid_note.add_css_class("dim-label");
+    fluid_note.set_wrap(true);
+    fluid_note.set_xalign(0.0);
+    let backdrop_box = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    backdrop_box.append(&style_box);
+    backdrop_box.append(&fluid_note);
+    backdrop_group.add(&block_row(&tr("Now Playing Backdrop"), false, &backdrop_box));
+    let (motion_row, motions) =
+        segmented_row(&tr("Fluid Motion"), &[tr("Calm"), tr("Flowing"), tr("Lively")]);
+    backdrop_group.add(&motion_row.row);
     p.append(&backdrop_group);
 
     // Lyrics: size and alignment, extra lines (lyrics settings live only here).
@@ -696,12 +761,49 @@ pub fn appearance_page() -> gtk::Box {
     });
     for (i, b) in styles.iter().enumerate() {
         let g = guard.clone();
+        let all: Vec<glib::WeakRef<gtk::ToggleButton>> = styles.iter().map(|b| b.downgrade()).collect();
         b.connect_toggled(move |b| {
             if g.get() || !b.is_active() {
                 return;
             }
             let background = look::background_at(i as u32);
+            // Fluid needs Pro (ADR-0039): the Pro sheet, and the choice stays.
+            if look::needs_pro(Some(background), None) && !app().pro.borrow().active {
+                let kept = look::background_index(app().settings.borrow().now_playing_background) as usize;
+                g.set(true);
+                if let Some(b) = all.get(kept).and_then(glib::WeakRef::upgrade) {
+                    b.set_active(true);
+                }
+                g.set(false);
+                crate::ui::pro::present_sheet();
+                return;
+            }
             app().update_settings(|s| s.now_playing_background = background);
+        });
+    }
+    let g = guard.clone();
+    glass_styles.connect_selected_notify(move |row| {
+        if g.get() {
+            return;
+        }
+        let style = look::glass_style_at(row.selected());
+        if look::needs_pro(None, Some(style)) && !app().pro.borrow().active {
+            g.set(true);
+            row.set_selected(look::glass_style_index(app().settings.borrow().glass_style));
+            g.set(false);
+            crate::ui::pro::present_sheet();
+            return;
+        }
+        app().update_settings(|s| s.glass_style = style);
+    });
+    for (i, b) in motions.iter().enumerate() {
+        let g = guard.clone();
+        b.connect_toggled(move |b| {
+            if g.get() || !b.is_active() {
+                return;
+            }
+            let motion = look::fluid_motion_at(i as u32);
+            app().update_settings(|s| s.fluid_motion = motion);
         });
     }
     for (i, b) in sizes.iter().enumerate() {
@@ -809,6 +911,19 @@ pub fn appearance_page() -> gtk::Box {
         lyrics_bar.downgrade(),
         desktop_lyrics.downgrade(),
     );
+    // Fluid Motion shows with the Fluid backdrop while Pro is active.
+    let shown_motion = motion_row.row.downgrade();
+    app().listen_for(&motion_row.row, move |c| {
+        if matches!(c, Change::Pro)
+            && let Some(row) = shown_motion.upgrade()
+        {
+            let a = app();
+            row.set_visible(
+                a.settings.borrow().now_playing_background == jf_core::NowPlayingBackground::Fluid
+                    && a.pro.borrow().active,
+            );
+        }
+    });
     follow_settings(&p, guard, move |s| {
         let (
             Some(follow),
@@ -869,6 +984,14 @@ pub fn appearance_page() -> gtk::Box {
         if let Some(b) = styles.get(look::background_index(s.now_playing_background) as usize) {
             b.set_active(true);
         }
+        glass_styles.set_selected(look::glass_style_index(s.glass_style));
+        glass_styles.set_sensitive(!s.reduce_effects);
+        if let Some(b) = motions.get(look::fluid_motion_index(s.fluid_motion) as usize) {
+            b.set_active(true);
+        }
+        motion_row.row.set_visible(
+            s.now_playing_background == jf_core::NowPlayingBackground::Fluid && app().pro.borrow().active,
+        );
         if let Some(b) = sizes.get(look::lyrics_size_index(s.lyrics_size) as usize) {
             b.set_active(true);
         }

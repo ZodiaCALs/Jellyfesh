@@ -165,11 +165,161 @@ pub fn field_row(plugin: &str, settings_json: &str, field: &Field) -> gtk::Widge
             row.upcast()
         }
         FieldKind::Checklist { options } => checklist_row(&id, field, options, current.as_ref()),
+        FieldKind::Font { presets } => font_row(&id, &key, &title, presets, current.as_ref()),
     };
     if let Some(d) = &field.description {
         widget.set_tooltip_text(Some(d));
     }
     widget
+}
+
+/// A font setting (`"format": "font"`, ADR-0039): the font in use, drawn in
+/// itself, and a picker of the presets and this computer's font families.
+/// A family that is not installed says so; the system font stands in.
+fn font_row(
+    plugin: &str,
+    key: &str,
+    title: &str,
+    presets: &[(String, String)],
+    current: Option<&Value>,
+) -> gtk::Widget {
+    use crate::logic::fonts;
+    let value = current.and_then(Value::as_str).unwrap_or_default().to_owned();
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .subtitle(glib::markup_escape_text(&fonts::title(&value, presets)).as_str())
+        .activatable(true)
+        .build();
+    crate::ui::prefs::wrap_row(&row);
+    let installed = crate::ui::style::installed_families();
+    let is_family = !value.is_empty() && !presets.iter().any(|(v, _)| *v == value);
+    if is_family && !fonts::installed(&value, &installed) {
+        row.set_subtitle(
+            glib::markup_escape_text(&crate::ui::i18n::trf(
+                "{font} isn’t on this device, so Jellyfesh uses the system font.",
+                &[("font", value.as_str())],
+            ))
+            .as_str(),
+        );
+    }
+    row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    let (id, key, presets, title) = (
+        plugin.to_owned(),
+        key.to_owned(),
+        presets.to_vec(),
+        title.to_owned(),
+    );
+    row.connect_activated(move |row| {
+        let (id, key) = (id.clone(), key.clone());
+        font_dialog(row, &title, &presets, &value, move |chosen| {
+            send(&id, &key, Value::String(chosen))
+        });
+    });
+    row.upcast()
+}
+
+/// The font picker: a search field over the presets and the families, each
+/// drawn in its own face; choosing one closes it.
+fn font_dialog(
+    parent: &impl IsA<gtk::Widget>,
+    title: &str,
+    presets: &[(String, String)],
+    current: &str,
+    choose: impl Fn(String) + 'static,
+) {
+    use crate::logic::fonts;
+    let families = crate::ui::style::installed_families();
+    let dialog = adw::Dialog::builder()
+        .title(title)
+        .content_width(420)
+        .content_height(560)
+        .build();
+    let search = gtk::SearchEntry::builder()
+        .placeholder_text(tr("Search Fonts"))
+        .hexpand(true)
+        .build();
+    search.update_property(&[gtk::accessible::Property::Label(&tr("Search Fonts"))]);
+    let list = gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .build();
+    list.add_css_class("boxed-list");
+    let scroller = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .child(&list)
+        .build();
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    content.set_margin_top(12);
+    content.set_margin_bottom(12);
+    content.set_margin_start(12);
+    content.set_margin_end(12);
+    content.append(&search);
+    content.append(&scroller);
+    let view = adw::ToolbarView::new();
+    view.add_top_bar(&adw::HeaderBar::new());
+    view.set_content(Some(&content));
+    dialog.set_child(Some(&view));
+    let choose = Rc::new(choose);
+    let fill = {
+        let (list, presets, current, dialog) = (
+            list.clone(),
+            presets.to_vec(),
+            current.to_owned(),
+            dialog.downgrade(),
+        );
+        let choose = choose.clone();
+        move |query: &str| {
+            while let Some(child) = list.first_child() {
+                list.remove(&child);
+            }
+            let choices = fonts::choices(&presets, &families, query);
+            let mut heading_done = false;
+            for choice in &choices {
+                if choice.family && !heading_done {
+                    heading_done = true;
+                    let heading = gtk::Label::new(Some(&tr("Fonts on This Device")));
+                    heading.add_css_class("heading");
+                    heading.set_xalign(0.0);
+                    heading.set_margin_top(8);
+                    heading.set_margin_start(12);
+                    let row = gtk::ListBoxRow::builder()
+                        .child(&heading)
+                        .activatable(false)
+                        .selectable(false)
+                        .build();
+                    list.append(&row);
+                }
+                let label = gtk::Label::new(Some(&choice.title));
+                label.set_xalign(0.0);
+                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                if choice.family {
+                    let attrs = gtk::pango::AttrList::new();
+                    attrs.insert(gtk::pango::AttrString::new_family(&choice.value));
+                    label.set_attributes(Some(&attrs));
+                }
+                let row = adw::ActionRow::builder().activatable(true).build();
+                row.add_prefix(&label);
+                if choice.value == current {
+                    row.add_suffix(&gtk::Image::from_icon_name("object-select-symbolic"));
+                }
+                let (value, choose, dialog) = (choice.value.clone(), choose.clone(), dialog.clone());
+                row.connect_activated(move |_| {
+                    choose(value.clone());
+                    if let Some(d) = dialog.upgrade() {
+                        d.close();
+                    }
+                });
+                list.append(&row);
+            }
+            if choices.is_empty() {
+                let empty = adw::ActionRow::builder().title(tr("No Fonts Found")).build();
+                list.append(&empty);
+            }
+        }
+    };
+    fill("");
+    search.connect_search_changed(move |s| fill(&s.text()));
+    dialog.present(Some(parent));
 }
 
 fn number(v: f64, integer: bool) -> Value {

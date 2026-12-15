@@ -24,6 +24,7 @@ src/ui/models.rs
 src/ui/mpris.rs
 src/ui/network.rs
 src/ui/nowplaying/comments.rs
+src/ui/nowplaying/fluid.rs
 src/ui/nowplaying/info.rs
 src/ui/nowplaying/lyrics.rs
 src/ui/nowplaying/making.rs
@@ -47,6 +48,7 @@ src/ui/playerbar.rs
 src/ui/prefs.rs
 src/ui/pro.rs
 src/ui/quality.rs
+src/ui/radio.rs
 src/ui/rows.rs
 src/ui/songheart.rs
 src/ui/sortsheet.rs

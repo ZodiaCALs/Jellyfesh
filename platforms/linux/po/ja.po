@@ -2551,26 +2551,34 @@ msgstr "Jellyfesh のコードではないようです。"
 #: src/ui/pro.rs:19
 #, no-c-format
 msgid "This code isn’t valid. If you just got it, try again in a few minutes."
-msgstr "このコードは有効ではありません。受け取ったばかりの場合は、数分後にもう一度お試しください。"
+msgstr ""
+"このコードは有効ではありません。受け取ったばかりの場合は、数分後にもう一度お"
+"試しください。"
 
 #: src/ui/pro.rs:20
 #, no-c-format
 msgid "Couldn’t check the code: connect to the internet and try again."
-msgstr "コードを確認できませんでした。インターネットに接続して、もう一度お試しください。"
+msgstr ""
+"コードを確認できませんでした。インターネットに接続して、もう一度お試しくださ"
+"い。"
 
 #: src/ui/pro.rs:22
 #, no-c-format
 msgid ""
 "Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again "
 "later."
-msgstr "コードを確認できませんでした。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。"
+msgstr ""
+"コードを確認できませんでした。Jellyfesh はコードの一覧を取得できませんでし"
+"た。後でもう一度お試しください。"
 
 #: src/ui/pro.rs:25
 #, no-c-format
 msgid ""
 "Couldn’t check the code: the code list couldn’t be verified. Update "
 "Jellyfesh, then try again."
-msgstr "コードを確認できませんでした。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。"
+msgstr ""
+"コードを確認できませんでした。コードの一覧を検証できませんでした。Jellyfesh "
+"をアップデートしてから、もう一度お試しください。"
 
 #: src/ui/pro.rs:49
 #, no-c-format
@@ -2606,19 +2614,25 @@ msgstr "コードを確認できませんでした。Pro は {date} までオン
 #, no-c-format
 msgid ""
 "Pro is paused: connect to the internet so Jellyfesh can check your code."
-msgstr "Pro は一時停止中です。Jellyfesh がコードを確認できるよう、インターネットに接続してください。"
+msgstr ""
+"Pro は一時停止中です。Jellyfesh がコードを確認できるよう、インターネットに接"
+"続してください。"
 
 #: src/ui/pro.rs:71
 #, no-c-format
 msgid "Pro is paused: Jellyfesh couldn’t get the code list. Try again later."
-msgstr "Pro は一時停止中です。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。"
+msgstr ""
+"Pro は一時停止中です。Jellyfesh はコードの一覧を取得できませんでした。後でも"
+"う一度お試しください。"
 
 #: src/ui/pro.rs:74
 #, no-c-format
 msgid ""
 "Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then "
 "try again."
-msgstr "Pro は一時停止中です。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。"
+msgstr ""
+"Pro は一時停止中です。コードの一覧を検証できませんでした。Jellyfesh をアップ"
+"デートしてから、もう一度お試しください。"
 
 #: src/ui/pro.rs:76
 #, no-c-format
@@ -2684,7 +2698,9 @@ msgstr "コードを削除しますか？"
 #: src/ui/pro.rs:310
 #, no-c-format
 msgid "Pro features stop until you enter a code or buy Jellyfesh Pro."
-msgstr "コードを入力するか Jellyfesh Pro を購入するまで、Pro の機能は使えなくなります。"
+msgstr ""
+"コードを入力するか Jellyfesh Pro を購入するまで、Pro の機能は使えなくなりま"
+"す。"
 
 #: src/ui/pro.rs:314
 #, no-c-format
@@ -3165,12 +3181,16 @@ msgstr "コード {code}"
 #: src/ui/sources_ui.rs:1007
 #, no-c-format
 msgid "Scan with your phone, sign in to {name} there, then approve."
-msgstr "スマートフォンで読み取り、そこで {name} にサインインしてから承認してください。"
+msgstr ""
+"スマートフォンで読み取り、そこで {name} にサインインしてから承認してくださ"
+"い。"
 
 #: src/ui/sources_ui.rs:1011
 #, no-c-format
 msgid "Your phone must reach {name} at the same address as this device."
-msgstr "スマートフォンは、このデバイスと同じアドレスで {name} に接続できる必要があります。"
+msgstr ""
+"スマートフォンは、このデバイスと同じアドレスで {name} に接続できる必要があり"
+"ます。"
 
 #: src/ui/sources_ui.rs:1006
 #, no-c-format
@@ -3324,8 +3344,13 @@ msgstr "各ファイル名の要素を順に並べます。/ でフォルダを�
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
-msgid "Converted files get the checked tags. Original files get the ones they lack when Add Missing Tags is on."
-msgstr "変換されたファイルには、チェックしたタグが書き込まれます。オリジナルのファイルには、「不足しているタグを追加」がオンのとき、足りないタグだけが追加されます。"
+msgid ""
+"Converted files get the checked tags. Original files get the ones they lack "
+"when Add Missing Tags is on."
+msgstr ""
+"変換されたファイルには、チェックしたタグが書き込まれます。オリジナルのファイ"
+"ルには、「不足しているタグを追加」がオンのとき、足りないタグだけが追加されま"
+"す。"
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
@@ -3349,8 +3374,12 @@ msgstr "ジャケット画像を保存"
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
-msgid "A cover image in each album’s folder, or one named after the song when albums share a folder."
-msgstr "各アルバムのフォルダにジャケット画像を保存します。複数のアルバムが同じフォルダに入る場合は、曲と同じ名前で保存します。"
+msgid ""
+"A cover image in each album’s folder, or one named after the song when "
+"albums share a folder."
+msgstr ""
+"各アルバムのフォルダにジャケット画像を保存します。複数のアルバムが同じフォル"
+"ダに入る場合は、曲と同じ名前で保存します。"
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
@@ -3450,7 +3479,8 @@ msgstr "名前のないフォルダがあります。余分な / を削除して
 #: src/ui/downloads_prefs.rs
 #, no-c-format
 msgid "The name ends with a folder: add a part after the last /."
-msgstr "名前がフォルダで終わっています。最後の / の後に要素を追加してください。"
+msgstr ""
+"名前がフォルダで終わっています。最後の / の後に要素を追加してください。"
 
 #: src/ui/downloads_prefs.rs
 #, no-c-format
@@ -3559,8 +3589,96 @@ msgstr "今後は確認しない"
 
 #: src/ui/downloadsheet.rs
 #, no-c-format
-msgid "Later downloads start at once with these settings. You can turn Ask Each Time back on in Settings › Downloads."
-msgstr "次回からは、この設定ですぐにダウンロードを始めます。「毎回確認」は設定 › ダウンロードでもう一度オンにできます。"
+msgid ""
+"Later downloads start at once with these settings. You can turn Ask Each "
+"Time back on in Settings › Downloads."
+msgstr ""
+"次回からは、この設定ですぐにダウンロードを始めます。「毎回確認」は設定 › ダウ"
+"ンロードでもう一度オンにできます。"
+
+#: src/ui/fields.rs:193
+#, no-c-format
+msgid "{font} isn’t on this device, so Jellyfesh uses the system font."
+msgstr ""
+"「{font}」はこのデバイスにないため、Jellyfesh はシステムフォントを使います。"
+
+#: src/ui/fields.rs:225 src/ui/fields.rs:228
+#, no-c-format
+msgid "Search Fonts"
+msgstr "フォントを検索"
+
+#: src/ui/fields.rs:260
+#, no-c-format
+msgid "Fonts on This Device"
+msgstr "このデバイスのフォント"
+
+#: src/ui/fields.rs:291
+#, no-c-format
+msgid "No Fonts Found"
+msgstr "フォントが見つかりません"
+
+#: src/ui/prefs.rs:493
+#, no-c-format
+msgid "Glass Style"
+msgstr "ガラスのスタイル"
+
+#: src/ui/prefs.rs:494
+#, no-c-format
+msgid ""
+"How glass looks everywhere: Standard is Misty’s; the others change its blur, "
+"tint and colour."
+msgstr ""
+"アプリ全体のガラスの見た目です。標準は Misty のガラスで、ほかのスタイルはぼか"
+"し、色合い、彩度を変えます。"
+
+#: src/ui/prefs.rs:497
+msgctxt "glass"
+msgid "Clear"
+msgstr "透明"
+
+#: src/ui/prefs.rs:499
+#, no-c-format
+msgid "Smoked"
+msgstr "スモーク"
+
+#: src/ui/prefs.rs:500
+#, no-c-format
+msgid "Milky"
+msgstr "乳白"
+
+#: src/ui/prefs.rs:501
+#, no-c-format
+msgid "Deep"
+msgstr "ディープ"
+
+#: src/ui/prefs.rs:524
+#, no-c-format
+msgid "Fluid"
+msgstr "流体"
+
+#: src/ui/prefs.rs:543
+#, no-c-format
+msgid ""
+"Fluid moves the cover’s colours slowly behind Now Playing. It stays still "
+"while motion is reduced."
+msgstr ""
+"流体は、ジャケットの色を再生中の背景でゆっくり動かします。動きを減らす設定が"
+"オンのときは止まったままです。"
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Fluid Motion"
+msgstr "流体の動き"
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Flowing"
+msgstr "なめらか"
+
+#: src/ui/prefs.rs:552
+#, no-c-format
+msgid "Lively"
+msgstr "軽快"
 
 #, no-c-format
 #~ msgid "Jellyfesh Pro · Licence …{suffix}"
