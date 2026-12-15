@@ -498,7 +498,11 @@ fn with_the_switch_off_nothing_is_checked_and_the_switch_is_read_once_a_day() {
     let follow = check::apply(&mut kept, Plan::ReadSwitch, Fetched::List(&again), back);
     assert_eq!(follow, Plan::Check);
     assert!(kept.check_at_launch);
-    assert_eq!(state(&kept, back), CodeState::On, "the read itself revokes nothing");
+    assert_eq!(
+        state(&kept, back),
+        CodeState::On,
+        "the read itself revokes nothing"
+    );
     assert_eq!(
         check::apply(&mut kept, follow, Fetched::List(&again), back),
         Plan::Nothing
