@@ -66,6 +66,8 @@ final class AppModel {
     let aiSorting: AiSortingStore
     /// Radio (v0.1.0, ADR-0035).
     let radio: RadioStore
+    /// The welcome guide (ADR-0042).
+    let welcome: WelcomeStore
     /// Discover, details and comments answers, to whoever asked.
     let answers: CoreAnswers
     /// How this build reached the person (the build flags).
@@ -125,6 +127,7 @@ final class AppModel {
         forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
         aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
         radio = RadioStore(client: client, tracker: tracker, toasts: toasts)
+        welcome = WelcomeStore()
         answers = CoreAnswers(client: client, tracker: tracker)
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
@@ -184,6 +187,8 @@ final class AppModel {
         }
         apply(state)
         guard startupError == nil else { return }
+        // The welcome guide, once, with the core's settings in hand (ADR-0042).
+        welcome.start(seen: settings.current.welcomeSeen)
         movePanelMaterialToCore()
         for move in movedFolders {
             library.addFolder(move.to)

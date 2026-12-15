@@ -86,6 +86,11 @@ final class SettingsStore {
     /// 0 (solid) to 1 (clearest); 0.5 keeps the glass tokens' alphas.
     func setTransparency(_ value: Float) { update { $0.transparency = value.isFinite ? min(max(value, 0), 1) : 0.5 } }
 
+    // MARK: Welcome guide (ADR-0042)
+
+    /// The welcome guide was closed: it opens at launch no more.
+    func setWelcomeSeen() { update { $0.welcomeSeen = true } }
+
     // MARK: Lyrics
 
     func setShowTranslation(_ value: Bool) { update { $0.showTranslation = value } }
