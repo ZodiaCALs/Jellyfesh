@@ -102,6 +102,8 @@ final class SettingsStore {
     func setPreamp(_ db: Float) { update { $0.preampDb = min(max(db, -15), 15) } }
     func setEqualizer(_ eq: EqualizerConfig) { update { $0.eq = eq } }
     func setResumeOnLaunch(_ value: Bool) { update { $0.resumeOnLaunch = value } }
+    /// Settings › Playback › Radio › Explore (ADR-0040); the core applies it from Radio's next refill.
+    func setRadioExplore(_ value: RadioExploreOption) { update { $0.radioExplore = value } }
 
     /// Applies a preset as the core defines it: its bands, switched on, with a 0 dB preamp.
     func applyEqualizerPreset(_ preset: EqualizerPreset) { setEqualizer(preset.settings) }

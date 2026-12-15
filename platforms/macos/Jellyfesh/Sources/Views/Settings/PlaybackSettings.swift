@@ -1,6 +1,6 @@
 // Playback, in the order of docs/ui.md, as the web's cards (SettingsCards): where the sound goes,
 // crossfade, volume levelling (ReplayGain), the equalizer with the core's presets, Streaming
-// Quality (ADR-0026 §1), and resuming at startup. The core applies them (docs/core-api.md, "Playback output"); sliders send while they
+// Quality (ADR-0026 §1), Radio's Explore (ADR-0040), and resuming at startup. The core applies them (docs/core-api.md, "Playback output"); sliders send while they
 // move, at most every 100 ms, and once more when let go.
 
 import SwiftUI
@@ -19,6 +19,7 @@ struct PlaybackSettings: View {
             levellingCard
             EqualizerSection()
             streamingCard
+            radioCard
             startupCard
         }
     }
@@ -138,6 +139,24 @@ struct PlaybackSettings: View {
                         Text(level.title).tag(level)
                     }
                 }
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+    }
+
+    /// Radio's Explore (ADR-0040): how far Radio reaches from the liked songs, from Familiar to
+    /// Adventurous. The core picks the songs.
+    private var radioCard: some View {
+        SettingsCard(title: "Radio") {
+            SettingsRow("Explore", help: "How far Radio reaches beyond your liked songs.") {
+                Picker("Explore", selection: Binding(get: { settings.current.radioExplore },
+                                                     set: { settings.setRadioExplore($0) })) {
+                    Text("Familiar").tag(RadioExploreOption.familiar)
+                    Text("Balanced").tag(RadioExploreOption.balanced)
+                    Text("Adventurous").tag(RadioExploreOption.adventurous)
+                }
+                .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
             }
