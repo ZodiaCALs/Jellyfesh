@@ -1797,6 +1797,9 @@ impl Actor {
         };
         settings.downloads = settings.downloads.normalized();
         settings.backdrop_in_step(Some(&self.settings));
+        // The welcome guide, once seen, stays seen (ADR-0042): a copy of the
+        // settings an app made before the guide was closed leaves it on.
+        settings.welcome_seen |= self.settings.welcome_seen;
         let downloads_changed = settings.downloads != self.settings.downloads;
         if let Some(engine) = &self.engine {
             if settings.eq != self.settings.eq {
