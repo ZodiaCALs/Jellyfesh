@@ -197,7 +197,6 @@ impl LyricsBarView {
             // at its column's edge (docs/ui.md, v0.0.9).
             widget.set_edge_fade(matches!(self.mode, Mode::Line | Mode::Mini));
             widget.set_centred(!matches!(self.mode, Mode::Line | Mode::Mini));
-            widget.set_shadow(self.mode == Mode::WithNext);
             widget.add_css_class("lyrics-bar-text");
             if line.words.is_empty() {
                 // A line without word timing shows whole, in the sung colour.
@@ -244,16 +243,6 @@ impl LyricsBarView {
             Mode::Line | Mode::Cover | Mode::Mini => style::lyrics_sung(),
             Mode::WithNext => style::lyrics_sung_on_dark(),
         };
-        // The look's glow around the line (none in Luminous), at the line's
-        // size: 13 px in the player bar, 24 px under the cover, 30 px in
-        // Desktop Lyrics.
-        let size = match self.mode {
-            Mode::Line | Mode::Mini => 13.0,
-            Mode::Cover => 24.0,
-            Mode::WithNext => 30.0,
-        };
-        let scale = try_app().map_or(1.0, |a| crate::logic::look::text_scale(&a.look.borrow()));
-        widget.set_glow(style::lyrics_glow(size * scale));
         if !style::animations_enabled() {
             // With reduced motion a word lights whole as it starts.
             let lit: Vec<f32> = bar

@@ -1,17 +1,13 @@
 //! The column of lyric lines. It stacks its lines like a vertical box, and
-//! draws each one with its own transform: an offset (the cascade when the
-//! active line changes) and a scale (inactive lines at
-//! `lyrics.scale-inactive`, from their start edge or their centre). A frame
-//! of the cascade only re-allocates the lines with new transforms; their
-//! layout is measured once per width.
+//! draws each one with its own offset (the cascade when the active line
+//! changes). Every line keeps its size (ADR-0038: no depth). A frame of the
+//! cascade only re-allocates the lines with new offsets; their layout is
+//! measured once per width.
 
 use std::cell::{Cell, RefCell};
 
 use gtk::subclass::prelude::*;
 use gtk::{glib, graphene, gsk, prelude::*};
-use jf_core::LyricsAlign;
-
-use crate::logic::lyrics::scale_origin;
 
 mod imp {
     use super::*;
@@ -19,12 +15,11 @@ mod imp {
     #[derive(Debug)]
     pub struct LyricsColumn {
         pub children: RefCell<Vec<gtk::Widget>>,
-        /// Per line: offset (px, down) and scale.
-        pub motion: RefCell<Vec<(f64, f64)>>,
+        /// Per line: offset (px, down).
+        pub motion: RefCell<Vec<f64>>,
         /// Per line, from the last allocation: top and height, unmoved.
         pub rects: RefCell<Vec<(f64, f64)>>,
         pub spacing: Cell<i32>,
-        pub align: Cell<LyricsAlign>,
     }
 
     impl Default for LyricsColumn {
@@ -34,7 +29,6 @@ mod imp {
                 motion: RefCell::new(Vec::new()),
                 rects: RefCell::new(Vec::new()),
                 spacing: Cell::new(20),
-                align: Cell::new(LyricsAlign::Start),
             }
         }
     }
@@ -96,8 +90,6 @@ mod imp {
             let motion = self.motion.borrow();
             let mut rects = self.rects.borrow_mut();
             rects.clear();
-            let rtl = self.obj().direction() == gtk::TextDirection::Rtl;
-            let ox = scale_origin(self.align.get(), rtl, f64::from(width)) as f32;
             let mut y = 0;
             for (i, child) in children.iter().enumerate() {
                 if !child.should_layout() {
@@ -106,13 +98,8 @@ mod imp {
                 }
                 let (_, h, _, _) = child.measure(gtk::Orientation::Vertical, width);
                 rects.push((f64::from(y), f64::from(h)));
-                let (dy, s) = motion.get(i).copied().unwrap_or((0.0, 1.0));
-                let (dy, s) = (dy as f32, s as f32);
-                let oy = h as f32 / 2.0;
-                let transform = gsk::Transform::new()
-                    .translate(&graphene::Point::new(ox, y as f32 + dy + oy))
-                    .scale(s, s)
-                    .translate(&graphene::Point::new(-ox, -oy));
+                let dy = motion.get(i).copied().unwrap_or(0.0) as f32;
+                let transform = gsk::Transform::new().translate(&graphene::Point::new(0.0, y as f32 + dy));
                 child.allocate(width, h, -1, Some(transform));
                 y += h + self.spacing.get();
             }
@@ -121,7 +108,7 @@ mod imp {
 }
 
 glib::wrapper! {
-    /// A column of lyric lines with per-line offsets and scales.
+    /// A column of lyric lines with per-line offsets.
     pub struct LyricsColumn(ObjectSubclass<imp::LyricsColumn>)
         @extends gtk::Widget,
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
@@ -143,7 +130,7 @@ impl LyricsColumn {
     pub fn append(&self, child: &impl IsA<gtk::Widget>) {
         child.set_parent(self);
         self.imp().children.borrow_mut().push(child.clone().upcast());
-        self.imp().motion.borrow_mut().push((0.0, 1.0));
+        self.imp().motion.borrow_mut().push(0.0);
         self.queue_resize();
     }
 
@@ -160,16 +147,8 @@ impl LyricsColumn {
         self.imp().children.borrow().len()
     }
 
-    /// Where lines scale from: their start edge, or their centre.
-    pub fn set_align(&self, align: LyricsAlign) {
-        if self.imp().align.get() != align {
-            self.imp().align.set(align);
-            self.queue_allocate();
-        }
-    }
-
     /// Line `index`'s top and height in the column, as laid out (without
-    /// its offset or scale).
+    /// its offset).
     pub fn line_rect(&self, index: usize) -> Option<(f64, f64)> {
         self.imp()
             .rects
@@ -184,18 +163,13 @@ impl LyricsColumn {
         self.imp().rects.borrow().len() == self.len() && self.len() > 0
     }
 
-    /// The offset and scale line `index` is drawn with now.
-    pub fn motion(&self, index: usize) -> (f64, f64) {
-        self.imp()
-            .motion
-            .borrow()
-            .get(index)
-            .copied()
-            .unwrap_or((0.0, 1.0))
+    /// The offset line `index` is drawn with now.
+    pub fn motion(&self, index: usize) -> f64 {
+        self.imp().motion.borrow().get(index).copied().unwrap_or(0.0)
     }
 
-    /// Sets every line's offset and scale, then re-allocates once.
-    pub fn set_motion(&self, f: impl Fn(usize) -> (f64, f64)) {
+    /// Sets every line's offset, then re-allocates once.
+    pub fn set_motion(&self, f: impl Fn(usize) -> f64) {
         let mut changed = false;
         {
             let mut motion = self.imp().motion.borrow_mut();

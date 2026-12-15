@@ -1,7 +1,8 @@
 //! The lyrics panel (design-controls.md, "Now Playing"): every line of the
-//! current song, the active one at full size in `ink-90` and held at
-//! `lyrics.anchor-position`, the others at `lyrics.scale-inactive` (sung ones
-//! fainter); a word sweep for word-timed lyrics; translation and
+//! current song, the active one in `ink-90` and held at
+//! `lyrics.anchor-position`, the others fainter (sung ones more), every line
+//! at the same size and crisp, with no glow (ADR-0038); a word sweep for
+//! word-timed lyrics; translation and
 //! romanization lines per settings; the Lyrics size and alignment settings.
 //! When the active line changes the lines move up in a cascade (`dur-3`
 //! Fluid, each following line `lyrics.stagger` later). Tapping a line, or
@@ -22,8 +23,8 @@ use gtk::glib;
 use jf_core::{Command, Cursor, LyricsAlign, LyricsSize, LyricsSnapshot};
 
 use crate::logic::lyrics::{
-    LineState, aux_lines, aux_sizes, cascade_ms, cascade_offset, last_started, line_scale, line_size,
-    line_state, scroll_target,
+    LineState, aux_lines, aux_sizes, cascade_ms, cascade_offset, last_started, line_size, line_state,
+    scroll_target,
 };
 use crate::logic::motion::{self, FLUID};
 use crate::logic::schedule::{self, cursor_ms};
@@ -54,11 +55,10 @@ struct Look {
     align: LyricsAlign,
 }
 
-/// A running cascade: per line, where it started and where it goes.
+/// A running cascade: per line, the offset it started from.
 #[derive(Default)]
 struct Cascade {
-    from: Vec<(f64, f64)>,
-    to_scale: Vec<f64>,
+    from: Vec<f64>,
     delay_rank: Vec<usize>,
     duration_ms: f64,
     stagger_ms: f64,
@@ -285,15 +285,7 @@ impl Lyrics {
         if let Some(a) = self.animation.borrow_mut().take() {
             a.pause();
         }
-        let scales: Vec<f64> = self.cascade.borrow().to_scale.clone();
-        let n = self.column.len();
-        if scales.len() == n {
-            self.column.set_motion(|i| (0.0, scales[i]));
-        } else {
-            let states = self.states();
-            self.column
-                .set_motion(|i| (0.0, states.get(i).map_or(1.0, |s| *s)));
-        }
+        self.column.set_motion(|_| 0.0);
     }
 
     /// Re-lays the panel for its size: padding so the first and last lines
@@ -448,7 +440,6 @@ impl Lyrics {
         self.last.set(None);
         let (look, _) = settings_look();
         self.look.set(Some(look));
-        self.column.set_align(look.align);
         if look.align == LyricsAlign::Center {
             self.column.add_css_class("centred");
         } else {
@@ -547,25 +538,11 @@ impl Lyrics {
         self.update_making();
         self.stack.set_visible_child_name("lines");
         self.scroll.vadjustment().set_value(0.0);
-        let states = self.states();
-        self.column
-            .set_motion(|i| (0.0, states.get(i).copied().unwrap_or(1.0)));
+        self.column.set_motion(|_| 0.0);
         if let Some(a) = try_app() {
             let pos = a.position_us();
             self.update(pos, a.clock.borrow().is_running());
         }
-    }
-
-    /// Each line's scale for the current active line: plain lyrics at full
-    /// size, synced ones smaller unless active.
-    fn states(&self) -> Vec<f64> {
-        let n = self.lines.borrow().len();
-        if !self.synced.get() {
-            return vec![1.0; n];
-        }
-        (0..n)
-            .map(|i| line_scale(line_state(i, self.active.get(), self.last.get())))
-            .collect()
     }
 
     fn cursor(&self, pos_us: i64) -> Option<Cursor> {
@@ -616,11 +593,6 @@ impl Lyrics {
 
     fn restyle(&self) {
         let lines = self.lines.borrow();
-        let glow = {
-            let size = try_app().map_or(LyricsSize::Medium, |a| a.settings.borrow().lyrics_size);
-            let scale = try_app().map_or(1.0, |a| crate::logic::look::text_scale(&a.look.borrow()));
-            style::lyrics_glow(line_size(f64::from(self.width.get()), size) * scale)
-        };
         for (i, line) in lines.iter().enumerate() {
             let state = line_state(i, self.active.get(), self.last.get());
             let c = &line.container;
@@ -644,15 +616,10 @@ impl Lyrics {
             if state != LineState::Active {
                 line.text.set_sweep(None, &style::style().rgba("ink.ink-90"));
             }
-            // The look's glow around the line being sung (none in Luminous).
-            let glow = (state == LineState::Active && self.synced.get())
-                .then_some(glow)
-                .flatten();
-            line.text.set_glow(glow);
         }
     }
 
-    /// The look changed: the glow around the line being sung follows.
+    /// The look changed: the lines take its highlight again.
     pub fn apply_look(&self) {
         self.restyle();
     }
@@ -715,8 +682,7 @@ impl Lyrics {
     }
 
     /// Brings `index` to the anchor (unless the person scrolled recently),
-    /// the lines settling in a cascade, and scales the lines for the new
-    /// active one.
+    /// the lines settling in a cascade.
     fn follow(self: &Rc<Self>, index: Option<usize>) {
         self.follow_with(index, true);
     }
@@ -766,7 +732,6 @@ impl Lyrics {
             // Following again: the scroll moves by itself, out of sight.
             self.scroll.add_css_class("following");
         }
-        let scales = self.states();
         let plan = motion::lyrics_cascade(style::allowed()).filter(|_| cascade);
         let Some((duration_ms, stagger_ms)) = plan.filter(|_| self.scroll.is_mapped()) else {
             // Reduced motion, or not on screen: the lines jump.
@@ -774,8 +739,7 @@ impl Lyrics {
                 a.pause();
             }
             adj.set_value(target);
-            self.column
-                .set_motion(|i| (0.0, scales.get(i).copied().unwrap_or(1.0)));
+            self.column.set_motion(|_| 0.0);
             return;
         };
         // The view jumps to the target, and each line starts from where it
@@ -797,17 +761,11 @@ impl Lyrics {
                 *r = (i - first).min(MAX_STAGGERED);
             }
         }
-        let start: Vec<(f64, f64)> = (0..n)
-            .map(|i| {
-                let (dy, s) = self.column.motion(i);
-                (dy + distance, s)
-            })
-            .collect();
+        let start: Vec<f64> = (0..n).map(|i| self.column.motion(i) + distance).collect();
         let lines_moving = rank.iter().copied().max().unwrap_or(0) + 1;
         let total = cascade_ms(lines_moving, duration_ms, stagger_ms);
         *self.cascade.borrow_mut() = Cascade {
             from: start.clone(),
-            to_scale: scales,
             delay_rank: rank,
             duration_ms,
             stagger_ms,
@@ -822,12 +780,9 @@ impl Lyrics {
             let c = l.cascade.borrow();
             let elapsed = t * total;
             l.column.set_motion(|i| {
-                let (dy, s0) = c.from.get(i).copied().unwrap_or((0.0, 1.0));
-                let s1 = c.to_scale.get(i).copied().unwrap_or(1.0);
+                let dy = c.from.get(i).copied().unwrap_or(0.0);
                 let k = c.delay_rank.get(i).copied().unwrap_or(0);
-                let offset = cascade_offset(k, elapsed, c.duration_ms, c.stagger_ms, dy, &FLUID);
-                let p = motion::delayed_progress(elapsed, k as f64 * c.stagger_ms, c.duration_ms);
-                (offset, s0 + (s1 - s0) * FLUID.ease(p))
+                cascade_offset(k, elapsed, c.duration_ms, c.stagger_ms, dy, &FLUID)
             });
         });
         let ms = total.ceil() as u32;

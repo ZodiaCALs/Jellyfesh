@@ -145,6 +145,8 @@ mod tests {
             artwork: None,
             format: None,
             link: None,
+            artists: Vec::new(),
+            album_page: None,
             quality: None,
             qualities: Vec::new(),
             quality_note: None,

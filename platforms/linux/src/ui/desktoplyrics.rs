@@ -3,10 +3,11 @@
 //! next line under it, in a small undecorated window of their own, opened
 //! and closed by the Desktop Lyrics setting. Before the first line and
 //! without timed lyrics it shows the song's title and artist, with nothing
-//! playing "Nothing Playing". As on macOS the words are light ink with a
-//! soft shadow, so they read over any desktop. Pointing at it shows a dark
-//! backdrop with Lock and Close; locked, clicks pass through it (unlock
-//! from Now Playing's More); it is dragged anywhere by its body.
+//! playing "Nothing Playing". As on macOS the words are light ink on a dark
+//! plate, so they read over any desktop (no soft shadow: lines stay crisp,
+//! ADR-0038). Pointing at it darkens the plate and shows Lock and Close;
+//! locked, clicks pass through it (unlock from Now Playing's More); it is
+//! dragged anywhere by its body.
 //!
 //! GTK 4 has no "keep above" for windows, so on X11 the window asks the
 //! window manager for `_NET_WM_STATE_ABOVE` itself (EWMH; its XID through
