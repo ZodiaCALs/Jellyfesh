@@ -470,7 +470,7 @@ private fun VinylRecord(key: ArtKey?, title: String, size: Dp, playing: Boolean)
             drawCircle(Color(VinylSpin.DISC_ARGB), radius = diameter / 2f)
             val groove = Color.White.copy(alpha = VinylSpin.GROOVE_ALPHA)
             val line = Stroke(width = 1.dp.toPx())
-            for (share in VinylSpin.grooveRadii()) drawCircle(groove, radius = share * diameter, style = line)
+            for (radius in VinylSpin.grooveRadii(diameter, minGap = 2.dp.toPx())) drawCircle(groove, radius = radius, style = line)
         }
         ArtworkImage(key, title, size * VinylSpin.LABEL, CircleShape)
         Box(Modifier.size(size * VinylSpin.HOLE).background(Color(VinylSpin.DISC_ARGB), CircleShape))

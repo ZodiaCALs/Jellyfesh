@@ -36,10 +36,13 @@ class VinylSpinTest {
     }
 
     @Test
-    fun theGroovesRunFromTheLabelToTheRim() {
-        val radii = VinylSpin.grooveRadii()
-        assertTrue(radii.first() > VinylSpin.LABEL / 2f)
-        assertTrue(radii.last() <= 0.48f + 1e-6f)
-        assertEquals(VinylSpin.GROOVE_STEP, radii[1] - radii[0], 1e-6f)
+    fun theGroovesRunFromTheLabelToTheRimAtLeastTheGapApart() {
+        val radii = VinylSpin.grooveRadii(500f, minGap = 2f)
+        assertEquals(500f * (VinylSpin.LABEL / 2f + 0.02f), radii.first(), 1e-3f)
+        assertTrue(radii.last() <= 240f)
+        assertEquals(6f, radii[1] - radii[0], 1e-3f) // 1.2 % of 500
+        val small = VinylSpin.grooveRadii(72f, minGap = 2f)
+        assertEquals(2f, small[1] - small[0], 1e-3f)
+        assertTrue(VinylSpin.grooveRadii(0f, minGap = 2f).isEmpty())
     }
 }

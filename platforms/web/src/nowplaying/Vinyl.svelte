@@ -1,7 +1,7 @@
 <script lang="ts">
   // Now Playing's vinyl record (ADR-0038 §4), in place of the artwork while the look says so: a
   // #141416 disc with hairline grooves of white at vinyl.groove-alpha every vinyl.groove-step of
-  // the diameter, from the label to just inside the rim, and the cover as a round label
+  // the diameter (at least 2 px apart), from the label to just inside the rim, and the cover as a round label
   // (vinyl.label of the diameter) with a spindle hole (vinyl.hole). It turns once every vinyl.turn
   // (10 s) while music plays: a CSS animation of the transform only, which the compositor runs, so
   // nothing is laid out again and no script runs per frame. Paused, animation-play-state holds it
@@ -37,11 +37,12 @@
         transparent 0 96%,
         var(--disc) 0
       ),
-      /* A hairline ring every groove-step of the diameter (twice that of the radius). */
+      /* A hairline ring every groove-step of the diameter (twice that of the radius), at least 2 px
+         apart so a small record's rings do not run together. */
       repeating-radial-gradient(
         circle closest-side,
-        transparent 0 calc(var(--jf-vinyl-groove-step, 0.012) * 200% - 1px),
-        rgb(255 255 255 / var(--jf-vinyl-groove-alpha, 0.07)) 0 calc(var(--jf-vinyl-groove-step, 0.012) * 200%)
+        transparent 0 calc(max(var(--jf-vinyl-groove-step, 0.012) * 200%, 2px) - 1px),
+        rgb(255 255 255 / var(--jf-vinyl-groove-alpha, 0.07)) 0 max(var(--jf-vinyl-groove-step, 0.012) * 200%, 2px)
       ),
       var(--disc);
     animation: jf-vinyl-turn var(--jf-vinyl-turn, 10000ms) linear infinite paused;
