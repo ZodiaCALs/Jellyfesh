@@ -3,9 +3,10 @@
     Now Playing as a stage (Luminous, docs/ui.md, v0.0.6; controls style D). Two backdrops, chosen by
     Appearance → Now Playing Backdrop (ADR-0013): Artwork shows the core's baked, contrast-safe blurred
     artwork, crossfaded over dur-4; Misty shows the field with four glows at the artwork hue and the
-    artwork on a Clear frame. On it: the way back, the Lyrics | Queue | Info segments and the mini
-    player button floating at the top; the 380 epx artwork on shadow-3 with the title (32 epx), the
-    artist and the heart, and in a remote session Playing on {Device} and its error, quieter; the
+    artwork on a Clear frame. On it: the way back, the Lyrics | Queue | Info segments, and Show
+    Translations, Vinyl and the mini player button floating at the top; the 380 epx artwork on
+    shadow-3 (or the vinyl record, ADR-0038) with the title (32 epx), the artists and the album as
+    links, and the heart, and in a remote session Playing on {Device} and its error, quieter; the
     lyrics (40 epx, crisp, a 40 ms cascade), queue or info beside it; and every
     control in one floating Veil dock: shuffle, previous, play, next, repeat, the scrubber with its
     times, the volume, the device button and More. The scrubber, times and lyrics draw from the

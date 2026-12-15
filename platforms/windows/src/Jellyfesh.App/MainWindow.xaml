@@ -43,6 +43,7 @@
             <KeyboardAccelerator Key="M" Modifiers="Control" Invoked="OnCompactKey" />
             <KeyboardAccelerator Key="H" Modifiers="Control" Invoked="OnShuffleKey" />
             <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="OnRepeatKey" />
+            <KeyboardAccelerator Key="T" Modifiers="Control,Shift" Invoked="OnTranslationsKey" />
             <KeyboardAccelerator Key="F8" Invoked="OnMuteKey" />
             <KeyboardAccelerator Key="F9" Invoked="OnVolumeDownKey" />
             <KeyboardAccelerator Key="F10" Invoked="OnVolumeUpKey" />

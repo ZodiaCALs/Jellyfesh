@@ -1666,8 +1666,20 @@
   <data name="NowPlaying_Seek.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>再生位置</value>
   </data>
+  <data name="NowPlaying_Translations.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>翻訳を表示</value>
+  </data>
+  <data name="NowPlaying_Translations.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>翻訳を表示 (Ctrl+Shift+T)</value>
+  </data>
   <data name="NowPlaying_Views.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>再生画面の表示</value>
+  </data>
+  <data name="NowPlaying_Vinyl.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>レコード</value>
+  </data>
+  <data name="NowPlaying_Vinyl.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>レコード</value>
   </data>
   <data name="NowPlaying_Volume.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>音量</value>

@@ -1195,6 +1195,9 @@ public sealed partial class MainWindow : Window
 
     private void OnRepeatKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.CycleRepeatCommand.Execute);
 
+    /// <summary>Ctrl+Shift+T: Show Translations (ADR-0038 §2; Ctrl+T is Repeat), while the song has a translation.</summary>
+    private void OnTranslationsKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.ToggleTranslationsCommand.Execute);
+
     private void OnMuteKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.ToggleMuteCommand.Execute);
 
     private void OnVolumeDownKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.VolumeDownCommand.Execute);
