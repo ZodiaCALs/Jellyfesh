@@ -1,0 +1,34 @@
+Welcome to Jellyfesh
+
+Jellyfesh is a music player for your own music and your servers (Subsonic, Navidrome and Jellyfin), with lyrics that follow every word.
+
+Where Jellyfesh installs
+Jellyfesh installs for you only or for all users of this PC (Setup asks at its start), in the folder you choose on the next page:
+  • For you only: %LOCALAPPDATA%\Programs\Jellyfesh, without administrator rights.
+  • For all users: C:\Program Files\Jellyfesh; Windows asks for an administrator’s permission.
+  • Another folder: choose Browse… on the next page. Choose a new or empty folder: an update replaces everything in Jellyfesh’s folder, so Setup refuses a folder that holds other files.
+An update installs where Jellyfesh already is; to move it, uninstall it first. The Ready to Install page shows the folder before anything is copied.
+Your settings, library and sign-ins are kept apart from the app (%APPDATA%\Jellyfesh, %LOCALAPPDATA%\Jellyfesh and Windows Credential Manager) and stay when you uninstall Jellyfesh.
+To uninstall: Settings › Apps › Installed apps › Jellyfesh › Uninstall.
+
+What’s free
+Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, downloads, the equalizer and every setting.
+
+Jellyfesh Pro
+AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by language, singer, style and mood. Customize makes Jellyfesh yours: corners, glass, type, lyrics and layout.
+Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…
+App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.
+
+Privacy
+No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.
+A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.
+This copy of Jellyfesh checks GitHub for a newer version once a day while Check for Updates Automatically is on.
+
+Legal texts
+Read the Licence Agreement, the Privacy Policy and the Terms of Sale on Jellyfesh’s website:
+  Licence Agreement: https://zodiacals.github.io/Jellyfesh/legal/eula.html
+  Privacy Policy: https://zodiacals.github.io/Jellyfesh/legal/privacy.html
+  Terms of Sale: https://zodiacals.github.io/Jellyfesh/legal/terms-of-sale.html
+
+The installation guide, for every system:
+  https://zodiacals.github.io/Jellyfesh/install.html

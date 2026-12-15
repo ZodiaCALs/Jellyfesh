@@ -1,0 +1,34 @@
+歡迎使用 Jellyfesh
+
+Jellyfesh 是為你自己的音樂和你的伺服器（Subsonic、Navidrome 和 Jellyfin）打造的音樂播放器，歌詞隨你聽到的每個字同步顯示。
+
+Jellyfesh 的安裝位置
+Jellyfesh 可以只為你安裝，也可以為這台電腦的所有使用者安裝（安裝程式開始時會詢問），並安裝到你在下一頁選擇的資料夾：
+  • 只為你：%LOCALAPPDATA%\Programs\Jellyfesh，無需系統管理員權限。
+  • 所有使用者：C:\Program Files\Jellyfesh；Windows 會要求系統管理員許可。
+  • 其他資料夾：在下一頁按「瀏覽」選擇。請選擇新的或空的資料夾：更新會取代 Jellyfesh 資料夾中的所有內容，因此安裝程式不接受已有其他檔案的資料夾。
+更新會安裝到 Jellyfesh 已在的資料夾；如需移動，請先解除安裝。複製檔案前，「準備安裝」頁面會顯示該資料夾。
+你的設定、資料庫和登入資訊與應用程式分開儲存（%APPDATA%\Jellyfesh、%LOCALAPPDATA%\Jellyfesh 和 Windows 認證管理員），解除安裝 Jellyfesh 後仍會保留。
+解除安裝方法：設定 › 應用程式 › 已安裝的應用程式 › Jellyfesh › 解除安裝。
+
+免費功能
+除 Jellyfesh Pro 外的一切：你的資料庫和來源、歌詞、電台、下載、等化器以及所有設定。
+
+Jellyfesh Pro
+AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單分組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。
+可使用啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro › 輸入啟用碼…
+App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用碼。
+
+隱私
+無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。
+Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。
+開啟「自動檢查更新」時，此 Jellyfesh 每天向 GitHub 檢查一次是否有新版本。
+
+法律資訊
+授權合約、隱私權政策和銷售條款請見 Jellyfesh 網站：
+  授權合約：https://zodiacals.github.io/Jellyfesh/legal/eula.html
+  隱私權政策：https://zodiacals.github.io/Jellyfesh/legal/privacy.html
+  銷售條款：https://zodiacals.github.io/Jellyfesh/legal/terms-of-sale.html
+
+適用於所有系統的安裝指南：
+  https://zodiacals.github.io/Jellyfesh/install.html
