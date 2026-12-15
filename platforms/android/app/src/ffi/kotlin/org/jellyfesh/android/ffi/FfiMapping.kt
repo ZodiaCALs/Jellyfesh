@@ -401,6 +401,7 @@ object FfiMapping {
             PanelMaterial.Solid -> FPanelMaterial.SOLID
             PanelMaterial.Frosted -> FPanelMaterial.FROSTED
         },
+        welcomeSeen = settings.welcomeSeen,
     )
 
     fun ffi(sort: TrackSort): FTrackSort = when (sort) {
@@ -794,6 +795,7 @@ object FfiMapping {
             FPanelMaterial.SOLID -> PanelMaterial.Solid
             FPanelMaterial.FROSTED -> PanelMaterial.Frosted
         },
+        welcomeSeen = welcomeSeen,
     )
 
     fun FDeviceInfo.toLogic(): DeviceInfo = DeviceInfo(id, name, isDefault, sampleRates.map { it.toInt() })

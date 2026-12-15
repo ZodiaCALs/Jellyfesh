@@ -718,7 +718,8 @@ public sealed record Settings(
     DownloadSettings? Downloads = null,
     MiniPlayerSettings? MiniPlayer = null,
     NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
-    PanelMaterial PanelMaterial = PanelMaterial.Solid);
+    PanelMaterial PanelMaterial = PanelMaterial.Solid,
+    bool WelcomeSeen = false);
 
 /// <summary>What Now Playing shows behind it (ADR-0029): the backdrop, the Blurred Cover or Misty's field.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<NowPlayingBackground>))]

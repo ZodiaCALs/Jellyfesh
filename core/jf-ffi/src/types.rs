@@ -780,6 +780,12 @@ pub struct Settings {
     /// frosted fill (`Tokens.Panel.frostedAlpha`).
     #[serde(default)]
     pub panel_material: PanelMaterial,
+    /// The welcome guide has been seen (ADR-0042): show it at launch while this is off, and send
+    /// it on when the person closes the guide; Settings › About › Welcome Guide… opens it again
+    /// without changing this. Off by default; once on, the core keeps it on.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub welcome_seen: bool,
 }
 
 /// What Now Playing shows behind it (ADR-0029).

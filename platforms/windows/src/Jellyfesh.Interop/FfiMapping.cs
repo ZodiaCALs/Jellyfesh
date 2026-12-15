@@ -335,7 +335,8 @@ public static class FfiMapping
             F.NowPlayingBackground.Misty => M.NowPlayingBackground.Misty,
             _ => M.NowPlayingBackground.Artwork,
         },
-        s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid);
+        s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid,
+        s.WelcomeSeen);
 
     public static M.DevicesState ToModel(F.DevicesSnapshot d) => new(d.Version, List(d.Devices, ToModel), d.Selected);
 
@@ -1201,7 +1202,8 @@ public static class FfiMapping
             M.NowPlayingBackground.Misty => F.NowPlayingBackground.Misty,
             _ => F.NowPlayingBackground.Artwork,
         },
-        s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid);
+        s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid,
+        s.WelcomeSeen);
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 

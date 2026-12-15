@@ -566,6 +566,8 @@ struct AppSettings: Hashable, Sendable {
     var miniPlayer: MiniPlayerOptions = .defaults
     /// Settings › Appearance › Panel Material (Misty 1.2 MAT-05).
     var panelMaterial: PanelMaterial = .solid
+    /// The welcome guide has been seen (ADR-0042); the core keeps it on once it is.
+    var welcomeSeen: Bool = false
 }
 
 /// The quality downloads are asked for (`DownloadQuality`): the server's original file, or its

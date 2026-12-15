@@ -178,6 +178,7 @@ pub fn settings() -> jf::Settings {
         },
         now_playing_background: jf::NowPlayingBackground::BlurredCover,
         panel_material: jf::PanelMaterial::Frosted,
+        welcome_seen: true,
     }
 }
 

@@ -481,6 +481,7 @@ mirror_struct!(jf::Settings => Settings {
     mini_player,
     now_playing_background,
     panel_material,
+    welcome_seen,
 });
 
 use jf::NowPlayingBackground as CoreNowPlayingBackground;

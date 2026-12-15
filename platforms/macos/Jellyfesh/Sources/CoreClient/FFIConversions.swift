@@ -544,7 +544,8 @@ extension AppSettings {
             streamingQuality: StreamingQualityOption(s.streamingQuality),
             downloads: DownloadOptions(s.downloads),
             miniPlayer: MiniPlayerOptions(s.miniPlayer),
-            panelMaterial: PanelMaterial(s.panelMaterial)
+            panelMaterial: PanelMaterial(s.panelMaterial),
+            welcomeSeen: s.welcomeSeen
         )
     }
 
@@ -598,7 +599,8 @@ extension AppSettings {
             downloads: downloads.ffi,
             miniPlayer: miniPlayer.ffi,
             nowPlayingBackground: nowPlayingBackground.ffi,
-            panelMaterial: panelMaterial.ffi
+            panelMaterial: panelMaterial.ffi,
+            welcomeSeen: welcomeSeen
         )
     }
 }

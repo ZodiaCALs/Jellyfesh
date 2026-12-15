@@ -174,6 +174,8 @@ data class Settings(
     val nowPlayingBackground: NowPlayingBackground = NowPlayingBackground.Artwork,
     /** Settings › Appearance › Transparency › Panel Material (Misty 1.2 MAT-05). */
     val panelMaterial: org.jellyfesh.logic.theme.PanelMaterial = org.jellyfesh.logic.theme.PanelMaterial.Solid,
+    /** The welcome guide has been seen (ADR-0042); the core keeps it on once it is. */
+    val welcomeSeen: Boolean = false,
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */

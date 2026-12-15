@@ -73,6 +73,7 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
 /// <param name="MiniPlayer">Settings › Appearance › Mini Player (ADR-0026). Null (a record built without it) reads as <see cref="MiniPlayerSettings.Default"/>.</param>
 /// <param name="NowPlayingBackground">Settings › Appearance › Now Playing Backdrop (v0.0.10); the core keeps <see cref="Style"/> in step.</param>
 /// <param name="PanelMaterial">Settings › Appearance › Transparency › Panel Material (v0.0.10): what menus and popovers open on.</param>
+/// <param name="WelcomeSeen">The welcome guide has been seen (ADR-0042): shown at launch while false, set when it closes; the core keeps it on.</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
     BackdropStyle Style,
@@ -99,7 +100,8 @@ public sealed record AppSettings(
     DownloadSettings? Downloads = null,
     MiniPlayerSettings? MiniPlayer = null,
     NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
-    global::Jellyfesh.Appearance.PanelMaterial PanelMaterial = global::Jellyfesh.Appearance.PanelMaterial.Solid)
+    global::Jellyfesh.Appearance.PanelMaterial PanelMaterial = global::Jellyfesh.Appearance.PanelMaterial.Solid,
+    bool WelcomeSeen = false)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
     public const float DefaultTransparency = 0.5f;
