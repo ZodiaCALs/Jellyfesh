@@ -80,6 +80,15 @@ final class SettingsStore {
     func setAppearance(_ value: AppearanceOption) { update { $0.appearance = value } }
     func setNowPlayingBackground(_ value: BackdropOption) { update { $0.nowPlayingBackground = value } }
     func setPanelMaterial(_ value: PanelMaterial) { update { $0.panelMaterial = value } }
+    func setGlassStyle(_ value: GlassStyleOption) { update { $0.glassStyle = value } }
+    func setFluidMotion(_ value: FluidMotionOption) { update { $0.fluidMotion = value } }
+
+    /// Whether a glass style needs Jellyfesh Pro (ADR-0039): every one but Standard. Without Pro,
+    /// choosing one opens the Pro sheet and changes nothing.
+    nonisolated static func needsPro(_ style: GlassStyleOption) -> Bool { style != .standard }
+
+    /// Whether a Now Playing backdrop needs Jellyfesh Pro (ADR-0039): Fluid.
+    nonisolated static func needsPro(_ backdrop: BackdropOption) -> Bool { backdrop == .fluid }
     func setAppIcon(_ id: String) { update { $0.appIcon = id } }
     func setHueSource(_ value: HueSourceOption) { update { $0.hueSource = value } }
     func setReduceEffects(_ value: Bool) { update { $0.reduceEffects = value } }

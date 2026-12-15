@@ -88,8 +88,9 @@ struct RootView: View {
         .environment(\.palette, palette)
         .environment(\.effects, effects)
         .environment(\.look, style)
-        // Text without a face of its own (controls, menus) in the look's typeface.
+        // Text without a face of its own (controls, menus) in the look's typeface, or its font.
         .fontDesign(style.customized ? style.fontDesign : nil)
+        .font(style.defaultFont)
         .tint(palette[Tokens.Accent.accent])
         .onChange(of: effects.reduceMotion || effects.reduceEffects, initial: true) { _, value in
             theme.reduceMotion = value

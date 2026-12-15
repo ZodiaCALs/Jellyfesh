@@ -400,7 +400,7 @@ private struct LyricLineView: View, Equatable {
             .lyricsGlow(style, palette: palette, size: fontSize)
         } else {
             Text(line.text)
-                .font(.system(size: fontSize, weight: weight, design: style.fontDesign))
+                .font(style.face(size: fontSize, weight: weight))
                 .lineSpacing(max(0, fontSize * CGFloat(lineHeight - 1.2)))
                 .foregroundStyle(lineInk)
                 .multilineTextAlignment(textAlignment)
@@ -452,7 +452,7 @@ private struct SweptWords: View {
                           sung: sung, unsung: unsung)
             }
         }
-        .font(.system(size: fontSize, weight: weight, design: look.fontDesign))
+        .font(look.face(size: fontSize, weight: weight))
     }
 }
 

@@ -492,14 +492,73 @@ struct ThemeState: Hashable, Sendable {
     /// Now Playing Background is Blurred Cover.
     var blurredCoverLight: String? = nil
     var blurredCoverDark: String? = nil
+    /// The Fluid backdrop's four colours (ADR-0039), 0xRRGGBBAA, the base first: from the
+    /// artwork, or the field's colours at the hue. Empty from a core before v0.1.1.
+    var fluidLight: [UInt32] = []
+    var fluidDark: [UInt32] = []
 }
 
 // MARK: - Settings
 
 /// Now Playing Background (`NowPlayingBackground`, ADR-0029): the baked artwork backdrop, the
-/// Blurred Cover, or the Misty field.
+/// Blurred Cover, the Misty field, or Fluid (ADR-0039, Jellyfesh Pro): the cover's colours in
+/// soft glows that move slowly.
 enum BackdropOption: Hashable, Sendable, CaseIterable {
-    case artwork, blurredCover, misty
+    case artwork, blurredCover, misty, fluid
+}
+
+/// A glass style (`GlassStyle`, ADR-0039, Jellyfesh Pro): a recipe over Misty's grades, chosen in
+/// Settings › Appearance › Transparency.
+enum GlassStyleOption: Hashable, Sendable, CaseIterable {
+    case standard, clear, frosted, smoked, milky, deep
+}
+
+/// How the Fluid backdrop moves (`FluidMotion`, ADR-0039): slow and close, the default, or quicker
+/// and wider.
+enum FluidMotionOption: Hashable, Sendable, CaseIterable {
+    case calm, flowing, lively
+}
+
+/// How a glass style draws Misty's grades (`GlassRecipe`, ADR-0039).
+struct GlassStyleRecipe: Hashable, Sendable {
+    /// Each grade's tint alpha × this, at most opaque, before the Transparency setting.
+    var alpha: Double
+    /// Each grade's blur ×. System materials have their own blur: `thickness` stands for it here.
+    var blur: Double
+    /// The saturation behind the glass (system materials keep their own).
+    var saturation: Double
+    /// The theme colour (`glass-styles.smoke`, `.milk`, `.deep`) whose colour tints every grade, or
+    /// nil for each grade's own tint.
+    var tint: String?
+    /// Steps thicker (+) or thinner (−) than each grade's material.
+    var thickness: Int
+
+    /// Misty's grades as they are.
+    static let standard = GlassStyleRecipe(alpha: 1, blur: 1, saturation: 1.75, tint: nil, thickness: 0)
+}
+
+/// One glow of the Fluid backdrop (`FluidGlow`): a radial gradient of colour `color` (0 is the
+/// base) resting at `x`, `y` (shares of the width and height) with `radius` (a share of the longer
+/// side). At `t` ms its centre moves by `travelX · cos(2π·t/periodMs + phaseX)` across and
+/// `travelY · sin(4π·t/periodMs + phaseY)` down (shares of the longer side), and it scales by
+/// `1 + pulse · sin(2π·t/periodMs + phaseY)`.
+struct FluidGlowSpec: Hashable, Sendable {
+    var color: Int
+    var x: Double
+    var y: Double
+    var radius: Double
+    var periodMs: Int
+    var travelX: Double
+    var travelY: Double
+    var pulse: Double
+    var phaseX: Double
+    var phaseY: Double
+}
+
+/// How the Fluid backdrop moves (`FluidSpec`): fill with colour 0, then draw each glow in order.
+struct FluidBackdropSpec: Hashable, Sendable {
+    var motion: FluidMotionOption
+    var glows: [FluidGlowSpec]
 }
 
 enum HueSourceOption: Hashable, Sendable {
@@ -566,6 +625,11 @@ struct AppSettings: Hashable, Sendable {
     var miniPlayer: MiniPlayerOptions = .defaults
     /// Settings › Appearance › Panel Material (Misty 1.2 MAT-05).
     var panelMaterial: PanelMaterial = .solid
+    /// Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro): the look says
+    /// which recipe to draw (Standard while Pro is off).
+    var glassStyle: GlassStyleOption = .standard
+    /// Settings › Appearance › Fluid Motion, with the Fluid backdrop (ADR-0039).
+    var fluidMotion: FluidMotionOption = .flowing
 }
 
 /// The quality downloads are asked for (`DownloadQuality`): the server's original file, or its
@@ -1464,6 +1528,18 @@ struct LookState: Hashable, Sendable {
     /// An appearance plugin sets the look; false: every value is the Luminous default.
     var customized: Bool
     var plugin: String?
+    /// The font for the whole interface (ADR-0039): a family Customize's Typeface names, or nil
+    /// for `typeface`. The system's font stands in where it is missing.
+    var fontFamily: String? = nil
+    /// The glass style to draw (Standard while Pro is off) and its recipe: settings, not the
+    /// plugin's, so they apply whether or not the look is customized.
+    var glassStyle: GlassStyleOption = .standard
+    var glassRecipe: GlassStyleRecipe = .standard
+    /// The Now Playing backdrop the core resolves: the setting, with Fluid read as Artwork while
+    /// Pro is off.
+    var backdrop: BackdropOption = .artwork
+    /// While `backdrop` is Fluid: how its glows move.
+    var fluid: FluidBackdropSpec? = nil
 
     /// The Luminous look (`LookSnapshot::defaults`).
     static let luminous = LookState(

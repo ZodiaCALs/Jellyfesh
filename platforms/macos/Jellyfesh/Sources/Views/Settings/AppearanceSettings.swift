@@ -1,7 +1,8 @@
 // Settings › Appearance (docs/design-controls.md, "v0.0.4"), as the web's cards (SettingsCards): the
 // theme with small previews; the accent colour (follow the artwork, ten swatches or a custom hue
-// on a hue track); transparency from Solid to Clear with a live preview; Reduce motion and
-// transparency; the Now Playing background with previews; the lyrics' size, alignment,
+// on a hue track); transparency from Solid to Clear with a live preview, and from v0.1.1 the glass
+// style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; the Now Playing background with
+// previews, Fluid (Pro) and its motion among them; the lyrics' size, alignment,
 // translation and romanization, the lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player
 // (ADR-0026 §4: Keep on Top, Open When the Window Is Closed, Show Lyrics Line); the app icon
 // (ADR-0017); and Customize…, which opens Settings › Extensions › Customize (ADR-0020). Every change
@@ -105,11 +106,38 @@ struct AppearanceSettings: View {
             }
             .padding(.vertical, Tokens.Space.s3)
             SettingsDivider()
+            glassStyleRow
+            SettingsDivider()
             panelMaterialRow
             SettingsDivider()
             SettingsToggleRow("Reduce Motion and Transparency",
                               help: "Solid surfaces instead of glass, and short fades instead of movement.",
                               isOn: Binding(get: { current.reduceEffects }, set: { settings.setReduceEffects($0) }))
+        }
+    }
+
+    /// Glass Style (ADR-0039, Jellyfesh Pro): a recipe over every glass grade, which the preview
+    /// above draws as the look carries it. Without Pro a style other than Standard opens the Pro
+    /// sheet and the choice stays; solid glass has no style to change.
+    private var glassStyleRow: some View {
+        SettingsRow("Glass Style",
+                    help: "How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.") {
+            HStack(spacing: Tokens.Space.s2) {
+                if !pro.isActive {
+                    ProBadge()
+                }
+                Picker("Glass Style", selection: Binding(get: { settings.current.glassStyle }, set: { style in
+                    if SettingsStore.needsPro(style), !pro.require() { return }
+                    settings.setGlassStyle(style)
+                })) {
+                    ForEach(GlassStyleOption.allCases, id: \.self) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .disabled(effects.solidGlass)
+            }
         }
     }
 
@@ -137,8 +165,31 @@ struct AppearanceSettings: View {
     private var backdropCard: some View {
         let current = settings.current
         return SettingsCard(title: "Now Playing Backdrop", note: Text("Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.")) {
-            BackdropChoices(selection: current.nowPlayingBackground) { settings.setNowPlayingBackground($0) }
-                .padding(.vertical, Tokens.Space.s3)
+            BackdropChoices(selection: current.nowPlayingBackground, proActive: pro.isActive) { backdrop in
+                // Fluid is Jellyfesh Pro (ADR-0039): without it the Pro sheet opens instead.
+                if SettingsStore.needsPro(backdrop), !pro.require() { return }
+                settings.setNowPlayingBackground(backdrop)
+            }
+            .padding(.vertical, Tokens.Space.s3)
+            Text("Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.")
+                .lookFont(size: 13)
+                .foregroundStyle(palette[Tokens.Ink.ink70])
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, Tokens.Space.s3)
+            if current.nowPlayingBackground == .fluid && pro.isActive {
+                SettingsDivider()
+                SettingsRow("Fluid Motion") {
+                    Picker("Fluid Motion", selection: Binding(get: { settings.current.fluidMotion },
+                                                               set: { settings.setFluidMotion($0) })) {
+                        ForEach(FluidMotionOption.allCases, id: \.self) { motion in
+                            Text(motion.title).tag(motion)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
         }
     }
 
@@ -506,12 +557,15 @@ private struct TransparencyPreview: View {
     }
 }
 
-/// Artwork and Misty as small pictures of Now Playing; the chosen one has an accent ring.
+/// Artwork, Blurred Cover, Misty and Fluid as small pictures of Now Playing; the chosen one has an
+/// accent ring. Fluid carries the Pro badge while Pro is off.
 private struct BackdropChoices: View {
     var selection: BackdropOption
+    var proActive: Bool
     var choose: (BackdropOption) -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(ThemeStore.self) private var theme
 
     var body: some View {
         HStack(spacing: Tokens.Space.s3) {
@@ -528,6 +582,12 @@ private struct BackdropChoices: View {
                                 RoundedRectangle(cornerRadius: Tokens.Radius.rLg, style: .continuous)
                                     .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
                                                   lineWidth: selection == option ? 2 : 1)
+                            }
+                            .overlay(alignment: .topTrailing) {
+                                if SettingsStore.needsPro(option) && !proActive {
+                                    ProBadge()
+                                        .offset(x: 4, y: -4)
+                                }
                             }
                         Text(option.title)
                             .font(.system(size: 11, weight: selection == option ? .semibold : .regular))
@@ -570,6 +630,19 @@ private struct BackdropChoices: View {
                     .padding(3)
                     .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(palette[Tokens.Glass.tintClear]))
             }
+        case .fluid:
+            // A still picture of Fluid: the cover's colours in soft glows over the first of them.
+            let colors = Array((theme.fluid(dark: palette.isDark).map { Color(rgba: $0) }
+                + Array(repeating: Color.clear, count: 4)).prefix(4))
+            ZStack {
+                colors[0]
+                RadialGradient(colors: [colors[1], colors[1].opacity(0)], center: UnitPoint(x: 0.2, y: 0.25),
+                               startRadius: 0, endRadius: 40)
+                RadialGradient(colors: [colors[2], colors[2].opacity(0)], center: UnitPoint(x: 0.85, y: 0.3),
+                               startRadius: 0, endRadius: 36)
+                RadialGradient(colors: [colors[3], colors[3].opacity(0)], center: UnitPoint(x: 0.3, y: 0.9),
+                               startRadius: 0, endRadius: 34)
+            }
         }
     }
 }
@@ -580,6 +653,31 @@ private extension BackdropOption {
         case .artwork: return "Artwork"
         case .blurredCover: return "Blurred Cover"
         case .misty: return "Misty"
+        case .fluid: return "Fluid"
+        }
+    }
+}
+
+private extension GlassStyleOption {
+    var title: String {
+        switch self {
+        case .standard: return String(localized: "Standard")
+        case .clear: return String(localized: "Appearance.GlassStyle.Clear", defaultValue: "Clear",
+                                   comment: "A glass style: a thin tint over a light blur")
+        case .frosted: return String(localized: "Frosted")
+        case .smoked: return String(localized: "Smoked")
+        case .milky: return String(localized: "Milky")
+        case .deep: return String(localized: "Deep")
+        }
+    }
+}
+
+private extension FluidMotionOption {
+    var title: LocalizedStringKey {
+        switch self {
+        case .calm: return "Calm"
+        case .flowing: return "Flowing"
+        case .lively: return "Lively"
         }
     }
 }

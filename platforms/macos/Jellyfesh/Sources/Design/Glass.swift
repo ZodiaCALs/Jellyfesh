@@ -3,7 +3,10 @@
 // on the glass itself (MAT-04, MAT-10). macOS 26's Liquid Glass is used where the ADR allows it.
 // The Transparency setting (v0.0.4) moves each grade to a thicker or thinner material and sets
 // its tint's alpha from the shared glass-alpha port (GlassLook, GlassTransparency); at 0 % the
-// glass is solid Cloud.
+// glass is solid Cloud. A glass style (v0.1.1, ADR-0039, Jellyfesh Pro) is a recipe the look
+// carries: its thickness moves each material thicker or thinner (the system's materials have their
+// own blur and saturation), its alpha scales each tint, and Smoked, Milky and Deep tint with a
+// colour of their own; Liquid Glass takes the clear variant for Clear and the style's tint.
 
 import SwiftUI
 
@@ -39,15 +42,19 @@ enum GlassLevel {
         }
     }
 
-    /// The material at `transparency`, or nil for solid Cloud.
-    func material(transparency: Double) -> Material? {
-        GlassLook.thickness(base: baseThickness, transparency: transparency).map(Self.systemMaterial)
+    /// The material at `transparency` in a glass style, or nil for solid Cloud.
+    func material(transparency: Double, recipe: GlassStyleRecipe = .standard) -> Material? {
+        GlassLook.thickness(base: baseThickness, transparency: transparency, styleShift: recipe.thickness)
+            .map(Self.systemMaterial)
     }
 
-    /// The tint at `transparency`: the theme's tint colour with the port's alpha.
-    func tintColor(_ palette: Palette, transparency: Double) -> Color {
+    /// The tint at `transparency` in a glass style: the grade's tint colour, or the style's own
+    /// (Smoked, Milky, Deep), with the grade's alpha × the style's through the port.
+    func tintColor(_ palette: Palette, transparency: Double, recipe: GlassStyleRecipe = .standard) -> Color {
         let key = self.tint
-        return palette.color(key, alpha: GlassTransparency.alpha(palette.alpha(of: key), transparency: transparency))
+        let colour = recipe.tint.map(ThemeColorKey.init) ?? key
+        let alpha = GlassLook.styledAlpha(palette.alpha(of: key), recipe: recipe)
+        return palette.color(colour, alpha: GlassTransparency.alpha(alpha, transparency: transparency))
     }
 
     static func systemMaterial(_ thickness: GlassLook.Thickness) -> Material {
@@ -67,13 +74,15 @@ private struct GlassBackground<S: InsettableShape>: ViewModifier {
     var edge: Bool
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
+    @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
-        content
+        let recipe = look.glassRecipe
+        return content
             .background {
-                if !effects.solidGlass, let material = grade.material(transparency: effects.transparency) {
+                if !effects.solidGlass, let material = grade.material(transparency: effects.transparency, recipe: recipe) {
                     shape.fill(material)
-                        .overlay(shape.fill(grade.tintColor(palette, transparency: effects.transparency)))
+                        .overlay(shape.fill(grade.tintColor(palette, transparency: effects.transparency, recipe: recipe)))
                 } else {
                     shape.fill(palette[Tokens.Glass.cloud])
                 }
@@ -123,6 +132,7 @@ struct FloatingGlass<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.effects) private var effects
     @Environment(\.look) private var look
+    @Environment(\.palette) private var palette
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: look.radius(cornerRadius), style: .continuous)
@@ -140,11 +150,22 @@ struct FloatingGlass<Content: View>: View {
     @ViewBuilder private var liquidOrVeil: some View {
         if #available(macOS 26.0, *) {
             GlassEffectContainer {
-                content.glassEffect(.regular, in: shape)
+                content.glassEffect(liquidGlass, in: shape)
             }
         } else {
             content.glass(.veil, in: shape)
         }
+    }
+
+    /// Liquid Glass in the glass style (ADR-0039): the clear variant for a thinner style (Clear),
+    /// tinted with the style's colour at Veil's styled alpha (Smoked, Milky, Deep), else regular.
+    @available(macOS 26.0, *)
+    private var liquidGlass: Glass {
+        let recipe = look.glassRecipe
+        let glass: Glass = recipe.thickness < 0 ? .clear : .regular
+        guard let tint = recipe.tint else { return glass }
+        let alpha = GlassLook.styledAlpha(palette.alpha(of: GlassLevel.veil.tint), recipe: recipe)
+        return glass.tint(palette.color(ThemeColorKey(tint), alpha: GlassTransparency.alpha(alpha, transparency: effects.transparency)))
     }
     #else
     private var liquidOrVeil: some View {
@@ -209,6 +230,7 @@ private struct SurfaceBackground<S: InsettableShape>: ViewModifier {
     var shape: S
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
+    @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
         content
@@ -216,7 +238,7 @@ private struct SurfaceBackground<S: InsettableShape>: ViewModifier {
                 shape
                     .fill(effects.solidGlass
                         ? palette[Tokens.Glass.cloud]
-                        : GlassLevel.mist.tintColor(palette, transparency: effects.transparency))
+                        : GlassLevel.mist.tintColor(palette, transparency: effects.transparency, recipe: look.glassRecipe))
                     .elevation(Tokens.Elevation.shadow1)
             }
             .overlay {
