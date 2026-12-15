@@ -498,6 +498,7 @@ mirror_struct!(jf::Settings => Settings {
     glass_style,
     fluid_motion,
     vinyl,
+    welcome_seen,
 });
 
 use jf::NowPlayingBackground as CoreNowPlayingBackground;

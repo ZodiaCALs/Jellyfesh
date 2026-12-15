@@ -556,7 +556,8 @@ extension AppSettings {
             radioExplore: RadioExploreOption(s.radioExplore),
             glassStyle: GlassStyleOption(s.glassStyle),
             fluidMotion: FluidMotionOption(s.fluidMotion),
-            vinyl: s.vinyl
+            vinyl: s.vinyl,
+            welcomeSeen: s.welcomeSeen
         )
     }
 
@@ -614,7 +615,8 @@ extension AppSettings {
             radioExplore: radioExplore.ffi,
             glassStyle: glassStyle.ffi,
             fluidMotion: fluidMotion.ffi,
-            vinyl: vinyl
+            vinyl: vinyl,
+            welcomeSeen: welcomeSeen
         )
     }
 }

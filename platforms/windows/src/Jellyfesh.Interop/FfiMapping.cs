@@ -345,7 +345,8 @@ public static class FfiMapping
         },
         ToModel(s.GlassStyle),
         ToModel(s.FluidMotion),
-        s.Vinyl);
+        s.Vinyl,
+        s.WelcomeSeen);
 
     public static M.NowPlayingBackground ToModel(F.NowPlayingBackground b) => b switch
     {
@@ -1281,7 +1282,8 @@ public static class FfiMapping
             M.FluidMotion.Lively => F.FluidMotion.Lively,
             _ => F.FluidMotion.Flowing,
         },
-        Vinyl: s.Vinyl);
+        Vinyl: s.Vinyl,
+        WelcomeSeen: s.WelcomeSeen);
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 

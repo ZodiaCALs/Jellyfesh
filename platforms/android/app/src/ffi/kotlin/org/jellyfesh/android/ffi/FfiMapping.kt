@@ -407,6 +407,7 @@ object FfiMapping {
         glassStyle = FfiMappingV11.ffi(settings.glassStyle),
         fluidMotion = FfiMappingV11.ffi(settings.fluidMotion),
         vinyl = settings.vinyl,
+        welcomeSeen = settings.welcomeSeen,
     )
 
     fun ffi(sort: TrackSort): FTrackSort = when (sort) {
@@ -811,6 +812,7 @@ object FfiMapping {
         glassStyle = with(FfiMappingV11) { glassStyle.toLogic() },
         fluidMotion = with(FfiMappingV11) { fluidMotion.toLogic() },
         vinyl = vinyl,
+        welcomeSeen = welcomeSeen,
     )
 
     fun FDeviceInfo.toLogic(): DeviceInfo = DeviceInfo(id, name, isDefault, sampleRates.map { it.toInt() })

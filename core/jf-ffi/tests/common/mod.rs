@@ -183,6 +183,7 @@ pub fn settings() -> jf::Settings {
         glass_style: jf::GlassStyle::Smoked,
         fluid_motion: jf::FluidMotion::Lively,
         vinyl: true,
+        welcome_seen: true,
     }
 }
 

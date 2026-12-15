@@ -802,6 +802,12 @@ pub struct Settings {
     #[uniffi(default = false)]
     #[serde(default)]
     pub vinyl: bool,
+    /// The welcome guide has been seen (ADR-0042): show it at launch while this is off, and send
+    /// it on when the person closes the guide; Settings › About › Welcome Guide… opens it again
+    /// without changing this. Off by default; once on, the core keeps it on.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub welcome_seen: bool,
 }
 
 /// How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous.

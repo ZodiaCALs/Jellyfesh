@@ -647,6 +647,8 @@ struct AppSettings: Hashable, Sendable {
     /// Vinyl (Now Playing's vinyl button, ADR-0038 §4): shown only while `LookState.vinyl` says so
     /// (Pro active).
     var vinyl: Bool = false
+    /// The welcome guide has been seen (ADR-0042); the core keeps it on once it is.
+    var welcomeSeen: Bool = false
 }
 
 /// How far Radio reaches from the liked songs (`RadioExplore`, ADR-0040), from Familiar to
