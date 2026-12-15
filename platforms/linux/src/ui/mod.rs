@@ -125,15 +125,17 @@ fn config() -> Option<Config> {
     Some(config)
 }
 
-/// The official plugins installed next to the app (`<prefix>/share/jellyfesh/plugins`,
-/// `/app/...` in the Flatpak), which the core installs on first start and updates
-/// with the app. `JELLYFESH_PLUGINS_DIR` points elsewhere (development).
+/// The official plugins installed next to the app
+/// (`<prefix>/share/org.jellyfesh.Jellyfesh/plugins`, `/app/...` in the Flatpak;
+/// not `share/jellyfesh`, which under the prefix `~/.local` is the core's data
+/// folder), which the core installs on first start and updates with the app.
+/// `JELLYFESH_PLUGINS_DIR` points elsewhere (development).
 fn bundled_plugins() -> Vec<PathBuf> {
     let dir = std::env::var_os("JELLYFESH_PLUGINS_DIR")
         .map(PathBuf::from)
         .or_else(|| {
             let exe = std::env::current_exe().ok()?;
-            Some(exe.parent()?.parent()?.join("share/jellyfesh/plugins"))
+            Some(exe.parent()?.parent()?.join("share").join(APP_ID).join("plugins"))
         });
     let Some(dir) = dir else {
         return Vec::new();

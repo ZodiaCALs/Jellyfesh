@@ -719,9 +719,9 @@ jobs:
       - name: The plugins in the Flatpak
         shell: bash
         run: |
-          plugins=$(find . -path ./.flatpak-builder -prune -o -type d -path '*/files/share/jellyfesh/plugins' -print | head -n 1)
+          plugins=$(find . -path ./.flatpak-builder -prune -o -type d -path '*/files/share/org.jellyfesh.Jellyfesh/plugins' -print | head -n 1)
           if [ -z "$plugins" ]; then
-            echo "::warning title=Plugins not checked::No files/share/jellyfesh/plugins in the workspace: the Flatpak's plugins were not checked"
+            echo "::warning title=Plugins not checked::No files/share/org.jellyfesh.Jellyfesh/plugins in the workspace: the Flatpak's plugins were not checked"
             exit 0
           fi
           ls -l "$plugins"

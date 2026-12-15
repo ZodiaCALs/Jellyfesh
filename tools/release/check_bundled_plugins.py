@@ -4,8 +4,9 @@
     python3 tools/release/check_bundled_plugins.py [--direct PATH]... [--store PATH]...
     python3 tools/release/check_bundled_plugins.py --expected
 
-* Every direct download (--direct: the macOS disk image, Windows Setup's
-  installed app, the Linux Flatpak's files, the Android APK, Jellyfesh Web)
+* Every direct download (--direct: the macOS disk image and installer
+  package, Windows Setup's installed app, the Linux Flatpak's files and
+  tarball, the Android APK, Jellyfesh Web)
   holds each unofficial plugin of plugins/community, <id>.jfpkg with the id in
   its manifest.toml. The app installs them and keeps them off until Allow
   Unofficial Plugins is on.
@@ -16,8 +17,9 @@
 
 PATH is a folder (every file under it), a zip archive (.zip, .apk, .aab,
 .msix, .msixbundle, .appx, .appxbundle, with the archives inside it read too),
-a disk image (.dmg: attached read-only with hdiutil, on macOS only) or an
-installer package (.pkg: expanded with pkgutil, on macOS only).
+a tarball (.tar.gz, .tgz: its names, nothing extracted), a disk image (.dmg:
+attached read-only with hdiutil, on macOS only) or an installer package (.pkg:
+expanded with pkgutil, on macOS only).
 
 --expected prints the package names every direct download must hold, one per
 line (ci.yml makes stand-in packages with them). Exits 1 and names each
@@ -29,6 +31,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import zipfile
@@ -79,11 +82,17 @@ def packages(path):
                 return in_archive(archive)
         except zipfile.BadZipFile as e:
             raise Problem(f"{path} is not a zip archive ({e})")
+    if lower.endswith((".tar.gz", ".tgz")):
+        try:
+            with tarfile.open(path, "r:gz") as archive:
+                return {name.rsplit("/", 1)[-1] for name in archive.getnames() if name.endswith(PACKAGE)}
+        except (tarfile.TarError, OSError) as e:
+            raise Problem(f"{path} is not a gzipped tarball ({e})")
     if lower.endswith(".dmg"):
         return in_disk_image(path)
     if lower.endswith(".pkg"):
         return in_installer(path)
-    raise Problem(f"{path} is not a folder, a zip archive, a disk image or an installer package")
+    raise Problem(f"{path} is not a folder, a zip archive, a tarball, a disk image or an installer package")
 
 
 def in_folder(folder):
