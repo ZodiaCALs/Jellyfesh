@@ -790,6 +790,11 @@
     <string name="radio_about">お気に入りに似た曲を、ライブラリとソースから。</string>
     <string name="radio_like_first">何曲かお気に入りにしてから、ラジオを開始してください。</string>
     <string name="radio_offline">オフラインで、お気に入りの曲がこのデバイスにありません。</string>
+    <string name="radio_explore">探索の範囲</string>
+    <string name="radio_explore_desc">ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。</string>
+    <string name="radio_explore_familiar">おなじみ</string>
+    <string name="radio_explore_balanced">バランス</string>
+    <string name="radio_explore_adventurous">冒険的</string>
     <string name="group_not_sorted">未分類</string>
     <string name="group_not_sorted_reason">%1$sはAIでの曲の利用を許可していません。</string>
 </resources>
