@@ -196,16 +196,18 @@ public enum MiniPlayerStyle
 
 /// <summary>
 /// The <c>Look</c> slice: every value resolved by the core (ADR-0020 §2). With
-/// <see cref="Customized"/> false every value is the Luminous default.
+/// <see cref="Customized"/> false every value but <see cref="Vinyl"/> is the Luminous default.
+/// Lyrics have no glow (ADR-0038 §1).
 /// </summary>
 /// <param name="CornerScale">Radii ×, 0–2.</param>
 /// <param name="Glass">Glass alpha and blur ×, 0–1 (Reduce Transparency and the Transparency setting still win).</param>
 /// <param name="Aurora">The aurora field's strength, 0–1.</param>
 /// <param name="TextScale">Every type size ×, 0.85–1.30.</param>
-/// <param name="LyricsGlow">0–1.</param>
 /// <param name="Sidebar">The places shown, in order.</param>
 /// <param name="Home">Home's sections, in order.</param>
 /// <param name="Plugin">The appearance plugin that made it.</param>
+/// <param name="Vinyl">Now Playing's artwork as a turning record (ADR-0038 §4): the Vinyl setting
+/// while Pro is active, with or without an appearance plugin.</param>
 public sealed record LookState(
     ulong Version,
     float CornerScale,
@@ -215,14 +217,14 @@ public sealed record LookState(
     float TextScale,
     Density Density,
     LyricsWeight LyricsWeight,
-    float LyricsGlow,
     LyricsHighlight LyricsHighlight,
     IReadOnlyList<Place> Sidebar,
     IReadOnlyList<HomeSection> Home,
     NowPlayingLayout NowPlaying,
     MiniPlayerStyle MiniPlayer,
     bool Customized,
-    string? Plugin)
+    string? Plugin,
+    bool Vinyl = false)
 {
     /// <summary>The token field.aurora-strength, the default aurora.</summary>
     public const float DefaultAurora = 0.75f;
@@ -237,7 +239,6 @@ public sealed record LookState(
         TextScale: 1f,
         Density.Standard,
         LyricsWeight.Bold,
-        LyricsGlow: 0.6f,
         new LyricsHighlight.Artwork(),
         [Place.Home, Place.Albums, Place.Artists, Place.Songs, Place.Playlists, Place.Favourites, Place.Search, Place.Sources],
         [HomeSection.Summary, HomeSection.RecentlyAdded, HomeSection.RecentlyPlayed, HomeSection.MostPlayed],
@@ -469,8 +470,8 @@ public static class LookRules
         _ => (HighlightInk.Ink, 0u),
     };
 
-    /// <summary>The glow around the current line, 0–1: none unless a look is customized (v0.0.6 had none).</summary>
-    public static double LyricsGlow(LookState look) => look.Customized ? Unit(look.LyricsGlow, 0) : 0;
+    /// <summary>Now Playing's vinyl record (ADR-0038 §4): the core sets it only while Pro is active.</summary>
+    public static bool Vinyl(LookState look) => look.Vinyl;
 
     /// <summary>
     /// How Now Playing is arranged on a wide window for the look's layout and the pane chosen:

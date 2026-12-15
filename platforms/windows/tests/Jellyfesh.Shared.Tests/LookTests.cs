@@ -54,9 +54,9 @@ public class LookTests
         Assert.Equal((HighlightInk.Custom, 0x12ABEFu), LookRules.Highlight(LookState.Default with { LyricsHighlight = new LyricsHighlight.Custom(0xFF12ABEF) }));
 
         // v0.0.6 had no glow: the default look draws none although its glow is 0.6.
-        Assert.Equal(0, LookRules.LyricsGlow(LookState.Default));
-        Assert.Equal(0.6, LookRules.LyricsGlow(LookState.Default with { Customized = true }), 6);
-        Assert.Equal(1, LookRules.LyricsGlow(LookState.Default with { Customized = true, LyricsGlow = 7f }));
+        // The vinyl record needs Pro but no appearance plugin (ADR-0038 §4): the core sets it.
+        Assert.False(LookRules.Vinyl(LookState.Default));
+        Assert.True(LookRules.Vinyl(LookState.Default with { Vinyl = true }));
     }
 
     [Fact]

@@ -224,7 +224,12 @@ public static class FfiMapping
         n.Quality is null ? null : ToModel(n.Quality),
         n.Qualities is null ? null : List(n.Qualities, ToModel),
         n.QualityNote is null ? null : ToModel(n.QualityNote),
-        n.QualityLevel is { } level ? ToModel(level) : null);
+        n.QualityLevel is { } level ? ToModel(level) : null,
+        n.Artists is null ? null : List(n.Artists, ToModel),
+        n.AlbumPage is null ? null : ToModel(n.AlbumPage));
+
+    /// <summary>A piece of Now Playing's artist line (ADR-0038 §3).</summary>
+    public static M.ArtistLink ToModel(F.ArtistLink a) => new(a.Text, a.Page is null ? null : ToModel(a.Page));
 
     public static M.ArtworkRef ToModel(F.ArtworkRef a) => a switch
     {
@@ -335,7 +340,8 @@ public static class FfiMapping
             F.NowPlayingBackground.Misty => M.NowPlayingBackground.Misty,
             _ => M.NowPlayingBackground.Artwork,
         },
-        s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid);
+        s.PanelMaterial == F.PanelMaterial.Frosted ? global::Jellyfesh.Appearance.PanelMaterial.Frosted : global::Jellyfesh.Appearance.PanelMaterial.Solid,
+        s.Vinyl);
 
     public static M.DevicesState ToModel(F.DevicesSnapshot d) => new(d.Version, List(d.Devices, ToModel), d.Selected);
 
@@ -453,7 +459,9 @@ public static class FfiMapping
         r.Device is null ? null : ToModel(r.Device),
         List(r.Devices, ToModel),
         r.Error,
-        r.QualityNote is null ? null : ToModel(r.QualityNote));
+        r.QualityNote is null ? null : ToModel(r.QualityNote),
+        r.Artists is null ? null : List(r.Artists, ToModel),
+        r.AlbumPage is null ? null : ToModel(r.AlbumPage));
 
     public static M.RemoteDevice ToModel(F.RemoteDevice d) => new(
         d.Id,
@@ -572,7 +580,6 @@ public static class FfiMapping
             F.LyricsWeight.Heavy => M.LyricsWeight.Heavy,
             _ => M.LyricsWeight.Bold,
         },
-        l.LyricsGlow,
         l.LyricsHighlight switch
         {
             F.LyricsHighlight.Accent => new M.LyricsHighlight.Accent(),
@@ -611,7 +618,8 @@ public static class FfiMapping
             _ => M.MiniPlayerStyle.Bar,
         },
         l.Customized,
-        l.Plugin);
+        l.Plugin,
+        l.Vinyl);
 
     public static M.ProState ToModel(F.ProSnapshot p) => new(
         p.Version,
@@ -1201,7 +1209,8 @@ public static class FfiMapping
             M.NowPlayingBackground.Misty => F.NowPlayingBackground.Misty,
             _ => F.NowPlayingBackground.Artwork,
         },
-        s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid);
+        s.PanelMaterial == global::Jellyfesh.Appearance.PanelMaterial.Frosted ? F.PanelMaterial.Frosted : F.PanelMaterial.Solid,
+        Vinyl: s.Vinyl);
 
     public static F.TrackQuery ToFfi(M.TrackQuery q) => new(q.Offset, q.Limit, ToFfi(q.Sort), q.Descending, q.AlbumId, q.ArtistId);
 
