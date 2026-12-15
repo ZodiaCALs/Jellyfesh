@@ -87,6 +87,14 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty]
     private string _subtitle = string.Empty;
 
+    /// <summary>Now Playing's artist line in pieces, each with the page it opens or none (ADR-0038 §3).</summary>
+    [ObservableProperty]
+    private IReadOnlyList<NamePart> _artistParts = [];
+
+    /// <summary>Now Playing's album name and its page; null without an album.</summary>
+    [ObservableProperty]
+    private NamePart? _albumPart;
+
     [ObservableProperty]
     private string? _artworkUri;
 
@@ -494,6 +502,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         Subtitle = item is null ? string.Empty
             : item.Album is null ? Artist
             : _s.L.Format("Player_ArtistAlbum", Artist, item.Album);
+        ShowNames(r.Artists, item is null ? null : Artist, item?.Album, r.AlbumPage);
         ShowArtwork(item?.Artwork);
         FormatText = string.Empty;
         QualityText = string.Empty;
@@ -776,6 +785,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         Subtitle = np is null ? string.Empty
             : np.Album is null ? Artist
             : _s.L.Format("Player_ArtistAlbum", Artist, np.Album);
+        ShowNames(np?.Artists, np is null ? null : Artist, np?.Album, np?.AlbumPage);
         ShowArtwork(np?.Artwork);
         // What is decoded (the core's AudioFormat) once the engine opened the track, else the stream's facts.
         FormatText = np?.Quality is { } decoded && DetailsRows.FormatLine(decoded, _s.L) is { } line
@@ -805,6 +815,18 @@ public sealed partial class PlayerViewModel : ObservableObject
             _ = RefreshFavoriteAsync(key, np?.Track);
             _ = RefreshYearAsync(np);
         }
+    }
+
+    /// <summary>Now Playing's names with their pages; the same names again change nothing.</summary>
+    private void ShowNames(IReadOnlyList<ArtistLink>? artists, string? artistLine, string? album, ItemRef? albumPage)
+    {
+        var parts = NowPlayingNames.Artists(artists, artistLine);
+        if (!parts.SequenceEqual(ArtistParts))
+        {
+            ArtistParts = parts;
+        }
+
+        AlbumPart = NowPlayingNames.Album(album, albumPage);
     }
 
     /// <summary>

@@ -262,6 +262,16 @@ public static class TrackPlaces
         return found.Value;
     }
 
+    /// <summary>
+    /// The library album with this id, found by its title, or null: Now Playing's album link names
+    /// the album by id (ADR-0038 §3), and its page's header wants the album artist, year and cover.
+    /// </summary>
+    public static async Task<Album?> LibraryAlbumAsync(ShellServices s, long id, string title)
+    {
+        var found = await s.QueryAsync(c => c.SearchLibrary(title, SearchLimit).Albums.FirstOrDefault(a => a.Id == id));
+        return found.Value;
+    }
+
     /// <summary>The library artist of a library song (its artist, else its album artist), or null.</summary>
     public static Task<Artist?> ArtistAsync(ShellServices s, TrackItem item) => ArtistAsync(s, item.Ref);
 

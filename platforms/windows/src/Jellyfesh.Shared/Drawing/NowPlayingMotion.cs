@@ -28,8 +28,6 @@ public static class NowPlayingMotion
     /// <summary>player.artwork-paused-scale.</summary>
     public const double ArtworkPausedScale = 0.88;
 
-    /// <summary>lyrics.scale-inactive (Luminous: 92 %): every line but the active one, scaled from its start edge.</summary>
-    public const double InactiveLineScale = 0.92;
 
     /// <summary>lyrics.scale-small.</summary>
     public const double SmallLyrics = 0.8;
@@ -72,8 +70,6 @@ public static class NowPlayingMotion
         : activeIndex >= 0 && index < activeIndex ? LyricLineRole.Sung
         : LyricLineRole.Upcoming;
 
-    /// <summary>A line's scale: full for the active line, <see cref="InactiveLineScale"/> for the others.</summary>
-    public static double LineScale(LyricLineRole role) => role == LyricLineRole.Active ? 1 : InactiveLineScale;
 
     /// <summary>
     /// How much later than the scroll line <paramref name="index"/> starts moving: nothing for the

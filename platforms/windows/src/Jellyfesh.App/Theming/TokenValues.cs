@@ -45,7 +45,6 @@ internal static class TokenValues
         ["Player.MiniProgress"] = Tokens.Player.MiniProgress,
         ["Player.BarHeight"] = Tokens.Player.BarHeight,
         ["Player.ArtworkPausedScale"] = Tokens.Player.ArtworkPausedScale,
-        ["Lyrics.ScaleInactive"] = Tokens.Lyrics.ScaleInactive,
         ["Lyrics.StaggerMs"] = Tokens.Lyrics.StaggerMs,
         ["EdgeBlur.TopHeight"] = Tokens.EdgeBlur.TopHeight,
         ["EdgeBlur.BottomHeight"] = Tokens.EdgeBlur.BottomHeight,
