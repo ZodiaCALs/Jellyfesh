@@ -57,6 +57,7 @@ src/ui/state.rs
 src/ui/style.rs
 src/ui/thumbs.rs
 src/ui/transport.rs
+src/ui/welcome.rs
 src/ui/widgets/art.rs
 src/ui/widgets/barcolumns.rs
 src/ui/widgets/evencolumns.rs

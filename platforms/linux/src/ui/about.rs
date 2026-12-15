@@ -3,8 +3,8 @@
 //! formal spaced-capitals wordmark (ink on light, white on dark;
 //! design/brand), the version from the build, the website, the third-party
 //! licences, the Licence Agreement and the Privacy Policy where the build
-//! knows them (`logic::about`), Check for Updates in direct downloads (the
-//! core's `Update` slice), and the design credits.
+//! knows them (`logic::about`), Welcome Guide… (ADR-0042), Check for Updates
+//! in direct downloads (the core's `Update` slice), and the design credits.
 
 use std::path::PathBuf;
 
@@ -219,6 +219,13 @@ pub fn section() -> gtk::Box {
     let places = gtk::ListBox::new();
     places.add_css_class("boxed-list");
     places.set_selection_mode(gtk::SelectionMode::None);
+    // The welcome guide again (ADR-0042).
+    let guide = adw::ActionRow::builder()
+        .title(tr("Welcome Guide…"))
+        .activatable(true)
+        .build();
+    guide.connect_activated(|_| crate::ui::welcome::present());
+    places.append(&guide);
     if let Some(l) = &links {
         let site = l.website.clone();
         places.append(&link_row(&tr("Website"), Some(&l.website), move || {
