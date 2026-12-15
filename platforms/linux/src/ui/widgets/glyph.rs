@@ -180,6 +180,19 @@ fn data(name: &str) -> Option<(Mode, &'static str)> {
             "M12 10.75a1.25 1.25 0 1 1 0 2.5a1.25 1.25 0 1 1 0-2.5z M8.75 8.5a5 5 0 0 0 0 7 \
              M15.25 8.5a5 5 0 0 1 0 7 M5.75 5.75a9 9 0 0 0 0 12.5 M18.25 5.75a9 9 0 0 1 0 12.5",
         ),
+        // Now Playing's vinyl record (ADR-0038): a disc, a groove on each side,
+        // and its label (the web's).
+        "vinyl" => (
+            Stroke,
+            "M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17z M12 9.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z \
+             M16.2 7.8a6 6 0 0 1 1.8 4.2 M7.8 16.2a6 6 0 0 1-1.8-4.2",
+        ),
+        // Show Translations (ADR-0038): a character beside an A (the web's).
+        "translate" => (
+            Stroke,
+            "M4 5.5h7.5 M7.75 4v1.5 M5.5 5.5c.9 2.9 2.8 5 5.5 6 M10 5.5c-.9 2.9-2.8 5-5.5 6 \
+             M12.5 20l3.75-9 3.75 9 M13.9 16.8h4.7",
+        ),
         _ => return None,
     })
 }
@@ -327,6 +340,8 @@ mod tests {
     fn every_glyph_has_data() {
         for name in [
             "back",
+            "vinyl",
+            "translate",
             "lyrics",
             "queue",
             "speaker",

@@ -2,6 +2,12 @@
 //!
 //! Without artwork (or until it is decoded) the widget shows its CSS
 //! background with a quiet note glyph, so a grid of covers never jumps.
+//!
+//! Now Playing's artwork can be the vinyl record instead (ADR-0038 §4,
+//! [`Art::set_vinyl`]): a `#141416` disc with hairline grooves, the cover as
+//! its round label with a spindle hole, drawn turned by [`Art::set_angle`].
+//! The disc is recorded once per size and only its transform changes from
+//! frame to frame, so turning it lays nothing out again.
 
 use std::cell::{Cell, RefCell};
 
@@ -25,6 +31,12 @@ mod imp {
         /// Grows past its size with the space it gets (grid cards) or not.
         pub fixed: Cell<bool>,
         pub generation: Cell<u64>,
+        /// The vinyl record instead of the square cover.
+        pub vinyl: Cell<bool>,
+        /// How far the record has turned, in degrees.
+        pub angle: Cell<f32>,
+        /// The disc and its grooves, recorded for one side length.
+        pub disc: RefCell<Option<(f32, Option<gsk::RenderNode>)>>,
     }
 
     #[glib::object_subclass]
@@ -69,6 +81,10 @@ mod imp {
             }
             let side = w.min(h);
             let bounds = graphene::Rect::new((w - side) / 2.0, (h - side) / 2.0, side, side);
+            if self.vinyl.get() {
+                self.draw_vinyl(snapshot, &bounds);
+                return;
+            }
             let radius = if self.round.get() {
                 side / 2.0
             } else {
@@ -119,6 +135,101 @@ mod imp {
             }
         }
     }
+
+    impl Art {
+        /// The record in `bounds` (a square), turned by the angle.
+        fn draw_vinyl(&self, snapshot: &gtk::Snapshot, bounds: &graphene::Rect) {
+            let side = bounds.width();
+            let half = side / 2.0;
+            snapshot.save();
+            snapshot.translate(&graphene::Point::new(bounds.x() + half, bounds.y() + half));
+            snapshot.rotate(self.angle.get());
+            snapshot.translate(&graphene::Point::new(-half, -half));
+            if let Some(disc) = self.disc_node(side) {
+                snapshot.append_node(&disc);
+            }
+            // The cover as the round label.
+            let label = side * super::LABEL;
+            let at = (side - label) / 2.0;
+            let label_rect = graphene::Rect::new(at, at, label, label);
+            snapshot.push_rounded_clip(&super::circle(&label_rect));
+            match self.texture.borrow().as_ref() {
+                Some(texture) => {
+                    let (tw, th) = (texture.width() as f32, texture.height() as f32);
+                    let scale = (label / tw).max(label / th);
+                    let (dw, dh) = (tw * scale, th * scale);
+                    let rect = graphene::Rect::new(at + (label - dw) / 2.0, at + (label - dh) / 2.0, dw, dh);
+                    snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Trilinear, &rect);
+                }
+                None => snapshot.append_color(&super::LABEL_EMPTY, &label_rect),
+            }
+            snapshot.pop();
+            // The spindle hole.
+            let hole = side * super::HOLE;
+            let hole_rect = graphene::Rect::new((side - hole) / 2.0, (side - hole) / 2.0, hole, hole);
+            snapshot.push_rounded_clip(&super::circle(&hole_rect));
+            snapshot.append_color(&super::DISC, &hole_rect);
+            snapshot.pop();
+            snapshot.restore();
+        }
+
+        /// The disc with its grooves at `side` px, recorded once per size.
+        fn disc_node(&self, side: f32) -> Option<gsk::RenderNode> {
+            if let Some((cached, node)) = self.disc.borrow().as_ref()
+                && (*cached - side).abs() < 0.5
+            {
+                return node.clone();
+            }
+            let node = super::record_disc(side);
+            *self.disc.borrow_mut() = Some((side, node.clone()));
+            node
+        }
+    }
+}
+
+/// The record's tokens (ADR-0038 §4).
+const LABEL: f32 = jf_tokens::vinyl::LABEL;
+const HOLE: f32 = jf_tokens::vinyl::HOLE;
+const GROOVE_STEP: f32 = jf_tokens::vinyl::GROOVE_STEP;
+const GROOVE_ALPHA: f32 = jf_tokens::vinyl::GROOVE_ALPHA;
+/// The disc, `#141416` in both appearances.
+const DISC: gdk::RGBA = gdk::RGBA::new(0x14 as f32 / 255.0, 0x14 as f32 / 255.0, 0x16 as f32 / 255.0, 1.0);
+/// The label before the cover arrives.
+const LABEL_EMPTY: gdk::RGBA = gdk::RGBA::new(0.24, 0.24, 0.26, 1.0);
+
+/// A circle filling `rect` (a square), as a rounded clip.
+fn circle(rect: &graphene::Rect) -> gsk::RoundedRect {
+    let r = rect.width() / 2.0;
+    let corner = graphene::Size::new(r, r);
+    gsk::RoundedRect::new(*rect, corner, corner, corner, corner)
+}
+
+/// The disc at `side` px: the dark circle, and a hairline ring every
+/// `vinyl.groove-step` of the diameter from just outside the label to just
+/// inside the rim.
+fn record_disc(side: f32) -> Option<gsk::RenderNode> {
+    let snapshot = gtk::Snapshot::new();
+    let rect = graphene::Rect::new(0.0, 0.0, side, side);
+    snapshot.push_rounded_clip(&circle(&rect));
+    snapshot.append_color(&DISC, &rect);
+    let center = graphene::Point::new(side / 2.0, side / 2.0);
+    let step = (side * GROOVE_STEP).max(2.0);
+    let inner = side * (LABEL / 2.0 + 0.02);
+    let outer = side * 0.48;
+    let builder = gsk::PathBuilder::new();
+    let mut radius = inner;
+    while radius <= outer {
+        builder.add_circle(&center, radius);
+        radius += step;
+    }
+    let stroke = gsk::Stroke::new(1.0);
+    snapshot.append_stroke(
+        &builder.to_path(),
+        &stroke,
+        &gdk::RGBA::new(1.0, 1.0, 1.0, GROOVE_ALPHA),
+    );
+    snapshot.pop();
+    snapshot.to_node()
 }
 
 glib::wrapper! {
@@ -205,6 +316,26 @@ impl Art {
 
     pub fn texture(&self) -> Option<gdk::Texture> {
         self.imp().texture.borrow().clone()
+    }
+
+    /// Draws the vinyl record instead of the square cover (ADR-0038 §4).
+    pub fn set_vinyl(&self, vinyl: bool) {
+        if self.imp().vinyl.replace(vinyl) != vinyl {
+            if vinyl {
+                self.add_css_class("vinyl");
+            } else {
+                self.remove_css_class("vinyl");
+            }
+            self.queue_draw();
+        }
+    }
+
+    /// Turns the record to `degrees`; only its transform changes, nothing is
+    /// laid out again.
+    pub fn set_angle(&self, degrees: f32) {
+        if (self.imp().angle.replace(degrees) - degrees).abs() > f32::EPSILON {
+            self.queue_draw();
+        }
     }
 }
 

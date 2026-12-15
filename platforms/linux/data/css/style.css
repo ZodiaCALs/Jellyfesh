@@ -1120,6 +1120,23 @@ button.np-back:hover {
   background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.08);
 }
 
+/* Show Translations and Vinyl (ADR-0038), round, at the top bar's end. */
+button.np-tool {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: {{ink.ink-90}};
+}
+
+button.np-tool:hover {
+  background-color: mix(@jf_tint_veil, {{ink.ink-90}}, 0.08);
+}
+
+button.np-tool.on {
+  background-color: {{accent.accent-soft}};
+  color: {{accent.accent-text}};
+}
+
 .np-main {
   padding: {{space.s6}} {{space.s9}} {{space.s4}};
 }
@@ -1140,6 +1157,12 @@ button.np-back:hover {
 /* Luminous: the hero artwork with shadow-3. */
 .style-artwork art.np-art {
   box-shadow: {{elevation.shadow-3}};
+}
+
+/* The vinyl record (ADR-0038 §4): round, with the artwork's shadow. */
+art.np-art.vinyl,
+.np-art-frame.vinyl {
+  border-radius: 9999px;
 }
 
 /* Misty: the artwork is hero media on a Clear glass frame. */
