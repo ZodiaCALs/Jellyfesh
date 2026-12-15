@@ -10,22 +10,19 @@
 
 import SwiftUI
 
-/// The names under the title, each with a page a link.
+/// The names under the title, each with a page a link. The type role comes from the caller.
 struct NowPlayingNamesText: View {
     var item: PlayingItem
-    var font: Font
     var lineLimit: Int
 
     @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
-    @Environment(\.effects) private var effects
     @State private var hovering = false
 
     private static let scheme = "jellyfesh-names"
 
     var body: some View {
         Text(attributed)
-            .font(font)
             .foregroundStyle(palette[Tokens.Ink.ink70])
             .tint(palette[Tokens.Ink.ink70])
             .lineLimit(lineLimit)

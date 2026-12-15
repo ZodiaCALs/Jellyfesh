@@ -14229,6 +14229,28 @@
         }
       }
     },
+    "Vinyl": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レコード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑胶唱片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑膠唱片"
+          }
+        }
+      }
+    },
     "Violet": {
       "localizations": {
         "ja": {
