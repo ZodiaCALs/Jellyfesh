@@ -272,7 +272,8 @@ every screen; Now Playing becomes a stage.
 * **Now Playing.** The Artwork backdrop (the core's bake) behind
   everything; artwork 380 px with `shadow-3`; title 32 px
   (`type-roles.now-playing-title`); lyrics 40 px bold, line height 1.18
-  (`lyrics.line`), inactive lines at 92 % (`lyrics.scale-inactive`), the
+  (`lyrics.line`), every line at the same size (v0.1.1: inactive lines are
+  no longer scaled to 92 %, ADR-0038), the
   cascade 40 ms apart (`lyrics.stagger`); every control in one floating
   Veil **dock** (radius 40, 80 high on desktops; a dock card with radius 32
   on phones): shuffle, previous, play, next, repeat, the scrubber with times,
@@ -331,12 +332,13 @@ check the code: the code list couldn't be verified. Update Jellyfesh, then
 try again."
 
 **The Look slice** (ADR-0020) applies live everywhere: corner radii, glass,
-aurora, typeface, text size, density, the lyrics' weight, glow and
-highlight, the order of the sidebar (navigation pane, Library switcher) and
-of Home, the Now Playing layout (Stage, Artwork, Lyrics) and the
-player bar's style (Bar, Compact, Floating; the Look calls it the
-mini-player, which is not the mini player window). With `customized` false every value is
-the v0.0.6 default.
+aurora, typeface, text size, density, the lyrics' weight and highlight (the
+glow is gone since v0.1.1, ADR-0038), the order of the sidebar (navigation
+pane, Library switcher) and of Home, the Now Playing layout (Stage, Artwork,
+Lyrics), the player bar's style (Bar, Compact, Floating; the Look calls it
+the mini-player, which is not the mini player window) and, from v0.1.1, the
+vinyl record. With `customized` false every value but `vinyl` is the v0.0.6
+default.
 
 ## Discover, details, comments and the lyrics bar (v0.0.7)
 
@@ -376,7 +378,10 @@ player bar on desktops and the web, and above the capsule on Android.
 opens a floating, always-on-top window with the current and next line; it
 can be locked so clicks pass through, and closed from its own button or
 the More menu. Settings › Appearance › Lyrics adds **Show Lyrics Bar** and
-**Desktop Lyrics**.
+**Desktop Lyrics**. From v0.1.1 its lines are crisp, with no shadow: they
+sit on a dark plate (black at 45 %, 60 % while pointed at) on macOS and
+Linux, on acrylic on Windows and on the window's own background on the web
+(ADR-0038).
 
 **Jellyfesh Web and services that refuse browsers.** Before signing in to
 a source the browser cannot reach: "{Service} doesn't let browsers connect
@@ -787,6 +792,51 @@ Songs like the person's liked songs, from the library and the sources
 * The glyph: a point sending waves both ways (Jellyfesh Web's; SF Symbol
   `dot.radiowaves.left.and.right` on macOS).
 
+## Now Playing: crisp lyrics, translations, links and the record (v0.1.1)
+
+ADR-0038, in every app.
+
+* **Crisp lyrics.** Nothing in lyrics is blurred, scaled, shadowed or
+  glowing: Now Playing's lyrics, the line under the cover (the Artwork
+  layout), the lyrics bar, the mini player's line and Desktop Lyrics. Every
+  line keeps its size; lines still to come are `lyrics.ink-inactive`, sung
+  ones `ink-30`, the active line `ink-90` or the look's highlight, in the
+  look's weight. Customize has no Glow setting (Customize 0.0.8); a glow
+  kept from before is dropped. The lyric colours stay.
+* **Show Translations** (a toggle with the setting's name and its on or
+  off state): in Now Playing's top bar while the song's lyrics have a
+  translation with at least one line, hidden otherwise. It switches
+  Settings › Appearance › Lyrics › Show Translations, so the lyrics, the
+  lyrics bar and the line under the cover follow. Keys: ⌥⌘T on macOS (View
+  › Show Translations), Ctrl+T on Linux, Ctrl+Shift+T on Windows (Ctrl+T is
+  Repeat there), T in Jellyfesh Web (browsers keep Ctrl+T and Ctrl+Shift+T);
+  none on Android. The key does nothing while the button is hidden.
+* **Vinyl** (a toggle, beside Show Translations): turns the artwork into a
+  record in every Now Playing layout. It is part of Customize: without Pro
+  it opens the Pro sheet; Pro Preview builds have it. The core keeps the
+  choice (`Settings.vinyl`) and says when the record shows
+  (`LookSnapshot.vinyl`).
+  * The record: a disc of #141416 in both appearances; hairline grooves of
+    white at 7 % (`vinyl.groove-alpha`) every 1.2 % of the diameter
+    (`vinyl.groove-step`, at least 2 px apart) from the label to the rim;
+    the cover as a round label of 42 % of the diameter (`vinyl.label`) with
+    a spindle hole of 3 % (`vinyl.hole`); the artwork's shadow. No sheen.
+  * It turns once every 10 s (`vinyl.turn`), linearly, while music plays;
+    paused or stopped it stays where it is and goes on from there; with
+    Reduce Motion (the system's, or Reduce Motion and Transparency) it does
+    not turn. It rests at 88 % while paused, as the cover does. It turns on
+    the GPU without laying anything out again.
+* **The names.** The artists and the album under the title (and beside the
+  Lyrics layout's small cover) are links: the line the core gives in pieces
+  (`NowPlaying.artists`, `album_page`; ADR-0038 §3), " · " before the album.
+  Each artist with a page is its own link: library songs open the library's
+  artist and album pages; a source's song opens the source's pages when its
+  plugin gave their ids (its primary artist and its album); everything else
+  is plain text. A link is underlined while pointed at, reachable with Tab
+  (or the screen reader) with the name as its label and Go to Artist or Go
+  to Album as its hint, and choosing it closes Now Playing and opens the
+  page the way the player bar's names do.
+
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·
@@ -996,7 +1046,9 @@ macOS): Space Play or Pause · Ctrl+→ / Ctrl+← Next / Previous Song ·
 Shift+→ / Shift+← Skip 5 Seconds · Ctrl+↑ / Ctrl+↓ Volume · Ctrl+F Search ·
 Ctrl+M Open Mini Player (⌥⌘M on macOS, where ⌘M minimises) · Ctrl+, Settings
 · Esc Back (and closes Now Playing). Anything more follows the platform's
-own conventions and must not reuse these keys.
+own conventions and must not reuse these keys: Show Translations (v0.1.1)
+is ⌥⌘T on macOS, Ctrl+T on Linux, Ctrl+Shift+T on Windows and T on the
+web.
 
 ## Allowed differences
 
@@ -1056,6 +1108,8 @@ own conventions and must not reuse these keys.
 * **Android:**
   * It asks for access to music and offers "Find Music on This Phone" before
     folders.
+  * Now Playing's Show Translations and Vinyl sit in one glass capsule
+    before the panes' buttons, and have no key.
   * It asks for **Local Network** access before connecting to a server on
     the home network (Android 17).
   * No Desktop Lyrics: the lyrics bar above the capsule shows the line being

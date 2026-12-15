@@ -257,9 +257,11 @@ nothing outside their call.
 
 **The look** (`appearance`): return an `appearance-look` (SDK `Look`) with
 `None` for everything at its default; the host clamps numbers to their
-ranges (corner scale 0–2, glass, aurora and glow 0–1, text scale
-0.85–1.30), drops NaN and duplicates, and keeps at least one library place
-in the sidebar.
+ranges (corner scale 0–2, glass and aurora 0–1, text scale 0.85–1.30),
+drops NaN and duplicates, and keeps at least one library place in the
+sidebar. `lyrics-glow` is ignored from Jellyfesh v0.1.1 (lyrics are drawn
+crisp, ADR-0038): leave it `none`; a plugin that still sets it loads and
+works.
 
 **Settings schema profile 1.2.** Packages for 1.2 may also use, in
 `settings.schema.json`:

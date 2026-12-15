@@ -34,7 +34,6 @@ new look at once. What you leave at its default stays as the app has it
 | Look | Text Size | 100%; from 85% to 130% |
 | Look | Density | Standard, Compact, Roomy |
 | Lyrics | Weight | Bold, Regular, Medium, Semibold, Heavy |
-| Lyrics | Glow | 0.6; from 0 to 1 |
 | Lyrics | Highlight | Artwork (colours from the cover), Accent Colour, Custom Colour |
 | Lyrics | Highlight Colour | #FF8A3D, for Custom Colour |
 | Layout | Sidebar | which of Home, Albums, Artists, Songs, Playlists, Favourites, Search and Sources show, in your order |
@@ -44,6 +43,12 @@ new look at once. What you leave at its default stays as the app has it
 
 The settings are in English, Simplified Chinese, Traditional Chinese and
 Japanese.
+
+Customize 0.0.8 (Jellyfesh v0.1.1) has no **Glow**: lyrics are drawn crisp
+(ADR-0038). A glow chosen before is dropped the next time Jellyfesh starts;
+your other choices stay. **Vinyl**, the turning record on Now Playing, is
+part of Customize too, but its button is on Now Playing itself and the app
+keeps the choice, so it works without changing anything here (with Pro).
 
 ## What the app keeps in its own hands
 

@@ -40,13 +40,13 @@ Whisper; `None` makes the on-device mode unavailable).
 | --- | --- | --- |
 | `playback: PlaybackSnapshot` | `Playback` | status, **anchor**, volume, eq, ReplayGain |
 | `queue: QueueSnapshot` | `Queue` | length, position, current, shuffle, repeat, next 50 entries (`queue_window` pages the rest); each entry's `link` opens a source song in its service (ADR-0028) |
-| `now_playing` | `NowPlaying` | uid, track, title, artist, album, duration, artwork (`ArtworkRef::File` or `Url`), stream format, `link` (opens a source track in its service) |
+| `now_playing` | `NowPlaying` | uid, track, title, artist, album, duration, artwork (`ArtworkRef::File` or `Url`), stream format, `link` (opens a source track in its service); from v0.1.1 `artists` and `album_page`, where the names lead (see "Now Playing's names") |
 | `lyrics` | `Lyrics` | `LyricDoc` + `LyricTimeline` for the current track, or none |
 | `theme` | `Theme` | hue, light and dark Misty themes, baked backdrops (light, dark), and from v0.0.10 the Blurred Cover (light, dark; ADR-0029 §6) |
 | `settings: Settings` | `Settings` | all preferences (below) |
 | `devices: DevicesSnapshot` | `Devices` | output devices and the selected one (`None` = system default) |
 | `sources: SourcesSnapshot` | `Sources` | installed plugins (badge, signing key, capabilities, sign-in methods, accounts and the active one's name, settings schema and values, icon, why one is off, vendor or remote playback), the services offered in Add a Source (`presets`), community allowed, where sign-ins are kept, why sources are unavailable |
-| `remote: RemoteSnapshot` | `Remote` | the remote session (ADR-0018): source and its name, status, the track and its album or playlist (as `SourceItem`s), **anchor**, shuffle, repeat, the playing device, every device, the last error; `source` is `None` without a session |
+| `remote: RemoteSnapshot` | `Remote` | the remote session (ADR-0018): source and its name, status, the track and its album or playlist (as `SourceItem`s), **anchor**, shuffle, repeat, the playing device, every device, the last error, and from v0.1.1 the track's `artists` and `album_page` (see "Now Playing's names"); `source` is `None` without a session |
 | `muted`, `scanning`, `library_revision` | `LibraryChanged`, `Scan` | `LibraryChanged` after any catalogue, playlist, favourite or play-count change: lists query again |
 | `ai_lyrics: AiLyricsSnapshot` | `AiLyrics` | AI Lyrics (ADR-0019): whether to offer it, the plugin, its plan, what is needed first, the jobs, the speech models, the consents; see "AI Lyrics" |
 | `look: LookSnapshot` | `Look` | the look, every value resolved (ADR-0020); see "The look" |
@@ -189,7 +189,9 @@ smoothly; `Misty`: the field. `style` is kept in step: Misty is Misty,
 Artwork and Blurred Cover are Artwork; ADR-0029 §6) and panel_material
 (`Solid`, the default: settings panels on Cloud; `Frosted`: a 90% fill,
 `jf_tokens::panel::FROSTED_ALPHA`, over the toolbar's blur; Misty 1.2
-MAT-05). The core applies playback, library, source and
+MAT-05), and from v0.1.1 vinyl (Now Playing's Vinyl button, off by default:
+the artwork as a turning record, shown through `LookSnapshot::vinyl` while
+Pro is active; ADR-0038 §4). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
 read with its default (nested objects field by field).
@@ -609,18 +611,49 @@ The `Look` slice holds resolved values, so apps apply one thing:
 Reduce Transparency and the Transparency setting still win), `aurora` (the
 field's strength, 0–1), `typeface` (`System`, `Rounded`, `Serif`, `Mono`: the
 platform's own faces), `text_scale` (every type size ×, 0.85–1.30),
-`density` (spacing × 0.8, 1.0, 1.2), `lyrics_weight`, `lyrics_glow` (0–1),
+`density` (spacing × 0.8, 1.0, 1.2), `lyrics_weight`,
 `lyrics_highlight` (`Artwork`, `Accent`, `Custom { rgb }` as `0xRRGGBB`),
 `sidebar` (the places shown, in order; Settings is never listed and always
 shown), `home` (Home's sections, in order), `now_playing` (`Stage`,
 `Artwork`, `Lyrics`), `mini_player` (`Bar`, `Compact`, `Floating`),
-`customized` and `plugin`. With `customized` false every value is the
-Luminous default (`LookSnapshot::defaults`): 1, 1, the token
-`field.aurora-strength` (0.75), System, 1, Standard, Bold, 0.6, Artwork, all
-eight places in the ui.md order, Summary, Recently Added, Recently Played,
-Most Played, Stage, Bar. The core asks the active appearance plugin (the
-first enabled one) when it loads and after its settings change, checks the
-answer, and returns to the defaults while Pro is off.
+`vinyl` (v0.1.1), `customized` and `plugin`. With `customized` false every
+value but `vinyl` is the Luminous default (`LookSnapshot::defaults`): 1, 1,
+the token `field.aurora-strength` (0.75), System, 1, Standard, Bold,
+Artwork, all eight places in the ui.md order, Summary, Recently Added,
+Recently Played, Most Played, Stage, Bar. The core asks the active
+appearance plugin (the first enabled one) when it loads and after its
+settings change, checks the answer, and returns to the defaults while Pro
+is off.
+
+* **No glow** (v0.1.1, ADR-0038 §1): `lyrics_glow` is gone. The host drops
+  a plugin's `lyrics-glow` (the WIT record keeps the field so plugins for
+  API 1.2–1.5 still load); lyrics are drawn crisp, with no glow, blur,
+  shadow or scale.
+* **`vinyl`** (v0.1.1, ADR-0038 §4): `Settings::vinyl` while Pro is active,
+  false without Pro, with or without an appearance plugin, so it is the one
+  value that may be true while `customized` is false. A change of the
+  setting or of Pro sends a new `Look`.
+
+## Now Playing's names (v0.1.1, ADR-0038 §3)
+
+`NowPlaying::artists` (and `RemoteSnapshot::artists`) is the artist line in
+pieces, `ArtistLink { text, page: Option<ItemRef> }`: joined, the texts are
+the line as shown; a piece with a `page` is a link. `album_page:
+Option<ItemRef>` is the album's page.
+
+* **Library songs:** each of the track's artists (as the scan split the
+  tag: `;`, ` / `, `feat.`…; `jf_library::rules::artist_pieces`) links to
+  `ItemRef::Artist { id }`, the words between them plain; `album_page` is
+  `ItemRef::Album { id }`.
+* **Source songs:** the primary artist (the name before the first separator
+  merging knows) links to `ItemRef::Source { item_kind: Artist }` when the
+  plugin gave `artist-id`, the other names are plain; the album links to
+  `ItemRef::Source { item_kind: Album }` when it gave `album-id`.
+* **Files**, and a song without ids: plain text (one piece, or none without
+  an artist).
+
+Apps draw the pieces and open each page with their own navigation, closing
+Now Playing.
 
 **Plugin settings in the app's language** (API 1.2):
 `localized_settings_schema(plugin, language)` returns the plugin's schema
