@@ -1666,8 +1666,20 @@
   <data name="NowPlaying_Seek.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Position</value>
   </data>
+  <data name="NowPlaying_Translations.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show Translations</value>
+  </data>
+  <data name="NowPlaying_Translations.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show Translations (Ctrl+Shift+T)</value>
+  </data>
   <data name="NowPlaying_Views.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Now Playing Views</value>
+  </data>
+  <data name="NowPlaying_Vinyl.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Vinyl</value>
+  </data>
+  <data name="NowPlaying_Vinyl.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Vinyl</value>
   </data>
   <data name="NowPlaying_Volume.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Volume</value>
