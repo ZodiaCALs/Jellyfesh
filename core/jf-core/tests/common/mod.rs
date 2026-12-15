@@ -895,6 +895,8 @@ impl CodeList {
                 preview: false,
                 keys: vec![public],
                 codes_url: url,
+                server_url: None,
+                server_keys: Vec::new(),
                 clock: jf_core::ProClock::manual(now_ms),
             };
             c.persist_session = true;
@@ -911,6 +913,8 @@ pub fn unreachable_pro(public: jf_licence::PublicKey, now_ms: i64) -> jf_core::P
         preview: false,
         keys: vec![public],
         codes_url: "http://127.0.0.1:9/pro-codes/pro-codes.json".into(),
+        server_url: None,
+        server_keys: Vec::new(),
         clock: jf_core::ProClock::manual(now_ms),
     }
 }
@@ -921,6 +925,272 @@ pub fn no_pro() -> jf_core::ProConfig {
         preview: false,
         keys: Vec::new(),
         codes_url: "http://127.0.0.1:9/pro-codes/pro-codes.json".into(),
+        server_url: None,
+        server_keys: Vec::new(),
         clock: jf_core::ProClock::system(),
+    }
+}
+
+// ---- a Pro server (ADR-0043) --------------------------------------------------------------------
+
+/// A code as the mock Pro server's list holds it.
+#[derive(Debug, Clone)]
+pub struct ServedCode {
+    pub lock: String,
+    pub limit: Option<u32>,
+    pub expires_ms: Option<i64>,
+    pub removed: bool,
+}
+
+/// A device the mock Pro server knows: whether it is signed in, and the last request it sent.
+#[derive(Debug, Clone)]
+pub struct ServedDevice {
+    pub active: bool,
+    pub request: serde_json::Value,
+}
+
+#[derive(Debug)]
+struct ProServerState {
+    codes: std::collections::BTreeMap<String, ServedCode>,
+    devices: std::collections::BTreeMap<(String, String), ServedDevice>,
+    check_at_launch: bool,
+    list_ms: i64,
+    now_ms: i64,
+    /// Answer every request with this status and no answer, or sign with another key.
+    mode: ListMode,
+}
+
+/// The owner's Pro server on a local server, as the Worker in `server/pro/` behaves (ADR-0043):
+/// it signs devices in within each code's limit, refuses expired and unlisted codes and proofs
+/// that don't match the lock, and signs its answers with a key pair made for the test (never a
+/// release key).
+pub struct ProServer {
+    pub server: TestServer,
+    pub public: jf_licence::PublicKey,
+    state: Arc<Mutex<ProServerState>>,
+}
+
+impl ProServer {
+    /// A server whose list holds `codes`, each with its device limit and expiry.
+    pub fn start(
+        codes: &[(&jf_licence::codes::Code, Option<u32>, Option<i64>)],
+        check_at_launch: bool,
+    ) -> ProServer {
+        let (secret, public) = jf_licence::generate_keypair_with_id(2);
+        let (other, _) = jf_licence::generate_keypair_with_id(2);
+        let state = Arc::new(Mutex::new(ProServerState {
+            codes: codes
+                .iter()
+                .map(|(code, limit, expires_ms)| {
+                    (
+                        code.hash().to_hex(),
+                        ServedCode {
+                            lock: code.proof().lock().to_hex(),
+                            limit: *limit,
+                            expires_ms: *expires_ms,
+                            removed: false,
+                        },
+                    )
+                })
+                .collect(),
+            devices: std::collections::BTreeMap::new(),
+            check_at_launch,
+            list_ms: 1_796_688_000_000,
+            now_ms: 1_796_688_000_000,
+            mode: ListMode::Serve,
+        }));
+        let served = state.clone();
+        let server = TestServer::start(move |req| {
+            let kind = match (req.method.as_str(), req.path()) {
+                ("POST", "/v1/activate") => "activate",
+                ("POST", "/v1/check") => "check",
+                ("POST", "/v1/leave") => "leave",
+                _ => return Response::new(404, ""),
+            };
+            let Ok(body) = serde_json::from_slice::<serde_json::Value>(&req.body) else {
+                return Response::new(400, "{\"error\":\"bad-json\"}");
+            };
+            let text = |field: &str| body[field].as_str().unwrap_or_default().to_owned();
+            let (hash, proof, device, nonce) = (text("hash"), text("proof"), text("device"), text("nonce"));
+            if !jf_licence::server::is_hex_id(&device, 16) || !jf_licence::server::is_hex_id(&nonce, 16) {
+                return Response::new(400, "{\"error\":\"bad-request\"}");
+            }
+            let mut state = served.lock().unwrap();
+            match state.mode {
+                ListMode::Status(status) => return Response::new(status, "{\"error\":\"down\"}"),
+                ListMode::Serve | ListMode::BadSignature => {}
+            }
+            let now = state.now_ms;
+            let key = (hash.clone(), device.clone());
+            let code = state.codes.get(&hash).cloned();
+            let lock_matches = jf_licence::codes::CodeProof::from_hex(&proof)
+                .is_some_and(|proof| code.as_ref().is_some_and(|c| proof.lock().to_hex() == c.lock));
+            let active_others = |state: &ProServerState| {
+                state
+                    .devices
+                    .iter()
+                    .filter(|((h, d), info)| *h == hash && *d != device && info.active)
+                    .count() as u32
+            };
+            let verdict = match (kind, &code) {
+                ("leave", _) => {
+                    if let Some(known) = state.devices.get_mut(&key) {
+                        known.active = false;
+                    }
+                    jf_licence::server::Verdict::Left
+                }
+                (_, None) => jf_licence::server::Verdict::NotListed,
+                (_, Some(c)) if c.removed || !lock_matches => jf_licence::server::Verdict::NotListed,
+                (_, Some(c)) if c.expires_ms.is_some_and(|at| now >= at) => {
+                    jf_licence::server::Verdict::Expired
+                }
+                ("activate", Some(c)) => {
+                    let known_active = state.devices.get(&key).is_some_and(|d| d.active);
+                    if !known_active && c.limit.is_some_and(|limit| active_others(&state) >= limit) {
+                        jf_licence::server::Verdict::Limit
+                    } else {
+                        state.devices.insert(
+                            key.clone(),
+                            ServedDevice {
+                                active: true,
+                                request: body.clone(),
+                            },
+                        );
+                        jf_licence::server::Verdict::Active
+                    }
+                }
+                (_, Some(_)) => match state.devices.get_mut(&key) {
+                    None => jf_licence::server::Verdict::Unknown,
+                    Some(known) if !known.active => jf_licence::server::Verdict::SignedOut,
+                    Some(known) => {
+                        known.request = body.clone();
+                        jf_licence::server::Verdict::Active
+                    }
+                },
+            };
+            let devices = state
+                .devices
+                .iter()
+                .filter(|((h, _), info)| *h == hash && info.active)
+                .count() as u32;
+            let answer = jf_licence::server::AnswerOut {
+                nonce,
+                hash: hash.clone(),
+                device,
+                at_ms: now,
+                verdict,
+                devices,
+                limit: code.as_ref().and_then(|c| c.limit),
+                expires_ms: code.as_ref().and_then(|c| c.expires_ms),
+                check_at_launch: state.check_at_launch,
+                list_ms: state.list_ms,
+            };
+            let signer = if state.mode == ListMode::BadSignature {
+                &other
+            } else {
+                &secret
+            };
+            Response::new(200, jf_licence::server::sign_answer(&answer, signer, 2))
+                .header("content-type", "application/json")
+        });
+        ProServer {
+            server,
+            public,
+            state,
+        }
+    }
+
+    /// A direct download that reads `list` and signs in with this server at `now_ms`, describing
+    /// itself as an invented Mac.
+    pub fn direct(&self, list: &CodeList, now_ms: i64) -> impl FnOnce(&mut Config) + use<> {
+        let (public, url, server_public, server_url) =
+            (list.public, list.url(), self.public, self.server.url());
+        self.state.lock().unwrap().now_ms = now_ms;
+        move |c: &mut Config| {
+            c.distribution = jf_core::Distribution::Direct;
+            c.pro = jf_core::ProConfig {
+                preview: false,
+                keys: vec![public],
+                codes_url: url,
+                server_url: Some(server_url),
+                server_keys: vec![server_public],
+                clock: jf_core::ProClock::manual(now_ms),
+            };
+            c.device = jf_core::DeviceDetails {
+                platform: "macos".into(),
+                os: "macOS 15.2".into(),
+                model: "Mac14,2".into(),
+            };
+            c.persist_session = true;
+            c.restore_session = true;
+            c.update_url = "http://127.0.0.1:9/releases".into();
+        }
+    }
+
+    /// The owner signs `device` out of `code` in the controller.
+    pub fn sign_out(&self, code: &jf_licence::codes::Code, device: &str) {
+        let mut state = self.state.lock().unwrap();
+        if let Some(known) = state.devices.get_mut(&(code.hash().to_hex(), device.to_owned())) {
+            known.active = false;
+        }
+    }
+
+    /// Another device signs in with `code` (the server only counts it).
+    pub fn sign_in_elsewhere(&self, code: &jf_licence::codes::Code, device: &str) {
+        self.state.lock().unwrap().devices.insert(
+            (code.hash().to_hex(), device.to_owned()),
+            ServedDevice {
+                active: true,
+                request: serde_json::json!({ "device": device }),
+            },
+        );
+    }
+
+    /// The owner changes `code`'s expiry.
+    pub fn set_expiry(&self, code: &jf_licence::codes::Code, expires_ms: Option<i64>) {
+        let mut state = self.state.lock().unwrap();
+        state.list_ms += 60_000;
+        if let Some(served) = state.codes.get_mut(&code.hash().to_hex()) {
+            served.expires_ms = expires_ms;
+        }
+    }
+
+    /// The owner removes `code`, or lists it again.
+    pub fn set_removed(&self, code: &jf_licence::codes::Code, removed: bool) {
+        let mut state = self.state.lock().unwrap();
+        state.list_ms += 60_000;
+        if let Some(served) = state.codes.get_mut(&code.hash().to_hex()) {
+            served.removed = removed;
+        }
+    }
+
+    /// The switch, as the server's list says it.
+    pub fn set_check_at_launch(&self, on: bool) {
+        let mut state = self.state.lock().unwrap();
+        state.list_ms += 60_000;
+        state.check_at_launch = on;
+    }
+
+    /// How the server answers from now on.
+    pub fn answer(&self, mode: ListMode) {
+        self.state.lock().unwrap().mode = mode;
+    }
+
+    /// The devices the server knows for `code`, by id.
+    pub fn devices(&self, code: &jf_licence::codes::Code) -> Vec<(String, ServedDevice)> {
+        let hash = code.hash().to_hex();
+        self.state
+            .lock()
+            .unwrap()
+            .devices
+            .iter()
+            .filter(|((h, _), _)| *h == hash)
+            .map(|((_, d), info)| (d.clone(), info.clone()))
+            .collect()
+    }
+
+    /// How many requests went to `path`.
+    pub fn count(&self, path: &str) -> usize {
+        self.server.count(path)
     }
 }
