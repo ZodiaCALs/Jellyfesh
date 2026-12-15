@@ -61,10 +61,13 @@ final class NowPlayingNamesTests: XCTestCase {
         XCTAssertEqual(spin.angle(at: start.addingTimeInterval(59)), 180, accuracy: 1e-6, "never backwards")
     }
 
-    func testTheGroovesRunFromTheLabelToTheRim() {
-        let radii = VinylMotion.grooveRadii()
-        XCTAssertGreaterThan(radii[0], VinylMotion.label / 2)
-        XCTAssertLessThanOrEqual(radii.last ?? 1, 0.48 + 1e-6)
-        XCTAssertEqual(radii[1] - radii[0], VinylMotion.grooveStep, accuracy: 1e-9)
+    func testTheGroovesRunFromTheLabelToTheRimAtLeastTwoPointsApart() {
+        let radii = VinylMotion.grooveRadii(diameter: 500)
+        XCTAssertEqual(radii[0], 500 * (VinylMotion.label / 2 + 0.02), accuracy: 1e-6)
+        XCTAssertLessThanOrEqual(radii.last ?? 1_000, 240)
+        XCTAssertEqual(radii[1] - radii[0], 6, accuracy: 1e-9) // 1.2 % of 500
+        let small = VinylMotion.grooveRadii(diameter: 72)
+        XCTAssertEqual(small[1] - small[0], 2, accuracy: 1e-9)
+        XCTAssertTrue(VinylMotion.grooveRadii(diameter: 0).isEmpty)
     }
 }

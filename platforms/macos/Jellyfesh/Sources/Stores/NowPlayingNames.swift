@@ -32,8 +32,9 @@ enum NowPlayingNames {
 
 /// The vinyl record's motion (ADR-0038 §4): one turn every `vinyl.turn` (10 s) while music plays;
 /// paused or stopped it stays where it is and goes on from there; under Reduce Motion it does not
-/// turn. The view turns it with Core Animation, paused through its layer's speed, so the app does
-/// no work per frame; these are its numbers and its rule.
+/// turn. The view rotates the record, drawn once and flattened, from a timeline that pauses while
+/// it is still, so nothing is drawn or laid out again as it turns; these are its numbers and its
+/// rule.
 enum VinylMotion {
     /// `vinyl.turn`, `vinyl.label`, `vinyl.hole`, `vinyl.groove-step`, `vinyl.groove-alpha`.
     static let turnMs = 10_000
@@ -49,13 +50,17 @@ enum VinylMotion {
         vinyl && playing && !reduceMotion
     }
 
-    /// The grooves' radii as shares of the diameter: from just outside the label to just inside the rim.
-    static func grooveRadii() -> [CGFloat] {
+    /// The grooves' radii in points for a record `diameter` across: a hairline every `grooveStep` of
+    /// the diameter (at least 2 points apart, so a small record's rings do not run together) from
+    /// just outside the label to just inside the rim.
+    static func grooveRadii(diameter: CGFloat) -> [CGFloat] {
+        guard diameter > 0 else { return [] }
+        let step = max(diameter * grooveStep, 2)
         var radii: [CGFloat] = []
-        var r = label / 2 + 0.02
-        while r <= 0.48 + 1e-6 {
+        var r = diameter * (label / 2 + 0.02)
+        while r <= diameter * 0.48 + 1e-9 {
             radii.append(r)
-            r += grooveStep
+            r += step
         }
         return radii
     }
