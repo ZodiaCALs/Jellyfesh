@@ -3,8 +3,11 @@
 // Transparency still overrule, the aurora's strength, the platform's own faces (SF, SF Rounded,
 // New York, SF Mono) at the text scale, spacing for the density, the lyrics' weight, glow and
 // highlight, and the order of the sidebar and Home. With `customized` false every value is the
-// Luminous default, whatever the slice holds, and the app draws exactly as in v0.0.6. The rules
-// are pure, for tests.
+// Luminous default, whatever the slice holds, and the app draws exactly as in v0.0.6. From v0.1.1
+// (ADR-0039) also a font family Customize's Typeface names, drawn where it is installed (lyrics
+// too: they follow the interface font), and two settings the core resolves with Jellyfesh Pro,
+// customized or not: the glass style's recipe and the Now Playing backdrop. The rules are pure,
+// for tests.
 
 import SwiftUI
 
@@ -36,6 +39,18 @@ struct LookStyle: Equatable {
         min(max(setting, 0), 1) * glass
     }
 
+    /// The glass style's recipe (ADR-0039): a setting the core resolves (Standard while Pro is off),
+    /// so it applies whether or not the look is customized.
+    var glassRecipe: GlassStyleRecipe { state.glassRecipe }
+
+    /// The Now Playing backdrop to draw for the setting: Fluid only while the core draws it (Jellyfesh
+    /// Pro, with its motion), Artwork in its place otherwise (ADR-0039). The other backdrops show at
+    /// once, before the core answers.
+    func backdrop(setting: BackdropOption) -> BackdropOption {
+        guard setting == .fluid else { return setting }
+        return state.backdrop == .fluid && state.fluid != nil ? .fluid : .artwork
+    }
+
     /// The field's aurora strength (`field.aurora-strength` while not customized).
     var aurora: Double {
         guard customized else { return Tokens.Field.auroraStrength }
@@ -55,6 +70,15 @@ struct LookStyle: Equatable {
         }
     }
 
+    /// The family Customize's Typeface names (ADR-0039), while customized; nil for the typeface's
+    /// face.
+    var fontFamily: String? {
+        guard customized, let family = state.fontFamily?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !family.isEmpty
+        else { return nil }
+        return family
+    }
+
     /// Every type size ×, 0.85–1.30.
     var textScale: CGFloat {
         customized ? CGFloat(Self.clamp(state.textScale, 0.85, 1.3, otherwise: 1)) : 1
@@ -63,9 +87,25 @@ struct LookStyle: Equatable {
     /// A type size in this look.
     func size(_ base: CGFloat) -> CGFloat { base * textScale }
 
-    /// A system font in this look's face, at this look's scale.
+    /// A font in this look's face at exactly `size` points: the family Typeface names where this
+    /// Mac has it, else the system's font in the typeface's design.
+    func face(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        if let family = fontFamily, let font = InstalledFonts.font(family: family, size: size, weight: weight) {
+            return font
+        }
+        return .system(size: size, weight: weight, design: fontDesign)
+    }
+
+    /// A font in this look's face, at this look's scale.
     func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: self.size(size), weight: weight, design: fontDesign)
+        face(size: self.size(size), weight: weight)
+    }
+
+    /// The font for text without one of its own (controls, menus): the family's at the system's
+    /// size while Typeface names one, else nil (the system's, in the typeface's design).
+    var defaultFont: Font? {
+        guard fontFamily != nil else { return nil }
+        return face(size: NSFont.systemFontSize)
     }
 
     /// Spacing × 0.8, 1 or 1.2 for the density.

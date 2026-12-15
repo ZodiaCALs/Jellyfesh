@@ -416,12 +416,66 @@ enum GlassLook {
         case ultraThin, thin, regular, thick, ultraThick
     }
 
-    /// The material for a grade whose usual one is `base`, or nil for solid Cloud.
-    static func thickness(base: Thickness, transparency: Double) -> Thickness? {
+    /// The material for a grade whose usual one is `base`, or nil for solid Cloud. A glass style
+    /// (ADR-0039) moves it `styleShift` steps thicker (+) or thinner (−) as well: system materials
+    /// have their own blur, so the style's thickness stands for its blur.
+    static func thickness(base: Thickness, transparency: Double, styleShift: Int = 0) -> Thickness? {
         let t = transparency.isFinite ? min(max(transparency, 0), 1) : 0.5
         if t <= 0.001 { return nil }
-        let shift = t < 0.25 ? 1 : (t >= 0.75 ? -1 : 0)
+        let shift = (t < 0.25 ? 1 : (t >= 0.75 ? -1 : 0)) + styleShift
         let index = min(max(base.rawValue + shift, 0), Thickness.allCases.count - 1)
         return Thickness(rawValue: index)
+    }
+
+    /// A grade's tint alpha in a glass style, before the Transparency setting: the token's × the
+    /// style's, at most opaque; NaN reads as clear (`jf_palette::styled_alpha`).
+    static func styledAlpha(_ tokenAlpha: Double, recipe: GlassStyleRecipe) -> Double {
+        let alpha = tokenAlpha.isFinite ? min(max(tokenAlpha, 0), 1) : 0
+        let styled = alpha * (recipe.alpha.isFinite ? max(recipe.alpha, 0) : 1)
+        return min(max(styled, 0), 1)
+    }
+}
+
+/// The Fluid backdrop's motion as Core Animation animations (ADR-0039). The core gives each glow
+/// its path (`FluidGlowSpec`): `dx = travelX · cos(2π·t/P + phaseX)`, `dy = travelY · sin(4π·t/P +
+/// phaseY)` and a scale of `1 + pulse · sin(2π·t/P + phaseY)`. An animation from +A to −A over half
+/// a cycle that reverses, with sine easing, draws `A · cos(2π·u / cycle)`; a time offset starts it
+/// at the glow's phase. So each glow takes three (across, up and down, and its scale), which the
+/// render server runs: nothing is computed per frame in the app (as Jellyfesh Web's src/lib/fluid.ts).
+enum FluidTiming {
+    /// The sine easing the animations take (`cubic-bezier(0.37, 0, 0.63, 1)`, ease-in-out sine).
+    static let sineEasing: (Float, Float, Float, Float) = (0.37, 0, 0.63, 1)
+
+    /// The core's stops (`jf_palette::FLUID_STOPS`): each glow's colour alpha × the share, out to
+    /// its edge, soft enough that no blur is needed.
+    static let stops: [(offset: Double, alpha: Double)] = [(0, 1), (0.35, 0.78), (0.7, 0.26), (1, 0)]
+
+    /// One animation of a glow: from +amplitude to −amplitude and back, `duration` seconds each
+    /// way, started `offset` seconds in.
+    struct Wave: Equatable {
+        var amplitude: Double
+        var duration: Double
+        var offset: Double
+    }
+
+    /// Across (shares of the longer side), up and down (the same), and the scale's change.
+    static func waves(_ glow: FluidGlowSpec) -> (across: Wave, upDown: Wave, scale: Wave) {
+        let period = Double(max(glow.periodMs, 1)) / 1000
+        let turn = 2 * Double.pi
+        func frac(_ x: Double) -> Double { x.isFinite ? x - x.rounded(.down) : 0 }
+        // A sine is a cosine a quarter turn later.
+        let sine = frac((glow.phaseY - Double.pi / 2) / turn)
+        return (
+            Wave(amplitude: glow.travelX, duration: period / 2, offset: frac(glow.phaseX / turn) * period),
+            Wave(amplitude: glow.travelY, duration: period / 4, offset: sine * period / 2),
+            Wave(amplitude: glow.pulse, duration: period / 2, offset: sine * period)
+        )
+    }
+
+    /// Where the animations put a wave `t` seconds in: `A · cos(2π·(t + offset) / cycle)`, the
+    /// cycle twice the duration (the tests check it against the core's formula).
+    static func value(_ wave: Wave, at t: Double) -> Double {
+        let cycle = max(wave.duration * 2, .ulpOfOne)
+        return wave.amplitude * cos(2 * Double.pi * (t + wave.offset) / cycle)
     }
 }

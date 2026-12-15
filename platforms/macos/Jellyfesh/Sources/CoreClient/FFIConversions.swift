@@ -488,7 +488,8 @@ extension ThemeState {
     init(_ t: ThemeSnapshot) {
         self.init(uid: t.uid, hue: t.hue, fromArtwork: t.fromArtwork, light: ThemePalette(t.light),
                   dark: ThemePalette(t.dark), backdropLight: t.backdropLight, backdropDark: t.backdropDark,
-                  blurredCoverLight: t.blurredCoverLight, blurredCoverDark: t.blurredCoverDark)
+                  blurredCoverLight: t.blurredCoverLight, blurredCoverDark: t.blurredCoverDark,
+                  fluidLight: t.fluidLight, fluidDark: t.fluidDark)
     }
 }
 
@@ -545,7 +546,9 @@ extension AppSettings {
             downloads: DownloadOptions(s.downloads),
             miniPlayer: MiniPlayerOptions(s.miniPlayer),
             panelMaterial: PanelMaterial(s.panelMaterial),
-            radioExplore: RadioExploreOption(s.radioExplore)
+            radioExplore: RadioExploreOption(s.radioExplore),
+            glassStyle: GlassStyleOption(s.glassStyle),
+            fluidMotion: FluidMotionOption(s.fluidMotion)
         )
     }
 
@@ -600,7 +603,9 @@ extension AppSettings {
             miniPlayer: miniPlayer.ffi,
             nowPlayingBackground: nowPlayingBackground.ffi,
             panelMaterial: panelMaterial.ffi,
-            radioExplore: radioExplore.ffi
+            radioExplore: radioExplore.ffi,
+            glassStyle: glassStyle.ffi,
+            fluidMotion: fluidMotion.ffi
         )
     }
 }
@@ -629,6 +634,7 @@ extension BackdropOption {
         case .artwork: self = .artwork
         case .blurredCover: self = .blurredCover
         case .misty: self = .misty
+        case .fluid: self = .fluid
         }
     }
 
@@ -637,7 +643,67 @@ extension BackdropOption {
         case .artwork: return .artwork
         case .blurredCover: return .blurredCover
         case .misty: return .misty
+        case .fluid: return .fluid
         }
+    }
+}
+
+extension GlassStyleOption {
+    init(_ s: GlassStyle) {
+        switch s {
+        case .standard: self = .standard
+        case .clear: self = .clear
+        case .frosted: self = .frosted
+        case .smoked: self = .smoked
+        case .milky: self = .milky
+        case .deep: self = .deep
+        }
+    }
+
+    var ffi: GlassStyle {
+        switch self {
+        case .standard: return .standard
+        case .clear: return .clear
+        case .frosted: return .frosted
+        case .smoked: return .smoked
+        case .milky: return .milky
+        case .deep: return .deep
+        }
+    }
+}
+
+extension FluidMotionOption {
+    init(_ m: FluidMotion) {
+        switch m {
+        case .calm: self = .calm
+        case .flowing: self = .flowing
+        case .lively: self = .lively
+        }
+    }
+
+    var ffi: FluidMotion {
+        switch self {
+        case .calm: return .calm
+        case .flowing: return .flowing
+        case .lively: return .lively
+        }
+    }
+}
+
+extension GlassStyleRecipe {
+    init(_ r: GlassRecipe) {
+        self.init(alpha: Double(r.alpha), blur: Double(r.blur), saturation: Double(r.saturation), tint: r.tint,
+                  thickness: Int(r.thickness))
+    }
+}
+
+extension FluidBackdropSpec {
+    init(_ s: FluidSpec) {
+        self.init(motion: FluidMotionOption(s.motion), glows: s.glows.map { g in
+            FluidGlowSpec(color: Int(g.color), x: Double(g.x), y: Double(g.y), radius: Double(g.radius),
+                          periodMs: Int(g.periodMs), travelX: Double(g.travelX), travelY: Double(g.travelY),
+                          pulse: Double(g.pulse), phaseX: Double(g.phaseX), phaseY: Double(g.phaseY))
+        })
     }
 }
 
@@ -1425,7 +1491,9 @@ extension LookState {
                   typeface: typeface, textScale: l.textScale, density: density, lyricsWeight: weight,
                   lyricsGlow: l.lyricsGlow, lyricsHighlight: highlight, sidebar: l.sidebar.map(LookPlace.init),
                   home: l.home.map(LookHomeSection.init), nowPlaying: layout, miniPlayer: mini,
-                  customized: l.customized, plugin: l.plugin)
+                  customized: l.customized, plugin: l.plugin, fontFamily: l.fontFamily,
+                  glassStyle: GlassStyleOption(l.glassStyle), glassRecipe: GlassStyleRecipe(l.glassRecipe),
+                  backdrop: BackdropOption(l.backdrop), fluid: l.fluid.map(FluidBackdropSpec.init))
     }
 }
 

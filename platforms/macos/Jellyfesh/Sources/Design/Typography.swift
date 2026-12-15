@@ -39,7 +39,7 @@ private struct TypeRole: ViewModifier {
         let points = look.size(size ?? role.size)
         let extra = points * CGFloat((lineHeight ?? role.lineHeight) - 1.2)
         return content
-            .font(.system(size: points, weight: Font.Weight(cssWeight: role.weight), design: look.fontDesign))
+            .font(look.face(size: points, weight: Font.Weight(cssWeight: role.weight)))
             .lineSpacing(max(0, extra))
     }
 }

@@ -7,7 +7,8 @@
 // to 88 % while paused and springs back on play. While a remote session runs it shows the
 // session's track (ADR-0018). A customized look may lay it out as a large cover with the line
 // being sung below it (Artwork) or as the pane across the window with a small cover in the corner
-// (Lyrics; ADR-0020).
+// (Lyrics; ADR-0020). From v0.1.1 the backdrop may be Fluid (ADR-0039, Jellyfesh Pro): the look
+// says whether the core draws it.
 
 import SwiftUI
 
@@ -18,7 +19,7 @@ struct NowPlayingView: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let style = settings.current.nowPlayingBackground
+        let style = look.backdrop(setting: settings.current.nowPlayingBackground)
         ZStack {
             NowPlayingBackdrop(style: style)
             GeometryReader { geometry in
@@ -92,13 +93,15 @@ struct NowPlayingView: View {
 /// The blurred artwork, baked by the core and tone-mapped for contrast (Artwork, deviation D1), or
 /// the Blurred Cover (ADR-0029): the cover itself, blurred and toned once by the core, filling the
 /// window and scaled up smoothly. Either crossfades on track change. The Luminous field at the
-/// artwork hue otherwise (Misty), and while the track has no cover.
+/// artwork hue otherwise (Misty), and while the track has no cover. Fluid (ADR-0039): the cover's
+/// colours in glows that move slowly over the field (FluidBackdrop).
 struct NowPlayingBackdrop: View {
     var style: BackdropOption
 
     @Environment(ThemeStore.self) private var theme
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.effects) private var effects
+    @Environment(\.look) private var look
     @Environment(\.artworkLoader) private var loader
     @State private var image: NSImage?
     @State private var shownPath: String?
@@ -107,6 +110,11 @@ struct NowPlayingBackdrop: View {
         let path = Self.path(for: style, theme: theme, dark: colorScheme == .dark)
         ZStack {
             MistyField()
+            if style == .fluid, let spec = look.state.fluid {
+                FluidBackdrop(spec: spec, colors: theme.fluid(dark: colorScheme == .dark),
+                              moving: effects.animates && effects.windowVisible,
+                              crossfades: effects.crossfadesBackdrop)
+            }
             if let image, shownPath != nil {
                 // The window's size, filled by the picture: the picture alone would take the size
                 // that fills the window (a square one as tall as the window is wide), and Now
@@ -150,7 +158,7 @@ struct NowPlayingBackdrop: View {
         switch style {
         case .artwork: return theme.backdrop(dark: dark)
         case .blurredCover: return theme.blurredCover(dark: dark)
-        case .misty: return nil
+        case .misty, .fluid: return nil
         }
     }
 }
@@ -417,6 +425,7 @@ private struct DockControls: View {
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(SettingsStore.self) private var settings
+    @Environment(\.look) private var look
 
     var body: some View {
         HStack(spacing: Tokens.Space.s5) {
@@ -463,7 +472,7 @@ private struct DockControls: View {
             }
 
             // The scrubber thumb is the one Liquid Glass accent, in the Artwork style (deviation D2).
-            SeekBar(liquidThumb: settings.current.nowPlayingBackground == .artwork)
+            SeekBar(liquidThumb: look.backdrop(setting: settings.current.nowPlayingBackground) == .artwork)
                 .frame(maxWidth: .infinity)
 
             if playback.showsVolume {

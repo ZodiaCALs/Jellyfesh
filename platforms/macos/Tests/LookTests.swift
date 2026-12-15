@@ -181,3 +181,109 @@ final class LookStyleTests: XCTestCase {
         XCTAssertEqual(LuminousGeometry.coverArtworkSide(width: 300, height: 300), 180, "never smaller than 180")
     }
 }
+
+/// Customize looks (ADR-0039): glass styles on the system's materials, the Fluid backdrop's motion
+/// as Core Animation draws it, and the interface font's choices.
+final class CustomizeLooksTests: XCTestCase {
+    private func recipe(_ thickness: Int, alpha: Double = 1, tint: String? = nil) -> GlassStyleRecipe {
+        GlassStyleRecipe(alpha: alpha, blur: 1, saturation: 1.75, tint: tint, thickness: thickness)
+    }
+
+    func testAGlassStyleMovesTheMaterialAndScalesTheTint() {
+        // Standard draws as before: Mist is Thin at the default transparency.
+        XCTAssertEqual(GlassLook.thickness(base: .thin, transparency: 0.5, styleShift: 0), .thin)
+        XCTAssertEqual(GlassLook.thickness(base: .thin, transparency: 0.5, styleShift: -1), .ultraThin, "Clear")
+        XCTAssertEqual(GlassLook.thickness(base: .regular, transparency: 0.5, styleShift: 2), .ultraThick, "Milky")
+        XCTAssertEqual(GlassLook.thickness(base: .regular, transparency: 0.1, styleShift: 2), .ultraThick,
+                       "within the materials there are")
+        XCTAssertNil(GlassLook.thickness(base: .thin, transparency: 0, styleShift: -1), "solid stays solid")
+        XCTAssertEqual(GlassLook.styledAlpha(0.42, recipe: .standard), 0.42, accuracy: 1e-9)
+        XCTAssertEqual(GlassLook.styledAlpha(0.42, recipe: recipe(-1, alpha: 0.55)), 0.231, accuracy: 1e-9)
+        XCTAssertEqual(GlassLook.styledAlpha(0.8, recipe: recipe(2, alpha: 1.45)), 1, "at most opaque")
+        XCTAssertEqual(GlassLook.styledAlpha(.nan, recipe: .standard), 0)
+    }
+
+    func testTheGlassTintsWithTheStylesColour() {
+        let palette = Palette(colors: ["glass.tint-mist": 0x1122_336B, "glass-styles.smoke": 0x8F93_97FF], isDark: false)
+        let resolve = { (color: Color) in color.resolve(in: EnvironmentValues()) }
+        let smoked = GlassLevel.mist.tintColor(palette, transparency: 0.5, recipe: recipe(0, alpha: 1.1, tint: "glass-styles.smoke"))
+        let expected = palette.color(ThemeColorKey("glass-styles.smoke"),
+                                     alpha: GlassTransparency.alpha(GlassLook.styledAlpha(Double(0x6B) / 255,
+                                                                                         recipe: recipe(0, alpha: 1.1)),
+                                                                    transparency: 0.5))
+        XCTAssertEqual(resolve(smoked), resolve(expected))
+    }
+
+    private let glow = FluidGlowSpec(color: 1, x: 0.2, y: 0.22, radius: 0.62, periodMs: 28_000, travelX: 0.11,
+                                     travelY: 0.0825, pulse: 0.06, phaseX: 2.1, phaseY: 5.1)
+
+    func testTheAnimationsFollowTheCoresPath() {
+        let waves = FluidTiming.waves(glow)
+        XCTAssertEqual(waves.across.duration, 14, accuracy: 1e-9)
+        XCTAssertEqual(waves.upDown.duration, 7, accuracy: 1e-9)
+        let period = 28.0
+        for step in 0..<40 {
+            let t = Double(step) * 1.37
+            let dx = glow.travelX * cos(2 * .pi * t / period + glow.phaseX)
+            let dy = glow.travelY * sin(4 * .pi * t / period + glow.phaseY)
+            let scale = 1 + glow.pulse * sin(2 * .pi * t / period + glow.phaseY)
+            XCTAssertEqual(FluidTiming.value(waves.across, at: t), dx, accuracy: 1e-9)
+            XCTAssertEqual(FluidTiming.value(waves.upDown, at: t), dy, accuracy: 1e-9)
+            XCTAssertEqual(1 + FluidTiming.value(waves.scale, at: t), scale, accuracy: 1e-9)
+        }
+    }
+
+    func testFluidShowsOnlyWhileTheCoreDrawsIt() {
+        var state = LookState.luminous
+        XCTAssertEqual(LookStyle(state: state).backdrop(setting: .misty), .misty, "other backdrops show at once")
+        XCTAssertEqual(LookStyle(state: state).backdrop(setting: .fluid), .artwork, "Pro off: Artwork in its place")
+        state.backdrop = .fluid
+        state.fluid = FluidBackdropSpec(motion: .calm, glows: [glow])
+        XCTAssertEqual(LookStyle(state: state).backdrop(setting: .fluid), .fluid)
+        XCTAssertEqual(LookStyle(state: state).glassRecipe, .standard)
+    }
+
+    func testTheFontFamilyFollowsTheCustomizedLook() {
+        var state = LookState.luminous
+        state.fontFamily = "Avenir Next"
+        XCTAssertNil(LookStyle(state: state).fontFamily, "an uncustomized look keeps the system's font")
+        state.customized = true
+        XCTAssertEqual(LookStyle(state: state).fontFamily, "Avenir Next")
+        state.fontFamily = "  "
+        XCTAssertNil(LookStyle(state: state).fontFamily)
+    }
+
+    func testInstalledFontsComeFromCoreText() {
+        // Every Mac has Helvetica; a family it lacks gives no font, and the look draws the system's.
+        XCTAssertTrue(InstalledFonts.families().contains("Helvetica"))
+        XCTAssertNotNil(InstalledFonts.font(family: "Helvetica", size: 13, weight: .bold))
+        XCTAssertNil(InstalledFonts.font(family: "No Such Family Jellyfesh", size: 13, weight: .regular))
+        XCTAssertEqual(InstalledFonts.coreTextWeight(.regular), 0)
+        XCTAssertEqual(InstalledFonts.coreTextWeight(.bold), 0.4)
+    }
+
+    func testTheFontPickersChoices() {
+        let installed = ["Zapfino", ".SF NS", "avenir next", "Avenir Next", "Helvetica", "", "Serif"]
+        XCTAssertEqual(FontChoices.families(installed: installed, presets: ["system", "serif"]),
+                       ["avenir next", "Helvetica", "Zapfino"],
+                       "each once, without hidden ones or the presets, sorted")
+        XCTAssertEqual(FontChoices.families(installed: installed, query: "AVÉN"), ["avenir next"])
+        let presets = [SchemaField.Choice(value: .string("system"), label: "System"),
+                       SchemaField.Choice(value: .string("mono"), label: "Monospaced")]
+        XCTAssertEqual(FontChoices.presets(presets, query: "mono").map(\.label), ["Monospaced"])
+        XCTAssertEqual(FontChoices.title(of: "mono", presets: presets), "Monospaced")
+        XCTAssertEqual(FontChoices.title(of: "Helvetica", presets: presets), "Helvetica")
+        XCTAssertFalse(FontChoices.isMissing("mono", presets: presets, installed: []))
+        XCTAssertFalse(FontChoices.isMissing("helvetica", presets: presets, installed: installed))
+        XCTAssertTrue(FontChoices.isMissing("Comic Neue", presets: presets, installed: installed))
+    }
+
+    func testAFontSettingIsAPicker() throws {
+        let fields = try SchemaForm.fields(schemaJSON: """
+        { "type": "object", "properties": { "typeface": { "type": "string", "format": "font",
+          "oneOf": [ { "const": "system", "title": "System" }, { "const": "mono", "title": "Monospaced" } ] } } }
+        """)
+        XCTAssertEqual(fields.first?.kind, .font(presets: [SchemaField.Choice(value: .string("system"), label: "System"),
+                                                           SchemaField.Choice(value: .string("mono"), label: "Monospaced")]))
+    }
+}

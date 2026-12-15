@@ -89,6 +89,28 @@
         }
       }
     },
+    "%@ isn’t on this device, so Jellyfesh uses the system font.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」はこのデバイスにないため、Jellyfesh はシステムフォントを使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”不在此设备上，因此 Jellyfesh 使用系统字体。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」不在此裝置上，因此 Jellyfesh 使用系統字體。"
+          }
+        }
+      }
+    },
     "%@ kHz": {
       "localizations": {
         "ja": {
@@ -2013,6 +2035,34 @@
         }
       }
     },
+    "Appearance.GlassStyle.Clear": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透明"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透明"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透明"
+          }
+        }
+      }
+    },
     "Appearance.Transparency.Clear": {
       "localizations": {
         "en": {
@@ -3845,6 +3895,28 @@
         }
       }
     },
+    "Deep": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディープ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深邃"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深邃"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "ja": {
@@ -5253,6 +5325,94 @@
         }
       }
     },
+    "Flowing": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なめらか"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流畅"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流暢"
+          }
+        }
+      }
+    },
+    "Fluid": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流体"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流体"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流體"
+          }
+        }
+      }
+    },
+    "Fluid Motion": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流体の動き"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流体动态"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流體動態"
+          }
+        }
+      }
+    },
+    "Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流体は、ジャケットの色を再生中の背景でゆっくり動かします。動きを減らす設定がオンのときは止まったままです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流体会让封面的颜色在正在播放背景中缓缓流动。减少动态效果时保持静止。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流體會讓封面的顏色在正在播放背景中緩緩流動。減少動態效果時保持靜止。"
+          }
+        }
+      }
+    },
     "Folder": {
       "localizations": {
         "ja": {
@@ -5337,6 +5497,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟隨封面"
+          }
+        }
+      }
+    },
+    "Fonts on This Device": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスのフォント"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上的字体"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此裝置上的字體"
           }
         }
       }
@@ -5491,6 +5673,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "取得資訊"
+          }
+        }
+      }
+    },
+    "Glass Style": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ガラスのスタイル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玻璃样式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玻璃樣式"
           }
         }
       }
@@ -5777,6 +5981,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "電台從你最愛的歌曲向外延伸多遠。"
+          }
+        }
+      }
+    },
+    "How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ全体のガラスの見た目です。標準は Misty のガラスで、ほかのスタイルはぼかし、色合い、彩度を変えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整个应用中玻璃的外观：标准是 Misty 的玻璃，其他样式会改变模糊、色调和色彩。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整個 App 中玻璃的外觀：標準是 Misty 的玻璃，其他樣式會改變模糊、色調和色彩。"
           }
         }
       }
@@ -6903,6 +7129,28 @@
         }
       }
     },
+    "Lively": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "軽快"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活泼"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活潑"
+          }
+        }
+      }
+    },
     "Load More": {
       "localizations": {
         "ja": {
@@ -7427,6 +7675,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "金屬"
+          }
+        }
+      }
+    },
+    "Milky": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "乳白"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "乳白"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "乳白"
           }
         }
       }
@@ -8043,6 +8313,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "還沒有資料夾"
+          }
+        }
+      }
+    },
+    "No Fonts Found": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォントが見つかりません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到字体"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到字體"
           }
         }
       }
@@ -11347,6 +11639,28 @@
         }
       }
     },
+    "Search Fonts": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォントを検索"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索字体"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜尋字體"
+          }
+        }
+      }
+    },
     "Search Your Music": {
       "localizations": {
         "ja": {
@@ -12003,6 +12317,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "小"
+          }
+        }
+      }
+    },
+    "Smoked": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スモーク"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "烟灰"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "煙灰"
           }
         }
       }

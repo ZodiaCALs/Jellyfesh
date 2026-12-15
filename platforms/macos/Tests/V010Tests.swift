@@ -244,7 +244,8 @@ final class NowPlayingBackgroundTests: XCTestCase {
         XCTAssertEqual(NowPlayingBackdrop.path(for: .blurredCover, theme: store, dark: false), "cover-light")
         XCTAssertEqual(NowPlayingBackdrop.path(for: .blurredCover, theme: store, dark: true), "cover-dark")
         XCTAssertNil(NowPlayingBackdrop.path(for: .misty, theme: store, dark: true), "the Misty field")
-        XCTAssertEqual(BackdropOption.allCases, [.artwork, .blurredCover, .misty])
+        XCTAssertNil(NowPlayingBackdrop.path(for: .fluid, theme: store, dark: true), "Fluid draws its glows")
+        XCTAssertEqual(BackdropOption.allCases, [.artwork, .blurredCover, .misty, .fluid])
     }
 
     func testWithoutACoverTheBlurredCoverShowsTheField() {

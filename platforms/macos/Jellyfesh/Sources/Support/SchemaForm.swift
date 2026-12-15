@@ -5,8 +5,10 @@
 // `oneOf` entries with `const` and `title`). Profile 1.2 (ADR-0020) adds colours (`"format":
 // "color"`, `#RRGGBB`), sliders (numbers with both `minimum` and `maximum`, `multipleOf` the step),
 // ordered checklists (arrays of choices with `uniqueItems`, whose value lists the shown items in
-// order) and `x-jf-group` headings for consecutive properties. Other property types are skipped;
-// properties keep the schema's order. The core validates and stores what is sent.
+// order) and `x-jf-group` headings for consecutive properties. Profile 1.6 (ADR-0039) adds fonts
+// (`"format": "font"`: one of the `oneOf` presets or the family name of an installed font, in a
+// searchable picker). Other property types are skipped; properties keep the schema's order. The
+// core validates and stores what is sent.
 
 import Foundation
 
@@ -24,6 +26,8 @@ struct SchemaField: Identifiable, Equatable {
         case color
         /// The shown choices, in order.
         case checklist([Choice])
+        /// A font: one of the presets, or an installed family's name (FontChoices).
+        case font(presets: [Choice])
     }
 
     struct Choice: Hashable {
@@ -207,6 +211,9 @@ enum SchemaForm {
                   let options = choices(items)
             else { return nil }
             return .checklist(options)
+        }
+        if type == "string", property["format"]?.stringValue == "font" {
+            return .font(presets: choices(property) ?? [])
         }
         if let options = choices(property) {
             return .choice(options)

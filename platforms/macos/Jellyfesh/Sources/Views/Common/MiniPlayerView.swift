@@ -69,8 +69,8 @@ struct MiniPlayerView: View {
         .accessibilityLabel(Text("Mini Player"))
     }
 
-    /// The system's material with the Veil tint, or solid Cloud when transparency is reduced; one
-    /// edge.
+    /// The system's material with the Veil tint (in the glass style, ADR-0039), or solid Cloud when
+    /// transparency is reduced; one edge.
     @ViewBuilder private func windowGlass(palette: Palette, effects: Effects, look: LookStyle) -> some View {
         let radius = look.radius(Self.radius)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -79,7 +79,7 @@ struct MiniPlayerView: View {
                 shape.fill(palette[Tokens.Glass.cloud])
             } else {
                 BehindWindowMaterial(cornerRadius: radius)
-                shape.fill(GlassLevel.veil.tintColor(palette, transparency: effects.transparency))
+                shape.fill(GlassLevel.veil.tintColor(palette, transparency: effects.transparency, recipe: look.glassRecipe))
             }
             shape.strokeBorder(palette[effects.solidGlass ? Tokens.Line.lineSoft : Tokens.Glass.glassEdge], lineWidth: 1)
         }
