@@ -108,6 +108,17 @@ secret).
   Originals stay byte for byte unless Add Missing Tags is on; then the
   media worker adds the checked tags they lack. There is no download queue
   or offline library on the web.
+
+  From v0.1.1 (ADR-0041), while Settings › Downloads › **Ask Each Time** is
+  on (it is by default), Download first opens "Download “{title}”": the
+  folder (the chosen one or the browser's downloads, with Change… and Use
+  Browser Downloads where the browser can save into a folder), What to
+  Include (Add Missing Tags and the tags it adds, Save .lrc Files, Save
+  Cover Image) and the File Names preview, starting from the settings. Its
+  choices go with that song only; **Use These Settings Next Time** keeps
+  them (and a folder picked there), and **Don't Ask Again** keeps them and
+  turns Ask Each Time off. Its Download asks for the folder's permission in
+  its own click, as before.
 * **Add a source**: Sources → Add a Source (also in Settings › Sources) lists
   the services this copy's official plugins connect to (Jellyfin, Navidrome,
   other Subsonic servers); choosing one opens the sign-in below with the
@@ -423,7 +434,7 @@ URL in it is relative. Notes:
 | --- | --- | --- |
 | Library | Folders scanned into a local library (SQLite) | Folders read through the browser, catalogued in IndexedDB by the same grouping, sorting and search rules (`jf_web::library`); each folder picked again on a new visit before its songs play; no Watch Folders |
 | Playlists, favourites, history | Kept locally (SQLite) | Kept in this browser (IndexedDB) by the same rules (`jf_web::collections`); Import Playlist… matches lines to library songs by the end of their paths, as a page knows no folder's place on the disk (`jf_web::m3u`) |
-| Downloads | A queue into a folder, played offline from the library; Settings › Downloads with Quality, Network and Space Used | Download saves one song's original file into a folder you chose (Chrome and Edge on a computer) or through the browser; Settings › Downloads has Folder, File Names, Tags and Lyrics and Cover Files; no queue, Downloads page or offline library |
+| Downloads | A queue into a folder, played offline from the library; Settings › Downloads with Quality, Network and Space Used | Download saves one song's original file into a folder you chose (Chrome and Edge on a computer) or through the browser, after the Download sheet (no quality); Settings › Downloads has Ask Each Time, Folder, File Names, Tags and Lyrics and Cover Files; no queue, Downloads page or offline library |
 | Mini player | A window above the others, with Keep on Top and Open When the Window Is Closed | A Document Picture-in-Picture window where the browser offers one (always on top, closed with the page); only Show Lyrics Line |
 | Audio | `jf-engine` on a thread of its own, cpal output | The browser's decoders and Web Audio (below) |
 | Gapless | Sample-accurate | Near-gapless: the next song starts by the element clock (below) |
