@@ -28,9 +28,9 @@ pub struct Spin {
 impl Spin {
     /// The angle at `now_us`, in degrees from 0 up to 360.
     pub fn angle(&self, now_us: i64) -> f64 {
-        let turned = self
-            .since_us
-            .map_or(0.0, |since| (now_us.saturating_sub(since)).max(0) as f64 * degrees_per_us());
+        let turned = self.since_us.map_or(0.0, |since| {
+            (now_us.saturating_sub(since)).max(0) as f64 * degrees_per_us()
+        });
         (self.base + turned).rem_euclid(360.0)
     }
 
@@ -75,7 +75,10 @@ mod tests {
         spin.set_turning(true, 5 * SECOND);
         assert!(spin.turning());
         assert!((spin.angle(5 * SECOND + 2_500_000) - 90.0).abs() < 1e-9);
-        assert!((spin.angle(5 * SECOND + 10 * SECOND) - 0.0).abs() < 1e-9, "a whole turn");
+        assert!(
+            (spin.angle(5 * SECOND + 10 * SECOND) - 0.0).abs() < 1e-9,
+            "a whole turn"
+        );
         assert!((spin.angle(5 * SECOND + 12_500_000) - 90.0).abs() < 1e-9);
     }
 
@@ -85,7 +88,10 @@ mod tests {
         spin.set_turning(true, 0);
         spin.set_turning(false, 5 * SECOND);
         assert!(!spin.turning());
-        assert!((spin.angle(60 * SECOND) - 180.0).abs() < 1e-9, "still while paused");
+        assert!(
+            (spin.angle(60 * SECOND) - 180.0).abs() < 1e-9,
+            "still while paused"
+        );
         spin.set_turning(true, 60 * SECOND);
         assert!((spin.angle(62_500_000) - 270.0).abs() < 1e-9);
         // Asking again changes nothing.
