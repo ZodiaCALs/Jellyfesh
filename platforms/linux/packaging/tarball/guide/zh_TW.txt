@@ -1,0 +1,55 @@
+歡迎使用 Jellyfesh
+
+Jellyfesh 是為你自己的音樂和你的伺服器（Subsonic、Navidrome 和 Jellyfin）打造
+的音樂播放器，歌詞隨你聽到的每個字同步顯示。
+
+安裝
+解壓縮 tarball，然後在其資料夾中執行 ./install.sh。它會顯示本指南，並詢問
+Jellyfesh 的安裝位置：
+  • 只為你：~/.local（預設），無需密碼。
+  • 這部電腦上的所有人：/usr/local，使用 sudo（會要求輸入你的密碼）。
+  • 其他資料夾：你指定的任意資料夾，例如 /opt/jellyfesh。
+它會把 Jellyfesh 連同圖示和 AppStream 中繼資料加入應用程式選單，並寫入一個解除
+安裝指令碼。./install.sh --prefix 資料夾 可直接安裝而不詢問；./install.sh
+--help 會列出所有選項。再次執行即可就地更新 Jellyfesh。
+你的設定和資料庫與應用程式分開儲存在 ~/.local/share/jellyfesh 和
+~/.cache/jellyfesh 中，解除安裝後仍會保留。
+如需解除安裝，請執行 install.sh 寫入的解除安裝指令碼
+<prefix>/share/org.jellyfesh.Jellyfesh/uninstall.sh（install.sh 會告訴你位
+置）。
+另一種方式是 Flatpak（Jellyfesh-<version>-Linux.flatpak）：flatpak install
+--user 加上檔案名稱。
+
+執行需求
+x86_64 電腦，以及 GTK 4.14 或以上版本、libadwaita 1.5 或以上版本、ALSA 和 glibc
+{glibc} 或以上版本：Ubuntu 24.04、Debian 13、Fedora 40 或以上版本。安裝方式：
+sudo apt install libgtk-4-1 libadwaita-1-0 libasound2t64（Ubuntu、Debian），
+sudo dnf install gtk4 libadwaita alsa-lib（Fedora），或 sudo pacman -S gtk4
+libadwaita alsa-lib（Arch）。登入資訊由桌面的 Secret Service（GNOME 鑰匙圈或
+KWallet）保存。
+
+免費功能
+除 Jellyfesh Pro 外的一切：你的資料庫和來源、歌詞、電台、下載、等化器以及所有
+設定。
+
+Jellyfesh Pro
+AI 歌詞可為任何歌曲製作同步歌詞。AI 分類可按語言、歌手、風格和情緒為播放清單分
+組。自訂讓 Jellyfesh 成為你的風格：圓角、玻璃、字體、歌詞和佈局。
+可使用啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro › 輸入啟用碼…
+App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用碼。
+
+隱私
+無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置
+上。
+Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能
+識別你的資訊；沒有啟用碼時，不會下載任何內容。
+開啟「自動檢查更新」時，此 Jellyfesh 每天向 GitHub 檢查一次是否有新版本。
+
+法律資訊
+授權合約、隱私權政策和銷售條款請見 Jellyfesh 網站：
+  授權合約：https://zodiacals.github.io/Jellyfesh/legal/eula.html
+  隱私權政策：https://zodiacals.github.io/Jellyfesh/legal/privacy.html
+  銷售條款：https://zodiacals.github.io/Jellyfesh/legal/terms-of-sale.html
+
+適用於所有系統的安裝指南：
+  https://zodiacals.github.io/Jellyfesh/install.html

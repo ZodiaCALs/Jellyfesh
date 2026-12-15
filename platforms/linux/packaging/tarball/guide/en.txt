@@ -1,0 +1,61 @@
+Welcome to Jellyfesh
+
+Jellyfesh is a music player for your own music and your servers (Subsonic,
+Navidrome and Jellyfin), with lyrics that follow every word.
+
+Installing
+Unpack the tarball, then run ./install.sh in its folder. It shows this guide
+and asks where to install Jellyfesh:
+  • For you only: ~/.local, the default, without a password.
+  • For everyone on this computer: /usr/local, with sudo (it asks for your
+    password).
+  • Another folder: any folder you name, such as /opt/jellyfesh.
+It adds Jellyfesh to your applications menu with its icon and its AppStream
+metadata, and writes an uninstall script. ./install.sh --prefix DIR installs
+without asking; ./install.sh --help lists the options. Running it again updates
+Jellyfesh in place.
+Your settings and library are kept apart from the app, in
+~/.local/share/jellyfesh and ~/.cache/jellyfesh, and stay when you uninstall
+it.
+To uninstall, run the uninstall script install.sh wrote:
+<prefix>/share/org.jellyfesh.Jellyfesh/uninstall.sh (install.sh says where).
+The Flatpak, Jellyfesh-<version>-Linux.flatpak, is the other way: flatpak
+install --user and the file’s name.
+
+What Jellyfesh needs
+An x86_64 PC with GTK 4.14 or later, libadwaita 1.5 or later, ALSA and glibc
+{glibc} or later: Ubuntu 24.04, Debian 13, Fedora 40 or later. Install them
+with sudo apt install libgtk-4-1 libadwaita-1-0 libasound2t64 (Ubuntu, Debian),
+sudo dnf install gtk4 libadwaita alsa-lib (Fedora) or sudo pacman -S gtk4
+libadwaita alsa-lib (Arch). Sign-ins are kept by your desktop’s Secret Service
+(GNOME Keyring or KWallet).
+
+What’s free
+Everything but Jellyfesh Pro: your library and sources, lyrics, Radio,
+downloads, the equalizer and every setting.
+
+Jellyfesh Pro
+AI Lyrics makes synced lyrics for any song. AI Sorting groups a playlist by
+language, singer, style and mood. Customize makes Jellyfesh yours: corners,
+glass, type, lyrics and layout.
+Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…
+App Store and Google Play copies of Jellyfesh sell Pro in their store and take
+no code.
+
+Privacy
+No account, no analytics, no tracking: your library, settings and sign-ins stay
+on this device.
+A Pro code is checked against a public list on GitHub. The check sends no code
+and nothing that identifies you; without a code, nothing is downloaded.
+This copy of Jellyfesh checks GitHub for a newer version once a day while Check
+for Updates Automatically is on.
+
+Legal texts
+Read the Licence Agreement, the Privacy Policy and the Terms of Sale on
+Jellyfesh’s website:
+  Licence Agreement: https://zodiacals.github.io/Jellyfesh/legal/eula.html
+  Privacy Policy: https://zodiacals.github.io/Jellyfesh/legal/privacy.html
+  Terms of Sale: https://zodiacals.github.io/Jellyfesh/legal/terms-of-sale.html
+
+The installation guide, for every system:
+  https://zodiacals.github.io/Jellyfesh/install.html
