@@ -138,6 +138,7 @@ class SettingsModelTest {
                 SettingsGroup.VolumeLevelling,
                 SettingsGroup.Equalizer,
                 SettingsGroup.Streaming,
+                SettingsGroup.Radio,
                 SettingsGroup.Startup,
             ),
             SettingsLayout.groups(SettingsSection.Playback),

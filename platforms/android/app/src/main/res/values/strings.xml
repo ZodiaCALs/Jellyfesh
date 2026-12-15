@@ -836,6 +836,11 @@
     <string name="radio_about">Songs like your favourites, from your library and your sources.</string>
     <string name="radio_like_first">Like a few songs, then start Radio.</string>
     <string name="radio_offline">You’re offline, and none of your liked songs is on this device.</string>
+    <string name="radio_explore">Explore</string>
+    <string name="radio_explore_desc">How far Radio reaches beyond your liked songs.</string>
+    <string name="radio_explore_familiar">Familiar</string>
+    <string name="radio_explore_balanced">Balanced</string>
+    <string name="radio_explore_adventurous">Adventurous</string>
     <string name="group_not_sorted">Not Sorted</string>
     <string name="group_not_sorted_reason">%1$s doesn’t allow its songs to be used with AI.</string>
 </resources>

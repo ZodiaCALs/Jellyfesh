@@ -7,7 +7,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreEvent
+import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.core.RadioSnapshot
+import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.player.RadioModel.CardAction
 import org.jellyfesh.logic.player.RadioModel.CardText
 import org.jellyfesh.logic.state.CoreReducer
@@ -24,6 +26,18 @@ class RadioModelTest {
         assertEquals(Command.StartRadio, RadioModel.command(CardAction.Start))
         assertEquals(Command.StopRadio, RadioModel.command(CardAction.Stop))
         assertNull(RadioModel.command(CardAction.None))
+    }
+
+    @Test
+    fun exploreGoesFromFamiliarToAdventurousAndSendsTheSettingsOnce() {
+        assertEquals(listOf(RadioExplore.Familiar, RadioExplore.Balanced, RadioExplore.Adventurous), RadioModel.exploreSteps)
+        assertEquals(RadioExplore.Balanced, Settings().radioExplore, "Balanced by default, as in the core")
+        val settings = Settings()
+        assertNull(RadioModel.explore(settings, RadioExplore.Balanced), "already chosen")
+        assertEquals(
+            Command.SetSettings(settings.copy(radioExplore = RadioExplore.Adventurous)),
+            RadioModel.explore(settings, RadioExplore.Adventurous),
+        )
     }
 
     @Test

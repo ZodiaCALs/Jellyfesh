@@ -115,6 +115,7 @@ import org.jellyfesh.logic.core.ShownTemplate
 import org.jellyfesh.android.ui.components.SheetAction
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.selected
+import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.android.ui.player.streamingQualityName
@@ -133,6 +134,7 @@ import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.AccentChoices
 import org.jellyfesh.logic.theme.Palette
 import org.jellyfesh.logic.player.QualityMenus
+import org.jellyfesh.logic.player.RadioModel
 import org.jellyfesh.logic.core.NowPlayingBackground
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.tokens.Tokens
@@ -222,6 +224,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.Customize -> customize(state)
         SettingsGroup.MiniPlayer -> miniPlayer(state.settings)
         SettingsGroup.Streaming -> streaming(state)
+        SettingsGroup.Radio -> radio(state.settings)
         SettingsGroup.Output -> output(state)
         SettingsGroup.Crossfade -> crossfade(state.settings)
         SettingsGroup.VolumeLevelling -> volumeLevelling(state.settings)
@@ -1064,6 +1067,35 @@ private fun NotedChoice(label: String, note: String, selected: Boolean, onClick:
         }
         if (selected) JfIcon(R.drawable.ic_check, colors.accentText, size = 20.dp)
     }
+}
+
+/**
+ * Settings › Playback › Radio (ADR-0040): Explore, how far Radio reaches from the liked songs, from
+ * Familiar to Adventurous. The core keeps it and applies it from Radio's next refill.
+ */
+private fun LazyListScope.radio(settings: Settings) {
+    item(key = "radio") {
+        val graph = LocalGraph.current
+        SettingsCard(stringResource(R.string.radio)) {
+            val title = stringResource(R.string.radio_explore)
+            SettingColumn(title, stringResource(R.string.radio_explore_desc)) {
+                SegmentedControl(
+                    options = RadioModel.exploreSteps,
+                    selected = settings.radioExplore,
+                    label = { stringResource(exploreName(it)) },
+                    onSelect = { step -> RadioModel.explore(settings, step)?.let(graph::send) },
+                    description = title,
+                )
+            }
+        }
+    }
+}
+
+/** An Explore step's name. */
+private fun exploreName(step: RadioExplore): Int = when (step) {
+    RadioExplore.Familiar -> R.string.radio_explore_familiar
+    RadioExplore.Balanced -> R.string.radio_explore_balanced
+    RadioExplore.Adventurous -> R.string.radio_explore_adventurous
 }
 
 private fun LazyListScope.startup(settings: Settings) {

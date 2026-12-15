@@ -204,6 +204,9 @@ enum class SettingsGroup {
 
     /** Streaming Quality (v0.0.8, ADR-0026 §1), the same setting as the bar's quality menu. */
     Streaming,
+
+    /** Radio's Explore (v0.1.1, ADR-0040): how far Radio reaches from the liked songs. */
+    Radio,
     Startup,
 
     // Library
@@ -265,6 +268,7 @@ object SettingsLayout {
             SettingsGroup.VolumeLevelling,
             SettingsGroup.Equalizer,
             SettingsGroup.Streaming,
+            SettingsGroup.Radio,
             SettingsGroup.Startup,
         )
         SettingsSection.Library -> listOf(

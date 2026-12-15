@@ -790,6 +790,11 @@
     <string name="radio_about">與你的最愛相似的歌，來自資料庫和你的來源。</string>
     <string name="radio_like_first">先將幾首歌加入最愛，再開始電台。</string>
     <string name="radio_offline">你已離線，而你最愛的歌曲都不在此裝置上。</string>
+    <string name="radio_explore">探索範圍</string>
+    <string name="radio_explore_desc">電台從你最愛的歌曲向外延伸多遠。</string>
+    <string name="radio_explore_familiar">熟悉</string>
+    <string name="radio_explore_balanced">均衡</string>
+    <string name="radio_explore_adventurous">冒險</string>
     <string name="group_not_sorted">未分類</string>
     <string name="group_not_sorted_reason">%1$s 不允許其歌曲用於 AI。</string>
 </resources>

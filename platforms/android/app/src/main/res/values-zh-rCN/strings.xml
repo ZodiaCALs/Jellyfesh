@@ -790,6 +790,11 @@
     <string name="radio_about">与你收藏的歌曲相似的歌，来自资料库和你的来源。</string>
     <string name="radio_like_first">先收藏几首歌，再开始电台。</string>
     <string name="radio_offline">你已离线，而你收藏的歌曲都不在此设备上。</string>
+    <string name="radio_explore">探索范围</string>
+    <string name="radio_explore_desc">电台从你收藏的歌曲向外延伸多远。</string>
+    <string name="radio_explore_familiar">熟悉</string>
+    <string name="radio_explore_balanced">均衡</string>
+    <string name="radio_explore_adventurous">冒险</string>
     <string name="group_not_sorted">未分类</string>
     <string name="group_not_sorted_reason">%1$s 不允许其歌曲用于 AI。</string>
 </resources>
