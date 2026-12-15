@@ -84,6 +84,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Pro = new ProViewModel(Services, store, links);
         AiLyrics = new AiLyricsViewModel(Services, Pro);
         Comments = new CommentsViewModel(Services);
+        Welcome = new WelcomeViewModel(Services, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), links);
         Links = links;
         ticker.Attach(Lyrics);
         ticker.Attach(LyricsBar);
@@ -111,6 +112,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     /// <summary>Now Playing's Comments pane, for songs from sources with comments.</summary>
     public CommentsViewModel Comments { get; }
+
+    /// <summary>The welcome guide (ADR-0042): once at launch, and from Settings › About.</summary>
+    public WelcomeViewModel Welcome { get; }
 
     /// <summary>The website's pages (About, the legal links), when the build knows the website.</summary>
     public AboutInfo.Links? Links { get; }
