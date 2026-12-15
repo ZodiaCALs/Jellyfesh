@@ -33,6 +33,13 @@ pub fn open(target: DownloadTarget, name: String) {
     }
 }
 
+/// The sheet itself, whatever Ask Each Time says (screenshot runs).
+#[cfg(debug_assertions)]
+pub fn open_always(target: DownloadTarget, name: String) {
+    let settings = app().settings.borrow().downloads.clone();
+    present(Sheet::new(target, name, &settings));
+}
+
 /// The sheet's controls that follow its state.
 struct Controls {
     folder: WrapRow,
