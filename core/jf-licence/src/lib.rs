@@ -347,14 +347,18 @@ pub(crate) const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], us
         while i < bytes.len() && bytes[i] != b':' {
             let c = bytes[i];
             if c < b'0' || c > b'9' || digits == 3 {
-                panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: an id is not a number 0-255 (the format is id:hex,id:hex)");
+                panic!(
+                    "JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: an id is not a number 0-255 (the format is id:hex,id:hex)"
+                );
             }
             id = id * 10 + (c - b'0') as u32;
             digits += 1;
             i += 1;
         }
         if digits == 0 || id > 255 || i == bytes.len() {
-            panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: expected id:hex (an id 0-255, a colon, 64 hex digits)");
+            panic!(
+                "JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: expected id:hex (an id 0-255, a colon, 64 hex digits)"
+            );
         }
         i += 1; // the colon
         if i + 64 > bytes.len() {
@@ -383,7 +387,9 @@ pub(crate) const fn parse_keys(text: &str) -> ([PublicKey; MAX_RELEASE_KEYS], us
             break;
         }
         if bytes[i] != b',' {
-            panic!("JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: keys are separated by commas, without spaces");
+            panic!(
+                "JF_LICENCE_PUBLIC_KEYS or JF_PRO_SERVER_KEYS: keys are separated by commas, without spaces"
+            );
         }
         i += 1;
     }

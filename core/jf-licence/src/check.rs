@@ -536,7 +536,11 @@ pub fn status(kept: &Kept, now_ms: i64, checking: bool) -> Option<CodeStatus> {
             }
         }
     };
-    let state = if checking && matches!(state, CodeState::Unchecked | CodeState::Paused | CodeState::Expired) {
+    let state = if checking
+        && matches!(
+            state,
+            CodeState::Unchecked | CodeState::Paused | CodeState::Expired
+        ) {
         CodeState::Checking
     } else {
         state

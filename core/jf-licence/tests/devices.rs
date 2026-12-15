@@ -43,7 +43,11 @@ fn list_v2(updated_ms: i64, check_at_launch: bool, codes: &[EntryV2]) -> List {
         &TEST_SEED,
         TEST_KEY_ID,
     );
-    list::verify(file.as_bytes(), &[jf_licence::public_key(&TEST_SEED, TEST_KEY_ID)]).unwrap()
+    list::verify(
+        file.as_bytes(),
+        &[jf_licence::public_key(&TEST_SEED, TEST_KEY_ID)],
+    )
+    .unwrap()
 }
 
 fn with_field(file: &str, field: &str, value: serde_json::Value) -> String {
@@ -97,7 +101,10 @@ fn a_format_2_list_carries_expiry_limits_removals_and_locks() {
             expires_ms: T0 + 30 * DAY_MS
         }
     );
-    assert_eq!(list.standing(&b.hash(), T0 + 10_000 * DAY_MS), Standing::Listed { expires_ms: None });
+    assert_eq!(
+        list.standing(&b.hash(), T0 + 10_000 * DAY_MS),
+        Standing::Listed { expires_ms: None }
+    );
     assert_eq!(list.standing(&c.hash(), T0), Standing::NotListed);
     assert_eq!(list.standing(&Code::generate().hash(), T0), Standing::NotListed);
     // The payload keeps the controller's field order, and nothing it leaves out.
@@ -124,7 +131,10 @@ fn every_format_2_error_and_the_domains_of_the_two_formats() {
     assert_eq!(check(&list::sign_v2(&payload, &secret, 1)), Ok(()));
     // A format 2 payload signed in format 1's domain, labelled either way, never verifies.
     let in_v1 = list::sign(&payload, &secret, 1);
-    assert!(check(&in_v1).is_ok(), "format 1 reads a format 2 payload's hashes");
+    assert!(
+        check(&in_v1).is_ok(),
+        "format 1 reads a format 2 payload's hashes"
+    );
     assert_eq!(
         check(&with_field(&in_v1, "format", 2.into())),
         Err(ListError::BadSignature)
@@ -138,15 +148,34 @@ fn every_format_2_error_and_the_domains_of_the_two_formats() {
     let signed = |payload: &str| list::sign_v2(payload, &secret, 1);
     let hash = a.hash().to_hex();
     for (bad, what) in [
-        (format!("{{\"hash\":\"{hash}\",\"lock\":\"xyz\"}}"), "a lock that is not hex"),
+        (
+            format!("{{\"hash\":\"{hash}\",\"lock\":\"xyz\"}}"),
+            "a lock that is not hex",
+        ),
         (format!("{{\"hash\":\"{hash}\",\"devices\":0}}"), "a limit of 0"),
-        (format!("{{\"hash\":\"{hash}\",\"devices\":1001}}"), "a limit over 1000"),
-        (format!("{{\"hash\":\"{hash}\",\"devices\":-1}}"), "a negative limit"),
-        (format!("{{\"hash\":\"{hash}\",\"expires_ms\":\"soon\"}}"), "an expiry that is not a number"),
-        (format!("{{\"hash\":\"{hash}\"}},{{\"hash\":\"{hash}\"}}"), "a hash twice"),
+        (
+            format!("{{\"hash\":\"{hash}\",\"devices\":1001}}"),
+            "a limit over 1000",
+        ),
+        (
+            format!("{{\"hash\":\"{hash}\",\"devices\":-1}}"),
+            "a negative limit",
+        ),
+        (
+            format!("{{\"hash\":\"{hash}\",\"expires_ms\":\"soon\"}}"),
+            "an expiry that is not a number",
+        ),
+        (
+            format!("{{\"hash\":\"{hash}\"}},{{\"hash\":\"{hash}\"}}"),
+            "a hash twice",
+        ),
     ] {
-        let payload = format!("{{\"version\":1,\"updated_ms\":0,\"check_at_launch\":true,\"codes\":[{bad}]}}");
-        assert!(matches!(check(&signed(&payload)), Err(ListError::Malformed(_))), "{what}");
+        let payload =
+            format!("{{\"version\":1,\"updated_ms\":0,\"check_at_launch\":true,\"codes\":[{bad}]}}");
+        assert!(
+            matches!(check(&signed(&payload)), Err(ListError::Malformed(_))),
+            "{what}"
+        );
     }
     // Fields this build doesn't know are left alone.
     let payload = format!(
@@ -162,9 +191,15 @@ fn sealed_codes_open_only_with_the_code_key_and_their_entry() {
     let a = Code::generate();
     let hash = a.hash().to_hex();
     let sealed = list::seal_code(&secret, &hash, a.as_str(), [3; 12]);
-    assert_eq!(list::open_code(&secret, &hash, &sealed).as_deref(), Some(a.as_str()));
+    assert_eq!(
+        list::open_code(&secret, &hash, &sealed).as_deref(),
+        Some(a.as_str())
+    );
     assert_eq!(list::open_code(&other, &hash, &sealed), None, "another key");
-    assert_eq!(list::open_code(&secret, &Code::generate().hash().to_hex(), &sealed), None);
+    assert_eq!(
+        list::open_code(&secret, &Code::generate().hash().to_hex(), &sealed),
+        None
+    );
     // A note can't open as a code, nor a code as a note.
     assert_eq!(list::open_note(&secret, &hash, &sealed), None);
     let note = list::seal_note(&secret, &hash, "Kim", [3; 12]);
@@ -209,13 +244,23 @@ fn verify(file: &str, nonce: &str, code: &Code) -> Result<Answer, AnswerError> {
 fn a_signed_answer_verifies_only_for_its_own_request() {
     let mine = code(CODE);
     let nonce = server::new_nonce();
-    let file = server::sign_answer(&answer_out(&nonce, &mine, Verdict::Active), &SERVER_SEED, SERVER_KEY_ID);
+    let file = server::sign_answer(
+        &answer_out(&nonce, &mine, Verdict::Active),
+        &SERVER_SEED,
+        SERVER_KEY_ID,
+    );
     let answer = verify(&file, &nonce, &mine).unwrap();
     assert_eq!(answer.verdict, Verdict::Active);
     assert_eq!((answer.devices, answer.limit, answer.list_ms), (1, Some(3), T0));
     // Another nonce, another code, another device: an answer to someone else's request.
-    assert_eq!(verify(&file, &server::new_nonce(), &mine), Err(AnswerError::NotOurs));
-    assert_eq!(verify(&file, &nonce, &Code::generate()), Err(AnswerError::NotOurs));
+    assert_eq!(
+        verify(&file, &server::new_nonce(), &mine),
+        Err(AnswerError::NotOurs)
+    );
+    assert_eq!(
+        verify(&file, &nonce, &Code::generate()),
+        Err(AnswerError::NotOurs)
+    );
     assert_eq!(
         server::verify_answer(
             file.as_bytes(),
@@ -251,16 +296,30 @@ fn a_signed_answer_verifies_only_for_its_own_request() {
         (with_field(&file, "signature", "abc".into()), "a short signature"),
         (with_field(&file, "key_id", 300.into()), "a key id over 255"),
     ] {
-        assert!(matches!(verify(&bad, &nonce, &mine), Err(AnswerError::Malformed(_))), "{what}");
+        assert!(
+            matches!(verify(&bad, &nonce, &mine), Err(AnswerError::Malformed(_))),
+            "{what}"
+        );
     }
     // The list's key can't speak for the server, nor an admin request's signature for an answer.
-    let by_list_key = server::sign_answer(&answer_out(&nonce, &mine, Verdict::Active), &TEST_SEED, SERVER_KEY_ID);
-    assert_eq!(verify(&by_list_key, &nonce, &mine), Err(AnswerError::BadSignature));
+    let by_list_key = server::sign_answer(
+        &answer_out(&nonce, &mine, Verdict::Active),
+        &TEST_SEED,
+        SERVER_KEY_ID,
+    );
+    assert_eq!(
+        verify(&by_list_key, &nonce, &mine),
+        Err(AnswerError::BadSignature)
+    );
     let payload = json["payload"].as_str().unwrap();
     let admin: serde_json::Value =
         serde_json::from_str(&server::sign_admin(payload, &SERVER_SEED, SERVER_KEY_ID)).unwrap();
     assert_eq!(
-        verify(&with_field(&file, "signature", admin["signature"].clone()), &nonce, &mine),
+        verify(
+            &with_field(&file, "signature", admin["signature"].clone()),
+            &nonce,
+            &mine
+        ),
         Err(AnswerError::BadSignature),
         "the admin domain is not the answers'"
     );
@@ -284,14 +343,23 @@ fn a_request_carries_the_hash_and_proof_never_the_code() {
         model: "Mac14,2".into(),
         app: "0.1.1".into(),
     };
-    let body = server::request_body(&mine.hash(), &mine.proof(), DEVICE, "aa".repeat(16).as_str(), &device);
+    let body = server::request_body(
+        &mine.hash(),
+        &mine.proof(),
+        DEVICE,
+        "aa".repeat(16).as_str(),
+        &device,
+    );
     let json: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(json["hash"], mine.hash().to_hex());
     assert_eq!(json["proof"], mine.proof().to_hex());
     assert_eq!(json["device"], DEVICE);
     assert_eq!(json["platform"], "macos");
     assert!(!body.contains(mine.as_str()) && !body.contains("0CBND"), "{body}");
-    assert_eq!(server::endpoint("https://p.example/", Kind::Leave), "https://p.example/v1/leave");
+    assert_eq!(
+        server::endpoint("https://p.example/", Kind::Leave),
+        "https://p.example/v1/leave"
+    );
 }
 
 // ---- the rules: expiry ----------------------------------------------------------------------
@@ -317,16 +385,31 @@ fn a_code_stops_at_its_expiry_and_the_grace_period_never_runs_past_it() {
     let status = check::status(&kept, T0, false).unwrap();
     assert_eq!((status.state, status.expires_ms), (CodeState::On, Some(expires)));
     assert!(!status.signed_in, "a list alone signs nothing in");
-    assert_eq!(check::next_wake(&kept, T0), Some(expires), "the status changes then");
+    assert_eq!(
+        check::next_wake(&kept, T0),
+        Some(expires),
+        "the status changes then"
+    );
     // Offline a day later: the grace period ends at the expiry, not 14 days on.
-    check::apply(&mut kept, Plan::Check, Fetched::Failed(Problem::Offline), T0 + DAY_MS);
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::Failed(Problem::Offline),
+        T0 + DAY_MS,
+    );
     let status = check::status(&kept, T0 + DAY_MS, false).unwrap();
-    assert_eq!((status.state, status.until_ms), (CodeState::Unchecked, Some(expires)));
+    assert_eq!(
+        (status.state, status.until_ms),
+        (CodeState::Unchecked, Some(expires))
+    );
     assert_eq!(state(&kept, expires), CodeState::Expired);
     assert!(!check::status(&kept, expires, false).unwrap().active);
     // An expired code is still checked, so an extension brings it back.
     assert_eq!(check::at_launch(&kept, expires + 1), Plan::Check);
-    assert_eq!(check::status(&kept, expires, true).unwrap().state, CodeState::Checking);
+    assert_eq!(
+        check::status(&kept, expires, true).unwrap().state,
+        CodeState::Checking
+    );
     let extended = list_v2(
         T0 + 1,
         true,
@@ -338,8 +421,18 @@ fn a_code_stops_at_its_expiry_and_the_grace_period_never_runs_past_it() {
     check::apply(&mut kept, Plan::Check, Fetched::List(&extended), expires + 1);
     assert_eq!(state(&kept, expires + 1), CodeState::On);
     // The owner removes the expiry.
-    check::apply(&mut kept, Plan::Check, Fetched::List(&list_v2(T0 + 2, true, &[entry(&mine)])), expires + 2);
-    assert_eq!(check::status(&kept, T0 + 1000 * DAY_MS, false).unwrap().expires_ms, None);
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::List(&list_v2(T0 + 2, true, &[entry(&mine)])),
+        expires + 2,
+    );
+    assert_eq!(
+        check::status(&kept, T0 + 1000 * DAY_MS, false)
+            .unwrap()
+            .expires_ms,
+        None
+    );
     // Enter Code refuses an expired code.
     let mut fresh = Kept::default();
     assert_eq!(
@@ -353,7 +446,13 @@ fn a_code_stops_at_its_expiry_and_the_grace_period_never_runs_past_it() {
 fn with_the_switch_off_a_code_still_expires_and_the_daily_read_learns_its_expiry() {
     let mine = code(CODE);
     let mut kept = Kept::default();
-    check::enter(&mut kept, &mine, Fetched::List(&list_v2(T0, false, &[entry(&mine)])), T0).unwrap();
+    check::enter(
+        &mut kept,
+        &mine,
+        Fetched::List(&list_v2(T0, false, &[entry(&mine)])),
+        T0,
+    )
+    .unwrap();
     assert!(!kept.check_at_launch);
     // The owner sets an expiry; the daily read sees it, and nothing else.
     let expires = T0 + 3 * DAY_MS;
@@ -367,13 +466,27 @@ fn with_the_switch_off_a_code_still_expires_and_the_daily_read_learns_its_expiry
     );
     assert_eq!(check::at_launch(&kept, T0 + DAY_MS), Plan::ReadSwitch);
     assert_eq!(
-        check::apply(&mut kept, Plan::ReadSwitch, Fetched::List(&with_expiry), T0 + DAY_MS),
+        check::apply(
+            &mut kept,
+            Plan::ReadSwitch,
+            Fetched::List(&with_expiry),
+            T0 + DAY_MS
+        ),
         Plan::Nothing
     );
     assert_eq!(state(&kept, T0 + DAY_MS), CodeState::On);
-    assert_eq!(state(&kept, expires), CodeState::Expired, "off doesn't keep it on");
+    assert_eq!(
+        state(&kept, expires),
+        CodeState::Expired,
+        "off doesn't keep it on"
+    );
     // A removal read while the switch is off revokes nothing and keeps the expiry known.
-    check::apply(&mut kept, Plan::ReadSwitch, Fetched::List(&list_v2(T0 + 2, false, &[])), T0 + 2 * DAY_MS);
+    check::apply(
+        &mut kept,
+        Plan::ReadSwitch,
+        Fetched::List(&list_v2(T0 + 2, false, &[])),
+        T0 + 2 * DAY_MS,
+    );
     assert_eq!(state(&kept, T0 + 2 * DAY_MS), CodeState::On);
     assert_eq!(kept.code.as_ref().unwrap().expires_ms, Some(expires));
 }
@@ -402,19 +515,39 @@ fn the_server_signs_a_device_in_and_refuses_a_full_code() {
     assert_eq!(check::device_id(&mut kept), id, "one id per install");
     // Full: refused, and nothing kept.
     assert_eq!(
-        check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Limit, T0, true)), T0),
+        check::enter(
+            &mut kept,
+            &mine,
+            Fetched::Server(&answer(Verdict::Limit, T0, true)),
+            T0
+        ),
         Err(EntryError::Limit)
     );
     assert_eq!(
-        check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Expired, T0, true)), T0),
+        check::enter(
+            &mut kept,
+            &mine,
+            Fetched::Server(&answer(Verdict::Expired, T0, true)),
+            T0
+        ),
         Err(EntryError::Expired)
     );
     assert_eq!(
-        check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::NotListed, T0, true)), T0),
+        check::enter(
+            &mut kept,
+            &mine,
+            Fetched::Server(&answer(Verdict::NotListed, T0, true)),
+            T0
+        ),
         Err(EntryError::NotListed)
     );
     assert_eq!(
-        check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Unknown, T0, true)), T0),
+        check::enter(
+            &mut kept,
+            &mine,
+            Fetched::Server(&answer(Verdict::Unknown, T0, true)),
+            T0
+        ),
         Err(EntryError::Unavailable),
         "not an answer to Enter Code"
     );
@@ -431,7 +564,10 @@ fn the_server_signs_a_device_in_and_refuses_a_full_code() {
     assert!(status.signed_in && status.active);
     assert_eq!(status.expires_ms, Some(T0 + 9 * DAY_MS));
     let code = kept.code.clone().unwrap();
-    assert_eq!(CodeProof::from_hex(code.proof.as_deref().unwrap()), Some(mine.proof()));
+    assert_eq!(
+        CodeProof::from_hex(code.proof.as_deref().unwrap()),
+        Some(mine.proof())
+    );
     assert!(!serde_json::to_string(&kept).unwrap().contains(mine.as_str()));
     // Remove Code keeps the install's id.
     check::remove(&mut kept);
@@ -442,13 +578,29 @@ fn the_server_signs_a_device_in_and_refuses_a_full_code() {
 fn a_device_the_owner_signed_out_loses_pro_at_its_next_check_and_stops_asking() {
     let mine = code(CODE);
     let mut kept = Kept::default();
-    check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Active, T0, true)), T0).unwrap();
+    check::enter(
+        &mut kept,
+        &mine,
+        Fetched::Server(&answer(Verdict::Active, T0, true)),
+        T0,
+    )
+    .unwrap();
     let day = T0 + DAY_MS;
     assert_eq!(check::at_launch(&kept, day), Plan::Check);
-    check::apply(&mut kept, Plan::Check, Fetched::Server(&answer(Verdict::Active, T0, true)), day);
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::Server(&answer(Verdict::Active, T0, true)),
+        day,
+    );
     assert_eq!(check::status(&kept, day, false).unwrap().checked_ms, day);
     // Signed out by the owner: off at once, and the app stops asking until the code is entered again.
-    check::apply(&mut kept, Plan::Check, Fetched::Server(&answer(Verdict::SignedOut, T0, true)), day + 1);
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::Server(&answer(Verdict::SignedOut, T0, true)),
+        day + 1,
+    );
     let status = check::status(&kept, day + 1, false).unwrap();
     assert_eq!(status.state, CodeState::SignedOut);
     assert!(!status.active && !status.signed_in);
@@ -457,19 +609,44 @@ fn a_device_the_owner_signed_out_loses_pro_at_its_next_check_and_stops_asking() 
     assert_eq!(check::network_back(&kept), Plan::Nothing);
     assert_eq!(check::next_wake(&kept, day + 1), None);
     // Entering the code again signs it back in.
-    check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Active, T0, true)), day + 2).unwrap();
+    check::enter(
+        &mut kept,
+        &mine,
+        Fetched::Server(&answer(Verdict::Active, T0, true)),
+        day + 2,
+    )
+    .unwrap();
     assert_eq!(state(&kept, day + 2), CodeState::On);
     // A device the server no longer knows, or a full code at a check, ends the same way.
     for verdict in [Verdict::Unknown, Verdict::Limit] {
         let mut kept = kept.clone();
-        check::apply(&mut kept, Plan::Check, Fetched::Server(&answer(verdict, T0, true)), day + 3);
+        check::apply(
+            &mut kept,
+            Plan::Check,
+            Fetched::Server(&answer(verdict, T0, true)),
+            day + 3,
+        );
         assert_eq!(state(&kept, day + 3), CodeState::SignedOut, "{verdict:?}");
     }
     // Removed, and listed again later.
-    check::apply(&mut kept, Plan::Check, Fetched::Server(&answer(Verdict::NotListed, T0, true)), day + 4);
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::Server(&answer(Verdict::NotListed, T0, true)),
+        day + 4,
+    );
     assert_eq!(state(&kept, day + 4), CodeState::Removed);
-    assert_eq!(check::at_launch(&kept, day + 5), Plan::Check, "a removed code is still checked");
-    check::apply(&mut kept, Plan::Check, Fetched::Server(&answer(Verdict::Active, T0, true)), day + 5);
+    assert_eq!(
+        check::at_launch(&kept, day + 5),
+        Plan::Check,
+        "a removed code is still checked"
+    );
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::Server(&answer(Verdict::Active, T0, true)),
+        day + 5,
+    );
     assert_eq!(state(&kept, day + 5), CodeState::On);
 }
 
@@ -477,7 +654,13 @@ fn a_device_the_owner_signed_out_loses_pro_at_its_next_check_and_stops_asking() 
 fn the_server_decides_expiry_whatever_this_clock_says() {
     let mine = code(CODE);
     let mut kept = Kept::default();
-    check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Active, T0, true)), T0).unwrap();
+    check::enter(
+        &mut kept,
+        &mine,
+        Fetched::Server(&answer(Verdict::Active, T0, true)),
+        T0,
+    )
+    .unwrap();
     // The server says expired at an expiry this device's clock hasn't reached.
     let expired = Answer {
         expires_ms: Some(T0 + DAY_MS),
@@ -485,7 +668,10 @@ fn the_server_decides_expiry_whatever_this_clock_says() {
     };
     check::apply(&mut kept, Plan::Check, Fetched::Server(&expired), T0 + 10);
     let status = check::status(&kept, T0 + 10, false).unwrap();
-    assert_eq!((status.state, status.expires_ms), (CodeState::Expired, Some(T0 + DAY_MS)));
+    assert_eq!(
+        (status.state, status.expires_ms),
+        (CodeState::Expired, Some(T0 + DAY_MS))
+    );
     // Extended: back on.
     let extended = Answer {
         expires_ms: Some(T0 + 60 * DAY_MS),
@@ -499,9 +685,20 @@ fn the_server_decides_expiry_whatever_this_clock_says() {
 fn a_server_check_with_the_switch_off_revokes_nothing_and_an_older_list_leaves_the_switch() {
     let mine = code(CODE);
     let mut kept = Kept::default();
-    check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Active, T0, true)), T0).unwrap();
+    check::enter(
+        &mut kept,
+        &mine,
+        Fetched::Server(&answer(Verdict::Active, T0, true)),
+        T0,
+    )
+    .unwrap();
     // The switch went off: the verdict is ignored.
-    check::apply(&mut kept, Plan::Check, Fetched::Server(&answer(Verdict::SignedOut, T0 + 5, false)), T0 + 1);
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::Server(&answer(Verdict::SignedOut, T0 + 5, false)),
+        T0 + 1,
+    );
     assert_eq!(state(&kept, T0 + 1), CodeState::On);
     assert!(!kept.check_at_launch);
     // A newer list read for the switch turns it on and asks for a server check at once.
@@ -511,7 +708,12 @@ fn a_server_check_with_the_switch_off_revokes_nothing_and_an_older_list_leaves_t
         Plan::Check
     );
     // An answer whose list is older than that one still counts, but keeps the newer switch.
-    check::apply(&mut kept, Plan::Check, Fetched::Server(&answer(Verdict::Active, T0 + 1, false)), T0 + 3);
+    check::apply(
+        &mut kept,
+        Plan::Check,
+        Fetched::Server(&answer(Verdict::Active, T0 + 1, false)),
+        T0 + 3,
+    );
     assert!(kept.check_at_launch, "the newer list's switch stays");
     assert_eq!(kept.newest_list_ms, Some(T0 + 9));
     assert_eq!(check::status(&kept, T0 + 3, false).unwrap().checked_ms, T0 + 3);
@@ -521,12 +723,21 @@ fn a_server_check_with_the_switch_off_revokes_nothing_and_an_older_list_leaves_t
 fn offline_with_the_server_keeps_the_grace_period() {
     let mine = code(CODE);
     let mut kept = Kept::default();
-    check::enter(&mut kept, &mine, Fetched::Server(&answer(Verdict::Active, T0, true)), T0).unwrap();
+    check::enter(
+        &mut kept,
+        &mine,
+        Fetched::Server(&answer(Verdict::Active, T0, true)),
+        T0,
+    )
+    .unwrap();
     for problem in [Problem::Offline, Problem::Unavailable, Problem::Invalid] {
         let mut kept = kept.clone();
         check::apply(&mut kept, Plan::Check, Fetched::Failed(problem), T0 + DAY_MS);
         let status = check::status(&kept, T0 + DAY_MS, false).unwrap();
-        assert_eq!((status.state, status.until_ms), (CodeState::Unchecked, Some(T0 + GRACE_MS)));
+        assert_eq!(
+            (status.state, status.until_ms),
+            (CodeState::Unchecked, Some(T0 + GRACE_MS))
+        );
         assert!(status.signed_in, "still signed in as far as it knows");
         assert_eq!(state(&kept, T0 + GRACE_MS), CodeState::Paused);
         assert_eq!(check::network_back(&kept), Plan::Check);
@@ -540,14 +751,21 @@ fn what_a_v0_1_0_device_kept_still_reads() {
     let old = r#"{"code":{"hash":"ab","suffix":"0CBND","entered_ms":1,"removed":false,"checked_ms":1,"problem":null,"attempt_ms":1},"check_at_launch":true,"newest_list_ms":1,"switch_read_ms":null}"#;
     let kept: Kept = serde_json::from_str(old).unwrap();
     let code = kept.code.clone().unwrap();
-    assert_eq!((code.proof, code.expires_ms, code.signed_in, code.signed_out), (None, None, false, false));
+    assert_eq!(
+        (code.proof, code.expires_ms, code.signed_in, code.signed_out),
+        (None, None, false, false)
+    );
     assert_eq!(kept.device_id, None);
     assert_eq!(state(&kept, 2), CodeState::On);
 }
 
 // ---- the golden vectors ---------------------------------------------------------------------
 
-const CODES: &[&str] = &["7K3QF-9XH2M-R4TWZ-0CBND", "A1B2C-D3E4F-G5H6J-K7M8N", "ZZZZZ-YYYYY-XXXXX-WWWWW"];
+const CODES: &[&str] = &[
+    "7K3QF-9XH2M-R4TWZ-0CBND",
+    "A1B2C-D3E4F-G5H6J-K7M8N",
+    "ZZZZZ-YYYYY-XXXXX-WWWWW",
+];
 const NONCE: &str = "00112233445566778899aabbccddeeff";
 
 fn hex(bytes: &[u8]) -> String {
@@ -568,12 +786,19 @@ fn golden() -> String {
         })
         .collect();
     let [a, b, c] = [code(CODES[0]), code(CODES[1]), code(CODES[2])];
-    let sealed_code = |code: &Code, nonce: u8| list::seal_code(&TEST_SEED, &code.hash().to_hex(), code.as_str(), [nonce; 12]);
+    let sealed_code = |code: &Code, nonce: u8| {
+        list::seal_code(&TEST_SEED, &code.hash().to_hex(), code.as_str(), [nonce; 12])
+    };
     let entries = vec![
         EntryV2 {
             expires_ms: Some(T0 + 30 * DAY_MS),
             devices: Some(3),
-            note: Some(list::seal_note(&TEST_SEED, &a.hash().to_hex(), "Kim, Kickstarter backer", [1; 12])),
+            note: Some(list::seal_note(
+                &TEST_SEED,
+                &a.hash().to_hex(),
+                "Kim, Kickstarter backer",
+                [1; 12],
+            )),
             code: Some(sealed_code(&a, 4)),
             ..entry(&a)
         },
@@ -701,10 +926,17 @@ fn golden_vectors_are_current_and_verify() {
         assert_eq!(code.proof().to_hex(), entry["proof"].as_str().unwrap());
         let lock = CodeLock::from_hex(entry["lock"].as_str().unwrap()).unwrap();
         assert_eq!(list.entry(&code.hash()).unwrap().lock, Some(lock));
-        assert_eq!(CodeHash::from_hex(entry["hash"].as_str().unwrap()), Some(code.hash()));
+        assert_eq!(
+            CodeHash::from_hex(entry["hash"].as_str().unwrap()),
+            Some(code.hash())
+        );
     }
     for sealed in golden["sealed_codes"].as_array().unwrap() {
-        let opened = list::open_code(&TEST_SEED, sealed["hash"].as_str().unwrap(), sealed["sealed"].as_str().unwrap());
+        let opened = list::open_code(
+            &TEST_SEED,
+            sealed["hash"].as_str().unwrap(),
+            sealed["sealed"].as_str().unwrap(),
+        );
         assert_eq!(opened.as_deref(), sealed["code"].as_str());
     }
     let server_keys = jf_licence::parse_public_keys(golden["server_key"].as_str().unwrap()).unwrap();
@@ -720,6 +952,9 @@ fn golden_vectors_are_current_and_verify() {
             },
         )
         .unwrap();
-        assert_eq!(serde_json::to_value(checked.verdict).unwrap(), answer["answer"]["verdict"]);
+        assert_eq!(
+            serde_json::to_value(checked.verdict).unwrap(),
+            answer["answer"]["verdict"]
+        );
     }
 }
