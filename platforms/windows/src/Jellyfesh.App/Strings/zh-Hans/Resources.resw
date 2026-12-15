@@ -1366,6 +1366,54 @@
   <data name="Legal_LicenceAgreementLabel" xml:space="preserve">
     <value>许可协议</value>
   </data>
+  <data name="Legal_TermsOfSaleLabel" xml:space="preserve">
+    <value>销售条款</value>
+  </data>
+  <data name="About_WelcomeGuide.Content" xml:space="preserve">
+    <value>欢迎指南…</value>
+  </data>
+  <data name="Welcome_Title" xml:space="preserve">
+    <value>欢迎使用 Jellyfesh</value>
+  </data>
+  <data name="Welcome_Tagline" xml:space="preserve">
+    <value>优雅、轻巧的音乐播放器。</value>
+  </data>
+  <data name="Welcome_WhereTitle" xml:space="preserve">
+    <value>Jellyfesh 的安装位置</value>
+  </data>
+  <data name="Welcome_InstalledHere" xml:space="preserve">
+    <value>Jellyfesh 安装在这里：</value>
+  </data>
+  <data name="Welcome_KeptApart" xml:space="preserve">
+    <value>你的资料库和设置与应用分开保存，因此移除或移动应用后仍会保留。</value>
+  </data>
+  <data name="Welcome_FreeTitle" xml:space="preserve">
+    <value>免费功能</value>
+  </data>
+  <data name="Welcome_Free" xml:space="preserve">
+    <value>除 Jellyfesh Pro 外的一切：你的资料库和来源、歌词、电台、下载、均衡器以及所有设置。</value>
+  </data>
+  <data name="Welcome_ProCode" xml:space="preserve">
+    <value>可使用激活码解锁：设置 › 扩展 › Jellyfesh Pro › 输入激活码…</value>
+  </data>
+  <data name="Welcome_ProStore" xml:space="preserve">
+    <value>可在“设置 › 扩展 › Jellyfesh Pro”中购买。</value>
+  </data>
+  <data name="Welcome_ProStoreCopies" xml:space="preserve">
+    <value>App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不接受激活码。</value>
+  </data>
+  <data name="Welcome_PrivacyTitle" xml:space="preserve">
+    <value>隐私</value>
+  </data>
+  <data name="Welcome_Privacy" xml:space="preserve">
+    <value>无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</value>
+  </data>
+  <data name="Welcome_PrivacyCode" xml:space="preserve">
+    <value>Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。</value>
+  </data>
+  <data name="Welcome_Continue" xml:space="preserve">
+    <value>继续</value>
+  </data>
   <data name="Legal_PrivacyPolicy.Content" xml:space="preserve">
     <value>隐私政策</value>
   </data>

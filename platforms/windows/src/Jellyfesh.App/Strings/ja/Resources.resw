@@ -1366,6 +1366,54 @@
   <data name="Legal_LicenceAgreementLabel" xml:space="preserve">
     <value>使用許諾契約</value>
   </data>
+  <data name="Legal_TermsOfSaleLabel" xml:space="preserve">
+    <value>販売条件</value>
+  </data>
+  <data name="About_WelcomeGuide.Content" xml:space="preserve">
+    <value>ウェルカムガイド…</value>
+  </data>
+  <data name="Welcome_Title" xml:space="preserve">
+    <value>Jellyfesh へようこそ</value>
+  </data>
+  <data name="Welcome_Tagline" xml:space="preserve">
+    <value>上品で軽やかな音楽プレーヤー。</value>
+  </data>
+  <data name="Welcome_WhereTitle" xml:space="preserve">
+    <value>Jellyfesh のインストール先</value>
+  </data>
+  <data name="Welcome_InstalledHere" xml:space="preserve">
+    <value>Jellyfesh はここにインストールされています：</value>
+  </data>
+  <data name="Welcome_KeptApart" xml:space="preserve">
+    <value>ライブラリと設定はアプリとは別に保存されるため、アプリを削除したり移動したりしても残ります。</value>
+  </data>
+  <data name="Welcome_FreeTitle" xml:space="preserve">
+    <value>無料で使える機能</value>
+  </data>
+  <data name="Welcome_Free" xml:space="preserve">
+    <value>Jellyfesh Pro 以外のすべて：ライブラリとソース、歌詞、ラジオ、ダウンロード、イコライザ、すべての設定。</value>
+  </data>
+  <data name="Welcome_ProCode" xml:space="preserve">
+    <value>コードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro › コードを入力…</value>
+  </data>
+  <data name="Welcome_ProStore" xml:space="preserve">
+    <value>「設定 › 拡張機能 › Jellyfesh Pro」で購入できます。</value>
+  </data>
+  <data name="Welcome_ProStoreCopies" xml:space="preserve">
+    <value>App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売され、コードは使えません。</value>
+  </data>
+  <data name="Welcome_PrivacyTitle" xml:space="preserve">
+    <value>プライバシー</value>
+  </data>
+  <data name="Welcome_Privacy" xml:space="preserve">
+    <value>アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。</value>
+  </data>
+  <data name="Welcome_PrivacyCode" xml:space="preserve">
+    <value>Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。</value>
+  </data>
+  <data name="Welcome_Continue" xml:space="preserve">
+    <value>続ける</value>
+  </data>
   <data name="Legal_PrivacyPolicy.Content" xml:space="preserve">
     <value>プライバシーポリシー</value>
   </data>

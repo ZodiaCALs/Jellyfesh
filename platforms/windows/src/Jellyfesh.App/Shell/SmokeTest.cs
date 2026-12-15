@@ -8,7 +8,8 @@ namespace Jellyfesh.App.Shell;
 /// <summary>
 /// <c>Jellyfesh.exe --smoke-test</c> (docs/windows.md, "When Jellyfesh does not start"): once the
 /// main window is open, wait for its first frames, open every section in turn (each page loaded and
-/// drawn), open and close the mini player (ADR-0026 §4), narrow the window to the phone layout and
+/// drawn), open and close the welcome guide (ADR-0042) and the mini player (ADR-0026 §4), narrow the
+/// window to the phone layout and
 /// open the tabs' places again, then close the
 /// window, which shuts the core down, and exit with
 /// <see cref="ExitCodes.Ok"/>. A failure anywhere, including one WinUI only reports through
@@ -65,6 +66,20 @@ internal static class SmokeTest
                 await shots.NowPlayingAsync(window, "dark-");
                 await shots.SetAppearanceAsync(AppearancePreference.Light);
             }
+
+            // The welcome guide (ADR-0042) opens over the window and closes again, as from Settings ›
+            // About; closing it records it as seen, as the person's Continue would.
+            Startup.EnterStage("smoke test: opening and closing the welcome guide");
+            window.ShowWelcomeGuide();
+            for (var frame = 0; frame < 300 && WelcomeDialog.Current is null; frame++)
+            {
+                await FramesAsync(1);
+            }
+
+            var guide = WelcomeDialog.Current ?? throw new InvalidOperationException("the welcome guide did not open");
+            await FramesAsync(Frames);
+            guide.Hide();
+            await FramesAsync(Frames);
 
             // The mini player opens and closes (empty unless the screenshots' sample music plays).
             Startup.EnterStage("smoke test: opening and closing the mini player");
