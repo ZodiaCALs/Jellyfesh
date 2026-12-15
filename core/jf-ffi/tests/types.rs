@@ -210,12 +210,18 @@ fn source_tracks_and_rows_without_ids_read() {
 }
 
 /// Settings JSON from an older app or file, without the newer fields, reads with their
-/// defaults: Check for Updates and Show Lyrics Bar on, Desktop Lyrics off.
+/// defaults: Check for Updates and Show Lyrics Bar on, Desktop Lyrics off, the welcome guide not
+/// seen (ADR-0042).
 #[test]
 fn settings_without_newer_fields_take_their_defaults() {
     let mut json = serde_json::to_value(Settings::from(common::settings())).unwrap();
     let fields = json.as_object_mut().unwrap();
-    for key in ["check_for_updates", "show_lyrics_bar", "desktop_lyrics"] {
+    for key in [
+        "check_for_updates",
+        "show_lyrics_bar",
+        "desktop_lyrics",
+        "welcome_seen",
+    ] {
         assert!(fields.remove(key).is_some(), "{key} is written");
     }
     // Downloads without the v0.1.0 fields (ADR-0034): every tag on, no cover file, originals
@@ -236,6 +242,10 @@ fn settings_without_newer_fields_take_their_defaults() {
     assert!(!read.desktop_lyrics);
     // Ask Each Time (ADR-0041): on for settings from before it.
     assert!(read.downloads.ask_each_time);
+    assert!(
+        !read.welcome_seen,
+        "settings from before v0.1.1 have not seen the welcome guide"
+    );
     assert_eq!(read.downloads.tags, DownloadTags::default());
     assert!(read.downloads.tags.genre && read.downloads.tags.lyrics);
     assert!(!read.downloads.save_cover_image && !read.downloads.add_missing_tags);
@@ -247,10 +257,11 @@ fn settings_without_newer_fields_take_their_defaults() {
     let set = Settings {
         show_lyrics_bar: false,
         desktop_lyrics: true,
+        welcome_seen: true,
         ..read
     };
     let core = jf::Settings::from(set.clone());
-    assert!(!core.show_lyrics_bar && core.desktop_lyrics);
+    assert!(!core.show_lyrics_bar && core.desktop_lyrics && core.welcome_seen);
     assert_eq!(Settings::from(core), set);
 }
 

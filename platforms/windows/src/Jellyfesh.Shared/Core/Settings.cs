@@ -116,6 +116,7 @@ public sealed record CrossfadeSettings(bool Enabled, uint DurationMs, bool Album
 /// <param name="GlassStyle">Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro).</param>
 /// <param name="FluidMotion">Settings › Appearance › Fluid Motion, with the Fluid backdrop (ADR-0039).</param>
 /// <param name="Vinyl">Vinyl (Now Playing's vinyl button, ADR-0038 §4): shown only while the look says so (Pro).</param>
+/// <param name="WelcomeSeen">The welcome guide has been seen (ADR-0042): shown at launch while false, set when it closes; the core keeps it on.</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
     BackdropStyle Style,
@@ -146,7 +147,8 @@ public sealed record AppSettings(
     RadioExplore RadioExplore = RadioExplore.Balanced,
     GlassStyle GlassStyle = GlassStyle.Standard,
     FluidMotion FluidMotion = FluidMotion.Flowing,
-    bool Vinyl = false)
+    bool Vinyl = false,
+    bool WelcomeSeen = false)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
     public const float DefaultTransparency = 0.5f;

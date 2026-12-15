@@ -195,6 +195,8 @@ data class Settings(
     val fluidMotion: FluidMotion = FluidMotion.Flowing,
     /** Vinyl (Now Playing's vinyl button, ADR-0038 §4): shown only while [LookSnapshot.vinyl] says so (Pro). */
     val vinyl: Boolean = false,
+    /** The welcome guide has been seen (ADR-0042); the core keeps it on once it is. */
+    val welcomeSeen: Boolean = false,
 ) {
     companion object {
         /** The core's default transparency: the glass tokens' own alphas. */

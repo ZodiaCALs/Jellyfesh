@@ -724,7 +724,8 @@ public sealed record Settings(
     RadioExplore RadioExplore = RadioExplore.Balanced,
     GlassStyle GlassStyle = GlassStyle.Standard,
     FluidMotion FluidMotion = FluidMotion.Flowing,
-    bool Vinyl = false);
+    bool Vinyl = false,
+    bool WelcomeSeen = false);
 
 /// <summary>How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous; Balanced by default.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<RadioExplore>))]
