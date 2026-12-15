@@ -112,7 +112,21 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | Blurred Cover | ぼかしジャケット | 模糊封面 | 模糊封面 |  |
 | Panel Material | パネルの素材 | 面板材质 | 面板材質 |  |
 | Solid | 不透明 | 不透明 | 不透明 |  |
-| Frosted | すりガラス | 磨砂 | 磨砂 |  |
+| Frosted | すりガラス | 磨砂 | 磨砂 | Also the Frosted glass style (v0.1.1). |
+| Glass Style | ガラスのスタイル | 玻璃样式 | 玻璃樣式 | v0.1.1, ADR-0039. |
+| Standard (glass style) | 標準 | 标准 | 標準 |  |
+| Clear (glass style) | 透明 | 透明 | 透明 | The Transparency slider's end stays クリア / 通透. |
+| Smoked | スモーク | 烟灰 | 煙灰 |  |
+| Milky | 乳白 | 乳白 | 乳白 |  |
+| Deep | ディープ | 深邃 | 深邃 |  |
+| Fluid (Now Playing Backdrop) | 流体 | 流体 | 流體 | v0.1.1, ADR-0039. |
+| Fluid Motion | 流体の動き | 流体动态 | 流體動態 |  |
+| Calm (Fluid Motion) | 穏やか | 平静 | 平靜 | As the Calm mood. |
+| Flowing | なめらか | 流畅 | 流暢 |  |
+| Lively | 軽快 | 活泼 | 活潑 |  |
+| Search Fonts | フォントを検索 | 搜索字体 | 搜尋字體 | Typeface's picker (v0.1.1). |
+| Fonts on This Device | このデバイスのフォント | 此设备上的字体 | 此裝置上的字體 |  |
+| No Fonts Found | フォントが見つかりません | 未找到字体 | 找不到字體 |  |
 
 ### Radio
 

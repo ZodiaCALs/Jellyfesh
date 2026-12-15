@@ -85,6 +85,9 @@ acting.
 | Radio · Start Radio · Stop Radio · Playing from Radio | Station, Mix, Autoplay, Smart Shuffle |
 | Explore · Familiar · Balanced · Adventurous (Radio's reach) | Discovery, Variety, Range, Mode, Conservative, Wild |
 | Not Sorted (AI Sorting's group of songs kept out of AI) | Skipped, Excluded |
+| Glass Style · Standard · Clear · Frosted · Smoked · Milky · Deep | Blur Preset, Material, Effect |
+| Fluid (Now Playing Backdrop) · Fluid Motion · Calm · Flowing · Lively | Animated, Live Background, Speed |
+| Search Fonts · Fonts on This Device (Typeface) | Font Library, Installed Fonts |
 
 ## Navigation
 
@@ -818,6 +821,46 @@ Songs like the person's liked songs, from the library and the sources
   Radio found and other artists. The core applies a change from Radio's next
   refill; nothing else on the Radio card or in the queue changes.
 
+## Customize looks (v0.1.1)
+
+The interface font, glass styles and the Fluid backdrop (ADR-0039). All
+three are part of Customize, so they need **Jellyfesh Pro**: without it the
+choice carries the Pro badge, choosing it opens the Pro sheet, and the choice
+in use stays. The core resolves them into the Look slice (`font_family`,
+`glass_recipe`, `backdrop`, `fluid`) and the apps draw what it says.
+*(core)*
+
+* **Typeface** (Settings › Extensions › Customize, plugin API 1.6) takes
+  System, Rounded, Serif or Monospaced, or any font installed on the device,
+  in a searchable list: the presets first, then **Fonts on This Device**
+  (**Search Fonts** filters both, case and accents aside). Its description:
+  "The font for the whole app: your system's own fonts in this style, or any
+  font installed on this device. Jellyfesh adds none, and uses the system
+  font where the chosen one is missing." A family the device lacks says
+  "{font} isn't on this device, so Jellyfesh uses the system font." The
+  font is the whole interface's, lyrics included. Jellyfesh Web lists the
+  presets, common font stacks and, with **Show Fonts on This Device…**, the
+  fonts the browser may read (Chrome and Edge on a computer, after the person
+  allows it); elsewhere "This browser can't list the fonts on this device.
+  Chrome and Edge on a computer can."
+* **Glass Style** (Settings › Appearance › Transparency, under the slider):
+  **Standard** (Misty's glass, the default), **Clear**, **Frosted**,
+  **Smoked**, **Milky**, **Deep**. "How glass looks everywhere: Standard is
+  Misty's; the others change its blur, tint and colour." It applies to every
+  glass surface and grouped surface; the Transparency setting and
+  Customize's Glass still scale it, and solid glass stays solid. Jellyfesh
+  Web shows each style as a small pane over the same colours.
+* **Fluid** (Settings › Appearance › Now Playing Backdrop, after Misty): the
+  cover's colours in soft glows that drift slowly behind Now Playing, in a
+  still picture beside the other backdrops. "Fluid moves the cover's colours
+  slowly behind Now Playing. It stays still while motion is reduced." While
+  it is chosen (and Pro active), **Fluid Motion**: **Calm**, **Flowing**
+  (default), **Lively**. Its colours crossfade between songs like the theme;
+  ink keeps 4.5:1 over every colour. The glows rest under Reduce Motion (the
+  system's, or Reduce Motion and Transparency) and stop while Now Playing
+  cannot be seen. Only Now Playing has it: the library's screens keep the
+  Misty field under their live glass.
+
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·
@@ -830,9 +873,11 @@ this order:
    as <system>."
 2. **Accent Colour**: Follow the Artwork; the ten swatches; Custom with a hue
    slider.
-3. **Transparency**: Solid … Clear; **Panel Material** (Solid, Frosted;
-   v0.0.10); Reduce Motion and Transparency.
-4. **Now Playing Backdrop**: Artwork, Blurred Cover (v0.0.10), Misty.
+3. **Transparency**: Solid … Clear; **Glass Style** (Standard, Clear,
+   Frosted, Smoked, Milky, Deep; v0.1.1, Pro); **Panel Material** (Solid,
+   Frosted; v0.0.10); Reduce Motion and Transparency.
+4. **Now Playing Backdrop**: Artwork, Blurred Cover (v0.0.10), Misty, Fluid
+   (v0.1.1, Pro); with Fluid, **Fluid Motion** (Calm, Flowing, Lively).
 5. **Lyrics**: Lyrics Size (Small, Medium, Large), Lyrics Alignment (Start,
    Centre), Show Translations, Show Romanization. Lyrics settings live only
    here: no separate Lyrics section.
@@ -1092,6 +1137,9 @@ own conventions and must not reuse these keys.
   * Radio runs in the page by the core's rules (jf-web) and comes back with
     the queue kept in the browser; the page plays no downloads (it saves
     them out of the browser), so only library songs play offline.
+  * Typeface lists the fonts on the device only where the browser has the
+    Local Font Access API; elsewhere the presets and common font stacks
+    (ADR-0039).
 * **Linux:**
   * No App Icon: GNOME takes the icon from the installed files; a note says
     so.
@@ -1101,6 +1149,10 @@ own conventions and must not reuse these keys.
     on Top may be offered. On X11 both stay above other windows.
   * Customize's Rounded typeface is the system's sans: GNOME has no rounded
     face.
+  * Fluid redraws from the window's frame clock, at most about 30 times a
+    second (GTK has no compositor-driven animation); the glass styles' blur
+    and saturation need live glass (GTK 4.22 and later), else they change
+    the tint alone (ADR-0039).
 * **Android:**
   * It asks for access to music and offers "Find Music on This Phone" before
     folders.
@@ -1113,11 +1165,17 @@ own conventions and must not reuse these keys.
   * The mini player is picture-in-picture, off until turned on.
   * Its Rounded typeface is the system's: Android has no rounded system
     face.
+  * The glass styles change tint and blur, with no saturation step
+    (ADR-0039).
   * The Google Play build sells Pro through Google Play Billing only and has
     no **Install from File…**, **Allow Unofficial Plugins**, **Enter Code…**
     or **Check for Updates**.
 * **macOS:** the menu bar's Jellyfesh menu also holds About Jellyfesh and
-  Settings…, which open those Settings pages.
+  Settings…, which open those Settings pages. The glass styles step the
+  system materials thicker or thinner, which bring their own blur and
+  saturation (ADR-0039).
+* **Windows:** in-app acrylic has the system's blur and saturation, so the
+  glass styles change its tint and opacity (ADR-0039).
 * Plugin settings apply as each field is committed on macOS and Linux, and
   with **Save** on Windows, Android and the web.
 * **Store builds** (App Store, Microsoft Store, Google Play): no **Install

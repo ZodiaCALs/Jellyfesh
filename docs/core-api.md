@@ -42,7 +42,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `queue: QueueSnapshot` | `Queue` | length, position, current, shuffle, repeat, next 50 entries (`queue_window` pages the rest); each entry's `link` opens a source song in its service (ADR-0028) |
 | `now_playing` | `NowPlaying` | uid, track, title, artist, album, duration, artwork (`ArtworkRef::File` or `Url`), stream format, `link` (opens a source track in its service) |
 | `lyrics` | `Lyrics` | `LyricDoc` + `LyricTimeline` for the current track, or none |
-| `theme` | `Theme` | hue, light and dark Misty themes, baked backdrops (light, dark), and from v0.0.10 the Blurred Cover (light, dark; ADR-0029 §6) |
+| `theme` | `Theme` | hue, light and dark Misty themes, baked backdrops (light, dark), from v0.0.10 the Blurred Cover (light, dark; ADR-0029 §6), and from v0.1.1 the Fluid backdrop's colours (`fluid_light`, `fluid_dark`; ADR-0039) |
 | `settings: Settings` | `Settings` | all preferences (below) |
 | `devices: DevicesSnapshot` | `Devices` | output devices and the selected one (`None` = system default) |
 | `sources: SourcesSnapshot` | `Sources` | installed plugins (badge, signing key, capabilities, sign-in methods, accounts and the active one's name, settings schema and values, icon, why one is off, vendor or remote playback), the services offered in Add a Source (`presets`), community allowed, where sign-ins are kept, why sources are unavailable |
@@ -194,7 +194,12 @@ Artwork and Blurred Cover are Artwork; ADR-0029 §6) and panel_material
 `jf_tokens::panel::FROSTED_ALPHA`, over the toolbar's blur; Misty 1.2
 MAT-05), and from v0.1.1 radio_explore (`RadioExplore`: `Familiar`,
 `Balanced`, the default, or `Adventurous`: how far Radio reaches, applied
-from its next refill; see "Radio"). The core applies playback, library, source and
+from its next refill; see "Radio"), `Fluid` among the now_playing_backgrounds
+(Jellyfesh Pro; draw `LookSnapshot.backdrop`, which reads Fluid as Artwork
+while Pro is off; `style` stays Artwork), glass_style (`Standard`, the
+default, `Clear`, `Frosted`, `Smoked`, `Milky`, `Deep`; Jellyfesh Pro: draw
+`LookSnapshot.glass_recipe`) and fluid_motion (`Calm`, `Flowing`, the
+default, `Lively`; ADR-0039). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
 read with its default (nested objects field by field).
@@ -627,6 +632,38 @@ Most Played, Stage, Bar. The core asks the active appearance plugin (the
 first enabled one) when it loads and after its settings change, checks the
 answer, and returns to the defaults while Pro is off.
 
+From v0.1.1 (ADR-0039) the slice also carries:
+
+* `font_family`: the font for the whole interface, lyrics included: the
+  family the appearance plugin's font setting names (Customize's Typeface,
+  schema profile 1.6, read with `SettingsSchema::font_family`), or none for
+  `typeface`. Draw it where the device has it, with the system's font in its
+  place where it is missing; `typeface` stays the preset (System for a
+  family).
+* `glass_style` and `glass_recipe`: `Settings.glass_style` while Pro is
+  active, else Standard, and how it draws Misty's grades
+  (`jf_palette::glass_recipe`): `alpha` (each grade's tint alpha ×, at most
+  1, before the Transparency setting: `jf_palette::styled_alpha`), `blur`
+  (each grade's blur radius ×), `saturation` (behind the glass; Misty's is
+  1.75), `tint` (the theme colour `glass-styles.smoke`, `.milk` or `.deep`
+  whose colour tints every grade, or none) and `thickness` (steps thicker or
+  thinner, for materials that come in thicknesses). Settings, not the
+  plugin's: they apply whether or not the look is customized.
+* `backdrop`: the Now Playing backdrop to draw (Fluid reads as Artwork while
+  Pro is off), and `fluid` while it is Fluid: the motion and four glows, each
+  with its colour (an index into `ThemeSnapshot.fluid_*`, 0 the base), rest
+  (`x`, `y`), `radius`, `period_ms`, `travel_x`, `travel_y`, `pulse`,
+  `phase_x`, `phase_y` and `path` (eight keyframes of the curve). At `t` ms a
+  glow moves by `dx = travel_x · cos(2π·t/period_ms + phase_x)`,
+  `dy = travel_y · sin(4π·t/period_ms + phase_y)` (shares of the longer side)
+  and scales by `1 + pulse · sin(2π·t/period_ms + phase_y)`; the stops
+  (`jf_core::FLUID_STOPS`) are the colour's alpha × 1, 0.78 at 35 %, 0.26 at
+  70 % and 0 at the edge. `jf_core::fluid_offset` evaluates it.
+
+The core publishes the slice again when Pro, the glass style, the backdrop
+or the Fluid motion change. JSON from an app built before these fields reads
+with no font, Standard glass, the Artwork backdrop and no Fluid.
+
 **Plugin settings in the app's language** (API 1.2):
 `localized_settings_schema(plugin, language)` returns the plugin's schema
 text with its translations for a BCP 47 tag (`zh-Hans`, `zh-TW`, `ja-JP`;
@@ -637,7 +674,10 @@ language other than English. Schema profile 1.2 adds `"format": "color"`
 the step), ordered checklists (`"type": "array"` with `items` and
 `uniqueItems`; the value lists the shown items in order), `oneOf` choices
 with titles, and `x-jf-group` headings (consecutive properties with the same
-group together); `docs/plugins/authoring.md` has the details.
+group together); profile 1.6 (plugin API 1.6, v0.1.1) adds `"format":
+"font"` (one of the `oneOf` presets or an installed font's family name, at
+most 128 characters; render it as a searchable list of the presets and the
+device's families); `docs/plugins/authoring.md` has the details.
 
 ## Jellyfesh Pro (ADR-0021, ADR-0032)
 
