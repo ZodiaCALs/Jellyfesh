@@ -473,6 +473,8 @@ public sealed partial class SettingsPage : JfPage
         }
     }
 
+    private void OnWelcomeGuideClick(object sender, RoutedEventArgs e) => AppHost.App.Welcome.Show();
+
     private void OnOpenLogsClick(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(AppLog.Folder);

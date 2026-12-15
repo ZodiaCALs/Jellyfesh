@@ -1231,6 +1231,54 @@
   <data name="Legal_LicenceAgreementLabel" xml:space="preserve">
     <value>Licence Agreement</value>
   </data>
+  <data name="Legal_TermsOfSaleLabel" xml:space="preserve">
+    <value>Terms of Sale</value>
+  </data>
+  <data name="About_WelcomeGuide.Content" xml:space="preserve">
+    <value>Welcome Guide…</value>
+  </data>
+  <data name="Welcome_Title" xml:space="preserve">
+    <value>Welcome to Jellyfesh</value>
+  </data>
+  <data name="Welcome_Tagline" xml:space="preserve">
+    <value>An elegant, lightweight music player.</value>
+  </data>
+  <data name="Welcome_WhereTitle" xml:space="preserve">
+    <value>Where Jellyfesh Is Installed</value>
+  </data>
+  <data name="Welcome_InstalledHere" xml:space="preserve">
+    <value>Jellyfesh is installed here:</value>
+  </data>
+  <data name="Welcome_KeptApart" xml:space="preserve">
+    <value>Your library and settings are kept apart from the app, so they stay when you remove or move it.</value>
+  </data>
+  <data name="Welcome_FreeTitle" xml:space="preserve">
+    <value>What’s Free</value>
+  </data>
+  <data name="Welcome_Free" xml:space="preserve">
+    <value>Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, downloads, the equalizer and every setting.</value>
+  </data>
+  <data name="Welcome_ProCode" xml:space="preserve">
+    <value>Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…</value>
+  </data>
+  <data name="Welcome_ProStore" xml:space="preserve">
+    <value>Buy it in Settings › Extensions › Jellyfesh Pro.</value>
+  </data>
+  <data name="Welcome_ProStoreCopies" xml:space="preserve">
+    <value>App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.</value>
+  </data>
+  <data name="Welcome_PrivacyTitle" xml:space="preserve">
+    <value>Privacy</value>
+  </data>
+  <data name="Welcome_Privacy" xml:space="preserve">
+    <value>No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.</value>
+  </data>
+  <data name="Welcome_PrivacyCode" xml:space="preserve">
+    <value>A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.</value>
+  </data>
+  <data name="Welcome_Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
   <data name="Legal_PrivacyPolicy.Content" xml:space="preserve">
     <value>Privacy Policy</value>
   </data>

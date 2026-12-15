@@ -1328,6 +1328,8 @@
                             <TextBlock x:Uid="About_Misty" Style="{StaticResource JfSecondaryBodyText}" Text="Designed with the Misty design language. Design tokens derived from the Misty Design Language 1.1 tokens, © 2026 ZodiaCALs, Apache License 2.0." />
                             <TextBlock x:Uid="About_Rights" Style="{StaticResource JfSecondaryBodyText}" Text="All rights reserved. Third-party licences are listed in the notices file next to the app." />
                             <StackPanel Orientation="Horizontal" Spacing="8">
+                                <!-- The welcome guide again (ADR-0042). -->
+                                <Button x:Uid="About_WelcomeGuide" Click="OnWelcomeGuideClick" Content="Welcome Guide…" Style="{StaticResource JfChipButtonStyle}" />
                                 <Button x:Name="WebsiteButton" x:Uid="About_Website" Click="OnWebsiteClick" Content="Website" Style="{StaticResource JfChipButtonStyle}" Visibility="Collapsed" />
                                 <Button x:Name="LicencesButton" x:Uid="About_Licences" Click="OnLicencesClick" Content="Third-Party Licences" Style="{StaticResource JfChipButtonStyle}" />
                                 <Button x:Uid="About_Logs" Click="OnOpenLogsClick" Content="Open Log Folder" Style="{StaticResource JfChipButtonStyle}" />

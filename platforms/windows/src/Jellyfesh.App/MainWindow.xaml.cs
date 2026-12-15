@@ -156,6 +156,10 @@ public sealed partial class MainWindow : Window
         // The Pro sheet and Enter Code, from any Pro action (docs/ui.md).
         _vm.Pro.SheetRequested += () => _ = ProDialogs.ShowSheetAsync(_platform, _vm.Pro, l);
         _vm.Pro.CodeEntryRequested += entry => _ = ProDialogs.ShowCodeEntryAsync(_platform, entry, l);
+        // The welcome guide (ADR-0042): once the window has loaded, until it has been seen (a smoke
+        // test opens it as one of its steps instead), and from Settings › About.
+        _vm.Welcome.Requested += () => _ = WelcomeDialog.ShowAsync(_platform, _vm.Welcome, l);
+        Root.Loaded += (_, _) => _vm.Welcome.StartIfDue(automated: Startup.SmokeTest);
 
         // The keyboard's Back key. In code because WinUI's XAML parser has no name for it: its table
         // of VirtualKey values (EnumValueTable) stops at the original keys, so Key="GoBack" fails to load.
@@ -685,6 +689,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The window's content, whose first frames the smoke test waits for.</summary>
     internal FrameworkElement ContentRoot => Root;
+
+    /// <summary>The smoke test opens the welcome guide as About's Welcome Guide… does.</summary>
+    internal void ShowWelcomeGuide() => _vm.Welcome.Show();
 
     /// <summary>Opens a place as the sidebar would, and returns the page that now shows.</summary>
     internal FrameworkElement? ShowSection(string tag)
