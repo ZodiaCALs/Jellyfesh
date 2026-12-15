@@ -491,15 +491,18 @@ fn with_the_switch_off_nothing_is_checked_and_the_switch_is_read_once_a_day() {
     assert_eq!(check::next_wake(&kept, tomorrow), None);
     // Check Again reads the switch too.
     assert_eq!(check::on_request(&kept), Plan::ReadSwitch);
-    // The switch is on again and the code was removed: the same list checks it at once.
+    // The switch is on again and the code was removed: the read asks for a check at once, which
+    // a build without a server answers with the same list.
     let back = tomorrow + SWITCH_READ_MS;
-    check::apply(
-        &mut kept,
-        Plan::ReadSwitch,
-        Fetched::List(&verified(T0 + 2, true, &[])),
-        back,
-    );
+    let again = verified(T0 + 2, true, &[]);
+    let follow = check::apply(&mut kept, Plan::ReadSwitch, Fetched::List(&again), back);
+    assert_eq!(follow, Plan::Check);
     assert!(kept.check_at_launch);
+    assert_eq!(state(&kept, back), CodeState::On, "the read itself revokes nothing");
+    assert_eq!(
+        check::apply(&mut kept, follow, Fetched::List(&again), back),
+        Plan::Nothing
+    );
     assert_eq!(state(&kept, back), CodeState::Removed);
     assert_eq!(check::at_launch(&kept, back + 1), Plan::Check);
     // Entering a new code still reads the list, with the switch off as well.
