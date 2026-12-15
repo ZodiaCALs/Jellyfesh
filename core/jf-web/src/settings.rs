@@ -4,7 +4,8 @@
 //! interface language. Settings saved before v0.0.8 kept the streaming
 //! quality as `quality` (`"Lossless"`…); they read as `streaming_quality`.
 //! From v0.1.0 Settings › Downloads is here too (ADR-0034 §4), and from
-//! v0.1.1 Radio's Explore (ADR-0040).
+//! v0.1.1 Radio's Explore (ADR-0040) and whether the welcome guide has been seen
+//! (ADR-0042).
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -241,6 +242,10 @@ pub struct WebSettings {
     /// of Customize: the look shows it only while Pro is active (`look::resolve`). Off by
     /// default, as in the core.
     pub vinyl: bool,
+    /// The welcome guide has been seen (ADR-0042), as in the core: shown
+    /// when the page opens while this is off, on once the person closes it.
+    /// Off by default, also for settings saved before v0.1.1.
+    pub welcome_seen: bool,
 }
 
 impl Default for WebSettings {
@@ -271,6 +276,7 @@ impl Default for WebSettings {
             downloads: WebDownloadSettings::default(),
             radio_explore: jf_radio::Explore::Balanced,
             vinyl: false,
+            welcome_seen: false,
         }
     }
 }
@@ -414,6 +420,17 @@ mod tests {
         assert!(none.mini_player.show_lyrics_line);
         let saved = serde_json::to_value(&old).unwrap();
         assert!(saved.get("quality").is_none(), "only the new name is written");
+    }
+
+    #[test]
+    fn settings_saved_before_the_welcome_guide_have_not_seen_it() {
+        let before = WebSettings::from_json(r#"{"style": "misty"}"#).unwrap();
+        assert!(!before.welcome_seen);
+        let seen = WebSettings::from_json(r#"{"welcome_seen": true}"#)
+            .unwrap()
+            .normalized();
+        assert!(seen.welcome_seen, "normalizing keeps it");
+        assert_eq!(serde_json::to_value(&seen).unwrap()["welcome_seen"], true);
     }
 
     #[test]
