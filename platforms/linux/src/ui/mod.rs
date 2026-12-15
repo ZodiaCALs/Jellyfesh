@@ -523,7 +523,9 @@ fn run_command(spec: &str) {
 
 /// Screenshot runs of debug builds install and set up plugins through the
 /// core as Settings would (`install-plugin:<path>`, `add-root:<folder>`,
-/// `import-playlist:<file>`, `sort-sheet:<playlist id>`, `allow-community:on`
+/// `import-playlist:<file>`, `sort-sheet:<playlist id>`,
+/// `download-sheet:<name>` (the Download sheet for an album so named),
+/// `allow-community:on`
 /// (Allow Unofficial Plugins, its warning accepted), `enable-plugin:<id>`,
 /// `plugin-settings:<id>=<json>`);
 /// release builds have none of these.
@@ -544,6 +546,17 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
             if let Ok(id) = arg.parse::<i64>() {
                 sortsheet::show(jf_core::Collection::Playlist { id }, String::new());
             }
+        }
+        // The Download sheet, as Download opens it (screenshot runs).
+        "download-sheet" => {
+            downloadsheet::open_always(
+                jf_core::DownloadTarget::Collection {
+                    plugin: "org.jellyfesh.subsonic".into(),
+                    id: "screenshot".into(),
+                    item_kind: jf_core::ItemKind::Album,
+                },
+                arg.to_owned(),
+            );
         }
         // A playlist file, as Import Playlist… imports it (screenshot runs).
         "import-playlist" => {
