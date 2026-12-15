@@ -224,7 +224,13 @@ fn settings_without_newer_fields_take_their_defaults() {
     for key in ["tags", "save_cover_image", "add_missing_tags", "ask_each_time"] {
         assert!(downloads.remove(key).is_some(), "downloads.{key} is written");
     }
+    // Without the v0.1.1 looks (ADR-0039): Standard glass and Flowing.
+    for key in ["glass_style", "fluid_motion"] {
+        assert!(fields.remove(key).is_some(), "{key} is written");
+    }
     let read: Settings = serde_json::from_value(json).unwrap();
+    assert_eq!(read.glass_style, GlassStyle::Standard);
+    assert_eq!(read.fluid_motion, FluidMotion::Flowing);
     assert!(read.check_for_updates);
     assert!(read.show_lyrics_bar);
     assert!(!read.desktop_lyrics);
@@ -285,6 +291,51 @@ fn download_choices_cross_the_ffi() {
         ..jf::DownloadChoices::default()
     };
     check::<jf::DownloadChoices, DownloadChoices>(chosen);
+}
+
+/// The looks of v0.1.1 (ADR-0039) over the FFI: a Look and a Theme from an app built before
+/// them read with the defaults, the glass recipe's tint comes back as the core's key, and the
+/// Fluid backdrop's colours pack as 0xRRGGBBAA.
+#[test]
+fn glass_styles_and_the_fluid_backdrop_cross_the_ffi() {
+    let look = LookSnapshot::from(common::look());
+    assert_eq!(look.glass_recipe.tint.as_deref(), Some("glass-styles.smoke"));
+    assert_eq!(look.fluid.as_ref().map(|f| f.glows.len()), Some(4));
+    assert_eq!(jf::LookSnapshot::from(look.clone()), common::look());
+    let mut json = serde_json::to_value(&look).unwrap();
+    let fields = json.as_object_mut().unwrap();
+    for key in ["font_family", "glass_style", "glass_recipe", "backdrop", "fluid"] {
+        assert!(fields.remove(key).is_some(), "{key} is written");
+    }
+    let old: LookSnapshot = serde_json::from_value(json).unwrap();
+    assert_eq!(old.font_family, None);
+    assert_eq!(old.glass_style, GlassStyle::Standard);
+    assert_eq!(
+        old.glass_recipe,
+        LookSnapshot::from(jf::LookSnapshot::defaults(0)).glass_recipe
+    );
+    assert_eq!((old.backdrop, old.fluid), (NowPlayingBackground::Artwork, None));
+    // A tint the core does not know reads as none.
+    let odd = GlassRecipe {
+        tint: Some("ink.ink-90".into()),
+        ..look.glass_recipe.clone()
+    };
+    assert_eq!(jf::GlassRecipe::from(odd).tint, None);
+
+    let theme = ThemeSnapshot::from(common::theme_snapshot());
+    assert_eq!(theme.fluid_light[0], 0xfed8_d2ff);
+    assert_eq!(theme.fluid_dark.len(), 4);
+    assert_eq!(jf::ThemeSnapshot::from(theme.clone()), common::theme_snapshot());
+    let mut json = serde_json::to_value(&theme).unwrap();
+    let fields = json.as_object_mut().unwrap();
+    assert!(fields.remove("fluid_light").is_some() && fields.remove("fluid_dark").is_some());
+    let old: ThemeSnapshot = serde_json::from_value(json).unwrap();
+    assert!(old.fluid_light.is_empty());
+    // Missing colours read as the field's at the theme's hue.
+    assert_eq!(
+        jf::ThemeSnapshot::from(old).fluid,
+        jf::fluid_palette_for_hue(common::theme_snapshot().hue)
+    );
 }
 
 /// Allow Unofficial Plugins over the FFI (ADR-0033): the command is a bare tag both ways, the

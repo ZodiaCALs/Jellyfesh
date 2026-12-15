@@ -790,6 +790,13 @@ pub struct Settings {
     /// songs. Balanced by default; a change applies from Radio's next refill.
     #[serde(default)]
     pub radio_explore: RadioExplore,
+    /// Glass Style (Settings › Appearance › Transparency; ADR-0039, Jellyfesh Pro). Draw
+    /// `LookSnapshot.glass_recipe`, which is Standard's while Pro is off.
+    #[serde(default)]
+    pub glass_style: GlassStyle,
+    /// Fluid Motion (with the Fluid backdrop; ADR-0039): Calm, Flowing (by default) or Lively.
+    #[serde(default)]
+    pub fluid_motion: FluidMotion,
 }
 
 /// How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous.
@@ -804,6 +811,90 @@ pub enum RadioExplore {
     Adventurous,
 }
 
+/// A glass style (ADR-0039, Jellyfesh Pro): a recipe over Misty's grades
+/// (`LookSnapshot.glass_recipe`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum GlassStyle {
+    /// Misty's grades as they are.
+    #[default]
+    Standard,
+    /// A thin tint over a light blur.
+    Clear,
+    /// A heavy, cool blur under a fuller tint.
+    Frosted,
+    /// A grey tint that mutes the colours behind it.
+    Smoked,
+    /// A soft, nearly opaque fill.
+    Milky,
+    /// The deepest blur and the richest colour.
+    Deep,
+}
+
+/// How the Fluid backdrop moves (ADR-0039).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum FluidMotion {
+    /// Slow and close.
+    Calm,
+    #[default]
+    Flowing,
+    /// Quicker, wider drifts.
+    Lively,
+}
+
+/// How a glass style draws Misty's grades (`jf_palette::glass_recipe`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct GlassRecipe {
+    /// Each grade's tint alpha × this, before the Transparency setting (the glass-alpha port).
+    pub alpha: f32,
+    /// Each grade's blur radius × this.
+    pub blur: f32,
+    /// The saturation behind the glass (1 leaves colours as they are; Misty's is 1.75).
+    pub saturation: f32,
+    /// The theme colour (`glass-styles.smoke`, `.milk`, `.deep`) whose colour tints every grade,
+    /// or none for each grade's own tint.
+    pub tint: Option<String>,
+    /// For materials that come in thicknesses (macOS): steps thicker (+) or thinner (−).
+    pub thickness: i8,
+}
+
+/// One keyframe of a Fluid glow's path: its offset from where it rests (shares of the window's
+/// longer side) and its scale.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct FluidKeyframe {
+    pub dx: f32,
+    pub dy: f32,
+    pub scale: f32,
+}
+
+/// One glow of the Fluid backdrop: a radial gradient of its colour (`ThemeSnapshot.fluid_*` at
+/// `color`; 0 is the base) at `x`, `y` (shares of the width and height) with `radius` (a share
+/// of the longer side). At `t` ms its centre moves by `dx = travel_x · cos(2π·t/period_ms +
+/// phase_x)` and `dy = travel_y · sin(4π·t/period_ms + phase_y)` (shares of the longer side) and
+/// it scales by `1 + pulse · sin(2π·t/period_ms + phase_y)`; `path` samples that curve.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct FluidGlow {
+    pub color: u8,
+    pub x: f32,
+    pub y: f32,
+    pub radius: f32,
+    pub period_ms: u32,
+    pub travel_x: f32,
+    pub travel_y: f32,
+    pub pulse: f32,
+    pub phase_x: f32,
+    pub phase_y: f32,
+    /// The curve at eight equal times through one period; after the last comes the first.
+    pub path: Vec<FluidKeyframe>,
+}
+
+/// How the Fluid backdrop moves: fill with colour 0, then draw each glow in order
+/// (`jf_palette::fluid_spec`; ADR-0039).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct FluidSpec {
+    pub motion: FluidMotion,
+    pub glows: Vec<FluidGlow>,
+}
+
 /// What Now Playing shows behind it (ADR-0029).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, uniffi::Enum)]
 pub enum NowPlayingBackground {
@@ -815,6 +906,10 @@ pub enum NowPlayingBackground {
     BlurredCover,
     /// Misty's field at the theme's hue.
     Misty,
+    /// The Fluid backdrop (ADR-0039, Jellyfesh Pro): `LookSnapshot.fluid` moving in the
+    /// colours of `ThemeSnapshot.fluid_light`/`fluid_dark`. Draw `LookSnapshot.backdrop`, which
+    /// is Artwork while Pro is off.
+    Fluid,
 }
 
 /// What settings panels are made of (Misty 1.2 MAT-05).
@@ -2129,6 +2224,14 @@ pub struct ThemeSnapshot {
     #[uniffi(default = None)]
     #[serde(default)]
     pub blurred_cover_dark: Option<String>,
+    /// The Fluid backdrop's four colours (ADR-0039), `0xRRGGBBAA`, the base first: from the
+    /// artwork, or the field's colours at `hue`.
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub fluid_light: Vec<u32>,
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub fluid_dark: Vec<u32>,
 }
 
 // ---- remote sessions ----------------------------------------------------------------------------
@@ -2948,9 +3051,33 @@ pub struct LookSnapshot {
     pub home: Vec<HomeSection>,
     pub now_playing: NowPlayingLayout,
     pub mini_player: MiniPlayerStyle,
-    /// An appearance plugin sets the look; false: every value is the Luminous default.
+    /// An appearance plugin sets the look; false: every value it gives is the Luminous default.
     pub customized: bool,
     pub plugin: Option<String>,
+    /// The font for the whole interface: a family the appearance plugin's font setting names
+    /// (Customize's Typeface; ADR-0039), or none for `typeface`. Fall back to the system font
+    /// where it is missing.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub font_family: Option<String>,
+    /// The glass style to draw: `Settings.glass_style` while Pro is active, else Standard.
+    #[serde(default)]
+    pub glass_style: GlassStyle,
+    /// How that style draws the grades.
+    #[serde(default = "standard_recipe")]
+    pub glass_recipe: GlassRecipe,
+    /// The Now Playing backdrop to draw: `Settings.now_playing_background`, with Fluid read as
+    /// Artwork while Pro is off.
+    #[serde(default)]
+    pub backdrop: NowPlayingBackground,
+    /// While `backdrop` is Fluid: how its glows move.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub fluid: Option<FluidSpec>,
+}
+
+fn standard_recipe() -> GlassRecipe {
+    jf_core::glass_recipe(jf_core::GlassStyle::Standard).into()
 }
 
 // ---- Jellyfesh Pro (ADR-0021, ADR-0032) -------------------------------------------------------

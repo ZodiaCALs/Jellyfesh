@@ -721,7 +721,9 @@ public sealed record Settings(
     MiniPlayerSettings? MiniPlayer = null,
     NowPlayingBackground NowPlayingBackground = NowPlayingBackground.Artwork,
     PanelMaterial PanelMaterial = PanelMaterial.Solid,
-    RadioExplore RadioExplore = RadioExplore.Balanced);
+    RadioExplore RadioExplore = RadioExplore.Balanced,
+    GlassStyle GlassStyle = GlassStyle.Standard,
+    FluidMotion FluidMotion = FluidMotion.Flowing);
 
 /// <summary>How far Radio reaches from the liked songs (ADR-0040), from Familiar to Adventurous; Balanced by default.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<RadioExplore>))]
@@ -732,14 +734,62 @@ public enum RadioExplore
     Adventurous,
 }
 
-/// <summary>What Now Playing shows behind it (ADR-0029): the backdrop, the Blurred Cover or Misty's field.</summary>
+/// <summary>What Now Playing shows behind it (ADR-0029): the backdrop, the Blurred Cover or Misty's field;
+/// from v0.1.1 the Fluid backdrop (ADR-0039, Jellyfesh Pro).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<NowPlayingBackground>))]
 public enum NowPlayingBackground
 {
     Artwork,
     BlurredCover,
     Misty,
+    Fluid,
 }
+
+/// <summary>A glass style (ADR-0039, Jellyfesh Pro): a recipe over Misty's grades.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<GlassStyle>))]
+public enum GlassStyle
+{
+    Standard,
+    Clear,
+    Frosted,
+    Smoked,
+    Milky,
+    Deep,
+}
+
+/// <summary>How the Fluid backdrop moves (ADR-0039).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<FluidMotion>))]
+public enum FluidMotion
+{
+    Calm,
+    Flowing,
+    Lively,
+}
+
+/// <summary>How a glass style draws the grades: tint alpha and blur ×, the saturation behind the glass,
+/// a theme colour tinting every grade (or null for each grade's own) and a thickness step.</summary>
+public sealed record GlassRecipe(float Alpha, float Blur, float Saturation, string? Tint, sbyte Thickness);
+
+/// <summary>One keyframe of a Fluid glow's path (shares of the window's longer side).</summary>
+public sealed record FluidKeyframe(float Dx, float Dy, float Scale);
+
+/// <summary>One glow of the Fluid backdrop: dx = TravelX·cos(2π·t/PeriodMs + PhaseX), dy = TravelY·sin(4π·t/PeriodMs
+/// + PhaseY), scale = 1 + Pulse·sin(2π·t/PeriodMs + PhaseY); Path samples that curve.</summary>
+public sealed record FluidGlow(
+    byte Color,
+    float X,
+    float Y,
+    float Radius,
+    uint PeriodMs,
+    float TravelX,
+    float TravelY,
+    float Pulse,
+    float PhaseX,
+    float PhaseY,
+    IReadOnlyList<FluidKeyframe> Path);
+
+/// <summary>How the Fluid backdrop moves: fill with colour 0, then draw each glow in order.</summary>
+public sealed record FluidSpec(FluidMotion Motion, IReadOnlyList<FluidGlow> Glows);
 
 /// <summary>What settings panels are made of (Misty 1.2 MAT-05): solid Cloud or a 90% frosted fill.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PanelMaterial>))]
@@ -1642,7 +1692,9 @@ public sealed record ThemeSnapshot(
     string? BackdropLight,
     string? BackdropDark,
     string? BlurredCoverLight = null,
-    string? BlurredCoverDark = null);
+    string? BlurredCoverDark = null,
+    IReadOnlyList<uint>? FluidLight = null,
+    IReadOnlyList<uint>? FluidDark = null);
 
 // ---- snapshot and events --------------------------------------------------------------------
 
@@ -2159,7 +2211,12 @@ public sealed record LookSnapshot(
     NowPlayingLayout NowPlaying,
     MiniPlayerStyle MiniPlayer,
     bool Customized,
-    string? Plugin);
+    string? Plugin,
+    string? FontFamily = null,
+    GlassStyle GlassStyle = GlassStyle.Standard,
+    GlassRecipe? GlassRecipe = null,
+    NowPlayingBackground Backdrop = NowPlayingBackground.Artwork,
+    FluidSpec? Fluid = null);
 
 // ---- Jellyfesh Pro (ADR-0021, ADR-0032) -----------------------------------------------------
 
