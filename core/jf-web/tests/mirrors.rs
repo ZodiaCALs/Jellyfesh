@@ -117,6 +117,7 @@ fn settings_share_the_cores_names_and_defaults() {
         "glass_style",
         "fluid_motion",
         "vinyl",
+        "welcome_seen",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
