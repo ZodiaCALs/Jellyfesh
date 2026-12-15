@@ -85,6 +85,8 @@ import org.jellyfesh.android.ui.player.lyricsBarTranslates
 import org.jellyfesh.android.ui.search.SearchScreen
 import org.jellyfesh.android.ui.settings.ExtensionScreen
 import org.jellyfesh.android.ui.settings.SettingsScreen
+import org.jellyfesh.android.ui.settings.rememberWelcomeGuide
+import org.jellyfesh.logic.settings.WelcomeModel
 import org.jellyfesh.android.ui.signals.SignalMessages
 import org.jellyfesh.android.ui.sources.SourceBrowseScreen
 import org.jellyfesh.android.ui.sources.DiscoverScreen
@@ -225,6 +227,10 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     var requestedPanel by remember { mutableStateOf<NowPlayingPanel?>(null) }
     val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     SignalMessages(graph, overlays)
+    // The welcome guide, once the core's settings are in, until it has been seen (ADR-0042).
+    val welcome = rememberWelcomeGuide()
+    val welcomeDue = WelcomeModel.due(state)
+    LaunchedEffect(welcomeDue) { if (welcomeDue) welcome.open() }
     // A CSV import's progress and result (v0.0.10).
     org.jellyfesh.android.ui.library.PlaylistImportSheets()
     val rise = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
