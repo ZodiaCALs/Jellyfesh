@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +77,7 @@ import org.jellyfesh.android.ui.sources.PresetRow
 import org.jellyfesh.android.ui.sources.rememberConnectSheet
 import org.jellyfesh.android.ui.sources.rememberUnofficialWarning
 import org.jellyfesh.android.ui.sources.rememberPluginInstaller
+import org.jellyfesh.android.ui.theme.Badge
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
@@ -217,7 +219,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
     when (group) {
         SettingsGroup.Theme -> theme(state)
         SettingsGroup.AccentColour -> accentColour(state.settings)
-        SettingsGroup.Transparency -> transparency(state.settings)
+        SettingsGroup.Transparency -> transparency(state.settings, state.pro)
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
         SettingsGroup.Lyrics -> lyrics(state.settings)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
@@ -352,7 +354,7 @@ private fun swatchName(id: String): Int = when (id) {
     else -> R.string.accent_violet
 }
 
-private fun LazyListScope.transparency(settings: Settings) {
+private fun LazyListScope.transparency(settings: Settings, pro: org.jellyfesh.logic.core.ProSnapshot) {
     item(key = "transparency") {
         val edit = rememberEdit(settings)
         var percent by remember(settings.transparency) { mutableStateOf(SettingsEdits.transparencyPercent(settings.transparency).toFloat()) }
@@ -375,6 +377,8 @@ private fun LazyListScope.transparency(settings: Settings) {
                     JfText(stringResource(R.string.transparency_clear), style = JfType.caption, color = Jf.colors.ink50)
                 }
             }
+            Divider()
+            GlassStyleChoice(settings, pro)
             Divider()
             PanelMaterialChoice(settings, solidOnly = settings.reduceEffects)
             Divider()
@@ -411,34 +415,116 @@ private fun PanelMaterialChoice(settings: Settings, solidOnly: Boolean) {
 }
 
 /**
+ * Glass Style (ADR-0039, Jellyfesh Pro): a recipe over Misty's grades, each tile a pane in its style over the same
+ * colours. Without Pro, a style other than Standard opens the Pro sheet and the setting stays.
+ */
+@Composable
+private fun GlassStyleChoice(settings: Settings, pro: org.jellyfesh.logic.core.ProSnapshot) {
+    val edit = rememberEdit(settings)
+    val sheets = rememberProSheets()
+    val colors = Jf.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            JfText(stringResource(R.string.glass_style), style = JfType.listTitle.copy(fontSize = JfType.body.fontSize))
+            if (!org.jellyfesh.logic.settings.ProModel.allows(pro)) Badge(stringResource(R.string.pro_badge), warning = false)
+        }
+        JfText(stringResource(R.string.glass_style_desc), style = JfType.small, color = colors.ink70)
+        Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            org.jellyfesh.logic.theme.GlassStyles.ALL.forEach { style ->
+                val label = stringResource(glassStyleName(style))
+                PreviewChoice(label, settings.glassStyle == style, {
+                    if (style != settings.glassStyle && (!org.jellyfesh.logic.theme.GlassStyles.needsPro(style) || sheets.require(pro))) {
+                        edit { copy(glassStyle = style) }
+                    }
+                }) { GlassStylePreview(style) }
+            }
+        }
+    }
+}
+
+internal fun glassStyleName(style: org.jellyfesh.logic.core.GlassStyle): Int = when (style) {
+    org.jellyfesh.logic.core.GlassStyle.Standard -> R.string.glass_standard
+    org.jellyfesh.logic.core.GlassStyle.Clear -> R.string.glass_clear
+    org.jellyfesh.logic.core.GlassStyle.Frosted -> R.string.panel_frosted
+    org.jellyfesh.logic.core.GlassStyle.Smoked -> R.string.glass_smoked
+    org.jellyfesh.logic.core.GlassStyle.Milky -> R.string.glass_milky
+    org.jellyfesh.logic.core.GlassStyle.Deep -> R.string.glass_deep
+}
+
+/** A pane in [style] over two colours: the style's tint (its own or Veil's) at its alpha, no live blur. */
+@Composable
+private fun GlassStylePreview(style: org.jellyfesh.logic.core.GlassStyle) {
+    val colors = Jf.colors
+    val recipe = org.jellyfesh.android.ui.theme.previewRecipe(style)
+    val veil = colors[org.jellyfesh.tokens.Tokens.Glass.tintVeil]
+    val tint = org.jellyfesh.logic.theme.GlassStyles.tint(veil.toArgb(), recipe) { key -> colors.argb(key) }
+    Box(Modifier.fillMaxSize().background(colors.sky)) {
+        Box(Modifier.padding(start = 6.dp, top = 6.dp).size(30.dp).background(colors.accent, androidx.compose.foundation.shape.CircleShape))
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp).size(34.dp).background(colors[org.jellyfesh.tokens.Tokens.Field.aurora2], androidx.compose.foundation.shape.CircleShape))
+        Box(Modifier.fillMaxSize().padding(start = 18.dp, top = 10.dp, end = 8.dp, bottom = 10.dp).background(androidx.compose.ui.graphics.Color(tint), rounded(Tokens.Radius.rMd.dp)))
+    }
+}
+
+/**
  * Now Playing Backdrop (ADR-0029 §6): Artwork, Blurred Cover or Misty, written as the core's Now
  * Playing Background (the core keeps the older style in step). The previews show the song's own
- * bakes where the core has them.
+ * bakes where the core has them. Fluid (ADR-0039, Jellyfesh Pro) opens the Pro sheet without Pro,
+ * and while it is chosen its motion follows.
  */
 private fun LazyListScope.backdrop(state: CoreState) {
     val settings = state.settings
     item(key = "background") {
         val edit = rememberEdit(settings)
+        val sheets = rememberProSheets()
         val dark = Jf.colors.dark
+        val proActive = org.jellyfesh.logic.settings.ProModel.allows(state.pro)
         SettingsCard(stringResource(R.string.style_title)) {
             SettingColumn(null, stringResource(R.string.style_desc)) {
                 Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NowPlayingBackground.entries.forEach { background ->
-                        val label = stringResource(
+                        val name = stringResource(
                             when (background) {
                                 NowPlayingBackground.Artwork -> R.string.style_artwork
                                 NowPlayingBackground.BlurredCover -> R.string.style_blurred_cover
                                 NowPlayingBackground.Misty -> R.string.style_misty
+                                NowPlayingBackground.Fluid -> R.string.style_fluid
                             },
                         )
-                        PreviewChoice(label, settings.nowPlayingBackground == background, { edit { copy(nowPlayingBackground = background) } }) {
+                        val fluid = background == NowPlayingBackground.Fluid
+                        val label = if (fluid && !proActive) "$name · ${stringResource(R.string.pro_badge)}" else name
+                        PreviewChoice(label, settings.nowPlayingBackground == background, {
+                            if (!fluid || sheets.require(state.pro)) edit { copy(nowPlayingBackground = background) }
+                        }) {
                             when (background) {
                                 NowPlayingBackground.Misty -> MistyField(Modifier.fillMaxSize())
                                 NowPlayingBackground.BlurredCover -> BakePreview(state.theme?.blurredCover(dark))
                                 NowPlayingBackground.Artwork -> BakePreview(state.theme?.backdrop(dark))
+                                NowPlayingBackground.Fluid -> org.jellyfesh.android.ui.theme.FluidPreview(state.theme, dark)
                             }
                         }
                     }
+                }
+                JfText(stringResource(R.string.style_fluid_desc), style = JfType.small, color = Jf.colors.ink70)
+            }
+            if (settings.nowPlayingBackground == NowPlayingBackground.Fluid && proActive) {
+                Divider()
+                val title = stringResource(R.string.fluid_motion)
+                SettingColumn(title, null) {
+                    SegmentedControl(
+                        options = org.jellyfesh.logic.core.FluidMotion.entries,
+                        selected = settings.fluidMotion,
+                        label = {
+                            stringResource(
+                                when (it) {
+                                    org.jellyfesh.logic.core.FluidMotion.Calm -> R.string.fluid_calm
+                                    org.jellyfesh.logic.core.FluidMotion.Flowing -> R.string.fluid_flowing
+                                    org.jellyfesh.logic.core.FluidMotion.Lively -> R.string.fluid_lively
+                                },
+                            )
+                        },
+                        onSelect = { motion -> if (motion != settings.fluidMotion) edit { copy(fluidMotion = motion) } },
+                        description = title,
+                    )
                 }
             }
         }

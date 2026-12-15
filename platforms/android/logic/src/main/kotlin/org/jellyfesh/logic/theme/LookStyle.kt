@@ -91,6 +91,16 @@ data class LookStyle(val state: LookSnapshot) {
 
     val miniPlayer: MiniPlayerStyle get() = if (customized) state.miniPlayer else MiniPlayerStyle.Bar
 
+    /**
+     * The interface font (ADR-0039): a family the plugin's Typeface names, while [installed] says it is on the
+     * device; null keeps [typeface] (the system's font stands in for a missing family).
+     */
+    fun fontFamily(installed: (String) -> Boolean): String? =
+        state.fontFamily?.trim()?.takeIf { customized && it.isNotEmpty() && installed(it) }
+
+    /** The glass style's recipe (ADR-0039): Standard's unless Pro and a style say otherwise (the core decides). */
+    val glassRecipe: org.jellyfesh.logic.core.GlassRecipe get() = state.glassRecipe
+
     companion object {
         val Luminous = LookStyle(LookSnapshot.Default)
 

@@ -254,9 +254,18 @@ data class LookSnapshot(
     val home: List<HomeSection>,
     val nowPlaying: NowPlayingLayout,
     val miniPlayer: MiniPlayerStyle,
-    /** An appearance plugin sets the look; false: every value is the Luminous default. */
+    /** An appearance plugin sets the look; false: every value it gives is the Luminous default. */
     val customized: Boolean,
     val plugin: String?,
+    /** The interface font: a family the plugin's Typeface names (ADR-0039), or null for [typeface]. */
+    val fontFamily: String? = null,
+    /** The glass style to draw: Settings' while Pro is active, else Standard (ADR-0039). */
+    val glassStyle: GlassStyle = GlassStyle.Standard,
+    val glassRecipe: GlassRecipe = GlassRecipe.Standard,
+    /** The Now Playing backdrop to draw: Settings', with Fluid as Artwork while Pro is off. */
+    val backdrop: NowPlayingBackground = NowPlayingBackground.Artwork,
+    /** While [backdrop] is Fluid: how its glows move. */
+    val fluid: FluidSpec? = null,
 ) {
     companion object {
         /** The Luminous defaults (`LookSnapshot::defaults`), before the core's first Look slice. */
@@ -280,6 +289,39 @@ data class LookSnapshot(
         )
     }
 }
+
+/** How a glass style draws Misty's grades (jf_palette::GlassRecipe): each grade's tint alpha and blur ×, the
+ * saturation behind it, a theme colour that tints every grade (or null for each grade's own), a thickness step. */
+data class GlassRecipe(val alpha: Float, val blur: Float, val saturation: Float, val tint: String?, val thickness: Int) {
+    companion object {
+        /** Standard: Misty's grades as they are. */
+        val Standard = GlassRecipe(alpha = 1f, blur = 1f, saturation = 1.75f, tint = null, thickness = 0)
+    }
+}
+
+/** One keyframe of a Fluid glow's path, in shares of the window's longer side. */
+data class FluidKeyframe(val dx: Float, val dy: Float, val scale: Float)
+
+/**
+ * One glow of the Fluid backdrop: at `t` ms, dx = travelX·cos(2π·t/periodMs + phaseX), dy = travelY·sin(4π·t/periodMs
+ * + phaseY) (shares of the longer side), scale = 1 + pulse·sin(2π·t/periodMs + phaseY); [path] samples that curve.
+ */
+data class FluidGlow(
+    val color: Int,
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val periodMs: Long,
+    val travelX: Float,
+    val travelY: Float,
+    val pulse: Float,
+    val phaseX: Float,
+    val phaseY: Float,
+    val path: List<FluidKeyframe>,
+)
+
+/** How the Fluid backdrop moves: fill with colour 0, then draw each glow in order. */
+data class FluidSpec(val motion: FluidMotion, val glows: List<FluidGlow>)
 
 // ---- quality, details, comments, Discover and covers (ADR-0022) ---------------------------------
 

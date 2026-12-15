@@ -33,11 +33,20 @@ fun roundedTop(radius: Dp): RoundedCornerShape {
 @Composable
 fun spaced(base: Dp): Dp = base * LocalJfLook.current.densityScale
 
-/** The platform's own face for the look's typeface; Android has no rounded system face. */
-fun LookStyle.fontFamily(): FontFamily? = when (typeface) {
-    Typeface.System, Typeface.Rounded -> null
-    Typeface.Serif -> FontFamily.Serif
-    Typeface.Mono -> FontFamily.Monospace
+/**
+ * The interface font: a family Customize's Typeface names (ADR-0039) while it is on the device, else the platform's
+ * own face for the look's typeface (Android has no rounded system face). The system's font stands in for a missing
+ * family; the list of families is read once, the first time a family is asked for.
+ */
+fun LookStyle.fontFamily(): FontFamily? {
+    fontFamily { org.jellyfesh.android.system.DeviceFonts.installed(it) }?.let { name ->
+        org.jellyfesh.android.system.DeviceFonts.family(name)?.let { return it }
+    }
+    return when (typeface) {
+        Typeface.System, Typeface.Rounded -> null
+        Typeface.Serif -> FontFamily.Serif
+        Typeface.Mono -> FontFamily.Monospace
+    }
 }
 
 /** The colour of sung lyrics: the lyrics' sung ink (ink-90), the accent text, or the person's colour. */

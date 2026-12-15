@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -149,7 +150,9 @@ fun GlassSurface(
         else -> {
             val density = LocalDensity.current
             // The look's glass scales the blur with the tint (ADR-0020).
-            val radius = with(density) { cloudyRadius(grade.token.blur.dp.toPx() * Jf.look.glass) }
+            val radius = with(density) {
+                cloudyRadius(org.jellyfesh.logic.theme.GlassStyles.blur(grade.token.blur.dp.toPx() * Jf.look.glass, Jf.look.glassRecipe))
+            }
             val progressive = when (edge) {
                 GlassEdge.Top -> CloudyProgressive.BottomToTop(start = 1f, end = 0f)
                 GlassEdge.Bottom -> CloudyProgressive.TopToBottom(start = 0f, end = 1f)
@@ -226,10 +229,16 @@ fun Modifier.jfShadow(level: Int, shape: Shape): Modifier {
 }
 
 /** The tint of a grade from the theme (glass.tint-clear, -mist, -veil), resolved at the hue. */
-private fun tint(colors: JfColors, grade: GlassGrade): Color = when (grade) {
-    GlassGrade.Clear -> colors[Tokens.Glass.tintClear]
-    GlassGrade.Mist -> colors[Tokens.Glass.tintMist]
-    GlassGrade.Veil -> colors[Tokens.Glass.tintVeil]
+/** The grade's tint in the look's glass style (ADR-0039): its own colour or the style's, its alpha × the style's. */
+private fun tint(colors: JfColors, grade: GlassGrade): Color {
+    val base = when (grade) {
+        GlassGrade.Clear -> colors[Tokens.Glass.tintClear]
+        GlassGrade.Mist -> colors[Tokens.Glass.tintMist]
+        GlassGrade.Veil -> colors[Tokens.Glass.tintVeil]
+    }
+    val recipe = Jf.look.glassRecipe
+    if (recipe == org.jellyfesh.logic.core.GlassRecipe.Standard) return base
+    return Color(org.jellyfesh.logic.theme.GlassStyles.tint(base.toArgb(), recipe) { colors.argb(it) })
 }
 
 /**

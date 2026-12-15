@@ -62,7 +62,6 @@ import org.jellyfesh.ffi.SearchResults as FSearchResults
 import org.jellyfesh.ffi.SearchScope as FSearchScope
 import org.jellyfesh.ffi.SearchUpdate as FSearchUpdate
 import org.jellyfesh.ffi.Settings as FSettings
-import org.jellyfesh.ffi.NowPlayingBackground as FNowPlayingBackground
 import org.jellyfesh.ffi.PanelMaterial as FPanelMaterial
 import org.jellyfesh.ffi.RadioExplore as FRadioExplore
 import org.jellyfesh.ffi.Snapshot as FSnapshot
@@ -145,7 +144,6 @@ import org.jellyfesh.logic.core.SearchUpdate
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.SourceItem
 import org.jellyfesh.logic.core.SourceAccount
-import org.jellyfesh.logic.core.NowPlayingBackground
 import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.logic.core.SourceOffer
@@ -394,11 +392,7 @@ object FfiMapping {
         streamingQuality = FfiMappingV8.ffi(settings.streamingQuality),
         downloads = FfiMappingV8.ffi(settings.downloads),
         miniPlayer = FfiMappingV8.ffi(settings.miniPlayer),
-        nowPlayingBackground = when (settings.nowPlayingBackground) {
-            NowPlayingBackground.Artwork -> FNowPlayingBackground.ARTWORK
-            NowPlayingBackground.BlurredCover -> FNowPlayingBackground.BLURRED_COVER
-            NowPlayingBackground.Misty -> FNowPlayingBackground.MISTY
-        },
+        nowPlayingBackground = FfiMappingV11.ffi(settings.nowPlayingBackground),
         panelMaterial = when (settings.panelMaterial) {
             PanelMaterial.Solid -> FPanelMaterial.SOLID
             PanelMaterial.Frosted -> FPanelMaterial.FROSTED
@@ -408,6 +402,8 @@ object FfiMapping {
             RadioExplore.Balanced -> FRadioExplore.BALANCED
             RadioExplore.Adventurous -> FRadioExplore.ADVENTUROUS
         },
+        glassStyle = FfiMappingV11.ffi(settings.glassStyle),
+        fluidMotion = FfiMappingV11.ffi(settings.fluidMotion),
     )
 
     fun ffi(sort: TrackSort): FTrackSort = when (sort) {
@@ -736,6 +732,8 @@ object FfiMapping {
         backdropDark = backdropDark,
         blurredCoverLight = blurredCoverLight,
         blurredCoverDark = blurredCoverDark,
+        fluidLight = FfiMappingV11.fluidColours(fluidLight),
+        fluidDark = FfiMappingV11.fluidColours(fluidDark),
     )
 
     fun FScanStatus.toLogic(): ScanStatus = when (this) {
@@ -792,11 +790,7 @@ object FfiMapping {
         streamingQuality = streamingQuality.toLogic(),
         downloads = downloads.toLogic(),
         miniPlayer = miniPlayer.toLogic(),
-        nowPlayingBackground = when (nowPlayingBackground) {
-            FNowPlayingBackground.ARTWORK -> NowPlayingBackground.Artwork
-            FNowPlayingBackground.BLURRED_COVER -> NowPlayingBackground.BlurredCover
-            FNowPlayingBackground.MISTY -> NowPlayingBackground.Misty
-        },
+        nowPlayingBackground = with(FfiMappingV11) { nowPlayingBackground.toLogic() },
         panelMaterial = when (panelMaterial) {
             FPanelMaterial.SOLID -> PanelMaterial.Solid
             FPanelMaterial.FROSTED -> PanelMaterial.Frosted
@@ -806,6 +800,8 @@ object FfiMapping {
             FRadioExplore.BALANCED -> RadioExplore.Balanced
             FRadioExplore.ADVENTUROUS -> RadioExplore.Adventurous
         },
+        glassStyle = with(FfiMappingV11) { glassStyle.toLogic() },
+        fluidMotion = with(FfiMappingV11) { fluidMotion.toLogic() },
     )
 
     fun FDeviceInfo.toLogic(): DeviceInfo = DeviceInfo(id, name, isDefault, sampleRates.map { it.toInt() })
