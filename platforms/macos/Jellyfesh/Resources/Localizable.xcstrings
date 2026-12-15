@@ -1683,6 +1683,28 @@
         }
       }
     },
+    "Adventurous": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冒険的"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冒险"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冒險"
+          }
+        }
+      }
+    },
     "Airsonic, Gonic and other Subsonic servers": {
       "localizations": {
         "ja": {
@@ -2477,6 +2499,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回資料庫"
+          }
+        }
+      }
+    },
+    "Balanced": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バランス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡"
           }
         }
       }
@@ -4747,6 +4791,28 @@
         }
       }
     },
+    "Explore": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探索の範囲"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探索范围"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探索範圍"
+          }
+        }
+      }
+    },
     "Export Playlist": {
       "localizations": {
         "ja": {
@@ -4809,6 +4875,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "延伸功能"
+          }
+        }
+      }
+    },
+    "Familiar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "おなじみ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "熟悉"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "熟悉"
           }
         }
       }
@@ -5579,6 +5667,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌詞附有羅馬拼音時，顯示每行的拉丁字母讀法。"
+          }
+        }
+      }
+    },
+    "How far Radio reaches beyond your liked songs.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电台从你收藏的歌曲向外延伸多远。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電台從你最愛的歌曲向外延伸多遠。"
           }
         }
       }

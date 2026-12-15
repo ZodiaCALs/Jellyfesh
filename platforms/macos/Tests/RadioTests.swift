@@ -30,6 +30,22 @@ final class RadioTests: XCTestCase {
         XCTAssertTrue(radio.isPlaying, "an older slice never replaces a newer one")
     }
 
+    func testExploreIsBalancedUntilChosenAndGoesToTheCore() {
+        // v0.1.1 (ADR-0040): Settings › Playback › Radio › Explore, from Familiar to Adventurous.
+        XCTAssertEqual(RadioExploreOption.allCases, [.familiar, .balanced, .adventurous])
+        XCTAssertEqual(AppSettings.defaults.radioExplore, .balanced, "the core's default")
+        let client = FakeCoreClient()
+        let settings = SettingsStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        settings.apply(.defaults)
+        settings.setRadioExplore(.balanced)
+        XCTAssertTrue(client.sent.isEmpty, "already chosen")
+        settings.setRadioExplore(.adventurous)
+        guard case .setSettings(let sent)? = client.sent.last else {
+            return XCTFail("expected SetSettings")
+        }
+        XCTAssertEqual(sent.radioExplore, .adventurous)
+    }
+
     func testStartAndStopSendTheirCommands() {
         let client = FakeCoreClient()
         let radio = store(client)
