@@ -30,16 +30,18 @@ pub fn page_of(page: &ItemRef, title: &str) -> Option<NamePage> {
     match page {
         ItemRef::Artist { id } => Some(NamePage::LibraryArtist(*id)),
         ItemRef::Album { id } => Some(NamePage::LibraryAlbum(*id)),
-        ItemRef::Source { plugin, item_kind, id } if matches!(item_kind, ItemKind::Artist | ItemKind::Album) => {
-            Some(NamePage::Source(Container {
-                plugin: plugin.clone(),
-                kind: *item_kind,
-                id: id.clone(),
-                title: title.trim().to_owned(),
-                artist: None,
-                artist_id: None,
-            }))
-        }
+        ItemRef::Source {
+            plugin,
+            item_kind,
+            id,
+        } if matches!(item_kind, ItemKind::Artist | ItemKind::Album) => Some(NamePage::Source(Container {
+            plugin: plugin.clone(),
+            kind: *item_kind,
+            id: id.clone(),
+            title: title.trim().to_owned(),
+            artist: None,
+            artist_id: None,
+        })),
         _ => None,
     }
 }
@@ -54,7 +56,10 @@ pub fn names_markup(artists: &[ArtistLink], unknown: &str, album: Option<&str>, 
     }
     for (index, piece) in artists.iter().enumerate() {
         match piece.page {
-            Some(_) => out.push_str(&format!("<a href=\"{ARTIST}{index}\">{}</a>", escape_markup(&piece.text))),
+            Some(_) => out.push_str(&format!(
+                "<a href=\"{ARTIST}{index}\">{}</a>",
+                escape_markup(&piece.text)
+            )),
             None => out.push_str(&escape_markup(&piece.text)),
         }
     }
@@ -145,13 +150,27 @@ mod tests {
             panic!("the source's artist page");
         };
         assert_eq!(
-            (container.plugin.as_str(), container.kind, container.id.as_str(), container.title.as_str()),
+            (
+                container.plugin.as_str(),
+                container.kind,
+                container.id.as_str(),
+                container.title.as_str()
+            ),
             ("org.example.music", ItemKind::Artist, "ar9", "Guest")
         );
-        assert_eq!(page_for_link("artist:1", &artists, None, None), None, "plain text");
+        assert_eq!(
+            page_for_link("artist:1", &artists, None, None),
+            None,
+            "plain text"
+        );
         assert_eq!(page_for_link("artist:9", &artists, None, None), None);
         assert_eq!(
-            page_for_link("album", &artists, Some("Night Swim"), Some(&ItemRef::Album { id: 3 })),
+            page_for_link(
+                "album",
+                &artists,
+                Some("Night Swim"),
+                Some(&ItemRef::Album { id: 3 })
+            ),
             Some(NamePage::LibraryAlbum(3))
         );
         assert_eq!(page_for_link("album", &artists, Some("Night Swim"), None), None);
@@ -187,5 +206,4 @@ mod tests {
             { "kind": "romanization", "language": "ja-Latn", "lines": line }
         ])))));
     }
-
 }
