@@ -183,6 +183,10 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     private int _lyricsSizeIndex = 1;
 
+    /// <summary>Playback › Radio › Explore (ADR-0040): how far Radio reaches; the core applies it from the next refill.</summary>
+    [ObservableProperty]
+    private RadioExplore _radioExplore = RadioExplore.Balanced;
+
     [ObservableProperty]
     private int _lyricsAlignIndex;
 
@@ -587,6 +591,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnResumeOnLaunchChanged(bool value) => Change(s => s with { ResumeOnLaunch = value });
 
+    partial void OnRadioExploreChanged(RadioExplore value) => Change(s => s with { RadioExplore = value });
+
     partial void OnMiniKeepOnTopChanged(bool value) => ChangeMiniPlayer(m => m with { KeepOnTop = value });
 
     partial void OnMiniOpenWhenClosedChanged(bool value) => ChangeMiniPlayer(m => m with { OpenWhenWindowClosed = value });
@@ -931,6 +937,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             DesktopLyrics = s.DesktopLyrics;
             CanInstallPlugins = state.Sources.CanInstallPlugins;
             ResumeOnLaunch = s.ResumeOnLaunch;
+            RadioExplore = s.RadioExplore;
             SyncStreamingLevels(state);
             var mini = s.MiniPlayer ?? MiniPlayerSettings.Default;
             MiniKeepOnTop = mini.KeepOnTop;

@@ -1726,6 +1726,27 @@
   <data name="Playback_StreamingHint.Text" xml:space="preserve">
     <value>「自動」はロスレスで再生し、従量制の接続では「高」で再生します。</value>
   </data>
+  <data name="Playback_Radio.Text" xml:space="preserve">
+    <value>ラジオ</value>
+  </data>
+  <data name="Playback_RadioExplore.Text" xml:space="preserve">
+    <value>探索の範囲</value>
+  </data>
+  <data name="Playback_RadioExploreHint.Text" xml:space="preserve">
+    <value>ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。</value>
+  </data>
+  <data name="Playback_RadioExploreChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>探索の範囲</value>
+  </data>
+  <data name="Playback_RadioFamiliar.Content" xml:space="preserve">
+    <value>おなじみ</value>
+  </data>
+  <data name="Playback_RadioBalanced.Content" xml:space="preserve">
+    <value>バランス</value>
+  </data>
+  <data name="Playback_RadioAdventurous.Content" xml:space="preserve">
+    <value>冒険的</value>
+  </data>
   <data name="Player_ArtistAlbum" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>

@@ -1726,6 +1726,27 @@
   <data name="Playback_StreamingHint.Text" xml:space="preserve">
     <value>Auto plays lossless, or High on a metered connection.</value>
   </data>
+  <data name="Playback_Radio.Text" xml:space="preserve">
+    <value>Radio</value>
+  </data>
+  <data name="Playback_RadioExplore.Text" xml:space="preserve">
+    <value>Explore</value>
+  </data>
+  <data name="Playback_RadioExploreHint.Text" xml:space="preserve">
+    <value>How far Radio reaches beyond your liked songs.</value>
+  </data>
+  <data name="Playback_RadioExploreChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Explore</value>
+  </data>
+  <data name="Playback_RadioFamiliar.Content" xml:space="preserve">
+    <value>Familiar</value>
+  </data>
+  <data name="Playback_RadioBalanced.Content" xml:space="preserve">
+    <value>Balanced</value>
+  </data>
+  <data name="Playback_RadioAdventurous.Content" xml:space="preserve">
+    <value>Adventurous</value>
+  </data>
   <data name="Player_ArtistAlbum" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>
