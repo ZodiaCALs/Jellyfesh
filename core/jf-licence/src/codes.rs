@@ -6,6 +6,14 @@
 //! hyphen; reads full-width letters and digits as ASCII; and takes `O` for
 //! `0` and `I` or `L` for `1`. Only [`Code::hash`] is ever published: the
 //! code itself stays on the device.
+//!
+//! Since ADR-0043 the apps also send the Pro server the code's
+//! [`Code::proof`], a second hash in its own domain, and the list publishes
+//! the proof's [`CodeProof::lock`], a hash of the proof. The server checks a
+//! proof against the lock, so the hashes anyone can read in the public list
+//! are not enough to sign devices in with a code (and fill its device
+//! limit); the proof itself is never published and the server never keeps
+//! it.
 
 use sha2::{Digest, Sha256};
 
@@ -17,6 +25,10 @@ pub const CODE_LEN: usize = 20;
 pub const GROUP_LEN: usize = 5;
 /// The domain of a code's hash: `SHA-256(HASH_CONTEXT ‖ the 20 characters)`.
 pub const HASH_CONTEXT: &[u8] = b"jellyfesh pro code v1\0";
+/// The domain of a code's proof: `SHA-256(PROOF_CONTEXT ‖ the 20 characters)`.
+pub const PROOF_CONTEXT: &[u8] = b"jellyfesh pro code proof v1\0";
+/// The domain of a proof's lock: `SHA-256(LOCK_CONTEXT ‖ the proof's 32 bytes)`.
+pub const LOCK_CONTEXT: &[u8] = b"jellyfesh pro code lock v1\0";
 
 /// A code as it is kept: 20 characters of Crockford base32, upper case.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -69,10 +81,13 @@ impl Code {
 
     /// What the list holds for this code.
     pub fn hash(&self) -> CodeHash {
-        let mut hasher = Sha256::new();
-        hasher.update(HASH_CONTEXT);
-        hasher.update(self.0);
-        CodeHash(hasher.finalize().into())
+        CodeHash(digest(HASH_CONTEXT, &self.0))
+    }
+
+    /// What the apps send the Pro server to show they hold this code
+    /// (ADR-0043): never published, and never kept by the server.
+    pub fn proof(&self) -> CodeProof {
+        CodeProof(digest(PROOF_CONTEXT, &self.0))
     }
 
     /// A new random code (tools and tests; the controller makes its own).
@@ -110,6 +125,63 @@ impl CodeHash {
     pub fn from_hex(text: &str) -> Option<CodeHash> {
         crate::unhex::<32>(text).map(CodeHash)
     }
+}
+
+/// A code's proof (ADR-0043): 32 bytes, written as 64 lower-case hex digits.
+/// It lets whoever has it sign devices in with the code, so it is kept like
+/// the code's other state and never printed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CodeProof(pub [u8; 32]);
+
+impl std::fmt::Debug for CodeProof {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CodeProof(…)")
+    }
+}
+
+impl CodeProof {
+    pub fn to_hex(&self) -> String {
+        crate::hex(&self.0)
+    }
+
+    /// 64 hex digits (either case), or `None`.
+    pub fn from_hex(text: &str) -> Option<CodeProof> {
+        crate::unhex::<32>(text).map(CodeProof)
+    }
+
+    /// What the list publishes for this proof, for the server to check it.
+    pub fn lock(&self) -> CodeLock {
+        CodeLock(digest(LOCK_CONTEXT, &self.0))
+    }
+}
+
+/// A proof's lock, as the list holds it: 32 bytes, 64 lower-case hex digits.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CodeLock(pub [u8; 32]);
+
+impl std::fmt::Debug for CodeLock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "CodeLock({})", self.to_hex())
+    }
+}
+
+impl CodeLock {
+    pub fn to_hex(&self) -> String {
+        crate::hex(&self.0)
+    }
+
+    /// 64 hex digits (either case), or `None`.
+    pub fn from_hex(text: &str) -> Option<CodeLock> {
+        crate::unhex::<32>(text).map(CodeLock)
+    }
+}
+
+/// `SHA-256(context ‖ bytes)`.
+fn digest(context: &[u8], bytes: &[u8]) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(context);
+    hasher.update(bytes);
+    hasher.finalize().into()
 }
 
 /// Full-width ASCII (U+FF01–U+FF5E) as ASCII, and the ideographic space as
@@ -212,5 +284,29 @@ mod tests {
         assert_eq!(CodeHash::from_hex(&hex.to_uppercase()), Some(hash));
         assert_eq!(CodeHash::from_hex(&hex[1..]), None);
         assert!(!format!("{code:?}").contains("7K3QF"), "Debug hides the code");
+    }
+
+    #[test]
+    fn the_proof_and_its_lock_are_their_own_domains() {
+        let code = Code::parse(CODE).unwrap();
+        let (hash, proof) = (code.hash(), code.proof());
+        assert_ne!(hash.0, proof.0, "the proof is not the published hash");
+        let lock = proof.lock();
+        assert_ne!(lock.0, hash.0);
+        assert_ne!(lock.0, proof.0);
+        // The lock is the hash of the proof's bytes, not of the code.
+        assert_eq!(lock.0, digest(LOCK_CONTEXT, &proof.0));
+        assert_ne!(lock.0, digest(LOCK_CONTEXT, code.as_str().as_bytes()));
+        assert_eq!(CodeProof::from_hex(&proof.to_hex()), Some(proof));
+        assert_eq!(CodeLock::from_hex(&lock.to_hex()), Some(lock));
+        assert_eq!(format!("{proof:?}"), "CodeProof(…)", "Debug hides the proof");
+        // No context is a prefix of another.
+        for (a, b) in [
+            (HASH_CONTEXT, PROOF_CONTEXT),
+            (HASH_CONTEXT, LOCK_CONTEXT),
+            (PROOF_CONTEXT, LOCK_CONTEXT),
+        ] {
+            assert!(!a.starts_with(b) && !b.starts_with(a));
+        }
     }
 }
