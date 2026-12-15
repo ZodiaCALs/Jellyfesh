@@ -12,7 +12,10 @@
 # It installs every package in dist/plugins, the unofficial community plugins
 # too (community.unofficial.*.jfpkg), whatever JF_EDITION: the app keeps
 # them off until the person turns on Allow Unofficial Plugins (ADR-0033 §1).
-# Linux has no store build that would leave them out.
+# Linux has no store build that would leave them out. They go into
+# share/org.jellyfesh.Jellyfesh/plugins, the app's own folder (ADR-0042):
+# share/jellyfesh would be the core's data folder itself under the prefix
+# ~/.local ($XDG_DATA_HOME/jellyfesh).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -53,8 +56,8 @@ repo="$(cd "$app/../.." && pwd)"
 shopt -s nullglob
 plugins=("$repo"/dist/plugins/*.jfpkg)
 if (( ${#plugins[@]} )); then
-  install -d "$root/share/jellyfesh/plugins"
-  install -m644 "${plugins[@]}" "$root/share/jellyfesh/plugins/"
+  install -d "$root/share/$id/plugins"
+  install -m644 "${plugins[@]}" "$root/share/$id/plugins/"
 else
   echo "no dist/plugins/*.jfpkg: installing without the bundled plugins" >&2
 fi

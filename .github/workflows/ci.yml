@@ -131,7 +131,7 @@ jobs:
           for distribution in direct app-store; do
             platforms/macos/scripts/bundle-plugins.sh dist/plugins "$RUNNER_TEMP/macos-$distribution" "$distribution"
           done
-          python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/linux/app/share/jellyfesh/plugins" \
+          python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/linux/app/share/org.jellyfesh.Jellyfesh/plugins" \
             --direct "$RUNNER_TEMP/macos-direct" --store "$RUNNER_TEMP/macos-app-store"
       # The release's Download table: each platform's row, the Android APK official, unofficial or
       # missing, and the Jellyfesh Pro line.
