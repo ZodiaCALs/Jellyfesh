@@ -346,7 +346,10 @@ mod tests {
             !s.downloads.add_missing_tags,
             "originals stay as they are by default"
         );
-        assert!(s.downloads.ask_each_time, "kept before v0.1.1: Ask Each Time on (ADR-0041)");
+        assert!(
+            s.downloads.ask_each_time,
+            "kept before v0.1.1: Ask Each Time on (ADR-0041)"
+        );
         let quiet: WebSettings = serde_json::from_str(r#"{"downloads": {"ask_each_time": false}}"#).unwrap();
         assert!(!quiet.downloads.ask_each_time);
         let s = s.normalized();
