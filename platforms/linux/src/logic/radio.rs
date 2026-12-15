@@ -1,9 +1,32 @@
-//! Radio (docs/ui.md, "Radio"; ADR-0035): what the app shows of the core's
-//! `Radio` slice. The core picks the songs and keeps the queue filled; this
-//! says what For You's card says and offers, and when the player bar, Now
-//! Playing's More and the queue say "Playing from Radio" with Stop Radio.
+//! Radio (docs/ui.md, "Radio"; ADR-0035, ADR-0040): what the app shows of
+//! the core's `Radio` slice and Settings › Playback › Radio. The core picks
+//! the songs and keeps the queue filled; this says what For You's card says
+//! and offers, when the player bar, Now Playing's More and the queue say
+//! "Playing from Radio" with Stop Radio, and which segment of Explore stands
+//! for which step.
 
-use jf_core::RadioSnapshot;
+use jf_core::{RadioExplore, RadioSnapshot};
+
+/// Explore's steps (Settings › Playback › Radio; ADR-0040), in the
+/// segmented control's order: Familiar, Balanced, Adventurous.
+pub const EXPLORE: [RadioExplore; 3] = [
+    RadioExplore::Familiar,
+    RadioExplore::Balanced,
+    RadioExplore::Adventurous,
+];
+
+/// The segment of an Explore step.
+pub fn explore_index(step: RadioExplore) -> u32 {
+    EXPLORE.iter().position(|s| *s == step).unwrap_or(1) as u32
+}
+
+/// The Explore step of a segment; Balanced, the default, past the last.
+pub fn explore_at(index: u32) -> RadioExplore {
+    EXPLORE
+        .get(index as usize)
+        .copied()
+        .unwrap_or(RadioExplore::Balanced)
+}
 
 /// The line under the card's title.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +91,27 @@ mod tests {
         assert_eq!(card(&radio(true, 3)), (CardText::Playing, CardAction::Stop));
         // Playing on after the liked songs went: still stoppable.
         assert_eq!(card(&radio(true, 0)), (CardText::Playing, CardAction::Stop));
+    }
+
+    #[test]
+    fn explores_segments_go_from_familiar_to_adventurous() {
+        assert_eq!(EXPLORE.len(), 3);
+        for (i, step) in EXPLORE.iter().enumerate() {
+            assert_eq!(explore_index(*step), i as u32);
+            assert_eq!(explore_at(i as u32), *step);
+        }
+        assert_eq!(explore_at(0), RadioExplore::Familiar);
+        assert_eq!(explore_at(2), RadioExplore::Adventurous);
+        assert_eq!(
+            explore_at(7),
+            RadioExplore::Balanced,
+            "past the last: the default"
+        );
+        assert_eq!(
+            explore_index(jf_core::Settings::default().radio_explore),
+            1,
+            "Balanced by default"
+        );
     }
 
     #[test]

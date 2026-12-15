@@ -3477,6 +3477,31 @@ msgstr "ラジオ"
 msgid "Start Radio"
 msgstr "ラジオを開始"
 
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Explore"
+msgstr "探索の範囲"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Familiar"
+msgstr "おなじみ"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Balanced"
+msgstr "バランス"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Adventurous"
+msgstr "冒険的"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "How far Radio reaches beyond your liked songs."
+msgstr "ラジオがお気に入りの曲からどこまで広げて曲を選ぶか。"
+
 #: src/ui/radio.rs
 #, no-c-format
 msgid "Stop Radio"

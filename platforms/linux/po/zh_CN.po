@@ -3446,6 +3446,31 @@ msgstr "电台"
 msgid "Start Radio"
 msgstr "开始电台"
 
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Explore"
+msgstr "探索范围"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Familiar"
+msgstr "熟悉"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Balanced"
+msgstr "均衡"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Adventurous"
+msgstr "冒险"
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "How far Radio reaches beyond your liked songs."
+msgstr "电台从你收藏的歌曲向外延伸多远。"
+
 #: src/ui/radio.rs
 #, no-c-format
 msgid "Stop Radio"

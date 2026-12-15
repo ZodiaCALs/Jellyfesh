@@ -3446,6 +3446,31 @@ msgstr ""
 msgid "Start Radio"
 msgstr ""
 
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Explore"
+msgstr ""
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Familiar"
+msgstr ""
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Balanced"
+msgstr ""
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "Adventurous"
+msgstr ""
+
+#: src/ui/prefs.rs
+#, no-c-format
+msgid "How far Radio reaches beyond your liked songs."
+msgstr ""
+
 #: src/ui/radio.rs
 #, no-c-format
 msgid "Stop Radio"
