@@ -162,6 +162,76 @@ msgstr ""
 msgid "Privacy Policy"
 msgstr ""
 
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Where Jellyfesh Is Installed"
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Jellyfesh is installed here:"
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Installed with Flatpak."
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Your library and settings are kept apart from the app, so they stay when you remove or move it."
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "What’s Free"
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, downloads, the equalizer and every setting."
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…"
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Buy it in Settings › Extensions › Jellyfesh Pro."
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code."
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Privacy"
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device."
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded."
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Continue"
+msgstr ""
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Welcome Guide…"
+msgstr ""
+
 #: src/ui/about.rs:259
 #, no-c-format
 msgid "Design"

@@ -159,6 +159,76 @@ msgstr "使用許諾契約"
 msgid "Privacy Policy"
 msgstr "プライバシーポリシー"
 
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Where Jellyfesh Is Installed"
+msgstr "Jellyfesh のインストール先"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Jellyfesh is installed here:"
+msgstr "Jellyfesh はここにインストールされています："
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Installed with Flatpak."
+msgstr "Flatpak でインストールされています。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Your library and settings are kept apart from the app, so they stay when you remove or move it."
+msgstr "ライブラリと設定はアプリとは別に保存されるため、アプリを削除したり移動したりしても残ります。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "What’s Free"
+msgstr "無料で使える機能"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, downloads, the equalizer and every setting."
+msgstr "Jellyfesh Pro 以外のすべて：ライブラリとソース、歌詞、ラジオ、ダウンロード、イコライザ、すべての設定。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…"
+msgstr "コードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro › コードを入力…"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Buy it in Settings › Extensions › Jellyfesh Pro."
+msgstr "「設定 › 拡張機能 › Jellyfesh Pro」で購入できます。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code."
+msgstr "App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売され、コードは使えません。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Privacy"
+msgstr "プライバシー"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device."
+msgstr "アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded."
+msgstr "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Continue"
+msgstr "続ける"
+
+#: src/ui/welcome.rs
+#, no-c-format
+msgid "Welcome Guide…"
+msgstr "ウェルカムガイド…"
+
 #: src/ui/about.rs:259
 #, no-c-format
 msgid "Design"

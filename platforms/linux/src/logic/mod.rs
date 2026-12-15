@@ -58,3 +58,4 @@ pub mod theme;
 pub mod tokens_css;
 pub mod unofficial;
 pub mod vinyl;
+pub mod welcome;

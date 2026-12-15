@@ -1345,6 +1345,19 @@ button.desktop-lyrics-control:hover {
   {{type-roles.list-secondary}};
 }
 
+/* The welcome guide (ADR-0042): headings over each part, the app's path. */
+.welcome-sheet {
+  margin: 0 {{space.s6}} {{space.s6}};
+}
+
+.welcome-heading {
+  margin-top: {{space.s3}};
+}
+
+.welcome-path {
+  color: {{ink.ink-70}};
+}
+
 .badge.pro {
   color: {{accent.accent-text}};
   background-color: alpha({{accent.accent-text}}, 0.14);
