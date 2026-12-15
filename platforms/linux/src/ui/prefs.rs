@@ -17,7 +17,7 @@ use gtk::glib;
 use jf_core::{Command, EqSettings, ReplayGainMode, ScanStatus, Settings};
 
 use crate::logic::appearance::{self as look, ACCENT_HUES};
-use crate::logic::{eq, format, layout, playback, quality};
+use crate::logic::{eq, format, layout, playback, quality, radio};
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trc, trf, trn};
 use crate::ui::state::{Change, app, spawn};
@@ -908,7 +908,7 @@ fn show_seconds(row: &adw::SpinRow) {
 }
 
 /// Playback (docs/ui.md, "Settings"): Output, Crossfade, Volume Levelling,
-/// Equalizer, Streaming and Startup.
+/// Equalizer, Streaming, Radio and Startup.
 pub fn playback_page() -> gtk::Box {
     let p = section("playback");
     let guard = Rc::new(Cell::new(false));
@@ -1081,6 +1081,32 @@ pub fn playback_page() -> gtk::Box {
         }
     });
     follow_settings(&streaming_quality, guard.clone(), move |_| show_levels());
+
+    // Radio (ADR-0040): how far it reaches from the liked songs. The core
+    // applies a change from Radio's next refill.
+    let radio_group = group(&tr("Radio"), None);
+    let (explore_row, explores) = segmented_row(
+        &tr("Explore"),
+        &[tr("Familiar"), tr("Balanced"), tr("Adventurous")],
+    );
+    explore_row.set_subtitle(&tr("How far Radio reaches beyond your liked songs."));
+    radio_group.add(&explore_row.row);
+    p.append(&radio_group);
+    for (i, b) in explores.iter().enumerate() {
+        let g = guard.clone();
+        b.connect_toggled(move |b| {
+            if g.get() || !b.is_active() {
+                return;
+            }
+            let step = radio::explore_at(i as u32);
+            app().update_settings(|s| s.radio_explore = step);
+        });
+    }
+    follow_settings(&explore_row.row, guard.clone(), move |s| {
+        if let Some(b) = explores.get(radio::explore_index(s.radio_explore) as usize) {
+            b.set_active(true);
+        }
+    });
 
     // Startup.
     let startup = group(&tr("Startup"), None);
