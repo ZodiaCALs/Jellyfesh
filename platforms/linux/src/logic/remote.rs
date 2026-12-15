@@ -205,6 +205,8 @@ mod tests {
             source_name: Some("Example Music".into()),
             status: Status::Playing,
             item: Some(item("Sample B")),
+            artists: Vec::new(),
+            album_page: None,
             context: None,
             anchor: PlaybackAnchor {
                 track_generation: 1,
@@ -232,6 +234,8 @@ mod tests {
             source_name: None,
             status: Status::Stopped,
             item: None,
+            artists: Vec::new(),
+            album_page: None,
             context: None,
             anchor: PlaybackAnchor {
                 track_generation: 0,

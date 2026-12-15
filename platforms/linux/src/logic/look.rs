@@ -8,8 +8,9 @@
 //! corner scale, spacing × the density, every type size × the text scale,
 //! the aurora's strength, glass blur × the glass, and the lyrics' weight;
 //! [`extra_css`] adds the typeface. Glass alpha is the Transparency
-//! setting × the glass ([`transparency`]); the glow and the highlight are
-//! drawn in code; the sidebar, Home and the layouts are widgets.
+//! setting × the glass ([`transparency`]); the highlight is drawn in code
+//! (lyrics have no glow, ADR-0038); the sidebar, Home and the layouts are
+//! widgets. The vinyl record ([`vinyl`]) needs Pro but no appearance plugin.
 
 use jf_core::{
     Density, HomeSection, LookSnapshot, LyricsHighlight, LyricsWeight, MiniPlayerStyle, NowPlayingLayout,
@@ -111,15 +112,11 @@ pub fn lyrics_weight(look: &LookSnapshot) -> Option<u32> {
     })
 }
 
-/// The soft light around a sung line, as a blur radius for a font size:
-/// none while not customized (the macOS app's rule: 0.35 × the size × the
-/// glow).
-pub fn glow_radius(look: &LookSnapshot, font_size: f64) -> f64 {
-    if look.customized {
-        font_size * 0.35 * clamp(look.lyrics_glow, 0.0, 1.0, 0.0)
-    } else {
-        0.0
-    }
+/// Now Playing's artwork as a turning record (ADR-0038 §4): the core's
+/// `vinyl`, which it sets only while Pro is active, with or without an
+/// appearance plugin (so `customized` does not matter here).
+pub fn vinyl(look: &LookSnapshot) -> bool {
+    look.vinyl
 }
 
 /// The typeface as a CSS font family: the system's own faces. GNOME has no
@@ -415,7 +412,14 @@ mod tests {
         assert_eq!(now_playing(&look), NowPlayingLayout::Stage);
         assert_eq!(mini_player(&look), MiniPlayerStyle::Bar);
         assert_eq!(sidebar(&look).len(), 8);
-        assert_eq!(glow_radius(&look, 40.0), 0.0);
+        assert!(!vinyl(&look));
+        assert!(
+            vinyl(&LookSnapshot {
+                vinyl: true,
+                ..LookSnapshot::defaults(1)
+            }),
+            "the record needs no appearance plugin"
+        );
         assert_eq!(transparency(0.5, &look), 0.5);
     }
 
@@ -510,17 +514,12 @@ mod tests {
     }
 
     #[test]
-    fn typefaces_and_glow() {
+    fn typefaces() {
         let face = |typeface| font_family(&LookSnapshot { typeface, ..custom() });
         assert_eq!(face(Typeface::System), None);
         assert_eq!(face(Typeface::Rounded), None, "GNOME's sans");
         assert_eq!(face(Typeface::Serif), Some("serif"));
         assert_eq!(face(Typeface::Mono), Some("monospace"));
-        let look = LookSnapshot {
-            lyrics_glow: 0.5,
-            ..custom()
-        };
-        assert!((glow_radius(&look, 40.0) - 7.0).abs() < 1e-6);
     }
 
     #[test]
