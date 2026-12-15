@@ -1251,19 +1251,20 @@ window.desktop-lyrics {
 }
 
 .desktop-lyrics-body {
-  /* The faintest fill keeps the whole window under the pointer. */
-  background-color: alpha(black, 0.01);
+  /* The lines read over any desktop on a dark plate, as on acrylic on
+     Windows, never through a soft shadow (ADR-0038 §1). */
+  background-color: alpha(black, 0.45);
   border-radius: {{radius.r-2xl}};
   padding: {{space.s3}} {{space.s8}};
   transition: background-color {{motion.dur-2}} ease-out;
 }
 
 window.desktop-lyrics.hover .desktop-lyrics-body {
-  background-color: alpha(black, 0.45);
+  background-color: alpha(black, 0.6);
 }
 
-window.desktop-lyrics.locked .desktop-lyrics-body {
-  background-color: transparent;
+window.desktop-lyrics.locked.hover .desktop-lyrics-body {
+  background-color: alpha(black, 0.45);
 }
 
 .desktop-lyrics .lyrics-bar-text,
@@ -1276,10 +1277,6 @@ window.desktop-lyrics.locked .desktop-lyrics-body {
 .desktop-lyrics-artist {
   font-size: 18px;
   font-weight: 600;
-}
-
-.desktop-lyrics label {
-  text-shadow: 0 1px 3px alpha(black, 0.55);
 }
 
 button.desktop-lyrics-control {

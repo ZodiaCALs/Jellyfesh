@@ -402,19 +402,6 @@ pub fn apply_look() {
     }
 }
 
-/// The glow around a sung line of `font_size` px: the highlight, half seen,
-/// as the look says; none while it is not customized.
-pub fn lyrics_glow(font_size: f64) -> Option<(gdk::RGBA, f32)> {
-    let look = try_app()?.look.borrow().clone();
-    let radius = crate::logic::look::glow_radius(&look, font_size);
-    if radius < 0.5 {
-        return None;
-    }
-    let mut color = lyrics_sung();
-    color.set_alpha(color.alpha() * 0.5);
-    Some((color, radius as f32))
-}
-
 /// The colour of sung lyrics: the lyrics' sung ink, the accent or the
 /// person's colour, as the look says (ADR-0020).
 pub fn lyrics_sung() -> gdk::RGBA {

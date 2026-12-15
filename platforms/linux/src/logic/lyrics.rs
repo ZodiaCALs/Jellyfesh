@@ -1,8 +1,9 @@
 //! Lyrics view decisions: which extra lines to show, where to scroll, how
-//! each line is coloured, sized and scaled, and how the lines cascade when
-//! the active one changes (design-controls.md, "Now Playing").
+//! each line is coloured and sized (every line the same size, ADR-0038), and
+//! how the lines cascade when the active one changes (design-controls.md,
+//! "Now Playing").
 
-use jf_core::{AuxKind, Line, LyricDoc, LyricsAlign, LyricsSize};
+use jf_core::{AuxKind, Line, LyricDoc, LyricsSize};
 use jf_tokens::lyrics as tokens;
 
 use crate::logic::easing::CubicBezier;
@@ -106,24 +107,6 @@ pub fn aux_sizes(size: LyricsSize) -> (f64, f64) {
         (f64::from(tokens::TRANSLATION.size) * s).round(),
         (f64::from(tokens::ROMANIZATION.size) * s).round(),
     )
-}
-
-/// The scale a line is drawn at: the active line at full size, the others
-/// at `lyrics.scale-inactive`.
-pub fn line_scale(state: LineState) -> f64 {
-    match state {
-        LineState::Active => 1.0,
-        LineState::Past | LineState::Future => f64::from(tokens::SCALE_INACTIVE),
-    }
-}
-
-/// The x a line scales from: its start edge, or its centre when centred.
-pub fn scale_origin(align: LyricsAlign, rtl: bool, width: f64) -> f64 {
-    match (align, rtl) {
-        (LyricsAlign::Center, _) => width / 2.0,
-        (LyricsAlign::Start, false) => 0.0,
-        (LyricsAlign::Start, true) => width,
-    }
 }
 
 /// The cascade when the active line changes: the lines on screen move by
@@ -246,19 +229,6 @@ mod tests {
         assert_eq!(aux_sizes(LyricsSize::Medium), (18.0, 15.0));
         assert_eq!(aux_sizes(LyricsSize::Small), (14.0, 12.0));
         assert_eq!(aux_sizes(LyricsSize::Large), (22.0, 18.0));
-    }
-
-    #[test]
-    fn inactive_lines_are_smaller_and_scale_from_their_start() {
-        // Luminous: inactive lines at 92 % (`lyrics.scale-inactive`).
-        let inactive = f64::from(tokens::SCALE_INACTIVE);
-        assert_eq!(inactive, f64::from(0.92f32));
-        assert_eq!(line_scale(LineState::Active), 1.0);
-        assert_eq!(line_scale(LineState::Past), inactive);
-        assert_eq!(line_scale(LineState::Future), inactive);
-        assert_eq!(scale_origin(LyricsAlign::Start, false, 500.0), 0.0);
-        assert_eq!(scale_origin(LyricsAlign::Start, true, 500.0), 500.0);
-        assert_eq!(scale_origin(LyricsAlign::Center, false, 500.0), 250.0);
     }
 
     #[test]

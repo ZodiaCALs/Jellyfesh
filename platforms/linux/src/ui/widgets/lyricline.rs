@@ -7,6 +7,9 @@
 //! Lyrics, Now Playing's cover), or with its edge fade: clipped at the
 //! column's edge and fading out over the last 28 px (the player bar and the
 //! mini player, docs/ui.md v0.0.9).
+//!
+//! Lines are crisp (ADR-0038): no glow, shadow or blur is drawn under the
+//! words; colour alone tells sung from unsung.
 
 use std::cell::{Cell, RefCell};
 
@@ -20,9 +23,9 @@ use crate::logic::sweep::{LineText, Span, sung_spans};
 /// and `lyrics.line-cjk-line-height` for Han, Kana and Hangul (TYP-08).
 const LINE_HEIGHT: f32 = jf_tokens::lyrics::LINE.line_height;
 const LINE_HEIGHT_CJK: f32 = jf_tokens::lyrics::LINE_CJK_LINE_HEIGHT;
-/// Room the edge fade's clip leaves above and below the row, for the
-/// look's glow.
-const GLOW_ROOM: f32 = 48.0;
+/// Room the edge fade's clip leaves above and below the row, for glyphs
+/// that reach past it (accents, descenders of tall scripts).
+const CLIP_ROOM: f32 = 8.0;
 
 mod imp {
     use super::*;
@@ -37,10 +40,6 @@ mod imp {
         pub rows: RefCell<Vec<(f32, f32)>>,
         pub sweep: Cell<Option<(usize, f32)>>,
         pub sung: RefCell<Option<gdk::RGBA>>,
-        /// A soft shadow under the words (Desktop Lyrics, over any desktop).
-        pub shadow: Cell<bool>,
-        /// The look's glow around the sung line: its colour and radius.
-        pub glow: Cell<Option<(gdk::RGBA, f32)>>,
         pub rtl: Cell<bool>,
         pub centred: Cell<bool>,
         /// One row, cut with an ellipsis (the lyrics bar, Desktop Lyrics).
@@ -102,13 +101,12 @@ mod imp {
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let obj = self.obj();
             let Some((from, to)) = obj.edge().band else {
-                self.draw_with_shadows(snapshot);
+                obj.draw(snapshot);
                 return;
             };
-            // Nothing past the column's edges (room above and below for the
-            // glow), and the last stretch fades out.
+            // Nothing past the column's edges, and the last stretch fades out.
             let (w, h) = (obj.width() as f32, obj.height() as f32);
-            let bounds = graphene::Rect::new(0.0, -GLOW_ROOM, w, h + 2.0 * GLOW_ROOM);
+            let bounds = graphene::Rect::new(0.0, -CLIP_ROOM, w, h + 2.0 * CLIP_ROOM);
             snapshot.push_clip(&bounds);
             snapshot.push_mask(gtk::gsk::MaskMode::Alpha);
             snapshot.append_linear_gradient(
@@ -121,33 +119,9 @@ mod imp {
                 ],
             );
             snapshot.pop();
-            self.draw_with_shadows(snapshot);
+            obj.draw(snapshot);
             snapshot.pop();
             snapshot.pop();
-        }
-    }
-
-    impl LyricLine {
-        fn draw_with_shadows(&self, snapshot: &gtk::Snapshot) {
-            let mut shadows = Vec::new();
-            if let Some((color, radius)) = self.glow.get() {
-                shadows.push(gtk::gsk::Shadow::new(color, 0.0, 0.0, radius));
-            }
-            if self.shadow.get() {
-                shadows.push(gtk::gsk::Shadow::new(
-                    gdk::RGBA::new(0.0, 0.0, 0.0, 0.55),
-                    0.0,
-                    1.0,
-                    3.0,
-                ));
-            }
-            if shadows.is_empty() {
-                self.obj().draw(snapshot);
-            } else {
-                snapshot.push_shadow(&shadows);
-                self.obj().draw(snapshot);
-                snapshot.pop();
-            }
         }
     }
 }
@@ -215,20 +189,6 @@ impl LyricLine {
 
     /// Centres the line (the Lyrics alignment setting) instead of starting
     /// it at the start edge.
-    /// The look's glow around the words: its colour and blur radius.
-    pub fn set_glow(&self, glow: Option<(gdk::RGBA, f32)>) {
-        if self.imp().glow.replace(glow) != glow {
-            self.queue_draw();
-        }
-    }
-
-    /// Draws the words with a soft shadow, so they read over any desktop.
-    pub fn set_shadow(&self, shadow: bool) {
-        if self.imp().shadow.replace(shadow) != shadow {
-            self.queue_draw();
-        }
-    }
-
     pub fn set_centred(&self, centred: bool) {
         let imp = self.imp();
         if imp.centred.replace(centred) != centred {
