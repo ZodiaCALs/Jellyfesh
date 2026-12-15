@@ -64,12 +64,14 @@ internal static class DownloadSheetDialog
         addMissing.Toggled += (_, _) => sheet.AddMissingTags = addMissing.IsOn;
         var tags = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 160 };
         AutomationProperties.SetName(tags, l.Get("DownloadSheet_Tags"));
+        var boxes = new List<CheckBox>();
         foreach (var tag in sheet.Tags)
         {
             var box = new CheckBox { Content = tag.Name, IsChecked = tag.IsChecked };
             box.Checked += (_, _) => tag.IsChecked = true;
             box.Unchecked += (_, _) => tag.IsChecked = false;
             tags.Children.Add(box);
+            boxes.Add(box);
         }
 
         var lrc = new ToggleSwitch { Header = l.Get("DownloadSheet_Lrc"), IsOn = sheet.SaveLrcFiles };
@@ -116,8 +118,11 @@ internal static class DownloadSheetDialog
         {
             folder.Text = sheet.Folder;
             originalNote.Visibility = Bind.Visible(sheet.IsOriginal);
-            tags.IsEnabled = sheet.TagsApply;
-            tags.Opacity = sheet.TagsApply ? 1 : 0.45;
+            // A panel has no IsEnabled of its own: each checkbox is greyed.
+            foreach (var box in boxes)
+            {
+                box.IsEnabled = sheet.TagsApply;
+            }
             nextTime.IsEnabled = sheet.UseNextTimeEnabled;
             if (nextTime.IsChecked != sheet.UseNextTime)
             {
