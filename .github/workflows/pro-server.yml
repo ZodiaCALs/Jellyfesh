@@ -1,0 +1,259 @@
+name: Pro server
+
+# The Jellyfesh Pro server (server/pro, ADR-0043): a Cloudflare Worker with a D1 database on the
+# owner's own Cloudflare account (the free plan is enough). On pull requests and pushes that change
+# it: its tests, in workerd, with no account. Started by hand (Actions -> Pro server -> Run workflow)
+# on the default branch, and on pushes to main that change it: deploys it. The owner's steps are in
+# docs/github.md, "The Pro server on Cloudflare".
+#
+# The deploy finds or makes the D1 database `jellyfesh-pro`, applies server/pro/migrations, and
+# deploys the Worker with the list's address and the owner's public keys, then writes the address
+# and the server's public key into the run's summary, for the variables JF_PRO_SERVER_URL and
+# JF_PRO_SERVER_KEYS that the apps are built with (release.yml, web.yml).
+#
+#   secret CLOUDFLARE_API_TOKEN     a Cloudflare API token with Account -> Workers Scripts: Edit and
+#                                   Account -> D1: Edit, for this account only
+#   secret CLOUDFLARE_ACCOUNT_ID    the Cloudflare account's id
+#   secret JF_PRO_SERVER_SIGNING_KEY  optional: the server's signing key, `1:` and 64 hex digits; without
+#                                   it the first deploy makes one, which stays in the Worker as the
+#                                   secret SERVER_KEY (never printed), and later deploys keep it
+#   variable JF_LICENCE_PUBLIC_KEYS the owner's public keys (needed: they check the list and the
+#                                   controller's requests)
+#   variable JF_PRO_CODES_URL       where the list is; unset, this repository's pro-codes branch
+#   variable JF_PRO_ADMIN_ORIGIN    the controller's origin; unset, https://OWNER.github.io
+#
+# Without the two Cloudflare secrets the deploy is skipped with a notice. Wrangler's version is
+# pinned in server/pro/package.json.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - server/pro/**
+      - tests/contract/pro-server.json
+      - tests/contract/pro-codes.json
+      - .github/workflows/pro-server.yml
+  pull_request:
+    paths:
+      - server/pro/**
+      - tests/contract/pro-server.json
+      - tests/contract/pro-codes.json
+      - .github/workflows/pro-server.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (workerd, no account)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server/pro
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/pro/package-lock.json
+      - name: Install (the versions in package-lock.json)
+        run: npm ci
+      - name: Type check
+        run: npm run check
+      - name: Tests
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: npm test
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: test
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: pro-server
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      JF_LICENCE_PUBLIC_KEYS: ${{ vars.JF_LICENCE_PUBLIC_KEYS }}
+      JF_PRO_CODES_URL: ${{ vars.JF_PRO_CODES_URL || format('https://raw.githubusercontent.com/{0}/pro-codes/pro-codes.json', github.repository) }}
+      ADMIN_ORIGIN: ${{ vars.JF_PRO_ADMIN_ORIGIN }}
+      OWNER: ${{ github.repository_owner }}
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: server/pro
+        shell: bash
+    steps:
+      - name: Are the Cloudflare secrets set?
+        id: ready
+        working-directory: .
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice title=Pro server not deployed::The secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set, so nothing was deployed. docs/github.md, \"The Pro server on Cloudflare\", says how to make them."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.ready.outputs.ready == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/pro/package-lock.json
+      - name: Install wrangler (the version in package-lock.json)
+        if: steps.ready.outputs.ready == 'true'
+        run: npm ci
+      - name: The settings the Worker gets
+        if: steps.ready.outputs.ready == 'true'
+        id: settings
+        run: |
+          if ! [[ "$JF_LICENCE_PUBLIC_KEYS" =~ ^[0-9]{1,3}:[0-9a-fA-F]{64}(,[0-9]{1,3}:[0-9a-fA-F]{64})*$ ]]; then
+            echo "::error title=JF_LICENCE_PUBLIC_KEYS::The repository variable JF_LICENCE_PUBLIC_KEYS must be set (key-id:hex entries, as jf-licence keygen prints them): the server checks the list and the controller's requests with it"
+            exit 1
+          fi
+          if ! [[ "$JF_PRO_CODES_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%-]+)+$ ]]; then
+            echo "::error title=JF_PRO_CODES_URL::The variable must be an https address of the list"
+            exit 1
+          fi
+          origin="${ADMIN_ORIGIN:-https://${OWNER,,}.github.io}"
+          if ! [[ "$origin" =~ ^https://[a-z0-9.-]+(:[0-9]+)?$ ]]; then
+            echo "::error title=JF_PRO_ADMIN_ORIGIN::The controller's origin must be https://host, without a path"
+            exit 1
+          fi
+          echo "admin_origin=$origin" >> "$GITHUB_OUTPUT"
+      - name: The database (found by its name, or made)
+        if: steps.ready.outputs.ready == 'true'
+        run: |
+          find_id() {
+            npx wrangler d1 list --json | node -e '
+              let text = ""; process.stdin.on("data", (c) => (text += c)).on("end", () => {
+                const db = JSON.parse(text).find((d) => d.name === "jellyfesh-pro");
+                if (db) console.log(db.uuid);
+              });'
+          }
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            npx wrangler d1 create jellyfesh-pro > /dev/null
+            id=$(find_id)
+            echo "::notice title=Database made::The D1 database jellyfesh-pro was made on the account."
+          fi
+          if ! [[ "$id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::Could not find or make the D1 database jellyfesh-pro"
+            exit 1
+          fi
+          # This run's copy of the settings only: the id is the account's, not the repository's.
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
+          grep -q "$id" wrangler.jsonc
+      - name: Its tables (migrations/)
+        if: steps.ready.outputs.ready == 'true'
+        run: npx wrangler d1 migrations apply jellyfesh-pro --remote
+      - name: The server's signing key
+        if: steps.ready.outputs.ready == 'true'
+        id: key
+        env:
+          SIGNING_KEY: ${{ secrets.JF_PRO_SERVER_SIGNING_KEY }}
+        run: |
+          umask 077
+          file="$RUNNER_TEMP/pro-server-secrets.json"
+          if [ -n "$SIGNING_KEY" ]; then
+            if ! [[ "$SIGNING_KEY" =~ ^[0-9]{1,3}:[0-9a-fA-F]{64}$ ]]; then
+              echo "::error title=JF_PRO_SERVER_SIGNING_KEY::The secret must be a key id, a colon and 64 hex digits"
+              exit 1
+            fi
+            node -e 'console.log(JSON.stringify({ SERVER_KEY: process.env.SIGNING_KEY }))' > "$file"
+            echo "file=$file" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Never replace a key the Worker has: apps check its answers with it.
+          if npx wrangler secret list --format json > secrets.out 2> secrets.err; then
+            if grep -q '"SERVER_KEY"' secrets.out; then
+              echo "The Worker keeps its signing key."
+              exit 0
+            fi
+          elif ! grep -qE "10007|If this is a new Worker" secrets.err; then
+            cat secrets.err >&2
+            echo "::error::Could not tell whether the Worker has a signing key, so none was made"
+            exit 1
+          fi
+          # The first deploy: a new key, kept only in the Worker.
+          SERVER_KEY="1:$(openssl rand -hex 32)"
+          echo "::add-mask::$SERVER_KEY"
+          SERVER_KEY="$SERVER_KEY" node -e 'console.log(JSON.stringify({ SERVER_KEY: process.env.SERVER_KEY }))' > "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "made=true" >> "$GITHUB_OUTPUT"
+      - name: Deploy
+        if: steps.ready.outputs.ready == 'true'
+        id: deploy
+        env:
+          SECRETS_FILE: ${{ steps.key.outputs.file }}
+          ADMIN_ORIGINS: ${{ steps.settings.outputs.admin_origin }}
+        run: |
+          set -o pipefail
+          args=(deploy --var "LIST_URL:$JF_PRO_CODES_URL" --var "LIST_KEYS:$JF_LICENCE_PUBLIC_KEYS" --var "ADMIN_ORIGINS:$ADMIN_ORIGINS")
+          if [ -n "$SECRETS_FILE" ]; then args+=(--secrets-file "$SECRETS_FILE"); fi
+          status=0
+          npx wrangler "${args[@]}" 2>&1 | tee deploy.log || status=$?
+          rm -f "$SECRETS_FILE"
+          if [ "$status" -ne 0 ]; then
+            if grep -qi "workers.dev subdomain" deploy.log; then
+              echo "::error title=No workers.dev subdomain::Open Workers & Pages in the Cloudflare dashboard once, so the account gets its workers.dev subdomain, then run this workflow again (docs/github.md)."
+            fi
+            exit "$status"
+          fi
+          url=$(grep -oE 'https://jellyfesh-pro\.[a-z0-9-]+\.workers\.dev' deploy.log | head -n 1 || true)
+          if [ -z "$url" ]; then
+            subdomain=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
+              | node -e 'let t = ""; process.stdin.on("data", (c) => (t += c)).on("end", () => console.log(JSON.parse(t).result?.subdomain ?? ""))')
+            url="https://jellyfesh-pro.$subdomain.workers.dev"
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: The address and key for the apps
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          MADE: ${{ steps.key.outputs.made }}
+          SET_URL: ${{ vars.JF_PRO_SERVER_URL }}
+          SET_KEYS: ${{ vars.JF_PRO_SERVER_KEYS }}
+        run: |
+          # A new Worker can take a few seconds to answer.
+          status=""
+          for _ in 1 2 3 4 5 6; do
+            if status=$(curl -fsS -A "jellyfesh-pro-deploy" "$URL/v1/status"); then break; fi
+            status=""
+            sleep 10
+          done
+          if [ -z "$status" ]; then
+            echo "::error::The server at $URL did not answer"
+            exit 1
+          fi
+          keys=$(node -e 'console.log(JSON.parse(process.argv[1]).keys ?? "")' "$status")
+          list=$(node -e 'const l = JSON.parse(process.argv[1]).list; console.log(l ? `format ${l.format}, version ${l.version}, ${l.codes} codes` : "none (not published yet, or not verified)")' "$status")
+          {
+            echo "## The Jellyfesh Pro server"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Address | \`$URL\` |"
+            echo "| Public key | \`$keys\` |"
+            echo "| The list it reads | $list |"
+            echo
+            echo "Set the repository variables **JF_PRO_SERVER_URL** to \`$URL\` and **JF_PRO_SERVER_KEYS** to \`$keys\` (Settings → Secrets and variables → Actions → Variables), then make a release and deploy the website: builds made after that sign devices in with this server."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$MADE" = "true" ]; then
+            echo "::notice title=New signing key::The server made its signing key. Its public key is $keys: set JF_PRO_SERVER_KEYS to it."
+          fi
+          if [ -n "$SET_URL" ] && [ "$SET_URL" != "$URL" ]; then
+            echo "::warning title=JF_PRO_SERVER_URL::The variable says $SET_URL, but the server is at $URL"
+          fi
+          if [ -n "$SET_KEYS" ] && [[ ",$SET_KEYS," != *",$keys,"* ]]; then
+            echo "::warning title=JF_PRO_SERVER_KEYS::The variable doesn't have the server's key $keys: apps built with it can't check its answers"
+          fi
