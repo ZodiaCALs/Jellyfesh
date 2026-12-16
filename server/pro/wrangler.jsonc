@@ -1,0 +1,40 @@
+// The Jellyfesh Pro server (ADR-0043), on the owner's Cloudflare account. The workflow
+// .github/workflows/pro-server.yml deploys it: it finds or makes the D1 database `jellyfesh-pro`,
+// puts its id below in its own copy, applies migrations/, and passes LIST_URL, LIST_KEYS and
+// ADMIN_ORIGINS with --var and the signing key as the secret SERVER_KEY. Nothing here is secret.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jellyfesh-pro",
+  "main": "src/index.ts",
+  // Supported by the workerd that wrangler 4.170.0 runs (1.20261129.1).
+  "compatibility_date": "2026-11-28",
+  // https://jellyfesh-pro.<the account's subdomain>.workers.dev; no preview addresses.
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jellyfesh-pro",
+      // A placeholder: the workflow writes the owner's database id here before it deploys, and
+      // local runs and tests use their own local database.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Per address and minute, in each Cloudflare location (the Rate Limiting API is approximate).
+  "ratelimits": [
+    { "name": "APP_LIMIT", "namespace_id": "4301", "simple": { "limit": 20, "period": 60 } },
+    { "name": "ADMIN_LIMIT", "namespace_id": "4302", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // Once a day: what is past its time is deleted (src/retention.ts).
+  "triggers": { "crons": ["23 3 * * *"] },
+  // Set by the workflow at each deploy; empty here, so a deploy by hand without them serves no list.
+  "vars": {
+    "LIST_URL": "",
+    "LIST_KEYS": "",
+    "ADMIN_ORIGINS": ""
+  },
+  // No Workers Logs: requests are not kept anywhere but in the database's own records.
+  "observability": { "enabled": false },
+  "send_metrics": false
+}
