@@ -65,6 +65,7 @@ import org.jellyfesh.logic.settings.AboutInfo
 import org.jellyfesh.logic.settings.Extensions
 import org.jellyfesh.logic.settings.ProLine
 import org.jellyfesh.logic.settings.ProModel
+import org.jellyfesh.logic.settings.ProSent
 import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.state.CoreState
 
@@ -98,6 +99,13 @@ internal fun LazyListScope.jellyfeshPro(state: CoreState) {
                         }
                     }
                 }
+                // The code's expiry, and what entering a code sends (ADR-0043).
+                ProModel.expiryLastMs(pro)?.let { lastMs ->
+                    ProNote(stringResource(R.string.pro_code_works_until, mediumDate(lastMs)))
+                }
+                ProModel.sent(pro)?.let { sent ->
+                    ProNote(stringResource(if (sent == ProSent.Server) R.string.pro_sent_server else R.string.pro_sent_list))
+                }
                 if (!pro.active) {
                     ProOffers(pro, sheets, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                 }
@@ -122,12 +130,12 @@ internal fun LazyListScope.jellyfeshPro(state: CoreState) {
 private fun proLineText(line: ProLine): String = when (line) {
     ProLine.Preview -> stringResource(R.string.pro_preview)
     ProLine.Purchased -> stringResource(R.string.pro_purchased)
-    is ProLine.On ->
-        if (line.today) {
-            stringResource(R.string.pro_code_on_today, line.suffix)
-        } else {
-            stringResource(R.string.pro_code_on, line.suffix, mediumDate(line.checkedAtMs))
-        }
+    is ProLine.On -> when {
+        line.signedIn && line.today -> stringResource(R.string.pro_code_signed_in_today, line.suffix)
+        line.signedIn -> stringResource(R.string.pro_code_signed_in, line.suffix, mediumDate(line.checkedAtMs))
+        line.today -> stringResource(R.string.pro_code_on_today, line.suffix)
+        else -> stringResource(R.string.pro_code_on, line.suffix, mediumDate(line.checkedAtMs))
+    }
     ProLine.Checking -> stringResource(R.string.pro_code_checking)
     is ProLine.Unchecked -> stringResource(R.string.pro_code_unchecked, mediumDate(line.untilMs))
     is ProLine.Paused -> stringResource(
@@ -138,7 +146,15 @@ private fun proLineText(line: ProLine): String = when (line) {
         },
     )
     ProLine.Removed -> stringResource(R.string.pro_code_removed)
+    is ProLine.Expired -> stringResource(R.string.pro_code_expired, mediumDate(line.lastMs))
+    ProLine.SignedOut -> stringResource(R.string.pro_code_signed_out)
     ProLine.Offer -> stringResource(R.string.pro_offer)
+}
+
+/** A quieter line in the Pro group: the code's expiry, or what entering a code sends. */
+@Composable
+private fun ProNote(text: String) {
+    JfText(text, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), style = JfType.small, color = Jf.colors.ink70)
 }
 
 /** A date as the device's locale writes it (medium style). */

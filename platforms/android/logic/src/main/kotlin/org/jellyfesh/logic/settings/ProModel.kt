@@ -18,8 +18,11 @@ sealed interface ProLine {
     /** "Jellyfesh Pro · Purchased". */
     data object Purchased : ProLine
 
-    /** "Pro is on · code …-ABCDE · checked today", or "· checked {date}" when not [today]. */
-    data class On(val suffix: String, val today: Boolean, val checkedAtMs: Long) : ProLine
+    /**
+     * "Pro is on · code …-ABCDE · checked today", or "· checked {date}" when not [today]; with
+     * [signedIn] (the Pro server, ADR-0043), "… · signed in on this device · …".
+     */
+    data class On(val suffix: String, val today: Boolean, val checkedAtMs: Long, val signedIn: Boolean = false) : ProLine
 
     /** "Checking your code…". */
     data object Checking : ProLine
@@ -33,8 +36,23 @@ sealed interface ProLine {
     /** "This code was removed, so Pro is off." */
     data object Removed : ProLine
 
+    /** "This code expired on {date}, so Pro is off.", the date of [lastMs], the last moment it worked. */
+    data class Expired(val lastMs: Long) : ProLine
+
+    /** "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in." */
+    data object SignedOut : ProLine
+
     /** "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.", and the ways to get it. */
     data object Offer : ProLine
+}
+
+/** What entering a code sends, said in Settings (ADR-0043 §7). */
+enum class ProSent {
+    /** "Entering a code signs this device in with the Jellyfesh Pro server: …" */
+    Server,
+
+    /** "Jellyfesh checks a code by downloading the public list of valid codes; …" */
+    List,
 }
 
 /**
@@ -52,12 +70,33 @@ object ProModel {
         }
         val code = pro.code ?: return ProLine.Offer
         return when (code.state) {
-            CodeState.On -> ProLine.On(code.suffix, sameDay(code.checkedAtMs, nowMs, zone), code.checkedAtMs)
+            CodeState.On -> ProLine.On(code.suffix, sameDay(code.checkedAtMs, nowMs, zone), code.checkedAtMs, code.signedIn)
             CodeState.Checking -> ProLine.Checking
             CodeState.Unchecked -> ProLine.Unchecked(code.untilMs ?: code.checkedAtMs)
             CodeState.Paused -> ProLine.Paused(code.problem ?: CodeProblem.Offline)
             CodeState.Removed -> ProLine.Removed
+            CodeState.Expired -> ProLine.Expired((code.expiresMs ?: (code.checkedAtMs + 1)) - 1)
+            CodeState.SignedOut -> ProLine.SignedOut
         }
+    }
+
+    /**
+     * The line under the status while a code with an expiry works: "This code works until {date}.",
+     * the date of the returned moment (the last one it works), or null.
+     */
+    fun expiryLastMs(pro: ProSnapshot): Long? {
+        if (pro.preview || pro.source is ProSource.Purchased) return null
+        val code = pro.code ?: return null
+        val working = code.state == CodeState.On || code.state == CodeState.Checking ||
+            code.state == CodeState.Unchecked || code.state == CodeState.Paused
+        return code.expiresMs?.takeIf { working }?.minus(1)
+    }
+
+    /** What entering a code sends, for Settings; null in Preview builds and builds that take no codes. */
+    fun sent(pro: ProSnapshot): ProSent? = when {
+        pro.preview || !pro.codes -> null
+        pro.signsIn -> ProSent.Server
+        else -> ProSent.List
     }
 
     /** Whether two moments fall on the same calendar day in [zone]. */
@@ -76,11 +115,11 @@ object ProModel {
     /** Remove Code…: a code is kept. */
     fun canRemoveCode(pro: ProSnapshot): Boolean = pro.codes && pro.code != null
 
-    /** Check Again: the line is about a code whose last check failed. */
+    /** Check Again: the line is about a code whose last check failed, or that expired (an extension brings it back). */
     fun canCheckAgain(pro: ProSnapshot): Boolean {
         if (!pro.codes || pro.preview || pro.source is ProSource.Purchased) return false
         val state = pro.code?.state
-        return state == CodeState.Unchecked || state == CodeState.Paused || state == CodeState.Checking
+        return state == CodeState.Unchecked || state == CodeState.Paused || state == CodeState.Checking || state == CodeState.Expired
     }
 
     /** A check is running: Check Again reads "Checking…" and is dimmed. */
@@ -139,5 +178,25 @@ object CodeEntries {
         }
         entry.failure?.let { return CodeAnswer.Failed(it) }
         return CodeAnswer.Waiting
+    }
+}
+
+/**
+ * This phone or tablet as the Jellyfesh Pro server is told it when a code signs it in (ADR-0043 §2):
+ * the system and its version, and the model (never the name its owner gave it).
+ */
+object ProDevice {
+    /** "Android 15" from `Build.VERSION.RELEASE`. */
+    fun os(release: String): String = "Android ${release.trim()}".trim()
+
+    /** "Google Pixel 9" from `Build.MANUFACTURER` and `Build.MODEL`, the maker once. */
+    fun model(manufacturer: String, model: String): String {
+        val maker = manufacturer.trim()
+        val name = model.trim()
+        return when {
+            name.isEmpty() -> maker
+            maker.isEmpty() || name.lowercase().startsWith(maker.lowercase()) -> name
+            else -> "$maker $name"
+        }
     }
 }

@@ -510,6 +510,13 @@
     <string name="pro_paused_unavailable">Pro is paused: Jellyfesh couldn’t get the code list. Try again later.</string>
     <string name="pro_paused_invalid">Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then try again.</string>
     <string name="pro_code_removed">This code was removed, so Pro is off.</string>
+    <string name="pro_code_signed_in_today">Pro is on · code …-%1$s · signed in on this device · checked today</string>
+    <string name="pro_code_signed_in">Pro is on · code …-%1$s · signed in on this device · checked %2$s</string>
+    <string name="pro_code_works_until">This code works until %1$s.</string>
+    <string name="pro_code_expired">This code expired on %1$s, so Pro is off.</string>
+    <string name="pro_code_signed_out">This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.</string>
+    <string name="pro_sent_server">Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.</string>
+    <string name="pro_sent_list">Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.</string>
     <string name="pro_check_again">Check Again</string>
     <string name="pro_checking">Checking…</string>
     <string name="pro_remove_code_ask">Remove Code…</string>
@@ -548,6 +555,8 @@
     <string name="code_offline">Couldn’t check the code: connect to the internet and try again.</string>
     <string name="code_unavailable">Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again later.</string>
     <string name="code_invalid">Couldn’t check the code: the code list couldn’t be verified. Update Jellyfesh, then try again.</string>
+    <string name="code_limit">This code has reached its device limit (%1$s). Remove it from one of its devices, or ask the seller to sign one out.</string>
+    <string name="code_expired">This code has expired.</string>
     <!-- v0.0.7: Jellyfesh Pro on Google Play -->
     <string name="pro_pending">Your purchase is pending. Jellyfesh Pro turns on once Google Play completes it.</string>
     <string name="pro_nothing_to_restore">Google Play has no purchase of Jellyfesh Pro for this account.</string>
