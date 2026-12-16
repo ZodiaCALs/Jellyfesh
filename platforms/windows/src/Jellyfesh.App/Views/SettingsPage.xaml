@@ -1262,6 +1262,9 @@
                             <StackPanel Spacing="2">
                                 <TextBlock x:Uid="Pro_Heading" Style="{StaticResource CardHeading}" Text="Jellyfesh Pro" />
                                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.Status, Mode=OneWay}" TextWrapping="Wrap" />
+                                <!-- The code's expiry, and what entering a code sends (ADR-0043). -->
+                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.ExpiryText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasExpiry), Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Pro.SentText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.HasSentText), Mode=OneWay}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Command="{x:Bind ViewModel.Pro.BuyCommand}" Content="{x:Bind ViewModel.Pro.BuyLabel, Mode=OneWay}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.Pro.CanBuy), Mode=OneWay}" />

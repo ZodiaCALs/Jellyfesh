@@ -675,8 +675,12 @@ public static class FfiMapping
             F.CodeError.NotListed => M.CodeError.NotListed,
             F.CodeError.Offline => M.CodeError.Offline,
             F.CodeError.Unavailable => M.CodeError.Unavailable,
+            F.CodeError.Limit => M.CodeError.Limit,
+            F.CodeError.Expired => M.CodeError.Expired,
             _ => M.CodeError.Invalid,
-        });
+        },
+        p.DevicesInUse,
+        p.SignsIn);
 
     public static M.ProCodeStatus ToModel(F.ProCodeStatus c) => new(
         c.Suffix,
@@ -686,6 +690,8 @@ public static class FfiMapping
             F.CodeState.Checking => M.CodeState.Checking,
             F.CodeState.Unchecked => M.CodeState.Unchecked,
             F.CodeState.Paused => M.CodeState.Paused,
+            F.CodeState.Expired => M.CodeState.Expired,
+            F.CodeState.SignedOut => M.CodeState.SignedOut,
             _ => M.CodeState.Removed,
         },
         c.CheckedAtMs,
@@ -697,7 +703,9 @@ public static class FfiMapping
             F.CodeProblem.Unavailable => M.CodeProblem.Unavailable,
             _ => M.CodeProblem.Invalid,
         },
-        c.CheckAtLaunch);
+        c.CheckAtLaunch,
+        c.ExpiresMs,
+        c.SignedIn);
 
     public static M.ProStore ToModel(F.Store s) => s switch
     {

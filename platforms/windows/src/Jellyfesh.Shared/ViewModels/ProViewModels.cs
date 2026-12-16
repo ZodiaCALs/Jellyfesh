@@ -67,6 +67,8 @@ public static class ProWords
 
         return code.State switch
         {
+            CodeState.On when code.SignedIn && SameDay(code.CheckedAtMs, now, zone) => l.Format("Pro_CodeSignedInToday", code.Suffix),
+            CodeState.On when code.SignedIn => l.Format("Pro_CodeSignedIn", code.Suffix, Date(code.CheckedAtMs, l, zone)),
             CodeState.On when SameDay(code.CheckedAtMs, now, zone) => l.Format("Pro_CodeOnToday", code.Suffix),
             CodeState.On => l.Format("Pro_CodeOn", code.Suffix, Date(code.CheckedAtMs, l, zone)),
             CodeState.Checking => l.Get("Pro_CodeChecking"),
@@ -77,18 +79,42 @@ public static class ProWords
                 CodeProblem.Invalid => l.Get("Pro_PausedInvalid"),
                 _ => l.Get("Pro_PausedOffline"),
             },
+            CodeState.Expired => l.Format("Pro_CodeExpired", Date((code.ExpiresMs ?? code.CheckedAtMs + 1) - 1, l, zone)),
+            CodeState.SignedOut => l.Get("Pro_CodeSignedOut"),
             _ => l.Get("Pro_CodeRemoved"),
         };
     }
 
-    /// <summary>The words for why Enter Code refused a code (docs/ui.md).</summary>
-    public static string? CodeErrorText(CodeError? error, ILocalizer l) => error switch
+    /// <summary>
+    /// The line under the status while a code with an expiry works (ADR-0043 §4): "This code works
+    /// until {date}.", the day of the last moment it works; null otherwise.
+    /// </summary>
+    public static string? Expiry(ProState state, ILocalizer l, TimeZoneInfo zone)
+    {
+        if (state.Preview || state.Source is ProSource.Purchased || state.Code is not { ExpiresMs: { } expires } code)
+        {
+            return null;
+        }
+
+        return code.State is CodeState.On or CodeState.Checking or CodeState.Unchecked or CodeState.Paused
+            ? l.Format("Pro_CodeWorksUntil", Date(expires - 1, l, zone))
+            : null;
+    }
+
+    /// <summary>What entering a code sends (ADR-0043 §7); null in Preview builds and builds that take no codes.</summary>
+    public static string? Sent(ProState state, ILocalizer l) =>
+        state.Preview || !state.Codes ? null : l.Get(state.SignsIn ? "Pro_SentServer" : "Pro_SentList");
+
+    /// <summary>The words for why Enter Code refused a code (docs/ui.md); <paramref name="devices"/> is the count of a full code.</summary>
+    public static string? CodeErrorText(CodeError? error, ILocalizer l, uint? devices = null) => error switch
     {
         CodeError.Malformed => l.Get("Code_Malformed"),
         CodeError.NotListed => l.Get("Code_NotListed"),
         CodeError.Offline => l.Get("Code_Offline"),
         CodeError.Unavailable => l.Get("Code_Unavailable"),
         CodeError.Invalid => l.Get("Code_Invalid"),
+        CodeError.Limit => l.Format("Code_Limit", devices?.ToString(l.Culture) ?? "?"),
+        CodeError.Expired => l.Get("Code_Expired"),
         _ => null,
     };
 
@@ -144,12 +170,23 @@ public sealed partial class ProViewModel : ObservableObject
     /// <summary>The status line (ProWords.Status), for today in this PC's time zone.</summary>
     public string Status => ProWords.Status(State, _s.L, DateTimeOffset.Now, TimeZoneInfo.Local);
 
+    /// <summary>The code's expiry under the status, or empty (ADR-0043).</summary>
+    public string ExpiryText => ProWords.Expiry(State, _s.L, TimeZoneInfo.Local) ?? string.Empty;
+
+    public bool HasExpiry => ExpiryText.Length > 0;
+
+    /// <summary>What entering a code sends, or empty (ADR-0043).</summary>
+    public string SentText => ProWords.Sent(State, _s.L) ?? string.Empty;
+
+    public bool HasSentText => SentText.Length > 0;
+
     /// <summary>Remove Code…, while a code is kept.</summary>
     public bool CanRemoveCode => State.Codes && State.Code is not null;
 
-    /// <summary>Check Again: the status line is about a code whose last check failed.</summary>
+    /// <summary>Check Again: the status line is about a code whose last check failed, or that expired (an extension brings it back).</summary>
     public bool CanCheckAgain =>
-        State.Codes && !State.Preview && State.Source is not ProSource.Purchased && State.Code?.State is CodeState.Unchecked or CodeState.Paused or CodeState.Checking;
+        State.Codes && !State.Preview && State.Source is not ProSource.Purchased
+        && State.Code?.State is CodeState.Unchecked or CodeState.Paused or CodeState.Checking or CodeState.Expired;
 
     /// <summary>A check is running: Check Again reads "Checking…" and is dimmed.</summary>
     public bool IsChecking => CanCheckAgain && State.Code?.State == CodeState.Checking;
@@ -350,7 +387,7 @@ public sealed partial class CodeEntryViewModel : ObservableObject
             return;
         }
 
-        if (ProWords.CodeErrorText(pro.CodeError, _s.L) is { } text)
+        if (ProWords.CodeErrorText(pro.CodeError, _s.L, pro.DevicesInUse) is { } text)
         {
             IsWorking = false;
             _sentAt = null;
