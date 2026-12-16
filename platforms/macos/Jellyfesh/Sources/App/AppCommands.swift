@@ -190,7 +190,7 @@ private struct ViewMenuItems: View {
         ))
         .keyboardShortcut("t", modifiers: [.command, .option])
         .disabled(model.playback.isRemote
-                  || !NowPlayingNames.hasTranslation(model.lyrics.document(for: model.playback.nowPlaying?.uid)))
+                  || !NowPlayingLinks.hasTranslation(model.lyrics.document(for: model.playback.nowPlaying?.uid)))
 
         Divider()
 
