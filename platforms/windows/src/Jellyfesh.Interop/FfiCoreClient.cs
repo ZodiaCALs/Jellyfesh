@@ -109,13 +109,42 @@ public sealed class FfiCoreClient : ICoreClient
     internal static F.CoreConfig Config(string dataDir, string cacheDir, IReadOnlyList<string> bundledPlugins)
     {
         var output = Output(Environment.GetEnvironmentVariable(NullOutputVariable));
-        var config = new F.CoreConfig(dataDir, cacheDir, output, Distribution: Distribution);
+        var config = new F.CoreConfig(dataDir, cacheDir, output, Distribution: Distribution, Device: ThisDevice());
 #if JF_FFI_BUNDLED_PLUGINS
         config = config with { BundledPlugins = [.. bundledPlugins] };
 #else
         _ = bundledPlugins; // the binding has no CoreConfig.BundledPlugins yet
 #endif
         return config;
+    }
+
+    /// <summary>
+    /// This PC for the Jellyfesh Pro server (ADR-0043 §2): the Windows version, and the model the
+    /// firmware gives (the BIOS key's SystemManufacturer and SystemProductName), never the PC's name.
+    /// </summary>
+    internal static F.DeviceDetails ThisDevice()
+    {
+        string manufacturer = string.Empty;
+        string product = string.Empty;
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var bios = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
+                manufacturer = bios?.GetValue("SystemManufacturer") as string ?? string.Empty;
+                product = bios?.GetValue("SystemProductName") as string ?? string.Empty;
+            }
+            catch (System.Security.SecurityException)
+            {
+                // Not readable here: the model stays empty.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // The same.
+            }
+        }
+
+        return new F.DeviceDetails("windows", ProDevice.Os(Environment.OSVersion.Version), ProDevice.Model(manufacturer, product));
     }
 
     /// <summary>The native library's version (About).</summary>
