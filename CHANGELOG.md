@@ -80,6 +80,34 @@ Design steps before the first code release are tagged `step-0.x`
   Motion. The core keeps the choice with the look (`Settings.vinyl`,
   `LookSnapshot.vinyl`); without Pro the button opens the Pro sheet. It
   turns on the GPU, without laying anything out again.
+- **Device limits and the Pro server** (ADR-0043). In builds made with
+  `JF_PRO_SERVER_URL` and `JF_PRO_SERVER_KEYS`, entering a Jellyfesh Pro
+  code signs the device in with the Jellyfesh Pro server, a Cloudflare
+  Worker with a D1 database on the owner's own account (`server/pro`,
+  deployed by `.github/workflows/pro-server.yml`). A code signed in on as
+  many devices as its limit allows is refused on another ("This code has
+  reached its device limit (3)…"); Remove Code frees the device's place,
+  and a device the owner signs out loses Pro at its next check. Apps send
+  the code's fingerprints (never the code), a random install ID, the
+  system and model and the Jellyfesh version; the server's answers are
+  signed with its own key. Settings › Extensions › Jellyfesh Pro says
+  "signed in on this device" and what entering a code sends, in all five
+  apps and four languages. Builds without the server check the list as
+  before and send nothing about the device.
+- **Expiry dates for codes** (ADR-0043): a code can work until a day the
+  owner chooses, set when it is added or later. Past it, Pro turns off on
+  every device, offline or not, and the 14-day grace never runs past it;
+  Settings says "This code works until {date}." and "This code expired on
+  {date}, so Pro is off."
+- **The controller reviews codes** (ADR-0043): Add Code takes a device
+  limit and an expiry; the list shows each code's status, expiry and
+  devices; **Details** shows a code's facts, the code itself again (kept
+  encrypted in the list), forms for its expiry, limit and note, the devices
+  signed in with it (system and model, platform, Jellyfesh version, IP
+  address and place, first sign-in, last check) with **Sign Out**, and its
+  history; **Remove Code** keeps a code for **Restore Code**, and **Delete
+  for Good** also forgets its records on the server. Requests to the server
+  are signed with the owner's key, with a time and a nonce.
 
 ### Changed
 
@@ -108,6 +136,16 @@ Design steps before the first code release are tagged `step-0.x`
 - **Customize 0.0.8** also has no Glow setting. A glow chosen before is
   dropped at the next start; everything else stays. Plugins that still send
   a glow load and work; it is ignored.
+- **The list of Pro codes is in format 2** once the owner changes it with
+  the v0.1.1 controller: expiry dates, device limits, removals kept for
+  restoring, and codes encrypted for the owner. v0.1.0 apps can't read it:
+  while the launch check is on they keep Pro for 14 days, then ask to
+  update Jellyfesh.
+- **The privacy policy and terms of sale drafts** say what the Pro server
+  receives and keeps (device records until 90 days after the last check,
+  IP addresses and places for 30 days, history for 90 days), why, and how
+  to have a device removed, and describe device limits and expiry dates;
+  the website's privacy page says the same.
 
 ### Removed
 
