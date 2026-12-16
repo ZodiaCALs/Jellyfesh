@@ -1324,11 +1324,13 @@ extension ProState {
         case .offline?: refusal = .offline
         case .unavailable?: refusal = .unavailable
         case .invalid?: refusal = .invalid
+        case .limit?: refusal = .limit
+        case .expired?: refusal = .expired
         case nil: refusal = nil
         }
         self.init(version: p.version, active: p.active, origin: origin, preview: p.preview,
                   stores: p.stores.map(ProShop.init), codes: p.codes, code: p.code.map(ProCodeInfo.init),
-                  entering: p.entering, codeRefusal: refusal)
+                  entering: p.entering, codeRefusal: refusal, devicesInUse: p.devicesInUse, signsIn: p.signsIn)
     }
 }
 
@@ -1341,6 +1343,8 @@ extension ProCodeInfo {
         case .unchecked: state = .unchecked
         case .paused: state = .paused
         case .removed: state = .removed
+        case .expired: state = .expired
+        case .signedOut: state = .signedOut
         }
         let problem: CodeCheckProblem?
         switch c.problem {
@@ -1350,7 +1354,7 @@ extension ProCodeInfo {
         case nil: problem = nil
         }
         self.init(suffix: c.suffix, state: state, checkedAtMs: c.checkedAtMs, untilMs: c.untilMs, problem: problem,
-                  checkAtLaunch: c.checkAtLaunch)
+                  checkAtLaunch: c.checkAtLaunch, expiresMs: c.expiresMs, signedIn: c.signedIn)
     }
 }
 
