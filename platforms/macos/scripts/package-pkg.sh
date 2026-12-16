@@ -6,8 +6,7 @@
 #     readme.html and conclusion.html (tools/release/install_guide.py), in English, Japanese and
 #     both Chinese; no licence to accept while the legal texts are drafts;
 #   * Destination Select: Install for me only (~/Applications) or Install for all users of this
-#     computer (/Applications); Customize's Location column for another folder
-#     (installer/distribution.xml).
+#     computer (/Applications) (installer/distribution.xml); another folder is the disk image's.
 #
 #   platforms/macos/scripts/package-pkg.sh APP OUT.pkg
 #

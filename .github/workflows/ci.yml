@@ -290,20 +290,14 @@ jobs:
       - run: mkdir -p /tmp/jellyfesh-snapshots
       - run: platforms/macos/scripts/build.sh --test
       # The installer package build.sh made (ADR-0042) installs the app for this user (the home
-      # folder's domain, as Install for me only does: ~/Applications) and for all users (as root,
-      # into /Applications), and holds every unofficial plugin.
+      # folder's domain, as Install for me only does: ~/Applications, nothing in /Applications) and
+      # for all users (as root, into /Applications). This build bundles no plugins: release.yml
+      # checks the real package's.
       - name: The installer package installs for this user and for all users
         run: |
           pkgs=(platforms/macos/build/Jellyfesh-*.pkg)
           pkgutil --payload-files "${pkgs[0]}" | head -n 3
-          python3 tools/release/check_bundled_plugins.py --direct "${pkgs[0]}"
-          installer -pkg "${pkgs[0]}" -target CurrentUserHomeDirectory
-          find "$HOME" -maxdepth 3 -name Jellyfesh.app -print
-          test -x "$HOME/Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh"
-          rm -rf "$HOME/Applications/Jellyfesh.app"
-          sudo installer -pkg "${pkgs[0]}" -target /
-          test -x /Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh
-          sudo rm -rf /Applications/Jellyfesh.app
+          platforms/macos/scripts/test-pkg.sh "${pkgs[0]}"
       - name: Keep the screenshots (sample data)
         if: always()
         uses: actions/upload-artifact@v7

@@ -352,17 +352,10 @@ jobs:
           python3 tools/release/check_bundled_plugins.py --direct "upload/Jellyfesh-${LABEL}-macOS.dmg"
           --direct "upload/Jellyfesh-${LABEL}-macOS.pkg"
       # The installer package installs the app for this user (the home folder's domain, as Install for
-      # me only does) and for all users (as root, into /Applications), as ci.yml checks too.
+      # me only does: ~/Applications) and for all users (as root, into /Applications), as ci.yml
+      # checks too.
       - name: The installer package installs for this user and for all users
-        shell: bash
-        run: |
-          pkg="upload/Jellyfesh-${LABEL}-macOS.pkg"
-          installer -pkg "$pkg" -target CurrentUserHomeDirectory
-          test -x "$HOME/Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh"
-          rm -rf "$HOME/Applications/Jellyfesh.app"
-          sudo installer -pkg "$pkg" -target /
-          test -x /Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh
-          sudo rm -rf /Applications/Jellyfesh.app
+        run: platforms/macos/scripts/test-pkg.sh "upload/Jellyfesh-${LABEL}-macOS.pkg"
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos
