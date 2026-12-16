@@ -1306,11 +1306,13 @@ fn plan_name(plan: jf_licence::check::Plan) -> String {
     .to_owned()
 }
 
-/// Jellyfesh Pro for this release (ADR-0021, ADR-0032): Pro Preview builds, or a code the owner's
-/// signed list lists, checked again at every visit while its switch is on. The page keeps what
-/// `kept()` returns (no code: its hash and last group) in local storage and the code itself with
-/// its encrypted secrets, reads the list at `list_url()` when a method answers `"check"` or
-/// `"switch"` (a simple GET, no headers of its own), and hands each answer back with the time.
+/// Jellyfesh Pro for this release (ADR-0021, ADR-0032, ADR-0043): Pro Preview builds, or a code the
+/// owner's signed list lists (in builds with a Pro server, one the server signed this browser in
+/// with), checked again at every visit while the list's switch is on. The page keeps what `kept()`
+/// returns (no code: its hash, proof and last group, and this browser's random id) in local storage
+/// and the code itself with its encrypted secrets. When a method answers `"check"` or `"switch"`, or
+/// `enter` accepts a code, the page fetches what `request()` says (a simple GET of the list, or a
+/// POST to the server with a text body, so no preflight) and hands the answer back with the time.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct Pro {
@@ -1332,8 +1334,21 @@ impl Pro {
         pro::Pro::list_url()
     }
 
-    /// The Pro slice at `now_ms`: `{active, source, preview, codes, code, entering, code_error}`;
-    /// `code` is `{suffix, state, active, checked_ms, until_ms, problem, check_at_launch}`.
+    /// This build's Pro server, or `undefined` when it has none (then nothing is sent).
+    pub fn server_url(&self) -> Option<String> {
+        self.inner.server_url().map(str::to_owned)
+    }
+
+    /// This browser as the page describes it (User-Agent Client Hints where the browser has them):
+    /// the system ("Windows 11") and the browser, with the device's model on Android ("Pixel 9 ·
+    /// Chrome 131").
+    pub fn set_device(&mut self, os: &str, model: &str) {
+        self.inner.set_device(os, model);
+    }
+
+    /// The Pro slice at `now_ms`: `{active, source, preview, codes, code, entering, code_error,
+    /// devices_in_use, signs_in}`; `code` is `{suffix, state, active, checked_ms, until_ms, problem,
+    /// check_at_launch, expires_ms, signed_in}`.
     pub fn snapshot(&self, now_ms: f64) -> String {
         json(&self.inner.snapshot(now_ms as i64))
     }
@@ -1369,14 +1384,21 @@ impl Pro {
         plan_name(self.inner.at_wake(now_ms as i64))
     }
 
-    /// The list's answer for a check: the HTTP status (0 when it could not be reached) and the text.
-    pub fn apply(&mut self, status: u16, body: Option<String>, now_ms: f64) {
-        let result = pro::read(self.inner.keys(), status, body.as_deref());
-        self.inner.apply(result.as_ref().map_err(|p| *p), now_ms as i64);
+    /// What to fetch for the step that waits (Enter Code or a check): `{"method": "GET" | "POST",
+    /// "url", "body", "content_type"}`, or `undefined`.
+    pub fn request(&mut self) -> Option<String> {
+        self.inner.request().map(|request| json(&request))
     }
 
-    /// Enter Code: `undefined` when the code waits for the list (read it, then `entered`), else
-    /// why it was refused (`"Malformed"`).
+    /// The answer for a check: the HTTP status (0 when it could not be reached) and the text.
+    /// Returns what to ask next: `"check"` (fetch `request()` again) or `"none"`.
+    pub fn apply(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
+        let result = self.inner.read_fetched(status, body.as_deref());
+        plan_name(self.inner.apply(result.as_ref().map_err(|p| *p), now_ms as i64))
+    }
+
+    /// Enter Code: `undefined` when the code waits for its answer (fetch `request()`, then
+    /// `entered`), else why it was refused (`"Malformed"`).
     pub fn enter(&mut self, code: &str) -> Option<String> {
         self.inner
             .enter(code)
@@ -1384,14 +1406,24 @@ impl Pro {
             .map(|e| json(&e).trim_matches('"').to_owned())
     }
 
-    /// The list's answer for Enter Code: `{"ok": "<the code to keep with the secrets>"}` or
-    /// `{"err": "NotListed" | "Offline" | "Unavailable" | "Invalid" | "Malformed"}`.
+    /// The answer for Enter Code: `{"ok": "<the code to keep with the secrets>"}` or `{"err":
+    /// "NotListed" | "Offline" | "Unavailable" | "Invalid" | "Malformed" | "Limit" | "Expired",
+    /// "devices": <with Limit, how many devices the code is signed in on>}`.
     pub fn entered(&mut self, status: u16, body: Option<String>, now_ms: f64) -> String {
-        let result = pro::read(self.inner.keys(), status, body.as_deref());
+        let result = self.inner.read_fetched(status, body.as_deref());
         match self.inner.entered(result.as_ref().map_err(|p| *p), now_ms as i64) {
             Ok(code) => json(&serde_json::json!({ "ok": code })),
-            Err(error) => json(&serde_json::json!({ "err": error })),
+            Err(error) => json(&serde_json::json!({
+                "err": error,
+                "devices": self.inner.snapshot(now_ms as i64).devices_in_use,
+            })),
         }
+    }
+
+    /// Remove Code's message to the server, to POST before `remove()` (its answer can be left
+    /// unread), or `undefined` when there is none to send.
+    pub fn leave_request(&mut self) -> Option<String> {
+        self.inner.leave_request().map(|request| json(&request))
     }
 
     /// Remove Code.
