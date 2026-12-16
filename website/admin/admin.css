@@ -209,18 +209,79 @@ td button {
   white-space: nowrap;
 }
 
-/* A phone: the hash gives its room to the note. */
-@media (max-width: 520px) {
-  th:nth-child(3),
-  td.hash {
-    display: none;
-  }
-}
-
 .hidden-label {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/* ADR-0043: the status of a code, the details view, devices and history. */
+.notice {
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+}
+
+.status {
+  display: inline-block;
+  padding: 1px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status.expired,
+.status.removed,
+.status.signed-out {
+  color: var(--danger);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+}
+
+.facts dt {
+  color: var(--ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts .hash {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+td small {
+  display: block;
+  color: var(--ink-soft);
+}
+
+table.devices tr.signed-out td {
+  color: var(--ink-soft);
+}
+
+/* A phone: the list keeps its note, status and button; the device tables their first columns. */
+@media (max-width: 520px) {
+  #table th:nth-child(4),
+  #table td:nth-child(4),
+  table.devices th:nth-child(4),
+  table.devices td:nth-child(4),
+  table.history th:nth-child(4),
+  table.history td:nth-child(4) {
+    display: none;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+  }
 }
