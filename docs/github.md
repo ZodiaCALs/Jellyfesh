@@ -11,6 +11,7 @@ whose **release workflow** builds and publishes each version, and whose
 | `ci.yml` | pushes and pull requests | Rust checks and tests on Linux, macOS and Windows, licences, the audio check, the bindings, and the macOS, Windows and Android app builds |
 | `web.yml` | pushes and pull requests; on `main`, by hand, and after each release it also deploys | Jellyfesh Web's build and tests; the website on GitHub Pages |
 | `release.yml` | a version tag (`v0.1.0`), or Run workflow | the installation files of every platform and `SHA256SUMS.txt`; for a pushed tag (or with "Publish" ticked) a GitHub release with them and a Download table, a full release for `vX.Y.Z` of 0.1.0 or later and a pre-release for any other tag ([Full release or pre-release](#full-release-or-pre-release)), otherwise one download on the run's page; the app stores' packages as run artifacts when their secrets are set |
+| `pro-server.yml` | pushes and pull requests that change `server/pro`; on `main`, by hand, it also deploys | the Pro server's tests; the server on your Cloudflare account, once its secrets are set ([The Pro server on Cloudflare](#the-pro-server-on-cloudflare)) |
 
 ## Before you push
 
@@ -254,10 +255,17 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 | `JF_LICENCE_PUBLIC_KEYS` | variable | the public keys the list of Pro codes is checked with: `id:hex` entries (a key id of 0 to 255 and 64 hex digits) separated by commas, without spaces, the line `jf-licence keygen` prints (ADR-0032; public keys are not secret) | A full release stops at its first job; other builds accept no Pro code. A malformed value stops any release at its first job |
 | `JF_PRO_CODES_URL` | variable | where the apps read the list of Pro codes, an `https://` address; only to move the list elsewhere (ADR-0032 §2) | The list on this repository's `pro-codes` branch, `https://raw.githubusercontent.com/OWNER/NAME/pro-codes/pro-codes.json` |
 | `JF_PRO_PREVIEW` | variable | Pro Preview in the Jellyfesh Web the website serves (`web.yml`): `1` on, anything else (`0`) off, whatever the releases are | Pro Preview there is off once there is a full release, and on before ([Full release or pre-release](#full-release-or-pre-release)) |
+| `CLOUDFLARE_API_TOKEN` | secret | a Cloudflare API token with Account → Workers Scripts: Edit and Account → D1: Edit, for your account only ([The Pro server on Cloudflare](#the-pro-server-on-cloudflare)) | The Pro server workflow tests the server but doesn't deploy it, and says so in a notice |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | your Cloudflare account's ID | The same |
+| `JF_PRO_SERVER_URL` | variable | the Pro server's address, `https://jellyfesh-pro.SUBDOMAIN.workers.dev`, from the summary of a Pro server run (ADR-0043) | Builds don't sign devices in: they check codes against the list as v0.1.0 does, expiry dates apply and device limits don't. Set with `JF_PRO_SERVER_KEYS` or not at all: a release with one of the two stops at its first job |
+| `JF_PRO_SERVER_KEYS` | variable | the Pro server's public key from the same summary, `1:` and 64 hex digits (`1:…,2:…` while changing keys) | The same |
+| `JF_PRO_SERVER_SIGNING_KEY` | secret | only to choose the Pro server's signing key yourself: a key id, `:` and the 64 hex digits of a key file from `jf-licence keygen` | The first deploy makes a key and keeps it in the Worker only; later deploys keep it |
+| `JF_PRO_ADMIN_ORIGIN` | variable | the controller's origin, `https://HOST`, when the website isn't at `https://OWNER.github.io` | `https://OWNER.github.io` (owner in lower case) |
 
 The signing key (`jf-licence keygen`, below) never goes into the repository
 or a workflow: no workflow signs anything with it. Keep it in a password
-manager.
+manager. The Pro server's own signing key is a different key: it lives only
+in Cloudflare, as the Worker's secret.
 
 ## Jellyfesh Pro codes: the owner's steps
 
@@ -266,7 +274,10 @@ Codes unlock Jellyfesh Pro in the direct downloads and Jellyfesh Web
 `https://OWNER.github.io/NAME/admin/`, which publishes a signed list of the
 codes' hashes on the branch `pro-codes`. Apps read that list when someone
 enters a code and, while the controller's switch is on, at every launch.
-Nothing else is needed: no server, no account but GitHub.
+Nothing else is needed for codes, expiry dates included. Device limits and
+seeing which devices use a code need the Pro server, on a free Cloudflare
+account ([The Pro server on Cloudflare](#the-pro-server-on-cloudflare);
+ADR-0043).
 
 1. **Make the signing key pair** once, on your own computer, outside any
    git folder (the tool refuses to write the key inside one):
@@ -308,16 +319,38 @@ Nothing else is needed: no server, no account but GitHub.
    it encrypted for the next visit.
 5. **Add Code** makes a code and publishes the list; the first one makes the
    `pro-codes` branch (with nothing else on it, so it starts no workflow).
-   The code is shown once: copy it and give it to its holder. The note you
-   type (who has it) is encrypted with your key: only the controller can
-   read it. **Remove** takes a code off the list; **Check a Code** says
-   whether a code is listed. Changes reach the apps within about 5 minutes
-   (GitHub's cache).
-6. **The switch**, "Check codes at every launch": on, every launch checks
-   the code, a removed code turns Pro off, and a device that can't check
-   keeps Pro for 14 days from its last successful check. Off, apps stop
-   checking and keep their last answer (they read the list at most once a
-   day to see the switch).
+   Before you add it, choose its **Device Limit** (3 unless you change it;
+   empty for none) and, if it should end, the day it **Expires** (it works
+   through that day, UTC). The code is shown at once with **Copy**: give it
+   to its holder. The note you type (who has it) and the code itself are
+   kept in the list encrypted with your key: only the controller can read
+   them. **Check a Code** says whether a code is listed. Changes reach the
+   apps within about 5 minutes (GitHub's cache).
+6. **Details** opens a code: its status, when it was added, its expiry,
+   limit and note; **Show Code** to see it again; forms to change the
+   expiry (extend it, shorten it or remove it), the limit and the note;
+   with the Pro server, the devices signed in with it (system and model,
+   platform, Jellyfesh version, IP address and place, first sign-in, last
+   check), each with **Sign Out**, and its history (sign-ins, refusals,
+   sign-outs and your changes). **Remove Code** takes it off for apps but
+   keeps it in the list, so **Restore Code** can bring it back; **Delete for
+   Good** then deletes it, and the Pro server forgets its devices and
+   history.
+7. **The switch**, "Check codes at every launch": on, every launch checks
+   the code (with the Pro server, whether the device is still signed in), a
+   removed code or a signed-out device turns Pro off, and a device that
+   can't check keeps Pro for 14 days from its last successful check, never
+   past the code's expiry. Off, apps stop checking and keep their last
+   answer until the expiry (they read the list at most once a day to see
+   the switch and the expiry, and send the Pro server nothing).
+
+The first change you make with the v0.1.1 controller publishes the list in
+format 2, with expiry dates and limits. Apps of v0.1.0 can't read format 2:
+while the switch is on they keep Pro for 14 days, then pause it and ask the
+person to update. To spare them, turn the switch off before that change
+and on again once most people have v0.1.1. Codes added before v0.1.1 can't
+be shown again and can't take a device limit (the list has no lock for
+them, ADR-0043 §5): to limit one, give its holder a new code.
 
 The list is public: anyone can count the codes and see the days they were
 added, never the codes or the notes. Keep the branch: without the list,
@@ -341,6 +374,111 @@ requirements), so they cannot be exported as a .pfx: `WINDOWS_SIGNING_PFX`
 suits a certificate held as a file. A hardware token or a cloud signing
 service needs its own signing step ([`docs/store-release.md`](store-release.md)).
 
+## The Pro server on Cloudflare
+
+The Pro server (`server/pro`, ADR-0043) signs devices in with a code, keeps
+each code within its device limit, refuses expired and removed codes, and
+shows you in the controller which devices use each code, with **Sign Out**.
+It is optional: without it, apps check codes against the list as v0.1.0
+does; expiry dates still apply and device limits don't. It runs on your own
+Cloudflare account, and the free plan is enough. You do these steps once;
+afterwards the workflow updates the server whenever `server/pro` changes on
+`main`.
+
+1. **Make a Cloudflare account** at `https://dash.cloudflare.com/sign-up`
+   with your email address and a password, and confirm the email Cloudflare
+   sends. The Free plan is enough: you need no domain and no payment
+   details.
+2. **Open Workers & Pages once.** In the Cloudflare dashboard, open
+   **Workers & Pages** (in the sidebar, under Compute; or press Ctrl+K, ⌘K
+   on a Mac, and type it). The first visit gives your account its
+   `workers.dev` subdomain, shown as **Your subdomain**: the server's
+   address will be `https://jellyfesh-pro.SUBDOMAIN.workers.dev`. To choose
+   another name, select **Change** next to it now; changing it later moves
+   the server and needs new builds. On the same page, under **Account
+   Details**, copy the **Account ID** (or search the dashboard for "Copy
+   account ID").
+3. **Make an API token for the workflow.** Your profile icon → **My
+   Profile** → **API Tokens** → **Create Token** (in the newer Settings
+   view: profile icon → **Settings** → **User settings** → **API
+   credentials** → **API tokens**). Choose **Create Custom Token** (or
+   "Start from scratch"), name it `Jellyfesh Pro server`, and give it
+   exactly these two permissions, nothing else:
+   * **Account** · **Workers Scripts** · **Edit**
+   * **Account** · **D1** · **Edit**
+
+   Under **Account Resources** choose **Include** and your account, not
+   "All accounts". No zone is needed. You may set an expiry under **Token
+   expiration** (TTL in older dashboards); then make a new token before it
+   ends, since a deploy with an expired token fails. **Continue to summary** → **Create Token**, then copy the token:
+   Cloudflare shows it once. Treat it like a password.
+4. **Give both to GitHub.** The repository's Settings → Secrets and
+   variables → Actions → **Secrets** → **New repository secret**:
+   `CLOUDFLARE_API_TOKEN` with the token, and `CLOUDFLARE_ACCOUNT_ID` with
+   the account ID (or `gh secret set CLOUDFLARE_API_TOKEN` and `gh secret
+   set CLOUDFLARE_ACCOUNT_ID`, which ask for each value). The variable
+   `JF_LICENCE_PUBLIC_KEYS` must already be set (codes, step 2): the server
+   checks the list and the controller's requests with it.
+5. **Run the workflow**: Actions → **Pro server** → **Run workflow**, with
+   the branch `main`. It tests the server, makes the database
+   `jellyfesh-pro` on your account (the first time), sets up its tables,
+   makes the server's signing key (the first time; it stays in Cloudflare
+   and is never shown), and deploys. When the run is green, its
+   **Summary** shows the server's **Address** and **Public key**.
+6. **Tell the builds where it is.** Settings → Secrets and variables →
+   Actions → **Variables** → **New repository variable**:
+   `JF_PRO_SERVER_URL` with the address and `JF_PRO_SERVER_KEYS` with the
+   public key (`1:` and 64 hex digits), exactly as the summary shows them.
+   Set both: a release with only one stops at its first job.
+7. **Release, and deploy the website.** Builds made after this sign
+   devices in with the server: the next release, and Jellyfesh Web and the
+   controller when the website deploys (`web.yml` runs on pushes to `main`,
+   or Actions → Web → Run workflow). Apps from earlier releases keep
+   checking the list only.
+
+To check it: `https://jellyfesh-pro.SUBDOMAIN.workers.dev/v1/status` in a
+browser shows `"server":"jellyfesh-pro"`, the public key and the list it
+reads (`null` until the list is published), and the controller's Codes page
+says "Pro server:" with the address.
+
+**What it keeps** (legal/PRIVACY.md): for each device signed in with a
+code, its random install ID, platform, system and model, Jellyfesh version,
+first sign-in and last check, until 90 days after its last check (signed-out
+devices 90 days after the sign-out); the IP address and the country and
+city Cloudflare gives for it for 30 days; each code's history for 90 days.
+It deletes what is past its time once a day by itself, and Delete for Good
+deletes a code's records at once. To remove a device when a buyer asks,
+open the code's Details and **Sign Out** the device, or delete the code for
+good; records then age out as above. The free plan allows 100,000 requests
+and 100,000 database rows written a day: each launch check uses one request
+and a few rows. The dashboard's Workers & Pages and D1 SQL database pages show the use.
+
+If the run fails:
+* **"Pro server not deployed"** (a notice, not a failure): the two secrets
+  aren't set (step 4).
+* **"No workers.dev subdomain"**: do step 2, then run it again.
+* **Authentication or permission errors**: the token lacks one of the two
+  permissions, is for another account, or expired (step 3).
+* **"JF_LICENCE_PUBLIC_KEYS"**: set that variable first.
+* **A warning that `JF_PRO_SERVER_URL` or `JF_PRO_SERVER_KEYS` differs
+  from the server**: correct the variable from the summary and release
+  again.
+
+**A new server key.** The server keeps its key across deploys. To replace
+it (if it leaked), make a pair with `cargo run -p jf-licence-tool --
+keygen --key-id 2 --out ~/keys/jellyfesh-pro-server-2.key`, add the line it
+prints to `JF_PRO_SERVER_KEYS` (`1:…,2:…`) and release; once most people
+have that release, set the secret `JF_PRO_SERVER_SIGNING_KEY` to `2:`
+followed by the key file's 64 hex digits and run the workflow. Apps of
+older releases can't verify the new key's answers: while the switch is on
+they keep Pro for 14 days, then pause it until they update.
+
+**Stopping the server.** Turn the switch off first (apps then ask it
+nothing), delete the variables `JF_PRO_SERVER_URL` and `JF_PRO_SERVER_KEYS`
+and release, then delete the Worker `jellyfesh-pro` (Workers & Pages → the
+Worker → Settings) and the database (the **D1 SQL database** page → the
+database → Settings) in the dashboard.
+
 ## Build settings: edition, distribution and Pro
 
 These variables decide what a build is. The release workflow sets them; a
@@ -354,6 +492,8 @@ Preview and accepting no Pro codes.
 | `JF_PRO_PREVIEW` | `1` turns Pro Preview on; anything else, or nothing, leaves it off | `release.yml` from the tag: `0` for a full release, `1` for a pushed pre-release tag, else the **Pro Preview** box; `web.yml` from the variable `JF_PRO_PREVIEW`, else `0` once there is a full release and `1` before | every Rust build (the core), with `option_env!` |
 | `JF_LICENCE_PUBLIC_KEYS` | `id:hex,id:hex` | the variable of the same name | every Rust build (`core/jf-licence`), and the website's controller (`admin/config.json`) |
 | `JF_PRO_CODES_URL` | an `https://` address | `release.yml` and `web.yml`'s deploy, from the variable of the same name, else this repository's `pro-codes` branch | every Rust build (`core/jf-licence`; outside GitHub Actions, the default is `ZodiaCALs/Jellyfesh`'s list), the Flatpak manifest, and the controller |
+| `JF_PRO_SERVER_URL` | an `https://` origin (`http://` only for 127.0.0.1 and localhost, in tests) | `release.yml` and `web.yml`'s deploy, from the variable of the same name; nothing without it | every Rust build (`core/jf-licence`), the Flatpak manifest, and the controller (`admin/config.json`, and its `connect-src`) |
+| `JF_PRO_SERVER_KEYS` | `id:hex,id:hex` | the same | every Rust build (`core/jf-licence`) and the Flatpak manifest; with `JF_PRO_SERVER_URL`, both or neither |
 | `PLAY_LICENSE_KEY` | Play's base64 public key | the secret or variable of the same name | the Android build (`BuildConfig.PLAY_LICENSE_KEY`) |
 | `GGML_NATIVE` | `OFF` | `release.yml`, the build scripts, the Flatpak manifest | whisper.cpp's build: code for every CPU of the architecture, never the build machine's alone |
 
