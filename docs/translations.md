@@ -60,6 +60,12 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | Customize | カスタマイズ | 自定义 | 自訂 |  |
 | Jellyfesh Pro | Jellyfesh Pro | Jellyfesh Pro | Jellyfesh Pro |  |
 | Code (a Jellyfesh Pro code) | コード | 激活码 | 啟用碼 | ADR-0032. Not 兑换码, 序號 or ライセンスキー. |
+| Jellyfesh Pro server | Jellyfesh Pro サーバー | Jellyfesh Pro 服务器 | Jellyfesh Pro 伺服器 | ADR-0043. |
+| Sign in (a device, with a code) | サインイン | 登录 | 登入 | ADR-0043: the device, not a person, signs in. |
+| Sign out (a device, of a code) | サインアウト | 退出登录 | 登出 | ADR-0043. |
+| Device limit | デバイスの上限 | 设备上限 | 裝置上限 | ADR-0043. |
+| Expire, expired (a code) | 期限が切れる、期限切れ | 过期 | 過期 | ADR-0043. |
+| Fingerprint (of a code) | 指紋 | 指纹 | 指紋 | ADR-0043: the hash sent instead of the code. |
 | Extensions | 拡張機能 | 扩展 | 延伸功能 | Not 擴充功能. |
 | Mini Player | ミニプレーヤー | 迷你播放器 | 迷你播放器 |  |
 | Equalizer | イコライザ | 均衡器 | 等化器 |  |
@@ -430,3 +436,23 @@ words.
 | Privacy Policy | プライバシーポリシー | 隐私政策 | 隱私權政策 |
 | Terms of Sale | 販売条件 | 销售条款 | 銷售條款 |
 | Continue | 続ける | 继续 | 繼續 |
+
+### Jellyfesh Pro server, expiry and device limits (v0.1.1, ADR-0043)
+
+`{date}` is the platform's medium date in the person's language; `{count}` is a number. The two
+lines that say what is sent show in Settings › Extensions › Jellyfesh Pro: the first in builds with
+a Pro server, the second in builds without one. The last row is the sentence for the first-launch
+welcome, in builds with a Pro server.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Pro is on · code …-{suffix} · signed in on this device · checked today | Pro はオン · コード …-{suffix} · このデバイスでサインイン中 · 今日確認済み | Pro 已开启 · 激活码 …-{suffix} · 已在此设备上登录 · 今天已检查 | Pro 已開啟 · 啟用碼 …-{suffix} · 已在此裝置上登入 · 今天已檢查 |
+| Pro is on · code …-{suffix} · signed in on this device · checked {date} | Pro はオン · コード …-{suffix} · このデバイスでサインイン中 · {date} に確認済み | Pro 已开启 · 激活码 …-{suffix} · 已在此设备上登录 · {date} 已检查 | Pro 已開啟 · 啟用碼 …-{suffix} · 已在此裝置上登入 · {date} 已檢查 |
+| This code works until {date}. | このコードは {date} まで使えます。 | 此激活码可使用至 {date}。 | 此啟用碼可使用至 {date}。 |
+| This code expired on {date}, so Pro is off. | このコードは {date} に期限が切れたため、Pro はオフです。 | 此激活码已于 {date} 过期，因此 Pro 已关闭。 | 此啟用碼已於 {date} 過期，因此 Pro 已關閉。 |
+| This device was signed out of this code, so Pro is off. Enter the code again to sign it back in. | このデバイスはこのコードからサインアウトされたため、Pro はオフです。もう一度サインインするには、コードを入力し直してください。 | 此设备已从此激活码退出登录，因此 Pro 已关闭。再次输入激活码即可重新登录。 | 此裝置已從此啟用碼登出，因此 Pro 已關閉。再次輸入啟用碼即可重新登入。 |
+| This code has reached its device limit ({count}). Remove it from one of its devices, or ask the seller to sign one out. | このコードはデバイスの上限（{count}）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。 | 此激活码已达到设备上限（{count}）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。 | 此啟用碼已達裝置上限（{count}）。請在其中一台裝置上移除它，或請賣家將一台裝置登出。 |
+| This code has expired. | このコードは期限切れです。 | 此激活码已过期。 | 此啟用碼已過期。 |
+| Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out. | コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。 | 输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。 | 輸入啟用碼後，此裝置會登入 Jellyfesh Pro 伺服器：Jellyfesh 會向它傳送啟用碼的指紋（絕不傳送啟用碼本身）、這次安裝的隨機 ID、裝置的系統和型號以及 Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問伺服器。「移除啟用碼」會讓此裝置登出。 |
+| Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. | Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。 | Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。 | Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。 |
+| If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. (the welcome) | Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。 | 如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。 | 如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。 |

@@ -530,7 +530,10 @@ through the relay first.
   Picture-in-Picture window (above).
 * **Pro, the look and AI Lyrics.** Settings › Extensions has Jellyfesh Pro
   (`jf_web::pro`: the core's own `jf_licence::check` rules, ADR-0032; the
-  page reads the code list with a plain GET, `src/lib/state/pro.svelte.ts`),
+  page reads the code list with a plain GET, `src/lib/state/pro.svelte.ts`,
+  and in builds with a Pro server signs the browser in with it, ADR-0043,
+  sending the system and browser read from User-Agent Client Hints, else
+  from the user agent string, `src/lib/state/proDevice.ts`),
   the bundled AI Lyrics and Customize
   extensions, and Sending Audio. The look (`jf_web::look`) applies live:
   radii, glass, the aurora, typeface, type size, spacing, the lyrics' weight,
@@ -682,7 +685,8 @@ settings, plain values and encrypted secrets, and the packages you installed
 (IndexedDB `jellyfesh`), with the cookies of sources that go through a relay
 encrypted like the secrets, and the relay's address and token (the token
 encrypted); a Jellyfesh Pro code (with the encrypted secrets) and its hash,
-last group and what its checks said (`localStorage`), the origins you allowed
+last group, what its checks said and, with a Pro server, this browser's
+random installation ID (`localStorage`), the origins you allowed
 AI Lyrics to send songs to, and the lyrics it made (`localStorage`); AI Sorting's
 remembered verdicts, the language, style or mood of each song it sorted
 (IndexedDB `jellyfesh`; it sends nothing anywhere, and Settings ›
