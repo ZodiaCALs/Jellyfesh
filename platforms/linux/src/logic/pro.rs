@@ -1,8 +1,9 @@
-//! Jellyfesh Pro (ADR-0021, ADR-0032; docs/ui.md "AI Lyrics, Customize and
-//! Pro" and "Settings"): what Settings › Extensions › Jellyfesh Pro says for
-//! the `Pro` slice, which buttons it offers, and which message a refused
-//! code shows. The core decides whether Pro is active and checks the codes;
-//! this picks the words.
+//! Jellyfesh Pro (ADR-0021, ADR-0032, ADR-0043; docs/ui.md "AI Lyrics,
+//! Customize and Pro" and "Settings"): what Settings › Extensions › Jellyfesh
+//! Pro says for the `Pro` slice (the status line, the code's expiry, and what
+//! entering a code sends), which buttons it offers, and which message a
+//! refused code shows. The core decides whether Pro is active and checks the
+//! codes (with the Pro server, in builds that have one); this picks the words.
 
 use jf_core::{CodeError, CodeProblem, CodeState, ProSnapshot, ProSource};
 
@@ -22,8 +23,13 @@ pub enum Status {
     Preview,
     /// "Jellyfesh Pro · Purchased".
     Purchased,
-    /// "Pro is on · code …-ABCDE · checked today" (or "checked {date}").
-    On { suffix: String, checked: Checked },
+    /// "Pro is on · code …-ABCDE · checked today" (or "checked {date}"); with
+    /// `signed_in`, "… · signed in on this device · …".
+    On {
+        suffix: String,
+        checked: Checked,
+        signed_in: bool,
+    },
     /// "Checking your code…".
     Checking,
     /// "Couldn't check your code; Pro stays on until {date}."
@@ -32,6 +38,12 @@ pub enum Status {
     Paused(CodeProblem),
     /// "This code was removed, so Pro is off."
     Removed,
+    /// "This code expired on {date}, so Pro is off." (the last moment it
+    /// worked, ms since the epoch).
+    Expired { last_ms: i64 },
+    /// "This device was signed out of this code, so Pro is off. Enter the code
+    /// again to sign it back in."
+    SignedOut,
     /// "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
     Inactive,
 }
@@ -61,6 +73,7 @@ pub fn status(pro: &ProSnapshot, now_ms: i64, utc_offset_s: i64) -> Status {
             } else {
                 Checked::On(code.checked_at_ms)
             },
+            signed_in: code.signed_in,
         },
         CodeState::Checking => Status::Checking,
         CodeState::Unchecked => Status::Unchecked {
@@ -68,7 +81,41 @@ pub fn status(pro: &ProSnapshot, now_ms: i64, utc_offset_s: i64) -> Status {
         },
         CodeState::Paused => Status::Paused(code.problem.unwrap_or(CodeProblem::Offline)),
         CodeState::Removed => Status::Removed,
+        CodeState::Expired => Status::Expired {
+            last_ms: code.expires_ms.unwrap_or(code.checked_at_ms + 1) - 1,
+        },
+        CodeState::SignedOut => Status::SignedOut,
     }
+}
+
+/// The line under the status while a code with an expiry works: "This code
+/// works until {date}." (the last moment it works, ms since the epoch).
+pub fn expiry(pro: &ProSnapshot) -> Option<i64> {
+    if pro.preview || matches!(pro.source, ProSource::Store { .. }) {
+        return None;
+    }
+    let code = pro.code.as_ref()?;
+    let working = matches!(
+        code.state,
+        CodeState::On | CodeState::Checking | CodeState::Unchecked | CodeState::Paused
+    );
+    code.expires_ms.filter(|_| working).map(|at| at - 1)
+}
+
+/// What entering a code sends (ADR-0043 §7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sent {
+    /// "Entering a code signs this device in with the Jellyfesh Pro server: …"
+    Server,
+    /// "Jellyfesh checks a code by downloading the public list of valid codes; …"
+    List,
+}
+
+pub fn sent(pro: &ProSnapshot) -> Option<Sent> {
+    if pro.preview || !pro.codes {
+        return None;
+    }
+    Some(if pro.signs_in { Sent::Server } else { Sent::List })
 }
 
 /// The group's buttons.
@@ -91,7 +138,7 @@ pub fn actions(pro: &ProSnapshot) -> Actions {
         enter_code: pro.codes && !pro.active,
         check_again: matches!(
             state,
-            Some(CodeState::Unchecked | CodeState::Paused | CodeState::Checking)
+            Some(CodeState::Unchecked | CodeState::Paused | CodeState::Checking | CodeState::Expired)
         ),
         checking: state == Some(CodeState::Checking),
         remove_code: pro.codes && pro.code.is_some(),
@@ -111,15 +158,26 @@ pub enum CodeProblemWords {
     Unavailable,
     /// "Couldn't check the code: the code list couldn't be verified. Update Jellyfesh, then try again."
     Invalid,
+    /// "This code has reached its device limit ({count}). Remove it from one of
+    /// its devices, or ask the seller to sign one out."
+    Limit { devices: Option<u32> },
+    /// "This code has expired."
+    Expired,
 }
 
-pub fn code_problem(error: CodeError) -> CodeProblemWords {
+/// The words for a refused code; `devices_in_use` is the slice's count for a
+/// code at its device limit.
+pub fn code_problem(error: CodeError, devices_in_use: Option<u32>) -> CodeProblemWords {
     match error {
         CodeError::Malformed => CodeProblemWords::Malformed,
         CodeError::NotListed => CodeProblemWords::NotListed,
         CodeError::Offline => CodeProblemWords::Offline,
         CodeError::Unavailable => CodeProblemWords::Unavailable,
         CodeError::Invalid => CodeProblemWords::Invalid,
+        CodeError::Limit => CodeProblemWords::Limit {
+            devices: devices_in_use,
+        },
+        CodeError::Expired => CodeProblemWords::Expired,
     }
 }
 
@@ -170,6 +228,8 @@ mod tests {
             problem: matches!(state, CodeState::Unchecked | CodeState::Paused)
                 .then_some(CodeProblem::Invalid),
             check_at_launch: true,
+            expires_ms: None,
+            signed_in: false,
         }
     }
 
@@ -184,6 +244,8 @@ mod tests {
             code,
             entering: false,
             code_error: None,
+            devices_in_use: None,
+            signs_in: false,
         }
     }
 
@@ -217,14 +279,16 @@ mod tests {
             status(&with_code(CodeState::On), T0 + 3_600_000, 0),
             Status::On {
                 suffix: "ABCDE".into(),
-                checked: Checked::Today
+                checked: Checked::Today,
+                signed_in: false
             }
         );
         assert_eq!(
             status(&with_code(CodeState::On), T0 + DAY, 0),
             Status::On {
                 suffix: "ABCDE".into(),
-                checked: Checked::On(T0)
+                checked: Checked::On(T0),
+                signed_in: false
             }
         );
         assert_eq!(status(&with_code(CodeState::Checking), T0, 0), Status::Checking);
@@ -258,7 +322,8 @@ mod tests {
             status(&with_code(CodeState::On), T0 + 15 * 3_600_000, 9 * 3_600),
             Status::On {
                 suffix: "ABCDE".into(),
-                checked: Checked::On(T0)
+                checked: Checked::On(T0),
+                signed_in: false
             },
             "midnight passed in Tokyo"
         );
@@ -322,15 +387,80 @@ mod tests {
 
     #[test]
     fn refusals_read_as_the_ui_reference_words_them() {
-        assert_eq!(code_problem(CodeError::Malformed), CodeProblemWords::Malformed);
-        assert_eq!(code_problem(CodeError::NotListed), CodeProblemWords::NotListed);
-        assert_eq!(code_problem(CodeError::Offline), CodeProblemWords::Offline);
         assert_eq!(
-            code_problem(CodeError::Unavailable),
+            code_problem(CodeError::Malformed, None),
+            CodeProblemWords::Malformed
+        );
+        assert_eq!(
+            code_problem(CodeError::NotListed, None),
+            CodeProblemWords::NotListed
+        );
+        assert_eq!(code_problem(CodeError::Offline, None), CodeProblemWords::Offline);
+        assert_eq!(
+            code_problem(CodeError::Unavailable, None),
             CodeProblemWords::Unavailable
         );
-        assert_eq!(code_problem(CodeError::Invalid), CodeProblemWords::Invalid);
+        assert_eq!(code_problem(CodeError::Invalid, None), CodeProblemWords::Invalid);
+        assert_eq!(
+            code_problem(CodeError::Limit, Some(3)),
+            CodeProblemWords::Limit { devices: Some(3) }
+        );
+        assert_eq!(code_problem(CodeError::Expired, None), CodeProblemWords::Expired);
         assert!(!can_activate("  "));
         assert!(can_activate("ABCDE-FGHJK-MNPQR-STVWX"));
+    }
+
+    #[test]
+    fn the_pro_server_s_lines_follow_the_slice() {
+        // Signed in with the Pro server, with an expiry.
+        let expires = T0 + 30 * DAY;
+        let signed_in = ProSnapshot {
+            signs_in: true,
+            code: Some(ProCodeStatus {
+                signed_in: true,
+                expires_ms: Some(expires),
+                ..code(CodeState::On)
+            }),
+            ..with_code(CodeState::On)
+        };
+        assert_eq!(
+            status(&signed_in, T0 + 60_000, 0),
+            Status::On {
+                suffix: "ABCDE".into(),
+                checked: Checked::Today,
+                signed_in: true
+            }
+        );
+        assert_eq!(expiry(&signed_in), Some(expires - 1), "the last moment it works");
+        assert_eq!(sent(&signed_in), Some(Sent::Server));
+        assert_eq!(sent(&with_code(CodeState::On)), Some(Sent::List));
+        assert_eq!(sent(&pro(ProSource::Preview, None)), None);
+        assert_eq!(
+            sent(&ProSnapshot {
+                codes: false,
+                ..pro(ProSource::None, None)
+            }),
+            None
+        );
+        // Expired: its own line, Check Again (an extension brings it back) and Enter Code….
+        let expired = ProSnapshot {
+            code: Some(ProCodeStatus {
+                expires_ms: Some(expires),
+                ..code(CodeState::Expired)
+            }),
+            ..with_code(CodeState::Expired)
+        };
+        assert_eq!(
+            status(&expired, expires, 0),
+            Status::Expired { last_ms: expires - 1 }
+        );
+        assert_eq!(expiry(&expired), None);
+        let buttons = actions(&expired);
+        assert!(buttons.check_again && buttons.enter_code && buttons.remove_code);
+        // Signed out by the owner: Enter Code… signs it back in; nothing to check.
+        let out = with_code(CodeState::SignedOut);
+        assert_eq!(status(&out, T0, 0), Status::SignedOut);
+        let buttons = actions(&out);
+        assert!(buttons.enter_code && buttons.remove_code && !buttons.check_again);
     }
 }
