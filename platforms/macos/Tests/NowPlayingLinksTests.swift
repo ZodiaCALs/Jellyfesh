@@ -1,23 +1,23 @@
-// Now Playing's names and buttons (Stores/NowPlayingNames.swift, ADR-0038): where each name leads,
+// Now Playing's names and buttons (Stores/NowPlayingLinks.swift, ADR-0038): where each name leads,
 // when Show Translations shows, and how the vinyl record turns.
 
 import XCTest
 @testable import Jellyfesh
 
-final class NowPlayingNamesTests: XCTestCase {
+final class NowPlayingLinksTests: XCTestCase {
     func testEachNameWithAPageOpensIt() {
-        guard case .artist(let artist) = NowPlayingNames.route(for: .artist(id: 7), title: "Invented Singer") else {
+        guard case .artist(let artist) = NowPlayingLinks.route(for: .artist(id: 7), title: "Invented Singer") else {
             return XCTFail("the library's artist page")
         }
         XCTAssertEqual(artist.id, 7)
         XCTAssertEqual(artist.name, "Invented Singer")
-        guard case .album(let album) = NowPlayingNames.route(for: .album(id: 3), title: "Night Swim") else {
+        guard case .album(let album) = NowPlayingLinks.route(for: .album(id: 3), title: "Night Swim") else {
             return XCTFail("the library's album page")
         }
         XCTAssertEqual(album.id, 3)
         XCTAssertEqual(album.title, "Night Swim")
         guard case .browse(let plugin, let node, let title, _, let item, _) =
-            NowPlayingNames.route(for: .source(plugin: "org.example.music", kind: .artist, id: "ar9"), title: "Guest")
+            NowPlayingLinks.route(for: .source(plugin: "org.example.music", kind: .artist, id: "ar9"), title: "Guest")
         else {
             return XCTFail("the source's artist page")
         }
@@ -25,8 +25,8 @@ final class NowPlayingNamesTests: XCTestCase {
         XCTAssertEqual(node, "ar9")
         XCTAssertEqual(title, "Guest")
         XCTAssertEqual(item?.kind, .artist)
-        XCTAssertNil(NowPlayingNames.route(for: .track(id: 1), title: "Song"), "only artists and albums")
-        XCTAssertNil(NowPlayingNames.route(for: .source(plugin: "p", kind: .playlist, id: "x"), title: "List"))
+        XCTAssertNil(NowPlayingLinks.route(for: .track(id: 1), title: "Song"), "only artists and albums")
+        XCTAssertNil(NowPlayingLinks.route(for: .source(plugin: "p", kind: .playlist, id: "x"), title: "List"))
     }
 
     private func document(_ tracks: [LyricsAuxTrack]) -> LyricsDocument {
@@ -34,11 +34,11 @@ final class NowPlayingNamesTests: XCTestCase {
     }
 
     func testTranslationsShowWithATranslatedLine() {
-        XCTAssertTrue(NowPlayingNames.hasTranslation(document([LyricsAuxTrack(kind: .translation, language: "en", lines: [0: "A line"])])))
-        XCTAssertFalse(NowPlayingNames.hasTranslation(document([LyricsAuxTrack(kind: .translation, language: "en", lines: [:])])))
-        XCTAssertFalse(NowPlayingNames.hasTranslation(document([LyricsAuxTrack(kind: .romanization, language: nil, lines: [0: "ra"])])))
-        XCTAssertFalse(NowPlayingNames.hasTranslation(document([])))
-        XCTAssertFalse(NowPlayingNames.hasTranslation(nil))
+        XCTAssertTrue(NowPlayingLinks.hasTranslation(document([LyricsAuxTrack(kind: .translation, language: "en", lines: [0: "A line"])])))
+        XCTAssertFalse(NowPlayingLinks.hasTranslation(document([LyricsAuxTrack(kind: .translation, language: "en", lines: [:])])))
+        XCTAssertFalse(NowPlayingLinks.hasTranslation(document([LyricsAuxTrack(kind: .romanization, language: nil, lines: [0: "ra"])])))
+        XCTAssertFalse(NowPlayingLinks.hasTranslation(document([])))
+        XCTAssertFalse(NowPlayingLinks.hasTranslation(nil))
     }
 
     func testTheRecordTurnsOnlyWhileShownPlayingAndMotionIsAllowed() {

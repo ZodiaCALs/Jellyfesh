@@ -21,7 +21,7 @@ public class NowPlayingNamesTests
         Assert.Equal(new Artist(8, "Guest", 0), artists[2].Page);
 
         var album = NowPlayingNames.Album("Night Swim", new ItemRef.Album(3));
-        Assert.Equal(new NamePart("Night Swim", new Album(3, "Night Swim", null, null, 0, null)), album);
+        Assert.Equal(new NowPlayingName("Night Swim", new Album(3, "Night Swim", null, null, 0, null)), album);
         Assert.Null(NowPlayingNames.Album(null, new ItemRef.Album(3)));
         Assert.Null(NowPlayingNames.Album("Night Swim", null)!.Page);
     }
@@ -37,7 +37,7 @@ public class NowPlayingNamesTests
         Assert.Null(NowPlayingNames.PageOf(new ItemRef.Track(42), "Lantern"));
 
         // A core without links (a file, an older slice): the artist line, unlinked.
-        Assert.Equal([new NamePart("Sample Artist", null)], NowPlayingNames.Artists(null, "Sample Artist"));
+        Assert.Equal([new NowPlayingName("Sample Artist", null)], NowPlayingNames.Artists(null, "Sample Artist"));
         Assert.Empty(NowPlayingNames.Artists([], " "));
     }
 

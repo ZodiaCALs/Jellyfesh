@@ -89,11 +89,11 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     /// <summary>Now Playing's artist line in pieces, each with the page it opens or none (ADR-0038 §3).</summary>
     [ObservableProperty]
-    private IReadOnlyList<NamePart> _artistParts = [];
+    private IReadOnlyList<NowPlayingName> _artistParts = [];
 
     /// <summary>Now Playing's album name and its page; null without an album.</summary>
     [ObservableProperty]
-    private NamePart? _albumPart;
+    private NowPlayingName? _albumPart;
 
     [ObservableProperty]
     private string? _artworkUri;

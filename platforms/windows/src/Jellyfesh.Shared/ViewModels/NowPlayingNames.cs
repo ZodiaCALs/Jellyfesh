@@ -4,7 +4,7 @@ namespace Jellyfesh.ViewModels;
 
 /// <summary>A name under Now Playing's title (ADR-0038 §3): its text and the page it opens (null: plain text).</summary>
 /// <param name="Page">A <see cref="SourceTarget"/>, a library <see cref="Album"/> or a library <see cref="Artist"/>, as SongPlaces opens them.</param>
-public sealed record NamePart(string Text, object? Page);
+public sealed record NowPlayingName(string Text, object? Page);
 
 /// <summary>
 /// Now Playing's names and buttons (ADR-0038): the artist line in pieces and the album, each name
@@ -23,20 +23,20 @@ public static class NowPlayingNames
     };
 
     /// <summary>The artist pieces, each with its page.</summary>
-    public static IReadOnlyList<NamePart> Artists(IReadOnlyList<ArtistLink>? artists, string? fallback)
+    public static IReadOnlyList<NowPlayingName> Artists(IReadOnlyList<ArtistLink>? artists, string? fallback)
     {
         if (artists is { Count: > 0 })
         {
-            return artists.Select(a => new NamePart(a.Text, a.Page is null ? null : PageOf(a.Page, a.Text))).ToList();
+            return artists.Select(a => new NowPlayingName(a.Text, a.Page is null ? null : PageOf(a.Page, a.Text))).ToList();
         }
 
         // A core without pieces (a file, an older slice): the artist line, unlinked.
-        return string.IsNullOrWhiteSpace(fallback) ? Array.Empty<NamePart>() : new[] { new NamePart(fallback, null) };
+        return string.IsNullOrWhiteSpace(fallback) ? Array.Empty<NowPlayingName>() : new[] { new NowPlayingName(fallback, null) };
     }
 
     /// <summary>The album with its page, or null without an album.</summary>
-    public static NamePart? Album(string? album, ItemRef? page) =>
-        string.IsNullOrWhiteSpace(album) ? null : new NamePart(album, page is null ? null : PageOf(page, album));
+    public static NowPlayingName? Album(string? album, ItemRef? page) =>
+        string.IsNullOrWhiteSpace(album) ? null : new NowPlayingName(album, page is null ? null : PageOf(page, album));
 
     /// <summary>
     /// The page to open for a name: a library album with its full record, found in the library (its
