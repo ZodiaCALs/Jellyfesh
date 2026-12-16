@@ -50,8 +50,12 @@ pub const SEARCH_ARTIST: &str = "a7000000000000000000000000000001";
 pub struct State {
     /// QR polls answered so far, by QR key.
     pub polls: BTreeMap<String, usize>,
-    /// Statuses to answer, in order, for every QR key.
+    /// Statuses to answer, in order, for every QR key. `0` answers nothing
+    /// (the connection drops); 1000 and over answer that code instead of
+    /// data (a refusal; the codes and words are the mock's).
     pub statuses: Vec<i64>,
+    /// Tokens this many characters long (NetEase's length is not known).
+    pub token_len: Option<usize>,
     pub access: Vec<String>,
     pub refresh: Vec<String>,
     pub issued: u32,
@@ -291,11 +295,20 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
                 *polls
             };
             let status = s.statuses.get(n - 1).copied().unwrap_or(800);
-            if status != 803 {
-                return data(json!({ "status": status }));
+            match status {
+                0 => return Response::hang_up(),
+                1000.. => return code(status, "mock: the sign-in is refused"),
+                800..=802 => return data(json!({ "status": status })),
+                803 => {}
+                // A status the research never saw, with words.
+                _ => return data(json!({ "status": status, "message": "mock: a new status" })),
             }
             s.issued += 1;
-            let (at, rt) = (format!("at-{}", s.issued), format!("rt-{}", s.issued));
+            let pad = |t: String| match s.token_len {
+                Some(len) => format!("{t}-{}", "x".repeat(len.saturating_sub(t.len() + 1))),
+                None => t,
+            };
+            let (at, rt) = (pad(format!("at-{}", s.issued)), pad(format!("rt-{}", s.issued)));
             s.access.push(at.clone());
             s.refresh.push(rt.clone());
             data(

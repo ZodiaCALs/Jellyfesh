@@ -22,7 +22,10 @@ fn crate_dir() -> &'static Path {
 }
 
 fn install(mock: &Mock) -> Env {
-    let env = Env::new();
+    install_in(Env::new(), mock)
+}
+
+fn install_in(env: Env, mock: &Mock) -> Env {
     let files = PluginFiles::read(crate_dir()).with_test_server_setting("test_server");
     env.install_files(crate_dir(), "jf-netease", &files);
     env.settings(ID, json!({ "test_server": mock.server.url() }));
@@ -136,6 +139,140 @@ fn signs_in_with_own_credentials_and_a_qr_code() {
     // Signing in again skips the form.
     let flow = login(&env.host, ID, AuthKind::Qr);
     assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+}
+
+#[test]
+fn a_dropped_poll_keeps_the_step_on_screen() {
+    let mock = mock::start(&[0, 801, 802, 0, 803]);
+    let env = install(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    let _ = next_step(&flow);
+    flow.submit(fields(&[
+        ("app-id", mock::APP_ID),
+        ("private-key", &mock.key_base64),
+    ]));
+    for _ in 0..3 {
+        assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+    }
+    for _ in 0..2 {
+        assert!(matches!(next_step(&flow), AuthStep::Waiting { message } if message.contains("Confirm")));
+    }
+    assert!(matches!(next_step(&flow), AuthStep::Done { .. }));
+}
+
+#[test]
+fn three_dropped_polls_in_a_row_end_the_sign_in() {
+    let mock = mock::start(&[801, 0, 0, 0]);
+    let env = install(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    let _ = next_step(&flow);
+    flow.submit(fields(&[
+        ("app-id", mock::APP_ID),
+        ("private-key", &mock.key_base64),
+    ]));
+    for _ in 0..4 {
+        assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+    }
+    let AuthStep::Failed { message } = next_step(&flow) else {
+        panic!("expected the sign-in to end");
+    };
+    assert!(
+        message.starts_with("Cannot reach NetEase Cloud Music: "),
+        "{message}"
+    );
+    assert!(
+        message.ends_with("Check the connection and start again."),
+        "{message}"
+    );
+    assert_eq!(
+        mock.server
+            .count("/openapi/music/basic/oauth2/device/login/qrcode/get"),
+        4
+    );
+    assert_eq!(secret(&env, "session"), None);
+}
+
+#[test]
+fn a_refusal_or_an_unknown_status_ends_with_netease_words() {
+    for (statuses, expected) in [
+        (
+            [9001],
+            "NetEase Cloud Music stopped the sign-in: mock: the sign-in is refused (code 9001).",
+        ),
+        (
+            [804],
+            "NetEase Cloud Music answered an unknown sign-in status (804: mock: a new status).",
+        ),
+    ] {
+        let mock = mock::start(&statuses);
+        let env = install(&mock);
+        assert_eq!(
+            sign_in(&env, mock::APP_ID, &mock.key_base64),
+            AuthStep::Failed {
+                message: expected.into()
+            }
+        );
+        assert_eq!(secret(&env, "session"), None);
+    }
+}
+
+#[test]
+fn a_keystore_that_will_not_keep_the_key_ends_the_sign_in_in_words() {
+    // Credential Manager's 1,280 UTF-16 units in one entry, as the core had
+    // it on Windows before v0.1.1: a 2048-bit key does not fit.
+    let mock = mock::start(&[803]);
+    let env = install_in(Env::with_keystore_limit(1280), &mock);
+    assert!(mock.key_base64.len() > 1280);
+    let AuthStep::Failed { message } = sign_in(&env, mock::APP_ID, &mock.key_base64) else {
+        panic!("expected the sign-in to end");
+    };
+    assert!(
+        message.starts_with(
+            "Jellyfesh could not keep your private key in your system's keystore (Value of 'password encoded \
+             as UTF-16' is longer than the platform limit of 2560 chars), so the sign-in stopped."
+        ),
+        "{message}"
+    );
+    assert!(
+        !message.contains(&mock.key_base64[40..80]),
+        "the message never quotes the key"
+    );
+    assert!(
+        !env.secrets
+            .keys()
+            .iter()
+            .any(|k| k.starts_with(&format!("jellyfesh/{ID}/"))),
+        "nothing is kept: {:?}",
+        env.secrets.keys()
+    );
+    assert!(mock.server.requests().is_empty(), "nothing was sent");
+}
+
+#[test]
+fn tokens_the_keystore_will_not_keep_end_the_sign_in_in_words() {
+    // The key fits, the tokens NetEase sends do not.
+    let mock = mock::start(&[803]);
+    mock.state.lock().unwrap().token_len = Some(1200);
+    let env = install_in(Env::with_keystore_limit(2000), &mock);
+    let AuthStep::Failed { message } = sign_in(&env, mock::APP_ID, &mock.key_base64) else {
+        panic!("expected the sign-in to end");
+    };
+    assert!(
+        message.starts_with("Jellyfesh could not keep the sign-in in your system's keystore (Value of"),
+        "{message}"
+    );
+    assert!(message.contains("send the app's log"), "{message}");
+    assert!(!message.contains("at-1"), "no token in the message: {message}");
+    assert_eq!(secret(&env, "session"), None);
+    // The same tokens with room for them: signed in.
+    let mock = mock::start(&[803]);
+    mock.state.lock().unwrap().token_len = Some(1200);
+    let env = install(&mock);
+    assert!(matches!(
+        sign_in(&env, mock::APP_ID, &mock.key_base64),
+        AuthStep::Done { .. }
+    ));
+    assert!(secret(&env, "session").unwrap().len() > 2400);
 }
 
 #[test]
