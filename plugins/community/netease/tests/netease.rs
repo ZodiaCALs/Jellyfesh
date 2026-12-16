@@ -183,6 +183,30 @@ fn the_published_allowlist_is_two_hosts() {
     assert!(!manifest.id.starts_with("org.jellyfesh."));
 }
 
+/// The chainId of a QR code: `v1_<device>_web_login_<ms>`; returns the device.
+fn chain_device(qr: &str) -> String {
+    let chain = qr
+        .split_once("&chainId=")
+        .map(|(_, chain)| chain)
+        .unwrap_or_else(|| panic!("no chainId in {qr}"));
+    let rest = chain.strip_prefix("v1_").unwrap_or_else(|| panic!("{chain}"));
+    let (device, time) = rest
+        .split_once("_web_login_")
+        .unwrap_or_else(|| panic!("{chain}"));
+    assert!(
+        time.len() == 13 && time.bytes().all(|b| b.is_ascii_digit()),
+        "{chain}"
+    );
+    assert_eq!(device.len(), 52, "{chain}");
+    assert!(
+        device
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'A'..=b'F').contains(&b)),
+        "{chain}"
+    );
+    device.to_string()
+}
+
 #[test]
 fn qr_sign_in() {
     let mock = Mock::start();
@@ -191,8 +215,46 @@ fn qr_sign_in() {
     let AuthStep::ShowQr { data, hint, .. } = next_step(&flow) else {
         panic!("expected a QR code");
     };
-    assert_eq!(data, "https://music.163.com/login?codekey=mock-unikey-1");
+    // The web player's QR code, with the chainId it adds today.
+    assert!(
+        data.starts_with("https://music.163.com/login?codekey=mock-unikey-1&chainId=v1_"),
+        "{data}"
+    );
+    let device = chain_device(&data);
     assert!(hint.unwrap().contains("NetEase Cloud Music app"));
+    // The web player's page first, as a browser opens it: NetEase's cookie
+    // from there and the browser's device cookies go with the key request.
+    let requests = mock.server.requests();
+    assert_eq!(
+        (requests[0].method.as_str(), requests[0].path()),
+        ("GET", "/music.163.com/")
+    );
+    assert_eq!(mock.state.lock().unwrap().pages, 1);
+    let unikey = mock
+        .decoded()
+        .into_iter()
+        .find(|d| d.endpoint == "/login/qrcode/unikey")
+        .unwrap();
+    assert_eq!(unikey.params["type"], 1);
+    assert_eq!(unikey.params["noCheckToken"], true);
+    for cookie in [
+        format!("NMTID={}", mock::NMTID),
+        format!("sDeviceId={device}"),
+        "WEVNSM=1.0.0".to_string(),
+    ] {
+        assert!(unikey.cookies.contains(&cookie), "{cookie} in {}", unikey.cookies);
+    }
+    for cookie in ["_ntes_nuid=", "_ntes_nnid=", "WNMCID="] {
+        assert!(unikey.cookies.contains(cookie), "{cookie} in {}", unikey.cookies);
+    }
+    // Never a NetEase app's identity.
+    for app in ["os=", "appver=", "osver=", "channel="] {
+        assert!(
+            !unikey.cookies.split("; ").any(|c| c.starts_with(app)),
+            "{}",
+            unikey.cookies
+        );
+    }
     // 801: still waiting for a scan.
     assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
     // 802: scanned, waiting for the confirmation.
@@ -211,6 +273,26 @@ fn qr_sign_in() {
         env.host.plugin(ID).unwrap().account.as_deref(),
         Some("Mock Listener")
     );
+    // Every poll asked about the same key, as the web player does, with the
+    // same device; none after 803.
+    let polls: Vec<_> = mock
+        .decoded()
+        .into_iter()
+        .filter(|d| d.endpoint == "/login/qrcode/client/login")
+        .collect();
+    assert_eq!(polls.len(), 3);
+    for poll in &polls {
+        assert_eq!(poll.params["key"], "mock-unikey-1");
+        assert_eq!(
+            (poll.params["type"].clone(), poll.params["noCheckToken"].clone()),
+            (json!(1), json!(true))
+        );
+        assert!(
+            poll.cookies.contains(&format!("sDeviceId={device}")),
+            "{}",
+            poll.cookies
+        );
+    }
     let stored = stored_session(&env).expect("the session is in the keystore");
     assert!(stored.contains("90001") && stored.contains("mockcsrf0001"));
     // The session cookie stays in the host's jar, which is encrypted on disk.
@@ -237,6 +319,135 @@ fn qr_sign_in() {
         );
     }
     assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+#[test]
+fn an_account_keeps_its_device_and_another_gets_its_own() {
+    let mock = quick_mock();
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    let AuthStep::ShowQr { data, .. } = next_step(&flow) else {
+        panic!("expected a QR code");
+    };
+    let device = chain_device(&data);
+    assert!(matches!(final_step(&flow), AuthStep::Done { .. }));
+    // The account's other requests carry the same device cookies.
+    mock.clear();
+    recv(env.host.browse(
+        ID,
+        Some(item(ItemKind::Folder, "ncm:f:liked", "Liked Songs")),
+        page(10),
+    ))
+    .unwrap();
+    let decoded = mock.decoded();
+    assert!(!decoded.is_empty());
+    for request in decoded {
+        assert!(
+            request.cookies.contains(&format!("sDeviceId={device}")),
+            "{}: {}",
+            request.endpoint,
+            request.cookies
+        );
+    }
+    // Signing in to it again: the same device (the cookies live in its storage).
+    let again = login(&env.host, ID, AuthKind::Qr);
+    let AuthStep::ShowQr { data: second, .. } = next_step(&again) else {
+        panic!("expected a QR code");
+    };
+    assert_eq!(chain_device(&second), device);
+    drop(again);
+    // Another account is another browser.
+    let added = env.host.begin_auth_adding(ID, AuthKind::Qr).unwrap();
+    let AuthStep::ShowQr { data: third, .. } = next_step(&added) else {
+        panic!("expected a QR code");
+    };
+    assert_ne!(chain_device(&third), device);
+}
+
+#[test]
+fn a_dropped_poll_keeps_the_step_on_screen() {
+    // 0 drops the connection: the code stays; after 802, the wait stays.
+    let mock = Mock::with(|state| state.qr_script = vec![0, 801, 0, 0, 802, 0, 803]);
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    let AuthStep::ShowQr { data: shown, .. } = next_step(&flow) else {
+        panic!("expected a QR code");
+    };
+    for _ in 0..4 {
+        match next_step(&flow) {
+            AuthStep::ShowQr { data, .. } => assert_eq!(data, shown, "the same code"),
+            other => panic!("expected the QR code again, got {other:?}"),
+        }
+    }
+    for _ in 0..2 {
+        assert!(matches!(next_step(&flow), AuthStep::Waiting { message } if message.contains("Confirm")));
+    }
+    assert_eq!(
+        next_step(&flow),
+        AuthStep::Done {
+            account: "Mock Listener".into()
+        }
+    );
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+#[test]
+fn three_dropped_polls_in_a_row_end_the_sign_in() {
+    let mock = Mock::with(|state| state.qr_script = vec![801, 0, 0, 0]);
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    for _ in 0..4 {
+        assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+    }
+    let AuthStep::Failed { message } = next_step(&flow) else {
+        panic!("expected the sign-in to end");
+    };
+    assert!(
+        message.starts_with("Cannot reach NetEase Cloud Music: "),
+        "{message}"
+    );
+    assert!(message.contains("start again"), "{message}");
+    assert_eq!(mock.calls("/login/qrcode/client/login"), 4);
+    assert!(stored_session(&env).is_none());
+}
+
+#[test]
+fn netease_security_check_ends_the_sign_in_in_words() {
+    let mock = Mock::with(|state| state.qr_script = vec![802, 8821]);
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+    assert!(matches!(next_step(&flow), AuthStep::Waiting { .. }));
+    let AuthStep::Failed { message } = next_step(&flow) else {
+        panic!("expected the sign-in to end");
+    };
+    assert!(message.contains("security check"), "{message}");
+    assert!(
+        message.contains("code 8821: 请切换其他登录方式或升级新版本再试"),
+        "{message}"
+    );
+    assert!(message.contains("start again"), "{message}");
+    assert!(
+        !message.contains("qa-yyy"),
+        "no page the app cannot open: {message}"
+    );
+    assert!(stored_session(&env).is_none());
+    assert_eq!(mock.calls("/nuser/account/get"), 0);
+}
+
+#[test]
+fn an_unknown_answer_ends_the_sign_in_with_netease_code_and_words() {
+    let mock = Mock::with(|state| state.qr_script = vec![8899]);
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+    let AuthStep::Failed { message } = next_step(&flow) else {
+        panic!("expected the sign-in to end");
+    };
+    assert_eq!(
+        message,
+        "NetEase Cloud Music stopped the sign-in: mock: QR code expired (code 8899)."
+    );
 }
 
 #[test]

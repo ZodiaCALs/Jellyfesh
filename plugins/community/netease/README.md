@@ -129,6 +129,40 @@ browser's `User-Agent`.
 Signing out ends the session on NetEase (`/logout`); Jellyfesh then deletes
 the keystore entry and the cookies.
 
+## The QR sign-in today (research, December 2026)
+
+music.163.com could not be reached from where this was written, so the QR
+sign-in follows what public clients and their issue trackers report (read
+for the protocol only; no code was taken):
+
+* **8821 after the confirmation.** From October 2026, clients that sent the
+  bare web QR flow saw 801 and 802 as usual, then code 8821 ("请切换其他登录方式或升级新版本再试",
+  with `captchaId` and a `redirectUrl` to NetEase's "安全环境风险" page) once
+  the phone confirmed: backspace135/musicunlock #20, #23 and #25 (Windows and
+  macOS), murongruolan/music-player-mobile #40, Mofan2020/ncm #1,
+  kuaiyidian123/astrbot_plugin_netease_music v2.0.2 and
+  emacs-eaf/eaf-music-player #119 (13 December 2026, which says clients
+  without NetEase's captcha SDK no longer get through).
+* **chainId.** Clients that stay on the web interface add
+  `chainId=v1_<device>_web_login_<ms>` to the QR payload, the device being
+  the browser's `sDeviceId` cookie (52 hex digits when they make one):
+  go-musicfox's netease-music 1.7.0 (27 November 2026, with
+  `noCheckToken: true` on both weapi calls), chaunsin/netease-cloud-music
+  0.8.1, NeteaseCloudMusicApi 4.34.1 and its Enhanced fork 4.42.0 (for
+  their web platform). Clients that moved to the desktop app's interface
+  (eapi, `os=pc`, a `_pc_login_` chainId) pose as NetEase's own app, which
+  this plugin does not do.
+* **Device cookies.** Persisting `NMTID` and `_ntes_nuid` is reported to
+  cut 8821 (LeiDian-FW/salt-player-ncm-helper 1.10.5); the web player's
+  page sets `NMTID` and its scripts the visitor and page cookies.
+* **Never poll a code after 803**: polling it again gets 8821
+  (Dmawa/netease-music-dylib 0.4.1). The plugin stops at 803.
+
+So 0.1.5 opens the web player's page first, sends the browser's device
+cookies with every request, adds the chainId, and ends the sign-in with a
+clear message on 8821. Whether that is enough is not known until someone
+tries it against the live service.
+
 ## What to check first
 
 In this order, against the live service with a real account (a free one and,
@@ -138,12 +172,19 @@ if possible, a VIP one), before anyone relies on the plugin:
    `code: 200` with a `unikey`? If NetEase cannot decrypt a request it
    answers an error or nothing: compare the fixed key, IV and modulus in
    `src/weapi.rs` with what the web player sends.
-2. **QR sign-in.** The QR payload `https://music.163.com/login?codekey=<key>`
+2. **QR sign-in** (as changed in 0.1.5, from public clients' sources and
+   issue trackers read in December 2026, below). The plugin first opens
+   `https://music.163.com/` (whether NetEase sets `NMTID` there), then asks
+   `/login/qrcode/unikey` with `type: 1` and `noCheckToken: true`. The QR
+   payload `https://music.163.com/login?codekey=<key>&chainId=v1_<sDeviceId>_web_login_<ms>`
    scans in the app; the poll codes are 801/802/803/800; the 803 answer sets
    `MUSIC_U` and `__csrf` cookies (the plugin reads `__csrf` from
    `set-cookie`); `/nuser/account/get` answers `profile.userId` and
-   `nickname`. NetEase may answer 8821 or -462 (a security check the plugin
-   cannot show).
+   `nickname`. Whether NetEase still answers 8821 after the confirmation with
+   the chainId and the device cookies (`sDeviceId`, `_ntes_nuid`,
+   `_ntes_nnid`, `WEVNSM`, `WNMCID`); and whether the official web page's
+   `http://` payload (one client's finding) matters. NetEase may answer
+   8821 or -462 (a security check the plugin cannot show).
 3. **Streams.** Whether the weapi stream endpoints still give URLs at all
    (the Jellyfesh sources report could not confirm it); the level names; that
    the URLs are on `*.music.126.net` and work over https (the plugin upgrades

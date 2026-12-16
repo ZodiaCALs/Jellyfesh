@@ -1,5 +1,30 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
+## 0.1.5 (Jellyfesh v0.1.1)
+
+* **QR sign-in as the web player does it today** (the owner's report that
+  signing in never finishes after the confirmation; public clients' sources
+  and issue trackers, read in December 2026, report NetEase's risk check
+  turning such sign-ins away with code 8821, see the README):
+  * the web player's page first (`https://music.163.com/`), so NetEase sets
+    its own cookies (`NMTID`) in the cookie jar;
+  * every request carries the device cookies the web player's scripts set in
+    a browser (`sDeviceId`, `_ntes_nuid`, `_ntes_nnid`, `WEVNSM`, `WNMCID`),
+    made once per account with random values and kept in the plugin's
+    storage; never a NetEase app's identity;
+  * the QR code carries the web player's `chainId`
+    (`v1_<sDeviceId>_web_login_<ms>`), and both QR requests send
+    `noCheckToken: true`.
+* **The sign-in never waits silently.** A poll that gets no answer keeps the
+  code (or the wait for the confirmation) on screen; three in a row end the
+  sign-in with "Cannot reach NetEase Cloud Music: …". Code 8821 ends it with
+  "NetEase Cloud Music turned the sign-in away with a security check that
+  Jellyfesh cannot show (code 8821: …)". Any other code ends it with
+  NetEase's code and words, as before.
+* Each poll's code goes to the log at debug level, with the key request's
+  and the account request's codes; never the key, a cookie or a value.
+* Not yet tested against the live service.
+
 ## 0.1.4 (Jellyfesh v0.0.10, 2026-12-06)
 
 * With Jellyfesh v0.0.10: plugin API 1.4 (the package needs Jellyfesh
