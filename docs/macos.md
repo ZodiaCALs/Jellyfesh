@@ -461,9 +461,12 @@ platforms/macos/scripts/build.sh --skip-core   # reuse Generated/ when only Swif
      (`tools/release/install_guide.py`), no licence step, and Destination
      Select with **Install for me only** (`~/Applications`, without a
      password) and **Install for all users of this computer**
-     (`/Applications`); the choice's `customLocation` lets **Customize** choose
-     another folder. `JF_MACOS_INSTALLER_IDENTITY`, a Developer ID Installer
-     identity, signs it; without one it is unsigned.
+     (`/Applications`). Its choice has no `customLocation`: with one,
+     Install for me only left no app in `~/Applications` (ADR-0042), so
+     another folder is the disk image's. `scripts/test-pkg.sh` installs a
+     package both ways and checks where the app lands.
+     `JF_MACOS_INSTALLER_IDENTITY`, a Developer ID Installer identity, signs
+     it; without one it is unsigned.
 
 Output goes to `platforms/macos/build/` (`JF_MACOS_OUT` to change it).
 `CARGO_TARGET_DIR` is honoured. `JF_WEBSITE` names the website About links to
@@ -473,9 +476,11 @@ Output goes to `platforms/macos/build/` (`JF_MACOS_OUT` to change it).
 
 `ci.yml` runs `build.sh --test` on macOS 15 with Xcode 16 and on macOS 26
 with Xcode 26 (the unit tests take the screenshots there, docs/testing.md),
-then installs the installer package for the runner's user (`installer
--target CurrentUserHomeDirectory`, which must land in `~/Applications`) and
-for all users (`sudo installer -target /`, in `/Applications`).
+then installs the installer package with `scripts/test-pkg.sh`: for the
+runner's user (`installer -target CurrentUserHomeDirectory`, which must land
+in `~/Applications` and leave `/Applications` alone) and for all users (`sudo
+installer -target /`, in `/Applications`). The release repeats it on the real
+package, after checking its plugins.
 The release workflow's `macos-app` job runs it on macOS 15
 with `JF_EDITION=commercial` and `JF_DISTRIBUTION=direct`; with the Apple secrets
 it signs the app and disk image with the Developer ID (`scripts/keychain.sh`),

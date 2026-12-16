@@ -129,9 +129,9 @@ pages: [`docs/plugins/`](docs/plugins/).
 
 Releases are published on the
 [GitHub releases page](https://github.com/ZodiaCALs/Jellyfesh/releases)
-with downloads for each platform: `Jellyfesh-<version>-macOS.dmg` and
-`-macOS.pkg` (an installer: for you or for all users, or a folder you
-choose), `-Windows-Setup.exe` (x64 and Arm64: for you without administrator
+with downloads for each platform: `Jellyfesh-<version>-macOS.dmg` (drag
+Jellyfesh into any folder) and `-macOS.pkg` (an installer, for you or for all
+users), `-Windows-Setup.exe` (x64 and Arm64: for you without administrator
 rights, or for all users, in a folder you choose), `-Linux.flatpak` and
 `-Linux-x86_64.tar.gz` (its `install.sh` asks where), `-Android.apk` and
 `-Web.zip`, plus `-Community-Plugins.zip` with the unofficial plugins as
