@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Enter Code (docs/ui.md "The Pro sheet"; ADR-0032): asks for the code (XXXXX-XXXXX-XXXXX-XXXXX;
-  // Cancel, Activate, which reads "Checking…" while the owner's list is read) and says why one is
-  // refused, in the apps' words. jf-web decides, by the core's rules.
+  // Enter Code (docs/ui.md "The Pro sheet"; ADR-0032, ADR-0043): asks for the code
+  // (XXXXX-XXXXX-XXXXX-XXXXX; Cancel, Activate, which reads "Checking…" while the owner's list or the
+  // Pro server answers) and says why one is refused, in the apps' words. jf-web decides, by the
+  // core's rules.
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
   import { codeErrorText } from '../lib/state/pro.svelte';
@@ -22,7 +23,7 @@
     const refused = await app.pro.enter(code);
     checking = false;
     if (refused) {
-      error = codeErrorText(refused, t);
+      error = codeErrorText(refused, t, app.pro.snapshot.devices_in_use);
       return;
     }
     toast(t('Jellyfesh Pro is on.'));
