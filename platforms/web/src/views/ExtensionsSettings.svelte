@@ -2,11 +2,12 @@
   // Settings › Extensions (docs/ui.md; ADR-0019, ADR-0020, ADR-0021, ADR-0030, ADR-0032): Jellyfesh
   // Pro, then the extensions installed (AI Lyrics, AI Sorting, Customize and others), each as the
   // sources are, with Install from File… in the heading. Jellyfesh Web is sold in no store: Pro
-  // comes from a code checked against the owner's list (or a Pro Preview build).
+  // comes from a code checked against the owner's list, or signed in with the Pro server when the
+  // build has one (ADR-0043), or from a Pro Preview build. The group says what entering a code sends.
   import ConfirmSheet from '../components/ConfirmSheet.svelte';
   import { useApp } from '../lib/app';
   import { language, t } from '../lib/i18n/index.svelte';
-  import { canCheckAgain, statusText } from '../lib/state/pro.svelte';
+  import { canCheckAgain, expiryText, sentText, statusText } from '../lib/state/pro.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
 
   const app = useApp();
@@ -15,6 +16,8 @@
   let removing = $state(false);
   const medium = (ms: number) => new Intl.DateTimeFormat(language(), { dateStyle: 'medium' }).format(new Date(ms));
   const status = $derived(statusText(pro.snapshot, t, medium));
+  const expiry = $derived(expiryText(pro.snapshot, t, medium));
+  const sent = $derived(sentText(pro.snapshot, t));
   const checkAgain = $derived(canCheckAgain(pro.snapshot));
   const checking = $derived(pro.snapshot.code?.state === 'Checking');
 </script>
@@ -23,6 +26,7 @@
   <h2 id="g-pro" class="section">{t('Jellyfesh Pro')}</h2>
   <div class="card">
     <p class="status" aria-live="polite">{status}</p>
+    {#if expiry}<p class="expiry">{expiry}</p>{/if}
     {#if !pro.snapshot.active || checkAgain || pro.snapshot.code}
       <div class="actions">
         {#if !pro.snapshot.active}
@@ -36,6 +40,7 @@
         {/if}
       </div>
     {/if}
+    {#if sent}<p class="sent">{sent}</p>{/if}
     {#if site}
       <p class="links">
         <a href="{site}legal/eula.html" target="_blank" rel="noopener">{t('Licence Agreement')}</a>
@@ -91,8 +96,15 @@
     gap: var(--jf-space-s3);
   }
   .status,
+  .expiry,
+  .sent,
   .links {
     margin: 0;
+  }
+  .expiry,
+  .sent {
+    color: var(--jf-ink-70, var(--jf-ink-90));
+    font-size: calc(14px * var(--jf-text-scale, 1));
   }
   .actions {
     display: flex;

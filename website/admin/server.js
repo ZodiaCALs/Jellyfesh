@@ -83,8 +83,14 @@ export class ProServer {
     return (await this.call('sign_out', { hash, device })).signed_out === true;
   }
 
-  /** Puts the owner's change into the code's history: added, expiry, limit_changed, removed,
-   * restored or note, with what it was and what it is now (ms or a device count, or null). */
+  /**
+   * Puts the owner's change into the code's history: added, expiry, limit_changed, removed,
+   * restored or note, with what it was and what it is now (ms or a device count, or null).
+   * @param {string} hash
+   * @param {string} kind
+   * @param {number | null} [from]
+   * @param {number | null} [to]
+   */
   async log(hash, kind, from = null, to = null) {
     await this.call('log', { hash, kind, from, to });
   }
