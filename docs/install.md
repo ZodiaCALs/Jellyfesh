@@ -76,8 +76,8 @@ Jellyfesh-<version>-Windows-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER
 Jellyfesh-<version>-Windows-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS
 ```
 
-A silent install into a folder that holds other files stops with exit
-code 7 and copies nothing.
+A silent install into a folder that holds other files stops with a non-zero
+exit code and copies nothing.
 
 **Uninstall:** Settings › Apps › Installed apps › Jellyfesh › Uninstall (or
 `unins000.exe /VERYSILENT` in Jellyfesh's folder). Your settings and library

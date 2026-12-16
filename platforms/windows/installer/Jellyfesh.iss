@@ -174,8 +174,8 @@ begin
   Result := IsEmptyOrMissing(Dir) or IsJellyfeshFolder(Dir);
 end;
 
-// Select Destination Location (and /DIR= in a silent install, which Setup then ends): says so at
-// once and stays on the page.
+// Select Destination Location (and /DIR= in a silent install, which then ends with exit code 1):
+// says so at once and stays on the page.
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;

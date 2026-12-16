@@ -389,9 +389,10 @@ From v0.1.1 (ADR-0042) the person chooses where:
   move it, uninstall it first). `/DIR="folder"` names it in a silent install.
   As an update empties Jellyfesh's folder first, Setup accepts only a new,
   empty or earlier Jellyfesh folder (one with `Jellyfesh.exe`): another folder
-  that holds files is refused on the page and again before anything is copied
-  (`PrepareToInstall`; a silent install then exits with code 7), and the
-  folder is emptied only when it holds `Jellyfesh.exe`.
+  that holds files is refused on the page (a silent install, which passes the
+  page too, then ends with exit code 1, as CI sees) and again before anything
+  is copied (`PrepareToInstall`, for an update, which skips the page: exit
+  code 7), and the folder is emptied only when it holds `Jellyfesh.exe`.
 * **Ready to Install** shows the folder, for whom, and that the settings and
   library stay in `%APPDATA%\Jellyfesh` and `%LOCALAPPDATA%\Jellyfesh`, also
   after an uninstall.
