@@ -82,6 +82,22 @@ Jellyfesh changes what leaves the device:
   successful one; a removed code turns Pro off at the next check. The
   list's notes are encrypted with the owner's key. Privacy §4 and §5 and
   Terms of Sale §5 describe this.
+* **The Jellyfesh Pro server** (ADR-0043, from v0.1.1, only in builds made
+  with `JF_PRO_SERVER_URL` and `JF_PRO_SERVER_KEYS`): entering a code, and
+  each launch check while the switch is on, sends the code's hash and proof
+  (never the code), a random install ID, the platform, the system and its
+  version, the model (never the device's name) and the Jellyfesh version;
+  the server records them with the IP address and Cloudflare's country and
+  city for it. Kept: device records until 90 days after the last check
+  (counting only time while the switch is on) or 90 days after a sign-out;
+  IP addresses and places 30 days; history 90 days; deleted at once when
+  the owner deletes a code (`server/pro/src/retention.ts`). It runs on
+  Cloudflare Workers and D1 in the owner's own account; Workers Logs are
+  off. Remove Code signs the device out; the owner can sign any device out.
+  The list (format 2) also holds each code's expiry date, device limit and
+  the code itself, encrypted with the owner's key. Settings › Extensions ›
+  Jellyfesh Pro says what entering a code sends. Privacy §1, §3, §4, §5, §7
+  and §9 and Terms of Sale §2, §5 and §8 describe this.
 * **Editions** (ADR-0021 §4, ADR-0033): the direct downloads include the
   unofficial community plugins, off until Allow Unofficial Plugins is on;
   app store copies do not include them.
@@ -93,9 +109,14 @@ Jellyfesh changes what leaves the device:
 
 * Pro includes the Pro features of later versions at no extra cost
   (ADR-0021 §1).
-* A code is personal and may be used on any devices the person owns or
-  controls: codes carry no name and the check sends nothing that could
-  count devices, so no device limit could be enforced anyway.
+* A code is personal and may be used on the devices the person owns or
+  controls, up to its device limit. From v0.1.1 the owner chooses each
+  code's limit (3 by default in the controller) and may give it an expiry
+  date; both must be stated in the offer before the sale (Terms of Sale
+  §5). Builds without the Pro server can't count devices.
+* The owner may sign out a device they believe isn't the holder's, and
+  doesn't shorten an expiry that was sold except when a code is removed
+  (Terms of Sale §5).
 * Lost codes are sent again on request with the order number (the owner
   can note the order with the code in the controller), and codes are
   delivered by email.
@@ -134,6 +155,15 @@ Jellyfesh changes what leaves the device:
   breach (EULA §12).
 * **Removing codes** from the list after refunds, chargebacks or
   publication, which turns Pro off on devices that check (Terms of Sale §5).
+* **The Pro server's records** (Privacy §4, §7): the legal bases for
+  device records, IP addresses and approximate locations (contract and
+  legitimate interest are assumed), whether the notice in Settings and the
+  first-launch welcome is enough or consent is needed, Cloudflare as
+  processor (its data processing addendum) and international transfers,
+  and whether the retention periods (90 days, 30 for addresses) suit.
+* **Device limits and expiry dates** for consumers: how they must be shown
+  before the sale, signing out devices, and whether a code with an expiry
+  date is still a "one-time purchase" (Terms of Sale §2, §5).
 * **Community plugins.** Release pages offer the unofficial NetEase Cloud
   Music and QQ Music plugins, made in this repository, as separate
   downloads. They use the services' private web interfaces and may be
