@@ -197,7 +197,7 @@ WINDOWS = {
     },
 }
 
-# The Mac: the installer package (its Destination Select and Customize steps) and the disk image.
+# The Mac: the installer package (its Destination Select step) and the disk image.
 MAC = {
     "en": {
         "where_h": "Where Jellyfesh installs",
@@ -206,11 +206,10 @@ MAC = {
                   "an administrator’s password.",
         "pkg_all": "Install for all users of this computer: /Applications; the Installer asks for an "
                    "administrator’s password.",
-        "pkg_custom": "Installation Type › Customize lets you choose another folder for Jellyfesh in its Location "
-                      "column.",
         "dmg_where": "Drag Jellyfesh to Applications, or to any folder you like: ~/Applications, the Applications "
                      "folder in your home folder, keeps it for you only. Open it from there.",
-        "pkg_alt": "The disk image, Jellyfesh-<version>-macOS.dmg, holds the same app: drag it into any folder.",
+        "pkg_alt": "For another folder, use the disk image, Jellyfesh-<version>-macOS.dmg: it holds the same app, "
+                   "to drag into any folder.",
         "data": "Your settings and library are kept apart from the app, in ~/Library/Application Support/Jellyfesh, "
                 "and stay when you remove it.",
         "uninstall": "To uninstall, drag Jellyfesh from its folder to the Trash.",
@@ -226,10 +225,10 @@ MAC = {
         "pkg_where": "「インストール先の選択」の手順（または「インストールの種類」›「インストール先を変更…」）で選びます：",
         "pkg_me": "自分専用にインストール：ホームフォルダの「アプリケーション」フォルダ（~/Applications）。管理者のパスワードは不要です。",
         "pkg_all": "このコンピュータのすべてのユーザ用にインストール：/Applications。インストーラが管理者のパスワードを求めます。",
-        "pkg_custom": "「インストールの種類」›「カスタマイズ」では、「場所」の列で Jellyfesh をほかのフォルダに入れられます。",
         "dmg_where": "Jellyfesh を「アプリケーション」フォルダ、または好きなフォルダにドラッグしてください。ホームフォルダの"
                      "「アプリケーション」フォルダ（~/Applications）なら自分専用になります。そこから開きます。",
-        "pkg_alt": "ディスクイメージ Jellyfesh-<version>-macOS.dmg にも同じアプリが入っています。好きなフォルダにドラッグできます。",
+        "pkg_alt": "ほかのフォルダに入れるときは、ディスクイメージ Jellyfesh-<version>-macOS.dmg を使います。同じアプリが入っていて、"
+                   "好きなフォルダにドラッグできます。",
         "data": "設定とライブラリはアプリとは別に ~/Library/Application Support/Jellyfesh に保存され、アプリを削除しても残ります。",
         "uninstall": "アンインストールするには、Jellyfesh をフォルダからゴミ箱にドラッグします。",
         "needs": "Jellyfesh には macOS 14.2 以降と、Apple シリコンまたは Intel プロセッサを搭載した Mac が必要です。",
@@ -244,10 +243,9 @@ MAC = {
         "pkg_where": "在“目的宗卷选择”步骤（或“安装类型” › “更改安装位置…”）中选择：",
         "pkg_me": "仅为我安装：你个人文件夹中的“应用程序”文件夹（~/Applications），无需管理员密码。",
         "pkg_all": "为这台电脑的所有用户安装：/Applications；安装器会要求输入管理员密码。",
-        "pkg_custom": "“安装类型” › “自定”可以在“位置”一栏中为 Jellyfesh 选择其他文件夹。",
         "dmg_where": "将 Jellyfesh 拖到“应用程序”文件夹，或拖到你喜欢的任何文件夹：个人文件夹中的“应用程序”文件夹（~/Applications）"
                      "仅供你使用。然后从那里打开。",
-        "pkg_alt": "磁盘映像 Jellyfesh-<version>-macOS.dmg 中是同一个应用：可以把它拖到任何文件夹。",
+        "pkg_alt": "如需安装到其他文件夹，请使用磁盘映像 Jellyfesh-<version>-macOS.dmg：其中是同一个应用，可以把它拖到任何文件夹。",
         "data": "你的设置和资料库与应用分开保存在 ~/Library/Application Support/Jellyfesh 中，移除应用后仍会保留。",
         "uninstall": "如需卸载，将 Jellyfesh 从其所在文件夹拖到废纸篓。",
         "needs": "Jellyfesh 需要 macOS 14.2 或更高版本，以及搭载 Apple 芯片或 Intel 处理器的 Mac。",
@@ -260,10 +258,9 @@ MAC = {
         "pkg_where": "在「選擇目標位置」步驟（或「安裝類型」›「更改安裝位置⋯」）中選擇：",
         "pkg_me": "只為我安裝：你個人專屬資料夾中的「應用程式」資料夾（~/Applications），無需管理者密碼。",
         "pkg_all": "為這部電腦的所有使用者安裝：/Applications；安裝程式會要求輸入管理者密碼。",
-        "pkg_custom": "「安裝類型」›「自訂」可以在「位置」欄中為 Jellyfesh 選擇其他資料夾。",
         "dmg_where": "將 Jellyfesh 拖到「應用程式」資料夾，或拖到你喜歡的任何資料夾：個人專屬資料夾中的「應用程式」資料夾（~/Applications）"
                      "只供你使用。然後從那裡開啟。",
-        "pkg_alt": "磁碟映像檔 Jellyfesh-<version>-macOS.dmg 中是同一個應用程式：可以把它拖到任何資料夾。",
+        "pkg_alt": "如需安裝到其他資料夾，請使用磁碟映像檔 Jellyfesh-<version>-macOS.dmg：其中是同一個應用程式，可以把它拖到任何資料夾。",
         "data": "你的設定和資料庫與應用程式分開儲存在 ~/Library/Application Support/Jellyfesh 中，移除應用程式後仍會保留。",
         "uninstall": "如需解除安裝，將 Jellyfesh 從其所在資料夾拖到垃圾桶。",
         "needs": "Jellyfesh 需要 macOS 14.2 或以上版本，以及搭載 Apple 晶片或 Intel 處理器的 Mac。",
@@ -481,7 +478,7 @@ def mac_welcome(lang):
         f"<h1>{html.escape(t['title'])}</h1>", p(t["intro"]),
         f"<h2>{html.escape(m['where_h'])}</h2>", p(m["pkg_where"]),
         f"<ul><li>{html.escape(m['pkg_me'])}</li><li>{html.escape(m['pkg_all'])}</li></ul>",
-        p(m["pkg_custom"]), p(m["data"]), p(m["uninstall"]), p(m["pkg_alt"]),
+        p(m["pkg_alt"]), p(m["data"]), p(m["uninstall"]),
     ])
     return mac_html(lang, t["title"], body)
 

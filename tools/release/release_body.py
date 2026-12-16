@@ -47,7 +47,7 @@ def how_to(platform, name, args):
         return text
     if platform == "macOS installer":
         text = ("Open it: its steps show the guide, then install Jellyfesh for you only (~/Applications) or"
-                " for all users (/Applications), or in another folder under Customize.")
+                " for all users (/Applications). For another folder, use the disk image.")
         if not args.pkg_notarized:
             text += (" Not signed and notarized yet: if macOS won't open it, choose Open Anyway in System"
                      " Settings › Privacy & Security.")
