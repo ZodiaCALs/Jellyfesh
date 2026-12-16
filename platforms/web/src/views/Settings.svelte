@@ -367,7 +367,7 @@
               <span class="preview glass-style {id}" aria-hidden="true" style={previewStyle(app.theme.appearance)}>
                 <span class="blob one"></span>
                 <span class="blob two"></span>
-                <span class="pane"></span>
+                <span class="pane"><span class="frost"><span class="blob one"></span><span class="blob two"></span></span></span>
               </span>
               <span class="name">{GLASS_STYLE_NAMES[id]}</span>
             </label>
@@ -1138,7 +1138,9 @@
       var(--jf-fluid-0, var(--pv-sky));
   }
   /* The glass styles (ADR-0039): a pane in each style over the same colours. Their recipes are the
-     tokens' (glass-styles.*): tint alpha and blur ×, saturation, and three tints of their own. */
+     tokens' (glass-styles.*): tint alpha and blur ×, saturation, and three tints of their own. The
+     pane holds a still copy of what lies behind it, blurred once (a filter, not a live
+     backdrop-filter, so six panes cost no live blur layers), under the style's tint. */
   .glass-styles .preview {
     width: 88px;
     height: 60px;
@@ -1146,12 +1148,27 @@
   }
   .glass-style .pane {
     inset: 12px 10px 12px 22px;
+    overflow: hidden;
     --style-tint: var(--jf-cloud);
     --style-alpha: var(--jf-glass-styles-standard-alpha);
     --style-blur: var(--jf-glass-styles-standard-blur);
     --style-sat: var(--jf-glass-styles-standard-sat);
+    background: var(--pv-sky);
+    backdrop-filter: none;
+  }
+  .glass-style .pane::after {
+    content: '';
+    position: absolute;
+    inset: 0;
     background: color-mix(in srgb, var(--style-tint) calc(var(--jf-glass-veil-alpha, 0.62) * var(--style-alpha) * 100%), transparent);
-    backdrop-filter: blur(calc(8px * var(--style-blur))) saturate(var(--style-sat));
+  }
+  .glass-style .frost {
+    position: absolute;
+    left: -22px;
+    top: -12px;
+    width: 88px;
+    height: 60px;
+    filter: blur(calc(6px * var(--style-blur))) saturate(var(--style-sat));
   }
   .glass-style.clear .pane {
     --style-alpha: var(--jf-glass-styles-clear-alpha);
