@@ -426,6 +426,18 @@ first-chance exception, so the first error of a failed start is there even when
 something later catches it. Lines carry the time and the process id. **Open Log
 Folder** is in Settings › About; a person reporting a problem sends `app.log`.
 
+**The core's log** (v0.1.1). The core and its plugins log through `tracing`,
+which the app does not keep by default. With the environment variable `JF_LOG`
+set to a filter when Jellyfesh starts (`info`, or `info,jf_plugin=debug` for
+the plugins' own lines, such as a sign-in's statuses), the core writes
+`core.log` beside `app.log` (`JF_LOG_DIR` moves both; `core/jf-ffi/src/log_file.rs`).
+A log over 5 MB starts again. Nothing is written without `JF_LOG`; plugins
+never log secrets. For the installer's build, quit Jellyfesh, then in
+PowerShell `$env:JF_LOG = "info,jf_plugin=debug"` and start `Jellyfesh.exe`
+from the same window; for the Microsoft Store build, `setx JF_LOG
+"info,jf_plugin=debug"`, sign out of Windows and in again, and start
+Jellyfesh (`setx JF_LOG ""` turns it off).
+
 **A failed start is shown, never silent.** A failure before the main window is
 open is logged in full and shown: a small window ("Jellyfesh Could Not Start",
 the stage and the error, the log file's path and **Open Log Folder**), or a

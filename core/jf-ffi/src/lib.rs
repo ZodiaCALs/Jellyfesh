@@ -24,6 +24,7 @@ pub mod c_api;
 mod convert;
 mod error;
 mod external;
+mod log_file;
 mod secrets;
 pub mod types;
 
