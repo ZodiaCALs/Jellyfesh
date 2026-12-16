@@ -906,9 +906,10 @@ ADR-0038, in every app.
   Each artist with a page is its own link: library songs open the library's
   artist and album pages; a source's song opens the source's pages when its
   plugin gave their ids (its primary artist and its album); everything else
-  is plain text. A link is underlined while pointed at, reachable with Tab
-  (or the screen reader) with the name as its label and Go to Artist or Go
-  to Album as its hint, and choosing it closes Now Playing and opens the
+  is plain text. A link is underlined while pointed at, reached by the
+  screen reader (and by Tab where the platform's text links take focus:
+  Windows, Linux, the web) with the name as its label and Go to Artist or
+  Go to Album as its hint, and choosing it closes Now Playing and opens the
   page the way the player bar's names do.
 
 ## Settings
