@@ -8,7 +8,7 @@
 use adw::prelude::*;
 use jf_core::{CodeProblem, Command};
 
-use crate::logic::pro::{self, Checked, CodeProblemWords, Entry, Status};
+use crate::logic::pro::{self, Checked, CodeProblemWords, Entry, Sent, Status};
 use crate::ui::i18n::{tr, trf};
 use crate::ui::state::{Change, app, spawn};
 
@@ -25,6 +25,31 @@ pub fn code_problem_text(problem: CodeProblemWords) -> String {
         }
         CodeProblemWords::Invalid => tr(
             "Couldn’t check the code: the code list couldn’t be verified. Update Jellyfesh, then try again.",
+        ),
+        CodeProblemWords::Limit { devices } => trf(
+            "This code has reached its device limit ({count}). Remove it from one of its devices, or ask the seller to sign one out.",
+            &[(
+                "count",
+                &devices.map_or_else(|| "?".to_owned(), |n| n.to_string()),
+            )],
+        ),
+        CodeProblemWords::Expired => tr("This code has expired."),
+    }
+}
+
+/// The line under the status while a code with an expiry works.
+pub fn expiry_text(last_ms: i64) -> String {
+    trf("This code works until {date}.", &[("date", &date(last_ms))])
+}
+
+/// What entering a code sends (ADR-0043 §7).
+pub fn sent_text(sent: Sent) -> String {
+    match sent {
+        Sent::Server => tr(
+            "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.",
+        ),
+        Sent::List => tr(
+            "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.",
         ),
     }
 }
@@ -53,6 +78,7 @@ pub fn status_text(status: &Status) -> String {
         Status::On {
             suffix,
             checked: Checked::Today,
+            signed_in: false,
         } => trf(
             "Pro is on · code …-{suffix} · checked today",
             &[("suffix", suffix)],
@@ -60,8 +86,25 @@ pub fn status_text(status: &Status) -> String {
         Status::On {
             suffix,
             checked: Checked::On(at),
+            signed_in: false,
         } => trf(
             "Pro is on · code …-{suffix} · checked {date}",
+            &[("suffix", suffix), ("date", &date(*at))],
+        ),
+        Status::On {
+            suffix,
+            checked: Checked::Today,
+            signed_in: true,
+        } => trf(
+            "Pro is on · code …-{suffix} · signed in on this device · checked today",
+            &[("suffix", suffix)],
+        ),
+        Status::On {
+            suffix,
+            checked: Checked::On(at),
+            signed_in: true,
+        } => trf(
+            "Pro is on · code …-{suffix} · signed in on this device · checked {date}",
             &[("suffix", suffix), ("date", &date(*at))],
         ),
         Status::Checking => tr("Checking your code…"),
@@ -79,6 +122,13 @@ pub fn status_text(status: &Status) -> String {
             tr("Pro is paused: the code list couldn’t be verified. Update Jellyfesh, then try again.")
         }
         Status::Removed => tr("This code was removed, so Pro is off."),
+        Status::Expired { last_ms } => trf(
+            "This code expired on {date}, so Pro is off.",
+            &[("date", &date(*last_ms))],
+        ),
+        Status::SignedOut => tr(
+            "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.",
+        ),
         Status::Inactive => tr("AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."),
     }
 }
@@ -284,7 +334,7 @@ pub fn enter_code() {
             Entry::Refused(error) => {
                 sent.set(None);
                 if let Some(p) = problem_weak.upgrade() {
-                    p.set_label(&code_problem_text(pro::code_problem(error)));
+                    p.set_label(&code_problem_text(pro::code_problem(error, state.devices_in_use)));
                     p.set_visible(true);
                 }
                 if let (Some(b), Some(e)) = (activate_weak.upgrade(), entry_weak.upgrade()) {

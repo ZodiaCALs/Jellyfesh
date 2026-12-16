@@ -119,6 +119,9 @@ fn config() -> Option<Config> {
     // AI Lyrics on this device: whisper.cpp, with its models in
     // <data>/speech-models (the core's default store).
     config.speech = jf_speech::recognizer();
+    // What the Jellyfesh Pro server is told about this computer when a code
+    // signs it in (ADR-0043): the system and the model, never its name.
+    config.device = this_device();
     // Screenshot runs of debug builds can turn on Pro Preview, so that
     // Customize's look shows (JELLYFESH_PRO_PREVIEW=1); release builds take
     // Preview only from their build (JF_PRO_PREVIEW).
@@ -127,6 +130,25 @@ fn config() -> Option<Config> {
         config.pro.preview = true;
     }
     Some(config)
+}
+
+/// This computer for the Jellyfesh Pro server: the host's os-release (the
+/// Flatpak sees it at /run/host), and the firmware's vendor and product.
+fn this_device() -> jf_core::DeviceDetails {
+    let read = |path: &str| std::fs::read_to_string(path).unwrap_or_default();
+    let os_release = ["/run/host/os-release", "/etc/os-release", "/usr/lib/os-release"]
+        .iter()
+        .map(|path| read(path))
+        .find(|text| !text.trim().is_empty())
+        .unwrap_or_default();
+    jf_core::DeviceDetails {
+        platform: "linux".into(),
+        os: crate::logic::device::os_name(&os_release),
+        model: crate::logic::device::model(
+            &read("/sys/class/dmi/id/sys_vendor"),
+            &read("/sys/class/dmi/id/product_name"),
+        ),
+    }
 }
 
 /// The official plugins installed next to the app (`<prefix>/share/jellyfesh/plugins`,

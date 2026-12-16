@@ -2639,6 +2639,51 @@ msgstr ""
 msgid "This code was removed, so Pro is off."
 msgstr "このコードは削除されたため、Pro はオフです。"
 
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · signed in on this device · checked today"
+msgstr "Pro はオン · コード …-{suffix} · このデバイスでサインイン中 · 今日確認済み"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · signed in on this device · checked {date}"
+msgstr "Pro はオン · コード …-{suffix} · このデバイスでサインイン中 · {date} に確認済み"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code works until {date}."
+msgstr "このコードは {date} まで使えます。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code expired on {date}, so Pro is off."
+msgstr "このコードは {date} に期限が切れたため、Pro はオフです。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in."
+msgstr "このデバイスはこのコードからサインアウトされたため、Pro はオフです。もう一度サインインするには、コードを入力し直してください。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code has reached its device limit ({count}). Remove it from one of its devices, or ask the seller to sign one out."
+msgstr "このコードはデバイスの上限（{count}）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code has expired."
+msgstr "このコードは期限切れです。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out."
+msgstr "コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code."
+msgstr "Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。"
+
 #: src/ui/pro.rs:77
 #, no-c-format
 msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."

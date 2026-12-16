@@ -19,6 +19,7 @@ pub mod comments;
 #[cfg(test)]
 pub mod contrast;
 pub mod details;
+pub mod device;
 pub mod discover;
 pub mod downloads;
 pub mod easing;
