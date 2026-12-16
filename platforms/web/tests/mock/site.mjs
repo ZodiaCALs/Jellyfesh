@@ -1,7 +1,8 @@
 // The website's own files (website/), served as GitHub Pages would, for the controller's tests
-// (website/admin, ADR-0032 §4): http://127.0.0.1:4660/admin/. Its admin/config.json is what
-// tools/release/build_site.py writes, for an invented repository and the TEST key (key id 3, seed
-// [7; 32], never a release key).
+// (website/admin, ADR-0032 §4, ADR-0043): http://127.0.0.1:4660/admin/. Its admin/config.json is
+// what tools/release/build_site.py writes, for an invented repository, the TEST key (key id 3, seed
+// [7; 32], never a release key) and a Pro server at a local address, whose origin build_site.py would
+// also add to the page's Content-Security-Policy (the tests answer for that server with page.route).
 
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -25,7 +26,18 @@ export const SITE_CONFIG = {
   branch: 'pro-codes',
   path: 'pro-codes.json',
   public_keys: '3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c',
+  // A local address nothing listens on: the tests answer for the Pro server with page.route, and
+  // block every request to any other host, so nothing leaves this computer.
+  server_url: 'http://127.0.0.1:4661',
 };
+
+/** The controller's page as build_site.py's admin_page writes it: the Pro server's origin added to
+ * what its Content-Security-Policy lets it connect to. */
+function adminPage(source) {
+  const allowed = "connect-src 'self' https://api.github.com;";
+  if (!source.includes(allowed)) throw new Error('admin/index.html has no connect-src for the Pro server');
+  return source.replace(allowed, `connect-src 'self' https://api.github.com ${SITE_CONFIG.server_url};`);
+}
 
 export async function startSite({ port }) {
   const server = createServer(async (req, res) => {
@@ -41,7 +53,8 @@ export async function startSite({ port }) {
       return;
     }
     try {
-      const body = await readFile(file);
+      let body = await readFile(file);
+      if (path === '/admin/index.html') body = adminPage(body.toString('utf8'));
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
     } catch {
       res.writeHead(404).end('Not Found');
