@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- installLocation auto (ADR-0042): Android installs Jellyfesh where it chooses, and on phones that
+     allow it the person can move it to an SD card in Android's settings (Apps › Jellyfesh ›
+     Storage). Its private data and databases stay on internal storage. While the card is
+     taken out or unmounted, Android stops Jellyfesh, playback service included, until it is back. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:tools="http://schemas.android.com/tools"
+    android:installLocation="auto">
 
     <!-- Library access, option C: MediaStore for an instant list (media permission), SAF folders
          for the rest or instead of the permission. -->
