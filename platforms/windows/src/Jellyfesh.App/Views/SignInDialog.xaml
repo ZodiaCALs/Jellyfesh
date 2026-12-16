@@ -17,10 +17,15 @@
     PrimaryButtonClick="OnPrimaryClick">
 
     <StackPanel MinWidth="360" MaxWidth="440" Spacing="16">
-        <StackPanel x:Name="WaitingPanel" Orientation="Horizontal" Spacing="12">
-            <ProgressRing Width="24" Height="24" IsActive="True" />
-            <TextBlock x:Name="WaitingText" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind Flow.Message, Mode=OneWay}" />
-        </StackPanel>
+        <!-- A grid, not a horizontal StackPanel: the plugin's sentence wraps instead of running out of the sheet. -->
+        <Grid x:Name="WaitingPanel" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ProgressRing Width="24" Height="24" VerticalAlignment="Top" IsActive="True" />
+            <TextBlock x:Name="WaitingText" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind Flow.Message, Mode=OneWay}" />
+        </Grid>
 
         <StackPanel x:Name="QrPanel" Spacing="12" Visibility="Collapsed">
             <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Flow.QrHint, Mode=OneWay}" />
