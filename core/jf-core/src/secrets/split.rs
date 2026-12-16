@@ -376,6 +376,9 @@ mod tests {
     #[derive(Clone, Default)]
     struct Manager(Arc<Mutex<ManagerState>>);
 
+    /// What another process does between two reads (see `after_read`).
+    type Meanwhile = Box<dyn FnOnce(&mut BTreeMap<String, String>) + Send>;
+
     #[derive(Default)]
     struct ManagerState {
         entries: BTreeMap<String, String>,
@@ -385,7 +388,7 @@ mod tests {
         /// Reads of these keys fail.
         unreadable: BTreeSet<String>,
         /// Runs once, after the next read of this key (another process).
-        after_read: Option<(String, Box<dyn FnOnce(&mut BTreeMap<String, String>) + Send>)>,
+        after_read: Option<(String, Meanwhile)>,
     }
 
     impl fmt::Debug for Manager {
