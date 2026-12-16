@@ -39,6 +39,9 @@ const MAX_COVERS: usize = 20_000;
 const TIMEOUT_MS: u32 = 15_000;
 /// Where the device cookies are kept (the plugin's storage, per account).
 const DEVICE: &str = "web-device";
+/// Wait at most this long for the web player's page: it is best effort, and
+/// a sign-in step has 30 s for it and the key request together.
+const PAGE_TIMEOUT_MS: u32 = 5_000;
 
 /// The signed-in account, as kept in the keystore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,7 +159,7 @@ pub fn open_web_player() {
             "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         )
         .header("cookie", &device().cookies())
-        .timeout_ms(TIMEOUT_MS)
+        .timeout_ms(PAGE_TIMEOUT_MS)
         .send();
     match result {
         Ok(response) => jf_plugin_sdk::debug!(

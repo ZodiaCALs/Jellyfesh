@@ -335,7 +335,9 @@ or hanging plugin never holds up a command or a snapshot.
   `jellyfesh/<plugin>/<name>` for a plugin without accounts): the one the app passes in `SourcesConfig::secrets` (the FFI
   shells pass Keychain, Credential Manager or Android Keystore
   implementations), otherwise the system keystore through `keyring` (Keychain
-  on macOS, Credential Manager on Windows, the Secret Service on Linux). The
+  on macOS, in one item; Credential Manager on Windows, where a secret longer
+  than one entry's 2,560 bytes of UTF-16 takes several, ADR-0027 amendment 1;
+  the Secret Service on Linux). The
   store is checked once at start, off the actor. When it cannot be reached,
   sign-ins stay in memory until the app quits: `SourcesSnapshot::secret_storage`
   is `SessionOnly` and an `Error` says so (once a plugin that signs in is
