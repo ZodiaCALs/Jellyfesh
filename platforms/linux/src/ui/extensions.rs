@@ -221,6 +221,31 @@ fn pro_rows_now() -> Vec<gtk::Widget> {
         row.add_suffix(&remove);
     }
     out.push(row.upcast());
+    // The code's expiry, and what entering a code sends (ADR-0043).
+    for line in [
+        pro_words::expiry(&state).map(pro::expiry_text),
+        pro_words::sent(&state).map(pro::sent_text),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let label = gtk::Label::builder()
+            .label(&line)
+            .wrap(true)
+            .xalign(0.0)
+            .margin_top(8)
+            .margin_bottom(8)
+            .margin_start(12)
+            .margin_end(12)
+            .css_classes(["dim-label"])
+            .build();
+        let row = gtk::ListBoxRow::builder()
+            .child(&label)
+            .activatable(false)
+            .selectable(false)
+            .build();
+        out.push(row.upcast());
+    }
     if actions.enter_code {
         let enter = adw::ActionRow::builder()
             .title(tr("Enter Code…"))
