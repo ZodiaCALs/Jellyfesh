@@ -10,7 +10,7 @@ whose **release workflow** builds and publishes each version, and whose
 | --- | --- | --- |
 | `ci.yml` | pushes and pull requests | Rust checks and tests on Linux, macOS and Windows, licences, the audio check, the bindings, and the macOS, Windows and Android app builds |
 | `web.yml` | pushes and pull requests; on `main`, by hand, and after each release it also deploys | Jellyfesh Web's build and tests; the website on GitHub Pages |
-| `release.yml` | a version tag (`v0.1.0`), or Run workflow | one installation file per platform and `SHA256SUMS.txt`; for a pushed tag (or with "Publish" ticked) a GitHub release with them and a Download table, a full release for `vX.Y.Z` of 0.1.0 or later and a pre-release for any other tag ([Full release or pre-release](#full-release-or-pre-release)), otherwise one download on the run's page; the app stores' packages as run artifacts when their secrets are set |
+| `release.yml` | a version tag (`v0.1.0`), or Run workflow | the installation files of every platform and `SHA256SUMS.txt`; for a pushed tag (or with "Publish" ticked) a GitHub release with them and a Download table, a full release for `vX.Y.Z` of 0.1.0 or later and a pre-release for any other tag ([Full release or pre-release](#full-release-or-pre-release)), otherwise one download on the run's page; the app stores' packages as run artifacts when their secrets are set |
 
 ## Before you push
 
@@ -156,21 +156,25 @@ and on github.com; no command line.
 
 ## What a release holds
 
-One file for each platform, named after the version, and nothing else:
+These files, named after the version, and nothing else; where each installs
+and how to choose another place is in [`install.md`](install.md) (ADR-0042):
 
 | File | What it is |
 | --- | --- |
-| `Jellyfesh-<version>-macOS.dmg` | The app for Apple silicon and Intel Macs; signed with the Developer ID and notarized when the Apple secrets are set |
-| `Jellyfesh-<version>-Windows-Setup.exe` | One installer for x64 and Arm64 PCs (Inno Setup, `platforms/windows/installer/`): for the current user without administrator rights, with a Start menu shortcut and an uninstaller, over any earlier version; signed when the Windows secrets are set |
+| `Jellyfesh-<version>-macOS.dmg` | The app for Apple silicon and Intel Macs, in a window that says to drag it to Applications or any folder, with a Read Me; signed with the Developer ID and notarized when the Apple secrets are set |
+| `Jellyfesh-<version>-macOS.pkg` | The same app as an installer package (from v0.1.1): the guide in its steps, then for this user (`~/Applications`), for all users (`/Applications`) or another folder under Customize; signed with the Developer ID Installer when `APPLE_DEVELOPER_ID_INSTALLER_P12` is set, and then notarized with the Apple notary secrets |
+| `Jellyfesh-<version>-Windows-Setup.exe` | One installer for x64 and Arm64 PCs (Inno Setup, `platforms/windows/installer/`): the guide first, then for the current user without administrator rights (the default) or for all users, in the folder the person chooses, with a Start menu shortcut and an uninstaller, over any earlier version where it is; signed when the Windows secrets are set |
 | `Jellyfesh-<version>-Linux.flatpak` | The Flatpak bundle: `flatpak install --user` fetches its GNOME runtime from Flathub (`flatpak build-bundle --runtime-repo`) |
+| `Jellyfesh-<version>-Linux-x86_64.tar.gz` | The Linux app as a tarball (from v0.1.1, docs/linux.md): `./install.sh` shows the guide, asks where to install (`~/.local`, `/usr/local` with sudo, or another folder), adds the menu entry and writes an uninstall script; built on Ubuntu 24.04 (GTK 4.14, libadwaita 1.5), its README names the glibc it needs |
 | `Jellyfesh-<version>-Android.apk` | Signed with Jellyfesh's own release key |
 | `Jellyfesh-<version>-Android-Unofficial.apk` | In place of the one above when the Android secrets are not set (the owner's decision of 2026-12-14, "make android release unofficial for now"): an unofficial build, signed with a key the workflow makes for that build and throws away, never with a key that could pass for Jellyfesh's own. Android installs an update only over an app signed with the same key, so a later version can't install over it: the release's text and the website say to uninstall it first, which removes its settings and sign-ins. There is no Google Play bundle then |
 | `Jellyfesh-<version>-Web.zip` | Jellyfesh Web to host yourself |
 | `Jellyfesh-<version>-Community-Plugins.zip` | The unofficial NetEase Cloud Music and QQ Music plugins as files. The downloads above bundle them, off until **Allow Unofficial Plugins** is on (ADR-0033); the zip, with its README, is for installing one again with Install from File… after uninstalling it, or into an older version |
 | `SHA256SUMS.txt` | The SHA-256 of each file above |
 
-The release's text is a **Download** table, one row per platform with its
-file, requirements and how to install it, then a link to
+The release's text is a **Download** table, one row per file with its
+requirements and how to install it, a link to the installation guide (the
+website's `install.html` and `docs/install.md`), then a link to
 `docs/releases/vX.Y.Z.md` (`tools/release/release_body.py`). The website's
 download page lists the same files: `web.yml` reads them, with their
 checksums, from the release the website follows: the newest full release
@@ -240,6 +244,7 @@ in base64 (`base64 < FILE | gh secret set NAME`, or paste the output of
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | Jellyfesh's Android release keystore (above); it also signs the Google Play bundle as its upload key | The APK is an unofficial build signed with a temporary key (`Jellyfesh-<version>-Android-Unofficial.apk`), and there is no Google Play bundle |
 | `PLAY_LICENSE_KEY` | secret or variable | Play Console → Monetize with Play → Monetization setup → Licensing: the app's base64 public key (not secret) | `BuildConfig.PLAY_LICENSE_KEY` is empty and the app cannot check the signatures of Play purchases |
 | `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_PASSWORD` | secrets | the Developer ID Application certificate with its private key (.p12, base64) and its password | The macOS app is ad-hoc signed and not notarized |
+| `APPLE_DEVELOPER_ID_INSTALLER_P12`, `APPLE_DEVELOPER_ID_INSTALLER_PASSWORD` | secrets | the Developer ID Installer certificate with its private key (.p12, base64) and its password; the password may be left out when it is `APPLE_DEVELOPER_ID_PASSWORD`'s | The macOS installer package is unsigned and not notarized (a notice says so): macOS asks to allow it in System Settings › Privacy & Security before it opens |
 | `APPLE_TEAM_ID` | secret | the 10-character team ID | The identities of any team in the .p12 files are used |
 | `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_NOTARY_KEY` | secrets | an App Store Connect API key (Users and Access → Integrations → App Store Connect API, role Developer): its key ID, the issuer ID and the text of its `AuthKey_<id>.p8` | Not notarized |
 | `APPLE_MAS_APP_P12`, `APPLE_MAS_INSTALLER_P12`, `APPLE_MAS_PASSWORD` | secrets | the Apple Distribution and Mac Installer Distribution certificates (.p12, base64) and their password | No Mac App Store package |

@@ -1084,11 +1084,58 @@ this order:
 
 **About**: **Keyboard Shortcuts** on desktops and the web (the shared keys
 listed under Keyboard, with the platform's modifier); the version (from the
-build, never typed in), and the website and the third-party licences where
-the build knows where they are published;
+build, never typed in), **Welcome Guide…** (v0.1.1, below), and the website
+and the third-party licences where the build knows where they are published;
 **Licence Agreement** and **Privacy Policy**. Direct downloads also have
 **Check for Updates** and **Check for Updates Automatically**; when a newer
 version exists, "Jellyfesh {version} Is Available" and **View Release**.
+
+### Welcome Guide (v0.1.1, ADR-0042)
+
+Every app opens **Welcome to Jellyfesh** once, as a sheet over its window at
+the first launch after which the core's `Settings::welcome_seen` is still off
+(a new data folder, and settings saved before v0.1.1). Closing it any way
+(**Continue**, Esc or Back, the sheet's close button, a tap outside) sends
+the settings with `welcome_seen` on, which the core then keeps on whatever
+copy of the settings an app sends later. **Settings › About › Welcome Guide…**
+opens it again and changes nothing. Test runs keep it shut: XCTest on macOS,
+`--smoke-test` on Windows (whose smoke test opens and closes it as a step
+instead), Jellyfesh Web's `?e2e` unless the address also has `&welcome`, and
+the Android screenshot test's fake core, which has seen it. In order:
+
+1. "An elegant, lightweight music player."
+2. **Where Jellyfesh Is Installed**, on desktops: "Jellyfesh is installed
+   here:" and the app's own path, selectable (the app bundle on macOS, the
+   folder Setup chose on Windows, the executable on Linux, or in a Flatpak
+   the app's folder on the host from `/.flatpak-info` with "Installed with
+   Flatpak."), then "Your library and settings are kept apart from the app,
+   so they stay when you remove or move it." Android says instead "Where your
+   phone allows it, Android’s settings can move Jellyfesh to an SD card.";
+   Jellyfesh Web's part is headed Jellyfesh Web: "Jellyfesh Web runs in this
+   browser: nothing is installed, and your library and settings are kept in
+   this browser.", with the page's address.
+3. **What’s Free**: "Everything but Jellyfesh Pro: your library and sources,
+   lyrics, Radio, downloads, the equalizer and every setting."
+4. **Jellyfesh Pro**: the Pro sheet's sentence (AI Lyrics, AI Sorting,
+   Customize), then from the `Pro` slice: "Pro features are free in this
+   preview build." under Pro Preview; otherwise "Unlock it with a code:
+   Settings › Extensions › Jellyfesh Pro › Enter Code…" where the build takes
+   codes, "Buy it in Settings › Extensions › Jellyfesh Pro." where it sells
+   Pro in a store, and in builds sold in no store "App Store and Google Play
+   copies of Jellyfesh sell Pro in their store and take no code."
+5. **Privacy**: "No account, no analytics, no tracking: your library, settings
+   and sign-ins stay on this device." and "A Pro code is checked against a
+   public list on GitHub. The check sends no code and nothing that identifies
+   you; without a code, nothing is downloaded."
+6. **Licence Agreement**, **Privacy Policy** and **Terms of Sale** as links
+   to the website's `legal/` pages where the build knows the website. They are
+   links only, never an agreement to accept, while the texts are drafts.
+7. **Continue**.
+
+Each app's view logic decides what it shows (`logic::welcome` on Linux,
+`WelcomeModel` on Android, `WelcomeInfo` on macOS, `WelcomeViewModel` on
+Windows, `lib/welcome.ts` on the web), with tests; the words are in
+docs/translations.md.
 
 ## Steps that ask first
 

@@ -189,7 +189,7 @@ mini_player (`MiniPlayerSettings`: `keep_on_top` (on),
 `ThemeSnapshot::blurred_cover_light`/`blurred_cover_dark`, the cover at
 96 px blurred under the smallest scrim that keeps ink-90 at 4.5:1, scaled up
 smoothly; `Misty`: the field. `style` is kept in step: Misty is Misty,
-Artwork and Blurred Cover are Artwork; ADR-0029 §6) and panel_material
+Artwork and Blurred Cover are Artwork; ADR-0029 §6), panel_material
 (`Solid`, the default: settings panels on Cloud; `Frosted`: a 90% fill,
 `jf_tokens::panel::FROSTED_ALPHA`, over the toolbar's blur; Misty 1.2
 MAT-05), and from v0.1.1 radio_explore (`RadioExplore`: `Familiar`,
@@ -199,10 +199,13 @@ from its next refill; see "Radio"), `Fluid` among the now_playing_backgrounds
 while Pro is off; `style` stays Artwork), glass_style (`Standard`, the
 default, `Clear`, `Frosted`, `Smoked`, `Milky`, `Deep`; Jellyfesh Pro: draw
 `LookSnapshot.glass_recipe`), fluid_motion (`Calm`, `Flowing`, the
-default, `Lively`; ADR-0039) and vinyl (Now Playing's Vinyl button, off by
+default, `Lively`; ADR-0039), vinyl (Now Playing's Vinyl button, off by
 default: the artwork as a turning record, shown through
-`LookSnapshot::vinyl` while Pro is active; ADR-0038 §4). The core applies
-playback, library, source and
+`LookSnapshot::vinyl` while Pro is active; ADR-0038 §4) and welcome_seen
+(the first-launch welcome guide has been seen: off by default, also in
+settings saved before it, so every app shows the guide once and then
+sends it on; once on, the core keeps it on whatever a later `SetSettings`
+says; ADR-0042). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
 read with its default (nested objects field by field).
