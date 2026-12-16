@@ -4681,6 +4681,28 @@
         }
       }
     },
+    "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入啟用碼後，此裝置會登入 Jellyfesh Pro 伺服器：Jellyfesh 會向它傳送啟用碼的指紋（絕不傳送啟用碼本身）、這次安裝的隨機 ID、裝置的系統和型號以及 Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問伺服器。「移除啟用碼」會讓此裝置登出。"
+          }
+        }
+      }
+    },
     "Equalizer": {
       "localizations": {
         "ja": {
@@ -6195,6 +6217,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "沒有取用權限，Jellyfesh 無法使用 Apple Music。你可以在「系統設定 › 隱私權與安全性 › 媒體與 Apple Music」中允許取用。"
+          }
+        }
+      }
+    },
+    "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。"
           }
         }
       }
@@ -9605,6 +9649,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro 已開啟 · 啟用碼 …-%@ · 今天已檢查"
+          }
+        }
+      }
+    },
+    "Pro is on · code …-%@ · signed in on this device · checked %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro はオン · コード …-%1$@ · このデバイスでサインイン中 · %2$@ に確認済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已开启 · 激活码 …-%1$@ · 已在此设备上登录 · %2$@ 已检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已開啟 · 啟用碼 …-%1$@ · 已在此裝置上登入 · %2$@ 已檢查"
+          }
+        }
+      }
+    },
+    "Pro is on · code …-%@ · signed in on this device · checked today": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro はオン · コード …-%@ · このデバイスでサインイン中 · 今日確認済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已开启 · 激活码 …-%@ · 已在此设备上登录 · 今天已检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 已開啟 · 啟用碼 …-%@ · 已在此裝置上登入 · 今天已檢查"
           }
         }
       }
@@ -13261,6 +13349,72 @@
         }
       }
     },
+    "This code expired on %@, so Pro is off.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードは %@ に期限が切れたため、Pro はオフです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此激活码已于 %@ 过期，因此 Pro 已关闭。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此啟用碼已於 %@ 過期，因此 Pro 已關閉。"
+          }
+        }
+      }
+    },
+    "This code has expired.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードは期限切れです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此激活码已过期。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此啟用碼已過期。"
+          }
+        }
+      }
+    },
+    "This code has reached its device limit (%@). Remove it from one of its devices, or ask the seller to sign one out.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードはデバイスの上限（%@）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此激活码已达到设备上限（%@）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此啟用碼已達裝置上限（%@）。請在其中一台裝置上移除它，或請賣家將一台裝置登出。"
+          }
+        }
+      }
+    },
     "This code isn't valid. If you just got it, try again in a few minutes.": {
       "localizations": {
         "ja": {
@@ -13301,6 +13455,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "此啟用碼已被移除，因此 Pro 已關閉。"
+          }
+        }
+      }
+    },
+    "This code works until %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードは %@ まで使えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此激活码可使用至 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此啟用碼可使用至 %@。"
+          }
+        }
+      }
+    },
+    "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスはこのコードからサインアウトされたため、Pro はオフです。もう一度サインインするには、コードを入力し直してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备已从此激活码退出登录，因此 Pro 已关闭。再次输入激活码即可重新登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此裝置已從此啟用碼登出，因此 Pro 已關閉。再次輸入啟用碼即可重新登入。"
           }
         }
       }

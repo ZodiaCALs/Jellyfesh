@@ -88,6 +88,19 @@ private struct ProSection: View {
                 Text(ProText.status(pro.state))
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // The code's expiry, and what entering a code sends (ADR-0043).
+            if let expiry = ProText.expiry(pro.state) {
+                Text(expiry)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let sent = ProText.sent(pro.state) {
+                Text(sent)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !pro.isActive {
                 if pro.sellsInAppStore {
                     HStack {

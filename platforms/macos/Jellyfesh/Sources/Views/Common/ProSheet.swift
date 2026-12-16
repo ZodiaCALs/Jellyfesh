@@ -155,7 +155,7 @@ struct CodeEntrySheet: View {
     /// Why the code sent did not work: the core's reason, or the command's failure.
     private var problem: String? {
         guard sent, !pro.activating else { return nil }
-        if let refused = pro.state.codeRefusal { return ProText.problem(refused) }
+        if let refused = pro.state.codeRefusal { return ProText.problem(refused, devices: pro.state.devicesInUse) }
         return pro.failure
     }
 
