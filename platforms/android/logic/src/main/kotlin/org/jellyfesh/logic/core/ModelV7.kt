@@ -54,13 +54,19 @@ enum class CodeState {
 
     /** "This code was removed, so Pro is off." */
     Removed,
+
+    /** "This code expired on {date}, so Pro is off." (ADR-0043 §4). */
+    Expired,
+
+    /** "This device was signed out of this code, so Pro is off." (ADR-0043 §3). */
+    SignedOut,
 }
 
 /** Why a check of the code could not answer. */
 enum class CodeProblem { Offline, Unavailable, Invalid }
 
-/** Why Enter Code refused a code (the apps word them, docs/ui.md). */
-enum class CodeError { Malformed, NotListed, Offline, Unavailable, Invalid }
+/** Why Enter Code refused a code (the apps word them, docs/ui.md); Limit and Expired come from the Pro server (ADR-0043). */
+enum class CodeError { Malformed, NotListed, Offline, Unavailable, Invalid, Limit, Expired }
 
 /** The code kept on this device, and what its checks said. */
 data class ProCodeStatus(
@@ -75,6 +81,10 @@ data class ProCodeStatus(
     val problem: CodeProblem?,
     /** The controller's switch: codes are checked at every launch. */
     val checkAtLaunch: Boolean,
+    /** When the code stops working, if it has an expiry (ADR-0043 §4). */
+    val expiresMs: Long? = null,
+    /** This device is signed in with the Pro server (ADR-0043). */
+    val signedIn: Boolean = false,
 )
 
 /** The Pro slice. */
@@ -94,6 +104,10 @@ data class ProSnapshot(
     val entering: Boolean,
     /** Why the last code entered was refused. */
     val codeError: CodeError?,
+    /** With [codeError] Limit: how many devices the code is signed in on. */
+    val devicesInUse: Long? = null,
+    /** Entering a code signs this device in with the Jellyfesh Pro server: Settings says what is sent. */
+    val signsIn: Boolean = false,
 ) {
     companion object {
         val Inactive = ProSnapshot(0, false, ProSource.None, false, emptyList(), true, null, false, null)
