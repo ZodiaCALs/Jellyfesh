@@ -49,6 +49,7 @@ holds the pinned versions.
 | [0039](0039-customize-looks.md) | Customize looks: the interface font (plugin API 1.6), glass styles and the Fluid backdrop, all Jellyfesh Pro | Your v0.1.1 "fonts, blur presets, fluid background" request | Accepted |
 | [0040](0040-radio-range-and-explore.md) | Radio's range: a second hop, the artists' songs, the liked songs in turn, one artist at a time, and Explore (Familiar, Balanced, Adventurous) | Your v0.1.1 "allow radio to reach songs in a wider range" request: both wider by default and Explore | Accepted |
 | [0041](0041-choose-at-each-download.md) | Choose at each download: the Download sheet, Ask Each Time, and the Flatpak's downloads folder | Your v0.1.1 download request ("Choose at each download") | Accepted |
+| [0042](0042-installers-guide-welcome.md) | Installers that let you choose where, an installation guide, and a first-launch welcome | Your v0.1.1 installation path and guide request | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).
