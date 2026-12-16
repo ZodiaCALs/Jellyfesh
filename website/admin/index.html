@@ -14,7 +14,7 @@
 <body>
   <main>
     <h1>Pro Codes</h1>
-    <p class="lede">The owner’s controller for Jellyfesh Pro codes (ADR-0032). It publishes the signed list of codes to the repository on GitHub. The token and the signing key stay in this tab’s memory; only a token you ask it to remember is stored, encrypted.</p>
+    <p class="lede">The owner’s controller for Jellyfesh Pro codes (ADR-0032, ADR-0043). It publishes the signed list of codes to the repository on GitHub, with each code’s expiry and device limit, and shows the devices signed in with a code through the Jellyfesh Pro server. The token and the signing key stay in this tab’s memory; only a token you ask it to remember is stored, encrypted.</p>
     <p id="message" class="message" role="alert" hidden></p>
 
     <section id="signin" aria-labelledby="signin-title">
@@ -47,18 +47,26 @@
       <h2 id="codes-title">Codes</h2>
       <p id="summary" class="summary"></p>
       <p id="key-line" class="hint"></p>
+      <p id="server-line" class="hint"></p>
+      <p id="format-note" class="notice" hidden>This list is in v0.1.0’s format. Your next change publishes it in format 2, with expiry dates and device limits; apps of v0.1.0 can’t read format 2 and ask their users to update Jellyfesh.</p>
       <label class="check switch"><input id="check-at-launch" type="checkbox" role="switch"> Check codes at every launch</label>
-      <p class="hint">Off: apps stop checking codes at launch and keep their last answer; they read this list once a day only to see this switch. On: every launch checks, a removed code turns Pro off, and apps that can’t check keep Pro for 14 days.</p>
+      <p class="hint">Off: apps stop checking codes at launch and keep their last answer (an expiry still ends a code); they read this list once a day only to see this switch, and send the Pro server nothing. On: every launch checks, a removed code or a signed-out device loses Pro, and apps that can’t check keep Pro for 14 days, never past a code’s expiry.</p>
 
       <h3>Add Code</h3>
       <form id="add-form" novalidate>
         <label for="note">Note</label>
         <input id="note" name="note" autocomplete="off" aria-describedby="note-hint">
         <p id="note-hint" class="hint">Who the code is for. Encrypted with a key only your signing key gives; apps never read it.</p>
+        <label for="limit">Device Limit</label>
+        <input id="limit" name="limit" type="number" min="1" max="1000" inputmode="numeric" value="3" aria-describedby="limit-hint">
+        <p id="limit-hint" class="hint">How many devices the code may be signed in on at once. Empty: no limit. Apps count devices only with the Pro server.</p>
+        <label for="expires">Expires</label>
+        <input id="expires" name="expires" type="date" aria-describedby="expires-hint">
+        <p id="expires-hint" class="hint">Optional. The code works through this day (UTC); after it, apps stop accepting it. You can change it later.</p>
         <div class="actions"><button id="add" type="submit" class="primary">Add Code</button></div>
       </form>
       <div id="new-code" class="new-code" hidden>
-        <p>The new code. Copy it now: it isn’t shown again.</p>
+        <p>The new code. Copy it and give it to its holder; its details can show it again.</p>
         <p><output id="new-code-text" class="code"></output></p>
         <div class="actions"><button id="copy" type="button">Copy</button></div>
         <p class="hint">Apps accept it within about 5 minutes.</p>
@@ -66,7 +74,7 @@
 
       <h3>The List</h3>
       <table id="table">
-        <thead><tr><th scope="col">Added</th><th scope="col">Note</th><th scope="col">Hash</th><th scope="col"><span class="hidden-label">Remove</span></th></tr></thead>
+        <thead><tr><th scope="col">Added</th><th scope="col">Note</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Devices</th><th scope="col"><span class="hidden-label">Details</span></th></tr></thead>
         <tbody></tbody>
       </table>
       <p id="empty" class="hint" hidden>No codes yet.</p>
@@ -80,6 +88,62 @@
       <p id="check-result" role="status"></p>
 
       <div class="actions end"><button id="reload" type="button">Reload</button><button id="forget-token" type="button" hidden>Forget Token</button><button id="sign-out" type="button">Sign Out</button></div>
+    </section>
+
+    <section id="details" aria-labelledby="details-title" hidden>
+      <h2 id="details-title">Code</h2>
+      <dl id="facts" class="facts"></dl>
+      <div class="actions">
+        <button id="show-code" type="button">Show Code</button>
+        <button id="copy-code" type="button" hidden>Copy</button>
+      </div>
+      <p id="shown-code" class="code" hidden></p>
+      <p id="code-hint" class="hint" hidden>This code was added before codes were kept in the list, so it can’t be shown again.</p>
+
+      <h3>Expiry</h3>
+      <form id="expiry-form" novalidate>
+        <label for="expiry-day">Expires</label>
+        <input id="expiry-day" name="expiry-day" type="date" aria-describedby="expiry-hint">
+        <p id="expiry-hint" class="hint">The code works through this day (UTC). Empty: no expiry. Extend it, shorten it, or remove it; apps learn it at their next check, and never keep Pro past it.</p>
+        <div class="actions"><button id="save-expiry" type="submit">Save Expiry</button></div>
+      </form>
+
+      <h3>Device Limit</h3>
+      <form id="limit-form" novalidate>
+        <label for="limit-count">Device Limit</label>
+        <input id="limit-count" name="limit-count" type="number" min="1" max="1000" inputmode="numeric" aria-describedby="limit-count-hint">
+        <p id="limit-count-hint" class="hint">Empty: no limit. Lowering it signs no device out: sign out the ones it no longer has room for below.</p>
+        <div class="actions"><button id="save-limit" type="submit">Save Limit</button></div>
+      </form>
+
+      <h3>Note</h3>
+      <form id="note-form" novalidate>
+        <label for="note-text">Note</label>
+        <input id="note-text" name="note-text" autocomplete="off">
+        <div class="actions"><button id="save-note" type="submit">Save Note</button></div>
+      </form>
+
+      <h3>Devices</h3>
+      <p id="devices-line" class="hint"></p>
+      <table id="devices-table" class="devices" hidden>
+        <thead><tr><th scope="col">Device</th><th scope="col">Jellyfesh</th><th scope="col">Address and Place</th><th scope="col">First Sign-In</th><th scope="col">Last Check</th><th scope="col"><span class="hidden-label">Sign Out</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>History</h3>
+      <p id="history-line" class="hint"></p>
+      <table id="history-table" class="history" hidden>
+        <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Device</th><th scope="col">Address and Place</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint">The Pro server keeps a device’s record for 90 days after its last check (signed-out devices 90 days after the sign-out), addresses and places for 30 days, and this history for 90 days.</p>
+
+      <div class="actions end">
+        <button id="remove-code" type="button" class="danger">Remove Code</button>
+        <button id="restore-code" type="button" hidden>Restore Code</button>
+        <button id="delete-code" type="button" class="danger" hidden>Delete for Good</button>
+        <button id="back" type="button" class="primary">Back to the List</button>
+      </div>
     </section>
   </main>
 </body>
