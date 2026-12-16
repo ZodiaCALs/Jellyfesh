@@ -9,12 +9,16 @@
 #   4. the Xcode project (XcodeGen),
 #   5. a universal Release build of Jellyfesh.app, ad-hoc signed, or signed with a Developer ID for
 #      notarization (JF_MACOS_SIGN_IDENTITY below),
-#   6. a DMG with the app and a link to /Applications (direct downloads; scripts/notarize.sh then
-#      notarizes and staples it), or, for the Mac App Store, the app in build/app-store/ for
-#      scripts/package-mas.sh.
+#   6. for direct downloads, a DMG whose window says to drag Jellyfesh to Applications or any
+#      folder (scripts/dmg-background.swift, laid out by scripts/make-dmg.py with dmgbuild), with
+#      the app, a link to /Applications and "Read Me.txt" (installer/ReadMe.txt), and the installer
+#      package Jellyfesh-<version>.pkg (scripts/package-pkg.sh: the guide in its steps, for this user
+#      or all users, or another folder; ADR-0042); scripts/notarize.sh then notarizes and staples
+#      them. For the Mac App Store, the app in build/app-store/ for scripts/package-mas.sh.
 #
 # Needs macOS with Xcode 16 or later, rustup (or both Rust targets installed), CMake (the core
-# builds libopus with it) and XcodeGen (installed with Homebrew when missing).
+# builds libopus with it), XcodeGen (installed with Homebrew when missing) and Python 3.10 or later
+# (the DMG's dmgbuild, pinned below, goes into a virtual environment in the output folder).
 #
 # Usage: platforms/macos/scripts/build.sh [--test] [--skip-core]
 #   --test        also run the unit tests (Debug, this Mac's architecture)
@@ -33,6 +37,8 @@
 #                      are signed with it (hardened runtime, secure timestamp) instead of ad hoc;
 #                      JF_MACOS_KEYCHAIN names its keychain when it is not in the search list
 #                      (scripts/keychain.sh makes one in CI)
+#   JF_MACOS_INSTALLER_IDENTITY  a "Developer ID Installer" identity: the installer package is
+#                      signed with it (scripts/package-pkg.sh), else it is unsigned
 #   JF_WEBSITE         the website About links to, with its third-party licences page; in GitHub
 #                      Actions it defaults to https://OWNER.github.io/NAME/ (GITHUB_REPOSITORY)
 #
@@ -51,7 +57,7 @@ for arg in "$@"; do
   case "$arg" in
     --test) run_tests=1 ;;
     --skip-core) skip_core=1 ;;
-    -h | --help) sed -n '2,37p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,45p' "$0"; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -252,16 +258,29 @@ step "DMG"
 stage="$out/dmg"
 rm -rf "$stage"
 mkdir -p "$stage"
-ditto "$app" "$stage/Jellyfesh.app"
-ln -s /Applications "$stage/Applications"
 dmg="$out/Jellyfesh-$version.dmg"
 rm -f "$dmg"
-# hdiutil sizes the image from the folder by itself, and that estimate sometimes falls short of
-# the app ("hdiutil: create failed - No space left on device"). Give it the folder's size with
-# room to spare: the compressed image doesn't grow, as the free space packs to almost nothing.
-size_mb=$(du -sm "$stage" | cut -f1)
-hdiutil create -volname "Jellyfesh $version" -srcfolder "$stage" -ov -format UDZO \
-  -size "$((size_mb + size_mb / 4 + 64))m" "$dmg"
+# The window's background in four languages, drawn here, and dmgbuild to lay out the window without
+# scripting Finder: 1.6.7, the last release that makes the image with hdiutil (2.0.0, of 2026-11,
+# moved to diskutil's newer image tools), with the ds_store and mac_alias it was released beside.
+swift "$here/dmg-background.swift" "$stage"
+python=""
+for candidate in python3.13 python3.12 python3.11 python3.10 python3; do
+  if command -v "$candidate" > /dev/null 2>&1 &&
+    "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2> /dev/null; then
+    python="$candidate"
+    break
+  fi
+done
+if [ -z "$python" ]; then
+  echo "the DMG needs Python 3.10 or later (dmgbuild)" >&2
+  exit 1
+fi
+"$python" -m venv "$out/dmgbuild-venv"
+"$out/dmgbuild-venv/bin/pip" install --quiet --disable-pip-version-check \
+  dmgbuild==1.6.7 ds_store==1.3.3 mac_alias==2.2.3
+"$out/dmgbuild-venv/bin/python" "$here/make-dmg.py" --app "$app" --readme "$macos/installer/ReadMe.txt" \
+  --background "$stage/background.png" --volume "Jellyfesh $version" --out "$dmg"
 if [ "$sign_identity" != "-" ]; then
   codesign --force --timestamp --sign "$sign_identity" ${keychain_args[@]+"${keychain_args[@]}"} "$dmg"
   codesign --verify --verbose=2 "$dmg"
@@ -269,3 +288,9 @@ fi
 (cd "$out" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
 rm -rf "$stage"
 echo "built $dmg"
+
+step "Installer package"
+pkg="$out/Jellyfesh-$version.pkg"
+"$here/package-pkg.sh" "$app" "$pkg"
+(cd "$out" && shasum -a 256 "$(basename "$pkg")" > "$(basename "$pkg").sha256")
+echo "built $pkg"
