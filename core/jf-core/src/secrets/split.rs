@@ -190,7 +190,10 @@ impl<S: SecretStore> Split<S> {
     }
 
     fn set_locked(&self, key: &str, value: &str) -> Result<(), SecretError> {
-        let before = self.stored(key)?;
+        // An entry that cannot be read (another program's, in another form)
+        // is replaced, as one entry per secret always was; parts it may have
+        // left are swept.
+        let before = self.stored(key).unwrap_or(Stored::Damaged);
         if units(value) <= self.limit && !value.starts_with(MARKER) {
             self.raw.set(key, value)?;
             match before {
@@ -436,6 +439,8 @@ mod tests {
             if value.encode_utf16().count() * 2 > 2560 {
                 return Err(SecretError(TOO_LONG.into()));
             }
+            // A new value replaces one that could not be read.
+            state.unreadable.remove(key);
             if let Some(left) = &mut state.writes_left {
                 if *left == 0 {
                     return Err(SecretError("Platform failure: Windows error code 1312".into()));
@@ -691,6 +696,19 @@ mod tests {
         lock(&manager.0).unreadable.insert(format!("{KEY}~a1"));
         let error = store.get(KEY).unwrap_err();
         assert!(error.0.contains("access denied"), "{error}");
+    }
+
+    #[test]
+    fn an_entry_that_cannot_be_read_is_replaced() {
+        // Another program's credential under the same name, in a form
+        // keyring cannot read as a password.
+        let manager = Manager::with(&[(KEY, "not ours")]);
+        lock(&manager.0).unreadable.insert(KEY.to_string());
+        let store = store(&manager);
+        assert!(store.get(KEY).is_err());
+        store.set(KEY, &pem()).unwrap();
+        assert_eq!(store.get(KEY).unwrap(), Some(pem()));
+        assert_eq!(manager.keys(), [KEY.to_string(), format!("{KEY}~a1")]);
     }
 
     #[test]

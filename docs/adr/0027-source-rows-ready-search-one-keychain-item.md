@@ -182,7 +182,9 @@ On Windows the core keeps a secret that does not fit one entry in several
   refused head.
 * **Deletes** remove the head, its parts and whatever either slot still
   holds, so signing out leaves no part behind.
-* **Entries from before** (one per secret) read as they are.
+* **Entries from before** (one per secret) read as they are. An entry that
+  cannot be read at all (another program's, in another form) is replaced by
+  the next write, as one entry per secret always was.
 * **The `jf` CLI** uses the same store and format. Within one process every
   call holds one lock; between the app and the CLI the head is the commit,
   and the hash catches a read that met another process's write.
