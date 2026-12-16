@@ -1,13 +1,18 @@
-// Jellyfesh Pro in Jellyfesh Web (ADR-0021, ADR-0032; docs/ui.md "The Pro sheet"): jf-web's Pro
-// rules (core/jf-web/src/pro.rs: the core's own jf_licence::check) decide. This reads the owner's
-// code list when they say so: a simple GET of a public file, with no code, no identifier, no cookie
-// and no referrer (raw.githubusercontent.com answers a CORS preflight 403, so no headers of our
-// own either). It keeps what the rules keep in local storage (the code's hash and last group,
-// never the code), the code itself with the encrypted secrets (space `~pro`, which no plugin id
-// can be), and opens the Pro sheet from any Pro action while Pro is inactive.
+// Jellyfesh Pro in Jellyfesh Web (ADR-0021, ADR-0032, ADR-0043; docs/ui.md "The Pro sheet"):
+// jf-web's Pro rules (core/jf-web/src/pro.rs: the core's own jf_licence::check) decide, and say what
+// to fetch. Without a Pro server built in, that is the owner's code list: a simple GET of a public
+// file, with no code, no identifier, no cookie and no referrer (raw.githubusercontent.com answers a
+// CORS preflight 403, so no headers of our own either). With one, Enter Code and the visit's check
+// POST to it the body jf-web makes (the code's hash and proof, never the code; this browser's random
+// id; a nonce; and the browser as proDevice.ts describes it), as text so the browser needs no
+// preflight; Remove Code tells it this browser leaves the code. It keeps what the rules keep in local
+// storage (the code's hash, proof and last group and the browser's id, never the code), the code
+// itself with the encrypted secrets (space `~pro`, which no plugin id can be), and opens the Pro sheet
+// from any Pro action while Pro is inactive.
 
 import type { Jf } from '../core/wasm';
 import type { Store } from '../plugins/storage';
+import { describeDevice, type DeviceDescription } from './proDevice';
 
 const KEPT = 'jellyfesh.pro-code';
 /** Where earlier versions kept a licence key: forgotten (ADR-0032 §1). */
@@ -17,9 +22,9 @@ const SECRET_SPACE = '~pro';
 /** The longest a timer waits before the status is looked at again (a sleeping computer's timers lag). */
 const LONGEST_WAIT = 60 * 60 * 1000;
 
-export type CodeError = 'Malformed' | 'NotListed' | 'Offline' | 'Unavailable' | 'Invalid';
+export type CodeError = 'Malformed' | 'NotListed' | 'Offline' | 'Unavailable' | 'Invalid' | 'Limit' | 'Expired';
 export type CodeProblem = 'Offline' | 'Unavailable' | 'Invalid';
-export type CodeState = 'On' | 'Checking' | 'Unchecked' | 'Paused' | 'Removed';
+export type CodeState = 'On' | 'Checking' | 'Unchecked' | 'Paused' | 'Removed' | 'Expired' | 'SignedOut';
 
 export type ProSource = 'None' | 'Preview' | { Code: { suffix: string } };
 
@@ -32,6 +37,10 @@ export interface CodeStatus {
   until_ms: number | null;
   problem: CodeProblem | null;
   check_at_launch: boolean;
+  /** When the code stops working, if it has an expiry (ADR-0043 §4). */
+  expires_ms: number | null;
+  /** This browser is signed in with the Pro server. */
+  signed_in: boolean;
 }
 
 export interface ProSnapshot {
@@ -41,21 +50,44 @@ export interface ProSnapshot {
   /** Enter Code… is offered (always on the web). */
   codes: boolean;
   code: CodeStatus | null;
-  /** Enter Code is reading the list. */
+  /** Enter Code is waiting for its answer. */
   entering: boolean;
   code_error: CodeError | null;
+  /** With code_error Limit: how many devices the code is signed in on. */
+  devices_in_use: number | null;
+  /** Entering a code signs this browser in with the Jellyfesh Pro server (Settings says what is sent). */
+  signs_in: boolean;
 }
 
-/** What reading the list gave: the HTTP status (0 when it could not be reached) and the text. */
+/** What jf-web asks the page to fetch: the list (GET) or the Pro server (POST, with its body). */
+export interface ProRequest {
+  method: 'GET' | 'POST';
+  url: string;
+  body: string | null;
+  content_type: string | null;
+}
+
+/** What fetching gave: the HTTP status (0 when it could not be reached) and the text. */
 export interface ListAnswer {
   status: number;
   body: string | null;
 }
 
-/** Reads the owner's list as the core does: a simple GET, nothing of ours sent along. */
-export async function readList(url: string): Promise<ListAnswer> {
+/** Fetches what jf-web asked for: the list as the core reads it (a simple GET, nothing of ours sent
+ * along), or a POST to the Pro server with jf-web's body as text (a simple request: no preflight). */
+export async function sendRequest(request: ProRequest): Promise<ListAnswer> {
   try {
-    const response = await fetch(url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const response =
+      request.method === 'POST'
+        ? await fetch(request.url, {
+            method: 'POST',
+            headers: { 'Content-Type': request.content_type ?? 'text/plain;charset=UTF-8' },
+            body: request.body ?? '',
+            cache: 'no-store',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+          })
+        : await fetch(request.url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' });
     return { status: response.status, body: await response.text() };
   } catch {
     return { status: 0, body: null };
@@ -73,22 +105,26 @@ export class Pro {
     code: null,
     entering: false,
     code_error: null,
+    devices_in_use: null,
+    signs_in: false,
   });
   /** The Pro sheet is open. */
   sheet = $state(false);
   /** Enter Code is open. */
   codeSheet = $state(false);
   private readonly inner: InstanceType<Jf['Pro']>;
-  private readonly url: string;
   private listeners = new Set<(active: boolean) => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private started = false;
+  /** The browser described for the Pro server (Client Hints answer asynchronously). */
+  private readonly described: Promise<void>;
 
   constructor(
     jf: Jf,
     private readonly store: Pick<Store, 'setSecret'>,
     private readonly now: () => number = () => Date.now(),
-    private readonly read: (url: string) => Promise<ListAnswer> = readList,
+    private readonly send: (request: ProRequest) => Promise<ListAnswer> = sendRequest,
+    describe: () => Promise<DeviceDescription> = describeDevice,
   ) {
     let kept: string | undefined;
     try {
@@ -98,7 +134,9 @@ export class Pro {
       // Storage blocked: nothing kept this visit.
     }
     this.inner = new jf.Pro(kept);
-    this.url = jf.Pro.list_url();
+    this.described = describe()
+      .then(({ os, model }) => this.inner.set_device(os, model))
+      .catch(() => {});
     this.refresh();
   }
 
@@ -121,12 +159,21 @@ export class Pro {
     else this.sheet = true;
   }
 
-  /** Enter Code: null once the code is kept, else why not. */
+  /** Fetches what jf-web asks for the step that waits, or says nothing waits (status 0). */
+  private async fetchAsked(): Promise<ListAnswer> {
+    await this.described;
+    const request = this.inner.request();
+    if (request === undefined || request === null) return { status: 0, body: null };
+    return this.send(JSON.parse(request) as ProRequest);
+  }
+
+  /** Enter Code: null once the code is kept, else why not (with Limit, `snapshot.devices_in_use`
+   * says how many devices the code is signed in on). */
   async enter(code: string): Promise<CodeError | null> {
     const refused = this.inner.enter(code);
     this.refresh();
     if (refused) return refused as CodeError;
-    const { status, body } = await this.read(this.url);
+    const { status, body } = await this.fetchAsked();
     const answer = JSON.parse(this.inner.entered(status, body ?? undefined, this.now())) as { ok: string } | { err: CodeError };
     this.save();
     this.refresh();
@@ -145,8 +192,11 @@ export class Pro {
     return this.run(this.inner.on_request() as Plan);
   }
 
-  /** Remove Code: forgets it here and in the secrets. */
+  /** Remove Code: tells the Pro server this browser leaves the code (when there is one; its answer
+   * isn't waited for), and forgets the code here and in the secrets. */
   async removeCode(): Promise<void> {
+    const leave = this.inner.leave_request();
+    if (leave) void this.send(JSON.parse(leave) as ProRequest).catch(() => {});
     this.inner.remove();
     clearTimeout(this.timer);
     this.save();
@@ -163,12 +213,14 @@ export class Pro {
     return () => this.listeners.delete(listener);
   }
 
-  /** Reads the list for `plan`, if any, and applies its answer. */
+  /** Fetches what `plan` needs and applies the answer, as long as an answer asks for more (a read of
+   * the switch that finds it on asks the Pro server at once). */
   private async run(plan: Plan): Promise<void> {
-    if (plan !== 'none') {
+    let steps = 0;
+    while (plan !== 'none' && steps++ < 3) {
       this.refresh();
-      const { status, body } = await this.read(this.url);
-      this.inner.apply(status, body ?? undefined, this.now());
+      const { status, body } = await this.fetchAsked();
+      plan = this.inner.apply(status, body ?? undefined, this.now()) as Plan;
       this.save();
     }
     this.refresh();
@@ -219,6 +271,11 @@ export function statusText(
   if (!code) return t('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
   switch (code.state) {
     case 'On':
+      if (code.signed_in) {
+        return sameDay(code.checked_ms, now)
+          ? t('Pro is on · code …-{suffix} · signed in on this device · checked today', { suffix: code.suffix })
+          : t('Pro is on · code …-{suffix} · signed in on this device · checked {date}', { suffix: code.suffix, date: date(code.checked_ms) });
+      }
       return sameDay(code.checked_ms, now)
         ? t('Pro is on · code …-{suffix} · checked today', { suffix: code.suffix })
         : t('Pro is on · code …-{suffix} · checked {date}', { suffix: code.suffix, date: date(code.checked_ms) });
@@ -237,17 +294,50 @@ export function statusText(
       }
     case 'Removed':
       return t('This code was removed, so Pro is off.');
+    case 'Expired':
+      return t('This code expired on {date}, so Pro is off.', { date: date(lastDay(code.expires_ms ?? code.checked_ms)) });
+    case 'SignedOut':
+      return t('This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.');
   }
 }
 
-/** Check Again: the line is about a code whose last check failed. */
-export function canCheckAgain(pro: ProSnapshot): boolean {
-  return !pro.preview && !!pro.code && ['Unchecked', 'Paused', 'Checking'].includes(pro.code.state);
+/** The last moment a code with this expiry works: its day is the one the apps name. */
+function lastDay(expiresMs: number): number {
+  return expiresMs - 1;
 }
 
-/** A refused code in the apps' words. */
-export function codeErrorText(error: CodeError, t: (text: string) => string): string {
+/** The line under the status while a code with an expiry works (ADR-0043 §4), or null. */
+export function expiryText(pro: ProSnapshot, t: (text: string, args?: Record<string, string>) => string, date: (ms: number) => string): string | null {
+  const code = pro.code;
+  if (pro.preview || !code || code.expires_ms === null || !['On', 'Checking', 'Unchecked', 'Paused'].includes(code.state)) return null;
+  return t('This code works until {date}.', { date: date(lastDay(code.expires_ms)) });
+}
+
+/** What entering a code sends, in Settings (ADR-0043 §7). */
+export function sentText(pro: ProSnapshot, t: (text: string) => string): string | null {
+  if (pro.preview || !pro.codes) return null;
+  return pro.signs_in
+    ? t(
+        'Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.',
+      )
+    : t('Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.');
+}
+
+/** Check Again: the line is about a code whose last check failed, or that expired (an extension
+ * brings it back). */
+export function canCheckAgain(pro: ProSnapshot): boolean {
+  return !pro.preview && !!pro.code && ['Unchecked', 'Paused', 'Checking', 'Expired'].includes(pro.code.state);
+}
+
+/** A refused code in the apps' words; `devices` is how many devices a code at its limit is signed in on. */
+export function codeErrorText(error: CodeError, t: (text: string, args?: Record<string, string>) => string, devices: number | null = null): string {
   switch (error) {
+    case 'Limit':
+      return t('This code has reached its device limit ({count}). Remove it from one of its devices, or ask the seller to sign one out.', {
+        count: String(devices ?? '?'),
+      });
+    case 'Expired':
+      return t('This code has expired.');
     case 'Malformed':
       return t('That doesn’t look like a Jellyfesh code.');
     case 'NotListed':
