@@ -22,8 +22,10 @@
   build wrote (the jellyfesh-site zip that releases before 0.0.7 carried);
 * writes admin/config.json for the owner's Pro codes controller (website/admin,
   ADR-0032 §4): the repository, branch and file of the list the apps of this
-  build read (JF_PRO_CODES_URL, else GITHUB_REPOSITORY's pro-codes branch)
-  and the public keys they check it with (JF_LICENCE_PUBLIC_KEYS);
+  build read (JF_PRO_CODES_URL, else GITHUB_REPOSITORY's pro-codes branch),
+  the public keys they check it with (JF_LICENCE_PUBLIC_KEYS) and the Pro
+  server's address (JF_PRO_SERVER_URL, ADR-0043), which it also adds to the
+  controller's Content-Security-Policy, so the page can reach it;
 * writes releases.json (version, the files with platform, label, size,
   SHA-256 and URL, and web_app when the site has Jellyfesh Web) for the
   download page, shots.json (the Linux app's screenshots from
@@ -204,7 +206,30 @@ def pro_codes_config(environ=os.environ):
         else:
             repository, branch, path = raw.groups()
     return {"repository": repository, "branch": branch, "path": path,
-            "public_keys": environ.get("JF_LICENCE_PUBLIC_KEYS", "").strip()}
+            "public_keys": environ.get("JF_LICENCE_PUBLIC_KEYS", "").strip(),
+            "server_url": pro_server_origin(environ)}
+
+
+def pro_server_origin(environ=os.environ):
+    """The Pro server's origin (ADR-0043) from JF_PRO_SERVER_URL, an https address without a path,
+    or "" when it is unset or not one (release.yml refuses such a value)."""
+    url = environ.get("JF_PRO_SERVER_URL", "").strip().rstrip("/")
+    if url and not re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]+)?", url):
+        print(f"warning: JF_PRO_SERVER_URL ({url}) is not an https address without a path: "
+              "the controller won't reach the Pro server")
+        return ""
+    return url
+
+
+def admin_page(source, server_url):
+    """The controller's page with the Pro server's origin added to what its
+    Content-Security-Policy lets it connect to (GitHub's API only otherwise)."""
+    if not server_url:
+        return source
+    allowed = "connect-src 'self' https://api.github.com;"
+    if source.count(allowed) != 1:
+        sys.exit("website/admin/index.html: its Content-Security-Policy has no connect-src to add the Pro server to")
+    return source.replace(allowed, f"connect-src 'self' https://api.github.com {server_url};")
 
 
 def option(name):
@@ -394,8 +419,14 @@ def main():
         manifest["web_app"] = "app/"
     with open(os.path.join(site, "releases.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2)
+    config = pro_codes_config()
     with open(os.path.join(site, "admin", "config.json"), "w", encoding="utf-8") as fh:
-        json.dump(pro_codes_config(), fh, indent=2)
+        json.dump(config, fh, indent=2)
+    page = os.path.join(site, "admin", "index.html")
+    with open(page, encoding="utf-8") as fh:
+        source = fh.read()
+    with open(page, "w", encoding="utf-8") as fh:
+        fh.write(admin_page(source, config["server_url"]))
 
     for name, _, _ in PAGE_SHOTS:
         if not os.path.exists(os.path.join(site, "assets", "shots", f"{name}-mock-server.webp")):

@@ -28,7 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WEBSITE = os.path.join(ROOT, "website")
 LANGS = ["en", "zh-Hans", "zh-Hant", "ja"]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_site import PAGE_SHOTS, pro_codes_config  # noqa: E402
+from build_site import PAGE_SHOTS, admin_page, pro_codes_config  # noqa: E402
 
 
 def strings():
@@ -153,8 +153,20 @@ def test_controller_stays_out_of_sight(problems):
     ]
     for environ, (repository, branch, path, public_keys) in want:
         got = pro_codes_config(environ)
-        if got != {"repository": repository, "branch": branch, "path": path, "public_keys": public_keys}:
+        if got != {"repository": repository, "branch": branch, "path": path, "public_keys": public_keys,
+                   "server_url": ""}:
             problems.append(f"build_site.pro_codes_config({environ}) gave {got}")
+    # The Pro server (ADR-0043): its origin in the config and in the page's policy, and nothing else.
+    server = "https://jellyfesh-pro.example.workers.dev"
+    for environ, origin in [({"JF_PRO_SERVER_URL": server + "/"}, server), ({"JF_PRO_SERVER_URL": server + "/v1"}, ""),
+                            ({"JF_PRO_SERVER_URL": "http://insecure.example"}, ""), ({}, "")]:
+        if pro_codes_config(environ)["server_url"] != origin:
+            problems.append(f"build_site.pro_codes_config({environ}) gave server_url {pro_codes_config(environ)['server_url']!r}")
+    rewritten = admin_page(source, server)
+    if f"connect-src 'self' https://api.github.com {server};" not in rewritten or rewritten.count(server) != 1:
+        problems.append("build_site.admin_page doesn't let the controller reach the Pro server")
+    if admin_page(source, "") != source:
+        problems.append("build_site.admin_page changes the page without a Pro server")
 
 
 def test_no_public_beta(problems):
