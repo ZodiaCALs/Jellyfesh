@@ -63,6 +63,11 @@ player like Jellyfesh could not be checked.
    registered account) and confirm in the app. The code works for five
    minutes.
 
+On Windows, Jellyfesh v0.1.0 could not keep a 2048-bit private key, or long
+tokens, in Credential Manager, which holds about 1,280 characters in one
+entry; from v0.1.1 such a secret takes several entries (ADR-0027,
+amendment 1), so signing in works the same as on the Mac and Linux.
+
 ## Streaming quality
 
 The plugin has no settings. The streaming quality is Jellyfesh's own
@@ -129,6 +134,10 @@ device. The next sign-in asks for them again.
 | Message | What to do |
 | --- | --- |
 | Jellyfesh cannot use that private key … | Paste the whole private key from the console (an encrypted key is not supported). |
+| Jellyfesh could not keep your private key (your App ID, the sign-in) in your system's keystore (…), so the sign-in stopped. | The system's keystore refused it; its own words are in the brackets. On Windows, Jellyfesh v0.1.0 said this (as "storage unavailable: Value of 'password encoded as UTF-16' is longer than the platform limit of 2560 chars") for a 2048-bit key: update to v0.1.1 or later. Otherwise make sure the keystore is unlocked (Credential Manager, the Keychain, the Secret Service) and start again; if it happens again, send the log (below). |
+| Cannot reach NetEase Cloud Music: … Check the connection and start again. | Three checks in a row on the sign-in got no answer from NetEase (each one alone keeps the code on screen). Check the connection, and that nothing blocks `openncm.music.163.com`, then start again. |
+| NetEase Cloud Music stopped the sign-in: … (code …). | NetEase refused the sign-in with this code and these words. Check the App ID and key, and that you scan with the registered account; then start again. Send the log if the code is new to you. |
+| NetEase Cloud Music answered an unknown sign-in status (…). | NetEase answered a status the research never saw (its words follow the number). Send the log (below). |
 | … the account that signs in must be the one that registered the App ID … | Scan with the account that registered, or use your own registration. |
 | The QR code expired. | Start again and scan within five minutes. |
 | NetEase Cloud Music did not give a sign-in code (…). Other developers report that NetEase's open platform may answer only NetEase's own command-line client … | Check the App ID and key first. If they are right, NetEase may be refusing apps other than its own client, as other developers' live tests report (not verified here). Jellyfesh does not pose as NetEase's client, so it cannot sign in until NetEase allows other apps. |
@@ -141,6 +150,17 @@ device. The next sign-in asks for them again.
 
 Those log lines show only the answer's field names and the types of their
 values, never the values.
+
+**The sign-in's log.** From version 0.0.12 each check on the sign-in writes
+its status to the log at debug level, as `QR sign-in poll: status 801` (802,
+803, 800 or another), `QR sign-in poll: NetEase answered code …`, or
+`QR sign-in poll: no answer (1 of 3 in a row): …`; never a key or a token.
+Where the log is: on Windows, set the environment variable `JF_LOG` to
+`info,jf_plugin=debug` before Jellyfesh starts, and the core writes
+`core.log` beside the app's `app.log` (Settings › About › Open Log Folder;
+docs/windows.md); on Linux, start the app with
+`JELLYFESH_LOG=info,jf_plugin=debug`; with the `jf` command-line player,
+`JF_LOG=info,jf_plugin=debug jf plugin login org.jellyfesh.netease`.
 
 ## Privacy
 

@@ -1,5 +1,23 @@
 # Changelog: NetEase Cloud Music plugin
 
+## 0.0.12 (Jellyfesh v0.1.1)
+
+* **Signing in on Windows** (the owner's report): Jellyfesh v0.1.1 keeps a
+  secret longer than one Credential Manager entry in several, so a 2048-bit
+  private key and long tokens are kept (ADR-0027, amendment 1). When a
+  keystore still will not keep the key, the App ID or the tokens, the
+  sign-in ends at once with "Jellyfesh could not keep … in your system's
+  keystore (…), so the sign-in stopped." instead of a bare storage error.
+* **The sign-in never waits silently.** A poll that gets no answer keeps the
+  QR code (or the wait for the confirmation) on screen; three in a row end
+  the sign-in with "Cannot reach NetEase Cloud Music: …". A code instead of
+  an answer ends it with NetEase's code and words ("NetEase Cloud Music
+  stopped the sign-in: … (code …)."), and an unknown status with the status
+  and NetEase's words. The statuses stay those the official client reads:
+  801, 802, 803 and 800.
+* Each poll's status goes to the log at debug level; never a key or a
+  token.
+
 ## 0.0.11 (Jellyfesh v0.1.0, 2026-12-14)
 
 * With Jellyfesh v0.1.0: plugin API 1.5 (the package needs Jellyfesh
