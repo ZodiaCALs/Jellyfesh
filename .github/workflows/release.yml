@@ -61,6 +61,10 @@ name: Release
 #                                comma-separated; a full release needs them)
 #   variable JF_PRO_CODES_URL    where the apps read that list; unset, this repository's pro-codes
 #                                branch on raw.githubusercontent.com (ADR-0032)
+#   variables JF_PRO_SERVER_URL, JF_PRO_SERVER_KEYS
+#                                the Pro server the apps sign devices in with and its public key, as
+#                                pro-server.yml's summary gives them (ADR-0043); both or neither:
+#                                unset, codes are checked against the list alone (no device limits)
 
 on:
   push:
@@ -100,6 +104,10 @@ env:
   # Where every build reads the list of Pro codes (ADR-0032 §2): the variable, else the list the
   # owner's controller publishes on this repository's pro-codes branch.
   JF_PRO_CODES_URL: ${{ vars.JF_PRO_CODES_URL || format('https://raw.githubusercontent.com/{0}/pro-codes/pro-codes.json', github.repository) }}
+  # The Pro server every build signs devices in with, and the public key of its answers
+  # (ADR-0043): both, or neither (then codes are checked against the list alone).
+  JF_PRO_SERVER_URL: ${{ vars.JF_PRO_SERVER_URL }}
+  JF_PRO_SERVER_KEYS: ${{ vars.JF_PRO_SERVER_KEYS }}
   # whisper.cpp (on-device AI Lyrics, ADR-0019) for any CPU of each architecture, never the
   # runner's own (-march=native would crash on other machines).
   GGML_NATIVE: "OFF"
@@ -199,7 +207,20 @@ jobs:
             echo "::error title=JF_PRO_CODES_URL::The variable must be an https address of the list, such as https://raw.githubusercontent.com/OWNER/NAME/pro-codes/pro-codes.json"
             exit 1
           fi
-          echo "Edition $JF_EDITION; Pro Preview: $JF_PRO_PREVIEW; public keys: ${JF_LICENCE_PUBLIC_KEYS:-none}; Pro codes list: $JF_PRO_CODES_URL"
+          # The Pro server (ADR-0043): both variables or neither.
+          if [ -z "$JF_PRO_SERVER_URL" ] && [ -z "$JF_PRO_SERVER_KEYS" ]; then
+            echo "::warning title=No Pro server::The variables JF_PRO_SERVER_URL and JF_PRO_SERVER_KEYS are not set, so these builds check codes against the list alone: expiry dates work, device limits and sign-outs don't (docs/github.md, \"The Pro server on Cloudflare\")"
+          elif [ -z "$JF_PRO_SERVER_URL" ] || [ -z "$JF_PRO_SERVER_KEYS" ]; then
+            echo "::error title=Pro server::Set both JF_PRO_SERVER_URL and JF_PRO_SERVER_KEYS (the Pro server workflow's summary gives them), or neither"
+            exit 1
+          elif ! [[ "$JF_PRO_SERVER_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+            echo "::error title=JF_PRO_SERVER_URL::The variable must be the server's https address without a path, such as https://jellyfesh-pro.example.workers.dev"
+            exit 1
+          elif ! [[ "$JF_PRO_SERVER_KEYS" =~ ^[0-9]{1,3}:[0-9a-fA-F]{64}(,[0-9]{1,3}:[0-9a-fA-F]{64})*$ ]]; then
+            echo "::error title=JF_PRO_SERVER_KEYS::The variable must be key-id:hex entries separated by commas, without spaces, as the Pro server workflow's summary gives it"
+            exit 1
+          fi
+          echo "Edition $JF_EDITION; Pro Preview: $JF_PRO_PREVIEW; public keys: ${JF_LICENCE_PUBLIC_KEYS:-none}; Pro codes list: $JF_PRO_CODES_URL; Pro server: ${JF_PRO_SERVER_URL:-none}"
 
   plugins:
     name: Plugins
@@ -682,6 +703,11 @@ jobs:
             settings="$settings, \"JF_LICENCE_PUBLIC_KEYS\": \"$JF_LICENCE_PUBLIC_KEYS\""
           fi
           settings="$settings, \"JF_PRO_CODES_URL\": \"$JF_PRO_CODES_URL\""
+          # The check job allowed only an https origin here, and key ids, hex digits, colons and
+          # commas for the keys.
+          if [ -n "$JF_PRO_SERVER_URL" ]; then
+            settings="$settings, \"JF_PRO_SERVER_URL\": \"$JF_PRO_SERVER_URL\", \"JF_PRO_SERVER_KEYS\": \"$JF_PRO_SERVER_KEYS\""
+          fi
           sed -i "s|\"CARGO_TERM_COLOR\": \"never\"|\"CARGO_TERM_COLOR\": \"never\", $settings|" "$manifest"
           if ! grep -q '"JF_DISTRIBUTION": "direct"' "$manifest"; then
             echo "::error::$manifest has no \"CARGO_TERM_COLOR\": \"never\" entry to put the settings after"
