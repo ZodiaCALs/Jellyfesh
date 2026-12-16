@@ -12,7 +12,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 use jf_core::{
-    AuthField, AuthMethod, AuthStep, Command, PluginBadge, PluginKind, PluginSummary, SourcePreset,
+    AuthField, AuthMethod, AuthStep, Command, CommandId, PluginBadge, PluginKind, PluginSummary, SourcePreset,
 };
 
 use crate::logic::signin;
@@ -874,6 +874,10 @@ struct Flow {
     id: Cell<Option<u64>>,
     /// Signed in, or failed: closing the dialog cancels nothing.
     over: Cell<bool>,
+    /// The commands that start or answer the flow (`start`, `SubmitLogin`):
+    /// when one fails, the dialog says so instead of waiting for steps that
+    /// never come.
+    commands: RefCell<Vec<CommandId>>,
     dialog: glib::WeakRef<adw::Dialog>,
     body: glib::WeakRef<gtk::Box>,
 }
@@ -885,7 +889,8 @@ impl Flow {
             clear(&body);
             body.append(&spinner());
         }
-        app().send(self.start.clone());
+        let id = app().send_quiet(self.start.clone());
+        self.commands.borrow_mut().push(id);
     }
 }
 
@@ -924,19 +929,33 @@ pub(crate) fn sign_in(from: &impl IsA<gtk::Widget>, plugin: &str, name: &str, st
         start,
         id: Cell::new(None),
         over: Cell::new(false),
+        commands: RefCell::new(Vec::new()),
         dialog: dialog.downgrade(),
         body: body.downgrade(),
     });
     let weak = Rc::downgrade(&flow);
     app().listen_for(&dialog, move |c| {
-        let (Change::Auth(update), Some(flow)) = (c, weak.upgrade()) else {
+        let Some(flow) = weak.upgrade() else {
             return;
         };
-        if update.plugin != flow.plugin || flow.id.get().is_some_and(|x| x != update.flow) {
-            return;
+        match c {
+            Change::Auth(update) => {
+                if update.plugin != flow.plugin || flow.id.get().is_some_and(|x| x != update.flow) {
+                    return;
+                }
+                flow.id.set(Some(update.flow));
+                render_step(&flow, &update.step, update.flow);
+            }
+            // Starting or answering the flow failed (it may already be over
+            // in the core): the dialog says why.
+            Change::Failed(id, error) if !flow.over.get() && flow.commands.borrow().contains(id) => {
+                let failed = AuthStep::Failed {
+                    message: (*error).to_owned(),
+                };
+                render_step(&flow, &failed, flow.id.get().unwrap_or_default());
+            }
+            _ => {}
         }
-        flow.id.set(Some(update.flow));
-        render_step(&flow, &update.step, update.flow);
     });
     let f = flow.clone();
     dialog.connect_closed(move |_| {
@@ -1122,16 +1141,20 @@ fn ask_fields(flow: &Rc<Flow>, body: &gtk::Box, fields: &[AuthField], id: u64) {
     }
     check();
     let plugin = flow.plugin.clone();
+    let sent = Rc::downgrade(flow);
     submit.connect_clicked(move |b| {
         let fields = answers.iter().map(|(f, a)| (f.name.clone(), a.text())).collect();
         // Until the next step arrives.
         b.set_sensitive(false);
         b.set_label(&tr("Signing in…"));
-        app().send(Command::SubmitLogin {
+        let command = app().send_quiet(Command::SubmitLogin {
             plugin: plugin.clone(),
             flow: id,
             fields,
         });
+        if let Some(flow) = sent.upgrade() {
+            flow.commands.borrow_mut().push(command);
+        }
     });
     if let Some(d) = flow.dialog.upgrade() {
         d.set_default_widget(Some(&submit));
