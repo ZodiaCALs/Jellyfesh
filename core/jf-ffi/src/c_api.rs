@@ -68,6 +68,7 @@ pub unsafe extern "C" fn jf_core_new(
 ) -> *mut JellyfeshCore {
     let started = guard(
         || {
+            crate::log_file::start_from_env();
             // SAFETY: forwarded from this function's contract.
             let config: CoreConfig = unsafe { parse(config_json) }?;
             JellyfeshCore::start(config, None, None)
@@ -104,6 +105,7 @@ pub unsafe extern "C" fn jf_core_new_with_secret_store(
 ) -> *mut JellyfeshCore {
     let started = guard(
         || {
+            crate::log_file::start_from_env();
             // SAFETY: forwarded from this function's contract.
             let config: CoreConfig = unsafe { parse(config_json) }?;
             let Some(callback) = secrets else {

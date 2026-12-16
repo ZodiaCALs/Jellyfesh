@@ -25,6 +25,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+# The core's log for the C ABI's app (Windows), when JF_LOG asks for it (src/log_file.rs).
+tracing-subscriber.workspace = true
 uniffi.workspace = true
 # Android: the JNI entry that hands the app's Context to ndk-context (src/android.rs). Built on
 # every platform (both are small and pure Rust) so the JVM tests exercise the same code.
