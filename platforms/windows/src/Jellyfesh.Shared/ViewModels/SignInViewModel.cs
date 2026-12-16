@@ -127,6 +127,9 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
     private readonly ShellServices _s;
     private readonly CoreCommand _start;
     private ulong _request;
+
+    /// <summary>The last SubmitLogin sent: its failure ends the flow as BeginLogin's does.</summary>
+    private ulong? _submitted;
     private ulong? _flow;
     private bool _openedUrl;
 
@@ -255,7 +258,7 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
         if (_flow is { } flow && CanSubmit)
         {
             var fields = Fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)).ToArray();
-            _s.SendHandled(new CoreCommand.SubmitLogin(Plugin.Id, flow, fields));
+            _submitted = _s.SendHandled(new CoreCommand.SubmitLogin(Plugin.Id, flow, fields));
             foreach (var f in Fields.Where(f => f.IsSecret))
             {
                 f.Value = string.Empty; // do not keep secrets in memory longer than needed
@@ -284,7 +287,10 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
                 _flow = u.Flow;
                 Apply(u.Step);
                 break;
-            case CoreEvent.CommandFailed f when f.Id == _request:
+            // Starting or answering the flow failed (the flow may already be over in the core, as when a
+            // form was answered after it ended): the sheet says why instead of waiting for steps that
+            // never come. Both commands are sent "handled", so this is the only place they show.
+            case CoreEvent.CommandFailed f when f.Id == _request || f.Id == _submitted:
                 Message = f.Message;
                 Stage = SignInStage.Failed;
                 OnPropertyChanged(nameof(IsFinished));

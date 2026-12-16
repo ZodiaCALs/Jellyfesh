@@ -159,6 +159,49 @@ public class SignInTests
     }
 
     [Fact]
+    public void A_failure_after_the_wait_ends_the_wait()
+    {
+        var (h, flow) = Begin();
+        h.Emit(Step(new AuthStep.ShowQr("https://music.163.com/login?codekey=k&chainId=c", null)));
+        h.Emit(Step(new AuthStep.Waiting("Scanned. Confirm the sign-in on your phone.")));
+        Assert.Equal(SignInStage.Waiting, flow.Stage);
+        Assert.False(flow.IsFinished);
+
+        const string why = "NetEase Cloud Music turned the sign-in away with a security check that Jellyfesh cannot show (code 8821).";
+        h.Emit(Step(new AuthStep.Failed(why)));
+        Assert.Equal(SignInStage.Failed, flow.Stage);
+        Assert.True(flow.IsFinished);
+        Assert.Equal(why, flow.FailureText);
+
+        // A step of another flow (an earlier one, cancelled) changes nothing.
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", 6, new AuthStep.Waiting("old"))));
+        Assert.Equal(SignInStage.Failed, flow.Stage);
+    }
+
+    [Fact]
+    public void A_form_the_core_could_not_take_ends_the_wait()
+    {
+        var (h, flow) = Begin();
+        h.Emit(Step(new AuthStep.AskFields([new AuthField("app-id", "App ID", false, null), new AuthField("private-key", "Private Key", true, null)])));
+        flow.Fields[0].Value = "1001";
+        flow.Fields[1].Value = "key";
+        flow.SubmitCommand.Execute(null);
+        Assert.Equal(SignInStage.Waiting, flow.Stage);
+
+        // The flow had ended in the core meanwhile: SubmitLogin fails, and the sheet says so.
+        h.Emit(new CoreEvent.CommandFailed(h.Core.LastSentId<CoreCommand.SubmitLogin>(), "there is no login 7 to org.sub in progress"));
+        Assert.Equal(SignInStage.Failed, flow.Stage);
+        Assert.True(flow.IsFinished);
+        Assert.Equal("there is no login 7 to org.sub in progress", flow.FailureText);
+
+        // Another command's failure is not the flow's.
+        var (h2, other) = Begin();
+        h2.Emit(Step(new AuthStep.Waiting("Signing in…")));
+        h2.Emit(new CoreEvent.CommandFailed(999, "something else"));
+        Assert.Equal(SignInStage.Waiting, other.Stage);
+    }
+
+    [Fact]
     public void Sign_in_steps_map_with_the_code_the_hints_and_the_fields_details()
     {
         using var contract = Contract.Read("ffi-types.json");
