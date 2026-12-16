@@ -119,6 +119,12 @@ impl Response {
         Response::new(204, Vec::new())
     }
 
+    /// No answer at all: the connection is closed before a status line, as
+    /// when the network drops it. The plugin sees a network error.
+    pub fn hang_up() -> Response {
+        Response::new(0, Vec::new())
+    }
+
     /// Adds a header.
     pub fn header(mut self, name: &str, value: &str) -> Response {
         self.headers.push((name.to_string(), value.to_string()));
@@ -233,6 +239,11 @@ fn serve(stream: TcpStream, log: &Mutex<Vec<Request>>, handler: &Handler) {
     };
     log.lock().expect("request log").push(request.clone());
     let response = handler(&request);
+    if response.status == 0 {
+        // Response::hang_up: close without answering.
+        let _ = stream.shutdown(std::net::Shutdown::Both);
+        return;
+    }
     let mut stream = stream;
     let _ = stream.set_nodelay(true);
     let reason = match response.status {

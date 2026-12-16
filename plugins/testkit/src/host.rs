@@ -13,7 +13,8 @@ use jf_plugin_host::package::{ICON, PackageBuilder};
 use jf_plugin_host::trust::{TrustList, test_key_seed};
 use jf_plugin_host::{
     AuthFlow, AuthKind, AuthStep, CallError, FieldValue, HostConfig, HostOptions, Item, ItemKind, Limits,
-    MemorySecretStore, PageRequest, PluginHost, PluginInfo, Reply, Resolve, SearchFilters,
+    MemorySecretStore, PageRequest, PluginHost, PluginInfo, Reply, Resolve, SearchFilters, SecretError,
+    SecretStore,
 };
 
 /// The workspace root (this crate lives in `plugins/testkit`).
@@ -186,6 +187,41 @@ pub struct Env {
     pub secrets: Arc<MemorySecretStore>,
     /// Names the test gave addresses ([`Env::with_names`]).
     resolver: Arc<Names>,
+    /// The keystore's limit per entry ([`Env::with_keystore_limit`]).
+    limit: Option<usize>,
+}
+
+/// The keystore stand-in as the host sees it: entries of at most `limit`
+/// UTF-16 code units when there is one, refused as Windows' Credential
+/// Manager refuses them through `keyring` (one entry per secret, 2,560 bytes
+/// of UTF-16), so a test can show what a plugin does when its keystore
+/// will not keep a secret.
+#[derive(Debug)]
+struct Keystore {
+    store: Arc<MemorySecretStore>,
+    limit: Option<usize>,
+}
+
+impl SecretStore for Keystore {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
+        self.store.get(key)
+    }
+
+    fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
+        if let Some(limit) = self.limit
+            && value.encode_utf16().count() > limit
+        {
+            return Err(SecretError(format!(
+                "Value of 'password encoded as UTF-16' is longer than the platform limit of {} chars",
+                limit * 2
+            )));
+        }
+        self.store.set(key, value)
+    }
+
+    fn delete(&self, key: &str) -> Result<(), SecretError> {
+        self.store.delete(key)
+    }
 }
 
 /// The names a test gave addresses; any other name goes to the system.
@@ -223,6 +259,17 @@ impl Env {
     /// address, such as `("jellyfin.test", "127.0.0.1")`, so a test server
     /// can stand for a server known by name; other names resolve as usual.
     pub fn with_names(names: &[(&str, &str)]) -> Env {
+        Env::open(names, None)
+    }
+
+    /// A fresh host whose keystore refuses a secret longer than `units`
+    /// UTF-16 code units, with the words `keyring` uses on Windows (whose
+    /// Credential Manager holds 1,280 in one entry).
+    pub fn with_keystore_limit(units: usize) -> Env {
+        Env::open(&[], Some(units))
+    }
+
+    fn open(names: &[(&str, &str)], limit: Option<usize>) -> Env {
         let dir = tempfile::tempdir().expect("temporary folder");
         let secrets = Arc::new(MemorySecretStore::new());
         let resolver = Arc::new(Names(
@@ -231,20 +278,29 @@ impl Env {
                 .map(|(name, ip)| (name.to_ascii_lowercase(), ip.parse().expect("an IP address")))
                 .collect(),
         ));
-        let host = Env::open_with(dir.path(), &secrets, resolver.clone());
+        let host = Env::open_with(dir.path(), &secrets, limit, resolver.clone());
         Env {
             dir,
             host,
             secrets,
             resolver,
+            limit,
         }
     }
 
-    fn open_with(dir: &Path, secrets: &Arc<MemorySecretStore>, resolver: Arc<dyn Resolve>) -> PluginHost {
+    fn open_with(
+        dir: &Path,
+        secrets: &Arc<MemorySecretStore>,
+        limit: Option<usize>,
+        resolver: Arc<dyn Resolve>,
+    ) -> PluginHost {
         let config = HostConfig {
             dir: dir.join("plugins"),
             cache_dir: dir.join("cache"),
-            secrets: secrets.clone(),
+            secrets: Arc::new(Keystore {
+                store: secrets.clone(),
+                limit,
+            }),
             allow_community: false,
         };
         let options = HostOptions {
@@ -258,7 +314,7 @@ impl Env {
 
     /// Another host on the same folder and keystore (an app restart).
     pub fn reopen(&self) -> PluginHost {
-        Env::open_with(self.dir.path(), &self.secrets, self.resolver.clone())
+        Env::open_with(self.dir.path(), &self.secrets, self.limit, self.resolver.clone())
     }
 
     /// Builds the plugin crate in `crate_dir` (cargo package `package`),
