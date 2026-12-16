@@ -21,7 +21,7 @@ Design steps before the first code release are tagged `step-0.x`
   Sale, in English, Japanese, Simplified and Traditional Chinese:
   - **A macOS installer package**, `Jellyfesh-<version>-macOS.pkg`:
     Install for me only (`~/Applications`) or for all users
-    (`/Applications`), or another folder through Customize › Location.
+    (`/Applications`); the disk image goes into any folder.
     It is signed with a Developer ID Installer certificate when the new
     optional secrets `APPLE_DEVELOPER_ID_INSTALLER_P12` and
     `APPLE_DEVELOPER_ID_INSTALLER_PASSWORD` are set, and notarized with the

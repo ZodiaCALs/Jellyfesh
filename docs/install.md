@@ -37,8 +37,7 @@ downloads hold the same app:
   * **Install for all users of this computer**: `/Applications`, with an
     administrator's password.
 
-  **Installation Type › Customize** lets you choose another folder in its
-  Location column. There is no licence to accept.
+  For another folder, use the disk image. There is no licence to accept.
 
 **Not signed or notarized yet?** The release notes say when a download is not
 yet signed and notarized by Apple. macOS then says it can't check it: choose
