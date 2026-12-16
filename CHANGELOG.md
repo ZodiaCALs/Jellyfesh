@@ -80,6 +80,44 @@ Design steps before the first code release are tagged `step-0.x`
   Motion. The core keeps the choice with the look (`Settings.vinyl`,
   `LookSnapshot.vinyl`); without Pro the button opens the Pro sheet. It
   turns on the GPU, without laying anything out again.
+- **Choose where Jellyfesh is installed, with a guide in every installer**
+  (ADR-0042). Each installer's guide says what Jellyfesh is, where it goes,
+  what is free and what Jellyfesh Pro adds and how codes work, privacy in
+  short, and links to the Licence Agreement, Privacy Policy and Terms of
+  Sale, in English, Japanese, Simplified and Traditional Chinese:
+  - **A macOS installer package**, `Jellyfesh-<version>-macOS.pkg`:
+    Install for me only (`~/Applications`) or for all users
+    (`/Applications`), or another folder through Customize › Location.
+    It is signed with a Developer ID Installer certificate when the new
+    optional secrets `APPLE_DEVELOPER_ID_INSTALLER_P12` and
+    `APPLE_DEVELOPER_ID_INSTALLER_PASSWORD` are set, and notarized with the
+    disk image's secrets; without them it is unsigned, with a notice.
+  - **The disk image** says "Drag Jellyfesh to Applications, or any folder
+    you like", with the icons in place and a Read Me beside them.
+  - **Windows Setup** shows the guide, installs for you only or for all
+    users (in Program Files, after administrator approval), lets you choose
+    the folder the first time, and shows the folder on the Ready page. It
+    refuses a folder that holds other files, because an update empties
+    Jellyfesh's folder.
+  - **A Linux tarball**, `Jellyfesh-<version>-Linux-x86_64.tar.gz`, besides
+    the Flatpak: its `install.sh` shows the guide, asks where to install
+    (`~/.local`, `/usr/local` with sudo, or another folder), adds the menu
+    entry, icons and metainfo, and writes an uninstall script. It needs GTK
+    4.14 and libadwaita 1.5 or later and the glibc its README names.
+  - **Android** may be moved to an SD card where the phone allows it
+    (`installLocation="auto"`).
+- **The installation guide**: `docs/install.md` and the website's
+  installation page in four languages, linked from the download page and
+  every release's text, with each platform's steps, the default folder and
+  how to choose another, how to uninstall, what Pro adds, and the legal
+  links.
+- **A welcome guide at the first launch** in all five apps and four
+  languages (ADR-0042): where Jellyfesh is installed (its own folder on the
+  desktops), what is free, what Jellyfesh Pro adds and how it is unlocked,
+  privacy in short, and the legal links. It shows once, and existing users
+  see it once after updating; the core remembers it (`welcome_seen`), so
+  every app behaves alike. Settings › About › **Welcome Guide…** opens it
+  again.
 
 ### Changed
 
@@ -108,6 +146,11 @@ Design steps before the first code release are tagged `step-0.x`
 - **Customize 0.0.8** also has no Glow setting. A glow chosen before is
   dropped at the next start; everything else stays. Plugins that still send
   a glow load and work; it is ignored.
+- The legal texts stay links, also in the installers: none asks you to
+  accept them until they are final (ADR-0042 §5).
+- The Linux app's bundled plugins moved from `share/jellyfesh/plugins` to
+  `share/org.jellyfesh.Jellyfesh/plugins`, so an install under `~/.local`
+  keeps them out of Jellyfesh's data folder.
 
 ### Removed
 
