@@ -7,11 +7,13 @@
 
 * copies website/ and, from dist/, every release file of VERSION into
   site/downloads/ (or links to --base-url, e.g. the GitHub release page's
-  download URL, instead of copying). A release has one file per platform:
-  Jellyfesh-<version>-macOS.dmg, -Windows-Setup.exe, -Linux.flatpak,
-  -Android.apk (or -Android-Unofficial.apk, an unofficial build signed with
-  a temporary key, marked "unofficial" in releases.json), -Web.zip and
-  -Community-Plugins.zip;
+  download URL, instead of copying). A release has these files:
+  Jellyfesh-<version>-macOS.dmg and -macOS.pkg (the installer package),
+  -Windows-Setup.exe, -Linux.flatpak and -Linux-x86_64.tar.gz (the tarball
+  with its guided installer), -Android.apk (or -Android-Unofficial.apk, an
+  unofficial build signed with a temporary key, marked "unofficial" in
+  releases.json), -Web.zip and -Community-Plugins.zip. Each entry has a
+  kind, which site.js shows in the visitor's language (file.<kind>);
 * with --app, puts Jellyfesh Web at site/app/: PATH is its built folder
   (platforms/web/dist) or the Jellyfesh-<version>-Web.zip of a release;
 * with --release-assets and --sums, takes the download list from a published
@@ -57,26 +59,32 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# (pattern, platform, label) in display order; {v} is the version. One file per platform
-# (docs/github.md, "What a release holds").
+# (pattern, platform, label, kind) in display order; {v} is the version (docs/github.md, "What a
+# release holds"). The first file of a platform is the one the home page's tile downloads. The kind
+# names its words in website/assets/site.js (file.<kind>), so the list reads in the visitor's language.
 FILES = [
-    (r"Jellyfesh-{v}-macOS\.dmg", "macos", "Jellyfesh {v} for macOS (.dmg)"),
-    (r"Jellyfesh-{v}-Windows-Setup\.exe", "windows", "Jellyfesh {v} Setup for Windows (.exe)"),
-    (r"Jellyfesh-{v}-Linux\.flatpak", "linux", "Jellyfesh {v} for Linux (Flatpak)"),
-    (r"Jellyfesh-{v}-Android\.apk", "android", "Jellyfesh {v} for Android (.apk)"),
+    (r"Jellyfesh-{v}-macOS\.dmg", "macos", "Jellyfesh {v} for macOS (.dmg)", "dmg"),
+    # The same app as an installer package that asks where to install (ADR-0042).
+    (r"Jellyfesh-{v}-macOS\.pkg", "macos", "Jellyfesh {v} installer for macOS (.pkg)", "pkg"),
+    (r"Jellyfesh-{v}-Windows-Setup\.exe", "windows", "Jellyfesh {v} Setup for Windows (.exe)", "setup"),
+    (r"Jellyfesh-{v}-Linux\.flatpak", "linux", "Jellyfesh {v} for Linux (Flatpak)", "flatpak"),
+    # The tarball with install.sh, which asks where to install (ADR-0042).
+    (r"Jellyfesh-{v}-Linux-x86_64\.tar\.gz", "linux", "Jellyfesh {v} for Linux (.tar.gz)", "tarball"),
+    (r"Jellyfesh-{v}-Android\.apk", "android", "Jellyfesh {v} for Android (.apk)", "apk"),
     # Without Jellyfesh's Android signing key, release.yml signs the APK with a temporary key.
-    (r"Jellyfesh-{v}-Android-Unofficial\.apk", "android", "Jellyfesh {v} for Android, unofficial build (.apk)"),
-    (r"Jellyfesh-{v}-Web\.zip", "web", "Jellyfesh Web {v} to host yourself (.zip)"),
-    (r"Jellyfesh-{v}-Community-Plugins\.zip", "community", "Community plugins {v} (.zip)"),
+    (r"Jellyfesh-{v}-Android-Unofficial\.apk", "android", "Jellyfesh {v} for Android, unofficial build (.apk)",
+     "apkUnofficial"),
+    (r"Jellyfesh-{v}-Web\.zip", "web", "Jellyfesh Web {v} to host yourself (.zip)", "web"),
+    (r"Jellyfesh-{v}-Community-Plugins\.zip", "community", "Community plugins {v} (.zip)", "community"),
 ]
 
 
-
-
-def download(platform, label, version, name, url, size, digest):
+def download(platform, label, version, name, url, size, digest, kind=None):
     """A releases.json entry; an unofficial build (signed with a temporary key) says so."""
     entry = {"platform": platform, "label": label.replace("{v}", version), "name": name, "url": url,
              "size": size, "sha256": digest}
+    if kind:
+        entry["kind"] = kind
     if "-Unofficial." in name:
         entry["unofficial"] = True
     return entry
@@ -242,12 +250,12 @@ def release_files(version, assets_path, sums_path, base_url):
             if len(parts) == 2:
                 sums[parts[1].lstrip("*")] = parts[0].lower()
     files = []
-    for pattern, platform, label in FILES:
+    for pattern, platform, label, kind in FILES:
         rx = re.compile("^" + pattern.replace("{v}", re.escape(version)) + "$")
         for name in sorted(assets):
             if rx.match(name):
                 files.append(download(platform, label, version, name, f"{base_url}/{name}",
-                                      assets[name].get("size", 0), sums.get(name, "")))
+                                      assets[name].get("size", 0), sums.get(name, ""), kind))
     return files
 
 
@@ -376,7 +384,7 @@ def main():
             earlier = json.load(fh)
         version = earlier.get("version", version)
         files = [f for f in earlier.get("files", []) if re.match(r"^https?://", f.get("url", ""))]
-    for pattern, platform, label in FILES:
+    for pattern, platform, label, kind in FILES:
         rx = re.compile("^" + pattern.replace("{v}", re.escape(version)) + "$")
         for name in present:
             if rx.match(name):
@@ -387,7 +395,7 @@ def main():
                     os.makedirs(os.path.join(site, "downloads"), exist_ok=True)
                     shutil.copy2(path, os.path.join(site, "downloads", name))
                     url = f"downloads/{name}"
-                files.append(download(platform, label, version, name, url, os.path.getsize(path), sha256(path)))
+                files.append(download(platform, label, version, name, url, os.path.getsize(path), sha256(path), kind))
     manifest = {"version": version, "files": files}
     if app:
         add_app(app, site)

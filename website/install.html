@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installing Jellyfesh</title>
+  <meta name="description" content="How to install Jellyfesh on macOS, Windows, Linux and Android, where it goes and how to choose another place, how to uninstall it, Jellyfesh Pro and the legal texts.">
+  <link rel="icon" href="assets/icon-ice.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    .prose pre { overflow-x: auto; background: var(--field-2); padding: 12px; border-radius: 10px; font-size: 13px; }
+    .prose h3 { margin: 28px 0 8px; font-size: 19px; font-weight: 600; }
+    .prose ul { padding-left: 1.25em; }
+    .prose li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <!-- The installation guide (ADR-0042; docs/install.md says the same in English, at more length). -->
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="assets/icon-ice.svg" alt="" width="30" height="30"><span>Jellyfesh</span></a>
+      <nav aria-label="Site">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="download.html" data-i18n="nav.download">Download</a>
+        <a href="privacy.html" data-i18n="nav.privacy">Privacy</a>
+        <select class="lang" aria-label="Language"></select>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section>
+      <div class="wrap prose">
+        <h2 data-i18n="install.title">Installing Jellyfesh</h2>
+        <p class="lead" data-i18n="install.lead"></p>
+        <p data-i18n="install.welcome"></p>
+
+        <h3 id="macos" data-i18n="os.macos">macOS</h3>
+        <p data-i18n="install.macos.req"></p>
+        <ul>
+          <li data-i18n="install.macos.dmg"></li>
+          <li data-i18n="install.macos.pkg"></li>
+        </ul>
+        <p data-i18n="install.macos.first"></p>
+        <p data-i18n="install.macos.remove"></p>
+
+        <h3 id="windows" data-i18n="os.windows">Windows</h3>
+        <p data-i18n="install.windows.req"></p>
+        <p data-i18n="install.windows.setup"></p>
+        <p data-i18n="install.windows.folder"></p>
+        <p data-i18n="install.windows.smartscreen"></p>
+        <pre><code>Jellyfesh-&lt;version&gt;-Windows-Setup.exe /VERYSILENT /CURRENTUSER /DIR="D:\Apps\Jellyfesh"</code></pre>
+        <p data-i18n="install.windows.remove"></p>
+
+        <h3 id="linux" data-i18n="os.linux">Linux</h3>
+        <p data-i18n="install.linux.flatpak"></p>
+        <pre><code>flatpak install --user Jellyfesh-&lt;version&gt;-Linux.flatpak
+flatpak uninstall org.jellyfesh.Jellyfesh</code></pre>
+        <p data-i18n="install.linux.tarball"></p>
+        <pre><code>tar xzf Jellyfesh-&lt;version&gt;-Linux-x86_64.tar.gz
+cd Jellyfesh-&lt;version&gt;-Linux-x86_64
+./install.sh</code></pre>
+        <p data-i18n="install.linux.needs"></p>
+        <p data-i18n="install.linux.remove"></p>
+
+        <h3 id="android" data-i18n="os.android">Android</h3>
+        <p data-i18n="install.android.apk"></p>
+        <p data-i18n="install.android.sd"></p>
+        <p data-i18n="install.android.unofficial"></p>
+        <p data-i18n="install.android.remove"></p>
+
+        <h3 id="web">Jellyfesh Web</h3>
+        <p data-i18n="install.web.text"></p>
+
+        <h3 id="pro" data-i18n="install.pro.h">What’s free, and Jellyfesh Pro</h3>
+        <p data-i18n="install.pro.free"></p>
+        <p data-i18n="install.pro.pro"></p>
+        <p data-i18n="install.pro.check"></p>
+
+        <h3 id="privacy" data-i18n="privacy.title">Privacy</h3>
+        <p data-i18n="install.privacy.text"></p>
+        <p><a href="privacy.html" data-i18n="pv.more">Read the privacy notes</a></p>
+
+        <h3 id="legal" data-i18n="install.legal.h">Legal texts</h3>
+        <p data-i18n="install.legal.text"></p>
+        <ul>
+          <li><a href="legal/eula.html" data-i18n="install.legal.eula">Licence Agreement</a></li>
+          <li><a href="legal/privacy.html" data-i18n="install.legal.privacy">Privacy Policy</a></li>
+          <li><a href="legal/terms-of-sale.html" data-i18n="install.legal.terms">Terms of Sale</a></li>
+        </ul>
+        <p><a href="download.html" data-i18n="get.all">All downloads, install notes and checksums</a></p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <img class="wm-light" src="assets/wordmark-ink.svg" alt="JELLYFESH" width="80" height="12">
+      <img class="wm-dark" src="assets/wordmark-white.svg" alt="JELLYFESH" width="80" height="12">
+      <span data-i18n="footer.rights">© 2026 Jellyfesh. All rights reserved.</span>
+      <nav aria-label="Legal">
+        <a href="privacy.html" data-i18n="nav.privacy">Privacy</a>
+        <a href="legal/index.html" data-i18n="footer.legal">Legal</a>
+        <a href="THIRD_PARTY_NOTICES.html" data-i18n="footer.notices">Third-party notices</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="assets/site.js"></script>
+</body>
+</html>
