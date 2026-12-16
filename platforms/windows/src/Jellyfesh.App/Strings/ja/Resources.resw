@@ -2098,6 +2098,33 @@
   <data name="Pro_CodeRemoved" xml:space="preserve">
     <value>このコードは削除されたため、Pro はオフです。</value>
   </data>
+  <data name="Pro_CodeSignedInToday" xml:space="preserve">
+    <value>Pro はオン · コード …-{0} · このデバイスでサインイン中 · 今日確認済み</value>
+  </data>
+  <data name="Pro_CodeSignedIn" xml:space="preserve">
+    <value>Pro はオン · コード …-{0} · このデバイスでサインイン中 · {1} に確認済み</value>
+  </data>
+  <data name="Pro_CodeWorksUntil" xml:space="preserve">
+    <value>このコードは {0} まで使えます。</value>
+  </data>
+  <data name="Pro_CodeExpired" xml:space="preserve">
+    <value>このコードは {0} に期限が切れたため、Pro はオフです。</value>
+  </data>
+  <data name="Pro_CodeSignedOut" xml:space="preserve">
+    <value>このデバイスはこのコードからサインアウトされたため、Pro はオフです。もう一度サインインするには、コードを入力し直してください。</value>
+  </data>
+  <data name="Pro_SentServer" xml:space="preserve">
+    <value>コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。</value>
+  </data>
+  <data name="Pro_SentList" xml:space="preserve">
+    <value>Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。</value>
+  </data>
+  <data name="Code_Limit" xml:space="preserve">
+    <value>このコードはデバイスの上限（{0}）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。</value>
+  </data>
+  <data name="Code_Expired" xml:space="preserve">
+    <value>このコードは期限切れです。</value>
+  </data>
   <data name="Pro_CodeUnchecked" xml:space="preserve">
     <value>コードを確認できませんでした。Pro は {0} までオンのままです。</value>
   </data>

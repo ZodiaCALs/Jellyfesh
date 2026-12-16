@@ -108,6 +108,23 @@ public class ExtensionsTests
         Assert.Equal("This code was removed, so Pro is off.", ProWords.Status(WithCode(CodeState.Removed), l, morning, utc));
         Assert.Equal("AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.", ProWords.Status(ProState.Initial, l, morning, utc));
 
+        // The Pro server (ADR-0043): signed in, an expiry, expired, signed out, what is sent.
+        var expires = 1_799_280_000_000L; // 2027-01-07T00:00:00Z: the code works through the 6th
+        var signedIn = WithCode(CodeState.On) with { SignsIn = true, Code = WithCode(CodeState.On).Code! with { SignedIn = true, ExpiresMs = expires } };
+        Assert.Equal("Pro is on · code …-ABCDE · signed in on this device · checked today", ProWords.Status(signedIn, l, morning, utc));
+        Assert.Equal("Pro is on · code …-ABCDE · signed in on this device · checked 12/8/2026", ProWords.Status(signedIn, l, morning.AddDays(1), utc));
+        Assert.Equal("This code works until 1/6/2027.", ProWords.Expiry(signedIn, l, utc));
+        Assert.Null(ProWords.Expiry(WithCode(CodeState.On), l, utc));
+        var expired = WithCode(CodeState.Expired) with { Code = WithCode(CodeState.Expired).Code! with { ExpiresMs = expires } };
+        Assert.Equal("This code expired on 1/6/2027, so Pro is off.", ProWords.Status(expired, l, morning, utc));
+        Assert.Null(ProWords.Expiry(expired, l, utc));
+        Assert.Equal("This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.", ProWords.Status(WithCode(CodeState.SignedOut), l, morning, utc));
+        Assert.StartsWith("Entering a code signs this device in with the Jellyfesh Pro server", ProWords.Sent(signedIn, l), StringComparison.Ordinal);
+        Assert.Equal("Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.", ProWords.Sent(WithCode(CodeState.On), l));
+        Assert.Null(ProWords.Sent(ProState.Initial with { Codes = false }, l));
+        Assert.Equal("This code has reached its device limit (3). Remove it from one of its devices, or ask the seller to sign one out.", ProWords.CodeErrorText(CodeError.Limit, l, 3));
+        Assert.Equal("This code has expired.", ProWords.CodeErrorText(CodeError.Expired, l));
+
         // Today is the PC's calendar day: 2026-12-08 01:00 UTC is still the 7th in Los Angeles.
         var la = TimeZoneInfo.CreateCustomTimeZone("UTC-8", TimeSpan.FromHours(-8), "UTC-8", "UTC-8");
         Assert.False(ProWords.SameDay(1_796_688_000_000 + 3_600_000, morning, la));
@@ -201,6 +218,33 @@ public class ExtensionsTests
         Assert.Equal("Code_Unavailable", ProWords.CodeErrorText(CodeError.Unavailable, KeyLocalizer.Instance));
         Assert.Equal("Code_Invalid", ProWords.CodeErrorText(CodeError.Invalid, KeyLocalizer.Instance));
         Assert.Null(ProWords.CodeErrorText(null, KeyLocalizer.Instance));
+    }
+
+    [Fact]
+    public void The_pc_is_its_system_and_model_never_its_name()
+    {
+        Assert.Equal("Windows 11 (10.0.26100)", ProDevice.Os(new Version(10, 0, 26100, 0)));
+        Assert.Equal("Windows 10 (10.0.19045)", ProDevice.Os(new Version(10, 0, 19045, 0)));
+        Assert.Equal("Microsoft Surface Laptop 7", ProDevice.Model("Microsoft", "Surface Laptop 7"));
+        Assert.Equal("LENOVO 21CB00A2US", ProDevice.Model("LENOVO", "21CB00A2US"));
+        Assert.Equal("Dell Inc.", ProDevice.Model("Dell Inc.", "To Be Filled By O.E.M."));
+        Assert.Equal(string.Empty, ProDevice.Model("System manufacturer", "System Product Name"));
+        Assert.Equal("ASUS Vivobook", ProDevice.Model("ASUS", "ASUS Vivobook"));
+    }
+
+    [Fact]
+    public void Check_again_and_enter_code_follow_the_pro_servers_states()
+    {
+        using var h = new AppHarness();
+        var pro = h.App.Pro;
+        pro.Update(WithCode(CodeState.Expired));
+        Assert.True(pro.CanCheckAgain && pro.CanEnterCode && pro.CanRemoveCode);
+        pro.Update(WithCode(CodeState.SignedOut));
+        Assert.False(pro.CanCheckAgain);
+        Assert.True(pro.CanEnterCode && pro.CanRemoveCode);
+        pro.Update(WithCode(CodeState.On) with { SignsIn = true });
+        Assert.True(pro.HasSentText);
+        Assert.False(pro.HasExpiry);
     }
 
     [Fact]

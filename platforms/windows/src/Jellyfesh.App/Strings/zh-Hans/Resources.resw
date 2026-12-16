@@ -2098,6 +2098,33 @@
   <data name="Pro_CodeRemoved" xml:space="preserve">
     <value>此激活码已被移除，因此 Pro 已关闭。</value>
   </data>
+  <data name="Pro_CodeSignedInToday" xml:space="preserve">
+    <value>Pro 已开启 · 激活码 …-{0} · 已在此设备上登录 · 今天已检查</value>
+  </data>
+  <data name="Pro_CodeSignedIn" xml:space="preserve">
+    <value>Pro 已开启 · 激活码 …-{0} · 已在此设备上登录 · {1} 已检查</value>
+  </data>
+  <data name="Pro_CodeWorksUntil" xml:space="preserve">
+    <value>此激活码可使用至 {0}。</value>
+  </data>
+  <data name="Pro_CodeExpired" xml:space="preserve">
+    <value>此激活码已于 {0} 过期，因此 Pro 已关闭。</value>
+  </data>
+  <data name="Pro_CodeSignedOut" xml:space="preserve">
+    <value>此设备已从此激活码退出登录，因此 Pro 已关闭。再次输入激活码即可重新登录。</value>
+  </data>
+  <data name="Pro_SentServer" xml:space="preserve">
+    <value>输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。</value>
+  </data>
+  <data name="Pro_SentList" xml:space="preserve">
+    <value>Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。</value>
+  </data>
+  <data name="Code_Limit" xml:space="preserve">
+    <value>此激活码已达到设备上限（{0}）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。</value>
+  </data>
+  <data name="Code_Expired" xml:space="preserve">
+    <value>此激活码已过期。</value>
+  </data>
   <data name="Pro_CodeUnchecked" xml:space="preserve">
     <value>无法检查你的激活码；Pro 将保持开启至 {0}。</value>
   </data>

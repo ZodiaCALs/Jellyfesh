@@ -350,6 +350,12 @@ public enum CodeState
 
     /// <summary>"This code was removed, so Pro is off."</summary>
     Removed,
+
+    /// <summary>"This code expired on {date}, so Pro is off." (ExpiresMs, ADR-0043 §4).</summary>
+    Expired,
+
+    /// <summary>"This device was signed out of this code, so Pro is off." (ADR-0043 §3).</summary>
+    SignedOut,
 }
 
 /// <summary>Why a check of the code could not answer.</summary>
@@ -368,6 +374,12 @@ public enum CodeError
     Offline,
     Unavailable,
     Invalid,
+
+    /// <summary>The code is signed in on as many devices as it allows (ProState.DevicesInUse, ADR-0043).</summary>
+    Limit,
+
+    /// <summary>The code's expiry has passed.</summary>
+    Expired,
 }
 
 /// <summary>The code kept on this device and what its checks said.</summary>
@@ -376,7 +388,17 @@ public enum CodeError
 /// <param name="UntilMs">While Unchecked: when Pro pauses.</param>
 /// <param name="Problem">While Unchecked or Paused: why.</param>
 /// <param name="CheckAtLaunch">The controller's switch: codes are checked at every launch.</param>
-public sealed record ProCodeStatus(string Suffix, CodeState State, long CheckedAtMs, long? UntilMs, CodeProblem? Problem, bool CheckAtLaunch);
+/// <param name="ExpiresMs">When the code stops working, if it has an expiry (ADR-0043 §4).</param>
+/// <param name="SignedIn">This device is signed in with the Pro server (ADR-0043).</param>
+public sealed record ProCodeStatus(
+    string Suffix,
+    CodeState State,
+    long CheckedAtMs,
+    long? UntilMs,
+    CodeProblem? Problem,
+    bool CheckAtLaunch,
+    long? ExpiresMs = null,
+    bool SignedIn = false);
 
 /// <summary>The <c>Pro</c> slice.</summary>
 /// <param name="Preview">A Pro Preview build.</param>
@@ -385,6 +407,8 @@ public sealed record ProCodeStatus(string Suffix, CodeState State, long CheckedA
 /// <param name="Code">The code kept on this device, if one was entered.</param>
 /// <param name="Entering">Enter Code is reading the list: Activate reads "Checking…".</param>
 /// <param name="CodeError">Why the last code entered was refused.</param>
+/// <param name="DevicesInUse">With CodeError Limit: how many devices the code is signed in on.</param>
+/// <param name="SignsIn">Entering a code signs this PC in with the Jellyfesh Pro server: Settings says what is sent.</param>
 public sealed record ProState(
     ulong Version,
     bool Active,
@@ -394,7 +418,9 @@ public sealed record ProState(
     bool Codes,
     ProCodeStatus? Code,
     bool Entering,
-    CodeError? CodeError)
+    CodeError? CodeError,
+    uint? DevicesInUse = null,
+    bool SignsIn = false)
 {
     public static ProState Initial { get; } = new(0, false, new ProSource.None(), false, [], true, null, false, null);
 }
