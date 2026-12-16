@@ -122,7 +122,7 @@ interface FakeServer {
  * nonce seen before, and answers as the Worker does (server/pro/src/index.ts). */
 async function fakeServer(page: Page): Promise<FakeServer> {
   const fake: FakeServer = { devices: new Map(), events: new Map(), ops: [], fail: null };
-  const verifying = await crypto.subtle.importKey('raw', TEST_KEYS[0].bytes, { name: 'Ed25519' }, false, ['verify']);
+  const verifying = await crypto.subtle.importKey('raw', TEST_KEYS[0].bytes!, { name: 'Ed25519' }, false, ['verify']);
   const nonces = new Set<string>();
   await page.route(`${SERVER}/**`, async (route: Route) => {
     const request = route.request();
