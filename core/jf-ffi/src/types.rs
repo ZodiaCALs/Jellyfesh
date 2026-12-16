@@ -64,6 +64,30 @@ pub struct CoreConfig {
     #[uniffi(default = None)]
     #[serde(default)]
     pub downloads_dir: Option<String>,
+    /// This device as the Jellyfesh Pro server is told it when a code signs it in (ADR-0043 §2):
+    /// the platform, the system and its version, and the model. `None`: only the platform the
+    /// core was built for. Builds without a Pro server send nothing.
+    #[uniffi(default = None)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<DeviceDetails>,
+}
+
+/// This device, as the Jellyfesh Pro server sees it (ADR-0043 §2).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, uniffi::Record)]
+pub struct DeviceDetails {
+    /// `macos`, `windows`, `linux` or `android`; empty: the platform the core was built for.
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub platform: String,
+    /// The system and its version: "macOS 15.2", "Windows 11 (10.0.26100)", "Android 15".
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub os: String,
+    /// The device's model, never the name its owner gave it: "Mac14,2", "Pixel 9"; empty when
+    /// unknown.
+    #[uniffi(default = "")]
+    #[serde(default)]
+    pub model: String,
 }
 
 /// How this build of the app reached the person.
@@ -3158,6 +3182,10 @@ pub enum CodeState {
     Paused,
     /// "This code was removed, so Pro is off."
     Removed,
+    /// "This code expired on {date}, so Pro is off." (`expires_ms`, ADR-0043 §4).
+    Expired,
+    /// "This device was signed out of this code, so Pro is off." (ADR-0043 §3).
+    SignedOut,
 }
 
 /// Why a check of the code could not answer.
@@ -3185,6 +3213,14 @@ pub struct ProCodeStatus {
     pub problem: Option<CodeProblem>,
     /// The controller's switch: codes are checked at every launch.
     pub check_at_launch: bool,
+    /// When the code stops working, if it has an expiry: "This code works until {date}."
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub expires_ms: Option<i64>,
+    /// This device is signed in with the Pro server: "… · signed in on this device · …".
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub signed_in: bool,
 }
 
 /// Why Enter Code refused a code (the apps word them).
@@ -3195,6 +3231,10 @@ pub enum CodeError {
     Offline,
     Unavailable,
     Invalid,
+    /// The code is signed in on as many devices as it allows (`ProSnapshot.devices_in_use`).
+    Limit,
+    /// The code's expiry has passed.
+    Expired,
 }
 
 /// The `Pro` slice.
@@ -3214,6 +3254,15 @@ pub struct ProSnapshot {
     pub entering: bool,
     /// Why the last code entered was refused.
     pub code_error: Option<CodeError>,
+    /// With `code_error` `Limit`: how many devices the code is signed in on.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub devices_in_use: Option<u32>,
+    /// Entering a code signs this device in with the Jellyfesh Pro server (ADR-0043): Settings
+    /// says what that sends.
+    #[uniffi(default = false)]
+    #[serde(default)]
+    pub signs_in: bool,
 }
 
 // ---- updates (ADR-0021 §5) ----------------------------------------------------------------------

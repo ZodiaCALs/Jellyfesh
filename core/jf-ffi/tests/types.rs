@@ -176,6 +176,23 @@ fn configs_without_resume_on_start_let_playback_resume() {
     assert!(jf::Config::from(read).resume_on_start);
 }
 
+/// A config from an app that describes no device (ADR-0043 §2) reads with none: the core then
+/// tells the Pro server only the platform it was built for. One that describes it passes it on.
+#[test]
+fn configs_without_a_device_read_and_the_device_crosses_both_ways() {
+    let mut json = serde_json::to_value(CoreConfig::from(common::config())).unwrap();
+    assert_eq!(json["device"]["model"], "Surface Laptop 7");
+    json.as_object_mut().unwrap().remove("device");
+    let read: CoreConfig = serde_json::from_value(json).unwrap();
+    assert_eq!(read.device, None);
+    assert_eq!(jf::Config::from(read).device, jf::DeviceDetails::default());
+    let partial: DeviceDetails = serde_json::from_str(r#"{"os":"Android 15"}"#).unwrap();
+    assert_eq!((partial.platform.as_str(), partial.model.as_str()), ("", ""));
+    // A core config without a device leaves it out of the JSON.
+    let bare = serde_json::to_value(CoreConfig::from(jf::Config::new("/d", "/c"))).unwrap();
+    assert!(bare.get("device").is_none(), "{bare}");
+}
+
 /// A source track or a row from before v0.0.9, without artist and album ids or a link (an
 /// older app's JSON over the C ABI), reads with them empty; the new values cross both ways.
 #[test]
@@ -484,8 +501,16 @@ fn json_shapes_for_csharp() {
     );
     assert_eq!(
         json(&ProCodeStatus::from(common::pro_code(jf::CodeState::Unchecked))),
-        r#"{"suffix":"ABCDE","state":"Unchecked","checked_at_ms":1796688000000,"until_ms":1797897600000,"problem":"Offline","check_at_launch":true}"#
+        r#"{"suffix":"ABCDE","state":"Unchecked","checked_at_ms":1796688000000,"until_ms":1797897600000,"problem":"Offline","check_at_launch":true,"expires_ms":null,"signed_in":false}"#
     );
+    // The Pro server's fields (ADR-0043): an older C# reader's JSON without them still reads.
+    let old: ProCodeStatus = serde_json::from_str(
+        r#"{"suffix":"ABCDE","state":"On","checked_at_ms":1,"until_ms":null,"problem":null,"check_at_launch":true}"#,
+    )
+    .unwrap();
+    assert_eq!((old.expires_ms, old.signed_in), (None, false));
+    assert_eq!(json(&CodeError::Limit), r#""Limit""#);
+    assert_eq!(json(&CodeState::SignedOut), r#""SignedOut""#);
     assert_eq!(json(&CodeError::NotListed), r#""NotListed""#);
     assert_eq!(json(&CodeProblem::Invalid), r#""Invalid""#);
     // Every state and every refusal crosses both ways.
@@ -495,6 +520,8 @@ fn json_shapes_for_csharp() {
         jf::CodeState::Unchecked,
         jf::CodeState::Paused,
         jf::CodeState::Removed,
+        jf::CodeState::Expired,
+        jf::CodeState::SignedOut,
     ] {
         check::<jf::ProCodeStatus, ProCodeStatus>(common::pro_code(state));
     }
@@ -504,6 +531,8 @@ fn json_shapes_for_csharp() {
         jf::CodeError::Offline,
         jf::CodeError::Unavailable,
         jf::CodeError::Invalid,
+        jf::CodeError::Limit,
+        jf::CodeError::Expired,
     ] {
         check::<jf::CodeError, CodeError>(error);
     }
