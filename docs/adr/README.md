@@ -45,6 +45,7 @@ holds the pinned versions.
 | [0035](0035-radio.md) | Radio, similar songs (API 1.5), and sources kept out of AI | Your v0.1.0 Radio request | Accepted |
 | [0036](0036-qr-and-key-sign-in.md) | QR and key sign-in: a QR code beside Jellyfin's Quick Connect code (plugin API 1.5), API keys for Subsonic, and where no QR code is possible | Your "QR code sign-in for every service" request (v0.1.0) | Accepted |
 | [0037](0037-faster-pages-covers-search-sources.md) | Faster pages, covers, search and sources: read indexes, thumbnails off the library's lock, search kind by kind, compiled plugins kept, Discover's last page at once | Your v0.1.0 speed request (2026-12-07) | Accepted (§4 Proposed) |
+| [0043](0043-pro-devices-limits-expiry-review.md) | Pro devices, device limits, expiry dates and reviewing codes: a Pro server on the owner's Cloudflare account, list format 2, and the controller's details | Your v0.1.1 devices, expiry and review request | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).

@@ -6,6 +6,9 @@
   Store and Google Play builds hide **Enter Code…** as they hid **Enter
   Licence Key…**), §6 (the privacy policy names the launch check)
 * Numbered 0032: ADR-0031 is CSV playlists, For You and faster sources.
+* Amended by: ADR-0043 (v0.1.1: list format 2 with expiry dates, device
+  limits, removals kept and codes sealed for the owner; the Pro server signs
+  devices in within each code's limit; the controller's details view)
 
 ## Context
 

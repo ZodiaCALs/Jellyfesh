@@ -328,7 +328,11 @@ you just got it, try again in a few minutes." (not listed), "Couldn't check
 the code: connect to the internet and try again.", "Couldn't check the
 code: Jellyfesh couldn't get the code list. Try again later." and "Couldn't
 check the code: the code list couldn't be verified. Update Jellyfesh, then
-try again."
+try again." In builds with a Pro server (v0.1.1, ADR-0043) Activate signs
+this device in with it, and two more errors come from it: "This code has
+reached its device limit ({count}). Remove it from one of its devices, or
+ask the seller to sign one out." and "This code has expired." (a code past
+its expiry is refused in builds without a server too).
 
 **The Look slice** (ADR-0020) applies live everywhere: corner radii, glass,
 aurora, typeface, text size, density, the lyrics' weight, glow and
@@ -906,7 +910,7 @@ this order:
    off" and their Enabled switch cannot turn on; their accounts and settings
    stay. Install from File… of an unofficial plugin needs it on.
 
-**Extensions** (v0.0.7; ADR-0019, ADR-0020, ADR-0021, ADR-0032)
+**Extensions** (v0.0.7; ADR-0019, ADR-0020, ADR-0021, ADR-0032, ADR-0043)
 1. **Jellyfesh Pro**: with Pro Preview, "Pro features are free in this
    preview build."; bought in a store, "Jellyfesh Pro · Purchased"; with a
    code, its status line, **Check Again** while its last check failed
@@ -916,12 +920,30 @@ this order:
    | --- | --- |
    | listed at today's check (or the controller's switch is off) | Pro is on · code …-{suffix} · checked today |
    | the same, checked before today | Pro is on · code …-{suffix} · checked {date} |
+   | signed in with the Pro server, checked today (v0.1.1) | Pro is on · code …-{suffix} · signed in on this device · checked today |
+   | the same, checked before today | Pro is on · code …-{suffix} · signed in on this device · checked {date} |
    | a check is running and it isn't on | Checking your code… |
    | the last check failed | Couldn't check your code; Pro stays on until {date}. |
    | checks failed for 14 days: offline | Pro is paused: connect to the internet so Jellyfesh can check your code. |
    | the same: no list | Pro is paused: Jellyfesh couldn't get the code list. Try again later. |
    | the same: the list didn't verify | Pro is paused: the code list couldn't be verified. Update Jellyfesh, then try again. |
    | no longer listed | This code was removed, so Pro is off. |
+   | past its expiry (v0.1.1) | This code expired on {date}, so Pro is off. |
+   | signed out by the seller, or the device unknown to the server (v0.1.1) | This device was signed out of this code, so Pro is off. Enter the code again to sign it back in. |
+
+   Under the line, while a code with an expiry works: "This code works
+   until {date}." (the day of its last working moment, so an expiry at
+   midnight UTC names the day before in UTC). Check Again also shows for an
+   expired code, which an extension brings back. In builds that take codes
+   (not Pro Preview, not the store builds), a second note says what entering
+   a code sends: with a Pro server, "Entering a code signs this device in
+   with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the
+   code (never the code), a random ID for this installation, the device’s
+   system and model, and the Jellyfesh version, and the server sees your IP
+   address and approximate location. Checks at launch ask it again. Remove
+   Code signs this device out."; without one, "Jellyfesh checks a code by
+   downloading the public list of valid codes; it sends nothing about you or
+   the code."
 
    Without Pro, "AI Lyrics, AI Sorting and Customize are part of Jellyfesh
    Pro.", **Buy Jellyfesh Pro – {price}** and **Restore Purchases** (store
