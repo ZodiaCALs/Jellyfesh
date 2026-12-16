@@ -1,8 +1,10 @@
-// Jellyfesh Pro codes in the page (ADR-0032): the Pro state with jf-web (the wasm build, `npm run
-// wasm`), a fake code list signed by the controller's own code with the TEST SEED [7; 32] (key id
-// 3, never a release key), a fake clock and a fake secret store; and the words of the status line
-// and of each refusal. The list checks need a build that knows the test key, as web.yml builds it
-// for the tests (JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63…).
+// Jellyfesh Pro codes in the page (ADR-0032, ADR-0043): the Pro state with jf-web (the wasm build,
+// `npm run wasm`), a fake code list signed by the controller's own code with the TEST SEED [7; 32]
+// (key id 3, never a release key), a fake clock and a fake secret store; the page's side of a Pro
+// server (the requests it sends, with a stand-in for jf-web: the test build has no server built in);
+// the browser it describes; and the words of the status line, the expiry line, what is sent, and each
+// refusal. The list checks need a build that knows the test key, as web.yml builds it for the tests
+// (JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63…).
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +12,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as jf from '../../generated/wasm/jf_web.js';
 import * as codes from '../../../../website/admin/codes.js';
 import type { Jf } from '../../src/lib/core/wasm';
-import { canCheckAgain, codeErrorText, type ListAnswer, Pro, type ProSnapshot, statusText } from '../../src/lib/state/pro.svelte';
+import { canCheckAgain, codeErrorText, expiryText, type ListAnswer, Pro, type ProRequest, type ProSnapshot, sentText, statusText } from '../../src/lib/state/pro.svelte';
+import { describeDevice, describeUserAgent } from '../../src/lib/state/proDevice';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 11, 8, 10);
@@ -43,13 +46,21 @@ beforeAll(async () => {
   knowsTestKey = !probe.entered(200, await list([CODE]), T0).includes('Invalid');
 });
 
-/** A visit at `now()`, answering reads with `answer()`; the secrets it keeps go to `secrets`. */
+/** A visit at `now()`, answering what the page fetches with `answer()`; the secrets it keeps go to
+ * `secrets`. */
 function visit(now: () => number, answer: () => Promise<ListAnswer>, secrets = new Map<string, string | null>()) {
   const reads: string[] = [];
-  const pro = new Pro(jf as unknown as Jf, { setSecret: async (space, name, value) => void secrets.set(`${space}/${name}`, value) }, now, async (url) => {
-    reads.push(url);
-    return answer();
-  });
+  const pro = new Pro(
+    jf as unknown as Jf,
+    { setSecret: async (space, name, value) => void secrets.set(`${space}/${name}`, value) },
+    now,
+    async (request) => {
+      expect(request.method).toBe('GET');
+      reads.push(request.url);
+      return answer();
+    },
+    async () => ({ os: 'Linux', model: 'Firefox 133' }),
+  );
   return { pro, reads, secrets };
 }
 
@@ -108,8 +119,8 @@ describe('Pro codes in the page', () => {
   it('says what the slice says, in the apps’ words', () => {
     const t = (text: string, args?: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k) => args?.[k] ?? '');
     const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-    const base: ProSnapshot = { active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null };
-    const code = { suffix: 'ABCDE', active: true, checked_ms: T0, until_ms: null, problem: null, check_at_launch: true } as const;
+    const base: ProSnapshot = { active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: false };
+    const code = { suffix: 'ABCDE', active: true, checked_ms: T0, until_ms: null, problem: null, check_at_launch: true, expires_ms: null, signed_in: false } as const;
     expect(statusText(base, t, date, T0)).toBe('AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro.');
     expect(statusText({ ...base, preview: true, source: 'Preview' }, t, date, T0)).toBe('Pro features are free in this preview build.');
     expect(statusText({ ...base, code: { ...code, state: 'On' } }, t, date, T0 + 1000)).toBe('Pro is on · code …-ABCDE · checked today');
@@ -126,5 +137,149 @@ describe('Pro codes in the page', () => {
     expect(canCheckAgain({ ...base, code: { ...code, state: 'On' } })).toBe(false);
     expect(codeErrorText('NotListed', t)).toBe('This code isn’t valid. If you just got it, try again in a few minutes.');
     expect(codeErrorText('Offline', t)).toBe('Couldn’t check the code: connect to the internet and try again.');
+    // The Pro server (ADR-0043): signed in, an expiry, expired, signed out, a full code.
+    const expires = Date.UTC(2027, 0, 16);
+    expect(statusText({ ...base, code: { ...code, state: 'On', signed_in: true } }, t, date, T0 + 1000)).toBe(
+      'Pro is on · code …-ABCDE · signed in on this device · checked today',
+    );
+    expect(statusText({ ...base, code: { ...code, state: 'On', signed_in: true } }, t, date, T0 + 2 * DAY)).toBe(
+      'Pro is on · code …-ABCDE · signed in on this device · checked 2026-12-08',
+    );
+    expect(expiryText({ ...base, code: { ...code, state: 'On', expires_ms: expires } }, t, date)).toBe('This code works until 2027-01-15.');
+    expect(expiryText({ ...base, code: { ...code, state: 'On' } }, t, date)).toBeNull();
+    expect(statusText({ ...base, code: { ...code, state: 'Expired', active: false, expires_ms: expires } }, t, date, T0)).toBe(
+      'This code expired on 2027-01-15, so Pro is off.',
+    );
+    expect(expiryText({ ...base, code: { ...code, state: 'Expired', expires_ms: expires } }, t, date)).toBeNull();
+    expect(canCheckAgain({ ...base, code: { ...code, state: 'Expired', expires_ms: expires } })).toBe(true);
+    expect(statusText({ ...base, code: { ...code, state: 'SignedOut', active: false } }, t, date, T0)).toBe(
+      'This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.',
+    );
+    expect(codeErrorText('Limit', t, 3)).toBe('This code has reached its device limit (3). Remove it from one of its devices, or ask the seller to sign one out.');
+    expect(codeErrorText('Expired', t)).toBe('This code has expired.');
+    expect(sentText({ ...base, signs_in: true }, t)).toMatch(/^Entering a code signs this device in with the Jellyfesh Pro server/);
+    expect(sentText(base, t)).toBe('Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.');
+    expect(sentText({ ...base, preview: true }, t)).toBeNull();
+    expect(sentText({ ...base, codes: false }, t)).toBeNull();
+  });
+});
+
+/** A stand-in for jf-web's Pro in a build with a Pro server: says what to fetch as jf-web does, and
+ * records what the page hands back. (The wasm test build has no server built in.) */
+class ServerPro {
+  static list_url = () => 'https://raw.example/pro-codes.json';
+  answers: { status: number; body: string | undefined; kind: string }[] = [];
+  device: [string, string] | null = null;
+  pending: string | null = null;
+  plans: string[];
+  removed = false;
+  constructor(plans: string[] = []) {
+    this.plans = plans;
+  }
+  set_device(os: string, model: string) {
+    this.device = [os, model];
+  }
+  snapshot() {
+    return JSON.stringify({ active: false, source: 'None', preview: false, codes: true, code: null, entering: false, code_error: null, devices_in_use: null, signs_in: true });
+  }
+  kept() {
+    return '{}';
+  }
+  at_launch() {
+    return 'check';
+  }
+  next_wake() {
+    return undefined;
+  }
+  request() {
+    this.pending = this.pending === 'enter' ? 'enter' : 'check';
+    return JSON.stringify({ method: 'POST', url: `https://pro.example/v1/${this.pending === 'enter' ? 'activate' : 'check'}`, body: '{"hash":"h"}', content_type: 'text/plain;charset=UTF-8' });
+  }
+  apply(status: number, body: string | undefined) {
+    this.answers.push({ status, body, kind: 'apply' });
+    return this.plans.shift() ?? 'none';
+  }
+  enter() {
+    this.pending = 'enter';
+    return undefined;
+  }
+  entered(status: number, body: string | undefined) {
+    this.answers.push({ status, body, kind: 'entered' });
+    this.pending = null;
+    return JSON.stringify({ err: 'Limit', devices: 3 });
+  }
+  leave_request() {
+    return JSON.stringify({ method: 'POST', url: 'https://pro.example/v1/leave', body: '{"hash":"h"}', content_type: 'text/plain;charset=UTF-8' });
+  }
+  remove() {
+    this.removed = true;
+  }
+}
+
+describe('the page’s side of a Pro server', () => {
+  function serverVisit(plans: string[] = []) {
+    const inner = new ServerPro(plans);
+    const fakeJf = { Pro: Object.assign(function () { return inner; }, { list_url: ServerPro.list_url }) } as unknown as Jf;
+    const sent: ProRequest[] = [];
+    const pro = new Pro(fakeJf, { setSecret: async () => {} }, () => T0, async (request) => {
+      sent.push(request);
+      return { status: 200, body: `answer ${sent.length}` };
+    }, async () => ({ os: 'Windows 11', model: 'Chrome 131' }));
+    return { pro, inner, sent };
+  }
+
+  it('describes the browser before it asks, posts what jf-web says, and follows an answer that asks for more', async () => {
+    const { pro, inner, sent } = serverVisit(['check']);
+    await pro.start();
+    expect(inner.device).toEqual(['Windows 11', 'Chrome 131']);
+    expect(sent.map((r) => [r.method, r.url, r.content_type])).toEqual([
+      ['POST', 'https://pro.example/v1/check', 'text/plain;charset=UTF-8'],
+      ['POST', 'https://pro.example/v1/check', 'text/plain;charset=UTF-8'],
+    ]);
+    expect(inner.answers.map((a) => a.body)).toEqual(['answer 1', 'answer 2']);
+  });
+
+  it('says how many devices a full code is in use on, and tells the server when the code is removed', async () => {
+    const { pro, inner, sent } = serverVisit();
+    expect(await pro.enter('7K3QF-9XH2M-R4TWZ-0CBND')).toBe('Limit');
+    expect(sent[0].url).toBe('https://pro.example/v1/activate');
+    await pro.removeCode();
+    expect(sent.at(-1)?.url).toBe('https://pro.example/v1/leave');
+    expect(inner.removed).toBe(true);
+  });
+});
+
+describe('the browser described to the Pro server', () => {
+  it('reads Client Hints where the browser has them', async () => {
+    const nav = (platform: string, platformVersion: string, model = '', brands = [{ brand: 'Google Chrome', version: '131.0.6778.86' }, { brand: 'Chromium', version: '131.0.6778.86' }, { brand: 'Not_A Brand', version: '24.0.0.0' }]) => ({
+      userAgent: 'Mozilla/5.0',
+      userAgentData: { platform, brands, getHighEntropyValues: async () => ({ platformVersion, model, fullVersionList: brands }) },
+    });
+    expect(await describeDevice(nav('Windows', '15.0.0'))).toEqual({ os: 'Windows 11', model: 'Chrome 131' });
+    expect(await describeDevice(nav('Windows', '10.0.0'))).toEqual({ os: 'Windows 10', model: 'Chrome 131' });
+    expect(await describeDevice(nav('macOS', '15.2.0'))).toEqual({ os: 'macOS 15.2', model: 'Chrome 131' });
+    expect(await describeDevice(nav('macOS', '15.2.1'))).toEqual({ os: 'macOS 15.2.1', model: 'Chrome 131' });
+    expect(await describeDevice(nav('Android', '15.0.0', 'Pixel 9'))).toEqual({ os: 'Android 15', model: 'Pixel 9 · Chrome 131' });
+    expect(await describeDevice(nav('Windows', '15.0.0', '', [{ brand: 'Microsoft Edge', version: '131.0.2903.86' }, { brand: 'Chromium', version: '131.0.0.0' }]))).toEqual({
+      os: 'Windows 11',
+      model: 'Edge 131',
+    });
+    // A browser that refuses the detailed hints still says the system and the browser.
+    const refusing = { userAgent: '', userAgentData: { platform: 'Linux', brands: [{ brand: 'Chromium', version: '130' }], getHighEntropyValues: async () => Promise.reject(new Error('no')) } };
+    expect(await describeDevice(refusing)).toEqual({ os: 'Linux', model: 'Chromium 130' });
+  });
+
+  it('falls back to the user agent string in Firefox and Safari', () => {
+    expect(describeUserAgent('Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0')).toEqual({ os: 'Linux', model: 'Firefox 133' });
+    expect(describeUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15')).toEqual({
+      os: 'macOS',
+      model: 'Safari 18',
+    });
+    expect(describeUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1')).toEqual({
+      os: 'iOS',
+      model: 'Safari 18',
+    });
+    expect(describeUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0')).toEqual({ os: 'Windows', model: 'Firefox 133' });
+    expect(describeUserAgent('Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36')).toEqual({ os: 'Android 14', model: 'Chrome 131' });
   });
 });
