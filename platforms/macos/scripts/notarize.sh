@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Notarizes a signed DMG with Apple's notary service and staples the ticket to it (ADR-0021 §7,
-# docs/store-release.md), for the direct download:
+# Notarizes a signed disk image or installer package with Apple's notary service and staples the
+# ticket to it (ADR-0021 §7, ADR-0042, docs/store-release.md), for the direct downloads:
 #
 #   platforms/macos/scripts/notarize.sh platforms/macos/build/Jellyfesh-<version>.dmg
+#   platforms/macos/scripts/notarize.sh platforms/macos/build/Jellyfesh-<version>.pkg
 #
-# The DMG and the app in it must be signed with a Developer ID (scripts/build.sh with
-# JF_MACOS_SIGN_IDENTITY). The notary service checks the app inside as well, and Gatekeeper finds
-# the ticket stapled to the DMG even offline.
+# The app inside must be signed with a Developer ID Application identity (scripts/build.sh with
+# JF_MACOS_SIGN_IDENTITY), the disk image with it too, the package with a Developer ID Installer
+# identity (scripts/package-pkg.sh with JF_MACOS_INSTALLER_IDENTITY). The notary service checks the
+# app inside as well, and Gatekeeper finds the ticket stapled to the file even offline.
 #
 # Signs in to the notary service with an App Store Connect API key: APPLE_NOTARY_KEY_ID,
 # APPLE_NOTARY_ISSUER_ID and APPLE_NOTARY_KEY (the text of the AuthKey_<id>.p8 file). Without them
@@ -16,9 +18,9 @@
 # Written for the bash 3.2 that macOS ships.
 set -euo pipefail
 
-dmg="${1:-}"
+dmg="${1:-}"  # the disk image or the installer package
 if [ -z "$dmg" ] || [ "$dmg" = -h ] || [ "$dmg" = --help ]; then
-  sed -n '2,16p' "$0"
+  sed -n '2,18p' "$0"
   exit 2
 fi
 
@@ -59,8 +61,11 @@ fi
 
 xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"
-# Gatekeeper's verdict on the disk image as a browser download.
-spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+# Gatekeeper's verdict on the file as a browser download.
+case "$dmg" in
+  *.pkg) spctl --assess --type install --verbose=2 "$dmg" ;;
+  *) spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg" ;;
+esac
 # Stapling changed the file: its checksum from scripts/build.sh, if any, is written again.
 if [ -f "$dmg.sha256" ]; then
   (cd "$(dirname "$dmg")" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
