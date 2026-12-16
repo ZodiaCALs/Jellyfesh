@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
-"""Writes the text of a GitHub release: a Download table with one row per platform, then a link
-to the release notes (release.yml's publish job; docs/github.md).
+"""Writes the text of a GitHub release: a Download table with one row per file, then the
+installation guide, Jellyfesh Pro and a link to the release notes (release.yml's publish job;
+docs/github.md).
 
     python3 tools/release/release_body.py --version 0.0.7 --tag v0.0.7 --repository OWNER/NAME
-        --files DIR [--notarized] [--windows-signed] [--pro-preview] [--out FILE]
+        --files DIR [--notarized] [--pkg-notarized] [--windows-signed] [--pro-preview] [--out FILE]
 
-DIR holds the release's files, named Jellyfesh-<version>-<Platform>.<ext>. Without Jellyfesh's
-Android signing key the APK is an unofficial build, Jellyfesh-<version>-Android-Unofficial.apk,
-signed with a temporary key (release.yml), and its row says so. A platform whose file is missing
-says it is coming instead of linking to nothing. --notarized and --windows-signed say whether the macOS disk image is
+DIR holds the release's files, named Jellyfesh-<version>-<Platform>.<ext>: the macOS disk image and
+installer package, Windows Setup, the Linux Flatpak and tarball, the Android APK, Jellyfesh Web and
+the community plugins. Without Jellyfesh's Android signing key the APK is an unofficial build,
+Jellyfesh-<version>-Android-Unofficial.apk, signed with a temporary key (release.yml), and its row
+says so. A file that is missing says it is coming instead of linking to nothing. --notarized,
+--pkg-notarized and --windows-signed say whether the macOS disk image and installer package are
 notarized and the Windows installer signed; without them, the row says how to open an unsigned
-download. --pro-preview says Pro features are free in these builds.
+download. --pro-preview says Pro features are free in these builds. The installation guide is the
+website's install.html (the repository's GitHub Pages address) and docs/install.md (ADR-0042).
 """
 import argparse
 import os
 import sys
 
-# (platform, file name after "Jellyfesh-<version>-", requirements)
+# (row, file name after "Jellyfesh-<version>-", requirements)
 ROWS = [
     ("macOS", "macOS.dmg", "macOS 14.2 or later, Apple silicon or Intel"),
+    ("macOS installer", "macOS.pkg", "macOS 14.2 or later, Apple silicon or Intel"),
     ("Windows", "Windows-Setup.exe", "Windows 10 version 1809 or later, x64 or Arm64"),
     ("Linux", "Linux.flatpak", "x86_64, with Flatpak"),
+    ("Linux tarball", "Linux-x86_64.tar.gz",
+     "x86_64, GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Debian 13, Fedora 40 or later)"),
     ("Android", "Android.apk", "Android 8.0 or later"),
     ("Web", "Web.zip", "A current browser; a web server of your own"),
     ("Community plugins", "Community-Plugins.zip", "The macOS, Windows, Linux or Android app"),
@@ -33,19 +40,30 @@ UNOFFICIAL = {"Android": "Android-Unofficial.apk"}
 def how_to(platform, name, args):
     """The 'How to install' cell of a platform whose file exists."""
     if platform == "macOS":
-        text = "Open the disk image and drag Jellyfesh to Applications."
+        text = "Open the disk image and drag Jellyfesh to Applications, or any folder you like."
         if not args.notarized:
             text += (" Not notarized yet: the first time, open System Settings › Privacy & Security"
                      " and choose Open Anyway.")
         return text
+    if platform == "macOS installer":
+        text = ("Open it: its steps show the guide, then install Jellyfesh for you only (~/Applications) or"
+                " for all users (/Applications), or in another folder under Customize.")
+        if not args.pkg_notarized:
+            text += (" Not signed and notarized yet: if macOS won't open it, choose Open Anyway in System"
+                     " Settings › Privacy & Security.")
+        return text
     if platform == "Windows":
-        text = ("Run it: it installs Jellyfesh for you, without administrator rights, with a Start menu"
-                " shortcut, and updates an earlier version.")
+        text = ("Run it: after the guide, choose for you only (no administrator rights) or for all users,"
+                " and the folder; it adds a Start menu shortcut and updates an earlier version where it is.")
         if not args.windows_signed:
             text += " Not signed yet: if SmartScreen appears, choose More info, then Run anyway."
         return text
     if platform == "Linux":
         return f"`flatpak install --user {name}`; the GNOME runtime comes from Flathub."
+    if platform == "Linux tarball":
+        return ("Unpack it and run `./install.sh`: it shows the guide, asks where to install (`~/.local` by"
+                " default, `/usr/local` with sudo, or another folder), adds Jellyfesh to the applications"
+                " menu and writes an uninstall script. Its README lists the packages it needs.")
     if platform == "Android":
         return "Open it on your device and allow installing apps from this source when Android asks."
     if platform == "Web":
@@ -78,6 +96,7 @@ def main():
     parser.add_argument("--repository", required=True, help="OWNER/NAME on GitHub")
     parser.add_argument("--files", required=True, help="the folder with the release's files")
     parser.add_argument("--notarized", action="store_true")
+    parser.add_argument("--pkg-notarized", action="store_true")
     parser.add_argument("--windows-signed", action="store_true")
     parser.add_argument("--pro-preview", action="store_true")
     parser.add_argument("--out", help="write here instead of standard output")
@@ -102,7 +121,13 @@ def main():
         else:
             cell, install = "—", coming(platform)
         lines.append(f"| {title} | {cell} | {requirements} | {install} |")
+    owner, _, repository_name = args.repository.partition("/")
+    guide = f"https://{owner.lower()}.github.io/{repository_name}/install.html"
     lines += [
+        "",
+        f"**Installing:** where each file installs, how to choose another place, and how to uninstall"
+        f" it are in [the installation guide]({guide})"
+        f" ([docs/install.md](https://github.com/{args.repository}/blob/{args.tag}/docs/install.md)).",
         "",
         "Every file's SHA-256 is in [SHA256SUMS.txt]"
         f"({base}/SHA256SUMS.txt): check a download with `sha256sum -c --ignore-missing SHA256SUMS.txt`"

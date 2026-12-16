@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for release_body.py: the Download table's rows, the Android APK official, unofficial or
-missing, and the Jellyfesh Pro line.
+missing, the macOS installer package and the Linux tarball, the installation guide, and the
+Jellyfesh Pro line.
 
     python3 tools/release/test_release_body.py
 """
@@ -58,6 +59,50 @@ class AndroidRow(unittest.TestCase):
         android = row(body(["Jellyfesh-0.1.0-macOS.dmg"]), "Android")
         self.assertIn("| — |", android)
         self.assertIn("Coming soon", android)
+
+
+class InstallerRows(unittest.TestCase):
+    """The macOS installer package and the Linux tarball (ADR-0042)."""
+
+    def test_the_macos_installer_package(self):
+        text = body(["Jellyfesh-0.1.0-macOS.dmg", "Jellyfesh-0.1.0-macOS.pkg"])
+        pkg = row(text, "macOS installer")
+        self.assertIn("[Jellyfesh-0.1.0-macOS.pkg](https://github.com/OWNER/NAME/releases/download/v0.1.0/"
+                      "Jellyfesh-0.1.0-macOS.pkg)", pkg)
+        self.assertIn("for you only (~/Applications) or for all users (/Applications)", pkg)
+        self.assertIn("Open Anyway", pkg)
+        dmg = row(text, "macOS")
+        self.assertIn("Jellyfesh-0.1.0-macOS.dmg)", dmg)
+        self.assertIn("or any folder you like", dmg)
+        self.assertNotIn(".pkg", dmg)
+        notarized = row(body(["Jellyfesh-0.1.0-macOS.pkg"], "--pkg-notarized"), "macOS installer")
+        self.assertNotIn("Open Anyway", notarized)
+
+    def test_the_linux_tarball(self):
+        text = body(["Jellyfesh-0.1.0-Linux.flatpak", "Jellyfesh-0.1.0-Linux-x86_64.tar.gz"])
+        tarball = row(text, "Linux tarball")
+        self.assertIn("[Jellyfesh-0.1.0-Linux-x86_64.tar.gz](https://github.com/OWNER/NAME/releases/download/"
+                      "v0.1.0/Jellyfesh-0.1.0-Linux-x86_64.tar.gz)", tarball)
+        self.assertIn("`./install.sh`", tarball)
+        self.assertIn("`~/.local` by default, `/usr/local` with sudo", tarball)
+        self.assertIn("GTK 4.14 and libadwaita 1.5", tarball)
+        self.assertIn("flatpak install --user Jellyfesh-0.1.0-Linux.flatpak", row(text, "Linux"))
+
+    def test_missing_installers_are_coming(self):
+        text = body(["Jellyfesh-0.1.0-macOS.dmg"])
+        self.assertIn("Coming soon", row(text, "macOS installer"))
+        self.assertIn("Coming soon", row(text, "Linux tarball"))
+
+    def test_the_installation_guide_is_linked(self):
+        text = body([])
+        self.assertIn("[the installation guide](https://owner.github.io/NAME/install.html)", text)
+        self.assertIn("[docs/install.md](https://github.com/OWNER/NAME/blob/v0.1.0/docs/install.md)", text)
+
+    def test_windows_setup_says_where_it_installs(self):
+        windows = row(body(["Jellyfesh-0.1.0-Windows-Setup.exe"]), "Windows")
+        self.assertIn("for you only (no administrator rights) or for all users", windows)
+        self.assertIn("SmartScreen", windows)
+        self.assertNotIn("SmartScreen", row(body(["Jellyfesh-0.1.0-Windows-Setup.exe"], "--windows-signed"), "Windows"))
 
 
 class OtherRows(unittest.TestCase):
