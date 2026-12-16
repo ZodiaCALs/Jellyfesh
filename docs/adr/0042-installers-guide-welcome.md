@@ -55,9 +55,12 @@ What was checked (2026-12-15/16, V: read in a primary source):
   `enable_localSystem`), `choice` `customLocation` ("implies the user can
   choose a different location"), `options` `customize`, `welcome`, `readme`,
   `license` and `conclusion` with `mime-type`, and `allowed-os-versions`. (V)
-  Where a home-folder install of `/Applications` lands is checked by CI
-  (`installer -target CurrentUserHomeDirectory` must put the app in
-  `~/Applications`).
+  What the reference leaves open, a macOS runner showed (2026-12-16): with
+  `customLocation="/Applications"`, `installer -target
+  CurrentUserHomeDirectory` reported the home folder as its base path and
+  success, yet left no app in `~/Applications`; without a `customLocation`
+  the app lands there. CI and the release install the package both ways and
+  check where the app lands (`scripts/test-pkg.sh`).
 * Android's "App install location" guide: `auto` lets the system choose and
   the person move the app; private data stays internal; apps installed on the
   card are stopped while it is unmounted, and services are among the features
@@ -115,8 +118,10 @@ download page and every release's text link them.
   it (Inno Setup 7); the guide is ready in all four languages.
 * **macOS:** `Jellyfesh-<version>-macOS.pkg` (`productbuild`): no licence
   step; Install for me only (`~/Applications`) or for all users
-  (`/Applications`); Customize's Location for another folder; the component
-  never relocated onto another copy. Signed with a Developer ID Installer
+  (`/Applications`); the component never relocated onto another copy. The
+  owner's "custom folder through Customize's location, if it works" does
+  not: a `customLocation` kept Install for me only out of `~/Applications`,
+  so the package has none, and another folder is the disk image's. Signed with a Developer ID Installer
   identity from the new optional secrets `APPLE_DEVELOPER_ID_INSTALLER_P12`
   and `APPLE_DEVELOPER_ID_INSTALLER_PASSWORD`; without them unsigned, with a
   notice; notarized and stapled when both it and the app are signed. The disk
