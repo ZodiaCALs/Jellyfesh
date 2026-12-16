@@ -2606,6 +2606,51 @@ msgstr "Pro 已暂停：无法验证激活码列表。请更新 Jellyfesh，然�
 msgid "This code was removed, so Pro is off."
 msgstr "此激活码已被移除，因此 Pro 已关闭。"
 
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · signed in on this device · checked today"
+msgstr "Pro 已开启 · 激活码 …-{suffix} · 已在此设备上登录 · 今天已检查"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Pro is on · code …-{suffix} · signed in on this device · checked {date}"
+msgstr "Pro 已开启 · 激活码 …-{suffix} · 已在此设备上登录 · {date} 已检查"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code works until {date}."
+msgstr "此激活码可使用至 {date}。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code expired on {date}, so Pro is off."
+msgstr "此激活码已于 {date} 过期，因此 Pro 已关闭。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in."
+msgstr "此设备已从此激活码退出登录，因此 Pro 已关闭。再次输入激活码即可重新登录。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code has reached its device limit ({count}). Remove it from one of its devices, or ask the seller to sign one out."
+msgstr "此激活码已达到设备上限（{count}）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "This code has expired."
+msgstr "此激活码已过期。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out."
+msgstr "输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。"
+
+#: src/ui/pro.rs
+#, no-c-format
+msgid "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code."
+msgstr "Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。"
+
 #: src/ui/pro.rs:77
 #, no-c-format
 msgid "AI Lyrics, AI Sorting and Customize are part of Jellyfesh Pro."
