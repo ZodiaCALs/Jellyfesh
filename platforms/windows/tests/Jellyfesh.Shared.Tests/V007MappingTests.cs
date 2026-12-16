@@ -78,6 +78,10 @@ public class V007MappingTests
         Assert.Contains(pro, p => p.Source is M.ProSource.None && !p.Active && p.Code?.State == M.CodeState.Paused && p.Code.Problem == M.CodeProblem.Invalid && p.CodeError == M.CodeError.Offline);
         Assert.Contains(pro, p => p.Code?.State == M.CodeState.Removed && !p.Code.CheckAtLaunch && p.CodeError == M.CodeError.Unavailable);
         Assert.Contains(pro, p => p.Code?.State == M.CodeState.Checking && p.CodeError == M.CodeError.Invalid);
+        // The Pro server (ADR-0043): signed in with an expiry, signed out with a full code, expired.
+        Assert.Contains(pro, p => p.SignsIn && p.Code is { State: M.CodeState.On, SignedIn: true, ExpiresMs: 1_799_280_000_000 });
+        Assert.Contains(pro, p => p.Code?.State == M.CodeState.SignedOut && p.CodeError == M.CodeError.Limit && p.DevicesInUse == 3);
+        Assert.Contains(pro, p => p.Code?.State == M.CodeState.Expired && p.CodeError == M.CodeError.Expired);
         Assert.True(M.ProState.Initial.Codes);
     }
 

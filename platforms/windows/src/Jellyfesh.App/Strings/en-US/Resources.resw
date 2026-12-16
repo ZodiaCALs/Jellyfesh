@@ -2050,6 +2050,33 @@
   <data name="Pro_CodeRemoved" xml:space="preserve">
     <value>This code was removed, so Pro is off.</value>
   </data>
+  <data name="Pro_CodeSignedInToday" xml:space="preserve">
+    <value>Pro is on · code …-{0} · signed in on this device · checked today</value>
+  </data>
+  <data name="Pro_CodeSignedIn" xml:space="preserve">
+    <value>Pro is on · code …-{0} · signed in on this device · checked {1}</value>
+  </data>
+  <data name="Pro_CodeWorksUntil" xml:space="preserve">
+    <value>This code works until {0}.</value>
+  </data>
+  <data name="Pro_CodeExpired" xml:space="preserve">
+    <value>This code expired on {0}, so Pro is off.</value>
+  </data>
+  <data name="Pro_CodeSignedOut" xml:space="preserve">
+    <value>This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.</value>
+  </data>
+  <data name="Pro_SentServer" xml:space="preserve">
+    <value>Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device's system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.</value>
+  </data>
+  <data name="Pro_SentList" xml:space="preserve">
+    <value>Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.</value>
+  </data>
+  <data name="Code_Limit" xml:space="preserve">
+    <value>This code has reached its device limit ({0}). Remove it from one of its devices, or ask the seller to sign one out.</value>
+  </data>
+  <data name="Code_Expired" xml:space="preserve">
+    <value>This code has expired.</value>
+  </data>
   <data name="Pro_CodeUnchecked" xml:space="preserve">
     <value>Couldn't check your code; Pro stays on until {0}.</value>
   </data>
