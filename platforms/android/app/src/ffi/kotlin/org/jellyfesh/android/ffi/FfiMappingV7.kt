@@ -336,8 +336,12 @@ object FfiMappingV7 {
                 FCodeError.OFFLINE -> CodeError.Offline
                 FCodeError.UNAVAILABLE -> CodeError.Unavailable
                 FCodeError.INVALID -> CodeError.Invalid
+                FCodeError.LIMIT -> CodeError.Limit
+                FCodeError.EXPIRED -> CodeError.Expired
             }
         },
+        devicesInUse = devicesInUse?.toLong(),
+        signsIn = signsIn,
     )
 
     fun FProCodeStatus.toLogic(): ProCodeStatus = ProCodeStatus(
@@ -348,6 +352,8 @@ object FfiMappingV7 {
             FCodeState.UNCHECKED -> CodeState.Unchecked
             FCodeState.PAUSED -> CodeState.Paused
             FCodeState.REMOVED -> CodeState.Removed
+            FCodeState.EXPIRED -> CodeState.Expired
+            FCodeState.SIGNED_OUT -> CodeState.SignedOut
         },
         checkedAtMs = checkedAtMs,
         untilMs = untilMs,
@@ -359,6 +365,8 @@ object FfiMappingV7 {
             }
         },
         checkAtLaunch = checkAtLaunch,
+        expiresMs = expiresMs,
+        signedIn = signedIn,
     )
 
     fun FUpdateSnapshot.toLogic(): UpdateSnapshot = UpdateSnapshot(
