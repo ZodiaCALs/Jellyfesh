@@ -226,6 +226,7 @@ impl From<CoreConfig> for jf::Config {
             bundled_plugins: value.bundled_plugins.conv(),
             distribution: value.distribution.conv(),
             downloads_dir: value.downloads_dir.conv(),
+            device: value.device.map(jf::DeviceDetails::from).unwrap_or_default(),
             ..jf::Config::new(value.data_dir, value.cache_dir)
         }
     }
@@ -245,10 +246,13 @@ impl From<jf::Config> for CoreConfig {
             bundled_plugins: value.bundled_plugins.conv(),
             distribution: value.distribution.conv(),
             downloads_dir: value.downloads_dir.conv(),
+            device: (value.device != jf::DeviceDetails::default()).then(|| value.device.into()),
         }
     }
 }
 conv_via_from!(jf::Config => CoreConfig);
+
+mirror_struct!(jf::DeviceDetails => DeviceDetails { platform, os, model });
 
 use jf::Distribution as CoreDistribution;
 mirror_enum!(CoreDistribution => Distribution { Direct, AppStore, MicrosoftStore, GooglePlay, Web, Source });
@@ -1199,11 +1203,11 @@ mirror_enum!(CoreProSource => ProSource {
     Code { suffix },
 });
 use jf::CodeState as CoreCodeState;
-mirror_enum!(CoreCodeState => CodeState { On, Checking, Unchecked, Paused, Removed });
+mirror_enum!(CoreCodeState => CodeState { On, Checking, Unchecked, Paused, Removed, Expired, SignedOut });
 use jf::CodeProblem as CoreCodeProblem;
 mirror_enum!(CoreCodeProblem => CodeProblem { Offline, Unavailable, Invalid });
 use jf::CodeError as CoreCodeError;
-mirror_enum!(CoreCodeError => CodeError { Malformed, NotListed, Offline, Unavailable, Invalid });
+mirror_enum!(CoreCodeError => CodeError { Malformed, NotListed, Offline, Unavailable, Invalid, Limit, Expired });
 mirror_struct!(jf::ProCodeStatus => ProCodeStatus {
     suffix,
     state,
@@ -1211,6 +1215,8 @@ mirror_struct!(jf::ProCodeStatus => ProCodeStatus {
     until_ms,
     problem,
     check_at_launch,
+    expires_ms,
+    signed_in,
 });
 mirror_struct!(jf::ProSnapshot => ProSnapshot {
     version,
@@ -1222,6 +1228,8 @@ mirror_struct!(jf::ProSnapshot => ProSnapshot {
     code,
     entering,
     code_error,
+    devices_in_use,
+    signs_in,
 });
 
 mirror_struct!(jf::UpdateInfo => UpdateInfo { version, url });
