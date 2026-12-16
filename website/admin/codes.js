@@ -1,8 +1,9 @@
-// Jellyfesh Pro codes and the signed code list (ADR-0032), for the owner's controller: the same
-// rules as core/jf-licence (codes.rs, list.rs), checked against the same golden vectors
-// (tests/contract/pro-codes.json). Plain WebCrypto, no library: Ed25519 signatures, SHA-256 hashes,
-// and HKDF-SHA256 with AES-256-GCM for the owner's notes and for the GitHub token the page remembers.
-// Runs in the browser and in Node 22.
+// Jellyfesh Pro codes and the signed code list (ADR-0032, ADR-0043), for the owner's controller: the
+// same rules as core/jf-licence (codes.rs, list.rs, server.rs), checked against the same golden
+// vectors (tests/contract/pro-codes.json, pro-server.json). Plain WebCrypto, no library: Ed25519
+// signatures (lists and the Pro server's admin requests), SHA-256 hashes, and HKDF-SHA256 with
+// AES-256-GCM for the owner's notes, the codes kept in the list, and the GitHub token the page
+// remembers. Runs in the browser and in Node 22.
 
 /** Crockford base32, without I, L, O and U. */
 export const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -11,14 +12,29 @@ export const CODE_LENGTH = 20;
 export const GROUP_LENGTH = 5;
 /** The domain of a code's hash: SHA-256(HASH_CONTEXT ‖ the 20 characters). */
 export const HASH_CONTEXT = 'jellyfesh pro code v1\0';
-/** The domain of a list's signature: Ed25519 over LIST_CONTEXT ‖ the payload's bytes. */
+/** The domain of a format 1 list's signature: Ed25519 over LIST_CONTEXT ‖ the payload's bytes. */
 export const LIST_CONTEXT = 'jellyfesh pro codes v1\0';
+/** The domain of a format 2 list's signature (ADR-0043). */
+export const LIST_CONTEXT_V2 = 'jellyfesh pro codes v2\0';
+/** The domain of a code's proof, which the apps send the Pro server: SHA-256(PROOF_CONTEXT ‖ code). */
+export const PROOF_CONTEXT = 'jellyfesh pro code proof v1\0';
+/** The domain of a proof's lock, which the list publishes: SHA-256(LOCK_CONTEXT ‖ the proof's bytes). */
+export const LOCK_CONTEXT = 'jellyfesh pro code lock v1\0';
+/** The domain of the controller's requests to the Pro server. */
+export const ADMIN_CONTEXT = 'jellyfesh pro admin v1\0';
 /** HKDF's info for the notes' key. */
 export const NOTE_KEY_INFO = 'jellyfesh pro code notes v1';
+/** HKDF's info for the key that seals the codes kept in the list, so they can be shown again. */
+export const CODE_KEY_INFO = 'jellyfesh pro code text v1';
 /** HKDF's info for the key of the GitHub token the controller remembers on the owner's device. */
 export const TOKEN_KEY_INFO = 'jellyfesh controller token v1';
-/** The file format apps read. */
+/** The first file format (v0.1.0's apps read only this one). */
 export const LIST_FORMAT = 1;
+/** The file format the controller writes since v0.1.1: expiry, device limits, removals, locks and
+ * the codes themselves, sealed (ADR-0043). */
+export const LIST_FORMAT_V2 = 2;
+/** The most devices a code's limit may name. */
+export const MAX_DEVICES = 1000;
 /** The most of a list the apps read. */
 export const MAX_LIST_BYTES = 4 * 1024 * 1024;
 
@@ -99,6 +115,17 @@ export async function hashCode(code) {
   return hex(await crypto.subtle.digest('SHA-256', concat(encoder.encode(HASH_CONTEXT), encoder.encode(code))));
 }
 
+/** A normalised code's proof, as the apps send it to the Pro server: 64 hex digits. */
+export async function proofOf(code) {
+  return hex(await crypto.subtle.digest('SHA-256', concat(encoder.encode(PROOF_CONTEXT), encoder.encode(code))));
+}
+
+/** The lock the list publishes for a normalised code: the hash of its proof's bytes. */
+export async function lockOf(code) {
+  const proof = unhex(await proofOf(code));
+  return hex(await crypto.subtle.digest('SHA-256', concat(encoder.encode(LOCK_CONTEXT), proof)));
+}
+
 /** Public keys as JF_LICENCE_PUBLIC_KEYS writes them (`id:hex,id:hex`), or null when malformed. */
 export function parsePublicKeys(text) {
   const keys = [];
@@ -140,13 +167,14 @@ export async function signingKey(secretHex, keyId) {
       ['encrypt', 'decrypt'],
     );
   const noteKey = await aesKey(NOTE_KEY_INFO);
+  const codeKey = await aesKey(CODE_KEY_INFO);
   const tokenKey = await aesKey(TOKEN_KEY_INFO);
   seed.fill(0);
   pkcs8.fill(0);
-  return { keyId, publicKey, publicText: `${keyId}:${hex(publicKey)}`, privateKey, noteKey, tokenKey };
+  return { keyId, publicKey, publicText: `${keyId}:${hex(publicKey)}`, privateKey, noteKey, codeKey, tokenKey };
 }
 
-/** The payload's text, its fields in the order the apps' Rust writes them. */
+/** A format 1 payload's text, its fields in the order the apps' Rust writes them. */
 export function payloadText({ version, updated_ms, check_at_launch, codes }) {
   return JSON.stringify({
     version,
@@ -156,15 +184,52 @@ export function payloadText({ version, updated_ms, check_at_launch, codes }) {
   });
 }
 
-/** The list file: the payload signed with `key`, as two-space JSON with a final newline. */
-export async function signList(payload, key) {
-  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key.privateKey, concat(encoder.encode(LIST_CONTEXT), encoder.encode(payload)));
-  return `${JSON.stringify({ format: LIST_FORMAT, key_id: key.keyId, payload, signature: hex(signature) }, null, 2)}\n`;
+/** An entry's fields in format 2, in the order the Rust side writes them (jf_licence::list::EntryV2),
+ * leaving out what is not set. */
+const ENTRY_FIELDS = ['hash', 'lock', 'added', 'expires_ms', 'devices', 'removed', 'note', 'code'];
+
+/** A format 2 payload's text (ADR-0043). */
+export function payloadTextV2({ version, updated_ms, check_at_launch, codes }) {
+  return JSON.stringify({
+    version,
+    updated_ms,
+    check_at_launch,
+    codes: codes.map((c) => Object.fromEntries(ENTRY_FIELDS.filter((f) => c[f] != null).map((f) => [f, c[f]]))),
+  });
+}
+
+async function signFile(format, context, payload, key) {
+  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key.privateKey, concat(encoder.encode(context), encoder.encode(payload)));
+  return `${JSON.stringify({ format, key_id: key.keyId, payload, signature: hex(signature) }, null, 2)}\n`;
+}
+
+/** A format 1 list file: the payload signed with `key`, as two-space JSON with a final newline. */
+export function signList(payload, key) {
+  return signFile(LIST_FORMAT, LIST_CONTEXT, payload, key);
+}
+
+/** A format 2 list file, as the controller publishes since v0.1.1. */
+export function signListV2(payload, key) {
+  return signFile(LIST_FORMAT_V2, LIST_CONTEXT_V2, payload, key);
+}
+
+const optional = (value, check) => value === undefined || value === null || check(value);
+
+/** Whether a format 2 entry is one the apps read (as jf_licence::list::verify checks it). */
+function entryV2Valid(entry) {
+  return (
+    optional(entry.lock, (v) => typeof v === 'string' && /^[0-9a-fA-F]{64}$/.test(v)) &&
+    optional(entry.expires_ms, (v) => Number.isSafeInteger(v)) &&
+    optional(entry.devices, (v) => Number.isInteger(v) && v >= 1 && v <= MAX_DEVICES) &&
+    optional(entry.removed, (v) => typeof v === 'string') &&
+    optional(entry.note, (v) => typeof v === 'string') &&
+    optional(entry.code, (v) => typeof v === 'string')
+  );
 }
 
 /**
- * Reads and checks a list file against `publicKeys` ([{id, bytes}]): `{list}` with its payload's
- * fields, or `{error}` ('malformed', 'unknown-key', 'bad-signature').
+ * Reads and checks a list file (format 1 or 2) against `publicKeys` ([{id, bytes}]): `{list}` with
+ * its format and its payload's fields, or `{error}` ('malformed', 'unknown-key', 'bad-signature').
  */
 export async function verifyList(text, publicKeys) {
   if (encoder.encode(text).length > MAX_LIST_BYTES) return { error: 'malformed' };
@@ -174,14 +239,15 @@ export async function verifyList(text, publicKeys) {
   } catch {
     return { error: 'malformed' };
   }
-  if (!file || file.format !== LIST_FORMAT || typeof file.payload !== 'string' || typeof file.signature !== 'string') return { error: 'malformed' };
+  const context = { [LIST_FORMAT]: LIST_CONTEXT, [LIST_FORMAT_V2]: LIST_CONTEXT_V2 }[file?.format];
+  if (!context || typeof file.payload !== 'string' || typeof file.signature !== 'string') return { error: 'malformed' };
   if (!Number.isInteger(file.key_id) || file.key_id < 0 || file.key_id > 255) return { error: 'malformed' };
   const key = publicKeys.find((k) => k.id === file.key_id);
   if (!key) return { error: 'unknown-key' };
   const signature = unhex(file.signature);
   if (!signature || signature.length !== 64) return { error: 'malformed' };
   const verifying = await crypto.subtle.importKey('raw', key.bytes, { name: 'Ed25519' }, false, ['verify']);
-  const valid = await crypto.subtle.verify({ name: 'Ed25519' }, verifying, signature, concat(encoder.encode(LIST_CONTEXT), encoder.encode(file.payload)));
+  const valid = await crypto.subtle.verify({ name: 'Ed25519' }, verifying, signature, concat(encoder.encode(context), encoder.encode(file.payload)));
   if (!valid) return { error: 'bad-signature' };
   let payload;
   try {
@@ -193,10 +259,22 @@ export async function verifyList(text, publicKeys) {
   if (!Number.isInteger(version) || !Number.isInteger(updated_ms) || typeof check_at_launch !== 'boolean' || !Array.isArray(codes)) {
     return { error: 'malformed' };
   }
+  const seen = new Set();
   for (const entry of codes) {
     if (typeof entry?.hash !== 'string' || !/^[0-9a-fA-F]{64}$/.test(entry.hash)) return { error: 'malformed' };
+    if (file.format === LIST_FORMAT_V2) {
+      if (!entryV2Valid(entry) || seen.has(entry.hash.toLowerCase())) return { error: 'malformed' };
+      seen.add(entry.hash.toLowerCase());
+    }
   }
-  return { list: { key_id: file.key_id, version, updated_ms, check_at_launch, codes, payload: file.payload } };
+  return { list: { format: file.format, key_id: file.key_id, version, updated_ms, check_at_launch, codes, payload: file.payload } };
+}
+
+/** What the list says about an entry at `now`: 'removed', 'expired' or 'active'. */
+export function entryStatus(entry, now = Date.now()) {
+  if (entry.removed != null) return 'removed';
+  if (entry.expires_ms != null && now >= entry.expires_ms) return 'expired';
+  return 'active';
 }
 
 /** AES-GCM's parameters: the nonce, and the additional data when there is some. */
@@ -231,6 +309,16 @@ export function openNote(noteKey, hash, sealed) {
   return open(noteKey, sealed, hash);
 }
 
+/** A code (its 20 characters) sealed for its own entry, so the controller can show it again. */
+export function sealCode(codeKey, hash, code, nonce = crypto.getRandomValues(new Uint8Array(12))) {
+  return seal(codeKey, code, nonce, hash);
+}
+
+/** A code sealCode sealed for `hash`, or null. */
+export function openCode(codeKey, hash, sealed) {
+  return open(codeKey, sealed, hash);
+}
+
 /**
  * The GitHub token sealed with the signing key's token key, for "Remember the token on this
  * device": base64 of a random 12-byte nonce, the ciphertext and its tag. Only this is stored.
@@ -251,13 +339,41 @@ export function utcDay(ms) {
 
 /**
  * The next list: `previous` (verified, or null for the first) with `codes` and the switch, one
- * version on, published now but never before the list it replaces (apps ignore older lists).
+ * version on, published now but never before the list it replaces (apps ignore older lists). Always
+ * format 2 (signListV2): a format 1 list becomes format 2 at its next change, its entries as they
+ * were (no lock, no code kept).
  */
 export function nextPayload(previous, codes, checkAtLaunch, now = Date.now()) {
-  return payloadText({
+  return payloadTextV2({
     version: (previous?.version ?? 0) + 1,
     updated_ms: Math.max(now, (previous?.updated_ms ?? 0) + 1),
     check_at_launch: checkAtLaunch,
     codes,
   });
+}
+
+/** A request to the Pro server's admin endpoint: `payload` (the operation, with the time and a
+ * nonce) signed with the owner's list key in the admin domain: `{key_id, payload, signature}`. */
+export async function signAdmin(payload, key) {
+  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key.privateKey, concat(encoder.encode(ADMIN_CONTEXT), encoder.encode(payload)));
+  return JSON.stringify({ key_id: key.keyId, payload, signature: hex(signature) });
+}
+
+/** An admin payload: the operation first, then its time and a random nonce, then its fields. */
+export function adminPayload(op, fields = {}, now = Date.now(), nonce = hex(crypto.getRandomValues(new Uint8Array(16)))) {
+  return JSON.stringify({ op, at_ms: now, nonce, ...fields });
+}
+
+/** The end of a day the owner picks (`YYYY-MM-DD`, UTC): a code with that expiry works through the
+ * whole day and stops at the next midnight, UTC. */
+export function expiryOfDay(day) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  if (!match) return null;
+  const ms = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** The day an expiry's code last works (`YYYY-MM-DD`, UTC), for the date field. */
+export function dayOfExpiry(ms) {
+  return new Date(ms - 1).toISOString().slice(0, 10);
 }
