@@ -442,6 +442,7 @@ fn property(schema: &SettingsSchema, name: &str) -> String {
         Some(Format::Uri) => text += ", URL",
         Some(Format::Email) => text += ", e-mail",
         Some(Format::Color) => text += ", colour",
+        Some(Format::Font) => text += ", font: a preset or an installed font's family",
         None => {}
     }
     if let Some(step) = p.step {
