@@ -12,6 +12,43 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Fixed
+
+- **Signing in to NetEase Cloud Music on Windows.**
+  - **Long secrets on Windows** (ADR-0027, amendment 1). Credential Manager
+    holds at most 2,560 bytes of UTF-16 (about 1,280 characters) in one
+    entry, so the official NetEase plugin could not keep a 2048-bit private
+    key or long tokens there. A longer secret now takes several entries, so
+    every source's sign-in works on Windows as on the Mac and Linux. Shorter
+    secrets stay one entry, readable by earlier versions; signing out deletes
+    every part.
+  - **The official NetEase plugin** (0.0.12): a key, App ID or tokens the
+    keystore will not keep end the sign-in with "Jellyfesh could not keep …
+    in your system's keystore (…)" instead of a bare storage error.
+  - **NetEase Cloud Music (Unofficial)** (0.1.5): the QR sign-in follows
+    what the web player does today, as public clients report it (NetEase's
+    risk check has turned many such sign-ins away with code 8821 since
+    autumn 2026): the web player's page first, the cookies a browser keeps
+    for music.163.com, and the web player's `chainId` in the QR code. Code
+    8821 ends the sign-in with "NetEase Cloud Music turned the sign-in away
+    with a security check that Jellyfesh cannot show (code 8821: …)". Not
+    yet tried against the live service.
+  - **No silent waiting** in either plugin: a check that gets no answer
+    keeps the QR code on screen, three in a row end the sign-in with
+    "Cannot reach NetEase Cloud Music: …", and any other answer ends it with
+    NetEase's code and words. Each check's status goes to the log at debug
+    level (never a key, token or cookie).
+- **The sign-in sheet on Windows and Linux** no longer waits forever when
+  the core refuses a form (the sign-in was already over, for example): it
+  shows why. On Windows the waiting sentence wraps instead of running out of
+  the sheet.
+
+### Added
+
+- **The core's log on Windows**, when asked for: with `JF_LOG` set (for
+  example `info,jf_plugin=debug`) when Jellyfesh starts, the core and its
+  plugins write `core.log` beside the app's `app.log` (docs/windows.md).
+
 ## [0.1.0] - 2026-12-14
 
 The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
