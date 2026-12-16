@@ -125,7 +125,7 @@ fun GlassSurface(
 ) {
     val colors = Jf.colors
     val effects = Jf.effects
-    val tint = tint(colors, grade).let { it.copy(alpha = glassAlpha(it.alpha, effects.transparency)) }
+    val tint = tint(colors, grade, Jf.look.glassRecipe).let { it.copy(alpha = glassAlpha(it.alpha, effects.transparency)) }
     // Opaque glass is the solid Cloud look, and costs no blur.
     val tier = if (tint.alpha >= 0.999f) GlassTier.Solid else effects.glassTier
     val sky = LocalGlassBackdrop.current.sky
@@ -228,15 +228,16 @@ fun Modifier.jfShadow(level: Int, shape: Shape): Modifier {
     return shadow(elevation = elevation, shape = shape, clip = false, ambientColor = colors[ambient], spotColor = colors[spot])
 }
 
-/** The tint of a grade from the theme (glass.tint-clear, -mist, -veil), resolved at the hue. */
-/** The grade's tint in the look's glass style (ADR-0039): its own colour or the style's, its alpha × the style's. */
-private fun tint(colors: JfColors, grade: GlassGrade): Color {
+/**
+ * The tint of a grade from the theme (glass.tint-clear, -mist, -veil), resolved at the hue, in the look's glass
+ * style (ADR-0039): its own colour or the style's, its alpha × the style's.
+ */
+private fun tint(colors: JfColors, grade: GlassGrade, recipe: org.jellyfesh.logic.core.GlassRecipe): Color {
     val base = when (grade) {
         GlassGrade.Clear -> colors[Tokens.Glass.tintClear]
         GlassGrade.Mist -> colors[Tokens.Glass.tintMist]
         GlassGrade.Veil -> colors[Tokens.Glass.tintVeil]
     }
-    val recipe = Jf.look.glassRecipe
     if (recipe == org.jellyfesh.logic.core.GlassRecipe.Standard) return base
     return Color(org.jellyfesh.logic.theme.GlassStyles.tint(base.toArgb(), recipe) { colors.argb(it) })
 }
