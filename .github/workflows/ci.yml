@@ -86,7 +86,8 @@ jobs:
       - name: shellcheck
         run: >-
           shellcheck --severity=warning plugins/release.sh platforms/macos/scripts/*.sh
-          platforms/android/scripts/*.sh platforms/linux/packaging/*.sh tools/ci/*.sh
+          platforms/android/scripts/*.sh platforms/linux/packaging/*.sh platforms/linux/packaging/tarball/*.sh
+          tools/ci/*.sh
       - name: The PowerShell scripts parse
         shell: pwsh
         run: |
@@ -133,8 +134,22 @@ jobs:
           done
           python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/linux/app/share/org.jellyfesh.Jellyfesh/plugins" \
             --direct "$RUNNER_TEMP/macos-direct" --store "$RUNNER_TEMP/macos-app-store"
+      # The Linux tarball (ADR-0042), with a stand-in binary and the stand-in packages above: its
+      # plugins, then install.sh into ~/.local and into another folder with HOME in a temporary
+      # folder, an update in place, and the uninstall scripts, which leave only the person's files.
+      - name: The Linux tarball installs, updates and uninstalls (platforms/linux/packaging/test-tarball.sh)
+        run: |
+          platforms/linux/packaging/make-tarball.sh --binary /bin/true --label 0.0.0-ci --out "$RUNNER_TEMP/tarball"
+          python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/tarball/Jellyfesh-0.0.0-ci-Linux-x86_64.tar.gz"
+          platforms/linux/packaging/test-tarball.sh "$RUNNER_TEMP/tarball/Jellyfesh-0.0.0-ci-Linux-x86_64.tar.gz"
+      # What each installer shows (ADR-0042) is written from one source; the macOS installer
+      # package's distribution definition is well-formed XML.
+      - name: The installers' guides match tools/release/install_guide.py
+        run: |
+          python3 tools/release/install_guide.py --check
+          python3 -c "import xml.dom.minidom as x; x.parse('platforms/macos/installer/distribution.xml')"
       # The release's Download table: each platform's row, the Android APK official, unofficial or
-      # missing, and the Jellyfesh Pro line.
+      # missing, the macOS installer package and the Linux tarball, and the Jellyfesh Pro line.
       - name: The release's text (tools/release/release_body.py)
         run: python3 tools/release/test_release_body.py
       - name: The website's legal pages match legal/
@@ -274,6 +289,21 @@ jobs:
           key: ${{ matrix.cache }}
       - run: mkdir -p /tmp/jellyfesh-snapshots
       - run: platforms/macos/scripts/build.sh --test
+      # The installer package build.sh made (ADR-0042) installs the app for this user (the home
+      # folder's domain, as Install for me only does: ~/Applications) and for all users (as root,
+      # into /Applications), and holds every unofficial plugin.
+      - name: The installer package installs for this user and for all users
+        run: |
+          pkgs=(platforms/macos/build/Jellyfesh-*.pkg)
+          pkgutil --payload-files "${pkgs[0]}" | head -n 3
+          python3 tools/release/check_bundled_plugins.py --direct "${pkgs[0]}"
+          installer -pkg "${pkgs[0]}" -target CurrentUserHomeDirectory
+          find "$HOME" -maxdepth 3 -name Jellyfesh.app -print
+          test -x "$HOME/Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh"
+          rm -rf "$HOME/Applications/Jellyfesh.app"
+          sudo installer -pkg "${pkgs[0]}" -target /
+          test -x /Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh
+          sudo rm -rf /Applications/Jellyfesh.app
       - name: Keep the screenshots (sample data)
         if: always()
         uses: actions/upload-artifact@v7
@@ -352,6 +382,51 @@ jobs:
           }
       - name: Portable tests
         run: dotnet test --solution platforms/windows/Jellyfesh.Portable.slnf
+      # Setup (ADR-0042), compiled as release.yml compiles it: silently for this user into a folder
+      # chosen with /DIR= (a path with spaces), with its Start menu shortcut, and uninstalled; a
+      # folder that holds other files refused and left as it was; and for all users, in Program Files
+      # with the Start menu of all users, and uninstalled.
+      - name: Setup into a chosen folder, for this user and for all users (platforms/windows/scripts/installer.ps1)
+        shell: pwsh
+        run: |
+          platforms/windows/scripts/installer.ps1 -OutDir "$env:RUNNER_TEMP\setup"
+          $setup = (Get-ChildItem "$env:RUNNER_TEMP\setup" -Filter '*-Windows-Setup.exe' | Select-Object -First 1).FullName
+          function Invoke-Setup([string[]] $Arguments, [string] $Log) {
+            $all = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$Log`"") + $Arguments
+            (Start-Process $setup -ArgumentList $all -Wait -PassThru).ExitCode
+          }
+          function Invoke-Uninstall([string] $Folder) {
+            Start-Process (Join-Path $Folder 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait | Out-Null
+            # The uninstaller goes on in a copy of itself: wait until the folder has gone.
+            for ($i = 0; $i -lt 120 -and (Test-Path $Folder); $i++) { Start-Sleep -Seconds 1 }
+            if (Test-Path (Join-Path $Folder 'Jellyfesh.exe')) { throw "the uninstaller left $Folder\Jellyfesh.exe" }
+            Start-Sleep -Seconds 3
+          }
+          $chosen = Join-Path $env:RUNNER_TEMP 'Chosen Folder\Jellyfesh'
+          $code = Invoke-Setup @('/CURRENTUSER', "/DIR=`"$chosen`"") "$env:RUNNER_TEMP\setup-chosen.log"
+          if ($code -ne 0 -or -not (Test-Path (Join-Path $chosen 'Jellyfesh.exe'))) {
+            Get-Content "$env:RUNNER_TEMP\setup-chosen.log"; throw "Setup into $chosen exited with $code"
+          }
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Jellyfesh.lnk'
+          if (-not (Test-Path $shortcut)) { throw "no Start menu shortcut at $shortcut" }
+          Invoke-Uninstall $chosen
+          $busy = Join-Path $env:RUNNER_TEMP 'Busy Folder'
+          New-Item -ItemType Directory -Force $busy | Out-Null
+          Set-Content (Join-Path $busy 'keep.txt') 'not Jellyfesh'
+          $code = Invoke-Setup @('/CURRENTUSER', "/DIR=`"$busy`"") "$env:RUNNER_TEMP\setup-busy.log"
+          if ($code -eq 0 -or (Test-Path (Join-Path $busy 'Jellyfesh.exe')) -or -not (Test-Path (Join-Path $busy 'keep.txt'))) {
+            Get-Content "$env:RUNNER_TEMP\setup-busy.log"; throw "Setup installed into a folder that holds other files (exit code $code)"
+          }
+          "a folder with other files: refused (exit code $code)"
+          $code = Invoke-Setup @('/ALLUSERS') "$env:RUNNER_TEMP\setup-all.log"
+          $everyone = Join-Path $env:ProgramFiles 'Jellyfesh'
+          if ($code -ne 0 -or -not (Test-Path (Join-Path $everyone 'Jellyfesh.exe'))) {
+            Get-Content "$env:RUNNER_TEMP\setup-all.log"; throw "Setup for all users exited with $code"
+          }
+          $common = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Jellyfesh.lnk'
+          if (-not (Test-Path $common)) { throw "no Start menu shortcut for all users at $common" }
+          Invoke-Uninstall $everyone
+          'Setup: a chosen folder for this user, a refused folder and an install for all users, as expected'
 
   # The published Windows app starts (docs/windows.md, "When Jellyfesh does not start"):
   # Jellyfesh.exe --smoke-test starts the core and the main window, opens every page and closes,

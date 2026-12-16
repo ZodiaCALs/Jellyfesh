@@ -121,8 +121,8 @@ chinesetraditional.JfFolderInUse=此資料夾中已有其他檔案。請為 Jell
 
 [InstallDelete]
 ; An update empties the folder first, so nothing an older version had and this one has not stays
-; behind. Only a Jellyfesh folder (one with Jellyfesh.exe): the folder page accepts no other folder
-; that holds files (NextButtonClick below), and this checks again.
+; behind. Only a Jellyfesh folder (one with Jellyfesh.exe): Setup accepts no other folder that holds
+; files (NextButtonClick and PrepareToInstall below), and this checks again.
 Type: filesandordirs; Name: "{app}\*"; Check: IsJellyfeshFolder(ExpandConstant('{app}'))
 
 [Files]
@@ -167,22 +167,32 @@ begin
   end;
 end;
 
-// Select Destination Location (and /DIR= in a silent install, which Setup then ends): only a new,
-// empty or earlier Jellyfesh folder, as an update replaces everything in it.
+// Whether Jellyfesh may install into Dir: a new, empty or earlier Jellyfesh folder only, as an
+// update replaces everything in it.
+function IsUsableFolder(const Dir: String): Boolean;
+begin
+  Result := IsEmptyOrMissing(Dir) or IsJellyfeshFolder(Dir);
+end;
+
+// Select Destination Location (and /DIR= in a silent install, which Setup then ends): says so at
+// once and stays on the page.
 function NextButtonClick(CurPageID: Integer): Boolean;
-var
-  Dir: String;
 begin
   Result := True;
-  if CurPageID = wpSelectDir then
+  if (CurPageID = wpSelectDir) and not IsUsableFolder(WizardDirValue) then
   begin
-    Dir := WizardDirValue;
-    if not IsEmptyOrMissing(Dir) and not IsJellyfeshFolder(Dir) then
-    begin
-      SuppressibleMsgBox(CustomMessage('JfFolderInUse'), mbError, MB_OK, IDOK);
-      Result := False;
-    end;
+    SuppressibleMsgBox(CustomMessage('JfFolderInUse'), mbError, MB_OK, IDOK);
+    Result := False;
   end;
+end;
+
+// Before anything is copied, whether or not the folder page was shown (an update skips it, and
+// /DIR= may name another folder): Setup stops with the message (exit code 7 when silent).
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not IsUsableFolder(ExpandConstant('{app}')) then
+    Result := CustomMessage('JfFolderInUse');
 end;
 
 // Ready to Install: the folder, for whom, and where the settings stay.
