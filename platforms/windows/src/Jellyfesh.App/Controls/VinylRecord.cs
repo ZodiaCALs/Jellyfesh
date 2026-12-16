@@ -26,7 +26,8 @@ public sealed partial class VinylRecord : Grid
         DependencyProperty.Register(nameof(ArtworkUri), typeof(string), typeof(VinylRecord), new PropertyMetadata(null, (d, e) => Artwork.SetUri(((VinylRecord)d)._cover, e.NewValue as string)));
 
     /// <summary>The disc, in both appearances.</summary>
-    public static readonly Color DiscColor = Color.FromArgb(255, (byte)(VinylMotion.DiscRgb >> 16), (byte)(VinylMotion.DiscRgb >> 8), (byte)VinylMotion.DiscRgb);
+    public static readonly Color DiscColor = Color.FromArgb(
+        255, (byte)((VinylMotion.DiscRgb >> 16) & 0xFF), (byte)((VinylMotion.DiscRgb >> 8) & 0xFF), (byte)(VinylMotion.DiscRgb & 0xFF));
 
     private readonly Canvas _grooves = new() { IsHitTestVisible = false };
     private readonly Border _label = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
