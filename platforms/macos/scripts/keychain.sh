@@ -10,6 +10,9 @@
 #
 #   APPLE_DEVELOPER_ID_P12, APPLE_DEVELOPER_ID_PASSWORD
 #       -> JF_MACOS_SIGN_IDENTITY     "Developer ID Application: Name (TEAM)" (scripts/build.sh)
+#   APPLE_DEVELOPER_ID_INSTALLER_P12, APPLE_DEVELOPER_ID_INSTALLER_PASSWORD (else
+#   APPLE_DEVELOPER_ID_PASSWORD)
+#       -> JF_MACOS_INSTALLER_IDENTITY  "Developer ID Installer: Name (TEAM)" (scripts/package-pkg.sh)
 #   APPLE_MAS_APP_P12, APPLE_MAS_INSTALLER_P12, APPLE_MAS_PASSWORD
 #       -> JF_MAS_APP_IDENTITY        "Apple Distribution: Name (TEAM)" or "3rd Party Mac Developer
 #                                     Application: Name (TEAM)" (scripts/package-mas.sh)
@@ -29,7 +32,7 @@ case "${1:-}" in
     exit 0
     ;;
   "" | -h | --help)
-    sed -n '2,22p' "$0"
+    sed -n '2,25p' "$0"
     exit 2
     ;;
 esac
@@ -95,6 +98,22 @@ if [ -n "${APPLE_DEVELOPER_ID_P12:-}" ] && [ -n "${APPLE_DEVELOPER_ID_PASSWORD:-
   fi
 else
   notice "Not signed" "APPLE_DEVELOPER_ID_P12 or APPLE_DEVELOPER_ID_PASSWORD is not set: the direct download is ad-hoc signed and not notarized (docs/store-release.md)"
+fi
+
+# The installer package's certificate (ADR-0042): its own password, else the Developer ID one's.
+installer_password="${APPLE_DEVELOPER_ID_INSTALLER_PASSWORD:-${APPLE_DEVELOPER_ID_PASSWORD:-}}"
+if [ -n "${APPLE_DEVELOPER_ID_INSTALLER_P12:-}" ] && [ -n "$installer_password" ]; then
+  import "$APPLE_DEVELOPER_ID_INSTALLER_P12" "$installer_password"
+  name="$(identity "Developer ID Installer")"
+  if [ -n "$name" ]; then
+    echo "JF_MACOS_INSTALLER_IDENTITY=$name" >> "$env_file"
+    echo "keychain.sh: the installer package is signed by $name"
+    found=yes
+  else
+    echo "::warning title=No Developer ID Installer::APPLE_DEVELOPER_ID_INSTALLER_P12 holds no Developer ID Installer identity${APPLE_TEAM_ID:+ of team $APPLE_TEAM_ID}; the installer package stays unsigned"
+  fi
+else
+  notice "Installer package not signed" "APPLE_DEVELOPER_ID_INSTALLER_P12 (with APPLE_DEVELOPER_ID_INSTALLER_PASSWORD or APPLE_DEVELOPER_ID_PASSWORD) is not set: the installer package is unsigned and not notarized (docs/github.md)"
 fi
 
 if [ -n "${APPLE_MAS_APP_P12:-}" ] && [ -n "${APPLE_MAS_INSTALLER_P12:-}" ] && [ -n "${APPLE_MAS_PASSWORD:-}" ]; then
