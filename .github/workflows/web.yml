@@ -11,8 +11,10 @@ name: Web
 # app (docs/github.md): JF_LICENCE_PUBLIC_KEYS, JF_PRO_PREVIEW (when set, 1 turns Pro Preview on
 # there and anything else off; unset, Pro Preview is off once there is a full release) and
 # JF_PRO_CODES_URL (where the list of Pro codes is read; this repository's pro-codes branch if
-# unset). Once there is a full release, the site follows the newest one, downloads and Pro Preview
-# alike; before that, the newest release.
+# unset), JF_PRO_SERVER_URL and JF_PRO_SERVER_KEYS (the Pro server Jellyfesh Web signs browsers in
+# with, and its public key, ADR-0043; unset, codes are checked against the list alone). Once there
+# is a full release, the site follows the newest one, downloads and Pro Preview alike; before that,
+# the newest release.
 
 on:
   push:
@@ -148,6 +150,10 @@ jobs:
       VITE_JF_DISTRIBUTION: web
       JF_LICENCE_PUBLIC_KEYS: ${{ vars.JF_LICENCE_PUBLIC_KEYS }}
       JF_PRO_CODES_URL: ${{ vars.JF_PRO_CODES_URL || format('https://raw.githubusercontent.com/{0}/pro-codes/pro-codes.json', github.repository) }}
+      # The Pro server (ADR-0043), for Jellyfesh Web and the controller (admin/config.json and its
+      # Content-Security-Policy): both or neither.
+      JF_PRO_SERVER_URL: ${{ vars.JF_PRO_SERVER_URL }}
+      JF_PRO_SERVER_KEYS: ${{ vars.JF_PRO_SERVER_KEYS }}
     steps:
       - uses: actions/checkout@v7
       # The release the site follows gives the download list and, unless the variable
