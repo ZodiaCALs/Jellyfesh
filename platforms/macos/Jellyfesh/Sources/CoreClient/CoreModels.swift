@@ -1354,6 +1354,10 @@ enum CodeCheckState: Hashable, Sendable {
     case paused
     /// "This code was removed, so Pro is off."
     case removed
+    /// "This code expired on {date}, so Pro is off." (ADR-0043 §4).
+    case expired
+    /// "This device was signed out of this code, so Pro is off." (ADR-0043 §3).
+    case signedOut
 }
 
 /// Why a check of the code could not answer (`CodeProblem`).
@@ -1361,9 +1365,9 @@ enum CodeCheckProblem: Hashable, Sendable {
     case offline, unavailable, invalid
 }
 
-/// Why Enter Code refused a code (`CodeError`).
+/// Why Enter Code refused a code (`CodeError`); `limit` and `expired` come from the Pro server (ADR-0043).
 enum CodeRefusal: Hashable, Sendable {
-    case malformed, notListed, offline, unavailable, invalid
+    case malformed, notListed, offline, unavailable, invalid, limit, expired
 }
 
 /// The code kept on this device (`ProCodeStatus`).
@@ -1379,6 +1383,10 @@ struct ProCodeInfo: Hashable, Sendable {
     var problem: CodeCheckProblem?
     /// The controller's switch: codes are checked at every launch.
     var checkAtLaunch: Bool
+    /// When the code stops working, if it has an expiry (ADR-0043 §4).
+    var expiresMs: Int64? = nil
+    /// This Mac is signed in with the Pro server (ADR-0043).
+    var signedIn: Bool = false
 }
 
 /// The `Pro` slice.
@@ -1397,6 +1405,10 @@ struct ProState: Hashable, Sendable {
     var entering: Bool
     /// Why the last code entered was refused.
     var codeRefusal: CodeRefusal?
+    /// With `codeRefusal` `.limit`: how many devices the code is signed in on.
+    var devicesInUse: UInt32? = nil
+    /// Entering a code signs this Mac in with the Jellyfesh Pro server: Settings says what is sent.
+    var signsIn: Bool = false
 
     static let inactive = ProState(version: 0, active: false, origin: .none, preview: false, stores: [], codes: true,
                                    code: nil, entering: false, codeRefusal: nil)

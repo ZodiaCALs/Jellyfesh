@@ -187,6 +187,12 @@ enum ProText {
         switch code.state {
         case .on:
             let checked = date(code.checkedAtMs)
+            if code.signedIn {
+                if calendar.isDate(checked, inSameDayAs: now) {
+                    return String(localized: "Pro is on · code …-\(code.suffix) · signed in on this device · checked today")
+                }
+                return String(localized: "Pro is on · code …-\(code.suffix) · signed in on this device · checked \(medium(checked))")
+            }
             if calendar.isDate(checked, inSameDayAs: now) {
                 return String(localized: "Pro is on · code …-\(code.suffix) · checked today")
             }
@@ -207,12 +213,42 @@ enum ProText {
             }
         case .removed:
             return String(localized: "This code was removed, so Pro is off.")
+        case .expired:
+            let last = medium(date((code.expiresMs ?? code.checkedAtMs + 1) - 1))
+            return String(localized: "This code expired on \(last), so Pro is off.")
+        case .signedOut:
+            return String(localized: "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in.")
         }
     }
 
-    /// Why Enter Code refused a code.
-    static func problem(_ refusal: CodeRefusal) -> String {
+    /// The line under the status while a code with an expiry works (ADR-0043 §4): "This code works
+    /// until {date}.", the day of the last moment it works.
+    static func expiry(_ state: ProState) -> String? {
+        if state.preview { return nil }
+        if case .store = state.origin { return nil }
+        guard let code = state.code, let expires = code.expiresMs,
+              [.on, .checking, .unchecked, .paused].contains(code.state) else { return nil }
+        let last = medium(date(expires - 1))
+        return String(localized: "This code works until \(last).")
+    }
+
+    /// What entering a code sends (ADR-0043 §7); nil in Preview builds and builds that take no codes.
+    static func sent(_ state: ProState) -> String? {
+        guard !state.preview, state.codes else { return nil }
+        if state.signsIn {
+            return String(localized: "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out.")
+        }
+        return String(localized: "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code.")
+    }
+
+    /// Why Enter Code refused a code; `devices` is how many devices a code at its limit is signed in on.
+    static func problem(_ refusal: CodeRefusal, devices: UInt32? = nil) -> String {
         switch refusal {
+        case .limit:
+            let count = devices.map(String.init) ?? "?"
+            return String(localized: "This code has reached its device limit (\(count)). Remove it from one of its devices, or ask the seller to sign one out.")
+        case .expired:
+            return String(localized: "This code has expired.")
         case .malformed: return String(localized: "That doesn't look like a Jellyfesh code.")
         case .notListed: return String(localized: "This code isn't valid. If you just got it, try again in a few minutes.")
         case .offline: return String(localized: "Couldn't check the code: connect to the internet and try again.")
@@ -233,11 +269,12 @@ enum ProText {
         state.codes && state.code != nil
     }
 
-    /// Check Again: the status line is about a code whose last check failed.
+    /// Check Again: the status line is about a code whose last check failed, or that expired (an
+    /// extension brings it back).
     static func canCheckAgain(_ state: ProState) -> Bool {
         guard state.codes, !state.preview, let code = state.code else { return false }
         if case .store = state.origin { return false }
-        return [.unchecked, .paused, .checking].contains(code.state)
+        return [.unchecked, .paused, .checking, .expired].contains(code.state)
     }
 
     /// A check is running: Check Again reads "Checking…" and is dimmed.
