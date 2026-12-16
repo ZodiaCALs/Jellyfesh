@@ -2496,7 +2496,7 @@ dependencies = [
 
 [[package]]
 name = "jf-community-netease"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "aes",
  "cbc",

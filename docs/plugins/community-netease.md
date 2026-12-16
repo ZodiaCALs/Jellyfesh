@@ -38,6 +38,14 @@ credentials: [netease.md](netease.md). Both can be installed at once.
    Music app (the scan button on its home screen), then confirm on your
    phone. If the code expires, start again for a new one.
 
+From version 0.1.5 (Jellyfesh v0.1.1) the sign-in follows what the web
+player does today, as far as public clients report it: it opens the web
+player's page first, sends the cookies a browser keeps for music.163.com,
+and puts the web player's `chainId` in the QR code. Since autumn 2026
+NetEase's risk check has turned away many sign-ins from apps other than its
+own after the confirmation (code 8821); whether 0.1.5 gets through is not
+known yet (the plugin's README has the research).
+
 Turning **Allow Unofficial Plugins** off again stops every unofficial plugin
 and keeps it installed, with its sign-in and settings; turning it on again
 asks nothing.
@@ -141,12 +149,33 @@ downloaded, and Jellyfesh says why.
   web page on another site call it (CORS), so only the apps carry the
   plugin.
 
+## When something goes wrong
+
+| Message | What to do |
+| --- | --- |
+| NetEase Cloud Music turned the sign-in away with a security check that Jellyfesh cannot show (code 8821: …). | NetEase's risk check refused the sign-in after you confirmed it (its words follow the code). Jellyfesh cannot show NetEase's check. Wait a while, then start again with a new code; if it keeps happening, NetEase is refusing sign-ins from this app for now, and the official NetEase Cloud Music plugin ([netease.md](netease.md)) is the way in. |
+| Cannot reach NetEase Cloud Music: … Check the connection and start again. | Three checks in a row on the sign-in got no answer (each one alone keeps the code on screen). Check the connection, and that nothing blocks `music.163.com`, then start again. |
+| NetEase Cloud Music stopped the sign-in: … (code …). | NetEase refused the sign-in with this code and these words. Start again; send the log if it repeats. |
+| Signed in, but NetEase Cloud Music did not say which account: … | NetEase accepted the code but would not name the account. Start again; send the log if it repeats. |
+| Jellyfesh could not keep the sign-in in your system's keystore: … | Make sure the keystore is unlocked (Credential Manager, the Keychain, the Secret Service) and start again. |
+| The QR code expired. Start again for a new one. | Scan within the code's time, then confirm on your phone. |
+
+**The sign-in's log.** From version 0.1.5 each check on the sign-in writes
+NetEase's code to the log at debug level, as `QR sign-in poll: NetEase
+answered code 801` (802, 803, 8821, …) or `QR sign-in poll: no answer (1 of
+3 in a row): …`, with the key request's and the account request's codes;
+never the key, a cookie or a value. On Windows, set the environment
+variable `JF_LOG` to `info,jf_plugin=debug` before Jellyfesh starts, and the
+core writes `core.log` beside the app's `app.log` (Settings › About › Open
+Log Folder); on Linux, start the app with `JELLYFESH_LOG=info,jf_plugin=debug`.
+
 ## What is stored where
 
 | What | Where |
 | --- | --- |
 | The session cookie and the other cookies NetEase sets | the plugin's cookie jar, encrypted on disk |
 | Your account id, its name and the `__csrf` value | your system's keystore |
+| The cookies a browser keeps for music.163.com (a random device id, NetEase's visitor ids), from version 0.1.5, one set per account | the plugin's own storage |
 | The translation setting | the plugin's settings |
 
 **Sign Out** ends the session on NetEase; Jellyfesh then deletes the

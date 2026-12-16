@@ -3,10 +3,12 @@
 //!
 //! Every request is a weapi `POST https://music.163.com/weapi/<path>` with
 //! the parameters encoded by [`crate::weapi`], the session's `csrf_token`
-//! in the query and the parameters, and the headers the web player sends.
-//! The session cookie (`MUSIC_U`) lives in the host's cookie jar, which the
-//! host keeps encrypted and adds to requests by itself; the plugin keeps only
-//! the account id, its name and the `__csrf` value, in the system keystore.
+//! in the query and the parameters, the headers the web player sends, and
+//! the device cookies its own scripts set in a browser ([`Device`]). The
+//! session cookie (`MUSIC_U`) and the cookies NetEase sets itself (`NMTID`,
+//! …) live in the host's cookie jar, which the host keeps encrypted and adds
+//! to requests by itself; the plugin keeps only the account id, its name and
+//! the `__csrf` value, in the system keystore.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -35,6 +37,8 @@ const LIST_TTL_MS: u64 = 2 * 60 * 1000;
 const MAX_COVERS: usize = 20_000;
 /// Wait at most this long for one answer.
 const TIMEOUT_MS: u32 = 15_000;
+/// Where the device cookies are kept (the plugin's storage, per account).
+const DEVICE: &str = "web-device";
 
 /// The signed-in account, as kept in the keystore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +61,115 @@ struct State {
     covers: HashMap<String, String>,
     /// Lists of song ids (a playlist's, the liked songs) kept for paging.
     lists: Vec<(String, u64, Vec<u64>)>,
+    /// The device cookies, once read or made.
+    device: Option<Device>,
+}
+
+/// The cookies the web player's own scripts set in a browser: a device id
+/// (`sDeviceId`, 52 hex digits, which its QR code's chainId repeats),
+/// NetEase's visitor ids (`_ntes_nuid`, `_ntes_nnid`) and its page cookies
+/// (`WEVNSM`, `WNMCID`). Made once with random values, kept in the plugin's
+/// storage, so one account always looks like the same browser. Not secrets,
+/// and never a NetEase app's identity (no `os`, `appver` or app device id).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    #[serde(rename = "sDeviceId")]
+    pub s_device_id: String,
+    pub nuid: String,
+    /// When the visitor ids were made (ms since 1970).
+    pub made_ms: u64,
+    /// `WNMCID`'s six letters.
+    pub letters: String,
+}
+
+impl Device {
+    /// Random bytes a device takes.
+    pub const RANDOM: usize = 48;
+
+    /// A new device from [`Device::RANDOM`] random bytes and the time.
+    pub fn from_random(random: &[u8; Device::RANDOM], now_ms: u64) -> Device {
+        let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        Device {
+            s_device_id: hex(&random[..26]).to_ascii_uppercase(),
+            nuid: hex(&random[26..42]),
+            made_ms: now_ms,
+            letters: random[42..].iter().map(|b| char::from(b'a' + b % 26)).collect(),
+        }
+    }
+
+    /// The `cookie` header value.
+    pub fn cookies(&self) -> String {
+        format!(
+            "sDeviceId={}; _ntes_nuid={}; _ntes_nnid={},{}; WEVNSM=1.0.0; WNMCID={}.{}.01.0",
+            self.s_device_id, self.nuid, self.nuid, self.made_ms, self.letters, self.made_ms
+        )
+    }
+
+    fn usable(&self) -> bool {
+        self.s_device_id.len() == 52
+            && self.s_device_id.bytes().all(|b| b.is_ascii_hexdigit())
+            && self.nuid.len() == 32
+            && self.nuid.bytes().all(|b| b.is_ascii_hexdigit())
+            && self.letters.len() == 6
+            && self.letters.bytes().all(|b| b.is_ascii_lowercase())
+    }
+}
+
+/// This account's device cookies: kept ones, or new ones (stored for the
+/// next run; if storing fails they still serve this instance).
+pub fn device() -> Device {
+    if let Some(device) = STATE.with(|s| s.borrow().device.clone()) {
+        return device;
+    }
+    let kept = kv::get(DEVICE)
+        .ok()
+        .flatten()
+        .and_then(|bytes| serde_json::from_slice::<Device>(&bytes).ok())
+        .filter(Device::usable);
+    let device = kept.unwrap_or_else(|| {
+        let mut random = [0u8; Device::RANDOM];
+        match crypto::random_bytes(Device::RANDOM as u32) {
+            Ok(bytes) if bytes.len() == Device::RANDOM => random.copy_from_slice(&bytes),
+            // No randomness from the host: a fixed but valid device.
+            _ => random.iter_mut().enumerate().for_each(|(i, b)| *b = i as u8),
+        }
+        let device = Device::from_random(&random, clock::now_utc_ms());
+        if let Ok(text) = serde_json::to_vec(&device)
+            && let Err(error) = kv::set(DEVICE, &text)
+        {
+            jf_plugin_sdk::warn!("could not keep the device cookies: {error:?}");
+        }
+        device
+    });
+    STATE.with(|s| s.borrow_mut().device = Some(device.clone()));
+    device
+}
+
+/// Opens the web player's page, as a browser does before signing in, so
+/// NetEase sets its own cookies (`NMTID`, …) in the jar. Best effort: a
+/// failure is logged and the sign-in goes on.
+pub fn open_web_player() {
+    let result = http::Request::get(physical(&format!("{WEB_ORIGIN}/")))
+        .header("user-agent", USER_AGENT)
+        .header(
+            "accept",
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        )
+        .header("cookie", &device().cookies())
+        .timeout_ms(TIMEOUT_MS)
+        .send();
+    match result {
+        Ok(response) => jf_plugin_sdk::debug!(
+            "QR sign-in: the web player's page answered HTTP {}, setting {} cookies",
+            response.status,
+            response
+                .headers
+                .iter()
+                .filter(|h| h.name.eq_ignore_ascii_case("set-cookie"))
+                .count()
+        ),
+        Err(error) => jf_plugin_sdk::debug!("QR sign-in: the web player's page did not open: {error:?}"),
+    }
 }
 
 thread_local! {
@@ -123,8 +236,10 @@ pub fn forget() {
     STATE.with(|s| {
         let mut state = s.borrow_mut();
         let settings = state.settings.clone();
+        let device = state.device.take();
         *state = State {
             settings,
+            device,
             ..State::default()
         };
     });
@@ -168,6 +283,7 @@ pub fn send_with(path: &str, params: Value, csrf: &str) -> Result<Answer> {
         .header("origin", WEB_ORIGIN)
         .header("user-agent", USER_AGENT)
         .header("accept", "*/*")
+        .header("cookie", &device().cookies())
         .form(&[
             ("params", encoded.params.as_str()),
             ("encSecKey", encoded.enc_sec_key.as_str()),
@@ -365,6 +481,48 @@ mod tests {
         let pic = image("http://p1.music.126.net/abc==/1.jpg?old=1", 5000).unwrap();
         assert_eq!(pic.url, "https://p1.music.126.net/abc==/1.jpg?param=1200y1200");
         assert_eq!(pic.width, Some(1200));
+    }
+
+    #[test]
+    fn device_cookies_are_the_web_players() {
+        let mut random = [0u8; Device::RANDOM];
+        random
+            .iter_mut()
+            .enumerate()
+            .for_each(|(i, b)| *b = (i as u8).wrapping_mul(37));
+        let device = Device::from_random(&random, 1_765_000_000_000);
+        assert_ne!(
+            device.nuid,
+            device.s_device_id[..32].to_ascii_lowercase(),
+            "independent ids"
+        );
+        assert!(device.usable());
+        assert_eq!(device.s_device_id.len(), 52);
+        assert!(
+            device
+                .s_device_id
+                .bytes()
+                .all(|b| b.is_ascii_digit() || b.is_ascii_uppercase())
+        );
+        let cookies = device.cookies();
+        assert!(
+            cookies.starts_with(&format!("sDeviceId={}; ", device.s_device_id)),
+            "{cookies}"
+        );
+        assert!(
+            cookies.contains(&format!("_ntes_nnid={},1765000000000", device.nuid)),
+            "{cookies}"
+        );
+        assert!(cookies.contains("WEVNSM=1.0.0"), "{cookies}");
+        assert!(cookies.ends_with(".1765000000000.01.0"), "{cookies}");
+        // Never a NetEase app's identity.
+        for app in ["os=", "appver=", "osver=", "deviceId=", "channel="] {
+            assert!(!cookies.contains(&format!("; {app}")), "{cookies}");
+        }
+        // Kept ones that are not usable are made again.
+        let mut odd = device.clone();
+        odd.s_device_id = "short".into();
+        assert!(!odd.usable());
     }
 
     #[test]

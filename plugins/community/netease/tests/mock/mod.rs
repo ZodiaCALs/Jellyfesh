@@ -68,8 +68,11 @@ pub struct State {
     pub violations: Vec<String>,
     /// Media paths fetched (`host/path`).
     pub served: Vec<String>,
-    /// The codes the QR poll answers, in order (the last one repeats).
+    /// The codes the QR poll answers, in order (the last one repeats). `0`
+    /// answers nothing: the connection drops, as on a bad network.
     pub qr_script: Vec<i64>,
+    /// Times the web player's page was opened (`GET /`).
+    pub pages: usize,
     /// The `url/v1` endpoint fails, so the plugin must use the older one.
     pub v1_fails: bool,
     /// The `song/lyric/v1` endpoint fails, so the plugin must use the older one.
@@ -133,10 +136,19 @@ impl Mock {
     }
 }
 
+/// The cookie music.163.com sets on a browser's first visit (invented value).
+pub const NMTID: &str = "00Omock-nmtid-0001";
+
 fn handle(library: &Value, state: &Mutex<State>, request: &Request) -> Response {
     let Some((host, path)) = split_host(request.path()) else {
         return Response::text(404, "not found");
     };
+    if host == "music.163.com" && request.method == "GET" && path == "/" {
+        state.lock().unwrap().pages += 1;
+        return Response::new(200, "<!doctype html><title>mock web player</title>")
+            .header("content-type", "text/html; charset=utf-8")
+            .header("set-cookie", &format!("NMTID={NMTID}; Max-Age=315360000; Path=/"));
+    }
     if host == "music.163.com" {
         return weapi(library, state, request, path);
     }
@@ -314,6 +326,16 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
             *polls += 1;
             let code = state.qr_script.get(index).copied().unwrap_or(800);
             match code {
+                0 => Response::hang_up(),
+                // NetEase's security check, as a third-party client met it
+                // in December 2026 (emacs-eaf/eaf-music-player#119; the id is
+                // invented here).
+                8821 => ok(json!({
+                    "code": 8821,
+                    "message": "请切换其他登录方式或升级新版本再试",
+                    "captchaId": "0123456789abcdef0123456789abcdef",
+                    "redirectUrl": "https://qa-yyy.igame.163.com/anquanhuanjingfengxian"
+                })),
                 803 => {
                     let n = state.sessions.len() + 1;
                     let music_u = format!("mock-music-u-{n}-{}", "0123456789abcdef".repeat(4));
