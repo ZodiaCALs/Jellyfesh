@@ -129,15 +129,19 @@ pages: [`docs/plugins/`](docs/plugins/).
 
 Releases are published on the
 [GitHub releases page](https://github.com/ZodiaCALs/Jellyfesh/releases)
-with one download for each platform: `Jellyfesh-<version>-macOS.dmg`,
-`-Windows-Setup.exe` (x64 and Arm64, installed for you without administrator
-rights), `-Linux.flatpak`, `-Android.apk` and `-Web.zip`, plus
-`-Community-Plugins.zip` with the unofficial plugins as files (the apps
-include them; the zip is for installing one again after uninstalling it),
-and `SHA256SUMS.txt`. Each release's text says how to install
-each file. A build that is not signed yet says so there: macOS then asks you
-to allow the app once in System Settings › Privacy & Security, and Windows
-SmartScreen may ask you to confirm.
+with downloads for each platform: `Jellyfesh-<version>-macOS.dmg` and
+`-macOS.pkg` (an installer: for you or for all users, or a folder you
+choose), `-Windows-Setup.exe` (x64 and Arm64: for you without administrator
+rights, or for all users, in a folder you choose), `-Linux.flatpak` and
+`-Linux-x86_64.tar.gz` (its `install.sh` asks where), `-Android.apk` and
+`-Web.zip`, plus `-Community-Plugins.zip` with the unofficial plugins as
+files (the apps include them; the zip is for installing one again after
+uninstalling it), and `SHA256SUMS.txt`. Each release's text says how to
+install each file, and the [installation guide](docs/install.md) has each
+platform's steps, where Jellyfesh goes and how to choose another folder,
+and how to uninstall. A build that is not signed yet says so there: macOS
+then asks you to allow the app once in System Settings › Privacy &
+Security, and Windows SmartScreen may ask you to confirm.
 
 ## Building from source
 
