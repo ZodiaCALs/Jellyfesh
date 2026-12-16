@@ -39,11 +39,31 @@ final class FFICoreClient: CoreClient, @unchecked Sendable {
         #endif
         // Downloads go to Jellyfesh in the person's Music folder unless they choose another (ADR-0025).
         config.downloadsDir = Self.defaultDownloadsDirectory()
+        // What the Jellyfesh Pro server is told about this Mac when a code signs it in (ADR-0043):
+        // the system and the model, never the Mac's name.
+        config.device = Self.thisDevice()
         do {
             core = try JellyfeshCore(config: config)
         } catch {
             throw CoreClientError(error)
         }
+    }
+
+    /// This Mac for the Jellyfesh Pro server: "macOS 15.2" and the model identifier ("Mac14,2").
+    static func thisDevice() -> DeviceDetails {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        let version = v.patchVersion > 0 ? "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+                                         : "\(v.majorVersion).\(v.minorVersion)"
+        return DeviceDetails(platform: "macos", os: "macOS \(version)", model: hardwareModel())
+    }
+
+    /// The `hw.model` sysctl ("Mac14,2"), or empty.
+    static func hardwareModel() -> String {
+        var size = 0
+        guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 1 else { return "" }
+        var bytes = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("hw.model", &bytes, &size, nil, 0) == 0 else { return "" }
+        return String(cString: bytes)
     }
 
     /// `~/Music/Jellyfesh`: the default folder for downloads (the core makes it when it first

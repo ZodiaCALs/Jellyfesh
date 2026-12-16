@@ -113,6 +113,43 @@ final class ProStoreTests: XCTestCase {
         XCTAssertFalse(ProText.canCheckAgain(state))
         XCTAssertTrue(ProText.hasCode(state))
     }
+
+    func testTheProServerIsWordedAsTheSpecSays() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        // 2026-12-08T00:00:00Z, and a check at 01:00 that day.
+        let day: Int64 = 1_796_688_000_000
+        let now = Date(timeIntervalSince1970: TimeInterval(day) / 1000 + 10 * 3600)
+        var state = ProState.inactive
+        state.origin = .code(suffix: "STVWX")
+        state.code = ProCodeInfo(suffix: "STVWX", state: .on, checkedAtMs: day + 3_600_000, untilMs: nil, problem: nil,
+                                 checkAtLaunch: true, expiresMs: day + 30 * 86_400_000, signedIn: true)
+        XCTAssertEqual(ProText.status(state, now: now, calendar: utc),
+                       String(localized: "Pro is on · code …-\("STVWX") · signed in on this device · checked today"))
+        // The expiry names the day of the last moment the code works.
+        let last = Date(timeIntervalSince1970: TimeInterval(day + 30 * 86_400_000 - 1) / 1000)
+            .formatted(date: .abbreviated, time: .omitted)
+        XCTAssertEqual(ProText.expiry(state), String(localized: "This code works until \(last)."))
+        state.code?.state = .expired
+        XCTAssertEqual(ProText.status(state), String(localized: "This code expired on \(last), so Pro is off."))
+        XCTAssertNil(ProText.expiry(state))
+        XCTAssertTrue(ProText.canCheckAgain(state), "an extension brings an expired code back")
+        state.code?.state = .signedOut
+        XCTAssertEqual(ProText.status(state),
+                       String(localized: "This device was signed out of this code, so Pro is off. Enter the code again to sign it back in."))
+        XCTAssertFalse(ProText.canCheckAgain(state))
+        XCTAssertEqual(ProText.problem(.limit, devices: 3),
+                       String(localized: "This code has reached its device limit (\("3")). Remove it from one of its devices, or ask the seller to sign one out."))
+        XCTAssertEqual(ProText.problem(.expired), String(localized: "This code has expired."))
+        // Settings says what entering a code sends, in builds that take codes.
+        XCTAssertEqual(ProText.sent(state),
+                       String(localized: "Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code."))
+        state.signsIn = true
+        XCTAssertEqual(ProText.sent(state),
+                       String(localized: "Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out."))
+        state.codes = false
+        XCTAssertNil(ProText.sent(state))
+    }
 }
 
 @MainActor
