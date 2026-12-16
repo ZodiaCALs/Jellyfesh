@@ -1,0 +1,5 @@
+# Installed or made locally; never committed. .wrangler holds wrangler dev's local database.
+/node_modules/
+/.wrangler/
+/.dev.vars
+/.env
