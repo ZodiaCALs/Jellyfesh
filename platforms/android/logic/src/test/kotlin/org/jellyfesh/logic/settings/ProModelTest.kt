@@ -54,6 +54,44 @@ class ProModelTest {
     }
 
     @Test
+    fun theProServersLinesFollowTheSlice() {
+        val morning = day + 10 * 3_600_000L
+        val expires = day + 30 * 86_400_000L
+        val signedIn = withCode(CodeState.On).let { it.copy(signsIn = true, code = it.code!!.copy(signedIn = true, expiresMs = expires)) }
+        assertEquals(ProLine.On("ABCDE", today = true, checkedAtMs = day, signedIn = true), ProModel.line(signedIn, morning, utc))
+        assertEquals(expires - 1, ProModel.expiryLastMs(signedIn), "the last moment it works")
+        assertEquals(ProSent.Server, ProModel.sent(signedIn))
+        assertEquals(ProSent.List, ProModel.sent(withCode(CodeState.On)))
+        assertNull(ProModel.sent(googlePlay), "store builds take no codes and send nothing")
+        assertNull(ProModel.sent(inactive.copy(preview = true, source = ProSource.Preview)))
+        assertNull(ProModel.expiryLastMs(withCode(CodeState.On)))
+        // Expired: its own line, Check Again (an extension brings it back), Enter Code….
+        val expired = withCode(CodeState.Expired).let { it.copy(code = it.code!!.copy(expiresMs = expires)) }
+        assertEquals(ProLine.Expired(expires - 1), ProModel.line(expired, morning, utc))
+        assertNull(ProModel.expiryLastMs(expired))
+        assertTrue(ProModel.canCheckAgain(expired) && ProModel.takesCodes(expired) && ProModel.canRemoveCode(expired))
+        // Signed out by the owner: nothing to check; Enter Code… signs it back in.
+        val out = withCode(CodeState.SignedOut)
+        assertEquals(ProLine.SignedOut, ProModel.line(out, morning, utc))
+        assertFalse(ProModel.canCheckAgain(out))
+        assertTrue(ProModel.takesCodes(out) && ProModel.canRemoveCode(out))
+        // A full code is refused with the count the slice gives.
+        val sent = CodeEntries.send(inactive, "7K3QF-9XH2M-R4TWZ-0CBND")!!.first
+        val refused = inactive.copy(version = 4, codeError = CodeError.Limit, devicesInUse = 3)
+        assertEquals(CodeAnswer.Refused(CodeError.Limit), CodeEntries.answer(sent, refused))
+        assertEquals(3L, refused.devicesInUse)
+    }
+
+    @Test
+    fun theDeviceIsItsSystemAndModelNeverItsName() {
+        assertEquals("Android 15", ProDevice.os("15"))
+        assertEquals("Google Pixel 9", ProDevice.model("Google", "Pixel 9"))
+        assertEquals("samsung SM-S921B", ProDevice.model("samsung", "SM-S921B"))
+        assertEquals("OnePlus 12", ProDevice.model("OnePlus", "OnePlus 12"))
+        assertEquals("Fairphone", ProDevice.model("Fairphone", ""))
+    }
+
+    @Test
     fun todayIsTheDevicesCalendarDay() {
         // 01:00 UTC on the 8th is still the 7th in Los Angeles.
         assertTrue(ProModel.sameDay(day + 3_600_000L, day + 10 * 3_600_000L, utc))
