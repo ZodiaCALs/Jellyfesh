@@ -1025,6 +1025,8 @@ pub fn pro_code(state: jf::CodeState) -> jf::ProCodeStatus {
         until_ms: Some(1_797_897_600_000),
         problem: Some(jf::CodeProblem::Offline),
         check_at_launch: true,
+        expires_ms: None,
+        signed_in: false,
     }
 }
 
@@ -1041,6 +1043,8 @@ pub fn pro() -> jf::ProSnapshot {
         code: Some(pro_code(jf::CodeState::Unchecked)),
         entering: false,
         code_error: Some(jf::CodeError::NotListed),
+        devices_in_use: None,
+        signs_in: false,
     }
 }
 
@@ -1943,6 +1947,47 @@ pub fn events() -> Vec<jf::Event> {
             code_error: Some(jf::CodeError::Invalid),
             ..pro()
         })),
+        // A build with a Pro server (ADR-0043): signed in, with an expiry; signed out; expired;
+        // a code refused at its device limit.
+        Pro(Arc::new(jf::ProSnapshot {
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                expires_ms: Some(1_799_280_000_000),
+                signed_in: true,
+                ..pro_code(jf::CodeState::On)
+            }),
+            code_error: None,
+            signs_in: true,
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                ..pro_code(jf::CodeState::SignedOut)
+            }),
+            code_error: Some(jf::CodeError::Limit),
+            devices_in_use: Some(3),
+            signs_in: true,
+            ..pro()
+        })),
+        Pro(Arc::new(jf::ProSnapshot {
+            active: false,
+            source: jf::ProSource::None,
+            code: Some(jf::ProCodeStatus {
+                until_ms: None,
+                problem: None,
+                expires_ms: Some(1_796_601_600_000),
+                signed_in: true,
+                ..pro_code(jf::CodeState::Expired)
+            }),
+            code_error: Some(jf::CodeError::Expired),
+            signs_in: true,
+            ..pro()
+        })),
         Update(Arc::new(update())),
         Update(Arc::new(jf::UpdateSnapshot {
             checking: true,
@@ -2027,6 +2072,11 @@ pub fn config() -> jf::Config {
         bundled_plugins: vec!["/app/plugins/subsonic.jfpkg".into()],
         distribution: jf::Distribution::Direct,
         downloads_dir: Some("/home/listener/Music/Jellyfesh".into()),
+        device: jf::DeviceDetails {
+            platform: "windows".into(),
+            os: "Windows 11 (10.0.26100)".into(),
+            model: "Surface Laptop 7".into(),
+        },
         ..jf::Config::new("/data/jellyfesh", "/cache/jellyfesh")
     }
 }

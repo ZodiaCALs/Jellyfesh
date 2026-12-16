@@ -27,6 +27,8 @@ namespace Jellyfesh.Ffi;
 /// updated when newer, never reinstalled once the person uninstalled one. Null means none.</param>
 /// <param name="Distribution">How this build reached the person (ADR-0021 §4): which stores sell
 /// Jellyfesh Pro here, and whether the core checks for updates (Direct only).</param>
+/// <param name="Device">This device as the Jellyfesh Pro server is told it when a code signs it in
+/// (ADR-0043 §2); null: only the platform the core was built for.</param>
 public sealed record CoreConfig(
     string DataDir,
     string CacheDir,
@@ -39,7 +41,15 @@ public sealed record CoreConfig(
     IReadOnlyList<string>? BundledPlugins = null,
     Distribution Distribution = Distribution.Source,
     bool ResumeOnStart = true,
-    string? DownloadsDir = null);
+    string? DownloadsDir = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DeviceDetails? Device = null);
+
+/// <summary>This device, as the Jellyfesh Pro server sees it (ADR-0043 §2).</summary>
+/// <param name="Platform">windows (or empty: the platform the core was built for).</param>
+/// <param name="Os">The system and its version: "Windows 11 (10.0.26100)".</param>
+/// <param name="Model">The device's model, never the name its owner gave it; empty when unknown.</param>
+public sealed record DeviceDetails(string Platform = "", string Os = "", string Model = "");
 
 /// <summary>How this build of the app reached the person.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<Distribution>))]
@@ -2260,6 +2270,12 @@ public enum CodeState
 
     /// <summary>"This code was removed, so Pro is off."</summary>
     Removed,
+
+    /// <summary>"This code expired on {date}, so Pro is off." (ExpiresMs, ADR-0043 §4).</summary>
+    Expired,
+
+    /// <summary>"This device was signed out of this code, so Pro is off." (ADR-0043 §3).</summary>
+    SignedOut,
 }
 
 /// <summary>Why a check of the code could not answer.</summary>
@@ -2277,13 +2293,17 @@ public enum CodeProblem
 /// <param name="UntilMs">While Unchecked (or Checking after it): when Pro pauses.</param>
 /// <param name="Problem">While Unchecked or Paused (or Checking after them): why.</param>
 /// <param name="CheckAtLaunch">The controller's switch: codes are checked at every launch.</param>
+/// <param name="ExpiresMs">When the code stops working, if it has an expiry (ADR-0043 §4).</param>
+/// <param name="SignedIn">This device is signed in with the Pro server (ADR-0043).</param>
 public sealed record ProCodeStatus(
     string Suffix,
     CodeState State,
     long CheckedAtMs,
     long? UntilMs,
     CodeProblem? Problem,
-    bool CheckAtLaunch);
+    bool CheckAtLaunch,
+    long? ExpiresMs = null,
+    bool SignedIn = false);
 
 /// <summary>Why Enter Code refused a code (the apps word it).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CodeError>))]
@@ -2294,6 +2314,12 @@ public enum CodeError
     Offline,
     Unavailable,
     Invalid,
+
+    /// <summary>The code is signed in on as many devices as it allows (ProSnapshot.DevicesInUse).</summary>
+    Limit,
+
+    /// <summary>The code's expiry has passed.</summary>
+    Expired,
 }
 
 /// <summary>The Pro slice; Stores are the stores this build can sell Pro in.</summary>
@@ -2302,6 +2328,9 @@ public enum CodeError
 /// <param name="Code">The code kept on this device, if one was entered.</param>
 /// <param name="Entering">Enter Code is reading the list: Activate reads "Checking…".</param>
 /// <param name="CodeError">Why the last code entered was refused.</param>
+/// <param name="DevicesInUse">With CodeError Limit: how many devices the code is signed in on.</param>
+/// <param name="SignsIn">Entering a code signs this device in with the Jellyfesh Pro server
+/// (ADR-0043): Settings says what that sends.</param>
 public sealed record ProSnapshot(
     ulong Version,
     bool Active,
@@ -2311,7 +2340,9 @@ public sealed record ProSnapshot(
     bool Codes,
     ProCodeStatus? Code,
     bool Entering,
-    CodeError? CodeError);
+    CodeError? CodeError,
+    uint? DevicesInUse = null,
+    bool SignsIn = false);
 
 // ---- updates (ADR-0021 §5) ------------------------------------------------------------------
 

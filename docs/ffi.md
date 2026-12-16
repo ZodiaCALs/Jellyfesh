@@ -90,6 +90,18 @@ choices also become the settings. `DownloadSettings` gains `ask_each_time`
 (`DownloadChoices`, null `Tags` all on; `DownloadSettings.AskEachTime = true`)
 and `tests/contract/ffi-types.json` follow.
 
+From v0.1.1, the Pro server (ADR-0043; `core-api.md`, "Jellyfesh Pro"):
+`CoreConfig.device: Option<DeviceDetails { platform, os, model }>` (default
+`None`, left out of JSON when `None`) describes this device for the server,
+which a code signs it in with; `CodeState` gains `Expired` and `SignedOut`,
+`CodeError` gains `Limit` and `Expired`; `ProCodeStatus` gains `expires_ms`
+and `signed_in`, and `ProSnapshot` gains `devices_in_use` (with `Limit`) and
+`signs_in` (the build has a server: Settings says what is sent). Each new
+field has a default in Swift, Kotlin and C# constructors and in JSON, so
+stand-ins and older readers keep working. The server's address and keys are
+built into the core (`JF_PRO_SERVER_URL`, `JF_PRO_SERVER_KEYS`), not passed in
+`CoreConfig`. The C# mirror and `tests/contract/ffi-types.json` follow.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.
@@ -148,7 +160,7 @@ added at the end, removed or moved; `core-api.md`, "Downloads").
 **Config:** `CoreConfig { data_dir, cache_dir, output: OutputKind, buffer_ms
 (200), restore_session (true), persist_session (true), watch_folders (true),
 bundled_plugins ([]), distribution: Distribution, resume_on_start (true),
-downloads_dir (None) }` (defaults in Swift, Kotlin and C# constructors; in
+downloads_dir (None), device (None) }` (defaults in Swift, Kotlin and C# constructors; in
 JSON `bundled_plugins`, `distribution`, `resume_on_start` and `downloads_dir`
 may be left out, and `distribution` is then `Source`). `downloads_dir` is the
 platform's default downloads folder, `Jellyfesh` in the person's Music folder
