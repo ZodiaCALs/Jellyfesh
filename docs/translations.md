@@ -399,3 +399,34 @@ Connect). `{name}` is the source's name. Approve is 承認 / 批准 / 核准, as
 | Couldn’t check the code: Jellyfesh couldn’t get the code list. Try again later. | コードを確認できませんでした。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。 | 无法检查激活码：Jellyfesh 无法获取激活码列表。请稍后再试。 | 無法檢查啟用碼：Jellyfesh 無法取得啟用碼清單。請稍後再試。 |
 | Couldn’t check the code: the code list couldn’t be verified. Update Jellyfesh, then try again. | コードを確認できませんでした。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。 | 无法检查激活码：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。 | 無法檢查啟用碼：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。 |
 | Pro features are free in this preview build. (Pro Preview; it was “…during the public beta.” before v0.1.0) | このプレビュー版では、Pro の機能は無料です。 | 在此预览版中，Pro 功能免费。 | 在此預覽版中，Pro 功能免費。 |
+
+### Welcome Guide (v0.1.1, ADR-0042)
+
+The guide every app opens at the first launch, and Settings › About ›
+Welcome Guide…. Its Jellyfesh Pro paragraph reuses the Pro sheet's sentences
+above; the installers' guides (`tools/release/install_guide.py`) use the same
+words.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Welcome Guide… | ウェルカムガイド… | 欢迎指南… | 歡迎指南… |
+| Welcome to Jellyfesh | Jellyfesh へようこそ | 欢迎使用 Jellyfesh | 歡迎使用 Jellyfesh |
+| An elegant, lightweight music player. | 上品で軽やかな音楽プレーヤー。 | 优雅、轻巧的音乐播放器。 | 優雅、輕巧的音樂播放器。 |
+| Where Jellyfesh Is Installed | Jellyfesh のインストール先 | Jellyfesh 的安装位置 | Jellyfesh 的安裝位置 |
+| Jellyfesh is installed here: | Jellyfesh はここにインストールされています： | Jellyfesh 安装在这里： | Jellyfesh 安裝在這裡： |
+| Installed with Flatpak. (Linux) | Flatpak でインストールされています。 | 通过 Flatpak 安装。 | 透過 Flatpak 安裝。 |
+| Your library and settings are kept apart from the app, so they stay when you remove or move it. | ライブラリと設定はアプリとは別に保存されるため、アプリを削除したり移動したりしても残ります。 | 你的资料库和设置与应用分开保存，因此移除或移动应用后仍会保留。 | 你的資料庫和設定與應用程式分開儲存，因此移除或移動應用程式後仍會保留。 |
+| Where your phone allows it, Android’s settings can move Jellyfesh to an SD card. | 端末が対応していれば、Android の設定で Jellyfesh を SD カードに移動できます。 | 如果你的手机支持，可以在 Android 设置中将 Jellyfesh 移到 SD 卡。 | 如果你的手機支援，可以在 Android 設定中將 Jellyfesh 移到 SD 卡。 |
+| Jellyfesh Web runs in this browser: nothing is installed, and your library and settings are kept in this browser. | Jellyfesh Web はこのブラウザで動作します。インストールは不要で、ライブラリと設定はこのブラウザに保存されます。 | Jellyfesh Web 在此浏览器中运行：无需安装，你的资料库和设置保存在此浏览器中。 | Jellyfesh Web 在此瀏覽器中執行：無需安裝，你的資料庫和設定儲存在此瀏覽器中。 |
+| What’s Free | 無料で使える機能 | 免费功能 | 免費功能 |
+| Everything but Jellyfesh Pro: your library and sources, lyrics, Radio, downloads, the equalizer and every setting. | Jellyfesh Pro 以外のすべて：ライブラリとソース、歌詞、ラジオ、ダウンロード、イコライザ、すべての設定。 | 除 Jellyfesh Pro 外的一切：你的资料库和来源、歌词、电台、下载、均衡器以及所有设置。 | 除 Jellyfesh Pro 外的一切：你的資料庫和來源、歌詞、電台、下載、等化器以及所有設定。 |
+| Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code… | コードで有効にできます：設定 › 拡張機能 › Jellyfesh Pro › コードを入力… | 可使用激活码解锁：设置 › 扩展 › Jellyfesh Pro › 输入激活码… | 可使用啟用碼解鎖：設定 › 延伸功能 › Jellyfesh Pro › 輸入啟用碼… |
+| Buy it in Settings › Extensions › Jellyfesh Pro. | 「設定 › 拡張機能 › Jellyfesh Pro」で購入できます。 | 可在“设置 › 扩展 › Jellyfesh Pro”中购买。 | 可在「設定 › 延伸功能 › Jellyfesh Pro」中購買。 |
+| App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code. | App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのストアで販売され、コードは使えません。 | App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不接受激活码。 | App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用碼。 |
+| Privacy | プライバシー | 隐私 | 隱私 |
+| No account, no analytics, no tracking: your library, settings and sign-ins stay on this device. | アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。 | 无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。 | 無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。 |
+| A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. | Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。 | Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。 | Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。 |
+| Licence Agreement | 使用許諾契約 | 许可协议 | 授權合約 |
+| Privacy Policy | プライバシーポリシー | 隐私政策 | 隱私權政策 |
+| Terms of Sale | 販売条件 | 销售条款 | 銷售條款 |
+| Continue | 続ける | 继续 | 繼續 |

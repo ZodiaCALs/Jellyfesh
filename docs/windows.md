@@ -369,12 +369,41 @@ pwsh platforms/windows/scripts/installer.ps1              # artifacts/Jellyfesh-
 ```
 
 One Setup serves x64 and Arm64 PCs and installs the build for the PC's own
-processor, for the current user without administrator rights, in
-`%LOCALAPPDATA%\Programs\Jellyfesh`, with a Start menu shortcut and an
-uninstaller in Settings › Apps. It installs over any earlier version (the
-folder is emptied first; the library and settings live elsewhere and stay).
-With `-SigningCertificate`, Setup and its uninstaller are signed;
-`build.ps1 -SigningCertificate` signs Jellyfesh's own files inside first.
+processor, with a Start menu shortcut and an uninstaller in Settings › Apps.
+From v0.1.1 (ADR-0042) the person chooses where:
+
+* **For whom.** Setup's first dialog (`PrivilegesRequiredOverridesAllowed=dialog`)
+  asks whether to install for the current user only, the default, without
+  administrator rights (`%LOCALAPPDATA%\Programs\Jellyfesh`), or for all users
+  (`C:\Program Files\Jellyfesh`, with an administrator's permission and the
+  Start menu of all users). `/CURRENTUSER` and `/ALLUSERS` answer it on the
+  command line. An update keeps the way the earlier version was installed.
+* **The guide**, before the folder: `installer/guide/<language>.txt`
+  (`tools/release/install_guide.py` writes them), in Setup's language: what
+  Jellyfesh is, where it installs, how to uninstall, what is free, what
+  Jellyfesh Pro adds and how a code unlocks it, privacy in short, and links to
+  the Licence Agreement, Privacy Policy and Terms of Sale on the website. There
+  is no licence page: the legal texts are drafts (ADR-0042 §5).
+* **The folder** on Select Destination Location (`DisableDirPage=auto`: shown
+  at the first install; an update installs where Jellyfesh already is, so to
+  move it, uninstall it first). `/DIR="folder"` names it in a silent install.
+  As an update empties Jellyfesh's folder first, Setup accepts only a new,
+  empty or earlier Jellyfesh folder (one with `Jellyfesh.exe`): another folder
+  that holds files is refused on the page and again before anything is copied
+  (`PrepareToInstall`; a silent install then exits with code 7), and the
+  folder is emptied only when it holds `Jellyfesh.exe`.
+* **Ready to Install** shows the folder, for whom, and that the settings and
+  library stay in `%APPDATA%\Jellyfesh` and `%LOCALAPPDATA%\Jellyfesh`, also
+  after an uninstall.
+
+Setup's languages are English and Japanese, and Simplified and Traditional
+Chinese when the compiler has their official translations (Inno Setup 7.0 and
+later; the `windows-2025` runner's Inno Setup 6.7 has not, so its Setup leaves
+them out); the guide is translated into all four. With `-SigningCertificate`,
+Setup and its uninstaller are signed; `build.ps1 -SigningCertificate` signs
+Jellyfesh's own files inside first. CI compiles Setup and installs it silently
+into a chosen folder, for all users, and into a folder with other files, which
+it must refuse.
 
 To run from Visual Studio 2022 (17.14+ with the WinUI workload) or
 `dotnet build`, generate first, then pick x64 or ARM64:
