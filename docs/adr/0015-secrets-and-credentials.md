@@ -3,7 +3,9 @@
 * Status: Proposed
 * Date: 2026-11-05
 * Amended by: ADR-0027 §1 (one Keychain item on macOS), ADR-0029 §1 (keys
-  per account: `jellyfesh/<plugin-id>/<account>/<name>`)
+  per account: `jellyfesh/<plugin-id>/<account>/<name>`), ADR-0027
+  amendment 1 (v0.1.1: a secret longer than one Credential Manager entry
+  takes several on Windows)
 
 ## Context
 

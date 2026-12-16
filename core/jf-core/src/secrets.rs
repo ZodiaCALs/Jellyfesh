@@ -5,10 +5,12 @@
 //! Android Keystore, or a Swift or C# implementation through the FFI);
 //! otherwise macOS, Windows and Linux use the system keystore through
 //! `keyring` (Keychain, Credential Manager, the Secret Service over D-Bus),
-//! and other platforms have none. Windows and Linux keep one entry per
-//! secret; macOS keeps every secret in one Keychain item, read once per run
-//! (`secrets/bundle.rs`, ADR-0027 §1), so an update of an ad-hoc signed
-//! build asks at most once.
+//! and other platforms have none. Linux keeps one entry per secret. Windows
+//! does too, but a secret longer than one Credential Manager entry holds
+//! (2,560 bytes of UTF-16) goes in a head entry and parts
+//! (`secrets/split.rs`, ADR-0027 amendment 1). macOS keeps every secret in
+//! one Keychain item, read once per run (`secrets/bundle.rs`, ADR-0027 §1),
+//! so an update of an ad-hoc signed build asks at most once.
 //!
 //! Whichever store is chosen is checked once, off the actor thread, by
 //! reading an entry no plugin can name ([`PROBE_KEY`]). Until the check is
@@ -154,18 +156,23 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// The system keystore through `keyring` (macOS, Windows, Linux and the
-/// BSDs), or `None`. On macOS every secret goes in one item.
+/// BSDs), or `None`. On macOS every secret goes in one item; on Windows a
+/// long secret goes in several entries.
 fn platform_store() -> Option<Arc<dyn SecretStore>> {
     #[cfg(target_os = "macos")]
     {
-        Some(Arc::new(bundle::Bundled::new(keystore::Keystore)))
+        Some(Arc::new(bundle::Bundled::new(keystore::Keystore::default())))
     }
-    #[cfg(any(
-        target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
-    ))]
+    #[cfg(target_os = "windows")]
     {
-        Some(Arc::new(keystore::Keystore))
+        Some(Arc::new(split::Split::new(
+            keystore::Keystore::default(),
+            split::CREDENTIAL_MANAGER_UNITS,
+        )))
+    }
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
+    {
+        Some(Arc::new(keystore::Keystore::default()))
     }
     #[cfg(not(any(
         target_os = "macos",
@@ -180,6 +187,9 @@ fn platform_store() -> Option<Arc<dyn SecretStore>> {
 #[cfg(any(target_os = "macos", test))]
 mod bundle;
 
+#[cfg(any(target_os = "windows", test))]
+mod split;
+
 #[cfg(any(
     target_os = "macos",
     target_os = "windows",
@@ -192,12 +202,23 @@ mod keystore {
     const SERVICE: &str = "Jellyfesh";
 
     /// Keychain, Credential Manager or the Secret Service, as `keyring`'s
-    /// `v1` store picks for the platform.
-    #[derive(Debug)]
-    pub(super) struct Keystore;
+    /// `v1` store picks for the platform, with entries filed under `service`
+    /// ("Jellyfesh"; tests use their own).
+    #[derive(Debug, Clone, Copy)]
+    pub(super) struct Keystore {
+        pub(super) service: &'static str,
+    }
 
-    fn entry(key: &str) -> Result<keyring::Entry, SecretError> {
-        keyring::Entry::new(SERVICE, key).map_err(error)
+    impl Default for Keystore {
+        fn default() -> Keystore {
+            Keystore { service: SERVICE }
+        }
+    }
+
+    impl Keystore {
+        fn entry(&self, key: &str) -> Result<keyring::Entry, SecretError> {
+            keyring::Entry::new(self.service, key).map_err(error)
+        }
     }
 
     fn error(e: keyring::Error) -> SecretError {
@@ -212,7 +233,7 @@ mod keystore {
 
     impl SecretStore for Keystore {
         fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
-            match entry(key)?.get_password() {
+            match self.entry(key)?.get_password() {
                 Ok(value) => Ok(Some(value)),
                 Err(keyring::Error::NoEntry) => Ok(None),
                 Err(e) => Err(error(e)),
@@ -220,11 +241,11 @@ mod keystore {
         }
 
         fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
-            entry(key)?.set_password(value).map_err(error)
+            self.entry(key)?.set_password(value).map_err(error)
         }
 
         fn delete(&self, key: &str) -> Result<(), SecretError> {
-            match entry(key)?.delete_credential() {
+            match self.entry(key)?.delete_credential() {
                 Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
                 Err(e) => Err(error(e)),
             }
@@ -309,6 +330,50 @@ mod tests {
         selection.run_check();
         waiter.join().unwrap().unwrap();
         assert_eq!(store.keys(), vec!["jellyfesh/p/token".to_string()]);
+    }
+
+    /// On Windows, against the machine's own Credential Manager (the CI
+    /// runner's): one entry refuses a private key's length, as v0.1.0 met it,
+    /// and the store the core uses keeps it in parts, reads it back, and
+    /// deletes every part.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn credential_manager_keeps_a_long_secret_in_parts() {
+        use super::keystore::Keystore;
+        use super::split::{CREDENTIAL_MANAGER_UNITS, Split};
+
+        let raw = Keystore {
+            service: "Jellyfesh tests",
+        };
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let key = format!(
+            "jellyfesh/org.example.test/t{}-{stamp}/private-key",
+            std::process::id()
+        );
+        let long: String = (0..3000).map(|i| char::from(b'A' + (i % 26) as u8)).collect();
+        let refused = raw.set(&key, &long).unwrap_err();
+        assert!(refused.0.contains("2560"), "{refused}");
+        assert_eq!(raw.get(&key).unwrap(), None);
+
+        let store = Split::new(raw, CREDENTIAL_MANAGER_UNITS);
+        store.set(&key, &long).unwrap();
+        assert_eq!(store.get(&key).unwrap().as_deref(), Some(long.as_str()));
+        assert!(raw.get(&format!("{key}~a1")).unwrap().is_some(), "kept in parts");
+        store.set(&key, "short").unwrap();
+        assert_eq!(
+            raw.get(&key).unwrap().as_deref(),
+            Some("short"),
+            "one entry again"
+        );
+        assert_eq!(raw.get(&format!("{key}~a1")).unwrap(), None);
+        store.set(&key, &long).unwrap();
+        store.delete(&key).unwrap();
+        assert_eq!(store.get(&key).unwrap(), None);
+        for part in ["~a1", "~a2", "~b1", "~b2"] {
+            assert_eq!(raw.get(&format!("{key}{part}")).unwrap(), None, "{part}");
+        }
     }
 
     #[test]
