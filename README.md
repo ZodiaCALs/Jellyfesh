@@ -94,7 +94,8 @@ notes' known limitations. Jellyfesh is free, Radio, downloads and QR
 sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting and
 Customize, unlocked with a code in Settings › Extensions › Jellyfesh Pro
 ([ADR-0021](docs/adr/0021-jellyfesh-pro.md),
-[ADR-0032](docs/adr/0032-pro-codes.md)).
+[ADR-0032](docs/adr/0032-pro-codes.md),
+[ADR-0043](docs/adr/0043-pro-devices-limits-expiry-review.md)).
 
 ## Sources
 
