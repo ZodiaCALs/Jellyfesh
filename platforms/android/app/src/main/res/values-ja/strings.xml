@@ -467,6 +467,13 @@
     <string name="pro_paused_unavailable">Pro は一時停止中です。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。</string>
     <string name="pro_paused_invalid">Pro は一時停止中です。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。</string>
     <string name="pro_code_removed">このコードは削除されたため、Pro はオフです。</string>
+    <string name="pro_code_signed_in_today">Pro はオン · コード …-%1$s · このデバイスでサインイン中 · 今日確認済み</string>
+    <string name="pro_code_signed_in">Pro はオン · コード …-%1$s · このデバイスでサインイン中 · %2$s に確認済み</string>
+    <string name="pro_code_works_until">このコードは %1$s まで使えます。</string>
+    <string name="pro_code_expired">このコードは %1$s に期限が切れたため、Pro はオフです。</string>
+    <string name="pro_code_signed_out">このデバイスはこのコードからサインアウトされたため、Pro はオフです。もう一度サインインするには、コードを入力し直してください。</string>
+    <string name="pro_sent_server">コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。</string>
+    <string name="pro_sent_list">Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。</string>
     <string name="pro_check_again">もう一度確認</string>
     <string name="pro_checking">確認しています…</string>
     <string name="pro_remove_code_ask">コードを削除…</string>
@@ -519,6 +526,8 @@
     <string name="code_offline">コードを確認できませんでした。インターネットに接続して、もう一度お試しください。</string>
     <string name="code_unavailable">コードを確認できませんでした。Jellyfesh はコードの一覧を取得できませんでした。後でもう一度お試しください。</string>
     <string name="code_invalid">コードを確認できませんでした。コードの一覧を検証できませんでした。Jellyfesh をアップデートしてから、もう一度お試しください。</string>
+    <string name="code_limit">このコードはデバイスの上限（%1$s）に達しています。いずれかのデバイスからコードを削除するか、販売者にデバイスのサインアウトを依頼してください。</string>
+    <string name="code_expired">このコードは期限切れです。</string>
     <!-- v0.0.7: Jellyfesh Pro on Google Play -->
     <string name="pro_pending">購入は保留中です。Google Play で完了すると Jellyfesh Pro がオンになります。</string>
     <string name="pro_nothing_to_restore">このアカウントの Jellyfesh Pro の購入は Google Play に見つかりません。</string>

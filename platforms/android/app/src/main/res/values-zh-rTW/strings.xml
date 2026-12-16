@@ -467,6 +467,13 @@
     <string name="pro_paused_unavailable">Pro 已暫停：Jellyfesh 無法取得啟用碼清單。請稍後再試。</string>
     <string name="pro_paused_invalid">Pro 已暫停：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。</string>
     <string name="pro_code_removed">此啟用碼已被移除，因此 Pro 已關閉。</string>
+    <string name="pro_code_signed_in_today">Pro 已開啟 · 啟用碼 …-%1$s · 已在此裝置上登入 · 今天已檢查</string>
+    <string name="pro_code_signed_in">Pro 已開啟 · 啟用碼 …-%1$s · 已在此裝置上登入 · %2$s 已檢查</string>
+    <string name="pro_code_works_until">此啟用碼可使用至 %1$s。</string>
+    <string name="pro_code_expired">此啟用碼已於 %1$s 過期，因此 Pro 已關閉。</string>
+    <string name="pro_code_signed_out">此裝置已從此啟用碼登出，因此 Pro 已關閉。再次輸入啟用碼即可重新登入。</string>
+    <string name="pro_sent_server">輸入啟用碼後，此裝置會登入 Jellyfesh Pro 伺服器：Jellyfesh 會向它傳送啟用碼的指紋（絕不傳送啟用碼本身）、這次安裝的隨機 ID、裝置的系統和型號以及 Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問伺服器。「移除啟用碼」會讓此裝置登出。</string>
+    <string name="pro_sent_list">Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。</string>
     <string name="pro_check_again">重新檢查</string>
     <string name="pro_checking">正在檢查…</string>
     <string name="pro_remove_code_ask">移除啟用碼…</string>
@@ -519,6 +526,8 @@
     <string name="code_offline">無法檢查啟用碼：請連上網際網路後再試。</string>
     <string name="code_unavailable">無法檢查啟用碼：Jellyfesh 無法取得啟用碼清單。請稍後再試。</string>
     <string name="code_invalid">無法檢查啟用碼：無法驗證啟用碼清單。請更新 Jellyfesh，然後再試一次。</string>
+    <string name="code_limit">此啟用碼已達裝置上限（%1$s）。請在其中一台裝置上移除它，或請賣家將一台裝置登出。</string>
+    <string name="code_expired">此啟用碼已過期。</string>
     <!-- v0.0.7: Jellyfesh Pro on Google Play -->
     <string name="pro_pending">你的購買正在處理中。Google Play 完成後，Jellyfesh Pro 就會開啟。</string>
     <string name="pro_nothing_to_restore">Google Play 上此帳戶沒有購買 Jellyfesh Pro 的記錄。</string>

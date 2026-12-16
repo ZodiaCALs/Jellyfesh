@@ -467,6 +467,13 @@
     <string name="pro_paused_unavailable">Pro 已暂停：Jellyfesh 无法获取激活码列表。请稍后再试。</string>
     <string name="pro_paused_invalid">Pro 已暂停：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。</string>
     <string name="pro_code_removed">此激活码已被移除，因此 Pro 已关闭。</string>
+    <string name="pro_code_signed_in_today">Pro 已开启 · 激活码 …-%1$s · 已在此设备上登录 · 今天已检查</string>
+    <string name="pro_code_signed_in">Pro 已开启 · 激活码 …-%1$s · 已在此设备上登录 · %2$s 已检查</string>
+    <string name="pro_code_works_until">此激活码可使用至 %1$s。</string>
+    <string name="pro_code_expired">此激活码已于 %1$s 过期，因此 Pro 已关闭。</string>
+    <string name="pro_code_signed_out">此设备已从此激活码退出登录，因此 Pro 已关闭。再次输入激活码即可重新登录。</string>
+    <string name="pro_sent_server">输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。</string>
+    <string name="pro_sent_list">Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。</string>
     <string name="pro_check_again">重新检查</string>
     <string name="pro_checking">正在检查…</string>
     <string name="pro_remove_code_ask">移除激活码…</string>
@@ -519,6 +526,8 @@
     <string name="code_offline">无法检查激活码：请连接互联网后再试。</string>
     <string name="code_unavailable">无法检查激活码：Jellyfesh 无法获取激活码列表。请稍后再试。</string>
     <string name="code_invalid">无法检查激活码：无法验证激活码列表。请更新 Jellyfesh，然后再试一次。</string>
+    <string name="code_limit">此激活码已达到设备上限（%1$s）。请在其中一台设备上移除它，或请卖家将一台设备退出登录。</string>
+    <string name="code_expired">此激活码已过期。</string>
     <!-- v0.0.7: Jellyfesh Pro on Google Play -->
     <string name="pro_pending">你的购买正在处理中。Google Play 完成后，Jellyfesh Pro 就会开启。</string>
     <string name="pro_nothing_to_restore">Google Play 上此账号没有购买 Jellyfesh Pro 的记录。</string>

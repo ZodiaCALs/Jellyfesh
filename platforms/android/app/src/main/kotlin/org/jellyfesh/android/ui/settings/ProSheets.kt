@@ -163,7 +163,12 @@ private fun CodeEntryContent(dismiss: () -> Unit) {
     }
     LaunchedEffect(answer) { if (answer == CodeAnswer.Accepted) dismiss() }
     val error = when (answer) {
-        is CodeAnswer.Refused -> stringResource(codeErrorText(answer.error))
+        is CodeAnswer.Refused ->
+            if (answer.error == CodeError.Limit) {
+                stringResource(R.string.code_limit, (state.pro.devicesInUse ?: 0L).toString())
+            } else {
+                stringResource(codeErrorText(answer.error))
+            }
         is CodeAnswer.Failed -> answer.message
         else -> null
     }
@@ -199,4 +204,6 @@ internal fun codeErrorText(error: CodeError): Int = when (error) {
     CodeError.Offline -> R.string.code_offline
     CodeError.Unavailable -> R.string.code_unavailable
     CodeError.Invalid -> R.string.code_invalid
+    CodeError.Limit -> R.string.code_limit
+    CodeError.Expired -> R.string.code_expired
 }
