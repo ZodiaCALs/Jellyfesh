@@ -875,23 +875,15 @@ mod tests {
             std::thread::sleep(EPOCH_TICK);
         }
         drop(guard);
-        // The tick in flight when the guard went may still land, late on a busy machine;
-        // then it parks again: wait until the count holds still (it must, soon).
-        let settling = Instant::now();
-        let mut parked = ticker.ticks();
-        loop {
-            std::thread::sleep(EPOCH_TICK * 3);
-            let now = ticker.ticks();
-            if now == parked {
-                break;
-            }
-            parked = now;
-            assert!(
-                settling.elapsed() < Duration::from_secs(5),
-                "the epoch keeps advancing after the last guard went"
-            );
-        }
-        std::thread::sleep(EPOCH_TICK * 8);
-        assert_eq!(ticker.ticks(), parked);
+        // Once the last guard is gone the ticker advances at most once more (the tick already in
+        // flight, which a busy machine may deliver late) and then parks. Over 50 ticks' time, a
+        // ticker that kept running would advance about 50 times; one that parks, at most once.
+        let at_drop = ticker.ticks();
+        std::thread::sleep(EPOCH_TICK * 50);
+        let after = ticker.ticks();
+        assert!(
+            after <= at_drop + 1,
+            "the epoch kept advancing after the last guard went: {at_drop} then {after}"
+        );
     }
 }
