@@ -499,6 +499,22 @@ builds the core itself through `:core-bindings:cargoNdkBuild`.
 
 Install on a device or emulator (arm64-v8a or x86_64): `adb install -r <apk>`.
 
+**Where it installs** (v0.1.1, ADR-0042). The manifest says
+`android:installLocation="auto"`: Android installs Jellyfesh where it
+chooses, and on phones with an SD card that allow it the person can move it
+there in Android's settings (Apps › Jellyfesh › Storage). Its private data
+and databases stay on internal storage. Android's guide advises against
+external storage for apps with services, as theirs are stopped while the card
+is out: Jellyfesh's playback service stops with it, and nothing else breaks
+(it has no widgets, accounts, sync adapters, alarms or boot receiver), so the
+choice is the person's. Uninstalling removes the app's data with it.
+
+**The welcome guide** (docs/ui.md, "Welcome Guide") opens once the core's
+first state is in (`WelcomeModel.due`), as a sheet over the app, until it has
+been seen; Settings › About › Welcome Guide… opens it again. Android has no
+install path to show: it says instead that Android's settings can move
+Jellyfesh to an SD card. The screenshot test's fake core has seen it.
+
 ### Bundled plugins
 
 The plugins ship inside every APK (releases no longer carry them separately), the unofficial

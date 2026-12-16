@@ -414,8 +414,8 @@ for a key behind every new `Text`.
 ## Build
 
 Needs macOS with Xcode 16 or later, rustup (or both Rust targets), CMake (the
-core builds libopus with it) and XcodeGen (installed with Homebrew when
-missing).
+core builds libopus with it), XcodeGen (installed with Homebrew when
+missing) and Python 3.10 or later (the disk image's dmgbuild).
 
 ```bash
 plugins/release.sh                      # optional: the official plugins in dist/plugins/
@@ -442,7 +442,28 @@ platforms/macos/scripts/build.sh --skip-core   # reuse Generated/ when only Swif
    them it says so and builds without bundled plugins;
 4. `xcodegen generate` from `project.yml`;
 5. `xcodebuild` of an unsigned (ad-hoc signed, ADR-0016) universal Release app;
-6. `build/Jellyfesh-<version>.dmg` with a link to `/Applications`, and its SHA-256.
+6. for direct downloads (ADR-0042), with their SHA-256:
+   * `build/Jellyfesh-<version>.dmg`, whose window says "Drag Jellyfesh to
+     Applications, or any folder you like" in English, Japanese and both
+     Chinese (`scripts/dmg-background.swift` draws it at 1x and 2x), with the
+     app, a link to `/Applications` and **Read Me.txt** (`installer/ReadMe.txt`:
+     where it installs, uninstalling, what is free, Jellyfesh Pro, privacy and
+     the legal links, in four languages) placed under it. `scripts/make-dmg.py`
+     lays the window out with dmgbuild 1.6.7, pinned and installed in a
+     virtual environment in the output folder; it writes the window's layout
+     itself, so no Finder scripting (and no logged-in Finder) is needed. 1.6.7
+     is the last dmgbuild that makes images with `hdiutil`;
+   * `build/Jellyfesh-<version>.pkg` (`scripts/package-pkg.sh`): `pkgbuild`
+     makes the component (the app into `/Applications`, never relocated onto
+     another copy the Installer finds), `productbuild` the product with
+     `installer/distribution.xml` and `installer/resources/<language>.lproj`:
+     the guide as its Introduction, Read Me and Summary steps
+     (`tools/release/install_guide.py`), no licence step, and Destination
+     Select with **Install for me only** (`~/Applications`, without a
+     password) and **Install for all users of this computer**
+     (`/Applications`); the choice's `customLocation` lets **Customize** choose
+     another folder. `JF_MACOS_INSTALLER_IDENTITY`, a Developer ID Installer
+     identity, signs it; without one it is unsigned.
 
 Output goes to `platforms/macos/build/` (`JF_MACOS_OUT` to change it).
 `CARGO_TARGET_DIR` is honoured. `JF_WEBSITE` names the website About links to
@@ -451,14 +472,20 @@ Output goes to `platforms/macos/build/` (`JF_MACOS_OUT` to change it).
 ### In CI
 
 `ci.yml` runs `build.sh --test` on macOS 15 with Xcode 16 and on macOS 26
-with Xcode 26 (the unit tests take the screenshots there, docs/testing.md).
+with Xcode 26 (the unit tests take the screenshots there, docs/testing.md),
+then installs the installer package for the runner's user (`installer
+-target CurrentUserHomeDirectory`, which must land in `~/Applications`) and
+for all users (`sudo installer -target /`, in `/Applications`).
 The release workflow's `macos-app` job runs it on macOS 15
 with `JF_EDITION=commercial` and `JF_DISTRIBUTION=direct`; with the Apple secrets
 it signs the app and disk image with the Developer ID (`scripts/keychain.sh`),
-notarizes and staples the disk image (`scripts/notarize.sh`) and builds the
-sandboxed Mac App Store app and its installer package (`JF_DISTRIBUTION=app-store`,
-`scripts/package-mas.sh`). The release carries `Jellyfesh-<version>-macOS.dmg`;
-the package stays on the run's page (docs/github.md, docs/store-release.md).
+notarizes and staples the disk image (`scripts/notarize.sh`), signs the
+installer package with the Developer ID Installer (`APPLE_DEVELOPER_ID_INSTALLER_P12`)
+and notarizes and staples it too, and builds the sandboxed Mac App Store app
+and its installer package (`JF_DISTRIBUTION=app-store`, `scripts/package-mas.sh`).
+The release carries `Jellyfesh-<version>-macOS.dmg` and
+`Jellyfesh-<version>-macOS.pkg`; the App Store package stays on the run's
+page (docs/github.md, docs/store-release.md).
 
 ### In Xcode
 
@@ -470,7 +497,10 @@ the app and the unit tests.
 
 Without the Developer ID and notary secrets the app is ad-hoc signed and not
 notarised (ADR-0016): macOS blocks the first launch; allow it in System Settings →
-Privacy & Security → Open Anyway. The direct download's app
+Privacy & Security → Open Anyway. An unsigned installer package is blocked the
+same way when it is opened. The app then opens its welcome guide once
+(docs/ui.md, "Welcome Guide"; never under XCTest), with the app bundle's own
+path; Settings › About › Welcome Guide… opens it again. The direct download's app
 is not sandboxed and uses the hardened runtime with JIT allowed (the plugin
 host compiles WebAssembly).
 
