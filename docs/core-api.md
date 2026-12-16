@@ -716,7 +716,7 @@ Option<ItemRef>` is the album's page.
 Apps draw the pieces and open each page with their own navigation, closing
 Now Playing.
 
-## Jellyfesh Pro (ADR-0021, ADR-0032)
+## Jellyfesh Pro (ADR-0021, ADR-0032, ADR-0043)
 
 The `Pro` slice: `active`, `source` (`None`; `Preview`: "Pro features are
 free in this preview build."; `Store { store }`: "Jellyfesh Pro ·
@@ -725,11 +725,14 @@ Pro Preview build), `stores` (where this build can sell Pro: show Buy and
 Restore Purchases only for these), `codes` (show Enter Code… only when true:
 App Store and Google Play builds sell Pro only through their store, and
 `EnterCode` fails there), `code` (the code kept on this device, below),
-`entering` (Enter Code is reading the list: Activate reads "Checking…") and
+`entering` (Enter Code is reading the list: Activate reads "Checking…"),
 `code_error` (why the last code entered was refused: `Malformed`,
-`NotListed`, `Offline`, `Unavailable`, `Invalid`; the apps word them,
-ui.md). Sources, strongest first: a Preview build, an active store
-entitlement, a code that is on.
+`NotListed`, `Offline`, `Unavailable`, `Invalid`, and from v0.1.1 `Limit`
+(the Pro server has the code signed in on as many devices as it allows;
+`devices_in_use` says how many) and `Expired`; the apps word them, ui.md)
+and `signs_in` (v0.1.1: this build signs devices in with a Pro server, so
+Settings says what entering a code sends). Sources, strongest first: a
+Preview build, an active store entitlement, a code that is on.
 
 **Store builds** (`Distribution::AppStore`, `MicrosoftStore`, `GooglePlay`;
 ADR-0021 §4): `SourcesSnapshot::can_install_plugins` is false, so hide
@@ -750,13 +753,19 @@ install and update; bundled community ones never install). They have no update c
   checks said to `<data>/pro-code.json` (its hash and last group, never the
   code). `RemoveCode` forgets both. `CheckCode` checks now (Check Again).
 * `code: Option<ProCodeStatus { suffix, state, checked_at_ms, until_ms,
-  problem, check_at_launch }>`. `state` is `On` (listed at the last check,
-  or the controller's switch is off), `Checking` (a check is running and the
-  code isn't On), `Unchecked` (the last check failed: Pro stays on until
-  `until_ms`, 14 days after the last successful check, `checked_at_ms`),
-  `Paused` (checks have failed for 14 days: Pro is off until one succeeds)
-  or `Removed` (no longer listed: Pro is off, and comes back if the code is
-  listed again). `problem` says why a check failed: `Offline`, `Unavailable`
+  problem, check_at_launch, expires_ms, signed_in }>`. `state` is `On`
+  (listed at the last check, or the controller's switch is off), `Checking`
+  (a check is running and the code isn't On), `Unchecked` (the last check
+  failed: Pro stays on until `until_ms`, 14 days after the last successful
+  check, `checked_at_ms`, never past the expiry), `Paused` (checks have
+  failed for 14 days: Pro is off until one succeeds), `Removed` (no longer
+  listed: Pro is off, and comes back if the code is listed again), and from
+  v0.1.1 `Expired` (past `expires_ms`: Pro is off, offline or not, and
+  comes back if the owner extends it) or `SignedOut` (the owner signed this
+  device out, Remove Code on it reached the server, or the server no longer
+  knows it: Pro is off until the code is entered again). `expires_ms` is
+  when the code stops working, if it has an expiry; `signed_in` says the Pro
+  server signed this device in. `problem` says why a check failed: `Offline`, `Unavailable`
   (no list, or one older than a list already read) or `Invalid` (it didn't
   verify). `check_at_launch` is the switch as the newest list said.
 * **The launch check** (ADR-0032 §3): while the switch is on, every start of
@@ -768,11 +777,30 @@ install and update; bundled community ones never install). They have no update c
   14-day limit; the list is read at most once a day, only for the switch.
   Without a code the core never reads the list. The request is a plain GET
   with no code, hash or identifier (`User-Agent: jellyfesh/<version>`).
-* `Config::pro` (Rust) holds Preview, the public keys, the list's address
-  and the clock the check reads (tests set their own);
+* **The Pro server** (v0.1.1, ADR-0043), in builds made with
+  `JF_PRO_SERVER_URL` and `JF_PRO_SERVER_KEYS`: `EnterCode` signs this
+  device in with `POST /v1/activate`, the launch check is `POST /v1/check`
+  and `RemoveCode` sends `POST /v1/leave` (best effort). Each sends the
+  code's hash and proof (never the code), this installation's random ID
+  (kept in `pro-code.json`), a nonce, and `Config::device`; the answer is
+  signed by the server's key and must repeat the nonce, hash and ID. While
+  the switch is off the core reads only the list, once a day, and sends
+  the server nothing. Builds without the two variables read the list as in
+  v0.1.0 and send nothing about the device.
+* `Config::pro` (Rust) holds Preview, the public keys, the list's address,
+  the Pro server's address and keys (`server_url`, `server_keys`) and the
+  clock the check reads (tests set their own);
   `ProConfig::for_this_build()` is what the release was built with
   (`JF_PRO_PREVIEW=1`, `JF_LICENCE_PUBLIC_KEYS`, and `JF_PRO_CODES_URL`, else
-  `https://raw.githubusercontent.com/$GITHUB_REPOSITORY/pro-codes/pro-codes.json`).
+  `https://raw.githubusercontent.com/$GITHUB_REPOSITORY/pro-codes/pro-codes.json`;
+  `JF_PRO_SERVER_URL` and `JF_PRO_SERVER_KEYS`, both or neither).
+* `Config::device` (`CoreConfig.device` over FFI, optional):
+  `DeviceDetails { platform, os, model }`, what the Pro server is told
+  about this device: the platform (`macos`, `windows`, `linux`, `android`,
+  `web`), the system and version ("macOS 15.2", "Windows 11 (10.0.26100)")
+  and the model ("Mac14,2", "Microsoft Surface Laptop 7"), never the name
+  the person gave the device. Texts are cut to 64 characters; the core adds
+  the Jellyfesh version.
   A licence key kept by a beta (`pro_licence_key`) is forgotten at start.
 * Store builds report what their store says with
   `Core::set_store_entitlement(StoreEntitlement { store, product, active,
@@ -1007,7 +1035,11 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 v0.1.1 (in progress): the Download sheet's choices (`Command::Download`'s
 `choices`, `DownloadChoices`) and `DownloadSettings::ask_each_time` are
-implemented (ADR-0041).
+implemented (ADR-0041), and so are the Pro server, expiry dates and device
+limits (`Config::device`, `ProConfig::server_url` and `server_keys`,
+`ProCodeStatus::expires_ms` and `signed_in`, `CodeState::Expired` and
+`SignedOut`, `CodeError::Limit` and `Expired`, `ProSnapshot::devices_in_use`
+and `signs_in`; ADR-0043).
 
 v0.1.0: the types and commands of the sections above are the contract, and
 all of them are implemented: Jellyfesh Pro codes in place of licence keys
