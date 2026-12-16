@@ -1,7 +1,9 @@
-// The owner's controller (website/admin, ADR-0032 §4): its codes, hashes, signatures and notes
-// match the Rust side's golden vectors (tests/contract/pro-codes.json, made with the TEST SEED
-// [7; 32], never a release key), and its GitHub client against a fake GitHub: reading, writing,
-// making the branch the first time, and each failure in the owner's words.
+// The owner's controller (website/admin, ADR-0032 §4, ADR-0043): its codes, hashes, signatures,
+// notes, format 2 lists, sealed codes, locks and admin requests match the Rust side's golden vectors
+// (tests/contract/pro-codes.json and pro-server.json, made with the TEST SEEDS [7; 32] and [5; 32],
+// never release keys); its GitHub client against a fake GitHub (reading, writing, making the branch
+// the first time, and each failure in the owner's words); and its Pro server client against a fake
+// server.
 
 import { createCipheriv, hkdfSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -9,8 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as codes from '../../../../website/admin/codes.js';
 import { GitHubError, Repository } from '../../../../website/admin/github.js';
+import { ProServer, ServerError } from '../../../../website/admin/server.js';
 
 const golden = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/contract/pro-codes.json', import.meta.url)), 'utf8'));
+const server = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/contract/pro-server.json', import.meta.url)), 'utf8'));
 
 describe('the controller and the Rust side agree', () => {
   it('reads every typed code as the apps do and hashes it alike', async () => {
@@ -54,7 +58,9 @@ describe('the controller and the Rust side agree', () => {
     expect((await codes.verifyList(tampered, keys)).error).toBe('bad-signature');
     expect((await codes.verifyList(golden.list, [])).error).toBe('unknown-key');
     expect((await codes.verifyList('{}', keys)).error).toBe('malformed');
-    expect((await codes.verifyList(JSON.stringify({ ...file, format: 2 }), keys)).error).toBe('malformed');
+    // Relabelled as format 2, it is checked in format 2's domain and fails there; format 3 isn't one.
+    expect((await codes.verifyList(JSON.stringify({ ...file, format: 2 }), keys)).error).toBe('bad-signature');
+    expect((await codes.verifyList(JSON.stringify({ ...file, format: 3 }), keys)).error).toBe('malformed');
     const other = await codes.signingKey('09'.repeat(32), 3);
     expect((await codes.verifyList(await codes.signList(golden.payload, other), keys)).error).toBe('bad-signature');
   });
@@ -72,6 +78,127 @@ describe('the controller and the Rust side agree', () => {
     const next = JSON.parse(codes.nextPayload(previous, [], false, 1_000));
     expect(next).toEqual({ version: 8, updated_ms: 2_000_000_000_001, check_at_launch: false, codes: [] });
     expect(JSON.parse(codes.nextPayload(null, [], true, 5)).version).toBe(1);
+  });
+});
+
+describe('format 2 lists and the Pro server agree with the Rust side (ADR-0043)', () => {
+  it('signs the Rust format 2 payload to the same file, and verifies it', async () => {
+    const keys = codes.parsePublicKeys(server.public_key)!;
+    const checked = await codes.verifyList(server.list, keys);
+    expect(checked.list?.format).toBe(2);
+    expect(checked.list?.payload).toBe(server.payload);
+    const key = await codes.signingKey(server.test_seed, 3);
+    expect(codes.payloadTextV2(JSON.parse(server.payload))).toBe(server.payload);
+    expect(await codes.signListV2(server.payload, key)).toBe(server.list);
+    // What each entry says, at the vectors' time.
+    const entries = checked.list!.codes;
+    expect(entries.map((e: any) => codes.entryStatus(e, server.now_ms))).toEqual(['active', 'active', 'removed']);
+    expect(codes.entryStatus(entries[0], entries[0].expires_ms)).toBe('expired');
+    // A format 2 payload signed in format 1's domain, or relabelled, doesn't verify.
+    const file = JSON.parse(server.list);
+    expect((await codes.verifyList(JSON.stringify({ ...file, format: 1 }), keys)).error).toBe('bad-signature');
+    const twice = JSON.stringify({ ...JSON.parse(server.payload), codes: [entries[0], entries[0]] });
+    expect((await codes.verifyList(await codes.signListV2(twice, key), keys)).error).toBe('malformed');
+    const zero = JSON.stringify({ ...JSON.parse(server.payload), codes: [{ ...entries[0], devices: 0 }] });
+    expect((await codes.verifyList(await codes.signListV2(zero, key), keys)).error).toBe('malformed');
+    // A format 1 list's next change is format 2, its entries as they were.
+    const v1 = (await codes.verifyList(golden.list, codes.parsePublicKeys(golden.public_key)!)).list!;
+    expect(v1.format).toBe(1);
+    const next = JSON.parse(codes.nextPayload(v1, v1.codes, true, 1));
+    expect(next.codes[0]).toEqual({ hash: v1.codes[0].hash, added: v1.codes[0].added, note: v1.codes[0].note });
+  });
+
+  it('makes the same proofs and locks, and seals codes to the same bytes', async () => {
+    for (const code of server.codes) {
+      const plain = codes.normalise(code.code)!;
+      expect(await codes.hashCode(plain)).toBe(code.hash);
+      expect(await codes.proofOf(plain)).toBe(code.proof);
+      expect(await codes.lockOf(plain)).toBe(code.lock);
+    }
+    const key = await codes.signingKey(server.test_seed, 3);
+    for (const sealed of server.sealed_codes) {
+      expect(await codes.sealCode(key.codeKey, sealed.hash, sealed.code, codes.unhex(sealed.nonce)!)).toBe(sealed.sealed);
+      expect(await codes.openCode(key.codeKey, sealed.hash, sealed.sealed)).toBe(sealed.code);
+      // Not with the notes' key, not for another entry, not with another signing key.
+      expect(await codes.openNote(key.noteKey, sealed.hash, sealed.sealed)).toBeNull();
+      expect(await codes.openCode(key.codeKey, '0'.repeat(64), sealed.sealed)).toBeNull();
+      expect(await codes.openCode((await codes.signingKey('09'.repeat(32), 3)).codeKey, sealed.hash, sealed.sealed)).toBeNull();
+    }
+    expect(codes.CODE_KEY_INFO).not.toBe(codes.NOTE_KEY_INFO);
+  });
+
+  it('signs admin requests as the Rust side does', async () => {
+    const key = await codes.signingKey(server.test_seed, 3);
+    const payload = codes.adminPayload('devices', { hash: JSON.parse(server.admin_payload).hash }, JSON.parse(server.admin_payload).at_ms, server.nonce);
+    expect(payload).toBe(server.admin_payload);
+    expect(await codes.signAdmin(payload, key)).toBe(server.admin);
+  });
+
+  it('turns the expiry day into the moment after it, in UTC, and back', () => {
+    const ms = codes.expiryOfDay('2027-01-15');
+    expect(ms).toBe(Date.UTC(2027, 0, 16));
+    expect(codes.dayOfExpiry(ms!)).toBe('2027-01-15');
+    expect(codes.expiryOfDay('')).toBeNull();
+    expect(codes.expiryOfDay('15/01/2027')).toBeNull();
+  });
+});
+
+describe('the controller’s Pro server client', () => {
+  function fakeServer(answer: (op: any) => [number, unknown]) {
+    const calls: { url: string; body: any; payload: any; type: string | null }[] = [];
+    const fetch = async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      const payload = JSON.parse(body.payload);
+      calls.push({ url, body, payload, type: new Headers(init.headers).get('content-type') });
+      const [status, json] = answer(payload);
+      return new Response(JSON.stringify(json), { status, headers: { 'content-type': 'application/json' } });
+    };
+    return { fetch, calls };
+  }
+
+  it('signs each request with the owner’s key, a fresh nonce and the time', async () => {
+    const key = await codes.signingKey(server.test_seed, 3);
+    const fake = fakeServer((op) => (op.op === 'devices' ? [200, { devices: [{ device: server.device, state: 'active' }] }] : [200, { ok: true, signed_out: true, events: [], codes: [] }]));
+    const client = new ProServer({ url: 'https://pro.example.workers.dev/', key, fetch: fake.fetch, now: () => 1_800_000_000_000 });
+    const hash = server.codes[0].hash;
+    expect(await client.devices(hash)).toEqual([{ device: server.device, state: 'active' }]);
+    expect(await client.signOut(hash, server.device)).toBe(true);
+    await client.log(hash, 'expiry', null, 1_900_000_000_000);
+    await client.forget(hash);
+    expect(fake.calls.map((c) => c.payload.op)).toEqual(['devices', 'sign_out', 'log', 'forget']);
+    expect(fake.calls.every((c) => c.url === 'https://pro.example.workers.dev/v1/admin' && c.type === 'text/plain;charset=UTF-8')).toBe(true);
+    expect(fake.calls[1].payload).toMatchObject({ op: 'sign_out', at_ms: 1_800_000_000_000, hash, device: server.device });
+    expect(fake.calls[2].payload).toMatchObject({ kind: 'expiry', from: null, to: 1_900_000_000_000 });
+    expect(new Set(fake.calls.map((c) => c.payload.nonce)).size).toBe(4);
+    // Each signature checks out with the owner's public key, in the admin domain.
+    const [, publicHex] = server.public_key.split(':');
+    const verifying = await crypto.subtle.importKey('raw', codes.unhex(publicHex)!, { name: 'Ed25519' }, false, ['verify']);
+    for (const call of fake.calls) {
+      const message = new TextEncoder().encode(`jellyfesh pro admin v1\0${call.body.payload}`);
+      expect(await crypto.subtle.verify({ name: 'Ed25519' }, verifying, codes.unhex(call.body.signature)!, message)).toBe(true);
+      expect(call.body.key_id).toBe(3);
+    }
+  });
+
+  it('says what went wrong in the owner’s words', async () => {
+    const key = await codes.signingKey(server.test_seed, 3);
+    const failing = (status: number, json: unknown) => new ProServer({ url: 'https://p.example', key, fetch: async () => new Response(JSON.stringify(json), { status }) });
+    const kind = async (promise: Promise<unknown>) => {
+      try {
+        await promise;
+      } catch (error) {
+        expect(error).toBeInstanceOf(ServerError);
+        return [(error as ServerError).kind, (error as ServerError).message];
+      }
+      return null;
+    };
+    expect((await kind(failing(401, { error: 'clock' }).summary()))![1]).toContain('clock');
+    expect((await kind(failing(401, { error: 'bad-signature' }).summary()))![1]).toContain('JF_LICENCE_PUBLIC_KEYS');
+    expect((await kind(failing(403, { error: 'origin' }).summary()))![1]).toContain('JF_PRO_ADMIN_ORIGIN');
+    expect((await kind(failing(429, { error: 'rate-limited' }).summary()))![0]).toBe('rate');
+    expect((await kind(failing(503, { error: 'no-keys' }).summary()))![1]).toContain('503');
+    const offline = new ProServer({ url: 'https://p.example', key, fetch: async () => Promise.reject(new TypeError('offline')) });
+    expect((await kind(offline.summary()))![0]).toBe('network');
   });
 });
 
