@@ -31,9 +31,10 @@ Pro features of Jellyfesh:
   style and layout;
 * the Pro features we add in later versions, at no extra cost.
 
-Pro does not include any online service from us. AI Lyrics in its online
-mode uses your own account and API key with the provider you choose, and
-that provider may charge you for it. Pro does not include subscriptions to
+Pro does not include any online service from us, apart from the check of
+your code (section 5). AI Lyrics in its online mode uses your own account
+and API key with the provider you choose, and that provider may charge you
+for it. Pro does not include subscriptions to
 music services.
 
 ## 3. Where you can buy Pro, and where it works
@@ -73,21 +74,41 @@ deleted.
 
 ## 5. Your code
 
-* A code is for you personally, for use on the devices you own or control.
-  Do not share, publish or sell it.
+* A code is for you personally, for use on the devices you own or control,
+  up to its device limit if it has one. Do not share, publish or sell it.
 * Keep it safe. If you lose it, write to us with your order number and we
   will send it to you again.
-* Jellyfesh checks your code against a public list of valid codes that we
-  publish on GitHub: when you enter it and, while we have launch checks
-  turned on, each time the app opens (the
-  [Privacy Policy](PRIVACY.md) says what this sends). There is no account
-  and no expiry date. Entering a code needs an internet connection. If a
-  later check cannot reach the list, Pro stays on for 14 days from the last
-  successful check, and then pauses until a check succeeds.
-* We may remove from the list a code that has been refunded, whose payment
-  was reversed, that was obtained by fraud, or that has been shared or
-  published. Jellyfesh Pro then turns off on devices that check that code,
-  usually the next time the app opens.
+* **Its limits.** A code may work on a limited number of devices at once
+  (its device limit) and may work until a date (its expiry date). If yours
+  has either, the offer says so before you buy, and the email with your
+  code says so again. [Seller: state the limits of the codes you sell, in
+  the offer and here.]
+* Jellyfesh checks your code when you enter it and, while we have launch
+  checks turned on, each time the app opens. Versions that use the
+  Jellyfesh Pro server sign your device in with it; other versions check a
+  public list of valid codes that we publish on GitHub (the
+  [Privacy Policy](PRIVACY.md) says what each sends and keeps). There is no
+  account. Entering a code needs an internet connection. If a later check
+  cannot reach us, Pro stays on for 14 days from the last successful check,
+  never past the code's expiry date, and then pauses until a check
+  succeeds.
+* **Devices.** While your code is signed in on as many devices as its
+  device limit allows, Jellyfesh refuses it on another device. **Remove
+  Code** (Settings › Extensions › Jellyfesh Pro) on a device you no longer
+  use frees its place; if you can't (the device is lost or broken), write
+  to us and we will sign it out. A device that hasn't checked for 90 days
+  while launch checks are on is signed out by itself, and entering the code
+  again signs it back in if there is room. Only versions that use the
+  Jellyfesh Pro server count devices.
+* **Expiry.** If your code has an expiry date, Pro turns off on every
+  device at the end of that day (UTC), whether the device is online or not.
+  We may extend it, and we will not shorten it except as the next point
+  allows.
+* We may remove a code that has been refunded, whose payment was reversed,
+  that was obtained by fraud, or that has been shared or published, and we
+  may sign out a device we believe is not yours or the code's holder's.
+  Jellyfesh Pro then turns off on the devices concerned, usually the next
+  time the app opens.
 
 ## 6. Cancelling and refunds
 
@@ -121,13 +142,14 @@ choose, for their availability or for their charges.
 ## 8. Updates, and if we stop making Jellyfesh
 
 We update Jellyfesh, including the Pro features, for as long as we develop
-it, and at least for as long as the law requires. Pro needs no server of
-ours: a code is checked against the list we publish on GitHub, and an app
-store purchase with the store. If we stop making Jellyfesh, we will turn
-the launch check off before we stop publishing the list, so that the
-versions you have keep their Pro features for as long as your device can
-run them and, for a store purchase, for as long as the store lets the app
-check it.
+it, and at least for as long as the law requires. A code is checked with
+the Jellyfesh Pro server or against the list we publish on GitHub, and an
+app store purchase with the store. If we stop making Jellyfesh, we will
+turn the launch check off before we stop running the server or publishing
+the list, so that the versions you have keep their Pro features for as long
+as your device can run them (until its expiry date, for a code that has
+one) and, for a store purchase, for as long as the store lets the app check
+it.
 
 ## 9. Liability
 
