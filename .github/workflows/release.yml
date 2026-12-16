@@ -3,9 +3,19 @@ name: Release
 # Builds Jellyfesh for every platform and, for a version tag, publishes a GitHub release with one
 # download per platform (docs/github.md, "What a release holds"):
 #
-#   Jellyfesh-<version>-macOS.dmg               universal; signed and notarized with the Apple secrets
-#   Jellyfesh-<version>-Windows-Setup.exe       one installer for x64 and Arm64, per user, no admin
+#   Jellyfesh-<version>-macOS.dmg               universal; signed and notarized with the Apple secrets;
+#                                               its window says to drag Jellyfesh to Applications or any
+#                                               folder, with a Read Me
+#   Jellyfesh-<version>-macOS.pkg               the same app as an installer package: the guide in its
+#                                               steps, for this user (~/Applications), all users
+#                                               (/Applications) or another folder; signed with the
+#                                               Developer ID Installer secret, notarized with the Apple ones
+#   Jellyfesh-<version>-Windows-Setup.exe       one installer for x64 and Arm64, per user by default or for
+#                                               all users, in the folder chosen, with the guide first
 #   Jellyfesh-<version>-Linux.flatpak           its GNOME runtime installs from Flathub
+#   Jellyfesh-<version>-Linux-x86_64.tar.gz     the Linux app with install.sh, which shows the guide, asks
+#                                               where to install (~/.local, /usr/local or another folder)
+#                                               and writes an uninstall script
 #   Jellyfesh-<version>-Android.apk             signed with the Android signing secrets; without
 #   Jellyfesh-<version>-Android-Unofficial.apk  them, an unofficial build with a temporary key
 #   Jellyfesh-<version>-Web.zip                 Jellyfesh Web to host yourself
@@ -48,6 +58,9 @@ name: Release
 #   PLAY_LICENSE_KEY             (secret or variable) Play Console's licence key for purchases
 #   APPLE_DEVELOPER_ID_P12, APPLE_DEVELOPER_ID_PASSWORD, APPLE_TEAM_ID
 #                                Developer ID signing of the macOS app and disk image
+#   APPLE_DEVELOPER_ID_INSTALLER_P12, APPLE_DEVELOPER_ID_INSTALLER_PASSWORD
+#                                Developer ID Installer signing of the macOS installer package (the
+#                                password defaults to APPLE_DEVELOPER_ID_PASSWORD's)
 #   APPLE_NOTARY_KEY_ID, APPLE_NOTARY_ISSUER_ID, APPLE_NOTARY_KEY
 #                                notarization, with an App Store Connect API key
 #   APPLE_MAS_APP_P12, APPLE_MAS_INSTALLER_P12, APPLE_MAS_PASSWORD, APPLE_MAS_PROFILE
@@ -261,11 +274,12 @@ jobs:
       contents: write
 
   macos-app:
-    name: macOS app (DMG)
+    name: macOS app (DMG and installer package)
     needs: [check, plugins]
     runs-on: macos-15
     outputs:
       notarized: ${{ steps.notarize.outputs.notarized }}
+      pkg_notarized: ${{ steps.notarize.outputs.pkg_notarized }}
     env:
       LABEL: ${{ needs.check.outputs.label }}
       JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
@@ -284,12 +298,15 @@ jobs:
         env:
           APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
           APPLE_DEVELOPER_ID_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_PASSWORD }}
+          APPLE_DEVELOPER_ID_INSTALLER_P12: ${{ secrets.APPLE_DEVELOPER_ID_INSTALLER_P12 }}
+          APPLE_DEVELOPER_ID_INSTALLER_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_INSTALLER_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_MAS_APP_P12: ${{ secrets.APPLE_MAS_APP_P12 }}
           APPLE_MAS_INSTALLER_P12: ${{ secrets.APPLE_MAS_INSTALLER_P12 }}
           APPLE_MAS_PASSWORD: ${{ secrets.APPLE_MAS_PASSWORD }}
         run: platforms/macos/scripts/keychain.sh "$GITHUB_ENV"
-      # Signed with the Developer ID when keychain.sh found one (JF_MACOS_SIGN_IDENTITY), else ad hoc.
+      # Signed with the Developer ID when keychain.sh found one (JF_MACOS_SIGN_IDENTITY), else ad hoc;
+      # the installer package with the Developer ID Installer (JF_MACOS_INSTALLER_IDENTITY), else unsigned.
       - name: Build, test and pack (platforms/macos/scripts/build.sh)
         env:
           JF_DISTRIBUTION: direct
@@ -303,23 +320,49 @@ jobs:
         shell: bash
         run: |
           dmgs=(platforms/macos/build/Jellyfesh-*.dmg)
+          pkgs=(platforms/macos/build/Jellyfesh-*.pkg)
           if [ -z "${JF_MACOS_SIGN_IDENTITY:-}" ]; then
-            echo "::notice title=Not notarized::The disk image is not signed with a Developer ID, so it is not notarized (docs/store-release.md)"
+            echo "::notice title=Not notarized::The disk image and the installer package hold an app not signed with a Developer ID, so they are not notarized (docs/store-release.md)"
             exit 0
           fi
           platforms/macos/scripts/notarize.sh "${dmgs[0]}"
           if xcrun stapler validate "${dmgs[0]}" > /dev/null 2>&1; then
             echo "notarized=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Name the disk image for the release
+          # The installer package, once it is signed with the Developer ID Installer (ADR-0042).
+          if [ -z "${JF_MACOS_INSTALLER_IDENTITY:-}" ]; then
+            echo "::notice title=Installer package not notarized::The installer package is not signed with a Developer ID Installer, so it is not notarized (docs/github.md)"
+            exit 0
+          fi
+          platforms/macos/scripts/notarize.sh "${pkgs[0]}"
+          if xcrun stapler validate "${pkgs[0]}" > /dev/null 2>&1; then
+            echo "pkg_notarized=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Name the disk image and the installer package for the release
         shell: bash
         run: |
           mkdir -p upload
           dmgs=(platforms/macos/build/Jellyfesh-*.dmg)
+          pkgs=(platforms/macos/build/Jellyfesh-*.pkg)
           cp "${dmgs[0]}" "upload/Jellyfesh-${LABEL}-macOS.dmg"
-      # The disk image's app holds every unofficial plugin (ADR-0033 §1).
-      - name: The plugins in the disk image (tools/release/check_bundled_plugins.py)
-        run: python3 tools/release/check_bundled_plugins.py --direct "upload/Jellyfesh-${LABEL}-macOS.dmg"
+          cp "${pkgs[0]}" "upload/Jellyfesh-${LABEL}-macOS.pkg"
+      # The disk image's app and the package's hold every unofficial plugin (ADR-0033 §1).
+      - name: The plugins in the disk image and the installer package (tools/release/check_bundled_plugins.py)
+        run: >-
+          python3 tools/release/check_bundled_plugins.py --direct "upload/Jellyfesh-${LABEL}-macOS.dmg"
+          --direct "upload/Jellyfesh-${LABEL}-macOS.pkg"
+      # The installer package installs the app for this user (the home folder's domain, as Install for
+      # me only does) and for all users (as root, into /Applications), as ci.yml checks too.
+      - name: The installer package installs for this user and for all users
+        shell: bash
+        run: |
+          pkg="upload/Jellyfesh-${LABEL}-macOS.pkg"
+          installer -pkg "$pkg" -target CurrentUserHomeDirectory
+          test -x "$HOME/Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh"
+          rm -rf "$HOME/Applications/Jellyfesh.app"
+          sudo installer -pkg "$pkg" -target /
+          test -x /Applications/Jellyfesh.app/Contents/MacOS/Jellyfesh
+          sudo rm -rf /Applications/Jellyfesh.app
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos
@@ -742,12 +785,50 @@ jobs:
           name: release-linux
           path: upload/*
 
+  # The Linux app as a tarball with its guided installer (ADR-0042), built on Ubuntu 24.04 with its
+  # GTK 4.14 and libadwaita 1.5, the oldest the app supports; the README says which glibc it needs.
+  linux-tarball:
+    name: Linux app (tarball)
+    needs: [check, plugins]
+    runs-on: ubuntu-24.04
+    env:
+      LABEL: ${{ needs.check.outputs.label }}
+      JF_PRO_PREVIEW: ${{ needs.check.outputs.pro_preview }}
+      JF_DISTRIBUTION: direct
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - name: GTK 4, libadwaita, ALSA, gettext, CMake and libclang
+        run: tools/ci/apt-install.sh libasound2-dev libgtk-4-dev libadwaita-1-dev gettext cmake libclang-dev
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+      # install.sh puts these into the app: the bundled plugins and the notices.
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugins
+          path: dist/plugins
+      - uses: actions/download-artifact@v8
+        with:
+          name: notices-linux
+      - name: Build and pack (platforms/linux/packaging/make-tarball.sh)
+        run: platforms/linux/packaging/make-tarball.sh --label "$LABEL" --out upload
+      # The tarball holds every unofficial plugin (ADR-0033 §1).
+      - name: The plugins in the tarball (tools/release/check_bundled_plugins.py)
+        run: python3 tools/release/check_bundled_plugins.py --direct "upload/Jellyfesh-${LABEL}-Linux-x86_64.tar.gz"
+      - name: Install, update and uninstall it in a temporary home folder (platforms/linux/packaging/test-tarball.sh)
+        run: platforms/linux/packaging/test-tarball.sh "upload/Jellyfesh-${LABEL}-Linux-x86_64.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-tarball
+          path: upload/*
+
   # Run by hand without publishing: every file that was built, as one download
   # on the run's page, also when some platforms failed.
   installers:
     name: All release files, as one download
     if: always() && needs.check.result == 'success' && !(github.event_name == 'push' || inputs.publish)
-    needs: [check, plugins, flatpak, macos-app, windows-app, android-app, web-app]
+    needs: [check, plugins, flatpak, linux-tarball, macos-app, windows-app, android-app, web-app]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
@@ -777,7 +858,7 @@ jobs:
   publish:
     name: Publish
     if: github.event_name == 'push' || inputs.publish
-    needs: [check, plugins, flatpak, macos-app, windows-app, android-app, web-app]
+    needs: [check, plugins, flatpak, linux-tarball, macos-app, windows-app, android-app, web-app]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -798,6 +879,7 @@ jobs:
       - name: Checksums and the release's text
         env:
           NOTARIZED: ${{ needs.macos-app.outputs.notarized }}
+          PKG_NOTARIZED: ${{ needs.macos-app.outputs.pkg_notarized }}
           WINDOWS_SIGNED: ${{ needs.windows-app.outputs.signed }}
         shell: bash
         run: |
@@ -805,6 +887,7 @@ jobs:
           (cd dist && sha256sum Jellyfesh-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
           flags=()
           if [ "$NOTARIZED" = true ]; then flags+=(--notarized); fi
+          if [ "$PKG_NOTARIZED" = true ]; then flags+=(--pkg-notarized); fi
           if [ "$WINDOWS_SIGNED" = true ]; then flags+=(--windows-signed); fi
           if [ "$JF_PRO_PREVIEW" = 1 ]; then flags+=(--pro-preview); fi
           python3 tools/release/release_body.py --version "$LABEL" --tag "$NAME" \
