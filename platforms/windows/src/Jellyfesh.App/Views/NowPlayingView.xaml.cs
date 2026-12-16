@@ -611,7 +611,7 @@ public sealed partial class NowPlayingView : UserControl
         }
     }
 
-    private UIElement NamePiece(NamePart part, string hint)
+    private UIElement NamePiece(NowPlayingName part, string hint)
     {
         if (part.Page is not { } page)
         {

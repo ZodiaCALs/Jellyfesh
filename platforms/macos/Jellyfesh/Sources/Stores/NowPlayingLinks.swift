@@ -4,7 +4,7 @@
 
 import Foundation
 
-enum NowPlayingNames {
+enum NowPlayingLinks {
     /// The page `page` (from `artists` or `albumPage`) opens, titled `title` until it has its own.
     static func route(for page: ItemReference, title: String) -> Route? {
         switch page {

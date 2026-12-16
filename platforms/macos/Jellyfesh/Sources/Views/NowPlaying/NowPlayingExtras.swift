@@ -53,7 +53,8 @@ struct NowPlayingNamesText: View {
         var run = AttributedString(text)
         if let link, let url = URL(string: "\(Self.scheme):\(link)") {
             run.link = url
-            run.underlineStyle = hovering ? .single : nil
+            // SwiftUI's line style, not AppKit's NSUnderlineStyle (both scopes name it).
+            run.underlineStyle = hovering ? Text.LineStyle.single : nil
         }
         return run
     }
@@ -70,7 +71,7 @@ struct NowPlayingNamesText: View {
         } else {
             target = nil
         }
-        guard let (page, title) = target, let route = NowPlayingNames.route(for: page, title: title) else { return }
+        guard let (page, title) = target, let route = NowPlayingLinks.route(for: page, title: title) else { return }
         router.showNowPlaying(false, reduceMotion: true)
         router.open(route)
     }
@@ -86,7 +87,7 @@ struct NowPlayingToolButtons: View {
 
     var body: some View {
         HStack(spacing: Tokens.Space.s2) {
-            if !playback.isRemote, NowPlayingNames.hasTranslation(lyrics.document(for: playback.nowPlaying?.uid)) {
+            if !playback.isRemote, NowPlayingLinks.hasTranslation(lyrics.document(for: playback.nowPlaying?.uid)) {
                 ToolButton(symbol: "character.bubble", label: "Show Translations",
                            on: settings.current.showTranslation) {
                     settings.setShowTranslation(!settings.current.showTranslation)
