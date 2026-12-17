@@ -56,7 +56,7 @@ export class Search {
   }
 
   /** Searches now (Enter, or the same query again after sources changed). */
-  run(query = this.query) {
+  run(query = this.query): Promise<void> {
     if (this.debounce) clearTimeout(this.debounce);
     this.debounce = null;
     const generation = ++this.generation;
@@ -70,7 +70,7 @@ export class Search {
       this.view = null;
       this.tab = 'all';
       this.revision += 1;
-      return;
+      return Promise.resolve();
     }
     const local = this.library.search(text, this.plan.library_limit);
     const results = new this.jf.SearchResults(JSON.stringify([...local.tracks, ...local.albums, ...local.artists]));
@@ -88,7 +88,17 @@ export class Search {
       if (generation === this.generation && !settle) settle = setTimeout(publish, SETTLE_MS);
     };
     publish();
-    for (const plugin of plugins) void this.ask(plugin, text, generation, answered);
+    return Promise.all(plugins.map((plugin) => this.ask(plugin, text, generation, answered))).then(() => {
+      if (settle) {
+        clearTimeout(settle);
+        publish();
+      }
+    });
+  }
+
+  /** The results' Refresh (ADR-0044): the same words, every source asked again; ends once each answered. */
+  refresh(): Promise<void> {
+    return this.run(this.searched);
   }
 
   /**

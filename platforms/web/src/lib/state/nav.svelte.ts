@@ -75,6 +75,21 @@ export class Nav {
   info = $state.raw<{ plugin: string; item: Item } | null>(null);
   /** For each page, the card that opened the page above it, and the one after that card. */
   private returns = new WeakMap<Route, { key: string; nth: number; next: string | null }>();
+  /** The Refresh of the page on screen (ADR-0044), which Shift+R presses; its button sets it. */
+  private refresher: (() => void) | null = null;
+
+  /** The page on screen's Refresh; returns what takes it away again when the page goes. */
+  setRefresh(refresh: () => void): () => void {
+    this.refresher = refresh;
+    return () => {
+      if (this.refresher === refresh) this.refresher = null;
+    };
+  }
+
+  /** Shift+R: presses the Refresh of the page on screen, if it has one. */
+  refreshPage() {
+    this.refresher?.();
+  }
 
   constructor() {
     this.stack = [{ view: tabFromHash() }];

@@ -669,5 +669,9 @@
   "{font} isn’t on this device, so Jellyfesh uses the system font.": "「{font}」はこのデバイスにないため、Jellyfesh はシステムフォントを使います。",
   "Show Fonts on This Device…": "このデバイスのフォントを表示…",
   "Jellyfesh Web can’t see the fonts on this device. Allow fonts in this site’s settings to list them.": "Jellyfesh Web はこのデバイスのフォントを読み取れません。一覧を表示するには、このサイトの設定でフォントを許可してください。",
-  "This browser can’t list the fonts on this device. Chrome and Edge on a computer can.": "このブラウザでは、このデバイスのフォントを一覧表示できません。パソコンの Chrome と Edge ではできます。"
+  "This browser can’t list the fonts on this device. Chrome and Edge on a computer can.": "このブラウザでは、このデバイスのフォントを一覧表示できません。パソコンの Chrome と Edge ではできます。",
+  "Refresh": "更新",
+  "Loading Songs… {loaded}": "曲を読み込んでいます… {loaded}",
+  "Loading Songs… {loaded} of {total}": "曲を読み込んでいます… {loaded}/{total}",
+  "Shuffling the first {n} song.": "最初の {n} 曲をシャッフルします。"
 }

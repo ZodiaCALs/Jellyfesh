@@ -6,6 +6,7 @@
   import ItemList from '../components/ItemList.svelte';
   import LibraryState from '../components/LibraryState.svelte';
   import SortMenu from '../components/SortMenu.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import SourceLibrarySection from '../components/SourceLibrarySection.svelte';
   import { useApp } from '../lib/app';
   import type { AlbumSort } from '../lib/core/types';
@@ -27,11 +28,14 @@
   const total = $derived(app.library.stats.albums);
   useSourceLibrary(app, 'favourites');
   const sources = $derived(app.sourceLibraries.albums);
+  // Refresh (ADR-0044): the library is read as it is; the sources' liked albums load again.
+  const refresh = () => app.sourceLibraries.refresh('favourites');
 </script>
 
 <section class="page" aria-labelledby="albums-title">
   <header class="page-head">
     <h1 id="albums-title" class="page-title">{t('Albums')}</h1>
+    <RefreshButton onrefresh={refresh} />
     {#if total > 0}
       <SortMenu
         options={[

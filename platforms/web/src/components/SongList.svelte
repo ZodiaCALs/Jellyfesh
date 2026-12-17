@@ -181,12 +181,24 @@
 </div>
 
 <style>
-  /* A list is a grouped surface: Mist without a blur layer, with shadow-1. */
+  /* A list is a grouped surface: Mist without a blur layer, with shadow-1. Its rows sit one inset
+   * from every edge, and the first and last round with it, less that inset (concentric corners,
+   * ADR-0044): a row's hover fill meets the list's corner in one curve. A spacer before or after
+   * (a long list drawing only the rows near the screen) means the end row is not drawn. */
   .rows {
+    --inset: var(--jf-space-s2);
     display: flex;
     flex-direction: column;
-    padding: var(--jf-space-s1) var(--jf-space-s2);
+    padding: var(--inset);
     border-radius: var(--jf-radius-r-2xl);
+  }
+  .rows > .slot:first-child :global(.row) {
+    border-top-left-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
+    border-top-right-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
+  }
+  .rows > .slot:last-child :global(.row) {
+    border-bottom-left-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
+    border-bottom-right-radius: calc(var(--jf-radius-r-2xl) - var(--inset));
   }
   .slot {
     display: flex;
@@ -233,7 +245,7 @@
   }
   @media (max-width: 760px) {
     .rows {
-      padding: 2px var(--jf-space-s1);
+      --inset: var(--jf-space-s1);
     }
   }
 </style>

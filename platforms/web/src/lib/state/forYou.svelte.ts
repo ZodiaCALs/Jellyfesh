@@ -110,6 +110,18 @@ export class ForYou {
     if (start.because) void this.loadBecause();
   }
 
+  /**
+   * The page's Refresh (ADR-0044): every shelf and Because You Played, however new, as the core's
+   * `Refresh { ForYou }`; ends once each has answered. The first source that failed says why.
+   */
+  async refreshEverything(): Promise<void> {
+    const start = JSON.parse(this.inner.refresh_everything(this.covered(), Date.now())) as { sources: string[]; because: boolean };
+    this.publish();
+    await Promise.all([...start.sources.map((id) => this.loadSource(id)), start.because ? this.loadBecause() : null]);
+    const failed = this.view.sources.find((s) => s.error !== null);
+    if (failed?.error) throw new Error(failed.error);
+  }
+
   private async loadSource(id: string) {
     const source = this.sources.get(id);
     if (!source) return;

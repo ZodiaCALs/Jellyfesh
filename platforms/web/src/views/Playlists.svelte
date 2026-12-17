@@ -7,6 +7,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemCard from '../components/ItemCard.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import SourceLibrarySection from '../components/SourceLibrarySection.svelte';
   import { useSourceLibrary } from '../lib/state/sourceLibrary.svelte';
   import { useApp } from '../lib/app';
@@ -45,10 +46,15 @@
 
   useSourceLibrary(app, 'playlists');
   const sources = $derived(app.sourceLibraries.playlists);
+  // Refresh (ADR-0044): Jellyfesh's playlists are in this browser; the sources' load again.
+  const refresh = () => app.sourceLibraries.refresh('playlists');
 </script>
 
 <section class="page" aria-labelledby="playlists-title">
-  <h1 id="playlists-title" class="page-title">{t('Playlists')}</h1>
+  <div class="title-row">
+    <h1 id="playlists-title" class="page-title">{t('Playlists')}</h1>
+    <RefreshButton onrefresh={refresh} />
+  </div>
   {#if playlists.length === 0 && sources.length === 0}
     <EmptyState title={t('No Playlists Yet')} text={t('Make a playlist to keep songs together.')}>
       <button class="pill primary" onclick={create}><Icon name="plus" size={18} />{t('New Playlist…')}</button>

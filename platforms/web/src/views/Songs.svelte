@@ -4,6 +4,7 @@
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import LibraryState from '../components/LibraryState.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import SortMenu from '../components/SortMenu.svelte';
   import { useApp } from '../lib/app';
   import type { Item, TrackSort } from '../lib/core/types';
@@ -36,6 +37,8 @@
 <section class="page" aria-labelledby="songs-title">
   <header class="page-head">
     <h1 id="songs-title" class="page-title">{t('Songs')}</h1>
+    <!-- Refresh (ADR-0044): the library this page reads is in the browser, read as it is. -->
+    <RefreshButton onrefresh={() => Promise.resolve()} />
     {#if total > 0}
       <div class="tools">
         <button class="primary" onclick={() => playAll(null, false)}><Icon name="play" size={18} />{t('Play')}</button>

@@ -669,5 +669,9 @@
   "{font} isn’t on this device, so Jellyfesh uses the system font.": "“{font}”不在此设备上，因此 Jellyfesh 使用系统字体。",
   "Show Fonts on This Device…": "显示此设备上的字体…",
   "Jellyfesh Web can’t see the fonts on this device. Allow fonts in this site’s settings to list them.": "Jellyfesh Web 无法读取此设备上的字体。要列出它们，请在此网站的设置中允许访问字体。",
-  "This browser can’t list the fonts on this device. Chrome and Edge on a computer can.": "此浏览器无法列出此设备上的字体。电脑上的 Chrome 和 Edge 可以。"
+  "This browser can’t list the fonts on this device. Chrome and Edge on a computer can.": "此浏览器无法列出此设备上的字体。电脑上的 Chrome 和 Edge 可以。",
+  "Refresh": "刷新",
+  "Loading Songs… {loaded}": "正在加载歌曲… {loaded}",
+  "Loading Songs… {loaded} of {total}": "正在加载歌曲… {loaded}/{total}",
+  "Shuffling the first {n} song.": "将随机播放前 {n} 首歌曲。"
 }
