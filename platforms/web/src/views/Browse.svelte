@@ -8,11 +8,12 @@
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import Menu from '../components/Menu.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { useApp } from '../lib/app';
   import type { Item } from '../lib/core/types';
   import { t, tn } from '../lib/i18n/index.svelte';
-  import { artistOf, itemMenu, linkOf, openLink, secondary, summary, tracksFrom } from '../lib/items';
+  import { artistOf, itemMenu, linkOf, openLink, playContainer, secondary, summary, tracksFrom } from '../lib/items';
   import { saveAsPlaylist } from '../lib/playlists';
   import { toast } from '../lib/state/toast.svelte';
   import { LIBRARY } from '../lib/state/library.svelte';
@@ -28,6 +29,28 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
   let generation = 0;
+
+  /**
+   * Refresh (ADR-0044): the first page afresh; it replaces the rows listed once it comes (they stay
+   * until then), and a failure says why while they stay.
+   */
+  async function refresh() {
+    const source = app.sources.get(plugin);
+    if (plugin === LIBRARY || !source || !songsListed) {
+      if (plugin === LIBRARY) items = app.library.browse(item).items;
+      return;
+    }
+    const mine = ++generation;
+    try {
+      const page = await source.browse(item, null, 100);
+      if (mine !== generation) return;
+      items = page.items;
+      next = page.next;
+      error = null;
+    } catch (e) {
+      if (mine === generation) throw new Error(await explain(e, source));
+    }
+  }
 
   async function load(cursor: string | null) {
     if (plugin === LIBRARY) {
@@ -105,6 +128,11 @@
   });
 
   function play(shuffle: boolean) {
+    // Shuffle takes the whole list: the pages not shown yet are gathered first (ADR-0044).
+    if (shuffle && plugin !== LIBRARY && next !== null) {
+      void playContainer(app, plugin, item, toast, { shuffle: true });
+      return;
+    }
     const { entries } = tracksFrom(plugin, items);
     if (entries.length === 0) return;
     if (shuffle) app.player.shuffleEntries(entries);
@@ -131,6 +159,7 @@
           <button class="primary" onclick={() => play(false)}><Icon name="play" size={18} />{t('Play')}</button>
           <button class="secondary" onclick={() => play(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
           <Menu items={menu} label={t('More for {title}', { title: item.title })} />
+          <RefreshButton onrefresh={refresh} />
         </div>
       {:else if opensLink && link}
         <div class="actions">
@@ -138,10 +167,16 @@
             <Icon name="external" size={18} />{t('Open in {service}', { service: link.service })}
           </button>
           <Menu items={menu} label={t('More for {title}', { title: item.title })} />
+          <RefreshButton onrefresh={refresh} />
         </div>
       {:else if link}
         <div class="actions">
           <Menu items={menu} label={t('More for {title}', { title: item.title })} />
+          <RefreshButton onrefresh={refresh} />
+        </div>
+      {:else}
+        <div class="actions">
+          <RefreshButton onrefresh={refresh} />
         </div>
       {/if}
     </div>

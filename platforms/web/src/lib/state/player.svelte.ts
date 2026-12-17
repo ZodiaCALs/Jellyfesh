@@ -35,6 +35,7 @@ import { t } from '../i18n/index.svelte';
 import type { Plugin } from '../plugins/host';
 import type { Artworks } from './artwork';
 import type { Files } from './files';
+import { gathering } from './gathering.svelte';
 import { explain, type Sources } from './sources.svelte';
 import type { ArtworkSource, Theme } from './theme.svelte';
 
@@ -359,6 +360,8 @@ export class Player {
 
   private replaceQueue(entries: NewEntry[], replace: () => void, radio = false) {
     if (entries.length === 0) return;
+    // Something else plays: a Shuffle still gathering its list stops (ADR-0044).
+    gathering.stop();
     if (!radio) this.radio?.replaced();
     this.engine.ensureContext();
     this.endPlay(false);
@@ -493,6 +496,7 @@ export class Player {
   }
 
   clear() {
+    gathering.stop();
     this.radio?.replaced();
     this.stop();
     this.core.clear();

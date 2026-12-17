@@ -9,7 +9,9 @@
   import { useApp } from '../lib/app';
   import type { Item, SourceLibraryPart } from '../lib/core/types';
   import { t, updatedText } from '../lib/i18n/index.svelte';
+  import { playWhole } from '../lib/items';
   import type { ShownSourceLibrary } from '../lib/state/sourceLibrary.svelte';
+  import { toast } from '../lib/state/toast.svelte';
   import Icon from './Icon.svelte';
   import ItemList from './ItemList.svelte';
 
@@ -27,6 +29,13 @@
     const list = source.lists.find((l) => !l.loading && l.refreshed_at_ms !== null);
     return list?.refreshed_at_ms ? updatedText(list.refreshed_at_ms, now) : null;
   });
+
+  /** The liked songs, all of them, every page (ADR-0044): played from the first, or shuffled. */
+  function playLiked(shuffle: boolean) {
+    const plugin = app.sources.get(source.plugin);
+    if (!plugin) return;
+    void playWhole(app, source.plugin, toast, (cursor, limit) => plugin.likes('Track', cursor, limit), shuffle);
+  }
 
   function title(part: SourceLibraryPart): string {
     switch (part) {
@@ -57,6 +66,12 @@
       {@const listed = new Map(list.entries.map((e) => [e.item, e.songs_listed]))}
       <div class="list" role="group" aria-label={title(list.part)}>
         {#if source.lists.length > 1}<h3>{title(list.part)}</h3>{/if}
+        {#if list.part === 'liked_songs' && list.entries.length > 0}
+          <div class="whole">
+            <button class="pill primary" onclick={() => playLiked(false)}><Icon name="play" size={18} />{t('Play')}</button>
+            <button class="pill secondary" onclick={() => playLiked(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+          </div>
+        {/if}
         {#if list.error}
           <p class="problem"><Icon name="alert" size={18} />{list.error}</p>
         {/if}
@@ -112,6 +127,12 @@
   .problem :global(svg) {
     flex: none;
     color: var(--jf-warning);
+  }
+  .whole {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jf-space-s2);
+    margin: 0 0 var(--jf-space-s3);
   }
   .show-more {
     display: flex;

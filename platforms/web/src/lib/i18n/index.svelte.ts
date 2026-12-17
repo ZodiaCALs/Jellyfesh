@@ -75,6 +75,11 @@ export function tn(one: string, other: string, n: number, args?: Record<string, 
   return fill(text, { n: n.toLocaleString(i18n.lang), ...args });
 }
 
+/** A count with its digits grouped as the language groups them ("1,200"). */
+export function count(n: number): string {
+  return n.toLocaleString(i18n.lang);
+}
+
 /** A length as m:ss or h:mm:ss. */
 export function formatTime(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '–:––';
