@@ -109,6 +109,50 @@ pub fn collections() -> Vec<jf::Collection> {
             id: "playlist-3".into(),
             item_kind: jf::ItemKind::Playlist,
         },
+        jf::Collection::LikedSongs {
+            plugin: "org.jellyfesh.jellyfin".into(),
+        },
+    ]
+}
+
+/// Every page kind a Refresh takes (ADR-0044).
+pub fn refresh_pages() -> Vec<jf::RefreshPage> {
+    use jf::RefreshPage::*;
+    vec![
+        Home { for_you: true },
+        Home { for_you: false },
+        ForYou,
+        Songs,
+        Albums,
+        Artists,
+        Playlists,
+        Favourites,
+        Playlist { id: 5 },
+        Album { id: 3 },
+        Artist { id: 4 },
+        Search {
+            query: "lantern".into(),
+            scope: jf::SearchScope::All,
+        },
+        Search {
+            query: "lantern".into(),
+            scope: jf::SearchScope::Plugin {
+                id: "org.jellyfesh.jellyfin".into(),
+            },
+        },
+        Discover {
+            source: "library".into(),
+        },
+        Source {
+            plugin: "org.jellyfesh.jellyfin".into(),
+            node: Some("playlist-3".into()),
+            item_kind: Some(jf::ItemKind::Playlist),
+        },
+        Source {
+            plugin: "org.jellyfesh.jellyfin".into(),
+            node: None,
+            item_kind: None,
+        },
     ]
 }
 
@@ -565,7 +609,11 @@ pub fn commands() -> Vec<jf::Command> {
         ClearSortingResults,
         StartRadio,
         StopRadio,
+        CancelCollectionLoading {
+            request: jf::CommandId(31),
+        },
     ]);
+    out.extend(refresh_pages().into_iter().map(|page| Refresh { page }));
     out
 }
 
@@ -1825,6 +1873,30 @@ pub fn events() -> Vec<jf::Event> {
         ForYou(Arc::new(for_you())),
         Radio(Arc::new(radio())),
         Radio(Arc::new(jf::RadioSnapshot::default())),
+        Refreshed {
+            request: jf::CommandId(32),
+            error: None,
+        },
+        Refreshed {
+            request: jf::CommandId(33),
+            error: Some("Invented Service did not answer in time".into()),
+        },
+        CollectionLoading(Arc::new(jf::CollectionLoading {
+            request: jf::CommandId(34),
+            loaded: 1_200,
+            total: Some(3_000),
+            limit: 5_000,
+            done: false,
+            capped: false,
+        })),
+        CollectionLoading(Arc::new(jf::CollectionLoading {
+            request: jf::CommandId(35),
+            loaded: 5_000,
+            total: None,
+            limit: 5_000,
+            done: true,
+            capped: true,
+        })),
         SourceLibraryPage(Arc::new(jf::SourceLibraryPage {
             request: jf::CommandId(25),
             plugin: "org.x".into(),
