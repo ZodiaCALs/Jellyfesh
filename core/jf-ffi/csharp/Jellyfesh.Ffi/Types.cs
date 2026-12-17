@@ -5,8 +5,10 @@
 // Enums with data are abstract records with one nested record per variant (TrackRef.Library,
 // Command.PlayCollection, ...), tagged by "type" in JSON. C# forbids a member named like its
 // type, so four fields are called Value: Collection.Tracks.Value, ArtworkRef.Url.Value,
-// ScanStatus.Progress.Value and Event.Buffering.Value; and Event.CommandFailed's error is
-// Message, since Event.Error is a member of every Event record.
+// ScanStatus.Progress.Value and Event.Buffering.Value; and Event.CommandFailed's and
+// Event.Refreshed's error is Message, since Event.Error is a member of every Event record. For
+// the same reason RefreshPage.Home's for_you is WithForYou and RefreshPage.Discover's source is
+// SourceId.
 
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -186,6 +188,8 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.ClearSortingResults), "ClearSortingResults")]
 [JsonDerivedType(typeof(Command.StartRadio), "StartRadio")]
 [JsonDerivedType(typeof(Command.StopRadio), "StopRadio")]
+[JsonDerivedType(typeof(Command.Refresh), "Refresh")]
+[JsonDerivedType(typeof(Command.CancelCollectionLoading), "CancelCollectionLoading")]
 public abstract record Command
 {
     private Command() { }
@@ -454,6 +458,70 @@ public abstract record Command
 
     /// <summary>Stop Radio: the songs Radio queued after the one playing go.</summary>
     public sealed record StopRadio : Command;
+
+    /// <summary>A page's Refresh (ADR-0044): reloads what the page shows past what the core keeps
+    /// for it; the page's usual events answer, then Event.Refreshed with this command's id.</summary>
+    public sealed record Refresh(RefreshPage Page) : Command;
+
+    /// <summary>Stops gathering a list for a Shuffle (Request: its PlayCollection command).</summary>
+    public sealed record CancelCollectionLoading(ulong Request) : Command;
+}
+
+/// <summary>A page whose Refresh (Command.Refresh) reloads what it shows (ADR-0044).</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(RefreshPage.Home), "Home")]
+[JsonDerivedType(typeof(RefreshPage.ForYou), "ForYou")]
+[JsonDerivedType(typeof(RefreshPage.Songs), "Songs")]
+[JsonDerivedType(typeof(RefreshPage.Albums), "Albums")]
+[JsonDerivedType(typeof(RefreshPage.Artists), "Artists")]
+[JsonDerivedType(typeof(RefreshPage.Playlists), "Playlists")]
+[JsonDerivedType(typeof(RefreshPage.Favourites), "Favourites")]
+[JsonDerivedType(typeof(RefreshPage.Playlist), "Playlist")]
+[JsonDerivedType(typeof(RefreshPage.Album), "Album")]
+[JsonDerivedType(typeof(RefreshPage.Artist), "Artist")]
+[JsonDerivedType(typeof(RefreshPage.Search), "Search")]
+[JsonDerivedType(typeof(RefreshPage.Discover), "Discover")]
+[JsonDerivedType(typeof(RefreshPage.Source), "Source")]
+public abstract record RefreshPage
+{
+    private RefreshPage() { }
+
+    /// <summary>Home; with WithForYou (phones) For You too (the Rust field is `for_you`: the
+    /// nested record ForYou takes the name).</summary>
+    public sealed record Home([property: JsonPropertyName("for_you")] bool WithForYou) : RefreshPage;
+
+    /// <summary>For You: every shelf and Because You Played, however new.</summary>
+    public sealed record ForYou : RefreshPage;
+
+    public sealed record Songs : RefreshPage;
+
+    /// <summary>The library's albums, then the sources' liked albums.</summary>
+    public sealed record Albums : RefreshPage;
+
+    /// <summary>The library's artists, then the sources' followed artists.</summary>
+    public sealed record Artists : RefreshPage;
+
+    /// <summary>Jellyfesh's playlists, then the sources' playlists.</summary>
+    public sealed record Playlists : RefreshPage;
+
+    /// <summary>The hearts, then the sources' likes.</summary>
+    public sealed record Favourites : RefreshPage;
+
+    public sealed record Playlist(long Id) : RefreshPage;
+
+    public sealed record Album(long Id) : RefreshPage;
+
+    public sealed record Artist(long Id) : RefreshPage;
+
+    /// <summary>Search results: every source asked afresh.</summary>
+    public sealed record Search(string Query, SearchScope Scope) : RefreshPage;
+
+    /// <summary>A source's Discover page ("library" for the library's), fetched afresh (the Rust
+    /// field is `source`: the nested record Source takes the name).</summary>
+    public sealed record Discover([property: JsonPropertyName("source")] string SourceId) : RefreshPage;
+
+    /// <summary>A source's page: its top level (Node null) or an item it listed.</summary>
+    public sealed record Source(string Plugin, string? Node, ItemKind? ItemKind) : RefreshPage;
 }
 
 /// <summary>What Command.Download downloads.</summary>
@@ -580,6 +648,7 @@ public sealed record SourceTrack(
 [JsonDerivedType(typeof(Collection.Songs), "Songs")]
 [JsonDerivedType(typeof(Collection.Tracks), "Tracks")]
 [JsonDerivedType(typeof(Collection.Source), "Source")]
+[JsonDerivedType(typeof(Collection.LikedSongs), "LikedSongs")]
 public abstract record Collection
 {
     private Collection() { }
@@ -601,6 +670,9 @@ public abstract record Collection
     /// <summary>An album, playlist or other container from an online source: a SourceItem's
     /// Source, Id and Kind.</summary>
     public sealed record Source(string Plugin, string Id, ItemKind ItemKind) : Collection;
+
+    /// <summary>A source's liked songs, as Favourites lists them: every page (ADR-0044).</summary>
+    public sealed record LikedSongs(string Plugin) : Collection;
 }
 
 /// <summary>Where a search looks.</summary>
@@ -1757,6 +1829,8 @@ public sealed record Snapshot(
 [JsonDerivedType(typeof(Event.PlaylistImport), "PlaylistImport")]
 [JsonDerivedType(typeof(Event.ForYou), "ForYou")]
 [JsonDerivedType(typeof(Event.Radio), "Radio")]
+[JsonDerivedType(typeof(Event.Refreshed), "Refreshed")]
+[JsonDerivedType(typeof(Event.CollectionLoading), "CollectionLoading")]
 public abstract record Event
 {
     private Event() { }
@@ -1851,7 +1925,30 @@ public abstract record Event
 
     /// <summary>The Radio slice changed (ADR-0035).</summary>
     public sealed record Radio(RadioSnapshot Snapshot) : Event;
+
+    /// <summary>A page's Refresh ended (Request: its Command.Refresh); Message is the first part
+    /// that failed (the Rust field is `error`; ADR-0044).</summary>
+    public sealed record Refreshed(ulong Request, [property: JsonPropertyName("error")] string? Message) : Event;
+
+    /// <summary>How gathering a source's list for a Shuffle goes (ADR-0044).</summary>
+    public sealed record CollectionLoading(Jellyfesh.Ffi.CollectionLoading Loading) : Event;
 }
+
+/// <summary>A Shuffle of a source's list gathers every page first (ADR-0044): sent as each page
+/// comes, and once more when the list is in or gathering stopped (Done).</summary>
+/// <param name="Request">The PlayCollection command.</param>
+/// <param name="Loaded">Songs gathered so far.</param>
+/// <param name="Total">How many items the list has, when the source says.</param>
+/// <param name="Limit">The most songs a Shuffle gathers (5,000).</param>
+/// <param name="Done">The list is in, or gathering stopped.</param>
+/// <param name="Capped">The list has more than Limit songs: its first Limit are shuffled.</param>
+public sealed record CollectionLoading(
+    ulong Request,
+    uint Loaded,
+    uint? Total,
+    uint Limit,
+    bool Done,
+    bool Capped);
 
 // ---- AI Lyrics (ADR-0019) -------------------------------------------------------------------
 

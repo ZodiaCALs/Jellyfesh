@@ -505,6 +505,67 @@ pub enum Command {
     StartRadio,
     /// Stop Radio: the songs Radio queued after the one playing go; the one playing plays on.
     StopRadio,
+
+    // ---- v0.1.1: Refresh and whole lists (ADR-0044) -------------------------------------------
+    /// A page's Refresh: reloads what the page shows past what the core keeps for it; the
+    /// page's usual events answer (a Discover page, search sections and browse pages carry this
+    /// command's id as their `request`), then `Event::Refreshed` with this command's id.
+    Refresh {
+        page: RefreshPage,
+    },
+    /// Stops gathering a list for a Shuffle (`request`: its `PlayCollection` command).
+    CancelCollectionLoading {
+        request: u64,
+    },
+}
+
+/// A page whose Refresh (`Command::Refresh`) reloads what it shows (ADR-0044).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum RefreshPage {
+    /// Home; with `for_you` (phones) For You too.
+    Home {
+        for_you: bool,
+    },
+    /// For You: every shelf and Because You Played, however new.
+    ForYou,
+    /// Songs: the library's (the app reads them again).
+    Songs,
+    /// Albums: the library's, then the sources' liked albums.
+    Albums,
+    /// Artists: the library's, then the sources' followed artists.
+    Artists,
+    /// Playlists: Jellyfesh's, then the sources' playlists.
+    Playlists,
+    /// Favourites: the hearts, then the sources' likes.
+    Favourites,
+    /// A Jellyfesh playlist's page.
+    Playlist {
+        id: i64,
+    },
+    /// A library album's page.
+    Album {
+        id: i64,
+    },
+    /// A library artist's page.
+    Artist {
+        id: i64,
+    },
+    /// Search results: every source asked afresh.
+    Search {
+        query: String,
+        scope: SearchScope,
+    },
+    /// A source's Discover page (`library` for the library's), fetched afresh and sent once.
+    Discover {
+        source: String,
+    },
+    /// A source's page: its top level (`node` none) or an item it listed; its first page afresh.
+    Source {
+        plugin: String,
+        node: Option<String>,
+        item_kind: Option<ItemKind>,
+    },
 }
 
 /// What `Command::Download` downloads.
@@ -634,6 +695,10 @@ pub enum Collection {
         plugin: String,
         id: String,
         item_kind: ItemKind,
+    },
+    /// A source's liked songs (as Favourites lists them), every page (ADR-0044).
+    LikedSongs {
+        plugin: String,
     },
 }
 
@@ -2451,6 +2516,36 @@ pub enum Event {
     Radio {
         snapshot: RadioSnapshot,
     },
+    /// A page's Refresh ended (`request`: its `Command::Refresh`); `error` is the first part that
+    /// failed (ADR-0044).
+    Refreshed {
+        request: u64,
+        error: Option<String>,
+    },
+    /// How gathering a source's list for a Shuffle goes (ADR-0044).
+    CollectionLoading {
+        loading: CollectionLoading,
+    },
+}
+
+// ---- v0.1.1: whole lists (ADR-0044) ---------------------------------------------------------------
+
+/// A Shuffle of a source's list gathers every page first: sent as each page comes, and once
+/// more when the list is in or gathering stopped (`done`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct CollectionLoading {
+    /// The `PlayCollection` command.
+    pub request: u64,
+    /// Songs gathered so far.
+    pub loaded: u32,
+    /// How many items the list has, when the source says.
+    pub total: Option<u32>,
+    /// The most songs a Shuffle gathers (5,000).
+    pub limit: u32,
+    /// The list is in, or gathering stopped.
+    pub done: bool,
+    /// The list has more than `limit` songs: its first `limit` are shuffled.
+    pub capped: bool,
 }
 
 // ---- v0.0.10: CSV playlists and For You (ADR-0031) ----------------------------------------------

@@ -366,7 +366,28 @@ mirror_enum!(CoreCommand => Command {
     ClearSortingResults,
     StartRadio,
     StopRadio,
+    Refresh { page },
+    CancelCollectionLoading { request },
 });
+
+use jf::RefreshPage as CoreRefreshPage;
+mirror_enum!(CoreRefreshPage => RefreshPage {
+    Home { for_you },
+    ForYou,
+    Songs,
+    Albums,
+    Artists,
+    Playlists,
+    Favourites,
+    Playlist { id },
+    Album { id },
+    Artist { id },
+    Search { query, scope },
+    Discover { source },
+    Source { plugin, node, item_kind },
+});
+
+mirror_struct!(jf::CollectionLoading => CollectionLoading { request, loaded, total, limit, done, capped });
 
 use jf::DownloadTarget as CoreDownloadTarget;
 mirror_enum!(CoreDownloadTarget => DownloadTarget {
@@ -437,6 +458,7 @@ mirror_enum!(CoreCollection => Collection {
     Songs { sort, descending },
     Tracks { tracks },
     Source { plugin, id, item_kind },
+    LikedSongs { plugin },
 });
 
 use jf::SearchScope as CoreSearchScope;
@@ -1673,6 +1695,13 @@ impl From<jf::Event> for Event {
             jf::Event::Radio(snapshot) => Event::Radio {
                 snapshot: snapshot.conv(),
             },
+            jf::Event::Refreshed { request, error } => Event::Refreshed {
+                request: request.0,
+                error,
+            },
+            jf::Event::CollectionLoading(loading) => Event::CollectionLoading {
+                loading: loading.conv(),
+            },
         }
     }
 }
@@ -1720,6 +1749,11 @@ impl From<Event> for jf::Event {
             Event::PlaylistImport { update } => jf::Event::PlaylistImport(update.conv()),
             Event::ForYou { snapshot } => jf::Event::ForYou(snapshot.conv()),
             Event::Radio { snapshot } => jf::Event::Radio(snapshot.conv()),
+            Event::Refreshed { request, error } => jf::Event::Refreshed {
+                request: jf::CommandId(request),
+                error,
+            },
+            Event::CollectionLoading { loading } => jf::Event::CollectionLoading(Arc::new(loading.into())),
         }
     }
 }

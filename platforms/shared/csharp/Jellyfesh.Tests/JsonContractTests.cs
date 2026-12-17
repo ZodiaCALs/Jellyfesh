@@ -66,6 +66,15 @@ public class JsonContractTests
         string add = JsonSerializer.Serialize<TemplateEdit>(new TemplateEdit.Add(new TemplatePart.Field(TemplateField.AlbumArtist)), JellyfeshJsonContext.Default.TemplateEdit);
         Assert.Equal("""{"type":"Add","part":{"type":"Field","field":"AlbumArtist"}}""", add);
         Assert.Equal("""{"type":"Move","from":2,"to":0}""", JsonSerializer.Serialize<TemplateEdit>(new TemplateEdit.Move(2, 0), JellyfeshJsonContext.Default.TemplateEdit));
+        // Refresh (ADR-0044): the fields a nested record's name takes are renamed in C#.
+        string home = JsonSerializer.Serialize<Command>(new Command.Refresh(new RefreshPage.Home(true)), JellyfeshJsonContext.Default.Command);
+        Assert.Equal("""{"type":"Refresh","page":{"type":"Home","for_you":true}}""", home);
+        string discover = JsonSerializer.Serialize<Command>(new Command.Refresh(new RefreshPage.Discover("library")), JellyfeshJsonContext.Default.Command);
+        Assert.Equal("""{"type":"Refresh","page":{"type":"Discover","source":"library"}}""", discover);
+        Event refreshed = JsonSerializer.Deserialize("""{"type":"Refreshed","request":7,"error":"it did not answer"}""", JellyfeshJsonContext.Default.Event)!;
+        Assert.Equal(new Event.Refreshed(7, "it did not answer"), refreshed);
+        Event loading = JsonSerializer.Deserialize("""{"type":"CollectionLoading","loading":{"request":8,"loaded":200,"total":null,"limit":5000,"done":false,"capped":false}}""", JellyfeshJsonContext.Default.Event)!;
+        Assert.Equal(200u, Assert.IsType<Event.CollectionLoading>(loading).Loading.Loaded);
     }
 
     private static string RoundTrip<T>(JsonElement json, JsonTypeInfo<T> info)
