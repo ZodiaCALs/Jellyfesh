@@ -410,8 +410,9 @@ afterwards the workflow updates the server whenever `server/pro` changes on
    Under **Account Resources** choose **Include** and your account, not
    "All accounts". No zone is needed. You may set an expiry under **Token
    expiration** (TTL in older dashboards); then make a new token before it
-   ends, since a deploy with an expired token fails. **Continue to summary** → **Create Token**, then copy the token:
-   Cloudflare shows it once. Treat it like a password.
+   ends, since a deploy with an expired token fails. **Continue to
+   summary** → **Create Token**, then copy the token: Cloudflare shows it
+   once. Treat it like a password.
 4. **Give both to GitHub.** The repository's Settings → Secrets and
    variables → Actions → **Secrets** → **New repository secret**:
    `CLOUDFLARE_API_TOKEN` with the token, and `CLOUDFLARE_ACCOUNT_ID` with
@@ -420,7 +421,8 @@ afterwards the workflow updates the server whenever `server/pro` changes on
    `JF_LICENCE_PUBLIC_KEYS` must already be set (codes, step 2): the server
    checks the list and the controller's requests with it.
 5. **Run the workflow**: Actions → **Pro server** → **Run workflow**, with
-   the branch `main`. It tests the server, makes the database
+   the branch `main` (GitHub offers Run workflow only once
+   `.github/workflows/pro-server.yml` is on `main`). It tests the server, makes the database
    `jellyfesh-pro` on your account (the first time), sets up its tables,
    makes the server's signing key (the first time; it stays in Cloudflare
    and is never shown), and deploys. When the run is green, its
@@ -451,7 +453,8 @@ deletes a code's records at once. To remove a device when a buyer asks,
 open the code's Details and **Sign Out** the device, or delete the code for
 good; records then age out as above. The free plan allows 100,000 requests
 and 100,000 database rows written a day: each launch check uses one request
-and a few rows. The dashboard's Workers & Pages and D1 SQL database pages show the use.
+and a few rows. The dashboard's Workers & Pages and D1 SQL database pages
+show the use.
 
 If the run fails:
 * **"Pro server not deployed"** (a notice, not a failure): the two secrets
