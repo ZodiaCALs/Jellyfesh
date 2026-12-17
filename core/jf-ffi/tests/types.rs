@@ -440,7 +440,7 @@ fn refresh_and_whole_lists_cross_the_ffi() {
         }),
         r#"{"type":"Refreshed","request":7,"error":null}"#
     );
-    let loading = jf::CollectionLoading {
+    let loading = jf::CollectionLoadingUpdate {
         request: jf::CommandId(8),
         loaded: 5_000,
         total: Some(5_200),
@@ -448,12 +448,12 @@ fn refresh_and_whole_lists_cross_the_ffi() {
         done: true,
         capped: true,
     };
-    check::<jf::CollectionLoading, CollectionLoading>(loading.clone());
+    check::<jf::CollectionLoadingUpdate, CollectionLoadingUpdate>(loading.clone());
     assert_eq!(
         json(&Event::from(jf::Event::CollectionLoading(std::sync::Arc::new(
             loading
         )))),
-        r#"{"type":"CollectionLoading","loading":{"request":8,"loaded":5000,"total":5200,"limit":5000,"done":true,"capped":true}}"#
+        r#"{"type":"CollectionLoading","update":{"request":8,"loaded":5000,"total":5200,"limit":5000,"done":true,"capped":true}}"#
     );
 }
 

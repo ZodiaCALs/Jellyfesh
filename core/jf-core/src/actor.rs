@@ -4139,7 +4139,7 @@ impl Actor {
         if let Some((request, cancel)) = self.gathering.take() {
             cancel.cancel();
             self.shared.emit(Event::CollectionLoading(Arc::new(
-                crate::types::CollectionLoading {
+                crate::types::CollectionLoadingUpdate {
                     request,
                     loaded: 0,
                     total: None,

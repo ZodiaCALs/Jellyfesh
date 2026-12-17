@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use common::*;
 use jf_core::{
-    Collection, CollectionLoading, Command, CommandId, Event, ItemKind, OutputKind, RefreshPage, SearchScope,
-    TrackRef,
+    Collection, CollectionLoadingUpdate, Command, CommandId, Event, ItemKind, OutputKind, RefreshPage,
+    SearchScope, TrackRef,
 };
 use serde_json::json;
 
@@ -117,7 +117,7 @@ fn knobs(songs: u64) -> Arc<Knobs> {
 }
 
 /// What gathering said for `request`, in order.
-fn loading(events: &[Event], request: CommandId) -> Vec<Arc<CollectionLoading>> {
+fn loading(events: &[Event], request: CommandId) -> Vec<Arc<CollectionLoadingUpdate>> {
     events
         .iter()
         .filter_map(|e| match e {
