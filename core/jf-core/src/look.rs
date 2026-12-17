@@ -308,9 +308,17 @@ mod tests {
             },
             "everything else stays Luminous"
         );
-        let with = resolve(Some(&host::Look::default()), Some("org.x"), extras(&settings, true), 6);
+        let with = resolve(
+            Some(&host::Look::default()),
+            Some("org.x"),
+            extras(&settings, true),
+            6,
+        );
         assert!(with.vinyl && with.customized);
-        assert!(!resolve(None, None, extras(&settings, false), 7).vinyl, "Pro is needed");
+        assert!(
+            !resolve(None, None, extras(&settings, false), 7).vinyl,
+            "Pro is needed"
+        );
         let off = Settings::default();
         assert!(!resolve(Some(&host::Look::default()), Some("org.x"), extras(&off, true), 8).vinyl);
     }
