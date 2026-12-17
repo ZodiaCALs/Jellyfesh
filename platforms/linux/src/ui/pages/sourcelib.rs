@@ -81,6 +81,20 @@ fn loading() -> gtk::Spinner {
     spinner
 }
 
+/// Play and Shuffle for a source's liked songs: all of them, every page
+/// (`Collection::LikedSongs`); a Shuffle gathers them first.
+fn whole_list_actions(plugin: &str) -> gtk::Box {
+    let (row, play, shuffle) = crate::ui::pages::play_and_shuffle();
+    row.add_css_class("source-list-actions");
+    let liked = jf_core::Collection::LikedSongs {
+        plugin: plugin.to_owned(),
+    };
+    let played = liked.clone();
+    play.connect_clicked(move |_| crate::ui::actions::play(played.clone(), 0, false));
+    shuffle.connect_clicked(move |_| crate::ui::actions::play(liked.clone(), 0, true));
+    row
+}
+
 /// Fills `into` with the sources' sections; hidden when there are none.
 pub fn fill(into: &gtk::Box, sections: &[Section<'_>]) {
     while let Some(c) = into.first_child() {
@@ -101,7 +115,17 @@ pub fn fill(into: &gtk::Box, sections: &[Section<'_>]) {
             Shown::Lists(lists) => {
                 // One spinner for the lists whose first answer is on the way.
                 let mut waiting = false;
+                let remote = app()
+                    .sources
+                    .borrow()
+                    .plugins
+                    .iter()
+                    .any(|p| p.id == source.plugin && p.remote_playback);
                 for list in lists {
+                    // The liked songs play and shuffle whole, every page (ADR-0044).
+                    if sourcelib::plays_whole(list, remote) {
+                        into.append(&whole_list_actions(&source.plugin));
+                    }
                     let group = SearchGroup {
                         kind: kind_of(list.part),
                         items: list.entries.iter().map(|e| e.item.clone()).collect(),

@@ -114,7 +114,6 @@ pub fn page() -> adw::NavigationPage {
     let (page, header) = frame(&tr("Search"), "search", &body);
     header.set_title_widget(Some(&entry_clamp));
     let spinner = gtk::Spinner::new();
-    header.pack_end(&spinner);
 
     let search = Rc::new(Search {
         state: RefCell::new(SearchState::new()),
@@ -146,6 +145,25 @@ pub fn page() -> adw::NavigationPage {
         }
     ));
     entry.connect_stop_search(|e| e.set_text(""));
+    // Refresh (ADR-0044): the same words, every source asked afresh; the
+    // results shown stay until the fresh ones replace them.
+    let (asked, answered) = (Rc::downgrade(&search), Rc::downgrade(&search));
+    crate::ui::pages::refresh_button(
+        &page,
+        &header,
+        move || {
+            let search = asked.upgrade()?;
+            let query = search.state.borrow().query().to_owned();
+            crate::logic::refresh::search(&query, SearchScope::All)
+        },
+        move |id| {
+            if let (Some(search), Some(id)) = (answered.upgrade(), id) {
+                search.state.borrow_mut().refresh(id);
+            }
+        },
+    );
+    // The spinner while sources answer, before Refresh.
+    header.pack_end(&search.spinner);
     let weak = Rc::downgrade(&search);
     app().listen_for(&page, move |change| {
         let Some(search) = weak.upgrade() else { return };

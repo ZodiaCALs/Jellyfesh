@@ -20,6 +20,15 @@ pub fn should_refresh(last_ms: Option<i64>, now_ms: i64) -> bool {
     last_ms.is_none_or(|last| now_ms - last >= REFRESH_AFTER_MS)
 }
 
+/// Whether a source's list offers Play and Shuffle for all of it (ADR-0044):
+/// its liked songs, once some are listed, from a source that plays in
+/// Jellyfesh (a remote source's songs never join the queue). The core
+/// fetches every page (`Collection::LikedSongs`); a Shuffle gathers them all
+/// first.
+pub fn plays_whole(list: &SourceLibraryList, remote: bool) -> bool {
+    list.part == SourceLibraryPart::LikedSongs && !list.entries.is_empty() && !remote
+}
+
 /// A list worth showing: it has entries, or something to say (it is
 /// loading, or why it failed).
 fn shows(list: &SourceLibraryList) -> bool {
@@ -211,6 +220,21 @@ mod tests {
             attribution: None,
             lists,
         }
+    }
+
+    #[test]
+    fn liked_songs_play_whole_unless_remote() {
+        let songs = list(SourceLibraryPart::LikedSongs, vec![entry("x")]);
+        assert!(plays_whole(&songs, false));
+        assert!(
+            !plays_whole(&songs, true),
+            "a remote source's songs never join the queue"
+        );
+        assert!(!plays_whole(&list(SourceLibraryPart::LikedSongs, vec![]), false));
+        assert!(!plays_whole(
+            &list(SourceLibraryPart::Playlists, vec![entry("p")]),
+            false
+        ));
     }
 
     #[test]

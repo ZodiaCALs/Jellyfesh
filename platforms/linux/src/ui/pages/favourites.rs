@@ -21,7 +21,8 @@ use crate::ui::models::ItemData;
 use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::library::LIST_WIDTH;
 use crate::ui::pages::{
-    follow_title, frame, keep_alive, large_title, play_and_shuffle, refresh_button, scroller, small_title, status,
+    follow_title, frame, keep_alive, large_title, play_and_shuffle, refresh_button, scroller, small_title,
+    status,
 };
 use crate::ui::rows::RowStyle;
 use crate::ui::state::{Change, app, spawn};

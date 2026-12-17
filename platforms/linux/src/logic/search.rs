@@ -96,6 +96,8 @@ pub struct SearchState {
     more: HashMap<CommandId, (String, ItemKind)>,
     /// Why the last Show More of a source's kind failed.
     more_errors: HashMap<(String, ItemKind), String>,
+    /// During a Refresh (ADR-0044): the sources that answered it so far.
+    refreshed: Option<Vec<String>>,
 }
 
 impl SearchState {
@@ -111,6 +113,18 @@ impl SearchState {
             request: Some(request),
             ..Self::default()
         };
+    }
+
+    /// The results' Refresh went out (ADR-0044): the same words, every
+    /// source asked afresh. What is shown stays, tab included, until each
+    /// source's fresh answer replaces its section; at the end, a section no
+    /// source answered for again goes.
+    pub fn refresh(&mut self, request: CommandId) {
+        self.request = Some(request);
+        self.done = false;
+        self.more.clear();
+        self.more_errors.clear();
+        self.refreshed = Some(Vec::new());
     }
 
     /// Clears the page (empty query).
@@ -135,6 +149,15 @@ impl SearchState {
             Some(existing) => *existing = section,
             None if update.source == LIBRARY => self.sections.insert(0, section),
             None => self.sections.push(section),
+        }
+        if let Some(refreshed) = self.refreshed.as_mut() {
+            if !refreshed.contains(&update.source) {
+                refreshed.push(update.source.clone());
+            }
+            if update.done {
+                let answered = self.refreshed.take().unwrap_or_default();
+                self.sections.retain(|s| answered.contains(&s.source));
+            }
         }
         self.done |= update.done;
         true
@@ -329,6 +352,38 @@ pub fn also_in(ids: &[String], name: impl Fn(&str) -> String, separator: &str) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refresh_keeps_the_results_until_fresh_ones_replace_them() {
+        let mut state = SearchState::new();
+        state.start("rain", CommandId(1));
+        state.apply(&update(
+            1,
+            LIBRARY,
+            vec![item(LIBRARY, ItemKind::Track, "Rain")],
+            false,
+        ));
+        state.apply(&update(1, "a", vec![item("a", ItemKind::Track, "Rain A")], false));
+        state.apply(&update(1, "b", vec![item("b", ItemKind::Track, "Rain B")], true));
+        state.refresh(CommandId(2));
+        assert_eq!(state.request(), Some(CommandId(2)));
+        assert_eq!(state.sections().len(), 3, "still shown");
+        assert!(
+            !state.apply(&update(1, "a", vec![], false)),
+            "the old search's answers are not"
+        );
+        state.apply(&update(
+            2,
+            LIBRARY,
+            vec![item(LIBRARY, ItemKind::Track, "Rain")],
+            false,
+        ));
+        state.apply(&update(2, "a", vec![item("a", ItemKind::Track, "Rain A2")], true));
+        let sources: Vec<&str> = state.sections().iter().map(|s| s.source.as_str()).collect();
+        assert_eq!(sources, [LIBRARY, "a"], "b answered no more");
+        assert_eq!(state.section("a").unwrap().items[0].title, "Rain A2");
+        assert_eq!(state.query(), "rain");
+    }
 
     fn item(source: &str, kind: ItemKind, title: &str) -> SourceItem {
         SourceItem {

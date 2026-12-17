@@ -840,7 +840,7 @@ async fn tracks_of(collection: Collection) -> Result<Vec<TrackRef>, String> {
                     .map(refs)
                     .map_err(|e| e.to_string()),
                 // Added whole by the core instead (`add_to_playlist`).
-                Collection::Source { .. } => Ok(Vec::new()),
+                Collection::Source { .. } | Collection::LikedSongs { .. } => Ok(Vec::new()),
             }
         })
         .await;
