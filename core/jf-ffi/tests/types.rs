@@ -398,6 +398,63 @@ fn allow_unofficial_plugins_crosses_the_ffi() {
 }
 
 /// Templates whose parts and issues cover every case (ADR-0034 §1).
+/// Refresh (ADR-0044): every page kind, the liked songs collection and the events cross both
+/// ways, in the JSON shapes the C# mirror reads.
+#[test]
+fn refresh_and_whole_lists_cross_the_ffi() {
+    for page in common::refresh_pages() {
+        let command = jf::Command::Refresh { page };
+        assert_eq!(jf::Command::from(Command::from(command.clone())), command);
+    }
+    let json = |value: &dyn erased::Json| value.json();
+    assert_eq!(
+        json(&Command::Refresh {
+            page: RefreshPage::Source {
+                plugin: "org.x".into(),
+                node: None,
+                item_kind: Some(ItemKind::Playlist),
+            }
+        }),
+        r#"{"type":"Refresh","page":{"type":"Source","plugin":"org.x","node":null,"item_kind":"Playlist"}}"#
+    );
+    assert_eq!(
+        json(&Command::Refresh {
+            page: RefreshPage::Home { for_you: true }
+        }),
+        r#"{"type":"Refresh","page":{"type":"Home","for_you":true}}"#
+    );
+    assert_eq!(
+        json(&Collection::LikedSongs {
+            plugin: "org.x".into()
+        }),
+        r#"{"type":"LikedSongs","plugin":"org.x"}"#
+    );
+    assert_eq!(
+        json(&Command::CancelCollectionLoading { request: 9 }),
+        r#"{"type":"CancelCollectionLoading","request":9}"#
+    );
+    assert_eq!(
+        json(&Event::Refreshed {
+            request: 7,
+            error: None
+        }),
+        r#"{"type":"Refreshed","request":7,"error":null}"#
+    );
+    let loading = jf::CollectionLoading {
+        request: jf::CommandId(8),
+        loaded: 5_000,
+        total: Some(5_200),
+        limit: 5_000,
+        done: true,
+        capped: true,
+    };
+    check::<jf::CollectionLoading, CollectionLoading>(loading.clone());
+    assert_eq!(
+        json(&Event::from(jf::Event::CollectionLoading(std::sync::Arc::new(loading)))),
+        r#"{"type":"CollectionLoading","loading":{"request":8,"loaded":5000,"total":5200,"limit":5000,"done":true,"capped":true}}"#
+    );
+}
+
 fn name_picker_templates() -> [&'static str; 4] {
     [
         "{album_artist}/{album}/{track} {title}",
