@@ -4,11 +4,13 @@
 
 import type { App } from './app';
 import { canDownload, startDownload } from './download';
-import type { Item, NewEntry, Row, Saved } from './core/types';
+import type { Item, ItemPage, NewEntry, Row, Saved } from './core/types';
+import { gatherAll } from './gather';
 import { t, tn } from './i18n/index.svelte';
 import { refusalText } from './state/collections.svelte';
 import { LIBRARY, LIBRARY_ID } from './state/library.svelte';
 import { sheets } from './state/sheets.svelte';
+import { explain } from './state/sources.svelte';
 
 /** One entry of a "More" menu. */
 export interface MenuEntry {
@@ -270,10 +272,48 @@ export async function playContainer(
   toast: (text: string) => void,
   { entries, shuffle = false }: { entries?: () => NewEntry[]; shuffle?: boolean } = {},
 ) {
+  // A source's album, artist or playlist shuffles whole: every page first (ADR-0044).
+  const source = entries || plugin === LIBRARY ? undefined : app.sources.get(plugin);
+  if (shuffle && source) {
+    await playWhole(app, plugin, toast, (cursor, limit) => source.browse(item, cursor, limit), true, (album) => (cursor, limit) =>
+      source.browse(album, cursor, limit),
+    );
+    return;
+  }
   const list = entries ? entries() : await tracksOf(app, plugin, item);
   if (list.length === 0) toast(t('Nothing here yet.'));
   else if (shuffle) app.player.shuffleEntries(list);
   else app.player.playEntries(list, 0);
+}
+
+/**
+ * Plays a source's whole list (ADR-0044): every page gathered first (`pages`; an artist's albums'
+ * songs through `albumPages`), with the gathering's notice, then shuffled or from the first song.
+ * A page that failed after others came says why; nothing plays when Cancel or another play
+ * stopped it.
+ */
+export async function playWhole(
+  app: App,
+  plugin: string,
+  toast: (text: string) => void,
+  pages: (cursor: string | null, limit: number) => Promise<ItemPage>,
+  shuffle: boolean,
+  albumPages?: (album: Item) => (cursor: string | null, limit: number) => Promise<ItemPage>,
+) {
+  const source = app.sources.get(plugin);
+  let gathered;
+  try {
+    gathered = await gatherAll(app.jf, pages, albumPages, shuffle);
+  } catch (error) {
+    toast(await explain(error, source));
+    return;
+  }
+  if (!gathered) return;
+  if (gathered.error !== null) toast(await explain(gathered.error, source));
+  const { entries } = tracksFrom(plugin, gathered.items);
+  if (entries.length === 0) toast(t('Nothing here yet.'));
+  else if (shuffle) app.player.shuffleEntries(entries);
+  else app.player.playEntries(entries, 0);
 }
 
 /**
