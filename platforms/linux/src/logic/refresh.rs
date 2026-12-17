@@ -55,7 +55,9 @@ pub fn gathering(loading: &CollectionLoading) -> Gathering {
     }
     match loading.total {
         // A total under what came is the source's mistake: the count alone.
-        Some(total) if total >= loading.loaded => Gathering::LoadingOf(loading.loaded, total.min(loading.limit)),
+        Some(total) if total >= loading.loaded => {
+            Gathering::LoadingOf(loading.loaded, total.min(loading.limit))
+        }
         _ => Gathering::Loading(loading.loaded),
     }
 }
@@ -88,7 +90,12 @@ mod tests {
         );
         assert_eq!(section(Section::Favourites, false), Some(RefreshPage::Favourites));
         assert_eq!(section(Section::Songs, false), Some(RefreshPage::Songs));
-        for none in [Section::Downloads, Section::Sources, Section::Settings, Section::Search] {
+        for none in [
+            Section::Downloads,
+            Section::Sources,
+            Section::Settings,
+            Section::Search,
+        ] {
             assert_eq!(section(none, false), None);
         }
     }
@@ -107,7 +114,10 @@ mod tests {
 
     #[test]
     fn the_notice_counts_up_then_goes() {
-        assert_eq!(gathering(&loading(200, None, false, false)), Gathering::Loading(200));
+        assert_eq!(
+            gathering(&loading(200, None, false, false)),
+            Gathering::Loading(200)
+        );
         assert_eq!(
             gathering(&loading(200, Some(450), false, false)),
             Gathering::LoadingOf(200, 450)
@@ -117,7 +127,10 @@ mod tests {
             gathering(&loading(1_000, Some(9_000), false, false)),
             Gathering::LoadingOf(1_000, 5_000)
         );
-        assert_eq!(gathering(&loading(600, Some(500), false, false)), Gathering::Loading(600));
+        assert_eq!(
+            gathering(&loading(600, Some(500), false, false)),
+            Gathering::Loading(600)
+        );
         assert_eq!(
             gathering(&loading(450, Some(450), true, false)),
             Gathering::Done { capped: None }

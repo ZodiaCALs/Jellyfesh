@@ -18,12 +18,11 @@ use adw::prelude::*;
 use gtk::glib;
 use jf_core::{
     AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, CollectionLoading, Command, CommandId,
-    CommentsPage,
-    DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, ForYouSnapshot,
-    LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate, ProSnapshot,
-    QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage, SearchUpdate, Settings,
-    Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot, UpdateSnapshot,
-    monotonic_now_ns,
+    CommentsPage, DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event,
+    ForYouSnapshot, LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate,
+    ProSnapshot, QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage,
+    SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot,
+    UpdateSnapshot, monotonic_now_ns,
 };
 
 use crate::logic::remote::{self, RemoteView};
