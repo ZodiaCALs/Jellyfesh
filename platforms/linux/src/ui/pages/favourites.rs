@@ -21,7 +21,7 @@ use crate::ui::models::ItemData;
 use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::library::LIST_WIDTH;
 use crate::ui::pages::{
-    follow_title, frame, keep_alive, large_title, play_and_shuffle, scroller, small_title, status,
+    follow_title, frame, keep_alive, large_title, play_and_shuffle, refresh_button, scroller, small_title, status,
 };
 use crate::ui::rows::RowStyle;
 use crate::ui::state::{Change, app, spawn};
@@ -106,6 +106,18 @@ pub fn page() -> adw::NavigationPage {
     });
     refresh(&this);
     show_sources(&this);
+    // Refresh (ADR-0044): the hearts read again, the sources' likes reloaded.
+    let weak = Rc::downgrade(&this);
+    refresh_button(
+        &page,
+        &header,
+        || Some(jf_core::RefreshPage::Favourites),
+        move |_| {
+            if let Some(f) = weak.upgrade() {
+                refresh(&f);
+            }
+        },
+    );
     let weak = Rc::downgrade(&this);
     page.connect_showing(move |_| {
         if let Some(f) = weak.upgrade() {

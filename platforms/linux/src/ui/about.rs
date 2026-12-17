@@ -90,6 +90,7 @@ fn shortcuts() -> Vec<(&'static str, String)> {
         ("<Primary>u", tr("Queue")),
         ("<Primary>t", tr("Show Translations")),
         ("<Primary>f", tr("Search")),
+        ("F5", tr("Refresh")),
         ("<Primary>comma", tr("Settings")),
         ("Escape", tr("Back")),
         ("<Primary>w", tr("Close Window")),

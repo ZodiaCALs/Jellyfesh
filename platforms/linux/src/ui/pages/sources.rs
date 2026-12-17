@@ -296,6 +296,8 @@ struct Browse {
     details: Cell<Option<CommandId>>,
     art: Option<crate::ui::widgets::art::Art>,
     notes: gtk::Box,
+    /// A Refresh's first page (ADR-0044): it replaces what was listed.
+    replace: Cell<Option<CommandId>>,
 }
 
 /// A source's catalogue: its root (`item` `None`, titled `title`), or the
@@ -437,8 +439,30 @@ pub fn browse_page(plugin: &str, item: Option<SourceItem>, title: &str) -> adw::
         details: Cell::new(None),
         art,
         notes,
+        replace: Cell::new(None),
     });
     request(&browse, 0);
+    // Refresh (ADR-0044): the first page afresh, which replaces the rows
+    // listed when it comes; until then they stay.
+    let (weak, refresh_plugin, refresh_node) = (Rc::downgrade(&browse), plugin.to_owned(), browse.node.clone());
+    let refresh_kind = item.as_ref().map(|i| i.kind);
+    crate::ui::pages::refresh_button(
+        &page,
+        &header_bar,
+        move || {
+            Some(jf_core::RefreshPage::Source {
+                plugin: refresh_plugin.clone(),
+                node: refresh_node.clone(),
+                item_kind: refresh_kind,
+            })
+        },
+        move |id| {
+            if let (Some(browse), Some(id)) = (weak.upgrade(), id) {
+                browse.requests.borrow_mut().push(id);
+                browse.replace.set(Some(id));
+            }
+        },
+    );
     // A source's album or artist: the picture and the notes or biography
     // from the source (`Details`), when it describes items.
     if let Some(container) = item
@@ -476,10 +500,21 @@ pub fn browse_page(plugin: &str, item: Option<SourceItem>, title: &str) -> adw::
         match change {
             Change::Browse(update) if browse.requests.borrow().contains(&update.request) => {
                 browse.more.set_sensitive(true);
+                let replaces = browse.replace.get() == Some(update.request);
+                if replaces {
+                    browse.replace.set(None);
+                }
                 if let Some(e) = &update.error {
+                    // A Refresh that failed keeps the rows (its button says why).
+                    if replaces && !browse.listed.borrow().is_empty() {
+                        return;
+                    }
                     browse.error.set_description(Some(e));
                     browse.stack.set_visible_child_name("error");
                     return;
+                }
+                if replaces {
+                    browse.listed.borrow_mut().clear();
                 }
                 browse.listed.borrow_mut().extend(update.items.iter().cloned());
                 show_listed(&browse, update.next_page);

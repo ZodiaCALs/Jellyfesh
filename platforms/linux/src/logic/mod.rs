@@ -46,6 +46,7 @@ pub mod pro;
 pub mod quality;
 pub mod queue;
 pub mod radio;
+pub mod refresh;
 pub mod remote;
 pub mod rows;
 pub mod schedule;
