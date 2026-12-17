@@ -762,8 +762,8 @@ install and update; bundled community ones never install). They have no update c
   listed: Pro is off, and comes back if the code is listed again), and from
   v0.1.1 `Expired` (past `expires_ms`: Pro is off, offline or not, and
   comes back if the owner extends it) or `SignedOut` (the owner signed this
-  device out, Remove Code on it reached the server, or the server no longer
-  knows it: Pro is off until the code is entered again). `expires_ms` is
+  device out, or the server no longer knows it: Pro is off until the code
+  is entered again). `expires_ms` is
   when the code stops working, if it has an expiry; `signed_in` says the Pro
   server signed this device in. `problem` says why a check failed: `Offline`, `Unavailable`
   (no list, or one older than a list already read) or `Invalid` (it didn't
