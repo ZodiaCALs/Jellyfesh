@@ -13,7 +13,9 @@ use jf_core::{Collection, Track, TrackRef};
 use crate::ui::convert;
 use crate::ui::i18n::{tr, trc, trn};
 use crate::ui::models::{Item, ItemData, Kind};
-use crate::ui::pages::{follow_title, frame, heading, keep_alive, large_title, scroller, small_title};
+use crate::ui::pages::{
+    follow_title, frame, heading, keep_alive, large_title, refresh_button, scroller, small_title,
+};
 use crate::ui::rows::{Card, ListRow, RowStyle};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
@@ -157,6 +159,18 @@ pub fn page() -> adw::NavigationPage {
     });
     arrange(&home);
     refresh(&home);
+    // Refresh (ADR-0044): the library's lists read again, and For You on phones.
+    let weak = std::rc::Rc::downgrade(&home);
+    refresh_button(
+        &page,
+        &header,
+        || crate::logic::refresh::section(Section::Home, window::is_phone()),
+        move |_| {
+            if let Some(home) = weak.upgrade() {
+                refresh(&home);
+            }
+        },
+    );
     let weak = std::rc::Rc::downgrade(&home);
     app().listen_for(&page, move |change| {
         let Some(home) = weak.upgrade() else { return };

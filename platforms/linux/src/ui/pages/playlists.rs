@@ -139,6 +139,11 @@ pub fn page() -> adw::NavigationPage {
     };
     show_sources();
     refresh();
+    // Refresh (ADR-0044): Jellyfesh's playlists read again, the sources' reloaded.
+    let reload = refresh.clone();
+    crate::ui::pages::refresh_button(&page, &header, || Some(jf_core::RefreshPage::Playlists), move |_| {
+        reload()
+    });
     let r = refresh.clone();
     page.connect_showing(move |_| {
         r();
@@ -463,7 +468,7 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     below.append(&foot_clamp);
     below.append(&empty);
     titled.set_footer(&below);
-    let (page, _) = frame(&name, &format!("playlist-{id}"), &scroller(&titled));
+    let (page, page_header) = frame(&name, &format!("playlist-{id}"), &scroller(&titled));
 
     let header = Rc::new(header);
     let refresh = {
@@ -515,6 +520,14 @@ pub fn playlist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         }
     };
     refresh();
+    // Refresh (ADR-0044): the playlist read again.
+    let reload = refresh.clone();
+    crate::ui::pages::refresh_button(
+        &page,
+        &page_header,
+        move || Some(jf_core::RefreshPage::Playlist { id }),
+        move |_| reload(),
+    );
     app().listen_for(&page, move |change| {
         if matches!(change, Change::Library) {
             refresh();

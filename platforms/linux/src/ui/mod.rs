@@ -14,6 +14,7 @@ mod downloads_prefs;
 mod downloadsheet;
 mod extensions;
 mod fields;
+mod gathering;
 pub mod i18n;
 mod importsheet;
 mod keys;
@@ -204,6 +205,8 @@ fn startup(application: &adw::Application) {
     desktoplyrics::follow();
     window::build(application, &state);
     window::listen();
+    // A Shuffle that gathers a source's whole list says how far it got (ADR-0044).
+    gathering::follow();
     mpris::start();
     devices::watch();
     // The network, for Auto quality and downloads (ADR-0026 §1).
@@ -354,6 +357,8 @@ fn install_actions(application: &adw::Application) {
     mini.connect_activate(|_, _| miniwindow::toggle());
     application.add_action(&mini);
     application.set_accels_for_action("app.mini-player", &["<Primary>m"]);
+    // Refresh (ADR-0044): F5 presses the page's Refresh; Ctrl+R stays Repeat.
+    simple(application, "refresh", &["F5"], pages::refresh_shown_page);
     simple(application, "search", &["<Primary>f"], || {
         window::close_now_playing();
         window::show_section(window::Section::Search);

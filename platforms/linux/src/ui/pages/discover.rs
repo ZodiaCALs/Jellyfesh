@@ -161,6 +161,23 @@ pub fn page(plugin: &str) -> adw::NavigationPage {
             d.load();
         }
     });
+    // Refresh (ADR-0044): the page fetched afresh, answered to the Refresh's
+    // id; the shelves shown stay until it comes.
+    let (weak, source) = (Rc::downgrade(&d), plugin.to_owned());
+    crate::ui::pages::refresh_button(
+        &page,
+        &header,
+        move || {
+            Some(jf_core::RefreshPage::Discover {
+                source: source.clone(),
+            })
+        },
+        move |id| {
+            if let Some(d) = weak.upgrade() {
+                d.request.set(id);
+            }
+        },
+    );
     let weak = Rc::downgrade(&d);
     a.listen_for(&page, move |change| {
         let Some(d) = weak.upgrade() else { return };
@@ -227,9 +244,14 @@ impl Discover {
         self.stack.set_visible_child_name("error");
     }
 
+    /// An answer to the request: the page shown last can come first and the
+    /// fresh one after it (ADR-0037), so the request stays open. A refresh
+    /// that failed comes with the shelves shown last and its error, which
+    /// the Refresh button tells.
     fn show(&self, answer: &Arc<DiscoverPage>) {
-        self.request.set(None);
-        if let Some(e) = &answer.error {
+        if let Some(e) = &answer.error
+            && answer.shelves.is_empty()
+        {
             self.fail(e);
             return;
         }
