@@ -8,6 +8,7 @@
   import ForYouShelves from '../components/ForYouShelves.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import SongList from '../components/SongList.svelte';
   import { useApp } from '../lib/app';
@@ -84,29 +85,47 @@
     }
   }
 
+  /** The sources' start pages; a newer load (`live` false) drops an older one's answers. */
+  let generation = 0;
+  function loadShelves(keep: boolean): Promise<unknown> {
+    const plugins = app.sources.usable('Browse');
+    const mine = ++generation;
+    // A Refresh keeps what shows until each start page answers again.
+    if (!keep) shelves = plugins.map((p) => ({ plugin: p.id, name: p.name, items: [], error: null, loading: true }));
+    return Promise.all(
+      plugins.map((plugin) =>
+        plugin
+          .browse(null, null, 60)
+          .then((page) => ({ items: page.items, error: null }))
+          .catch(async (error) => ({ items: [] as Item[], error: await explain(error, plugin) }))
+          .then((result) => {
+            if (mine !== generation) return;
+            const known = shelves.some((s) => s.plugin === plugin.id);
+            const shelf = { plugin: plugin.id, name: plugin.name, ...result, loading: false };
+            shelves = known ? shelves.map((s) => (s.plugin === plugin.id ? shelf : s)) : [...shelves, shelf];
+          }),
+      ),
+    );
+  }
+
   $effect(() => {
     void app.sources.revision;
-    const plugins = app.sources.usable('Browse');
-    let live = true;
-    shelves = plugins.map((p) => ({ plugin: p.id, name: p.name, items: [], error: null, loading: true }));
-    for (const plugin of plugins) {
-      plugin
-        .browse(null, null, 60)
-        .then((page) => ({ items: page.items, error: null }))
-        .catch(async (error) => ({ items: [] as Item[], error: await explain(error, plugin) }))
-        .then((result) => {
-          if (!live) return;
-          shelves = shelves.map((s) => (s.plugin === plugin.id ? { ...s, ...result, loading: false } : s));
-        });
-    }
+    void loadShelves(false);
     return () => {
-      live = false;
+      generation += 1;
     };
   });
+
+  // Refresh (ADR-0044): the library is read as it is; the sources' start pages load again, and
+  // on a phone For You's shelves.
+  const refresh = () => Promise.all([loadShelves(true), phone.current ? app.forYou.refreshEverything() : null]);
 </script>
 
 <section class="page" aria-labelledby="home-title">
-  <h1 id="home-title" class="page-title">{t('Home')}</h1>
+  <div class="title-row">
+    <h1 id="home-title" class="page-title">{t('Home')}</h1>
+    <RefreshButton onrefresh={refresh} />
+  </div>
   {#if size && sections.includes('Summary')}<p class="size">{size}</p>{/if}
   {#if phone.current}
     <section class="for-you" aria-labelledby="home-for-you">

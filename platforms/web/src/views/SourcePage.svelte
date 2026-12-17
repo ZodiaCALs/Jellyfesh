@@ -8,6 +8,7 @@
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import Menu from '../components/Menu.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import SignInSheet from '../components/SignInSheet.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { useApp } from '../lib/app';
@@ -67,6 +68,22 @@
     };
   });
 
+  /**
+   * Refresh (ADR-0044): the page fetched afresh. The shelves shown stay until it comes; a refresh
+   * that fails keeps them and says why.
+   */
+  async function refresh() {
+    const source = app.sources.get(plugin);
+    if (!source) return;
+    let failure: string | null = null;
+    const answer = await discoverPage(app.jf, source, (error) => explain(error, source)).catch(
+      async (error): Promise<DiscoverPage> => ({ shelves: [], error: await explain(error, source), see_all: {}, made: true }),
+    );
+    if (answer.shelves.length > 0 || !page || page.shelves.length === 0) page = answer;
+    else failure = answer.error;
+    if (failure) throw new Error(failure);
+  }
+
   /** Shelves Jellyfesh makes are worded by id; a plugin's own are in its words. */
   function title(shelf: Shelf): string {
     return page?.made && shelf.id === 'for_you' ? t('For You') : shelf.title;
@@ -85,8 +102,9 @@
       {#if status}<p class="status">{status}</p>{/if}
       {#if update}<p class="update">{update}</p>{/if}
     </div>
-    <!-- Accounts and Browse together at the header's end (the menu is a button and its popup). -->
-    {#if view?.account || canBrowse}
+    <!-- Accounts and Browse together at the header's end (the menu is a button and its popup), then
+         Refresh (ADR-0044). -->
+    {#if view?.account || canBrowse || page}
       <div class="actions">
         {#if view?.account}
           <Menu items={() => accountEntries(app.sources, app.sources.get(plugin)!, () => (adding = true))} label={t('Accounts')} icon="artist" />
@@ -96,6 +114,7 @@
             <Icon name="folder" size={18} />{t('Browse')}
           </button>
         {/if}
+        <RefreshButton onrefresh={refresh} />
       </div>
     {/if}
   </header>

@@ -146,6 +146,20 @@ select {
   letter-spacing: -0.024em;
 }
 
+/* A page's title with its Refresh at the end (ADR-0044). */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--jf-space-s3);
+  margin: 0 0 var(--jf-space-s6);
+}
+
+.title-row .page-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
 .section {
   margin: 0 0 var(--jf-space-s3);
   font-size: calc(var(--jf-type-roles-section-size) * var(--jf-text-scale, 1));
@@ -253,6 +267,9 @@ select {
 
 @media (max-width: 760px) {
   .page-title {
+    margin-bottom: var(--jf-space-s4);
+  }
+  .title-row {
     margin-bottom: var(--jf-space-s4);
   }
 }
