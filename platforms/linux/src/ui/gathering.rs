@@ -6,7 +6,6 @@
 
 use std::cell::RefCell;
 
-use adw::prelude::*;
 use jf_core::{Command, CommandId};
 
 use crate::logic::format::count;

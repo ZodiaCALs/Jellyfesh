@@ -141,9 +141,12 @@ pub fn page() -> adw::NavigationPage {
     refresh();
     // Refresh (ADR-0044): Jellyfesh's playlists read again, the sources' reloaded.
     let reload = refresh.clone();
-    crate::ui::pages::refresh_button(&page, &header, || Some(jf_core::RefreshPage::Playlists), move |_| {
-        reload()
-    });
+    crate::ui::pages::refresh_button(
+        &page,
+        &header,
+        || Some(jf_core::RefreshPage::Playlists),
+        move |_| reload(),
+    );
     let r = refresh.clone();
     page.connect_showing(move |_| {
         r();

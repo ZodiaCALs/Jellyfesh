@@ -507,7 +507,9 @@ pub fn refresh_button(
     let busy = {
         let (glyphs, spinner, button) = (glyphs.downgrade(), spinner.downgrade(), button.downgrade());
         move |on: bool| {
-            if let (Some(glyphs), Some(spinner), Some(button)) = (glyphs.upgrade(), spinner.upgrade(), button.upgrade()) {
+            if let (Some(glyphs), Some(spinner), Some(button)) =
+                (glyphs.upgrade(), spinner.upgrade(), button.upgrade())
+            {
                 glyphs.set_visible_child_name(if on { "busy" } else { "idle" });
                 spinner.set_spinning(on);
                 button.update_state(&[gtk::accessible::State::Busy(on)]);

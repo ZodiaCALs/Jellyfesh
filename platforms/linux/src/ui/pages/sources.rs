@@ -444,7 +444,8 @@ pub fn browse_page(plugin: &str, item: Option<SourceItem>, title: &str) -> adw::
     request(&browse, 0);
     // Refresh (ADR-0044): the first page afresh, which replaces the rows
     // listed when it comes; until then they stay.
-    let (weak, refresh_plugin, refresh_node) = (Rc::downgrade(&browse), plugin.to_owned(), browse.node.clone());
+    let (weak, refresh_plugin, refresh_node) =
+        (Rc::downgrade(&browse), plugin.to_owned(), browse.node.clone());
     let refresh_kind = item.as_ref().map(|i| i.kind);
     crate::ui::pages::refresh_button(
         &page,
