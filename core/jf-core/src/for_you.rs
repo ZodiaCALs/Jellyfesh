@@ -27,7 +27,9 @@
 //!   loaded again, and so is Because You Played when there have been plays
 //!   since it was made, or it is older than [`STALE_MS`]. `RefreshForYou {
 //!   plugin }` (Try Again) loads that source's shelf at once. Switching
-//!   accounts loads the new account's.
+//!   accounts loads the new account's. The page's Refresh (ADR-0044,
+//!   [`ForYou::refresh_everything`]) loads every shelf and Because You Played,
+//!   however new.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -324,6 +326,37 @@ impl ForYou {
         newest_play_ms: Option<i64>,
         now_ms: i64,
     ) -> Start {
+        self.start(plugin, covered, newest_play_ms, now_ms, false)
+    }
+
+    /// What the page's Refresh starts (ADR-0044): every source's shelf and
+    /// Because You Played, however new, except what is loading already (it
+    /// is waited for) and the sources that do not recommend for the person.
+    pub(crate) fn refresh_everything(&mut self, covered: &[Covered], now_ms: i64) -> Start {
+        self.start(None, covered, None, now_ms, true)
+    }
+
+    /// Something is loading: a source's shelf, or Because You Played.
+    pub(crate) fn busy(&self) -> bool {
+        !self.loading.is_empty() || self.because_loading
+    }
+
+    /// Why a source's last refresh failed, the first in the page's order.
+    pub(crate) fn first_error(&self) -> Option<String> {
+        self.last
+            .iter()
+            .find_map(|c| self.errors.get(&c.plugin).cloned())
+            .or_else(|| self.errors.values().next().cloned())
+    }
+
+    fn start(
+        &mut self,
+        plugin: Option<&str>,
+        covered: &[Covered],
+        newest_play_ms: Option<i64>,
+        now_ms: i64,
+        everything: bool,
+    ) -> Start {
         let mut start = Start::default();
         for source in covered {
             if plugin.is_some_and(|p| p != source.plugin)
@@ -336,7 +369,7 @@ impl ForYou {
                 .showable_source(&source.plugin, source.account.as_deref(), now_ms)
                 .is_some_and(|k| now_ms - k.refreshed_at_ms < STALE_MS);
             let failed = self.errors.contains_key(&source.plugin);
-            if plugin.is_some() || !fresh || failed {
+            if everything || plugin.is_some() || !fresh || failed {
                 start
                     .sources
                     .push((source.plugin.clone(), source.account.clone()));
@@ -352,7 +385,7 @@ impl ForYou {
                 .because_made_at_ms
                 .is_none_or(|made| now_ms - made >= STALE_MS);
             let played = newest_play_ms != self.kept.because_from_ms;
-            start.because = stale || played;
+            start.because = everything || stale || played;
         }
         for (plugin, _) in &start.sources {
             self.errors.remove(plugin);

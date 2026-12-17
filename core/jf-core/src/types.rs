@@ -791,6 +791,68 @@ pub enum Command {
     /// more follow; the song playing plays on. Playing anything else ends
     /// Radio too, as do Clear Queue and a remote session.
     StopRadio,
+
+    // ---- v0.1.1: Refresh and whole lists (ADR-0044) ------------------------
+    /// A page's Refresh: reloads what the page shows from the library and
+    /// the sources, past what the core keeps for it (the Discover page shown
+    /// last, For You's shelves while they are new, the search answers kept
+    /// for a minute). The answers come as the page's usual events (a
+    /// Discover page, search sections and browse pages with this command's
+    /// id as their `request`; the `ForYou` and `SourceLibrary` slices), then
+    /// `Event::Refreshed` with this command's id once every part has
+    /// answered. Library lists the apps read again themselves.
+    Refresh {
+        page: RefreshPage,
+    },
+    /// Stops gathering a list for a Shuffle (`request`: its `PlayCollection`
+    /// command, ADR-0044): the queue stays as it was, and a last
+    /// `Event::CollectionLoading` says it is `done`.
+    CancelCollectionLoading {
+        request: CommandId,
+    },
+}
+
+/// A page whose Refresh ([`Command::Refresh`], ADR-0044) reloads what it
+/// shows. The library's own lists have nothing kept in the core: the apps
+/// read them again, and the core reloads the sources' parts of the page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RefreshPage {
+    /// Home: the library's lists, and For You where Home shows it
+    /// (`for_you`: phones), as [`RefreshPage::ForYou`] reloads it.
+    Home { for_you: bool },
+    /// For You: every source's shelf and Because You Played, however new.
+    ForYou,
+    /// Songs: the library's songs.
+    Songs,
+    /// Albums: the library's albums, then the sources' liked albums.
+    Albums,
+    /// Artists: the library's artists, then the sources' followed artists.
+    Artists,
+    /// Playlists: Jellyfesh's playlists, then the sources' playlists.
+    Playlists,
+    /// Favourites: the songs with the heart, then the sources' likes.
+    Favourites,
+    /// A Jellyfesh playlist's page.
+    Playlist { id: i64 },
+    /// A library album's page.
+    Album { id: i64 },
+    /// A library artist's page.
+    Artist { id: i64 },
+    /// Search results: the search again, every source asked afresh rather
+    /// than shown the answers kept for a minute.
+    Search { query: String, scope: SearchScope },
+    /// A source's Discover page (`library` for the library's), fetched
+    /// afresh and sent once, even when it is the page shown last.
+    Discover { source: String },
+    /// A source's page: its top level (`node` `None`) or an album, artist,
+    /// playlist or folder it listed (`item_kind` says which): its first
+    /// page afresh, as `Browse` page 0.
+    Source {
+        plugin: String,
+        node: Option<String>,
+        item_kind: Option<ItemKind>,
+    },
 }
 
 /// What [`Command::Download`] downloads.
@@ -884,6 +946,12 @@ pub enum Collection {
         plugin: String,
         id: String,
         item_kind: ItemKind,
+    },
+    /// A source's liked songs (its `library.likes` of songs, ADR-0024 §2), as
+    /// Favourites lists them: fetched through its plugin, every page, like
+    /// [`Collection::Source`] (ADR-0044). Not a remote source's.
+    LikedSongs {
+        plugin: String,
     },
 }
 
@@ -2360,6 +2428,36 @@ pub enum Event {
     ForYou(Arc<ForYouSnapshot>),
     /// The `Radio` slice changed (ADR-0035).
     Radio(Arc<RadioSnapshot>),
+    /// A page's Refresh ended (`request`: its `Command::Refresh`): every part
+    /// it reloaded has answered. `error` is the first part that failed, in
+    /// its words; what the page showed before stays (ADR-0044).
+    Refreshed {
+        request: CommandId,
+        error: Option<String>,
+    },
+    /// How gathering a source's list for a Shuffle goes (ADR-0044).
+    CollectionLoading(Arc<CollectionLoading>),
+}
+
+/// A Shuffle of a source's list gathers every page first (ADR-0044): sent as
+/// each page comes, and once more when the list is in (`done`), just before
+/// the queue changes, or when it was cancelled, replaced or failed (the
+/// command's `CommandFailed` then says why).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollectionLoading {
+    /// The `PlayCollection` command.
+    pub request: CommandId,
+    /// Songs gathered so far.
+    pub loaded: usize,
+    /// How many items the list has, when the source says.
+    pub total: Option<usize>,
+    /// The most songs a Shuffle gathers (`jf_plugin_host::gather::SONGS`).
+    pub limit: usize,
+    /// The list is in, or gathering stopped.
+    pub done: bool,
+    /// The list has more than `limit` songs: its first `limit` are shuffled
+    /// ("Shuffling the first {limit} songs.").
+    pub capped: bool,
 }
 
 // ---- AI Lyrics (ADR-0019) ------------------------------------------------------------------------
