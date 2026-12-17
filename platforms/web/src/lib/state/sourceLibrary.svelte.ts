@@ -157,6 +157,23 @@ export class SourceLibraries {
     }
   }
 
+  /**
+   * A page's Refresh (ADR-0044): every list `page` shows, of every source, loaded again however
+   * new; ends once each has answered. The first list that failed says why (its kept entries stay).
+   */
+  async refresh(page: SourceLibraryPage): Promise<void> {
+    const now = Date.now();
+    const loads: Promise<void>[] = [];
+    for (const plugin of this.sources.usable('Library')) {
+      for (const part of JSON.parse(this.inner.stale(plugin.id, now, true)) as SourceLibraryPart[]) {
+        if (pageOf(part) === page) loads.push(this.load(plugin, part));
+      }
+    }
+    await Promise.all(loads);
+    const failed = this.forPage(page).flatMap((s) => s.lists).find((l) => l.error !== null);
+    if (failed?.error) throw new Error(failed.error);
+  }
+
   private async load(plugin: Plugin, part: SourceLibraryPart) {
     this.inner.begin(plugin.id, part);
     this.publish();

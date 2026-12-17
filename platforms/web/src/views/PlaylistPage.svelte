@@ -7,6 +7,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import SongList from '../components/SongList.svelte';
   import { useApp } from '../lib/app';
   import type { Saved } from '../lib/core/types';
@@ -56,6 +57,8 @@
             <button class="pill secondary" onclick={shuffle}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
           {/if}
           <Menu items={() => playlistMenu(app, playlist, () => app.nav.back())} label={t('More for {title}', { title: playlist.name })} />
+          <!-- Refresh (ADR-0044): the playlist is kept in this browser, read as it is. -->
+          <RefreshButton onrefresh={() => Promise.resolve()} />
         </div>
       </div>
     </header>

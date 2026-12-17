@@ -7,6 +7,7 @@
   // hearted and nothing liked anywhere: "No Favourites Yet", then the sources that like nothing.
   import EmptyState from '../components/EmptyState.svelte';
   import Icon from '../components/Icon.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import SongList from '../components/SongList.svelte';
   import SourceLibrarySection from '../components/SourceLibrarySection.svelte';
   import { useSourceLibrary } from '../lib/state/sourceLibrary.svelte';
@@ -34,10 +35,15 @@
 
   useSourceLibrary(app, 'favourites');
   const sources = $derived(app.sourceLibraries.likes);
+  // Refresh (ADR-0044): the hearts are in this browser; the sources' likes load again.
+  const refresh = () => app.sourceLibraries.refresh('favourites');
 </script>
 
 <section class="page" aria-labelledby="favourites-title">
-  <h1 id="favourites-title" class="page-title">{t('Favourites')}</h1>
+  <div class="title-row">
+    <h1 id="favourites-title" class="page-title">{t('Favourites')}</h1>
+    <RefreshButton onrefresh={refresh} />
+  </div>
   {#if rows.length === 0 && !app.sourceLibraries.anyLiked}
     <EmptyState title={t('No Favourites Yet')} text={t('Songs you mark with the heart appear here.')} />
   {:else}

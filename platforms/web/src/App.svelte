@@ -33,6 +33,7 @@
   import { sheets } from './lib/state/sheets.svelte';
   import { toast, toasts } from './lib/state/toast.svelte';
   import { welcome } from './lib/state/welcome.svelte';
+  import { gathering } from './lib/state/gathering.svelte';
   import NowPlaying from './nowplaying/NowPlaying.svelte';
   import Albums from './views/Albums.svelte';
   import Artists from './views/Artists.svelte';
@@ -214,6 +215,13 @@
     // Ctrl+T and Ctrl+Shift+T for their tabs).
     if (event.code === 'KeyT' && !mod && !event.altKey && !event.shiftKey) {
       if (toggleTranslations(app)) event.preventDefault();
+      return;
+    }
+    // Refresh (ADR-0044): Shift+R presses the page's Refresh. Ctrl+R is Repeat here, and the
+    // browser keeps its own reload (F5, Ctrl+Shift+R).
+    if (event.shiftKey && !mod && !event.altKey && event.code === 'KeyR') {
+      nav.refreshPage();
+      event.preventDefault();
       return;
     }
     if (event.shiftKey && !mod && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
@@ -483,6 +491,10 @@
 {/if}
 
 <div class="toasts" aria-live="polite" aria-atomic="false">
+  <!-- A Shuffle gathering a source's whole list (ADR-0044), with Cancel. -->
+  {#if gathering.text}
+    <p class="toast gathering">{gathering.text}<button type="button" onclick={() => gathering.stop()}>{t('Cancel')}</button></p>
+  {/if}
   {#each toasts.items as item (item.id)}
     <p class="toast">{item.text}</p>
   {/each}
@@ -743,6 +755,22 @@
     font-size: calc(14px * var(--jf-text-scale, 1));
     font-weight: 600;
     box-shadow: var(--jf-elevation-shadow-2);
+  }
+  .toast.gathering {
+    display: flex;
+    align-items: center;
+    gap: var(--jf-space-s3);
+    pointer-events: auto;
+  }
+  .toast.gathering button {
+    padding: 2px 10px;
+    border: 0;
+    border-radius: var(--jf-radius-r-full);
+    background: transparent;
+    color: var(--jf-sky);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .file-input {
     display: none;

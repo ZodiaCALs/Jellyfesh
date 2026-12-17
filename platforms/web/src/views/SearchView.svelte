@@ -6,6 +6,7 @@
   // * Library: the library's results only.
   // * A source's tab: its songs, albums, artists and playlists as it listed them, each with Show
   //   More while it has more, and its attribution.
+  import RefreshButton from '../components/RefreshButton.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
   import { useApp } from '../lib/app';
@@ -28,7 +29,7 @@
     const revision = app.sources.revision;
     if (revision !== seen) {
       seen = revision;
-      if (search.query.trim()) search.run();
+      if (search.query.trim()) void search.run();
     }
   });
 
@@ -113,8 +114,12 @@
 {/snippet}
 
 <section class="page" aria-labelledby="search-title">
-  <h1 id="search-title" class="page-title">{t('Search')}</h1>
-  <form class="field" role="search" onsubmit={(event) => (event.preventDefault(), search.run())}>
+  <div class="title-row">
+    <h1 id="search-title" class="page-title">{t('Search')}</h1>
+    <!-- Refresh (ADR-0044): the same words, every source asked again. -->
+    <RefreshButton onrefresh={() => search.refresh()} />
+  </div>
+  <form class="field" role="search" onsubmit={(event) => (event.preventDefault(), void search.run())}>
     <Icon name="search" />
     <input
       bind:this={input}

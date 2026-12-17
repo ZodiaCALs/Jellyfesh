@@ -3,6 +3,7 @@
   // Discover page.
   import Icon from '../components/Icon.svelte';
   import ItemList from '../components/ItemList.svelte';
+  import RefreshButton from '../components/RefreshButton.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { useApp } from '../lib/app';
   import type { Item } from '../lib/core/types';
@@ -42,10 +43,27 @@
     items = [];
     void load(null);
   });
+
+  /** Refresh (ADR-0044): the first page afresh, replacing the rows once it comes. */
+  async function refresh() {
+    const source = app.sources.get(plugin);
+    if (!source) return;
+    try {
+      const page = await source.browse(null, null, 100);
+      items = page.items;
+      next = page.next;
+      error = null;
+    } catch (e) {
+      throw new Error(await explain(e, source));
+    }
+  }
 </script>
 
 <section class="page" aria-labelledby="source-title">
-  <h1 id="source-title" class="page-title">{name}</h1>
+  <div class="title-row">
+    <h1 id="source-title" class="page-title">{name}</h1>
+    <RefreshButton onrefresh={refresh} />
+  </div>
   {#if error}
     <p class="problem" role="alert"><Icon name="alert" size={18} />{error}</p>
   {:else if loading && items.length === 0}
