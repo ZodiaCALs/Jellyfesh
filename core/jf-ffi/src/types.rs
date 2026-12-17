@@ -2511,7 +2511,7 @@ pub enum Event {
     },
     /// How gathering a source's list for a Shuffle goes (ADR-0044).
     CollectionLoading {
-        loading: CollectionLoading,
+        update: CollectionLoadingUpdate,
     },
 }
 
@@ -2520,7 +2520,7 @@ pub enum Event {
 /// A Shuffle of a source's list gathers every page first: sent as each page comes, and once
 /// more when the list is in or gathering stopped (`done`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
-pub struct CollectionLoading {
+pub struct CollectionLoadingUpdate {
     /// The `PlayCollection` command.
     pub request: u64,
     /// Songs gathered so far.

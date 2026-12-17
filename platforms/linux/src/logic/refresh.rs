@@ -3,7 +3,7 @@
 //! whole list says. The core does the reloading and the gathering; this only
 //! decides what to ask for and what to show.
 
-use jf_core::{CollectionLoading, RefreshPage};
+use jf_core::{CollectionLoadingUpdate, RefreshPage};
 
 use crate::logic::nav::Section;
 
@@ -47,7 +47,7 @@ pub enum Gathering {
 }
 
 /// The notice for what the core said about a gathering.
-pub fn gathering(loading: &CollectionLoading) -> Gathering {
+pub fn gathering(loading: &CollectionLoadingUpdate) -> Gathering {
     if loading.done {
         return Gathering::Done {
             capped: loading.capped.then_some(loading.limit),
@@ -67,8 +67,8 @@ mod tests {
     use super::*;
     use jf_core::{CommandId, SearchScope};
 
-    fn loading(loaded: usize, total: Option<usize>, done: bool, capped: bool) -> CollectionLoading {
-        CollectionLoading {
+    fn loading(loaded: usize, total: Option<usize>, done: bool, capped: bool) -> CollectionLoadingUpdate {
+        CollectionLoadingUpdate {
             request: CommandId(4),
             loaded,
             total,

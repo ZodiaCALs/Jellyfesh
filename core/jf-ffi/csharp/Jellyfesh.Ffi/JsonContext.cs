@@ -225,7 +225,7 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(Event.Downloads), TypeInfoPropertyName = "EventDownloads")]
 [JsonSerializable(typeof(Event.Refreshed), TypeInfoPropertyName = "EventRefreshed")]
 [JsonSerializable(typeof(Event.CollectionLoading), TypeInfoPropertyName = "EventCollectionLoading")]
-[JsonSerializable(typeof(CollectionLoading))]
+[JsonSerializable(typeof(CollectionLoadingUpdate))]
 [JsonSerializable(typeof(AiLyricsNeed.Nothing), TypeInfoPropertyName = "AiLyricsNeedNothing")]
 [JsonSerializable(typeof(AiLyricsNeed.Pro), TypeInfoPropertyName = "AiLyricsNeedPro")]
 [JsonSerializable(typeof(AiLyricsNeed.SignIn), TypeInfoPropertyName = "AiLyricsNeedSignIn")]

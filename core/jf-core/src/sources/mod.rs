@@ -2257,7 +2257,7 @@ fn gather_collection(
     use jf_plugin_host::gather::{Gather, PAGE, SONGS};
     let progress = |gather: &Gather, done: bool| {
         ctx.emit(Event::CollectionLoading(Arc::new(
-            crate::types::CollectionLoading {
+            crate::types::CollectionLoadingUpdate {
                 request: id,
                 loaded: gather.songs(),
                 total: gather.total().map(|t| t as usize),

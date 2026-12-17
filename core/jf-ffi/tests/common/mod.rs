@@ -1846,7 +1846,7 @@ pub fn events() -> Vec<jf::Event> {
             request: jf::CommandId(33),
             error: Some("Invented Service did not answer in time".into()),
         },
-        CollectionLoading(Arc::new(jf::CollectionLoading {
+        CollectionLoading(Arc::new(jf::CollectionLoadingUpdate {
             request: jf::CommandId(34),
             loaded: 1_200,
             total: Some(3_000),
@@ -1854,7 +1854,7 @@ pub fn events() -> Vec<jf::Event> {
             done: false,
             capped: false,
         })),
-        CollectionLoading(Arc::new(jf::CollectionLoading {
+        CollectionLoading(Arc::new(jf::CollectionLoadingUpdate {
             request: jf::CommandId(35),
             loaded: 5_000,
             total: None,

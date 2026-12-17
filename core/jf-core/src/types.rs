@@ -2436,7 +2436,7 @@ pub enum Event {
         error: Option<String>,
     },
     /// How gathering a source's list for a Shuffle goes (ADR-0044).
-    CollectionLoading(Arc<CollectionLoading>),
+    CollectionLoading(Arc<CollectionLoadingUpdate>),
 }
 
 /// A Shuffle of a source's list gathers every page first (ADR-0044): sent as
@@ -2444,7 +2444,7 @@ pub enum Event {
 /// the queue changes, or when it was cancelled, replaced or failed (the
 /// command's `CommandFailed` then says why).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CollectionLoading {
+pub struct CollectionLoadingUpdate {
     /// The `PlayCollection` command.
     pub request: CommandId,
     /// Songs gathered so far.
