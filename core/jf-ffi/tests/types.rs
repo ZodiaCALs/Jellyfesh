@@ -422,7 +422,9 @@ fn refresh_and_whole_lists_cross_the_ffi() {
     };
     check::<jf::CollectionLoading, CollectionLoading>(loading.clone());
     assert_eq!(
-        json(&Event::from(jf::Event::CollectionLoading(std::sync::Arc::new(loading)))),
+        json(&Event::from(jf::Event::CollectionLoading(std::sync::Arc::new(
+            loading
+        )))),
         r#"{"type":"CollectionLoading","loading":{"request":8,"loaded":5000,"total":5200,"limit":5000,"done":true,"capped":true}}"#
     );
 }
