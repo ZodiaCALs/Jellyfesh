@@ -206,6 +206,23 @@ impl Lists {
         }
     }
 
+    /// Whether one of a source's lists is still loading (its refresh has
+    /// not ended).
+    pub(crate) fn loading_any(&self, plugin: &str) -> bool {
+        self.sources
+            .get(plugin)
+            .is_some_and(|s| s.lists.iter().any(|l| l.loading))
+    }
+
+    /// Why one of a source's lists failed to load, the first in order.
+    pub(crate) fn first_error(&self, plugin: &str) -> Option<String> {
+        self.sources
+            .get(plugin)?
+            .lists
+            .iter()
+            .find_map(|l| l.error.clone())
+    }
+
     /// A list's first page arrived, or why it did not. What came is kept on
     /// disk; on a failure the last lists stay, with the error.
     pub(crate) fn loaded(

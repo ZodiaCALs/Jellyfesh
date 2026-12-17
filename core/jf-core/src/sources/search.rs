@@ -25,7 +25,10 @@
 //! The sources' answers of the latest searches are kept in memory for a
 //! minute ([`Recent`], never longer than a source's `metadata_ttl`): a
 //! search of the same words again (a typo taken back) shows them at once,
-//! and its fresh answers replace them as they come.
+//! and its fresh answers replace them as they come. A Refresh of the results
+//! (ADR-0044, [`SearchJob::refresh`]) shows none of them, and says when it
+//! ended (`Event::Refreshed`), whether it finished or a newer search took
+//! its place.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -64,6 +67,19 @@ pub(crate) struct SearchJob {
     /// The plugins to ask, in order, each with whether its terms let its
     /// results merge with others' (`content_policy.unified_search`).
     pub plugins: Vec<(String, bool)>,
+    /// A Refresh of the results (ADR-0044): no kept answers are shown, and
+    /// `Event::Refreshed` follows the search's end.
+    pub refresh: bool,
+}
+
+/// A Refresh's search ended (it finished, or a newer search took its place).
+fn refreshed(ctx: &Ctx, job: &SearchJob) {
+    if job.refresh {
+        ctx.emit(crate::types::Event::Refreshed {
+            request: job.request,
+            error: None,
+        });
+    }
 }
 
 pub(crate) fn spawn(ctx: Arc<Ctx>) -> std::io::Result<Sender<SearchJob>> {
@@ -88,12 +104,16 @@ fn run(ctx: &Ctx, jobs: &Receiver<SearchJob>) {
         // Typing sends a search per key: only the last one goes out.
         loop {
             match jobs.recv_timeout(SETTLE) {
-                Ok(newer) => job = newer,
+                Ok(newer) => {
+                    refreshed(ctx, &job);
+                    job = newer;
+                }
                 Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
         next = search(ctx, &job, jobs, &mut recent);
+        refreshed(ctx, &job);
     }
 }
 
@@ -186,7 +206,8 @@ fn ask(
     // A search of the same words a moment ago: its answers show at once,
     // while every source is asked again all the same; each fresh answer
     // replaces its kind's, so the search ends as it would have without them.
-    for entry in &mut asked {
+    // A Refresh shows none of them.
+    for entry in asked.iter_mut().filter(|_| !job.refresh) {
         let Some(key) = Recent::key(ctx, &entry.plugin, &job.query) else {
             continue;
         };
