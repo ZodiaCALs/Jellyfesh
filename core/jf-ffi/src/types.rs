@@ -548,9 +548,7 @@ pub enum Command {
 #[serde(tag = "type")]
 pub enum RefreshPage {
     /// Home; with `for_you` (phones) For You too.
-    Home {
-        for_you: bool,
-    },
+    Home { for_you: bool },
     /// For You: every shelf and Because You Played, however new.
     ForYou,
     /// Songs: the library's (the app reads them again).
@@ -564,26 +562,15 @@ pub enum RefreshPage {
     /// Favourites: the hearts, then the sources' likes.
     Favourites,
     /// A Jellyfesh playlist's page.
-    Playlist {
-        id: i64,
-    },
+    Playlist { id: i64 },
     /// A library album's page.
-    Album {
-        id: i64,
-    },
+    Album { id: i64 },
     /// A library artist's page.
-    Artist {
-        id: i64,
-    },
+    Artist { id: i64 },
     /// Search results: every source asked afresh.
-    Search {
-        query: String,
-        scope: SearchScope,
-    },
+    Search { query: String, scope: SearchScope },
     /// A source's Discover page (`library` for the library's), fetched afresh and sent once.
-    Discover {
-        source: String,
-    },
+    Discover { source: String },
     /// A source's page: its top level (`node` none) or an item it listed; its first page afresh.
     Source {
         plugin: String,
