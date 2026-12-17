@@ -239,6 +239,20 @@ window.jf-window.phone .settings-page > .large-title {
   margin-bottom: {{space.s4}};
 }
 
+/* A boxed list's first and last rows round with the list (r-xl below;
+ * libadwaita rounds them at 12 px), so a row's hover and press fill meet
+ * the list's corner in one curve (ADR-0044). Settings' groups, whose rows
+ * sit inset on their card, set their own after this. */
+window.jf-window list.boxed-list > row:first-child {
+  border-top-left-radius: {{radius.r-xl}};
+  border-top-right-radius: {{radius.r-xl}};
+}
+
+window.jf-window list.boxed-list > row:last-child {
+  border-bottom-left-radius: {{radius.r-xl}};
+  border-bottom-right-radius: {{radius.r-xl}};
+}
+
 /* Settings (a page since v0.0.8): the sections' tabs, then each group a
  * card of Mist glass with its heading inside, without a blur layer of its
  * own (the web's .group). */
