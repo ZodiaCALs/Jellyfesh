@@ -517,6 +517,28 @@ mod tests {
     }
 
     #[test]
+    fn the_pro_code_stays_one_entry_that_earlier_versions_read() {
+        // The Jellyfesh Pro code (ADR-0032, ADR-0043) is 20 characters under the host's own
+        // name: a code kept by v0.1.0 reads as it is, and one kept now is one entry v0.1.0 reads.
+        let code_secret = crate::pro::CODE_SECRET;
+        let manager = Manager::with(&[(code_secret, "ABCDE0FGHJ1KMNPQRSTV")]);
+        let store = store(&manager);
+        assert_eq!(
+            store.get(code_secret).unwrap().as_deref(),
+            Some("ABCDE0FGHJ1KMNPQRSTV")
+        );
+        store.set(code_secret, "TESTC0DE00000000JFWB").unwrap();
+        assert_eq!(
+            manager.entry(code_secret).as_deref(),
+            Some("TESTC0DE00000000JFWB"),
+            "one entry, as before"
+        );
+        assert_eq!(manager.keys(), [code_secret]);
+        store.delete(code_secret).unwrap();
+        assert!(manager.keys().is_empty());
+    }
+
+    #[test]
     fn a_long_value_is_kept_in_parts_and_read_back() {
         let manager = Manager::default();
         let store = store(&manager);
