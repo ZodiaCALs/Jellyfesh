@@ -17,7 +17,8 @@ use std::sync::Arc;
 use adw::prelude::*;
 use gtk::glib;
 use jf_core::{
-    AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, Command, CommandId, CommentsPage,
+    AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, CollectionLoading, Command, CommandId,
+    CommentsPage,
     DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event, ForYouSnapshot,
     LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate, ProSnapshot,
     QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage, SearchUpdate, Settings,
@@ -82,6 +83,11 @@ pub enum Change<'a> {
     Radio,
     /// How a CSV import goes, and how it ended (ADR-0031 §1).
     PlaylistImport(&'a Arc<PlaylistImportUpdate>),
+    /// A page's Refresh ended (ADR-0044): the command, and the first part
+    /// that failed.
+    Refreshed(CommandId, Option<&'a str>),
+    /// How a Shuffle gathering a source's whole list goes (ADR-0044).
+    CollectionLoading(&'a Arc<CollectionLoading>),
     /// The window switched between the phone layout and the sidebar panel.
     Layout,
     /// The space pages leave after their last row changed
@@ -523,6 +529,8 @@ impl App {
                 dirty.for_you = true;
             }
             Event::PlaylistImport(update) => self.emit(&Change::PlaylistImport(&update)),
+            Event::Refreshed { request, error } => self.emit(&Change::Refreshed(request, error.as_deref())),
+            Event::CollectionLoading(loading) => self.emit(&Change::CollectionLoading(&loading)),
         }
         // Muted is part of the snapshot; it only changes with SetMuted, which
         // republishes the playback slice.
@@ -534,6 +542,13 @@ impl App {
                 self.muted.set(m);
                 dirty.muted = true;
             }
+        }
+    }
+
+    /// Shows a toast the caller made (and keeps, to change or dismiss it).
+    pub fn show_toast(&self, toast: &adw::Toast) {
+        if let Some(overlay) = self.toasts.borrow().upgrade() {
+            overlay.add_toast(toast.clone());
         }
     }
 

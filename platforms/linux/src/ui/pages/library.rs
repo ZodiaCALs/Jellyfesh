@@ -305,6 +305,14 @@ pub fn albums() -> adw::NavigationPage {
     let more = source_sections(&page, &scroll, &stack, false);
     keep_counted_or(&model, &stack, |s| s.albums, more);
     show_small_title(&header, &small);
+    // Refresh (ADR-0044): the albums read again, the sources' liked albums reloaded.
+    let weak = model.downgrade();
+    crate::ui::pages::refresh_button(
+        &page,
+        &header,
+        || Some(jf_core::RefreshPage::Albums),
+        move |_| reorder(&weak),
+    );
     let choices: Vec<(String, &'static str)> = library::ALBUM_SORTS
         .iter()
         .map(|(key, _)| (sort_label(key), *key))
@@ -352,6 +360,14 @@ pub fn artists() -> adw::NavigationPage {
     let more = source_sections(&page, &scroll, &stack, true);
     keep_counted_or(&model, &stack, |s| s.artists, more);
     show_small_title(&header, &small);
+    // Refresh (ADR-0044): the artists read again, the sources' followed artists reloaded.
+    let weak = model.downgrade();
+    crate::ui::pages::refresh_button(
+        &page,
+        &header,
+        || Some(jf_core::RefreshPage::Artists),
+        move |_| reorder(&weak),
+    );
     page
 }
 
@@ -428,6 +444,14 @@ pub fn songs() -> adw::NavigationPage {
     keep_counted(&model, &stack, |s| s.tracks);
     let (page, header) = frame(&tr("Songs"), "songs", &stack);
     show_small_title(&header, &small);
+    // Refresh (ADR-0044): the songs read again.
+    let weak = model.downgrade();
+    crate::ui::pages::refresh_button(
+        &page,
+        &header,
+        || Some(jf_core::RefreshPage::Songs),
+        move |_| reorder(&weak),
+    );
     let choices: Vec<(String, &'static str)> = library::SONG_SORTS
         .iter()
         .map(|(key, _)| (sort_label(key), *key))

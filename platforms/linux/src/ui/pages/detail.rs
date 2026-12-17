@@ -276,7 +276,7 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     let foot = footer();
     body.append(&foot);
     let title = known.as_ref().map_or_else(|| tr("Album"), |k| k.title.clone());
-    let (page, _) = frame(&title, &format!("album-{id}"), &scroller(&clamp));
+    let (page, page_header) = frame(&title, &format!("album-{id}"), &scroller(&clamp));
 
     // The artist link opens the album artist's page.
     let artist_link = Rc::new(std::cell::RefCell::new(String::new()));
@@ -376,6 +376,14 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         }
     };
     load();
+    // Refresh (ADR-0044): the album read again.
+    let reload = load.clone();
+    crate::ui::pages::refresh_button(
+        &page,
+        &page_header,
+        move || Some(jf_core::RefreshPage::Album { id }),
+        move |_| reload(),
+    );
     app().listen_for(&page, move |change| {
         if matches!(change, Change::Library) {
             load();
@@ -436,12 +444,37 @@ pub fn artist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
     body.append(&songs_heading);
     body.append(&tracks);
     let title = known.as_ref().map_or_else(|| tr("Artist"), |k| k.title.clone());
-    let (page, _) = frame(&title, &format!("artist-{id}"), &scroller(&clamp));
+    let (page, page_header) = frame(&title, &format!("artist-{id}"), &scroller(&clamp));
 
     let header = Rc::new(header);
-    let weak_header = Rc::downgrade(&header);
-    let weak_page = page.downgrade();
-    let (weak_albums, weak_tracks) = (albums.downgrade(), tracks.downgrade());
+    let load = {
+        let header = Rc::downgrade(&header);
+        let page = page.downgrade();
+        let (albums, tracks) = (albums.downgrade(), tracks.downgrade());
+        move || load_artist(id, header.clone(), page.clone(), albums.clone(), tracks.clone())
+    };
+    load();
+    // Refresh (ADR-0044): the artist read again.
+    crate::ui::pages::refresh_button(
+        &page,
+        &page_header,
+        move || Some(jf_core::RefreshPage::Artist { id }),
+        move |_| load(),
+    );
+    let _ = &albums_heading;
+    let _ = &songs_heading;
+    crate::ui::pages::keep_alive(&page, header);
+    page
+}
+
+/// Reads an artist's songs and albums, and shows them on its page.
+fn load_artist(
+    id: i64,
+    weak_header: std::rc::Weak<Header>,
+    weak_page: glib::WeakRef<adw::NavigationPage>,
+    weak_albums: glib::WeakRef<gtk::FlowBox>,
+    weak_tracks: glib::WeakRef<gtk::ListBox>,
+) {
     spawn(async move {
         let result = app()
             .query(move |core| {
@@ -504,6 +537,7 @@ pub fn artist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
                     .collect()
             }
         };
+        albums.remove_all();
         for data in &album_items {
             let card = Card::new(150);
             card.bind(&Item::new(Some(data.clone())));
@@ -511,8 +545,4 @@ pub fn artist_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
         }
         fill_track_box(&list, RowStyle::TRACK, &rows);
     });
-    let _ = &albums_heading;
-    let _ = &songs_heading;
-    crate::ui::pages::keep_alive(&page, header);
-    page
 }

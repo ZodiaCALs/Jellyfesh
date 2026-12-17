@@ -472,6 +472,104 @@ pub fn pill(label: &str, glyph: &str, suggested: bool) -> gtk::Button {
     b
 }
 
+// ---- Refresh (ADR-0044) ---------------------------------------------------------------
+
+thread_local! {
+    /// Each page's Refresh button, so F5 presses the one of the page shown.
+    static REFRESH: std::cell::RefCell<Vec<(glib::WeakRef<adw::NavigationPage>, glib::WeakRef<gtk::Button>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A page's Refresh (ADR-0044), at the end of its header bar: it asks the
+/// core to reload the page (`what`: its kind; `None` asks nothing), then
+/// `reload` reads the page's library lists again, given the Refresh's id
+/// when one went out (the Discover page, search sections and browse pages
+/// answer with it). A spinner takes the glyph's place until the core says
+/// the refresh ended; a part that failed shows as a toast, while the page
+/// keeps what it showed. F5 presses the button of the page shown
+/// ([`refresh_shown_page`]).
+pub fn refresh_button(
+    page: &adw::NavigationPage,
+    header: &adw::HeaderBar,
+    what: impl Fn() -> Option<jf_core::RefreshPage> + 'static,
+    reload: impl Fn(Option<jf_core::CommandId>) + 'static,
+) -> gtk::Button {
+    let label = crate::ui::i18n::tr("Refresh");
+    let spinner = gtk::Spinner::new();
+    let glyphs = gtk::Stack::new();
+    glyphs.add_named(&Glyph::new("refresh", 18), Some("idle"));
+    glyphs.add_named(&spinner, Some("busy"));
+    let button = gtk::Button::builder().child(&glyphs).tooltip_text(&label).build();
+    button.add_css_class("flat");
+    button.add_css_class("refresh-button");
+    button.update_property(&[gtk::accessible::Property::Label(&label)]);
+    let pending: std::rc::Rc<Cell<Option<jf_core::CommandId>>> = std::rc::Rc::default();
+    let busy = {
+        let (glyphs, spinner, button) = (glyphs.downgrade(), spinner.downgrade(), button.downgrade());
+        move |on: bool| {
+            if let (Some(glyphs), Some(spinner), Some(button)) = (glyphs.upgrade(), spinner.upgrade(), button.upgrade()) {
+                glyphs.set_visible_child_name(if on { "busy" } else { "idle" });
+                spinner.set_spinning(on);
+                button.update_state(&[gtk::accessible::State::Busy(on)]);
+            }
+        }
+    };
+    let busy = std::rc::Rc::new(busy);
+    {
+        let (pending, busy) = (pending.clone(), busy.clone());
+        button.connect_clicked(move |_| {
+            if pending.get().is_some() {
+                return;
+            }
+            // The button says why a refresh failed (not the window's toast too).
+            let sent = what().map(|page| app().send_quiet(jf_core::Command::Refresh { page }));
+            if sent.is_some() {
+                pending.set(sent);
+                busy(true);
+            }
+            reload(sent);
+        });
+    }
+    app().listen_for(&button, move |change| {
+        let (id, error) = match change {
+            Change::Refreshed(id, error) => (*id, *error),
+            Change::Failed(id, error) => (*id, Some(*error)),
+            _ => return,
+        };
+        if pending.get() != Some(id) {
+            return;
+        }
+        pending.set(None);
+        busy(false);
+        if let Some(error) = error {
+            app().toast(error);
+        }
+    });
+    header.pack_end(&button);
+    REFRESH.with(|r| {
+        let mut r = r.borrow_mut();
+        r.retain(|(p, b)| p.upgrade().is_some() && b.upgrade().is_some());
+        r.push((page.downgrade(), button.downgrade()));
+    });
+    button
+}
+
+/// F5: presses the Refresh button of the page shown, if it has one.
+pub fn refresh_shown_page() {
+    let Some(shown) = window::shell().and_then(|s| s.content.visible_page()) else {
+        return;
+    };
+    let button = REFRESH.with(|r| {
+        r.borrow()
+            .iter()
+            .find(|(p, _)| p.upgrade().as_ref() == Some(&shown))
+            .and_then(|(_, b)| b.upgrade())
+    });
+    if let Some(button) = button.filter(|b| b.is_sensitive()) {
+        button.emit_clicked();
+    }
+}
+
 /// Keeps `value` alive as long as `widget` exists.
 pub fn keep_alive<T: 'static>(widget: &impl IsA<gtk::Widget>, value: T) {
     let cell = std::cell::RefCell::new(Some(value));

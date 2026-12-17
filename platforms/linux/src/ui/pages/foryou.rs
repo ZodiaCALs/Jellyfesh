@@ -26,7 +26,9 @@ use crate::ui::i18n::{tr, trc, trf};
 use crate::ui::models::ItemData;
 use crate::ui::pages::discover::{card_row, placeholder_heading, placeholder_row};
 use crate::ui::pages::sourcelib::updated;
-use crate::ui::pages::{follow_title, frame, heading, keep_alive, large_title, scroller, small_title};
+use crate::ui::pages::{
+    follow_title, frame, heading, keep_alive, large_title, refresh_button, scroller, small_title,
+};
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::glyph::Glyph;
 use crate::ui::widgets::maxwidth::MaxWidth;
@@ -48,6 +50,8 @@ pub fn page() -> adw::NavigationPage {
     let (page, header) = frame(&name, Section::ForYou.tag(), &scroll);
     let small = small_title(&header, &name);
     follow_title(&scroll, &title, &small);
+    // Refresh (ADR-0044): every shelf and Because You Played, however new.
+    refresh_button(&page, &header, || Some(jf_core::RefreshPage::ForYou), |_| {});
     keep_alive(&page, shelves);
     page
 }
