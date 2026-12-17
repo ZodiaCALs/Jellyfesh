@@ -127,6 +127,16 @@ fn loading(events: &[Event], request: CommandId) -> Vec<Arc<CollectionLoading>> 
         .collect()
 }
 
+/// The events from gathering's first word on `request` (earlier queue events may still be the
+/// queue before, played on).
+fn from_gathering(events: &[Event], request: CommandId) -> Vec<Event> {
+    let at = events
+        .iter()
+        .position(|e| matches!(e, Event::CollectionLoading(l) if l.request == request))
+        .unwrap_or(events.len());
+    events[at..].to_vec()
+}
+
 /// The queue's lengths as they changed (empty queues left out).
 fn queue_lengths(events: &[Event]) -> Vec<u32> {
     let mut lengths: Vec<u32> = events
@@ -196,7 +206,11 @@ fn shuffle_gathers_every_page_of_a_playlist_first() {
     );
     let said = loading(&events, id);
     let loaded: Vec<usize> = said.iter().map(|l| l.loaded).collect();
-    assert_eq!(loaded, [0, 200, 400, 450, 450], "as each page came, then done");
+    assert_eq!(
+        loaded,
+        [200, 400, 450],
+        "while more pages were to come, then done"
+    );
     let last = said.last().unwrap();
     assert!(last.done && !last.capped, "{last:?}");
     assert_eq!((last.total, last.limit), (Some(450), 5_000));
@@ -341,6 +355,20 @@ fn a_gathering_can_be_cancelled_or_replaced() {
 fn a_sources_liked_songs_play_shuffle_and_queue_whole() {
     let knobs = knobs(450);
     let (env, server) = paged_env(&knobs, 20);
+    // A list of one page says only that it is done.
+    knobs.songs.store(150, Ordering::SeqCst);
+    let id = env.core.send(shuffle(playlist()));
+    let events = wait_for(
+        &env.events,
+        Duration::from_secs(60),
+        |e| matches!(e, Event::Queue(q) if q.len == 150),
+    );
+    let said = loading(&events, id);
+    assert_eq!(said.len(), 1);
+    assert!(said[0].done && said[0].loaded == 150);
+    knobs.songs.store(450, Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(200));
+    let _ = env.events.try_iter().count();
     let liked = || Collection::LikedSongs {
         plugin: CATALOG.into(),
     };
@@ -351,7 +379,7 @@ fn a_sources_liked_songs_play_shuffle_and_queue_whole() {
         |e| matches!(e, Event::Queue(q) if q.len > 0 && q.shuffle),
     );
     assert_eq!(
-        queue_lengths(&events),
+        queue_lengths(&from_gathering(&events, id)),
         [450],
         "every liked song, shuffled at once"
     );

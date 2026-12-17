@@ -2240,8 +2240,9 @@ fn collection_items(ctx: &Ctx, plugin: &str, pages: &Pages) -> Result<Vec<Item>,
 /// Gathers a whole list for a Shuffle (ADR-0044), by the rules of
 /// [`jf_plugin_host::gather`]: page after page (an artist's albums album by
 /// album), at most `gather::SONGS` songs, saying how far it got
-/// (`Event::CollectionLoading`) as each page comes. Then the actor gets the
-/// list, shuffles all of it and plays. A page that fails ends the list: what
+/// (`Event::CollectionLoading`) whenever a page came and more are to come,
+/// and once it is done (a list of one page says only that). Then the actor
+/// gets the list, shuffles all of it and plays. A page that fails ends the list: what
 /// came plays, and an `Error` says the rest could not be had. Stopped by
 /// `cancel` (a newer play, or `CancelCollectionLoading`) it sends nothing
 /// more: the actor has said it is done.
@@ -2279,10 +2280,10 @@ fn gather_collection(
                 Ok(_) | Err(_) if cancel.is_cancelled() => return false,
                 Ok(page) => {
                     cursor = gather.add(page);
-                    progress(gather, false);
                     if cursor.is_none() {
                         return true;
                     }
+                    progress(gather, false);
                 }
                 Err(e) => {
                     *error = Some(e.to_string());
@@ -2293,7 +2294,6 @@ fn gather_collection(
     };
     let mut error = None;
     let mut gather = Gather::new();
-    progress(&gather, false);
     if !read(&mut gather, pages, &mut error) {
         return;
     }
@@ -2309,7 +2309,8 @@ fn gather_collection(
         if albums.len() > COLLECTION_ALBUMS {
             songs.more_left();
         }
-        for album in albums.iter().take(COLLECTION_ALBUMS) {
+        let count = albums.len().min(COLLECTION_ALBUMS);
+        for (n, album) in albums.iter().take(COLLECTION_ALBUMS).enumerate() {
             if songs.full() {
                 songs.more_left();
                 break;
@@ -2319,6 +2320,9 @@ fn gather_collection(
             }
             if error.is_some() {
                 break;
+            }
+            if n + 1 < count {
+                progress(&songs, false);
             }
         }
         gather = songs;
