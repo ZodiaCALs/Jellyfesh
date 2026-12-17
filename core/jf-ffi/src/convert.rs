@@ -387,7 +387,7 @@ mirror_enum!(CoreRefreshPage => RefreshPage {
     Source { plugin, node, item_kind },
 });
 
-mirror_struct!(jf::CollectionLoading => CollectionLoading { request, loaded, total, limit, done, capped });
+mirror_struct!(jf::CollectionLoadingUpdate => CollectionLoadingUpdate { request, loaded, total, limit, done, capped });
 
 use jf::DownloadTarget as CoreDownloadTarget;
 mirror_enum!(CoreDownloadTarget => DownloadTarget {
@@ -1705,8 +1705,8 @@ impl From<jf::Event> for Event {
                 request: request.0,
                 error,
             },
-            jf::Event::CollectionLoading(loading) => Event::CollectionLoading {
-                loading: loading.conv(),
+            jf::Event::CollectionLoading(update) => Event::CollectionLoading {
+                update: update.conv(),
             },
         }
     }
@@ -1759,7 +1759,7 @@ impl From<Event> for jf::Event {
                 request: jf::CommandId(request),
                 error,
             },
-            Event::CollectionLoading { loading } => jf::Event::CollectionLoading(Arc::new(loading.into())),
+            Event::CollectionLoading { update } => jf::Event::CollectionLoading(Arc::new(update.into())),
         }
     }
 }

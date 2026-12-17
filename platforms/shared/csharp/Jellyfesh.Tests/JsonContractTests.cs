@@ -73,8 +73,8 @@ public class JsonContractTests
         Assert.Equal("""{"type":"Refresh","page":{"type":"Discover","source":"library"}}""", discover);
         Event refreshed = JsonSerializer.Deserialize("""{"type":"Refreshed","request":7,"error":"it did not answer"}""", JellyfeshJsonContext.Default.Event)!;
         Assert.Equal(new Event.Refreshed(7, "it did not answer"), refreshed);
-        Event loading = JsonSerializer.Deserialize("""{"type":"CollectionLoading","loading":{"request":8,"loaded":200,"total":null,"limit":5000,"done":false,"capped":false}}""", JellyfeshJsonContext.Default.Event)!;
-        Assert.Equal(200u, Assert.IsType<Event.CollectionLoading>(loading).Loading.Loaded);
+        Event loading = JsonSerializer.Deserialize("""{"type":"CollectionLoading","update":{"request":8,"loaded":200,"total":null,"limit":5000,"done":false,"capped":false}}""", JellyfeshJsonContext.Default.Event)!;
+        Assert.Equal(200u, Assert.IsType<Event.CollectionLoading>(loading).Update.Loaded);
     }
 
     private static string RoundTrip<T>(JsonElement json, JsonTypeInfo<T> info)

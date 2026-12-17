@@ -1943,7 +1943,7 @@ public abstract record Event
     public sealed record Refreshed(ulong Request, [property: JsonPropertyName("error")] string? Message) : Event;
 
     /// <summary>How gathering a source's list for a Shuffle goes (ADR-0044).</summary>
-    public sealed record CollectionLoading(Jellyfesh.Ffi.CollectionLoading Loading) : Event;
+    public sealed record CollectionLoading(CollectionLoadingUpdate Update) : Event;
 }
 
 /// <summary>A Shuffle of a source's list gathers every page first (ADR-0044): sent as each page
@@ -1954,7 +1954,7 @@ public abstract record Event
 /// <param name="Limit">The most songs a Shuffle gathers (5,000).</param>
 /// <param name="Done">The list is in, or gathering stopped.</param>
 /// <param name="Capped">The list has more than Limit songs: its first Limit are shuffled.</param>
-public sealed record CollectionLoading(
+public sealed record CollectionLoadingUpdate(
     ulong Request,
     uint Loaded,
     uint? Total,

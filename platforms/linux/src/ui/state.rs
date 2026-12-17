@@ -17,9 +17,9 @@ use std::sync::Arc;
 use adw::prelude::*;
 use gtk::glib;
 use jf_core::{
-    AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, CollectionLoading, Command, CommandId,
-    CommentsPage, DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot, Event,
-    ForYouSnapshot, LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate,
+    AiLyricsSnapshot, AiSortingSnapshot, AuthUpdate, BrowseUpdate, CollectionLoadingUpdate, Command,
+    CommandId, CommentsPage, DetailsPage, DevicesSnapshot, DiscoverPage, DisplayClock, DownloadsSnapshot,
+    Event, ForYouSnapshot, LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate,
     ProSnapshot, QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage,
     SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot,
     UpdateSnapshot, monotonic_now_ns,
@@ -86,7 +86,7 @@ pub enum Change<'a> {
     /// that failed.
     Refreshed(CommandId, Option<&'a str>),
     /// How a Shuffle gathering a source's whole list goes (ADR-0044).
-    CollectionLoading(&'a Arc<CollectionLoading>),
+    CollectionLoading(&'a Arc<CollectionLoadingUpdate>),
     /// The window switched between the phone layout and the sidebar panel.
     Layout,
     /// The space pages leave after their last row changed
