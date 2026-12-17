@@ -149,7 +149,6 @@ Design steps before the first code release are tagged `step-0.x`
   shows why. On Windows the waiting sentence wraps instead of running out of
   the sheet.
 
-
 ## [0.1.0] - 2026-12-14
 
 The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
