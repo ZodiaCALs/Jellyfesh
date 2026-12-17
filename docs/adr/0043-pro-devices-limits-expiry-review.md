@@ -175,8 +175,9 @@ code shared far and wide shows), and go after 30 days.
   seller to sign one out." The code is not kept, and any earlier code stays
   as it was.
 * **The launch check** (while the switch is on) asks `/v1/check`. Signed
-  in: Pro stays on, and the record shows the check. Signed out by the owner
-  or by Remove Code on that device, or unknown to the server: Pro turns off,
+  in: Pro stays on, and the record shows the check. Signed out by the owner,
+  or unknown to the server (its record aged out or was deleted): Pro turns
+  off,
   "This device was signed out of this code, so Pro is off. Enter the code
   again to sign it back in.", and the device stops checking. A check never
   signs a device in, so a forgotten device has to enter the code again,
