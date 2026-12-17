@@ -1007,7 +1007,7 @@ fn a_long_playlist_plays_from_its_first_page_and_grows() {
         "fetched as a playlist, not an album"
     );
 
-    // Shuffle: every song is queued, shuffled, the later pages too.
+    // Shuffle: every page first, then the whole list shuffled (ADR-0044).
     let events = env.run(
         Command::PlayCollection {
             collection: playlist(),
@@ -1020,7 +1020,7 @@ fn a_long_playlist_plays_from_its_first_page_and_grows() {
         Event::Queue(q) if q.shuffle && q.len > 0 => Some(q.len),
         _ => None,
     });
-    assert_eq!(first_shuffled, Some(2), "played from the first page");
+    assert_eq!(first_shuffled, Some(7), "the whole list at once");
     let mut shuffled: Vec<String> = env
         .core
         .queue_window(0, 10)

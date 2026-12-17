@@ -280,6 +280,22 @@ pub(crate) struct Actor {
     reopening: Option<u64>,
     /// Radio (ADR-0035): the station while it is on.
     radio: crate::radio::Radio,
+    /// Refreshes waiting for parts the actor hears about (ADR-0044).
+    refreshes: Vec<PendingRefresh>,
+    /// A Shuffle gathering a source's whole list (ADR-0044): its request,
+    /// and what stops it.
+    gathering: Option<(CommandId, jf_plugin_host::Cancel)>,
+}
+
+/// A page's Refresh waiting for parts the actor hears about (ADR-0044):
+/// For You's shelves, the sources' lists.
+#[derive(Debug)]
+struct PendingRefresh {
+    request: CommandId,
+    /// For You is loading for it.
+    for_you: bool,
+    /// The sources whose lists are loading for it.
+    lists: Vec<String>,
 }
 
 /// The network the platform reports.
@@ -731,6 +747,8 @@ impl Actor {
             growing: None,
             reopening: None,
             radio,
+            refreshes: Vec::new(),
+            gathering: None,
         };
         actor.sources.set_level(actor.streaming_level());
         let revision = actor.library.revision().unwrap_or(0);
@@ -877,6 +895,17 @@ impl Actor {
     fn apply(&mut self, id: CommandId, cmd: Command) -> Result<(), CoreError> {
         if self.remote.as_ref().is_some_and(|s| !s.is_alive()) {
             self.remote = None;
+        }
+        // Anything else that replaces the queue stops a Shuffle still
+        // gathering its list (ADR-0044).
+        if matches!(
+            cmd,
+            Command::PlayTracks { .. }
+                | Command::PlayCollection { .. }
+                | Command::ClearQueue
+                | Command::StartRadio
+        ) {
+            self.stop_gathering();
         }
         if let Some(op) = self.remote_op(&cmd) {
             let stop = op == Op::Stop;
@@ -1067,8 +1096,27 @@ impl Actor {
                     };
                     return self.start_remote(&plugin, op);
                 }
+                let cancel = self.start_gathering(id, start, shuffle);
+                self.sources.fetch_collection(
+                    id,
+                    plugin,
+                    node,
+                    item_kind,
+                    Then::Play { start, shuffle },
+                    cancel,
+                )?;
+            }
+            Command::PlayCollection {
+                collection: Collection::LikedSongs { plugin },
+                start,
+                shuffle,
+            } => {
+                if self.is_remote(&plugin) {
+                    return Err(self.remote_queue_refusal(&plugin));
+                }
+                let cancel = self.start_gathering(id, start, shuffle);
                 self.sources
-                    .fetch_collection(id, plugin, node, item_kind, Then::Play { start, shuffle })?;
+                    .fetch_liked_songs(id, plugin, Then::Play { start, shuffle }, cancel)?;
             }
             Command::EnqueueCollection {
                 collection:
@@ -1082,8 +1130,24 @@ impl Actor {
                 if self.is_remote(&plugin) {
                     return Err(self.remote_queue_refusal(&plugin));
                 }
+                self.sources.fetch_collection(
+                    id,
+                    plugin,
+                    node,
+                    item_kind,
+                    Then::Enqueue { play_next },
+                    None,
+                )?;
+            }
+            Command::EnqueueCollection {
+                collection: Collection::LikedSongs { plugin },
+                play_next,
+            } => {
+                if self.is_remote(&plugin) {
+                    return Err(self.remote_queue_refusal(&plugin));
+                }
                 self.sources
-                    .fetch_collection(id, plugin, node, item_kind, Then::Enqueue { play_next })?;
+                    .fetch_liked_songs(id, plugin, Then::Enqueue { play_next }, None)?;
             }
             Command::PlayCollection {
                 collection,
@@ -1157,7 +1221,7 @@ impl Actor {
                 self.apply_settings(settings);
             }
             Command::RefreshDevices => self.refresh_devices()?,
-            Command::Search { query, scope } => self.search(id, query, &scope)?,
+            Command::Search { query, scope } => self.search(id, query, &scope, false)?,
             Command::CreatePlaylist { name, tracks } => {
                 let playlist = self.library.create_playlist(&name)?;
                 let added = if tracks.is_empty() {
@@ -1205,7 +1269,19 @@ impl Actor {
                     node,
                     item_kind,
                     Then::AddToPlaylist { playlist },
+                    None,
                 )?;
+            }
+            Command::AddCollectionToPlaylist {
+                id: playlist,
+                collection: Collection::LikedSongs { plugin },
+            } => {
+                if self.is_remote(&plugin) {
+                    return Err(self.remote_playlist_refusal(&plugin));
+                }
+                self.require_playlist(playlist)?;
+                self.sources
+                    .fetch_liked_songs(id, plugin, Then::AddToPlaylist { playlist }, None)?;
             }
             Command::AddCollectionToPlaylist {
                 id: playlist,
@@ -1379,11 +1455,17 @@ impl Actor {
                 self.pro_settled(read);
             }
             Command::CheckForUpdates => self.check_for_updates()?,
-            Command::Discover { source } => self.discover(id, source)?,
+            Command::Discover { source } => self.discover(id, source, false)?,
             Command::Details { item } => self.details(id, item)?,
             Command::Comments { item, page } => self.comments(id, item, page)?,
             Command::StartRadio => self.start_radio()?,
             Command::StopRadio => self.stop_radio(),
+            Command::Refresh { page } => self.refresh(id, page)?,
+            Command::CancelCollectionLoading { request } => {
+                if self.gathering.as_ref().is_some_and(|(r, _)| *r == request) {
+                    self.stop_gathering();
+                }
+            }
             Command::SetNetworkState { online, metered } => {
                 let back = online && !self.network.online;
                 let changed = online != self.network.online;
@@ -1700,7 +1782,7 @@ impl Actor {
                 Ok(self.collection_entries(collection, 0)?.0)
             }
             // Fetched through the plugin, off the actor (see `apply`).
-            Collection::Source { .. } => Err(CoreError::Other(
+            Collection::Source { .. } | Collection::LikedSongs { .. } => Err(CoreError::Other(
                 "source collections are fetched through their plugin".into(),
             )),
         }
@@ -1908,7 +1990,13 @@ impl Actor {
 
     /// Searches the library at once; the sources answer on the search
     /// thread, each in its own section merged with the ones before.
-    fn search(&mut self, id: CommandId, query: String, scope: &SearchScope) -> Result<(), CoreError> {
+    fn search(
+        &mut self,
+        id: CommandId,
+        query: String,
+        scope: &SearchScope,
+        refresh: bool,
+    ) -> Result<(), CoreError> {
         let plugins = match scope {
             SearchScope::Library => Vec::new(),
             SearchScope::All if query.trim().is_empty() => Vec::new(),
@@ -1944,12 +2032,20 @@ impl Actor {
             };
             self.sources.emit_search(&self.shared, update);
         }
-        if !plugins.is_empty() {
+        if plugins.is_empty() {
+            if refresh {
+                self.shared.emit(Event::Refreshed {
+                    request: id,
+                    error: None,
+                });
+            }
+        } else {
             self.sources.start_search(SearchJob {
                 request: id,
                 query,
                 library,
                 plugins,
+                refresh,
             })?;
         }
         Ok(())
@@ -2729,23 +2825,47 @@ impl Actor {
                 self.publish_sources(false);
             }
             SourcesMsg::Resolved { uid, asked, result } => self.on_resolved(uid, asked, result),
+            SourcesMsg::Collection { id, then, .. }
+                if matches!(
+                    then,
+                    Then::Play {
+                        start: 0,
+                        shuffle: true
+                    }
+                ) && !self.gathering.as_ref().is_some_and(|(r, _)| *r == id) =>
+            {
+                // A Shuffle's list, gathered after something else replaced the
+                // queue or it was cancelled: not wanted any more (ADR-0044).
+            }
             SourcesMsg::Collection {
                 id,
                 plugin,
                 then,
                 result,
                 more,
-            } => match self.queue_collection(&plugin, then, result) {
-                Ok(uids) => {
-                    if more && let Some(uids) = uids {
-                        self.growing = Some((id, uids));
+            } => {
+                if matches!(
+                    then,
+                    Then::Play {
+                        start: 0,
+                        shuffle: true
                     }
+                ) {
+                    // The Shuffle's whole list is in: nothing gathers now.
+                    self.gathering = None;
                 }
-                Err(e) => self.shared.emit(Event::CommandFailed {
-                    id,
-                    error: e.to_string(),
-                }),
-            },
+                match self.queue_collection(&plugin, then, result) {
+                    Ok(uids) => {
+                        if more && let Some(uids) = uids {
+                            self.growing = Some((id, uids));
+                        }
+                    }
+                    Err(e) => self.shared.emit(Event::CommandFailed {
+                        id,
+                        error: e.to_string(),
+                    }),
+                }
+            }
             SourcesMsg::CollectionMore {
                 id,
                 plugin,
@@ -2878,7 +2998,14 @@ impl Actor {
                 node.clone(),
                 *item_kind,
                 Then::Group { by },
+                None,
             )?;
+            self.sorting.set_pending(collection.clone());
+            return Ok(());
+        }
+        if let Collection::LikedSongs { plugin } = &collection {
+            self.sources
+                .fetch_liked_songs(id, plugin.clone(), Then::Group { by }, None)?;
             self.sorting.set_pending(collection.clone());
             return Ok(());
         }
@@ -3527,8 +3654,14 @@ impl Actor {
             } => {
                 self.sources.check_download(&plugin)?;
                 self.keep_download_choices(choices.as_ref());
-                self.sources
-                    .fetch_collection(request, plugin, id, item_kind, Then::Download { choices })
+                self.sources.fetch_collection(
+                    request,
+                    plugin,
+                    id,
+                    item_kind,
+                    Then::Download { choices },
+                    None,
+                )
             }
         }
     }
@@ -3674,6 +3807,7 @@ impl Actor {
         self.shared.emit(Event::SourceLibrary(snapshot));
         // Radio's liked songs come from these lists too (ADR-0035).
         self.publish_radio();
+        self.check_refreshes();
     }
 
     /// After the `Sources` slice: the `SourceLibrary` slice follows when the
@@ -3876,6 +4010,141 @@ impl Actor {
         crate::for_you::covered(&ctx)
     }
 
+    // ---- Refresh and whole lists (ADR-0044) ----------------------------
+
+    /// `Refresh`: reloads what the page shows, past what the core keeps for
+    /// it; `Event::Refreshed` follows once every part has answered.
+    fn refresh(&mut self, id: CommandId, page: crate::types::RefreshPage) -> Result<(), CoreError> {
+        use crate::types::RefreshPage;
+        match page {
+            // The library's own lists: the apps read them again.
+            RefreshPage::Songs | RefreshPage::Home { for_you: false } => self.refreshed(id, None),
+            RefreshPage::Playlist { id: playlist } => {
+                self.require_playlist(playlist)?;
+                self.refreshed(id, None);
+            }
+            RefreshPage::Album { id: album } => {
+                if self.library.album(album)?.is_none() {
+                    return Err(CoreError::Other(format!("there is no album {album}")));
+                }
+                self.refreshed(id, None);
+            }
+            RefreshPage::Artist { id: artist } => {
+                if self.library.artist(artist)?.is_none() {
+                    return Err(CoreError::Other(format!("there is no artist {artist}")));
+                }
+                self.refreshed(id, None);
+            }
+            RefreshPage::ForYou | RefreshPage::Home { for_you: true } => {
+                let covered = self.for_you_covered();
+                let start = self.for_you.refresh_everything(&covered, unix_ms());
+                self.start_for_you(start);
+                self.refreshes.push(PendingRefresh {
+                    request: id,
+                    for_you: true,
+                    lists: Vec::new(),
+                });
+                // For You shows Radio, whose liked songs need the sources' lists.
+                self.refresh_unloaded_likes();
+                self.publish_for_you();
+            }
+            RefreshPage::Albums | RefreshPage::Artists | RefreshPage::Playlists | RefreshPage::Favourites => {
+                let mut lists = Vec::new();
+                for (plugin, ..) in self.sources.library_sources() {
+                    match self.sources.fetch_library(&plugin) {
+                        Ok(()) => {
+                            self.source_lists.loading(&plugin);
+                            lists.push(plugin);
+                        }
+                        Err(e) => tracing::info!(%plugin, "its lists could not be refreshed: {e}"),
+                    }
+                }
+                self.refreshes.push(PendingRefresh {
+                    request: id,
+                    for_you: false,
+                    lists,
+                });
+                self.publish_source_library();
+            }
+            RefreshPage::Search { query, scope } => self.search(id, query, &scope, true)?,
+            RefreshPage::Discover { source } => self.discover(id, source, true)?,
+            RefreshPage::Source {
+                plugin,
+                node,
+                item_kind,
+            } => self.sources.refresh_browse(id, plugin, node, item_kind)?,
+        }
+        Ok(())
+    }
+
+    fn refreshed(&self, request: CommandId, error: Option<String>) {
+        self.shared.emit(Event::Refreshed { request, error });
+    }
+
+    /// Ends the refreshes whose parts have all answered: For You loads
+    /// nothing more, and none of their sources' lists is loading.
+    fn check_refreshes(&mut self) {
+        if self.refreshes.is_empty() {
+            return;
+        }
+        let for_you_busy = self.for_you.busy();
+        let pending = std::mem::take(&mut self.refreshes);
+        for refresh in pending {
+            let waiting = (refresh.for_you && for_you_busy)
+                || refresh
+                    .lists
+                    .iter()
+                    .any(|plugin| self.source_lists.loading_any(plugin));
+            if waiting {
+                self.refreshes.push(refresh);
+                continue;
+            }
+            let error = if refresh.for_you {
+                self.for_you.first_error()
+            } else {
+                refresh
+                    .lists
+                    .iter()
+                    .find_map(|plugin| self.source_lists.first_error(plugin))
+            };
+            self.refreshed(refresh.request, error);
+        }
+    }
+
+    /// A Shuffle with no song chosen (`start` 0) gathers its source's whole
+    /// list first: what stops it, and it is the gathering now.
+    fn start_gathering(
+        &mut self,
+        id: CommandId,
+        start: usize,
+        shuffle: bool,
+    ) -> Option<jf_plugin_host::Cancel> {
+        if !(shuffle && start == 0) {
+            return None;
+        }
+        let cancel = jf_plugin_host::Cancel::new();
+        self.gathering = Some((id, cancel.clone()));
+        Some(cancel)
+    }
+
+    /// Stops the Shuffle gathering its list, if one is: the queue stays as it
+    /// is, and the apps hear it is done.
+    fn stop_gathering(&mut self) {
+        if let Some((request, cancel)) = self.gathering.take() {
+            cancel.cancel();
+            self.shared.emit(Event::CollectionLoading(Arc::new(
+                crate::types::CollectionLoading {
+                    request,
+                    loaded: 0,
+                    total: None,
+                    limit: jf_plugin_host::gather::SONGS,
+                    done: true,
+                    capped: false,
+                },
+            )));
+        }
+    }
+
     /// `RefreshForYou`: loads what is stale, or one source at once; the
     /// slice goes out at once with what is kept.
     fn refresh_for_you(&mut self, plugin: Option<&str>) -> Result<(), CoreError> {
@@ -3985,6 +4254,7 @@ impl Actor {
             .for_you
             .snapshot(&covered, &self.library, ctx.as_deref(), unix_ms());
         self.shared.emit(Event::ForYou(Arc::new(snapshot)));
+        self.check_refreshes();
     }
 
     /// After the `Sources` slice, once For You has been asked for: a
@@ -4453,10 +4723,17 @@ impl Actor {
         }
     }
 
-    fn discover(&mut self, id: CommandId, source: String) -> Result<(), CoreError> {
+    /// `Discover`, or with `fresh` its page's Refresh (ADR-0044): no kept
+    /// page first, the fresh one always (a failure keeps the shelves shown
+    /// last, with the error), then `Event::Refreshed`.
+    fn discover(&mut self, id: CommandId, source: String, fresh: bool) -> Result<(), CoreError> {
         if source == sources::LIBRARY {
             let page = crate::discover::library_page(&self.library, id, unix_ms());
+            let error = page.error.clone();
             self.shared.emit(Event::Discover(Arc::new(page)));
+            if fresh {
+                self.refreshed(id, error);
+            }
             return Ok(());
         }
         let ctx = self
@@ -4473,7 +4750,7 @@ impl Actor {
             // it differs. A refresh that fails leaves the last page showing.
             let info = ctx.host.plugin(&source);
             let kept = info.as_ref().and_then(|info| ctx.kept_pages.get(info, unix_ms()));
-            if let Some(kept) = &kept {
+            if let Some(kept) = kept.as_ref().filter(|_| !fresh) {
                 shared.emit(Event::Discover(Arc::new(page_of(
                     &ctx,
                     &source,
@@ -4482,6 +4759,29 @@ impl Actor {
                 ))));
             }
             let (shelves, error) = source_shelves(&ctx, &source);
+            if fresh {
+                // A refresh that fails keeps the page shown last, saying why.
+                let shown = match (&error, &kept) {
+                    (Some(_), Some(kept)) => &kept.shelves,
+                    _ => &shelves,
+                };
+                let mut page = page_of(&ctx, &source, id, shown);
+                page.error.clone_from(&error);
+                shared.emit(Event::Discover(Arc::new(page)));
+                if error.is_none()
+                    && let Some(info) = &info
+                {
+                    ctx.kept_pages.put(
+                        info,
+                        KeptPage {
+                            shelves,
+                            at_ms: unix_ms(),
+                        },
+                    );
+                }
+                shared.emit(Event::Refreshed { request: id, error });
+                return;
+            }
             if error.is_none()
                 && let Some(info) = &info
             {
