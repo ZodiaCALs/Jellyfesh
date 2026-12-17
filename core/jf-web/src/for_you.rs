@@ -295,6 +295,29 @@ impl ForYou {
         newest_play_ms: Option<i64>,
         now_ms: i64,
     ) -> Start {
+        self.start(plugin, covered, newest_play_ms, now_ms, false)
+    }
+
+    /// What the page's Refresh asks (ADR-0044), as the core's: every source's shelf and Because
+    /// You Played, however new, except what is loading already and the sources that do not
+    /// recommend for the person.
+    pub fn refresh_everything(&mut self, covered: &[Covered], now_ms: i64) -> Start {
+        self.start(None, covered, None, now_ms, true)
+    }
+
+    /// Something is loading: a source's shelf, or Because You Played.
+    pub fn busy(&self) -> bool {
+        !self.loading.is_empty() || self.because_loading
+    }
+
+    fn start(
+        &mut self,
+        plugin: Option<&str>,
+        covered: &[Covered],
+        newest_play_ms: Option<i64>,
+        now_ms: i64,
+        everything: bool,
+    ) -> Start {
         let mut start = Start::default();
         for source in covered {
             if plugin.is_some_and(|p| p != source.plugin)
@@ -306,7 +329,7 @@ impl ForYou {
             let fresh = self
                 .kept(&source.plugin, source.account.as_deref())
                 .is_some_and(|k| now_ms - k.refreshed_at_ms < STALE_MS);
-            if plugin.is_some() || !fresh || self.errors.contains_key(&source.plugin) {
+            if everything || plugin.is_some() || !fresh || self.errors.contains_key(&source.plugin) {
                 start.sources.push(source.plugin.clone());
                 self.loading.insert(
                     source.plugin.clone(),
@@ -316,9 +339,10 @@ impl ForYou {
             }
         }
         if plugin.is_none() && !self.because_loading {
-            start.because = self
-                .because_made_at_ms
-                .is_none_or(|made| now_ms - made >= STALE_MS)
+            start.because = everything
+                || self
+                    .because_made_at_ms
+                    .is_none_or(|made| now_ms - made >= STALE_MS)
                 || newest_play_ms != self.because_from_ms;
             self.because_loading = start.because;
         }
@@ -601,6 +625,44 @@ mod tests {
         assert_eq!(
             page.refresh(Some("p"), &covered, Some(5), 2_000).sources,
             vec!["p".to_owned()]
+        );
+    }
+
+    /// The page's Refresh (ADR-0044) asks everything, however new, but not what is loading; it
+    /// is busy until every part answered, as the core's.
+    #[test]
+    fn the_pages_refresh_asks_everything_however_new() {
+        let covered = vec![Covered {
+            plugin: "p".into(),
+            name: "P".into(),
+            attribution: None,
+            account: None,
+            version: "1.0.0".into(),
+        }];
+        let mut page = ForYou::default();
+        page.refresh(None, &covered, None, 1_000);
+        assert!(page.busy());
+        page.on_source("p", None, Ok(Vec::new()), None, 1_000);
+        page.on_because(Vec::new(), None, 1_000);
+        assert!(!page.busy());
+        assert_eq!(
+            page.refresh(None, &covered, None, 2_000),
+            Start::default(),
+            "new: nothing"
+        );
+        let start = page.refresh_everything(&covered, 2_000);
+        assert_eq!(
+            start,
+            Start {
+                sources: vec!["p".into()],
+                because: true
+            }
+        );
+        assert!(page.busy());
+        assert_eq!(
+            page.refresh_everything(&covered, 2_001),
+            Start::default(),
+            "what is loading is waited for, not asked again"
         );
     }
 }
