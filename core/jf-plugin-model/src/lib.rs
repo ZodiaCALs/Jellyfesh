@@ -25,6 +25,8 @@
 //! * [`crypto`] (feature `crypto`): the `crypto` import's primitives.
 //! * [`filenames`]: download file names, from the person's template, safe on
 //!   every platform (ADR-0025; the core and Jellyfesh Web share them).
+//! * [`gather`]: every page of a source's list before a Shuffle, up to a
+//!   limit (ADR-0044; the core and Jellyfesh Web share it).
 //! * [`HostError`], [`CallError`]: the host API's errors.
 
 pub mod allow;
@@ -34,6 +36,7 @@ pub mod community;
 pub mod crypto;
 mod error;
 pub mod filenames;
+pub mod gather;
 pub mod http;
 pub mod install;
 pub mod l10n;
