@@ -1570,6 +1570,80 @@ impl Collections {
 
 // ---- the sources' likes and playlists, downloads --------------------------------------------
 
+/// A Shuffle gathering a source's whole list before it shuffles (ADR-0044), by the rules the
+/// core gathers with (`jf_plugin_model::gather`): at most `limit()` songs, `page_size()` items
+/// asked per page, one page after another. The page asks for each page: `asking(cursor)`, then
+/// `add(page)` with what came, until `add` gives no next cursor.
+#[wasm_bindgen]
+#[derive(Debug, Default)]
+pub struct Gather {
+    inner: jf_plugin_model::gather::Gather,
+}
+
+#[wasm_bindgen]
+impl Gather {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Gather {
+        Gather::default()
+    }
+
+    /// The items asked for per page.
+    pub fn page_size() -> u32 {
+        jf_plugin_model::gather::PAGE
+    }
+
+    /// The most songs a Shuffle gathers.
+    pub fn limit() -> u32 {
+        jf_plugin_model::gather::SONGS as u32
+    }
+
+    /// The cursor the current list's next page is asked with (none for its first).
+    pub fn asking(&mut self, cursor: Option<String>) {
+        self.inner.asking(cursor.as_deref());
+    }
+
+    /// The page that came (`ItemPage`); the cursor of the next one to ask for, or none once the
+    /// list is in or the gathering is full.
+    pub fn add(&mut self, page: &str) -> Result<Option<String>, JsError> {
+        Ok(self.inner.add(parse(page, "page")?))
+    }
+
+    /// No more is asked for: the limit of songs or pages is reached.
+    pub fn full(&self) -> bool {
+        self.inner.full()
+    }
+
+    /// Another list follows (an artist's next album).
+    pub fn next_list(&mut self) {
+        self.inner.next_list();
+    }
+
+    /// A list was left out (an artist's albums past the ones looked into).
+    pub fn more_left(&mut self) {
+        self.inner.more_left();
+    }
+
+    /// The songs gathered so far.
+    pub fn songs(&self) -> u32 {
+        u32::try_from(self.inner.songs()).unwrap_or(u32::MAX)
+    }
+
+    /// How many items the first list has, when its first page said.
+    pub fn total(&self) -> Option<u32> {
+        self.inner.total()
+    }
+
+    /// The list had more songs than were gathered: "Shuffling the first {n} songs.".
+    pub fn capped(&self) -> bool {
+        self.inner.capped()
+    }
+
+    /// The items gathered (`Item` list), in the list's order.
+    pub fn items(&self) -> String {
+        json(&self.inner.items())
+    }
+}
+
 /// How many entries each of a source's lists asks for first.
 #[wasm_bindgen]
 pub fn source_library_first_page() -> u32 {
@@ -2022,6 +2096,18 @@ impl ForYou {
             now_ms as i64,
         );
         Ok(json(&start))
+    }
+
+    /// What the page's Refresh asks now (ADR-0044): every source's shelf and Because You Played,
+    /// however new (`for_you::Start`), except what is loading already.
+    pub fn refresh_everything(&mut self, covered: &str, now_ms: f64) -> Result<String, JsError> {
+        let covered: Vec<for_you::Covered> = parse(covered, "covered")?;
+        Ok(json(&self.inner.refresh_everything(&covered, now_ms as i64)))
+    }
+
+    /// Something is loading: a source's shelf, or Because You Played.
+    pub fn busy(&self) -> bool {
+        self.inner.busy()
     }
 
     /// A source's recommendations (`items`: `Item` list), or why there are none (`error`), asked
