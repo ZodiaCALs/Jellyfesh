@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import org.jellyfesh.android.ui.components.PullToRefresh
+import org.jellyfesh.android.ui.components.rememberPageRefresh
+import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.ui.components.EmptyState
@@ -59,14 +62,18 @@ import org.jellyfesh.logic.state.CoreState
 fun ForYouScreen(state: CoreState) {
     RefreshForYouOnShow()
     val chrome = LocalChromePadding.current
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarFade(),
-        contentPadding = PaddingValues(bottom = chrome.calculateBottomPadding() + 16.dp),
-    ) {
-        item(key = "title") {
-            ScreenTitle(stringResource(R.string.discover_for_you), modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars))
+    // Pull to refresh (ADR-0044): every shelf and Because You Played, however new.
+    val refresh = rememberPageRefresh({ RefreshPage.ForYou })
+    PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().statusBarFade(),
+            contentPadding = PaddingValues(bottom = chrome.calculateBottomPadding() + 16.dp),
+        ) {
+            item(key = "title") {
+                ScreenTitle(stringResource(R.string.discover_for_you), modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars))
+            }
+            forYouShelves(state)
         }
-        forYouShelves(state)
     }
 }
 

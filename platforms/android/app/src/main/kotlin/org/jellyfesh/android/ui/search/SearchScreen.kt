@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,6 +70,9 @@ import org.jellyfesh.android.ui.components.InitialTile
 import org.jellyfesh.android.ui.components.JfIcon
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.components.NavRow
+import org.jellyfesh.android.ui.components.PullToRefresh
+import org.jellyfesh.android.ui.components.rememberPageRefresh
+import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.ScreenTitle
 import org.jellyfesh.android.ui.components.SectionHeader
@@ -132,7 +136,15 @@ fun SearchScreen(state: CoreState) {
         val id = graph.send(Command.Search(query, SearchScope.All))
         search = SearchModel.requestSent(search, query, id)
     }
-    LaunchedEffect(query, state.libraryRevision) {
+    // Pull to refresh (ADR-0044): the same words, every source asked afresh (the shown results
+    // stay until each answers) and the library's query run again.
+    var libraryReads by remember { mutableIntStateOf(0) }
+    val refresh = rememberPageRefresh(
+        { search.query.takeIf { it.isNotBlank() }?.let { RefreshPage.Search(it, SearchScope.All) } },
+        onSent = { search = SearchModel.refreshing(search, it) },
+        reload = { libraryReads++ },
+    )
+    LaunchedEffect(query, state.libraryRevision, libraryReads) {
         if (query.isBlank()) return@LaunchedEffect
         delay(SearchModel.DEBOUNCE_MS)
         val q = query
@@ -152,96 +164,98 @@ fun SearchScreen(state: CoreState) {
 
     val playing = state.nowPlaying?.track
     val cardPx = with(LocalDensity.current) { 148.dp.roundToPx() }
-    LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "title") { ScreenTitle(stringResource(R.string.tab_search), Modifier.windowInsetsPadding(WindowInsets.statusBars)) }
-        item(key = "field") {
-            SearchField(
-                query = query,
-                onQuery = { query = it },
-                onSubmit = { keyboard?.hide() },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
-            )
-        }
-        if (search.isBlank) {
-            item(key = "hint") {
-                EmptyState(R.drawable.ic_search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body))
-            }
-            return@LazyColumn
-        }
-        // The tabs: All, Library, then each source that answered (docs/ui.md, "Search").
-        val tab = SearchModel.shownTab(search)
-        item(key = "tabs") {
-            PillTabs(
-                options = SearchModel.tabs(search),
-                selected = tab,
-                label = { searchTabLabel(it, state) },
-                onSelect = { search = SearchModel.selectTab(search, it) },
-                description = stringResource(R.string.tab_search),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
-        val library = search.library
-        val sourcesUnavailable = search.sourcesUnavailable && YourSources.anyOn(state.sources.plugins)
-        when (tab) {
-            SearchTab.All -> {
-                if (search.libraryQuery == search.query && !search.hasResults && search.done) {
-                    item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
-                }
-                libraryResults(library, playing, cardPx, graph::send, nav, actions)
-                // Then From Your Sources: one group per source that allows merging, as each answers,
-                // then a link to the tab of each source whose terms keep its results apart. The
-                // heading shows only over a group or the note, never over nothing.
-                val merged = SearchModel.mergedSections(search)
-                val separate = SearchModel.separateSections(search)
-                if (SearchModel.showsFromSources(search, sourcesUnavailable)) {
-                    item(key = "src-h") { SectionHeader(stringResource(R.string.search_from_sources)) }
-                }
-                if (sourcesUnavailable) {
-                    item(key = "src-unavailable") { Notice(stringResource(R.string.search_sources_unavailable)) }
-                }
-                merged.forEach { section -> sourceGroup(section, state, playing, graph::send, nav, actions, withName = true) }
-                separate.forEach { section ->
-                    item(key = "src-${section.source}-apart") {
-                        val plugin = state.sources.plugins.firstOrNull { it.id == section.source }
-                        val name = plugin?.name ?: section.source
-                        NavRow(
-                            stringResource(R.string.search_results_from, name),
-                            Links.attributedService(state.sources, section.source)?.let { stringResource(R.string.source_attribution, it) },
-                            onClick = { search = SearchModel.selectTab(search, SearchTab.Source(section.source)) },
-                            leading = { PluginIcon(name, plugin?.icon) },
-                        )
-                    }
-                }
-            }
-            SearchTab.Library -> {
-                if (search.libraryQuery == search.query && library.isEmpty) {
-                    item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
-                }
-                libraryResults(library, playing, cardPx, graph::send, nav, actions)
-            }
-            is SearchTab.Source -> SearchModel.sourceTab(search, tab.source)?.let { section ->
-                if (section.tabGroups.isEmpty() && section.error == null) {
-                    item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), null) }
-                }
-                sourceTabGroups(
-                    section,
-                    search,
-                    state,
-                    playing,
-                    graph::send,
-                    nav,
-                    actions,
-                    onShowMore = { kind ->
-                        SearchModel.showMore(search, section.source, kind)?.let { command ->
-                            search = SearchModel.moreSent(search, section.source, kind, graph.send(command))
-                        }
-                    },
+    PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh, enabled = !search.isBlank) {
+        LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
+            item(key = "title") { ScreenTitle(stringResource(R.string.tab_search), Modifier.windowInsetsPadding(WindowInsets.statusBars)) }
+            item(key = "field") {
+                SearchField(
+                    query = query,
+                    onQuery = { query = it },
+                    onSubmit = { keyboard?.hide() },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
                 )
             }
-        }
-        if (!search.done && tab !is SearchTab.Library) {
-            item(key = "searching") {
-                JfText(stringResource(R.string.search_searching), style = JfType.small, color = Jf.colors.ink50, modifier = Modifier.padding(16.dp))
+            if (search.isBlank) {
+                item(key = "hint") {
+                    EmptyState(R.drawable.ic_search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body))
+                }
+                return@LazyColumn
+            }
+            // The tabs: All, Library, then each source that answered (docs/ui.md, "Search").
+            val tab = SearchModel.shownTab(search)
+            item(key = "tabs") {
+                PillTabs(
+                    options = SearchModel.tabs(search),
+                    selected = tab,
+                    label = { searchTabLabel(it, state) },
+                    onSelect = { search = SearchModel.selectTab(search, it) },
+                    description = stringResource(R.string.tab_search),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            val library = search.library
+            val sourcesUnavailable = search.sourcesUnavailable && YourSources.anyOn(state.sources.plugins)
+            when (tab) {
+                SearchTab.All -> {
+                    if (search.libraryQuery == search.query && !search.hasResults && search.done) {
+                        item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
+                    }
+                    libraryResults(library, playing, cardPx, graph::send, nav, actions)
+                    // Then From Your Sources: one group per source that allows merging, as each answers,
+                    // then a link to the tab of each source whose terms keep its results apart. The
+                    // heading shows only over a group or the note, never over nothing.
+                    val merged = SearchModel.mergedSections(search)
+                    val separate = SearchModel.separateSections(search)
+                    if (SearchModel.showsFromSources(search, sourcesUnavailable)) {
+                        item(key = "src-h") { SectionHeader(stringResource(R.string.search_from_sources)) }
+                    }
+                    if (sourcesUnavailable) {
+                        item(key = "src-unavailable") { Notice(stringResource(R.string.search_sources_unavailable)) }
+                    }
+                    merged.forEach { section -> sourceGroup(section, state, playing, graph::send, nav, actions, withName = true) }
+                    separate.forEach { section ->
+                        item(key = "src-${section.source}-apart") {
+                            val plugin = state.sources.plugins.firstOrNull { it.id == section.source }
+                            val name = plugin?.name ?: section.source
+                            NavRow(
+                                stringResource(R.string.search_results_from, name),
+                                Links.attributedService(state.sources, section.source)?.let { stringResource(R.string.source_attribution, it) },
+                                onClick = { search = SearchModel.selectTab(search, SearchTab.Source(section.source)) },
+                                leading = { PluginIcon(name, plugin?.icon) },
+                            )
+                        }
+                    }
+                }
+                SearchTab.Library -> {
+                    if (search.libraryQuery == search.query && library.isEmpty) {
+                        item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
+                    }
+                    libraryResults(library, playing, cardPx, graph::send, nav, actions)
+                }
+                is SearchTab.Source -> SearchModel.sourceTab(search, tab.source)?.let { section ->
+                    if (section.tabGroups.isEmpty() && section.error == null) {
+                        item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), null) }
+                    }
+                    sourceTabGroups(
+                        section,
+                        search,
+                        state,
+                        playing,
+                        graph::send,
+                        nav,
+                        actions,
+                        onShowMore = { kind ->
+                            SearchModel.showMore(search, section.source, kind)?.let { command ->
+                                search = SearchModel.moreSent(search, section.source, kind, graph.send(command))
+                            }
+                        },
+                    )
+                }
+            }
+            if (!search.done && tab !is SearchTab.Library) {
+                item(key = "searching") {
+                    JfText(stringResource(R.string.search_searching), style = JfType.small, color = Jf.colors.ink50, modifier = Modifier.padding(16.dp))
+                }
             }
         }
     }

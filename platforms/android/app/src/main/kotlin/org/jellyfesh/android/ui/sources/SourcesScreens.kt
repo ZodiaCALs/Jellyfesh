@@ -41,6 +41,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.jellyfesh.logic.sources.SettingsSchema
 import org.jellyfesh.android.ui.components.WrapRow
+import org.jellyfesh.android.ui.components.PullToRefresh
+import org.jellyfesh.android.ui.components.rememberPageRefresh
+import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.ui.components.SheetAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
@@ -667,106 +670,112 @@ fun SourceBrowseScreen(screen: Screen.SourceBrowse, state: CoreState) {
     val playing = state.nowPlaying?.track
     val moreLabel = stringResource(R.string.action_more)
     val source = state.sources.plugins.filter { it.id == pluginId }
+    // Pull to refresh, or Refresh in More (ADR-0044): the first page afresh, answered to the
+    // Refresh's id, replaces the rows when it comes.
+    val refresh = rememberPageRefresh({ RefreshPage.Source(pluginId, node, screen.kind) }, onSent = { browse = BrowseModel.refreshing(browse, it) })
+    val refreshAction = SheetAction(stringResource(R.string.action_refresh), R.drawable.ic_refresh) { refresh.refresh() }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
-            item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
-            if (collection && container != null) {
-                item(key = "header") {
-                    val songs = browse.tracks.size.takeIf { browse.complete && it > 0 }
-                    AlbumHeader(
-                        art = picture,
-                        title = screen.title,
-                        artist = screen.subtitle?.takeIf { it.isNotBlank() },
-                        details = songs?.let { pluralStringResource(R.plurals.count_songs, it, it) },
-                        onArtist = null,
-                        kind = stringResource(if (screen.kind == ItemKind.Album) R.string.kind_album else R.string.kind_playlist),
-                        note = credit,
-                    )
-                }
-                if (songsElsewhere) {
-                    item(key = "songs-elsewhere") {
-                        val service = state.sources.plugins.firstOrNull { it.id == pluginId }?.name ?: pluginId
-                        Notice(stringResource(R.string.source_playlist_songs_elsewhere, service, service))
+        PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
+                item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
+                if (collection && container != null) {
+                    item(key = "header") {
+                        val songs = browse.tracks.size.takeIf { browse.complete && it > 0 }
+                        AlbumHeader(
+                            art = picture,
+                            title = screen.title,
+                            artist = screen.subtitle?.takeIf { it.isNotBlank() },
+                            details = songs?.let { pluralStringResource(R.plurals.count_songs, it, it) },
+                            onArtist = null,
+                            kind = stringResource(if (screen.kind == ItemKind.Album) R.string.kind_album else R.string.kind_playlist),
+                            note = credit,
+                        )
                     }
-                }
-                item(key = "actions") {
-                    when {
-                        browse.playable || songsElsewhere -> PlayButtons(
-                            onPlay = { graph.send(Command.PlayCollection(container, 0, false)) },
-                            onShuffle = { graph.send(Command.PlayCollection(container, 0, true)) },
-                        ) {
-                            JfIconButton(R.drawable.ic_more, moreLabel, {
-                                actions.showForCollection(screen.title, screen.subtitle, container, withPlay = false, link = screen.link, extra = listOfNotNull(infoAction))
-                            })
-                        }
-                        // None of its songs plays here: its service is where they play.
-                        BrowseModel.opensLink(browse, screen.link) && link != null -> Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            JfButton(actions.openInLabel(pluginId), { actions.openLink(link) }, style = ButtonStyle.Accent, icon = R.drawable.ic_external)
-                        }
-                        link != null -> Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            JfIconButton(R.drawable.ic_more, moreLabel, {
-                                actions.openLinkAction(screen.link, pluginId)?.let { open -> actions.showSheetActions(screen.title, screen.subtitle, listOf(open)) }
-                            })
+                    if (songsElsewhere) {
+                        item(key = "songs-elsewhere") {
+                            val service = state.sources.plugins.firstOrNull { it.id == pluginId }?.name ?: pluginId
+                            Notice(stringResource(R.string.source_playlist_songs_elsewhere, service, service))
                         }
                     }
-                }
-            } else {
-                // An artist's picture above the name.
-                if (kind == ItemKind.Artist && picture != null) {
-                    item(key = "picture") {
-                        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-                            org.jellyfesh.android.ui.components.ArtworkImage(picture, screen.title, 160.dp, androidx.compose.foundation.shape.CircleShape)
+                    item(key = "actions") {
+                        when {
+                            browse.playable || songsElsewhere -> PlayButtons(
+                                onPlay = { graph.send(Command.PlayCollection(container, 0, false)) },
+                                onShuffle = { graph.send(Command.PlayCollection(container, 0, true)) },
+                            ) {
+                                JfIconButton(R.drawable.ic_more, moreLabel, {
+                                    actions.showForCollection(screen.title, screen.subtitle, container, withPlay = false, link = screen.link, extra = listOfNotNull(infoAction, refreshAction))
+                                })
+                            }
+                            // None of its songs plays here: its service is where they play.
+                            BrowseModel.opensLink(browse, screen.link) && link != null -> Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                JfButton(actions.openInLabel(pluginId), { actions.openLink(link) }, style = ButtonStyle.Accent, icon = R.drawable.ic_external)
+                            }
+                            link != null -> Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                JfIconButton(R.drawable.ic_more, moreLabel, {
+                                    actions.showSheetActions(screen.title, screen.subtitle, listOfNotNull(actions.openLinkAction(screen.link, pluginId), refreshAction))
+                                })
+                            }
+                        }
+                    }
+                } else {
+                    // An artist's picture above the name.
+                    if (kind == ItemKind.Artist && picture != null) {
+                        item(key = "picture") {
+                            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                                org.jellyfesh.android.ui.components.ArtworkImage(picture, screen.title, 160.dp, androidx.compose.foundation.shape.CircleShape)
+                            }
+                        }
+                    }
+                    // "Content from {Service}" for a source whose terms ask for the credit; on the source's
+                    // own page, "Signed in as …" and its Accounts button (ADR-0029 §1).
+                    item(key = "title") {
+                        val own = source.firstOrNull()?.takeIf { node == null }
+                        ScreenTitle(screen.title, subtitle = listOfNotNull(own?.let { pluginStatus(it) }, credit).joinToString("\n").ifEmpty { null }) {
+                            own?.let { AccountsButton(it) }
                         }
                     }
                 }
-                // "Content from {Service}" for a source whose terms ask for the credit; on the source's
-                // own page, "Signed in as …" and its Accounts button (ADR-0029 §1).
-                item(key = "title") {
-                    val own = source.firstOrNull()?.takeIf { node == null }
-                    ScreenTitle(screen.title, subtitle = listOfNotNull(own?.let { pluginStatus(it) }, credit).joinToString("\n").ifEmpty { null }) {
-                        own?.let { AccountsButton(it) }
+                // Android 17: a source on the home network needs Local Network access (after the
+                // header, which the top bar's title follows).
+                item(key = "local-network") { LocalNetworkNotice(source) }
+                details.page?.description?.takeIf { it.isNotBlank() }?.let { text ->
+                    item(key = "blurb") { Blurb(text, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                }
+                itemsIndexed(browse.items, key = { i, it -> "$i-${it.id}" }) { i, item ->
+                    val action = SourceItems.mainAction(item, browse.items)
+                    SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions), number = numbers.getOrNull(i)) {
+                        runItemAction(action, graph::send, nav::push, actions::openLink)
                     }
                 }
-            }
-            // Android 17: a source on the home network needs Local Network access (after the
-            // header, which the top bar's title follows).
-            item(key = "local-network") { LocalNetworkNotice(source) }
-            details.page?.description?.takeIf { it.isNotBlank() }?.let { text ->
-                item(key = "blurb") { Blurb(text, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-            }
-            itemsIndexed(browse.items, key = { i, it -> "$i-${it.id}" }) { i, item ->
-                val action = SourceItems.mainAction(item, browse.items)
-                SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions), number = numbers.getOrNull(i)) {
-                    runItemAction(action, graph::send, nav::push, actions::openLink)
+                val error = browse.error
+                when {
+                    browse.unavailable -> item(key = "state") { Notice(stringResource(R.string.not_available_yet)) }
+                    error != null -> item(key = "state") { Notice(error, warning = true, title = stringResource(R.string.browse_failed_title)) }
+                    // Asking, or about to ask, for the first page.
+                    browse.loading || (browse.items.isEmpty() && browse.nextPage == 0) -> item(key = "state") { LoadingRow() }
+                    browse.nextPage != null && browse.items.isNotEmpty() -> item(key = "state") {
+                        Row(Modifier.padding(16.dp)) { JfButton(stringResource(R.string.action_load_more), { browse = BrowseModel.loadMore(browse, pluginId, node, graph::send) }) }
+                    }
+                    browse.items.isEmpty() -> item(key = "state") { EmptyState(R.drawable.ic_folder, stringResource(R.string.browse_empty), null) }
                 }
-            }
-            val error = browse.error
-            when {
-                browse.unavailable -> item(key = "state") { Notice(stringResource(R.string.not_available_yet)) }
-                error != null -> item(key = "state") { Notice(error, warning = true, title = stringResource(R.string.browse_failed_title)) }
-                // Asking, or about to ask, for the first page.
-                browse.loading || (browse.items.isEmpty() && browse.nextPage == 0) -> item(key = "state") { LoadingRow() }
-                browse.nextPage != null && browse.items.isNotEmpty() -> item(key = "state") {
-                    Row(Modifier.padding(16.dp)) { JfButton(stringResource(R.string.action_load_more), { browse = BrowseModel.loadMore(browse, pluginId, node, graph::send) }) }
+                // "12 songs, 48 minutes" once every page has arrived.
+                if (collection && browse.complete && error == null && browse.tracks.isNotEmpty()) {
+                    item(key = "footer") { SongsFooter(browse.tracks.size, browse.totalMs) }
                 }
-                browse.items.isEmpty() -> item(key = "state") { EmptyState(R.drawable.ic_folder, stringResource(R.string.browse_empty), null) }
-            }
-            // "12 songs, 48 minutes" once every page has arrived.
-            if (collection && browse.complete && error == null && browse.tracks.isNotEmpty()) {
-                item(key = "footer") { SongsFooter(browse.tracks.size, browse.totalMs) }
-            }
-            // A source's own page: the update notice, and what it gives Jellyfesh at its end.
-            if (node == null) {
-                source.firstOrNull()?.let { plugin ->
-                    item(key = "update") { SourceUpdateNotice(plugin, state.sources) }
-                    item(key = "offers") { SourceOffersList(plugin) }
+                // A source's own page: the update notice, and what it gives Jellyfesh at its end.
+                if (node == null) {
+                    source.firstOrNull()?.let { plugin ->
+                        item(key = "update") { SourceUpdateNotice(plugin, state.sources) }
+                        item(key = "offers") { SourceOffersList(plugin) }
+                    }
                 }
             }
         }
         BackBar(onBack = nav::back, title = screen.title.takeIf { collection && headerGone }, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             if (!collection && container != null) {
                 JfIconButton(R.drawable.ic_more, moreLabel, {
-                    actions.showForCollection(screen.title, null, container, link = screen.link, extra = listOfNotNull(infoAction))
+                    actions.showForCollection(screen.title, null, container, link = screen.link, extra = listOfNotNull(infoAction, refreshAction))
                 }, tint = Jf.colors.ink90)
             }
         }

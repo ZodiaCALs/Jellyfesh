@@ -41,6 +41,8 @@ import org.jellyfesh.android.ui.actions.TrackTarget
 import org.jellyfesh.android.ui.actions.rememberHeart
 import org.jellyfesh.android.ui.actions.rememberNames
 import org.jellyfesh.android.ui.actions.rememberTrackActions
+import org.jellyfesh.android.ui.components.PullToRefresh
+import org.jellyfesh.android.ui.components.rememberPageRefresh
 import org.jellyfesh.android.ui.components.AlbumCard
 import org.jellyfesh.android.ui.components.ArtworkImage
 import org.jellyfesh.android.ui.components.ChoiceRow
@@ -68,6 +70,8 @@ import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfSwitch
 import org.jellyfesh.android.ui.theme.statusBarFade
+import org.jellyfesh.logic.library.Refresh
+import org.jellyfesh.logic.player.RemoteModel
 import org.jellyfesh.logic.nav.ReturnFocus
 import org.jellyfesh.logic.core.AlbumSort
 import org.jellyfesh.logic.core.CollectionRef
@@ -129,13 +133,18 @@ fun LibraryScreen(chosen: LibrarySection, state: CoreState) {
             ScreenTitle(stringResource(sectionLabel(section)), actions = actions)
         }
     }
-    when (section) {
-        LibrarySection.Albums -> AlbumsGrid(state, header)
-        LibrarySection.Artists -> ArtistsList(state, header)
-        LibrarySection.Songs -> SongsList(state, header)
-        LibrarySection.Playlists -> PlaylistsList(state, header)
-        LibrarySection.Favorites -> FavouritesList(state, header)
-        LibrarySection.Downloads -> DownloadsPage(state, header)
+    // Pull to refresh (ADR-0044): the core reloads the sources' parts of the place; the library's
+    // own rows follow the library as it changes. Downloads has nothing to reload.
+    val refresh = rememberPageRefresh({ Refresh.pageOf(section) })
+    PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh, enabled = section != LibrarySection.Downloads) {
+        when (section) {
+            LibrarySection.Albums -> AlbumsGrid(state, header)
+            LibrarySection.Artists -> ArtistsList(state, header)
+            LibrarySection.Songs -> SongsList(state, header)
+            LibrarySection.Playlists -> PlaylistsList(state, header)
+            LibrarySection.Favorites -> FavouritesList(state, header)
+            LibrarySection.Downloads -> DownloadsPage(state, header)
+        }
     }
 }
 
@@ -709,6 +718,7 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
             push = nav::push,
             actions = actions,
             onShowMore = showMore,
+            remote = { RemoteModel.isRemoteSource(state.sources, it) },
         )
     }
 }

@@ -38,6 +38,7 @@ import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.logic.core.CollectionRef
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.SourceLibraryList
@@ -95,7 +96,9 @@ internal fun LazyListScope.sourceLibrarySections(
     push: (Screen) -> Unit,
     actions: TrackActions,
     onShowMore: (String, SourceLibraryList) -> Unit,
-) = sourceLibraryItems({ key, content -> item(key = key) { content() } }, sections, pages, titled, playing, send, push, actions, onShowMore)
+    /** Whether a source's songs play in its service (no Play and Shuffle for all its liked songs). */
+    remote: (String) -> Boolean = { false },
+) = sourceLibraryItems({ key, content -> item(key = key) { content() } }, sections, pages, titled, playing, send, push, actions, onShowMore, remote)
 
 /** [sourceLibrarySections] in a grid (Albums): each heading and row across the whole width. */
 internal fun LazyGridScope.sourceLibrarySections(
@@ -111,7 +114,7 @@ internal fun LazyGridScope.sourceLibrarySections(
     bleed: Dp = 0.dp,
 ) = sourceLibraryItems(
     { key, content -> item(key = key, span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(bleed)) { content() } } },
-    sections, pages, titled, playing, send, push, actions, onShowMore,
+    sections, pages, titled, playing, send, push, actions, onShowMore, { false },
 )
 
 /** Emits one full-width item. */
@@ -129,6 +132,7 @@ private fun sourceLibraryItems(
     push: (Screen) -> Unit,
     actions: TrackActions,
     onShowMore: (String, SourceLibraryList) -> Unit,
+    remote: (String) -> Boolean,
 ) {
     sections.forEach { section ->
         val source = section.source
@@ -153,6 +157,17 @@ private fun sourceLibraryItems(
             val entries = SourceLibraryModel.entries(source.plugin, list, pages)
             val items = entries.map { it.item }
             item.add("$key-h") { SourceListHeading(list, titled) }
+            // The liked songs play and shuffle whole, every page; a Shuffle gathers them all
+            // first (ADR-0044).
+            if (SourceLibraryModel.playsWhole(list, remote(source.plugin))) {
+                item.add("$key-play") {
+                    val liked = CollectionRef.LikedSongs(source.plugin)
+                    PlayButtons(
+                        onPlay = { send(Command.PlayCollection(liked, 0, false)) },
+                        onShuffle = { send(Command.PlayCollection(liked, 0, true)) },
+                    )
+                }
+            }
             if (list.loading && entries.isEmpty()) item.add("$key-loading") { LoadingRow() }
             list.error?.let { error -> item.add("$key-e") { Notice(error, warning = true) } }
             entries.forEach { entry ->

@@ -846,4 +846,11 @@
     <string name="font_device">このデバイスのフォント</string>
     <string name="font_none">フォントが見つかりません</string>
     <string name="font_missing">「%1$s」はこのデバイスにないため、Jellyfesh はシステムフォントを使います。</string>
+    <!-- Refresh and whole lists (v0.1.1, ADR-0044). -->
+    <string name="action_refresh">更新</string>
+    <string name="gather_loading">曲を読み込んでいます… %1$,d</string>
+    <string name="gather_loading_of">曲を読み込んでいます… %1$,d/%2$,d</string>
+    <plurals name="gather_capped">
+        <item quantity="other">最初の %,d 曲をシャッフルします。</item>
+    </plurals>
 </resources>
