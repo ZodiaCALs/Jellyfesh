@@ -199,6 +199,34 @@ enum NowPlayingMotion {
     }
 }
 
+/// Switching places, pages and Now Playing (ADR-0045, the `switching` tokens): quicker than Misty's
+/// `dur-2` and `dur-3` they replace, on the same curves, with only opacity and offsets moving.
+/// Under reduced motion each is a fade of its own length, at most `dur-1`, and nothing moves.
+enum SwitchMotion {
+    /// How far a page rises as it appears, in points.
+    static let pageRise: CGFloat = 8
+    /// How far Now Playing rises as it opens, and sinks as it closes, in points.
+    static let nowPlayingRise: CGFloat = 32
+    static let nowPlayingSink: CGFloat = 24
+
+    /// A switch under reduced motion: a fade of its own length, at most `dur-1`.
+    static func reduced(_ milliseconds: Int) -> Int {
+        min(milliseconds, Tokens.Motion.dur1Ms)
+    }
+
+    /// A place or page appearing (`switching.page-in`), or the page under one you leave (`page-back`).
+    static func pageMs(back: Bool, reduceMotion: Bool) -> Int {
+        let ms = back ? Tokens.Switching.pageBackMs : Tokens.Switching.pageInMs
+        return reduceMotion ? reduced(ms) : ms
+    }
+
+    /// Now Playing opening (`switching.now-playing-open`, Fluid) or closing (`now-playing-close`, Exit).
+    static func nowPlayingMs(opening: Bool, reduceMotion: Bool) -> Int {
+        let ms = opening ? Tokens.Switching.nowPlayingOpenMs : Tokens.Switching.nowPlayingCloseMs
+        return reduceMotion ? reduced(ms) : ms
+    }
+}
+
 /// Luminous's field (docs/ui.md, "Luminous"): four large aurora glows at the theme hue, as the
 /// owner's mock-up draws them at `field.aurora-strength` 0.75 (Misty's field is about 0.45).
 enum LuminousField {
