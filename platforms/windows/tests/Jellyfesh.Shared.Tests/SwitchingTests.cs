@@ -21,6 +21,8 @@ public class SwitchingTests
         Assert.Equal(SwitchMotion.PageBackMs, Ms("switching", "page-back"));
         Assert.Equal(SwitchMotion.NowPlayingOpenMs, Ms("switching", "now-playing-open"));
         Assert.Equal(SwitchMotion.NowPlayingCloseMs, Ms("switching", "now-playing-close"));
+        Assert.Equal(SwitchMotion.MorphMs, Ms("switching", "morph"));
+        Assert.Equal(SwitchMotion.NowPlayingOpenMs, SwitchMotion.MorphMs); // the artwork lands as Now Playing does
         Assert.Equal(SwitchMotion.ReducedMaxMs, Ms("motion", "dur-1"));
 
         // Quicker than the Misty durations they replace: dur-2 for pages, Deeper's 320 ms.

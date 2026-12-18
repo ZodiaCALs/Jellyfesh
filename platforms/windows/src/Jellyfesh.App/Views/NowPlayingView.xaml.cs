@@ -162,12 +162,17 @@ public sealed partial class NowPlayingView : UserControl
         }
     }
 
-    /// <summary>The artwork will grow from <paramref name="source"/> when Now Playing opens, where the toolkit allows.</summary>
+    /// <summary>
+    /// The artwork will grow from <paramref name="source"/> when Now Playing opens, where the toolkit
+    /// allows, over switching.morph: as long as Now Playing's own rise (ADR-0045).
+    /// </summary>
     public void PrepareArtworkFrom(UIElement source)
     {
         try
         {
-            ConnectedAnimationService.GetForCurrentView().PrepareToAnimate(ArtworkAnimation, source);
+            var service = ConnectedAnimationService.GetForCurrentView();
+            service.DefaultDuration = TimeSpan.FromMilliseconds(SwitchMotion.MorphMs);
+            service.PrepareToAnimate(ArtworkAnimation, source);
             _artworkFromSource = true;
         }
         catch (Exception e) when (e is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
