@@ -2,7 +2,8 @@
 <!--
     Settings (docs/ui.md, "Settings"): Appearance, Playback, Library, Sources and About, with the groups
     in the order every app shows them. Every change goes to the core as a modified Settings slice or its
-    dedicated command; the slice that comes back is what the page shows.
+    dedicated command; the slice that comes back is what the page shows. Like every place's page it is
+    kept once built (ADR-0045): it is the largest page, and was built again on every visit.
 -->
 <shell:JfPage
     x:Class="Jellyfesh.App.Views.SettingsPage"
@@ -12,7 +13,8 @@
     xmlns:settings="using:Jellyfesh.Settings"
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:th="using:Jellyfesh.App.Theming"
-    xmlns:vm="using:Jellyfesh.ViewModels">
+    xmlns:vm="using:Jellyfesh.ViewModels"
+    NavigationCacheMode="Enabled">
 
     <Page.Resources>
         <!-- An accent swatch: a 32 px circle in a 44 px target, with an ink ring when chosen. -->

@@ -142,6 +142,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     private IReadOnlyList<EqPreset> _eqPresets = [];
     private EqPresetChoice? _custom;
 
+    /// <summary>The core's state the page last showed in full (<see cref="Apply"/>).</summary>
+    private CoreSnapshot? _applied;
+
     // ---- appearance ----
     [ObservableProperty]
     private int _appearanceIndex;
@@ -391,6 +394,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     protected override async Task LoadCoreAsync()
     {
+        // Shown again after the library changed (a load instead of OnActivated): catch up first.
+        CatchUp();
         if (_eqPresets.Count == 0)
         {
             var presets = await S.QueryAsync(c => c.EqPresets());
@@ -427,6 +432,21 @@ public sealed partial class SettingsViewModel : PageViewModel
                 S.L.Plural("Count_Albums", (long)st.Albums),
                 S.L.Plural("Count_Artists", (long)st.Artists),
                 TimeFormat.Total(st.TotalDurationMs, S.L));
+        }
+    }
+
+    /// <summary>
+    /// Shown again: the page is kept between visits (ADR-0045), and it heard nothing while hidden, so
+    /// it catches up on the settings, sources and plugins as they are now, unless nothing changed.
+    /// </summary>
+    protected override void OnActivated() => CatchUp();
+
+    private void CatchUp()
+    {
+        var state = S.Hub.State;
+        if (!ReferenceEquals(state, _applied))
+        {
+            Apply(state);
         }
     }
 
@@ -952,6 +972,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private void Apply(CoreSnapshot state)
     {
+        _applied = state;
         var s = state.Settings;
         _syncing = true;
         try
