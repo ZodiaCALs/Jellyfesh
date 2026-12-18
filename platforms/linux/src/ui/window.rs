@@ -805,7 +805,6 @@ pub fn open_now_playing(tab: Option<NowPlayingTab>) {
     if s.now_playing_open.replace(true) {
         return;
     }
-    s.window.add_css_class("np-open");
     s.now_playing_bin.set_visible(true);
     let body = s.body.downgrade();
     s.now_playing_bin.enter(
@@ -830,7 +829,6 @@ pub fn close_now_playing() {
         return;
     }
     crate::ui::frametimes::mark("now-playing close");
-    s.window.remove_css_class("np-open");
     s.body.set_visible(true);
     s.now_playing_bin.leave(
         plan(Transition::NowPlayingClose, crate::ui::style::allowed()),
