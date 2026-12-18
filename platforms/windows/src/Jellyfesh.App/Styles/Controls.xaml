@@ -1123,4 +1123,31 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="0" />
     </Style>
+
+    <!--
+        Lists and grids show their rows with their page (ADR-0045). The default styles give every row
+        theme transitions of its own: each slid in as it first appeared, after the page's own rise, and
+        faded in again as its content arrived, so a page settled long after it showed. Rows still make
+        room while one is dragged to a new place (the queue, a playlist). A list with a style of its
+        own (ShelfStyle, InlineListStyle) sets the same.
+    -->
+    <Style TargetType="ListView" BasedOn="{StaticResource DefaultListViewStyle}">
+        <Setter Property="ItemContainerTransitions">
+            <Setter.Value>
+                <TransitionCollection>
+                    <ReorderThemeTransition />
+                </TransitionCollection>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="GridView" BasedOn="{StaticResource DefaultGridViewStyle}">
+        <Setter Property="ItemContainerTransitions">
+            <Setter.Value>
+                <TransitionCollection>
+                    <ReorderThemeTransition />
+                </TransitionCollection>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>
