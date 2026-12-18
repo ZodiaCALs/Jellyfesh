@@ -912,6 +912,36 @@ ADR-0038, in every app.
   Go to Album as its hint, and choosing it closes Now Playing and opens the
   page the way the player bar's names do.
 
+## Switching (v0.1.1)
+
+ADR-0045, in every app: switching is quick, and the look stays. The lengths
+are the `switching` tokens, on Misty's curves.
+
+* **Places and pages** fade in and rise 8 px over `switching.page-in`
+  (180 ms, Fluid); going back fades the page underneath in over
+  `switching.page-back` (120 ms). Jellyfesh Web's lists raise their first 8
+  rows or covers 16 ms apart (`switching.cascade-step`) over `page-in`; the
+  rest appear with the page.
+* **Now Playing** rises out of the player over `switching.now-playing-open`
+  (240 ms, Fluid) and sinks back over `switching.now-playing-close` (200 ms,
+  Exit). Where the toolkit morphs the player's artwork into Now Playing's
+  (Jellyfesh Web's view transition, Windows' connected animation), the morph
+  takes `switching.morph` (240 ms), as does a cover growing into the page it
+  opens. Its backdrop comes with it; only a new song's crossfades in (dur-4).
+  The player under it fades out and keeps its room, so the page under it
+  does not move, and nothing time-driven runs under Now Playing.
+* **Panes** (Lyrics, Queue, Info, Comments) crossfade over `switching.pane`
+  (120 ms) where an app crossfades them, and switch at once elsewhere.
+* **Sheets, menus and popovers** the app animates grow from 96 % and fade
+  in over `switching.popup` (180 ms); the system's own keep the system's
+  motion.
+* **What moves:** opacity and transforms only. Blur, materials, shadows and
+  layout never animate during a switch, and list rows have no entrance of
+  their own beyond Jellyfesh Web's cascade.
+* **Reduce Motion** (the system's, or Reduce Motion and Transparency): each
+  switch is a fade of its own length, at most dur-1 (160 ms), and nothing
+  moves; with the system's animations off (Linux), nothing animates.
+
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·

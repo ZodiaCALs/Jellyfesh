@@ -136,15 +136,18 @@ accessibility rules are unchanged. Sizes below are tokens
 
 ### Motion
 
-All within Misty's tokens: pages fade in and rise 8 px (`dur-2` Fluid);
-going back fades (`dur-1`); Now Playing opens from the mini-player or bar
-(the artwork grows from the mini-player's where the toolkit allows, else a
-slide and fade, `player.open-now-playing`) and closes with Exit
-(`player.close-now-playing`); sheets and popovers scale from 96 % and fade
-(`dur-2`); theme colours crossfade (`dur-4`). With reduced motion (the
-system's or **Reduce motion and transparency**), everything becomes a short
-fade, the artwork does not scale, the level glyph stands still and lyrics
-jump.
+On Misty's curves, with switches at the `switching` tokens (v0.1.1,
+ADR-0045): pages fade in and rise 8 px (`switching.page-in`, 180 ms, Fluid);
+going back fades (`switching.page-back`, 120 ms); Now Playing opens from the
+mini-player or bar (the artwork grows from the mini-player's where the
+toolkit allows, `switching.morph`, else a slide and fade,
+`switching.now-playing-open`, 240 ms) and closes with Exit
+(`switching.now-playing-close`, 200 ms); sheets and popovers scale from 96 %
+and fade (`switching.popup`, 180 ms); theme colours crossfade (`dur-4`).
+Only opacity and transforms move during a switch. With reduced motion (the
+system's or **Reduce motion and transparency**), every switch becomes a fade
+of at most `dur-1`, the artwork does not scale, the level glyph stands
+still and lyrics jump.
 
 ### Preferences → Appearance (more customization)
 

@@ -87,6 +87,21 @@ The Linux app and Jellyfesh Web run here: the web's own screenshots are
 `JF_SCREENSHOTS=1 npx playwright test screenshots` (`docs/web.md`), and the
 Linux app runs under Xvfb.
 
+### How quickly the apps switch
+
+ADR-0045 measured switching where it can run:
+* **Jellyfesh Web:** `npx playwright test switching` prints how long each
+  place and Now Playing take to arrive, measured in the page; the test fails
+  only past generous budgets (1.5 s for a place, 2 s for Now Playing).
+* **Linux:** with `JELLYFESH_FRAME_TIMES=1`, the app writes every frame of
+  its main window to standard error, `jf-frame <start> <took> <gap>` in µs
+  (how long GTK took for the frame, and the gap since the frame before), and
+  `jf-mark <time> <what>` where each switch starts (a place, Now Playing
+  opening or closing, a pane). Drive it with the `show` action (`gapplication
+  action org.jellyfesh.Jellyfesh show "'albums'"`) and compare the frames
+  after each mark. Under Xvfb GTK draws with software GL, so compare builds
+  run one after the other on the same machine rather than absolute times.
+
 ## 2. The real audio-device path without a sound card (cloud, CI)
 
 ```bash
