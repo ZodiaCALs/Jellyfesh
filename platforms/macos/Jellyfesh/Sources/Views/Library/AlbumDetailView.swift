@@ -17,6 +17,8 @@ struct AlbumDetailView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var selection = Set<TrackItem.ID>()
+    /// Refreshes so far: each reads the album again.
+    @State private var reloads = 0
 
     var body: some View {
         let items = songs.map { TrackItem(song: $0, favorite: favorites.contains($0.reference), numbered: true) }
@@ -54,7 +56,9 @@ struct AlbumDetailView: View {
             playback.play(.album(id: album.id), from: index)
         }
         .navigationTitle(Text(title))
-        .task(id: library.revision) {
+        // Refresh (ADR-0044): the album's songs read again.
+        .pageRefresh(.album(id: album.id), reload: { reloads += 1 })
+        .task(id: PageReads(revision: library.revision, reloads: reloads)) {
             await load()
         }
     }

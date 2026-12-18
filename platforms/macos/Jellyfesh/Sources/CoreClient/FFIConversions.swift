@@ -47,7 +47,35 @@ extension CollectionReference {
         case .songs(let sort, let descending): return .songs(sort: sort.ffi, descending: descending)
         case .tracks(let tracks): return .tracks(tracks: tracks.map(\.ffi))
         case .source(let plugin, let id, let kind): return .source(plugin: plugin, id: id, itemKind: kind.ffi)
+        case .likedSongs(let plugin): return .likedSongs(plugin: plugin)
         }
+    }
+}
+
+extension RefreshTarget {
+    var ffi: RefreshPage {
+        switch self {
+        case .home(let forYou): return .home(forYou: forYou)
+        case .forYou: return .forYou
+        case .songs: return .songs
+        case .albums: return .albums
+        case .artists: return .artists
+        case .playlists: return .playlists
+        case .favourites: return .favourites
+        case .playlist(let id): return .playlist(id: id)
+        case .album(let id): return .album(id: id)
+        case .artist(let id): return .artist(id: id)
+        case .search(let query, let area): return .search(query: query, scope: area.ffi)
+        case .discover(let source): return .discover(source: source)
+        case .source(let plugin, let node, let kind): return .source(plugin: plugin, node: node, itemKind: kind?.ffi)
+        }
+    }
+}
+
+extension CollectionLoadingProgress {
+    init(_ u: CollectionLoadingUpdate) {
+        self.init(request: u.request, loaded: u.loaded, total: u.total, limit: u.limit, done: u.done,
+                  capped: u.capped)
     }
 }
 
@@ -1651,6 +1679,8 @@ extension CoreEvent {
         case .forYou(let snapshot): self = .forYou(ForYouState(snapshot))
         case .aiSorting(let snapshot): self = .aiSorting(AiSortingState(snapshot))
         case .radio(let snapshot): self = .radio(RadioState(snapshot))
+        case .refreshed(let request, let error): self = .refreshed(request: request, error: error)
+        case .collectionLoading(let update): self = .collectionLoading(CollectionLoadingProgress(update))
         }
     }
 }
@@ -1685,6 +1715,7 @@ extension CollectionReference {
         case .artist(let id): self = .artist(id: id)
         case .favorites: self = .favorites
         case .tracks(let tracks): self = .tracks(tracks.map(TrackReference.init))
+        case .likedSongs(let plugin): self = .likedSongs(plugin: plugin)
         default: return nil
         }
     }
@@ -1858,6 +1889,8 @@ extension CoreCommand {
         case .retryDownload(let id): return .retryDownload(id: id)
         case .removeDownload(let id): return .removeDownload(id: id)
         case .removeAllDownloads: return .removeAllDownloads
+        case .refresh(let target): return .refresh(page: target.ffi)
+        case .cancelCollectionLoading(let request): return .cancelCollectionLoading(request: request)
         }
     }
 }

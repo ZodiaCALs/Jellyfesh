@@ -404,6 +404,17 @@ final class SourcesStore {
         browseHandlers[batch.request]?(batch)
     }
 
+    /// Hands the page answering another command to `onPage`: a source page's Refresh, whose first
+    /// page comes as a browse page with the Refresh's id (ADR-0044).
+    func watchBrowse(_ id: CommandID, onPage: @escaping (BrowseBatch) -> Void) {
+        guard id != 0 else { return }
+        browseHandlers[id] = onPage
+        browseOrder.append(id)
+        if browseOrder.count > 64 {
+            browseHandlers[browseOrder.removeFirst()] = nil
+        }
+    }
+
     // MARK: -
 
     private func send(_ command: CoreCommand) {
@@ -432,6 +443,8 @@ final class BrowseModel {
     private(set) var unavailable = false
     /// The first page has arrived.
     private(set) var loaded = false
+    /// Bumped by a Refresh: pages asked for before it are dropped when they come.
+    @ObservationIgnored private var generation = 0
 
     init(plugin: String, node: String?) {
         self.plugin = plugin
@@ -459,13 +472,27 @@ final class BrowseModel {
         request(page: page, sources)
     }
 
+    /// The page's Refresh went out as `request` (ADR-0044): its first page, afresh, replaces the
+    /// rows when it comes; until then they stay. One that fails keeps them (the Refresh says why).
+    func refreshing(_ request: CommandID, _ sources: SourcesStore) {
+        generation += 1
+        let mine = generation
+        isLoading = false
+        sources.watchBrowse(request) { [weak self] batch in
+            guard let self, self.generation == mine else { return }
+            self.replaced(by: batch)
+        }
+    }
+
     private func request(page: UInt32, _ sources: SourcesStore) {
         isLoading = true
         error = nil
+        let mine = generation
         sources.browse(plugin: plugin, node: node, page: page, onPage: { [weak self] batch in
-            self?.received(batch)
+            guard let self, self.generation == mine else { return }
+            self.received(batch)
         }, onFailure: { [weak self] message in
-            guard let self else { return }
+            guard let self, self.generation == mine else { return }
             self.isLoading = false
             if isNotAvailableMessage(message) {
                 self.unavailable = true
@@ -484,6 +511,21 @@ final class BrowseModel {
         let known = Set(items.map(\.id))
         items.append(contentsOf: batch.items.filter { !known.contains($0.id) })
         nextPage = batch.nextPage
+        loaded = true
+    }
+
+    /// A Refresh's first page: the rows start again from it. A failed one keeps the rows shown, or
+    /// says why when there are none.
+    private func replaced(by batch: BrowseBatch) {
+        if let message = batch.error {
+            if items.isEmpty { error = message }
+            return
+        }
+        var seen = Set<String>()
+        items = batch.items.filter { seen.insert($0.id).inserted }
+        nextPage = batch.nextPage
+        error = nil
+        unavailable = false
         loaded = true
     }
 

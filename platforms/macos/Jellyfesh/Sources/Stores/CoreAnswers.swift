@@ -48,6 +48,17 @@ final class CoreAnswers {
         return id
     }
 
+    /// Hands the Discover answers to another command to `onAnswer`: a Discover page's Refresh, which
+    /// the core answers with the page fetched afresh (ADR-0044).
+    func watchDiscover(_ id: CommandID, onAnswer: @escaping (DiscoverAnswer) -> Void) {
+        guard id != 0 else { return }
+        discoverHandlers[id] = onAnswer
+        order.append(id)
+        if order.count > capacity {
+            forget(order.removeFirst())
+        }
+    }
+
     /// A Discover answer. The asker keeps listening: the core answers with the page shown last at
     /// once, then with the fresh page when it differs (ADR-0037).
     func apply(discover answer: DiscoverAnswer) {

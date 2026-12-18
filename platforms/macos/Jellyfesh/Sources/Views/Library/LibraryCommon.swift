@@ -183,7 +183,8 @@ struct AlbumCardMenu: View {
 /// The header of an album, playlist or artist page, the library's and a source's alike (docs/ui.md,
 /// "Album, artist and playlist pages"): Back, the artwork (240 pt, `artwork.radius-grid` on
 /// shadow-2; a circle for an artist), the kind, the title, the artist in accent text (a link when it
-/// opens the artist), the facts and a credit, then the page's actions (Play, Shuffle, More).
+/// opens the artist), the facts and a credit, then the page's actions (Play, Shuffle, More) and its
+/// Refresh (ADR-0044).
 struct CollectionHeader<Actions: View>: View {
     var artwork: ArtworkSource?
     var placeholder: String
@@ -257,6 +258,7 @@ struct CollectionHeader<Actions: View>: View {
                 }
                 HStack(spacing: Tokens.Space.s2) {
                     actions
+                    RefreshButton()
                 }
                 .padding(.top, Tokens.Space.s2)
             }

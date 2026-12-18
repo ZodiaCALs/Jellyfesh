@@ -78,6 +78,8 @@ final class SearchStore {
     @ObservationIgnored private var generation = 0
     /// Show More's commands, by id: the source and kind each one asked for.
     @ObservationIgnored private var moreRequests: [CommandID: String] = [:]
+    /// While the results' Refresh runs (ADR-0044): the sources that answered it so far.
+    @ObservationIgnored private var refreshed: Set<String>?
 
     init(client: CoreClient, tracker: CommandTracker) {
         self.client = client
@@ -113,6 +115,7 @@ final class SearchStore {
         sections = []
         done = false
         libraryArtwork = [:]
+        refreshed = nil
         resetTabs()
         let id = client.send(.search(query: words, area: .all))
         request = id
@@ -131,7 +134,28 @@ final class SearchStore {
         sections = []
         done = false
         libraryArtwork = [:]
+        refreshed = nil
         resetTabs()
+    }
+
+    /// The results' Refresh went out as `id` (ADR-0044): the same words, every source asked afresh.
+    /// What is shown stays, tab included, until each source's fresh answer replaces its section; at
+    /// the end, a section no source answered for again goes. One the core refused keeps them.
+    func refreshing(_ id: CommandID) {
+        guard !query.isEmpty, id != 0 else { return }
+        generation += 1
+        request = id
+        done = false
+        loadingMore = []
+        moreErrors = [:]
+        moreRequests = [:]
+        refreshed = []
+        let mine = generation
+        tracker.watch(id) { [weak self] _ in
+            guard let self, self.generation == mine else { return }
+            self.done = true
+            self.refreshed = nil
+        }
     }
 
     private func resetTabs() {
@@ -152,6 +176,15 @@ final class SearchStore {
             sections.insert(section, at: 0)
         } else {
             sections.append(section)
+        }
+        if var answered = refreshed {
+            answered.insert(batch.source)
+            if batch.done {
+                sections.removeAll { !answered.contains($0.source) }
+                refreshed = nil
+            } else {
+                refreshed = answered
+            }
         }
         if batch.done { done = true }
         if batch.source == Self.library, !section.items.isEmpty {

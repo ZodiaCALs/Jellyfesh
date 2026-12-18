@@ -159,7 +159,7 @@ final class LibraryStore {
         case .tracks(let tracks):
             createPlaylist(name: title, tracks: tracks)
             return
-        case .source:
+        case .source, .likedSongs:
             // The core reads a source's songs: the playlist is made, then they are added to it.
             let making = createPlaylist(name: title)
             contentsToAdd[making] = request.contents
@@ -206,7 +206,7 @@ final class LibraryStore {
         case .tracks(let tracks):
             add(tracks, toPlaylist: id)
             return
-        case .source:
+        case .source, .likedSongs:
             send(.addCollectionToPlaylist(id: id, collection: collection))
             return
         default:
@@ -252,7 +252,7 @@ final class LibraryStore {
                 try await client.songs(SongQuery(offset: offset, limit: limit, sort: sort, descending: descending))
             }
             return songs.map(\.reference)
-        case .source:
+        case .source, .likedSongs:
             return []
         }
     }

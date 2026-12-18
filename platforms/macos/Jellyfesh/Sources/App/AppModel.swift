@@ -66,6 +66,9 @@ final class AppModel {
     let aiSorting: AiSortingStore
     /// Radio (v0.1.0, ADR-0035).
     let radio: RadioStore
+    /// Each page's Refresh, and a Shuffle gathering a source's whole list (v0.1.1, ADR-0044).
+    let refresh: RefreshStore
+    let gathering: GatheringStore
     /// Discover, details and comments answers, to whoever asked.
     let answers: CoreAnswers
     /// How this build reached the person (the build flags).
@@ -129,6 +132,8 @@ final class AppModel {
         forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
         aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
         radio = RadioStore(client: client, tracker: tracker, toasts: toasts)
+        refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
+        gathering = GatheringStore(client: client, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
@@ -369,6 +374,10 @@ final class AppModel {
                 aiSorting.apply(state)
             case .radio(let state):
                 radio.apply(state)
+            case .refreshed(let request, let error):
+                refresh.apply(refreshed: request, error: error)
+            case .collectionLoading(let progress):
+                gathering.apply(progress)
             }
         }
         if mediaChanged {
