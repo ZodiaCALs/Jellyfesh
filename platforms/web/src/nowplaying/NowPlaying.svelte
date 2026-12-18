@@ -74,12 +74,16 @@
     }
   }
 
-  // The backdrop crossfades over dur-4 when the artwork changes (instant with reduced motion).
-  let layers = $state<{ id: number; url: string; blurred: boolean }[]>([]);
+  // The backdrop crossfades over dur-4 when the artwork changes (instant with reduced motion). The
+  // one Now Playing opens with comes with it, in its first frame (ADR-0045).
+  let layers = $state<{ id: number; url: string; blurred: boolean; first: boolean }[]>([]);
   let layerId = 0;
+  let opening = true;
   $effect(() => {
     const blurred = backdrop === 'blurred_cover';
     const url = backdrop === 'artwork' ? theme.backdrop : blurred ? theme.blurredCover : null;
+    const first = opening;
+    opening = false;
     const top = layers[layers.length - 1];
     if ((top?.url ?? null) === url && (!url || top?.blurred === blurred)) return;
     if (!url) {
@@ -87,7 +91,7 @@
       return;
     }
     const id = ++layerId;
-    layers = [...layers.slice(-1), { id, url, blurred }];
+    layers = [...layers.slice(-1), { id, url, blurred, first }];
     const timer = setTimeout(() => (layers = layers.filter((l) => l.id >= id)), 700);
     return () => clearTimeout(timer);
   });
@@ -142,7 +146,7 @@
     <div class="field"></div>
     {#if backdrop === 'fluid' && app.look.value.fluid}<Fluid spec={app.look.value.fluid} />{/if}
     {#each layers as layer (layer.id)}
-      <img class="layer" class:blurred={layer.blurred} src={layer.url} alt="" />
+      <img class="layer" class:blurred={layer.blurred} class:first={layer.first} src={layer.url} alt="" />
     {/each}
   </div>
 
@@ -324,6 +328,10 @@
   }
   :global(:root[data-motion='reduced']) .layer {
     animation-duration: var(--jf-motion-dur-1);
+  }
+  /* The backdrop Now Playing opens with fades in with Now Playing itself. */
+  .layer.first {
+    animation: none;
   }
   /* Blurred Cover (v0.0.10): the baked image is 96 px wide at most and already blurred; scaled up to
      fill Now Playing, it stays smooth. */
