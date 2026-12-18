@@ -85,6 +85,14 @@ struct Effects: Equatable {
     var sweepsLyrics: Bool { !reduceMotion }
     /// Motion runs: no short fades in its place (the system's Reduce Motion or Reduce effects).
     var animates: Bool { !reduceMotion && !reduceEffects }
+
+    /// These effects for views that cannot be seen, such as the pages under Now Playing: nothing
+    /// time-driven is drawn, as in a hidden window (ADR-0045).
+    var unseen: Effects {
+        var effects = self
+        effects.windowVisible = false
+        return effects
+    }
 }
 
 private struct PaletteKey: EnvironmentKey {
