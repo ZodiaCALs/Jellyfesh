@@ -94,6 +94,29 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(NowPlayingMotion.cascadeDelayMs(index: 5, active: nil), 0)
     }
 
+    func testSwitchesAreQuickerThanMistysDurationsOnTheSameCurves() throws {
+        // ADR-0045: the switching tokens, shorter than the dur-2 and dur-3 they replace.
+        XCTAssertEqual(SwitchMotion.pageMs(back: false, reduceMotion: false), Tokens.Switching.pageInMs)
+        XCTAssertEqual(SwitchMotion.pageMs(back: true, reduceMotion: false), Tokens.Switching.pageBackMs)
+        XCTAssertLessThan(Tokens.Switching.pageInMs, Tokens.Motion.dur2Ms)
+        XCTAssertLessThan(Tokens.Switching.pageBackMs, Tokens.Motion.dur1Ms)
+        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: true, reduceMotion: false), Tokens.Switching.nowPlayingOpenMs)
+        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: false, reduceMotion: false), Tokens.Switching.nowPlayingCloseMs)
+        XCTAssertLessThan(Tokens.Switching.nowPlayingOpenMs, 320, "Misty's Deeper was 320 ms")
+        XCTAssertLessThan(Tokens.Switching.nowPlayingCloseMs, Tokens.Switching.nowPlayingOpenMs, "closing is quicker")
+        // The player's strings name the same lengths.
+        XCTAssertEqual(Tokens.Player.openNowPlaying, "Deeper \(Tokens.Switching.nowPlayingOpenMs) ms")
+        XCTAssertEqual(Tokens.Player.closeNowPlaying, "Back \(Tokens.Switching.nowPlayingCloseMs) ms")
+        let switching = try XCTUnwrap(tokens()["switching"] as? [String: Any])
+        XCTAssertNotNil(switching["page-in"], "the token file has the group the generated tokens came from")
+        // Reduced motion: a fade of the switch's own length, at most dur-1; nothing moves.
+        XCTAssertEqual(SwitchMotion.pageMs(back: false, reduceMotion: true), Tokens.Motion.dur1Ms)
+        XCTAssertEqual(SwitchMotion.pageMs(back: true, reduceMotion: true), Tokens.Switching.pageBackMs)
+        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: true, reduceMotion: true), Tokens.Motion.dur1Ms)
+        XCTAssertEqual(SwitchMotion.nowPlayingMs(opening: false, reduceMotion: true), Tokens.Motion.dur1Ms)
+        XCTAssertEqual(PageEntrance.rise, 8)
+    }
+
     func testTheCascadeLagTurnsOneScrollIntoALaterStart() {
         let fluid = Tokens.Motion.easeFluid
         let fractions = (0...12).map { Double($0) / 12 }

@@ -65,15 +65,18 @@ enum Motion {
     static var lyricScroll: Animation { fluid(Tokens.Motion.dur3Ms) }
     /// Theme hue changes and the backdrop crossfade (`backdrop.crossfade`: dur-4, Fluid).
     static var themeChange: Animation { fluid(Tokens.Motion.dur4Ms) }
-    /// `player.open-now-playing`: Misty's Deeper, 320 ms.
-    static var openNowPlaying: Animation { fluid(320) }
-    /// `player.close-now-playing`: 300 ms on Exit.
-    static var closeNowPlaying: Animation { exit(300) }
+    /// `player.open-now-playing`: Misty's Deeper, `switching.now-playing-open` on Fluid (ADR-0045).
+    static var openNowPlaying: Animation { fluid(SwitchMotion.nowPlayingMs(opening: true, reduceMotion: false)) }
+    /// `player.close-now-playing`: Misty's Back, `switching.now-playing-close` on Exit.
+    static var closeNowPlaying: Animation { exit(SwitchMotion.nowPlayingMs(opening: false, reduceMotion: false)) }
     /// What motion becomes under reduced motion (the system's or Reduce motion and transparency):
     /// a short fade (`dur-1`), with nothing moving or scaling.
     static var shortFade: Animation { fluid(Tokens.Motion.dur1Ms) }
-    /// A page fades in and rises (`dur-2` Fluid).
-    static var pageIn: Animation { fluid(Tokens.Motion.dur2Ms) }
+    /// A page fades in and rises (`switching.page-in`, Fluid), or fades in as you come back to it
+    /// (`switching.page-back`); under reduced motion a fade of at most `dur-1`.
+    static func page(back: Bool, reduceMotion: Bool) -> Animation {
+        fluid(SwitchMotion.pageMs(back: back, reduceMotion: reduceMotion))
+    }
     /// The artwork springs back to full size when playing resumes (`dur-3` Spring).
     static var artworkScale: Animation { spring(Tokens.Motion.dur3Ms) }
 
@@ -86,21 +89,20 @@ enum Motion {
 extension AnyTransition {
     /// Now Playing rises out of the mini player or the player bar at the bottom of the window and
     /// sinks back into it: a slide and fade, since the split view's columns are separate hosting
-    /// views and the artwork cannot grow out of the mini player's.
+    /// views and the artwork cannot grow out of the mini player's. Opacity and an offset only
+    /// (ADR-0045): scaling the window-sized stage redrew its materials and shadows every frame.
     static var deeper: AnyTransition {
         .asymmetric(
-            insertion: .opacity
-                .combined(with: .offset(y: 40))
-                .combined(with: .scale(scale: 0.96, anchor: .bottom)),
-            removal: .opacity.combined(with: .offset(y: 24))
+            insertion: .opacity.combined(with: .offset(y: SwitchMotion.nowPlayingRise)),
+            removal: .opacity.combined(with: .offset(y: SwitchMotion.nowPlayingSink))
         )
     }
 }
 
-/// Pages fade in and rise 8 pt when opened (`dur-2` Fluid); a page you come back to fades in
-/// (`dur-1`). Under reduced motion both are a short fade.
+/// Pages fade in and rise 8 pt when opened (`switching.page-in`, Fluid); a page you come back to
+/// fades in (`switching.page-back`). Under reduced motion both are a fade of at most `dur-1`.
 struct PageEntrance: ViewModifier {
-    static let rise: CGFloat = 8
+    static let rise: CGFloat = SwitchMotion.pageRise
 
     @Environment(\.effects) private var effects
     @State private var visible = false
@@ -111,16 +113,9 @@ struct PageEntrance: ViewModifier {
             .opacity(visible ? 1 : 0)
             .offset(y: risen || !effects.animates ? 0 : Self.rise)
             .onAppear {
-                if risen || !effects.animates {
-                    withAnimation(Motion.shortFade) {
-                        visible = true
-                        risen = true
-                    }
-                } else {
-                    withAnimation(Motion.pageIn) {
-                        visible = true
-                        risen = true
-                    }
+                withAnimation(Motion.page(back: risen, reduceMotion: !effects.animates)) {
+                    visible = true
+                    risen = true
                 }
             }
             .onDisappear { visible = false }
