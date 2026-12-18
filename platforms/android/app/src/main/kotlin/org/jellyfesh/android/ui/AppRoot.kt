@@ -251,11 +251,13 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                 val playerKind = NowPlayingLayouts.miniPlayer(Jf.look.miniPlayer, wide)
                 // The bar floats over every page, Settings included, and hides only under Now Playing.
                 val showsPlayer = hasPlayer && !navState.nowPlayingOpen
+                // The pages keep the bar's room while something plays, Now Playing open or not, so
+                // opening and closing it lays nothing out again under it (ADR-0045).
                 val chromeHeight: Dp = chromeHeight(
                     tabs = !sidebar,
-                    player = playerKind.takeIf { showsPlayer },
+                    player = playerKind.takeIf { hasPlayer },
                     // The strip above the capsule; the full bar shows the line under the title.
-                    lyricsBar = lyricsBarHeight(lyricsBarTranslates(state)).takeIf { lyricsBar && showsPlayer && playerKind != MiniPlayerKind.Bar },
+                    lyricsBar = lyricsBarHeight(lyricsBarTranslates(state)).takeIf { lyricsBar && hasPlayer && playerKind != MiniPlayerKind.Bar },
                 )
                 // Library screens and their chrome. Hidden from accessibility while a layer covers them.
                 val covered = navState.nowPlayingOpen || overlays.isOpen
