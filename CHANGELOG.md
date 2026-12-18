@@ -177,7 +177,8 @@ Design steps before the first code release are tagged `step-0.x`
     at once (it held the page still for 160 ms first).
   - **Android:** pages, Now Playing, sheets and dialogs take the same
     lengths; the page left fades out as quickly as the page underneath
-    fades back.
+    fades back; opening and closing Now Playing no longer lays out the page
+    under it again.
 - **Radio reaches further** (ADR-0040). Besides your liked songs and songs
   like them, Radio now plays your liked artists' other songs (the library's
   songs by them, and the other songs of a liked song's album from its
