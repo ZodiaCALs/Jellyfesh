@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.Tests.Support;
 using Xunit;
@@ -6,7 +7,8 @@ using Xunit;
 namespace Jellyfesh.Tests;
 
 /// <summary>
-/// Faster switching (ADR-0045): the switching tokens and what reduced motion makes of them.
+/// Faster switching (ADR-0045): the switching tokens, what reduced motion makes of them, and the
+/// Settings page kept between visits catching up on what changed while it was hidden.
 /// </summary>
 public class SwitchingTests
 {
@@ -43,5 +45,31 @@ public class SwitchingTests
         Assert.Equal((TimeSpan.FromMilliseconds(120), 0.0), SwitchMotion.Page(back: true, reduceMotion: true));
         Assert.Equal((TimeSpan.FromMilliseconds(160), 0.0), SwitchMotion.NowPlaying(opening: true, reduceMotion: true));
         Assert.Equal((TimeSpan.FromMilliseconds(160), 0.0), SwitchMotion.NowPlaying(opening: false, reduceMotion: true));
+    }
+
+    [Fact]
+    public void Settings_kept_between_visits_catches_up_on_what_changed_while_hidden()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        var settings = h.App.CreateSettings(_ => null);
+        settings.Activate();
+        Assert.Equal(RadioExplore.Balanced, settings.RadioExplore);
+        Assert.False(settings.ReduceEffects);
+
+        // Another place shows: the page stays built but hears nothing.
+        settings.Deactivate();
+        h.Emit(new CoreEvent.Settings(AppSettings.Default with { RadioExplore = RadioExplore.Familiar, ReduceEffects = true }));
+        Assert.Equal(RadioExplore.Balanced, settings.RadioExplore);
+
+        // Back on Settings: what the core has now.
+        settings.Activate();
+        Assert.Equal(RadioExplore.Familiar, settings.RadioExplore);
+        Assert.True(settings.ReduceEffects);
+
+        // Shown again with nothing new: nothing is sent back to the core.
+        var sent = h.Core.Sent.Count;
+        settings.Deactivate();
+        settings.Activate();
+        Assert.Equal(sent, h.Core.Sent.Count);
     }
 }
