@@ -118,6 +118,10 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
 * **CSV playlists and For You (ADR-0031):** `CancelPlaylistImport { request }`,
   `RefreshForYou { plugin }`. See "CSV playlists" and "For You".
 * **Radio (v0.1.0, ADR-0035):** `StartRadio`, `StopRadio`. See "Radio".
+* **Refresh and whole lists (v0.1.1, ADR-0044):** `Refresh { page }`,
+  `CancelCollectionLoading { request }`; `PlayCollection` and
+  `EnqueueCollection` with `Collection::LikedSongs { plugin }`. See "Refresh"
+  and "Whole lists".
 
 ## Queries (synchronous, on the caller's thread)
 
@@ -1007,7 +1011,9 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 v0.1.1 (in progress): the Download sheet's choices (`Command::Download`'s
 `choices`, `DownloadChoices`) and `DownloadSettings::ask_each_time` are
-implemented (ADR-0041).
+implemented (ADR-0041), and so are `Refresh` with `RefreshPage` and
+`Event::Refreshed`, `Collection::LikedSongs`, a Shuffle's gathering with
+`Event::CollectionLoading` and `CancelCollectionLoading` (ADR-0044).
 
 v0.1.0: the types and commands of the sections above are the contract, and
 all of them are implemented: Jellyfesh Pro codes in place of licence keys
@@ -1104,6 +1110,65 @@ because_loading, because_refreshed_at_ms })`.
   music or sign in to a source to see recommendations here."
 * Switching a source's account shows that account's kept shelf and loads
   it; signing out drops it. For You is free, not Pro.
+
+## Refresh (ADR-0044)
+
+`Command::Refresh { page: RefreshPage }` reloads a page from the library and
+the sources, past the core's caches (Discover's kept page, For You's 30
+minutes, search's recent answers, kept cursors). The core answers with the
+page's usual events, carrying the Refresh's id where they carry one, then
+`Event::Refreshed { request, error }`: `request` is the Refresh's id, `error`
+the first part that could not be reloaded (show it; the page keeps what it
+showed). A command the core refuses comes back as `CommandFailed`. Send one
+at a time per page; the apps show it running until `Refreshed`.
+
+* `Songs`, `Home { for_you: false }`, `Playlist { id }`, `Album { id }`,
+  `Artist { id }`: the library's own lists. `Refreshed` comes at once (a
+  missing playlist, album or artist fails the command); read the page's
+  lists again.
+* `Albums`, `Artists`, `Playlists`, `Favourites`: read the library's lists
+  again; the core fetches every signed-in source's lists (the
+  `SourceLibrary` slice follows) and sends `Refreshed` when each answered.
+* `ForYou`, `Home { for_you: true }` (Home showing For You, on phones):
+  every shelf and Because You Played however new, and the liked songs Radio
+  needs; `Refreshed` when For You loads nothing more.
+* `Search { query, scope }`: a search with the Refresh's id that asks every
+  source again (`SearchResults` as for `Search`). Keep the sections shown
+  until each source's answer replaces its own; one that does not answer
+  again goes when the last (`done`) comes.
+* `Discover { source }`: one `Discover` answer with the Refresh's id, fetched
+  afresh (no kept page first). When it fails, the kept shelves come back
+  with `error`.
+* `Source { plugin, node, item_kind }` (`node` None: the source's top level):
+  the first page afresh as a `BrowsePage` with the Refresh's id; it replaces
+  the rows (one with `error` keeps them). The cursors kept for later pages
+  are dropped: Load More follows the new first page.
+
+## Whole lists (ADR-0044)
+
+`Collection::LikedSongs { plugin }` is a source's liked songs, every page
+(Favourites' Play and Shuffle; refused for a remote source). A Shuffle with
+no song chosen (`PlayCollection { start: 0, shuffle: true }`) of a
+`Collection::Source` or `LikedSongs` gathers every page before the queue
+changes, then shuffles the whole list (`jf_plugin_model::gather`): 200 items
+a page, one after another through the plugin host (its pace and budgets
+apply), at most 250 pages, a repeated cursor ends the list, at most 5,000
+songs. Play, and a Shuffle from a chosen song, start from the first page and
+grow as before.
+
+* `Event::CollectionLoading(CollectionLoadingUpdate { request, loaded, total,
+  limit, done, capped })`: sent while more pages are to come, and once more
+  with `done` when the list is in (just before the queue changes) or the
+  gathering stopped. Show "Loading Songs… {loaded}", or "Loading Songs…
+  {loaded} of {total}" when `total` is known (at most `limit`), with
+  **Cancel**; hide it on `done`. `capped`: the list had more than `limit`
+  songs and its first `limit` play ("Shuffling the first {n} songs.").
+* `Command::CancelCollectionLoading { request }` stops it; the queue stays.
+  Any other command that replaces the queue (`PlayTracks`, `PlayCollection`,
+  `ClearQueue`, `StartRadio`) stops it too (`done` comes at once).
+* A page that fails part way: the songs gathered play, and `Event::Error`
+  says "Only part of the list could be loaded from {Service}: {error}". A
+  failure before any song came fails the command.
 
 ## Radio (ADR-0035, ADR-0040)
 

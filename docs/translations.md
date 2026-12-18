@@ -66,6 +66,7 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | Crossfade | クロスフェード | 淡入淡出 | 淡入淡出 |  |
 | Volume Levelling | 音量の均一化 | 音量均衡 | 音量平衡 |  |
 | Comments | コメント | 评论 | 評論 | Not 留言. |
+| Refresh | 更新 | 刷新 | 重新整理 | ADR-0044: loads the page shown again. Not 再読み込み, 重新加载 or 重新載入 (a browser's reload). |
 
 ### Playlists
 
@@ -336,6 +337,20 @@ quality) and Android's (no folder to choose); each app has its own.
 | Choose the folder, quality and what to include each time you download. | ダウンロードのたびに、フォルダ、音質、含める内容を選びます。 | 每次下载时选择文件夹、音质和包含的内容。 | 每次下載時選擇資料夾、音質和包含的內容。 |
 | Choose the folder and what to include each time you download. | ダウンロードのたびに、フォルダと含める内容を選びます。 | 每次下载时选择文件夹和包含的内容。 | 每次下載時選擇資料夾和包含的內容。 |
 | Choose the quality and what to include each time you download. | ダウンロードのたびに、音質と含める内容を選びます。 | 每次下载时选择音质和包含的内容。 | 每次下載時選擇音質和包含的內容。 |
+
+### Refresh and whole lists (v0.1.1, ADR-0044)
+
+The notice while a Shuffle gathers a source's whole list, and what it says
+when the list is longer than a Shuffle takes. `{loaded}` and `{total}` are
+counts in the person's language (`{total}` at most 5,000); `{n}` is 5,000.
+Japanese and Chinese write "{loaded}/{total}" as the CSV import's
+"Finding Songs…" does. Refresh is under Features.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Loading Songs… {loaded} | 曲を読み込んでいます… {loaded} | 正在加载歌曲… {loaded} | 正在載入歌曲… {loaded} |
+| Loading Songs… {loaded} of {total} | 曲を読み込んでいます… {loaded}/{total} | 正在加载歌曲… {loaded}/{total} | 正在載入歌曲… {loaded}/{total} |
+| Shuffling the first {n} songs. | 最初の {n} 曲をシャッフルします。 | 将随机播放前 {n} 首歌曲。 | 將隨機播放前 {n} 首歌曲。 |
 
 ### Signing in with a code (v0.1.0, ADR-0036)
 

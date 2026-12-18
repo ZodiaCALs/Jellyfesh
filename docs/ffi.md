@@ -215,7 +215,12 @@ type: `Collection.Tracks.Value`, `ArtworkRef.Url.Value`,
 (Rust `plugin`) and `FactKey.Other.Text` (Rust `label`), whose names are
 sibling records; and
 `Event.CommandFailed.Message` (Rust `error`), because `Event.Error` is a member
-of every `Event` record. The JSON keeps the Rust names. In the C# tokens,
+of every `Event` record; from v0.1.1 (ADR-0044) also `Event.Refreshed.Message`
+(Rust `error`), `RefreshPage.Home.WithForYou` (Rust `for_you`, the name of the
+sibling record `RefreshPage.ForYou`) and `RefreshPage.Discover.SourceId` (Rust
+`source`, the sibling record `RefreshPage.Source`). `Event::CollectionLoading`
+carries `update` (a `CollectionLoadingUpdate`) in every language. The JSON
+keeps the Rust names. In the C# tokens,
 `Tokens.Accent.Accent` and `Tokens.Line.Line` are `AccentColor` and
 `LineColor`.
 
