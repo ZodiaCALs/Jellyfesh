@@ -57,6 +57,24 @@ Design steps before the first code release are tagged `step-0.x`
 - **Plugin API 1.6**: settings schema profile 1.6 adds `"format": "font"`, a
   preset or the family name of an installed font. The WIT interface stays
   1.5.0. Customize 0.0.8 uses it for Typeface.
+- **Refresh on every page** (ADR-0044): Home, For You, Discover, Albums,
+  Artists, Songs, Playlists, a playlist, Favourites, an album, an artist,
+  search results and a source's pages load again from the library and the
+  sources, past the caches that keep pages fast. On macOS a Refresh button
+  in each page's header and **View › Refresh** (⌘R); on Windows a Refresh
+  button in the title bar, **Ctrl+R** and **F5**; on Linux a Refresh button
+  in each header bar and **F5**; on Android pull to refresh, and Refresh in
+  More on album, artist, playlist and source pages; on Jellyfesh Web a
+  Refresh button by each page's title and **Shift+R**. A part that could not
+  be reloaded says why, and the page keeps what it showed. In four
+  languages.
+- **Play and Shuffle for a source's liked songs** on Favourites (ADR-0044):
+  all of them, every page, in all five apps (not for a remote source, whose
+  songs play in its own app).
+- Core: `Command::Refresh { page: RefreshPage }` and `Event::Refreshed`,
+  `Collection::LikedSongs`, and a Shuffle's `Event::CollectionLoading` with
+  `Command::CancelCollectionLoading` (ADR-0044; docs/core-api.md "Refresh"
+  and "Whole lists").
 
 ### Changed
 
@@ -76,6 +94,20 @@ Design steps before the first code release are tagged `step-0.x`
   in the Music folder as your desktop names it (`~/音楽`, `~/音乐`,
   `~/Musik`…), the same folder the Flatpak allows; downloads made before
   stay where they are ([docs/linux.md](docs/linux.md)).
+- **Shuffle plays the whole list** (ADR-0044). Shuffle on a source's album,
+  playlist or liked songs loads every page first, then shuffles them all, up
+  to 5,000 songs, at the source's own pace. While it loads, "Loading Songs…
+  {loaded}" (with the total when the source says) and **Cancel**; a longer
+  list shuffles its first 5,000 songs and says so. Play starts at once as
+  before. Jellyfesh Web does the same.
+
+### Fixed
+
+- **Rounded corners** (ADR-0044): a hovered or playing song row at a card's
+  corner rounds with the card on macOS, in Linux's lists and on Jellyfesh
+  Web, instead of drawing a second, tighter curve past it.
+- **Linux:** Discover dropped the fresh page that follows the page shown
+  last (ADR-0037); it now replaces the kept one.
 
 
 ## [0.1.0] - 2026-12-14

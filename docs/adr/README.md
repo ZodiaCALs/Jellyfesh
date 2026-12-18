@@ -48,6 +48,7 @@ holds the pinned versions.
 | [0039](0039-customize-looks.md) | Customize looks: the interface font (plugin API 1.6), glass styles and the Fluid backdrop, all Jellyfesh Pro | Your v0.1.1 "fonts, blur presets, fluid background" request | Accepted |
 | [0040](0040-radio-range-and-explore.md) | Radio's range: a second hop, the artists' songs, the liked songs in turn, one artist at a time, and Explore (Familiar, Balanced, Adventurous) | Your v0.1.1 "allow radio to reach songs in a wider range" request: both wider by default and Explore | Accepted |
 | [0041](0041-choose-at-each-download.md) | Choose at each download: the Download sheet, Ask Each Time, and the Flatpak's downloads folder | Your v0.1.1 download request ("Choose at each download") | Accepted |
+| [0044](0044-refresh-whole-lists-and-card-corners.md) | Refresh on every page (one command per page kind, past the caches), a Shuffle that gathers a source's whole list (5,000 songs at most, with Cancel), and rows that round with their card | Your v0.1.1 "refresh button for each page", "load all the playlist when shuffle" and "layout problems in the corner" requests | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).

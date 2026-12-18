@@ -179,6 +179,10 @@ Android). Delete Playlist… asks first. Empty: "No Playlists Yet",
   Artists where the source keeps them.
 * A source whose likes came back empty still shows its name, with "Nothing
   liked in {Service} yet."; one whose likes failed shows the reason.
+* A source's liked songs have **Play** and **Shuffle** for all of them,
+  every page (v0.1.1, ADR-0044; not for a remote source). Shuffle gathers
+  every page first ("Refresh and whole lists" below); a row plays from
+  itself as before.
 * They are read-only: the heart marks a song in Jellyfesh only.
 * Spotify's sections stand on their own, attributed "Content from
   Spotify".
@@ -861,6 +865,41 @@ in use stays. The core resolves them into the Look slice (`font_family`,
   cannot be seen. Only Now Playing has it: the library's screens keep the
   Misty field under their live glass.
 
+## Refresh and whole lists (v0.1.1)
+
+ADR-0044. *(core)*
+
+* **Refresh** reloads the page shown from the library and the sources, past
+  the caches that keep pages fast: Home, For You, Discover, Albums, Artists,
+  Songs, Playlists, a playlist, Favourites, an album, an artist, search
+  results and a source's pages. While it runs, its button turns into a
+  spinner (a second press does nothing); a part that could not be reloaded
+  says why in a message, and the page keeps what it showed. Pages that load
+  from a source keep their rows until the fresh ones replace them.
+  * **macOS:** a Refresh button at the end of each page's header, and
+    **View › Refresh** (⌘R).
+  * **Windows:** a Refresh button at the end of the title bar for the page
+    shown; **Ctrl+R** and **F5**.
+  * **Linux:** a Refresh button in each page's header bar; **F5** (Ctrl+R is
+    Repeat).
+  * **Android:** pull down at the top of a page's list; **Refresh** in More
+    on album, artist, playlist and source pages.
+  * **Jellyfesh Web:** a Refresh button by each page's title; **Shift+R**
+    (Ctrl+R is Repeat; the browser keeps F5 and Ctrl+Shift+R for reloading
+    the page).
+* **Shuffle gathers the whole list.** Shuffle on a source's album, playlist
+  or liked songs loads every page first, then shuffles them all, up to 5,000
+  songs. While it loads, a notice at the top of the window: "Loading
+  Songs… {loaded}" ("Loading Songs… {loaded} of {total}" when the source says
+  how many), with **Cancel** (the queue stays as it was). A longer list
+  shuffles its first 5,000 songs: "Shuffling the first 5,000 songs.". Play,
+  and a song chosen, start at once as before. The library's lists already
+  shuffle whole.
+* **Rows round with their card.** A row whose hover or playing fill reaches
+  its card's edge takes the card's corner (the card clips it, or the first
+  and last rows take the card's radius less their inset): never a second,
+  tighter curve inside the card's.
+
 ## Settings
 
 Sections in this order in every app: **Appearance · Playback · Library ·
@@ -1080,7 +1119,9 @@ macOS): Space Play or Pause · Ctrl+→ / Ctrl+← Next / Previous Song ·
 Shift+→ / Shift+← Skip 5 Seconds · Ctrl+↑ / Ctrl+↓ Volume · Ctrl+F Search ·
 Ctrl+M Open Mini Player (⌥⌘M on macOS, where ⌘M minimises) · Ctrl+, Settings
 · Esc Back (and closes Now Playing). Anything more follows the platform's
-own conventions and must not reuse these keys.
+own conventions and must not reuse these keys: Refresh, for one, is ⌘R on
+macOS, Ctrl+R and F5 on Windows, F5 on Linux and Shift+R on the web
+(ADR-0044).
 
 ## Allowed differences
 

@@ -648,6 +648,7 @@ Player keys that reuse none of these stay:
 | Ctrl+L | Open or close Now Playing |
 | Ctrl+M | The mini player (above other windows while Keep on Top is on) and back |
 | Alt+Left, mouse back | Back |
+| Ctrl+R, F5 | Refresh the page shown (the title bar's Refresh button; ADR-0044) |
 | Alt+Up / Alt+Down, Delete | Move or remove the selected queue or playlist row |
 | Left / Right on the seek bar | Seek 5 s (Page Up / Page Down: 30 s; Home / End: start / end) |
 
