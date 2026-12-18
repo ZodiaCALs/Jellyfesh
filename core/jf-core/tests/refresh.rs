@@ -376,13 +376,15 @@ fn a_sources_liked_songs_play_shuffle_and_queue_whole() {
     let events = wait_for(
         &env.events,
         Duration::from_secs(60),
-        |e| matches!(e, Event::Queue(q) if q.len > 0 && q.shuffle),
+        |e| matches!(e, Event::Queue(q) if q.len == 450 && q.shuffle),
     );
-    assert_eq!(
-        queue_lengths(&from_gathering(&events, id)),
-        [450],
-        "every liked song, shuffled at once"
-    );
+    // The queue before (the playlist's 150 songs) may still be sent while it plays on; the
+    // liked songs come at once, all of them.
+    let lengths: Vec<u32> = queue_lengths(&from_gathering(&events, id))
+        .into_iter()
+        .filter(|&len| len != 150)
+        .collect();
+    assert_eq!(lengths, [450], "every liked song, shuffled at once");
     assert!(
         loading(&events, id)
             .last()
