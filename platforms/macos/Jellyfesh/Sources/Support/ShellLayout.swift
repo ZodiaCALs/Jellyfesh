@@ -38,6 +38,12 @@ struct ShellLayout: Equatable {
         hasTrack && !nowPlayingShown
     }
 
+    /// The pages keep the player's room while something plays, Now Playing open or not: opening
+    /// and closing it then lays nothing out again, and the player only fades (ADR-0045).
+    static func reservesPlayer(hasTrack: Bool) -> Bool {
+        hasTrack
+    }
+
     /// What floats at the bottom of the pages, margins included: the player (`playerHeight`, nil
     /// while it is hidden) and, in the phone layout, the tabs. The pages fade out just above it.
     static func bottomZone(playerHeight: CGFloat?, tabs: Bool) -> CGFloat {
