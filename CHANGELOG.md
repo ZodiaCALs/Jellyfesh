@@ -106,7 +106,9 @@ Design steps before the first code release are tagged `step-0.x`
     Now Playing's panes crossfade in 120 ms (was 240).
   - **Jellyfesh Web:** a list's first rows and covers rise 16 ms apart,
     eight of them, so a page settles in about 0.3 s instead of 0.8; Now
-    Playing opens with its backdrop instead of fading it in afterwards.
+    Playing opens with its backdrop instead of fading it in afterwards; an
+    album, artist or playlist opened from its cover starts growing out of it
+    at once (it held the page still for 160 ms first).
   - **Android:** pages, Now Playing, sheets and dialogs take the same
     lengths; the page left fades out as quickly as the page underneath
     fades back.
