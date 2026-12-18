@@ -1934,8 +1934,8 @@ public abstract record Event
     public sealed record CollectionLoading(CollectionLoadingUpdate Update) : Event;
 }
 
-/// <summary>A Shuffle of a source's list gathers every page first (ADR-0044): sent as each page
-/// comes, and once more when the list is in or gathering stopped (Done).</summary>
+/// <summary>A Shuffle of a source's list gathers every page first (ADR-0044): sent while more pages
+/// are to come, and once more when the list is in or gathering stopped (Done).</summary>
 /// <param name="Request">The PlayCollection command.</param>
 /// <param name="Loaded">Songs gathered so far.</param>
 /// <param name="Total">How many items the list has, when the source says.</param>
