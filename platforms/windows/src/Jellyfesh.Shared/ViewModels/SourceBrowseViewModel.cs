@@ -31,6 +31,9 @@ public sealed record SourceTarget(string Plugin, string? Node, string Title, Ite
 public sealed partial class SourceBrowseViewModel : PageViewModel
 {
     private ulong _request;
+
+    /// <summary>The page's Refresh awaiting its first page (0 when none).</summary>
+    private ulong _refreshRequest;
     private uint _requestedPage;
     private uint? _nextPage;
     private bool _started;
@@ -200,6 +203,24 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
     /// <summary>Choosing an album, artist, playlist or folder opens its page (the view navigates).</summary>
     public event Action<SourceTarget>? OpenRequested;
 
+    /// <summary>
+    /// Refresh (ADR-0044): the first page afresh, which replaces the rows when it comes. A playlist whose
+    /// songs its service lists only there has none to reload.
+    /// </summary>
+    protected override RefreshPage? RefreshTarget =>
+        SongsListedElsewhere ? null : new RefreshPage.Source(Target.Plugin, Target.Node, Target.Kind);
+
+    protected override bool RefreshReadsAgain => false;
+
+    protected override void OnRefreshSent(ulong request)
+    {
+        // A page asked for before it is dropped when it comes.
+        _refreshRequest = request;
+        _request = 0;
+        _pending = false;
+        IsBrowsing = false;
+    }
+
     protected override Task LoadCoreAsync()
     {
         // Pages come as events; the library's revision does not change what a source lists.
@@ -322,6 +343,22 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
 
                 OnPropertyChanged(nameof(Description));
                 OnPropertyChanged(nameof(HasDescription));
+                break;
+            case CoreEvent.BrowsePage { Update: var r } when r.Request == _refreshRequest && _refreshRequest != 0:
+                _refreshRequest = 0;
+                if (r.Error is not null && Rows.Count > 0)
+                {
+                    break; // a Refresh that failed keeps the rows (it says why)
+                }
+
+                Rows.Clear();
+                _itemCount = 0;
+                Error = r.Error;
+                _nextPage = r.NextPage;
+                HasNextPage = r.NextPage is not null;
+                Add(r.Items);
+                IsComplete = r.Error is null && r.NextPage is null;
+                Summarize();
                 break;
             case CoreEvent.BrowsePage { Update: var u } when u.Request == _request:
                 _pending = false;

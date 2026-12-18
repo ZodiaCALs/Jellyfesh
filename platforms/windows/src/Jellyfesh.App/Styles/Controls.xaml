@@ -33,6 +33,8 @@
     <x:String x:Key="IconPause">M7.7 5 h1.2 a1.2 1.2 0 0 1 1.2 1.2 v11.6 a1.2 1.2 0 0 1 -1.2 1.2 H7.7 a1.2 1.2 0 0 1 -1.2 -1.2 V6.2 A1.2 1.2 0 0 1 7.7 5 z M15.1 5 h1.2 a1.2 1.2 0 0 1 1.2 1.2 v11.6 a1.2 1.2 0 0 1 -1.2 1.2 h-1.2 a1.2 1.2 0 0 1 -1.2 -1.2 V6.2 A1.2 1.2 0 0 1 15.1 5 z</x:String>
     <x:String x:Key="IconHeart">M12 20 s-7 -4.4 -7 -10 a4 4 0 0 1 7 -2.6 A4 4 0 0 1 19 10 c0 5.6 -7 10 -7 10 z</x:String>
     <x:String x:Key="IconMore">M6 12 h0.01 M12 12 h0.01 M18 12 h0.01</x:String>
+    <!-- Refresh (ADR-0044): an arrow turning clockwise. -->
+    <x:String x:Key="IconRefresh">M19.5 12 a7.5 7.5 0 1 1 -2.2 -5.3 M19.5 4.5 v4 h-4</x:String>
     <x:String x:Key="IconClose">M6 6 l12 12 M18 6 L6 18</x:String>
     <x:String x:Key="IconChevronDown">M6 9 l6 6 l6 -6</x:String>
     <x:String x:Key="IconInfo">M12 21 a9 9 0 1 0 0 -18 a9 9 0 0 0 0 18 z M12 11 v5 M12 8 h0.01</x:String>

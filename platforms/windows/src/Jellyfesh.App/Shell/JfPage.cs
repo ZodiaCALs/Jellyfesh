@@ -14,6 +14,9 @@ public partial class JfPage : Page
     /// <summary>The page's view model, set by the derived page before it is shown.</summary>
     protected PageViewModel? PageModel { get; set; }
 
+    /// <summary>The view model of the page shown, for the title bar's Refresh (ADR-0044).</summary>
+    public PageViewModel? ShownModel => PageModel;
+
     /// <summary>The layout's measures (gutters, the room at the end, the title size) for the page's bindings.</summary>
     public ShellMetrics Layout => AppHost.Metrics;
 
@@ -21,6 +24,7 @@ public partial class JfPage : Page
     {
         base.OnNavigatedTo(e);
         PageModel?.Activate();
+        AppHost.Window.PageShown(this);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
