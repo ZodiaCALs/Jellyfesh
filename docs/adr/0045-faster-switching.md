@@ -56,6 +56,7 @@ them.
 | --- | --- | --- |
 | All | Pages 240 ms (dur-2), back 160 ms, Now Playing 320 ms open and 300 ms close on Exit, sheets 240 ms, morphs 380 ms | Exit starts slowly: a third into a 300 ms close Now Playing had moved 16 %, so the library showed late |
 | macOS | Opening Now Playing took the player out of the pages' bottom inset | The page under Now Playing was laid out again and the fade above the player redrawn on every frame of the movement, and again on closing |
+| Android | Opening Now Playing took the bar's height out of the pages' bottom padding and fade | The page under Now Playing was laid out again in the first frame of the movement, and again on closing |
 | macOS | Now Playing scaled in from 96 % | The window-sized stage's materials and shadow-3 were redrawn every frame |
 | macOS, Web | Now Playing's backdrop faded in over 600 ms after Now Playing opened | macOS loaded the picture only after the view appeared; the web's first layer always ran its crossfade |
 | macOS | The pages' level glyph and the player's progress kept running under Now Playing | Updates and commits nobody could see |
@@ -126,7 +127,8 @@ nothing animates.
   popovers fade in over `switching.popup`.
 * **Android:** the switching tokens (`SwitchMotion` in `:logic`) for pages
   (the page left fades out over `page-back`), Now Playing, sheets and
-  dialogs.
+  dialogs; the pages keep the bar's room while something plays, so opening
+  and closing Now Playing lays nothing out again under it.
 * **Jellyfesh Web:** the switching tokens for pages, Now Playing, sheets,
   menus and popovers; the view transitions take `switching.morph`; a list's
   first 8 rows and covers rise 16 ms apart over `page-in`; Now Playing's
