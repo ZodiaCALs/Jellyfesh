@@ -563,7 +563,15 @@ pub fn show_section(section: Section) {
         .pages
         .borrow_mut()
         .entry(section)
-        .or_insert_with(|| pages::section_page(section))
+        .or_insert_with(|| {
+            let page = pages::section_page(section);
+            // A static page of the view (ADR-0045): once built it stays in the window, unmapped
+            // while another place shows, so coming back to it shows it at once. Replaced out of
+            // the view, it was taken out of the window and had to be realized, styled and laid
+            // out again on every visit. Unmapped, its rows' level glyph stands still.
+            s.content.add(&page);
+            page
+        })
         .clone();
     s.current.set(section);
     if section.in_library_tab() {
