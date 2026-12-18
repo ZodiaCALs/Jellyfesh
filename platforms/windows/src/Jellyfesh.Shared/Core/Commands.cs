@@ -280,6 +280,15 @@ public abstract record CoreCommand
 
     /// <summary>Remove All Downloads… (asks first).</summary>
     public sealed record RemoveAllDownloads : CoreCommand;
+
+    // ---- v0.1.1: Refresh and whole lists (ADR-0044) ----
+
+    /// <summary>A page's Refresh: the core reloads it from the library and the sources, past its caches; the page's
+    /// usual events answer, then <see cref="CoreEvent.Refreshed"/> with this command's id.</summary>
+    public sealed record Refresh(RefreshPage Page) : CoreCommand;
+
+    /// <summary>Cancel on a Shuffle's "Loading Songs…" (<paramref name="Request"/>: its PlayCollection): the queue stays.</summary>
+    public sealed record CancelCollectionLoading(ulong Request) : CoreCommand;
 }
 
 /// <summary>What <see cref="CoreCommand.Remote"/> asks of the remote session.</summary>

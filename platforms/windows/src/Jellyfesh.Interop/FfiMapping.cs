@@ -105,6 +105,7 @@ public static class FfiMapping
         F.Collection.Songs s => new M.Collection.Songs(ToModel(s.Sort), s.Descending),
         F.Collection.Tracks t => new M.Collection.Tracks(List(t.Value, ToModel)),
         F.Collection.Source s => new M.Collection.Source(s.Plugin, s.Id, ToModel(s.ItemKind)),
+        F.Collection.LikedSongs l => new M.Collection.LikedSongs(l.Plugin),
         _ => new M.Collection.Tracks([]),
     };
 
@@ -145,6 +146,9 @@ public static class FfiMapping
             pi.Update.Playlist, List(pi.Update.Missing, m => new M.MissingSong(m.Title, m.Artist)))),
         F.Event.AiSorting ais => new M.CoreEvent.AiSorting(ToModel(ais.Snapshot)),
         F.Event.Radio radio => new M.CoreEvent.Radio(ToModel(radio.Snapshot)),
+        F.Event.Refreshed rf => new M.CoreEvent.Refreshed(rf.Request, rf.Message),
+        F.Event.CollectionLoading cl => new M.CoreEvent.CollectionLoading(new M.CollectionLoadingUpdate(
+            cl.Update.Request, cl.Update.Loaded, cl.Update.Total, cl.Update.Limit, cl.Update.Done, cl.Update.Capped)),
         F.Event.ForYou fy => new M.CoreEvent.ForYou(new M.ForYouSnapshot(
             fy.Snapshot.Version,
             List(fy.Snapshot.Sources, s => new M.ForYouSource(s.Plugin, s.Name, s.Attribution, List(s.Items, ToModel), s.RefreshedAtMs, s.Loading, s.Error)),
@@ -1106,7 +1110,28 @@ public static class FfiMapping
         M.CoreCommand.RetryDownload r => new F.Command.RetryDownload(r.Id),
         M.CoreCommand.RemoveDownload r => new F.Command.RemoveDownload(r.Id),
         M.CoreCommand.RemoveAllDownloads => new F.Command.RemoveAllDownloads(),
+        M.CoreCommand.Refresh r => new F.Command.Refresh(ToFfi(r.Page)),
+        M.CoreCommand.CancelCollectionLoading x => new F.Command.CancelCollectionLoading(x.Request),
         _ => throw new ArgumentOutOfRangeException(nameof(c), c, "unknown command"),
+    };
+
+    /// <summary>A page whose Refresh the core runs (ADR-0044).</summary>
+    public static F.RefreshPage ToFfi(M.RefreshPage p) => p switch
+    {
+        M.RefreshPage.Home h => new F.RefreshPage.Home(h.WithForYou),
+        M.RefreshPage.ForYou => new F.RefreshPage.ForYou(),
+        M.RefreshPage.Songs => new F.RefreshPage.Songs(),
+        M.RefreshPage.Albums => new F.RefreshPage.Albums(),
+        M.RefreshPage.Artists => new F.RefreshPage.Artists(),
+        M.RefreshPage.Playlists => new F.RefreshPage.Playlists(),
+        M.RefreshPage.Favourites => new F.RefreshPage.Favourites(),
+        M.RefreshPage.Playlist x => new F.RefreshPage.Playlist(x.Id),
+        M.RefreshPage.Album x => new F.RefreshPage.Album(x.Id),
+        M.RefreshPage.Artist x => new F.RefreshPage.Artist(x.Id),
+        M.RefreshPage.Search s => new F.RefreshPage.Search(s.Query, ToFfi(s.Scope)),
+        M.RefreshPage.Discover d => new F.RefreshPage.Discover(d.SourceId),
+        M.RefreshPage.Source s => new F.RefreshPage.Source(s.Plugin, s.Node, s.Kind is { } kind ? ToFfi(kind) : null),
+        _ => throw new ArgumentOutOfRangeException(nameof(p), p, "unknown page"),
     };
 
     public static F.RemoteAction ToFfi(M.RemoteAction a) => a switch
@@ -1171,6 +1196,7 @@ public static class FfiMapping
         M.Collection.Songs s => new F.Collection.Songs(ToFfi(s.Sort), s.Descending),
         M.Collection.Tracks t => new F.Collection.Tracks(List(t.Items, ToFfi)),
         M.Collection.Source s => new F.Collection.Source(s.Plugin, s.Id, ToFfi(s.Kind)),
+        M.Collection.LikedSongs l => new F.Collection.LikedSongs(l.Plugin),
         _ => throw new ArgumentOutOfRangeException(nameof(c), c, "unknown collection"),
     };
 

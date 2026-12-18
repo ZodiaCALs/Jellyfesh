@@ -97,6 +97,13 @@ public sealed partial class DiscoverViewModel : PageViewModel
 
     public ObservableCollection<ShelfViewModel> Shelves { get; } = [];
 
+    /// <summary>Refresh (ADR-0044): the page fetched afresh, answered to the Refresh's id; the shelves stay until it comes.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Discover(Source);
+
+    protected override bool RefreshReadsAgain => false;
+
+    protected override void OnRefreshSent(ulong request) => _request = request;
+
     /// <summary>The source's status under its name: "Signed in as …", or why it is off.</summary>
     public string Status => S.Hub.State.Sources.Find(Source) is { } plugin
         ? plugin.Account is { } account ? S.L.Format("Source_SignedInAs", account) : plugin.Enabled ? string.Empty : S.L.Get("Source_StatusOff")

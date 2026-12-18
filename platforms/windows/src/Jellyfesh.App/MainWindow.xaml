@@ -48,6 +48,9 @@
             <KeyboardAccelerator Key="F9" Invoked="OnVolumeDownKey" />
             <KeyboardAccelerator Key="F10" Invoked="OnVolumeUpKey" />
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
+            <!-- Refresh the page shown (ADR-0044): Ctrl+R and F5, as in a browser; neither is a shared key. -->
+            <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="OnRefreshKey" />
+            <KeyboardAccelerator Key="F5" Invoked="OnRefreshKey" />
         </Grid.KeyboardAccelerators>
 
         <!-- The Luminous field at the theme hue: the sky and four large glows (no photograph, MAT-02), behind the sidebar too. -->
@@ -67,6 +70,25 @@
             <TitleBar.IconSource>
                 <ImageIconSource x:Name="TitleIcon" />
             </TitleBar.IconSource>
+            <!-- The page's Refresh (ADR-0044; Ctrl+R and F5): on pages that have one, a ring while the core reloads the page. -->
+            <TitleBar.RightHeader>
+                <Button
+                    x:Name="RefreshButton"
+                    x:Uid="Refresh_Button"
+                    Width="40"
+                    Height="32"
+                    Margin="0,0,4,0"
+                    AutomationProperties.Name="Refresh"
+                    Click="OnRefreshClick"
+                    Style="{StaticResource JfIconButtonStyle}"
+                    ToolTipService.ToolTip="Refresh"
+                    Visibility="Collapsed">
+                    <Grid>
+                        <controls:StrokeIcon x:Name="RefreshIcon" Data="{StaticResource IconRefresh}" Size="16" />
+                        <ProgressRing x:Name="RefreshRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+            </TitleBar.RightHeader>
         </TitleBar>
 
         <Grid x:Name="ShellGrid" Grid.Row="1">
@@ -189,5 +211,25 @@
             Closed="OnNoticeClosed"
             IsClosable="True"
             IsOpen="False" />
+
+        <!-- A Shuffle gathering a source's whole list (ADR-0044): how far it got, with Cancel, until the list is in. -->
+        <InfoBar
+            x:Name="GatheringNotice"
+            Grid.Row="1"
+            MaxWidth="440"
+            Margin="16"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            AutomationProperties.LiveSetting="Polite"
+            IsClosable="False"
+            IsOpen="False"
+            Severity="Informational">
+            <InfoBar.ActionButton>
+                <Button x:Uid="Action_CancelButton" Click="OnGatheringCancel" Content="Cancel" />
+            </InfoBar.ActionButton>
+            <InfoBar.Content>
+                <ProgressBar Margin="0,0,0,12" IsIndeterminate="True" />
+            </InfoBar.Content>
+        </InfoBar>
     </Grid>
 </Window>

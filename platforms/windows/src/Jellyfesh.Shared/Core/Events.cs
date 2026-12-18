@@ -90,4 +90,11 @@ public abstract record CoreEvent
 
     /// <summary>The Downloads slice changed.</summary>
     public sealed record Downloads(DownloadsState State) : CoreEvent;
+
+    /// <summary>A page's Refresh ended (<paramref name="Request"/>: its command); <paramref name="Message"/> says why a
+    /// part of the page could not be reloaded (v0.1.1, ADR-0044).</summary>
+    public sealed record Refreshed(ulong Request, string? Message) : CoreEvent;
+
+    /// <summary>How a Shuffle gathering a source's whole list goes (v0.1.1, ADR-0044).</summary>
+    public sealed record CollectionLoading(CollectionLoadingUpdate Update) : CoreEvent;
 }

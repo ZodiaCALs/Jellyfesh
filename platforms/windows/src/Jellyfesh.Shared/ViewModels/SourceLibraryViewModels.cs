@@ -87,7 +87,7 @@ public sealed partial class SourceLibrarySections : ObservableObject
 
             var section = Sections.FirstOrDefault(s => s.Plugin == source.Plugin)
                 ?? new SourceLibrarySection(source.Plugin, source.Name, source.Attribution is null ? null : _s.L.Format("Source_Attribution", source.Name));
-            section.Update(lists, own, _s.L, ShowMore, now);
+            section.Update(lists, own, _s.L, ShowMore, now, ItemLinks.IsRemoteSource(_s.Hub.State.Sources, source.Plugin), PlayWhole);
             section.EmptyText = nothingLiked ? _s.L.Format("SourceLibrary_NothingLiked", source.Name) : null;
             shown.Add(section);
         }
@@ -149,6 +149,22 @@ public sealed partial class SourceLibrarySections : ObservableObject
         if (start >= 0)
         {
             _s.Send(new CoreCommand.PlayTracks(refs, (uint)start));
+        }
+    }
+
+    /// <summary>
+    /// Whether a source's list offers Play and Shuffle for all of it (ADR-0044): its liked songs, once
+    /// some are listed, from a source that plays in Jellyfesh (a remote source's songs never join the queue).
+    /// </summary>
+    public static bool PlaysWhole(SourceLibraryList list, bool remote) =>
+        list.Part == SourceLibraryPart.LikedSongs && list.Entries.Count > 0 && !remote;
+
+    /// <summary>Play and Shuffle for all of a source's liked songs: the core fetches every page; a Shuffle gathers them all first.</summary>
+    public void PlayWhole(SourceLibraryListView list, bool shuffle)
+    {
+        if (list.PlaysWhole)
+        {
+            _s.Send(new CoreCommand.PlayCollection(new Collection.LikedSongs(list.Plugin), 0, shuffle));
         }
     }
 
@@ -240,12 +256,20 @@ public sealed partial class SourceLibrarySection(string plugin, string name, str
     /// Shows <paramref name="lists"/>, with the age of the newest of the page's lists
     /// (<paramref name="own"/>, which also holds those that came back empty).
     /// </summary>
-    internal void Update(IReadOnlyList<SourceLibraryList> lists, IReadOnlyList<SourceLibraryList> own, ILocalizer l, Action<SourceLibraryListView> showMore, long nowMs)
+    internal void Update(
+        IReadOnlyList<SourceLibraryList> lists,
+        IReadOnlyList<SourceLibraryList> own,
+        ILocalizer l,
+        Action<SourceLibraryListView> showMore,
+        long nowMs,
+        bool remote = false,
+        Action<SourceLibraryListView, bool>? playWhole = null)
     {
         var views = lists.Select(list =>
         {
-            var view = Lists.FirstOrDefault(v => v.Part == list.Part) ?? new SourceLibraryListView(Plugin, list.Part, l, showMore);
+            var view = Lists.FirstOrDefault(v => v.Part == list.Part) ?? new SourceLibraryListView(Plugin, list.Part, l, showMore, playWhole);
             view.Update(list);
+            view.PlaysWhole = SourceLibrarySections.PlaysWhole(list, remote);
             return view;
         }).ToList();
         if (!Lists.SequenceEqual(views))
@@ -302,13 +326,28 @@ public sealed partial class SourceLibraryListView : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasMoreError))]
     private string? _moreError;
 
-    internal SourceLibraryListView(string plugin, SourceLibraryPart part, ILocalizer l, Action<SourceLibraryListView> showMore)
+    /// <summary>Play and Shuffle for all of the list show: a source's liked songs (ADR-0044).</summary>
+    [ObservableProperty]
+    private bool _playsWhole;
+
+    private readonly Action<SourceLibraryListView, bool>? _playWhole;
+
+    internal SourceLibraryListView(string plugin, SourceLibraryPart part, ILocalizer l, Action<SourceLibraryListView> showMore, Action<SourceLibraryListView, bool>? playWhole = null)
     {
         Plugin = plugin;
         Part = part;
         _l = l;
         _showMore = showMore;
+        _playWhole = playWhole;
     }
+
+    /// <summary>Play: every liked song, in the source's order.</summary>
+    [RelayCommand]
+    private void PlayAll() => _playWhole?.Invoke(this, false);
+
+    /// <summary>Shuffle: every liked song (the core gathers them all first), shuffled.</summary>
+    [RelayCommand]
+    private void ShuffleAll() => _playWhole?.Invoke(this, true);
 
     public string Plugin { get; }
 

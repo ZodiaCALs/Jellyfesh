@@ -189,6 +189,9 @@ public sealed partial class ForYouViewModel(ShellServices services) : PageViewMo
 {
     public ForYouShelves ForYou { get; } = new(services);
 
+    /// <summary>Refresh (ADR-0044): every shelf and Because You Played, however new.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.ForYou();
+
     protected override void OnActivated() => ForYou.Activate();
 
     protected override void OnNotification(CoreEvent e) => ForYou.OnNotification(e);

@@ -208,6 +208,7 @@ public sealed partial class MainWindow : Window
         _vm.PropertyChanged += OnAppPropertyChanged;
         _vm.Player.PropertyChanged += OnPlayerPropertyChanged;
         _vm.Notifications.Items.CollectionChanged += OnNotificationsChanged;
+        _vm.Gathering.PropertyChanged += (_, _) => ShowGathering();
         NowPlaying.CloseRequested += (_, _) => CloseNowPlaying();
         NowPlaying.CompactRequested += (_, _) => EnterCompact();
         Compact.ExpandRequested += (_, _) => ExitCompact();
@@ -1080,7 +1081,85 @@ public sealed partial class MainWindow : Window
 
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         MarkPlace(SectionOf(e.SourcePageType));
+        FollowRefresh(e.Content as JfPage);
     }
+
+    // ---- Refresh (v0.1.1, ADR-0044) ----
+
+    private PageViewModel? _refreshModel;
+
+    /// <summary>A page was shown with its view model (detail pages set theirs as they are shown).</summary>
+    public void PageShown(JfPage page)
+    {
+        if (ReferenceEquals(ContentFrame.Content, page))
+        {
+            FollowRefresh(page);
+        }
+    }
+
+    /// <summary>The title bar's Refresh follows the page shown: there when the page has one, a ring while it runs.</summary>
+    private void FollowRefresh(JfPage? page)
+    {
+        var model = page?.ShownModel;
+        if (!ReferenceEquals(model, _refreshModel))
+        {
+            if (_refreshModel is not null)
+            {
+                _refreshModel.PropertyChanged -= OnRefreshModelChanged;
+            }
+
+            _refreshModel = model;
+            if (model is not null)
+            {
+                model.PropertyChanged += OnRefreshModelChanged;
+            }
+        }
+
+        ShowRefresh();
+    }
+
+    private void OnRefreshModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PageViewModel.CanRefresh) or nameof(PageViewModel.IsRefreshing) or null or "")
+        {
+            ShowRefresh();
+        }
+    }
+
+    private void ShowRefresh()
+    {
+        var model = _refreshModel;
+        var busy = model is { IsRefreshing: true };
+        RefreshButton.Visibility = model is { CanRefresh: true } ? Visibility.Visible : Visibility.Collapsed;
+        RefreshButton.IsEnabled = !busy;
+        RefreshIcon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        RefreshRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        RefreshRing.IsActive = busy;
+    }
+
+    /// <summary>The page under Now Playing and the mini player is not the one in view: it is left as it is.</summary>
+    private void RefreshShownPage()
+    {
+        if (!_nowPlayingOpen && !_compact)
+        {
+            _refreshModel?.Refresh();
+        }
+    }
+
+    private void OnRefreshClick(object sender, RoutedEventArgs e) => RefreshShownPage();
+
+    /// <summary>Ctrl+R and F5 refresh the page shown.</summary>
+    private void OnRefreshKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ => RefreshShownPage());
+
+    // ---- a Shuffle's whole list (ADR-0044) ----
+
+    private void ShowGathering()
+    {
+        GatheringNotice.Message = _vm.Gathering.Text;
+        GatheringNotice.IsOpen = _vm.Gathering.IsShown;
+    }
+
+    private void OnGatheringCancel(object sender, RoutedEventArgs e) => _vm.Gathering.CancelCommand.Execute(null);
 
     private void GoBack()
     {

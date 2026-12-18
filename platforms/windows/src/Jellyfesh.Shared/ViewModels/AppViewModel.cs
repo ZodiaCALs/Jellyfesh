@@ -87,6 +87,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Player = new PlayerViewModel(Services);
         Queue = new QueueViewModel(Services);
         Radio = new RadioViewModel(Services);
+        Gathering = new GatheringViewModel(Services);
         Lyrics = new LyricsPresenter(time);
         LyricsBar = new LyricsBarPresenter(time);
         Pro = new ProViewModel(Services, store, links);
@@ -105,6 +106,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     /// <summary>Radio (v0.1.0, ADR-0035): For You's card, the player bar, More and the queue.</summary>
     public RadioViewModel Radio { get; }
+
+    /// <summary>A Shuffle gathering a source's whole list (v0.1.1, ADR-0044): the window's notice, with Cancel.</summary>
+    public GatheringViewModel Gathering { get; }
 
     public LyricsPresenter Lyrics { get; }
 
@@ -323,6 +327,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         {
             case CoreEvent.Buffering b:
                 Player.OnBuffering(b);
+                break;
+            case CoreEvent.CollectionLoading:
+                Gathering.OnNotification(e);
                 break;
             case CoreEvent.CommandFailed f when Services.Failed(f.Id, f.Message):
                 break; // its sender put it in words

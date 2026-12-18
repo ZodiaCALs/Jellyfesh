@@ -201,6 +201,9 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
     private ulong _request;
     private string _searched = string.Empty;
 
+    /// <summary>While the results' Refresh runs (ADR-0044): the sources that answered it so far.</summary>
+    private HashSet<string>? _refreshed;
+
     [ObservableProperty]
     private string _query = string.Empty;
 
@@ -274,6 +277,23 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
 
     protected override Task LoadCoreAsync() =>
         string.IsNullOrWhiteSpace(Query) ? Task.CompletedTask : RunAsync(Query, sources: false);
+
+    /// <summary>Refresh (ADR-0044): the same words, every source asked afresh (the library's rows follow the library).</summary>
+    protected override RefreshPage? RefreshTarget =>
+        _searched.Length > 0 ? new RefreshPage.Search(_searched, new SearchScope.All()) : null;
+
+    protected override bool RefreshReadsAgain => false;
+
+    /// <summary>
+    /// The results' Refresh went out: what is shown stays, tab included, until each source's fresh answer
+    /// replaces its section; at the end, a section no source answered for again goes.
+    /// </summary>
+    protected override void OnRefreshSent(ulong request)
+    {
+        _request = request;
+        _refreshed = [];
+        IsSearchingSources = true;
+    }
 
     protected override void OnNotification(CoreEvent e)
     {
@@ -380,6 +400,20 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
 
             FillKinds(group, u);
             group.Refreshed();
+        }
+
+        if (_refreshed is { } answered)
+        {
+            answered.Add(u.Source);
+            if (u.Done)
+            {
+                foreach (var stale in OnlineGroups.Where(g => !answered.Contains(g.Source)).ToList())
+                {
+                    OnlineGroups.Remove(stale);
+                }
+
+                _refreshed = null;
+            }
         }
 
         if (u.Done)
@@ -510,10 +544,12 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
             Artists.Clear();
             ClearOnline();
             _request = 0;
+            _refreshed = null;
             IsSearchingSources = false;
             SelectedTab = AllTab;
             UpdateHasResults();
             OnPropertyChanged(nameof(SearchedText));
+            RefreshTargetChanged();
             return;
         }
 
@@ -525,6 +561,7 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
 
         _searched = text;
         OnPropertyChanged(nameof(SearchedText));
+        RefreshTargetChanged();
         Tracks.Clear();
         Albums.Clear();
         Artists.Clear();
@@ -557,6 +594,7 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
         {
             ClearOnline();
             _request = 0;
+            _refreshed = null;
             IsSearchingSources = false;
             foreach (var plugin in ready)
             {

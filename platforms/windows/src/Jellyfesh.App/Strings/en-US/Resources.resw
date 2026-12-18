@@ -1171,6 +1171,15 @@
   <data name="ForYou_TryAgain.Content" xml:space="preserve">
     <value>Try Again</value>
   </data>
+  <data name="Gather_Capped" xml:space="preserve">
+    <value>Shuffling the first {0} songs.</value>
+  </data>
+  <data name="Gather_Loading" xml:space="preserve">
+    <value>Loading Songs… {0}</value>
+  </data>
+  <data name="Gather_LoadingOf" xml:space="preserve">
+    <value>Loading Songs… {0} of {1}</value>
+  </data>
   <data name="Glass_Clear" xml:space="preserve">
     <value>Clear</value>
   </data>
@@ -2184,6 +2193,12 @@
   </data>
   <data name="Radio_Title" xml:space="preserve">
     <value>Radio</value>
+  </data>
+  <data name="Refresh_Button.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Refresh_Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Refresh</value>
   </data>
   <data name="Remote_Devices" xml:space="preserve">
     <value>Devices</value>
