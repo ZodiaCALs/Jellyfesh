@@ -533,24 +533,26 @@ fun MiniProgressLine(fraction: () -> Float, modifier: Modifier = Modifier, inset
 /**
  * The playing row's level glyph (after Apple Music): three bars that move only while music plays
  * and stand still when paused or with reduced motion (the infinite transition then never starts).
+ * The bars' heights are read while drawing, so a frame of their movement redraws the glyph without
+ * composing its row again (ADR-0045: no recomposition on every frame, during a switch either).
  */
 @Composable
 fun LevelGlyph(running: Boolean, modifier: Modifier = Modifier, tint: Color = Jf.colors.accentText) {
     val moving = running && !Jf.effects.reduceMotion
     val rests = floatArrayOf(0.55f, 0.95f, 0.7f)
-    val heights = if (moving) {
+    val bars = if (moving) {
         val transition = rememberInfiniteTransition(label = "level")
         listOf(420, 580, 500).mapIndexed { i, period ->
             transition.animateFloat(0.25f, rests[i], infiniteRepeatable(tween(period, easing = JfMotion.Fluid), RepeatMode.Reverse), label = "bar$i")
-        }.map { it.value }
+        }
     } else {
-        rests.toList()
+        null
     }
     Canvas(modifier.size(width = 13.dp, height = 14.dp).clearAndSetSemantics {}) {
         val bar = 3.dp.toPx()
         val gap = 2.dp.toPx()
-        heights.forEachIndexed { i, h ->
-            val height = size.height * h
+        for (i in rests.indices) {
+            val height = size.height * (bars?.get(i)?.value ?: rests[i])
             drawRoundRect(tint, Offset(i * (bar + gap), size.height - height), Size(bar, height), CornerRadius(bar / 2f))
         }
     }
