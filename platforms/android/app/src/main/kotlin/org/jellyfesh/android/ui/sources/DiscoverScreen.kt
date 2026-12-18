@@ -35,6 +35,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import org.jellyfesh.android.ui.components.PullToRefresh
+import org.jellyfesh.android.ui.components.rememberPageRefresh
+import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.R
 import org.jellyfesh.android.images.ArtKey
 import org.jellyfesh.android.ui.actions.rememberTrackActions
@@ -104,52 +107,57 @@ fun DiscoverScreen(pluginId: String, state: CoreState) {
         }
         if (discover.page == null && !discover.loading) discover = DiscoverModel.load(discover, pluginId, graph::send)
     }
+    // Pull to refresh (ADR-0044): the page fetched afresh, answered to the Refresh's id; the
+    // shelves shown stay until it comes.
+    val refresh = rememberPageRefresh({ RefreshPage.Discover(pluginId) }, onSent = { discover = DiscoverModel.refreshing(discover, it) })
     val credit = Links.attributedService(state.sources, pluginId)?.let { stringResource(R.string.source_attribution, it) }
     val shelves = DiscoverModel.shelves(discover)
     val error = discover.error
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
-            item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
-            item(key = "title") {
-                ScreenTitle(plugin?.name ?: pluginId, subtitle = listOfNotNull(plugin?.let { pluginStatus(it) }, credit).joinToString("\n").ifEmpty { null }) {
-                    if (plugin != null) {
-                        // Its accounts (ADR-0029 §1), beside "Signed in as …" in the line under its name.
-                        AccountsButton(plugin)
-                        YourSources.browse(plugin)?.let { browse ->
-                            JfButton(stringResource(R.string.source_browse), { nav.push(browse) }, style = ButtonStyle.Tonal, icon = R.drawable.ic_folder)
+        PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
+            LazyColumn(Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
+                item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
+                item(key = "title") {
+                    ScreenTitle(plugin?.name ?: pluginId, subtitle = listOfNotNull(plugin?.let { pluginStatus(it) }, credit).joinToString("\n").ifEmpty { null }) {
+                        if (plugin != null) {
+                            // Its accounts (ADR-0029 §1), beside "Signed in as …" in the line under its name.
+                            AccountsButton(plugin)
+                            YourSources.browse(plugin)?.let { browse ->
+                                JfButton(stringResource(R.string.source_browse), { nav.push(browse) }, style = ButtonStyle.Tonal, icon = R.drawable.ic_folder)
+                            }
                         }
                     }
                 }
-            }
-            // Android 17: a source on the home network needs Local Network access.
-            item(key = "local-network") { LocalNetworkNotice(listOfNotNull(plugin)) }
-            when {
-                error != null && shelves.isEmpty() -> item(key = "error") {
-                    Notice(
-                        error,
-                        warning = true,
-                        title = stringResource(R.string.browse_failed_title),
-                        action = stringResource(R.string.action_retry) to { discover = DiscoverModel.load(discover, pluginId, graph::send) },
-                    )
+                // Android 17: a source on the home network needs Local Network access.
+                item(key = "local-network") { LocalNetworkNotice(listOfNotNull(plugin)) }
+                when {
+                    error != null && shelves.isEmpty() -> item(key = "error") {
+                        Notice(
+                            error,
+                            warning = true,
+                            title = stringResource(R.string.browse_failed_title),
+                            action = stringResource(R.string.action_retry) to { discover = DiscoverModel.load(discover, pluginId, graph::send) },
+                        )
+                    }
+                    discover.page == null -> item(key = "placeholders") { ShelfPlaceholders() }
+                    shelves.isEmpty() -> item(key = "empty") { EmptyState(R.drawable.ic_sources, stringResource(R.string.browse_empty), null) }
                 }
-                discover.page == null -> item(key = "placeholders") { ShelfPlaceholders() }
-                shelves.isEmpty() -> item(key = "empty") { EmptyState(R.drawable.ic_sources, stringResource(R.string.browse_empty), null) }
-            }
-            shelves.forEach { shelf ->
-                item(key = "h:${shelf.id}") {
-                    val title = shelf.titleText(plugin)
-                    SectionHeader(title) {
-                        shelf.more?.let { node ->
-                            JfButton(stringResource(R.string.discover_see_all), { nav.push(Screen.SourceBrowse(pluginId, node, title)) }, style = ButtonStyle.Quiet)
+                shelves.forEach { shelf ->
+                    item(key = "h:${shelf.id}") {
+                        val title = shelf.titleText(plugin)
+                        SectionHeader(title) {
+                            shelf.more?.let { node ->
+                                JfButton(stringResource(R.string.discover_see_all), { nav.push(Screen.SourceBrowse(pluginId, node, title)) }, style = ButtonStyle.Quiet)
+                            }
                         }
                     }
+                    item(key = "s:${shelf.id}") { ShelfContent(shelf, state) }
                 }
-                item(key = "s:${shelf.id}") { ShelfContent(shelf, state) }
-            }
-            // The update notice, and what the source gives Jellyfesh at the page's end (v0.0.10).
-            if (plugin != null) {
-                item(key = "update") { SourceUpdateNotice(plugin, state.sources) }
-                item(key = "offers") { SourceOffersList(plugin) }
+                // The update notice, and what the source gives Jellyfesh at the page's end (v0.0.10).
+                if (plugin != null) {
+                    item(key = "update") { SourceUpdateNotice(plugin, state.sources) }
+                    item(key = "offers") { SourceOffersList(plugin) }
+                }
             }
         }
         BackBar(onBack = nav::back, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)) {

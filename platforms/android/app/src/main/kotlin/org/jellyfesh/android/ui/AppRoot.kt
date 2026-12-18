@@ -170,6 +170,8 @@ fun AppRoot(graph: AppGraph, authRedirects: SharedFlow<String>) {
         LocalPointerCanHover provides pointerCanHover,
     ) {
         JfTheme(theme = state.theme, dark = dark, effects = effects, look = look) {
+            // A Shuffle gathering a source's whole list says how far it got (ADR-0044).
+            org.jellyfesh.android.ui.components.GatheringNotices()
             val time = rememberPlaybackTime(graph)
             CompositionLocalProvider(LocalPlaybackTime provides time) {
                 val pictureInPicture by graph.pictureInPicture.collectAsStateWithLifecycle()
