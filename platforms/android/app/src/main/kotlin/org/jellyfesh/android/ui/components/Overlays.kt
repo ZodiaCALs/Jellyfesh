@@ -85,6 +85,8 @@ class Overlays {
     internal var sheetTitle by mutableStateOf<String?>(null)
     internal var dialog by mutableStateOf<DialogSpec?>(null)
     internal val messages = mutableStateListOf<String>()
+    /** A message that stays while something runs, with Cancel (a Shuffle gathering a list, ADR-0044). */
+    internal var progress by mutableStateOf<Pair<String, () -> Unit>?>(null)
 
     val isOpen: Boolean get() = sheet != null || dialog != null
 
@@ -129,6 +131,15 @@ class Overlays {
         dialog = DialogSpec.Prompt(title, label, initial, confirm, onConfirm)
     }
 
+    /** A message that stays, with Cancel, until [hideProgress]: "Loading Songs… 1,200 of 3,000". */
+    fun showProgress(text: String, onCancel: () -> Unit) {
+        progress = text to onCancel
+    }
+
+    fun hideProgress() {
+        progress = null
+    }
+
     /** A short message at the bottom for a few seconds (announced politely to TalkBack). */
     fun toast(text: String) {
         if (messages.lastOrNull() != text) messages += text
@@ -151,6 +162,25 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        val progress = overlays.progress
+        if (progress != null) {
+            // Above the messages: it stays until what it is about ends, with Cancel.
+            androidx.compose.foundation.layout.Row(
+                Modifier
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp, start = 16.dp, end = 16.dp)
+                    .widthIn(max = 560.dp)
+                    .shadow(8.dp, CircleShape)
+                    .background(colors.cloud, CircleShape)
+                    .border(1.dp, colors.line, CircleShape)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                JfText(progress.first, style = JfType.small, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                JfButton(stringResource(R.string.action_cancel), progress.second, style = ButtonStyle.Quiet)
+            }
+        }
         if (message != null) {
             Box(
                 Modifier

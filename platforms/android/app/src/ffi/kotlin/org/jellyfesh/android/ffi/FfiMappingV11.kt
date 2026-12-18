@@ -1,8 +1,10 @@
 package org.jellyfesh.android.ffi
 
 // Conversions for the core's v0.1.1 looks (ADR-0039): glass styles, the Fluid backdrop and the look's font family,
-// next to FfiMapping. Like it, the only code that names these generated types.
+// and for Refresh and whole lists (ADR-0044), next to FfiMapping. Like it, the only code that names these
+// generated types.
 
+import org.jellyfesh.ffi.CollectionLoadingUpdate as FCollectionLoadingUpdate
 import org.jellyfesh.ffi.FluidGlow as FFluidGlow
 import org.jellyfesh.ffi.FluidKeyframe as FFluidKeyframe
 import org.jellyfesh.ffi.FluidMotion as FFluidMotion
@@ -10,6 +12,8 @@ import org.jellyfesh.ffi.FluidSpec as FFluidSpec
 import org.jellyfesh.ffi.GlassRecipe as FGlassRecipe
 import org.jellyfesh.ffi.GlassStyle as FGlassStyle
 import org.jellyfesh.ffi.NowPlayingBackground as FNowPlayingBackground
+import org.jellyfesh.ffi.RefreshPage as FRefreshPage
+import org.jellyfesh.logic.core.CollectionLoadingUpdate
 import org.jellyfesh.logic.core.FluidGlow
 import org.jellyfesh.logic.core.FluidKeyframe
 import org.jellyfesh.logic.core.FluidMotion
@@ -17,9 +21,37 @@ import org.jellyfesh.logic.core.FluidSpec
 import org.jellyfesh.logic.core.GlassRecipe
 import org.jellyfesh.logic.core.GlassStyle
 import org.jellyfesh.logic.core.NowPlayingBackground
+import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.logic.theme.ColorMath
 
 object FfiMappingV11 {
+    // ---- Refresh and whole lists (ADR-0044) ----
+
+    fun ffi(page: RefreshPage): FRefreshPage = when (page) {
+        is RefreshPage.Home -> FRefreshPage.Home(forYou = page.forYou)
+        RefreshPage.ForYou -> FRefreshPage.ForYou
+        RefreshPage.Songs -> FRefreshPage.Songs
+        RefreshPage.Albums -> FRefreshPage.Albums
+        RefreshPage.Artists -> FRefreshPage.Artists
+        RefreshPage.Playlists -> FRefreshPage.Playlists
+        RefreshPage.Favourites -> FRefreshPage.Favourites
+        is RefreshPage.Playlist -> FRefreshPage.Playlist(id = page.id)
+        is RefreshPage.Album -> FRefreshPage.Album(id = page.id)
+        is RefreshPage.Artist -> FRefreshPage.Artist(id = page.id)
+        is RefreshPage.Search -> FRefreshPage.Search(query = page.query, scope = FfiMapping.ffi(page.scope))
+        is RefreshPage.Discover -> FRefreshPage.Discover(source = page.source)
+        is RefreshPage.Source -> FRefreshPage.Source(plugin = page.plugin, node = page.node, itemKind = page.kind?.let(FfiMappingV7::ffi))
+    }
+
+    fun FCollectionLoadingUpdate.toLogic(): CollectionLoadingUpdate = CollectionLoadingUpdate(
+        request = request.toLong(),
+        loaded = loaded.toInt(),
+        total = total?.toInt(),
+        limit = limit.toInt(),
+        done = done,
+        capped = capped,
+    )
+
     fun ffi(style: GlassStyle): FGlassStyle = when (style) {
         GlassStyle.Standard -> FGlassStyle.STANDARD
         GlassStyle.Clear -> FGlassStyle.CLEAR

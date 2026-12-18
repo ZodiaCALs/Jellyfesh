@@ -231,6 +231,8 @@ object FfiMapping {
         is Command.RefreshForYou -> FCommand.RefreshForYou(plugin = command.plugin)
         Command.StartRadio -> FCommand.StartRadio
         Command.StopRadio -> FCommand.StopRadio
+        is Command.Refresh -> FCommand.Refresh(page = FfiMappingV11.ffi(command.page))
+        is Command.CancelCollectionLoading -> FCommand.CancelCollectionLoading(request = command.request.toULong())
         is Command.Search -> FCommand.Search(query = command.query, scope = ffi(command.scope))
         is Command.Browse -> FCommand.Browse(plugin = command.plugin, node = command.node, page = command.page.u32())
         is Command.Remote -> FCommand.Remote(action = ffi(command.action))
@@ -298,6 +300,7 @@ object FfiMapping {
         is CollectionRef.Songs -> FCollection.Songs(sort = ffi(collection.sort), descending = collection.descending)
         is CollectionRef.Tracks -> FCollection.Tracks(tracks = collection.tracks.map(::ffi))
         is CollectionRef.Source -> FCollection.Source(plugin = collection.plugin, id = collection.id, itemKind = FfiMappingV7.ffi(collection.kind))
+        is CollectionRef.LikedSongs -> FCollection.LikedSongs(plugin = collection.plugin)
     }
 
     fun ffi(scope: SearchScope): FSearchScope = when (scope) {
@@ -479,6 +482,8 @@ object FfiMapping {
         is FEvent.ForYou -> CoreEvent.ForYou(snapshot.toLogic())
         is FEvent.PlaylistImport -> CoreEvent.PlaylistImport(update.toLogic())
         is FEvent.Radio -> CoreEvent.Radio(snapshot.toLogic())
+        is FEvent.Refreshed -> CoreEvent.Refreshed(request.toLong(), error)
+        is FEvent.CollectionLoading -> CoreEvent.CollectionLoading(with(FfiMappingV11) { update.toLogic() })
         // Any event this app doesn't show yet is ignored, whether or not the bindings it is built
         // against have it.
         else -> CoreEvent.NotShownYet

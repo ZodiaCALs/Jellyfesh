@@ -868,4 +868,12 @@
     <string name="font_device">Fonts on This Device</string>
     <string name="font_none">No Fonts Found</string>
     <string name="font_missing">%1$s isn’t on this device, so Jellyfesh uses the system font.</string>
+    <!-- Refresh and whole lists (v0.1.1, ADR-0044). -->
+    <string name="action_refresh">Refresh</string>
+    <string name="gather_loading">Loading Songs… %1$,d</string>
+    <string name="gather_loading_of">Loading Songs… %1$,d of %2$,d</string>
+    <plurals name="gather_capped">
+        <item quantity="one">Shuffling the first %,d song.</item>
+        <item quantity="other">Shuffling the first %,d songs.</item>
+    </plurals>
 </resources>

@@ -1,6 +1,9 @@
 package org.jellyfesh.android.ui.home
 
 import androidx.compose.foundation.layout.padding
+import org.jellyfesh.android.ui.components.PullToRefresh
+import org.jellyfesh.android.ui.components.rememberPageRefresh
+import org.jellyfesh.logic.core.RefreshPage
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.logic.nav.ReturnFocus
@@ -93,71 +96,75 @@ fun HomeScreen(state: CoreState) {
     val chrome = LocalChromePadding.current
     val statusInset = WindowInsets.statusBars
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().statusBarFade(),
-        contentPadding = PaddingValues(bottom = chrome.calculateBottomPadding() + 16.dp),
-    ) {
-        item(key = "title") {
-            ScreenTitle(
-                stringResource(R.string.tab_home),
-                modifier = Modifier.windowInsetsPadding(statusInset),
-                subtitle = if (summaryUnderTitle) librarySummary((stats as? QueryResult.Ok)?.value) else null,
-            )
-        }
-        // Android 17: sources on the home network need Local Network access.
-        item(key = "local-network") { org.jellyfesh.android.ui.sources.LocalNetworkNotice(state.sources.plugins) }
-        if (HomeModel.showsWelcome((stats as? QueryResult.Ok)?.value, state.scanning, state.sources)) {
-            item(key = "welcome") {
-                EmptyState(
-                    icon = R.drawable.ic_library,
-                    title = stringResource(R.string.home_welcome_title),
-                    body = stringResource(R.string.home_welcome_body),
-                ) { LibraryAccessButtons(onAddSource = { nav.select(Tab.Sources) }) }
+    // Pull to refresh (ADR-0044): the library's rows follow it; on a phone, For You's shelves reload.
+    val refresh = rememberPageRefresh({ RefreshPage.Home(forYou = forYouHere) })
+    PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().statusBarFade(),
+            contentPadding = PaddingValues(bottom = chrome.calculateBottomPadding() + 16.dp),
+        ) {
+            item(key = "title") {
+                ScreenTitle(
+                    stringResource(R.string.tab_home),
+                    modifier = Modifier.windowInsetsPadding(statusInset),
+                    subtitle = if (summaryUnderTitle) librarySummary((stats as? QueryResult.Ok)?.value) else null,
+                )
             }
-        }
-        if (stats is QueryResult.Failed) {
-            item(key = "failed") { Notice(stringResource(R.string.query_failed, (stats as QueryResult.Failed).message), warning = true) }
-        }
-        // The library's size is under the title, or a section of its own (For You follows it there).
-        if (forYouHere && (summaryUnderTitle || HomeSection.Summary !in sections)) forYouSection(state)
-        sections.forEach { section ->
-            when (section) {
-                // The library's size, here when the look moves it from under the title.
-                HomeSection.Summary -> if (!summaryUnderTitle) {
-                    item(key = "summary") {
-                        librarySummary((stats as? QueryResult.Ok)?.value)?.let {
-                            JfText(it, style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                        }
-                    }
-                    if (forYouHere) forYouSection(state)
+            // Android 17: sources on the home network need Local Network access.
+            item(key = "local-network") { org.jellyfesh.android.ui.sources.LocalNetworkNotice(state.sources.plugins) }
+            if (HomeModel.showsWelcome((stats as? QueryResult.Ok)?.value, state.scanning, state.sources)) {
+                item(key = "welcome") {
+                    EmptyState(
+                        icon = R.drawable.ic_library,
+                        title = stringResource(R.string.home_welcome_title),
+                        body = stringResource(R.string.home_welcome_body),
+                    ) { LibraryAccessButtons(onAddSource = { nav.select(Tab.Sources) }) }
                 }
-                HomeSection.RecentlyAdded -> {
-                    val albums = (added as? QueryResult.Ok)?.value.orEmpty()
-                    if (albums.isNotEmpty()) {
-                        item(key = "added-h") { SectionHeader(stringResource(R.string.home_recently_added)) }
-                        item(key = "added") {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                items(albums, key = { it.id }) { album ->
-                                    AlbumCard(
-                                        title = album.title,
-                                        subtitle = album.albumArtist,
-                                        art = ArtKey.ofHash(album.artworkHash),
-                                        sizePx = ArtworkSizes.bucket(cardPx),
-                                        onClick = { nav.openAlbum(album.id, album.title) },
-                                        returnKey = ReturnFocus.album(album.id),
-                                        modifier = Modifier.width(148.dp),
-                                        onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
-                                        onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
-                                    )
+            }
+            if (stats is QueryResult.Failed) {
+                item(key = "failed") { Notice(stringResource(R.string.query_failed, (stats as QueryResult.Failed).message), warning = true) }
+            }
+            // The library's size is under the title, or a section of its own (For You follows it there).
+            if (forYouHere && (summaryUnderTitle || HomeSection.Summary !in sections)) forYouSection(state)
+            sections.forEach { section ->
+                when (section) {
+                    // The library's size, here when the look moves it from under the title.
+                    HomeSection.Summary -> if (!summaryUnderTitle) {
+                        item(key = "summary") {
+                            librarySummary((stats as? QueryResult.Ok)?.value)?.let {
+                                JfText(it, style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                            }
+                        }
+                        if (forYouHere) forYouSection(state)
+                    }
+                    HomeSection.RecentlyAdded -> {
+                        val albums = (added as? QueryResult.Ok)?.value.orEmpty()
+                        if (albums.isNotEmpty()) {
+                            item(key = "added-h") { SectionHeader(stringResource(R.string.home_recently_added)) }
+                            item(key = "added") {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    items(albums, key = { it.id }) { album ->
+                                        AlbumCard(
+                                            title = album.title,
+                                            subtitle = album.albumArtist,
+                                            art = ArtKey.ofHash(album.artworkHash),
+                                            sizePx = ArtworkSizes.bucket(cardPx),
+                                            onClick = { nav.openAlbum(album.id, album.title) },
+                                            returnKey = ReturnFocus.album(album.id),
+                                            modifier = Modifier.width(148.dp),
+                                            onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
+                                            onPlay = { graph.send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                    HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, playingUid, graph::send, actions)
+                    HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, playingUid, graph::send, actions)
+                    HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, playingUid, graph::send, actions)
                 }
-                HomeSection.RecentlyPlayed -> trackSection("played", played, R.string.home_recently_played, playingUid, graph::send, actions)
-                HomeSection.MostPlayed -> trackSection("most", most, R.string.home_most_played, playingUid, graph::send, actions)
-                HomeSection.Favourites -> trackSection("favourites", favourites, R.string.section_favourites, playingUid, graph::send, actions)
             }
         }
     }

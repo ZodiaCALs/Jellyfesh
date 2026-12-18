@@ -822,4 +822,11 @@
     <string name="font_device">此设备上的字体</string>
     <string name="font_none">未找到字体</string>
     <string name="font_missing">“%1$s”不在此设备上，因此 Jellyfesh 使用系统字体。</string>
+    <!-- Refresh and whole lists (v0.1.1, ADR-0044). -->
+    <string name="action_refresh">刷新</string>
+    <string name="gather_loading">正在加载歌曲… %1$,d</string>
+    <string name="gather_loading_of">正在加载歌曲… %1$,d/%2$,d</string>
+    <plurals name="gather_capped">
+        <item quantity="other">将随机播放前 %,d 首歌曲。</item>
+    </plurals>
 </resources>
