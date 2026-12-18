@@ -106,9 +106,10 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 230px;
   }
-  /* The first cards of a list rise in one after another (dur-3 Fluid, 30 ms apart). */
+  /* The first cards of a list rise in one after another (switching.page-in Fluid,
+     switching.cascade-step apart; ADR-0045). */
   .card.enter {
-    animation: jf-page-in var(--jf-motion-dur-3) var(--jf-motion-ease-fluid) calc(var(--i) * 30ms) both;
+    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid) calc(var(--i) * var(--jf-switching-cascade-step)) both;
   }
   :global(:root[data-motion='reduced']) .card.enter {
     animation: none;

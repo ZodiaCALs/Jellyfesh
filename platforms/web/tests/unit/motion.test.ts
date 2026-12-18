@@ -1,8 +1,11 @@
-// Motion: the lyrics cascade's order, and the curves and durations read from the tokens.
+// Motion: the lyrics cascade's order, the curves and durations read from the tokens, and the
+// switching tokens (ADR-0045).
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cascadeStep, MAX_CASCADE_STEPS } from '../../src/lib/drawing/cascade';
-import { cubicBezier, durationOf, easingOf } from '../../src/lib/motion';
+import { CASCADE_ROWS, cubicBezier, durationOf, easingOf } from '../../src/lib/motion';
 
 describe('the lyrics cascade', () => {
   it('starts at the line that was active and staggers each line below it', () => {
@@ -45,5 +48,31 @@ describe('motion from the tokens', () => {
     expect(easingOf('cubic-bezier(0.4, 0, 1, 1)', [0, 0, 1, 1])(0.5)).toBeLessThan(0.4);
     // A token that is not a curve falls back.
     expect(easingOf('ease', [0, 0, 1, 1])(0.3)).toBeCloseTo(0.3, 5);
+  });
+});
+
+describe('switching (ADR-0045)', () => {
+  const css = readFileSync(fileURLToPath(new URL('../../generated/tokens.css', import.meta.url)), 'utf8');
+  const prop = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1].trim() ?? '';
+  const ms = (name: string) => durationOf(prop(name), Number.NaN);
+
+  it('is quicker than the Misty durations it replaces', () => {
+    expect(ms('--jf-switching-page-in')).toBeLessThan(ms('--jf-motion-dur-2'));
+    expect(ms('--jf-switching-page-back')).toBeLessThan(ms('--jf-motion-dur-1'));
+    expect(ms('--jf-switching-popup')).toBeLessThan(ms('--jf-motion-dur-2'));
+    expect(ms('--jf-switching-morph')).toBeLessThan(ms('--jf-motion-dur-3'));
+    // Misty's Deeper was 320 ms and Back 300 ms; closing is the quicker of the two.
+    expect(ms('--jf-switching-now-playing-open')).toBeLessThan(320);
+    expect(ms('--jf-switching-now-playing-close')).toBeLessThan(ms('--jf-switching-now-playing-open'));
+    expect(prop('--jf-player-open-now-playing')).toBe(`"Deeper ${ms('--jf-switching-now-playing-open')} ms"`);
+    expect(prop('--jf-player-close-now-playing')).toBe(`"Back ${ms('--jf-switching-now-playing-close')} ms"`);
+  });
+
+  it("settles a list's cascade with the page", () => {
+    expect(Number(prop('--jf-switching-cascade-rows'))).toBe(CASCADE_ROWS);
+    // The last row that rises starts (rows − 1) steps late and rises over page-in: about 0.3 s, where
+    // sixteen rows 24 to 30 ms apart over dur-3 took about 0.8 s.
+    const last = (CASCADE_ROWS - 1) * ms('--jf-switching-cascade-step') + ms('--jf-switching-page-in');
+    expect(last).toBeLessThanOrEqual(320);
   });
 });

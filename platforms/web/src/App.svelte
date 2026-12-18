@@ -628,15 +628,19 @@
   .back:hover {
     background: var(--jf-fill-hover);
   }
-  /* Pages fade in and rise 8 px (dur-2 Fluid); going back fades (dur-1); reduced motion fades. */
+  /* Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
+     (switching.page-back); reduced motion fades for at most dur-1. */
   .route {
-    animation: jf-page-in var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
+    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid);
   }
   .route.fade {
-    animation: jf-fade-in var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+    animation: jf-fade-in var(--jf-switching-page-back) var(--jf-motion-ease-fluid);
   }
   :global(:root[data-motion='reduced']) .route {
     animation: jf-fade-in var(--jf-motion-dur-1) linear;
+  }
+  :global(:root[data-motion='reduced']) .route.fade {
+    animation-duration: var(--jf-switching-page-back);
   }
   /* The player bar floats over the content column, its ends on the content's own gutters. */
   .dock {

@@ -212,9 +212,9 @@
     /* The Panel Material (app.css .panel-surface) draws its fill, edge and shadow. */
     color: var(--jf-ink-90);
   }
-  /* Popovers scale from 96 % and fade in (dur-2 Fluid); with reduced motion they only fade. */
+  /* Popovers scale from 96 % and fade in (switching.popup Fluid); with reduced motion they only fade. */
   .menu:popover-open {
-    animation: jf-pop-in var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
+    animation: jf-pop-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
   }
   :global(:root[data-motion='reduced']) .menu:popover-open {
     animation: jf-fade-in var(--jf-motion-dur-1) linear;
