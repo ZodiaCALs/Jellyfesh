@@ -308,6 +308,7 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
         .icon_name(crate::ui::APP_ID)
         .build();
     window.add_css_class("jf-window");
+    crate::ui::frametimes::install(&window);
 
     let (sidebar, places, foot) = sidebar_panel();
 
@@ -557,6 +558,7 @@ fn mark_current(s: &Shell) {
 /// Shows a section's page (created once, then kept).
 pub fn show_section(section: Section) {
     let Some(s) = shell() else { return };
+    crate::ui::frametimes::mark(&format!("section {}", section.tag()));
     let page = s
         .pages
         .borrow_mut()
@@ -798,6 +800,7 @@ pub fn present_now_playing() {
 /// over the window, whose pages are hidden once covered.
 pub fn open_now_playing(tab: Option<NowPlayingTab>) {
     let Some(s) = shell() else { return };
+    crate::ui::frametimes::mark("now-playing open");
     s.now_playing.prepare(tab);
     if s.now_playing_open.replace(true) {
         return;
@@ -826,6 +829,7 @@ pub fn close_now_playing() {
     if !s.now_playing_open.replace(false) {
         return;
     }
+    crate::ui::frametimes::mark("now-playing close");
     s.window.remove_css_class("np-open");
     s.body.set_visible(true);
     s.now_playing_bin.leave(

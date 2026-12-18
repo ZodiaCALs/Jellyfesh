@@ -14,6 +14,7 @@ mod downloads_prefs;
 mod downloadsheet;
 mod extensions;
 mod fields;
+mod frametimes;
 pub mod i18n;
 mod importsheet;
 mod keys;
