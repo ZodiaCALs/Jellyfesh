@@ -388,7 +388,7 @@ impl NowPlaying {
         let comments_pane = comments::CommentsPane::new();
         let panel = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
-            .transition_duration(style::duration(jf_tokens::motion::DUR_2_MS))
+            .transition_duration(crate::logic::motion::pane_crossfade_ms(style::allowed()))
             .vexpand(true)
             .build();
         // The lyrics fade out at both ends; the queue and info, whose
@@ -801,6 +801,10 @@ impl NowPlaying {
             if inner.panel.visible_child_name().as_deref() != Some(t.name()) {
                 crate::ui::frametimes::mark(&format!("pane {}", t.name()));
             }
+            // switching.pane (ADR-0045), as motion is allowed now.
+            inner
+                .panel
+                .set_transition_duration(crate::logic::motion::pane_crossfade_ms(style::allowed()));
             inner.panel.set_visible_child_name(t.name());
         }
         inner.show_panel_narrow.set(tab.is_some());

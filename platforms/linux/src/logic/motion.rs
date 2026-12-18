@@ -1,11 +1,12 @@
 //! Motion plans (design-controls.md, "Motion"): the duration, curve and
-//! distance of every transition, from Misty's motion tokens, and how each
-//! collapses under reduced motion. With the app's "Reduce motion and
-//! transparency" everything becomes a short fade and nothing moves or
-//! scales; with the system's animations off (`gtk-enable-animations`)
-//! nothing animates at all.
+//! distance of every transition, from Misty's motion tokens and, for
+//! switching places, pages, Now Playing and popovers, the `switching` tokens
+//! (ADR-0045), and how each collapses under reduced motion. With the app's
+//! "Reduce motion and transparency" everything becomes a fade of at most
+//! `dur-1` and nothing moves or scales; with the system's animations off
+//! (`gtk-enable-animations`) nothing animates at all.
 
-use jf_tokens::{lyrics, motion, player};
+use jf_tokens::{lyrics, motion, player, switching};
 
 use crate::logic::easing::CubicBezier;
 
@@ -88,6 +89,12 @@ impl Plan {
             ..Plan::NONE
         }
     }
+
+    /// What a switch becomes under reduced motion: a fade of its own
+    /// length, at most `dur-1`.
+    fn reduced(duration_ms: u32) -> Plan {
+        Plan::fade(duration_ms.min(motion::DUR_1_MS))
+    }
 }
 
 /// The transitions the app runs itself.
@@ -105,33 +112,44 @@ pub enum Transition {
     Popup,
 }
 
+/// How long `transition` takes with full motion (the `switching` tokens).
+fn switch_ms(transition: Transition) -> u32 {
+    match transition {
+        Transition::PageEnter => switching::PAGE_IN_MS,
+        Transition::PageBack => switching::PAGE_BACK_MS,
+        Transition::NowPlayingOpen => switching::NOW_PLAYING_OPEN_MS,
+        Transition::NowPlayingClose => switching::NOW_PLAYING_CLOSE_MS,
+        Transition::Popup => switching::POPUP_MS,
+    }
+}
+
 /// The plan for `transition` under `allowed`.
 pub fn plan(transition: Transition, allowed: Allowed) -> Plan {
-    let short = Plan::fade(motion::DUR_1_MS);
+    let duration_ms = switch_ms(transition);
     match (allowed, transition) {
         (Allowed::Nothing, _) => Plan::NONE,
-        (Allowed::Reduced, _) => short,
+        (Allowed::Reduced, _) => Plan::reduced(duration_ms),
         (Allowed::Full, Transition::PageEnter) => Plan {
-            duration_ms: motion::DUR_2_MS,
+            duration_ms,
             curve: FLUID,
             distance: PAGE_RISE_PX,
             scale_from: 1.0,
         },
-        (Allowed::Full, Transition::PageBack) => short,
+        (Allowed::Full, Transition::PageBack) => Plan::fade(duration_ms),
         (Allowed::Full, Transition::NowPlayingOpen) => Plan {
-            duration_ms: token_ms(player::OPEN_NOW_PLAYING).unwrap_or(motion::DUR_3_MS),
+            duration_ms,
             curve: FLUID,
             distance: NOW_PLAYING_SLIDE_PX,
             scale_from: 1.0,
         },
         (Allowed::Full, Transition::NowPlayingClose) => Plan {
-            duration_ms: token_ms(player::CLOSE_NOW_PLAYING).unwrap_or(motion::DUR_3_MS),
+            duration_ms,
             curve: EXIT,
             distance: NOW_PLAYING_SLIDE_PX,
             scale_from: 1.0,
         },
         (Allowed::Full, Transition::Popup) => Plan {
-            duration_ms: motion::DUR_2_MS,
+            duration_ms,
             curve: FLUID,
             distance: 0.0,
             scale_from: POPUP_SCALE_FROM,
@@ -139,11 +157,14 @@ pub fn plan(transition: Transition, allowed: Allowed) -> Plan {
     }
 }
 
-/// The milliseconds in a motion token written as text ("Deeper 320 ms").
-pub fn token_ms(text: &str) -> Option<u32> {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let unit = words.iter().position(|w| *w == "ms")?;
-    words.get(unit.checked_sub(1)?)?.parse().ok()
+/// Now Playing's panes (Lyrics, Queue, Info, Comments) crossfading:
+/// `switching.pane`, at most `dur-1` under reduced motion (it is a fade),
+/// none with animations off.
+pub fn pane_crossfade_ms(allowed: Allowed) -> u32 {
+    match allowed {
+        Allowed::Nothing => 0,
+        _ => switching::PANE_MS.min(motion::DUR_1_MS),
+    }
 }
 
 /// The Now Playing artwork's scale: 1 while playing, 0.88 while paused
@@ -246,39 +267,48 @@ mod tests {
 
     #[test]
     fn pages_fade_in_and_rise() {
+        // ADR-0045: switching.page-in and page-back, quicker than dur-2 and dur-1.
         let p = plan(Transition::PageEnter, Allowed::Full);
-        assert_eq!((p.duration_ms, p.distance), (240, 8.0));
+        assert_eq!((p.duration_ms, p.distance), (180, 8.0));
         assert_eq!(p.curve, FLUID);
         let back = plan(Transition::PageBack, Allowed::Full);
-        assert_eq!((back.duration_ms, back.distance), (160, 0.0));
+        assert_eq!((back.duration_ms, back.distance), (120, 0.0));
+        assert!(p.duration_ms < motion::DUR_2_MS && back.duration_ms < motion::DUR_1_MS);
     }
 
     #[test]
-    fn now_playing_takes_its_player_tokens() {
-        assert_eq!(token_ms("Deeper 320 ms"), Some(320));
-        assert_eq!(token_ms("Back 300 ms"), Some(300));
-        assert_eq!(token_ms("dur-3 fluid"), None);
-        assert_eq!(token_ms("ms"), None);
+    fn now_playing_takes_the_switching_tokens() {
         let open = plan(Transition::NowPlayingOpen, Allowed::Full);
-        assert_eq!((open.duration_ms, open.curve), (320, FLUID));
+        assert_eq!((open.duration_ms, open.curve), (240, FLUID));
         let close = plan(Transition::NowPlayingClose, Allowed::Full);
-        assert_eq!((close.duration_ms, close.curve), (300, EXIT));
+        assert_eq!((close.duration_ms, close.curve), (200, EXIT));
         assert!(close.distance > 0.0);
+        // The player's Misty names carry the same lengths.
+        assert_eq!(player::OPEN_NOW_PLAYING, "Deeper 240 ms");
+        assert_eq!(player::CLOSE_NOW_PLAYING, "Back 200 ms");
         let popup = plan(Transition::Popup, Allowed::Full);
-        assert_eq!((popup.duration_ms, popup.scale_from), (240, 0.96));
+        assert_eq!((popup.duration_ms, popup.scale_from), (180, 0.96));
+    }
+
+    #[test]
+    fn panes_crossfade_quickly() {
+        assert_eq!(pane_crossfade_ms(Allowed::Full), 120);
+        assert_eq!(pane_crossfade_ms(Allowed::Reduced), 120);
+        assert_eq!(pane_crossfade_ms(Allowed::Nothing), 0);
     }
 
     #[test]
     fn reduced_motion_becomes_short_fades() {
-        for t in [
-            Transition::PageEnter,
-            Transition::PageBack,
-            Transition::NowPlayingOpen,
-            Transition::NowPlayingClose,
-            Transition::Popup,
+        // A fade of the switch's own length, at most dur-1, with nothing moving.
+        for (t, ms) in [
+            (Transition::PageEnter, 160),
+            (Transition::PageBack, 120),
+            (Transition::NowPlayingOpen, 160),
+            (Transition::NowPlayingClose, 160),
+            (Transition::Popup, 160),
         ] {
             let p = plan(t, Allowed::Reduced);
-            assert_eq!(p.duration_ms, 160, "{t:?}");
+            assert_eq!(p.duration_ms, ms, "{t:?}");
             assert_eq!(p.distance, 0.0, "{t:?}");
             assert_eq!(p.scale_from, 1.0, "{t:?}");
             assert!(!plan(t, Allowed::Nothing).animates(), "{t:?}");

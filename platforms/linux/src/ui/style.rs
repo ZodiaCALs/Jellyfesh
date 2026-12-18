@@ -223,17 +223,6 @@ pub fn allowed() -> Allowed {
     Allowed::new(animations_enabled(), reduce_effects())
 }
 
-/// A fade's duration from the tokens: as is, at most `dur-1` with reduced
-/// motion (everything becomes a short fade), and zero when the system asks
-/// for no animations.
-pub fn duration(ms: u32) -> u32 {
-    match allowed() {
-        Allowed::Full => ms,
-        Allowed::Reduced => ms.min(jf_tokens::motion::DUR_1_MS),
-        Allowed::Nothing => 0,
-    }
-}
-
 /// Fades a popover in as it opens (design-controls.md, "Motion": popovers
 /// scale from 96 % and fade, `dur-2`). GTK draws a popover as its own
 /// surface, which cannot be scaled, so it only fades; without a compositor
