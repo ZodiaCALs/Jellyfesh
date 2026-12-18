@@ -4,7 +4,8 @@
 // (docs/ui.md, "Keyboard"). Space (play and pause), Shift-Right and Shift-Left (skip 5 seconds)
 // and Esc (back) go through SharedKeyMonitor instead of key equivalents, so text fields keep them;
 // the skip items also answer Option-Command-arrows, as before. Items that show a page open the main
-// window first, as it may be closed while music plays. View › Open Mini Player is ⌥⌘M.
+// window first, as it may be closed while music plays. View › Open Mini Player is ⌥⌘M; View ›
+// Refresh (⌘R) reloads the page shown (ADR-0044).
 
 import SwiftUI
 
@@ -144,6 +145,12 @@ private struct ViewMenuItems: View {
         Shortcut(item: .downloads, key: "7"), Shortcut(item: .sources, key: "8"),
     ]
 
+    /// A page that can refresh is shown, under no Now Playing, and its Refresh is not running.
+    private var canRefresh: Bool {
+        guard let page = model.refresh.shownPage, !model.router.nowPlayingShown else { return false }
+        return !model.refresh.isRefreshing(page.target)
+    }
+
     var body: some View {
         ForEach(shortcuts) { shortcut in
             Button(shortcut.item.title) {
@@ -161,6 +168,13 @@ private struct ViewMenuItems: View {
             model.router.focusSearch()
         }
         .keyboardShortcut("f")
+
+        // The page shown loads again from the library and the sources (ADR-0044).
+        Button("Refresh") {
+            model.refresh.refreshShownPage()
+        }
+        .keyboardShortcut("r")
+        .disabled(!canRefresh)
 
         Button(model.router.nowPlayingShown ? LocalizedStringKey("Hide Now Playing") : LocalizedStringKey("Show Now Playing")) {
             model.router.showNowPlaying(!model.router.nowPlayingShown, reduceMotion: false)

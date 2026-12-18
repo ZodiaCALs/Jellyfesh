@@ -241,7 +241,13 @@ private struct SurfaceCard: ViewModifier {
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
-        content.surface(in: RoundedRectangle(cornerRadius: look.radius(surfaceRadius), style: .continuous))
+        let shape = RoundedRectangle(cornerRadius: look.radius(surfaceRadius), style: .continuous)
+        // Rows fill to the card's edges when hovered or playing (`rMd` corners): clipped to the
+        // card, the first and last rows round with its corners instead of drawing a second, tighter
+        // curve past them (v0.1.1).
+        content
+            .clipShape(shape)
+            .surface(in: shape)
     }
 }
 

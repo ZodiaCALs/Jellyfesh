@@ -42,6 +42,12 @@ final class HomeModel {
         self.favorites = (try? await favorites) ?? []
         loaded = true
     }
+
+    /// Reads every section again (a Refresh, ADR-0044).
+    func reload(revision: UInt64) async {
+        loadedRevision = nil
+        await load(revision: revision)
+    }
 }
 
 /// The direction a sort starts in when the person chooses it: newest first for years and Recently

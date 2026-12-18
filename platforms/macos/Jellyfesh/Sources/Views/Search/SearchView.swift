@@ -22,34 +22,38 @@ struct SearchView: View {
         @Bindable var search = search
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s6) {
-                HStack(spacing: Tokens.Space.s2) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(palette[Tokens.Ink.ink50])
-                    TextField("Songs, albums and artists", text: $search.text)
-                        .textFieldStyle(.plain)
-                        .lookFont(size: 17)
-                        .focused($fieldFocused)
-                        .onSubmit { search.search(search.text) }
-                        .accessibilityLabel(Text("Search"))
-                    if search.isWaiting {
-                        ProgressView().controlSize(.small)
-                    }
-                    if !search.text.isEmpty {
-                        Button {
-                            search.text = ""
-                            search.clear()
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
+                HStack(spacing: Tokens.Space.s3) {
+                    HStack(spacing: Tokens.Space.s2) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(palette[Tokens.Ink.ink50])
+                        TextField("Songs, albums and artists", text: $search.text)
+                            .textFieldStyle(.plain)
+                            .lookFont(size: 17)
+                            .focused($fieldFocused)
+                            .onSubmit { search.search(search.text) }
+                            .accessibilityLabel(Text("Search"))
+                        if search.isWaiting {
+                            ProgressView().controlSize(.small)
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(palette[Tokens.Ink.ink50])
-                        .accessibilityLabel(Text("Clear Search"))
+                        if !search.text.isEmpty {
+                            Button {
+                                search.text = ""
+                                search.clear()
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(palette[Tokens.Ink.ink50])
+                            .accessibilityLabel(Text("Clear Search"))
+                        }
                     }
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .frame(height: 44)
+                    .surface(in: Capsule())
+                    .frame(maxWidth: 640)
+                    // The results' Refresh (ADR-0044), beside the field.
+                    RefreshButton()
                 }
-                .padding(.horizontal, Tokens.Space.s4)
-                .frame(height: 44)
-                .surface(in: Capsule())
-                .frame(maxWidth: 640)
 
                 if search.query.isEmpty {
                     EmptyState(title: "Search Your Music", symbol: "magnifyingglass",
@@ -82,6 +86,10 @@ struct SearchView: View {
             .frame(maxWidth: 1100, alignment: .leading)
         }
         .navigationTitle(Text("Search"))
+        // Refresh (ADR-0044): the same words, every source asked afresh.
+        .pageRefresh(search.query.isEmpty ? nil : .search(query: search.query, area: .all), onSent: { id in
+            search.refreshing(id)
+        })
         .onChange(of: search.text) { _, _ in
             search.textChanged()
         }

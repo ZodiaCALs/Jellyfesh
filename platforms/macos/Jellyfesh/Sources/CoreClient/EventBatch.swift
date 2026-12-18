@@ -49,10 +49,11 @@ enum EventBatch {
             case .forYou: self = .forYou
             case .aiSorting: self = .aiSorting
             case .radio: self = .radio
-            // Each import's last update is the one that counts, but imports are kept apart.
+            // Each import's last update is the one that counts, but imports are kept apart; so
+            // are a Shuffle's gathering updates, whose last says it is done (ADR-0044).
             case .scan, .playlistCreated, .signIn, .searchResults, .browsePage, .buffering,
                  .commandFailed, .error, .discover, .details, .comments, .artwork, .searchPage,
-                 .sourceLibraryPage, .playlistImport:
+                 .sourceLibraryPage, .playlistImport, .refreshed, .collectionLoading:
                 return nil
             }
         }

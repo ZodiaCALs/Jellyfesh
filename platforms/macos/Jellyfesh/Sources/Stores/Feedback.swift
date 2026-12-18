@@ -11,9 +11,18 @@ final class CommandTracker {
     private var order: [CommandID] = []
     private let capacity = 128
 
+    /// `onFailure` hears the command's failure; a second watcher of the same command (a page's
+    /// Refresh and the page itself, ADR-0044) hears it after the first.
     func watch(_ id: CommandID, onFailure: @escaping (String) -> Void) {
         guard id != 0 else {
             onFailure(String(localized: "The player has stopped."))
+            return
+        }
+        if let earlier = handlers[id] {
+            handlers[id] = { message in
+                earlier(message)
+                onFailure(message)
+            }
             return
         }
         handlers[id] = onFailure

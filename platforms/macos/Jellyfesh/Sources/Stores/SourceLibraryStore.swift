@@ -42,6 +42,14 @@ final class SourceLibraryStore {
         self.state = state
     }
 
+    /// Whether a source's list offers Play and Shuffle for all of it (ADR-0044): its liked songs,
+    /// once some are listed, from a source that plays in Jellyfesh (a remote source's songs never
+    /// join the queue). The core fetches every page (`.likedSongs`); a Shuffle gathers them all
+    /// first.
+    nonisolated static func playsWhole(_ list: SourceList, remote: Bool) -> Bool {
+        list.part == .likedSongs && !list.entries.isEmpty && !remote
+    }
+
     /// Favourites, Playlists, Albums or Artists opened: fresh lists, unless that page asked less
     /// than ten minutes ago.
     func pageOpened(_ page: Page) {

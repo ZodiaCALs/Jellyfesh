@@ -45,6 +45,8 @@ enum CollectionReference: Hashable, Sendable {
     case tracks([TrackReference])
     /// A source's album, playlist or other container: its `SourceItem`'s source, id and kind.
     case source(plugin: String, id: String, kind: ResultKind)
+    /// A source's liked songs, as Favourites lists them: every page (v0.1.1, ADR-0044).
+    case likedSongs(plugin: String)
 }
 
 /// A song to make lyrics for (`SongRef`).
@@ -1844,6 +1846,56 @@ enum CoreEvent: Equatable, Sendable {
     case aiSorting(AiSortingState)
     /// The `Radio` slice changed (v0.1.0, ADR-0035).
     case radio(RadioState)
+    /// A page's Refresh ended (v0.1.1, ADR-0044): `request` is its command; `error` says why a
+    /// part of the page could not be reloaded (the page keeps what it showed).
+    case refreshed(request: CommandID, error: String?)
+    /// How a Shuffle gathering a source's whole list goes (v0.1.1, ADR-0044).
+    case collectionLoading(CollectionLoadingProgress)
+}
+
+// MARK: - Refresh and whole lists (v0.1.1, ADR-0044)
+
+/// A page whose Refresh reloads what it shows (`RefreshPage`): the core asks the library and the
+/// sources again, past its caches, and answers with the page's usual events, then `.refreshed`.
+enum RefreshTarget: Hashable, Sendable {
+    /// Home; with `forYou` (the phone layout, where Home shows For You) For You too.
+    case home(forYou: Bool)
+    /// For You: every shelf and Because You Played, however new.
+    case forYou
+    case songs
+    /// The library's albums, then the sources' liked albums.
+    case albums
+    /// The library's artists, then the sources' followed artists.
+    case artists
+    /// Jellyfesh's playlists, then the sources' playlists.
+    case playlists
+    /// The hearts, then the sources' likes.
+    case favourites
+    case playlist(id: Int64)
+    case album(id: Int64)
+    case artist(id: Int64)
+    /// Search results: every source asked afresh.
+    case search(query: String, area: SearchArea)
+    /// A source's Discover page (`library` for the library's), fetched afresh.
+    case discover(source: String)
+    /// A source's page: its top level (`node` nil) or an item it listed; its first page afresh.
+    case source(plugin: String, node: String?, kind: ResultKind?)
+}
+
+/// How a Shuffle of a source's list gathering every page goes (`CollectionLoadingUpdate`): sent
+/// while more pages are to come, and once more when the list is in or gathering stopped (`done`).
+struct CollectionLoadingProgress: Hashable, Sendable {
+    /// The `playCollection` command.
+    var request: CommandID
+    /// Songs gathered so far.
+    var loaded: UInt32
+    /// How many items the list has, when the source says.
+    var total: UInt32?
+    /// The most songs a Shuffle gathers (5,000).
+    var limit: UInt32
+    var done: Bool
+    /// The list has more than `limit` songs: its first `limit` are shuffled.
+    var capped: Bool
 }
 
 // MARK: - Radio (v0.1.0, ADR-0035)
@@ -2147,4 +2199,9 @@ enum CoreCommand: Equatable, Sendable {
     case removeDownload(id: UInt64)
     /// Remove All Downloads… (asked first).
     case removeAllDownloads
+    // Refresh and whole lists (v0.1.1, ADR-0044)
+    /// A page's Refresh: it ends with `.refreshed` carrying this command's id.
+    case refresh(RefreshTarget)
+    /// Cancel on a Shuffle's "Loading Songs…" (`request`: its `playCollection`): the queue stays.
+    case cancelCollectionLoading(request: CommandID)
 }

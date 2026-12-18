@@ -89,6 +89,10 @@ struct PlaylistsView: View {
             sourceLibrary.pageOpened(.playlists)
         }
         .navigationTitle(Text("Playlists"))
+        // Refresh (ADR-0044): the playlists read again, and the sources' playlists asked for again.
+        .pageRefresh(.playlists, reload: {
+            Task { await library.refresh(force: true) }
+        })
     }
 }
 
@@ -169,6 +173,13 @@ struct PlaylistDetailView: View {
         .task(id: library.revision) {
             await entries?.load(revision: library.revision)
         }
+        // Refresh (ADR-0044): the playlist and its songs read again.
+        .pageRefresh(.playlist(id: playlistID), reload: {
+            Task {
+                await library.refresh(force: true)
+                await entries?.reload(revision: library.revision)
+            }
+        })
     }
 
     private func header(count: Int) -> some View {

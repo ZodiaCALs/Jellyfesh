@@ -54,6 +54,7 @@ private struct SourceListView: View {
     var showsTitle: Bool
 
     @Environment(SourceLibraryStore.self) private var store
+    @Environment(SourcesStore.self) private var sources
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.palette) private var palette
 
@@ -100,6 +101,12 @@ private struct SourceListView: View {
         case .likedSongs:
             let rows = list.entries.map { entry in
                 TrackItem(result: entry.item, artwork: Self.artwork(entry.item))
+            }
+            // The liked songs play and shuffle whole, every page; a Shuffle gathers them all first
+            // (ADR-0044).
+            if SourceLibraryStore.playsWhole(list, remote: sources.isRemote(plugin)) {
+                PlayShuffleButtons(collection: .likedSongs(plugin: plugin))
+                    .padding(.bottom, Tokens.Space.s1)
             }
             if !rows.isEmpty {
                 TrackStack(items: rows) { index in

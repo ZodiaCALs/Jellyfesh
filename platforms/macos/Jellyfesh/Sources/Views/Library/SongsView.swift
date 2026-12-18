@@ -52,6 +52,10 @@ struct SongsView: View {
             }
         }
         .navigationTitle(Text("Songs"))
+        // Refresh (ADR-0044): the songs read again.
+        .pageRefresh(.songs, reload: {
+            Task { await list.reload(revision: library.revision) }
+        })
         .task(id: library.revision) {
             await list.load(revision: library.revision)
         }
@@ -155,6 +159,10 @@ struct FavoritesView: View {
             sourceLibrary.pageOpened(.favourites)
         }
         .navigationTitle(Text("Favourites"))
+        // Refresh (ADR-0044): the hearts read again, and the sources' likes asked for again.
+        .pageRefresh(.favourites, reload: {
+            Task { await list.reload(revision: library.revision) }
+        })
         .task(id: library.revision) {
             await list.load(revision: library.revision)
         }
@@ -170,4 +178,10 @@ struct FavoritesView: View {
 private struct FavoriteMarksKey: Equatable {
     var revision: UInt64
     var rows: Int
+}
+
+/// When a page reads its lists: whenever the library moves, and at each Refresh (ADR-0044).
+struct PageReads: Equatable {
+    var revision: UInt64
+    var reloads: Int
 }

@@ -73,6 +73,11 @@ struct ArtistsView: View {
             sourceLibrary.pageOpened(.artists)
         }
         .navigationTitle(Text("Artists"))
+        // Refresh (ADR-0044): the artists read again, and the sources' followed artists asked for
+        // again.
+        .pageRefresh(.artists, reload: {
+            Task { await list.reload(revision: library.revision) }
+        })
         .task(id: library.revision) {
             await list.load(revision: library.revision)
         }
@@ -100,6 +105,8 @@ struct ArtistDetailView: View {
     @State private var songs: [Song] = []
     @State private var favorites = Set<TrackReference>()
     @State private var error: String?
+    /// Refreshes so far: each reads the page again.
+    @State private var reloads = 0
 
     private let columns = [
         GridItem(.adaptive(minimum: 150, maximum: 200), spacing: Tokens.Space.s5, alignment: .top),
@@ -153,7 +160,9 @@ struct ArtistDetailView: View {
             .pagePadding()
         }
         .navigationTitle(Text(artist.name))
-        .task(id: library.revision) {
+        // Refresh (ADR-0044): the artist's albums and songs read again.
+        .pageRefresh(.artist(id: artist.id), reload: { reloads += 1 })
+        .task(id: PageReads(revision: library.revision, reloads: reloads)) {
             await load()
         }
     }
