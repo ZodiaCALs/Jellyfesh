@@ -75,9 +75,10 @@ final class GatheringTests: XCTestCase {
         store.apply(update(200))
         XCTAssertEqual(store.progress?.loaded, 200)
         XCTAssertEqual(GatheringText.loading(update(200)), "Loading Songs… 200")
-        XCTAssertEqual(GatheringText.loading(update(400, total: 1_200)), "Loading Songs… 400 of 1200")
+        // Counts are written in the person's language (here English, with its thousands separator).
+        XCTAssertEqual(GatheringText.loading(update(400, total: 1_200)), "Loading Songs… 400 of 1,200")
         // A list longer than a Shuffle takes counts to the limit.
-        XCTAssertEqual(GatheringText.loading(update(400, total: 9_000)), "Loading Songs… 400 of 5000")
+        XCTAssertEqual(GatheringText.loading(update(400, total: 9_000)), "Loading Songs… 400 of 5,000")
         store.apply(update(450, done: true))
         XCTAssertNil(store.progress)
         XCTAssertNil(toasts.message)
@@ -94,7 +95,7 @@ final class GatheringTests: XCTestCase {
         store.apply(update(4_800))
         store.apply(update(5_000, done: true, capped: true))
         XCTAssertNil(store.progress)
-        XCTAssertEqual(toasts.message, "Shuffling the first 5000 songs.")
+        XCTAssertEqual(toasts.message, "Shuffling the first 5,000 songs.")
     }
 
     func testTheEndOfAnEarlierGatheringLeavesTheNewOneShown() {
