@@ -6,7 +6,7 @@
 // the skip items also answer Option-Command-arrows, as before. Items that show a page open the main
 // window first, as it may be closed while music plays. View › Open Mini Player is ⌥⌘M; View › Show
 // Translations is ⌥⌘T, beside Lyrics (⌥⌘L) and Up Next (⌥⌘U), while the song has a translation
-// (ADR-0038).
+// (ADR-0038); View › Refresh (⌘R) reloads the page shown (ADR-0044).
 
 import SwiftUI
 
@@ -146,6 +146,12 @@ private struct ViewMenuItems: View {
         Shortcut(item: .downloads, key: "7"), Shortcut(item: .sources, key: "8"),
     ]
 
+    /// A page that can refresh is shown, under no Now Playing, and its Refresh is not running.
+    private var canRefresh: Bool {
+        guard let page = model.refresh.shownPage, !model.router.nowPlayingShown else { return false }
+        return !model.refresh.isRefreshing(page.target)
+    }
+
     var body: some View {
         ForEach(shortcuts) { shortcut in
             Button(shortcut.item.title) {
@@ -163,6 +169,13 @@ private struct ViewMenuItems: View {
             model.router.focusSearch()
         }
         .keyboardShortcut("f")
+
+        // The page shown loads again from the library and the sources (ADR-0044).
+        Button("Refresh") {
+            model.refresh.refreshShownPage()
+        }
+        .keyboardShortcut("r")
+        .disabled(!canRefresh)
 
         Button(model.router.nowPlayingShown ? LocalizedStringKey("Hide Now Playing") : LocalizedStringKey("Show Now Playing")) {
             model.router.showNowPlaying(!model.router.nowPlayingShown, reduceMotion: false)

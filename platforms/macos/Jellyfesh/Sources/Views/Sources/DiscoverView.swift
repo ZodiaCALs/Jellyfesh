@@ -67,6 +67,10 @@ struct DiscoverView: View {
             .pagePadding()
         }
         .navigationTitle(Text(title))
+        // Refresh (ADR-0044): the page fetched afresh; the shelves shown stay until it comes.
+        .pageRefresh(.discover(source: plugin), onSent: { id in
+            page?.refreshing(id, model.answers)
+        })
         .task(id: plugin) {
             let discover = DiscoverModel(source: plugin)
             page = discover

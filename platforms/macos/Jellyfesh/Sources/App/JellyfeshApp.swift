@@ -55,6 +55,8 @@ extension View {
             .environment(model.aiSorting)
             .environment(model.radio)
             .environment(model.welcome)
+            .environment(model.refresh)
+            .environment(model.gathering)
             .environment(\.artworkLoader, model.artwork)
     }
 }

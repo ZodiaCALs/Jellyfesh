@@ -68,6 +68,9 @@ final class AppModel {
     let radio: RadioStore
     /// The welcome guide (ADR-0042).
     let welcome: WelcomeStore
+    /// Each page's Refresh, and a Shuffle gathering a source's whole list (v0.1.1, ADR-0044).
+    let refresh: RefreshStore
+    let gathering: GatheringStore
     /// Discover, details and comments answers, to whoever asked.
     let answers: CoreAnswers
     /// How this build reached the person (the build flags).
@@ -132,6 +135,8 @@ final class AppModel {
         aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
         radio = RadioStore(client: client, tracker: tracker, toasts: toasts)
         welcome = WelcomeStore()
+        refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
+        gathering = GatheringStore(client: client, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
         self.distribution = distribution
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
@@ -374,6 +379,10 @@ final class AppModel {
                 aiSorting.apply(state)
             case .radio(let state):
                 radio.apply(state)
+            case .refreshed(let request, let error):
+                refresh.apply(refreshed: request, error: error)
+            case .collectionLoading(let progress):
+                gathering.apply(progress)
             }
         }
         if mediaChanged {

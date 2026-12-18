@@ -53,6 +53,10 @@ struct AlbumsView: View {
             sourceLibrary.pageOpened(.albums)
         }
         .navigationTitle(Text("Albums"))
+        // Refresh (ADR-0044): the albums read again, and the sources' liked albums asked for again.
+        .pageRefresh(.albums, reload: {
+            Task { await list.reload(revision: library.revision) }
+        })
         .task(id: library.revision) {
             await list.load(revision: library.revision)
         }

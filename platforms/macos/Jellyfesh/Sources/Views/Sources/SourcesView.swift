@@ -336,6 +336,11 @@ struct BrowseView: View {
                 copyName = nil
             }
         }
+        // Refresh (ADR-0044): the first page afresh, which replaces the rows when it comes. A
+        // playlist whose songs are listed only in its service has none to reload.
+        .pageRefresh(songsListed ? .source(plugin: plugin, node: node, kind: item?.kind) : nil, onSent: { id in
+            model?.refreshing(id, sources)
+        })
         .task(id: "\(plugin)\u{1F}\(node ?? "")") {
             // A playlist whose songs are listed only in its service has none to load.
             guard songsListed else { return }

@@ -1015,9 +1015,9 @@ struct CollectionMenuItems<Extra: View>: View {
     }
 }
 
-/// A page's header: a title, an optional line under it and actions; Back above them on a page
-/// opened from another (`showsBackButton`), and on the Library tab's pages in the phone layout the
-/// switcher between them (`showsLibrarySwitcher`).
+/// A page's header: a title, an optional line under it and actions, then the page's Refresh when it
+/// has one (ADR-0044); Back above them on a page opened from another (`showsBackButton`), and on the
+/// Library tab's pages in the phone layout the switcher between them (`showsLibrarySwitcher`).
 struct PageHeader<Actions: View>: View {
     var title: String
     var subtitle: String?
@@ -1051,6 +1051,7 @@ struct PageHeader<Actions: View>: View {
                 }
                 Spacer(minLength: 0)
                 actions
+                RefreshButton()
             }
         }
     }

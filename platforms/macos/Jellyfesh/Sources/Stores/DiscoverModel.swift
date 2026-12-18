@@ -26,12 +26,7 @@ final class DiscoverModel {
         loading = true
         error = nil
         let id = answers.discover(source: source, onAnswer: { [weak self] answer in
-            guard let self else { return }
-            self.loading = false
-            self.loaded = true
-            self.shelves = answer.shelves.filter { !$0.items.isEmpty }
-            let message = answer.error?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            self.error = message.isEmpty ? nil : message
+            self?.received(answer)
         }, onFailure: { [weak self] message in
             self?.loading = false
             self?.error = message
@@ -40,6 +35,23 @@ final class DiscoverModel {
             loading = false
             error = String(localized: "The player has stopped.")
         }
+    }
+
+    /// The page's Refresh went out as `request` (ADR-0044): the core answers it with the page
+    /// fetched afresh; the shelves shown stay until it comes (and when it fails, the core sends
+    /// them back with why).
+    func refreshing(_ request: CommandID, _ answers: CoreAnswers) {
+        answers.watchDiscover(request) { [weak self] answer in
+            self?.received(answer)
+        }
+    }
+
+    private func received(_ answer: DiscoverAnswer) {
+        loading = false
+        loaded = true
+        shelves = answer.shelves.filter { !$0.items.isEmpty }
+        let message = answer.error?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        error = message.isEmpty ? nil : message
     }
 }
 
