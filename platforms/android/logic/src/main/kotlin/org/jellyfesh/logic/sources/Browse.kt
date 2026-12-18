@@ -20,6 +20,8 @@ data class BrowseState(
     val error: String? = null,
     /** The command could not be sent: browsing is not in this build. */
     val unavailable: Boolean = false,
+    /** The waiting page is a Refresh's first page (ADR-0044): it replaces the rows. */
+    val replacing: Boolean = false,
 ) {
     val loading: Boolean get() = request != null
 
@@ -53,17 +55,29 @@ object BrowseModel {
         return if (id == 0L) state.copy(unavailable = true) else state.copy(request = id, error = null, unavailable = false)
     }
 
-    /** A page arrived: its rows join the list. Answers to other requests are ignored. */
-    fun onPage(state: BrowseState, update: BrowseUpdate): BrowseState =
-        if (update.request != state.request) {
-            state
-        } else {
-            state.copy(items = state.items + update.items, nextPage = update.nextPage, request = null, error = update.error)
-        }
+    /**
+     * The page's Refresh went out as [request] (ADR-0044): its first page (afresh) replaces the rows
+     * when it comes; until then they stay.
+     */
+    fun refreshing(state: BrowseState, request: Long): BrowseState = state.copy(request = request, replacing = true, error = null)
+
+    /**
+     * A page arrived: its rows join the list, or replace it for a Refresh. A Refresh that failed
+     * keeps the rows (its message says why). Answers to other requests are ignored.
+     */
+    fun onPage(state: BrowseState, update: BrowseUpdate): BrowseState = when {
+        update.request != state.request -> state
+        state.replacing && update.error != null && state.items.isNotEmpty() -> state.copy(request = null, replacing = false)
+        state.replacing -> state.copy(items = update.items, nextPage = update.nextPage, request = null, error = update.error, replacing = false)
+        else -> state.copy(items = state.items + update.items, nextPage = update.nextPage, request = null, error = update.error)
+    }
 
     /** The request failed: the source did not answer. */
-    fun onFailed(state: BrowseState, id: Long, message: String): BrowseState =
-        if (id != state.request) state else state.copy(request = null, error = message)
+    fun onFailed(state: BrowseState, id: Long, message: String): BrowseState = when {
+        id != state.request -> state
+        state.replacing && state.items.isNotEmpty() -> state.copy(request = null, replacing = false)
+        else -> state.copy(request = null, error = message, replacing = false)
+    }
 
     /** Whether a level of [kind] gets the full page with Play and Shuffle: albums and playlists. */
     fun isCollection(kind: ItemKind?): Boolean = kind == ItemKind.Album || kind == ItemKind.Playlist

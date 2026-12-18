@@ -94,6 +94,15 @@ object SourceLibraryModel {
     private fun shown(lists: List<SourceLibraryList>, parts: List<SourceLibraryPart>): List<SourceLibraryList> =
         lists.filter { it.part in parts && (it.entries.isNotEmpty() || it.loading || it.error != null) }.sortedBy { parts.indexOf(it.part) }
 
+    /**
+     * Whether a source's list offers Play and Shuffle for all of it (ADR-0044): its liked songs,
+     * once some are listed, from a source that plays in Jellyfesh (a remote source's songs never
+     * join the queue). The core fetches every page (`CollectionRef.LikedSongs`); a Shuffle gathers
+     * them all first.
+     */
+    fun playsWhole(list: SourceLibraryList, remote: Boolean): Boolean =
+        list.part == SourceLibraryPart.LikedSongs && list.entries.isNotEmpty() && !remote
+
     /** Whether the lists should refresh as the page shows again: when it opens, or after ten minutes since they last did. */
     fun refreshes(lastRefreshMs: Long?, nowMs: Long): Boolean = lastRefreshMs == null || nowMs - lastRefreshMs >= REFRESH_AFTER_MS
 

@@ -56,6 +56,9 @@ sealed interface CollectionRef {
     data class Tracks(val tracks: List<TrackRef>) : CollectionRef
     /** An album, playlist or other container from a source: a `SourceItem`'s source, id and kind. */
     data class Source(val plugin: String, val id: String, val kind: ItemKind) : CollectionRef
+
+    /** A source's liked songs, as Favourites lists them: every page (v0.1.1, ADR-0044). */
+    data class LikedSongs(val plugin: String) : CollectionRef
 }
 
 sealed interface SearchScope {

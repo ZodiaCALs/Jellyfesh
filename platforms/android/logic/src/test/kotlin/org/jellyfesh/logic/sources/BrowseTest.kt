@@ -50,6 +50,28 @@ class BrowseTest {
         assertSame(state, BrowseModel.loadMore(state, "nav", "album-1", ::send))
     }
 
+    /** A page's Refresh (ADR-0044): its first page replaces the rows when it comes; a failed one keeps them. */
+    @Test
+    fun aRefreshReplacesTheRowsWithTheFreshFirstPage() {
+        var state = BrowseModel.loadMore(BrowseState(), "nav", "pl", ::send)
+        state = BrowseModel.onPage(state, BrowseUpdate(41, "nav", "pl", listOf(song("1"), song("2")), nextPage = 1, error = null))
+        state = BrowseModel.refreshing(state, 77)
+        assertEquals(listOf("1", "2"), state.items.map { it.id }, "the rows stay until the page comes")
+        assertTrue(state.loading)
+        state = BrowseModel.onPage(state, BrowseUpdate(77, "nav", "pl", listOf(song("9")), nextPage = 1, error = null))
+        assertEquals(listOf("9"), state.items.map { it.id })
+        assertFalse(state.replacing)
+        // Later pages join it as before.
+        state = BrowseModel.loadMore(state, "nav", "pl", ::send)
+        state = BrowseModel.onPage(state, BrowseUpdate(42, "nav", "pl", listOf(song("10")), nextPage = null, error = null))
+        assertEquals(listOf("9", "10"), state.items.map { it.id })
+        // A refresh that fails keeps the rows, without an error over them.
+        val failed = BrowseModel.onPage(BrowseModel.refreshing(state, 78), BrowseUpdate(78, "nav", "pl", emptyList(), null, "offline"))
+        assertEquals(listOf("9", "10"), failed.items.map { it.id })
+        assertEquals(null, failed.error)
+        assertFalse(failed.loading)
+    }
+
     @Test
     fun aFailureEndsTheRequestWithItsMessage() {
         val asked = BrowseModel.loadMore(BrowseState(), "nav", null, ::send)
