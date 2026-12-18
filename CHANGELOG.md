@@ -145,6 +145,16 @@ Design steps before the first code release are tagged `step-0.x`
   shows why. On Windows the waiting sentence wraps instead of running out of
   the sheet.
 
+### Security
+
+- **Wasmtime 48.0.12** (from 48.0.11), the engine that runs source plugins
+  in their sandbox: fixes RUSTSEC-2026-0691 (a nested call on an async
+  fiber could let a plugin abort Jellyfesh), RUSTSEC-2026-0692 (Winch's
+  table instructions; Jellyfesh compiles with Cranelift, not Winch) and
+  RUSTSEC-2026-0693 (garbage collection on another thread could crash
+  Jellyfesh).
+
+
 ## [0.1.0] - 2026-12-14
 
 The first full release: Jellyfesh Pro unlocked with a code (AI Lyrics, AI
