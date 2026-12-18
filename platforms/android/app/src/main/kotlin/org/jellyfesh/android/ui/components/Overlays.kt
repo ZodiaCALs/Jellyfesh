@@ -56,6 +56,7 @@ import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
+import org.jellyfesh.logic.nav.SwitchMotion
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.roundedTop
 import org.jellyfesh.android.ui.theme.panelSurface
@@ -186,7 +187,7 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
         AnimatedVisibility(
             sheet != null,
             // It slides up; under reduced motion it fades in where it rests.
-            enter = slideInVertically(JfMotion.fluid(Tokens.Motion.dur2Ms, reduce)) { it } +
+            enter = slideInVertically(JfMotion.fluid(SwitchMotion.POPUP_MS, reduce)) { it } +
                 fadeIn(JfMotion.fade(Tokens.Motion.dur1Ms, reduce)),
             exit = slideOutVertically(JfMotion.exit(Tokens.Motion.dur1Ms, reduce)) { it } +
                 fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, reduce)),
@@ -216,14 +217,14 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
             }
         }
     }
-    // Dialog: scales from 96 % and fades in (dur-2, v0.0.4 motion); under reduced motion it only fades.
+    // Dialog: scales from 96 % and fades in (switching.popup, ADR-0045); under reduced motion it only fades.
     val current = overlays.dialog
     BackHandler(enabled = current != null) { overlays.dialog = null }
     var lastDialog by remember { mutableStateOf<DialogSpec?>(null) }
     if (current != null) lastDialog = current
     AnimatedVisibility(
         current != null,
-        enter = fadeIn(JfMotion.fade(Tokens.Motion.dur2Ms, reduce)) + scaleIn(JfMotion.fluid(Tokens.Motion.dur2Ms, reduce), initialScale = 0.96f),
+        enter = fadeIn(JfMotion.fade(SwitchMotion.POPUP_MS, reduce)) + scaleIn(JfMotion.fluid(SwitchMotion.POPUP_MS, reduce), initialScale = 0.96f),
         exit = fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, reduce)),
     ) {
         val dialog = lastDialog ?: return@AnimatedVisibility
