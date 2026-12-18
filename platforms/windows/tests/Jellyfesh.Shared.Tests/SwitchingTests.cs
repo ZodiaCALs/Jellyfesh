@@ -50,11 +50,13 @@ public class SwitchingTests
     }
 
     [Fact]
-    public void Settings_kept_between_visits_catches_up_on_what_changed_while_hidden()
+    public async Task Settings_kept_between_visits_catches_up_on_what_changed_while_hidden()
     {
         using var h = new AppHarness(English.Instance).Started();
         var settings = h.App.CreateSettings(_ => null);
         settings.Activate();
+        // Its first load done (it runs on its own), as when the page has been shown before.
+        await settings.LoadAsync();
         Assert.Equal(RadioExplore.Balanced, settings.RadioExplore);
         Assert.False(settings.ReduceEffects);
 
