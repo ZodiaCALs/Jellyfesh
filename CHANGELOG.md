@@ -149,6 +149,33 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Changed
 
+- **Faster switching** (ADR-0045), in every app. Places and pages arrive in
+  180 ms (was 240) and going back takes 120 ms; Now Playing opens in 240 ms
+  and closes in 200 ms (was 320 and 300); a cover growing into its page and
+  the player's artwork growing into Now Playing take 240 ms (was 380);
+  sheets and popovers 180 ms. Only opacity and transforms move during a
+  switch, on Misty's curves, so the look stays; with Reduce Motion each
+  switch is a short fade. The lengths are new design tokens (`switching`).
+  - **macOS:** opening and closing Now Playing no longer lays out the page
+    under it again on every frame (the player keeps its room and fades);
+    Now Playing opens with its backdrop already there and without the 4 %
+    scale, and while it covers the pages their level glyph and progress
+    stand still.
+  - **Windows:** every place's page is kept once built, Settings included
+    (it was built again on every visit, and places beyond the eighth were
+    evicted); list and grid rows no longer slide and fade in on their own
+    after their page has arrived; the artwork's growth into Now Playing
+    takes as long as Now Playing.
+  - **Linux:** places' pages stay in the window once built (going to Songs
+    showed its first frame after 58 ms instead of 359 in our measurement);
+    opening and closing Now Playing no longer restyles the whole window;
+    Now Playing's panes crossfade in 120 ms (was 240).
+  - **Jellyfesh Web:** a list's first rows and covers rise 16 ms apart,
+    eight of them, so a page settles in about 0.3 s instead of 0.8; Now
+    Playing opens with its backdrop instead of fading it in afterwards.
+  - **Android:** pages, Now Playing, sheets and dialogs take the same
+    lengths; the page left fades out as quickly as the page underneath
+    fades back.
 - **Radio reaches further** (ADR-0040). Besides your liked songs and songs
   like them, Radio now plays your liked artists' other songs (the library's
   songs by them, and the other songs of a liked song's album from its
