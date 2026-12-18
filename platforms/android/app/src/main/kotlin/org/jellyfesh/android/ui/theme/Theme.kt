@@ -29,6 +29,7 @@ import androidx.compose.ui.node.invalidateDraw
 import kotlinx.coroutines.launch
 import org.jellyfesh.android.system.GlassTier
 import org.jellyfesh.logic.core.ThemeSnapshot
+import org.jellyfesh.logic.nav.SwitchMotion
 import org.jellyfesh.logic.theme.ColorMath
 import org.jellyfesh.logic.theme.Palette
 import org.jellyfesh.tokens.ThemeColorKey
@@ -94,11 +95,11 @@ object JfMotion {
     val Spring = Tokens.Motion.easeSpring.let { CubicBezierEasing(it.x1, it.y1, it.x2, it.y2) }
     val Exit = Tokens.Motion.easeExit.let { CubicBezierEasing(it.x1, it.y1, it.x2, it.y2) }
 
-    /** Misty "Deeper": the mini-player opening Now Playing. */
-    const val OPEN_NOW_PLAYING_MS = 320
+    /** Misty "Deeper": the mini-player opening Now Playing (switching.now-playing-open, ADR-0045). */
+    const val OPEN_NOW_PLAYING_MS = SwitchMotion.NOW_PLAYING_OPEN_MS
 
-    /** Misty "Back": Now Playing closing. */
-    const val CLOSE_NOW_PLAYING_MS = 300
+    /** Misty "Back": Now Playing closing (switching.now-playing-close). */
+    const val CLOSE_NOW_PLAYING_MS = SwitchMotion.NOW_PLAYING_CLOSE_MS
 
     fun <T> fluid(durationMs: Int, reduce: Boolean): FiniteAnimationSpec<T> =
         if (reduce) snap() else tween(durationMs, easing = Fluid)

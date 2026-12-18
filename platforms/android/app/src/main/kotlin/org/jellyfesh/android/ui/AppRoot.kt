@@ -113,6 +113,7 @@ import org.jellyfesh.logic.player.NowPlayingLayouts
 import org.jellyfesh.logic.player.NowPlayingPanel
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.nav.Screen
+import org.jellyfesh.logic.nav.SwitchMotion
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.state.CoreState
@@ -227,7 +228,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     SignalMessages(graph, overlays)
     // A CSV import's progress and result (v0.0.10).
     org.jellyfesh.android.ui.library.PlaylistImportSheets()
-    val rise = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+    val rise = with(androidx.compose.ui.platform.LocalDensity.current) { SwitchMotion.PAGE_RISE_DP.dp.roundToPx() }
     CompositionLocalProvider(
         LocalNav provides nav,
         LocalPlaybackRunning provides (PlayerModel.isPlaying(state.playback.status) && !PlayerModel.isRemote(state)),
@@ -280,18 +281,22 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                 LocalChromePadding provides PaddingValues(bottom = chromeHeight + navigationInset),
                                 LocalWindowWidthDp provides windowWidth,
                             ) {
-                                // Pages fade in and rise 8 dp (dur-2 Fluid); going back fades (dur-1); under
-                                // reduced motion both are a short fade. Settings' sections change in place.
+                                // Pages fade in and rise 8 dp (switching.page-in, Fluid; ADR-0045); going back
+                                // fades (switching.page-back); the page left fades out as quickly, so the two
+                                // overlap briefly. Under reduced motion both are a fade of at most dur-1.
+                                // Settings' sections change in place.
                                 AnimatedContent(
                                     targetState = Triple(navState.tab, navState.screen, navState.stack.size),
                                     contentKey = { (tab, screen, depth) -> Triple(tab, if (screen is Screen.Settings) SETTINGS_PAGE else screen, depth) },
                                     transitionSpec = {
                                         val back = targetState.first == initialState.first && targetState.third < initialState.third
+                                        val inMs = SwitchMotion.pageMs(back, reduce)
+                                        val outMs = SwitchMotion.pageMs(back = true, reduceMotion = reduce)
                                         when {
-                                            reduce -> fadeIn(JfMotion.fade(Tokens.Motion.dur1Ms, true)) togetherWith fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, true))
-                                            back -> fadeIn(JfMotion.fluid(Tokens.Motion.dur1Ms, false)) togetherWith fadeOut(JfMotion.exit(Tokens.Motion.dur1Ms, false))
-                                            else -> (fadeIn(JfMotion.fluid(Tokens.Motion.dur2Ms, false)) + slideIn(JfMotion.fluid(Tokens.Motion.dur2Ms, false)) { IntOffset(0, rise) }) togetherWith
-                                                fadeOut(JfMotion.exit(Tokens.Motion.dur1Ms, false))
+                                            reduce -> fadeIn(JfMotion.fade(inMs, true)) togetherWith fadeOut(JfMotion.fadeOut(outMs, true))
+                                            back -> fadeIn(JfMotion.fluid(inMs, false)) togetherWith fadeOut(JfMotion.exit(outMs, false))
+                                            else -> (fadeIn(JfMotion.fluid(inMs, false)) + slideIn(JfMotion.fluid(inMs, false)) { IntOffset(0, rise) }) togetherWith
+                                                fadeOut(JfMotion.exit(outMs, false))
                                         }
                                     },
                                     label = "screen",
