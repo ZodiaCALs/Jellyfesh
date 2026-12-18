@@ -75,7 +75,7 @@ object CollectionTracks {
     }
 
     /** Whether the core adds [collection] whole (`AddCollectionToPlaylist`): a source's, which the app cannot gather. */
-    fun addsWhole(collection: CollectionRef): Boolean = collection is CollectionRef.Source
+    fun addsWhole(collection: CollectionRef): Boolean = collection is CollectionRef.Source || collection is CollectionRef.LikedSongs
 
     private val SOURCE_ADDABLE = setOf(ItemKind.Album, ItemKind.Playlist)
 
@@ -108,7 +108,7 @@ object CollectionTracks {
             core.tracks(TrackQuery(offset = offset, limit = PAGE, sort = collection.sort, descending = collection.descending)).map { TrackRef.Library(it.id) }
         }
         is CollectionRef.Tracks -> collection.tracks
-        is CollectionRef.Source -> emptyList()
+        is CollectionRef.Source, is CollectionRef.LikedSongs -> emptyList()
     }.filter(::playlistCanHold)
 
     /** Playlists hold library songs and files; a source's songs are left out, as the song menu does. */

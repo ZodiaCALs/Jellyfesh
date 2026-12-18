@@ -90,6 +90,34 @@ class SearchModelTest {
         assertTrue(SearchModel.requestSent(state, "tide", 0).sourcesUnavailable)
     }
 
+    /** The results' Refresh (ADR-0044): what is shown stays until each source answers afresh. */
+    @Test
+    fun aRefreshKeepsTheResultsUntilEachSourceAnswersAgain() {
+        var state = SearchModel.requestSent(SearchModel.queryChanged(SearchState(), "tide"), "tide", 7)
+        state = SearchModel.onUpdate(state, update(7, "org.jellyfesh.subsonic", listOf(item("s", ItemKind.Track, "1"))))
+        state = SearchModel.onUpdate(state, update(7, "org.jellyfesh.jellyfin", listOf(item("j", ItemKind.Album, "2")), done = true))
+        state = SearchModel.selectTab(state, SearchTab.Source("org.jellyfesh.subsonic"))
+        state = SearchModel.refreshing(state, 9)
+        assertFalse(state.done)
+        assertEquals(listOf("org.jellyfesh.subsonic", "org.jellyfesh.jellyfin"), state.sources.map { it.source })
+        assertEquals(SearchTab.Source("org.jellyfesh.subsonic"), SearchModel.shownTab(state))
+        // Answers to the search before it are dropped; the Refresh's replace their sections.
+        state = SearchModel.onUpdate(state, update(7, "org.jellyfesh.subsonic", emptyList()))
+        assertEquals("1", state.sources[0].items.single().id)
+        state = SearchModel.onUpdate(state, update(9, "library", emptyList()))
+        state = SearchModel.onUpdate(state, update(9, "org.jellyfesh.subsonic", listOf(item("s", ItemKind.Track, "3")), done = true))
+        // Jellyfin did not answer again: its section goes at the end.
+        assertEquals(listOf("org.jellyfesh.subsonic"), state.sources.map { it.source })
+        assertEquals("3", state.sources[0].items.single().id)
+        assertTrue(state.done)
+        assertNull(state.refreshed)
+        // A Refresh the core refused keeps the results.
+        val refused = SearchModel.onCommandFailed(SearchModel.refreshing(state, 10), 10, "offline")
+        assertFalse(refused.sourcesUnavailable)
+        assertEquals(listOf("org.jellyfesh.subsonic"), refused.sources.map { it.source })
+        assertTrue(refused.done)
+    }
+
     // ---- search by source (ADR-0024 §4) -----------------------------------------------------------
 
     private val subsonic = "org.jellyfesh.subsonic"

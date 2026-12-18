@@ -17,6 +17,12 @@ sealed interface CoreEvent {
     /** Radio's slice changed (v0.1.0, ADR-0035). */
     data class Radio(val snapshot: RadioSnapshot) : CoreEvent
 
+    /** A page's Refresh ended (v0.1.1, ADR-0044); [error] is the first part that failed. */
+    data class Refreshed(val request: Long, val error: String?) : CoreEvent
+
+    /** How a Shuffle gathering a source's whole list goes (v0.1.1, ADR-0044). */
+    data class CollectionLoading(val update: CollectionLoadingUpdate) : CoreEvent
+
     data class Playback(val snapshot: PlaybackSnapshot) : CoreEvent
     data class Queue(val snapshot: QueueSnapshot) : CoreEvent
     data class NowPlayingChanged(val snapshot: NowPlaying?) : CoreEvent
@@ -71,7 +77,8 @@ sealed interface CoreEvent {
     val isSignal: Boolean
         get() = when (this) {
             is Auth, is SearchResults, is BrowsePage, is CommandFailed, is Error, is PlaylistCreated, is Scan,
-            is Discover, is Details, is Comments, is SearchPage, is SourceLibraryPage -> true
+            is Discover, is Details, is Comments, is SearchPage, is SourceLibraryPage, is Refreshed,
+            is CollectionLoading -> true
             else -> false
         }
 }

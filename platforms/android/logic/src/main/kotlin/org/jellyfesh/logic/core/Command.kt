@@ -193,6 +193,15 @@ sealed interface Command {
     /** Stop Radio: the songs Radio queued after the one playing go; the one playing plays on. */
     data object StopRadio : Command
 
+    /**
+     * A page's Refresh (v0.1.1, ADR-0044): reloads what [page] shows past what the core keeps for it;
+     * the page's usual events answer, then [CoreEvent.Refreshed] with this command's id.
+     */
+    data class Refresh(val page: RefreshPage) : Command
+
+    /** Stops a Shuffle gathering its source's list ([request]: its PlayCollection command). */
+    data class CancelCollectionLoading(val request: Long) : Command
+
     /** Stops an unfinished download and forgets it. */
     data class CancelDownload(val id: Long) : Command
 
