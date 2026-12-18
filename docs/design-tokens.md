@@ -11,8 +11,8 @@ Misty token file (1.2.0; Apache-2.0; attribution in [`NOTICE`](../NOTICE)) plus
 the Jellyfesh groups `brand`, `type-roles`, `lyrics`, `artwork`, `backdrop`,
 `edge-blur`, `glass-budget`, `player`, `panel` (the settings panel's 90%
 frosted fill, Misty 1.2 MAT-05), and from v0.1.1 `glass-styles` and
-`fluid-backdrop` (ADR-0039) and `vinyl` (Now Playing's vinyl record,
-ADR-0038). Later additions were made in the token file
+`fluid-backdrop` (ADR-0039), `vinyl` (Now Playing's vinyl record,
+ADR-0038) and `switching` (how long switches take, ADR-0045). Later additions were made in the token file
 itself, so re-running the import needs them carried over by hand.
 
 ## How colour works
@@ -43,7 +43,7 @@ same conversion as the Misty packages) and sends sRGB to every UI.
 | Glass: blur radii | Clear 24 · Mist 26 · Veil 32 px (CSS σ); compact windows 14 · 18 · 22 | Misty |
 | Glass: tint alpha | Clear 30% · Mist 42% · Veil 62% light; 36 · 50 · 68% dark; dialog 86%; saturation boost 175% | Misty |
 | Glass: border/highlight | One 1 px inset edge, white at 55% light / 10% dark (soft: 30% / 5%); one shadow; no gradients, glows or bevels | Misty |
-| Motion: durations | 80 · 160 · 240 · 380 · 600 ms | Misty |
+| Motion: durations | 80 · 160 · 240 · 380 · 600 ms; switches take the shorter `switching` lengths (below) | Misty |
 | Motion: easing | Fluid (0.22, 1, 0.36, 1) for entering and moving; Spring (0.34, 1.36, 0.64, 1) for small objects only; Exit (0.4, 0, 1, 1); Linear for progress and loops only | Misty |
 
 ## Jellyfesh additions (all ⚑)
@@ -55,7 +55,8 @@ same conversion as the Misty packages) and sends sRGB to every UI.
 | Glass budget | ≤ 3 live blur layers per screen on desktop, ≤ 2 on Android |
 | Lyrics motion | Line advance 380 ms Fluid, active line at 38% of the viewport; word sweep is progress, so Linear. Inactive lines change colour only (ink-50; unsung words in the active line ink-70): no blur, no scale, no glow. Luminous (v0.0.6) scaled them to 92% (`lyrics.scale-inactive`) and Customize added a glow; both went in v0.1.1 (ADR-0038), so lines stay crisp |
 | Vinyl | Now Playing's vinyl record (v0.1.1, ADR-0038): one turn every 10 s (`vinyl.turn`, 6 rpm), the cover label 42% of the disc (`vinyl.label`), a 3% spindle hole, grooves every 1.2% of the diameter in white at 7%, on a #141416 disc in both appearances |
-| Player | Mini-player 64 pt (72 dp Android), track rows 52 pt, scrubber track 4, thumb 14 with a 44 pt hit area; Now Playing opens with Misty's Deeper (320 ms), closes with Back (300 ms) |
+| Player | Mini-player 64 pt (72 dp Android), track rows 52 pt, scrubber track 4, thumb 14 with a 44 pt hit area; Now Playing opens with Misty's Deeper (240 ms from v0.1.1, was 320), closes with Back (200 ms, was 300) |
+| Switching (v0.1.1, ADR-0045) | Quicker than the Misty durations they replace, on the same curves: a page in 180 ms (dur-2 was 240), back 120 ms (dur-1), Now Playing 240 ms open and 200 ms close, a cover's or the artwork's morph 240 ms (dur-3 was 380), sheets and popovers 180 ms, panes 120 ms, a web list's cascade 8 rows 16 ms apart. Under Reduce Motion each is a fade of at most dur-1 |
 | Glass styles (v0.1.1, ADR-0039) | Recipes over the grades: tint alpha ×, blur ×, saturation, and for three of them a tint of their own. Standard 1 · 1 · 175% (Misty); Clear 0.55 · 0.5 · 150%; Frosted 1.15 · 1.6 · 120%; Smoked 1.1 · 1.15 · 80% with `smoke` (L 0.66 light, 0.13 dark); Milky 1.45 · 1.25 · 110% with `milk` (L 0.985, 0.34); Deep 0.95 · 1.8 · 230% with `deep` (L 0.965 C 0.035, 0.25 C 0.065, the theme's hue) |
 | Fluid backdrop (v0.1.1, ADR-0039) | Calm 56 s a round, travelling 6% of the window's longer side; Flowing 28 s, 11%; Lively 13 s, 16%. Glows keep the backdrop's lightness bands, with chroma at most 0.09 (light) or 0.13 (dark) |
 

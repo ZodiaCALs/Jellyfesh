@@ -240,11 +240,12 @@ after Apple Music and Windows Media Player.
   glyph on hover, and the playing song has a level glyph that moves only
   while it plays. (The servers' plugins give no genre, so album pages show
   none.) Secondary text is `ink-70` or stronger.
-* **Motion** comes from Misty's tokens: pages fade in and rise 8 px, and the
-  first rows and covers of a list rise in one after another (24 and 30 ms
-  apart, the first 16); an album, artist or playlist opened from its cover
-  grows out of it (a view transition; elsewhere the page rises as usual);
-  sheets and menus grow from 96 %; pill buttons sink to 97 % while pressed,
+* **Motion** comes from Misty's tokens, with switches at the `switching`
+  tokens (ADR-0045): pages fade in and rise 8 px (180 ms), and the first rows
+  and covers of a list rise in one after another (16 ms apart, the first 8);
+  an album, artist or playlist opened from its cover grows out of it (a view
+  transition of 240 ms; elsewhere the page rises as usual); sheets and menus
+  grow from 96 % (180 ms); pill buttons sink to 97 % while pressed,
   covers lift on hover; theme colours crossfade over 600 ms and a new song's
   artwork crossfades in over the last; a sung word's light has a soft
   leading edge; while loading, placeholders the shape of what comes have a
@@ -830,7 +831,11 @@ Tests:
   `playback_mode = "remote"` is refused at install; motion (`motion.spec.ts`:
   the aurora drifts only while music plays, lists rise in one after another,
   a cover grows into its page, and Reduce Motion and Transparency stops all
-  of it; the `?e2e` page keeps the aurora still for the other tests); and services that refuse
+  of it; the `?e2e` page keeps the aurora still for the other tests); faster
+  switching (`switching.spec.ts`, ADR-0045): each place arrives within 1.5 s
+  and Now Playing opens and closes within 2 s, measured in the page and
+  printed, with the entrance's length and the cascade's end checked
+  exactly; and services that refuse
   browsers (`relay.spec.ts`): the unofficial QQ Music plugin, built with its
   `mock-service` feature, says before sign-in that QQ Music refuses browsers,
   then signs in with WeChat's QR flow through `jf-relay` (built and started
