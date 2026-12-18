@@ -636,16 +636,16 @@ pub mod player {
     pub const ARTWORK_PAUSED_SCALE: f32 = 0.88;
     /// Desktop player bar (art, transport, seek bar, utilities) at 900 px window width and wider.
     pub const BAR_HEIGHT: f32 = 80.0;
-    /// Now Playing back to where you were.
-    pub const CLOSE_NOW_PLAYING: &str = "Back 300 ms";
+    /// Now Playing back to where you were; the length is switching.now-playing-close.
+    pub const CLOSE_NOW_PLAYING: &str = "Back 200 ms";
     /// Mini-player height (desktop; 72 on Android).
     pub const MINI_HEIGHT: f32 = 64.0;
     /// Mini-player progress: a straight line along the capsule's bottom edge, inset by its radius.
     pub const MINI_PROGRESS: f32 = 2.0;
     /// Floating mini-player (Misty r-xl, large panels).
     pub const MINI_RADIUS: f32 = 16.0;
-    /// Mini-player to Now Playing (Misty transition).
-    pub const OPEN_NOW_PLAYING: &str = "Deeper 320 ms";
+    /// Mini-player to Now Playing (Misty transition); the length is switching.now-playing-open.
+    pub const OPEN_NOW_PLAYING: &str = "Deeper 240 ms";
     /// Track row height.
     pub const ROW_HEIGHT: f32 = 52.0;
     /// Scrubber thumb diameter; 44 pt hit target.
@@ -736,6 +736,28 @@ pub mod space {
     pub const S11: f32 = 80.0;
     /// Source: `6rem`.
     pub const S12: f32 = 96.0;
+}
+
+/// Switching places, pages, panes and windows (ADR-0045): shorter than Misty's dur-2 and dur-3 that they replace, on the same curves (motion.ease-fluid in, motion.ease-exit out), so a switch is quick and the look stays. Only opacity and transforms move; blur, materials and layout never animate. Under Reduce Motion each becomes a fade of its own length, at most motion.dur-1, with nothing moving; with the system's animations off, none.
+pub mod switching {
+    /// Jellyfesh Web: how many of a list's first rows and covers rise in one after another, each over switching.page-in; the rest appear with the page (was 16 over motion.dur-3).
+    pub const CASCADE_ROWS: f32 = 8.0;
+    /// Jellyfesh Web: each of a list's first rows and covers starts rising this long after the one before (was 24 ms for rows, 30 ms for covers).
+    pub const CASCADE_STEP_MS: u32 = 16;
+    /// A cover growing into the page it opens, or the player's artwork into Now Playing's, where the toolkit morphs it (Jellyfesh Web's view transitions, Windows' connected animation): on motion.ease-fluid (was motion.dur-3, 380 ms).
+    pub const MORPH_MS: u32 = 240;
+    /// Now Playing sinking back into the player (Misty's Back, was 300 ms), on motion.ease-exit.
+    pub const NOW_PLAYING_CLOSE_MS: u32 = 200;
+    /// Now Playing rising out of the player bar or the capsule (Misty's Deeper, was 320 ms), on motion.ease-fluid.
+    pub const NOW_PLAYING_OPEN_MS: u32 = 240;
+    /// Back to the page underneath: it fades in (was motion.dur-1, 160 ms).
+    pub const PAGE_BACK_MS: u32 = 120;
+    /// A place or page appearing: it fades in and rises 8 px on motion.ease-fluid (was motion.dur-2, 240 ms).
+    pub const PAGE_IN_MS: u32 = 180;
+    /// Now Playing's panes (Lyrics, Queue, Info, Comments) crossfading where an app crossfades them.
+    pub const PANE_MS: u32 = 120;
+    /// Sheets, menus and popovers the app animates itself: they grow from 96 % and fade in on motion.ease-fluid (was motion.dur-2).
+    pub const POPUP_MS: u32 = 180;
 }
 
 /// Fluid type sizes and the longest line of text.
