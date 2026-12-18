@@ -139,7 +139,7 @@
                     </Border>
                 </ScrollViewer>
 
-                <Frame x:Name="ContentFrame" Grid.Row="1" CacheSize="8" Navigated="OnNavigated" />
+                <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnNavigated" />
 
                 <!-- The content fades out just above the floating player and tabs (Luminous). -->
                 <Rectangle

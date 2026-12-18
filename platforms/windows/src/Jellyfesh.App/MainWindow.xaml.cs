@@ -146,6 +146,11 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Startup.Step("MainWindow.xaml is loaded");
 
+        // Every place's page is kept once built (ADR-0045): the frame caches as many pages as there
+        // are places, so going back to one never builds it again (eight evicted pages from the
+        // ninth place on, and each was built anew).
+        ContentFrame.CacheSize = TopPages.Count;
+
         // Open AI Lyrics Settings (the Lyrics pane): Settings › Extensions.
         _vm.AiLyrics.SettingsRequested += () =>
         {
