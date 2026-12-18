@@ -23,6 +23,9 @@ public static class SwitchMotion
     /// <summary>switching.now-playing-close: Now Playing sinking back (Misty's Back), on Exit.</summary>
     public const int NowPlayingCloseMs = 200;
 
+    /// <summary>switching.morph: the player's artwork growing into Now Playing's (the connected animation).</summary>
+    public const int MorphMs = 240;
+
     /// <summary>How far a page rises as it appears, in epx.</summary>
     public const double PageRise = 8;
 
