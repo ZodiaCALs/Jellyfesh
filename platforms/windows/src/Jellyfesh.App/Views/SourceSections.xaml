@@ -23,6 +23,14 @@
             <Setter Property="ItemContainerStyle" Value="{StaticResource JfTrackRowStyle}" />
             <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <!-- No theme transitions of the rows' own: they show with the page (Styles/Controls.xaml, ADR-0045). -->
+            <Setter Property="ItemContainerTransitions">
+                <Setter.Value>
+                    <TransitionCollection>
+                        <ReorderThemeTransition />
+                    </TransitionCollection>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
