@@ -316,7 +316,11 @@ public sealed partial class NowPlayingView : UserControl
         KeySpline = new KeySpline { ControlPoint1 = new Point(curve.X1, curve.Y1), ControlPoint2 = new Point(curve.X2, curve.Y2) },
     };
 
-    /// <summary>Opens with Misty's Deeper motion (320 ms) and closes with Back (300 ms); reduced motion completes at once (MOT-12).</summary>
+    /// <summary>
+    /// Opens with Misty's Deeper motion and closes with Back, at the switching tokens' lengths
+    /// (ADR-0045: 240 and 200 ms); opacity and the slide's translation only, which the compositor
+    /// runs. Reduced motion fades without moving (MOT-12).
+    /// </summary>
     private void Animate(bool opening, bool animate)
     {
         _transition?.Stop();
@@ -329,22 +333,22 @@ public sealed partial class NowPlayingView : UserControl
             return;
         }
 
-        // Under reduced motion only a short fade (dur-1): nothing slides.
+        // Under reduced motion only a short fade: nothing slides.
         var reduce = Shell.ReduceMotion;
+        var (duration, distance) = SwitchMotion.NowPlaying(opening, reduce);
         if (opening)
         {
             Surface.Opacity = 0;
-            Slide.Y = reduce ? 0 : 32;
+            Slide.Y = distance;
         }
 
-        var duration = reduce ? TokenValues.Duration(1) : TimeSpan.FromMilliseconds(opening ? 320 : 300);
         var curve = opening || reduce ? TokenValues.Fluid : TokenValues.Exit;
         var storyboard = new Storyboard();
         storyboard.Children.Add(Fade(Surface, opening ? 1 : 0, duration, curve));
         if (!reduce)
         {
             var slide = new DoubleAnimationUsingKeyFrames();
-            slide.KeyFrames.Add(Key(opening ? 0 : 24, duration, curve));
+            slide.KeyFrames.Add(Key(opening ? 0 : distance, duration, curve));
             Storyboard.SetTarget(slide, Slide);
             Storyboard.SetTargetProperty(slide, "Y");
             storyboard.Children.Add(slide);
