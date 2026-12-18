@@ -112,12 +112,17 @@ export function viewTransition(name: string, update: () => Promise<void>): Promi
     });
 }
 
-/** Waits until `element`'s pictures have loaded, at most `ms` (polled: a view transition holds the frames). */
+/**
+ * Waits until `element`'s pictures have loaded, at most `ms` (polled: a view transition holds the
+ * frames). With no picture in it yet there is nothing to wait for: a cover asked for once it nears
+ * the screen (an IntersectionObserver) cannot be asked for while the transition holds the frames,
+ * so waiting only held the page still for `ms` on every cover opened (ADR-0045).
+ */
 export async function picturesReady(element: Element | null, ms = 160): Promise<void> {
   const until = performance.now() + ms;
   while (element && performance.now() < until) {
     const images = [...element.querySelectorAll('img')];
-    if (images.length > 0 && images.every((img) => img.complete)) return;
+    if (images.every((img) => img.complete)) return;
     await new Promise((resolve) => setTimeout(resolve, 16));
   }
 }
