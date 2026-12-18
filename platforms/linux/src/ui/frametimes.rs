@@ -18,7 +18,8 @@ use gtk::prelude::*;
 /// Whether frame timings were asked for (read once).
 fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("JELLYFESH_FRAME_TIMES").is_some_and(|v| !v.is_empty() && v != "0"))
+    *ENABLED
+        .get_or_init(|| std::env::var_os("JELLYFESH_FRAME_TIMES").is_some_and(|v| !v.is_empty() && v != "0"))
 }
 
 /// Writes the frames of `window` from when it is first realized.
@@ -41,7 +42,11 @@ pub fn install(window: &impl IsA<gtk::Widget>) {
             if start == 0 {
                 return;
             }
-            let gap = if previous.get() == 0 { 0 } else { start - previous.get() };
+            let gap = if previous.get() == 0 {
+                0
+            } else {
+                start - previous.get()
+            };
             previous.set(start);
             eprintln!("jf-frame {start} {} {gap}", glib::monotonic_time() - start);
         });
