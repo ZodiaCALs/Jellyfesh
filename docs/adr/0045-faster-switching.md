@@ -64,6 +64,7 @@ them.
 | Linux | An `np-open` class was added to and removed from the window around Now Playing; no stylesheet uses it | A class change on the window makes GTK work out the style of every widget under it, in the first frame |
 | Linux | Places' pages were kept as objects but replaced out of the navigation view | Every visit took the page out of the window and back in: realized, styled, laid out, its rows bound again (Songs: 359 ms to the first frame) |
 | Web | A list's first 16 rows and covers rose 24 to 30 ms apart over dur-3 | The page settled about 0.8 s after the click |
+| Web | Opening an album, artist or playlist from its cover waited up to 160 ms for the page's pictures before the morph | The page's cover is asked for once it nears the screen, which cannot happen while the view transition holds the frames: it always waited the full 160 ms, the page held still |
 
 Fine already: Windows and the web ran page movements on the compositor
 (composition animations, Web Animations); every app's covers come from
@@ -129,7 +130,8 @@ nothing animates.
 * **Jellyfesh Web:** the switching tokens for pages, Now Playing, sheets,
   menus and popovers; the view transitions take `switching.morph`; a list's
   first 8 rows and covers rise 16 ms apart over `page-in`; Now Playing's
-  first backdrop layer comes with it.
+  first backdrop layer comes with it; a cover's morph waits for the page's
+  pictures only while one is loading, not for one that cannot come yet.
 
 ### 4. Measuring
 
@@ -164,6 +166,8 @@ much here to show a difference.
 | Albums, with its covers' cascade | 393–395 | 197–198 |
 | Now Playing opens (view transition) | 558–567 | 433–434 |
 | Now Playing closes | 370–376 | 258 |
+| An album opened from its cover: the morph starts | 172–185 | 22–23 |
+| An album opened from its cover: arrived | 574–588 | 304–341 |
 
 The new page's heading showed about 10 ms after the click in both builds,
 with no long tasks.
