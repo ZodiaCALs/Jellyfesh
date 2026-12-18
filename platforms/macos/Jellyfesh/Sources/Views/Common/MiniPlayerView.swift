@@ -54,7 +54,7 @@ struct MiniPlayerView: View {
         }
         .frame(width: MiniPlayerWindow.size.width, height: MiniPlayerWindow.size.height)
         .background { windowGlass(palette: palette, effects: effects, look: look) }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovering)
+        .animation(Motion.unless(reduceMotion, Motion.hover), value: hovering)
         .background {
             ZStack {
                 WindowVisibilityReader(onChange: { visible = $0 })
