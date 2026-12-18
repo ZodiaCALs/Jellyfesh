@@ -110,6 +110,9 @@ struct NowPlayingBackdrop: View {
 
     var body: some View {
         let path = Self.path(for: style, theme: theme, dark: colorScheme == .dark)
+        // Until the first picture has shown, the one already in memory shows at once: Now Playing
+        // opens with its backdrop in its first frame instead of fading it in afterwards (ADR-0045).
+        let first = shownPath == nil ? Self.cached(path, loader: loader) : nil
         ZStack {
             MistyField()
             if style == .fluid, let spec = look.state.fluid {
@@ -117,27 +120,29 @@ struct NowPlayingBackdrop: View {
                               moving: effects.animates && effects.windowVisible,
                               crossfades: effects.crossfadesBackdrop)
             }
-            if let image, shownPath != nil {
+            if let picture = first ?? image, let id = first == nil ? shownPath : path {
                 // The window's size, filled by the picture: the picture alone would take the size
                 // that fills the window (a square one as tall as the window is wide), and Now
                 // Playing would be laid out at that height, its bar above the window's top and its
                 // dock below its bottom.
                 Color.clear
                     .overlay {
-                        Image(nsImage: image)
+                        Image(nsImage: picture)
                             .resizable()
                             // The Blurred Cover is small: it scales up smoothly, with no blur added here.
                             .interpolation(.high)
                             .scaledToFill()
                     }
                     .clipped()
-                    .id(shownPath)
+                    .id(id)
                     .transition(.opacity)
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
         .task(id: path) {
+            // Shown from memory already (above): it stays, with nothing to fade.
+            let wasShown = shownPath == nil && Self.cached(path, loader: loader) != nil
             var loaded: NSImage?
             if let path, let loader {
                 loaded = await loader.image(.file(path), pixels: 512)
@@ -147,12 +152,18 @@ struct NowPlayingBackdrop: View {
                 image = loaded
                 shownPath = loaded == nil ? nil : path
             }
-            if effects.crossfadesBackdrop {
+            if effects.crossfadesBackdrop && !wasShown {
                 withAnimation(Motion.themeChange, show)
             } else {
                 show()
             }
         }
+    }
+
+    /// The decoded picture for `path` if the loader has it in memory.
+    private static func cached(_ path: String?, loader: ArtworkLoader?) -> NSImage? {
+        guard let path, let loader else { return nil }
+        return loader.cached(.file(path), pixels: 512)
     }
 
     /// The baked picture the chosen background draws, for an appearance; nil for Misty.
