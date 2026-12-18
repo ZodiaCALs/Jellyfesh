@@ -1129,9 +1129,10 @@
         theme transitions of its own: each slid in as it first appeared, after the page's own rise, and
         faded in again as its content arrived, so a page settled long after it showed. Rows still make
         room while one is dragged to a new place (the queue, a playlist). A list with a style of its
-        own (ShelfStyle, InlineListStyle) sets the same.
+        own (ShelfStyle, InlineListStyle) sets the same. Not BasedOn a named default style: like those,
+        these set one property, and the rest comes from the control's own default style.
     -->
-    <Style TargetType="ListView" BasedOn="{StaticResource DefaultListViewStyle}">
+    <Style TargetType="ListView">
         <Setter Property="ItemContainerTransitions">
             <Setter.Value>
                 <TransitionCollection>
@@ -1141,7 +1142,7 @@
         </Setter>
     </Style>
 
-    <Style TargetType="GridView" BasedOn="{StaticResource DefaultGridViewStyle}">
+    <Style TargetType="GridView">
         <Setter Property="ItemContainerTransitions">
             <Setter.Value>
                 <TransitionCollection>
