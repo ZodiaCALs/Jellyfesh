@@ -215,7 +215,7 @@ select {
   }
 }
 
-/* Sheets and popovers scale from 96 % and fade (dur-2 Fluid). */
+/* Sheets and popovers scale from 96 % and fade (switching.popup Fluid; ADR-0045). */
 @keyframes jf-pop-in {
   from {
     opacity: 0;
@@ -224,21 +224,22 @@ select {
 }
 
 /* Now Playing opening where browsers have view transitions: the artwork grows from the player's
- * (the elements named np-artwork while it runs) and the rest crossfades, dur-3 Fluid. */
+ * (the elements named np-artwork while it runs) and the rest crossfades, switching.morph Fluid
+ * (ADR-0045). */
 :root[data-view-transition='now-playing']::view-transition-group(*),
 :root[data-view-transition='now-playing']::view-transition-old(*),
 :root[data-view-transition='now-playing']::view-transition-new(*) {
-  animation-duration: var(--jf-motion-dur-3);
+  animation-duration: var(--jf-switching-morph);
   animation-timing-function: var(--jf-motion-ease-fluid);
 }
 
 /* An album, artist or playlist opened from its cover: the cover grows into the page's artwork
- * (item-art, src/lib/state/nav.svelte.ts) while the page crossfades, dur-3 Fluid; the page's own
- * rise waits for another time. */
+ * (item-art, src/lib/state/nav.svelte.ts) while the page crossfades, switching.morph Fluid; the
+ * page's own rise waits for another time. */
 :root[data-view-transition='open-item']::view-transition-group(*),
 :root[data-view-transition='open-item']::view-transition-old(*),
 :root[data-view-transition='open-item']::view-transition-new(*) {
-  animation-duration: var(--jf-motion-dur-3);
+  animation-duration: var(--jf-switching-morph);
   animation-timing-function: var(--jf-motion-ease-fluid);
 }
 :root[data-view-transition='open-item'] .route {

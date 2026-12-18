@@ -8,6 +8,7 @@
   import type { Saved } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import type { MenuEntry } from '../lib/items';
+  import { CASCADE_ROWS } from '../lib/motion';
   import ItemRow from './ItemRow.svelte';
 
   let {
@@ -31,7 +32,7 @@
   /** Rows drawn beyond each edge of the screen. */
   const OVERSCAN = 12;
   /** The first rows of a list rise in one after another as it first shows. */
-  const STAGGERED = 16;
+  const STAGGERED = CASCADE_ROWS;
 
   let list: HTMLDivElement | undefined = $state();
   let rowHeight = $state(0);

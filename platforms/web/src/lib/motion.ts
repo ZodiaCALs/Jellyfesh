@@ -64,6 +64,13 @@ export function easingOf(value: string, fallback: [number, number, number, numbe
   return cubicBezier(x1, y1, x2, y2);
 }
 
+/**
+ * How many of a list's first rows and covers rise in one after another, each
+ * `--jf-switching-cascade-step` after the one before (switching.cascade-rows, ADR-0045); the rest
+ * appear with the page.
+ */
+export const CASCADE_ROWS = 8;
+
 export function reducedMotion(): boolean {
   return typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
 }
@@ -129,27 +136,28 @@ export function crossfade(_node: Element): TransitionConfig {
 }
 
 /**
- * Now Playing opens ("Deeper", player.open-now-playing, Fluid): it rises 24 px from 98.5 % and fades
- * in; inside a view transition the browser moves it instead (the artwork grows from the player's).
+ * Now Playing opens ("Deeper", switching.now-playing-open, Fluid; ADR-0045): it rises 24 px from
+ * 98.5 % and fades in; inside a view transition the browser moves it instead (the artwork grows
+ * from the player's).
  */
 export function deeper(_node: Element): TransitionConfig {
   if (runningViewTransition() === 'now-playing') return { duration: 0 };
   if (reducedMotion()) return fade();
   return {
-    duration: durationOf(token('--jf-player-open-now-playing'), 320),
+    duration: durationOf(token('--jf-switching-now-playing-open'), 240),
     easing: easingOf(token('--jf-motion-ease-fluid'), [0.22, 1, 0.36, 1]),
     css: (t, u) => `opacity: ${t}; transform: translateY(${(u * 24).toFixed(2)}px) scale(${(1 - u * 0.015).toFixed(4)})`,
   };
 }
 
 /**
- * Now Playing closes ("Back", player.close-now-playing, Exit): it sinks 24 px and fades out. (Svelte
- * makes it inert meanwhile, and lively again if it reopens before it is gone.)
+ * Now Playing closes ("Back", switching.now-playing-close, Exit): it sinks 24 px and fades out.
+ * (Svelte makes it inert meanwhile, and lively again if it reopens before it is gone.)
  */
 export function back(_node: Element): TransitionConfig {
   if (reducedMotion()) return fade();
   return {
-    duration: durationOf(token('--jf-player-close-now-playing'), 300),
+    duration: durationOf(token('--jf-switching-now-playing-close'), 200),
     easing: easingOf(token('--jf-motion-ease-exit'), [0.4, 0, 1, 1]),
     css: (t, u) => `opacity: ${t}; transform: translateY(${(u * 24).toFixed(2)}px) scale(${(1 - u * 0.015).toFixed(4)})`,
   };

@@ -67,12 +67,13 @@
   dialog::backdrop {
     background: var(--jf-scrim);
   }
-  /* Sheets scale from 96 % and fade in (dur-2 Fluid); with reduced motion they only fade. */
+  /* Sheets scale from 96 % and fade in (switching.popup Fluid; ADR-0045); with reduced motion
+     they only fade. */
   dialog[open] {
-    animation: jf-pop-in var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
+    animation: jf-pop-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
   }
   dialog[open]::backdrop {
-    animation: jf-fade-in var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
+    animation: jf-fade-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
   }
   :global(:root[data-motion='reduced']) dialog[open],
   :global(:root[data-motion='reduced']) dialog[open]::backdrop {

@@ -200,9 +200,10 @@
   .row.playing {
     background: var(--jf-accent-soft);
   }
-  /* The first rows of a list rise in one after another (dur-3 Fluid, 24 ms apart). */
+  /* The first rows of a list rise in one after another (switching.page-in Fluid,
+     switching.cascade-step apart; ADR-0045). */
   .row.enter {
-    animation: jf-page-in var(--jf-motion-dur-3) var(--jf-motion-ease-fluid) calc(var(--i) * 24ms) both;
+    animation: jf-page-in var(--jf-switching-page-in) var(--jf-motion-ease-fluid) calc(var(--i) * var(--jf-switching-cascade-step)) both;
   }
   :global(:root[data-motion='reduced']) .row.enter {
     animation: none;

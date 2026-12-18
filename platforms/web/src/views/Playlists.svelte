@@ -14,6 +14,7 @@
   import { t } from '../lib/i18n/index.svelte';
   import { importPlaylist, playlistItem, playlistMenu, playlistSongs } from '../lib/playlists';
   import { savedEntries } from '../lib/items';
+  import { CASCADE_ROWS } from '../lib/motion';
   import { sheets } from '../lib/state/sheets.svelte';
 
   const app = useApp();
@@ -65,7 +66,7 @@
           plugin="jellyfesh"
           item={card(playlist)}
           art={playlist.cover}
-          index={index < 16 ? index : null}
+          index={index < CASCADE_ROWS ? index : null}
           entries={() => savedEntries(playlistSongs(app, playlist.id)).entries}
           menu={() => playlistMenu(app, playlist)}
           onactivate={(origin) => app.nav.open({ view: 'playlist', id: playlist.id }, origin)}

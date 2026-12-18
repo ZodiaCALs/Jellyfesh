@@ -47,9 +47,10 @@ test('lists rise in, covers grow into their page, and Reduce Motion stops both',
   await page.getByRole('region', { name: 'Subsonic' }).getByRole('button', { name: 'Open Albums' }).click();
   await page.getByRole('button', { name: 'Open Recently added' }).click();
   await expect(page.getByRole('button', { name: 'Open Slow Tide' })).toBeVisible();
-  // The first cards rise in one after another: each a little later than the one before.
+  // The first cards rise in one after another: each switching.cascade-step (16 ms) later than the
+  // one before (ADR-0045).
   const delays = await page.locator('.card.enter').evaluateAll((cards) => cards.map((c) => getComputedStyle(c).animationDelay));
-  expect(delays).toEqual(['0s', '0.03s']);
+  expect(delays).toEqual(['0s', '0.016s']);
 
   // Opening an album from its cover is one view transition, the cover morphing into the page's.
   await page.evaluate(() => {
