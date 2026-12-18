@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cascadeStep, MAX_CASCADE_STEPS } from '../../src/lib/drawing/cascade';
-import { CASCADE_ROWS, cubicBezier, durationOf, easingOf } from '../../src/lib/motion';
+import { CASCADE_ROWS, cubicBezier, durationOf, easingOf, picturesReady } from '../../src/lib/motion';
 
 describe('the lyrics cascade', () => {
   it('starts at the line that was active and staggers each line below it', () => {
@@ -74,5 +74,21 @@ describe('switching (ADR-0045)', () => {
     // sixteen rows 24 to 30 ms apart over dur-3 took about 0.8 s.
     const last = (CASCADE_ROWS - 1) * ms('--jf-switching-cascade-step') + ms('--jf-switching-page-in');
     expect(last).toBeLessThanOrEqual(320);
+  });
+});
+
+describe('a cover growing into its page', () => {
+  it("waits for the page's pictures only while they are coming", async () => {
+    // No picture yet (a cover is asked for once it nears the screen, which cannot happen while
+    // the transition holds the frames): the transition goes on at once (ADR-0045).
+    let looks = 0;
+    const empty = { querySelectorAll: () => (looks++, []) } as unknown as Element;
+    await picturesReady(empty, 10_000);
+    expect(looks).toBe(1);
+    // A picture loading: until it has loaded.
+    let polls = 0;
+    const loading = { querySelectorAll: () => [{ complete: ++polls > 2 }] } as unknown as Element;
+    await picturesReady(loading, 10_000);
+    expect(polls).toBe(3);
   });
 });
