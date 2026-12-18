@@ -158,6 +158,10 @@ final class Router {
     private(set) var libraryPlace: SidebarItem = .albums
     var path: [Route] = []
     private(set) var nowPlayingShown = false
+    /// Now Playing has finished opening over the pages and still covers them: the pages draw
+    /// nothing time-driven meanwhile (a playing row's level glyph, progress), as when the window
+    /// is hidden. False again once it has finished closing (ADR-0045).
+    private(set) var pagesCovered = false
     var panel: NowPlayingPanel = .lyrics
     /// Bumped to move keyboard focus into the search field.
     private(set) var searchFocusRequest = 0
@@ -238,13 +242,18 @@ final class Router {
     }
 
     /// Opens or closes Now Playing: it rises from the player (`player.open-now-playing`) and
-    /// sinks back on Exit (`player.close-now-playing`); with `reduceMotion`, a short fade.
+    /// sinks back on Exit (`player.close-now-playing`); with `reduceMotion`, a short fade. Once it
+    /// has opened, the pages under it stop their clocks; once it has closed, they start them again
+    /// (`pagesCovered`), so neither change costs a frame of the movement.
     func showNowPlaying(_ shown: Bool, panel: NowPlayingPanel? = nil, reduceMotion: Bool) {
         if let panel { self.panel = panel }
         guard shown != nowPlayingShown else { return }
         let animation = reduceMotion ? Motion.shortFade : (shown ? Motion.openNowPlaying : Motion.closeNowPlaying)
         withAnimation(animation) {
             nowPlayingShown = shown
+        } completion: { [weak self] in
+            guard let self, self.nowPlayingShown == shown else { return }
+            self.pagesCovered = shown
         }
     }
 

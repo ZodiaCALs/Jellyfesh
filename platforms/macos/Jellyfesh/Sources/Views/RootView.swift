@@ -37,6 +37,8 @@ struct RootView: View {
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                     .allowsHitTesting(!router.nowPlayingShown)
                     .accessibilityHidden(router.nowPlayingShown)
+                    // Covered by Now Playing: nothing time-driven runs under it (ADR-0045).
+                    .environment(\.effects, router.pagesCovered ? effects.unseen : effects)
                 if router.nowPlayingShown {
                     NowPlayingView()
                         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
@@ -190,7 +192,10 @@ struct ContentColumn: View {
         @Bindable var router = router
         let player = LuminousGeometry.bottomPlayer(style: look.miniPlayer, wide: layout.showsPlayerBar)
         let showsPlayer = ShellLayout.showsPlayer(hasTrack: playback.hasTrack, nowPlayingShown: router.nowPlayingShown)
-        let playerHeight: CGFloat? = showsPlayer ? (player == .bar ? SeekGeometry.barHeight : Tokens.Player.miniHeight) : nil
+        // The player's room stays while Now Playing is open, so opening and closing it neither
+        // lays the page out again nor redraws the fade above the player frame by frame (ADR-0045).
+        let reservesPlayer = ShellLayout.reservesPlayer(hasTrack: playback.hasTrack)
+        let playerHeight: CGFloat? = reservesPlayer ? (player == .bar ? SeekGeometry.barHeight : Tokens.Player.miniHeight) : nil
         NavigationStack(path: $router.path) {
             SectionPage(item: router.selection)
                 .pageEntrance()
@@ -216,7 +221,7 @@ struct ContentColumn: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                if showsPlayer {
+                if reservesPlayer {
                     ZStack(alignment: player == .floating ? .bottomTrailing : .bottom) {
                         switch player {
                         case .bar: PlayerBar()
@@ -225,13 +230,18 @@ struct ContentColumn: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: player == .floating ? .trailing : .center)
+                    // Under Now Playing it is not drawn (opacity 0, ADR-0023 §2): it fades as Now
+                    // Playing rises over it, and is there at once when Now Playing closes.
+                    .opacity(showsPlayer ? 1 : 0)
+                    .allowsHitTesting(showsPlayer)
+                    .accessibilityHidden(!showsPlayer)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 if layout.showsTabs {
                     PhoneTabBar()
                 }
             }
-            .animation(Motion.unless(effects.reduceMotion, Motion.move), value: showsPlayer)
+            .animation(Motion.unless(effects.reduceMotion, Motion.move), value: reservesPlayer)
             .animation(Motion.unless(effects.reduceMotion, Motion.move), value: player)
         }
         .softScrollEdges()

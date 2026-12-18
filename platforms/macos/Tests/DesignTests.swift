@@ -117,6 +117,17 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(PageEntrance.rise, 8)
     }
 
+    func testThePlayerKeepsItsRoomUnderNowPlaying() {
+        // Opening Now Playing fades the player out without giving its room to the page (ADR-0045).
+        XCTAssertTrue(ShellLayout.reservesPlayer(hasTrack: true))
+        XCTAssertFalse(ShellLayout.reservesPlayer(hasTrack: false))
+        XCTAssertFalse(ShellLayout.showsPlayer(hasTrack: true, nowPlayingShown: true))
+        var effects = Effects()
+        effects.reduceMotion = true
+        XCTAssertFalse(effects.unseen.windowVisible, "nothing time-driven runs under Now Playing")
+        XCTAssertTrue(effects.unseen.reduceMotion, "the rest of the effects stay")
+    }
+
     func testTheCascadeLagTurnsOneScrollIntoALaterStart() {
         let fluid = Tokens.Motion.easeFluid
         let fractions = (0...12).map { Double($0) / 12 }
