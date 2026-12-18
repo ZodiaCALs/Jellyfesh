@@ -86,11 +86,25 @@ struct BehindWindowMaterial: NSViewRepresentable {
         view.blendingMode = .behindWindow
         view.state = .active
         view.maskImage = Self.mask(radius: cornerRadius)
+        context.coordinator.radius = cornerRadius
         return view
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        // A new mask makes the material draw itself again: only when the corners change, not on
+        // every update of the window's view (a hover, a new song).
+        guard context.coordinator.radius != cornerRadius else { return }
+        context.coordinator.radius = cornerRadius
         view.maskImage = Self.mask(radius: cornerRadius)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    /// The corner radius the mask was made for.
+    final class Coordinator {
+        var radius: CGFloat?
     }
 
     /// A stretchable rounded rectangle.

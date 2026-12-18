@@ -43,7 +43,7 @@ struct DesktopLyricsView: View {
             // A locked window gets no pointer events, so it cannot hear the pointer leave.
             hovering = false
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: chrome)
+        .animation(Motion.unless(reduceMotion, Motion.hover), value: chrome)
         .background {
             ZStack {
                 WindowVisibilityReader(onChange: { visible = $0 })
