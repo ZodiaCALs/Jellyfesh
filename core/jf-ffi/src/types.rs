@@ -2551,8 +2551,8 @@ pub enum Event {
 
 // ---- v0.1.1: whole lists (ADR-0044) ---------------------------------------------------------------
 
-/// A Shuffle of a source's list gathers every page first: sent as each page comes, and once
-/// more when the list is in or gathering stopped (`done`).
+/// A Shuffle of a source's list gathers every page first: sent while more pages are to come,
+/// and once more when the list is in or gathering stopped (`done`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct CollectionLoadingUpdate {
     /// The `PlayCollection` command.
