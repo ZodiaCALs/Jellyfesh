@@ -798,6 +798,9 @@ impl NowPlaying {
         let inner = &self.0;
         if let Some(t) = tab {
             inner.tab.set(t);
+            if inner.panel.visible_child_name().as_deref() != Some(t.name()) {
+                crate::ui::frametimes::mark(&format!("pane {}", t.name()));
+            }
             inner.panel.set_visible_child_name(t.name());
         }
         inner.show_panel_narrow.set(tab.is_some());
