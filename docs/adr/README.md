@@ -51,6 +51,7 @@ holds the pinned versions.
 | [0041](0041-choose-at-each-download.md) | Choose at each download: the Download sheet, Ask Each Time, and the Flatpak's downloads folder | Your v0.1.1 download request ("Choose at each download") | Accepted |
 | [0042](0042-installers-guide-welcome.md) | Installers that let you choose where, an installation guide, and a first-launch welcome | Your v0.1.1 installation path and guide request | Accepted |
 | [0043](0043-pro-devices-limits-expiry-review.md) | Pro devices, device limits, expiry dates and reviewing codes: a Pro server on the owner's Cloudflare account, list format 2, and the controller's details | Your v0.1.1 devices, expiry and review request | Accepted |
+| [0045](0045-faster-switching.md) | Faster switching: shorter switching tokens, opacity and transforms only, pages kept, nothing animating out of sight | Your v0.1.1 "optimize the animations switching panels and windows" request | Accepted (token values Proposed) |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).
