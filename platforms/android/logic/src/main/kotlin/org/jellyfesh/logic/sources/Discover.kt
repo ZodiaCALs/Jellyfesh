@@ -30,10 +30,20 @@ object DiscoverModel {
     fun load(state: DiscoverState, source: String, send: (Command) -> Long): DiscoverState =
         state.copy(request = send(Command.Discover(source)), loading = true, error = null)
 
-    /** The core's page: this one's when it answers our request. */
+    /**
+     * The page's Refresh went out as [request] (ADR-0044): its fresh page answers it. The shelves
+     * shown stay until it comes.
+     */
+    fun refreshing(state: DiscoverState, request: Long): DiscoverState = state.copy(request = request)
+
+    /**
+     * The core's page: this one's when it answers our request. A refresh that failed comes with
+     * the shelves shown last and its error, which the Refresh's message tells: the shelves stay.
+     */
     fun onPage(state: DiscoverState, page: DiscoverPage): DiscoverState {
         if (page.request != state.request) return state
-        return state.copy(page = page, loading = false, error = page.error?.takeIf { it.isNotBlank() })
+        val error = page.error?.takeIf { it.isNotBlank() && page.shelves.isEmpty() }
+        return state.copy(page = page, loading = false, error = error)
     }
 
     fun onFailed(state: DiscoverState, id: Long, message: String): DiscoverState =

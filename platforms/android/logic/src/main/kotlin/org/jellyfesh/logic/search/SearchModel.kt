@@ -73,6 +73,11 @@ data class SearchState(
     val more: Map<SearchGroupKey, Long> = emptyMap(),
     /** Why a group's last Show More failed, shown under it. */
     val moreErrors: Map<SearchGroupKey, String> = emptyMap(),
+    /**
+     * While the results' Refresh runs (ADR-0044): the sources that answered it so far. At its end,
+     * a section no source answered for again goes.
+     */
+    val refreshed: List<String>? = null,
 ) {
     val isBlank: Boolean get() = query.isBlank()
 
@@ -117,8 +122,17 @@ object SearchModel {
                 sourcesUnavailable = request == 0L,
                 more = emptyMap(),
                 moreErrors = emptyMap(),
+                refreshed = null,
             )
         }
+
+    /**
+     * The results' Refresh went out as [request] (ADR-0044): the same words, every source asked
+     * afresh. What is shown stays, tab included, until each source's fresh answer replaces its
+     * section.
+     */
+    fun refreshing(state: SearchState, request: Long): SearchState =
+        state.copy(request = request, done = false, more = emptyMap(), moreErrors = emptyMap(), refreshed = emptyList())
 
     /**
      * One source's results. Library results arrive through the fast query, so the unified
@@ -126,19 +140,31 @@ object SearchModel {
      */
     fun onUpdate(state: SearchState, update: SearchUpdate): SearchState {
         if (update.request != state.request) return state
-        val sources = if (update.source == LIBRARY) {
+        var sources = if (update.source == LIBRARY) {
             state.sources
         } else {
             val section = SourceSection(update.source, update.items, update.error, update.merged, update.groups)
             val i = state.sources.indexOfFirst { it.source == update.source }
             if (i >= 0) state.sources.toMutableList().also { it[i] = section } else state.sources + section
         }
-        return state.copy(sources = sources, done = update.done)
+        var refreshed = state.refreshed?.let { if (update.source in it) it else it + update.source }
+        if (refreshed != null && update.done) {
+            val answered = refreshed
+            sources = sources.filter { it.source in answered }
+            refreshed = null
+        }
+        return state.copy(sources = sources, done = update.done, refreshed = refreshed)
     }
 
-    /** The unified search failed (online search not available in this build, for example). */
-    fun onCommandFailed(state: SearchState, id: Long): SearchState =
-        if (id != state.request) state else state.copy(done = true, sourcesUnavailable = true)
+    /**
+     * The unified search failed (online search not available in this build, for example); a
+     * Refresh that failed keeps the results (its message says why).
+     */
+    fun onCommandFailed(state: SearchState, id: Long): SearchState = when {
+        id != state.request -> state
+        state.refreshed != null -> state.copy(done = true, refreshed = null)
+        else -> state.copy(done = true, sourcesUnavailable = true)
+    }
 
     /** A command failed: the unified search, or a Show More, whose reason ([error]) shows under its group. */
     fun onCommandFailed(state: SearchState, id: Long, error: String): SearchState {

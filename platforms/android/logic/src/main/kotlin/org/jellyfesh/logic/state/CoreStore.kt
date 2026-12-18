@@ -128,7 +128,7 @@ object CoreReducer {
         is CoreEvent.Auth, is CoreEvent.SearchResults, is CoreEvent.BrowsePage, is CoreEvent.CommandFailed,
         is CoreEvent.Error, is CoreEvent.PlaylistCreated, is CoreEvent.Discover, is CoreEvent.Details,
         is CoreEvent.Comments, is CoreEvent.Artwork, is CoreEvent.SearchPage, is CoreEvent.SourceLibraryPage,
-        is CoreEvent.PlaylistImport, CoreEvent.NotShownYet -> state
+        is CoreEvent.PlaylistImport, is CoreEvent.Refreshed, is CoreEvent.CollectionLoading, CoreEvent.NotShownYet -> state
     }
 
     /**

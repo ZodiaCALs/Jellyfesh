@@ -51,6 +51,16 @@ class SourceLibraryModelTest {
         assertEquals(listOf(SourceLibraryPart.Playlists), SourceLibraryModel.playlists(snapshot).single().lists.map { it.part })
     }
 
+    /** ADR-0044: a source's liked songs play and shuffle whole, unless its songs play in its service. */
+    @Test
+    fun likedSongsPlayWholeUnlessRemote() {
+        val songs = list(SourceLibraryPart.LikedSongs, listOf(entry("x", ItemKind.Track)))
+        assertTrue(SourceLibraryModel.playsWhole(songs, remote = false))
+        assertFalse(SourceLibraryModel.playsWhole(songs, remote = true), "a remote source's songs never join the queue")
+        assertFalse(SourceLibraryModel.playsWhole(list(SourceLibraryPart.LikedSongs, emptyList()), remote = false))
+        assertFalse(SourceLibraryModel.playsWhole(list(SourceLibraryPart.Playlists, listOf(entry("p"))), remote = false))
+    }
+
     private fun likesOf(vararg lists: SourceLibraryList) =
         SourceLibraryModel.likes(SourceLibrarySnapshot(5, listOf(SourceLibrary("org.jellyfesh.netease", "NetEase Cloud Music", null, lists.toList()))))
 
