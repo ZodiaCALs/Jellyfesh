@@ -505,7 +505,32 @@ public class FfiMappingTests
         F.Command.RetryDownload r => new M.CoreCommand.RetryDownload(r.Id),
         F.Command.RemoveDownload r => new M.CoreCommand.RemoveDownload(r.Id),
         F.Command.RemoveAllDownloads => new M.CoreCommand.RemoveAllDownloads(),
+        F.Command.Refresh r => new M.CoreCommand.Refresh(ToModel(r.Page)),
+        F.Command.CancelCollectionLoading x => new M.CoreCommand.CancelCollectionLoading(x.Request),
         _ => throw new Xunit.Sdk.XunitException($"no model command for {c.GetType().Name}"),
+    };
+
+    private static M.RefreshPage ToModel(F.RefreshPage page) => page switch
+    {
+        F.RefreshPage.Home h => new M.RefreshPage.Home(h.WithForYou),
+        F.RefreshPage.ForYou => new M.RefreshPage.ForYou(),
+        F.RefreshPage.Songs => new M.RefreshPage.Songs(),
+        F.RefreshPage.Albums => new M.RefreshPage.Albums(),
+        F.RefreshPage.Artists => new M.RefreshPage.Artists(),
+        F.RefreshPage.Playlists => new M.RefreshPage.Playlists(),
+        F.RefreshPage.Favourites => new M.RefreshPage.Favourites(),
+        F.RefreshPage.Playlist x => new M.RefreshPage.Playlist(x.Id),
+        F.RefreshPage.Album x => new M.RefreshPage.Album(x.Id),
+        F.RefreshPage.Artist x => new M.RefreshPage.Artist(x.Id),
+        F.RefreshPage.Search s => new M.RefreshPage.Search(s.Query, s.Scope switch
+        {
+            F.SearchScope.Library => new M.SearchScope.Library(),
+            F.SearchScope.Plugin p => new M.SearchScope.Plugin(p.Id),
+            _ => new M.SearchScope.All(),
+        }),
+        F.RefreshPage.Discover d => new M.RefreshPage.Discover(d.SourceId),
+        F.RefreshPage.Source s => new M.RefreshPage.Source(s.Plugin, s.Node, s.ItemKind is { } kind ? FfiMapping.ToModel(kind) : null),
+        _ => throw new Xunit.Sdk.XunitException("unknown page"),
     };
 
     private static M.Collection ToModel(F.Collection c) => c switch
@@ -517,6 +542,7 @@ public class FfiMappingTests
         F.Collection.Songs s => new M.Collection.Songs(FfiMapping.ToModel(s.Sort), s.Descending),
         F.Collection.Tracks t => new M.Collection.Tracks(t.Value.Select(FfiMapping.ToModel).ToArray()),
         F.Collection.Source s => new M.Collection.Source(s.Plugin, s.Id, FfiMapping.ToModel(s.ItemKind)),
+        F.Collection.LikedSongs l => new M.Collection.LikedSongs(l.Plugin),
         _ => throw new Xunit.Sdk.XunitException("unknown collection"),
     };
 

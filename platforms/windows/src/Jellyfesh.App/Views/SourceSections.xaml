@@ -5,8 +5,9 @@
     {Service}" for one whose terms ask for credit, how old the kept lists are ("Updated 5 minutes
     ago"), then its lists, titled when there are several: songs as rows that play, albums, artists
     and playlists as rows that open their pages, "Loading…" (with a spinner) while a list loads, why
-    one failed, and Show More while the source has more. On Favourites, a source whose likes came
-    back empty says "Nothing liked in {Service} yet." (the view model's rule) instead of lists.
+    one failed, and Show More while the source has more; a source's liked songs have Play and
+    Shuffle for all of them (ADR-0044). On Favourites, a source whose likes came back empty says
+    "Nothing liked in {Service} yet." (the view model's rule) instead of lists.
     Read-only: the heart marks a song in Jellyfesh only.
 -->
 <UserControl
@@ -53,6 +54,11 @@
                             <DataTemplate x:DataType="vm:SourceLibraryListView">
                                 <StackPanel Margin="0,8,0,0" Spacing="4">
                                     <TextBlock AutomationProperties.HeadingLevel="Level3" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Style="{StaticResource JfBodyText}" Text="{x:Bind Title}" Visibility="{x:Bind shell:Bind.Visible(ShowsTitle), Mode=OneWay}" />
+                                    <!-- A source's liked songs play and shuffle whole, every page; a Shuffle gathers them all first (ADR-0044). -->
+                                    <StackPanel Margin="0,4,0,4" Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.Visible(PlaysWhole), Mode=OneWay}">
+                                        <Button x:Uid="Action_PlayButton" Command="{x:Bind PlayAllCommand}" Content="Play" Style="{StaticResource JfAccentPillStyle}" />
+                                        <Button x:Uid="Action_ShuffleButton" Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" Command="{x:Bind ShuffleAllCommand}" Content="Shuffle" Style="{StaticResource JfChipButtonStyle}" />
+                                    </StackPanel>
                                     <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Error, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(HasError), Mode=OneWay}" />
                                     <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.Visible(IsLoading), Mode=OneWay}">
                                         <ProgressRing Width="16" Height="16" IsActive="{x:Bind IsLoading, Mode=OneWay}" />

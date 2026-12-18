@@ -327,6 +327,9 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
     private const uint SectionSize = 12;
     private ulong? _songs;
 
+    /// <summary>Refresh (ADR-0044): the sections read again; on phones, where Home shows For You, its shelves too.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Home(ShowsForYou);
+
     [ObservableProperty]
     private bool _playStatsAvailable = true;
 
@@ -457,6 +460,9 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
 /// <summary>The album grid: every album as a placeholder at once, pages filled as they scroll in.</summary>
 public sealed partial class AlbumsViewModel(ShellServices services) : PageViewModel(services)
 {
+    /// <summary>Refresh (ADR-0044): the albums read again, and the sources' liked albums asked for again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Albums();
+
     /// <summary>After the library's albums, the sources' liked albums (v0.0.10), as Favourites shows their likes.</summary>
     public SourceLibrarySections Sources { get; } = new(services, SourceLibraryPage.Albums);
 
@@ -543,6 +549,9 @@ public sealed partial class AlbumsViewModel(ShellServices services) : PageViewMo
 
 public sealed partial class AlbumDetailViewModel : PageViewModel
 {
+    /// <summary>Refresh (ADR-0044): the album's songs read again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Album(Album.Id);
+
     [ObservableProperty]
     private string _summary = string.Empty;
 
@@ -677,6 +686,9 @@ public sealed partial class AlbumDetailViewModel : PageViewModel
 
 public sealed partial class ArtistsViewModel(ShellServices services) : PageViewModel(services)
 {
+    /// <summary>Refresh (ADR-0044): the artists read again, and the sources' followed artists asked for again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Artists();
+
     /// <summary>After the library's artists, the sources' followed artists (v0.0.10), as Favourites shows their likes.</summary>
     public SourceLibrarySections Sources { get; } = new(services, SourceLibraryPage.Artists);
 
@@ -722,6 +734,9 @@ public sealed partial class ArtistsViewModel(ShellServices services) : PageViewM
 public sealed partial class ArtistDetailViewModel(ShellServices services, Artist artist) : PageViewModel(services)
 {
     private const uint TopSongs = 20;
+
+    /// <summary>Refresh (ADR-0044): the artist's albums and songs read again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Artist(Artist.Id);
 
     public Artist Artist { get; } = artist;
 
@@ -793,6 +808,9 @@ public sealed partial class ArtistDetailViewModel(ShellServices services, Artist
 public sealed partial class SongsViewModel(ShellServices services) : PageViewModel(services)
 {
     private bool _choosing;
+
+    /// <summary>Refresh (ADR-0044): the songs read again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Songs();
 
     [ObservableProperty]
     private PagedList<TrackItem, Track>? _songs;
@@ -876,6 +894,9 @@ public sealed partial class SongsViewModel(ShellServices services) : PageViewMod
 
 public sealed partial class PlaylistsViewModel(ShellServices services) : PageViewModel(services)
 {
+    /// <summary>Refresh (ADR-0044): the playlists read again, and the sources' playlists asked for again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Playlists();
+
     public ObservableCollection<PlaylistItem> Playlists { get; } = [];
 
     /// <summary>After the Jellyfesh playlists, the sources' playlists (ADR-0024 §3).</summary>
@@ -980,6 +1001,9 @@ public sealed partial class PlaylistsViewModel(ShellServices services) : PageVie
 
 public sealed partial class PlaylistDetailViewModel : PageViewModel
 {
+    /// <summary>Refresh (ADR-0044): the playlist and its songs read again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Playlist(Playlist.Id);
+
     [ObservableProperty]
     private string _name;
 
@@ -1124,6 +1148,9 @@ public sealed partial class PlaylistDetailViewModel : PageViewModel
 
 public sealed partial class FavoritesViewModel(ShellServices services) : PageViewModel(services)
 {
+    /// <summary>Refresh (ADR-0044): the hearts read again, and the sources' likes asked for again.</summary>
+    protected override RefreshPage? RefreshTarget => new RefreshPage.Favourites();
+
     [ObservableProperty]
     private PagedList<TrackItem, TrackRow>? _favorites;
 

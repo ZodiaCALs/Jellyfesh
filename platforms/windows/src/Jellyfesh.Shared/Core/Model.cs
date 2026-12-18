@@ -525,6 +525,9 @@ public abstract record Collection
 
     /// <summary>An album, playlist or other container from a source: a <see cref="SourceItem"/>'s Source, Id and Kind, which the core fetches it by.</summary>
     public sealed record Source(string Plugin, string Id, ItemKind Kind) : Collection;
+
+    /// <summary>A source's liked songs, as Favourites lists them: every page (v0.1.1, ADR-0044).</summary>
+    public sealed record LikedSongs(string Plugin) : Collection;
 }
 
 /// <summary>Where a search looks.</summary>
