@@ -1076,13 +1076,12 @@ public sealed partial class MainWindow : Window
 
     private void OnNavigated(object sender, NavigationEventArgs e)
     {
-        // Pages fade in and rise 8 px (dur-2 Fluid); going back fades (dur-1), and so does every page
-        // under reduced motion.
+        // Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
+        // (switching.page-back), and every page only fades under reduced motion.
         if (e.Content is UIElement page)
         {
-            var fadeOnly = e.NavigationMode == NavigationMode.Back || _vm.ReduceMotion;
-            var duration = TokenValues.Duration(fadeOnly ? 1 : 2);
-            Motion.Enter(page, new System.Numerics.Vector3(0, fadeOnly ? 0 : 8, 0), duration, TokenValues.Fluid);
+            var (duration, rise) = SwitchMotion.Page(e.NavigationMode == NavigationMode.Back, _vm.ReduceMotion);
+            Motion.Enter(page, new System.Numerics.Vector3(0, (float)rise, 0), duration, TokenValues.Fluid);
         }
 
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
