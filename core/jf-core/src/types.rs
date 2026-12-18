@@ -2521,9 +2521,9 @@ pub enum Event {
 }
 
 /// A Shuffle of a source's list gathers every page first (ADR-0044): sent as
-/// each page comes, and once more when the list is in (`done`), just before
-/// the queue changes, or when it was cancelled, replaced or failed (the
-/// command's `CommandFailed` then says why).
+/// a page comes while more are to come, and once more when the list is in
+/// (`done`), just before the queue changes, or when it was cancelled,
+/// replaced or failed (the command's `CommandFailed` then says why).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollectionLoadingUpdate {
     /// The `PlayCollection` command.
