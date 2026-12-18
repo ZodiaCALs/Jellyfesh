@@ -117,7 +117,7 @@
     color: var(--jf-ink-90);
   }
   .panel:popover-open {
-    animation: jf-pop-in var(--jf-motion-dur-2) var(--jf-motion-ease-fluid);
+    animation: jf-pop-in var(--jf-switching-popup) var(--jf-motion-ease-fluid);
   }
   :global(:root[data-motion='reduced']) .panel:popover-open {
     animation: jf-fade-in var(--jf-motion-dur-1) linear;

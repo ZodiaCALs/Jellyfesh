@@ -6,6 +6,7 @@
   import type { Item } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import { tracksFrom } from '../lib/items';
+  import { CASCADE_ROWS } from '../lib/motion';
   import Icon from './Icon.svelte';
   import ItemCard from './ItemCard.svelte';
   import ItemRow from './ItemRow.svelte';
@@ -55,7 +56,7 @@
   });
 
   /** How many cards and rows rise in one after another as a list first shows. */
-  const STAGGERED = 16;
+  const STAGGERED = CASCADE_ROWS;
 
   function activate(item: Item, origin: HTMLElement | null = null) {
     if (item.kind === 'Track' && onplay) {
