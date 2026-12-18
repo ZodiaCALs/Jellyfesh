@@ -74,6 +74,11 @@ them. What changed, and why:
   mini-player, is now `CapsulePlayer`.
 * **Open Files…** (the panel's foot and File › Open Files…, ⌘O) plays audio files without adding
   them to the library. View › ⌘1–⌘8 follow the panel's order (⌘7 Downloads, ⌘8 Sources), leaving out For You (v0.0.10), which View lists after Home without a shortcut so the others keep theirs.
+* **Refresh** (v0.1.1, ADR-0044; `Stores/RefreshStore.swift`, `Views/Common/RefreshViews.swift`):
+  a page given `pageRefresh` shows a Refresh button at the end of its header (a spinner while the
+  core reloads it), and View › Refresh (⌘R) runs the page shown last. A Shuffle gathering a
+  source's whole list shows "Loading Songs…" with Cancel over the window's top, above the toast.
+  Surface cards clip their rows, so a hovered or playing row's corner follows the card's.
 * **Covers that failed** (`Support/ArtworkLoader.swift`). A source picture the core could not get
   used to be refused for the rest of the run. It is now asked for again after a back-off (30
   seconds, doubling to 10 minutes), at once when the core later sends it, and whenever a source

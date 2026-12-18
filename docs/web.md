@@ -169,6 +169,9 @@ secret).
   Space, Ctrl+→/←, Shift+→/←, Ctrl+↑/↓, Ctrl+M, Ctrl+S, Ctrl+R, Ctrl+P,
   Ctrl+L, Ctrl+U, Ctrl+F, Esc. Media keys, lock screens and system media
   controls work through the Media Session API.
+* **Shift+R** presses the page's Refresh (ADR-0044), the button by each
+  page's title. It is Shift+R because Ctrl+R (⌘R) is Repeat here; the
+  browser's own reload stays on F5 and Ctrl+Shift+R (⌘⇧R).
 * Languages: English, Simplified Chinese, Traditional Chinese and Japanese,
   from the browser's languages or Settings › Appearance › Language.
 
