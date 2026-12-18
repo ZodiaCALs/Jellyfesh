@@ -259,6 +259,40 @@ mod tests {
     }
 
     #[test]
+    fn switches_are_quicker_than_the_misty_durations_they_replace() {
+        // ADR-0045: pages for dur-2 and dur-1, Now Playing for Misty's Deeper (320 ms) and Back
+        // (300 ms), sheets for dur-2, a cover's morph for dur-3. Checked as the crate compiles.
+        const {
+            assert!(switching::PAGE_IN_MS < motion::DUR_2_MS);
+            assert!(switching::PAGE_BACK_MS < motion::DUR_1_MS);
+            assert!(switching::POPUP_MS < motion::DUR_2_MS);
+            assert!(switching::MORPH_MS < motion::DUR_3_MS);
+            assert!(switching::PANE_MS <= motion::DUR_1_MS);
+            assert!(switching::NOW_PLAYING_OPEN_MS < 320);
+            assert!(switching::NOW_PLAYING_CLOSE_MS < switching::NOW_PLAYING_OPEN_MS);
+            // A list's cascade (Jellyfesh Web) is over within about a third of a second.
+            assert!(
+                (switching::CASCADE_ROWS as u32 - 1) * switching::CASCADE_STEP_MS + switching::PAGE_IN_MS
+                    <= 320
+            );
+        }
+        assert_eq!(switching::PAGE_IN_MS, 180);
+        assert_eq!(switching::PAGE_BACK_MS, 120);
+        assert_eq!(switching::NOW_PLAYING_OPEN_MS, 240);
+        assert_eq!(switching::NOW_PLAYING_CLOSE_MS, 200);
+        assert_eq!(switching::CASCADE_ROWS, 8.0);
+        // The player's Misty names carry the same lengths.
+        assert_eq!(
+            player::OPEN_NOW_PLAYING,
+            format!("Deeper {} ms", switching::NOW_PLAYING_OPEN_MS)
+        );
+        assert_eq!(
+            player::CLOSE_NOW_PLAYING,
+            format!("Back {} ms", switching::NOW_PLAYING_CLOSE_MS)
+        );
+    }
+
+    #[test]
     fn glass_grades_pair_alpha_and_blur() {
         assert_eq!(glass::GRADES, &[glass::CLEAR, glass::MIST, glass::VEIL]);
         assert_eq!(
