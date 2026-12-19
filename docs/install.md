@@ -188,6 +188,14 @@ opens. The check sends no code and nothing that identifies you; without a
 code, nothing is downloaded. A device that can't check keeps Pro for 14 days
 from its last successful check.
 
+From v0.1.1, versions built for the Jellyfesh Pro server sign your device in
+with it instead, so that each code stays within its device limit: they send a
+fingerprint of the code (never the code), a random ID for the installation,
+the device's system and model and the Jellyfesh version, and the server sees
+your IP address and approximate location (ADR-0043). Settings › Extensions ›
+Jellyfesh Pro says which your version does. In every version, a code can have
+an expiry date.
+
 ## Privacy
 
 Jellyfesh has no account, no analytics and no tracking: your library,
