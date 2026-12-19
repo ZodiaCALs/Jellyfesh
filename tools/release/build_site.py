@@ -138,6 +138,7 @@ SHOT_WORDS = {
     "album": "An album", "albums": "Albums", "playlist": "A playlist", "search": "Search",
     "appearance": "Appearance", "playback": "Playback", "blurred-cover": "Blurred Cover backdrop",
     "radio-queue": "Radio in the queue", "downloads": "Downloads",
+    "download-sheet": "The Download sheet", "vinyl": "Vinyl",
 }
 
 
