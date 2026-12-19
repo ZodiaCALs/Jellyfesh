@@ -2,8 +2,9 @@
 """Writes the installers' guide from one source, in English, Japanese, Simplified and Traditional
 Chinese (ADR-0042; docs/install.md):
 
-    python3 tools/release/install_guide.py           # writes the files below
-    python3 tools/release/install_guide.py --check   # exits 1 when one differs (CI)
+    python3 tools/release/install_guide.py               # writes the files below
+    python3 tools/release/install_guide.py --check       # exits 1 when one differs (CI)
+    python3 tools/release/install_guide.py --pro-server  # the same for a build made with the Pro server
 
 * platforms/windows/installer/guide/<lang>.txt: Setup's information page (InfoBeforeFile), shown
   before the person chooses the folder, one per Setup language;
@@ -20,6 +21,12 @@ what is free, what Jellyfesh Pro adds and how it is unlocked, privacy in short, 
 Licence Agreement, the Privacy Policy and the Terms of Sale on the website. The legal texts are
 linked, never shown as an agreement to accept: they are drafts until a lawyer has reviewed them
 (legal/README.md; ADR-0042 §5).
+
+The files in the repository are for builds without the Jellyfesh Pro server: their privacy part says
+a code is checked against the public list and nothing that identifies the person is sent. A build
+made with the server (JF_PRO_SERVER_URL and JF_PRO_SERVER_KEYS; ADR-0043 §8) signs the device in with
+it when a code is entered, so release.yml writes the guides again with --pro-server before it packs
+such a build, and they say so instead, as the apps' welcome guide does.
 """
 import html
 import os
@@ -64,6 +71,9 @@ COMMON = {
                    "device.",
         "privacy_code": "A Pro code is checked against a public list on GitHub. The check sends no code and "
                         "nothing that identifies you; without a code, nothing is downloaded.",
+        "privacy_server": "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro "
+                          "server, which keeps its details and your IP address to enforce the code’s device "
+                          "limit. Without a code, nothing is downloaded.",
         "privacy_updates": "This copy of Jellyfesh checks GitHub for a newer version once a day while Check "
                            "for Updates Automatically is on.",
         "legal_h": "Legal texts",
@@ -88,6 +98,7 @@ COMMON = {
         "privacy": "アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。",
         "privacy_code": "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。"
                         "コードがなければ、何もダウンロードされません。",
+        "privacy_server": "Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。",
         "privacy_updates": "この Jellyfesh は、「アップデートを自動的に確認」がオンのとき、1 日に 1 回 GitHub で新しいバージョンを確認します。",
         "legal_h": "法的情報",
         "legal": "使用許諾契約、プライバシーポリシー、販売条件は Jellyfesh のウェブサイトで読めます：",
@@ -109,6 +120,7 @@ COMMON = {
         "privacy_h": "隐私",
         "privacy": "无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。",
         "privacy_code": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。",
+        "privacy_server": "如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。",
         "privacy_updates": "开启“自动检查更新”时，此 Jellyfesh 每天向 GitHub 检查一次是否有新版本。",
         "legal_h": "法律信息",
         "legal": "许可协议、隐私政策和销售条款请见 Jellyfesh 网站：",
@@ -130,6 +142,7 @@ COMMON = {
         "privacy_h": "隱私",
         "privacy": "無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。",
         "privacy_code": "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。",
+        "privacy_server": "如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。",
         "privacy_updates": "開啟「自動檢查更新」時，此 Jellyfesh 每天向 GitHub 檢查一次是否有新版本。",
         "legal_h": "法律資訊",
         "legal": "授權合約、隱私權政策和銷售條款請見 Jellyfesh 網站：",
@@ -424,7 +437,13 @@ def legal_lines(t):
     ]
 
 
-def windows_guide(lang):
+def code_check(t, server):
+    """The privacy part's sentence about a Jellyfesh Pro code: the public list's check, or in a build
+    made with the Jellyfesh Pro server the device's sign-in with it (ADR-0043 §8)."""
+    return t["privacy_server"] if server else t["privacy_code"]
+
+
+def windows_guide(lang, server=False):
     """Setup's information page: plain text, which Setup wraps itself."""
     t, w = COMMON[lang], WINDOWS[lang]
     out = [t["title"], "", t["intro"], "",
@@ -432,7 +451,7 @@ def windows_guide(lang):
            w["update"], w["data"], w["uninstall"], "",
            t["free_h"], t["free"], "",
            t["pro_h"], t["pro"], t["pro_code"], t["pro_stores"], "",
-           t["privacy_h"], t["privacy"], t["privacy_code"], t["privacy_updates"], "",
+           t["privacy_h"], t["privacy"], code_check(t, server), t["privacy_updates"], "",
            t["legal_h"], t["legal"], *["  " + line for line in legal_lines(t)], "",
            t["guide"], "  " + LINKS["guide"], ""]
     return "\n".join(out)
@@ -483,12 +502,12 @@ def mac_welcome(lang):
     return mac_html(lang, t["title"], body)
 
 
-def mac_readme(lang):
+def mac_readme(lang, server=False):
     t, m = COMMON[lang], MAC[lang]
     body = "\n".join([
         f"<h2>{html.escape(t['free_h'])}</h2>", p(t["free"]),
         f"<h2>{html.escape(t['pro_h'])}</h2>", p(t["pro"]), p(t["pro_code"]), p(t["pro_stores"]),
-        f"<h2>{html.escape(t['privacy_h'])}</h2>", p(t["privacy"]), p(t["privacy_code"]), p(t["privacy_updates"]),
+        f"<h2>{html.escape(t['privacy_h'])}</h2>", p(t["privacy"]), p(code_check(t, server)), p(t["privacy_updates"]),
         mac_legal(t), p(m["needs"]),
         f'<p>{html.escape(t["guide"])} <a href="{LINKS["guide"]}">{LINKS["guide"]}</a></p>',
     ])
@@ -501,7 +520,7 @@ def mac_conclusion(lang):
     return mac_html(lang, m["done_h"], body)
 
 
-def mac_readme_txt():
+def mac_readme_txt(server=False):
     """The disk image's Read Me.txt: every language, one after the other (TextEdit wraps the lines)."""
     out = ["Jellyfesh for macOS", "=" * 19, ""]
     for lang in LANGS:
@@ -511,13 +530,13 @@ def mac_readme_txt():
                 m["where_h"], m["dmg_where"], m["first"], m["data"], m["uninstall"], m["needs"], "",
                 t["free_h"], t["free"], "",
                 t["pro_h"], t["pro"], t["pro_code"], t["pro_stores"], "",
-                t["privacy_h"], t["privacy"], t["privacy_code"], t["privacy_updates"], "",
+                t["privacy_h"], t["privacy"], code_check(t, server), t["privacy_updates"], "",
                 t["legal_h"], t["legal"], *["  " + line for line in legal_lines(t)], "",
                 t["guide"], "  " + LINKS["guide"], "", ""]
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-def linux_section(lang):
+def linux_section(lang, server=False):
     """One language's part of the tarball's guide, wrapped for a terminal."""
     t, x = COMMON[lang], LINUX[lang]
     out = []
@@ -545,7 +564,7 @@ def linux_section(lang):
     para(t["pro_stores"])
     out += ["", t["privacy_h"]]
     para(t["privacy"])
-    para(t["privacy_code"])
+    para(code_check(t, server))
     para(t["privacy_updates"])
     out += ["", t["legal_h"]]
     para(t["legal"])
@@ -554,36 +573,42 @@ def linux_section(lang):
     return out
 
 
-def linux_readme():
+def linux_readme(server=False):
     out = ["Jellyfesh {version} for Linux (x86_64)", "=" * 38, ""]
     for lang in LANGS:
-        out += [LANGUAGE_NAMES[lang], "-" * width(LANGUAGE_NAMES[lang]), ""] + linux_section(lang) + ["", ""]
+        out += [LANGUAGE_NAMES[lang], "-" * width(LANGUAGE_NAMES[lang]), ""] + linux_section(lang, server) + ["", ""]
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-def linux_guide(lang):
-    return "\n".join(linux_section(lang)) + "\n"
+def linux_guide(lang, server=False):
+    return "\n".join(linux_section(lang, server)) + "\n"
 
 
-def outputs():
-    """{path relative to the repository: content}."""
+def outputs(server=False):
+    """{path relative to the repository: content}, for a build made with the Jellyfesh Pro server
+    when `server` is true."""
     files = {}
     for lang in LANGS:
-        files[f"platforms/windows/installer/guide/{lang}.txt"] = windows_guide(lang)
+        files[f"platforms/windows/installer/guide/{lang}.txt"] = windows_guide(lang, server)
         lproj = f"platforms/macos/installer/resources/{MAC_LPROJ[lang]}.lproj"
         files[f"{lproj}/welcome.html"] = mac_welcome(lang)
-        files[f"{lproj}/readme.html"] = mac_readme(lang)
+        files[f"{lproj}/readme.html"] = mac_readme(lang, server)
         files[f"{lproj}/conclusion.html"] = mac_conclusion(lang)
-        files[f"platforms/linux/packaging/tarball/guide/{LINUX_LANG[lang]}.txt"] = linux_guide(lang)
-    files["platforms/macos/installer/ReadMe.txt"] = mac_readme_txt()
-    files["platforms/linux/packaging/tarball/README.txt"] = linux_readme()
+        files[f"platforms/linux/packaging/tarball/guide/{LINUX_LANG[lang]}.txt"] = linux_guide(lang, server)
+    files["platforms/macos/installer/ReadMe.txt"] = mac_readme_txt(server)
+    files["platforms/linux/packaging/tarball/README.txt"] = linux_readme(server)
     return files
 
 
-def main():
-    check = "--check" in sys.argv[1:]
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    unknown = [a for a in args if a not in ("--check", "--pro-server")]
+    if unknown:
+        print(f"install_guide.py: unknown option {unknown[0]} (use --check, --pro-server or neither)", file=sys.stderr)
+        sys.exit(2)
+    check = "--check" in args
     stale = []
-    for relative, content in sorted(outputs().items()):
+    for relative, content in sorted(outputs(server="--pro-server" in args).items()):
         path = os.path.join(ROOT, relative)
         current = open(path, encoding="utf-8").read() if os.path.exists(path) else None
         if current == content:

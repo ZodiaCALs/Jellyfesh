@@ -77,7 +77,9 @@ name: Release
 #   variables JF_PRO_SERVER_URL, JF_PRO_SERVER_KEYS
 #                                the Pro server the apps sign devices in with and its public key, as
 #                                pro-server.yml's summary gives them (ADR-0043); both or neither:
-#                                unset, codes are checked against the list alone (no device limits)
+#                                unset, codes are checked against the list alone (no device limits).
+#                                Set, the installers' guides say a code signs the device in with it
+#                                (tools/release/install_guide.py --pro-server, ADR-0043 §8)
 
 on:
   push:
@@ -326,6 +328,11 @@ jobs:
           APPLE_MAS_INSTALLER_P12: ${{ secrets.APPLE_MAS_INSTALLER_P12 }}
           APPLE_MAS_PASSWORD: ${{ secrets.APPLE_MAS_PASSWORD }}
         run: platforms/macos/scripts/keychain.sh "$GITHUB_ENV"
+      # A build made with the Pro server says in the installer package's and the disk image's guide
+      # that a code signs the Mac in with it (ADR-0043 §8); the repository's guides are the others'.
+      - name: The installers' guide for a build with the Pro server (tools/release/install_guide.py)
+        if: env.JF_PRO_SERVER_URL != ''
+        run: python3 tools/release/install_guide.py --pro-server
       # Signed with the Developer ID when keychain.sh found one (JF_MACOS_SIGN_IDENTITY), else ad hoc;
       # the installer package with the Developer ID Installer (JF_MACOS_INSTALLER_IDENTITY), else unsigned.
       - name: Build, test and pack (platforms/macos/scripts/build.sh)
@@ -477,6 +484,12 @@ jobs:
         shell: pwsh
         timeout-minutes: 20
         run: platforms/windows/scripts/smoke-test.ps1 -DefaultFolders -WorkDir "$env:RUNNER_TEMP\smoke-build"
+      # A build made with the Pro server says in Setup's guide that a code signs the PC in with it
+      # (ADR-0043 §8); the repository's guides are the others'.
+      - name: Setup's guide for a build with the Pro server (tools/release/install_guide.py)
+        if: env.JF_PRO_SERVER_URL != ''
+        shell: pwsh
+        run: python tools/release/install_guide.py --pro-server
       - name: Installer (platforms/windows/scripts/installer.ps1)
         id: installer
         shell: pwsh
@@ -830,6 +843,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: notices-linux
+      # A build made with the Pro server says in the tarball's guide that a code signs the computer
+      # in with it (ADR-0043 §8); the repository's guides are the others'.
+      - name: The tarball's guide for a build with the Pro server (tools/release/install_guide.py)
+        if: env.JF_PRO_SERVER_URL != ''
+        run: python3 tools/release/install_guide.py --pro-server
       - name: Build and pack (platforms/linux/packaging/make-tarball.sh)
         run: platforms/linux/packaging/make-tarball.sh --label "$LABEL" --out upload
       # The tarball holds every unofficial plugin (ADR-0033 §1).

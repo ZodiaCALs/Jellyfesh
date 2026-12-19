@@ -142,11 +142,13 @@ jobs:
           platforms/linux/packaging/make-tarball.sh --binary /bin/true --label 0.0.0-ci --out "$RUNNER_TEMP/tarball"
           python3 tools/release/check_bundled_plugins.py --direct "$RUNNER_TEMP/tarball/Jellyfesh-0.0.0-ci-Linux-x86_64.tar.gz"
           platforms/linux/packaging/test-tarball.sh "$RUNNER_TEMP/tarball/Jellyfesh-0.0.0-ci-Linux-x86_64.tar.gz"
-      # What each installer shows (ADR-0042) is written from one source; the macOS installer
-      # package's distribution definition is well-formed XML.
+      # What each installer shows (ADR-0042) is written from one source, for builds without the Pro
+      # server (the repository's) and with it (release.yml's --pro-server, ADR-0043 §8); the macOS
+      # installer package's distribution definition is well-formed XML.
       - name: The installers' guides match tools/release/install_guide.py
         run: |
           python3 tools/release/install_guide.py --check
+          python3 tools/release/test_install_guide.py
           python3 -c "import xml.dom.minidom as x; x.parse('platforms/macos/installer/distribution.xml')"
       # The release's Download table: each platform's row, the Android APK official, unofficial or
       # missing, the macOS installer package and the Linux tarball, and the Jellyfesh Pro line.
