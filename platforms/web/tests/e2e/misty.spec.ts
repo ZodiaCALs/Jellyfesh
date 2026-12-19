@@ -344,15 +344,20 @@ test('the player bar takes the rows’ heart and links; the capsule its heart', 
     const capsule = page.getByRole('region', { name: 'Now Playing' });
     const capsuleHeart = capsule.getByRole('button', { name: after });
     const playButton = capsule.locator('button.play');
-    // Measured once the capsule has replaced the bar and laid itself out.
+    // Measured once the capsule has replaced the bar and laid itself out: the bar's title can
+    // still match while the capsule takes its place, and then has no box, so the measurement is
+    // retried until all three boxes are there and in order.
     await expect(capsuleHeart).toBeVisible();
     await expect(capsule.locator('.title')).toBeVisible();
     await expect(playButton).toBeVisible();
-    const title = (await capsule.locator('.title').boundingBox())!;
-    const play = (await playButton.boundingBox())!;
-    const box = (await capsuleHeart.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(title.x + title.width - 0.5);
-    expect(box.x + box.width).toBeLessThanOrEqual(play.x + 0.5);
+    await expect(async () => {
+      const title = await capsule.locator('.title').boundingBox();
+      const play = await playButton.boundingBox();
+      const box = await capsuleHeart.boundingBox();
+      expect(title && play && box, 'the title, the heart and play have their boxes').toBeTruthy();
+      expect(box!.x).toBeGreaterThanOrEqual(title!.x + title!.width - 0.5);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(play!.x + 0.5);
+    }).toPass({ timeout: 5000 });
     await shot('capsule-heart-light');
     await capsuleHeart.click();
     await expect(capsule.getByRole('button', { name: before! })).toBeVisible();
