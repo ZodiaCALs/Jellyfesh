@@ -237,6 +237,26 @@ alone while a render runs. To look at a moment while editing, open a film's
 `index.html` through any local web server at the repository root, then call
 `await buildAll()` and `renderAt(12.6)` in the browser console.
 
+### The website's copy
+
+The home page shows the v0.1.0 film from `website/assets/video/`: a smaller
+encode of the render (about 32 MB instead of 57), still 1080p at 60 frames a
+second, at 1.6 Mb/s with x264's animation tuning, which keeps the type and
+the cards' edges clean (SSIM 0.982 against the render over the busiest
+stretch, the sliding wall of features), and the music at AAC 128 kb/s.
+`jellyfesh-v0.1.0-overture.jpg` is the render's poster, and
+`jellyfesh-v0.1.0-overture-play.jpg` the README's, with a play button.
+
+```bash
+in=marketing/promo/build/jellyfesh-v0.1.0-promo.mp4
+out=website/assets/video/jellyfesh-v0.1.0-overture.mp4
+x264=(-c:v libx264 -preset slow -tune animation -pix_fmt yuv420p -profile:v high -level 4.2 -g 120
+      -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv
+      -b:v 1600k -maxrate 3840k -bufsize 6400k -passlogfile build/web)
+ffmpeg -y -i "$in" "${x264[@]}" -pass 1 -an -f null /dev/null
+ffmpeg -y -i "$in" "${x264[@]}" -pass 2 -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart "$out"
+```
+
 ## Rules the films keep
 
 * **Simulated, and says so.** Every screen is a recreation of Jellyfesh's
