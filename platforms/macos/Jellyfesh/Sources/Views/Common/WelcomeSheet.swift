@@ -77,7 +77,7 @@ struct WelcomeSheet: View {
 
                     heading("Privacy")
                     Text("No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.")
-                    Text("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.")
+                    codeCheck(WelcomeInfo.codeCheck(pro.state))
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,6 +105,14 @@ struct WelcomeSheet: View {
             .font(.headline)
             .padding(.top, Tokens.Space.s2)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func codeCheck(_ check: WelcomeInfo.CodeCheck) -> some View {
+        switch check {
+        case .list: Text("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.")
+        case .server: Text("If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.")
+        }
     }
 
     @ViewBuilder

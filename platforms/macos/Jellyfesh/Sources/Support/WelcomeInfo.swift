@@ -1,5 +1,5 @@
 // The welcome guide (ADR-0042; docs/ui.md, "Welcome Guide"): when it opens by itself and what it says
-// about Jellyfesh Pro in this build. Whether it has been seen is the core's setting (`welcomeSeen`);
+// about Jellyfesh Pro in this build, and what entering a code sends. Whether it has been seen is the core's setting (`welcomeSeen`);
 // the rules are the other apps' too (platforms/linux/src/logic/welcome.rs, WelcomeModel on Android).
 
 import Foundation
@@ -36,6 +36,22 @@ enum WelcomeInfo {
 
     static func proLines(_ pro: ProState) -> [ProLine] {
         proLines(preview: pro.preview, codes: pro.codes, sellsInStore: !pro.stores.isEmpty)
+    }
+
+    /// The privacy part's sentence about a Jellyfesh Pro code.
+    enum CodeCheck: Equatable {
+        /// "A Pro code is checked against a public list on GitHub. The check sends no code and nothing
+        /// that identifies you; …"
+        case list
+        /// "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, …":
+        /// builds made with a Pro server (ADR-0043 §8).
+        case server
+    }
+
+    /// What the guide says a code sends: builds made with a Pro server sign the Mac in with it
+    /// (`ProState.signsIn`); the others check the public list.
+    static func codeCheck(_ pro: ProState) -> CodeCheck {
+        pro.signsIn ? .server : .list
     }
 
     /// Whether this process runs XCTest's tests (the test host is the app itself).

@@ -1,6 +1,6 @@
 // v0.1.1: the welcome guide (ADR-0042; docs/ui.md "Welcome Guide"): when it opens by itself, what it
-// says about Jellyfesh Pro in each build, the app's own path, and that closing it sends the settings
-// with it seen, once.
+// says about Jellyfesh Pro and about what a code sends in each build, the app's own path, and that
+// closing it sends the settings with it seen, once.
 
 import XCTest
 @testable import Jellyfesh
@@ -29,6 +29,14 @@ final class WelcomeTests: XCTestCase {
         var preview = ProState.inactive
         preview.preview = true
         XCTAssertEqual(WelcomeInfo.proLines(preview), [.preview])
+    }
+
+    func testThePrivacySentenceSaysWhatACodeSendsInThisBuild() {
+        // Without a Pro server: the public list. Made with one: the Mac signs in with it (ADR-0043 §8).
+        XCTAssertEqual(WelcomeInfo.codeCheck(.inactive), .list)
+        var server = ProState.inactive
+        server.signsIn = true
+        XCTAssertEqual(WelcomeInfo.codeCheck(server), .server)
     }
 
     func testTheInstallPathIsTheBundlesOwn() {
