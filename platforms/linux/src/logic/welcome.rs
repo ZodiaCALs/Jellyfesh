@@ -105,6 +105,8 @@ mod tests {
             code: None,
             entering: false,
             code_error: None,
+            devices_in_use: None,
+            signs_in: false,
         }
     }
 
