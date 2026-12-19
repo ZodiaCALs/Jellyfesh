@@ -1,7 +1,8 @@
-// The welcome guide's words for each build and when it opens by itself (ADR-0042).
+// The welcome guide's words for each build and when it opens by itself (ADR-0042; the Pro server's
+// sentence, ADR-0043 §8).
 
 import { describe, expect, it } from 'vitest';
-import { address, opensAtStart, proLines } from '../../src/lib/welcome';
+import { address, codeCheck, opensAtStart, proLines } from '../../src/lib/welcome';
 
 describe('the welcome guide', () => {
   it('says how Pro is unlocked in this build', () => {
@@ -13,6 +14,12 @@ describe('the welcome guide', () => {
     expect(proLines({ preview: false, codes: true, stores: ['MicrosoftStore'] })).toEqual(['code', 'store']);
     // Pro Preview: free, nothing to unlock.
     expect(proLines({ preview: true, codes: true })).toEqual(['preview']);
+  });
+
+  it('says what entering a code sends: the public list, or the Pro server in a build made with one', () => {
+    expect(codeCheck({ signs_in: false })).toBe('list');
+    expect(codeCheck({})).toBe('list');
+    expect(codeCheck({ signs_in: true })).toBe('server');
   });
 
   it('opens by itself until it has been seen, but not in test runs unless asked', () => {

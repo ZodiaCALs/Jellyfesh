@@ -5,7 +5,7 @@
   // final). It opens once when the page first opens, and from Settings › About › Welcome Guide….
   import { useApp } from '../lib/app';
   import { t } from '../lib/i18n/index.svelte';
-  import { address, proLines } from '../lib/welcome';
+  import { address, codeCheck, proLines } from '../lib/welcome';
   import Sheet from './Sheet.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -13,6 +13,7 @@
   const site = app.jf.website();
   const where = address(location.href);
   const lines = $derived(proLines(app.pro.snapshot));
+  const check = $derived(codeCheck(app.pro.snapshot));
 </script>
 
 <Sheet title={t('Welcome to Jellyfesh')} {onclose}>
@@ -39,7 +40,11 @@
 
     <h3>{t('Privacy')}</h3>
     <p>{t('No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.')}</p>
-    <p>{t('A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.')}</p>
+    {#if check === 'server'}
+      <p>{t('If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.')}</p>
+    {:else}
+      <p>{t('A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.')}</p>
+    {/if}
 
     {#if site}
       <p class="links">

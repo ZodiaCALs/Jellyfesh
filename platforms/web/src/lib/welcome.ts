@@ -17,6 +17,15 @@ export function proLines(pro: { preview: boolean; codes: boolean; stores?: reado
   return lines;
 }
 
+/** The privacy sentence about a Jellyfesh Pro code: the public list's check, or, in a build made
+ * with a Pro server (ADR-0043 §8), the device's sign-in with the server. */
+export type CodeCheck = 'list' | 'server';
+
+/** What the guide says a code sends, from the Pro slice's `signs_in`. */
+export function codeCheck(pro: { signs_in?: boolean }): CodeCheck {
+  return pro.signs_in ? 'server' : 'list';
+}
+
 /** Whether the guide opens when the page opens: until it has been seen, except in the end-to-end
  * tests' runs (`?e2e`), where it opens only when the address also asks for it (`&welcome`). */
 export function opensAtStart(seen: boolean, search: string): boolean {

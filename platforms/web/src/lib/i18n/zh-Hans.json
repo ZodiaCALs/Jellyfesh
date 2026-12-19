@@ -10,6 +10,7 @@
   "Privacy": "隐私",
   "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.": "无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。",
   "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。",
+  "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.": "如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。",
   "Welcome Guide…": "欢迎指南…",
   "About This Song": "关于这首歌",
   "Accent Colour": "强调色",
