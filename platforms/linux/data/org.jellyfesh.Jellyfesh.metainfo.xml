@@ -53,6 +53,19 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.1" date="2026-12-19">
+      <description>
+        <p>Lyrics are crisp, with no blur or glow, and Now Playing gains a
+        translations button and links to the artist and the album. Customize
+        can use any font on this computer, glass styles, a Fluid backdrop and
+        a turning record (Jellyfesh Pro). Radio reaches further, with
+        Explore. Each download can choose its folder, quality and what to
+        include, and the Flatpak can now save to the Jellyfesh folder in
+        Music. Every page has Refresh, Shuffle plays a source's whole list,
+        switching is faster, and a tarball with a guided install joins the
+        Flatpak.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-14">
       <description>
         <p>The first full release. Radio plays songs like your liked songs,
