@@ -98,11 +98,13 @@ amendment 1).
 - **Choose where Jellyfesh is installed, with a guide in every installer**
   (ADR-0042). Each installer's guide says what Jellyfesh is, where it goes,
   what is free and what Jellyfesh Pro adds and how codes work, privacy in
-  short, and links to the Licence Agreement, Privacy Policy and Terms of
-  Sale, which stay links: no installer asks you to accept them until they
-  are final (ADR-0042 §5). The guides are written in English, Japanese,
-  Simplified and Traditional Chinese; Windows Setup shows Chinese once it
-  is built with Inno Setup 7, and is in English and Japanese until then:
+  short (in a build made with the Jellyfesh Pro server, that entering a code
+  signs the device in with it), and links to the Licence Agreement, Privacy
+  Policy and Terms of Sale, which stay links: no installer asks you to
+  accept them until they are final (ADR-0042 §5). The guides are written in
+  English, Japanese, Simplified and Traditional Chinese; Windows Setup shows
+  Chinese once it is built with Inno Setup 7, and is in English and Japanese
+  until then:
   - **A macOS installer package**, `Jellyfesh-<version>-macOS.pkg`:
     Install for me only (`~/Applications`) or for all users
     (`/Applications`); the disk image goes into any folder.
@@ -132,10 +134,12 @@ amendment 1).
 - **A welcome guide at the first launch** in all five apps and four
   languages (ADR-0042): where Jellyfesh is installed (its own folder on the
   desktops), what is free, what Jellyfesh Pro adds and how it is unlocked,
-  privacy in short, and the legal links. It shows once, and existing users
-  see it once after updating; the core remembers it (`welcome_seen`), so
-  every app behaves alike. Settings › About › **Welcome Guide…** opens it
-  again.
+  privacy in short (in builds made with the Jellyfesh Pro server, that
+  entering a code signs the device in with the server, which keeps its
+  details and IP address to enforce the code's device limit), and the legal
+  links. It shows once, and existing users see it once after updating; the
+  core remembers it (`welcome_seen`), so every app behaves alike. Settings ›
+  About › **Welcome Guide…** opens it again.
 - **Device limits and the Pro server** (ADR-0043). In builds made with
   `JF_PRO_SERVER_URL` and `JF_PRO_SERVER_KEYS`, entering a Jellyfesh Pro
   code signs the device in with the Jellyfesh Pro server, a Cloudflare

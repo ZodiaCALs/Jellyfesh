@@ -426,7 +426,10 @@ Connect). `{name}` is the source's name. Approve is 承認 / 批准 / 核准, as
 The guide every app opens at the first launch, and Settings › About ›
 Welcome Guide…. Its Jellyfesh Pro paragraph reuses the Pro sheet's sentences
 above; the installers' guides (`tools/release/install_guide.py`) use the same
-words.
+words. Its privacy part says what entering a code sends: "A Pro code is
+checked against a public list on GitHub. …" in builds without the Jellyfesh
+Pro server, "If you enter a Jellyfesh Pro code, …" in builds made with one
+(ADR-0043 §8).
 
 | English | ja | zh-Hans | zh-Hant |
 |---|---|---|---|
@@ -447,6 +450,7 @@ words.
 | Privacy | プライバシー | 隐私 | 隱私 |
 | No account, no analytics, no tracking: your library, settings and sign-ins stay on this device. | アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。 | 无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。 | 無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。 |
 | A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. | Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。 | Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。 | Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。 |
+| If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded. | Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。 | 如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。 | 如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。 |
 | Licence Agreement | 使用許諾契約 | 许可协议 | 授權合約 |
 | Privacy Policy | プライバシーポリシー | 隐私政策 | 隱私權政策 |
 | Terms of Sale | 販売条件 | 销售条款 | 銷售條款 |
@@ -456,8 +460,8 @@ words.
 
 `{date}` is the platform's medium date in the person's language; `{count}` is a number. The two
 lines that say what is sent show in Settings › Extensions › Jellyfesh Pro: the first in builds with
-a Pro server, the second in builds without one. The last row is the sentence for the first-launch
-welcome, in builds with a Pro server.
+a Pro server, the second in builds without one. The first-launch welcome's sentence for builds with
+a Pro server is under "Welcome Guide" above.
 
 | English | ja | zh-Hans | zh-Hant |
 |---|---|---|---|
@@ -470,4 +474,3 @@ welcome, in builds with a Pro server.
 | This code has expired. | このコードは期限切れです。 | 此激活码已过期。 | 此啟用碼已過期。 |
 | Entering a code signs this device in with the Jellyfesh Pro server: Jellyfesh sends it a fingerprint of the code (never the code), a random ID for this installation, the device’s system and model, and the Jellyfesh version, and the server sees your IP address and approximate location. Checks at launch ask it again. Remove Code signs this device out. | コードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインします。Jellyfesh はサーバーに、コードの指紋（コードそのものは送りません）、このインストールのランダムな ID、デバイスのシステムとモデル、Jellyfesh のバージョンを送信し、サーバーには IP アドレスとおおよその場所がわかります。起動時の確認でも再度問い合わせます。「コードを削除」でこのデバイスはサインアウトします。 | 输入激活码后，此设备会登录 Jellyfesh Pro 服务器：Jellyfesh 会向它发送激活码的指纹（绝不发送激活码本身）、此次安装的随机 ID、设备的系统和型号以及 Jellyfesh 版本，服务器也会看到你的 IP 地址和大致位置。启动时的检查会再次询问服务器。“移除激活码”会让此设备退出登录。 | 輸入啟用碼後，此裝置會登入 Jellyfesh Pro 伺服器：Jellyfesh 會向它傳送啟用碼的指紋（絕不傳送啟用碼本身）、這次安裝的隨機 ID、裝置的系統和型號以及 Jellyfesh 版本，伺服器也會看到你的 IP 位址和大概位置。啟動時的檢查會再次詢問伺服器。「移除啟用碼」會讓此裝置登出。 |
 | Jellyfesh checks a code by downloading the public list of valid codes; it sends nothing about you or the code. | Jellyfesh は、有効なコードの公開一覧をダウンロードしてコードを確認します。あなたやコードに関する情報は何も送信しません。 | Jellyfesh 通过下载公开的有效激活码列表来检查激活码，不会发送任何关于你或激活码的信息。 | Jellyfesh 透過下載公開的有效啟用碼清單來檢查啟用碼，不會傳送任何關於你或啟用碼的資訊。 |
-| If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. (the welcome) | Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。 | 如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。 | 如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。 |

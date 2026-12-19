@@ -7,6 +7,8 @@
   are also linked from the installers and the welcome guide, and accepted
   nowhere until final; the installer package's own signing identity); keeps
   ADR-0033 §1 (every direct download includes the unofficial plugins)
+* Amended: 2026-12-19, with ADR-0043 §8 (builds made with the Pro server
+  say so in the welcome guide and the installers' guides, §1 and §2)
 
 ## Context
 
@@ -89,12 +91,18 @@ What the guide says is each app's view logic, with tests: the install path on
 desktops (the app bundle on macOS, Setup's folder on Windows, the executable
 or the Flatpak's host folder on Linux), Android's SD-card note, the page's
 address on the web; and how Pro is unlocked, from the `Pro` slice (free under
-Pro Preview; else a code where the build takes codes, the store where it
-sells Pro, and in builds sold in no store a line that App Store and Google
-Play copies sell Pro in their store and take no code). The words are in four
-languages in each app (docs/translations.md). Automated runs keep the guide
-shut: XCTest, Windows' `--smoke-test` (which opens and closes it as a step),
-the web's `?e2e` (unless `&welcome`), the Android screenshot test's fake core.
+Pro Preview; else a code where the build takes codes, the store where it sells
+Pro, and in builds sold in no store a line that App Store and Google Play
+copies sell Pro in their store and take no code); and what entering a code
+sends, from the slice's `signs_in`: the public list's check ("A Pro code is
+checked against a public list on GitHub. …"), or in builds made with the
+Jellyfesh Pro server (ADR-0043 §8) "If you enter a Jellyfesh Pro code, this
+device signs in with the Jellyfesh Pro server, which keeps its details and
+your IP address to enforce the code’s device limit. Without a code, nothing is
+downloaded." The words are in four languages in each app
+(docs/translations.md). Automated runs keep the guide shut: XCTest, Windows'
+`--smoke-test` (which opens and closes it as a step), the web's `?e2e` (unless
+`&welcome`), the Android screenshot test's fake core.
 
 ### 2. One guide for the installers
 
@@ -102,9 +110,13 @@ the web's `?e2e` (unless `&welcome`), the Android screenshot test's fake core.
 source in English, Japanese, Simplified and Traditional Chinese: Setup's
 information pages, the installer package's Introduction, Read Me and Summary,
 the disk image's Read Me, and the tarball's README and the pages its
-`install.sh` shows. CI checks them (`--check`). The website's `install.html`
-(four languages) and `docs/install.md` say the same at more length; the
-download page and every release's text link them.
+`install.sh` shows. CI checks them (`--check`). The repository's are the
+guides of builds without the Pro server; `release.yml` writes them again with
+`--pro-server` before it packs a build made with the server
+(`JF_PRO_SERVER_URL`), whose privacy part then says what the apps' welcome
+guide says there. The website's `install.html` (four languages) and
+`docs/install.md` say the same at more length; the download page and every
+release's text link them.
 
 ### 3. Each platform's installer
 

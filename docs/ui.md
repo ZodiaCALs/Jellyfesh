@@ -1215,9 +1215,14 @@ the Android screenshot test's fake core, which has seen it. In order:
    Pro in a store, and in builds sold in no store "App Store and Google Play
    copies of Jellyfesh sell Pro in their store and take no code."
 5. **Privacy**: "No account, no analytics, no tracking: your library, settings
-   and sign-ins stay on this device." and "A Pro code is checked against a
+   and sign-ins stay on this device." and, from the `Pro` slice's
+   `signs_in`, what entering a code sends: "A Pro code is checked against a
    public list on GitHub. The check sends no code and nothing that identifies
-   you; without a code, nothing is downloaded."
+   you; without a code, nothing is downloaded." in builds without the
+   Jellyfesh Pro server, and in builds made with one (ADR-0043 §8) "If you
+   enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro
+   server, which keeps its details and your IP address to enforce the code’s
+   device limit. Without a code, nothing is downloaded."
 6. **Licence Agreement**, **Privacy Policy** and **Terms of Sale** as links
    to the website's `legal/` pages where the build knows the website. They are
    links only, never an agreement to accept, while the texts are drafts.
