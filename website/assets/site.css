@@ -343,6 +343,14 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .foryou .duo { margin-bottom: 0; }
 
 /* Download: a tile per platform; the visitor's own is ringed in the accent. */
+/* The v0.1.0 film: 16:9 in the cards' corners and shadow, on the film's own black until it
+   loads, its label under it. */
+.film figure { margin: 40px 0 0; }
+.film video {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-l);
+  background: #0c0f16; box-shadow: var(--shadow-2); border: 1px solid var(--line);
+}
+
 .get { position: relative; overflow: hidden; padding: 112px 0 96px; text-align: center; }
 .get .glow { opacity: 1; inset: 0 -10% -30%; }
 .get .head { position: relative; z-index: 1; }
