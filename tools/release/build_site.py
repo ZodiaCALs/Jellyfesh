@@ -106,6 +106,10 @@ WEB_SHOTS = [
     ("quality-menu-dark-desktop", "Sound quality in the player bar"),
     ("now-playing-misty-light-desktop", "Now Playing with the Misty backdrop"),
     ("now-playing-lyrics-artwork-dark-phone", "Lyrics on a phone"),
+    # v0.1.1: the welcome guide, the Download sheet and Vinyl.
+    ("welcome-light-desktop", "The welcome guide at the first visit"),
+    ("download-sheet-dark-desktop", "The Download sheet, dark"),
+    ("now-playing-vinyl-dark-desktop", "Now Playing with Vinyl, dark"),
 ]
 
 # The home page's pictures, as (name in website/assets/shots/, Jellyfesh Web screenshot, crop box or
