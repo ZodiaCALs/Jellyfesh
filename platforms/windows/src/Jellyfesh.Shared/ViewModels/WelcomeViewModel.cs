@@ -64,6 +64,15 @@ public sealed class WelcomeViewModel(ShellServices services, string installPath,
         return lines;
     }
 
+    /// <summary>
+    /// The privacy part's sentence about a Jellyfesh Pro code, in the app's words: the public list's
+    /// check, or in a build made with a Pro server the PC's sign-in with it (ADR-0043 §8).
+    /// </summary>
+    public string CodeCheck => _s.L.Get(CodeCheckKey(_s.Hub.State.Pro));
+
+    /// <summary>Which sentence: builds made with a Pro server sign the PC in with it (<see cref="ProState.SignsIn"/>).</summary>
+    public static string CodeCheckKey(ProState pro) => pro.SignsIn ? "Welcome_PrivacyServer" : "Welcome_PrivacyCode";
+
     /// <summary>Whether the guide opens at launch: until it has been seen, never in a smoke test (which opens it as a step).</summary>
     public static bool OpensAtLaunch(bool seen, bool automated) => !seen && !automated;
 

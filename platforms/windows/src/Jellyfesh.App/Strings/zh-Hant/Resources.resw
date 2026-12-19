@@ -1420,6 +1420,9 @@
   <data name="Welcome_PrivacyCode" xml:space="preserve">
     <value>Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。</value>
   </data>
+  <data name="Welcome_PrivacyServer" xml:space="preserve">
+    <value>如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。</value>
+  </data>
   <data name="Welcome_Continue" xml:space="preserve">
     <value>繼續</value>
   </data>

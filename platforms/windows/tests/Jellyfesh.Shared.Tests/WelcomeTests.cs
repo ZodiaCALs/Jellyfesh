@@ -7,8 +7,8 @@ namespace Jellyfesh.Tests;
 
 /// <summary>
 /// v0.1.1: the welcome guide (ADR-0042; docs/ui.md "Welcome Guide"): it opens at launch while the
-/// core's WelcomeSeen is off (not in a smoke test), says how this build unlocks Pro in the app's
-/// words, and closing it sends the settings with it seen, once.
+/// core's WelcomeSeen is off (not in a smoke test), says how this build unlocks Pro and what entering
+/// a code sends in the app's words, and closing it sends the settings with it seen, once.
 /// </summary>
 public sealed class WelcomeTests
 {
@@ -21,6 +21,19 @@ public sealed class WelcomeTests
         Assert.Equal([WelcomeProLine.Code, WelcomeProLine.Store], WelcomeViewModel.Lines(ProState.Initial with { Stores = [ProStore.MicrosoftStore] }));
         Assert.Equal([WelcomeProLine.Store], WelcomeViewModel.Lines(ProState.Initial with { Codes = false, Stores = [ProStore.AppStore] }));
         Assert.Equal([WelcomeProLine.Preview], WelcomeViewModel.Lines(ProState.Initial with { Preview = true }));
+    }
+
+    [Fact]
+    public void The_privacy_sentence_says_what_a_code_sends_in_this_build()
+    {
+        // Without a Pro server: the public list. Made with one: the PC signs in with it (ADR-0043 §8).
+        Assert.Equal("Welcome_PrivacyCode", WelcomeViewModel.CodeCheckKey(ProState.Initial));
+        Assert.Equal("Welcome_PrivacyServer", WelcomeViewModel.CodeCheckKey(ProState.Initial with { SignsIn = true }));
+
+        using var h = new AppHarness(English.Instance).Started();
+        Assert.Equal("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.", h.App.Welcome.CodeCheck);
+        h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 1, SignsIn = true }));
+        Assert.Equal("If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.", h.App.Welcome.CodeCheck);
     }
 
     [Fact]

@@ -43,7 +43,7 @@ internal static class WelcomeDialog
 
         panel.Children.Add(Heading(l.Get("Welcome_PrivacyTitle")));
         panel.Children.Add(Paragraph(l.Get("Welcome_Privacy")));
-        panel.Children.Add(Paragraph(l.Get("Welcome_PrivacyCode")));
+        panel.Children.Add(Paragraph(welcome.CodeCheck));
         if (welcome.Links is { } links)
         {
             var legal = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };

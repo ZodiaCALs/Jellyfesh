@@ -1420,6 +1420,9 @@
   <data name="Welcome_PrivacyCode" xml:space="preserve">
     <value>Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。</value>
   </data>
+  <data name="Welcome_PrivacyServer" xml:space="preserve">
+    <value>如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。</value>
+  </data>
   <data name="Welcome_Continue" xml:space="preserve">
     <value>继续</value>
   </data>

@@ -1420,6 +1420,9 @@
   <data name="Welcome_PrivacyCode" xml:space="preserve">
     <value>Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。</value>
   </data>
+  <data name="Welcome_PrivacyServer" xml:space="preserve">
+    <value>Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。</value>
+  </data>
   <data name="Welcome_Continue" xml:space="preserve">
     <value>続ける</value>
   </data>
