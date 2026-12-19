@@ -1,11 +1,12 @@
 // The reference screenshots in docs/screenshots/web/ (ADR-0023 §5: every reference page, light and
 // dark, desktop and phone), the v0.0.10 screens the website shows (For You, a CSV import, a
-// source's accounts, Download in an album's menu, the Blurred Cover backdrop and AI Sorting) and
+// source's accounts, Download in an album's menu, the Blurred Cover backdrop and AI Sorting),
 // v0.1.0's (Allow Unofficial Plugins' one warning, Radio's queue, Settings › Downloads' File Names,
-// Sign In with QR Code and the Pro sheet), taken from the app running against the mock servers and a
-// generated music folder (invented names, generated tones and gradient covers): every file name
-// ends in -mock-server.png, and the website captions the ones it shows as sample music or sample
-// data. Only with JF_SCREENSHOTS=1:
+// Sign In with QR Code and the Pro sheet) and v0.1.1's (the welcome guide, the Download sheet and
+// Now Playing with Vinyl), taken from the app running against the mock servers and a generated
+// music folder (invented names, generated tones and gradient covers): every file name ends in
+// -mock-server.png, and the website captions the ones it shows as sample music or sample data.
+// Only with JF_SCREENSHOTS=1:
 //
 //   JF_SCREENSHOTS=1 npx playwright test screenshots --trace off
 //
@@ -21,8 +22,8 @@
 //     JF_LICENCE_PUBLIC_KEYS=3:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c \
 //     JF_PRO_CODES_URL=http://127.0.0.1:4650/pro-codes/pro-codes.json npm run build
 //
-//   It waits for the "Jellyfesh Pro is on." notice to go before it shoots, and it runs last, so Pro
-//   and the playlist it sorts show in no other screenshot.
+//   It waits for the "Jellyfesh Pro is on." notice to go before it shoots, and it runs last but for
+//   Vinyl, which needs Pro, so Pro and the playlist it sorts show in no other screenshot.
 // * This build's plugins are unsigned, so every one of them counts as unofficial and shows the
 //   Community · unofficial badge where the releases, signed, show Official. The v0.1.0 pictures keep
 //   those badges out of sight: Allow Unofficial Plugins is shot at the end of Settings › Sources,
@@ -70,8 +71,11 @@ test.use({
 
 const OUT = fileURLToPath(new URL('../../../../docs/screenshots/web/', import.meta.url));
 const DESKTOP = { width: 1280, height: 800 };
-/** Tall enough for the whole Appearance section of Settings. */
-const DESKTOP_TALL = { width: 1280, height: 1380 };
+/** Tall enough for Settings' Appearance down to the Now Playing backdrops (v0.1.1's Glass Style
+ * made it longer). */
+const DESKTOP_TALL = { width: 1280, height: 1560 };
+/** Tall enough for the whole Download sheet, its buttons included. */
+const DESKTOP_SHEET = { width: 1280, height: 920 };
 const PHONE = { width: 390, height: 844 };
 const FORMS = { desktop: DESKTOP, phone: PHONE } as const;
 type Form = keyof typeof FORMS;
@@ -213,6 +217,24 @@ async function signInJellyfinByName() {
 }
 
 /**
+ * The welcome guide (v0.1.1, ADR-0042) as the first visit opens it, over Home before anything is
+ * set up. Test runs keep it shut unless the address asks for it (&welcome); Continue closes it for
+ * good, so it shows in no other screenshot.
+ */
+async function shootWelcome() {
+  await page.goto('./?e2e&welcome');
+  const guide = page.getByRole('dialog', { name: 'Welcome to Jellyfesh' });
+  await expect(guide.getByText(/^Everything but Jellyfesh Pro:/)).toBeVisible();
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`welcome-${appearance}-desktop`);
+  }
+  await setLook('light');
+  await guide.getByRole('button', { name: 'Continue' }).click();
+  await expect(guide).toBeHidden();
+}
+
+/**
  * Allow Unofficial Plugins and its one warning (ADR-0033), before anything has turned the switch
  * on: the end of Settings › Sources, where the unofficial NetEase Cloud Music and QQ Music plugins
  * the app comes with are listed, turned off, above the switch. The warning is accepted, as the first
@@ -273,6 +295,7 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   await page.addInitScript(() => {
     delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
   });
+  await shootWelcome();
   await openApp(page);
   await shootUnofficialWarning();
   await signInSubsonic(page);
@@ -639,6 +662,34 @@ test('Download in a song’s menu', async () => {
   await setLook('light');
 });
 
+test('the Download sheet', async () => {
+  // v0.1.1 (ADR-0041): Download opens its sheet first, filled in from Settings › Downloads. In a
+  // second page of the same profile, which keeps Chromium's folder picker, so that the Folder row is
+  // as Chrome and Edge show it. Cancel closes it without downloading.
+  const second = await context.newPage();
+  try {
+    await second.setViewportSize(DESKTOP_SHEET);
+    await openApp(second);
+    await openAlbum(second, 'Subsonic', 'Slow Tide');
+    await second.getByRole('button', { name: 'More for Rope and Mast' }).click();
+    await second.getByRole('menuitem', { name: 'Download' }).click();
+    const sheet = second.getByRole('dialog', { name: 'Download “Rope and Mast”' });
+    await expect(sheet.getByRole('button', { name: 'Choose Folder…' })).toBeVisible();
+    await expect(sheet.getByText('Preview: Album Artist/Album/01 Title.flac')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Download', exact: true })).toBeInViewport({ ratio: 1 });
+    for (const appearance of APPEARANCES) {
+      await setLook(appearance, 'artwork', null, second);
+      await shot(`download-sheet-${appearance}-desktop`, false, second);
+    }
+    await setLook('light', 'artwork', null, second);
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet).toBeHidden();
+  } finally {
+    await second.close();
+  }
+  await setLook('light');
+});
+
 test('Sign In with QR Code', async () => {
   // Add Account… on the Jellyfin server's page (ADR-0036): the sheet starts at the server's name,
   // where Sign In with QR Code shows the Quick Connect code with a QR code of the server's Quick
@@ -710,6 +761,7 @@ test('AI Sorting groups a playlist by language', async () => {
   await page.getByRole('menuitem', { name: 'Sort…' }).click();
   const offer = page.getByRole('dialog', { name: 'Jellyfesh Pro' });
   await expect(offer.getByText(/^AI Lyrics makes synced lyrics for any song\./)).toBeVisible();
+  await toTop();
   for (const appearance of APPEARANCES) {
     await setLook(appearance);
     await shot(`pro-sheet-${appearance}-desktop`);
@@ -740,4 +792,28 @@ test('AI Sorting groups a playlist by language', async () => {
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
   await setLook('light');
+});
+
+// After AI Sorting, which turned Pro on: Vinyl is part of Customize.
+test('Now Playing with Vinyl', async () => {
+  // v0.1.1 (ADR-0038 §4): the artwork as a record with the cover as its label, beside the lyrics and
+  // Show Translations. Paused, as in the other pictures, the record rests where it stopped.
+  await holdOnLyrics();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  // Now Playing opens on the pane it showed last (Radio's queue).
+  await page.getByRole('toolbar', { name: 'Now Playing views' }).getByRole('button', { name: 'Lyrics' }).click();
+  await expect(page.locator('.line.active')).toBeVisible();
+  const vinyl = page.getByRole('button', { name: 'Vinyl' });
+  await vinyl.click();
+  await expect(vinyl).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.hero .vinyl')).toBeVisible();
+  for (const appearance of APPEARANCES) {
+    await setLook(appearance);
+    await shot(`now-playing-vinyl-${appearance}-desktop`);
+  }
+  await vinyl.click();
+  await expect(vinyl).toHaveAttribute('aria-pressed', 'false');
+  await setLook('light');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
 });
