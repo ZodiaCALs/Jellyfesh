@@ -23,6 +23,11 @@
 > Read the [release notes](docs/releases/v0.1.1.md) for what is new, what
 > has been tested and what is known not to work yet.
 
+<p align="center">
+  <a href="https://zodiacals.github.io/Jellyfesh/#film"><img src="website/assets/video/jellyfesh-v0.1.0-overture-play.jpg" width="720" alt="Play the Jellyfesh film, v0.1.0 Overture, on the website"></a><br>
+  <sub><a href="https://zodiacals.github.io/Jellyfesh/#film">Watch the film</a> (2:29) on <a href="https://zodiacals.github.io/Jellyfesh/">the website</a>, or download it as an <a href="website/assets/video/jellyfesh-v0.1.0-overture.mp4">MP4</a>. Simulated screens with sample content, made for v0.1.0.</sub>
+</p>
+
 ## Highlights
 
 - **Your music, beautifully.** A library of your own folders, with albums,
@@ -94,7 +99,7 @@
 | **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Released. One installer, for you or for all users, in the folder you choose; built, tested and started by CI on every change; signed when the release has the Windows signing secrets. |
 | **Linux** (GTK 4, libadwaita) | x86_64, with Flatpak; the tarball needs GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Debian 13, Fedora 40 and later) | Released. Flatpak (with its GNOME runtime from Flathub), or a tarball whose `install.sh` asks where to install. |
 | **Android** (Jetpack Compose) | Android 8 or later | Released, as an unofficial APK unless the release has Jellyfesh's Android signing key. Built and tested by CI; asks for Local Network access on Android 17. |
-| **Jellyfesh Web** (Svelte, WebAssembly) | A current Chromium-based browser (others untested) | Released. Online at the website's `/app/` and as a static folder to host yourself. |
+| **Jellyfesh Web** (Svelte, WebAssembly) | A current Chromium-based browser (others untested) | Released. Online at [the website's `/app/`](https://zodiacals.github.io/Jellyfesh/app/) and as a static folder to host yourself. |
 
 The macOS, Windows and Android apps are built and tested by continuous
 integration on every change (the Windows app is also started there), but
