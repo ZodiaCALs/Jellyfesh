@@ -84,6 +84,9 @@
           <article class="card reveal"><h3 data-i18n="ly.bar.t">The lyrics bar</h3><p data-i18n="ly.bar.d">The line being sung, with its translation, in the player bar on every page.</p></article>
           <article class="card reveal"><h3 data-i18n="ly.desk.t">Desktop Lyrics</h3><p data-i18n="ly.desk.d">A floating window above your other apps, with the current and next line. Lock it, and clicks pass through. On macOS, Windows, Linux (X11) and in Chromium browsers.</p></article>
           <article class="card reveal"><h3><span data-i18n="ly.ai.t">AI Lyrics</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="ly.ai.d">Synced lyrics for songs that have none, and timing for plain lyrics: on your device with an open Whisper model, or online with your own OpenAI, Groq or self-hosted key, only after you agree to send the song. Made lyrics are always labelled.</p><p class="fine" data-i18n="ly.ai.web">Jellyfesh Web makes lyrics online only.</p></article>
+          <!-- v0.1.1, free (ADR-0038): crisp lines, and Show Translations in Now Playing's top bar. -->
+          <article class="card reveal"><h3 data-i18n="ly.crisp.t">Crisp lines</h3><p data-i18n="ly.crisp.d">No glow, blur or shadow: every line keeps its size, and the line being sung stands out by its colour and weight.</p></article>
+          <article class="card reveal"><h3 data-i18n="ly.tr.t">Show Translations</h3><p data-i18n="ly.tr.d">When a song’s lyrics have a translation, a button in Now Playing shows or hides it. Keys: ⌥⌘T on a Mac, Ctrl+T on Linux, Ctrl+Shift+T on Windows and T in Jellyfesh Web.</p></article>
         </div>
       </div>
     </section>
@@ -176,6 +179,8 @@
           <article class="card reveal"><h3 data-i18n="radio.on.t">Playing from Radio</h3><p data-i18n="radio.on.d">The player bar and the queue say so, with Stop Radio. Playing something else ends it too.</p></article>
           <article class="card reveal"><h3 data-i18n="radio.offline.t">Offline too</h3><p data-i18n="radio.offline.d">Offline, Radio keeps to the songs on your device, and a source that fails rests for a while.</p></article>
           <article class="card reveal"><h3 data-i18n="radio.mix.t">Spotify stays out</h3><p data-i18n="radio.mix.d">Radio mixes only sources whose terms let their songs share a queue and that play in Jellyfesh, so Spotify stays out.</p></article>
+          <!-- v0.1.1, free (ADR-0040): Radio reaches further by default, and Explore sets how far. -->
+          <article class="card reveal"><h3 data-i18n="radio.explore.t">How far Radio reaches</h3><p data-i18n="radio.explore.d">Radio also plays other songs by the artists of your liked songs, and songs like the songs it found. Explore, in Settings › Playback › Radio, sets how far it goes: Familiar stays close to your likes, Adventurous reaches further, and Balanced is in between.</p></article>
         </div>
       </div>
     </section>
@@ -299,6 +304,8 @@
           </figure>
         </div>
         <div class="grid cards">
+          <!-- v0.1.1, free (ADR-0041): the Download sheet at each download, and Ask Each Time. -->
+          <article class="card reveal"><h3 data-i18n="off.sheet.t">Choose at each download</h3><p data-i18n="off.sheet.d">Download opens a sheet first, filled in from your settings: the folder, the quality and what to include, for that download only. Don’t Ask Again keeps your choices and skips the sheet; Ask Each Time, in Settings › Downloads, brings it back.</p><p class="fine" data-i18n="off.sheet.fine">On Android the folder stays Music/Jellyfesh. Jellyfesh Web saves original files, so its sheet has no quality.</p></article>
           <article class="card reveal"><h3 data-i18n="off.tags.t">Tags, lyrics and cover</h3><p data-i18n="off.tags.d">Choose the tags written, from title and artist to genre, cover and lyrics, and save the synced lyrics and the album’s cover as files beside each song. Original files stay byte for byte unless Add Missing Tags is on.</p></article>
           <article class="card reveal"><h3 data-i18n="off.queue.t">Downloads that keep going</h3><p data-i18n="off.queue.d">They resume where they stopped, retry after network errors, wait while you’re offline and can pause on metered connections. A downloaded song plays its file and carries the Downloaded mark.</p></article>
           <article class="card reveal"><h3 data-i18n="off.web.t">In your browser too</h3><p data-i18n="off.web.d">Jellyfesh Web has Settings › Downloads too. In Chrome and Edge on a computer, Choose Folder… saves songs in a folder you pick, in the folders their names make, with their lyrics and cover beside them; other browsers save each song in their downloads.</p></article>
@@ -379,7 +386,12 @@
         <div class="grid cards">
           <article class="card reveal"><h3 data-i18n="des.panel.t">Panel Material</h3><p data-i18n="des.panel.d">Menus and popovers open on a solid surface, so nothing behind them shows through. Choose Frosted in Settings › Appearance, and the page shows faintly through them.</p></article>
           <article class="card reveal"><h3 data-i18n="des.m12.t">Misty 1.2</h3><p data-i18n="des.m12.d">The sidebar is Mist glass, each surface has one edge and one shadow, the current place and the playing song take the artwork’s colour, and going back returns you to the card or row you came from.</p></article>
-          <article class="card reveal"><h3><span data-i18n="des.cz.t">Customize</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.cz.d">Corners, glass, aurora, typeface, text size and density; the lyrics’ weight, glow and colour; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.</p></article>
+          <article class="card reveal"><h3><span data-i18n="des.cz.t">Customize</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.cz.d">Corners, glass, aurora, typeface, text size and density; the lyrics’ weight and colour; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.</p></article>
+          <!-- v0.1.1, Pro (ADR-0039, ADR-0038): Customize's fonts, glass styles and Fluid backdrop, and Vinyl. -->
+          <article class="card reveal"><h3><span data-i18n="des.font.t">Your own fonts</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.font.d">Customize’s Typeface takes any font installed on your device, for the whole app and its lyrics, as well as System, Rounded, Serif and Monospaced. Jellyfesh adds no fonts.</p><p class="fine" data-i18n="des.font.web">In Jellyfesh Web, the fonts on your device need Chrome or Edge on a computer; other browsers list common fonts.</p></article>
+          <article class="card reveal"><h3><span data-i18n="des.glass.t">Glass Style</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.glass.d">In Settings › Appearance: Standard, Clear, Frosted, Smoked, Milky or Deep, for every glass surface, each drawn with the system’s own blur and materials.</p></article>
+          <article class="card reveal"><h3><span data-i18n="des.fluid.t">Fluid</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.fluid.d">A Now Playing backdrop: the cover’s colours in soft glows that drift slowly, Calm, Flowing or Lively. It stays still when motion is reduced, and stops while Now Playing is out of sight.</p></article>
+          <article class="card reveal"><h3><span data-i18n="des.vinyl.t">Vinyl</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.vinyl.d">A button in Now Playing turns the artwork into a record, with the cover as its label. It turns while music plays, stops where it is when you pause, and stays still when motion is reduced.</p></article>
         </div>
         <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
       </div>
@@ -394,7 +406,7 @@
             <p class="eyebrow" data-i18n="pro.t">Jellyfesh Pro</p>
             <h2 class="title" id="pro-title" data-i18n="pro.title">What Pro adds</h2>
             <p class="lead" data-i18n="pro.lead">Jellyfesh is free, with your library, your sources, Radio, downloads and everything else. Jellyfesh Pro adds AI Lyrics, AI Sorting and Customize.</p>
-            <article class="card follow"><h3 data-i18n="pro.code.t">Enter a code</h3><p data-i18n="pro.code.d">Enter your code with Enter Code…, in Settings › Extensions › Jellyfesh Pro or in the sheet any Pro feature opens while Pro is off. Settings then shows whether Pro is on and when the code was last checked.</p><p class="fine" data-i18n="pro.code.fine">Jellyfesh checks the code against a public list on GitHub; the check sends no code and nothing that identifies you. From v0.1.1, once the seller sets up the Jellyfesh Pro server, entering a code signs your device in with it to keep each code within its device limit; Privacy says what it receives.</p></article>
+            <article class="card follow"><h3 data-i18n="pro.code.t">Enter a code</h3><p data-i18n="pro.code.d">Enter your code with Enter Code…, in Settings › Extensions › Jellyfesh Pro or in the sheet any Pro feature opens while Pro is off. Settings then shows whether Pro is on and when the code was last checked.</p><p class="fine" data-i18n="pro.code.fine">Jellyfesh checks the code against a public list on GitHub; the check sends no code and nothing that identifies you. From v0.1.1, once the seller sets up the Jellyfesh Pro server, entering a code signs your device in with it to keep each code within its device limit; Privacy says what it receives.</p><!-- v0.1.1 (ADR-0043): expiry dates, in every build that takes codes. --><p class="fine" data-i18n="pro.code.expiry">From v0.1.1 a code can have an expiry date: Settings says until when it works, and Pro turns off after it.</p></article>
           </div>
           <figure class="art reveal" data-scrub>
             <span class="glow" id="g-pro" aria-hidden="true"></span>
@@ -407,7 +419,7 @@
         <div class="grid cards">
           <article class="card reveal"><h3><a href="#lyrics" data-i18n="ly.ai.t">AI Lyrics</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.ly.d">Synced lyrics for songs that have none, and timing for plain lyrics, on your device or with your own key.</p></article>
           <article class="card reveal"><h3><a href="#playlists" data-i18n="pl.ai.t">AI Sorting</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.sort.d">A playlist grouped by language, singer, style or mood, then sorted group by group or made into a playlist for each group.</p></article>
-          <article class="card reveal"><h3><a href="#design" data-i18n="des.cz.t">Customize</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.cz.d">Corners, glass, aurora, type, lyrics and layout, the way you like them.</p></article>
+          <article class="card reveal"><h3><a href="#design" data-i18n="des.cz.t">Customize</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.cz.d">Corners, glass and its styles, aurora, any font on your device, lyrics, layout, the Fluid backdrop and Vinyl, the way you like them.</p></article>
         </div>
       </div>
     </section>
@@ -436,6 +448,12 @@
           <article class="card reveal"><h3 data-i18n="ev.comments.t">Comments</h3><p data-i18n="ev.comments.d">Sources that have comments get a Comments pane in Now Playing, popular ones first. Today that is the community NetEase Cloud Music plugin.</p></article>
           <article class="card reveal"><h3 data-i18n="ev.lang.t">Four languages</h3><p data-i18n="ev.lang.d">English, Simplified Chinese, Traditional Chinese and Japanese, in every app.</p></article>
           <article class="card reveal"><h3 data-i18n="f4.t">Light and quick</h3><p data-i18n="f4.d">Native apps over one Rust core. Long lists read from indexes, covers are made without holding anything up, and a source’s Discover page shows what it showed last at once, then refreshes. When nothing moves on screen, nothing is drawn.</p></article>
+          <!-- v0.1.1, free (ADR-0044, ADR-0045, ADR-0042): Refresh on every page, a Shuffle of the whole
+               list, quicker switching, and installers that ask where, with the installation guide. -->
+          <article class="card reveal"><h3 data-i18n="ev.refresh.t">Refresh on every page</h3><p data-i18n="ev.refresh.d">Refresh loads a page again from your library and your sources, past what Jellyfesh keeps to stay fast: a button on each page, ⌘R on a Mac, Ctrl+R or F5 on Windows, F5 on Linux, Shift+R in Jellyfesh Web, and pull to refresh on Android.</p></article>
+          <article class="card reveal"><h3 data-i18n="ev.shuffle.t">Shuffle the whole list</h3><p data-i18n="ev.shuffle.d">Shuffle on a source’s album, playlist or liked songs loads every page first, up to 5,000 songs, and Favourites has Play and Shuffle for each source’s liked songs.</p></article>
+          <article class="card reveal"><h3 data-i18n="ev.switch.t">Quick to switch</h3><p data-i18n="ev.switch.d">Pages slide in over 180 ms and Now Playing opens over 240 ms, moving only what is cheap to move, so nothing heavy is redrawn on the way. When motion is reduced, each switch is a short fade.</p></article>
+          <article class="card reveal"><h3><a href="install.html" data-i18n="ev.install.t">Install where you like</a></h3><p data-i18n="ev.install.d">The macOS installer package, Windows Setup and the Linux tarball show a short guide, then ask where Jellyfesh goes. Every app opens a welcome guide at its first launch.</p></article>
         </div>
         <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
       </div>
@@ -452,7 +470,7 @@
           <article class="card reveal"><h3 data-i18n="f3.t">Your servers, sandboxed</h3><p data-i18n="pv.sandbox.d">Every online source is a WebAssembly plugin that can reach only the servers its manifest names, within strict CPU, memory and time limits.</p></article>
           <article class="card reveal"><h3 data-i18n="pv.keys.t">Sign-ins in your keychain</h3><p data-i18n="pv.keys.d">Sign-in tokens are kept in your system’s keychain; passwords are never stored.</p></article>
           <article class="card reveal"><h3 data-i18n="pv.community.t">Unofficial plugins stay off</h3><p data-i18n="pv.community.d">Unofficial plugins come with the apps and stay off until you turn on Allow Unofficial Plugins, after one warning that says what they are.</p></article>
-          <article class="card reveal"><h3 data-i18n="pv.radio.t">Radio stays on your device</h3><p data-i18n="pv.radio.d">Radio picks its songs on your device, from your liked songs, and asks only your own sources for songs like them.</p></article>
+          <article class="card reveal"><h3 data-i18n="pv.radio.t">Radio stays on your device</h3><p data-i18n="pv.radio.d">Radio picks its songs on your device, from your liked songs, and asks only your own sources for more.</p></article>
         </div>
         <p class="more reveal"><a href="privacy.html" data-i18n="pv.more">Read the privacy notes</a></p>
       </div>
@@ -480,11 +498,11 @@
         <div class="tiles" id="get-tiles">
           <article class="tile reveal" data-platform="macos"><h3><span data-i18n="os.macos">macOS</span></h3><p class="req" data-i18n="os.macos.req">macOS 14.2 or later · Apple silicon and Intel</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
           <article class="tile reveal" data-platform="windows"><h3><span data-i18n="os.windows">Windows</span></h3><p class="req" data-i18n="os.windows.req">Windows 10 (1809) or later · x64 and Arm64</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
-          <article class="tile reveal" data-platform="linux"><h3><span data-i18n="os.linux">Linux</span></h3><p class="req" data-i18n="os.linux.req">Any distribution with Flatpak · x86_64</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
+          <article class="tile reveal" data-platform="linux"><h3><span data-i18n="os.linux">Linux</span></h3><p class="req" data-i18n="os.linux.req">Flatpak on any distribution, or the tarball with GTK 4.14 and libadwaita 1.5 · x86_64</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
           <article class="tile reveal" data-platform="android"><h3><span data-i18n="os.android">Android</span></h3><p class="req" data-i18n="os.android.req">Android 8.0 or later</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
           <article class="tile reveal" data-platform="web"><h3><span data-i18n="dl.web">Web</span></h3><p class="req" data-i18n="dl.web.req">In your browser: a current Chrome, Edge, Firefox or Safari · for your Subsonic, Navidrome or Jellyfin server</p><div class="act"><a class="button solid" href="download.html" data-i18n="hero.download">Download</a></div></article>
         </div>
-        <p class="more reveal"><a href="download.html" data-i18n="get.all">All downloads, install notes and checksums</a> · <a href="releases/latest.html" data-i18n="hero.notes">What’s new</a></p>
+        <p class="more reveal"><a href="download.html" data-i18n="get.all">All downloads, install notes and checksums</a> · <a href="install.html" data-i18n="get.install">Installation guide</a> · <a href="releases/latest.html" data-i18n="hero.notes">What’s new</a></p>
         <p class="note" data-i18n="fx.note">Screens show Jellyfesh Web with sample music from test servers. Some features vary by platform and device.</p>
       </div>
     </section>
