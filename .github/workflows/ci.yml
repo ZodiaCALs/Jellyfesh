@@ -117,6 +117,14 @@ jobs:
       # calling Jellyfesh a public beta.
       - name: The website's sources (tools/release/test_site.py)
         run: python3 tools/release/test_site.py
+      # The website built as web.yml builds it for a deploy, without Jellyfesh Web and the
+      # downloads: its pages, the controller's and this version's release notes. Deploys run only
+      # on main, so a mistake in build_site.py shows here first.
+      - name: The website builds (tools/release/build_site.py)
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")
+          python3 tools/release/build_site.py "$version"
+          test -s "dist/site/releases/v$version.html"
       # Which packages install.sh (Linux) and bundle-plugins.sh (macOS) bundle, with stand-in
       # packages: every one in the direct downloads, whatever the edition, and none of the
       # unofficial ones in the Mac App Store build (ADR-0033 §1). The Windows and Android jobs check
