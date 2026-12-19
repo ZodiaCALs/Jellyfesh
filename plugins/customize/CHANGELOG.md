@@ -1,6 +1,6 @@
 # Changelog: Customize plugin
 
-## 0.0.8 — unreleased (Jellyfesh v0.1.1)
+## 0.0.8 (Jellyfesh v0.1.1, 2026-12-19)
 
 * Typeface takes any font installed on the device as well as System,
   Rounded, Serif and Monospaced: a searchable picker in every app (plugin API

@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
-## 0.1.5 (Jellyfesh v0.1.1)
+## 0.1.5 (Jellyfesh v0.1.1, 2026-12-19)
 
 * **QR sign-in as the web player does it today** (the owner's report that
   signing in never finishes after the confirmation; public clients' sources

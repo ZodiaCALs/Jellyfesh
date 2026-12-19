@@ -1040,14 +1040,22 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 ## Status in this release's development
 
-v0.1.1 (in progress): the Download sheet's choices (`Command::Download`'s
-`choices`, `DownloadChoices`) and `DownloadSettings::ask_each_time` are
-implemented (ADR-0041), and so are the Pro server, expiry dates and device
-limits (`Config::device`, `ProConfig::server_url` and `server_keys`,
+v0.1.1: the types and commands of the sections above are the contract, and
+all of them are implemented. New in v0.1.1: Now Playing's names
+(`NowPlaying::artists` as `ArtistLink`s, `album_page`; ADR-0038 §3), the
+record (`Settings::vinyl`, `LookSnapshot::vinyl`; ADR-0038 §4) and lyrics
+without a glow (ADR-0038 §1); the looks (`LookSnapshot::font_family`,
+`glass_style` and `glass_recipe`, the `Fluid` background with
+`fluid_motion`; ADR-0039); Radio's reach (`Settings::radio_explore`,
+`RadioExplore`, and the second hop; ADR-0040); the Download sheet's choices
+(`Command::Download`'s `choices`, `DownloadChoices`) and
+`DownloadSettings::ask_each_time` (ADR-0041); the welcome guide's
+`welcome_seen` (ADR-0042); the Pro server, expiry dates and device limits
+(`Config::device`, `ProConfig::server_url` and `server_keys`,
 `ProCodeStatus::expires_ms` and `signed_in`, `CodeState::Expired` and
 `SignedOut`, `CodeError::Limit` and `Expired`, `ProSnapshot::devices_in_use`
-and `signs_in`; ADR-0043), and `Refresh` with `RefreshPage` and
-`Event::Refreshed`, `Collection::LikedSongs`, a Shuffle's gathering with
+and `signs_in`; ADR-0043); and `Refresh` with `RefreshPage` and
+`Event::Refreshed`, `Collection::LikedSongs`, and a Shuffle's gathering with
 `Event::CollectionLoading` and `CancelCollectionLoading` (ADR-0044).
 
 v0.1.0: the types and commands of the sections above are the contract, and
