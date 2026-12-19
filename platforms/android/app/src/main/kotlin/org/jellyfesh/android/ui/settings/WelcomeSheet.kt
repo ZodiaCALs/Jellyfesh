@@ -30,6 +30,7 @@ import org.jellyfesh.android.ui.theme.JfButton
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.logic.settings.AboutInfo
 import org.jellyfesh.logic.settings.WelcomeModel
+import org.jellyfesh.logic.settings.WelcomeModel.CodeCheck
 import org.jellyfesh.logic.settings.WelcomeModel.ProLine
 
 /**
@@ -99,7 +100,14 @@ private fun WelcomeContent(dismiss: () -> Unit) {
         }
         Heading(stringResource(R.string.welcome_privacy_title))
         Paragraph(stringResource(R.string.welcome_privacy))
-        Paragraph(stringResource(R.string.welcome_privacy_code))
+        Paragraph(
+            stringResource(
+                when (WelcomeModel.codeCheck(state.pro)) {
+                    CodeCheck.List -> R.string.welcome_privacy_code
+                    CodeCheck.Server -> R.string.welcome_privacy_server
+                },
+            ),
+        )
         if (links != null) {
             // One under another: the three never fit side by side on a phone in every language.
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {

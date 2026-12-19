@@ -501,6 +501,7 @@
     <string name="welcome_privacy_title">プライバシー</string>
     <string name="welcome_privacy">アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。</string>
     <string name="welcome_privacy_code">Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。コードがなければ、何もダウンロードされません。</string>
+    <string name="welcome_privacy_server">Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。</string>
     <string name="welcome_continue">続ける</string>
     <string name="about_welcome_guide">ウェルカムガイド…</string>
     <string name="customize_row">カスタマイズ…</string>

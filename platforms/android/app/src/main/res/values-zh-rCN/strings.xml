@@ -501,6 +501,7 @@
     <string name="welcome_privacy_title">隐私</string>
     <string name="welcome_privacy">无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</string>
     <string name="welcome_privacy_code">Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。</string>
+    <string name="welcome_privacy_server">如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。</string>
     <string name="welcome_continue">继续</string>
     <string name="about_welcome_guide">欢迎指南…</string>
     <string name="customize_row">自定义…</string>

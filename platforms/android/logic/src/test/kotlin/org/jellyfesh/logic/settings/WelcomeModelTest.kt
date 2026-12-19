@@ -9,6 +9,7 @@ import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.ProSnapshot
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.core.Store
+import org.jellyfesh.logic.settings.WelcomeModel.CodeCheck
 import org.jellyfesh.logic.settings.WelcomeModel.ProLine
 import org.jellyfesh.logic.state.CoreState
 
@@ -30,6 +31,12 @@ class WelcomeModelTest {
         val microsoftStore = direct.copy(stores = listOf(Store.MicrosoftStore))
         assertEquals(listOf(ProLine.Code, ProLine.Store), WelcomeModel.proLines(microsoftStore))
         assertEquals(listOf(ProLine.Preview), WelcomeModel.proLines(direct.copy(preview = true)))
+    }
+
+    @Test
+    fun thePrivacySentenceSaysWhatACodeSendsInThisBuild() {
+        assertEquals(CodeCheck.List, WelcomeModel.codeCheck(direct), "no Pro server: the public list")
+        assertEquals(CodeCheck.Server, WelcomeModel.codeCheck(direct.copy(signsIn = true)), "made with a Pro server")
     }
 
     @Test
