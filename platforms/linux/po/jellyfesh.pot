@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 11:22+0000\n"
+"POT-Creation-Date: 2026-12-19 12:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3663,14 +3663,22 @@ msgid ""
 "stay on this device."
 msgstr ""
 
-#: src/ui/welcome.rs:134
+#: src/ui/welcome.rs:135
 #, no-c-format
 msgid ""
 "A Pro code is checked against a public list on GitHub. The check sends no "
 "code and nothing that identifies you; without a code, nothing is downloaded."
 msgstr ""
 
-#: src/ui/welcome.rs:140
+#: src/ui/welcome.rs:138
+#, no-c-format
+msgid ""
+"If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh "
+"Pro server, which keeps its details and your IP address to enforce the "
+"code’s device limit. Without a code, nothing is downloaded."
+msgstr ""
+
+#: src/ui/welcome.rs:145
 #, no-c-format
 msgid "Continue"
 msgstr ""

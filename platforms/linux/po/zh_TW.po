@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 11:22+0000\n"
+"POT-Creation-Date: 2026-12-19 12:21+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (traditional)\n"
@@ -3680,7 +3680,7 @@ msgstr ""
 "無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置"
 "上。"
 
-#: src/ui/welcome.rs:134
+#: src/ui/welcome.rs:135
 #, no-c-format
 msgid ""
 "A Pro code is checked against a public list on GitHub. The check sends no "
@@ -3689,7 +3689,18 @@ msgstr ""
 "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何"
 "能識別你的資訊；沒有啟用碼時，不會下載任何內容。"
 
-#: src/ui/welcome.rs:140
+#: src/ui/welcome.rs:138
+#, no-c-format
+msgid ""
+"If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh "
+"Pro server, which keeps its details and your IP address to enforce the "
+"code’s device limit. Without a code, nothing is downloaded."
+msgstr ""
+"如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfes"
+"h Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置"
+"上限。沒有啟用碼時，不會下載任何內容。"
+
+#: src/ui/welcome.rs:145
 #, no-c-format
 msgid "Continue"
 msgstr "繼續"

@@ -8,7 +8,7 @@
 
 use adw::prelude::*;
 
-use crate::logic::welcome::{self, Location, ProLine};
+use crate::logic::welcome::{self, CodeCheck, Location, ProLine};
 use crate::ui::i18n::tr;
 use crate::ui::state::app;
 
@@ -130,9 +130,14 @@ pub fn present() {
     body.append(&text(&tr(
         "No account, no analytics, no tracking: your library, settings and sign-ins stay on this device.",
     )));
-    body.append(&text(&tr(
-        "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.",
-    )));
+    body.append(&text(&match welcome::code_check(&a.pro.borrow()) {
+        CodeCheck::List => tr(
+            "A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded.",
+        ),
+        CodeCheck::Server => tr(
+            "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.",
+        ),
+    }));
     if let Some(links) = crate::ui::pro::legal_links(true) {
         body.append(&links);
     }

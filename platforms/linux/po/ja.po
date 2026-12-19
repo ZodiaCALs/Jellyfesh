@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 11:22+0000\n"
+"POT-Creation-Date: 2026-12-19 12:21+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Japanese\n"
@@ -3745,7 +3745,7 @@ msgstr ""
 "アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン"
 "情報はこのデバイスに保存されます。"
 
-#: src/ui/welcome.rs:134
+#: src/ui/welcome.rs:135
 #, no-c-format
 msgid ""
 "A Pro code is checked against a public list on GitHub. The check sends no "
@@ -3754,7 +3754,19 @@ msgstr ""
 "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを"
 "識別する情報も送信しません。コードがなければ、何もダウンロードされません。"
 
-#: src/ui/welcome.rs:140
+#: src/ui/welcome.rs:138
+#, no-c-format
+msgid ""
+"If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh "
+"Pro server, which keeps its details and your IP address to enforce the "
+"code’s device limit. Without a code, nothing is downloaded."
+msgstr ""
+"Jellyfesh Pro のコードを入力すると、このデバイスは Jellyf"
+"esh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るた"
+"め、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウン"
+"ロードされません。"
+
+#: src/ui/welcome.rs:145
 #, no-c-format
 msgid "Continue"
 msgstr "続ける"

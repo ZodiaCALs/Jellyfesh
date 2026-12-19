@@ -2,7 +2,8 @@
 //! at the first launch while the core's `Settings::welcome_seen` is off, and
 //! again from Settings › About › Welcome Guide…. Whether it has been seen is
 //! the core's setting; this decides what the guide says for this build:
-//! where the app is installed, and how Jellyfesh Pro is unlocked here.
+//! where the app is installed, how Jellyfesh Pro is unlocked here, and what
+//! entering a code sends.
 
 use std::path::{Path, PathBuf};
 
@@ -44,6 +45,28 @@ pub fn pro_lines(pro: &ProSnapshot) -> Vec<ProLine> {
         ProLine::Store
     });
     lines
+}
+
+/// The guide's privacy sentence about a Jellyfesh Pro code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodeCheck {
+    /// "A Pro code is checked against a public list on GitHub. The check
+    /// sends no code and nothing that identifies you; …"
+    List,
+    /// "If you enter a Jellyfesh Pro code, this device signs in with the
+    /// Jellyfesh Pro server, …": builds made with a Pro server (ADR-0043 §8).
+    Server,
+}
+
+/// What the guide says a code sends, from the `Pro` slice: builds made with
+/// a Pro server sign the device in with it (`signs_in`); the others check
+/// the public list and send nothing about the person.
+pub fn code_check(pro: &ProSnapshot) -> CodeCheck {
+    if pro.signs_in {
+        CodeCheck::Server
+    } else {
+        CodeCheck::List
+    }
 }
 
 /// Where Jellyfesh is installed, as the guide shows it.
@@ -117,6 +140,18 @@ mod tests {
             welcome_seen: true,
             ..Settings::default()
         }));
+    }
+
+    #[test]
+    fn the_privacy_sentence_says_what_a_code_sends_in_this_build() {
+        // Without a Pro server: the public list, and nothing about the person.
+        assert_eq!(code_check(&pro(false, true, vec![])), CodeCheck::List);
+        // Made with a Pro server: entering a code signs this device in with it.
+        let server = ProSnapshot {
+            signs_in: true,
+            ..pro(false, true, vec![])
+        };
+        assert_eq!(code_check(&server), CodeCheck::Server);
     }
 
     #[test]
