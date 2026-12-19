@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music plugin
 
-## 0.0.12 (Jellyfesh v0.1.1)
+## 0.0.12 (Jellyfesh v0.1.1, 2026-12-19)
 
 * **Signing in on Windows** (the owner's report): Jellyfesh v0.1.1 keeps a
   secret longer than one Credential Manager entry in several, so a 2048-bit
