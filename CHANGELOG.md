@@ -12,6 +12,21 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-19
+
+The second full release: Now Playing with crisp lyrics, a Show Translations
+button, artist and album links and a turning record, Customize looks (the
+interface font, glass styles and the Fluid backdrop; Jellyfesh Pro, like
+the record), Radio that reaches further with Explore, a Download sheet at
+each download, installers that let you choose where with an installation
+guide and a welcome guide, expiry dates for Pro codes and device limits in
+builds with the Jellyfesh Pro server, Refresh on every page, a Shuffle that
+gathers the whole list and faster switching, with fixes for signing in to
+NetEase Cloud Music on Windows and Wasmtime 48.0.12
+([release notes](docs/releases/v0.1.1.md); ADR-0038, ADR-0039, ADR-0040,
+ADR-0041, ADR-0042, ADR-0043, ADR-0044, ADR-0045, and ADR-0027's
+amendment 1).
+
 ### Added
 
 - **Explore** in Settings › Playback › Radio (ADR-0040): **Familiar**,
@@ -84,7 +99,10 @@ Design steps before the first code release are tagged `step-0.x`
   (ADR-0042). Each installer's guide says what Jellyfesh is, where it goes,
   what is free and what Jellyfesh Pro adds and how codes work, privacy in
   short, and links to the Licence Agreement, Privacy Policy and Terms of
-  Sale, in English, Japanese, Simplified and Traditional Chinese:
+  Sale, which stay links: no installer asks you to accept them until they
+  are final (ADR-0042 §5). The guides are written in English, Japanese,
+  Simplified and Traditional Chinese; Windows Setup shows Chinese once it
+  is built with Inno Setup 7, and is in English and Japanese until then:
   - **A macOS installer package**, `Jellyfesh-<version>-macOS.pkg`:
     Install for me only (`~/Applications`) or for all users
     (`/Applications`); the disk image goes into any folder.
@@ -94,8 +112,8 @@ Design steps before the first code release are tagged `step-0.x`
     disk image's secrets; without them it is unsigned, with a notice.
   - **The disk image** says "Drag Jellyfesh to Applications, or any folder
     you like", with the icons in place and a Read Me beside them.
-  - **Windows Setup** shows the guide, installs for you only or for all
-    users (in Program Files, after administrator approval), lets you choose
+  - **Windows Setup** installs for you only or for all users (in Program
+    Files, after administrator approval), shows the guide, lets you choose
     the folder the first time, and shows the folder on the Ready page. It
     refuses a folder that holds other files, because an update empties
     Jellyfesh's folder.
@@ -138,14 +156,15 @@ Design steps before the first code release are tagged `step-0.x`
   Settings says "This code works until {date}." and "This code expired on
   {date}, so Pro is off."
 - **The controller reviews codes** (ADR-0043): Add Code takes a device
-  limit and an expiry; the list shows each code's status, expiry and
-  devices; **Details** shows a code's facts, the code itself again (kept
-  encrypted in the list), forms for its expiry, limit and note, the devices
-  signed in with it (system and model, platform, Jellyfesh version, IP
-  address and place, first sign-in, last check) with **Sign Out**, and its
-  history; **Remove Code** keeps a code for **Restore Code**, and **Delete
-  for Good** also forgets its records on the server. Requests to the server
-  are signed with the owner's key, with a time and a nonce.
+  limit and an expiry; the list shows each code's status, expiry and, with
+  the Pro server, devices; **Details** shows a code's facts, the code itself
+  again (kept encrypted in the list), forms for its expiry, limit and note
+  and, with the Pro server, the devices signed in with it (system and
+  model, platform, Jellyfesh version, IP address and place, first sign-in,
+  last check) with **Sign Out**, and its history; **Remove Code** keeps a
+  code for **Restore Code**, and **Delete for Good** also forgets its
+  records on the server. Requests to the server are signed with the owner's
+  key, with a time and a nonce.
 - **Refresh on every page** (ADR-0044): Home, For You, Discover, Albums,
   Artists, Songs, Playlists, a playlist, Favourites, an album, an artist,
   search results and a source's pages load again from the library and the
@@ -219,11 +238,6 @@ Design steps before the first code release are tagged `step-0.x`
   size (no more 92 %) and differ only by colour; the sung line by colour
   and weight. Desktop Lyrics sit on a dark plate on the Mac and Linux
   instead of a soft shadow.
-- **Customize 0.0.8** also has no Glow setting. A glow chosen before is
-  dropped at the next start; everything else stays. Plugins that still send
-  a glow load and work; it is ignored.
-- The legal texts stay links, also in the installers: none asks you to
-  accept them until they are final (ADR-0042 §5).
 - The Linux app's bundled plugins moved from `share/jellyfesh/plugins` to
   `share/org.jellyfesh.Jellyfesh/plugins`, so an install under `~/.local`
   keeps them out of Jellyfesh's data folder.
@@ -246,19 +260,23 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Removed
 
+- **The lyrics glow** (ADR-0038): Customize 0.0.8 has no Glow setting. A
+  glow chosen before is dropped at the next start; everything else stays.
+  Plugins that still send a glow load and work; it is ignored.
 - `LookSnapshot.lyrics_glow` (in the core, the FFI and Jellyfesh Web's
   core) and the design token `lyrics.scale-inactive` (ADR-0038).
 
 ### Fixed
 
-- **Signing in to NetEase Cloud Music on Windows.**
+- **Signing in to NetEase Cloud Music on Windows**, none of it yet tried
+  against the live service:
   - **Long secrets on Windows** (ADR-0027, amendment 1). Credential Manager
     holds at most 2,560 bytes of UTF-16 (about 1,280 characters) in one
     entry, so the official NetEase plugin could not keep a 2048-bit private
     key or long tokens there. A longer secret now takes several entries, so
-    every source's sign-in works on Windows as on the Mac and Linux. Shorter
-    secrets stay one entry, readable by earlier versions; signing out deletes
-    every part.
+    every source can keep long secrets on Windows as on the Mac and Linux.
+    Shorter secrets stay one entry, readable by earlier versions; signing
+    out deletes every part.
   - **The official NetEase plugin** (0.0.12): a key, App ID or tokens the
     keystore will not keep end the sign-in with "Jellyfesh could not keep …
     in your system's keystore (…)" instead of a bare storage error.
@@ -268,8 +286,7 @@ Design steps before the first code release are tagged `step-0.x`
     autumn 2026): the web player's page first, the cookies a browser keeps
     for music.163.com, and the web player's `chainId` in the QR code. Code
     8821 ends the sign-in with "NetEase Cloud Music turned the sign-in away
-    with a security check that Jellyfesh cannot show (code 8821: …)". Not
-    yet tried against the live service.
+    with a security check that Jellyfesh cannot show (code 8821: …)".
   - **No silent waiting** in either plugin: a check that gets no answer
     keeps the QR code on screen, three in a row end the sign-in with
     "Cannot reach NetEase Cloud Music: …", and any other answer ends it with
@@ -293,7 +310,6 @@ Design steps before the first code release are tagged `step-0.x`
   table instructions; Jellyfesh compiles with Cranelift, not Winch) and
   RUSTSEC-2026-0693 (garbage collection on another thread could crash
   Jellyfesh).
-
 
 ## [0.1.0] - 2026-12-14
 
@@ -1098,7 +1114,8 @@ First code release: the Rust core and `jf`, a command-line player
   online sources report, risk register, milestone plan, repository layout,
   lyrics model, proposed design tokens on Misty 1.1 and five icon concepts.
 
-[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.1
 [0.1.0]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.0
 [0.0.10]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.10
 [0.0.9]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.0.9
