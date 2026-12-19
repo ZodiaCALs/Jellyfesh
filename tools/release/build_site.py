@@ -430,10 +430,10 @@ def main():
     config = pro_codes_config()
     with open(os.path.join(site, "admin", "config.json"), "w", encoding="utf-8") as fh:
         json.dump(config, fh, indent=2)
-    page = os.path.join(site, "admin", "index.html")
-    with open(page, encoding="utf-8") as fh:
+    admin_index = os.path.join(site, "admin", "index.html")
+    with open(admin_index, encoding="utf-8") as fh:
         source = fh.read()
-    with open(page, "w", encoding="utf-8") as fh:
+    with open(admin_index, "w", encoding="utf-8") as fh:
         fh.write(admin_page(source, config["server_url"]))
 
     for name, _, _ in PAGE_SHOTS:
