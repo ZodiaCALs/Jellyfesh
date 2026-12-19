@@ -12,6 +12,13 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Fixed
+
+- **Linux:** Now Playing's artist and album names were always underlined
+  in the accent colour; they are in the line's ink and underlined while the
+  pointer is over the line, the name under it in the darker ink, as
+  docs/ui.md says (ADR-0038 §3).
+
 ## [0.1.1] - 2026-12-19
 
 The second full release: Now Playing with crisp lyrics, a Show Translations

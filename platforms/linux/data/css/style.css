@@ -1197,6 +1197,21 @@ art.np-art.vinyl,
   color: {{ink.ink-70}};
 }
 
+/* v0.1.1: the artists and the album under the title link to their pages
+ * (ADR-0038 §3), in the line's ink and underlined only while the pointer is
+ * over them, as in the rows (rows.rs underlines the hovered one); without
+ * this GTK draws every link in the accent colour, underlined. */
+label.np-subtitle link,
+label.np-subtitle link:visited {
+  color: {{ink.ink-70}};
+  text-decoration-line: none;
+}
+
+label.np-subtitle link:hover {
+  color: {{ink.ink-90}};
+  text-decoration-line: underline;
+}
+
 /* "Playing on {Device}" while a remote session runs, and its error in a
  * quieter line (still ink-70: secondary text never drops below it). */
 .np-device-line {
