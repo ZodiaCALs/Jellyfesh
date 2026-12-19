@@ -14,14 +14,14 @@
   <a href="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml"><img src="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml/badge.svg?branch=main" alt="Jellyfesh Web status"></a>
 </p>
 
-> **v0.1.0 "Overture", the first full release.** Jellyfesh Pro unlocked
-> with a code (AI Lyrics, AI Sorting and Customize; everything else is
-> free), Radio from your liked songs, a QR code beside Jellyfin's Quick
-> Connect code, downloads named and tagged your way, the unofficial NetEase
-> Cloud Music and QQ Music plugins behind one switch, and faster pages,
-> covers, search and sources. Read the
-> [release notes](docs/releases/v0.1.0.md) for what is new, what has been
-> tested and what is known not to work yet.
+> **v0.1.1 "Refrain".** Crisp lyrics, a Show Translations button, artist
+> and album links and a turning record in Now Playing; any font on your
+> device, glass styles and the Fluid backdrop in Customize (Jellyfesh Pro);
+> Radio that reaches further, with Explore; a Download sheet at each
+> download; installers that let you choose where, and a welcome guide;
+> expiry dates for Pro codes; Refresh on every page; and faster switching.
+> Read the [release notes](docs/releases/v0.1.1.md) for what is new, what
+> has been tested and what is known not to work yet.
 
 ## Highlights
 
@@ -31,19 +31,22 @@
   date by themselves. Playlists import from other services' CSV exports and
   export to CSV.
 - **Radio.** Songs like your liked songs, a few at a time, from your
-  library and your sources, with a liked song now and then and never one
-  you just heard.
+  library and your sources: your liked artists' other songs, songs like the
+  songs it found, a liked song now and then and never one you just heard.
+  **Explore** sets how far it reaches, from Familiar to Adventurous.
 - **Lyrics that follow every word.** Word-timed lyrics from LRC, enhanced
-  LRC, TTML and WebVTT, with translations and romanization, synchronised to
-  within about 10 ms of what you hear, in Now Playing, a lyrics bar and a
-  floating Desktop Lyrics window.
+  LRC, TTML and WebVTT, with translations (shown or hidden from Now Playing)
+  and romanization, synchronised to within about 10 ms of what you hear, in
+  crisp lines in Now Playing, a lyrics bar and a floating Desktop Lyrics
+  window.
 - **AI Lyrics** (Pro). Synced lyrics for songs that have none, and timing
   for plain lyrics: on your device with an open Whisper model, or online
   with your own OpenAI, Groq or self-hosted key, only after you agree.
 - **AI Sorting** (Pro). Group a playlist by language, singer, style or
   mood on your device, then sort it or make a playlist for each group.
-- **Customize** (Pro). Corners, glass, aurora, typeface, text size,
-  density, lyrics style and layout, applied live in every app.
+- **Customize** (Pro). Corners, glass and its styles, aurora, any font on
+  your device, text size, density, lyrics style and layout, the Fluid
+  backdrop and a turning vinyl record, applied live in every app.
 - **Servers and services in one place.** Jellyfin, Navidrome and other
   Subsonic servers; QQ Music, Spotify and NetEase Cloud Music through
   official plugins; Apple Music on macOS. Sign in to Jellyfin from your
@@ -53,25 +56,31 @@
   source; your sources' likes, albums, artists and playlists sit beside
   your own; For You gathers their recommendations; each source can hold
   several accounts; each service keeps its own view where its terms ask
-  for it.
+  for it. Refresh loads any page again from your sources, and Shuffle
+  gathers a source's whole album, playlist or liked songs.
 - **Offline and in your control.** Download albums and playlists from your
   own Jellyfin or Navidrome server to play offline, and songs your account
   can already play from the unofficial plugins, with the folder, quality and
-  tags you choose, file names put together part by part, and the cover and
-  lyrics saved beside each song. Pick the streaming quality from the player
-  bar, up to Master and Hi-Res where a source offers them, and keep a mini
-  player above your other windows.
+  tags you choose at each download or once in Settings, file names put
+  together part by part, and the cover and lyrics saved beside each song.
+  Pick the streaming quality from the player bar, up to Master and Hi-Res
+  where a source offers them, and keep a mini player above your other
+  windows.
 - **Luminous design.** The colour of the cover fills the room: an aurora at
-  the artwork's hue, glass where it helps, and a Now Playing stage with
-  large lyrics and every control in one floating dock. Light and dark, with
-  Reduce Motion and Transparency honoured everywhere.
+  the artwork's hue, glass where it helps, a Now Playing stage with large
+  lyrics, artist and album names that open their pages and every control
+  in one floating dock, and quick switches that move only what is cheap to
+  move. Light and dark, with Reduce Motion and Transparency honoured
+  everywhere.
 - **Careful playback.** Gapless playback, crossfade that keeps albums
   continuous, ReplayGain, a ten-band equalizer with presets, and output
   device switching while playing.
-- **Private and contained.** No account, no analytics and no tracking.
-  Every online source is a sandboxed WebAssembly plugin that can reach only
-  the servers its manifest names, within strict CPU, memory and time
-  limits; sign-ins are kept in your system's keychain.
+- **Private and contained.** No account, no analytics and no tracking, and
+  nothing about you is sent anywhere unless you enter a Jellyfesh Pro code
+  in a build that uses the Jellyfesh Pro server. Every online source is a
+  sandboxed WebAssembly plugin that can reach only the servers its manifest
+  names, within strict CPU, memory and time limits; sign-ins are kept in
+  your system's keychain.
 - **One app, one layout, five platforms.** The same places, words, steps
   and layout in every app, Jellyfesh Web's, each drawn natively over one
   Rust core ([`docs/ui.md`](docs/ui.md), ADR-0023). English, Simplified
@@ -79,20 +88,22 @@
 
 ## Platforms
 
-| App | Requirements | Status in v0.1.0 |
+| App | Requirements | Status in v0.1.1 |
 | --- | --- | --- |
-| **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Released. Built and tested by CI; signed and notarized when the release has the Apple signing secrets. |
-| **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Released. One installer; built, tested and started by CI on every change; signed when the release has the Windows signing secrets. |
-| **Linux** (GTK 4, libadwaita) | GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Debian 13, Fedora 40 and later) | Released. Flatpak (with its GNOME runtime from Flathub); `platforms/linux/packaging/` also makes a tarball. |
-| **Android** (Jetpack Compose) | Android 8 or later | Released. Built and tested by CI; asks for Local Network access on Android 17. |
+| **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Released. A disk image, or an installer package for you or for all users; built and tested by CI; signed and notarized when the release has the Apple signing secrets (the installer package also needs its Developer ID Installer secrets). |
+| **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Released. One installer, for you or for all users, in the folder you choose; built, tested and started by CI on every change; signed when the release has the Windows signing secrets. |
+| **Linux** (GTK 4, libadwaita) | x86_64, with Flatpak; the tarball needs GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Debian 13, Fedora 40 and later) | Released. Flatpak (with its GNOME runtime from Flathub), or a tarball whose `install.sh` asks where to install. |
+| **Android** (Jetpack Compose) | Android 8 or later | Released, as an unofficial APK unless the release has Jellyfesh's Android signing key. Built and tested by CI; asks for Local Network access on Android 17. |
 | **Jellyfesh Web** (Svelte, WebAssembly) | A current Chromium-based browser (others untested) | Released. Online at the website's `/app/` and as a static folder to host yourself. |
 
 The macOS, Windows and Android apps are built and tested by continuous
-integration on every change (the Windows app is also started there) but
-have not yet been run on physical devices by the project; see the release
-notes' known limitations. Jellyfesh is free, Radio, downloads and QR
-sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting and
-Customize, unlocked with a code in Settings › Extensions › Jellyfesh Pro
+integration on every change (the Windows app is also started there), but
+this release's builds have not been run on physical devices; see the
+release notes' known limitations. Jellyfesh is free, Radio, downloads and
+QR sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting and
+Customize, unlocked with a code in Settings › Extensions › Jellyfesh Pro.
+A code can have an expiry date and, in builds made with the Jellyfesh Pro
+server, a device limit
 ([ADR-0021](docs/adr/0021-jellyfesh-pro.md),
 [ADR-0032](docs/adr/0032-pro-codes.md),
 [ADR-0043](docs/adr/0043-pro-devices-limits-expiry-review.md)).
@@ -134,15 +145,19 @@ with downloads for each platform: `Jellyfesh-<version>-macOS.dmg` (drag
 Jellyfesh into any folder) and `-macOS.pkg` (an installer, for you or for all
 users), `-Windows-Setup.exe` (x64 and Arm64: for you without administrator
 rights, or for all users, in a folder you choose), `-Linux.flatpak` and
-`-Linux-x86_64.tar.gz` (its `install.sh` asks where), `-Android.apk` and
-`-Web.zip`, plus `-Community-Plugins.zip` with the unofficial plugins as
-files (the apps include them; the zip is for installing one again after
-uninstalling it), and `SHA256SUMS.txt`. Each release's text says how to
-install each file, and the [installation guide](docs/install.md) has each
-platform's steps, where Jellyfesh goes and how to choose another folder,
-and how to uninstall. A build that is not signed yet says so there: macOS
-then asks you to allow the app once in System Settings › Privacy &
-Security, and Windows SmartScreen may ask you to confirm.
+`-Linux-x86_64.tar.gz` (its `install.sh` asks where), `-Android.apk`
+(`-Android-Unofficial.apk` when the release is built without Jellyfesh's
+Android signing key: a later version can't install over it, so uninstall it
+first) and `-Web.zip`, plus `-Community-Plugins.zip` with the unofficial
+plugins as files (the apps include them; the zip is for installing one
+again after uninstalling it), and `SHA256SUMS.txt`. Each release's text
+says how to install each file, and the
+[installation guide](docs/install.md) has each platform's steps, where
+Jellyfesh goes and how to choose another folder, and how to uninstall. A
+build that is not signed yet says so in the release's text: macOS then asks
+you to allow the app once in System Settings › Privacy & Security, and
+Windows SmartScreen may ask you to confirm. Each installer shows a short
+guide first, and every app opens a welcome guide at its first launch.
 
 ## Building from source
 
@@ -169,6 +184,7 @@ built with [`tools/jf-plugin`](tools/jf-plugin/) and the SDK in
 | Topic | Where |
 | --- | --- |
 | Release notes and version history | [`docs/releases/`](docs/releases/), [`CHANGELOG.md`](CHANGELOG.md) |
+| Installing, where each app goes and how to uninstall | [`docs/install.md`](docs/install.md) |
 | One UI in every app (places, words, settings, keys, Luminous) | [`docs/ui.md`](docs/ui.md) |
 | The core API and the FFI | [`docs/core-api.md`](docs/core-api.md), [`docs/ffi.md`](docs/ffi.md) |
 | Plugins: SDK, authoring, official plugins | [`docs/plugins/`](docs/plugins/) |
