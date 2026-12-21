@@ -21,7 +21,10 @@ struct SignInFlow: Identifiable, Equatable {
     var pluginName: String
     var method: SignInMethod
     var window: SignInWindow = .settings
-    /// The core's flow id, from its first step.
+    /// The core's flow id: the id of the command that started the flow (BeginLogin, AddAccount or
+    /// ConnectSource), known as soon as it is sent (docs/core-api.md). The sheet follows that flow
+    /// only, and cancels it when it closes, even before the first step. Nil when the command could
+    /// not be sent.
     var flow: UInt64?
     /// The step to show; nil while the core prepares the first one.
     var step: SignInStep?
@@ -279,8 +282,8 @@ final class SourcesStore {
     /// new account is the active one.
     func addAccount(_ plugin: SourcePlugin, method: SignInMethod, in window: SignInWindow = .settings) {
         commitSettings(plugin.id)
-        let flowID = startFlow(plugin: plugin.id, pluginName: plugin.name, method: method, window: window)
-        watchSignIn(client.send(.addAccount(plugin: plugin.id, method: method)), flow: flowID)
+        startFlow(plugin: plugin.id, pluginName: plugin.name, method: method, window: window,
+                  with: .addAccount(plugin: plugin.id, method: method))
     }
 
     /// Makes another of a source's accounts the active one.
@@ -302,8 +305,8 @@ final class SourcesStore {
     func beginSignIn(_ plugin: SourcePlugin, method: SignInMethod, in window: SignInWindow = .settings) {
         // The core handles commands in order: an address still in its field arrives first.
         commitSettings(plugin.id)
-        let flowID = startFlow(plugin: plugin.id, pluginName: plugin.name, method: method, window: window)
-        watchSignIn(client.send(.beginLogin(plugin: plugin.id, method: method)), flow: flowID)
+        startFlow(plugin: plugin.id, pluginName: plugin.name, method: method, window: window,
+                  with: .beginLogin(plugin: plugin.id, method: method))
     }
 
     /// Whether `connect` can go ahead: a service on the person's own server needs its address.
@@ -320,23 +323,28 @@ final class SourcesStore {
         // Anything still typed into the plugin's settings goes first, so it cannot replace this
         // address afterwards.
         commitSettings(preset.plugin)
-        let flowID = startFlow(plugin: preset.plugin, pluginName: preset.name, method: method, window: window)
         let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let command = CoreCommand.connectSource(preset: preset.id, address: preset.needsAddress ? trimmed : nil,
                                                 method: method)
-        watchSignIn(client.send(command), flow: flowID)
+        startFlow(plugin: preset.plugin, pluginName: preset.name, method: method, window: window, with: command)
     }
 
-    /// Shows a new flow in the sign-in sheet and returns its id. A flow the core is still running
-    /// is cancelled first: the sheet follows one flow at a time.
+    /// Shows a new flow in the sign-in sheet and sends `command`, which starts it. A flow the core
+    /// is still running is cancelled first: the sheet follows one flow at a time. The core numbers
+    /// the new flow with the command's id, so the sheet knows its flow before any step arrives and
+    /// takes no step of another flow (such as the "cancelled" that ends the one it replaced).
     private func startFlow(plugin: String, pluginName: String, method: SignInMethod,
-                           window: SignInWindow) -> UUID {
+                           window: SignInWindow, with command: CoreCommand) {
         if let current = signIn, !current.isOver, let flow = current.flow {
             client.send(.cancelLogin(plugin: current.plugin, flow: flow))
         }
         let flowID = UUID()
         signIn = SignInFlow(id: flowID, plugin: plugin, pluginName: pluginName, method: method, window: window)
-        return flowID
+        let sent = client.send(command)
+        if sent != 0 {
+            signIn?.flow = sent
+        }
+        watchSignIn(sent, flow: flowID)
     }
 
     /// A failed sign-in command ends its flow with the reason (or the "not available" notice).
@@ -352,11 +360,10 @@ final class SourcesStore {
         }
     }
 
-    /// A step of a sign-in flow.
+    /// A step of a sign-in flow: the sheet's own flow's only, the one its command started.
     func apply(signIn update: SignInUpdate) {
-        guard var flow = signIn, flow.plugin == update.plugin else { return }
-        if let known = flow.flow, known != update.flow { return }
-        flow.flow = update.flow
+        guard var flow = signIn, flow.plugin == update.plugin, let mine = flow.flow, mine == update.flow
+        else { return }
         flow.step = update.step
         signIn = flow
     }
