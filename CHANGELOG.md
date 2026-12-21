@@ -20,6 +20,16 @@ Design steps before the first code release are tagged `step-0.x`
   earlier folder (a Jellyfesh still running from it is closed first, after
   asking). Your settings, library and sign-ins stay where they are. The
   Ready to Install page wraps its long lines instead of cutting them off.
+- **Signing in** (macOS, Windows, Linux and Android): a sign-in sheet could
+  show only the word "cancelled" with Done, and never its QR code or form,
+  as with QQ Music (Unofficial). It happened after an earlier sign-in to the
+  same source was closed before its first step came (while the QR code was
+  still on its way) or was started twice in quick succession: that earlier
+  sign-in went on unseen, and the next sheet showed its end as its own. Each
+  try after that could end the same way while the hidden sign-in ran (up to
+  five minutes for a QR code). A sheet now shows only the sign-in it started,
+  and closing it stops that sign-in at once, whatever step it has reached.
+  Jellyfesh Web was not affected.
 - **Linux:** Now Playing's artist and album names were always underlined
   in the accent colour; they are in the line's ink and underlined while the
   pointer is over the line, the name under it in the darker ink, as
