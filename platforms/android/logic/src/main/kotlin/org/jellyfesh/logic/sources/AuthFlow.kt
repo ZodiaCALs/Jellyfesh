@@ -18,7 +18,10 @@ import org.jellyfesh.logic.core.SourcesSnapshot
 data class AuthSession(
     val plugin: String,
     val method: AuthMethod,
-    /** The core's flow id, known from the first step. */
+    /**
+     * The core's flow id: the id of the command that started the flow ([AuthFlow.started]), known as
+     * soon as it is sent, before any step. Null until then, or when the core has stopped.
+     */
     val flow: Long? = null,
     val step: AuthStep? = null,
     /** What the person typed into an [AuthStep.AskFields] form. Secrets live only here. */
@@ -61,12 +64,24 @@ object AuthFlow {
         return AuthSession(preset.plugin, method) to Command.ConnectSource(preset.id, server, method)
     }
 
-    /** Applies a step from the core; steps for other plugins or flows are ignored. */
+    /**
+     * The session once [command] (the id [begin], [addAccount] or [connect]'s command was sent with)
+     * started its flow: the core numbers a flow with the id of the command that started it
+     * (docs/core-api.md "Signing in"), so the sheet follows its own flow, and can cancel it, before
+     * its first step arrives. 0 (the core has stopped) starts nothing: no step is taken.
+     */
+    fun started(session: AuthSession, command: Long): AuthSession = session.copy(flow = command.takeIf { it > 0 }, step = null)
+
+    /**
+     * Applies a step from the core: only one of the session's own flow. Steps for other plugins or
+     * flows are ignored, also before the first step of its own: v0.1.1 took the first step it saw for
+     * the plugin, so a sheet opened again showed the "cancelled" that ended the flow it replaced.
+     */
     fun onUpdate(session: AuthSession?, update: AuthUpdate): AuthSession? {
         if (session == null || update.plugin != session.plugin) return session
-        if (session.flow != null && session.flow != update.flow) return session
+        if (session.flow == null || session.flow != update.flow) return session
         val values = if (update.step is AuthStep.AskFields) session.values.filterKeys { k -> update.step.fields.any { it.name == k } } else session.values
-        return session.copy(flow = update.flow, step = update.step, values = values)
+        return session.copy(step = update.step, values = values)
     }
 
     fun urlOpened(session: AuthSession, url: String): AuthSession = session.copy(openedUrl = url)

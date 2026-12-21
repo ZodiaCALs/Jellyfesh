@@ -133,8 +133,9 @@ private fun SignInContent(name: String, start: Pair<AuthSession, Command>, dismi
     var commandId by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(start) {
-        session = started
         commandId = graph.send(begin)
+        // The flow is numbered with this command's id: the sheet follows it from now on.
+        session = AuthFlow.started(started, commandId)
         if (commandId == 0L) failure = context.getString(R.string.sign_in_unavailable)
     }
     LaunchedEffect(started.plugin) {
@@ -197,8 +198,8 @@ private fun SignInContent(name: String, start: Pair<AuthSession, Command>, dismi
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     JfButton(stringResource(R.string.action_close), dismiss, style = ButtonStyle.Quiet)
                     JfButton(stringResource(R.string.action_retry), {
-                        session = started
                         commandId = graph.send(begin)
+                        session = AuthFlow.started(started, commandId)
                     }, style = ButtonStyle.Accent)
                 }
             }
