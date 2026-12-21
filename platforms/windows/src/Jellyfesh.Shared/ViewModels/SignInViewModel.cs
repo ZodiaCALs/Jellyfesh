@@ -130,6 +130,12 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
 
     /// <summary>The last SubmitLogin sent: its failure ends the flow as BeginLogin's does.</summary>
     private ulong? _submitted;
+
+    /// <summary>
+    /// The core's flow: the id of the command that started it (<see cref="_request"/>; docs/core-api.md),
+    /// known as soon as it is sent. The dialog follows that flow only, and Cancel stops it even before
+    /// its first step. Null until <see cref="Begin"/>, or when the core had shut down.
+    /// </summary>
     private ulong? _flow;
     private bool _openedUrl;
 
@@ -232,6 +238,7 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
     {
         Stage = SignInStage.Starting;
         _request = _s.SendHandled(_start);
+        _flow = _request == 0 ? null : _request;
     }
 
     [RelayCommand]
@@ -283,8 +290,9 @@ public sealed partial class SignInViewModel : ObservableObject, IDisposable
     {
         switch (e)
         {
-            case CoreEvent.Auth { Update: var u } when u.Plugin == Plugin.Id && (_flow is null || _flow == u.Flow):
-                _flow = u.Flow;
+            // This dialog's flow only: never a step of another (such as the "cancelled" that ends a
+            // flow a newer sign-in to the same source replaced), even before this flow's first step.
+            case CoreEvent.Auth { Update: var u } when u.Plugin == Plugin.Id && _flow == u.Flow:
                 Apply(u.Step);
                 break;
             // Starting or answering the flow failed (the flow may already be over in the core, as when a

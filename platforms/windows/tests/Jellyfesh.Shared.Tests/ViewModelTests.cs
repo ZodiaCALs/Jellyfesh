@@ -406,23 +406,25 @@ public class ViewModelTests
         flow.Finished += f => finished = f;
         flow.Begin();
         Assert.Equal(new CoreCommand.BeginLogin("org.sub", AuthMethod.Qr), h.Core.Sent[^1]);
+        // The core numbers the flow with the id of the command that started it.
+        var mine = h.Core.LastSentId<CoreCommand.BeginLogin>();
 
-        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", 5, new AuthStep.ShowQr("https://login.example/q?c=1", null))));
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", mine, new AuthStep.ShowQr("https://login.example/q?c=1", null))));
         Assert.Equal(SignInStage.ShowQr, flow.Stage);
         Assert.NotNull(flow.Qr);
 
-        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", 5, new AuthStep.AskFields([new AuthField("user", "User", false, null), new AuthField("password", "Password", true, null)]))));
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", mine, new AuthStep.AskFields([new AuthField("user", "User", false, null), new AuthField("password", "Password", true, null)]))));
         flow.Fields[0].Value = "ana";
         flow.Fields[1].Value = "secret";
         flow.SubmitCommand.Execute(null);
         var submit = h.Core.LastSent<CoreCommand.SubmitLogin>();
-        Assert.Equal(5ul, submit.Flow);
+        Assert.Equal(mine, submit.Flow);
         Assert.Contains(new KeyValuePair<string, string>("password", "secret"), submit.Fields);
         Assert.Equal(string.Empty, flow.Fields[1].Value);
 
-        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", 6, new AuthStep.Done("other flow")))); // not ours
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", mine + 1, new AuthStep.Done("other flow")))); // not ours
         Assert.Null(finished);
-        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", 5, new AuthStep.Done("ana@music.example"))));
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", mine, new AuthStep.Done("ana@music.example"))));
         Assert.Same(flow, finished);
         Assert.Equal("ana@music.example", flow.Account);
     }
@@ -493,8 +495,9 @@ public class ViewModelTests
         Assert.Equal(AuthMethod.PasswordExchange, flow.Method);
         Assert.Equal(SignInStage.Starting, flow.Stage);
 
-        // The steps arrive as the plugin's Auth events, as for its own Sign in.
-        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.jellyfesh.subsonic", 4, new AuthStep.AskFields([new AuthField("username", "User Name", false, null)]))));
+        // The steps arrive as the plugin's Auth events, as for its own Sign in, numbered with ConnectSource's id.
+        var connecting = h.Core.LastSentId<CoreCommand.ConnectSource>();
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.jellyfesh.subsonic", connecting, new AuthStep.AskFields([new AuthField("username", "User Name", false, null)]))));
         Assert.Equal(SignInStage.AskFields, flow.Stage);
         flow.Fields[0].Value = "ana";
         flow.SubmitCommand.Execute(null);
