@@ -9,6 +9,9 @@
   ADR-0033 §1 (every direct download includes the unofficial plugins)
 * Amended: 2026-12-19, with ADR-0043 §8 (builds made with the Pro server
   say so in the welcome guide and the installers' guides, §1 and §2)
+* Amended: 2026-12-21, v0.1.1 hotfix (§3, Windows Setup): the destination
+  page shows at an update too, so the folder can be changed after the first
+  install ("still cant choose the folder")
 
 ## Context
 
@@ -122,12 +125,20 @@ release's text link them.
 
 * **Windows Setup:** for the current user by default, or for all users from
   Setup's first dialog; the guide before the folder; the destination page at
-  the first install (an update stays where Jellyfesh is). Because an update
+  every install (`DisableDirPage=no`), at an update suggesting the folder
+  Jellyfesh is in. Another folder there moves Jellyfesh: a copy still running
+  from the earlier folder is closed first, after asking
+  (`RegisterExtraCloseApplicationsResource`), and the earlier folder is
+  removed once the new one holds Jellyfesh (`CurStepChanged`, `ssPostInstall`;
+  never when one folder is inside the other). Until the 2026-12-21 hotfix the
+  page showed at the first install only (`auto`), and the owner found no way
+  to change the folder afterwards. Because an update
   empties Jellyfesh's folder, Setup accepts only a new, empty or earlier
   Jellyfesh folder, on the page and again in `PrepareToInstall`, and empties a
   folder only when it holds `Jellyfesh.exe`. The Ready page shows the folder,
-  for whom, and where the settings stay. Chinese joins once the compiler has
-  it (Inno Setup 7); the guide is ready in all four languages.
+  for whom, and where the settings stay, its long lines wrapped. Chinese joins
+  once the compiler has it (Inno Setup 7); the guide is ready in all four
+  languages.
 * **macOS:** `Jellyfesh-<version>-macOS.pkg` (`productbuild`): no licence
   step; Install for me only (`~/Applications`) or for all users
   (`/Applications`); the component never relocated onto another copy. The

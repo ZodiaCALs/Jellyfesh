@@ -64,10 +64,12 @@ Windows 10 version 1809 or later, on an x64 or Arm64 PC. Run
 4. **Ready to Install** shows the folder, for whom, and where your settings
    stay, before anything is copied.
 
-An update installs where Jellyfesh already is, in the same way (for you or
-for everyone), without asking for the folder again; to move Jellyfesh,
-uninstall it first. If SmartScreen appears for a Setup that is not signed
-yet, choose **More info**, then **Run anyway**.
+An update installs in the same way (for you or for everyone) and asks for the
+folder again, suggesting the one Jellyfesh is in. Choose another folder to
+move Jellyfesh there: once it is in the new folder, Setup removes the earlier
+one (a Jellyfesh still running from it is closed first, after asking). Your
+settings, library and sign-ins stay where they are. If SmartScreen appears for
+a Setup that is not signed yet, choose **More info**, then **Run anyway**.
 
 For scripts, Setup takes Inno Setup's options, among them:
 

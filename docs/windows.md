@@ -384,18 +384,24 @@ From v0.1.1 (ADR-0042) the person chooses where:
   Jellyfesh Pro adds and how a code unlocks it, privacy in short, and links to
   the Licence Agreement, Privacy Policy and Terms of Sale on the website. There
   is no licence page: the legal texts are drafts (ADR-0042 §5).
-* **The folder** on Select Destination Location (`DisableDirPage=auto`: shown
-  at the first install; an update installs where Jellyfesh already is, so to
-  move it, uninstall it first). `/DIR="folder"` names it in a silent install.
+* **The folder** on Select Destination Location, at every install
+  (`DisableDirPage=no`): an update suggests the folder Jellyfesh is in
+  (`UsePreviousAppDir`), and choosing another moves Jellyfesh there. A
+  Jellyfesh still running from the earlier folder is closed first, after
+  asking (`RegisterExtraCloseApplicationsResource`), and once the new folder
+  holds Jellyfesh the earlier one is removed (`CurStepChanged` at
+  `ssPostInstall`; never when one folder is inside the other); the Start menu
+  shortcut and Installed apps lead to the new folder. `/DIR="folder"` names
+  it in a silent install, an update too, as CI checks.
   As an update empties Jellyfesh's folder first, Setup accepts only a new,
   empty or earlier Jellyfesh folder (one with `Jellyfesh.exe`): another folder
   that holds files is refused on the page (a silent install, which passes the
   page too, then ends with exit code 1, as CI sees) and again before anything
-  is copied (`PrepareToInstall`, for an update, which skips the page: exit
-  code 7), and the folder is emptied only when it holds `Jellyfesh.exe`.
+  is copied (`PrepareToInstall`: exit code 7 when silent), and the folder is
+  emptied only when it holds `Jellyfesh.exe`.
 * **Ready to Install** shows the folder, for whom, and that the settings and
   library stay in `%APPDATA%\Jellyfesh` and `%LOCALAPPDATA%\Jellyfesh`, also
-  after an uninstall.
+  after an uninstall, its long lines wrapped rather than scrolled sideways.
 
 Setup's languages are English and Japanese, and Simplified and Traditional
 Chinese when the compiler has their official translations (Inno Setup 7.0 and
