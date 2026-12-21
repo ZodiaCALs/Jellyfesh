@@ -56,9 +56,10 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ; {autopf} is %LOCALAPPDATA%\Programs per user, C:\Program Files for all users.
 DefaultDirName={autopf}\Jellyfesh
-; The person chooses the folder; an update installs where Jellyfesh already is (UsePreviousAppDir,
-; the default), so the page shows only the first time. The Ready to Install page always shows it.
-DisableDirPage=auto
+; The person chooses the folder, at an update too: the page suggests the one Jellyfesh is in
+; (UsePreviousAppDir, the default), and another folder moves Jellyfesh there (CurStepChanged below
+; removes the earlier one). The Ready to Install page always shows it.
+DisableDirPage=no
 AlwaysShowDirOnReadyPage=yes
 DisableProgramGroupPage=yes
 ; 64-bit Windows 10 version 1809 or later, on x64 or Arm64 processors.
@@ -186,8 +187,8 @@ begin
   end;
 end;
 
-// Before anything is copied, whether or not the folder page was shown (an update skips it, and
-// /DIR= may name another folder): Setup stops with the message (exit code 7 when silent).
+// Before anything is copied, whether or not the folder page was shown (a silent install skips it,
+// and /DIR= may name another folder): Setup stops with the message (exit code 7 when silent).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
@@ -209,4 +210,64 @@ begin
     + NewLine + NewLine + CustomMessage('JfReadyData');
   if MemoTasksInfo <> '' then
     Result := Result + NewLine + NewLine + MemoTasksInfo;
+end;
+
+// Ready to Install wraps its long lines (where the settings stay) instead of scrolling sideways.
+procedure InitializeWizard;
+begin
+  WizardForm.ReadyMemo.ScrollBars := ssVertical;
+  WizardForm.ReadyMemo.WordWrap := True;
+end;
+
+// Whether Inner is Outer or a folder inside it.
+function IsSameOrInside(const Inner, Outer: String): Boolean;
+begin
+  Result := Pos(Lowercase(AddBackslash(Outer)), Lowercase(AddBackslash(Inner))) = 1;
+end;
+
+// The folder of the Jellyfesh this Setup moves: at an update, the earlier folder when another one
+// was chosen (neither inside the other) and it holds Jellyfesh; else ''.
+function MovedFrom: String;
+var
+  Previous, Chosen: String;
+begin
+  Result := '';
+  Previous := WizardForm.PrevAppDir;
+  Chosen := ExpandConstant('{app}');
+  if (Previous <> '') and not IsSameOrInside(Previous, Chosen) and not IsSameOrInside(Chosen, Previous)
+    and IsJellyfeshFolder(Previous) then
+    Result := Previous;
+end;
+
+// A move also closes a Jellyfesh still running from the earlier folder (after asking, as for the
+// files Setup replaces), so that folder can go.
+procedure RegisterExtraCloseApplicationsResources;
+var
+  Previous: String;
+begin
+  Previous := MovedFrom;
+  if Previous <> '' then
+#if Ver < EncodeVer(7, 0, 0)
+    RegisterExtraCloseApplicationsResource(False, AddBackslash(Previous) + 'Jellyfesh.exe');
+#else
+    RegisterExtraCloseApplicationsResource(AddBackslash(Previous) + 'Jellyfesh.exe');
+#endif
+end;
+
+// After a move, once Jellyfesh is in its new folder: the earlier folder goes (Jellyfesh's folder
+// holds only Jellyfesh, see IsUsableFolder). The Start menu shortcut and the entry in Installed
+// apps already lead to the new folder; the settings, library and sign-ins stay where they are.
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Previous: String;
+begin
+  if CurStep <> ssPostInstall then
+    Exit;
+  Previous := MovedFrom;
+  if Previous = '' then
+    Exit;
+  if DelTree(Previous, True, True, True) then
+    Log('Moved Jellyfesh: removed the earlier folder ' + Previous)
+  else
+    Log('Moved Jellyfesh: could not remove all of the earlier folder ' + Previous);
 end;

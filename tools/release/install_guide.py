@@ -164,8 +164,8 @@ WINDOWS = {
         "all": "For all users: C:\\Program Files\\Jellyfesh; Windows asks for an administrator’s permission.",
         "other": "Another folder: choose Browse… on the next page. Choose a new or empty folder: an update "
                  "replaces everything in Jellyfesh’s folder, so Setup refuses a folder that holds other files.",
-        "update": "An update installs where Jellyfesh already is; to move it, uninstall it first. The Ready to "
-                  "Install page shows the folder before anything is copied.",
+        "update": "An update suggests the folder Jellyfesh is in; choose another to move Jellyfesh there (the "
+                  "earlier folder is removed). The Ready to Install page shows the folder before anything is copied.",
         "data": "Your settings, library and sign-ins are kept apart from the app (%APPDATA%\\Jellyfesh, "
                 "%LOCALAPPDATA%\\Jellyfesh and Windows Credential Manager) and stay when you uninstall Jellyfesh.",
         "uninstall": "To uninstall: Settings › Apps › Installed apps › Jellyfesh › Uninstall.",
@@ -178,7 +178,7 @@ WINDOWS = {
         "all": "すべてのユーザー：C:\\Program Files\\Jellyfesh。Windows が管理者の許可を求めます。",
         "other": "ほかのフォルダ：次のページの「参照」で選びます。新しいフォルダか空のフォルダを選んでください。"
                  "アップデートでは Jellyfesh のフォルダの中身がすべて置き換わるため、ほかのファイルがあるフォルダは選べません。",
-        "update": "アップデートは、Jellyfesh がすでにあるフォルダにインストールされます。移動するときは、先にアンインストールしてください。"
+        "update": "アップデートでは、Jellyfesh が今あるフォルダが表示されます。別のフォルダを選ぶと、Jellyfesh はそこへ移動します（前のフォルダは削除されます）。"
                   "コピーを始める前に、「インストール準備完了」ページでフォルダを確認できます。",
         "data": "設定、ライブラリ、サインイン情報はアプリとは別に保存され（%APPDATA%\\Jellyfesh、%LOCALAPPDATA%\\Jellyfesh、"
                 "Windows の資格情報マネージャー）、アンインストールしても残ります。",
@@ -191,7 +191,8 @@ WINDOWS = {
         "all": "所有用户：C:\\Program Files\\Jellyfesh；Windows 会请求管理员许可。",
         "other": "其他文件夹：在下一页点“浏览”选择。请选择新的或空的文件夹：更新会替换 Jellyfesh 文件夹中的所有内容，"
                  "因此安装程序不接受已有其他文件的文件夹。",
-        "update": "更新会安装到 Jellyfesh 已在的文件夹；如需移动，请先卸载。复制文件前，“准备安装”页面会显示该文件夹。",
+        "update": "更新时会建议 Jellyfesh 当前所在的文件夹；选择其他文件夹即可将 Jellyfesh 移到那里（原来的文件夹会被删除）。"
+                  "复制文件前，“准备安装”页面会显示该文件夹。",
         "data": "你的设置、资料库和登录信息与应用分开保存（%APPDATA%\\Jellyfesh、%LOCALAPPDATA%\\Jellyfesh 和 Windows 凭据管理器），"
                 "卸载 Jellyfesh 后仍会保留。",
         "uninstall": "卸载方法：设置 › 应用 › 安装的应用 › Jellyfesh › 卸载。",
@@ -203,7 +204,8 @@ WINDOWS = {
         "all": "所有使用者：C:\\Program Files\\Jellyfesh；Windows 會要求系統管理員許可。",
         "other": "其他資料夾：在下一頁按「瀏覽」選擇。請選擇新的或空的資料夾：更新會取代 Jellyfesh 資料夾中的所有內容，"
                  "因此安裝程式不接受已有其他檔案的資料夾。",
-        "update": "更新會安裝到 Jellyfesh 已在的資料夾；如需移動，請先解除安裝。複製檔案前，「準備安裝」頁面會顯示該資料夾。",
+        "update": "更新時會建議 Jellyfesh 目前所在的資料夾；選擇其他資料夾即可將 Jellyfesh 移到那裡（原本的資料夾會被刪除）。"
+                  "複製檔案前，「準備安裝」頁面會顯示該資料夾。",
         "data": "你的設定、資料庫和登入資訊與應用程式分開儲存（%APPDATA%\\Jellyfesh、%LOCALAPPDATA%\\Jellyfesh 和 Windows 認證管理員），"
                 "解除安裝 Jellyfesh 後仍會保留。",
         "uninstall": "解除安裝方法：設定 › 應用程式 › 已安裝的應用程式 › Jellyfesh › 解除安裝。",

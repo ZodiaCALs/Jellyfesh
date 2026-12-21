@@ -387,9 +387,10 @@ jobs:
       - name: Portable tests
         run: dotnet test --solution platforms/windows/Jellyfesh.Portable.slnf
       # Setup (ADR-0042), compiled as release.yml compiles it: silently for this user into a folder
-      # chosen with /DIR= (a path with spaces), with its Start menu shortcut, and uninstalled; a
-      # folder that holds other files refused and left as it was; and for all users, in Program Files
-      # with the Start menu of all users, and uninstalled.
+      # chosen with /DIR= (a path with spaces), with its Start menu shortcut; an update into another
+      # folder, which moves it, then one in place; uninstalled; a folder that holds other files
+      # refused and left as it was; and for all users, in Program Files with the Start menu of all
+      # users, and uninstalled.
       - name: Setup into a chosen folder, for this user and for all users (platforms/windows/scripts/installer.ps1)
         shell: pwsh
         run: |
@@ -413,7 +414,28 @@ jobs:
           }
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Jellyfesh.lnk'
           if (-not (Test-Path $shortcut)) { throw "no Start menu shortcut at $shortcut" }
-          Invoke-Uninstall $chosen
+          # An update into another folder moves Jellyfesh: the earlier folder goes, and the Start
+          # menu shortcut and Installed apps lead to the new one.
+          $moved = Join-Path $env:RUNNER_TEMP 'Moved Folder\Jellyfesh'
+          $code = Invoke-Setup @('/CURRENTUSER', "/DIR=`"$moved`"") "$env:RUNNER_TEMP\setup-moved.log"
+          if ($code -ne 0 -or -not (Test-Path (Join-Path $moved 'Jellyfesh.exe'))) {
+            Get-Content "$env:RUNNER_TEMP\setup-moved.log"; throw "the update into $moved exited with $code"
+          }
+          if (Test-Path $chosen) {
+            Get-Content "$env:RUNNER_TEMP\setup-moved.log"; throw "the update into $moved left the earlier folder $chosen"
+          }
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+          if ($target -ne (Join-Path $moved 'Jellyfesh.exe')) { throw "the Start menu shortcut leads to $target" }
+          $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{9AC75CB1-82E8-4F40-B9EB-72E1AB627A4E}_is1'
+          $location = (Get-ItemProperty $entry).InstallLocation.TrimEnd('\')
+          if ($location -ne $moved) { throw "Installed apps has Jellyfesh in $location" }
+          # An update without /DIR= stays in the folder Jellyfesh is in.
+          $code = Invoke-Setup @('/CURRENTUSER') "$env:RUNNER_TEMP\setup-again.log"
+          if ($code -ne 0 -or -not (Test-Path (Join-Path $moved 'Jellyfesh.exe'))) {
+            Get-Content "$env:RUNNER_TEMP\setup-again.log"; throw "the update in place exited with $code"
+          }
+          "an update into another folder: moved, and the next update stayed there"
+          Invoke-Uninstall $moved
           $busy = Join-Path $env:RUNNER_TEMP 'Busy Folder'
           New-Item -ItemType Directory -Force $busy | Out-Null
           Set-Content (Join-Path $busy 'keep.txt') 'not Jellyfesh'
@@ -430,7 +452,7 @@ jobs:
           $common = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Jellyfesh.lnk'
           if (-not (Test-Path $common)) { throw "no Start menu shortcut for all users at $common" }
           Invoke-Uninstall $everyone
-          'Setup: a chosen folder for this user, a refused folder and an install for all users, as expected'
+          'Setup: a chosen folder for this user, a move to another folder, a refused folder and an install for all users, as expected'
 
   # The published Windows app starts (docs/windows.md, "When Jellyfesh does not start"):
   # Jellyfesh.exe --smoke-test starts the core and the main window, opens every page and closes,

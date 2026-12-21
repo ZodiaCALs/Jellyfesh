@@ -7,7 +7,7 @@ Jellyfesh installs for you only or for all users of this PC (Setup asks at its s
   • For you only: %LOCALAPPDATA%\Programs\Jellyfesh, without administrator rights.
   • For all users: C:\Program Files\Jellyfesh; Windows asks for an administrator’s permission.
   • Another folder: choose Browse… on the next page. Choose a new or empty folder: an update replaces everything in Jellyfesh’s folder, so Setup refuses a folder that holds other files.
-An update installs where Jellyfesh already is; to move it, uninstall it first. The Ready to Install page shows the folder before anything is copied.
+An update suggests the folder Jellyfesh is in; choose another to move Jellyfesh there (the earlier folder is removed). The Ready to Install page shows the folder before anything is copied.
 Your settings, library and sign-ins are kept apart from the app (%APPDATA%\Jellyfesh, %LOCALAPPDATA%\Jellyfesh and Windows Credential Manager) and stay when you uninstall Jellyfesh.
 To uninstall: Settings › Apps › Installed apps › Jellyfesh › Uninstall.
 

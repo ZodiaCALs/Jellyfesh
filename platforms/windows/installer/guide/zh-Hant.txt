@@ -7,7 +7,7 @@ Jellyfesh 可以只為你安裝，也可以為這台電腦的所有使用者安�
   • 只為你：%LOCALAPPDATA%\Programs\Jellyfesh，無需系統管理員權限。
   • 所有使用者：C:\Program Files\Jellyfesh；Windows 會要求系統管理員許可。
   • 其他資料夾：在下一頁按「瀏覽」選擇。請選擇新的或空的資料夾：更新會取代 Jellyfesh 資料夾中的所有內容，因此安裝程式不接受已有其他檔案的資料夾。
-更新會安裝到 Jellyfesh 已在的資料夾；如需移動，請先解除安裝。複製檔案前，「準備安裝」頁面會顯示該資料夾。
+更新時會建議 Jellyfesh 目前所在的資料夾；選擇其他資料夾即可將 Jellyfesh 移到那裡（原本的資料夾會被刪除）。複製檔案前，「準備安裝」頁面會顯示該資料夾。
 你的設定、資料庫和登入資訊與應用程式分開儲存（%APPDATA%\Jellyfesh、%LOCALAPPDATA%\Jellyfesh 和 Windows 認證管理員），解除安裝 Jellyfesh 後仍會保留。
 解除安裝方法：設定 › 應用程式 › 已安裝的應用程式 › Jellyfesh › 解除安裝。
 

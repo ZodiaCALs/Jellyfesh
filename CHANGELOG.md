@@ -14,6 +14,12 @@ Design steps before the first code release are tagged `step-0.x`
 
 ### Fixed
 
+- **Windows:** Setup asked for the folder only at the first install, so an
+  update could not change it. It now asks every time, suggesting the folder
+  Jellyfesh is in; choosing another moves Jellyfesh there and removes the
+  earlier folder (a Jellyfesh still running from it is closed first, after
+  asking). Your settings, library and sign-ins stay where they are. The
+  Ready to Install page wraps its long lines instead of cutting them off.
 - **Linux:** Now Playing's artist and album names were always underlined
   in the accent colour; they are in the line's ink and underlined while the
   pointer is over the line, the name under it in the darker ink, as
