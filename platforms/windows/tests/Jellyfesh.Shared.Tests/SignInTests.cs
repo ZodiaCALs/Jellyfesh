@@ -32,7 +32,7 @@ public class SignInTests
     {
         var (h, flow) = Begin();
 
-        h.Emit(Step(new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null)));
+        h.Emit(Step(h, new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null)));
 
         Assert.Equal(SignInStage.ShowCode, flow.Stage);
         Assert.Equal("482 913", flow.Code);
@@ -42,7 +42,7 @@ public class SignInTests
         Assert.False(flow.CanSubmit);
 
         // The core polls the plugin; approval on the server ends the flow.
-        h.Emit(Step(new AuthStep.Done("ana")));
+        h.Emit(Step(h, new AuthStep.Done("ana")));
         Assert.Equal(SignInStage.Done, flow.Stage);
     }
 
@@ -52,7 +52,7 @@ public class SignInTests
         var (h, flow) = Begin();
         const string page = "http://192.168.1.20:8096/web/#/quickconnect?code=482913";
 
-        h.Emit(Step(new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null, page)));
+        h.Emit(Step(h, new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null, page)));
         Assert.Equal(SignInStage.ShowCode, flow.Stage);
         Assert.True(flow.HasCodeQr);
         Assert.Equal(page, flow.CodeQrData);
@@ -61,11 +61,11 @@ public class SignInTests
         var drawn = flow.CodeQr;
 
         // Each poll repeats the step: the same page is not drawn again.
-        h.Emit(Step(new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null, page)));
+        h.Emit(Step(h, new AuthStep.ShowCode("482 913", "In Jellyfin, open Quick Connect and enter this code.", null, page)));
         Assert.Same(drawn, flow.CodeQr);
 
         // A code without a page has no QR code and no words for one.
-        h.Emit(Step(new AuthStep.ShowCode("105 377", "In Jellyfin, open Quick Connect and enter this code.", null)));
+        h.Emit(Step(h, new AuthStep.ShowCode("105 377", "In Jellyfin, open Quick Connect and enter this code.", null)));
         Assert.False(flow.HasCodeQr);
         Assert.Null(flow.CodeQrData);
         Assert.Equal(string.Empty, flow.CodeQrScan);
@@ -77,10 +77,10 @@ public class SignInTests
     {
         var (h, flow) = Begin();
 
-        h.Emit(Step(new AuthStep.ShowQr("https://login.example/q", null, "Open the Example app and scan this.")));
+        h.Emit(Step(h, new AuthStep.ShowQr("https://login.example/q", null, "Open the Example app and scan this.")));
         Assert.Equal("Open the Example app and scan this.", flow.QrHint);
 
-        h.Emit(Step(new AuthStep.ShowQr("https://login.example/q2", null)));
+        h.Emit(Step(h, new AuthStep.ShowQr("https://login.example/q2", null)));
         Assert.Equal("Scan the code with the Sub app on your phone.", flow.QrHint);
         Assert.NotNull(flow.Qr);
     }
@@ -89,7 +89,7 @@ public class SignInTests
     public void Sign_in_waits_for_the_required_fields_only()
     {
         var (h, flow) = Begin();
-        h.Emit(Step(new AuthStep.AskFields(
+        h.Emit(Step(h, new AuthStep.AskFields(
         [
             new AuthField("user", "User Name", false, null),
             new AuthField("password", "Password", true, null),
@@ -149,12 +149,12 @@ public class SignInTests
     {
         var (h, flow) = Begin();
 
-        h.Emit(Step(new AuthStep.Failed("The code has expired. Try again.")));
+        h.Emit(Step(h, new AuthStep.Failed("The code has expired. Try again.")));
         Assert.Equal(SignInStage.Failed, flow.Stage);
         Assert.Equal("The code has expired. Try again.", flow.FailureText);
 
         var (h2, other) = Begin();
-        h2.Emit(Step(new AuthStep.Failed(" ")));
+        h2.Emit(Step(h2, new AuthStep.Failed(" ")));
         Assert.Equal("Signing in did not work.", other.FailureText);
     }
 
@@ -162,27 +162,59 @@ public class SignInTests
     public void A_failure_after_the_wait_ends_the_wait()
     {
         var (h, flow) = Begin();
-        h.Emit(Step(new AuthStep.ShowQr("https://music.163.com/login?codekey=k&chainId=c", null)));
-        h.Emit(Step(new AuthStep.Waiting("Scanned. Confirm the sign-in on your phone.")));
+        h.Emit(Step(h, new AuthStep.ShowQr("https://music.163.com/login?codekey=k&chainId=c", null)));
+        h.Emit(Step(h, new AuthStep.Waiting("Scanned. Confirm the sign-in on your phone.")));
         Assert.Equal(SignInStage.Waiting, flow.Stage);
         Assert.False(flow.IsFinished);
 
         const string why = "NetEase Cloud Music turned the sign-in away with a security check that Jellyfesh cannot show (code 8821).";
-        h.Emit(Step(new AuthStep.Failed(why)));
+        h.Emit(Step(h, new AuthStep.Failed(why)));
         Assert.Equal(SignInStage.Failed, flow.Stage);
         Assert.True(flow.IsFinished);
         Assert.Equal(why, flow.FailureText);
 
         // A step of another flow (an earlier one, cancelled) changes nothing.
-        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", 6, new AuthStep.Waiting("old"))));
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", h.Core.LastSentId<CoreCommand.BeginLogin>() + 1, new AuthStep.Waiting("old"))));
         Assert.Equal(SignInStage.Failed, flow.Stage);
+    }
+
+    /// <summary>
+    /// The dialog that said only "cancelled" (v0.1.1, QQ Music): cancelled while the core prepared
+    /// its first step, a dialog could not stop its flow, which went on unseen, and the next dialog
+    /// for the source took that flow's last step, the "cancelled" that ends a login a newer one
+    /// replaces, for its own; its own QR code never showed. A dialog follows the flow its command
+    /// started from the start.
+    /// </summary>
+    [Fact]
+    public void A_dialog_cancelled_before_its_first_step_stops_its_flow_and_the_next_one_ignores_it()
+    {
+        var (h, closed) = Begin();
+        var first = h.Core.LastSentId<CoreCommand.BeginLogin>();
+        Assert.Equal(SignInStage.Starting, closed.Stage);
+        closed.CancelCommand.Execute(null);
+        Assert.Equal(new CoreCommand.CancelLogin("org.sub", first), h.Core.Sent[^1]);
+        closed.Dispose();
+
+        var reopened = new SignInViewModel(h.S, closed.Plugin, AuthMethod.Qr);
+        reopened.Begin();
+        var second = h.Core.LastSentId<CoreCommand.BeginLogin>();
+        Assert.NotEqual(first, second);
+        // The cancelled flow's steps come late, its last one after the new dialog opened.
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", first, new AuthStep.ShowQr("https://login.example/old", null))));
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", first, new AuthStep.Failed("cancelled"))));
+        Assert.Equal(SignInStage.Starting, reopened.Stage);
+        Assert.False(reopened.IsFinished);
+
+        h.Emit(new CoreEvent.Auth(new AuthUpdate("org.sub", second, new AuthStep.ShowQr("https://login.example/new", null))));
+        Assert.Equal(SignInStage.ShowQr, reopened.Stage);
+        Assert.Equal("https://login.example/new", reopened.QrData);
     }
 
     [Fact]
     public void A_form_the_core_could_not_take_ends_the_wait()
     {
         var (h, flow) = Begin();
-        h.Emit(Step(new AuthStep.AskFields([new AuthField("app-id", "App ID", false, null), new AuthField("private-key", "Private Key", true, null)])));
+        h.Emit(Step(h, new AuthStep.AskFields([new AuthField("app-id", "App ID", false, null), new AuthField("private-key", "Private Key", true, null)])));
         flow.Fields[0].Value = "1001";
         flow.Fields[1].Value = "key";
         flow.SubmitCommand.Execute(null);
@@ -196,7 +228,7 @@ public class SignInTests
 
         // Another command's failure is not the flow's.
         var (h2, other) = Begin();
-        h2.Emit(Step(new AuthStep.Waiting("Signing in…")));
+        h2.Emit(Step(h2, new AuthStep.Waiting("Signing in…")));
         h2.Emit(new CoreEvent.CommandFailed(999, "something else"));
         Assert.Equal(SignInStage.Waiting, other.Stage);
     }
@@ -237,7 +269,9 @@ public class SignInTests
         return (h, flow);
     }
 
-    private static CoreEvent Step(AuthStep step) => new CoreEvent.Auth(new AuthUpdate("org.sub", 7, step));
+    /// <summary>A step of the flow the last BeginLogin started: the core numbers a flow with its command's id.</summary>
+    private static CoreEvent Step(AppHarness h, AuthStep step) =>
+        new CoreEvent.Auth(new AuthUpdate("org.sub", h.Core.LastSentId<CoreCommand.BeginLogin>(), step));
 
     private static TableLocalizer Localizer() => new(English);
 
