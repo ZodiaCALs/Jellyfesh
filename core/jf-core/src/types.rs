@@ -549,16 +549,19 @@ pub enum Command {
     /// per plugin, downloads included. Turning the switch off is `SetSettings`
     /// with it off. Refused in store builds.
     AllowCommunityPlugins,
-    /// Start signing in to a source; steps arrive as `Event::Auth`, the
-    /// first one carrying the flow number the other login commands take.
-    /// A new login to the same source cancels the one in progress.
+    /// Start signing in to a source; steps arrive as `Event::Auth`. The
+    /// flow's number, which the other login commands take, is this
+    /// command's id, so an app follows (and can cancel) its flow from the
+    /// moment it sends the command, before the first step arrives. A new
+    /// login to the same source cancels the one in progress.
     BeginLogin {
         plugin: String,
         method: AuthMethod,
     },
     /// Connect to a service from [`SourcesSnapshot::presets`]: sets the
     /// server's address when the service asks for one, turns its plugin on
-    /// and starts signing in with `method`, as `BeginLogin` does.
+    /// and starts signing in with `method`, as `BeginLogin` does (the flow
+    /// is numbered with this command's id).
     ConnectSource {
         preset: String,
         address: Option<String>,
@@ -583,9 +586,10 @@ pub enum Command {
         plugin: String,
     },
     /// Start a login that adds an account to a source (ADR-0029 §1). Steps
-    /// arrive as `Event::Auth`, as for `BeginLogin`; the source's active
-    /// account stays usable meanwhile, and on `Done` the new account becomes
-    /// active. Signing in to an account already listed replaces it.
+    /// arrive as `Event::Auth`, as for `BeginLogin` (the flow is numbered
+    /// with this command's id); the source's active account stays usable
+    /// meanwhile, and on `Done` the new account becomes active. Signing in
+    /// to an account already listed replaces it.
     AddAccount {
         plugin: String,
         method: AuthMethod,
@@ -1892,6 +1896,10 @@ pub enum AuthStep {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AuthUpdate {
     pub plugin: String,
+    /// The flow: the id of the command that started it (`BeginLogin`,
+    /// `AddAccount` or `ConnectSource`). Steps of any other flow, such as
+    /// the `cancelled` that ends a login a newer one replaced, carry
+    /// another number.
     pub flow: u64,
     pub step: AuthStep,
 }

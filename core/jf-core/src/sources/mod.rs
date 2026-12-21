@@ -587,7 +587,8 @@ impl Icons {
     }
 }
 
-/// A login in progress. Dropping it cancels the flow.
+/// A login in progress, under the number of the command that started it
+/// ([`Sources::begin_login`]). Dropping it cancels the flow.
 struct Login {
     plugin: String,
     flow: AuthFlow,
@@ -603,8 +604,8 @@ pub(crate) struct Sources {
     /// Allow Unofficial Plugins' warning (ADR-0033).
     consent: Consent,
     icons: Icons,
+    /// By flow number: the id of the command that started the login.
     logins: HashMap<u64, Login>,
-    next_flow: u64,
     searches: Option<Sender<SearchJob>>,
     jobs: Option<Sender<Job>>,
     refresher: Option<Arc<Refresher>>,
@@ -672,7 +673,6 @@ impl Sources {
                 known: HashMap::new(),
             },
             logins: HashMap::new(),
-            next_flow: 1,
             searches: None,
             jobs: None,
             refresher: None,
@@ -1217,8 +1217,16 @@ impl Sources {
 
     /// Starts a login: to the active account (or a source's first), or,
     /// `adding`, one that adds an account (ADR-0029 §1).
+    ///
+    /// The flow's number is `request`, the id of the command that started it
+    /// (`BeginLogin`, `AddAccount` or `ConnectSource`): the app knows it as
+    /// soon as it sends the command, so it follows its own flow from the
+    /// start, cancels it even before the first step, and never takes the
+    /// steps of another flow (one this login replaces, which ends with
+    /// `cancelled` under its own number) for its own.
     pub(crate) fn begin_login(
         &mut self,
+        request: CommandId,
         plugin: &str,
         method: AuthMethod,
         adding: bool,
@@ -1234,8 +1242,7 @@ impl Sources {
             ctx.host.begin_auth(plugin, kind)
         }
         .map_err(|e| CoreError::Other(e.to_string()))?;
-        let number = self.next_flow;
-        self.next_flow += 1;
+        let number = request.0;
         let steps = flow.steps().clone();
         let name = plugin.to_owned();
         std::thread::Builder::new()
@@ -1264,10 +1271,12 @@ impl Sources {
         Ok(())
     }
 
-    /// `Command::ConnectSource`: the server's address (for self-hosted
-    /// servers), the plugin on, then a login as `begin_login` starts it.
+    /// `Command::ConnectSource` (`request`): the server's address (for
+    /// self-hosted servers), the plugin on, then a login as `begin_login`
+    /// starts it, numbered `request`.
     pub(crate) fn connect(
         &mut self,
+        request: CommandId,
         preset: &str,
         address: Option<&str>,
         method: AuthMethod,
@@ -1298,7 +1307,7 @@ impl Sources {
         if !info.enabled {
             ctx.host.set_enabled(preset.plugin, true).map_err(host_error)?;
         }
-        self.begin_login(preset.plugin, method, false)
+        self.begin_login(request, preset.plugin, method, false)
     }
 
     fn login(&self, plugin: &str, flow: u64) -> Result<&Login, CoreError> {

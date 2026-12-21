@@ -301,13 +301,15 @@ pub enum Command {
     /// for good; every community plugin turns on, bundled or from a file, downloads included, with
     /// no question per plugin. Turn it off with `SetSettings`. Refused in store builds.
     AllowCommunityPlugins,
-    /// Start signing in to a source; steps arrive as `Event::Auth`.
+    /// Start signing in to a source; steps arrive as `Event::Auth`, numbered with this command's
+    /// id (the `u64` `send` returned), which `SubmitLogin` and `CancelLogin` take.
     BeginLogin {
         plugin: String,
         method: AuthMethod,
     },
     /// Connect to a service from `SourcesSnapshot::presets`: sets the server's address when the
-    /// service asks for one, turns its plugin on and starts signing in, as `BeginLogin` does.
+    /// service asks for one, turns its plugin on and starts signing in, as `BeginLogin` does (the
+    /// flow is numbered with this command's id).
     ConnectSource {
         preset: String,
         address: Option<String>,
@@ -330,7 +332,7 @@ pub enum Command {
         plugin: String,
     },
     /// Start a login that adds an account to a source (ADR-0029): `Event::Auth` steps as for
-    /// `BeginLogin`; on `Done` the new account becomes active.
+    /// `BeginLogin`, numbered with this command's id; on `Done` the new account becomes active.
     AddAccount {
         plugin: String,
         method: AuthMethod,
@@ -1587,6 +1589,8 @@ pub enum AuthStep {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct AuthUpdate {
     pub plugin: String,
+    /// The id of the command that started the flow (`BeginLogin`, `AddAccount` or
+    /// `ConnectSource`): a sign-in sheet follows the steps of its own command's flow only.
     pub flow: u64,
     pub step: AuthStep,
 }

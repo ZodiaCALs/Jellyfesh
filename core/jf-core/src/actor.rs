@@ -1364,8 +1364,9 @@ impl Actor {
                 };
                 self.apply_settings(settings);
             }
-            Command::BeginLogin { plugin, method } => self.sources.begin_login(&plugin, method, false)?,
-            Command::AddAccount { plugin, method } => self.sources.begin_login(&plugin, method, true)?,
+            // A login is numbered by the command that starts it (`Sources::begin_login`).
+            Command::BeginLogin { plugin, method } => self.sources.begin_login(id, &plugin, method, false)?,
+            Command::AddAccount { plugin, method } => self.sources.begin_login(id, &plugin, method, true)?,
             Command::SwitchAccount { plugin, account } => {
                 self.sources.switch_account(&plugin, &account)?;
                 self.publish_sources(true);
@@ -1376,7 +1377,7 @@ impl Actor {
                 address,
                 method,
             } => {
-                let result = self.sources.connect(&preset, address.as_deref(), method);
+                let result = self.sources.connect(id, &preset, address.as_deref(), method);
                 self.publish_sources(true);
                 result?;
             }
