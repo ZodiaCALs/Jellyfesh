@@ -3,9 +3,34 @@
 //! plugin describes it (label, kind, secret, required, placeholder, help),
 //! as Jellyfesh Web's sign-in sheet does. The core and the plugin check the
 //! answers; this only decides the input and when Sign In can be pressed.
-//! Also whether a code to type elsewhere has a QR code beside it.
+//! Also whether a code to type elsewhere has a QR code beside it, and which
+//! flow's steps a dialog shows and cancels.
 
-use jf_core::{AuthField, AuthFieldKind, AuthStep};
+use jf_core::{AuthField, AuthFieldKind, AuthStep, AuthUpdate, Command};
+
+/// Whether `update` is a step of the flow a dialog follows: `plugin`'s flow
+/// numbered `flow`, the id of the command that started it (`BeginLogin`,
+/// `AddAccount` or `ConnectSource`; docs/core-api.md "Signing in"). The
+/// dialog knows that number as soon as it sends the command, so it takes no
+/// step of another flow, even before its own first step: not the
+/// `cancelled` that ends a login a newer one to the same source replaced,
+/// which v0.1.1 showed in the next dialog while that dialog's own steps were
+/// left out. `None` (nothing was started) takes no step.
+pub fn is_step_of(update: &AuthUpdate, plugin: &str, flow: Option<u64>) -> bool {
+    update.plugin == plugin && Some(update.flow) == flow
+}
+
+/// What closing a sign-in dialog sends: `CancelLogin` for its flow while the
+/// flow is not over, also before its first step came (it would otherwise go
+/// on unseen until it timed out); nothing once it is over, or when nothing
+/// was started.
+pub fn cancel_on_close(plugin: &str, flow: Option<u64>, over: bool) -> Option<Command> {
+    let flow = flow.filter(|_| !over)?;
+    Some(Command::CancelLogin {
+        plugin: plugin.to_owned(),
+        flow,
+    })
+}
 
 /// The input a field gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +89,71 @@ pub fn ready<'a>(fields: impl IntoIterator<Item = (&'a AuthField, &'a str)>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const QQ: &str = "community.unofficial.qqmusic";
+
+    fn update(plugin: &str, flow: u64, step: AuthStep) -> AuthUpdate {
+        AuthUpdate {
+            plugin: plugin.into(),
+            flow,
+            step,
+        }
+    }
+
+    fn qr(data: &str) -> AuthStep {
+        AuthStep::ShowQr {
+            data: data.into(),
+            hint: None,
+            expires_at_ms: None,
+        }
+    }
+
+    fn cancelled() -> AuthStep {
+        AuthStep::Failed {
+            message: "cancelled".into(),
+        }
+    }
+
+    #[test]
+    fn a_dialog_takes_its_own_flows_steps_only() {
+        assert!(is_step_of(&update(QQ, 7, qr("a")), QQ, Some(7)));
+        assert!(!is_step_of(&update(QQ, 8, qr("a")), QQ, Some(7)), "another flow");
+        assert!(
+            !is_step_of(&update("org.example.other", 7, qr("a")), QQ, Some(7)),
+            "another source"
+        );
+        assert!(
+            !is_step_of(&update(QQ, 7, qr("a")), QQ, None),
+            "nothing started, nothing taken: not the first step that comes"
+        );
+    }
+
+    /// The dialog that said only "cancelled" (v0.1.1, QQ Music): closed while
+    /// the core prepared its first step, a dialog cancelled nothing, so its
+    /// flow went on unseen; the next dialog for the source took the first
+    /// step it saw, that flow's `cancelled`, and its own QR code never came.
+    #[test]
+    fn a_dialog_closed_before_its_first_step_cancels_its_flow_and_the_next_one_ignores_it() {
+        // Started with command 3, closed with no step yet.
+        assert_eq!(
+            cancel_on_close(QQ, Some(3), false),
+            Some(Command::CancelLogin {
+                plugin: QQ.into(),
+                flow: 3
+            })
+        );
+        // The next dialog, started with command 5, while the first flow ends.
+        let next = Some(5);
+        assert!(!is_step_of(&update(QQ, 3, qr("old")), QQ, next));
+        assert!(!is_step_of(&update(QQ, 3, cancelled()), QQ, next));
+        assert!(is_step_of(&update(QQ, 5, qr("new")), QQ, next));
+    }
+
+    #[test]
+    fn a_flow_that_is_over_or_never_started_is_not_cancelled() {
+        assert_eq!(cancel_on_close(QQ, Some(3), true), None);
+        assert_eq!(cancel_on_close(QQ, None, false), None);
+    }
 
     fn code(qr: Option<&str>) -> AuthStep {
         AuthStep::ShowCode {

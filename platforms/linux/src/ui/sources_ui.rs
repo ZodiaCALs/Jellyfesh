@@ -867,10 +867,10 @@ struct Flow {
     plugin: String,
     /// The source's name, for the sentences.
     name: String,
-    /// `BeginLogin` or `ConnectSource`.
+    /// `BeginLogin`, `AddAccount` or `ConnectSource`.
     start: Command,
-    /// The flow number from the core's first step; steps of other flows
-    /// are not this dialog's.
+    /// The flow's number: the id `start` was sent with, which the core
+    /// numbers the flow with (`signin::is_step_of`).
     id: Cell<Option<u64>>,
     /// Signed in, or failed: closing the dialog cancels nothing.
     over: Cell<bool>,
@@ -890,6 +890,7 @@ impl Flow {
             body.append(&spinner());
         }
         let id = app().send_quiet(self.start.clone());
+        self.id.set(Some(id.0));
         self.commands.borrow_mut().push(id);
     }
 }
@@ -940,10 +941,9 @@ pub(crate) fn sign_in(from: &impl IsA<gtk::Widget>, plugin: &str, name: &str, st
         };
         match c {
             Change::Auth(update) => {
-                if update.plugin != flow.plugin || flow.id.get().is_some_and(|x| x != update.flow) {
+                if !signin::is_step_of(update, &flow.plugin, flow.id.get()) {
                     return;
                 }
-                flow.id.set(Some(update.flow));
                 render_step(&flow, &update.step, update.flow);
             }
             // Starting or answering the flow failed (it may already be over
@@ -959,13 +959,8 @@ pub(crate) fn sign_in(from: &impl IsA<gtk::Widget>, plugin: &str, name: &str, st
     });
     let f = flow.clone();
     dialog.connect_closed(move |_| {
-        if let Some(id) = f.id.get()
-            && !f.over.get()
-        {
-            app().send(Command::CancelLogin {
-                plugin: f.plugin.clone(),
-                flow: id,
-            });
+        if let Some(cancel) = signin::cancel_on_close(&f.plugin, f.id.get(), f.over.get()) {
+            app().send(cancel);
         }
     });
     flow.begin();
