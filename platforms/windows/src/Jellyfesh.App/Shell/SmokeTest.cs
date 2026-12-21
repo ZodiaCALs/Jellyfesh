@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Globalization;
+using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.Services;
 using Microsoft.UI.Xaml;
@@ -16,12 +19,21 @@ namespace Jellyfesh.App.Shell;
 /// UnhandledException or a failed navigation, exits with <see cref="ExitCodes.StartupFailed"/>, and
 /// the watchdog ends a test that hangs (Startup). CI runs it on the published app. With
 /// JF_SMOKE_SCREENSHOTS set it also saves a picture after each step (<see cref="SmokeScreenshots"/>),
-/// with sample music playing when JF_SMOKE_MUSIC names a folder of it.
+/// with sample music playing when JF_SMOKE_MUSIC names a folder of it. Every step is timed
+/// (<see cref="Timing"/>): Home's first content, each page it opens and the covers on it; with
+/// JF_SMOKE_TIMING=1 and albums in the library (a second start with the sample library) it also plays
+/// the first album and opens Now Playing twice.
 /// </summary>
 internal static class SmokeTest
 {
     /// <summary>Frames to wait for after something has loaded, so that it has really been drawn.</summary>
     private const int Frames = 3;
+
+    /// <summary>Asks for the timed playing and Now Playing steps.</summary>
+    public const string TimingVariable = "JF_SMOKE_TIMING";
+
+    /// <summary>How long a page's content or its covers are waited for before the time says so.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(8);
 
     public static async void Run(MainWindow window)
     {
@@ -36,6 +48,20 @@ internal static class SmokeTest
             Startup.EnterStage("smoke test: drawing the main window");
             await LoadedAsync(window.ContentRoot);
             await FramesAsync(Frames);
+
+            // Home opens with the window: its first content (the library's sections, or the welcome).
+            var covers = Artwork.Requested;
+            if (await ContentAsync(window.ShownPage))
+            {
+                await FramesAsync(Frames);
+                Timing.Mark("Home's first content is drawn");
+                await CoversAsync("Home", Stopwatch.GetTimestamp(), covers);
+            }
+            else
+            {
+                AppLog.Write($"timing: Home's first content did not arrive within {Patience.TotalSeconds:0} s");
+            }
+
             if (shots is not null)
             {
                 await shots.LoadSampleMusicAsync();
@@ -65,6 +91,10 @@ internal static class SmokeTest
                 await shots.AlbumAsync(window, "album-dark");
                 await shots.NowPlayingAsync(window, "dark-");
                 await shots.SetAppearanceAsync(AppearancePreference.Light);
+            }
+            else if (Environment.GetEnvironmentVariable(TimingVariable) == "1")
+            {
+                await PlayAndOpenNowPlayingAsync(window);
             }
 
             // The welcome guide (ADR-0042) opens over the window and closes again, as from Settings ›
@@ -134,14 +164,133 @@ internal static class SmokeTest
         }
     }
 
-    /// <summary>Opens a place and waits until its page has loaded and been drawn.</summary>
+    /// <summary>
+    /// Opens a place and waits until its page has loaded and been drawn, timing it: how long the page
+    /// took to build (the navigation itself, on the UI thread), when it was loaded, when its view
+    /// model had its content, when that was drawn, and when the covers it asked for were drawn.
+    /// </summary>
     private static async Task OpenAsync(MainWindow window, string section)
     {
         Startup.EnterStage($"smoke test: opening {section}");
+        var covers = Artwork.Requested;
+        var started = Stopwatch.GetTimestamp();
         var page = window.ShowSection(section)
             ?? throw new InvalidOperationException($"no page opened for {section}");
+        var built = Timing.Since(started);
         await LoadedAsync(page);
+        var loaded = Timing.Since(started);
+        var content = await ContentAsync(page) ? Timing.Since(started) : double.NaN;
         await FramesAsync(Frames);
+        var drawn = Timing.Since(started);
+        AppLog.Write(string.Create(CultureInfo.InvariantCulture,
+            $"timing: opening {section}: built in {built:F0} ms, loaded at {loaded:F0} ms, its content at {(double.IsNaN(content) ? "(none within the wait)" : $"{content:F0} ms")}, drawn at {drawn:F0} ms"));
+        await CoversAsync(section, started, covers);
+    }
+
+    /// <summary>
+    /// Waits until the page's view model has loaded its content (a page without one has it at once);
+    /// false when it did not within <see cref="Patience"/>.
+    /// </summary>
+    private static async Task<bool> ContentAsync(FrameworkElement? page)
+    {
+        if (page is not JfPage { ShownModel: { } model })
+        {
+            return true;
+        }
+
+        var waited = Stopwatch.GetTimestamp();
+        while (!model.HasLoaded || model.IsLoading)
+        {
+            if (Stopwatch.GetElapsedTime(waited) > Patience)
+            {
+                return false;
+            }
+
+            await FramesAsync(1);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Logs when the pictures asked for since <paramref name="mark"/> (Artwork.Requested before the
+    /// step) were all drawn, counted from <paramref name="started"/>: covers come a moment after a page,
+    /// as the core makes or finds each thumbnail. Waits a second for the first to be asked for.
+    /// </summary>
+    private static async Task CoversAsync(string what, long started, int mark)
+    {
+        var waited = Stopwatch.GetTimestamp();
+        var stable = 0;
+        while (Stopwatch.GetElapsedTime(waited) < Patience)
+        {
+            var asked = Artwork.Requested - mark;
+            if (asked == 0 && Stopwatch.GetElapsedTime(waited) > TimeSpan.FromSeconds(1))
+            {
+                AppLog.Write($"timing: {what}'s covers: none asked for");
+                return;
+            }
+
+            // Settled and nothing new asked for over a few frames: the covers in view are drawn.
+            stable = asked > 0 && Artwork.SettledSince(mark) ? stable + 1 : 0;
+            if (stable >= Frames)
+            {
+                AppLog.Write(string.Create(CultureInfo.InvariantCulture,
+                    $"timing: {what}'s covers: {asked} drawn at {Timing.Since(started):F0} ms"));
+                return;
+            }
+
+            await FramesAsync(1);
+        }
+
+        AppLog.Write($"timing: {what}'s covers: {Artwork.Requested - mark} asked for, not all drawn within {Patience.TotalSeconds:0} s");
+    }
+
+    /// <summary>
+    /// With JF_SMOKE_TIMING (a second start with the sample library): plays the first album, timing
+    /// until the player shows it, then opens Now Playing twice, timing until it is drawn, and closes
+    /// it again. Nothing happens without an album to play.
+    /// </summary>
+    private static async Task PlayAndOpenNowPlayingAsync(MainWindow window)
+    {
+        var albums = AppHost.Services.Core.Albums(0, 1);
+        if (albums.Count == 0)
+        {
+            AppLog.Write("timing: no album to play, so Now Playing is not timed");
+            return;
+        }
+
+        Startup.EnterStage("smoke test: playing the first album");
+        var started = Stopwatch.GetTimestamp();
+        AppHost.Services.Send(new CoreCommand.PlayCollection(new Collection.Album(albums[0].Id), 0, false));
+        while (!AppHost.App.Player.HasTrack && Stopwatch.GetElapsedTime(started) < Patience)
+        {
+            await FramesAsync(1);
+        }
+
+        if (!AppHost.App.Player.HasTrack)
+        {
+            AppLog.Write($"timing: the album did not start within {Patience.TotalSeconds:0} s, so Now Playing is not timed");
+            return;
+        }
+
+        await FramesAsync(Frames);
+        Timing.Took("playing: the player shows the first song", started);
+        await Task.Delay(1500); // the cover's theme and the lyrics arrive
+
+        foreach (var time in new[] { "the first time", "again" })
+        {
+            Startup.EnterStage($"smoke test: opening Now Playing {time}");
+            var covers = Artwork.Requested;
+            started = Stopwatch.GetTimestamp();
+            window.OpenNowPlaying(Views.NowPlayingPanel.Lyrics);
+            await LoadedAsync(window.NowPlayingElement);
+            await FramesAsync(Frames);
+            Timing.Took($"opening Now Playing {time}: drawn", started);
+            await CoversAsync($"Now Playing ({time})", started, covers);
+            await Task.Delay(600); // its entrance ends
+            window.CloseNowPlaying();
+            await Task.Delay(600);
+        }
     }
 
     private static Task LoadedAsync(FrameworkElement element)
@@ -163,7 +312,7 @@ internal static class SmokeTest
     }
 
     /// <summary>Completes after <paramref name="count"/> frames have been rendered.</summary>
-    private static Task FramesAsync(int count)
+    internal static Task FramesAsync(int count)
     {
         var done = new TaskCompletionSource();
         var seen = 0;

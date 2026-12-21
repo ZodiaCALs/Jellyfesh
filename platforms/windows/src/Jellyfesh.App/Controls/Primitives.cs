@@ -133,11 +133,27 @@ public static class Artwork
 
     public static void SetDecodeSize(DependencyObject d, int value) => d.SetValue(DecodeSizeProperty, value);
 
+    /// <summary>Pictures not yet decoded, each with its number in <see cref="Requested"/>; kept only in a smoke test, which times the covers (UI thread).</summary>
+    private static readonly Dictionary<BitmapImage, int> Pending = [];
+
+    /// <summary>Pictures asked for since the process started (smoke tests only).</summary>
+    internal static int Requested { get; private set; }
+
+    /// <summary>Whether every picture asked for after the <paramref name="mark"/>th has been decoded, failed, or been replaced.</summary>
+    internal static bool SettledSince(int mark) => !Pending.Values.Any(n => n > mark);
+
+    private static void Settle(BitmapImage bitmap) => Pending.Remove(bitmap);
+
     private static void OnUriChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not Image image)
         {
             return;
+        }
+
+        if (image.Source is BitmapImage replaced)
+        {
+            Settle(replaced);
         }
 
         if (e.NewValue is not string uri || !Uri.TryCreate(uri, UriKind.Absolute, out var parsed))
@@ -152,11 +168,19 @@ public static class Artwork
             size = (int)Math.Ceiling((double.IsNaN(image.Width) ? 256 : image.Width) * (image.XamlRoot?.RasterizationScale ?? 1.0));
         }
 
-        image.Source = new BitmapImage
+        var bitmap = new BitmapImage
         {
             UriSource = parsed,
             DecodePixelWidth = size,
             DecodePixelType = DecodePixelType.Physical,
         };
+        if (Shell.Startup.SmokeTest)
+        {
+            Pending[bitmap] = ++Requested;
+            bitmap.ImageOpened += (_, _) => Settle(bitmap);
+            bitmap.ImageFailed += (_, _) => Settle(bitmap);
+        }
+
+        image.Source = bitmap;
     }
 }

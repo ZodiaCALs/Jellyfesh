@@ -8,12 +8,17 @@ its core and its main window, opens every page, closes, and exits with 0; anythi
 (1 start-up failed, 2 timed out, 3 another Jellyfesh took the start, 4 shutting down hung). This is
 what CI runs after scripts/build.ps1 (.github/workflows/ci.yml, "Windows app starts").
 
-Two runs:
+Two runs, three with -SampleMusic:
   1. from the publish folder, with its own data, cache and log folders (JF_DATA_DIR, JF_CACHE_DIR,
      JF_LOG_DIR), or with the user's real folders when -DefaultFolders is given (CI, whose user
      profile is new);
+  1b. with -SampleMusic, the same app started again on run 1's folders, whose library now holds the
+     sample music (JF_SMOKE_TIMING): a start with a library, which also plays the first album and
+     opens Now Playing, for the times (docs/windows.md, "How quickly it starts");
   2. from a copy of the app in a folder whose path has spaces and non-ASCII characters, with the data,
      cache and log folders on such paths too, as for a person whose Windows user name is not ASCII.
+
+Every run logs "timing: ..." lines (Shell/Timing.cs); they are printed again after each log.
 
 After each run the app's log is printed; after a failed one also the Windows Application event log's
 .NET Runtime, Application Error and Windows Error Reporting entries and any about Jellyfesh (crashes
@@ -128,6 +133,9 @@ function Invoke-SmokeRun {
     if (Test-Path $Log) {
         Get-Content -LiteralPath $Log -Encoding utf8 | ForEach-Object { Write-Host "   $_" }
         Copy-Item -LiteralPath $Log (Join-Path $WorkDir "logs\$($Name -replace '[^A-Za-z0-9]+', '-').log")
+        Write-Host "-- the times ($Name)"
+        Get-Content -LiteralPath $Log -Encoding utf8 | Where-Object { $_ -match '\] timing: ' } |
+            ForEach-Object { Write-Host "   $($_ -replace '^.*\] timing: ', '')" }
     }
     else {
         Write-Host '   (no log was written)'
@@ -179,6 +187,22 @@ else {
     $firstRun.JF_CACHE_DIR = Join-Path $folders 'cache'
     $firstRun.JF_LOG_DIR = Join-Path $folders 'logs'
     $results += Invoke-SmokeRun -Name 'publish folder' -Folder $App -Log (Join-Path $folders 'logs\app.log') -Environment $firstRun -Timeout $firstTimeout
+}
+
+# 1b. A second start on run 1's folders, whose library now holds the sample music: the times of a
+# start with a library, of playing and of Now Playing (nothing is pictured).
+if ($SampleMusic -and $Screenshots) {
+    $warm = @{ JF_SMOKE_TIMING = '1'; JELLYFESH_NULL_OUTPUT = '1' }
+    if ($DefaultFolders) {
+        if (Test-Path $log) { Remove-Item $log -Force }
+        $results += Invoke-SmokeRun -Name 'publish folder again, with the sample library' -Folder $App -Log $log -Environment $warm
+    }
+    else {
+        foreach ($key in 'JF_DATA_DIR', 'JF_CACHE_DIR', 'JF_LOG_DIR') { $warm[$key] = $firstRun[$key] }
+        $warmLog = Join-Path $firstRun.JF_LOG_DIR 'app.log'
+        if (Test-Path $warmLog) { Remove-Item $warmLog -Force }
+        $results += Invoke-SmokeRun -Name 'publish folder again, with the sample library' -Folder $App -Log $warmLog -Environment $warm
+    }
 }
 
 # 2. From a path with spaces and non-ASCII characters, with its folders on such paths too.

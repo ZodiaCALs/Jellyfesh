@@ -54,6 +54,7 @@ internal static class Startup
         AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
         TaskScheduler.UnobservedTaskException += OnUnobserved;
         WriteStartRecord();
+        Timing.Mark("Main started");
         if (SmokeTest)
         {
             ArmWatchdog(SmokeBudget, ExitCodes.TimedOut, "the smoke test");
@@ -88,6 +89,7 @@ internal static class Startup
         if (!FirstFrameDrawn)
         {
             AppLog.Write("start-up: the first frame is drawn");
+            Timing.Mark("the first frame is drawn");
             FirstFrameDrawn = true;
         }
     }
@@ -98,6 +100,7 @@ internal static class Startup
         WindowOpen = true;
         Stage = "running";
         AppLog.Write("start-up: the main window is open");
+        Timing.Mark("the main window is shown");
     }
 
     /// <summary>

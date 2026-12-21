@@ -152,6 +152,9 @@ public abstract partial class PageViewModel : ObservableObject
 
     protected bool Loaded { get; private set; }
 
+    /// <summary>The page has loaded its content at least once (the smoke test times it).</summary>
+    public bool HasLoaded => Loaded;
+
     /// <summary>
     /// Loads the page's data; called on activation and after library changes. One load runs at a
     /// time: a load asked for while another runs waits for it, so two never fill the page's lists

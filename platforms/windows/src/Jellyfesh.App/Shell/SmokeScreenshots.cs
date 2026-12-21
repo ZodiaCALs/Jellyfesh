@@ -136,7 +136,10 @@ internal sealed class SmokeScreenshots
             return;
         }
 
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         window.OpenNowPlaying(NowPlayingPanel.Lyrics);
+        await SmokeTest.FramesAsync(3);
+        Timing.Took($"opening Now Playing ({prefix}lyrics): drawn", started);
         await CaptureAsync(window, prefix + "now-playing-lyrics", settle: 1500);
         if (allPanes)
         {

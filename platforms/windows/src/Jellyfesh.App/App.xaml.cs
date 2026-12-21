@@ -76,10 +76,14 @@ public partial class App : Application
             Resources.MergedDictionaries.Add(new Styles.Templates());
 
             Startup.EnterStage("starting the core");
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             core = StartCore();
+            Timing.Took("starting the core", started);
 
             Startup.EnterStage("opening the main window");
+            started = System.Diagnostics.Stopwatch.GetTimestamp();
             _main = new MainWindow(core);
+            Timing.Took("building the main window", started);
 
             Startup.EnterStage("showing the main window");
             _main.Activate();

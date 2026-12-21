@@ -237,7 +237,9 @@ public sealed partial class MainWindow : Window
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
 
         Startup.Step("the core's first state");
+        var firstState = System.Diagnostics.Stopwatch.GetTimestamp();
         _vm.Start();
+        Timing.Took("the core's first state (its snapshot, applied to every view model)", firstState);
         Startup.Step("the system's colours and animation setting");
         Optional("the system's colours and animation setting", ReadSystemPreferences);
         Startup.Step("the window's material and the theme");
@@ -698,6 +700,12 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The smoke test opens the welcome guide as About's Welcome Guide… does.</summary>
     internal void ShowWelcomeGuide() => _vm.Welcome.Show();
+
+    /// <summary>The page shown (the smoke test waits for its content).</summary>
+    internal FrameworkElement? ShownPage => ContentFrame.Content as FrameworkElement;
+
+    /// <summary>Now Playing, whose drawing the smoke test times.</summary>
+    internal FrameworkElement NowPlayingElement => NowPlaying;
 
     /// <summary>Opens a place as the sidebar would, and returns the page that now shows.</summary>
     internal FrameworkElement? ShowSection(string tag)
