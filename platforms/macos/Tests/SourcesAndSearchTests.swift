@@ -179,20 +179,74 @@ final class SourcesStoreTests: XCTestCase {
         let plugin = Fixture.plugin(methods: [.qr])
         store.beginSignIn(plugin, method: .qr)
         XCTAssertEqual(client.sent.last, .beginLogin(plugin: plugin.id, method: .qr))
+        // The core numbers the flow with the id of the command that started it.
+        let flow = client.lastCommandID
+        XCTAssertEqual(store.signIn?.flow, flow)
         XCTAssertNil(store.signIn?.step)
 
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 9, step: .showQR(data: "qr", expiresAtMs: nil)))
-        XCTAssertEqual(store.signIn?.flow, 9)
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: flow, step: .showQR(data: "qr", expiresAtMs: nil)))
         XCTAssertEqual(store.signIn?.step, .showQR(data: "qr", expiresAtMs: nil))
 
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 10, step: .failed("other flow")))
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: flow + 1, step: .failed("other flow")))
         XCTAssertEqual(store.signIn?.step, .showQR(data: "qr", expiresAtMs: nil), "another flow's step is ignored")
-        store.apply(signIn: SignInUpdate(plugin: "org.example.other", flow: 9, step: .failed("other plugin")))
-        XCTAssertEqual(store.signIn?.flow, 9)
+        store.apply(signIn: SignInUpdate(plugin: "org.example.other", flow: flow, step: .failed("other plugin")))
+        XCTAssertEqual(store.signIn?.step, .showQR(data: "qr", expiresAtMs: nil), "so is another plugin's")
 
         store.endSignIn()
-        XCTAssertEqual(client.sent.last, .cancelLogin(plugin: plugin.id, flow: 9))
+        XCTAssertEqual(client.sent.last, .cancelLogin(plugin: plugin.id, flow: flow))
         XCTAssertNil(store.signIn)
+    }
+
+    /// The sheet that said only "cancelled" (v0.1.1, QQ Music): closed while the core prepared its
+    /// first step, a sheet could not cancel its flow, which went on unseen; the next sheet for the
+    /// source took that flow's last step, the "cancelled" that ends a login a newer one replaces,
+    /// as its own, and its own steps never showed. Now the sheet knows its flow from the start.
+    func testASheetClosedBeforeItsFirstStepCancelsItsFlowAndTheNextSheetIgnoresIt() {
+        let client = FakeCoreClient()
+        let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        let plugin = Fixture.plugin("community.unofficial.qqmusic", badge: .community, methods: [.qr])
+        store.beginSignIn(plugin, method: .qr)
+        let closed = client.lastCommandID
+        XCTAssertNil(store.signIn?.step, "the core still prepares the QR code")
+        store.endSignIn()
+        XCTAssertEqual(client.sent.last, .cancelLogin(plugin: plugin.id, flow: closed))
+
+        store.beginSignIn(plugin, method: .qr)
+        let reopened = client.lastCommandID
+        // The closed flow's steps come late, its last one after the new sheet opened.
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: closed, step: .showQR(data: "old", expiresAtMs: nil)))
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: closed, step: .failed("cancelled")))
+        XCTAssertNil(store.signIn?.step, "not this sheet's flow")
+        XCTAssertFalse(store.signIn?.isOver ?? true)
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: reopened, step: .showQR(data: "new", expiresAtMs: nil)))
+        XCTAssertEqual(store.signIn?.step, .showQR(data: "new", expiresAtMs: nil))
+        XCTAssertEqual(client.sent, [
+            .beginLogin(plugin: plugin.id, method: .qr),
+            .cancelLogin(plugin: plugin.id, flow: closed),
+            .beginLogin(plugin: plugin.id, method: .qr),
+        ])
+    }
+
+    /// Two quick clicks on Sign In (or Add Account… while a sign-in was starting): the second flow
+    /// replaces the first, which is cancelled even though no step of it came yet.
+    func testStartingAgainBeforeTheFirstStepCancelsTheEarlierFlow() {
+        let client = FakeCoreClient()
+        let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
+        let plugin = Fixture.plugin(methods: [.qr])
+        store.beginSignIn(plugin, method: .qr)
+        let first = client.lastCommandID
+        store.addAccount(plugin, method: .qr)
+        let second = client.lastCommandID
+        XCTAssertEqual(client.sent, [
+            .beginLogin(plugin: plugin.id, method: .qr),
+            .cancelLogin(plugin: plugin.id, flow: first),
+            .addAccount(plugin: plugin.id, method: .qr),
+        ])
+        XCTAssertEqual(store.signIn?.flow, second)
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: first, step: .failed("cancelled")))
+        XCTAssertNil(store.signIn?.step, "the replaced flow's end is not this sheet's")
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: second, step: .done(account: "Listener")))
+        XCTAssertEqual(store.signIn?.step, .done(account: "Listener"))
     }
 
     func testAFinishedFlowIsNotCancelled() {
@@ -200,12 +254,13 @@ final class SourcesStoreTests: XCTestCase {
         let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
         let plugin = Fixture.plugin()
         store.beginSignIn(plugin, method: .passwordExchange)
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 3,
+        let flow = client.lastCommandID
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: flow,
                                          step: .askFields([SignInField(name: "user", label: "User", secret: false,
                                                                        placeholder: nil)])))
         store.submitSignIn(fields: ["user": "ada"])
-        XCTAssertEqual(client.sent.last, .submitLogin(plugin: plugin.id, flow: 3, fields: ["user": "ada"]))
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 3, step: .done(account: "ada")))
+        XCTAssertEqual(client.sent.last, .submitLogin(plugin: plugin.id, flow: flow, fields: ["user": "ada"]))
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: flow, step: .done(account: "ada")))
         XCTAssertTrue(store.signIn?.isOver == true)
         let count = client.sent.count
         store.endSignIn()
@@ -334,9 +389,11 @@ final class SourcesStoreTests: XCTestCase {
         XCTAssertEqual(store.signIn?.plugin, "org.jellyfesh.subsonic")
         XCTAssertEqual(store.signIn?.pluginName, "Navidrome")
         XCTAssertNil(store.signIn?.step)
-        // The steps arrive for the plugin, as after BeginLogin.
-        store.apply(signIn: SignInUpdate(plugin: "org.jellyfesh.subsonic", flow: 4, step: .waiting("Connecting")))
-        XCTAssertEqual(store.signIn?.flow, 4)
+        // The steps arrive for the plugin, as after BeginLogin, numbered with ConnectSource's id.
+        let flow = client.lastCommandID
+        XCTAssertEqual(store.signIn?.flow, flow)
+        store.apply(signIn: SignInUpdate(plugin: "org.jellyfesh.subsonic", flow: flow, step: .waiting("Connecting")))
+        XCTAssertEqual(store.signIn?.step, .waiting("Connecting"))
     }
 
     func testAServerNeedsItsAddress() {
@@ -359,15 +416,17 @@ final class SourcesStoreTests: XCTestCase {
         let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
         let plugin = Fixture.plugin(methods: [.qr])
         store.beginSignIn(plugin, method: .qr)
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 9, step: .showQR(data: "qr", expiresAtMs: nil)))
+        let running = client.lastCommandID
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: running, step: .showQR(data: "qr", expiresAtMs: nil)))
         store.connect(Fixture.preset(), address: "http://192.168.1.20:4533", method: .passwordExchange)
         XCTAssertEqual(client.sent, [
             .beginLogin(plugin: plugin.id, method: .qr),
-            .cancelLogin(plugin: plugin.id, flow: 9),
+            .cancelLogin(plugin: plugin.id, flow: running),
             .connectSource(preset: "navidrome", address: "http://192.168.1.20:4533", method: .passwordExchange),
         ])
         XCTAssertEqual(store.signIn?.plugin, "org.jellyfesh.subsonic")
-        XCTAssertNil(store.signIn?.flow, "the new flow waits for its own first step")
+        XCTAssertEqual(store.signIn?.flow, client.lastCommandID, "the new flow is ConnectSource's")
+        XCTAssertNil(store.signIn?.step, "and waits for its own first step")
     }
 
     func testSettingsStillBeingTypedGoBeforeTheConnection() {
@@ -459,23 +518,25 @@ final class SignInStepTests: XCTestCase {
         let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
         let plugin = Fixture.plugin(methods: [.qr])
         store.beginSignIn(plugin, method: .qr)
+        let flow = client.lastCommandID
         let step = SignInStep.showCode(code: "481 516", hint: "Enter it under Quick Connect in Jellyfin.",
                                        expiresAtMs: nil)
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 5, step: step))
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: flow, step: step))
         XCTAssertEqual(store.signIn?.step, step)
         XCTAssertFalse(store.signIn?.isOver ?? true, "the core still waits for the approval")
         store.endSignIn()
-        XCTAssertEqual(client.sent.last, .cancelLogin(plugin: plugin.id, flow: 5))
+        XCTAssertEqual(client.sent.last, .cancelLogin(plugin: plugin.id, flow: flow))
     }
 
     func testAQuickConnectCodeCarriesTheQRCodeOfItsPage() {
-        let store = SourcesStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
+        let client = FakeCoreClient()
+        let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
         let plugin = Fixture.plugin(methods: [.qr])
         store.beginSignIn(plugin, method: .qr)
         let page = "http://192.168.1.20:8096/web/#/quickconnect?code=481516"
         let step = SignInStep.showCode(code: "481 516", hint: "Enter it under Quick Connect in Jellyfin.",
                                        expiresAtMs: nil, qr: page)
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 5, step: step))
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: client.lastCommandID, step: step))
         guard case .showCode(_, _, _, let qr)? = store.signIn?.step else { return XCTFail("expected a code step") }
         XCTAssertEqual(SignInForm.codeQR(qr), page)
         XCTAssertNotNil(QRCode.image(for: page), "the page fits a QR code")
@@ -484,11 +545,12 @@ final class SignInStepTests: XCTestCase {
     }
 
     func testAQRCodeKeepsThePluginsSentence() {
-        let store = SourcesStore(client: FakeCoreClient(), tracker: CommandTracker(), toasts: ToastCenter())
+        let client = FakeCoreClient()
+        let store = SourcesStore(client: client, tracker: CommandTracker(), toasts: ToastCenter())
         let plugin = Fixture.plugin(methods: [.qr])
         store.beginSignIn(plugin, method: .qr)
         let step = SignInStep.showQR(data: "https://example.com/qr", hint: "Scan with Example.", expiresAtMs: 99)
-        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: 2, step: step))
+        store.apply(signIn: SignInUpdate(plugin: plugin.id, flow: client.lastCommandID, step: step))
         guard case .showQR(_, let hint, let expires)? = store.signIn?.step else { return XCTFail("expected a QR step") }
         XCTAssertEqual(hint, "Scan with Example.")
         XCTAssertEqual(expires, 99)
