@@ -26,8 +26,11 @@ class AuthFlowTest {
     fun aPasswordFlowSubmitsOnceAndForgetsTheSecret() {
         val (start, begin) = AuthFlow.begin("org.jellyfesh.subsonic", AuthMethod.PasswordExchange)
         assertEquals(Command.BeginLogin("org.jellyfesh.subsonic", AuthMethod.PasswordExchange), begin)
-        var session = AuthFlow.onUpdate(start, AuthUpdate("org.jellyfesh.subsonic", 5, AuthStep.AskFields(fields)))!!
-        assertEquals(5L, session.flow)
+        // Sent as command 5: the core numbers the flow with that id.
+        val begun = AuthFlow.started(start, 5)
+        assertEquals(5L, begun.flow)
+        var session = AuthFlow.onUpdate(begun, AuthUpdate("org.jellyfesh.subsonic", 5, AuthStep.AskFields(fields)))!!
+        assertEquals(AuthStep.AskFields(fields), session.step)
         session = AuthFlow.edit(session, "server", "https://music.example")
         assertNull(AuthFlow.submit(session), "the password is still missing")
         session = AuthFlow.edit(session, "password", "hunter2")
@@ -53,8 +56,10 @@ class AuthFlowTest {
         assertEquals(Command.ConnectSource("navidrome", "https://music.example", AuthMethod.PasswordExchange), command)
         // The plugin's own sign-in session, so the steps the plugin sends reach it.
         assertEquals(AuthFlow.begin("org.jellyfesh.subsonic", AuthMethod.PasswordExchange).first, session)
-        val asked = AuthFlow.onUpdate(session, AuthUpdate("org.jellyfesh.subsonic", 7, AuthStep.AskFields(fields)))!!
+        // Numbered with ConnectSource's id, as BeginLogin's flows are with theirs.
+        val asked = AuthFlow.onUpdate(AuthFlow.started(session, 7), AuthUpdate("org.jellyfesh.subsonic", 7, AuthStep.AskFields(fields)))!!
         assertEquals(7L, asked.flow)
+        assertEquals(AuthStep.AskFields(fields), asked.step)
     }
 
     @Test
@@ -74,11 +79,39 @@ class AuthFlowTest {
         assertEquals(session, AuthFlow.onUpdate(session, AuthUpdate("b", 2, AuthStep.Done("x"))))
         assertEquals(session, AuthFlow.onUpdate(session, AuthUpdate("a", 3, AuthStep.Done("x"))))
         assertTrue(AuthFlow.onUpdate(session, AuthUpdate("a", 2, AuthStep.Done("x")))!!.finished)
+        // A session whose command was not sent (the core has stopped) takes no step at all.
+        val unsent = AuthFlow.started(AuthSession("a", AuthMethod.Qr), 0)
+        assertNull(unsent.flow)
+        assertEquals(unsent, AuthFlow.onUpdate(unsent, AuthUpdate("a", 2, AuthStep.Done("x"))))
+        assertNull(AuthFlow.cancel(unsent))
+    }
+
+    /**
+     * The sheet that said only "cancelled" (v0.1.1, QQ Music): closed while the core prepared its
+     * first step, a sheet cancelled nothing, so its flow went on unseen; the next sheet for the
+     * plugin took the first step it saw, that flow's "cancelled" (which ends a login a newer one
+     * replaces), and its own QR code never showed.
+     */
+    @Test
+    fun aSheetClosedBeforeItsFirstStepCancelsItsFlowAndTheNextOneIgnoresIt() {
+        val qq = "community.unofficial.qqmusic"
+        val (start, _) = AuthFlow.begin(qq, AuthMethod.Qr)
+        val closed = AuthFlow.started(start, 3)
+        assertEquals(Command.CancelLogin(qq, 3), AuthFlow.cancel(closed), "cancelled before any step came")
+
+        var reopened = AuthFlow.started(start, 5)
+        // The closed flow's steps come late, its last one after the new sheet opened.
+        reopened = AuthFlow.onUpdate(reopened, AuthUpdate(qq, 3, AuthStep.ShowQr("old", null)))!!
+        reopened = AuthFlow.onUpdate(reopened, AuthUpdate(qq, 3, AuthStep.Failed("cancelled")))!!
+        assertNull(reopened.step, "not this sheet's flow")
+        assertFalse(reopened.finished)
+        reopened = AuthFlow.onUpdate(reopened, AuthUpdate(qq, 5, AuthStep.ShowQr("new", null)))!!
+        assertEquals(AuthStep.ShowQr("new", null), reopened.step)
     }
 
     @Test
     fun theBrowserOpensOncePerUrl() {
-        var session = AuthFlow.onUpdate(AuthSession("p", AuthMethod.Oauth), AuthUpdate("p", 1, AuthStep.OpenUrl("https://id.example/auth")))!!
+        var session = AuthFlow.onUpdate(AuthSession("p", AuthMethod.Oauth, flow = 1), AuthUpdate("p", 1, AuthStep.OpenUrl("https://id.example/auth")))!!
         assertEquals("https://id.example/auth", session.urlToOpen)
         session = AuthFlow.urlOpened(session, "https://id.example/auth")
         assertNull(session.urlToOpen)
@@ -96,7 +129,7 @@ class AuthFlowTest {
             AuthField("password", "Password", true, null),
             AuthField("device", "Device Name", false, "Jellyfesh", required = false, help = "Shown in the server’s list of devices."),
         )
-        var session = AuthFlow.onUpdate(AuthSession("p", AuthMethod.PasswordExchange), AuthUpdate("p", 3, AuthStep.AskFields(form)))!!
+        var session = AuthFlow.onUpdate(AuthSession("p", AuthMethod.PasswordExchange, flow = 3), AuthUpdate("p", 3, AuthStep.AskFields(form)))!!
         session = AuthFlow.edit(session, "user", "listener")
         assertEquals(listOf("password"), AuthFlow.missing(form, session.values).map { it.name })
         session = AuthFlow.edit(session, "password", "   ")
@@ -123,7 +156,7 @@ class AuthFlowTest {
     @Test
     fun aQuickConnectCodeIsItsOwnStepAndSpelledOut() {
         val session = AuthFlow.onUpdate(
-            AuthSession("org.jellyfesh.jellyfin", AuthMethod.Qr),
+            AuthSession("org.jellyfesh.jellyfin", AuthMethod.Qr, flow = 4),
             AuthUpdate("org.jellyfesh.jellyfin", 4, AuthStep.ShowCode("482 913", "Enter this code in Quick Connect on a signed-in device.")),
         )!!
         assertEquals("482 913", (session.step as AuthStep.ShowCode).code)
@@ -136,7 +169,7 @@ class AuthFlowTest {
     fun aQuickConnectCodeCarriesTheQrCodeOfItsPage() {
         val page = "http://192.168.1.20:8096/web/#/quickconnect?code=482913"
         val session = AuthFlow.onUpdate(
-            AuthSession("org.jellyfesh.jellyfin", AuthMethod.Qr),
+            AuthSession("org.jellyfesh.jellyfin", AuthMethod.Qr, flow = 4),
             AuthUpdate("org.jellyfesh.jellyfin", 4, AuthStep.ShowCode("482 913", "Enter this code in Quick Connect.", null, page)),
         )!!
         val step = session.step as AuthStep.ShowCode
