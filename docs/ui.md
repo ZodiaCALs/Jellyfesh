@@ -795,7 +795,12 @@ or Paste Cookies (docs/web.md says why).
 * **Failed**: the plugin's or the core's message alone, with **Try Again**
   (and Close).
 
-Closing the sheet before the end cancels the flow.
+Closing the sheet before the end cancels the flow, also before its first
+step has come. A sheet shows only the steps of the flow it started (the
+core numbers a flow with the id of the command that started it,
+docs/core-api.md "Signing in"), never those of another flow to the same
+source, such as the "cancelled" that ends one a newer sign-in replaced.
+*(core)*
 
 ## Radio (v0.1.0)
 
