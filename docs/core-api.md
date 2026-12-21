@@ -322,8 +322,15 @@ or hanging plugin never holds up a command or a snapshot.
   plugin on and starts a sign-in exactly as `BeginLogin` does; a missing
   address or a service that is not offered fails the command.
 * **Signing in.** `BeginLogin { plugin, method }` starts a flow; every step
-  arrives as `Auth(AuthUpdate { plugin, flow, step })`, the first carrying the
-  flow number `SubmitLogin` and `CancelLogin` take. Steps: `ShowQr { data,
+  arrives as `Auth(AuthUpdate { plugin, flow, step })`. The flow number,
+  which `SubmitLogin` and `CancelLogin` take, is the id of the command that
+  started the flow (`BeginLogin`, `AddAccount` or `ConnectSource`; from
+  v0.1.1's hotfix, before it a number of its own that the first step
+  carried): a sign-in sheet knows it as soon as it sends the command, follows
+  only that flow's steps, and cancels it when it closes, even before the
+  first step has come. Steps of any other flow are not the sheet's, such as
+  the `Failed { message: "cancelled" }` that ends a login a newer one to the
+  same source replaced. Steps: `ShowQr { data,
   hint }` (the UI draws the QR code from `data`, usually a URL),
   `ShowCode { code, hint, qr }` (show it large, to type on another device, as
   with Jellyfin Quick Connect; from v0.1.0 `qr`, when set, is the page where

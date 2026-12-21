@@ -1787,7 +1787,7 @@ fn accounts_manifest() -> String {
 /// Signs in to `ACCOUNTS` as `name`, adding an account when `adding`.
 fn sign_in_as(env: &Env, name: &str, adding: bool) {
     let method = AuthMethod::ApiKey;
-    env.core.send(if adding {
+    let started = env.core.send(if adding {
         Command::AddAccount {
             plugin: ACCOUNTS.into(),
             method,
@@ -1799,9 +1799,11 @@ fn sign_in_as(env: &Env, name: &str, adding: bool) {
         }
     });
     let steps = auth_steps(env, ACCOUNTS, |s| matches!(s, AuthStep::AskFields { .. }));
+    // Numbered by the command that started it, AddAccount's too.
+    assert_eq!(steps.last().unwrap().0, started.0, "{steps:?}");
     env.core.send(Command::SubmitLogin {
         plugin: ACCOUNTS.into(),
-        flow: steps.last().unwrap().0,
+        flow: started.0,
         fields: vec![("api-key".into(), name.into())],
     });
     wait_for(&env.events, Duration::from_secs(10), |e| {
@@ -2190,6 +2192,92 @@ fn signs_in_and_out_with_auth_events_and_never_keeps_a_password() {
     assert!(error.contains("cookie-import"), "{error}");
 }
 
+/// A sign-in is numbered by the command that started it, so a sign-in sheet knows its flow as
+/// soon as it sends the command. Before, the number was the core's own and came with the first
+/// step, and the apps took the first step they saw for the source as their own: a sheet closed
+/// before its first step could not cancel its flow, which went on unseen, and the next sheet for
+/// the source took that flow's last step, the `cancelled` that ends a login a newer one replaces,
+/// and showed it ("cancelled", Done) while its own QR code never came.
+#[test]
+fn a_sign_in_is_numbered_by_the_command_that_started_it() {
+    let env = Env::new();
+    let server = echo_server();
+    env.plugin("echo", &echo_manifest(), ECHO, &server.url());
+
+    // Cancelled at once, before any step came: the command's id is enough.
+    let closed = env.core.send(Command::BeginLogin {
+        plugin: ECHO.into(),
+        method: AuthMethod::ApiKey,
+    });
+    env.core.send(Command::CancelLogin {
+        plugin: ECHO.into(),
+        flow: closed.0,
+    });
+    let steps = auth_steps(&env, ECHO, |s| matches!(s, AuthStep::Failed { .. }));
+    assert!(steps.iter().all(|(flow, _)| *flow == closed.0), "{steps:?}");
+    assert_eq!(
+        steps.last().unwrap().1,
+        AuthStep::Failed {
+            message: "cancelled".into()
+        }
+    );
+
+    // A sign-in replaced by a newer one to the same source (a sheet opened again): the older one
+    // ends with `cancelled` under its own number, and every step of the newer one carries the
+    // newer command's id, its QR code first.
+    let older = env.core.send(Command::BeginLogin {
+        plugin: ECHO.into(),
+        method: AuthMethod::ApiKey,
+    });
+    let steps = auth_steps(&env, ECHO, |s| matches!(s, AuthStep::AskFields { .. }));
+    assert_eq!(steps.last().unwrap().0, older.0, "{steps:?}");
+    let newer = env.core.send(Command::BeginLogin {
+        plugin: ECHO.into(),
+        method: AuthMethod::Qr,
+    });
+    // Both flows' last steps, in whichever order they come.
+    let mut ended = (false, false);
+    let steps: Vec<(u64, AuthStep)> = wait_for(&env.events, Duration::from_secs(30), |e| {
+        if let Event::Auth(a) = e
+            && a.plugin == ECHO
+            && matches!(a.step, AuthStep::Done { .. } | AuthStep::Failed { .. })
+        {
+            ended.0 |= a.flow == older.0;
+            ended.1 |= a.flow == newer.0;
+        }
+        ended == (true, true)
+    })
+    .into_iter()
+    .filter_map(|e| match e {
+        Event::Auth(a) if a.plugin == ECHO => Some((a.flow, a.step)),
+        _ => None,
+    })
+    .collect();
+    let of = |flow: u64| -> Vec<AuthStep> {
+        steps
+            .iter()
+            .filter(|(f, _)| *f == flow)
+            .map(|(_, s)| s.clone())
+            .collect()
+    };
+    assert_eq!(
+        of(older.0),
+        [AuthStep::Failed {
+            message: "cancelled".into()
+        }],
+        "{steps:?}"
+    );
+    let mine = of(newer.0);
+    assert!(matches!(mine.first(), Some(AuthStep::ShowQr { .. })), "{steps:?}");
+    assert_eq!(
+        mine.last(),
+        Some(&AuthStep::Done {
+            account: "QR User".into()
+        })
+    );
+    assert_eq!(mine.len() + 1, steps.len(), "no step of a third flow: {steps:?}");
+}
+
 fn files_contain(dir: &Path, needle: &str) -> bool {
     let mut stack = vec![dir.to_path_buf()];
     while let Some(path) = stack.pop() {
@@ -2275,9 +2363,11 @@ fn presets_offer_ready_services_and_connecting_signs_in() {
         |e| plugin_in(e, SUBSONIC).is_some_and(|p| !p.enabled),
     );
     let server = echo_server();
-    env.core.send(connect("navidrome", Some(&server.url())));
+    let connecting = env.core.send(connect("navidrome", Some(&server.url())));
     let steps = auth_steps(&env, SUBSONIC, |s| matches!(s, AuthStep::AskFields { .. }));
     assert!(matches!(steps.last().unwrap().1, AuthStep::AskFields { .. }));
+    // The flow is numbered by ConnectSource, which started it.
+    assert!(steps.iter().all(|(flow, _)| *flow == connecting.0), "{steps:?}");
     // The sign-in runs on its own thread, so its first step can come before the Sources slice
     // that has the plugin on and the address set.
     assert!(until(Duration::from_secs(10), || env.summary(SUBSONIC).enabled));
