@@ -43,6 +43,12 @@ internal sealed class RowHover
     /// <summary>The row is pointed at or has keyboard focus.</summary>
     public bool IsActive => _pointer || _focus;
 
+    /// <summary>
+    /// The owner is made while the pointer is already over its row (an album tile adds its More
+    /// button the first time it lifts): it counts as pointed at once attached, until the pointer leaves.
+    /// </summary>
+    public bool PointedAtFirst { get; set; }
+
     private void Attach()
     {
         DependencyObject? node = VisualTreeHelper.GetParent(_owner);
@@ -70,6 +76,8 @@ internal sealed class RowHover
         item.GotFocus += OnFocusChanged;
         item.LostFocus += OnFocusChanged;
         _focus = HasKeyboardFocus(item);
+        _pointer |= PointedAtFirst;
+        PointedAtFirst = false;
         _changed();
     }
 

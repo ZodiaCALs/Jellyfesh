@@ -18,7 +18,8 @@ namespace Jellyfesh.App.Controls;
 /// play button in its bottom start corner that plays the album, and More in its top end corner,
 /// which opens the menu right-click opens (docs/ui.md, "Rows and cards"; RowMoreButton); a press
 /// scales the cover to 97 %. Motion runs on the compositor (dur-1 Fluid) and becomes instant with
-/// reduced motion.
+/// reduced motion. The two buttons are made the first time the tile lifts: a grid of covers no
+/// one points at builds no buttons (v0.1.1 built two per tile with every page of albums).
 /// </summary>
 public sealed partial class AlbumTile : StackPanel
 {
@@ -41,7 +42,7 @@ public sealed partial class AlbumTile : StackPanel
     public const double DefaultCoverSize = 168;
     private readonly Grid _cover;
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill };
-    private readonly Button _play;
+    private Button? _play;
     private readonly TextBlock _title = new();
     private readonly TextBlock _subtitle = new();
     private bool _hovered;
@@ -66,29 +67,6 @@ public sealed partial class AlbumTile : StackPanel
             CornerRadius = new CornerRadius(TokenValues.Number("Artwork.RadiusGrid")),
             Background = (Brush)resources["JfFill"],
             Child = _image,
-        });
-        _play = new Button
-        {
-            Style = (Style)resources["JfGlassPlayButtonStyle"],
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(8),
-            Opacity = 0,
-            IsTabStop = false,
-            Content = new StrokeIcon { Data = Bind.Glyph("IconPlay"), Filled = true, Size = 16 },
-        };
-        AutomationProperties.SetName(_play, AppHost.L.Get("Album_PlayAlbum"));
-        ToolTipService.SetToolTip(_play, AppHost.L.Get("Album_PlayAlbum"));
-        _play.Click += OnPlayClick;
-        _cover.Children.Add(_play);
-        _cover.Children.Add(new RowMoreButton
-        {
-            Style = (Style)resources["JfGlassPlayButtonStyle"],
-            Width = 36,
-            Height = 36,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(8),
         });
         _title.Style = (Style)resources["JfListTitleText"];
         _subtitle.Style = (Style)resources["JfListSecondaryText"];
@@ -230,8 +208,51 @@ public sealed partial class AlbumTile : StackPanel
         }
 
         _lifted = lifted;
+        if (lifted)
+        {
+            AddButtons();
+        }
+
         Motion.Translate(_cover, new Vector3(0, lifted ? -4 : 0, lifted ? Elevation.Shadow3 : Elevation.Shadow2), Duration, TokenValues.Fluid);
-        Motion.Fade(_play, lifted && IsReady ? 1 : 0, Duration, TokenValues.Fluid);
+        if (_play is not null)
+        {
+            Motion.Fade(_play, lifted && IsReady ? 1 : 0, Duration, TokenValues.Fluid);
+        }
+    }
+
+    /// <summary>The play button and More, the first time the tile lifts (the More button shows itself while the tile is active).</summary>
+    private void AddButtons()
+    {
+        if (_play is not null)
+        {
+            return;
+        }
+
+        var resources = Application.Current.Resources;
+        _play = new Button
+        {
+            Style = (Style)resources["JfGlassPlayButtonStyle"],
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(8),
+            Opacity = 0,
+            IsTabStop = false,
+            Content = new StrokeIcon { Data = Bind.Glyph("IconPlay"), Filled = true, Size = 16 },
+        };
+        AutomationProperties.SetName(_play, AppHost.L.Get("Album_PlayAlbum"));
+        ToolTipService.SetToolTip(_play, AppHost.L.Get("Album_PlayAlbum"));
+        _play.Click += OnPlayClick;
+        _cover.Children.Add(_play);
+        _cover.Children.Add(new RowMoreButton
+        {
+            Style = (Style)resources["JfGlassPlayButtonStyle"],
+            Width = 36,
+            Height = 36,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8),
+            PointedAtFirst = _hovered,
+        });
     }
 
     private void OnPressed(object sender, PointerRoutedEventArgs e)

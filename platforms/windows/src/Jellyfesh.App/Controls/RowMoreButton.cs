@@ -35,6 +35,13 @@ public sealed partial class RowMoreButton : Button
         Click += OnClick;
     }
 
+    /// <summary>Made while the pointer is already over its row: shown once loaded, until the pointer leaves.</summary>
+    public bool PointedAtFirst
+    {
+        get => _row.PointedAtFirst;
+        set => _row.PointedAtFirst = value;
+    }
+
     private void OnClick(object sender, RoutedEventArgs e)
     {
         if (_row.Item?.ContextFlyout is not { } menu)
