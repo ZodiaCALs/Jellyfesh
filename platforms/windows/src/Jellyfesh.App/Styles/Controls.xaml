@@ -145,6 +145,12 @@
         <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     </Style>
 
+    <!-- A song row's track number and length, as macOS's rows: type-roles.list-secondary (12 epx, regular) in ink-50, tabular figures. -->
+    <Style x:Key="JfRowTimeText" TargetType="TextBlock" BasedOn="{StaticResource JfListSecondaryText}">
+        <Setter Property="Foreground" Value="{ThemeResource JfInk50}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    </Style>
+
     <Style x:Key="JfBodyText" TargetType="TextBlock">
         <Setter Property="FontSize" Value="14" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />

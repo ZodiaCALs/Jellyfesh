@@ -35,7 +35,7 @@ public sealed partial class TrackNumberCell : Grid
     public TrackNumberCell()
     {
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
-        _number.Style = (Style)Application.Current.Resources["JfTimeText"];
+        _number.Style = (Style)Application.Current.Resources["JfRowTimeText"];
         _play.Data = Bind.Glyph("IconPlay");
         _play.Foreground = (Brush)Application.Current.Resources["JfInk90"];
         Children.Add(_number);
