@@ -73,7 +73,7 @@
                             <!-- The artist and the album, links to their pages; the lyrics bar (Show Lyrics Bar) puts the line being sung, filling word by word, in their place. -->
                             <controls:InlineRow Visibility="{x:Bind shell:Bind.CollapsedIfAll(Shell.Settings.ShowLyricsBar, Shell.LyricsBar.HasLine), Mode=OneWay}">
                                 <controls:NameLink Click="OnArtistClick" FontSize="12.5" HasPage="{x:Bind Player.HasArtistPage, Mode=OneWay}" Text="{x:Bind Player.Artist, Mode=OneWay}" />
-                                <TextBlock FontSize="12.5" Foreground="{ThemeResource JfInk70}" Text=" · " Visibility="{x:Bind shell:Bind.VisibleIf(Player.Album), Mode=OneWay}" />
+                                <TextBlock FontSize="12.5" Foreground="{ThemeResource JfInk70}" Text=" · &#x2060;" Visibility="{x:Bind shell:Bind.VisibleIf(Player.Album), Mode=OneWay}" />
                                 <controls:NameLink Click="OnAlbumClick" FontSize="12.5" HasPage="{x:Bind Player.HasAlbumPage, Mode=OneWay}" Text="{x:Bind Player.Album, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Player.Album), Mode=OneWay}" />
                             </controls:InlineRow>
                             <controls:LyricsBarLine x:Name="BarLine" LineFontSize="13" Visibility="{x:Bind shell:Bind.VisibleIfAll(Shell.Settings.ShowLyricsBar, Shell.LyricsBar.HasLine), Mode=OneWay}" />

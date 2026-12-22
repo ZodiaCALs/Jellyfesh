@@ -51,7 +51,7 @@
                 <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
                 <controls:InlineRow>
                     <controls:NameLink controls:SongRow.Part="ArtistLink" HasPage="{x:Bind HasArtistPage, Mode=OneWay}" Text="{x:Bind Subtitle, Mode=OneWay}" />
-                    <TextBlock controls:SongRow.Part="AlbumInline" Style="{StaticResource JfListSecondaryText}" Text=" · " Visibility="Collapsed" />
+                    <TextBlock controls:SongRow.Part="AlbumInline" Style="{StaticResource JfListSecondaryText}" Text=" · &#x2060;" Visibility="Collapsed" />
                     <controls:NameLink controls:SongRow.Part="AlbumInline" HasPage="{x:Bind HasAlbumPage, Mode=OneWay}" Text="{x:Bind AlbumName, Mode=OneWay}" Visibility="Collapsed" />
                 </controls:InlineRow>
             </StackPanel>
@@ -95,7 +95,7 @@
                 <TextBlock Style="{StaticResource JfListTitleText}" Foreground="{x:Bind shell:Bind.CurrentRowInk(IsCurrent), Mode=OneWay}" Text="{x:Bind Title, Mode=OneWay}" />
                 <controls:InlineRow>
                     <controls:NameLink controls:SongRow.Part="ArtistLink" HasPage="{x:Bind HasArtistPage, Mode=OneWay}" Text="{x:Bind Subtitle, Mode=OneWay}" />
-                    <TextBlock controls:SongRow.Part="AlbumInline" Style="{StaticResource JfListSecondaryText}" Text=" · " Visibility="Collapsed" />
+                    <TextBlock controls:SongRow.Part="AlbumInline" Style="{StaticResource JfListSecondaryText}" Text=" · &#x2060;" Visibility="Collapsed" />
                     <controls:NameLink controls:SongRow.Part="AlbumInline" HasPage="{x:Bind HasAlbumPage, Mode=OneWay}" Text="{x:Bind AlbumName, Mode=OneWay}" Visibility="Collapsed" />
                 </controls:InlineRow>
             </StackPanel>

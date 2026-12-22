@@ -100,6 +100,13 @@ public static class Bind
     /// <summary>" · text" to follow another line's text, or nothing when <paramref name="text"/> is empty.</summary>
     public static string After(string? text) => string.IsNullOrEmpty(text) ? string.Empty : " · " + text;
 
+    /// <summary>
+    /// " · " between an artist and an album shown as separate elements, as macOS writes it. A word
+    /// joiner (U+2060, no width) ends it, because a text block's measure leaves out trailing spaces:
+    /// v0.1.1's plain " · " drew "Vexento ·Wait For Me". XAML writes the same as " · &amp;#x2060;".
+    /// </summary>
+    public const string NameSeparator = " · \u2060";
+
     /// <summary>A localised string for a key held by a view model (form errors, labels).</summary>
     public static string Text(string? key) => string.IsNullOrEmpty(key) ? string.Empty : AppHost.L.Get(key);
 

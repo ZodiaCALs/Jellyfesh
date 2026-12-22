@@ -615,7 +615,7 @@ public sealed partial class NowPlayingView : UserControl
 
         if (Player.AlbumPart is { } album)
         {
-            Names.Children.Add(PlainName(" · "));
+            Names.Children.Add(PlainName(Bind.NameSeparator));
             Names.Children.Add(NamePiece(album, "Menu_GoToAlbum"));
         }
     }
