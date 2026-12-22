@@ -82,24 +82,39 @@ body::before {
   scale: none;
 }
 
-/* Page actions (Play, Shuffle, New Playlist…), as on album pages: Play is the page's one accent
- * fill, the others Mist with accent text (no live blur over the plain page). */
+/* Page actions (Play, Shuffle, New Playlist…), as the Mac's pills: 36 px high (44 px under a
+ * finger), at least 96 px wide, 18 px at the sides, 13 px semibold. Play is the page's one accent
+ * fill, the others Mist with ink-90 text (no live blur over the plain page), a shade darker under
+ * the pointer. */
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 var(--jf-space-s5);
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  min-height: 36px;
+  padding: 0 18px;
   border: 0;
   border-radius: var(--jf-radius-r-full);
   background: var(--jf-tint-mist);
-  color: var(--jf-accent-text);
+  color: var(--jf-ink-90);
   font: inherit;
+  font-size: calc(13px * var(--jf-text-scale, 1));
   font-weight: 600;
   cursor: pointer;
   box-shadow:
     inset 0 0 0 1px var(--jf-glass-edge),
     var(--jf-elevation-shadow-1);
+}
+@media (pointer: coarse) {
+  .pill {
+    min-height: 44px;
+  }
+}
+.pill:not(.primary):hover:not(:disabled) {
+  background:
+    linear-gradient(var(--jf-ink-06), var(--jf-ink-06)),
+    var(--jf-tint-mist);
 }
 .pill.primary {
   background: var(--jf-accent);
