@@ -507,6 +507,10 @@ public class FfiMappingTests
         F.Command.RemoveAllDownloads => new M.CoreCommand.RemoveAllDownloads(),
         F.Command.Refresh r => new M.CoreCommand.Refresh(ToModel(r.Page)),
         F.Command.CancelCollectionLoading x => new M.CoreCommand.CancelCollectionLoading(x.Request),
+        F.Command.TrySettings t => new M.CoreCommand.TrySettings(FfiMapping.ToModel(t.Settings)),
+        F.Command.TryPluginSettings t => new M.CoreCommand.TryPluginSettings(t.Id, t.SettingsJson),
+        F.Command.KeepTrial => new M.CoreCommand.KeepTrial(),
+        F.Command.UndoTrial => new M.CoreCommand.UndoTrial(),
         _ => throw new Xunit.Sdk.XunitException($"no model command for {c.GetType().Name}"),
     };
 

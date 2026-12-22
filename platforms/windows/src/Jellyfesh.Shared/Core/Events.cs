@@ -97,4 +97,7 @@ public abstract record CoreEvent
 
     /// <summary>How a Shuffle gathering a source's whole list goes (v0.1.1, ADR-0044).</summary>
     public sealed record CollectionLoading(CollectionLoadingUpdate Update) : CoreEvent;
+
+    /// <summary>The Trial slice changed: looks being tried (ADR-0046).</summary>
+    public sealed record Trial(TrialState State) : CoreEvent;
 }

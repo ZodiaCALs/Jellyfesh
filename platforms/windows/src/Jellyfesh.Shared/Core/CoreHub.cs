@@ -34,7 +34,8 @@ public enum SliceChange
     Downloads = 1 << 17,
     AiSorting = 1 << 18,
     Radio = 1 << 19,
-    All = (1 << 20) - 1,
+    Trial = 1 << 20,
+    All = (1 << 21) - 1,
 }
 
 /// <summary>
@@ -274,6 +275,7 @@ public sealed class CoreHub : IDisposable
         public AiLyricsState? AiLyrics;
         public AiSortingState? AiSorting;
         public RadioState? Radio;
+        public TrialState? Trial;
         public LookState? Look;
         public ProState? Pro;
         public UpdateState? Update;
@@ -334,6 +336,9 @@ public sealed class CoreHub : IDisposable
                 case CoreEvent.Radio ra when Radio is null || ra.State.Version >= Radio.Version:
                     Radio = ra.State;
                     break;
+                case CoreEvent.Trial tr when Trial is null || tr.State.Version >= Trial.Version:
+                    Trial = tr.State;
+                    break;
                 case CoreEvent.Look lk when Look is null || lk.State.Version >= Look.Version:
                     Look = lk.State;
                     break;
@@ -350,7 +355,7 @@ public sealed class CoreHub : IDisposable
                     Downloads = dl.State;
                     break;
                 case CoreEvent.Playback or CoreEvent.Queue or CoreEvent.Devices or CoreEvent.Sources or CoreEvent.Remote
-                    or CoreEvent.AiLyrics or CoreEvent.AiSorting or CoreEvent.Radio or CoreEvent.Look or CoreEvent.Pro
+                    or CoreEvent.AiLyrics or CoreEvent.AiSorting or CoreEvent.Radio or CoreEvent.Trial or CoreEvent.Look or CoreEvent.Pro
                     or CoreEvent.UpdateStatus or CoreEvent.SourceLibrary or CoreEvent.Downloads:
                     break; // an older version than one already pending
                 default:
@@ -483,6 +488,12 @@ public sealed class CoreHub : IDisposable
             {
                 s = s with { Radio = radio };
                 changes |= SliceChange.Radio;
+            }
+
+            if (Trial is { } trial && trial.Version >= s.Trial.Version)
+            {
+                s = s with { Trial = trial };
+                changes |= SliceChange.Trial;
             }
 
             return (s, changes);

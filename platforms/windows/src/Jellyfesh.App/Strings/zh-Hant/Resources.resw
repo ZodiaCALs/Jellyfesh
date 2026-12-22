@@ -1381,6 +1381,21 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>歡迎指南…</value>
   </data>
+  <data name="Trial_Keep.Content" xml:space="preserve">
+    <value>保留</value>
+  </data>
+  <data name="Trial_KeepOrUndo" xml:space="preserve">
+    <value>可以保留，或復原以回到原樣。</value>
+  </data>
+  <data name="Trial_NeedsPro" xml:space="preserve">
+    <value>保留需要 Jellyfesh Pro。</value>
+  </data>
+  <data name="Trial_Title" xml:space="preserve">
+    <value>正在試用新外觀。</value>
+  </data>
+  <data name="Trial_Undo.Content" xml:space="preserve">
+    <value>復原</value>
+  </data>
   <data name="Welcome_Title" xml:space="preserve">
     <value>歡迎使用 Jellyfesh</value>
   </data>

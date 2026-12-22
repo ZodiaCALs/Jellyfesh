@@ -128,7 +128,7 @@ public sealed partial class ExtensionViewModel(ShellServices s, PluginViewModel 
 
     internal void Update(PluginInfo info, CoreSnapshot state)
     {
-        Plugin.Update(info);
+        Plugin.Update(info, state.Trial);
         ShowsProBadge = info.RequiresPro && !state.Pro.Active;
         IsAiSorting = state.AiSorting.Plugin == info.Id;
         if (IsAiLyrics)
@@ -157,11 +157,21 @@ public sealed partial class ExtensionViewModel(ShellServices s, PluginViewModel 
         OnPropertyChanged(string.Empty);
     }
 
-    /// <summary>Reset to Defaults: the schema's defaults (Customize).</summary>
+    /// <summary>Reset to Defaults: the schema's defaults (Customize), tried like any change of its settings (ADR-0046).</summary>
     [RelayCommand]
     private void ResetToDefaults()
     {
-        if (Info is { } info)
+        if (Info is not { } info)
+        {
+            return;
+        }
+
+        if (TrialRules.TriesSettings(info))
+        {
+            Plugin.ForgetEdits();
+            s.Send(new CoreCommand.TryPluginSettings(info.Id, "{}"));
+        }
+        else
         {
             s.Send(new CoreCommand.ResetPluginSettings(info.Id));
         }

@@ -98,27 +98,37 @@ public class CustomizeLooksTests
     }
 
     [Fact]
-    public void Without_pro_fluid_and_the_glass_styles_open_the_pro_sheet()
+    public void Without_pro_fluid_and_the_glass_styles_are_tried_and_keeping_them_opens_the_pro_sheet()
     {
         using var h = new AppHarness(English.Instance).Started();
         var page = h.App.CreateSettings(_ => null);
         page.Activate();
         var sheets = 0;
         h.App.Pro.SheetRequested += () => sheets++;
-        var sent = h.Core.Sent.Count;
 
+        // Chosen without Pro, they are tried on the whole app (ADR-0046): no Pro sheet on choosing.
         page.StyleIndex = 3;
-        Assert.Equal(1, sheets);
-        Assert.Equal(0, page.StyleIndex); // the backdrop in use stays
+        Assert.Equal(NowPlayingBackground.Fluid, h.Core.LastSent<CoreCommand.TrySettings>().Settings.NowPlayingBackground);
         page.GlassStyleIndex = 3;
-        Assert.Equal(2, sheets);
-        Assert.Equal(0, page.GlassStyleIndex);
-        Assert.Equal(sent, h.Core.Sent.Count);
-        Assert.True(page.LooksNeedPro);
-        Assert.False(page.ShowFluidMotion);
+        Assert.Equal(GlassStyle.Smoked, h.Core.LastSent<CoreCommand.TrySettings>().Settings.GlassStyle);
+        Assert.Equal(0, sheets);
+        Assert.True(page.LooksNeedPro); // the badges stay
+        Assert.DoesNotContain(h.Core.Sent, c => c is CoreCommand.SetSettings);
 
+        // Fluid Motion shows while the core draws Fluid, tried as it is here.
+        Assert.False(page.ShowFluidMotion);
+        h.Emit(new CoreEvent.Look(LookState.Default with { Version = 1, Backdrop = NowPlayingBackground.Fluid }));
+        Assert.True(page.ShowFluidMotion);
         page.FluidMotionIndex = 0;
-        Assert.Equal(FluidMotion.Calm, Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]).Settings.FluidMotion);
+        Assert.Equal(FluidMotion.Calm, h.Core.LastSent<CoreCommand.TrySettings>().Settings.FluidMotion);
+
+        // The trial needs Pro: the bar says so, and Keep opens the Pro sheet as it asks the core to keep it.
+        h.Emit(new CoreEvent.Trial(new TrialState(1, true, [TrialChange.GlassStyle, TrialChange.Backdrop], null, null, NeedsPro: true, Keeping: false)));
+        Assert.True(page.Trial.IsActive);
+        Assert.Equal("Keeping it needs Jellyfesh Pro.", page.Trial.Note);
+        page.Trial.KeepCommand.Execute(null);
+        Assert.Equal(1, sheets);
+        Assert.IsType<CoreCommand.KeepTrial>(h.Core.Sent[^1]);
         Assert.Equal(["Standard", "Clear", "Frosted", "Smoked", "Milky", "Deep"], page.GlassStyleNames.Select(n => n.Replace("Glass_", string.Empty, StringComparison.Ordinal)));
     }
 

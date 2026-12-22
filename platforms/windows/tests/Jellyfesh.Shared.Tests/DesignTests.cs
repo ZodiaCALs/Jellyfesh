@@ -238,21 +238,22 @@ public class DesignTests
         Assert.Equal(1, settings.LyricsSizeIndex);
         Assert.Empty(h.Core.Sent);
 
+        // Every look is tried on the whole app first, and kept with Keep (ADR-0046).
         settings.ChooseSwatchCommand.Execute(settings.Swatches[2]);
-        Assert.Equal(new HueSource.Fixed(180), h.Core.LastSent<CoreCommand.SetSettings>().Settings.HueSource);
+        Assert.Equal(new HueSource.Fixed(180), h.Core.LastSent<CoreCommand.TrySettings>().Settings.HueSource);
         Assert.Equal(2, settings.SwatchIndex);
         Assert.False(settings.HueFromArtwork);
 
         settings.FixedHue = 200;
-        Assert.Equal(new HueSource.Fixed(200), h.Core.LastSent<CoreCommand.SetSettings>().Settings.HueSource);
+        Assert.Equal(new HueSource.Fixed(200), h.Core.LastSent<CoreCommand.TrySettings>().Settings.HueSource);
         Assert.Equal(-1, settings.SwatchIndex); // a custom hue
 
         settings.Transparency = 25;
-        Assert.Equal(0.25f, h.Core.LastSent<CoreCommand.SetSettings>().Settings.Transparency);
+        Assert.Equal(0.25f, h.Core.LastSent<CoreCommand.TrySettings>().Settings.Transparency);
         settings.LyricsSizeIndex = 2;
-        Assert.Equal(LyricsSize.Large, h.Core.LastSent<CoreCommand.SetSettings>().Settings.LyricsSize);
+        Assert.Equal(LyricsSize.Large, h.Core.LastSent<CoreCommand.TrySettings>().Settings.LyricsSize);
         settings.LyricsAlignIndex = 1;
-        Assert.Equal(LyricsAlign.Center, h.Core.LastSent<CoreCommand.SetSettings>().Settings.LyricsAlign);
+        Assert.Equal(LyricsAlign.Center, h.Core.LastSent<CoreCommand.TrySettings>().Settings.LyricsAlign);
 
         var sent = h.Core.Sent.Count;
         h.Emit(new CoreEvent.Settings(AppSettings.Default with

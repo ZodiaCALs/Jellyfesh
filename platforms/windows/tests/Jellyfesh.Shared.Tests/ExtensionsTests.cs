@@ -289,7 +289,7 @@ public class ExtensionsTests
         Assert.True(customize.IsCustomize);
         Assert.False(customize.HasModels);
         customize.ResetToDefaultsCommand.Execute(null);
-        Assert.Equal(new CoreCommand.ResetPluginSettings("org.jellyfesh.customize"), h.Core.Sent[^1]);
+        Assert.Equal(new CoreCommand.TryPluginSettings("org.jellyfesh.customize", "{}"), h.Core.Sent[^1]); // tried, like any change (ADR-0046)
 
         // With Pro, no badge.
         h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 1, Active = true, Source = new ProSource.Preview() }));
@@ -320,7 +320,7 @@ public class ExtensionsTests
         Assert.True(settings.ShowLyricsBar);
         Assert.False(settings.DesktopLyrics);
         settings.ShowLyricsBar = false;
-        Assert.False(Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]).Settings.ShowLyricsBar);
+        Assert.False(Assert.IsType<CoreCommand.TrySettings>(h.Core.Sent[^1]).Settings.ShowLyricsBar); // a look: tried (ADR-0046)
         settings.DesktopLyrics = true;
         Assert.True(Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]).Settings.DesktopLyrics);
 

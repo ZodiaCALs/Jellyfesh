@@ -229,11 +229,18 @@
         <!--
             The sections, as on Jellyfesh Web: pills on a fill track as wide as the reading measure, the
             current one Cloud; when they do not fit (phones) the track scrolls sideways. Made in code.
+            Under them, while Appearance or Customize tries a look on the whole app (ADR-0046), the bar:
+            "Trying a new look." with what Keep does, Undo and Keep. Keep opens the Pro sheet for a Pro
+            look while Pro is off; another section or another page undoes what was not kept.
         -->
         <Grid Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MaxWidth="704" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <ScrollViewer
                 x:Name="SectionScroller"
                 HorizontalScrollBarVisibility="Hidden"
@@ -245,13 +252,39 @@
                     <Grid x:Name="Sections" x:Uid="Settings_Sections" AutomationProperties.Name="Settings" ColumnSpacing="4" />
                 </Border>
             </ScrollViewer>
+            <Border
+                x:Name="TrialBar"
+                Grid.Row="1"
+                Margin="0,12,0,0"
+                Padding="0"
+                AutomationProperties.Name="{x:Bind ViewModel.Trial.Title}"
+                CornerRadius="{th:Token Key=Radius.Lg, Kind=Corner}"
+                Style="{StaticResource JfCardStyle}"
+                Visibility="{x:Bind shell:Bind.Visible(ViewModel.Trial.IsActive), Mode=OneWay}">
+                <Grid Padding="16,10,10,10" Background="{ThemeResource JfAccentSoft}" ColumnSpacing="12" CornerRadius="{th:Token Key=Radius.Lg, Kind=Corner}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock x:Name="TrialTitle" Style="{StaticResource RowTitle}" Text="{x:Bind ViewModel.Trial.Title}" />
+                        <TextBlock AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ViewModel.Trial.Note, Mode=OneWay}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="Trial_Undo" Command="{x:Bind ViewModel.Trial.UndoCommand}" Content="Undo" Style="{StaticResource JfChipButtonStyle}" />
+                        <Button x:Uid="Trial_Keep" Command="{x:Bind ViewModel.Trial.KeepCommand}" Content="Keep" Style="{StaticResource JfAccentPillStyle}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </Grid>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="2">
             <Grid MaxWidth="704" Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" HorizontalAlignment="Left">
 
                 <!-- ===== Appearance: Theme, Accent Colour, Transparency, Now Playing Backdrop, Lyrics, App Icon =====
-                     Grouped cards after Windows Settings; every change applies at once and the core keeps it. -->
+                     Grouped cards after Windows Settings; every look is tried on the whole app at once and kept with
+                     the bar's Keep (ADR-0046); Reduce Motion and Transparency, Desktop Lyrics, the mini player and
+                     the app icon apply at once and the core keeps them. -->
                 <StackPanel x:Name="AppearancePanel" Spacing="16">
                     <!-- Theme: a segmented control with small previews. -->
                     <Border Style="{StaticResource SettingsGroup}">
@@ -1329,7 +1362,8 @@
                                             <Button x:Uid="Source_SignOut" Command="{x:Bind Plugin.SignOutCommand}" Content="Sign Out" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.IsSignedIn), Mode=OneWay}" />
                                         </StackPanel>
 
-                                        <!-- Its settings in the app's language, by group, applied with Save. -->
+                                        <!-- Its settings in the app's language, by group, applied with Save; an appearance
+                                             plugin's (Customize) are tried on the whole app as they change, with no Save (ADR-0046). -->
                                         <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(Plugin.HasSettings), Mode=OneWay}">
                                             <ItemsRepeater ItemTemplate="{StaticResource FieldTemplates}" ItemsSource="{x:Bind Plugin.Form.Fields, Mode=OneWay}">
                                                 <ItemsRepeater.Layout>
@@ -1337,7 +1371,7 @@
                                                 </ItemsRepeater.Layout>
                                             </ItemsRepeater>
                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Button x:Uid="Source_SaveSettings" Command="{x:Bind Plugin.SaveSettingsCommand}" Content="Save" Style="{StaticResource JfAccentPillStyle}" />
+                                                <Button x:Uid="Source_SaveSettings" Command="{x:Bind Plugin.SaveSettingsCommand}" Content="Save" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.SavesSettings), Mode=OneWay}" />
                                                 <Button x:Uid="Extensions_Reset" Command="{x:Bind ResetToDefaultsCommand}" Content="Reset to Defaults" Style="{StaticResource JfChipButtonStyle}" Visibility="{x:Bind shell:Bind.Visible(IsCustomize), Mode=OneWay}" />
                                             </StackPanel>
                                         </StackPanel>

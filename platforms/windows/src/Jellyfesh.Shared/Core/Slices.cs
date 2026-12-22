@@ -303,4 +303,7 @@ public sealed record CoreSnapshot(
 
     /// <summary>The Radio slice (v0.1.0, ADR-0035).</summary>
     public RadioState Radio { get; init; } = RadioState.Off;
+
+    /// <summary>The Trial slice: looks being tried (ADR-0046).</summary>
+    public TrialState Trial { get; init; } = TrialState.None;
 }

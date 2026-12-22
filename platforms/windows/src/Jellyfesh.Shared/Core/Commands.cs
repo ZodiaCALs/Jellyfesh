@@ -289,6 +289,23 @@ public abstract record CoreCommand
 
     /// <summary>Cancel on a Shuffle's "Loading Songs…" (<paramref name="Request"/>: its PlayCollection): the queue stays.</summary>
     public sealed record CancelCollectionLoading(ulong Request) : CoreCommand;
+
+    // ---- trying looks (ADR-0046) ----
+
+    /// <summary>
+    /// Tries the looks of a modified copy of the settings (Settings › Appearance): the whole app shows them
+    /// and nothing is saved; its other fields are ignored. Several tries make one trial (<see cref="TrialState"/>).
+    /// </summary>
+    public sealed record TrySettings(AppSettings Settings) : CoreCommand;
+
+    /// <summary>Tries an appearance plugin's settings (Customize): its look shows, Pro or not, and nothing is stored.</summary>
+    public sealed record TryPluginSettings(string Id, string SettingsJson) : CoreCommand;
+
+    /// <summary>Keep: saves the trial. One with a Pro look while Pro is off waits for Pro (the app opens its Pro sheet).</summary>
+    public sealed record KeepTrial : CoreCommand;
+
+    /// <summary>Undo: the saved looks again. Sent too when the page is left without Keep.</summary>
+    public sealed record UndoTrial : CoreCommand;
 }
 
 /// <summary>What <see cref="CoreCommand.Remote"/> asks of the remote session.</summary>

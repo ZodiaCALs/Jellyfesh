@@ -297,6 +297,14 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         Player = player;
         Pro = pro ?? new ProViewModel(services, null, null);
+        Trial = new TrialViewModel(services, Pro);
+        Trial.Undone += () =>
+        {
+            foreach (var extension in Extensions)
+            {
+                extension.Plugin.ForgetEdits();
+            }
+        };
         Updates = new UpdatesViewModel(services);
         Downloads = new DownloadSettingsViewModel(services);
         SignIns = new SourceSignIns(services);
@@ -361,6 +369,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Jellyfesh Pro (Settings › Extensions, and the Pro sheet).</summary>
     public ProViewModel Pro { get; }
 
+    /// <summary>Looks being tried from Appearance or Customize (ADR-0046): the bar with Undo and Keep.</summary>
+    public TrialViewModel Trial { get; }
+
     /// <summary>Check for Updates (About, direct downloads).</summary>
     public UpdatesViewModel Updates { get; }
 
@@ -378,8 +389,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private IReadOnlyList<string>? _glassStyleNames;
 
-    /// <summary>Fluid Motion shows while the backdrop is Fluid and Pro is active.</summary>
-    public bool ShowFluidMotion => StyleIndex == 3 && Pro.IsActive;
+    /// <summary>Fluid Motion shows while Fluid is drawn: with Pro, or while it is tried (ADR-0046).</summary>
+    public bool ShowFluidMotion => S.Hub.State.Look.Backdrop == NowPlayingBackground.Fluid;
 
     /// <summary>Raised by Customize… to show Settings › Extensions.</summary>
     public event Action? ExtensionsRequested;
@@ -469,6 +480,20 @@ public sealed partial class SettingsViewModel : PageViewModel
             OnPropertyChanged(nameof(ShowFluidMotion));
         }
 
+        if (changes.HasFlag(SliceChange.Trial))
+        {
+            Trial.Update(state.Trial);
+            foreach (var extension in Extensions)
+            {
+                extension.Plugin.TrialChanged(state.Trial);
+            }
+        }
+
+        if (changes.HasFlag(SliceChange.Look))
+        {
+            OnPropertyChanged(nameof(ShowFluidMotion));
+        }
+
         if (changes.HasFlag(SliceChange.Scan) && !state.Scanning)
         {
             _ = LoadAsync(); // a finished scan changes folders and counts
@@ -488,8 +513,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         };
     }
 
-    // ---- appearance ----
-    partial void OnAppearanceIndexChanged(int value) => Change(s => s with
+    // ---- appearance: every look is tried on the whole app, and kept or undone from the bar (ADR-0046) ----
+    partial void OnAppearanceIndexChanged(int value) => TryLooks(s => s with
     {
         Appearance = value switch
         {
@@ -501,12 +526,10 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>
     /// Now Playing Backdrop: Artwork (0), Blurred Cover (1), Misty (2), with the style kept in step,
-    /// or Fluid (3; ADR-0039), which needs Jellyfesh Pro: without it the Pro sheet opens and the
-    /// choice goes back to the one in use.
+    /// or Fluid (3; ADR-0039), Jellyfesh Pro: tried without it too, and keeping it opens the Pro sheet.
     /// </summary>
     partial void OnStyleIndexChanged(int value)
     {
-        OnPropertyChanged(nameof(ShowFluidMotion));
         var background = value switch
         {
             1 => NowPlayingBackground.BlurredCover,
@@ -514,38 +537,20 @@ public sealed partial class SettingsViewModel : PageViewModel
             3 => NowPlayingBackground.Fluid,
             _ => NowPlayingBackground.Artwork,
         };
-        if (!_syncing && NowPlayingBackdrops.NeedsPro(background) && !Pro.Require(() => Change(s => NowPlayingBackdrops.Choose(s, background))))
-        {
-            Apply(S.Hub.State); // the Pro sheet is open: the choice in use stays
-            return;
-        }
-
-        if (!NowPlayingBackdrops.NeedsPro(background))
-        {
-            Change(s => NowPlayingBackdrops.Choose(s, background));
-        }
+        TryLooks(s => NowPlayingBackdrops.Choose(s, background));
     }
 
-    /// <summary>Glass Style (ADR-0039): Standard, or a style that needs Jellyfesh Pro (the Pro sheet opens without it).</summary>
+    /// <summary>Glass Style (ADR-0039): Standard, or a Jellyfesh Pro style, tried without Pro too (keeping one opens the Pro sheet).</summary>
     partial void OnGlassStyleIndexChanged(int value)
     {
         var style = GlassStyles.All[Math.Clamp(value, 0, GlassStyles.All.Count - 1)];
-        if (!_syncing && GlassStyles.NeedsPro(style) && !Pro.Require(() => Change(s => s with { GlassStyle = style })))
-        {
-            Apply(S.Hub.State);
-            return;
-        }
-
-        if (!GlassStyles.NeedsPro(style))
-        {
-            Change(s => s with { GlassStyle = style });
-        }
+        TryLooks(s => s with { GlassStyle = style });
     }
 
     partial void OnFluidMotionIndexChanged(int value) =>
-        Change(s => s with { FluidMotion = FluidMotions.All[Math.Clamp(value, 0, FluidMotions.All.Count - 1)] });
+        TryLooks(s => s with { FluidMotion = FluidMotions.All[Math.Clamp(value, 0, FluidMotions.All.Count - 1)] });
 
-    partial void OnHueFromArtworkChanged(bool value) => Change(s => s with
+    partial void OnHueFromArtworkChanged(bool value) => TryLooks(s => s with
     {
         HueSource = value ? new HueSource.Artwork() : new HueSource.Fixed((float)FixedHue),
     });
@@ -558,7 +563,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             var hue = AccentChoices.Normalize((float)value);
             _lastLookEditMs = Environment.TickCount64;
             SwatchIndex = AccentChoices.SwatchIndex(new HueSource.Fixed(hue));
-            Change(s => s with { HueSource = new HueSource.Fixed(hue) });
+            TryLooks(s => s with { HueSource = new HueSource.Fixed(hue) });
         }
     }
 
@@ -583,7 +588,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             _syncing = false;
         }
 
-        Change(s => s with { HueSource = new HueSource.Fixed(swatch.Hue) });
+        TryLooks(s => s with { HueSource = new HueSource.Fixed(swatch.Hue) });
     }
 
     partial void OnTransparencyChanged(double value)
@@ -592,15 +597,15 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (!_syncing)
         {
             _lastLookEditMs = Environment.TickCount64;
-            Change(s => s with { Transparency = (float)Math.Clamp(value / 100, 0, 1) });
+            TryLooks(s => s with { Transparency = (float)Math.Clamp(value / 100, 0, 1) });
         }
     }
 
     partial void OnReduceEffectsChanged(bool value) => Change(s => s with { ReduceEffects = value });
 
-    partial void OnPanelMaterialChanged(PanelMaterial value) => Change(s => s with { PanelMaterial = value });
+    partial void OnPanelMaterialChanged(PanelMaterial value) => TryLooks(s => s with { PanelMaterial = value });
 
-    partial void OnLyricsSizeIndexChanged(int value) => Change(s => s with
+    partial void OnLyricsSizeIndexChanged(int value) => TryLooks(s => s with
     {
         LyricsSize = value switch
         {
@@ -610,13 +615,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         },
     });
 
-    partial void OnLyricsAlignIndexChanged(int value) => Change(s => s with { LyricsAlign = value == 1 ? LyricsAlign.Center : LyricsAlign.Start });
+    partial void OnLyricsAlignIndexChanged(int value) => TryLooks(s => s with { LyricsAlign = value == 1 ? LyricsAlign.Center : LyricsAlign.Start });
 
-    partial void OnShowTranslationChanged(bool value) => Change(s => s with { ShowTranslation = value });
+    partial void OnShowTranslationChanged(bool value) => TryLooks(s => s with { ShowTranslation = value });
 
-    partial void OnShowRomanizationChanged(bool value) => Change(s => s with { ShowRomanization = value });
+    partial void OnShowRomanizationChanged(bool value) => TryLooks(s => s with { ShowRomanization = value });
 
-    partial void OnShowLyricsBarChanged(bool value) => Change(s => s with { ShowLyricsBar = value });
+    partial void OnShowLyricsBarChanged(bool value) => TryLooks(s => s with { ShowLyricsBar = value });
 
     partial void OnDesktopLyricsChanged(bool value) => Change(s => s with { DesktopLyrics = value });
 
@@ -822,6 +827,20 @@ public sealed partial class SettingsViewModel : PageViewModel
         S.Send(new CoreCommand.SetSettings(edit(S.Hub.State.Settings)));
     }
 
+    /// <summary>
+    /// A look changed on Appearance: tried on the whole app and saved only by Keep (ADR-0046). The settings
+    /// the core shows during a trial already hold the looks tried before, so the tries add up.
+    /// </summary>
+    private void TryLooks(Func<AppSettings, AppSettings> edit)
+    {
+        if (_syncing)
+        {
+            return;
+        }
+
+        S.Send(new CoreCommand.TrySettings(edit(S.Hub.State.Settings)));
+    }
+
     private string Decibels(double db) =>
         S.L.Format("Playback_DecibelValue", Math.Round(db, 1).ToString("+0.0;−0.0;0.0", S.L.Culture));
 
@@ -974,6 +993,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         _applied = state;
         var s = state.Settings;
+        Trial.Update(state.Trial);
+        OnPropertyChanged(nameof(ShowFluidMotion));
         _syncing = true;
         try
         {
@@ -1127,11 +1148,19 @@ public sealed class SourceAccountItem(ShellServices s, string plugin, SourceAcco
 /// <summary>
 /// One installed source in Settings › Sources › Installed: its name, badge and status; Enabled, a
 /// sign-in button for each method it offers (or Sign Out), its accounts with Add Account… (v0.0.10),
-/// its own settings, "Version · Author" and Uninstall…, which asks first.
+/// its own settings, "Version · Author" and Uninstall…, which asks first. An appearance plugin's
+/// settings (Customize) are tried on the whole app as they change, with no Save (ADR-0046).
 /// </summary>
 public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel owner) : ObservableObject
 {
+    /// <summary>How long a tried form's own changes come back from the core as echoes, which do not rebuild it.</summary>
+    private const long EchoGuardMs = 700;
+
     private bool _syncing;
+
+    /// <summary>A tried form's settings as last tried (or as it was built): the same settings are not tried again.</summary>
+    private string? _triedJson;
+    private long _lastEditMs = long.MinValue / 2;
 
     /// <summary>The plugin and version the schema in the app's language was asked for, and the answer.</summary>
     private (string Id, string Version, string Language)? _localizedFor;
@@ -1206,7 +1235,13 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
 
     public bool HasSettings => Form is { IsEmpty: false };
 
-    internal void Update(PluginInfo info)
+    /// <summary>An appearance plugin (Customize): its settings are tried on the whole app as they change, and kept with Keep.</summary>
+    public bool TriesSettings => Info is { } info && TrialRules.TriesSettings(info);
+
+    /// <summary>Its settings are saved with Save: every plugin but an appearance one.</summary>
+    public bool SavesSettings => !TriesSettings;
+
+    internal void Update(PluginInfo info, TrialState? trial = null)
     {
         _syncing = true;
         Info = info;
@@ -1214,7 +1249,7 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
         var language = s.L.LanguageTag();
         var key = (info.Id, info.Version, language);
         var localized = _localizedFor == key ? _localizedSchema : null;
-        Form = PluginSettingsForm.Create(localized ?? info.SettingsSchemaJson, info.SettingsJson);
+        SetForm(PluginSettingsForm.Create(localized ?? info.SettingsSchemaJson, Shown(info, trial ?? s.Hub.State.Trial)));
         SignInActions = info.AuthMethods.Select(m => new SignInAction(SignInMethodChoice.For(m, s.L), () => SignIn(m))).ToArray();
         Accounts = (info.Accounts ?? []).Select(a => new SourceAccountItem(s, info.Id, a)).ToArray();
         AddAccountActions = info.AuthMethods.Select(m => new SignInAction(SignInMethodChoice.For(m, s.L), () => owner.RequestAddAccount(info, m))).ToArray();
@@ -1238,10 +1273,121 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
         if (schema.IsOk && schema.Value is { Length: > 0 } text && _localizedFor == key && Info is { } info && info.Id == key.Id)
         {
             _localizedSchema = text;
-            Form = PluginSettingsForm.Create(text, info.SettingsJson);
+            SetForm(PluginSettingsForm.Create(text, Shown(info, s.Hub.State.Trial)));
             OnPropertyChanged(nameof(HasSettings));
         }
     }
+
+    // ---- trying looks (ADR-0046) ----
+
+    /// <summary>The settings the form shows: an appearance plugin's tried ones while the trial holds them.</summary>
+    private static string Shown(PluginInfo info, TrialState trial) =>
+        TrialRules.TriesSettings(info) ? TrialRules.ShownSettings(trial, info.Id, info.SettingsJson) : info.SettingsJson;
+
+    /// <summary>The schema the form is built from: the one in the app's language once it came.</summary>
+    private string SchemaOf(PluginInfo info) =>
+        _localizedFor is { } key && key.Id == info.Id && key.Version == info.Version && _localizedSchema is { } localized
+            ? localized
+            : info.SettingsSchemaJson;
+
+    private void SetForm(PluginSettingsForm form)
+    {
+        if (Form is { } old)
+        {
+            Watch(old, false);
+        }
+
+        Form = form;
+        _triedJson = null;
+        if (Info is { } info && TrialRules.TriesSettings(info))
+        {
+            _triedJson = form.ToJson();
+            Watch(form, true);
+        }
+    }
+
+    /// <summary>A tried form follows every change of its fields: a slider while it moves, a choice when made.</summary>
+    private void Watch(PluginSettingsForm form, bool on)
+    {
+        foreach (var field in form.Fields)
+        {
+            if (on)
+            {
+                field.PropertyChanged += OnFieldChanged;
+                field.Items.CollectionChanged += OnChecklistChanged;
+            }
+            else
+            {
+                field.PropertyChanged -= OnFieldChanged;
+                field.Items.CollectionChanged -= OnChecklistChanged;
+            }
+
+            foreach (var item in field.Items)
+            {
+                if (on)
+                {
+                    item.PropertyChanged += OnFieldChanged;
+                }
+                else
+                {
+                    item.PropertyChanged -= OnFieldChanged;
+                }
+            }
+        }
+    }
+
+    private void OnFieldChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SettingField.Value) or nameof(SettingField.IsOn) or nameof(SettingField.Choice)
+            or nameof(SettingField.Text) or nameof(ChecklistItem.IsChecked))
+        {
+            TrySettings();
+        }
+    }
+
+    private void OnChecklistChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => TrySettings();
+
+    /// <summary>An appearance plugin's settings changed on its form: the whole app tries them at once.</summary>
+    private void TrySettings()
+    {
+        if (_syncing || Info is not { } info || Form is not { } form || !TrialRules.TriesSettings(info) || !form.Validate())
+        {
+            return;
+        }
+
+        var json = form.ToJson();
+        if (json == _triedJson)
+        {
+            return;
+        }
+
+        _triedJson = json;
+        _lastEditMs = Environment.TickCount64;
+        s.Send(new CoreCommand.TryPluginSettings(info.Id, json));
+    }
+
+    /// <summary>
+    /// The trial changed: an appearance plugin's form shows the settings it holds, or the stored ones once it
+    /// lets them go (Undo, Keep), unless the form is being changed right now (the core echoing it).
+    /// </summary>
+    internal void TrialChanged(TrialState trial)
+    {
+        if (Info is not { } info || !TrialRules.TriesSettings(info) || Form is not { } form
+            || Environment.TickCount64 - _lastEditMs <= EchoGuardMs)
+        {
+            return;
+        }
+
+        var fresh = PluginSettingsForm.Create(SchemaOf(info), Shown(info, trial));
+        if (fresh.ToJson() != form.ToJson())
+        {
+            SetForm(fresh);
+            OnPropertyChanged(nameof(HasSettings));
+        }
+    }
+
+    /// <summary>Undo or Reset to Defaults went out: the next trial change shows its settings, however recent the last edit.</summary>
+    internal void ForgetEdits() => _lastEditMs = long.MinValue / 2;
 
     partial void OnIsEnabledChanged(bool value)
     {

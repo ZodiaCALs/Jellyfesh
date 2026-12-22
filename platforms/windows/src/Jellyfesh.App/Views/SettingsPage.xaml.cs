@@ -12,6 +12,7 @@ using Jellyfesh.Services;
 using Jellyfesh.Settings;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -48,12 +49,16 @@ public sealed partial class SettingsPage : JfPage
     private readonly Dictionary<SettingsSection, SidebarItem> _sections = [];
     private bool _syncing;
 
+    /// <summary>The section shown: looks tried in it and not kept go when another is chosen (ADR-0046).</summary>
+    private SettingsSection _shown = SettingsSection.Appearance;
+
     public SettingsPage()
     {
         ViewModel = AppHost.App.CreateSettings(AppAssets.IconPreview);
         PageModel = ViewModel;
         InitializeComponent();
         ViewModel.PropertyChanged += OnViewModelChanged;
+        ViewModel.Trial.PropertyChanged += OnTrialChanged;
         ViewModel.Player.PropertyChanged += OnPlayerChanged;
         ViewModel.SignInRequested += OnSignInRequested;
         ViewModel.ExtensionsRequested += () => ShowSection(SettingsSection.Extensions); // Customize…
@@ -90,6 +95,31 @@ public sealed partial class SettingsPage : JfPage
         }
 
         base.OnNavigatedTo(e);
+    }
+
+    /// <summary>Another page: looks tried here and not kept go (ADR-0046).</summary>
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ViewModel.Trial.Leave();
+        base.OnNavigatedFrom(e);
+    }
+
+    /// <summary>The trial bar came: once it shows, Narrator says "Trying a new look." (ADR-0046).</summary>
+    private void OnTrialChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(TrialViewModel.IsActive) || !ViewModel.Trial.IsActive)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if ((FrameworkElementAutomationPeer.FromElement(TrialTitle) ?? FrameworkElementAutomationPeer.CreatePeerForElement(TrialTitle)) is { } peer)
+            {
+                peer.RaiseNotificationEvent(
+                    AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent, ViewModel.Trial.Title, "TrialBar");
+            }
+        });
     }
 
     private static string Version()
@@ -169,6 +199,13 @@ public sealed partial class SettingsPage : JfPage
     /// <summary>Shows one section, from its pill, a link (Sources Settings…, Customize…) or Ctrl+,.</summary>
     public void ShowSection(SettingsSection section)
     {
+        if (section != _shown)
+        {
+            // Looks tried in the section left and not kept go (ADR-0046).
+            ViewModel.Trial.Leave();
+            _shown = section;
+        }
+
         foreach (var (each, item) in _sections)
         {
             item.IsChecked = each == section;

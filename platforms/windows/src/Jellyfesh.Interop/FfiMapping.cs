@@ -36,7 +36,34 @@ public static class FfiMapping
     {
         AiSorting = s.AiSorting is null ? M.AiSortingState.Initial : ToModel(s.AiSorting),
         Radio = s.Radio is null ? M.RadioState.Off : ToModel(s.Radio),
+        Trial = s.Trial is null ? M.TrialState.None : ToModel(s.Trial),
     };
+
+    // ---- Trying looks (ADR-0046) ----
+
+    public static M.TrialState ToModel(F.TrialSnapshot t) => new(
+        t.Version,
+        t.Active,
+        List(t.Changes, c => c switch
+        {
+            F.TrialChange.Theme => M.TrialChange.Theme,
+            F.TrialChange.Accent => M.TrialChange.Accent,
+            F.TrialChange.Transparency => M.TrialChange.Transparency,
+            F.TrialChange.GlassStyle => M.TrialChange.GlassStyle,
+            F.TrialChange.PanelMaterial => M.TrialChange.PanelMaterial,
+            F.TrialChange.Backdrop => M.TrialChange.Backdrop,
+            F.TrialChange.FluidMotion => M.TrialChange.FluidMotion,
+            F.TrialChange.LyricsSize => M.TrialChange.LyricsSize,
+            F.TrialChange.LyricsAlign => M.TrialChange.LyricsAlign,
+            F.TrialChange.Translation => M.TrialChange.Translation,
+            F.TrialChange.Romanization => M.TrialChange.Romanization,
+            F.TrialChange.LyricsBar => M.TrialChange.LyricsBar,
+            _ => M.TrialChange.Plugin,
+        }),
+        t.Plugin,
+        t.PluginSettingsJson,
+        t.NeedsPro,
+        t.Keeping);
 
     // ---- Radio (v0.1.0, ADR-0035) ----
 
@@ -146,6 +173,7 @@ public static class FfiMapping
             pi.Update.Playlist, List(pi.Update.Missing, m => new M.MissingSong(m.Title, m.Artist)))),
         F.Event.AiSorting ais => new M.CoreEvent.AiSorting(ToModel(ais.Snapshot)),
         F.Event.Radio radio => new M.CoreEvent.Radio(ToModel(radio.Snapshot)),
+        F.Event.Trial trial => new M.CoreEvent.Trial(ToModel(trial.Snapshot)),
         F.Event.Refreshed rf => new M.CoreEvent.Refreshed(rf.Request, rf.Message),
         F.Event.CollectionLoading cl => new M.CoreEvent.CollectionLoading(new M.CollectionLoadingUpdate(
             cl.Update.Request, cl.Update.Loaded, cl.Update.Total, cl.Update.Limit, cl.Update.Done, cl.Update.Capped)),
@@ -1121,6 +1149,10 @@ public static class FfiMapping
         M.CoreCommand.RemoveAllDownloads => new F.Command.RemoveAllDownloads(),
         M.CoreCommand.Refresh r => new F.Command.Refresh(ToFfi(r.Page)),
         M.CoreCommand.CancelCollectionLoading x => new F.Command.CancelCollectionLoading(x.Request),
+        M.CoreCommand.TrySettings t => new F.Command.TrySettings(ToFfi(t.Settings)),
+        M.CoreCommand.TryPluginSettings t => new F.Command.TryPluginSettings(t.Id, t.SettingsJson),
+        M.CoreCommand.KeepTrial => new F.Command.KeepTrial(),
+        M.CoreCommand.UndoTrial => new F.Command.UndoTrial(),
         _ => throw new ArgumentOutOfRangeException(nameof(c), c, "unknown command"),
     };
 

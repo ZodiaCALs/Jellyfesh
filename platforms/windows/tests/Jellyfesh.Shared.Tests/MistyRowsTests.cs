@@ -166,7 +166,7 @@ public class MistyRowsTests
         Assert.Equal(PanelMaterial.Solid, settings.PanelMaterial);
 
         settings.PanelMaterial = PanelMaterial.Frosted;
-        var set = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]);
+        var set = Assert.IsType<CoreCommand.TrySettings>(h.Core.Sent[^1]); // a look: tried, kept with Keep (ADR-0046)
         Assert.Equal(PanelMaterial.Frosted, set.Settings.PanelMaterial);
 
         h.Emit(new CoreEvent.Settings(AppSettings.Default with { PanelMaterial = PanelMaterial.Frosted }));
@@ -245,7 +245,7 @@ public class MistyRowsTests
         var page = h.App.CreateSettings(_ => null);
         page.Activate();
         page.StyleIndex = 1;
-        var set = Assert.IsType<CoreCommand.SetSettings>(h.Core.Sent[^1]);
+        var set = Assert.IsType<CoreCommand.TrySettings>(h.Core.Sent[^1]);
         Assert.Equal((NowPlayingBackground.BlurredCover, BackdropStyle.Artwork), (set.Settings.NowPlayingBackground, set.Settings.Style));
         h.Emit(new CoreEvent.Settings(AppSettings.Default with { NowPlayingBackground = NowPlayingBackground.Misty, Style = BackdropStyle.Misty }));
         Assert.Equal(2, page.StyleIndex);
