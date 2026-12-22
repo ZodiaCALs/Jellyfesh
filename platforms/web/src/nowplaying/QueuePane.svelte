@@ -42,7 +42,7 @@
 
 <div class="queue">
   <header>
-    <h2 class="section">{t('Up Next')}</h2>
+    <h2 class="section pane-title">{t('Up Next')}</h2>
     {#if player.queue.length > 0}
       <button class="clear" onclick={() => (confirming = true)}>{t('Clear Queue')}</button>
     {/if}
@@ -123,6 +123,14 @@
     gap: var(--jf-space-s3);
     padding: 0 var(--jf-space-s2);
   }
+  /* Up Next and Clear Queue as the Mac's queue header: 12 px semibold, in ink-70 and accent text. */
+  .pane-title {
+    margin: 0;
+    font-size: calc(12px * var(--jf-text-scale, 1));
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--jf-ink-70);
+  }
   .clear {
     min-height: 36px;
     padding: 0 var(--jf-space-s3);
@@ -131,6 +139,7 @@
     background: transparent;
     color: var(--jf-accent-text);
     font: inherit;
+    font-size: calc(12px * var(--jf-text-scale, 1));
     font-weight: 600;
     cursor: pointer;
   }
