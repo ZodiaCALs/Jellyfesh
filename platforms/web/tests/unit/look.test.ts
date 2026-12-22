@@ -80,6 +80,9 @@ describe('look on the page', () => {
     expect(TOKENS.radii.length).toBeGreaterThan(5);
     const css = lookCss(look, TOKENS);
     expect(css).toContain('--jf-radius-r-lg:24.00px;');
+    // Capsules and circles stay round (the Mac's Capsule and Circle): r-full is never scaled.
+    expect(css).not.toContain('--jf-radius-r-full');
+    expect(lookCss(resolve({ corner_scale: 0 }), TOKENS)).not.toContain('--jf-radius-r-full');
     expect(css).toContain('--jf-space-s4:19.20px;');
     expect(css).toContain('--jf-glass-blur:13.00px;');
     expect(css).toContain('--jf-text-scale:1.2');
