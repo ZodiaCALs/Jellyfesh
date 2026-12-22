@@ -565,6 +565,46 @@ fn appearance_looks_are_checked() {
     assert_eq!(checked.home.map(|h| h.len()), Some(2));
 }
 
+/// A look being tried (ADR-0046): the look for settings that are not stored, Pro or not; the
+/// plugin keeps its stored settings for every other call.
+#[test]
+fn a_look_for_settings_that_are_not_stored() {
+    let env = Env::new();
+    env.install_with("appearance", &look_manifest(), LOOK, LOOK_SCHEMA, &[]);
+    env.host.set_pro(false);
+    let tried = json!({ "look": json!({ "corner_scale": 1.5, "density": "Roomy" }).to_string() });
+    let look = recv(env.host.appearance_look_for(LOOK, &tried.to_string())).unwrap();
+    assert_eq!(look.corner_scale, Some(1.5), "answered without Pro");
+    assert_eq!(look.density, Some(Density::Roomy));
+    // Checked like every look.
+    let wild = json!({ "look": json!({ "corner_scale": 9.0 }).to_string(), "nan_glass": true });
+    let checked = recv(env.host.appearance_look_for(LOOK, &wild.to_string())).unwrap();
+    assert_eq!((checked.corner_scale, checked.glass), (Some(2.0), None));
+    // Nothing was stored, and the plugin went back to its stored settings.
+    assert_eq!(env.host.plugin(LOOK).unwrap().settings["look"], "{}");
+    env.host.set_pro(true);
+    assert_eq!(
+        recv(env.host.appearance_look(LOOK)).unwrap(),
+        jf_plugin_host::Look::default()
+    );
+    // Settings that do not fit the schema, a plugin that is not there, one without the capability.
+    assert!(matches!(
+        recv(env.host.appearance_look_for(LOOK, r#"{"unknown": 1}"#)),
+        Err(CallError::Plugin(_))
+    ));
+    assert!(matches!(
+        recv(env.host.appearance_look_for("org.example.none", "{}")),
+        Err(CallError::NotInstalled(_))
+    ));
+    // The plugin's error for the tried settings comes back, and its stored ones still work.
+    let broken = json!({ "look": "not a look" });
+    assert!(matches!(
+        recv(env.host.appearance_look_for(LOOK, &broken.to_string())),
+        Err(CallError::Plugin(_))
+    ));
+    assert!(recv(env.host.appearance_look(LOOK)).is_ok());
+}
+
 #[test]
 fn schema_profile_1_2_translations_reach_the_app() {
     let env = Env::new();
@@ -726,6 +766,10 @@ fn the_1_2_exports_need_their_capabilities() {
     );
     assert!(matches!(
         recv(env.host.appearance_look(ECHO)),
+        Err(CallError::NotDeclared(_))
+    ));
+    assert!(matches!(
+        recv(env.host.appearance_look_for(ECHO, "{}")),
         Err(CallError::NotDeclared(_))
     ));
     assert!(matches!(

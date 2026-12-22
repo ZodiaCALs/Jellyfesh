@@ -556,10 +556,8 @@ impl PluginHost {
     /// updates the network allowlist and tells the running plugin
     /// (`meta.settings-changed`; its answer is only logged).
     pub fn set_settings(&self, id: &str, json: &str) -> Result<(), HostError> {
+        let value = self.check_settings(id, json)?;
         let plugin = self.get(id)?;
-        let value: serde_json::Value =
-            serde_json::from_str(json).map_err(|e| HostError::Settings(format!("not JSON: {e}")))?;
-        let value = plugin.schema.validate(&value).map_err(HostError::Settings)?;
         plugin.services.set_settings(value)?;
         let job: Job = Box::new(|ctx: &mut JobContext<'_>| {
             if !ctx.is_live() {
@@ -583,6 +581,15 @@ impl PluginHost {
         });
         self.inner.scheduler.submit(&plugin, job);
         Ok(())
+    }
+
+    /// Checks `json` against the plugin's settings schema without storing it: the settings as
+    /// [`PluginHost::set_settings`] would store them, defaults filled in.
+    pub fn check_settings(&self, id: &str, json: &str) -> Result<serde_json::Value, HostError> {
+        let plugin = self.get(id)?;
+        let value: serde_json::Value =
+            serde_json::from_str(json).map_err(|e| HostError::Settings(format!("not JSON: {e}")))?;
+        plugin.schema.validate(&value).map_err(HostError::Settings)
     }
 
     pub(crate) fn get(&self, id: &str) -> Result<Arc<Plugin>, HostError> {
@@ -1101,6 +1108,62 @@ impl PluginHost {
                 |appearance, store| appearance.jellyfesh_plugin_appearance().call_look(store),
             )?;
             let look = result.map_err(|e| CallError::Plugin(e.into()))?;
+            Ok(sanitize::look(look.into()))
+        })
+    }
+
+    /// The look the plugin would give with `settings_json` (ADR-0046: a look being tried),
+    /// checked like [`PluginHost::appearance_look`]. The settings are checked against the
+    /// plugin's schema (an error says why they do not fit) and are never stored: in one job, the
+    /// running plugin is told them (`meta.settings-changed`), asked for its look, and told its
+    /// stored settings again, so no other call sees them. Unlike `appearance_look`, it answers
+    /// while Pro is off: the app shows the look only while it is being tried, and keeping it
+    /// needs Pro.
+    pub fn appearance_look_for(&self, id: &str, settings_json: &str) -> Reply<Look> {
+        let tried = match self.check_settings(id, settings_json) {
+            Ok(tried) => tried.to_string(),
+            Err(error) => {
+                let error = match error {
+                    HostError::NotInstalled(id) => CallError::NotInstalled(id),
+                    other => CallError::Plugin(crate::types::PluginError::InvalidInput(other.to_string())),
+                };
+                let (tx, rx) = crossbeam_channel::bounded(1);
+                let _ = tx.send(Err(error));
+                return rx;
+            }
+        };
+        self.call(id, None, move |ctx| {
+            if !ctx.plugin.manifest.capabilities.contains(&Capability::Appearance) {
+                return Err(CallError::NotDeclared(Capability::Appearance.to_string()));
+            }
+            let budget = || Budget::call(&ctx.runtime.limits);
+            ctx.call(budget(), Protected::default(), |source, store| {
+                source
+                    .jellyfesh_plugin_meta()
+                    .call_settings_changed(store, &tried)
+            })?
+            .map_err(|e| CallError::Plugin(e.into()))?;
+            let result = ctx.call_part(
+                budget(),
+                "appearance",
+                |exports| exports.appearance.as_ref(),
+                |appearance, store| appearance.jellyfesh_plugin_appearance().call_look(store),
+            );
+            // Its own settings again, unless the call stopped the instance (a new one starts
+            // with them).
+            if ctx.is_live() {
+                let stored = ctx.plugin.services.settings_json();
+                let restored = ctx.call(budget(), Protected::default(), |source, store| {
+                    source
+                        .jellyfesh_plugin_meta()
+                        .call_settings_changed(store, &stored)
+                });
+                if !matches!(restored, Ok(Ok(()))) {
+                    // Whatever it said, it may still hold the tried settings: start afresh.
+                    ctx.restart();
+                }
+            }
+            let look = result?.map_err(|e| CallError::Plugin(e.into()))?;
             Ok(sanitize::look(look.into()))
         })
     }
