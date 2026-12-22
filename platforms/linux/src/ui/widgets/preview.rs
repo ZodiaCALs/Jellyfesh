@@ -26,7 +26,10 @@ fn rgba([r, g, b, a]: [u8; 4]) -> gdk::RGBA {
     )
 }
 
+/// `rect` with every corner rounded by `radius`, at most half its shorter
+/// side (a capsule, never overlapping corners).
 fn rounded(rect: graphene::Rect, radius: f32) -> gsk::RoundedRect {
+    let radius = radius.min(rect.width() / 2.0).min(rect.height() / 2.0).max(0.0);
     let r = graphene::Size::new(radius, radius);
     gsk::RoundedRect::new(rect, r, r, r, r)
 }
@@ -413,9 +416,15 @@ mod pv {
 
     impl WidgetImpl for Preview {
         fn measure(&self, o: gtk::Orientation, _f: i32) -> (i32, i32, i32, i32) {
-            match o {
-                gtk::Orientation::Horizontal => (96, 112, -1, -1),
-                _ => (64, 70, -1, -1),
+            // A choice's picture is the Mac's 72 × 48 (its ring is the CSS
+            // padding around it); the glass beside the Transparency slider
+            // is larger.
+            let glass = self.picture.get() == Picture::Glass;
+            match (o, glass) {
+                (gtk::Orientation::Horizontal, true) => (96, 112, -1, -1),
+                (_, true) => (64, 70, -1, -1),
+                (gtk::Orientation::Horizontal, false) => (super::TILE_WIDTH, super::TILE_WIDTH, -1, -1),
+                (_, false) => (super::TILE_HEIGHT, super::TILE_HEIGHT, -1, -1),
             }
         }
 
@@ -447,10 +456,22 @@ fn pick(colors: &Colors, name: &str) -> gdk::RGBA {
     rgba(colors.get(name).copied().unwrap_or([128, 128, 128, 255]))
 }
 
+/// A choice's picture, as on the Mac: 72 × 48 with `r-md` corners.
+const TILE_WIDTH: i32 = 72;
+const TILE_HEIGHT: i32 = 48;
+/// The size the choices' pictures are drawn at, then scaled to the tile.
+const DESIGN_WIDTH: f32 = 108.0;
+const DESIGN_HEIGHT: f32 = 72.0;
+
 impl Preview {
     pub fn new(picture: Picture) -> Preview {
         let p: Preview = glib::Object::new();
         p.imp().picture.set(picture);
+        if picture != Picture::Glass {
+            // Its own size in the choice, never stretched by the row.
+            p.set_halign(gtk::Align::Center);
+            p.set_valign(gtk::Align::Start);
+        }
         p
     }
 
@@ -463,29 +484,49 @@ impl Preview {
 
     fn draw(&self, snapshot: &gtk::Snapshot) {
         let (w, h) = (self.width() as f32, self.height() as f32);
-        let frame = graphene::Rect::new(0.0, 0.0, w, h);
-        snapshot.push_rounded_clip(&rounded(frame, 10.0));
-        match self.imp().picture.get() {
-            Picture::SystemTheme => {
-                let half = graphene::Rect::new(0.0, 0.0, w / 2.0, h);
-                snapshot.push_clip(&half);
-                self.app_window(snapshot, &colors(false, None), w, h);
-                snapshot.pop();
-                let other = graphene::Rect::new(w / 2.0, 0.0, w / 2.0, h);
-                snapshot.push_clip(&other);
-                self.app_window(snapshot, &colors(true, None), w, h);
-                snapshot.pop();
-            }
-            Picture::Theme(dark) => self.app_window(snapshot, &colors(dark, None), w, h),
-            Picture::Artwork | Picture::BlurredCover | Picture::Misty | Picture::Fluid => {
-                self.now_playing(snapshot, w, h);
-            }
-            Picture::Glass => self.glass(snapshot, w, h),
+        if w <= 0.0 || h <= 0.0 {
+            return;
         }
+        let frame = graphene::Rect::new(0.0, 0.0, w, h);
+        let picture = self.imp().picture.get();
+        if picture == Picture::Glass {
+            snapshot.push_rounded_clip(&rounded(frame, 10.0));
+            self.glass(snapshot, w, h);
+            snapshot.pop();
+            // A hairline around the picture.
+            let edge = pick(&colors(dark_now(), None), "line.line");
+            snapshot.append_border(&rounded(frame, 10.0), &[1.0; 4], &[edge; 4]);
+            return;
+        }
+        // A choice's picture: `r-md` corners (never past half its height);
+        // the ring around it is the choice's CSS. Drawn at its design size
+        // and scaled to the tile's.
+        snapshot.push_rounded_clip(&rounded(frame, jf_tokens::radius::R_MD.min(h / 2.0)));
+        snapshot.save();
+        snapshot.scale(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
+        let (dw, dh) = (DESIGN_WIDTH, DESIGN_HEIGHT);
+        match picture {
+            Picture::SystemTheme => {
+                // Light, and dark below the diagonal from the top end
+                // corner, as the Mac's System picture.
+                self.app_window(snapshot, &colors(false, None), dw, dh);
+                let half = gsk::PathBuilder::new();
+                half.move_to(dw, 0.0);
+                half.line_to(dw, dh);
+                half.line_to(0.0, dh);
+                half.close();
+                snapshot.push_fill(&half.to_path(), gsk::FillRule::Winding);
+                self.app_window(snapshot, &colors(true, None), dw, dh);
+                snapshot.pop();
+            }
+            Picture::Theme(dark) => self.app_window(snapshot, &colors(dark, None), dw, dh),
+            Picture::Artwork | Picture::BlurredCover | Picture::Misty | Picture::Fluid => {
+                self.now_playing(snapshot, dw, dh);
+            }
+            Picture::Glass => {}
+        }
+        snapshot.restore();
         snapshot.pop();
-        // A hairline around the picture.
-        let edge = pick(&colors(dark_now(), None), "line.line");
-        snapshot.append_border(&rounded(frame, 10.0), &[1.0; 4], &[edge; 4]);
     }
 
     /// A tiny library: sidebar, a grid of covers and the floating player.
