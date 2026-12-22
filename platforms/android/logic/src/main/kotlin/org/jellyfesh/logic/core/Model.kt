@@ -824,4 +824,6 @@ data class CoreSnapshot(
     val aiSorting: AiSortingSnapshot = AiSortingSnapshot.Empty,
     /** Radio (v0.1.0, ADR-0035). */
     val radio: RadioSnapshot = RadioSnapshot.Off,
+    /** Looks being tried (ADR-0046). */
+    val trial: TrialSnapshot = TrialSnapshot.None,
 )

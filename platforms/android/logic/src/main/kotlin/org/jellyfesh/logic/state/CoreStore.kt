@@ -70,6 +70,8 @@ data class CoreState(
     val forYou: org.jellyfesh.logic.core.ForYouSnapshot = org.jellyfesh.logic.core.ForYouSnapshot.Empty,
     /** Radio (v0.1.0, ADR-0035). */
     val radio: org.jellyfesh.logic.core.RadioSnapshot = org.jellyfesh.logic.core.RadioSnapshot.Off,
+    /** Looks being tried (ADR-0046). */
+    val trial: org.jellyfesh.logic.core.TrialSnapshot = org.jellyfesh.logic.core.TrialSnapshot.None,
 ) {
     /** The lyrics of the track playing now (a slice for another track is not shown). */
     val currentLyrics: LyricsSnapshot?
@@ -125,6 +127,8 @@ object CoreReducer {
             if (event.snapshot.version >= state.forYou.version) state.copy(forYou = event.snapshot) else state
         is CoreEvent.Radio ->
             if (event.snapshot.version >= state.radio.version) state.copy(radio = event.snapshot) else state
+        is CoreEvent.Trial ->
+            if (event.snapshot.version >= state.trial.version) state.copy(trial = event.snapshot) else state
         is CoreEvent.Auth, is CoreEvent.SearchResults, is CoreEvent.BrowsePage, is CoreEvent.CommandFailed,
         is CoreEvent.Error, is CoreEvent.PlaylistCreated, is CoreEvent.Discover, is CoreEvent.Details,
         is CoreEvent.Comments, is CoreEvent.Artwork, is CoreEvent.SearchPage, is CoreEvent.SourceLibraryPage,
@@ -157,6 +161,7 @@ object CoreReducer {
         downloads = newer(state.downloads, snapshot.downloads) { it.version },
         aiSorting = newer(state.aiSorting, snapshot.aiSorting) { it.version },
         radio = newer(state.radio, snapshot.radio) { it.version },
+        trial = newer(state.trial, snapshot.trial) { it.version },
     )
 
     /**

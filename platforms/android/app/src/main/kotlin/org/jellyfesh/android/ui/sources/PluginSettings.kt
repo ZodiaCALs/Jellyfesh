@@ -62,11 +62,13 @@ import org.jellyfesh.android.ui.theme.SegmentedControl
 import org.jellyfesh.android.valueOrNull
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.PluginSummary
+import org.jellyfesh.logic.core.TrialSnapshot
 import org.jellyfesh.logic.sources.Checklists
 import org.jellyfesh.logic.sources.ColourWell
 import org.jellyfesh.logic.sources.FieldError
 import org.jellyfesh.logic.sources.SchemaField
 import org.jellyfesh.logic.sources.SettingsSchema
+import org.jellyfesh.logic.settings.TrialModel
 
 /**
  * A plugin's settings, drawn natively from the JSON Schema in its manifest (ADR-0004; settings
@@ -74,10 +76,13 @@ import org.jellyfesh.logic.sources.SettingsSchema
  * allowed difference: Save on Android). In a language other than English the form comes from the
  * core's `localized_settings_schema`, the plugin's own translations. Fields of a group sit under
  * its heading. Keys the form does not know are kept as they were. [resetToDefaults] adds Reset to
- * Defaults (`ResetPluginSettings`), as Customize has.
+ * Defaults (`ResetPluginSettings`), as Customize has. An appearance plugin's settings (Customize)
+ * are tried on the whole app as they change instead (`TryPluginSettings`, ADR-0046): the form shows
+ * the tried settings from [trial], has no Save (the trial bar keeps them), and its Reset to Defaults
+ * is tried too.
  */
 @Composable
-fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false) {
+fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false, trial: TrialSnapshot = TrialSnapshot.None) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
     val language = LocalConfiguration.current.locales[0].toLanguageTag()
@@ -92,10 +97,21 @@ fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false)
         }
         return
     }
+    val tries = TrialModel.triesSettings(plugin)
+    val shown = TrialModel.shownSettings(trial, plugin.id, plugin.settingsJson)
     // The translated schema has the same keys and defaults, so the values outlive the switch to it.
-    var values by remember(plugin.id, plugin.settingsJson) { mutableStateOf(SettingsSchema.values(fields, plugin.settingsJson)) }
+    // Tried settings: the values follow the trial when it starts or ends (Undo), not each echo of a
+    // value being dragged.
+    var values by remember(plugin.id, plugin.settingsJson, tries && trial.active) { mutableStateOf(SettingsSchema.values(fields, shown)) }
     var showErrors by remember(plugin.id) { mutableStateOf(false) }
     val errors = SettingsSchema.validate(fields, values)
+    /** A change of a tried plugin's settings: tried at once while the form is valid. */
+    fun changed(next: Map<String, String>) {
+        values = next
+        if (tries && SettingsSchema.validate(fields, next).isEmpty()) {
+            graph.send(TrialModel.pluginSettings(plugin, SettingsSchema.toJson(fields, next, shown)))
+        }
+    }
     val saved = stringResource(R.string.settings_saved)
     val settingsTitle = stringResource(R.string.source_settings)
     Column {
@@ -105,8 +121,9 @@ fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false)
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     group.fields.forEachIndexed { i, field ->
                         if (i > 0 && field is SchemaField.Toggle) Divider(Modifier.padding(end = 0.dp))
-                        val error = errors[field.key]?.takeIf { showErrors }?.let { fieldError(it, field) }
-                        FieldControl(field, values[field.key].orEmpty(), error) { values = values + (field.key to it) }
+                        // Tried settings say what is wrong as it is typed: nothing waits for a Save.
+                        val error = errors[field.key]?.takeIf { showErrors || tries }?.let { fieldError(it, field) }
+                        FieldControl(field, values[field.key].orEmpty(), error) { changed(values + (field.key to it)) }
                     }
                 }
             }
@@ -116,16 +133,21 @@ fun PluginSettingsPanel(plugin: PluginSummary, resetToDefaults: Boolean = false)
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             if (resetToDefaults) {
-                JfButton(stringResource(R.string.action_reset_defaults), { graph.send(Command.ResetPluginSettings(plugin.id)) }, style = ButtonStyle.Quiet)
+                JfButton(stringResource(R.string.action_reset_defaults), {
+                    if (tries) values = SettingsSchema.values(fields, "{}")
+                    graph.send(TrialModel.resetToDefaults(plugin))
+                }, style = ButtonStyle.Quiet)
             }
-            JfButton(stringResource(R.string.action_save), {
-                if (errors.isNotEmpty()) {
-                    showErrors = true
-                } else {
-                    graph.send(Command.SetPluginSettings(plugin.id, SettingsSchema.toJson(fields, values, plugin.settingsJson)))
-                    overlays.toast(saved)
-                }
-            }, style = ButtonStyle.Accent)
+            if (!tries) {
+                JfButton(stringResource(R.string.action_save), {
+                    if (errors.isNotEmpty()) {
+                        showErrors = true
+                    } else {
+                        graph.send(Command.SetPluginSettings(plugin.id, SettingsSchema.toJson(fields, values, plugin.settingsJson)))
+                        overlays.toast(saved)
+                    }
+                }, style = ButtonStyle.Accent)
+            }
         }
     }
 }

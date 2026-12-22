@@ -854,4 +854,10 @@
     <plurals name="gather_capped">
         <item quantity="other">最初の %,d 曲をシャッフルします。</item>
     </plurals>
+
+    <string name="trial_title">新しい外観を試しています。</string>
+    <string name="trial_keep_or_undo">このままにするか、元に戻すかを選べます。</string>
+    <string name="trial_needs_pro">このままにするには Jellyfesh Pro が必要です。</string>
+    <string name="trial_undo">元に戻す</string>
+    <string name="trial_keep">このままにする</string>
 </resources>

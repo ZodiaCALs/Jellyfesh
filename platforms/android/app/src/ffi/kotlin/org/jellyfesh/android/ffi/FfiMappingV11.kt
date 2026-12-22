@@ -13,6 +13,8 @@ import org.jellyfesh.ffi.GlassRecipe as FGlassRecipe
 import org.jellyfesh.ffi.GlassStyle as FGlassStyle
 import org.jellyfesh.ffi.NowPlayingBackground as FNowPlayingBackground
 import org.jellyfesh.ffi.RefreshPage as FRefreshPage
+import org.jellyfesh.ffi.TrialChange as FTrialChange
+import org.jellyfesh.ffi.TrialSnapshot as FTrialSnapshot
 import org.jellyfesh.logic.core.CollectionLoadingUpdate
 import org.jellyfesh.logic.core.FluidGlow
 import org.jellyfesh.logic.core.FluidKeyframe
@@ -22,9 +24,39 @@ import org.jellyfesh.logic.core.GlassRecipe
 import org.jellyfesh.logic.core.GlassStyle
 import org.jellyfesh.logic.core.NowPlayingBackground
 import org.jellyfesh.logic.core.RefreshPage
+import org.jellyfesh.logic.core.TrialChange
+import org.jellyfesh.logic.core.TrialSnapshot
 import org.jellyfesh.logic.theme.ColorMath
 
 object FfiMappingV11 {
+    // ---- Trying looks (ADR-0046) ----
+
+    fun FTrialSnapshot.toLogic(): TrialSnapshot = TrialSnapshot(
+        version = version.toLong(),
+        active = active,
+        changes = changes.map { it.toLogic() },
+        plugin = plugin,
+        pluginSettingsJson = pluginSettingsJson,
+        needsPro = needsPro,
+        keeping = keeping,
+    )
+
+    fun FTrialChange.toLogic(): TrialChange = when (this) {
+        FTrialChange.THEME -> TrialChange.Theme
+        FTrialChange.ACCENT -> TrialChange.Accent
+        FTrialChange.TRANSPARENCY -> TrialChange.Transparency
+        FTrialChange.GLASS_STYLE -> TrialChange.GlassStyle
+        FTrialChange.PANEL_MATERIAL -> TrialChange.PanelMaterial
+        FTrialChange.BACKDROP -> TrialChange.Backdrop
+        FTrialChange.FLUID_MOTION -> TrialChange.FluidMotion
+        FTrialChange.LYRICS_SIZE -> TrialChange.LyricsSize
+        FTrialChange.LYRICS_ALIGN -> TrialChange.LyricsAlign
+        FTrialChange.TRANSLATION -> TrialChange.Translation
+        FTrialChange.ROMANIZATION -> TrialChange.Romanization
+        FTrialChange.LYRICS_BAR -> TrialChange.LyricsBar
+        FTrialChange.PLUGIN -> TrialChange.Plugin
+    }
+
     // ---- Refresh and whole lists (ADR-0044) ----
 
     fun ffi(page: RefreshPage): FRefreshPage = when (page) {

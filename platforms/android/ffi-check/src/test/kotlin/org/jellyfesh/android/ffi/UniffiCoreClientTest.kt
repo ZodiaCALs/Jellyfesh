@@ -553,6 +553,52 @@ class UniffiCoreClientTest {
      * downloads folder, the network's effect on downloads, the new settings through the core and
      * back, and the quality menu's note for a file.
      */
+    /** Trying looks (ADR-0046): a try shows in the Settings slice and the Trial slice, Undo brings the saved look back. */
+    @Test
+    fun aTriedLookThroughTheShellsStore() {
+        library()
+        val dir = Files.createTempDirectory("jf-android-ffi-trial").toFile()
+        try {
+            val client = start(dir)
+            val store = CoreStore()
+            val events = LinkedBlockingQueue<CoreEvent>()
+            store.attach(client)
+            client.setListener { event ->
+                store.onEvent(event)
+                events.put(event)
+            }
+            assertEquals(false, store.state.value.trial.active)
+            val saved = store.state.value.settings
+            client.send(org.jellyfesh.logic.settings.TrialModel.tryLooks(saved) { copy(appearance = org.jellyfesh.logic.core.AppearancePref.Dark, reduceEffects = true) })
+            waitFor(events) { it is CoreEvent.Trial && it.snapshot.active }
+            val trying = store.state.value
+            assertEquals(listOf(org.jellyfesh.logic.core.TrialChange.Theme), trying.trial.changes)
+            assertEquals(false, trying.trial.needsPro)
+            assertEquals(org.jellyfesh.logic.core.AppearancePref.Dark, trying.settings.appearance)
+            assertEquals(false, trying.settings.reduceEffects, "a try changes looks only")
+            // A glass style without Pro: shown, and keeping it needs Pro.
+            client.send(org.jellyfesh.logic.settings.TrialModel.tryLooks(trying.settings) { copy(glassStyle = org.jellyfesh.logic.core.GlassStyle.Smoked) })
+            waitFor(events) { it is CoreEvent.Trial && it.snapshot.needsPro }
+            waitFor(events) { it is CoreEvent.Look && it.snapshot.glassStyle == org.jellyfesh.logic.core.GlassStyle.Smoked }
+            client.send(Command.KeepTrial)
+            waitFor(events) { it is CoreEvent.Trial && it.snapshot.keeping }
+            client.send(Command.UndoTrial)
+            waitFor(events) { it is CoreEvent.Trial && !it.snapshot.active }
+            assertEquals(saved.appearance, store.state.value.settings.appearance)
+            assertEquals(org.jellyfesh.logic.core.GlassStyle.Standard, store.state.value.look.glassStyle)
+            // Every trial command maps.
+            assertEquals(org.jellyfesh.ffi.Command.KeepTrial, FfiMapping.ffi(Command.KeepTrial))
+            assertEquals(org.jellyfesh.ffi.Command.UndoTrial, FfiMapping.ffi(Command.UndoTrial))
+            assertEquals(
+                org.jellyfesh.ffi.Command.TryPluginSettings(id = "org.jellyfesh.customize", settingsJson = "{}"),
+                FfiMapping.ffi(Command.TryPluginSettings("org.jellyfesh.customize", "{}")),
+            )
+            client.shutdown()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun theV008SlicesAndSettingsThroughTheShellsStore() {
         library()

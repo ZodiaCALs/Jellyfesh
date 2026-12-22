@@ -854,4 +854,10 @@
     <plurals name="gather_capped">
         <item quantity="other">将随机播放前 %,d 首歌曲。</item>
     </plurals>
+
+    <string name="trial_title">正在试用新外观。</string>
+    <string name="trial_keep_or_undo">可以保留，或撤销以恢复原样。</string>
+    <string name="trial_needs_pro">保留需要 Jellyfesh Pro。</string>
+    <string name="trial_undo">撤销</string>
+    <string name="trial_keep">保留</string>
 </resources>

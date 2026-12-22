@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import org.jellyfesh.android.ui.theme.spaced
 import androidx.compose.ui.semantics.heading
@@ -67,6 +68,7 @@ import org.jellyfesh.android.ui.components.LocalOverlays
 import org.jellyfesh.android.ui.components.Notice
 import org.jellyfesh.android.ui.components.ScreenTitle
 import org.jellyfesh.android.ui.components.SettingRow
+import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.data.ok
 import org.jellyfesh.android.ui.data.rememberQuery
@@ -130,6 +132,7 @@ import org.jellyfesh.logic.settings.EqChoice
 import org.jellyfesh.logic.settings.EqLabels
 import org.jellyfesh.logic.settings.EqPresets
 import org.jellyfesh.logic.settings.SettingsEdits
+import org.jellyfesh.logic.settings.TrialModel
 import org.jellyfesh.logic.settings.SettingsGroup
 import org.jellyfesh.logic.settings.SettingsLayout
 import org.jellyfesh.logic.sources.UnofficialPlugins
@@ -150,24 +153,35 @@ import org.jellyfesh.android.ui.theme.rounded
  * About), then the chosen section's groups. The core owns every setting: a change sends a
  * modified copy of the slice (`SetSettings`) or the narrower command the core offers (EQ,
  * ReplayGain, crossfade, output), and the page shows the slice the core sends back. The groups
- * come in the order every app uses ([SettingsLayout]).
+ * come in the order every app uses ([SettingsLayout]). Appearance's looks are tried on the whole
+ * app first (ADR-0046): the floating trial bar keeps or undoes them, and leaving the section undoes
+ * what was not kept.
  */
 @Composable
 fun SettingsScreen(section: SettingsSection, state: CoreState) {
     val nav = LocalNav.current
-    LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "title") { ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) }
-        item(key = "sections") {
-            PillTabs(
-                options = SettingsSection.entries,
-                selected = section,
-                label = { stringResource(sectionTitle(it)) },
-                onSelect = nav::showSettingsSection,
-                description = stringResource(R.string.settings_title),
-                modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-            )
+    val appearance = section == SettingsSection.Appearance
+    if (appearance) UndoTrialWhenLeft(section, state.trial)
+    Box(Modifier.fillMaxSize()) {
+        val room = if (appearance && state.trial.active) TrialBarRoom else 0.dp
+        val padding = listPadding()
+        LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + room)) {
+            item(key = "title") { ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) }
+            item(key = "sections") {
+                PillTabs(
+                    options = SettingsSection.entries,
+                    selected = section,
+                    label = { stringResource(sectionTitle(it)) },
+                    onSelect = nav::showSettingsSection,
+                    description = stringResource(R.string.settings_title),
+                    modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                )
+            }
+            SettingsLayout.groups(section).forEach { group(it, state) }
         }
-        SettingsLayout.groups(section).forEach { group(it, state) }
+        if (appearance) {
+            TrialBar(state.trial, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current.calculateBottomPadding()))
+        }
     }
 }
 
@@ -263,13 +277,21 @@ private fun rememberEdit(settings: Settings): (Settings.() -> Settings) -> Unit 
     return { change -> graph.send(SettingsEdits.set(settings, change)) }
 }
 
+/** Tries a look on the whole app (ADR-0046): the trial bar keeps it or undoes it. */
+@Composable
+private fun rememberTry(settings: Settings): (Settings.() -> Settings) -> Unit {
+    val graph = LocalGraph.current
+    return { change -> graph.send(TrialModel.tryLooks(settings, change)) }
+}
+
 // ---- Appearance (docs/ui.md; docs/design-controls.md, "Preferences → Appearance") ----------------
-// Grouped cards; every change applies at once and the core keeps it (SetSettings).
+// Grouped cards; every look is tried on the whole app first (TrySettings, ADR-0046), sliders while
+// they move; Reduce Motion and Transparency and the mini player apply at once (SetSettings).
 
 private fun LazyListScope.theme(state: CoreState) {
     val settings = state.settings
     item(key = "mode") {
-        val edit = rememberEdit(settings)
+        val edit = rememberTry(settings)
         SettingsCard(stringResource(R.string.appearance_theme)) {
             SettingColumn(null, stringResource(R.string.appearance_theme_desc)) {
                 Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,11 +315,14 @@ private fun LazyListScope.theme(state: CoreState) {
 
 private fun LazyListScope.accentColour(settings: Settings) {
     item(key = "colour") {
-        val edit = rememberEdit(settings)
+        val edit = rememberTry(settings)
         val fixed = settings.hueSource as? HueSource.Fixed
         val dark = Jf.colors.dark
         val themeHue = Jf.colors.hue
-        var hue by remember(fixed?.hue) { mutableStateOf(fixed?.hue ?: themeHue) }
+        // The slider tries each hue while it moves; the slice's echo does not move it meanwhile.
+        var hue by remember { mutableStateOf(fixed?.hue ?: themeHue) }
+        var dragging by remember { mutableStateOf(false) }
+        LaunchedEffect(fixed?.hue) { if (!dragging) hue = fixed?.hue ?: themeHue }
         val chosen = AccentChoices.swatchIndex(settings.hueSource)
         SettingsCard(stringResource(R.string.accent_title)) {
             SettingRow(stringResource(R.string.accent_follow_artwork), description = stringResource(R.string.accent_desc)) {
@@ -329,8 +354,15 @@ private fun LazyListScope.accentColour(settings: Settings) {
                         value = hue,
                         range = 0f..359f,
                         step = 1f,
-                        onChange = { hue = it },
-                        onChangeFinished = { edit { copy(hueSource = SettingsEdits.hue(hue)) } },
+                        onChange = {
+                            dragging = true
+                            hue = it
+                            edit { copy(hueSource = SettingsEdits.hue(it)) }
+                        },
+                        onChangeFinished = {
+                            dragging = false
+                            edit { copy(hueSource = SettingsEdits.hue(hue)) }
+                        },
                         description = stringResource(R.string.colour_hue),
                         valueText = stringResource(R.string.hue_value, hue.toInt()),
                         track = Brush.horizontalGradient(AccentChoices.hueTrack(dark).map { Color(it) }),
@@ -360,7 +392,11 @@ private fun swatchName(id: String): Int = when (id) {
 private fun LazyListScope.transparency(settings: Settings, pro: org.jellyfesh.logic.core.ProSnapshot) {
     item(key = "transparency") {
         val edit = rememberEdit(settings)
-        var percent by remember(settings.transparency) { mutableStateOf(SettingsEdits.transparencyPercent(settings.transparency).toFloat()) }
+        val look = rememberTry(settings)
+        // The slider tries each value while it moves; the slice's echo does not move it meanwhile.
+        var percent by remember { mutableStateOf(SettingsEdits.transparencyPercent(settings.transparency).toFloat()) }
+        var dragging by remember { mutableStateOf(false) }
+        LaunchedEffect(settings.transparency) { if (!dragging) percent = SettingsEdits.transparencyPercent(settings.transparency).toFloat() }
         SettingsCard(stringResource(R.string.transparency_title)) {
             SettingColumn(null, stringResource(R.string.transparency_desc)) {
                 TransparencyPreview()
@@ -371,8 +407,15 @@ private fun LazyListScope.transparency(settings: Settings, pro: org.jellyfesh.lo
                         range = 0f..100f,
                         step = 5f,
                         enabled = !settings.reduceEffects,
-                        onChange = { percent = it },
-                        onChangeFinished = { edit { copy(transparency = SettingsEdits.transparency(percent)) } },
+                        onChange = {
+                            dragging = true
+                            percent = it
+                            look { copy(transparency = SettingsEdits.transparency(it)) }
+                        },
+                        onChangeFinished = {
+                            dragging = false
+                            look { copy(transparency = SettingsEdits.transparency(percent)) }
+                        },
                         description = stringResource(R.string.transparency_title),
                         valueText = stringResource(R.string.transparency_value, percent.toInt()),
                         modifier = Modifier.weight(1f),
@@ -399,7 +442,7 @@ private fun LazyListScope.transparency(settings: Settings, pro: org.jellyfesh.lo
  */
 @Composable
 private fun PanelMaterialChoice(settings: Settings, solidOnly: Boolean) {
-    val edit = rememberEdit(settings)
+    val edit = rememberTry(settings)
     val context = androidx.compose.ui.platform.LocalContext.current
     val chosen = settings.panelMaterial
     val systemSolid = remember(context) { org.jellyfesh.android.system.DeviceEffects.systemReducesTransparency(context) }
@@ -419,12 +462,11 @@ private fun PanelMaterialChoice(settings: Settings, solidOnly: Boolean) {
 
 /**
  * Glass Style (ADR-0039, Jellyfesh Pro): a recipe over Misty's grades, each tile a pane in its style over the same
- * colours. Without Pro, a style other than Standard opens the Pro sheet and the setting stays.
+ * colours. Without Pro a style is tried all the same (ADR-0046): keeping one other than Standard opens the Pro sheet.
  */
 @Composable
 private fun GlassStyleChoice(settings: Settings, pro: org.jellyfesh.logic.core.ProSnapshot) {
-    val edit = rememberEdit(settings)
-    val sheets = rememberProSheets()
+    val edit = rememberTry(settings)
     val colors = Jf.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -436,9 +478,7 @@ private fun GlassStyleChoice(settings: Settings, pro: org.jellyfesh.logic.core.P
             org.jellyfesh.logic.theme.GlassStyles.ALL.forEach { style ->
                 val label = stringResource(glassStyleName(style))
                 PreviewChoice(label, settings.glassStyle == style, {
-                    if (style != settings.glassStyle && (!org.jellyfesh.logic.theme.GlassStyles.needsPro(style) || sheets.require(pro))) {
-                        edit { copy(glassStyle = style) }
-                    }
+                    if (style != settings.glassStyle) edit { copy(glassStyle = style) }
                 }) { GlassStylePreview(style) }
             }
         }
@@ -471,14 +511,13 @@ private fun GlassStylePreview(style: org.jellyfesh.logic.core.GlassStyle) {
 /**
  * Now Playing Backdrop (ADR-0029 §6): Artwork, Blurred Cover or Misty, written as the core's Now
  * Playing Background (the core keeps the older style in step). The previews show the song's own
- * bakes where the core has them. Fluid (ADR-0039, Jellyfesh Pro) opens the Pro sheet without Pro,
- * and while it is chosen its motion follows.
+ * bakes where the core has them. Fluid (ADR-0039, Jellyfesh Pro) is tried without Pro too (ADR-0046:
+ * keeping it opens the Pro sheet), and while it is drawn its motion follows.
  */
 private fun LazyListScope.backdrop(state: CoreState) {
     val settings = state.settings
     item(key = "background") {
-        val edit = rememberEdit(settings)
-        val sheets = rememberProSheets()
+        val edit = rememberTry(settings)
         val dark = Jf.colors.dark
         val proActive = org.jellyfesh.logic.settings.ProModel.allows(state.pro)
         SettingsCard(stringResource(R.string.style_title)) {
@@ -494,8 +533,9 @@ private fun LazyListScope.backdrop(state: CoreState) {
                             },
                         )
                         val fluid = background == NowPlayingBackground.Fluid
+                        // Fluid is tried without Pro too; keeping it opens the Pro sheet (ADR-0046).
                         PreviewChoice(name, settings.nowPlayingBackground == background, {
-                            if (!fluid || sheets.require(state.pro)) edit { copy(nowPlayingBackground = background) }
+                            edit { copy(nowPlayingBackground = background) }
                         }, pro = fluid && !proActive) {
                             when (background) {
                                 NowPlayingBackground.Misty -> MistyField(Modifier.fillMaxSize())
@@ -508,7 +548,7 @@ private fun LazyListScope.backdrop(state: CoreState) {
                 }
                 JfText(stringResource(R.string.style_fluid_desc), style = JfType.settingHelp, color = Jf.colors.ink70)
             }
-            if (settings.nowPlayingBackground == NowPlayingBackground.Fluid && proActive) {
+            if (state.look.backdrop == NowPlayingBackground.Fluid) {
                 Divider()
                 val title = stringResource(R.string.fluid_motion)
                 SettingColumn(title, null) {
@@ -570,7 +610,7 @@ private fun LazyListScope.miniPlayer(settings: Settings) {
 
 private fun LazyListScope.lyrics(settings: Settings) {
     item(key = "lyrics") {
-        val edit = rememberEdit(settings)
+        val edit = rememberTry(settings)
         SettingsCard(stringResource(R.string.np_lyrics)) {
             SettingColumn(stringResource(R.string.lyrics_size), null) {
                 SegmentedControl(

@@ -235,6 +235,10 @@ object FfiMapping {
         Command.StopRadio -> FCommand.StopRadio
         is Command.Refresh -> FCommand.Refresh(page = FfiMappingV11.ffi(command.page))
         is Command.CancelCollectionLoading -> FCommand.CancelCollectionLoading(request = command.request.toULong())
+        is Command.TrySettings -> FCommand.TrySettings(settings = ffi(command.settings))
+        is Command.TryPluginSettings -> FCommand.TryPluginSettings(id = command.id, settingsJson = command.settingsJson)
+        Command.KeepTrial -> FCommand.KeepTrial
+        Command.UndoTrial -> FCommand.UndoTrial
         is Command.Search -> FCommand.Search(query = command.query, scope = ffi(command.scope))
         is Command.Browse -> FCommand.Browse(plugin = command.plugin, node = command.node, page = command.page.u32())
         is Command.Remote -> FCommand.Remote(action = ffi(command.action))
@@ -488,6 +492,7 @@ object FfiMapping {
         is FEvent.Radio -> CoreEvent.Radio(snapshot.toLogic())
         is FEvent.Refreshed -> CoreEvent.Refreshed(request.toLong(), error)
         is FEvent.CollectionLoading -> CoreEvent.CollectionLoading(with(FfiMappingV11) { update.toLogic() })
+        is FEvent.Trial -> CoreEvent.Trial(with(FfiMappingV11) { snapshot.toLogic() })
         // Any event this app doesn't show yet is ignored, whether or not the bindings it is built
         // against have it.
         else -> CoreEvent.NotShownYet
@@ -552,6 +557,7 @@ object FfiMapping {
         downloads = downloads.toLogic(),
         aiSorting = with(FfiMappingV10) { aiSorting.toLogic() },
         radio = radio.toLogic(),
+        trial = with(FfiMappingV11) { trial.toLogic() },
     )
 
     fun FTrackRef.toLogic(): TrackRef = when (this) {

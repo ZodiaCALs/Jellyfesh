@@ -202,6 +202,22 @@ sealed interface Command {
     /** Stops a Shuffle gathering its source's list ([request]: its PlayCollection command). */
     data class CancelCollectionLoading(val request: Long) : Command
 
+    /**
+     * Tries the looks of a modified copy of the Settings slice (Settings › Appearance; ADR-0046): the
+     * whole app shows them, nothing is saved; its other fields are ignored. Several tries make one
+     * trial, which the Trial slice describes.
+     */
+    data class TrySettings(val settings: Settings) : Command
+
+    /** Tries an appearance plugin's settings (Customize's page): its look shows, Pro or not; nothing is stored. */
+    data class TryPluginSettings(val id: String, val settingsJson: String) : Command
+
+    /** Keep: saves the trial; one with a Pro look while Pro is off waits for Pro (the Pro sheet opens). */
+    data object KeepTrial : Command
+
+    /** Undo: the saved looks again. Sent when the page is left without Keep. */
+    data object UndoTrial : Command
+
     /** Stops an unfinished download and forgets it. */
     data class CancelDownload(val id: Long) : Command
 

@@ -23,6 +23,9 @@ sealed interface CoreEvent {
     /** How a Shuffle gathering a source's whole list goes (v0.1.1, ADR-0044). */
     data class CollectionLoading(val update: CollectionLoadingUpdate) : CoreEvent
 
+    /** The Trial slice changed: looks being tried (ADR-0046). */
+    data class Trial(val snapshot: TrialSnapshot) : CoreEvent
+
     data class Playback(val snapshot: PlaybackSnapshot) : CoreEvent
     data class Queue(val snapshot: QueueSnapshot) : CoreEvent
     data class NowPlayingChanged(val snapshot: NowPlaying?) : CoreEvent

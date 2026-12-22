@@ -3,6 +3,7 @@ package org.jellyfesh.android.ui.settings
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.time.ZoneId
 import java.util.Date
+import org.jellyfesh.android.ui.LocalChromePadding
 import org.jellyfesh.android.BuildConfig
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.BackBar
@@ -65,6 +67,7 @@ import org.jellyfesh.logic.settings.AboutInfo
 import org.jellyfesh.logic.settings.Extensions
 import org.jellyfesh.logic.settings.ProLine
 import org.jellyfesh.logic.settings.ProModel
+import org.jellyfesh.logic.settings.TrialModel
 import org.jellyfesh.logic.settings.ProSent
 import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.state.CoreState
@@ -216,7 +219,9 @@ internal fun LazyListScope.customize(state: CoreState) {
  * An extension's page: its name and badge; "Part of Jellyfesh Pro." with Learn More… while Pro
  * is inactive; Enabled; its account (AI Lyrics' online mode: Sign In, or "API Key Added" and Sign
  * Out); its settings by group, with Reset to Defaults for an appearance plugin; for AI Lyrics the
- * On-Device Models and Sending Audio; and "Version 1.2.0 · Author".
+ * On-Device Models and Sending Audio; and "Version 1.2.0 · Author". An appearance plugin's settings
+ * (Customize) are tried on the whole app as they change (ADR-0046), with the floating trial bar;
+ * leaving the page undoes what was not kept.
  */
 @Composable
 fun ExtensionScreen(pluginId: String, state: CoreState) {
@@ -224,8 +229,14 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
     val nav = LocalNav.current
     val sheets = rememberProSheets()
     val plugin = state.sources.plugins.firstOrNull { it.id == pluginId }
+    val tries = plugin != null && TrialModel.triesSettings(plugin)
+    if (tries) UndoTrialWhenLeft(pluginId, state.trial)
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()), contentPadding = listPadding()) {
+        val room = if (tries && state.trial.active) TrialBarRoom else 0.dp
+        LazyColumn(
+            Modifier.fillMaxSize().topEdgeFade(Jf.colors.sky, barFade()),
+            contentPadding = PaddingValues(bottom = listPadding().calculateBottomPadding() + room),
+        ) {
             item(key = "bar-space") { Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp)) }
             if (plugin == null) {
                 item(key = "gone") { EmptyState(R.drawable.ic_sparkle, stringResource(R.string.source_gone), null) }
@@ -263,7 +274,7 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
                 item(key = "account-h") { SectionHeader(stringResource(R.string.source_account)) }
                 item(key = "account") { ExtensionAccount(plugin) }
             }
-            item(key = "settings") { PluginSettingsPanel(plugin, resetToDefaults = Extensions.changesTheLook(plugin)) }
+            item(key = "settings") { PluginSettingsPanel(plugin, resetToDefaults = Extensions.changesTheLook(plugin), trial = state.trial) }
             if (Extensions.makesLyrics(plugin) && Extensions.aiLyrics(state.sources.plugins, state.aiLyrics)?.id == plugin.id) {
                 val models = state.aiLyrics.models
                 if (models.isNotEmpty()) {
@@ -326,6 +337,9 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
             }
         }
         BackBar(onBack = nav::back, title = plugin?.name, modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars))
+        if (tries) {
+            TrialBar(state.trial, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current.calculateBottomPadding()))
+        }
     }
 }
 

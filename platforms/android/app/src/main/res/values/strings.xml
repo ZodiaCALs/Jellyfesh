@@ -901,4 +901,11 @@
         <item quantity="one">Shuffling the first %,d song.</item>
         <item quantity="other">Shuffling the first %,d songs.</item>
     </plurals>
+
+    <!-- Looks being tried (ADR-0046): the bar on Settings › Appearance and Customize's page. -->
+    <string name="trial_title">Trying a new look.</string>
+    <string name="trial_keep_or_undo">Keep it, or Undo to go back.</string>
+    <string name="trial_needs_pro">Keeping it needs Jellyfesh Pro.</string>
+    <string name="trial_undo">Undo</string>
+    <string name="trial_keep">Keep</string>
 </resources>
