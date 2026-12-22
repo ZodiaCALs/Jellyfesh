@@ -12,8 +12,40 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Changed
+
+- **Linux, Android and Jellyfesh Web take the Mac app's details**, as the
+  owner asked ("make them same for macOS"):
+  - Settings › Appearance: each Theme, Glass Style and Now Playing Backdrop
+    picture is 72 × 48, 4 px inside a ring (line-soft, the chosen one's in
+    the accent), with its name under it in 11 px; nothing fills the choice
+    on hover or when chosen, and a name wraps instead of being cut off. The
+    accent swatches are 26 px dots in 44 px targets (48 dp on Android), the
+    chosen one ringed in ink-90. The Pro badge is the Mac's small capsule.
+  - Settings' rows: the name 15 px semibold over its help in 13 px, rows at
+    least 60 px high; the sections' pill tabs 14 px.
+  - Song rows and cards in the list roles: the track number and the length
+    in ink-50, cards' titles 14 px medium; Android's rows are 52 dp with
+    40 dp artwork, and Linux's rows touch.
+  - Play, Shuffle and the other page actions are the Mac's pills (36 px
+    high, 13 px semibold; capsules on Android), and an album's kind is in
+    small capitals over its title.
+  - Now Playing's Lyrics, Queue and Info control raises the chosen view on
+    Cloud, as the Mac's, instead of a solid ink chip (Linux, Jellyfesh
+    Web); Jellyfesh Web's way back is a left chevron.
+  - The player bar's and capsule's titles are 14 px and their second line
+    12 px (Jellyfesh Web); the quality badge is 12 px semibold without an
+    edge; notices are a light capsule with 13 px medium text.
+
 ### Fixed
 
+- **Jellyfesh Web:** on phones every tab's glyph sat in a white tile,
+  all in accent text: the tab bar's glyph capsules shared the page actions'
+  class name. Only the chosen place's glyph sits in its accent-soft capsule
+  now.
+- **Linux:** a drawn corner could pass half its side with Customize's
+  Corners at 2 (the artwork) or on a line's first pixels (the seek bar);
+  corners now stop at a circle, as on the Mac.
 - **Linux:** Now Playing's artist and album names were always underlined
   in the accent colour; they are in the line's ink and underlined while the
   pointer is over the line, the name under it in the darker ink, as
