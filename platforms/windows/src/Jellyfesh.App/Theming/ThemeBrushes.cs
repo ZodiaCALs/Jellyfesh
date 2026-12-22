@@ -74,6 +74,15 @@ internal static class ThemeBrushes
         resources["FlyoutPresenterBackground"] = Panel;
         resources["MenuFlyoutPresenterBorderBrush"] = Solid["JfLineSoft"];
         resources["FlyoutBorderThemeBrush"] = Solid["JfLineSoft"];
+
+        // List rows as macOS's (TrackRows): the theme's fill under the pointer, the press fill, and a
+        // chosen row (the queue's, a playlist's) in the fill too, without the system's accent pill.
+        resources["ListViewItemBackgroundPointerOver"] = Solid["JfFill"];
+        resources["ListViewItemBackgroundPressed"] = Solid["JfFillPress"];
+        resources["ListViewItemBackgroundSelected"] = Solid["JfFill"];
+        resources["ListViewItemBackgroundSelectedPointerOver"] = Solid["JfFillHover"];
+        resources["ListViewItemBackgroundSelectedPressed"] = Solid["JfFillPress"];
+        resources["ListViewItemSelectionIndicatorVisualEnabled"] = false;
         // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
         ApplyPanel();
 

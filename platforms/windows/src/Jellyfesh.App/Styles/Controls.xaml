@@ -683,7 +683,11 @@
         </Setter>
     </Style>
 
-    <!-- Open Files… in the sidebar's foot: an action, not a place, so a button in the items' look. -->
+    <!--
+        Open Files… in the sidebar's foot: an action, not a place, so a button in the items' look, as
+        macOS's panel rows: ink-70 at rest; the hover fill and ink-90 under the pointer; the press
+        fill, ink-90 and 97 % on a press.
+    -->
     <Style x:Key="JfSidebarActionStyle" TargetType="Button" BasedOn="{StaticResource JfBareButtonStyle}">
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -695,6 +699,45 @@
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Lg, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                          CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="Scale" />
+                        </Grid.RenderTransform>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource JfFillHover}" />
+                                        <Setter Target="Content.Foreground" Value="{ThemeResource JfInk90}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource JfFillPress}" />
+                                        <Setter Target="Content.Foreground" Value="{ThemeResource JfInk90}" />
+                                        <Setter Target="Scale.ScaleX" Value="0.97" />
+                                        <Setter Target="Scale.ScaleY" Value="0.97" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter x:Name="Content" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Content="{TemplateBinding Content}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}"
+                                          Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- A phone tab: a 54 by 30 pill around the glyph (accent-soft when current) and an 11 epx label below. -->
@@ -1231,11 +1274,15 @@
         </Setter>
     </Style>
 
-    <!-- Track rows are 52 px (player tokens). -->
+    <!--
+        Track rows are 52 px (player tokens). As macOS's rows: the hover fill in r-md corners (the
+        list items' colours are the theme's, ThemeBrushes; no selection pill).
+    -->
     <Style x:Key="JfTrackRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
         <Setter Property="MinHeight" Value="{th:Token Key=Player.RowHeight}" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Md, Kind=Corner}" />
     </Style>
 
     <Style x:Key="JfGridTileStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
