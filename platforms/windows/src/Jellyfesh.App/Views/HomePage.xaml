@@ -56,14 +56,17 @@
                 <views:ForYouSections x:Name="ForYouSection" />
             </StackPanel>
 
-            <StackPanel MaxWidth="560" HorizontalAlignment="Left" Spacing="12" Visibility="{x:Bind shell:Bind.VisibleIfButNot(ViewModel.ShowWelcome, ViewModel.IsLoading), Mode=OneWay}">
-                <TextBlock x:Uid="Home_EmptyTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Welcome to Jellyfesh" />
-                <TextBlock x:Uid="Home_EmptyBody" Style="{StaticResource JfSecondaryBodyText}" Text="Add your music folders, or connect a server in Sources." />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button x:Uid="Common_AddMusicFolder" Command="{x:Bind ViewModel.AddFolderCommand}" Content="Add Music Folder…" Style="{StaticResource JfAccentPillStyle}" />
-                    <Button x:Uid="Home_AddSource" Click="OnAddSource" Content="Add a Source" Style="{StaticResource JfChipButtonStyle}" />
+            <!-- The welcome, in a card as on macOS (WelcomeCard): 24 epx in, at most 560 wide. -->
+            <Border MaxWidth="560" Padding="24" HorizontalAlignment="Left" Style="{StaticResource JfCardStyle}" Visibility="{x:Bind shell:Bind.VisibleIfButNot(ViewModel.ShowWelcome, ViewModel.IsLoading), Mode=OneWay}">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Uid="Home_EmptyTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Welcome to Jellyfesh" />
+                    <TextBlock x:Uid="Home_EmptyBody" Style="{StaticResource JfSecondaryBodyText}" Text="Add your music folders, or connect a server in Sources." TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="Common_AddMusicFolder" Command="{x:Bind ViewModel.AddFolderCommand}" Content="Add Music Folder…" Style="{StaticResource JfAccentPillStyle}" />
+                        <Button x:Uid="Home_AddSource" Click="OnAddSource" Content="Add a Source" Style="{StaticResource JfChipButtonStyle}" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </Border>
 
             <StackPanel x:Name="RecentlyAddedSection" Spacing="8" Visibility="{x:Bind shell:Bind.VisibleIfAnyAnd(ViewModel.RecentlyAdded.Count, ViewModel.ShowsRecentlyAdded), Mode=OneWay}">
                 <TextBlock x:Uid="Home_RecentlyAdded" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Recently Added" />
