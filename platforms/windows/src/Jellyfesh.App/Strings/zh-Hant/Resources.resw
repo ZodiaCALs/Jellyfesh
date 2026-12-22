@@ -495,7 +495,7 @@
     <value>開啟迷你播放器</value>
   </data>
   <data name="Bar_MiniPlayer.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>開啟迷你播放器 (Ctrl+M)</value>
+    <value>開啟迷你播放器</value>
   </data>
   <data name="Bar_Quality.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>串流音質</value>
@@ -1673,7 +1673,7 @@
     <value>開啟迷你播放器</value>
   </data>
   <data name="NowPlaying_Compact.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>開啟迷你播放器 (Ctrl+M)</value>
+    <value>開啟迷你播放器</value>
   </data>
   <data name="NowPlaying_GetInfo.Content" xml:space="preserve">
     <value>顯示簡介</value>
@@ -1730,7 +1730,7 @@
     <value>顯示翻譯</value>
   </data>
   <data name="NowPlaying_Translations.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>顯示翻譯 (Ctrl+Shift+T)</value>
+    <value>顯示翻譯</value>
   </data>
   <data name="NowPlaying_Views.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>正在播放檢視</value>
@@ -1970,7 +1970,7 @@
     <value>下一首</value>
   </data>
   <data name="Player_NextButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>下一首 (Ctrl+→)</value>
+    <value>下一首</value>
   </data>
   <data name="Player_OutputDevice" xml:space="preserve">
     <value>輸出裝置</value>
@@ -1991,7 +1991,7 @@
     <value>上一首</value>
   </data>
   <data name="Player_PreviousButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>上一首 (Ctrl+←)</value>
+    <value>上一首</value>
   </data>
   <data name="Player_RepeatAll" xml:space="preserve">
     <value>全部重複</value>

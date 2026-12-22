@@ -57,6 +57,30 @@ public partial class ShapesAndXamlTests
     }
 
     [Fact]
+    public void Tooltips_name_the_control_without_its_shortcut()
+    {
+        // As on the Mac and the other apps: a tooltip is the control's name; shortcuts are in docs/ui.md's Keys and the menus.
+        var shortcut = new Regex(@"\((?:Ctrl|Shift|Alt|Esc|Space|F\d)", RegexOptions.CultureInvariant);
+        foreach (var (file, element) in Elements())
+        {
+            var tip = (string?)element.Attribute(XName.Get("ToolTipService.ToolTip"));
+            Assert.False(tip is not null && shortcut.IsMatch(tip), $"{file}: {Describe(element)} names a shortcut in its tooltip: {tip}");
+        }
+
+        foreach (var resw in Directory.EnumerateFiles(Path.Combine(AppFolder, "Strings"), "Resources.resw", SearchOption.AllDirectories))
+        {
+            foreach (var data in XDocument.Load(resw).Descendants("data"))
+            {
+                var name = (string?)data.Attribute("name") ?? string.Empty;
+                var value = (string?)data.Element("value") ?? string.Empty;
+                Assert.False(
+                    name.EndsWith("ToolTipService.ToolTip", StringComparison.Ordinal) && shortcut.IsMatch(value),
+                    $"{Path.GetRelativePath(AppFolder, resw)}: {name} names a shortcut: {value}");
+            }
+        }
+    }
+
+    [Fact]
     public void Every_full_radius_is_fitted()
     {
         // r-full (999) is a capsule only where the radius is fitted (Theming/Corners): on the element,

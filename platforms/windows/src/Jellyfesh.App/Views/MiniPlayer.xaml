@@ -89,7 +89,7 @@
                 Style="{StaticResource JfTransportButtonStyle}"
                 Width="44"
                 Height="44"
-                ToolTipService.ToolTip="Next (Ctrl+→)">
+                ToolTipService.ToolTip="Next">
                 <controls:StrokeIcon Data="{StaticResource IconNext}" Size="20" />
             </Button>
         </Grid>
