@@ -485,6 +485,8 @@ public sealed partial class MainWindow : Window
         // Under reduced motion Now Playing fades in (dur-1) without moving.
         NowPlaying.Open(animate: true, panel);
         UpdateActivity();
+        ShowRefresh();
+        AppTitleBar.IsBackButtonEnabled = true; // Back closes Now Playing
     }
 
     /// <summary>
@@ -600,6 +602,8 @@ public sealed partial class MainWindow : Window
         _nowPlayingOpen = false;
         NowPlaying.Close(animate: true);
         UpdateActivity();
+        ShowRefresh();
+        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         if (ShowsBar)
         {
             Bar.Focus(FocusState.Programmatic);
@@ -1149,7 +1153,7 @@ public sealed partial class MainWindow : Window
     {
         var model = _refreshModel;
         var busy = model is { IsRefreshing: true };
-        RefreshButton.Visibility = model is { CanRefresh: true } ? Visibility.Visible : Visibility.Collapsed;
+        RefreshButton.Visibility = model is { CanRefresh: true } && !_nowPlayingOpen ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.IsEnabled = !busy;
         RefreshIcon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
         RefreshRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -1208,6 +1212,9 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnBackRequested(TitleBar sender, object args) => GoBack();
+
+    /// <summary>Now Playing reaches under the title bar: its stage starts below it.</summary>
+    private void OnTitleBarSizeChanged(object sender, SizeChangedEventArgs e) => NowPlaying.TopInset = e.NewSize.Height;
 
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {

@@ -592,6 +592,16 @@ public sealed partial class NowPlayingView : UserControl
     }
 
     /// <summary>Vinyl: with Pro it switches the setting, without Pro it opens the Pro sheet (and stays as the look is).</summary>
+    /// <summary>
+    /// The title bar's height: Now Playing's backdrop fills the window under the title bar, as on
+    /// macOS, and its stage (the way back, the panes, the dock) starts below it.
+    /// </summary>
+    public double TopInset
+    {
+        get => Stage.Margin.Top;
+        set => Stage.Margin = new Thickness(0, Math.Max(0, value), 0, 0);
+    }
+
     private void OnVinylClick(object sender, RoutedEventArgs e)
     {
         var on = LookRules.Vinyl(Shell.Look);

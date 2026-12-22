@@ -53,20 +53,27 @@
             <KeyboardAccelerator Key="F5" Invoked="OnRefreshKey" />
         </Grid.KeyboardAccelerators>
 
-        <!-- The Luminous field at the theme hue: the sky and four large glows (no photograph, MAT-02), behind the sidebar too. -->
-        <Grid x:Name="Field" Grid.Row="1" Background="{ThemeResource JfSky}" IsHitTestVisible="False">
+        <!--
+            The Luminous field at the theme hue: the sky and four large glows (no photograph, MAT-02),
+            behind the sidebar and the title bar too, as macOS's field reaches under its title bar
+            (v0.1.1 left the title bar's row to the window material: a black strip in dark mode).
+        -->
+        <Grid x:Name="Field" Grid.RowSpan="2" Background="{ThemeResource JfSky}" IsHitTestVisible="False">
             <Rectangle Fill="{ThemeResource JfAuroraGlow1}" />
             <Rectangle Fill="{ThemeResource JfAuroraGlow2}" />
             <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
             <Rectangle Fill="{ThemeResource JfAuroraGlow4}" />
         </Grid>
 
+        <!-- Over Now Playing too, whose backdrop reaches under it (Canvas.ZIndex). -->
         <TitleBar
             x:Name="AppTitleBar"
             Title="Jellyfesh"
+            Canvas.ZIndex="1"
             BackRequested="OnBackRequested"
             IsBackButtonVisible="True"
-            IsPaneToggleButtonVisible="False">
+            IsPaneToggleButtonVisible="False"
+            SizeChanged="OnTitleBarSizeChanged">
             <TitleBar.IconSource>
                 <ImageIconSource x:Name="TitleIcon" />
             </TitleBar.IconSource>
@@ -197,7 +204,8 @@
             </Grid>
         </Grid>
 
-        <views:NowPlayingView x:Name="NowPlaying" Grid.Row="1" Visibility="Collapsed" />
+        <!-- Now Playing's backdrop fills the window under the title bar, as on macOS; its stage starts below it (TopInset). -->
+        <views:NowPlayingView x:Name="NowPlaying" Grid.RowSpan="2" Visibility="Collapsed" />
 
         <views:CompactPlayer x:Name="Compact" Grid.RowSpan="2" Visibility="Collapsed" />
 
