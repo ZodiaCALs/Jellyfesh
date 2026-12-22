@@ -48,11 +48,13 @@ export interface LookValue {
   vinyl: boolean;
 }
 
-/** The tokens a look scales, with their base values (px), from the generated tokens' text. */
+/** The tokens a look scales, with their base values (px), from the generated tokens' text. The
+ * pill radius (r-full) is not one: capsules and circles stay round at every corner scale, as on the
+ * Mac and Linux. */
 export function scaledTokens(text: string): { radii: [string, number][]; spaces: [string, number][]; blurs: [string, number][] } {
   const px = (pattern: RegExp) => [...text.matchAll(pattern)].map((m) => [m[1], Number(m[2])] as [string, number]);
   return {
-    radii: px(/(--jf-(?:radius-r-[a-z0-9]+|artwork-radius-[a-z]+|player-mini-radius)):\s*([0-9.]+)px/g),
+    radii: px(/(--jf-(?:radius-r-(?!full)[a-z0-9]+|artwork-radius-[a-z]+|player-mini-radius)):\s*([0-9.]+)px/g),
     spaces: px(/(--jf-space-s\d+):\s*([0-9.]+)px/g),
     blurs: px(/(--jf-glass-(?:[a-z]+-)?blur(?:-[a-z]+)?):\s*([0-9.]+)px/g),
   };
