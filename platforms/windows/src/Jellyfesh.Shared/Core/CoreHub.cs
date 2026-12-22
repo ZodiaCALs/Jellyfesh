@@ -82,23 +82,68 @@ public sealed class CoreHub : IDisposable
     /// <summary>How long reading the core's first snapshot took (the app's start-up log times it apart from applying it).</summary>
     public TimeSpan SnapshotTook { get; private set; }
 
-    /// <summary>Subscribes, then reads the snapshot; call once on the UI thread.</summary>
+    /// <summary>How long <see cref="Start"/> waited for a snapshot <see cref="BeginStart"/> was reading.</summary>
+    public TimeSpan SnapshotWaited { get; private set; }
+
+    /// <summary>The snapshot <see cref="BeginStart"/> reads on the thread pool, until <see cref="Start"/> takes it.</summary>
+    private Task<CoreSnapshot>? _reading;
+
+    /// <summary>Start has applied the first snapshot: from then on batches of events apply.</summary>
+    private bool _started;
+
+    /// <summary>
+    /// Subscribes, then reads the core's first snapshot on the thread pool, so the app can build its
+    /// window meanwhile (on the UI thread, reading it took about 200 ms of every start on a CI
+    /// runner); <see cref="Start"/> then takes it. Events that arrive before Start wait for it.
+    /// Optional: Start alone reads the snapshot itself.
+    /// </summary>
+    public void BeginStart()
+    {
+        if (_reading is not null || _started)
+        {
+            return;
+        }
+
+        Core.SetListener(OnCoreEvent);
+        _reading = Task.Run(ReadSnapshot);
+    }
+
+    /// <summary>Subscribes (unless <see cref="BeginStart"/> did), then reads or takes the snapshot; call once on the UI thread.</summary>
     public void Start()
     {
-        Core.SetListener(OnCoreEvent);
-        var reading = System.Diagnostics.Stopwatch.GetTimestamp();
-        var snapshot = Core.Snapshot();
-        SnapshotTook = System.Diagnostics.Stopwatch.GetElapsedTime(reading);
+        CoreSnapshot snapshot;
+        if (_reading is { } reading)
+        {
+            var waiting = System.Diagnostics.Stopwatch.GetTimestamp();
+            snapshot = reading.GetAwaiter().GetResult();
+            SnapshotWaited = System.Diagnostics.Stopwatch.GetElapsedTime(waiting);
+            _reading = null;
+        }
+        else
+        {
+            Core.SetListener(OnCoreEvent);
+            snapshot = ReadSnapshot();
+        }
+
         lock (_gate)
         {
             // Slices that arrived before the snapshot are older than it; versioned ones are
             // filtered again when applied.
             _pending.DropUnversionedSlices();
+            _started = true;
         }
 
         State = snapshot;
         Changed?.Invoke(SliceChange.All);
         Drain();
+    }
+
+    private CoreSnapshot ReadSnapshot()
+    {
+        var reading = System.Diagnostics.Stopwatch.GetTimestamp();
+        var snapshot = Core.Snapshot();
+        SnapshotTook = System.Diagnostics.Stopwatch.GetElapsedTime(reading);
+        return snapshot;
     }
 
     /// <summary>Sends a command. Results come back as slices or a failure notification.</summary>
@@ -140,6 +185,11 @@ public sealed class CoreHub : IDisposable
         Pending batch;
         lock (_gate)
         {
+            if (!_started)
+            {
+                return; // before the first snapshot: Start applies what came, and posts again from then on
+            }
+
             batch = _pending;
             _pending = new Pending();
             _posted = false;

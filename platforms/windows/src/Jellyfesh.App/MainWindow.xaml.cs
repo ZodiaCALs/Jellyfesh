@@ -155,6 +155,10 @@ public sealed partial class MainWindow : Window
             new DevicePreferences(DevicePreferencesFile()));
         AppHost.Set(_vm, _platform, this);
 
+        // The core's first snapshot is read on the thread pool while the window is built (it took
+        // about 200 ms of the UI thread at every start); _vm.Start below takes it.
+        _vm.BeginStart();
+
         Startup.Step("loading MainWindow.xaml");
         InitializeComponent();
         Startup.Step("MainWindow.xaml is loaded");
@@ -255,7 +259,7 @@ public sealed partial class MainWindow : Window
         _vm.Start();
         Timing.Took("the core's first state (its snapshot, applied to every view model)", firstState);
         AppLog.Write(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"timing: of which reading the snapshot: {_vm.Services.Hub.SnapshotTook.TotalMilliseconds:F0} ms"));
+            $"timing: reading the core's snapshot: {_vm.Services.Hub.SnapshotTook.TotalMilliseconds:F0} ms on the thread pool while the window was built, of which the window waited {_vm.Services.Hub.SnapshotWaited.TotalMilliseconds:F0} ms"));
         Startup.Step("the system's colours and animation setting");
         Optional("the system's colours and animation setting", ReadSystemPreferences);
         Startup.Step("the window's material and the theme");

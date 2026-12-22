@@ -136,6 +136,12 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     /// <summary>Raised after the theme, appearance or style changed, for the app to restyle (UI thread).</summary>
     public event Action? ThemeChanged;
 
+    /// <summary>
+    /// Starts reading the core's first snapshot on the thread pool while the window is built
+    /// (CoreHub.BeginStart); <see cref="Start"/> takes it. Optional.
+    /// </summary>
+    public void BeginStart() => Services.Hub.BeginStart();
+
     public void Start()
     {
         Services.Hub.Changed += OnChanged;

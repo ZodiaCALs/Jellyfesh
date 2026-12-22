@@ -22,6 +22,36 @@ public class CoreHubTests
     }
 
     [Fact]
+    public void A_snapshot_read_ahead_is_applied_at_start_with_the_events_that_came_meanwhile()
+    {
+        var core = new FakeCore { State = CoreSnapshot.Initial with { LibraryRevision = 9, Playback = Samples.Paused(0, 0, version: 3) } };
+        var ui = new QueueDispatcher();
+        using var hub = new CoreHub(core, ui);
+        var changes = new List<SliceChange>();
+        hub.Changed += c => changes.Add(c);
+
+        // The window is built while the snapshot is read; events that come meanwhile wait.
+        hub.BeginStart();
+        Assert.True(core.HasListener);
+        core.Emit(new CoreEvent.Playback(Samples.Playing(1_000, 0, version: 4)));
+        core.Emit(new CoreEvent.Playback(Samples.Paused(10, 0, version: 2))); // older than the snapshot
+        ui.RunAll();
+        Assert.Empty(changes);
+        Assert.Equal(CoreSnapshot.Initial, hub.State);
+
+        hub.Start();
+        Assert.Equal(9ul, hub.State.LibraryRevision);
+        Assert.Equal((PlaybackStatus.Playing, 4ul), (hub.State.Playback.Status, hub.State.Playback.Version));
+        Assert.Equal(SliceChange.All, changes[0]);
+        Assert.Equal(1, core.SnapshotCount);
+
+        // From then on events apply as before.
+        core.Emit(new CoreEvent.Playback(Samples.Paused(2_000, 0, version: 5)));
+        ui.RunAll();
+        Assert.Equal(5ul, hub.State.Playback.Version);
+    }
+
+    [Fact]
     public void A_burst_of_events_is_applied_once_with_the_newest_slices()
     {
         var core = new FakeCore();
