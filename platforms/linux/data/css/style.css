@@ -1530,8 +1530,25 @@ seekbar {
   font-weight: 600;
 }
 
+/* Now Playing's panes title their parts as the Mac's do: 12 px semibold in
+ * ink-70 (Up Next), ink-50 in the Info pane; Clear Queue in accent text. */
 .panel-title {
-  {{type-roles.section}};
+  font-size: 12px;
+  font-weight: 600;
+  color: {{ink.ink-70}};
+}
+
+.info-panel .panel-title {
+  color: {{ink.ink-50}};
+}
+
+button.panel-action {
+  min-height: 28px;
+  padding: 0 {{space.s2}};
+  border-radius: {{radius.r-full}};
+  color: {{accent.accent-text}};
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .panel-count {
