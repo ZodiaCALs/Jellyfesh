@@ -152,7 +152,7 @@
 
   <header class="top">
     <button class="back glass-veil-flat" onclick={() => nav.closeNowPlaying()} aria-label={t('Back to Library')}>
-      <Icon name="down" /><span class="back-label">{t('Library')}</span>
+      <Icon name="back" size={18} /><span class="back-label">{t('Library')}</span>
     </button>
     <div class="segmented glass-veil-flat" role="toolbar" aria-label={t('Now Playing views')}>
       {#each PANES as [id, label, icon] (id)}
@@ -350,13 +350,14 @@
     height: var(--top);
     padding: env(safe-area-inset-top) max(28px, env(safe-area-inset-right)) 0 max(28px, env(safe-area-inset-left));
   }
+  /* The way back, as the Mac's: a left chevron and Library on a Veil capsule 40 px high. */
   .back {
     justify-self: start;
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 44px;
-    padding: 0 18px 0 12px;
+    gap: var(--jf-space-s1);
+    height: 40px;
+    padding: 0 14px 0 10px;
     border: 0;
     border-radius: var(--jf-radius-r-full);
     color: var(--jf-ink-90);
@@ -365,19 +366,31 @@
     font-weight: 600;
     cursor: pointer;
   }
+  /* The Mac's segmented control on its Veil capsule: a quiet track (ink-06, a line-soft edge) 3 px
+     inside it, the chosen view raised on Cloud with shadow-1. */
   .segmented {
+    position: relative;
     display: flex;
-    gap: 2px;
-    padding: 4px;
+    padding: 6px;
     border-radius: var(--jf-radius-r-full);
   }
+  .segmented::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: inherit;
+    background: var(--jf-ink-06);
+    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
+    pointer-events: none;
+  }
   .segmented button {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     min-width: 44px;
-    height: 36px;
+    height: 30px;
     padding: 0 16px;
     border: 0;
     border-radius: var(--jf-radius-r-full);
@@ -392,12 +405,12 @@
       color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
   }
   .segmented button:hover:not(.on) {
-    background: var(--jf-fill-hover);
     color: var(--jf-ink-90);
   }
   .segmented button.on {
-    background: var(--jf-ink-90);
-    color: var(--jf-sky);
+    background: var(--jf-cloud);
+    color: var(--jf-ink-90);
+    box-shadow: var(--jf-elevation-shadow-1);
   }
   .seg-icon {
     display: none;
@@ -729,6 +742,7 @@
     }
     .segmented button {
       width: 44px;
+      height: 36px;
       padding: 0;
     }
     .seg-icon {
@@ -737,6 +751,7 @@
     .segmented button.on:not(.phone-on) {
       background: transparent;
       color: var(--jf-ink-70);
+      box-shadow: none;
     }
     .stage {
       left: var(--jf-space-s6);

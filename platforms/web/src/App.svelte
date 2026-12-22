@@ -493,10 +493,10 @@
 <div class="toasts" aria-live="polite" aria-atomic="false">
   <!-- A Shuffle gathering a source's whole list (ADR-0044), with Cancel. -->
   {#if gathering.text}
-    <p class="toast gathering">{gathering.text}<button type="button" onclick={() => gathering.stop()}>{t('Cancel')}</button></p>
+    <p class="toast glass-veil gathering">{gathering.text}<button type="button" onclick={() => gathering.stop()}>{t('Cancel')}</button></p>
   {/if}
   {#each toasts.items as item (item.id)}
-    <p class="toast">{item.text}</p>
+    <p class="toast glass-veil">{item.text}</p>
   {/each}
 </div>
 
@@ -746,15 +746,15 @@
     transform: translateX(-50%);
     pointer-events: none;
   }
+  /* As the Mac's: a Veil capsule (glass-veil, with shadow-2) with 13 px medium ink-90 text. */
   .toast {
+    max-width: min(520px, calc(100vw - 2 * var(--jf-space-s4)));
     margin: 0;
-    padding: 10px 16px;
+    padding: var(--jf-space-s2) var(--jf-space-s4);
     border-radius: var(--jf-radius-r-full);
-    background: var(--jf-ink-90);
-    color: var(--jf-sky);
-    font-size: calc(14px * var(--jf-text-scale, 1));
-    font-weight: 600;
-    box-shadow: var(--jf-elevation-shadow-2);
+    color: var(--jf-ink-90);
+    font-size: calc(13px * var(--jf-text-scale, 1));
+    font-weight: 500;
   }
   .toast.gathering {
     display: flex;
@@ -767,7 +767,7 @@
     border: 0;
     border-radius: var(--jf-radius-r-full);
     background: transparent;
-    color: var(--jf-sky);
+    color: var(--jf-accent-text);
     font: inherit;
     text-decoration: underline;
     cursor: pointer;
