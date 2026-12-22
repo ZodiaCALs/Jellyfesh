@@ -127,6 +127,17 @@ window.frosted-panels popover.background > arrow {
   background-color: alpha({{glass.cloud}}, {{panel.frosted-alpha}});
 }
 
+/* A short message, as the Mac's: a capsule of Cloud (the Veil grade's solid
+ * fill) with one glass edge, shadow-2 and 13 px medium ink-90 text, rather
+ * than libadwaita's dark on-screen-display pill. */
+toast {
+  background-color: {{glass.cloud}};
+  color: {{ink.ink-90}};
+  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-2}};
+  font-size: 13px;
+  font-weight: 500;
+}
+
 /* The phone tabs (up to 760 px): a floating Veil capsule (the full glass
  * edge and shadow-2, Misty 1.2) 68 px high, 24 px
  * above the bottom; the chosen tab's glyph sits in an accent-soft pill. */
@@ -489,6 +500,14 @@ window.jf-window.phone .playlist-foot {
   margin-top: {{space.s2}};
 }
 
+/* What a page's collection is, as the Mac writes it over its title:
+ * 11 px bold capitals, spaced 0.6 px. */
+.detail-kind {
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
 /* A source whose terms ask its views to name it: "Content from …". */
 .attribution {
   {{type-roles.list-secondary}};
@@ -708,8 +727,8 @@ window.jf-window.phone .search-results {
 
 button.card-play,
 button.card-more {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 40px;
+  min-height: 40px;
   margin: {{space.s2}};
   padding: 0;
   border-radius: {{radius.r-full}};
@@ -720,10 +739,11 @@ button.card-more {
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}}, transform {{motion.dur-0}} {{motion.ease-spring}};
 }
 
-/* More: a smaller glass disc in the cover's top end corner. */
+/* More: a smaller glass disc in the cover's top end corner (the Mac's
+ * 28 px). */
 button.card-more {
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 28px;
+  min-height: 28px;
 }
 
 /* Both show while the card is hovered or has keyboard focus, and always in
@@ -823,9 +843,11 @@ window.no-compositing popover.background > contents {
   box-shadow: inset 0 0 0 1px {{line.line-soft}};
 }
 
-/* The length: tabular figures, end-aligned in its 48 px column. */
+/* The length: tabular figures in ink-50, end-aligned in its 48 px column
+ * (the Mac's). */
 label.row-length {
   font-feature-settings: "tnum";
+  color: {{ink.ink-50}};
 }
 
 /* A row that cannot play here: quieter, its reason in the detail; one
@@ -841,8 +863,8 @@ glyph.row-link {
 
 .row-number {
   {{type-roles.list-secondary}};
-  color: {{ink.ink-70}};
-  min-width: 24px;
+  color: {{ink.ink-50}};
+  min-width: 28px;
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
@@ -866,7 +888,7 @@ button.row-play-button.over-art {
   min-width: 40px;
   min-height: 40px;
   border-radius: {{artwork.radius-list}};
-  background-color: alpha(black, 0.4);
+  background-color: alpha(black, 0.35);
   color: white;
 }
 
@@ -916,7 +938,7 @@ level.row-level {
 
 level.row-level.over-art {
   color: white;
-  background-color: alpha(black, 0.4);
+  background-color: alpha(black, 0.35);
   border-radius: {{artwork.radius-list}};
 }
 
@@ -948,23 +970,23 @@ list.track-box {
   background: transparent;
 }
 
+/* Rows touch, 52 px each; the pointer's row takes line.fill, as on the
+ * Mac, and a press adds nothing more. */
 listview.track-list > row,
 listview.queue-list > row,
 list.track-box > row {
   border-radius: {{radius.r-md}};
   padding: 0;
-  margin: 1px 0;
+  margin: 0;
 }
 
 listview.track-list > row:hover,
 listview.queue-list > row:hover,
-list.track-box > row:hover {
-  background-color: {{line.fill-hover}};
-}
-
+list.track-box > row:hover,
 listview.track-list > row:active,
+listview.queue-list > row:active,
 list.track-box > row:active {
-  background-color: {{line.fill-press}};
+  background-color: {{line.fill}};
 }
 
 .list-row.drop-above {
@@ -985,8 +1007,7 @@ list.track-box > row:active {
 
 .card-title {
   {{type-roles.list-title}};
-  font-weight: 600;
-  margin-top: {{space.s1}};
+  margin-top: {{space.s2}};
 }
 
 .card-subtitle {
@@ -1051,7 +1072,7 @@ art.hero-art {
 
 .detail-footer {
   {{type-roles.list-secondary}};
-  color: {{ink.ink-70}};
+  color: {{ink.ink-50}};
   margin: {{space.s1}} {{space.s3}} 0;
 }
 
@@ -1067,15 +1088,19 @@ button.detail-subtitle {
   margin-top: {{space.s3}};
 }
 
+/* Page actions, as the Mac's pills: 36 px high, at least 96 px wide, 18 px
+ * at the sides, 13 px semibold; a press sinks them to 96 %. */
 button.action-pill {
-  min-height: 40px;
-  padding: 0 {{space.s5}} 0 {{space.s4}};
+  min-height: 36px;
+  min-width: 96px;
+  padding: 0 18px;
+  font-size: 13px;
   font-weight: 600;
   transition: transform {{motion.dur-0}} {{motion.ease-spring}};
 }
 
 button.action-pill:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 /* Shuffle beside Play: glass, so Play stays the one accent fill. */
