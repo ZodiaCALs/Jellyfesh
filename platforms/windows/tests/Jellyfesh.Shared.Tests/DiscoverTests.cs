@@ -51,6 +51,14 @@ public class DiscoverTests
         var chinese = new Words(new() { ["Shelf_for_you"] = "为你推荐" });
         Assert.Equal("为你推荐", ShelfViewModel.Words(new Shelf("for_you", "For You", ShelfStyle.Row, [], null), chinese));
         Assert.Equal("Top 50", ShelfViewModel.Words(new Shelf("charts", "Top 50", ShelfStyle.Chart, [], null), chinese));
+        // Only the core's shelves are looked up: a missing string costs an exception on Windows.
+        var asked = new List<string>();
+        var recording = new Recording(asked);
+        Assert.Equal("Picks", ShelfViewModel.Words(new Shelf(string.Empty, "Picks", ShelfStyle.Row, [], null), recording));
+        Assert.Equal("Browse", ShelfViewModel.Words(new Shelf("browse", "Browse", ShelfStyle.Row, [], null), recording));
+        Assert.Empty(asked);
+        ShelfViewModel.Words(new Shelf("rediscover", "Rediscover", ShelfStyle.Row, [], null), recording);
+        Assert.Equal(["Shelf_rediscover"], asked);
         Assert.IsType<SourceEntryItem>(row.Items[0]);
         Assert.IsType<TrackItem>(row.Items[1]);
         var chart = discover.Shelves[1];
@@ -106,6 +114,18 @@ public class DiscoverTests
         public System.Globalization.CultureInfo Culture => System.Globalization.CultureInfo.InvariantCulture;
 
         public string Get(string key) => table.TryGetValue(key, out var value) ? value : key;
+    }
+
+    /// <summary>Answers keys, noting each one asked for.</summary>
+    private sealed class Recording(List<string> asked) : Jellyfesh.Formatting.ILocalizer
+    {
+        public System.Globalization.CultureInfo Culture => System.Globalization.CultureInfo.InvariantCulture;
+
+        public string Get(string key)
+        {
+            asked.Add(key);
+            return key;
+        }
     }
 
     [Fact]

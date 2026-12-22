@@ -53,12 +53,22 @@ public sealed class ShelfViewModel
 
     public bool IsEmpty => Items.Count == 0;
 
+    /// <summary>The ids of the shelves the core makes and the app words (Shelf_ strings).</summary>
+    private static readonly HashSet<string> CoreShelves = new(StringComparer.Ordinal) { "for_you", "recently_added", "most_played", "rediscover" };
+
     /// <summary>
     /// The shelf's title: the words for a shelf the core makes (its stable id: For You, Recently
-    /// Added, Most Played, Rediscover), else the plugin's own title.
+    /// Added, Most Played, Rediscover), else the plugin's own title. Only those ids are looked up: a
+    /// string the table does not have costs an exception on Windows (a plugin's shelf, or one
+    /// without an id, asked for "Shelf_" each time For You opened).
     /// </summary>
     public static string Words(Shelf shelf, ILocalizer l)
     {
+        if (!CoreShelves.Contains(shelf.Id))
+        {
+            return shelf.Title;
+        }
+
         var key = "Shelf_" + shelf.Id;
         var word = l.Get(key);
         return word != key && !string.IsNullOrEmpty(word) ? word : shelf.Title;
