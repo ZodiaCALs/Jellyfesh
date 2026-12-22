@@ -156,7 +156,7 @@
                     VerticalScrollBarVisibility="Disabled"
                     VerticalScrollMode="Disabled"
                     Visibility="Collapsed">
-                    <Border Padding="4" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="{StaticResource JfFullRadius}">
+                    <Border Padding="4" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
                         <StackPanel x:Name="LibraryTabs" x:Uid="Sidebar_LibraryTabs" AutomationProperties.Name="Library" Orientation="Horizontal" Spacing="4" />
                     </Border>
                 </ScrollViewer>

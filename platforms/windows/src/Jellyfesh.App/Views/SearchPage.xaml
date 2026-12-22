@@ -58,6 +58,7 @@
                     MinHeight="48"
                     Padding="44,12,16,12"
                     AutomationProperties.Name="Search"
+                    th:Corners.Fit="True"
                     CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}"
                     FontSize="16"
                     KeyDown="OnBoxKeyDown"
@@ -82,7 +83,7 @@
             VerticalScrollBarVisibility="Disabled"
             VerticalScrollMode="Disabled"
             Visibility="{x:Bind shell:Bind.VisibleIfAny(ViewModel.Tabs.Count), Mode=OneWay}">
-            <Border HorizontalAlignment="Left" Padding="4" Background="{ThemeResource JfFill}" CornerRadius="{StaticResource JfFullRadius}">
+            <Border HorizontalAlignment="Left" Padding="4" Background="{ThemeResource JfFill}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
                 <ItemsRepeater x:Uid="Search_Tabs" AutomationProperties.Name="Results" ItemsSource="{x:Bind ViewModel.Tabs}">
                     <ItemsRepeater.Layout>
                         <StackLayout Orientation="Horizontal" Spacing="4" />

@@ -238,7 +238,7 @@
                 SizeChanged="OnSectionScrollerSizeChanged"
                 VerticalScrollBarVisibility="Disabled"
                 VerticalScrollMode="Disabled">
-                <Border x:Name="SectionTrack" Padding="4" Background="{ThemeResource JfFill}" CornerRadius="{StaticResource JfFullRadius}">
+                <Border x:Name="SectionTrack" Padding="4" Background="{ThemeResource JfFill}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
                     <Grid x:Name="Sections" x:Uid="Settings_Sections" AutomationProperties.Name="Settings" ColumnSpacing="4" />
                 </Border>
             </ScrollViewer>
@@ -378,7 +378,7 @@
                                     <TextBlock x:Uid="Appearance_GlassStyle" Style="{StaticResource JfBodyText}" Text="Glass Style" />
                                     <TextBlock x:Uid="Appearance_GlassStyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                <Border Grid.Column="1" Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
                                     <TextBlock x:Uid="Pro_Badge" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
                                 </Border>
                                 <ComboBox
@@ -622,7 +622,7 @@
                                 <TextBlock x:Uid="Appearance_Customize" Style="{StaticResource CardHeading}" Text="Customize…" />
                                 <TextBlock x:Uid="Appearance_CustomizeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Corners, glass, type, lyrics style and layout." />
                             </StackPanel>
-                            <Border Grid.Column="1" Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CustomizeNeedsPro), Mode=OneWay}">
+                            <Border Grid.Column="1" Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CustomizeNeedsPro), Mode=OneWay}">
                                 <TextBlock x:Uid="Pro_Badge" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
                             </Border>
                             <FontIcon Grid.Column="2" FontSize="12" Foreground="{ThemeResource JfInk70}" Glyph="&#xE76C;" />
@@ -1165,7 +1165,7 @@
                                                 <StackPanel Spacing="2">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                                         <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Name, Mode=OneWay}" />
-                                                        <Border Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" CornerRadius="{StaticResource JfFullRadius}">
+                                                        <Border Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}">
                                                             <TextBlock FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="{x:Bind BadgeLabel, Mode=OneWay}" />
                                                         </Border>
                                                     </StackPanel>
@@ -1303,7 +1303,7 @@
                                         <StackPanel Spacing="2">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource CardHeading}" Text="{x:Bind Plugin.Name, Mode=OneWay}" />
-                                                <Border Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ShowsProBadge), Mode=OneWay}">
+                                                <Border Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ShowsProBadge), Mode=OneWay}">
                                                     <TextBlock x:Uid="Pro_Badge" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
                                                 </Border>
                                             </StackPanel>
