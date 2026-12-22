@@ -696,6 +696,16 @@ impl App {
             self.send(Command::SetSettings { settings });
         }
     }
+
+    /// Tries a change of the looks on the whole app (ADR-0046): like
+    /// [`App::update_settings`], but nothing is saved until Keep.
+    pub fn try_settings(&self, f: impl FnOnce(&mut Settings)) {
+        let mut settings = (**self.settings.borrow()).clone();
+        f(&mut settings);
+        if settings != **self.settings.borrow() {
+            self.send(Command::TrySettings { settings });
+        }
+    }
 }
 
 /// Spawns a future on the main loop.

@@ -2,9 +2,12 @@
 //! docs/plugins/authoring.md): a row per setting from `logic::schema`,
 //! under its `x-jf-group` heading, in the app's language when the plugin
 //! has words for it (`localized_settings_schema`). Each field applies as it
-//! is committed (docs/ui.md, "Allowed differences").
+//! is committed (docs/ui.md, "Allowed differences"). An appearance plugin's
+//! settings (Customize) are tried on the whole app instead, and kept or
+//! undone from Settings' bar (ADR-0046): its form shows the tried settings,
+//! and its sliders try each value while they move.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -14,6 +17,7 @@ use jf_core::{Command, PluginSummary};
 use serde_json::Value;
 
 use crate::logic::schema::{self, Field, FieldKind};
+use crate::logic::trial;
 use crate::ui::i18n::tr;
 use crate::ui::state::{Change, app};
 
@@ -47,11 +51,53 @@ pub async fn schema_text(plugin: &PluginSummary) -> String {
         .unwrap_or(fallback)
 }
 
-/// Sends `key` = `value` for the plugin, on top of its settings as the core
-/// has them now.
+/// How long after a tried setting was sent its form counts as being edited
+/// (a slider sends every [`TRIED_SLIDER_STEP`] while it moves).
+const EDITING: Duration = Duration::from_millis(400);
+/// How often a slider of tried settings sends its value while it moves.
+const TRIED_SLIDER_STEP: Duration = Duration::from_millis(80);
+
+thread_local! {
+    /// When a tried setting was last sent (monotonic µs).
+    static LAST_TRIED: Cell<i64> = const { Cell::new(i64::MIN / 2) };
+}
+
+/// Whether a form of tried settings is being edited (a slider moving).
+pub fn editing() -> bool {
+    LAST_TRIED.with(|t| glib::monotonic_time() - t.get() < EDITING.as_micros() as i64)
+}
+
+/// Whether the plugin's settings are tried before they are kept (an
+/// appearance plugin's, ADR-0046).
+fn tried(plugin: &str) -> bool {
+    app()
+        .sources
+        .borrow()
+        .plugins
+        .iter()
+        .find(|p| p.id == plugin)
+        .is_some_and(|p| trial::tries_settings(&p.capabilities))
+}
+
+/// Sends `key` = `value` for the plugin, on top of its settings as the form
+/// shows them: saved at once, or tried for an appearance plugin.
 fn send(plugin: &str, key: &str, value: Value) {
+    let settings_json = schema::with_value(&settings_now(plugin), key, value);
+    let id = plugin.to_owned();
+    let command = if tried(plugin) {
+        LAST_TRIED.with(|t| t.set(glib::monotonic_time()));
+        Command::TryPluginSettings { id, settings_json }
+    } else {
+        Command::SetPluginSettings { id, settings_json }
+    };
+    app().send(command);
+}
+
+/// The plugin's settings JSON as its form shows it: the tried settings
+/// while a trial holds them (ADR-0046), else the core's.
+pub fn settings_now(plugin: &str) -> String {
     let a = app();
-    let json = a
+    let stored = a
         .sources
         .borrow()
         .plugins
@@ -59,22 +105,7 @@ fn send(plugin: &str, key: &str, value: Value) {
         .find(|p| p.id == plugin)
         .map(|p| p.settings_json.clone())
         .unwrap_or_default();
-    a.send(Command::SetPluginSettings {
-        id: plugin.to_owned(),
-        settings_json: schema::with_value(&json, key, value),
-    });
-}
-
-/// The plugin's settings JSON as the core has it now.
-fn settings_now(plugin: &str) -> String {
-    app()
-        .sources
-        .borrow()
-        .plugins
-        .iter()
-        .find(|p| p.id == plugin)
-        .map(|p| p.settings_json.clone())
-        .unwrap_or_default()
+    trial::shown_settings(&a.trial.borrow(), plugin, &stored).to_owned()
 }
 
 /// A heading row between groups of settings inside an expander row.
@@ -383,10 +414,19 @@ fn slider_row(
         scale.set_value(v);
     }
     let (id, key) = (plugin.to_owned(), key.to_owned());
+    // Tried settings follow the slider while it moves (ADR-0046).
+    let live = tried(&id).then(|| {
+        let (id, key) = (id.clone(), key.clone());
+        crate::ui::prefs::Throttle::every(TRIED_SLIDER_STEP, move |v: f64| send(&id, &key, number(v, false)))
+    });
     let pending: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
     scale.connect_value_changed(move |s| {
         // Snap to the step, then send once the slider rests.
         let v = (((s.value() - min) / step).round() * step + min).clamp(min, max);
+        if let Some(live) = &live {
+            live.push(v);
+            return;
+        }
         if let Some(old) = pending.borrow_mut().take() {
             old.remove();
         }
@@ -437,7 +477,7 @@ fn checklist_row(
     let (field, options) = (field.clone(), options.to_vec());
     app().listen_for(&row, move |change| {
         let Some(state) = weak.upgrade() else { return };
-        if matches!(change, Change::Sources) {
+        if matches!(change, Change::Sources | Change::Trial) {
             let now = schema::current(&settings_now(&state.plugin), &field);
             let rows = schema::checklist_rows(&options, now.as_ref());
             if schema::checklist_value(&rows) != schema::checklist_value(&state.items.borrow()) {
@@ -531,10 +571,8 @@ pub fn grouped_rows(plugin: &PluginSummary, schema_json: &str) -> Vec<(Option<St
         Ok(fields) => schema::grouped(fields)
             .into_iter()
             .map(|(group, fields)| {
-                let rows = fields
-                    .iter()
-                    .map(|f| field_row(&plugin.id, &plugin.settings_json, f))
-                    .collect();
+                let shown = settings_now(&plugin.id);
+                let rows = fields.iter().map(|f| field_row(&plugin.id, &shown, f)).collect();
                 (group, rows)
             })
             .collect(),

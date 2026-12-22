@@ -10,7 +10,9 @@
 //! Author" and Uninstall…, which asks as for sources. AI Sorting adds its
 //! text models and Clear Sorting Results (ADR-0030). A Pro extension says
 //! so while Pro is inactive. Install from File… is in the Extensions
-//! heading where the build may install plugins.
+//! heading where the build may install plugins. An appearance plugin's
+//! settings are tried on the whole app before they are kept (ADR-0046):
+//! closing its row, or leaving the page, undoes what was not kept.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -24,6 +26,7 @@ use jf_core::{
 
 use crate::logic::format;
 use crate::logic::pro as pro_words;
+use crate::logic::trial;
 use crate::ui::fields;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::pro;
@@ -118,7 +121,7 @@ pub fn page() -> gtk::Box {
         let group = group.downgrade();
         let models = models.clone();
         let force = force.clone();
-        move || {
+        Rc::new(move || {
             let Some(group) = group.upgrade() else { return };
             let mut plugins: Vec<PluginSummary> = app()
                 .sources
@@ -165,7 +168,7 @@ pub fn page() -> gtk::Box {
                 rows.borrow_mut().push(row);
                 models.borrow_mut().extend(model_rows);
             }
-        }
+        })
     };
     rebuild();
     // Customize… (Appearance) opens the extension that sets the look.
@@ -180,14 +183,44 @@ pub fn page() -> gtk::Box {
             found.is_some()
         }))
     });
+    // A trial of an appearance plugin's settings that ends without being
+    // kept (Undo) leaves fields showing what was tried: they are built again
+    // with the stored settings, unless a slider is still moving (a try back
+    // at the stored settings ended it). Reset to Defaults rebuilds them too.
+    let tried_last: Rc<RefCell<Option<(String, String)>>> = Rc::new(RefCell::new(None));
+    let after_trial = {
+        let rebuild = rebuild.clone();
+        let force = force.clone();
+        move || {
+            let a = app();
+            let shown = a.trial.borrow().clone();
+            let was = tried_last.replace(
+                shown
+                    .plugin
+                    .clone()
+                    .zip(shown.plugin_settings_json.clone())
+                    .filter(|_| shown.active),
+            );
+            let undone = was.is_some_and(|(id, tried)| {
+                shown.plugin.as_deref() != Some(id.as_str()) && fields::settings_now(&id) != tried
+            });
+            if (undone && !fields::editing()) || force.get() {
+                force.set(true);
+                rebuild();
+            }
+        }
+    };
     app().listen_for(&p, move |c| match c {
         Change::Sources | Change::AiLyrics | Change::AiSorting => rebuild(),
         Change::Pro => {
             fill_pro();
             rebuild();
         }
+        Change::Trial => after_trial(),
         _ => {}
     });
+    // Settings tried here and not kept go when the page is left.
+    crate::ui::trialbar::undo_when_left(&p);
     p
 }
 
@@ -605,16 +638,26 @@ fn extension_row(plugin: &PluginSummary, rebuild: Rc<Cell<bool>>) -> (adw::Expan
         .title(glib::markup_escape_text(&about).as_str())
         .build();
     about_row.add_css_class("dim-label");
-    if plugin.capabilities.iter().any(|c| c == "appearance") {
+    if trial::tries_settings(&plugin.capabilities) {
         let b = gtk::Button::with_label(&tr("Reset to Defaults"));
         b.set_valign(gtk::Align::Center);
         let id = plugin.id.clone();
         b.connect_clicked(move |_| {
-            // The fields show the defaults once the core has them.
+            // The fields show the defaults once the core has them. They are
+            // tried like any change here (ADR-0046): `{}` is every default.
             rebuild.set(true);
-            app().send(Command::ResetPluginSettings { plugin: id.clone() });
+            app().send(Command::TryPluginSettings {
+                id: id.clone(),
+                settings_json: "{}".into(),
+            });
         });
         about_row.add_suffix(&b);
+        // Closing the row is leaving its settings: what was tried goes.
+        row.connect_expanded_notify(|r| {
+            if !r.is_expanded() {
+                crate::ui::trialbar::left();
+            }
+        });
     }
     add_tail(about_row.upcast());
     let remove = adw::ActionRow::builder().title(tr("Uninstall…")).build();

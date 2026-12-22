@@ -62,6 +62,17 @@ pub fn frame(
     tag: &str,
     content: &impl IsA<gtk::Widget>,
 ) -> (adw::NavigationPage, adw::HeaderBar) {
+    frame_with_bar(title, tag, content, None)
+}
+
+/// [`frame`] with `bar` under the header bar, where it stays while the
+/// content scrolls (Settings' bar while new looks are tried, ADR-0046).
+pub fn frame_with_bar(
+    title: &str,
+    tag: &str,
+    content: &impl IsA<gtk::Widget>,
+    bar: Option<&gtk::Widget>,
+) -> (adw::NavigationPage, adw::HeaderBar) {
     let header = adw::HeaderBar::new();
     header.add_css_class("flat");
     header.set_show_back_button(false);
@@ -71,6 +82,9 @@ pub fn frame(
     view.add_top_bar(&header);
     if let Some(section) = Section::from_tag(tag).filter(|s| s.in_library_tab()) {
         view.add_top_bar(&library_switcher(section));
+    }
+    if let Some(bar) = bar {
+        view.add_top_bar(bar);
     }
     view.set_content(Some(content));
     view.set_top_bar_style(adw::ToolbarStyle::Flat);

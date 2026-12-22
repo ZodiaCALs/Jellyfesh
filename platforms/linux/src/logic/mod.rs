@@ -58,6 +58,7 @@ pub mod sourcelib;
 pub mod sweep;
 pub mod theme;
 pub mod tokens_css;
+pub mod trial;
 pub mod unofficial;
 pub mod vinyl;
 pub mod welcome;

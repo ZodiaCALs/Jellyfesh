@@ -123,23 +123,31 @@ pub(crate) fn follow_settings(
 const SLIDER_THROTTLE: Duration = Duration::from_millis(100);
 
 /// Sends the latest value given to [`Throttle::push`] at most every
-/// [`SLIDER_THROTTLE`], and the last one when the slider stops.
-struct Throttle<T: Copy + 'static> {
+/// [`SLIDER_THROTTLE`] (or its own interval), and the last one when the
+/// slider stops.
+pub(crate) struct Throttle<T: Copy + 'static> {
     pending: Rc<Cell<Option<T>>>,
     timer: Rc<RefCell<Option<glib::SourceId>>>,
     send: Rc<dyn Fn(T)>,
+    every: Duration,
 }
 
 impl<T: Copy + 'static> Throttle<T> {
     fn new(send: impl Fn(T) + 'static) -> Throttle<T> {
+        Throttle::every(SLIDER_THROTTLE, send)
+    }
+
+    /// Sends at most once per `every`.
+    pub(crate) fn every(every: Duration, send: impl Fn(T) + 'static) -> Throttle<T> {
         Throttle {
             pending: Rc::new(Cell::new(None)),
             timer: Rc::new(RefCell::new(None)),
             send: Rc::new(send),
+            every,
         }
     }
 
-    fn push(&self, value: T) {
+    pub(crate) fn push(&self, value: T) {
         self.pending.set(Some(value));
         if self.timer.borrow().is_some() {
             return;
@@ -148,7 +156,7 @@ impl<T: Copy + 'static> Throttle<T> {
             (self.send)(v);
         }
         let (pending, timer, send) = (self.pending.clone(), self.timer.clone(), self.send.clone());
-        let id = glib::timeout_add_local(SLIDER_THROTTLE, move || match pending.take() {
+        let id = glib::timeout_add_local(self.every, move || match pending.take() {
             Some(v) => {
                 send(v);
                 glib::ControlFlow::Continue
@@ -373,6 +381,9 @@ fn swatch_names() -> [String; 10] {
 
 /// Appearance (docs/ui.md, "Settings"): Theme, Accent Colour,
 /// Transparency, Now Playing Backdrop, Lyrics, and the note on the app icon.
+/// The looks are tried on the whole app before they are kept (ADR-0046):
+/// Settings' bar offers Undo and Keep. Reduce Motion and Transparency,
+/// Desktop Lyrics and the mini player apply at once.
 pub fn appearance_page() -> gtk::Box {
     let p = section("appearance");
     let guard = Rc::new(Cell::new(false));
@@ -491,7 +502,7 @@ pub fn appearance_page() -> gtk::Box {
         b.connect_toggled(move |b| {
             let chosen = look::panel_at(i as u32);
             if b.is_active() && crate::ui::style::panel_material() != chosen {
-                crate::ui::style::set_panel_material(chosen);
+                app().try_settings(|s| s.panel_material = chosen);
             }
         });
     }
@@ -705,7 +716,7 @@ pub fn appearance_page() -> gtk::Box {
                 return;
             }
             let pref = look::appearance_at(i as u32);
-            app().update_settings(|s| s.appearance = pref);
+            app().try_settings(|s| s.appearance = pref);
         });
     }
     let g = guard.clone();
@@ -720,7 +731,7 @@ pub fn appearance_page() -> gtk::Box {
             || look::shown_hue(&app().settings.borrow().hue_source, theme_hue),
             |s| s.hue(),
         );
-        app().update_settings(|s| s.hue_source = look::hue_source_for(on, shown));
+        app().try_settings(|s| s.hue_source = look::hue_source_for(on, shown));
     });
     for (i, b) in swatches.iter().enumerate() {
         let g = guard.clone();
@@ -729,11 +740,11 @@ pub fn appearance_page() -> gtk::Box {
                 return;
             }
             let hue = ACCENT_HUES[i];
-            app().update_settings(|s| s.hue_source = jf_core::HueSource::Fixed { hue });
+            app().try_settings(|s| s.hue_source = jf_core::HueSource::Fixed { hue });
         });
     }
     let hue_send = Rc::new(Throttle::new(|hue: f32| {
-        app().update_settings(|s| s.hue_source = jf_core::HueSource::Fixed { hue });
+        app().try_settings(|s| s.hue_source = jf_core::HueSource::Fixed { hue });
     }));
     let (hd, send) = (hue_dot.downgrade(), hue_send.clone());
     hue_slider.connect_changed(move |hue| {
@@ -743,7 +754,7 @@ pub fn appearance_page() -> gtk::Box {
         send.push(hue);
     });
     let transparency_send = Rc::new(Throttle::new(|t: f32| {
-        app().update_settings(|s| s.transparency = t);
+        app().try_settings(|s| s.transparency = t);
     }));
     let (g, gp, send) = (
         guard.clone(),
@@ -772,26 +783,17 @@ pub fn appearance_page() -> gtk::Box {
         let on = r.is_active();
         app().update_settings(|s| s.reduce_effects = on);
     });
+    // Fluid and the glass styles are Jellyfesh Pro (ADR-0039): without Pro
+    // they are tried all the same, and keeping them opens the Pro sheet
+    // (ADR-0046).
     for (i, b) in styles.iter().enumerate() {
         let g = guard.clone();
-        let all: Vec<glib::WeakRef<gtk::ToggleButton>> = styles.iter().map(|b| b.downgrade()).collect();
         b.connect_toggled(move |b| {
             if g.get() || !b.is_active() {
                 return;
             }
             let background = look::background_at(i as u32);
-            // Fluid needs Pro (ADR-0039): the Pro sheet, and the choice stays.
-            if look::needs_pro(Some(background), None) && !app().pro.borrow().active {
-                let kept = look::background_index(app().settings.borrow().now_playing_background) as usize;
-                g.set(true);
-                if let Some(b) = all.get(kept).and_then(glib::WeakRef::upgrade) {
-                    b.set_active(true);
-                }
-                g.set(false);
-                crate::ui::pro::present_sheet();
-                return;
-            }
-            app().update_settings(|s| s.now_playing_background = background);
+            app().try_settings(|s| s.now_playing_background = background);
         });
     }
     let g = guard.clone();
@@ -800,14 +802,7 @@ pub fn appearance_page() -> gtk::Box {
             return;
         }
         let style = look::glass_style_at(row.selected());
-        if look::needs_pro(None, Some(style)) && !app().pro.borrow().active {
-            g.set(true);
-            row.set_selected(look::glass_style_index(app().settings.borrow().glass_style));
-            g.set(false);
-            crate::ui::pro::present_sheet();
-            return;
-        }
-        app().update_settings(|s| s.glass_style = style);
+        app().try_settings(|s| s.glass_style = style);
     });
     for (i, b) in motions.iter().enumerate() {
         let g = guard.clone();
@@ -816,7 +811,7 @@ pub fn appearance_page() -> gtk::Box {
                 return;
             }
             let motion = look::fluid_motion_at(i as u32);
-            app().update_settings(|s| s.fluid_motion = motion);
+            app().try_settings(|s| s.fluid_motion = motion);
         });
     }
     for (i, b) in sizes.iter().enumerate() {
@@ -826,7 +821,7 @@ pub fn appearance_page() -> gtk::Box {
                 return;
             }
             let size = look::lyrics_size_at(i as u32);
-            app().update_settings(|s| s.lyrics_size = size);
+            app().try_settings(|s| s.lyrics_size = size);
         });
     }
     for (i, b) in aligns.iter().enumerate() {
@@ -836,7 +831,7 @@ pub fn appearance_page() -> gtk::Box {
                 return;
             }
             let align = look::lyrics_align_at(i as u32);
-            app().update_settings(|s| s.lyrics_align = align);
+            app().try_settings(|s| s.lyrics_align = align);
         });
     }
     let g = guard.clone();
@@ -845,7 +840,7 @@ pub fn appearance_page() -> gtk::Box {
             return;
         }
         let on = r.is_active();
-        app().update_settings(|s| s.show_translation = on);
+        app().try_settings(|s| s.show_translation = on);
     });
     let g = guard.clone();
     romanization.connect_active_notify(move |r| {
@@ -853,7 +848,7 @@ pub fn appearance_page() -> gtk::Box {
             return;
         }
         let on = r.is_active();
-        app().update_settings(|s| s.show_romanization = on);
+        app().try_settings(|s| s.show_romanization = on);
     });
     let g = guard.clone();
     lyrics_bar.connect_active_notify(move |r| {
@@ -861,7 +856,7 @@ pub fn appearance_page() -> gtk::Box {
             return;
         }
         let on = r.is_active();
-        app().update_settings(|s| s.show_lyrics_bar = on);
+        app().try_settings(|s| s.show_lyrics_bar = on);
     });
     let g = guard.clone();
     desktop_lyrics.connect_active_notify(move |r| {
@@ -924,17 +919,14 @@ pub fn appearance_page() -> gtk::Box {
         lyrics_bar.downgrade(),
         desktop_lyrics.downgrade(),
     );
-    // Fluid Motion shows with the Fluid backdrop while Pro is active.
+    // Fluid Motion shows while Fluid is drawn: with Pro, or while it is
+    // tried (the look's backdrop, ADR-0046).
     let shown_motion = motion_row.row.downgrade();
     app().listen_for(&motion_row.row, move |c| {
-        if matches!(c, Change::Pro)
+        if matches!(c, Change::Look)
             && let Some(row) = shown_motion.upgrade()
         {
-            let a = app();
-            row.set_visible(
-                a.settings.borrow().now_playing_background == jf_core::NowPlayingBackground::Fluid
-                    && a.pro.borrow().active,
-            );
+            row.set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         }
     });
     follow_settings(&p, guard, move |s| {
@@ -1002,9 +994,9 @@ pub fn appearance_page() -> gtk::Box {
         if let Some(b) = motions.get(look::fluid_motion_index(s.fluid_motion) as usize) {
             b.set_active(true);
         }
-        motion_row.row.set_visible(
-            s.now_playing_background == jf_core::NowPlayingBackground::Fluid && app().pro.borrow().active,
-        );
+        motion_row
+            .row
+            .set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         if let Some(b) = sizes.get(look::lyrics_size_index(s.lyrics_size) as usize) {
             b.set_active(true);
         }
@@ -1016,6 +1008,8 @@ pub fn appearance_page() -> gtk::Box {
         lyrics_bar.set_active(s.show_lyrics_bar);
         desktop_lyrics.set_active(s.desktop_lyrics);
     });
+    // Looks tried here and not kept go when the page is left (ADR-0046).
+    crate::ui::trialbar::undo_when_left(&p);
     p
 }
 

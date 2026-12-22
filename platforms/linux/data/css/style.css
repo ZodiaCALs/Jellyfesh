@@ -1440,6 +1440,20 @@ button.desktop-lyrics-control:hover {
   background-color: {{accent.accent-soft}};
 }
 
+/* Looks being tried (ADR-0046): the bar under Settings' header bar, with
+   Undo and Keep, in the accent's soft fill. */
+.trial-bar {
+  padding: {{space.s2}} {{space.s4}};
+  background-color: {{accent.accent-soft}};
+  color: {{ink.ink-90}};
+  border-bottom: 1px solid {{line.line-soft}};
+}
+
+.trial-bar .trial-note {
+  {{type-roles.list-secondary}};
+  color: {{ink.ink-70}};
+}
+
 /* Making lyrics in the Lyrics pane (AI Lyrics). */
 .lyrics-making.after-lines {
   margin-top: {{space.s6}};

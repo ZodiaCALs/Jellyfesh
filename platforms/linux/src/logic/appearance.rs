@@ -148,13 +148,6 @@ pub fn fluid_motion_at(index: u32) -> FluidMotion {
     FluidMotion::ALL.get(index as usize).copied().unwrap_or_default()
 }
 
-/// Whether choosing this needs Jellyfesh Pro (ADR-0039): the Fluid backdrop
-/// and every glass style but Standard. Without Pro the Pro sheet opens and
-/// the setting stays as it was.
-pub fn needs_pro(background: Option<NowPlayingBackground>, style: Option<GlassStyle>) -> bool {
-    background == Some(NowPlayingBackground::Fluid) || style.is_some_and(|s| s != GlassStyle::Standard)
-}
-
 /// Lyrics size: Small · Medium · Large.
 pub fn lyrics_size_index(size: LyricsSize) -> u32 {
     match size {
@@ -277,12 +270,6 @@ mod tests {
         assert_eq!(fluid_motion_at(0), FluidMotion::Calm);
         assert_eq!(fluid_motion_index(FluidMotion::Lively), 2);
         assert_eq!(fluid_motion_at(7), FluidMotion::Flowing);
-        assert!(needs_pro(Some(NowPlayingBackground::Fluid), None));
-        assert!(!needs_pro(
-            Some(NowPlayingBackground::Misty),
-            Some(GlassStyle::Standard)
-        ));
-        assert!(needs_pro(None, Some(GlassStyle::Deep)));
     }
 
     #[test]

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 12:22+0000\n"
+"POT-Creation-Date: 2026-12-22 09:38+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -60,7 +60,7 @@ msgid "Open Mini Player"
 msgstr ""
 
 #: src/ui/about.rs:86 src/ui/actions.rs:297 src/ui/pages/detail.rs:85
-#: src/ui/pages/mod.rs:453 src/ui/transport.rs:51
+#: src/ui/pages/mod.rs:467 src/ui/transport.rs:51
 #, no-c-format
 msgid "Shuffle"
 msgstr ""
@@ -78,7 +78,7 @@ msgstr ""
 #: src/ui/about.rs:89 src/ui/downloads_prefs.rs:569
 #: src/ui/nowplaying/info.rs:249 src/ui/nowplaying/lyrics.rs:124
 #: src/ui/nowplaying/mod.rs:208 src/ui/pages/sources.rs:60
-#: src/ui/playerbar.rs:250 src/ui/prefs.rs:561
+#: src/ui/playerbar.rs:250 src/ui/prefs.rs:572
 #, no-c-format
 msgid "Lyrics"
 msgstr ""
@@ -89,7 +89,7 @@ msgid "Queue"
 msgstr ""
 
 #: src/ui/about.rs:91 src/ui/nowplaying/mod.rs:220
-#: src/ui/nowplaying/mod.rs:1170 src/ui/prefs.rs:572
+#: src/ui/nowplaying/mod.rs:1170 src/ui/prefs.rs:583
 #, no-c-format
 msgid "Show Translations"
 msgstr ""
@@ -100,20 +100,20 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: src/ui/about.rs:93 src/ui/pages/mod.rs:497
+#: src/ui/about.rs:93 src/ui/pages/mod.rs:511
 #, no-c-format
 msgid "Refresh"
 msgstr ""
 
-#: src/ui/about.rs:94 src/ui/fields.rs:543 src/ui/pages/settings.rs:55
-#: src/ui/pages/settings.rs:66 src/ui/pages/settings.rs:75
-#: src/ui/pages/settings.rs:76
+#: src/ui/about.rs:94 src/ui/fields.rs:581 src/ui/pages/settings.rs:55
+#: src/ui/pages/settings.rs:66 src/ui/pages/settings.rs:77
+#: src/ui/pages/settings.rs:78
 #, no-c-format
 msgid "Settings"
 msgstr ""
 
-#: src/ui/about.rs:95 src/ui/pages/mod.rs:102 src/ui/pages/mod.rs:105
-#: src/ui/pages/mod.rs:106
+#: src/ui/about.rs:95 src/ui/pages/mod.rs:116 src/ui/pages/mod.rs:119
+#: src/ui/pages/mod.rs:120
 #, no-c-format
 msgid "Back"
 msgstr ""
@@ -138,7 +138,7 @@ msgstr ""
 msgid "Jellyfesh icon"
 msgstr ""
 
-#: src/ui/about.rs:164 src/ui/extensions.rs:602 src/ui/sources_ui.rs:261
+#: src/ui/about.rs:164 src/ui/extensions.rs:635 src/ui/sources_ui.rs:261
 #, no-c-format
 msgid "Version {version}"
 msgstr ""
@@ -215,7 +215,7 @@ msgstr ""
 msgid "Check for Updates Automatically"
 msgstr ""
 
-#: src/ui/about.rs:339 src/ui/extensions.rs:207 src/ui/pro.rs:305
+#: src/ui/about.rs:339 src/ui/extensions.rs:240 src/ui/pro.rs:305
 #, no-c-format
 msgid "Checking…"
 msgstr ""
@@ -243,11 +243,11 @@ msgstr ""
 #: src/ui/actions.rs:164 src/ui/actions.rs:867 src/ui/actions.rs:954
 #: src/ui/actions.rs:985 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
 #: src/ui/downloads_prefs.rs:204 src/ui/downloadsheet.rs:180
-#: src/ui/extensions.rs:387 src/ui/extensions.rs:416 src/ui/gathering.rs:75
+#: src/ui/extensions.rs:420 src/ui/extensions.rs:449 src/ui/gathering.rs:75
 #: src/ui/importsheet.rs:70 src/ui/nowplaying/making.rs:69
 #: src/ui/nowplaying/queue.rs:261 src/ui/pages/downloads.rs:225
 #: src/ui/pages/downloads.rs:308 src/ui/pages/playlists.rs:170
-#: src/ui/prefs.rs:1660 src/ui/pro.rs:264 src/ui/pro.rs:368
+#: src/ui/prefs.rs:1652 src/ui/pro.rs:264 src/ui/pro.rs:368
 #: src/ui/sortsheet.rs:454 src/ui/sources_ui.rs:511 src/ui/sources_ui.rs:855
 #, no-c-format
 msgid "Cancel"
@@ -269,7 +269,7 @@ msgid "Open in {service}"
 msgstr ""
 
 #: src/ui/actions.rs:292 src/ui/miniplayer.rs:166 src/ui/miniplayer.rs:168
-#: src/ui/miniwindow.rs:234 src/ui/pages/detail.rs:84 src/ui/pages/mod.rs:452
+#: src/ui/miniwindow.rs:234 src/ui/pages/detail.rs:84 src/ui/pages/mod.rs:466
 #: src/ui/rows.rs:580 src/ui/transport.rs:31 src/ui/transport.rs:32
 #: src/ui/transport.rs:43 src/ui/window.rs:494
 #, no-c-format
@@ -318,7 +318,7 @@ msgstr ""
 msgid "Create Synced Lyrics"
 msgstr ""
 
-#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:182 src/ui/extensions.rs:386
+#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:182 src/ui/extensions.rs:419
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
 #: src/ui/sortsheet.rs:453
 #, no-c-format
@@ -346,7 +346,7 @@ msgid "Delete Playlist…"
 msgstr ""
 
 #: src/ui/actions.rs:417 src/ui/actions.rs:543 src/ui/downloads_prefs.rs:65
-#: src/ui/prefs.rs:1644 src/ui/prefs.rs:1645
+#: src/ui/prefs.rs:1636 src/ui/prefs.rs:1637
 #, no-c-format
 msgid "Show in Files"
 msgstr ""
@@ -356,7 +356,7 @@ msgstr ""
 msgid "Get Info"
 msgstr ""
 
-#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:125 src/ui/prefs.rs:588
+#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:125 src/ui/prefs.rs:599
 #, no-c-format
 msgid "Desktop Lyrics"
 msgstr ""
@@ -465,7 +465,7 @@ msgstr ""
 msgid "You can make them again."
 msgstr ""
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:417
+#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:450
 #, no-c-format
 msgid "Delete"
 msgstr ""
@@ -532,7 +532,7 @@ msgstr ""
 
 #: src/ui/details.rs:147 src/ui/downloads_prefs.rs:561
 #: src/ui/pages/detail.rs:246 src/ui/pages/detail.rs:278
-#: src/ui/pages/library.rs:176 src/ui/pages/sources.rs:552 src/ui/prefs.rs:1073
+#: src/ui/pages/library.rs:176 src/ui/pages/sources.rs:552 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "Album"
 msgstr ""
@@ -568,7 +568,7 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
-#: src/ui/details.rs:154 src/ui/prefs.rs:1057
+#: src/ui/details.rs:154 src/ui/prefs.rs:1049
 #, no-c-format
 msgid "Length"
 msgstr ""
@@ -595,7 +595,7 @@ msgstr ""
 msgid "Size"
 msgstr ""
 
-#: src/ui/details.rs:159 src/ui/prefs.rs:1073
+#: src/ui/details.rs:159 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "ReplayGain"
 msgstr ""
@@ -645,7 +645,7 @@ msgstr ""
 msgid "Disc"
 msgstr ""
 
-#: src/ui/details.rs:181 src/ui/prefs.rs:1073
+#: src/ui/details.rs:181 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "Track"
 msgstr ""
@@ -665,7 +665,7 @@ msgstr ""
 msgid "High"
 msgstr ""
 
-#: src/ui/details.rs:192 src/ui/prefs.rs:498
+#: src/ui/details.rs:192 src/ui/prefs.rs:509
 #, no-c-format
 msgid "Standard"
 msgstr ""
@@ -1068,169 +1068,169 @@ msgid ""
 "Time back on in Settings › Downloads."
 msgstr ""
 
-#: src/ui/extensions.rs:101 src/ui/pages/settings.rs:26
+#: src/ui/extensions.rs:104 src/ui/pages/settings.rs:26
 #, no-c-format
 msgid "Extensions"
 msgstr ""
 
-#: src/ui/extensions.rs:103 src/ui/sources_ui.rs:36
+#: src/ui/extensions.rs:106 src/ui/sources_ui.rs:36
 #, no-c-format
 msgid "Install from File…"
 msgstr ""
 
-#: src/ui/extensions.rs:149
+#: src/ui/extensions.rs:152
 #, no-c-format
 msgid "No Extensions Installed"
 msgstr ""
 
-#: src/ui/extensions.rs:150
+#: src/ui/extensions.rs:153
 #, no-c-format
 msgid "Install an extension from a .jfpkg file."
 msgstr ""
 
-#: src/ui/extensions.rs:209
+#: src/ui/extensions.rs:242
 #, no-c-format
 msgid "Check Again"
 msgstr ""
 
-#: src/ui/extensions.rs:218
+#: src/ui/extensions.rs:251
 #, no-c-format
 msgid "Remove Code…"
 msgstr ""
 
-#: src/ui/extensions.rs:251 src/ui/pro.rs:189
+#: src/ui/extensions.rs:284 src/ui/pro.rs:189
 #, no-c-format
 msgid "Enter Code…"
 msgstr ""
 
-#: src/ui/extensions.rs:327
+#: src/ui/extensions.rs:360
 #, no-c-format
 msgid "Downloading… {percent}%"
 msgstr ""
 
-#: src/ui/extensions.rs:334
+#: src/ui/extensions.rs:367
 #, no-c-format
 msgid "Ready"
 msgstr ""
 
-#: src/ui/extensions.rs:388
+#: src/ui/extensions.rs:421
 #, no-c-format
 msgid "Delete…"
 msgstr ""
 
-#: src/ui/extensions.rs:413
+#: src/ui/extensions.rs:446
 #, no-c-format
 msgid "Delete the {model} Model?"
 msgstr ""
 
-#: src/ui/extensions.rs:414
+#: src/ui/extensions.rs:447
 #, no-c-format
 msgid "You can download it again."
 msgstr ""
 
-#: src/ui/extensions.rs:479 src/ui/sources_ui.rs:174
+#: src/ui/extensions.rs:512 src/ui/sources_ui.rs:174
 #, no-c-format
 msgid "Enabled"
 msgstr ""
 
-#: src/ui/extensions.rs:496 src/ui/sortsheet.rs:405
+#: src/ui/extensions.rs:529 src/ui/sortsheet.rs:405
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr ""
 
-#: src/ui/extensions.rs:498
+#: src/ui/extensions.rs:531
 #, no-c-format
 msgid "Learn More…"
 msgstr ""
 
-#: src/ui/extensions.rs:546 src/ui/extensions.rs:558
+#: src/ui/extensions.rs:579 src/ui/extensions.rs:591
 #, no-c-format
 msgid "On-Device Models"
 msgstr ""
 
-#: src/ui/extensions.rs:566
+#: src/ui/extensions.rs:599
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr ""
 
-#: src/ui/extensions.rs:572
+#: src/ui/extensions.rs:605
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr ""
 
-#: src/ui/extensions.rs:584
+#: src/ui/extensions.rs:617
 #, no-c-format
 msgid "Sending Audio"
 msgstr ""
 
-#: src/ui/extensions.rs:589
+#: src/ui/extensions.rs:622
 #, no-c-format
 msgid "Stop Allowing"
 msgstr ""
 
-#: src/ui/extensions.rs:609
+#: src/ui/extensions.rs:642
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr ""
 
-#: src/ui/extensions.rs:620 src/ui/extensions.rs:621 src/ui/sources_ui.rs:268
+#: src/ui/extensions.rs:663 src/ui/extensions.rs:664 src/ui/sources_ui.rs:268
 #: src/ui/sources_ui.rs:269
 #, no-c-format
 msgid "Uninstall…"
 msgstr ""
 
-#: src/ui/extensions.rs:642 src/ui/sources_ui.rs:200
+#: src/ui/extensions.rs:685 src/ui/sources_ui.rs:200
 #, no-c-format
 msgid "Account"
 msgstr ""
 
-#: src/ui/extensions.rs:645
+#: src/ui/extensions.rs:688
 #, no-c-format
 msgid "API Key Added"
 msgstr ""
 
-#: src/ui/extensions.rs:647 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:533
+#: src/ui/extensions.rs:690 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:533
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr ""
 
-#: src/ui/extensions.rs:650 src/ui/sources_ui.rs:209 src/ui/sources_ui.rs:321
+#: src/ui/extensions.rs:693 src/ui/sources_ui.rs:209 src/ui/sources_ui.rs:321
 #: src/ui/sources_ui.rs:441
 #, no-c-format
 msgid "Sign Out"
 msgstr ""
 
-#: src/ui/fields.rs:199
+#: src/ui/fields.rs:230
 #, no-c-format
 msgid "{font} isn’t on this device, so Jellyfesh uses the system font."
 msgstr ""
 
-#: src/ui/fields.rs:238 src/ui/fields.rs:241
+#: src/ui/fields.rs:269 src/ui/fields.rs:272
 #, no-c-format
 msgid "Search Fonts"
 msgstr ""
 
-#: src/ui/fields.rs:280
+#: src/ui/fields.rs:311
 #, no-c-format
 msgid "Fonts on This Device"
 msgstr ""
 
-#: src/ui/fields.rs:315
+#: src/ui/fields.rs:346
 #, no-c-format
 msgid "No Fonts Found"
 msgstr ""
 
-#: src/ui/fields.rs:493
+#: src/ui/fields.rs:533
 #, no-c-format
 msgid "Move Up"
 msgstr ""
 
-#: src/ui/fields.rs:494
+#: src/ui/fields.rs:534
 #, no-c-format
 msgid "Move Down"
 msgstr ""
 
-#: src/ui/fields.rs:545
+#: src/ui/fields.rs:583
 #, no-c-format
 msgid "This plugin's settings could not be read: {error}"
 msgstr ""
@@ -1308,7 +1308,7 @@ msgstr ""
 msgid "Pause"
 msgstr ""
 
-#: src/ui/miniwindow.rs:84 src/ui/prefs.rs:600
+#: src/ui/miniwindow.rs:84 src/ui/prefs.rs:611
 #, no-c-format
 msgid "Mini Player"
 msgstr ""
@@ -1578,12 +1578,12 @@ msgstr ""
 msgid "Devices"
 msgstr ""
 
-#: src/ui/outputs.rs:138 src/ui/prefs.rs:1042
+#: src/ui/outputs.rs:138 src/ui/prefs.rs:1034
 #, no-c-format
 msgid "Output Device"
 msgstr ""
 
-#: src/ui/outputs.rs:143 src/ui/outputs.rs:147 src/ui/prefs.rs:1439
+#: src/ui/outputs.rs:143 src/ui/outputs.rs:147 src/ui/prefs.rs:1431
 #, no-c-format
 msgid "System Default"
 msgstr ""
@@ -1727,7 +1727,7 @@ msgstr ""
 msgid "Waiting"
 msgstr ""
 
-#: src/ui/pages/downloads.rs:191 src/ui/prefs.rs:743
+#: src/ui/pages/downloads.rs:191 src/ui/prefs.rs:754
 #: src/ui/widgets/seekbar.rs:820
 #, no-c-format
 msgid "{percent} %"
@@ -1769,7 +1769,7 @@ msgstr ""
 msgid "Favourites"
 msgstr ""
 
-#: src/ui/pages/favourites.rs:58 src/ui/prefs.rs:1210 src/ui/radio.rs:81
+#: src/ui/pages/favourites.rs:58 src/ui/prefs.rs:1202 src/ui/radio.rs:81
 #, no-c-format
 msgid "Radio"
 msgstr ""
@@ -1908,7 +1908,7 @@ msgstr ""
 msgid "Sort Songs"
 msgstr ""
 
-#: src/ui/pages/mod.rs:211 src/ui/window.rs:57
+#: src/ui/pages/mod.rs:225 src/ui/window.rs:57
 msgctxt "sidebar"
 msgid "Library"
 msgstr ""
@@ -2201,7 +2201,7 @@ msgstr ""
 msgid "Install a source plugin from a .jfpkg file."
 msgstr ""
 
-#: src/ui/pages/sources.rs:257 src/ui/prefs.rs:1073
+#: src/ui/pages/sources.rs:257 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "Off"
 msgstr ""
@@ -2236,602 +2236,602 @@ msgstr ""
 msgid "Open Now Playing: {title}"
 msgstr ""
 
-#: src/ui/prefs.rs:356
+#: src/ui/prefs.rs:364
 #, no-c-format
 msgid "Blue"
 msgstr ""
 
-#: src/ui/prefs.rs:357
+#: src/ui/prefs.rs:365
 #, no-c-format
 msgid "Cyan"
 msgstr ""
 
-#: src/ui/prefs.rs:358
+#: src/ui/prefs.rs:366
 #, no-c-format
 msgid "Teal"
 msgstr ""
 
-#: src/ui/prefs.rs:359
+#: src/ui/prefs.rs:367
 #, no-c-format
 msgid "Green"
 msgstr ""
 
-#: src/ui/prefs.rs:360
+#: src/ui/prefs.rs:368
 #, no-c-format
 msgid "Olive"
 msgstr ""
 
-#: src/ui/prefs.rs:361
+#: src/ui/prefs.rs:369
 #, no-c-format
 msgid "Orange"
 msgstr ""
 
-#: src/ui/prefs.rs:362
+#: src/ui/prefs.rs:370
 #, no-c-format
 msgid "Red"
 msgstr ""
 
-#: src/ui/prefs.rs:363
+#: src/ui/prefs.rs:371
 #, no-c-format
 msgid "Rose"
 msgstr ""
 
-#: src/ui/prefs.rs:364
+#: src/ui/prefs.rs:372
 #, no-c-format
 msgid "Magenta"
 msgstr ""
 
-#: src/ui/prefs.rs:365
+#: src/ui/prefs.rs:373
 #, no-c-format
 msgid "Violet"
 msgstr ""
 
-#: src/ui/prefs.rs:376 src/ui/prefs.rs:383 src/ui/prefs.rs:385
+#: src/ui/prefs.rs:387 src/ui/prefs.rs:394 src/ui/prefs.rs:396
 #, no-c-format
 msgid "Theme"
 msgstr ""
 
-#: src/ui/prefs.rs:376
+#: src/ui/prefs.rs:387
 #, no-c-format
 msgid "Light, dark, or the same as the system."
 msgstr ""
 
-#: src/ui/prefs.rs:379
+#: src/ui/prefs.rs:390
 #, no-c-format
 msgid "System"
 msgstr ""
 
-#: src/ui/prefs.rs:380
+#: src/ui/prefs.rs:391
 #, no-c-format
 msgid "Light"
 msgstr ""
 
-#: src/ui/prefs.rs:381
+#: src/ui/prefs.rs:392
 #, no-c-format
 msgid "Dark"
 msgstr ""
 
-#: src/ui/prefs.rs:389 src/ui/prefs.rs:403
+#: src/ui/prefs.rs:400 src/ui/prefs.rs:414
 #, no-c-format
 msgid "Accent Colour"
 msgstr ""
 
-#: src/ui/prefs.rs:391
+#: src/ui/prefs.rs:402
 #, no-c-format
 msgid "Follow the Artwork"
 msgstr ""
 
-#: src/ui/prefs.rs:392
+#: src/ui/prefs.rs:403
 #, no-c-format
 msgid "The colour of buttons, selections and the Misty field."
 msgstr ""
 
-#: src/ui/prefs.rs:415
+#: src/ui/prefs.rs:426
 #, no-c-format
 msgid "Colour"
 msgstr ""
 
-#: src/ui/prefs.rs:417
+#: src/ui/prefs.rs:428
 #, no-c-format
 msgid "Custom Hue"
 msgstr ""
 
-#: src/ui/prefs.rs:422 src/ui/prefs.rs:1396
+#: src/ui/prefs.rs:433 src/ui/prefs.rs:1388
 #, no-c-format
 msgid "Custom"
 msgstr ""
 
-#: src/ui/prefs.rs:430 src/ui/prefs.rs:439 src/ui/prefs.rs:454
+#: src/ui/prefs.rs:441 src/ui/prefs.rs:450 src/ui/prefs.rs:465
 #, no-c-format
 msgid "Transparency"
 msgstr ""
 
-#: src/ui/prefs.rs:431
+#: src/ui/prefs.rs:442
 #, no-c-format
 msgid "How much of the background shows through the glass."
 msgstr ""
 
-#: src/ui/prefs.rs:440
+#: src/ui/prefs.rs:451
 msgctxt "transparency"
 msgid "Solid"
 msgstr ""
 
-#: src/ui/prefs.rs:442
+#: src/ui/prefs.rs:453
 msgctxt "transparency"
 msgid "Clear"
 msgstr ""
 
-#: src/ui/prefs.rs:457
+#: src/ui/prefs.rs:468
 #, no-c-format
 msgid "Panel Material"
 msgstr ""
 
-#: src/ui/prefs.rs:458
+#: src/ui/prefs.rs:469
 msgctxt "panel material"
 msgid "Solid"
 msgstr ""
 
-#: src/ui/prefs.rs:458 src/ui/prefs.rs:500
+#: src/ui/prefs.rs:469 src/ui/prefs.rs:511
 #, no-c-format
 msgid "Frosted"
 msgstr ""
 
-#: src/ui/prefs.rs:466
+#: src/ui/prefs.rs:477
 #, no-c-format
 msgid "Menus and popovers stay solid while transparency is reduced."
 msgstr ""
 
-#: src/ui/prefs.rs:468
+#: src/ui/prefs.rs:479
 #, no-c-format
 msgid ""
 "Menus and popovers open on a solid surface. Frosted lets the page show "
 "faintly through them."
 msgstr ""
 
-#: src/ui/prefs.rs:486
+#: src/ui/prefs.rs:497
 #, no-c-format
 msgid "Reduce Motion and Transparency"
 msgstr ""
 
-#: src/ui/prefs.rs:488
+#: src/ui/prefs.rs:499
 #, no-c-format
 msgid "Solid surfaces instead of glass, and short fades instead of movement."
 msgstr ""
 
-#: src/ui/prefs.rs:493
+#: src/ui/prefs.rs:504
 #, no-c-format
 msgid "Glass Style"
 msgstr ""
 
-#: src/ui/prefs.rs:495
+#: src/ui/prefs.rs:506
 #, no-c-format
 msgid ""
 "How glass looks everywhere: Standard is Misty’s; the others change its blur, "
 "tint and colour."
 msgstr ""
 
-#: src/ui/prefs.rs:499
+#: src/ui/prefs.rs:510
 msgctxt "glass"
 msgid "Clear"
 msgstr ""
 
-#: src/ui/prefs.rs:501
+#: src/ui/prefs.rs:512
 #, no-c-format
 msgid "Smoked"
 msgstr ""
 
-#: src/ui/prefs.rs:502
+#: src/ui/prefs.rs:513
 #, no-c-format
 msgid "Milky"
 msgstr ""
 
-#: src/ui/prefs.rs:503
+#: src/ui/prefs.rs:514
 #, no-c-format
 msgid "Deep"
 msgstr ""
 
-#: src/ui/prefs.rs:516 src/ui/prefs.rs:528 src/ui/prefs.rs:553
+#: src/ui/prefs.rs:527 src/ui/prefs.rs:539 src/ui/prefs.rs:564
 #, no-c-format
 msgid "Now Playing Backdrop"
 msgstr ""
 
-#: src/ui/prefs.rs:518
+#: src/ui/prefs.rs:529
 #, no-c-format
 msgid ""
 "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows "
 "the cover itself, blurred; Misty uses the Misty field in its colour."
 msgstr ""
 
-#: src/ui/prefs.rs:523
+#: src/ui/prefs.rs:534
 #, no-c-format
 msgid "Artwork"
 msgstr ""
 
-#: src/ui/prefs.rs:524
+#: src/ui/prefs.rs:535
 #, no-c-format
 msgid "Blurred Cover"
 msgstr ""
 
-#: src/ui/prefs.rs:525
+#: src/ui/prefs.rs:536
 #, no-c-format
 msgid "Misty"
 msgstr ""
 
-#: src/ui/prefs.rs:526
+#: src/ui/prefs.rs:537
 #, no-c-format
 msgid "Fluid"
 msgstr ""
 
-#: src/ui/prefs.rs:545
+#: src/ui/prefs.rs:556
 #, no-c-format
 msgid ""
 "Fluid moves the cover’s colours slowly behind Now Playing. It stays still "
 "while motion is reduced."
 msgstr ""
 
-#: src/ui/prefs.rs:555
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Fluid Motion"
 msgstr ""
 
-#: src/ui/prefs.rs:555 src/ui/sortsheet.rs:104
+#: src/ui/prefs.rs:566 src/ui/sortsheet.rs:104
 #, no-c-format
 msgid "Calm"
 msgstr ""
 
-#: src/ui/prefs.rs:555
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Flowing"
 msgstr ""
 
-#: src/ui/prefs.rs:555
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Lively"
 msgstr ""
 
-#: src/ui/prefs.rs:563
+#: src/ui/prefs.rs:574
 #, no-c-format
 msgid ""
 "Lyrics come from a .ttml, .lrc or .vtt file with the same name as the song, "
 "or from its tags. Word-timed lyrics light up word by word."
 msgstr ""
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Lyrics Size"
 msgstr ""
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Small"
 msgstr ""
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Medium"
 msgstr ""
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Large"
 msgstr ""
 
-#: src/ui/prefs.rs:568
+#: src/ui/prefs.rs:579
 #, no-c-format
 msgid "Lyrics Alignment"
 msgstr ""
 
-#: src/ui/prefs.rs:569
+#: src/ui/prefs.rs:580
 msgctxt "alignment"
 msgid "Start"
 msgstr ""
 
-#: src/ui/prefs.rs:569
+#: src/ui/prefs.rs:580
 msgctxt "alignment"
 msgid "Centre"
 msgstr ""
 
-#: src/ui/prefs.rs:574
+#: src/ui/prefs.rs:585
 #, no-c-format
 msgid ""
 "A line in another language under each lyric line, when the lyrics have one."
 msgstr ""
 
-#: src/ui/prefs.rs:578
+#: src/ui/prefs.rs:589
 #, no-c-format
 msgid "Show Romanization"
 msgstr ""
 
-#: src/ui/prefs.rs:580
+#: src/ui/prefs.rs:591
 #, no-c-format
 msgid "How each line reads in Latin letters, when the lyrics have it."
 msgstr ""
 
-#: src/ui/prefs.rs:584
+#: src/ui/prefs.rs:595
 #, no-c-format
 msgid "Show Lyrics Bar"
 msgstr ""
 
-#: src/ui/prefs.rs:585
+#: src/ui/prefs.rs:596
 #, no-c-format
 msgid "The line being sung, under the title in the player bar."
 msgstr ""
 
-#: src/ui/prefs.rs:589
+#: src/ui/prefs.rs:600
 #, no-c-format
 msgid "The current and next line in a small window of their own."
 msgstr ""
 
-#: src/ui/prefs.rs:601
+#: src/ui/prefs.rs:612
 #, no-c-format
 msgid "Keep on Top"
 msgstr ""
 
-#: src/ui/prefs.rs:603
+#: src/ui/prefs.rs:614
 #, no-c-format
 msgid "Open When the Window Is Closed"
 msgstr ""
 
-#: src/ui/prefs.rs:605
+#: src/ui/prefs.rs:616
 #, no-c-format
 msgid "Keep the mini player when you close the window while music plays."
 msgstr ""
 
-#: src/ui/prefs.rs:608
+#: src/ui/prefs.rs:619
 #, no-c-format
 msgid "Show Lyrics Line"
 msgstr ""
 
-#: src/ui/prefs.rs:649
+#: src/ui/prefs.rs:660
 #, no-c-format
 msgid "App Icon"
 msgstr ""
 
-#: src/ui/prefs.rs:651
+#: src/ui/prefs.rs:662
 #, no-c-format
 msgid ""
 "Linux shows the Ice icon everywhere: GNOME takes one icon from the app’s "
 "metadata."
 msgstr ""
 
-#: src/ui/prefs.rs:660
+#: src/ui/prefs.rs:671
 #, no-c-format
 msgid "Customize…"
 msgstr ""
 
-#: src/ui/prefs.rs:661
+#: src/ui/prefs.rs:672
 #, no-c-format
 msgid "Corners, glass, type, lyrics style and layout."
 msgstr ""
 
-#: src/ui/prefs.rs:1012
+#: src/ui/prefs.rs:1004
 #, no-c-format
 msgid "Flat"
 msgstr ""
 
-#: src/ui/prefs.rs:1013
+#: src/ui/prefs.rs:1005
 #, no-c-format
 msgid "Bass Boost"
 msgstr ""
 
-#: src/ui/prefs.rs:1014
+#: src/ui/prefs.rs:1006
 #, no-c-format
 msgid "Vocal"
 msgstr ""
 
-#: src/ui/prefs.rs:1015
+#: src/ui/prefs.rs:1007
 #, no-c-format
 msgid "Treble"
 msgstr ""
 
-#: src/ui/prefs.rs:1028
+#: src/ui/prefs.rs:1020
 #, no-c-format
 msgid "{n} s"
 msgstr ""
 
-#: src/ui/prefs.rs:1040
+#: src/ui/prefs.rs:1032
 #, no-c-format
 msgid "Output"
 msgstr ""
 
-#: src/ui/prefs.rs:1043
+#: src/ui/prefs.rs:1035
 #, no-c-format
 msgid "Where the sound goes."
 msgstr ""
 
-#: src/ui/prefs.rs:1050 src/ui/prefs.rs:1052
+#: src/ui/prefs.rs:1042 src/ui/prefs.rs:1044
 #, no-c-format
 msgid "Crossfade"
 msgstr ""
 
-#: src/ui/prefs.rs:1053
+#: src/ui/prefs.rs:1045
 #, no-c-format
 msgid "Blend the end of a song into the next."
 msgstr ""
 
-#: src/ui/prefs.rs:1060
+#: src/ui/prefs.rs:1052
 #, no-c-format
 msgid "Album Continuity"
 msgstr ""
 
-#: src/ui/prefs.rs:1061
+#: src/ui/prefs.rs:1053
 #, no-c-format
 msgid "Songs of the same album join without a fade."
 msgstr ""
 
-#: src/ui/prefs.rs:1070
+#: src/ui/prefs.rs:1062
 #, no-c-format
 msgid "Volume Levelling"
 msgstr ""
 
-#: src/ui/prefs.rs:1071
+#: src/ui/prefs.rs:1063
 #, no-c-format
 msgid "Evens out loudness using the ReplayGain tags in your files."
 msgstr ""
 
-#: src/ui/prefs.rs:1075 src/ui/prefs.rs:1091
+#: src/ui/prefs.rs:1067 src/ui/prefs.rs:1083
 #, no-c-format
 msgid "Preamp"
 msgstr ""
 
-#: src/ui/prefs.rs:1076
+#: src/ui/prefs.rs:1068
 #, no-c-format
 msgid "Decibels added to every song"
 msgstr ""
 
-#: src/ui/prefs.rs:1084 src/ui/prefs.rs:1085
+#: src/ui/prefs.rs:1076 src/ui/prefs.rs:1077
 #, no-c-format
 msgid "Equalizer"
 msgstr ""
 
-#: src/ui/prefs.rs:1088
+#: src/ui/prefs.rs:1080
 #, no-c-format
 msgid "Preset"
 msgstr ""
 
-#: src/ui/prefs.rs:1092
+#: src/ui/prefs.rs:1084
 #, no-c-format
 msgid "Decibels added before the bands"
 msgstr ""
 
-#: src/ui/prefs.rs:1106
+#: src/ui/prefs.rs:1098
 #, no-c-format
 msgid "{freq} Hz"
 msgstr ""
 
-#: src/ui/prefs.rs:1118
+#: src/ui/prefs.rs:1110
 #, no-c-format
 msgid "Reset to Flat"
 msgstr ""
 
-#: src/ui/prefs.rs:1142
+#: src/ui/prefs.rs:1134
 #, no-c-format
 msgid "Streaming"
 msgstr ""
 
-#: src/ui/prefs.rs:1165
+#: src/ui/prefs.rs:1157
 #, no-c-format
 msgid "Streaming Quality"
 msgstr ""
 
-#: src/ui/prefs.rs:1166
+#: src/ui/prefs.rs:1158
 #, no-c-format
 msgid "Auto plays lossless, or High on a metered connection."
 msgstr ""
 
-#: src/ui/prefs.rs:1212
+#: src/ui/prefs.rs:1204
 #, no-c-format
 msgid "Explore"
 msgstr ""
 
-#: src/ui/prefs.rs:1213
+#: src/ui/prefs.rs:1205
 #, no-c-format
 msgid "Familiar"
 msgstr ""
 
-#: src/ui/prefs.rs:1213
+#: src/ui/prefs.rs:1205
 #, no-c-format
 msgid "Balanced"
 msgstr ""
 
-#: src/ui/prefs.rs:1213
+#: src/ui/prefs.rs:1205
 #, no-c-format
 msgid "Adventurous"
 msgstr ""
 
-#: src/ui/prefs.rs:1215
+#: src/ui/prefs.rs:1207
 #, no-c-format
 msgid "How far Radio reaches beyond your liked songs."
 msgstr ""
 
-#: src/ui/prefs.rs:1235
+#: src/ui/prefs.rs:1227
 #, no-c-format
 msgid "Startup"
 msgstr ""
 
-#: src/ui/prefs.rs:1237
+#: src/ui/prefs.rs:1229
 #, no-c-format
 msgid "Resume Playback"
 msgstr ""
 
-#: src/ui/prefs.rs:1238
+#: src/ui/prefs.rs:1230
 #, no-c-format
 msgid "Start playing where you left off when Jellyfesh opens."
 msgstr ""
 
-#: src/ui/prefs.rs:1480
+#: src/ui/prefs.rs:1472
 #, no-c-format
 msgid "Music Folders"
 msgstr ""
 
-#: src/ui/prefs.rs:1481
+#: src/ui/prefs.rs:1473
 #, no-c-format
 msgid "Jellyfesh reads every audio file in these folders."
 msgstr ""
 
-#: src/ui/prefs.rs:1491
+#: src/ui/prefs.rs:1483
 #, no-c-format
 msgid "Watch Folders"
 msgstr ""
 
-#: src/ui/prefs.rs:1492
+#: src/ui/prefs.rs:1484
 #, no-c-format
 msgid "Update the library when files change."
 msgstr ""
 
-#: src/ui/prefs.rs:1500
+#: src/ui/prefs.rs:1492
 #, no-c-format
 msgid "Look for new, changed and removed files."
 msgstr ""
 
-#: src/ui/prefs.rs:1502
+#: src/ui/prefs.rs:1494
 #, no-c-format
 msgid "Rescan Library"
 msgstr ""
 
-#: src/ui/prefs.rs:1517
+#: src/ui/prefs.rs:1509
 #, no-c-format
 msgid "Last Scan"
 msgstr ""
 
-#: src/ui/prefs.rs:1556
+#: src/ui/prefs.rs:1548
 #, no-c-format
 msgid "No Folders Yet"
 msgstr ""
 
-#: src/ui/prefs.rs:1564
+#: src/ui/prefs.rs:1556
 #, no-c-format
 msgid "Add Folder…"
 msgstr ""
 
-#: src/ui/prefs.rs:1596
+#: src/ui/prefs.rs:1588
 msgid "{n} file checked"
 msgid_plural "{n} files checked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/prefs.rs:1605
+#: src/ui/prefs.rs:1597
 #, no-c-format
 msgid "{added} added, {updated} updated, {removed} removed"
 msgstr ""
 
-#: src/ui/prefs.rs:1649
+#: src/ui/prefs.rs:1641
 #, no-c-format
 msgid "Remove Folder…"
 msgstr ""
 
-#: src/ui/prefs.rs:1655
+#: src/ui/prefs.rs:1647
 #, no-c-format
 msgid "Remove “{name}” from the library?"
 msgstr ""
 
-#: src/ui/prefs.rs:1657
+#: src/ui/prefs.rs:1649
 #, no-c-format
 msgid ""
 "Its songs leave the library and its playlists. The files stay where they are."
 msgstr ""
 
-#: src/ui/prefs.rs:1661
+#: src/ui/prefs.rs:1653
 #, no-c-format
 msgid "Remove Folder"
 msgstr ""
@@ -3597,6 +3597,31 @@ msgstr ""
 #: src/ui/transport.rs:231
 #, no-c-format
 msgid "Unmute"
+msgstr ""
+
+#: src/ui/trialbar.rs:19 src/ui/trialbar.rs:43
+#, no-c-format
+msgid "Trying a new look."
+msgstr ""
+
+#: src/ui/trialbar.rs:31
+#, no-c-format
+msgid "Undo"
+msgstr ""
+
+#: src/ui/trialbar.rs:34
+#, no-c-format
+msgid "Keep"
+msgstr ""
+
+#: src/ui/trialbar.rs:75
+#, no-c-format
+msgid "Keep it, or Undo to go back."
+msgstr ""
+
+#: src/ui/trialbar.rs:76
+#, no-c-format
+msgid "Keeping it needs Jellyfesh Pro."
 msgstr ""
 
 #: src/ui/welcome.rs:55

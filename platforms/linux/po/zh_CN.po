@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 12:21+0000\n"
+"POT-Creation-Date: 2026-12-22 09:38+0000\n"
 "PO-Revision-Date: 2026-11-08 12:00+0000\n"
 "Last-Translator: the Jellyfesh authors\n"
 "Language-Team: Chinese (simplified)\n"
@@ -57,7 +57,7 @@ msgid "Open Mini Player"
 msgstr "打开迷你播放器"
 
 #: src/ui/about.rs:86 src/ui/actions.rs:297 src/ui/pages/detail.rs:85
-#: src/ui/pages/mod.rs:453 src/ui/transport.rs:51
+#: src/ui/pages/mod.rs:467 src/ui/transport.rs:51
 #, no-c-format
 msgid "Shuffle"
 msgstr "随机播放"
@@ -75,7 +75,7 @@ msgstr "正在播放"
 #: src/ui/about.rs:89 src/ui/downloads_prefs.rs:569
 #: src/ui/nowplaying/info.rs:249 src/ui/nowplaying/lyrics.rs:124
 #: src/ui/nowplaying/mod.rs:208 src/ui/pages/sources.rs:60
-#: src/ui/playerbar.rs:250 src/ui/prefs.rs:561
+#: src/ui/playerbar.rs:250 src/ui/prefs.rs:572
 #, no-c-format
 msgid "Lyrics"
 msgstr "歌词"
@@ -86,7 +86,7 @@ msgid "Queue"
 msgstr "播放队列"
 
 #: src/ui/about.rs:91 src/ui/nowplaying/mod.rs:220
-#: src/ui/nowplaying/mod.rs:1170 src/ui/prefs.rs:572
+#: src/ui/nowplaying/mod.rs:1170 src/ui/prefs.rs:583
 #, no-c-format
 msgid "Show Translations"
 msgstr "显示翻译"
@@ -97,20 +97,20 @@ msgstr "显示翻译"
 msgid "Search"
 msgstr "搜索"
 
-#: src/ui/about.rs:93 src/ui/pages/mod.rs:497
+#: src/ui/about.rs:93 src/ui/pages/mod.rs:511
 #, no-c-format
 msgid "Refresh"
 msgstr "刷新"
 
-#: src/ui/about.rs:94 src/ui/fields.rs:543 src/ui/pages/settings.rs:55
-#: src/ui/pages/settings.rs:66 src/ui/pages/settings.rs:75
-#: src/ui/pages/settings.rs:76
+#: src/ui/about.rs:94 src/ui/fields.rs:581 src/ui/pages/settings.rs:55
+#: src/ui/pages/settings.rs:66 src/ui/pages/settings.rs:77
+#: src/ui/pages/settings.rs:78
 #, no-c-format
 msgid "Settings"
 msgstr "设置"
 
-#: src/ui/about.rs:95 src/ui/pages/mod.rs:102 src/ui/pages/mod.rs:105
-#: src/ui/pages/mod.rs:106
+#: src/ui/about.rs:95 src/ui/pages/mod.rs:116 src/ui/pages/mod.rs:119
+#: src/ui/pages/mod.rs:120
 #, no-c-format
 msgid "Back"
 msgstr "返回"
@@ -135,7 +135,7 @@ msgstr "键盘快捷键"
 msgid "Jellyfesh icon"
 msgstr "Jellyfesh 图标"
 
-#: src/ui/about.rs:164 src/ui/extensions.rs:602 src/ui/sources_ui.rs:261
+#: src/ui/about.rs:164 src/ui/extensions.rs:635 src/ui/sources_ui.rs:261
 #, no-c-format
 msgid "Version {version}"
 msgstr "版本 {version}"
@@ -213,7 +213,7 @@ msgstr "查看版本"
 msgid "Check for Updates Automatically"
 msgstr "自动检查更新"
 
-#: src/ui/about.rs:339 src/ui/extensions.rs:207 src/ui/pro.rs:305
+#: src/ui/about.rs:339 src/ui/extensions.rs:240 src/ui/pro.rs:305
 #, no-c-format
 msgid "Checking…"
 msgstr "正在检查…"
@@ -241,11 +241,11 @@ msgstr "存为歌单"
 #: src/ui/actions.rs:164 src/ui/actions.rs:867 src/ui/actions.rs:954
 #: src/ui/actions.rs:985 src/ui/ailyrics.rs:31 src/ui/ailyrics.rs:55
 #: src/ui/downloads_prefs.rs:204 src/ui/downloadsheet.rs:180
-#: src/ui/extensions.rs:387 src/ui/extensions.rs:416 src/ui/gathering.rs:75
+#: src/ui/extensions.rs:420 src/ui/extensions.rs:449 src/ui/gathering.rs:75
 #: src/ui/importsheet.rs:70 src/ui/nowplaying/making.rs:69
 #: src/ui/nowplaying/queue.rs:261 src/ui/pages/downloads.rs:225
 #: src/ui/pages/downloads.rs:308 src/ui/pages/playlists.rs:170
-#: src/ui/prefs.rs:1660 src/ui/pro.rs:264 src/ui/pro.rs:368
+#: src/ui/prefs.rs:1652 src/ui/pro.rs:264 src/ui/pro.rs:368
 #: src/ui/sortsheet.rs:454 src/ui/sources_ui.rs:511 src/ui/sources_ui.rs:855
 #, no-c-format
 msgid "Cancel"
@@ -267,7 +267,7 @@ msgid "Open in {service}"
 msgstr "在 {service} 中打开"
 
 #: src/ui/actions.rs:292 src/ui/miniplayer.rs:166 src/ui/miniplayer.rs:168
-#: src/ui/miniwindow.rs:234 src/ui/pages/detail.rs:84 src/ui/pages/mod.rs:452
+#: src/ui/miniwindow.rs:234 src/ui/pages/detail.rs:84 src/ui/pages/mod.rs:466
 #: src/ui/rows.rs:580 src/ui/transport.rs:31 src/ui/transport.rs:32
 #: src/ui/transport.rs:43 src/ui/window.rs:494
 #, no-c-format
@@ -316,7 +316,7 @@ msgstr "前往艺人"
 msgid "Create Synced Lyrics"
 msgstr "生成同步歌词"
 
-#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:182 src/ui/extensions.rs:386
+#: src/ui/actions.rs:361 src/ui/downloadsheet.rs:182 src/ui/extensions.rs:419
 #: src/ui/nowplaying/making.rs:146 src/ui/pages/sources.rs:127
 #: src/ui/sortsheet.rs:453
 #, no-c-format
@@ -344,7 +344,7 @@ msgid "Delete Playlist…"
 msgstr "删除歌单…"
 
 #: src/ui/actions.rs:417 src/ui/actions.rs:543 src/ui/downloads_prefs.rs:65
-#: src/ui/prefs.rs:1644 src/ui/prefs.rs:1645
+#: src/ui/prefs.rs:1636 src/ui/prefs.rs:1637
 #, no-c-format
 msgid "Show in Files"
 msgstr "在“文件”中显示"
@@ -354,7 +354,7 @@ msgstr "在“文件”中显示"
 msgid "Get Info"
 msgstr "显示简介"
 
-#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:125 src/ui/prefs.rs:588
+#: src/ui/actions.rs:437 src/ui/desktoplyrics.rs:125 src/ui/prefs.rs:599
 #, no-c-format
 msgid "Desktop Lyrics"
 msgstr "桌面歌词"
@@ -464,7 +464,7 @@ msgstr "要删除这些歌词吗？"
 msgid "You can make them again."
 msgstr "你可以重新生成。"
 
-#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:417
+#: src/ui/ailyrics.rs:56 src/ui/extensions.rs:450
 #, no-c-format
 msgid "Delete"
 msgstr "删除"
@@ -530,7 +530,7 @@ msgstr "艺人"
 
 #: src/ui/details.rs:147 src/ui/downloads_prefs.rs:561
 #: src/ui/pages/detail.rs:246 src/ui/pages/detail.rs:278
-#: src/ui/pages/library.rs:176 src/ui/pages/sources.rs:552 src/ui/prefs.rs:1073
+#: src/ui/pages/library.rs:176 src/ui/pages/sources.rs:552 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "Album"
 msgstr "专辑"
@@ -566,7 +566,7 @@ msgstr "作词"
 msgid "Label"
 msgstr "唱片公司"
 
-#: src/ui/details.rs:154 src/ui/prefs.rs:1057
+#: src/ui/details.rs:154 src/ui/prefs.rs:1049
 #, no-c-format
 msgid "Length"
 msgstr "时长"
@@ -593,7 +593,7 @@ msgstr "比特率"
 msgid "Size"
 msgstr "大小"
 
-#: src/ui/details.rs:159 src/ui/prefs.rs:1073
+#: src/ui/details.rs:159 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "ReplayGain"
 msgstr "ReplayGain"
@@ -643,7 +643,7 @@ msgstr "ISRC"
 msgid "Disc"
 msgstr "碟片"
 
-#: src/ui/details.rs:181 src/ui/prefs.rs:1073
+#: src/ui/details.rs:181 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "Track"
 msgstr "单曲"
@@ -663,7 +663,7 @@ msgstr "无损"
 msgid "High"
 msgstr "高"
 
-#: src/ui/details.rs:192 src/ui/prefs.rs:498
+#: src/ui/details.rs:192 src/ui/prefs.rs:509
 #, no-c-format
 msgid "Standard"
 msgstr "标准"
@@ -1070,169 +1070,169 @@ msgid ""
 msgstr ""
 "之后的下载会直接按这些设置开始。可以在“设置 › 下载”中重新打开“每次询问”。"
 
-#: src/ui/extensions.rs:101 src/ui/pages/settings.rs:26
+#: src/ui/extensions.rs:104 src/ui/pages/settings.rs:26
 #, no-c-format
 msgid "Extensions"
 msgstr "扩展"
 
-#: src/ui/extensions.rs:103 src/ui/sources_ui.rs:36
+#: src/ui/extensions.rs:106 src/ui/sources_ui.rs:36
 #, no-c-format
 msgid "Install from File…"
 msgstr "从文件安装…"
 
-#: src/ui/extensions.rs:149
+#: src/ui/extensions.rs:152
 #, no-c-format
 msgid "No Extensions Installed"
 msgstr "未安装扩展"
 
-#: src/ui/extensions.rs:150
+#: src/ui/extensions.rs:153
 #, no-c-format
 msgid "Install an extension from a .jfpkg file."
 msgstr "从 .jfpkg 文件安装扩展。"
 
-#: src/ui/extensions.rs:209
+#: src/ui/extensions.rs:242
 #, no-c-format
 msgid "Check Again"
 msgstr "重新检查"
 
-#: src/ui/extensions.rs:218
+#: src/ui/extensions.rs:251
 #, no-c-format
 msgid "Remove Code…"
 msgstr "移除激活码…"
 
-#: src/ui/extensions.rs:251 src/ui/pro.rs:189
+#: src/ui/extensions.rs:284 src/ui/pro.rs:189
 #, no-c-format
 msgid "Enter Code…"
 msgstr "输入激活码…"
 
-#: src/ui/extensions.rs:327
+#: src/ui/extensions.rs:360
 #, no-c-format
 msgid "Downloading… {percent}%"
 msgstr "正在下载… {percent}%"
 
-#: src/ui/extensions.rs:334
+#: src/ui/extensions.rs:367
 #, no-c-format
 msgid "Ready"
 msgstr "已就绪"
 
-#: src/ui/extensions.rs:388
+#: src/ui/extensions.rs:421
 #, no-c-format
 msgid "Delete…"
 msgstr "删除…"
 
-#: src/ui/extensions.rs:413
+#: src/ui/extensions.rs:446
 #, no-c-format
 msgid "Delete the {model} Model?"
 msgstr "要删除 {model} 模型吗？"
 
-#: src/ui/extensions.rs:414
+#: src/ui/extensions.rs:447
 #, no-c-format
 msgid "You can download it again."
 msgstr "你可以重新下载。"
 
-#: src/ui/extensions.rs:479 src/ui/sources_ui.rs:174
+#: src/ui/extensions.rs:512 src/ui/sources_ui.rs:174
 #, no-c-format
 msgid "Enabled"
 msgstr "已启用"
 
-#: src/ui/extensions.rs:496 src/ui/sortsheet.rs:405
+#: src/ui/extensions.rs:529 src/ui/sortsheet.rs:405
 #, no-c-format
 msgid "Part of Jellyfesh Pro."
 msgstr "Jellyfesh Pro 的一部分。"
 
-#: src/ui/extensions.rs:498
+#: src/ui/extensions.rs:531
 #, no-c-format
 msgid "Learn More…"
 msgstr "了解更多…"
 
-#: src/ui/extensions.rs:546 src/ui/extensions.rs:558
+#: src/ui/extensions.rs:579 src/ui/extensions.rs:591
 #, no-c-format
 msgid "On-Device Models"
 msgstr "设备上的模型"
 
-#: src/ui/extensions.rs:566
+#: src/ui/extensions.rs:599
 #, no-c-format
 msgid "Clear Sorting Results"
 msgstr "清除分类结果"
 
-#: src/ui/extensions.rs:572
+#: src/ui/extensions.rs:605
 #, no-c-format
 msgid "Sorting Results Cleared"
 msgstr "已清除分类结果"
 
-#: src/ui/extensions.rs:584
+#: src/ui/extensions.rs:617
 #, no-c-format
 msgid "Sending Audio"
 msgstr "发送音频"
 
-#: src/ui/extensions.rs:589
+#: src/ui/extensions.rs:622
 #, no-c-format
 msgid "Stop Allowing"
 msgstr "停止允许"
 
-#: src/ui/extensions.rs:609
+#: src/ui/extensions.rs:642
 #, no-c-format
 msgid "Reset to Defaults"
 msgstr "恢复默认设置"
 
-#: src/ui/extensions.rs:620 src/ui/extensions.rs:621 src/ui/sources_ui.rs:268
+#: src/ui/extensions.rs:663 src/ui/extensions.rs:664 src/ui/sources_ui.rs:268
 #: src/ui/sources_ui.rs:269
 #, no-c-format
 msgid "Uninstall…"
 msgstr "卸载…"
 
-#: src/ui/extensions.rs:642 src/ui/sources_ui.rs:200
+#: src/ui/extensions.rs:685 src/ui/sources_ui.rs:200
 #, no-c-format
 msgid "Account"
 msgstr "账号"
 
-#: src/ui/extensions.rs:645
+#: src/ui/extensions.rs:688
 #, no-c-format
 msgid "API Key Added"
 msgstr "已添加 API 密钥"
 
-#: src/ui/extensions.rs:647 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:533
+#: src/ui/extensions.rs:690 src/ui/pages/sources.rs:41 src/ui/sources_ui.rs:533
 #, no-c-format
 msgid "Signed in as {account}"
 msgstr "已登录为 {account}"
 
-#: src/ui/extensions.rs:650 src/ui/sources_ui.rs:209 src/ui/sources_ui.rs:321
+#: src/ui/extensions.rs:693 src/ui/sources_ui.rs:209 src/ui/sources_ui.rs:321
 #: src/ui/sources_ui.rs:441
 #, no-c-format
 msgid "Sign Out"
 msgstr "退出登录"
 
-#: src/ui/fields.rs:199
+#: src/ui/fields.rs:230
 #, no-c-format
 msgid "{font} isn’t on this device, so Jellyfesh uses the system font."
 msgstr "“{font}”不在此设备上，因此 Jellyfesh 使用系统字体。"
 
-#: src/ui/fields.rs:238 src/ui/fields.rs:241
+#: src/ui/fields.rs:269 src/ui/fields.rs:272
 #, no-c-format
 msgid "Search Fonts"
 msgstr "搜索字体"
 
-#: src/ui/fields.rs:280
+#: src/ui/fields.rs:311
 #, no-c-format
 msgid "Fonts on This Device"
 msgstr "此设备上的字体"
 
-#: src/ui/fields.rs:315
+#: src/ui/fields.rs:346
 #, no-c-format
 msgid "No Fonts Found"
 msgstr "未找到字体"
 
-#: src/ui/fields.rs:493
+#: src/ui/fields.rs:533
 #, no-c-format
 msgid "Move Up"
 msgstr "上移"
 
-#: src/ui/fields.rs:494
+#: src/ui/fields.rs:534
 #, no-c-format
 msgid "Move Down"
 msgstr "下移"
 
-#: src/ui/fields.rs:545
+#: src/ui/fields.rs:583
 #, no-c-format
 msgid "This plugin's settings could not be read: {error}"
 msgstr "无法读取此插件的设置：{error}"
@@ -1309,7 +1309,7 @@ msgstr "暂停，已播放 {percent}%"
 msgid "Pause"
 msgstr "暂停"
 
-#: src/ui/miniwindow.rs:84 src/ui/prefs.rs:600
+#: src/ui/miniwindow.rs:84 src/ui/prefs.rs:611
 #, no-c-format
 msgid "Mini Player"
 msgstr "迷你播放器"
@@ -1577,12 +1577,12 @@ msgstr "播放将停止，所有歌曲都会从队列中移除。"
 msgid "Devices"
 msgstr "设备"
 
-#: src/ui/outputs.rs:138 src/ui/prefs.rs:1042
+#: src/ui/outputs.rs:138 src/ui/prefs.rs:1034
 #, no-c-format
 msgid "Output Device"
 msgstr "输出设备"
 
-#: src/ui/outputs.rs:143 src/ui/outputs.rs:147 src/ui/prefs.rs:1439
+#: src/ui/outputs.rs:143 src/ui/outputs.rs:147 src/ui/prefs.rs:1431
 #, no-c-format
 msgid "System Default"
 msgstr "系统默认"
@@ -1724,7 +1724,7 @@ msgstr "进行中"
 msgid "Waiting"
 msgstr "等待中"
 
-#: src/ui/pages/downloads.rs:191 src/ui/prefs.rs:743
+#: src/ui/pages/downloads.rs:191 src/ui/prefs.rs:754
 #: src/ui/widgets/seekbar.rs:820
 #, no-c-format
 msgid "{percent} %"
@@ -1766,7 +1766,7 @@ msgstr "移除下载"
 msgid "Favourites"
 msgstr "收藏"
 
-#: src/ui/pages/favourites.rs:58 src/ui/prefs.rs:1210 src/ui/radio.rs:81
+#: src/ui/pages/favourites.rs:58 src/ui/prefs.rs:1202 src/ui/radio.rs:81
 #, no-c-format
 msgid "Radio"
 msgstr "电台"
@@ -1903,7 +1903,7 @@ msgstr "添加音乐文件夹后，你的歌曲会显示在这里。"
 msgid "Sort Songs"
 msgstr "歌曲排序"
 
-#: src/ui/pages/mod.rs:211 src/ui/window.rs:57
+#: src/ui/pages/mod.rs:225 src/ui/window.rs:57
 msgctxt "sidebar"
 msgid "Library"
 msgstr "资料库"
@@ -2193,7 +2193,7 @@ msgstr "尚未安装来源"
 msgid "Install a source plugin from a .jfpkg file."
 msgstr "从 .jfpkg 文件安装来源插件。"
 
-#: src/ui/pages/sources.rs:257 src/ui/prefs.rs:1073
+#: src/ui/pages/sources.rs:257 src/ui/prefs.rs:1065
 #, no-c-format
 msgid "Off"
 msgstr "关"
@@ -2228,174 +2228,174 @@ msgstr "音量"
 msgid "Open Now Playing: {title}"
 msgstr "打开正在播放：{title}"
 
-#: src/ui/prefs.rs:356
+#: src/ui/prefs.rs:364
 #, no-c-format
 msgid "Blue"
 msgstr "蓝色"
 
-#: src/ui/prefs.rs:357
+#: src/ui/prefs.rs:365
 #, no-c-format
 msgid "Cyan"
 msgstr "青色"
 
-#: src/ui/prefs.rs:358
+#: src/ui/prefs.rs:366
 #, no-c-format
 msgid "Teal"
 msgstr "蓝绿色"
 
-#: src/ui/prefs.rs:359
+#: src/ui/prefs.rs:367
 #, no-c-format
 msgid "Green"
 msgstr "绿色"
 
-#: src/ui/prefs.rs:360
+#: src/ui/prefs.rs:368
 #, no-c-format
 msgid "Olive"
 msgstr "橄榄绿"
 
-#: src/ui/prefs.rs:361
+#: src/ui/prefs.rs:369
 #, no-c-format
 msgid "Orange"
 msgstr "橙色"
 
-#: src/ui/prefs.rs:362
+#: src/ui/prefs.rs:370
 #, no-c-format
 msgid "Red"
 msgstr "红色"
 
-#: src/ui/prefs.rs:363
+#: src/ui/prefs.rs:371
 #, no-c-format
 msgid "Rose"
 msgstr "玫瑰红"
 
-#: src/ui/prefs.rs:364
+#: src/ui/prefs.rs:372
 #, no-c-format
 msgid "Magenta"
 msgstr "洋红"
 
-#: src/ui/prefs.rs:365
+#: src/ui/prefs.rs:373
 #, no-c-format
 msgid "Violet"
 msgstr "紫罗兰色"
 
-#: src/ui/prefs.rs:376 src/ui/prefs.rs:383 src/ui/prefs.rs:385
+#: src/ui/prefs.rs:387 src/ui/prefs.rs:394 src/ui/prefs.rs:396
 #, no-c-format
 msgid "Theme"
 msgstr "主题"
 
-#: src/ui/prefs.rs:376
+#: src/ui/prefs.rs:387
 #, no-c-format
 msgid "Light, dark, or the same as the system."
 msgstr "浅色、深色或跟随系统。"
 
-#: src/ui/prefs.rs:379
+#: src/ui/prefs.rs:390
 #, no-c-format
 msgid "System"
 msgstr "跟随系统"
 
-#: src/ui/prefs.rs:380
+#: src/ui/prefs.rs:391
 #, no-c-format
 msgid "Light"
 msgstr "浅色"
 
-#: src/ui/prefs.rs:381
+#: src/ui/prefs.rs:392
 #, no-c-format
 msgid "Dark"
 msgstr "深色"
 
-#: src/ui/prefs.rs:389 src/ui/prefs.rs:403
+#: src/ui/prefs.rs:400 src/ui/prefs.rs:414
 #, no-c-format
 msgid "Accent Colour"
 msgstr "强调色"
 
-#: src/ui/prefs.rs:391
+#: src/ui/prefs.rs:402
 #, no-c-format
 msgid "Follow the Artwork"
 msgstr "跟随封面"
 
-#: src/ui/prefs.rs:392
+#: src/ui/prefs.rs:403
 #, no-c-format
 msgid "The colour of buttons, selections and the Misty field."
 msgstr "按钮、选中项和 Misty 背景的颜色。"
 
-#: src/ui/prefs.rs:415
+#: src/ui/prefs.rs:426
 #, no-c-format
 msgid "Colour"
 msgstr "颜色"
 
-#: src/ui/prefs.rs:417
+#: src/ui/prefs.rs:428
 #, no-c-format
 msgid "Custom Hue"
 msgstr "自定义色相"
 
-#: src/ui/prefs.rs:422 src/ui/prefs.rs:1396
+#: src/ui/prefs.rs:433 src/ui/prefs.rs:1388
 #, no-c-format
 msgid "Custom"
 msgstr "自定义"
 
-#: src/ui/prefs.rs:430 src/ui/prefs.rs:439 src/ui/prefs.rs:454
+#: src/ui/prefs.rs:441 src/ui/prefs.rs:450 src/ui/prefs.rs:465
 #, no-c-format
 msgid "Transparency"
 msgstr "透明度"
 
-#: src/ui/prefs.rs:431
+#: src/ui/prefs.rs:442
 #, no-c-format
 msgid "How much of the background shows through the glass."
 msgstr "玻璃透出多少背景。"
 
-#: src/ui/prefs.rs:440
+#: src/ui/prefs.rs:451
 msgctxt "transparency"
 msgid "Solid"
 msgstr "不透明"
 
-#: src/ui/prefs.rs:442
+#: src/ui/prefs.rs:453
 msgctxt "transparency"
 msgid "Clear"
 msgstr "透明"
 
-#: src/ui/prefs.rs:457
+#: src/ui/prefs.rs:468
 #, no-c-format
 msgid "Panel Material"
 msgstr "面板材质"
 
-#: src/ui/prefs.rs:458
+#: src/ui/prefs.rs:469
 msgctxt "panel material"
 msgid "Solid"
 msgstr "不透明"
 
-#: src/ui/prefs.rs:458 src/ui/prefs.rs:500
+#: src/ui/prefs.rs:469 src/ui/prefs.rs:511
 #, no-c-format
 msgid "Frosted"
 msgstr "磨砂"
 
-#: src/ui/prefs.rs:466
+#: src/ui/prefs.rs:477
 #, no-c-format
 msgid "Menus and popovers stay solid while transparency is reduced."
 msgstr "减少透明度时，菜单和弹出面板保持不透明。"
 
-#: src/ui/prefs.rs:468
+#: src/ui/prefs.rs:479
 #, no-c-format
 msgid ""
 "Menus and popovers open on a solid surface. Frosted lets the page show "
 "faintly through them."
 msgstr "菜单和弹出面板以不透明的表面打开。选择“磨砂”时，下方的页面会隐约透出。"
 
-#: src/ui/prefs.rs:486
+#: src/ui/prefs.rs:497
 #, no-c-format
 msgid "Reduce Motion and Transparency"
 msgstr "减少动态效果和透明度"
 
-#: src/ui/prefs.rs:488
+#: src/ui/prefs.rs:499
 #, no-c-format
 msgid "Solid surfaces instead of glass, and short fades instead of movement."
 msgstr "用纯色表面代替玻璃效果，用短暂的淡入淡出代替移动。"
 
-#: src/ui/prefs.rs:493
+#: src/ui/prefs.rs:504
 #, no-c-format
 msgid "Glass Style"
 msgstr "玻璃样式"
 
-#: src/ui/prefs.rs:495
+#: src/ui/prefs.rs:506
 #, no-c-format
 msgid ""
 "How glass looks everywhere: Standard is Misty’s; the others change its blur, "
@@ -2403,32 +2403,32 @@ msgid ""
 msgstr ""
 "整个应用中玻璃的外观：标准是 Misty 的玻璃，其他样式会改变模糊、色调和色彩。"
 
-#: src/ui/prefs.rs:499
+#: src/ui/prefs.rs:510
 msgctxt "glass"
 msgid "Clear"
 msgstr "透明"
 
-#: src/ui/prefs.rs:501
+#: src/ui/prefs.rs:512
 #, no-c-format
 msgid "Smoked"
 msgstr "烟灰"
 
-#: src/ui/prefs.rs:502
+#: src/ui/prefs.rs:513
 #, no-c-format
 msgid "Milky"
 msgstr "乳白"
 
-#: src/ui/prefs.rs:503
+#: src/ui/prefs.rs:514
 #, no-c-format
 msgid "Deep"
 msgstr "深邃"
 
-#: src/ui/prefs.rs:516 src/ui/prefs.rs:528 src/ui/prefs.rs:553
+#: src/ui/prefs.rs:527 src/ui/prefs.rs:539 src/ui/prefs.rs:564
 #, no-c-format
 msgid "Now Playing Backdrop"
 msgstr "正在播放背景"
 
-#: src/ui/prefs.rs:518
+#: src/ui/prefs.rs:529
 #, no-c-format
 msgid ""
 "Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows "
@@ -2437,54 +2437,54 @@ msgstr ""
 "“封面”在正在播放画面后铺上封面的色调；“模糊封面”显示模糊后的封面本"
 "身；“Misty”则使用同一色调的 Misty 背景。"
 
-#: src/ui/prefs.rs:523
+#: src/ui/prefs.rs:534
 #, no-c-format
 msgid "Artwork"
 msgstr "封面"
 
-#: src/ui/prefs.rs:524
+#: src/ui/prefs.rs:535
 #, no-c-format
 msgid "Blurred Cover"
 msgstr "模糊封面"
 
-#: src/ui/prefs.rs:525
+#: src/ui/prefs.rs:536
 #, no-c-format
 msgid "Misty"
 msgstr "Misty"
 
-#: src/ui/prefs.rs:526
+#: src/ui/prefs.rs:537
 #, no-c-format
 msgid "Fluid"
 msgstr "流体"
 
-#: src/ui/prefs.rs:545
+#: src/ui/prefs.rs:556
 #, no-c-format
 msgid ""
 "Fluid moves the cover’s colours slowly behind Now Playing. It stays still "
 "while motion is reduced."
 msgstr "流体会让封面的颜色在正在播放背景中缓缓流动。减少动态效果时保持静止。"
 
-#: src/ui/prefs.rs:555
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Fluid Motion"
 msgstr "流体动态"
 
-#: src/ui/prefs.rs:555 src/ui/sortsheet.rs:104
+#: src/ui/prefs.rs:566 src/ui/sortsheet.rs:104
 #, no-c-format
 msgid "Calm"
 msgstr "平静"
 
-#: src/ui/prefs.rs:555
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Flowing"
 msgstr "流畅"
 
-#: src/ui/prefs.rs:555
+#: src/ui/prefs.rs:566
 #, no-c-format
 msgid "Lively"
 msgstr "活泼"
 
-#: src/ui/prefs.rs:563
+#: src/ui/prefs.rs:574
 #, no-c-format
 msgid ""
 "Lyrics come from a .ttml, .lrc or .vtt file with the same name as the song, "
@@ -2493,341 +2493,341 @@ msgstr ""
 "歌词来自与歌曲同名的 .ttml、.lrc 或 .vtt 文件，或来自歌曲标签。逐字计时的歌词"
 "会一个字一个字地亮起。"
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Lyrics Size"
 msgstr "歌词大小"
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Small"
 msgstr "小"
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Medium"
 msgstr "中"
 
-#: src/ui/prefs.rs:566
+#: src/ui/prefs.rs:577
 #, no-c-format
 msgid "Large"
 msgstr "大"
 
-#: src/ui/prefs.rs:568
+#: src/ui/prefs.rs:579
 #, no-c-format
 msgid "Lyrics Alignment"
 msgstr "歌词对齐"
 
-#: src/ui/prefs.rs:569
+#: src/ui/prefs.rs:580
 msgctxt "alignment"
 msgid "Start"
 msgstr "左对齐"
 
-#: src/ui/prefs.rs:569
+#: src/ui/prefs.rs:580
 msgctxt "alignment"
 msgid "Centre"
 msgstr "居中"
 
-#: src/ui/prefs.rs:574
+#: src/ui/prefs.rs:585
 #, no-c-format
 msgid ""
 "A line in another language under each lyric line, when the lyrics have one."
 msgstr "歌词附有翻译时，在每行歌词下方显示另一种语言。"
 
-#: src/ui/prefs.rs:578
+#: src/ui/prefs.rs:589
 #, no-c-format
 msgid "Show Romanization"
 msgstr "显示罗马字"
 
-#: src/ui/prefs.rs:580
+#: src/ui/prefs.rs:591
 #, no-c-format
 msgid "How each line reads in Latin letters, when the lyrics have it."
 msgstr "歌词附有罗马字时，显示每行的拉丁字母读法。"
 
-#: src/ui/prefs.rs:584
+#: src/ui/prefs.rs:595
 #, no-c-format
 msgid "Show Lyrics Bar"
 msgstr "显示歌词栏"
 
-#: src/ui/prefs.rs:585
+#: src/ui/prefs.rs:596
 #, no-c-format
 msgid "The line being sung, under the title in the player bar."
 msgstr "在播放栏的标题下方显示正在演唱的那一行。"
 
-#: src/ui/prefs.rs:589
+#: src/ui/prefs.rs:600
 #, no-c-format
 msgid "The current and next line in a small window of their own."
 msgstr "在单独的小窗口中显示当前行和下一行。"
 
-#: src/ui/prefs.rs:601
+#: src/ui/prefs.rs:612
 #, no-c-format
 msgid "Keep on Top"
 msgstr "置顶"
 
-#: src/ui/prefs.rs:603
+#: src/ui/prefs.rs:614
 #, no-c-format
 msgid "Open When the Window Is Closed"
 msgstr "关闭窗口时打开"
 
-#: src/ui/prefs.rs:605
+#: src/ui/prefs.rs:616
 #, no-c-format
 msgid "Keep the mini player when you close the window while music plays."
 msgstr "播放音乐时关闭窗口，保留迷你播放器。"
 
-#: src/ui/prefs.rs:608
+#: src/ui/prefs.rs:619
 #, no-c-format
 msgid "Show Lyrics Line"
 msgstr "显示歌词行"
 
-#: src/ui/prefs.rs:649
+#: src/ui/prefs.rs:660
 #, no-c-format
 msgid "App Icon"
 msgstr "应用图标"
 
-#: src/ui/prefs.rs:651
+#: src/ui/prefs.rs:662
 #, no-c-format
 msgid ""
 "Linux shows the Ice icon everywhere: GNOME takes one icon from the app’s "
 "metadata."
 msgstr "Linux 上各处都显示 Ice 图标：GNOME 只会从应用元数据中读取一个图标。"
 
-#: src/ui/prefs.rs:660
+#: src/ui/prefs.rs:671
 #, no-c-format
 msgid "Customize…"
 msgstr "自定义…"
 
-#: src/ui/prefs.rs:661
+#: src/ui/prefs.rs:672
 #, no-c-format
 msgid "Corners, glass, type, lyrics style and layout."
 msgstr "圆角、玻璃效果、字体、歌词样式和布局。"
 
-#: src/ui/prefs.rs:1012
+#: src/ui/prefs.rs:1004
 #, no-c-format
 msgid "Flat"
 msgstr "平直"
 
-#: src/ui/prefs.rs:1013
+#: src/ui/prefs.rs:1005
 #, no-c-format
 msgid "Bass Boost"
 msgstr "低音增强"
 
-#: src/ui/prefs.rs:1014
+#: src/ui/prefs.rs:1006
 #, no-c-format
 msgid "Vocal"
 msgstr "人声"
 
-#: src/ui/prefs.rs:1015
+#: src/ui/prefs.rs:1007
 #, no-c-format
 msgid "Treble"
 msgstr "高音"
 
-#: src/ui/prefs.rs:1028
+#: src/ui/prefs.rs:1020
 #, no-c-format
 msgid "{n} s"
 msgstr "{n} 秒"
 
-#: src/ui/prefs.rs:1040
+#: src/ui/prefs.rs:1032
 #, no-c-format
 msgid "Output"
 msgstr "输出"
 
-#: src/ui/prefs.rs:1043
+#: src/ui/prefs.rs:1035
 #, no-c-format
 msgid "Where the sound goes."
 msgstr "声音从哪里播放。"
 
-#: src/ui/prefs.rs:1050 src/ui/prefs.rs:1052
+#: src/ui/prefs.rs:1042 src/ui/prefs.rs:1044
 #, no-c-format
 msgid "Crossfade"
 msgstr "淡入淡出"
 
-#: src/ui/prefs.rs:1053
+#: src/ui/prefs.rs:1045
 #, no-c-format
 msgid "Blend the end of a song into the next."
 msgstr "让一首歌的结尾渐渐融入下一首。"
 
-#: src/ui/prefs.rs:1060
+#: src/ui/prefs.rs:1052
 #, no-c-format
 msgid "Album Continuity"
 msgstr "专辑连贯"
 
-#: src/ui/prefs.rs:1061
+#: src/ui/prefs.rs:1053
 #, no-c-format
 msgid "Songs of the same album join without a fade."
 msgstr "同一专辑的歌曲直接衔接，不淡入淡出。"
 
-#: src/ui/prefs.rs:1070
+#: src/ui/prefs.rs:1062
 #, no-c-format
 msgid "Volume Levelling"
 msgstr "音量均衡"
 
-#: src/ui/prefs.rs:1071
+#: src/ui/prefs.rs:1063
 #, no-c-format
 msgid "Evens out loudness using the ReplayGain tags in your files."
 msgstr "根据文件中的 ReplayGain 标签平衡响度。"
 
-#: src/ui/prefs.rs:1075 src/ui/prefs.rs:1091
+#: src/ui/prefs.rs:1067 src/ui/prefs.rs:1083
 #, no-c-format
 msgid "Preamp"
 msgstr "前置增益"
 
-#: src/ui/prefs.rs:1076
+#: src/ui/prefs.rs:1068
 #, no-c-format
 msgid "Decibels added to every song"
 msgstr "每首歌增加的分贝数"
 
-#: src/ui/prefs.rs:1084 src/ui/prefs.rs:1085
+#: src/ui/prefs.rs:1076 src/ui/prefs.rs:1077
 #, no-c-format
 msgid "Equalizer"
 msgstr "均衡器"
 
-#: src/ui/prefs.rs:1088
+#: src/ui/prefs.rs:1080
 #, no-c-format
 msgid "Preset"
 msgstr "预设"
 
-#: src/ui/prefs.rs:1092
+#: src/ui/prefs.rs:1084
 #, no-c-format
 msgid "Decibels added before the bands"
 msgstr "在各频段之前增加的分贝数"
 
-#: src/ui/prefs.rs:1106
+#: src/ui/prefs.rs:1098
 #, no-c-format
 msgid "{freq} Hz"
 msgstr "{freq} 赫兹"
 
-#: src/ui/prefs.rs:1118
+#: src/ui/prefs.rs:1110
 #, no-c-format
 msgid "Reset to Flat"
 msgstr "重置为平直"
 
-#: src/ui/prefs.rs:1142
+#: src/ui/prefs.rs:1134
 #, no-c-format
 msgid "Streaming"
 msgstr "流媒体"
 
-#: src/ui/prefs.rs:1165
+#: src/ui/prefs.rs:1157
 #, no-c-format
 msgid "Streaming Quality"
 msgstr "串流音质"
 
-#: src/ui/prefs.rs:1166
+#: src/ui/prefs.rs:1158
 #, no-c-format
 msgid "Auto plays lossless, or High on a metered connection."
 msgstr "“自动”以无损播放，在按流量计费的网络上以“高”播放。"
 
-#: src/ui/prefs.rs:1212
+#: src/ui/prefs.rs:1204
 #, no-c-format
 msgid "Explore"
 msgstr "探索范围"
 
-#: src/ui/prefs.rs:1213
+#: src/ui/prefs.rs:1205
 #, no-c-format
 msgid "Familiar"
 msgstr "熟悉"
 
-#: src/ui/prefs.rs:1213
+#: src/ui/prefs.rs:1205
 #, no-c-format
 msgid "Balanced"
 msgstr "均衡"
 
-#: src/ui/prefs.rs:1213
+#: src/ui/prefs.rs:1205
 #, no-c-format
 msgid "Adventurous"
 msgstr "冒险"
 
-#: src/ui/prefs.rs:1215
+#: src/ui/prefs.rs:1207
 #, no-c-format
 msgid "How far Radio reaches beyond your liked songs."
 msgstr "电台从你收藏的歌曲向外延伸多远。"
 
-#: src/ui/prefs.rs:1235
+#: src/ui/prefs.rs:1227
 #, no-c-format
 msgid "Startup"
 msgstr "启动"
 
-#: src/ui/prefs.rs:1237
+#: src/ui/prefs.rs:1229
 #, no-c-format
 msgid "Resume Playback"
 msgstr "继续播放"
 
-#: src/ui/prefs.rs:1238
+#: src/ui/prefs.rs:1230
 #, no-c-format
 msgid "Start playing where you left off when Jellyfesh opens."
 msgstr "打开 Jellyfesh 时从上次停下的地方继续播放。"
 
-#: src/ui/prefs.rs:1480
+#: src/ui/prefs.rs:1472
 #, no-c-format
 msgid "Music Folders"
 msgstr "音乐文件夹"
 
-#: src/ui/prefs.rs:1481
+#: src/ui/prefs.rs:1473
 #, no-c-format
 msgid "Jellyfesh reads every audio file in these folders."
 msgstr "Jellyfesh 会读取这些文件夹中的所有音频文件。"
 
-#: src/ui/prefs.rs:1491
+#: src/ui/prefs.rs:1483
 #, no-c-format
 msgid "Watch Folders"
 msgstr "监视文件夹"
 
-#: src/ui/prefs.rs:1492
+#: src/ui/prefs.rs:1484
 #, no-c-format
 msgid "Update the library when files change."
 msgstr "文件变动时更新资料库。"
 
-#: src/ui/prefs.rs:1500
+#: src/ui/prefs.rs:1492
 #, no-c-format
 msgid "Look for new, changed and removed files."
 msgstr "查找新增、改动和已删除的文件。"
 
-#: src/ui/prefs.rs:1502
+#: src/ui/prefs.rs:1494
 #, no-c-format
 msgid "Rescan Library"
 msgstr "重新扫描资料库"
 
-#: src/ui/prefs.rs:1517
+#: src/ui/prefs.rs:1509
 #, no-c-format
 msgid "Last Scan"
 msgstr "上次扫描"
 
-#: src/ui/prefs.rs:1556
+#: src/ui/prefs.rs:1548
 #, no-c-format
 msgid "No Folders Yet"
 msgstr "还没有文件夹"
 
-#: src/ui/prefs.rs:1564
+#: src/ui/prefs.rs:1556
 #, no-c-format
 msgid "Add Folder…"
 msgstr "添加文件夹…"
 
-#: src/ui/prefs.rs:1596
+#: src/ui/prefs.rs:1588
 msgid "{n} file checked"
 msgid_plural "{n} files checked"
 msgstr[0] "已检查 {n} 个文件"
 
-#: src/ui/prefs.rs:1605
+#: src/ui/prefs.rs:1597
 #, no-c-format
 msgid "{added} added, {updated} updated, {removed} removed"
 msgstr "新增 {added}，更新 {updated}，移除 {removed}"
 
-#: src/ui/prefs.rs:1649
+#: src/ui/prefs.rs:1641
 #, no-c-format
 msgid "Remove Folder…"
 msgstr "移除文件夹…"
 
-#: src/ui/prefs.rs:1655
+#: src/ui/prefs.rs:1647
 #, no-c-format
 msgid "Remove “{name}” from the library?"
 msgstr "要从资料库中移除“{name}”吗？"
 
-#: src/ui/prefs.rs:1657
+#: src/ui/prefs.rs:1649
 #, no-c-format
 msgid ""
 "Its songs leave the library and its playlists. The files stay where they are."
 msgstr "其中的歌曲将离开资料库及其歌单。文件仍保留在原处。"
 
-#: src/ui/prefs.rs:1661
+#: src/ui/prefs.rs:1653
 #, no-c-format
 msgid "Remove Folder"
 msgstr "移除文件夹"
@@ -3609,6 +3609,31 @@ msgstr "静音"
 msgid "Unmute"
 msgstr "取消静音"
 
+#: src/ui/trialbar.rs:19 src/ui/trialbar.rs:43
+#, no-c-format
+msgid "Trying a new look."
+msgstr "正在试用新外观。"
+
+#: src/ui/trialbar.rs:31
+#, no-c-format
+msgid "Undo"
+msgstr "撤销"
+
+#: src/ui/trialbar.rs:34
+#, no-c-format
+msgid "Keep"
+msgstr "保留"
+
+#: src/ui/trialbar.rs:75
+#, no-c-format
+msgid "Keep it, or Undo to go back."
+msgstr "可以保留，或撤销以恢复原样。"
+
+#: src/ui/trialbar.rs:76
+#, no-c-format
+msgid "Keeping it needs Jellyfesh Pro."
+msgstr "保留需要 Jellyfesh Pro。"
+
 #: src/ui/welcome.rs:55
 #, no-c-format
 msgid ""
@@ -3695,9 +3720,9 @@ msgid ""
 "Pro server, which keeps its details and your IP address to enforce the "
 "code’s device limit. Without a code, nothing is downloaded."
 msgstr ""
-"如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfes"
-"h Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备"
-"上限。没有激活码时，不会下载任何内容。"
+"如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会"
+"保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任"
+"何内容。"
 
 #: src/ui/welcome.rs:145
 #, no-c-format

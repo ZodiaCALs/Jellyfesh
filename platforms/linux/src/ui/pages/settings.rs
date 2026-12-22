@@ -12,7 +12,7 @@ use gtk::glib;
 
 use crate::logic::nav::{SETTINGS_SECTIONS as SECTIONS, settings_section as section_for};
 use crate::ui::i18n::tr;
-use crate::ui::pages::{follow_title, frame, large_title, pill_tabs, scroller, small_title};
+use crate::ui::pages::{follow_title, frame_with_bar, large_title, pill_tabs, scroller, small_title};
 use crate::ui::widgets::maxwidth::MaxWidth;
 use crate::ui::{about, extensions, prefs, sources_ui};
 
@@ -72,7 +72,9 @@ pub fn page() -> adw::NavigationPage {
     let holder = MaxWidth::new(&column, jf_tokens::layout::READING as i32);
     holder.add_css_class("page-column");
     let scroll = scroller(&holder);
-    let (page, header) = frame(&tr("Settings"), "settings", &scroll);
+    // While new looks are tried (ADR-0046): Undo and Keep under the header bar.
+    let bar = crate::ui::trialbar::bar();
+    let (page, header) = frame_with_bar(&tr("Settings"), "settings", &scroll, Some(bar.upcast_ref()));
     let small = small_title(&header, &tr("Settings"));
     follow_title(&scroll, &title, &small);
 

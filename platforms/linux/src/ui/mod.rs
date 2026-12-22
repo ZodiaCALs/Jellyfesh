@@ -42,6 +42,7 @@ mod state;
 mod style;
 mod thumbs;
 mod transport;
+mod trialbar;
 mod welcome;
 mod widgets;
 mod window;
@@ -621,6 +622,29 @@ fn run_debug_command(kind: &str, arg: &str) -> bool {
                 id: id.to_owned(),
                 settings_json: json.to_owned(),
             });
+        }
+        // Looks tried as Settings › Appearance tries them (ADR-0046; checks
+        // and screenshot runs): the theme, a glass style, then Keep or Undo.
+        "try-appearance" => a.try_settings(|s| {
+            s.appearance = match arg {
+                "light" => jf_core::AppearancePref::Light,
+                "dark" => jf_core::AppearancePref::Dark,
+                _ => jf_core::AppearancePref::System,
+            }
+        }),
+        "try-glass-style" => {
+            let index = ["standard", "clear", "frosted", "smoked", "milky", "deep"]
+                .iter()
+                .position(|n| *n == arg)
+                .unwrap_or(0);
+            let style = crate::logic::appearance::glass_style_at(index as u32);
+            a.try_settings(|s| s.glass_style = style);
+        }
+        "keep-trial" => {
+            a.send(Command::KeepTrial);
+        }
+        "undo-trial" => {
+            a.send(Command::UndoTrial);
         }
         _ => return false,
     }
