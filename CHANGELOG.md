@@ -32,7 +32,9 @@ Design steps before the first code release are tagged `step-0.x`
     small capitals over its title.
   - Now Playing's Lyrics, Queue and Info control raises the chosen view on
     Cloud, as the Mac's, instead of a solid ink chip (Linux, Jellyfesh
-    Web); Jellyfesh Web's way back is a left chevron.
+    Web); Jellyfesh Web's way back is a left chevron. The panes title their
+    parts in 12 px semibold (Up Next, About This Song, Audio), and Linux's
+    queue has the words Clear Queue where a glyph was.
   - The player bar's and capsule's titles are 14 px and their second line
     12 px (Jellyfesh Web); the quality badge is 12 px semibold without an
     edge; notices are a light capsule with 13 px medium text.
@@ -46,6 +48,10 @@ Design steps before the first code release are tagged `step-0.x`
 - **Linux:** a drawn corner could pass half its side with Customize's
   Corners at 2 (the artwork) or on a line's first pixels (the seek bar);
   corners now stop at a circle, as on the Mac.
+- **Jellyfesh Web and Android:** with Customize's Corners at 0, capsules and
+  circles turned square (on the web every one: swatches, play buttons,
+  segmented controls; on Android the phone tabs' glyph capsule). They stay
+  round at every corner scale, as on the Mac and Linux.
 - **Linux:** Now Playing's artist and album names were always underlined
   in the accent colour; they are in the line's ink and underlined while the
   pointer is over the line, the name under it in the darker ink, as
