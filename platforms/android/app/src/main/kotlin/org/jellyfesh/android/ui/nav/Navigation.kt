@@ -293,15 +293,17 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    // The Mac's tab: the glyph in a capsule (whatever the look's corners), its name
+                    // 11 sp semibold.
                     Box(
                         Modifier
                             .size(width = 54.dp, height = 30.dp)
-                            .background(if (isSelected) colors.accentSoft else Color.Transparent, rounded(15.dp)),
+                            .background(if (isSelected) colors.accentSoft else Color.Transparent, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         JfIcon(tabIcon(tab), if (isSelected) colors.accentText else colors.ink70, size = 21.dp)
                     }
-                    JfText(label, style = JfType.micro, color = if (isSelected) colors.accentText else colors.ink70, maxLines = 1)
+                    JfText(label, style = JfType.style(11f, 1.3f, 600), color = if (isSelected) colors.accentText else colors.ink70, maxLines = 1)
                 }
             }
         }
