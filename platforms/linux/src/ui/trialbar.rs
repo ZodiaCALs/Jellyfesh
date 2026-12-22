@@ -64,9 +64,10 @@ pub fn bar() -> gtk::Revealer {
         a.send(Command::KeepTrial);
     });
     let show = {
-        let (revealer, note) = (revealer.downgrade(), note.downgrade());
+        let (revealer, note, row) = (revealer.downgrade(), note.downgrade(), row.downgrade());
         move || {
-            let (Some(revealer), Some(note)) = (revealer.upgrade(), note.upgrade()) else {
+            let (Some(revealer), Some(note), Some(row)) = (revealer.upgrade(), note.upgrade(), row.upgrade())
+            else {
                 return;
             };
             let shown = trial::bar(&app().trial.borrow());
@@ -75,6 +76,13 @@ pub fn bar() -> gtk::Revealer {
                     Note::KeepOrUndo => tr("Keep it, or Undo to go back."),
                     Note::NeedsPro => tr("Keeping it needs Jellyfesh Pro."),
                 });
+                if !revealer.reveals_child() {
+                    // Orca hears it when it comes.
+                    row.announce(
+                        &tr("Trying a new look."),
+                        gtk::AccessibleAnnouncementPriority::Medium,
+                    );
+                }
             }
             revealer.set_reveal_child(shown.is_some());
         }
