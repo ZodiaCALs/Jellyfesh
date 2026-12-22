@@ -351,22 +351,15 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
                     .map(ArtKey::Hash);
                 header.art.set_art(art);
                 *artist_link.borrow_mut() = artist.clone();
-                let various = album.iter().any(|t| t.artist != first.artist);
                 let rows: Vec<ItemData> = album
                     .iter()
                     .zip(favorites)
                     .map(|(t, favorite)| {
                         let mut d = convert::track(t);
                         d.favorite = favorite;
-                        // On an album page the album is known: show the
-                        // artist only when it varies (the rows leave the
-                        // album out).
-                        d.subtitle = if various {
-                            t.artist.clone().unwrap_or_default()
-                        } else {
-                            d.names = None;
-                            String::new()
-                        };
+                        // On an album page the album is known: the rows
+                        // leave it out and keep the artist under the title,
+                        // as on the Mac.
                         d.art = None;
                         d
                     })

@@ -44,25 +44,32 @@
   box-shadow: 0 1px 2px alpha(black, 0.25), inset 0 0 0 1px {{glass.glass-edge}};
 }
 
-/* On the Now Playing stage the switcher is a glass capsule; the chosen
- * panel is solid ink, as in the approved mock-up. */
+/* On the Now Playing stage the switcher sits on a glass capsule, as the
+ * Mac's: the Veil capsule, the quiet track 3 px inside it (its fill and
+ * edge clipped to the padding box inside a transparent 3 px border), and
+ * the chosen panel raised on Cloud with shadow-1. */
 .segmented.np-capsule {
-  padding: 4px;
+  padding: 3px;
+  border: 3px solid transparent;
   border-radius: {{radius.r-full}};
   background-color: @jf_tint_veil;
-  box-shadow: inset 0 0 0 1px {{glass.glass-edge}}, {{elevation.shadow-1}};
+  background-image: linear-gradient(alpha({{ink.ink-90}}, 0.06), alpha({{ink.ink-90}}, 0.06));
+  background-clip: padding-box, border-box;
+  box-shadow: inset 0 0 0 1px alpha({{ink.ink-90}}, 0.07), {{elevation.shadow-1}};
+  outline: 1px solid {{glass.glass-edge}};
+  outline-offset: -1px;
 }
 
 .segmented.np-capsule > button.segment {
-  min-height: 34px;
+  min-height: 30px;
   padding: 0 {{space.s4}};
   border-radius: {{radius.r-full}};
 }
 
 .segmented.np-capsule > button.segment:checked {
-  background-color: {{ink.ink-90}};
-  color: {{field.sky}};
-  box-shadow: none;
+  background-color: {{glass.cloud}};
+  color: {{ink.ink-90}};
+  box-shadow: {{elevation.shadow-1}};
 }
 
 /* The device button and More (the dock's end, the player bar): quiet
@@ -114,7 +121,7 @@ menubutton.quality-badge > button {
   padding: 0 10px;
   border-radius: {{radius.r-full}};
   background-color: {{line.fill}};
-  box-shadow: inset 0 0 0 1px {{line.line-soft}};
+  box-shadow: none;
   color: {{ink.ink-90}};
 }
 
@@ -125,13 +132,12 @@ menubutton.quality-badge > button:checked {
 
 .quality-badge-text {
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-weight: 600;
 }
 
 .quality-popover-title {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   color: {{ink.ink-70}};
   padding: 6px 10px 2px;
 }
