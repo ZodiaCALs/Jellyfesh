@@ -1,7 +1,6 @@
 package org.jellyfesh.android.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -22,9 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.ChoiceRow
 import org.jellyfesh.android.ui.components.JfText
@@ -81,11 +78,11 @@ fun QualityBadge(state: CoreState, modifier: Modifier = Modifier) {
                 .widthIn(max = 132.dp)
                 .clip(CircleShape)
                 .background(colors[Tokens.Line.fill])
-                .border(1.dp, colors.lineSoft, CircleShape)
                 .padding(horizontal = 10.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
-            JfText(label, style = JfType.caption.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.12.sp), color = colors.ink90, maxLines = 1)
+            // As the Mac's badge: 12 sp semibold on the quiet fill, no edge.
+            JfText(label, style = JfType.caption, color = colors.ink90, maxLines = 1)
         }
     }
 }

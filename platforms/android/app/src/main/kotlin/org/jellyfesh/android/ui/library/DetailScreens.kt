@@ -108,7 +108,7 @@ private fun DetailHeader(art: ArtKey?, title: String, subtitle: String?, facts: 
         ArtworkImage(art, title, 220.dp, rounded(Tokens.Artwork.radiusGrid.dp), Modifier.padding(bottom = 10.dp))
         JfText(title, style = JfType.title, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         if (subtitle != null) JfText(subtitle, style = JfType.nowPlayingArtist, color = Jf.colors.ink70, textAlign = TextAlign.Center)
-        if (facts != null) JfText(facts, style = JfType.caption, color = Jf.colors.ink50, textAlign = TextAlign.Center)
+        if (facts != null) JfText(facts, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = TextAlign.Center)
     }
 }
 
@@ -146,7 +146,8 @@ fun AlbumHeader(
                 ArtworkFill(art, title, rounded(Tokens.Artwork.radiusGrid.dp), px, Modifier.padding(bottom = 12.dp))
             }
             val align = if (wide) TextAlign.Start else TextAlign.Center
-            if (kind != null) JfText(kind, style = JfType.caption, color = Jf.colors.ink70, textAlign = align)
+            // What it is, as the Mac writes it: 11 sp bold capitals, spaced a little.
+            if (kind != null) JfText(kind.uppercase(), style = JfType.kind, color = Jf.colors.ink70, textAlign = align)
             JfText(title, style = JfType.title, textAlign = align, modifier = Modifier.semantics { heading() })
             if (artist != null) {
                 JfText(
@@ -157,8 +158,8 @@ fun AlbumHeader(
                     modifier = if (onArtist != null) Modifier.clickable(role = Role.Button, onClick = onArtist) else Modifier,
                 )
             }
-            if (details != null) JfText(details, style = JfType.caption, color = Jf.colors.ink50, textAlign = align)
-            if (note != null) JfText(note, style = JfType.caption, color = Jf.colors.ink70, textAlign = align)
+            if (details != null) JfText(details, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align)
+            if (note != null) JfText(note, style = JfType.listSecondary, color = Jf.colors.ink70, textAlign = align)
         }
     }
 }
@@ -171,7 +172,7 @@ fun SongsFooter(count: Int, totalMs: Long) {
     val length = if (h > 0) stringResource(R.string.length_hours_minutes, pluralStringResource(R.plurals.count_hours, h.toInt(), h.toInt()), minutes) else minutes
     JfText(
         stringResource(R.string.album_footer, pluralStringResource(R.plurals.count_songs, count, count), length),
-        style = JfType.caption,
+        style = JfType.listSecondary,
         color = Jf.colors.ink50,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
     )

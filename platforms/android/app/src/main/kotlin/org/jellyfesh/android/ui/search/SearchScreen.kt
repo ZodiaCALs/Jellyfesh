@@ -550,7 +550,7 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
             leading = {
                 // Its cover (an artist's picture round), else its kind's glyph.
                 if (art != null) {
-                    ArtworkImage(art, item.title, 44.dp, if (item.kind == ItemKind.Artist) CircleShape else rounded(Tokens.Artwork.radiusList.dp))
+                    ArtworkImage(art, item.title, 40.dp, if (item.kind == ItemKind.Artist) CircleShape else rounded(Tokens.Artwork.radiusList.dp))
                 } else {
                     InitialTile(item.title, icon = kindIcon(item.kind))
                 }

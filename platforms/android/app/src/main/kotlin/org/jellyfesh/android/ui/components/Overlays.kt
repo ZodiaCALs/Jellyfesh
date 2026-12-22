@@ -61,6 +61,7 @@ import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.roundedTop
 import org.jellyfesh.android.ui.theme.panelSurface
 import org.jellyfesh.android.ui.theme.rounded
+import org.jellyfesh.android.ui.theme.jfShadow
 
 /** A bottom sheet's content; [dismiss] closes it. */
 typealias SheetContent = @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
@@ -187,16 +188,17 @@ fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
                 Modifier
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(bottom = bottomInset + 12.dp, start = 16.dp, end = 16.dp)
-                    .widthIn(max = 560.dp)
-                    // A capsule, as the other apps' notices.
-                    .shadow(8.dp, CircleShape)
+                    .widthIn(max = 520.dp)
+                    // A capsule, as the Mac's notices: Cloud (the Veil grade's solid fill) with the
+                    // glass edge and shadow-2, 13 sp medium ink-90 text.
+                    .jfShadow(2, CircleShape)
                     .background(colors.cloud, CircleShape)
-                    .border(1.dp, colors.line, CircleShape)
+                    .border(1.dp, colors.glassEdge, CircleShape)
                     .clickable { overlays.messages.remove(message) }
                     .semantics { liveRegion = LiveRegionMode.Polite }
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
-                JfText(message, style = JfType.small, maxLines = 3)
+                JfText(message, style = JfType.style(13f, 1.4f, 500), maxLines = 3)
             }
         }
     }
