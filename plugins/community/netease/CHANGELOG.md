@@ -1,5 +1,23 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
+## 0.1.6 (Jellyfesh v0.1.1 hotfix)
+
+* **Credits without a time** (the owner's report: Now Playing showed
+  `{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}` as the only
+  lyric line). NetEase sends a credit without a time as `"t":-1`, which the
+  plugin did not read, so the line stayed raw text. Credits now become lines
+  wherever they come (the lyrics, the word timing): with a time at that
+  time, without one at the start of the song in their order, a millisecond
+  apart and never on a sung line's stamp, so the app never reads two of them
+  as a line and its translation. Translations and romanisations leave their
+  credits out.
+* **Nothing but credits is no lyrics**: an answer whose only lines are
+  credits, with or without NetEase's instrumental line (纯音乐，请欣赏), gives
+  no lyrics, as an instrumental does, instead of a credit as the song's only
+  line.
+* Golden cases with the reported line (`tests/golden/yrc/credits_without_time`).
+* Not yet tested against the live service.
+
 ## 0.1.5 (Jellyfesh v0.1.1, 2026-12-19)
 
 * **QR sign-in as the web player does it today** (the owner's report that

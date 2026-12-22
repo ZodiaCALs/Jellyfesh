@@ -1,0 +1,6 @@
+# Invented test data, but for the first credit line: the one Jellyfesh v0.1.1 showed raw, a composer credit NetEase sends at time -1. Credits without a time start the song, in order.
+{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}
+{"t":-1,"c":[{"tx":"编曲: "},{"tx":"Mock Arranger"}]}
+{"t":-1,"c":[]}
+[12000,2400](12000,600,0)Paper (12600,500,0)boats (13100,1300,0)drift
+[14800,2200](14800,700,0)灯(15500,700,0)笼(16200,800,0)亮

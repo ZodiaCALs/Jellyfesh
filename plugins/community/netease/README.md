@@ -37,8 +37,10 @@ to turn it on: [`docs/plugins/community-netease.md`](../../../docs/plugins/commu
   `m4a`) and its `size`. Only songs your account may play in full; anything
   else is refused in words, as for streams, and a file of another type
   (such as the app's encrypted `.ncm`) is never taken.
-* **Lyrics**: synced lines; credits at the top become timed lines;
-  instrumentals give no lyrics. From 0.1.4, lyrics with NetEase's
+* **Lyrics**: synced lines; credits at the top become timed lines (from
+  0.1.6 also those without a time, `"t":-1`, at the start of the song in
+  their order, a millisecond apart); instrumentals, and answers with nothing
+  but credits, give no lyrics. From 0.1.4, lyrics with NetEase's
   translation (setting **Translated Lyrics**) or its romanisation
   (`romalrc`, asked for with `rv`) come as TTML (`src/ttml.rs`): each line a
   `<p>`, the translation in an `x-translation` span and the romanisation in

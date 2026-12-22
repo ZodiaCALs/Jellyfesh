@@ -4,57 +4,85 @@
 //! translated or romanised them, the translation and the romanisation as LRC
 //! with the same time stamps (`tlyric.lyric`, `romalrc.lyric`, asked for
 //! with `tv` and `rv`). Credits at the top may come as JSON lines
-//! (`{"t":0,"c":[{"tx":"Lyrics: "},{"tx":"Someone"}]}`), which become plain
-//! timed lines here. Synced lyrics with a translation (when the setting
+//! (`{"t":0,"c":[{"tx":"Lyrics: "},{"tx":"Someone"}]}`, `-1` for a credit
+//! without a time), which become plain timed lines at the start of the song
+//! ([`crate::credits`]); an answer with nothing but credits (and NetEase's
+//! instrumental line) has no lyrics. Synced lyrics with a translation (when the setting
 //! wants it) or a romanisation come as TTML, each in a track of its own
 //! ([`crate::ttml`]); without either, as LRC. When the answer also has
 //! word-timed lyrics (`yrc`, with its own translation `ytlrc`), they win:
 //! [`crate::yrc`] turns them into enhanced LRC, which the apps show word by
 //! word (without the romanisation, which enhanced LRC cannot carry).
 
+use std::collections::BTreeSet;
+
 use jf_community_common::lrc;
 use jf_plugin_sdk::prelude::*;
-use serde::Deserialize;
 
 use crate::api;
+use crate::credits::{self, Credit};
 use crate::model::{LyricText, Lyrics};
 use crate::yrc;
 
 /// What Jellyfesh shows as the source.
 pub const ATTRIBUTION: &str = "Lyrics from NetEase Cloud Music";
 
-/// One JSON credit line.
-#[derive(Debug, Deserialize)]
-struct CreditLine {
-    /// Start in ms.
-    t: u64,
-    /// Text pieces.
-    #[serde(default)]
-    c: Vec<CreditPiece>,
-}
-
-#[derive(Debug, Deserialize)]
-struct CreditPiece {
-    #[serde(default)]
-    tx: String,
-}
-
-/// Turns JSON credit lines into LRC lines; other lines are kept as they are.
-pub fn credits_to_lrc(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
+/// LRC text without its JSON credit lines, and the credits, in order.
+fn split_credits(text: &str) -> (String, Vec<Credit>) {
+    let mut rest = String::with_capacity(text.len());
+    let mut found = Vec::new();
     for line in text.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with('{')
-            && let Ok(credit) = serde_json::from_str::<CreditLine>(trimmed)
-        {
-            let words: String = credit.c.iter().map(|p| p.tx.as_str()).collect();
-            out.push_str(&format!("[{}]{}\n", lrc::format_time(credit.t), words.trim()));
-            continue;
+        match credits::parse(line) {
+            Some(credit) => found.push(credit),
+            None => {
+                rest.push_str(line);
+                rest.push('\n');
+            }
         }
-        out.push_str(line);
-        out.push('\n');
     }
-    out
+    (rest, found)
+}
+
+/// Puts the credits back as lines: timed at the start of the song when the
+/// lyrics are synced ([`credits::place`]), else plain lines before the rest.
+fn add_credits(lyrics: &mut lrc::Lrc, found: Vec<Credit>) {
+    if lyrics.is_synced() {
+        let taken: BTreeSet<u64> = lyrics.lines.iter().map(|l| l.time_ms).collect();
+        let mut lines: Vec<lrc::Line> = credits::place(found, &taken)
+            .into_iter()
+            .map(|(time_ms, text)| lrc::Line { time_ms, text })
+            .collect();
+        lines.append(&mut lyrics.lines);
+        // A credit comes before a line that starts with it.
+        lines.sort_by_key(|l| l.time_ms);
+        lyrics.lines = lines;
+    } else {
+        let mut plain: Vec<String> = found
+            .into_iter()
+            .map(|c| c.text)
+            .filter(|t| !t.is_empty())
+            .collect();
+        plain.append(&mut lyrics.plain);
+        lyrics.plain = plain;
+    }
+}
+
+/// LRC with NetEase's credit lines as lines of their own (the credits at the
+/// start of the song); `None` when nothing but credits and NetEase's
+/// instrumental line is left: those are no lyrics.
+pub fn with_credits(text: &str) -> Option<lrc::Lrc> {
+    let (rest, found) = split_credits(text);
+    let mut parsed = lrc::parse(&rest);
+    if parsed.is_empty() || instrumental(&parsed) {
+        return None;
+    }
+    add_credits(&mut parsed, found);
+    Some(parsed)
+}
+
+/// A translation or romanisation: its lines, without the credits it may repeat.
+fn extra(text: &str) -> lrc::Lrc {
+    lrc::parse(&split_credits(text).0)
 }
 
 /// The lyric answer for song `id`: `song/lyric/v1`, which can add the
@@ -121,15 +149,12 @@ pub fn payload(answer: &Lyrics, translations: bool) -> Option<LyricPayload> {
     if original.trim().is_empty() {
         return None;
     }
-    let parsed = lrc::parse(&credits_to_lrc(original));
-    if parsed.is_empty() || instrumental(&parsed) {
-        return None;
-    }
+    let parsed = with_credits(original)?;
     let translation = translations
         .then(|| text(answer.tlyric.as_ref()))
         .flatten()
-        .map(|t| lrc::parse(&credits_to_lrc(t)));
-    let roman = text(answer.romalrc.as_ref()).map(lrc::parse);
+        .map(extra);
+    let roman = text(answer.romalrc.as_ref()).map(extra);
     if parsed.is_synced()
         && (translation.is_some() || roman.is_some())
         && let Some(document) = crate::ttml::from_lrc(&parsed, translation.as_ref(), roman.as_ref())
@@ -158,15 +183,79 @@ mod tests {
         serde_json::from_value(value).unwrap()
     }
 
+    /// The line Jellyfesh v0.1.1 showed raw as the lyrics (the owner's report): a composer
+    /// credit NetEase sends at time -1.
+    const REPORTED: &str = r#"{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}"#;
+
+    fn rendered(text: &str) -> Option<String> {
+        with_credits(text).map(|l| lrc::render(&l))
+    }
+
     #[test]
     fn converts_credit_lines() {
         let text = "{\"t\":0,\"c\":[{\"tx\":\"作词: \"},{\"tx\":\"Mock Writer\",\"li\":\"x\"}]}\n\
                     {\"t\":1500,\"c\":[{\"tx\":\"作曲: \"},{\"tx\":\"Mock Composer\"}]}\n[00:12.00]Line\n";
         assert_eq!(
-            credits_to_lrc(text),
-            "[00:00.00]作词: Mock Writer\n[00:01.50]作曲: Mock Composer\n[00:12.00]Line\n"
+            rendered(text).as_deref(),
+            Some("[00:00.00]作词: Mock Writer\n[00:01.50]作曲: Mock Composer\n[00:12.00]Line\n")
         );
-        assert_eq!(credits_to_lrc("{not json}\n"), "{not json}\n");
+        assert_eq!(rendered("{not json}\n").as_deref(), Some("{not json}\n"));
+    }
+
+    #[test]
+    fn credits_without_a_time_start_the_song_in_order() {
+        let text = format!(
+            "{REPORTED}\n{{\"t\":-1,\"c\":[{{\"tx\":\"作词: \"}},{{\"tx\":\"Mock Writer\"}}]}}\n\
+             [00:04.20]Lanterns in the rain\n[00:09.00]Paper boats\n"
+        );
+        assert_eq!(
+            rendered(&text).as_deref(),
+            Some(
+                "[00:00.00]作曲: Alexander Hansen\n[00:00.001]作词: Mock Writer\n[00:04.20]Lanterns in the \
+                 rain\n[00:09.00]Paper boats\n"
+            )
+        );
+        // A sung line at the very start keeps its stamp; the credits take the next free ones.
+        assert_eq!(
+            rendered(&format!("{REPORTED}\n[00:00.00]From the first note\n")).as_deref(),
+            Some("[00:00.00]From the first note\n[00:00.001]作曲: Alexander Hansen\n")
+        );
+        // Unsynced lyrics: the credit is a plain line before them.
+        assert_eq!(
+            rendered(&format!("{REPORTED}\nWords only\n")).as_deref(),
+            Some("作曲: Alexander Hansen\nWords only\n")
+        );
+    }
+
+    #[test]
+    fn credits_alone_are_no_lyrics() {
+        // As the reported song's answer: nothing but the composer's credit.
+        assert_eq!(
+            payload(
+                &answer(json!({ "lrc": { "lyric": format!("{REPORTED}\n") } })),
+                true
+            ),
+            None
+        );
+        let instrumental = format!("{REPORTED}\n[99:00.00]纯音乐，请欣赏\n");
+        assert_eq!(
+            payload(&answer(json!({ "lrc": { "lyric": instrumental } })), true),
+            None
+        );
+        // With lyrics, the credit leads them, as a line the core reads.
+        let lyrics = format!("{REPORTED}\n[00:04.20]Lanterns in the rain\n");
+        let got = payload(&answer(json!({ "lrc": { "lyric": lyrics } })), true).unwrap();
+        assert_eq!(got.format, LyricFormat::Lrc);
+        let doc = jf_lyrics::parse(&got.text, Some(jf_lyrics::Format::Lrc)).unwrap();
+        let lines: Vec<(Option<u32>, &str)> =
+            doc.lines.iter().map(|l| (l.start_ms, l.text.as_str())).collect();
+        assert_eq!(
+            lines,
+            [
+                (Some(0), "作曲: Alexander Hansen"),
+                (Some(4200), "Lanterns in the rain")
+            ]
+        );
     }
 
     #[test]

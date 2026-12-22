@@ -144,6 +144,8 @@
     },
     "1007": { "lrc": "Words without times\nA second line without times\n" },
     "1004": { "lrc": "[00:02.00]夜空に星ひとつ\n[00:06.00]雨の音\n", "tlyric": "[00:02.00]夜空中的一颗星\n[00:06.00]雨声\n", "romalrc": "[00:02.00]yozora ni hoshi hitotsu\n[00:06.00]ame no oto\n" },
-    "1006": { "lrc": "[99:00.00]纯音乐，请欣赏\n" }
+    "1006": { "lrc": "[99:00.00]纯音乐，请欣赏\n" },
+    "1009": { "lrc": "{\"t\":-1,\"c\":[{\"tx\":\"作曲: \"},{\"tx\":\"Mock Composer\"}]}\n{\"t\":-1,\"c\":[{\"tx\":\"作词: \"},{\"tx\":\"Mock Writer\"}]}\n[00:03.50]First invented line\n[00:07.00]Second invented line\n" },
+    "1010": { "lrc": "{\"t\":-1,\"c\":[{\"tx\":\"作曲: \"},{\"tx\":\"Mock Composer\"}]}\n" }
   }
 }

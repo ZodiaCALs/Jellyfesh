@@ -1057,6 +1057,26 @@ fn lyrics() {
     assert_eq!(recv(env.host.lyrics(ID, stranger)).unwrap(), None);
 }
 
+/// NetEase sends a credit without a time as `"t":-1` (Jellyfesh v0.1.1 showed it raw as the
+/// only lyric line): credits start the song, in order; nothing but credits is no lyrics.
+#[test]
+fn credits_without_a_time_start_the_song() {
+    let mock = quick_mock();
+    let env = env_for(&mock);
+    let lyrics = recv(env.host.lyrics(ID, track(1009))).unwrap().expect("lyrics");
+    assert_eq!(lyrics.format, LyricFormat::Lrc);
+    assert_eq!(
+        lyrics.text,
+        "[00:00.00]作曲: Mock Composer\n[00:00.001]作词: Mock Writer\n[00:03.50]First invented line\n\
+         [00:07.00]Second invented line\n"
+    );
+    assert_eq!(
+        recv(env.host.lyrics(ID, track(1010))).unwrap(),
+        None,
+        "only a credit"
+    );
+}
+
 #[test]
 fn word_timed_lyrics_come_as_enhanced_lrc() {
     let mock = quick_mock();

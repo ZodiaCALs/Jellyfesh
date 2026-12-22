@@ -31,6 +31,7 @@
 
 mod api;
 mod catalog;
+mod credits;
 mod discover;
 mod items;
 mod login;

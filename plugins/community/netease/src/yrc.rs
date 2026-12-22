@@ -20,14 +20,18 @@
 //! A stamp before each word starts it; the stamp after the last word ends it
 //! and the line. Spaces stay where the words had them (CJK characters come
 //! without). Credit lines come as JSON, as in NetEase's LRC, and become
-//! plain timed lines. A translation (LRC) goes under the line it translates,
+//! plain timed lines, those without a time (`-1`) at the start of the song
+//! ([`crate::credits`]). A translation (LRC) goes under the line it translates,
 //! with the same stamp, which the core reads as a translation. Word stamps
 //! that start more than a second before their line are read as relative to
 //! it (the older karaoke form). Pieces that do not parse are left out, never
 //! guessed at.
 
+use std::collections::BTreeSet;
+
 use jf_community_common::lrc;
-use serde::Deserialize;
+
+use crate::credits;
 
 /// A translation line belongs to a lyric line that starts this close to it.
 const TRANSLATION_SLACK_MS: u64 = 1000;
@@ -69,20 +73,6 @@ impl Line {
         }
         text.trim_end().to_owned()
     }
-}
-
-/// One JSON credit line: `{"t":0,"c":[{"tx":"作词: "},{"tx":"Someone"}]}`.
-#[derive(Debug, Deserialize)]
-struct CreditLine {
-    t: u64,
-    #[serde(default)]
-    c: Vec<CreditPiece>,
-}
-
-#[derive(Debug, Deserialize)]
-struct CreditPiece {
-    #[serde(default)]
-    tx: String,
 }
 
 /// Text that cannot be read as a stamp, on one line, spaces collapsed.
@@ -185,23 +175,15 @@ fn words(body: &str, line_start: u64) -> (Vec<Word>, String) {
 }
 
 /// Reads YRC text. Lines that are neither stamped lines nor JSON credits
-/// are skipped.
+/// are skipped; credits come first, those without a time at the start of
+/// the song on stamps no sung line has ([`credits::place`]).
 pub fn parse(text: &str) -> Vec<Line> {
     let mut lines = Vec::new();
+    let mut found = Vec::new();
     for raw in text.lines() {
         let line = raw.trim_end_matches('\r').trim();
-        if line.starts_with('{') {
-            if let Ok(credit) = serde_json::from_str::<CreditLine>(line) {
-                let text: String = credit.c.iter().map(|p| p.tx.as_str()).collect();
-                let text = clean(&text);
-                if !text.is_empty() {
-                    lines.push(Line {
-                        start_ms: credit.t,
-                        words: Vec::new(),
-                        text,
-                    });
-                }
-            }
+        if let Some(credit) = credits::parse(line) {
+            found.push(credit);
             continue;
         }
         let Some((start, _, len)) = stamp(line, '[', ']') else {
@@ -218,9 +200,19 @@ pub fn parse(text: &str) -> Vec<Line> {
             text,
         });
     }
-    // In time order; lines with the same start keep theirs.
-    lines.sort_by_key(|l| l.start_ms);
-    lines
+    let taken: BTreeSet<u64> = lines.iter().map(|l| l.start_ms).collect();
+    let mut all: Vec<Line> = credits::place(found, &taken)
+        .into_iter()
+        .map(|(start_ms, text)| Line {
+            start_ms,
+            words: Vec::new(),
+            text: clean(&text),
+        })
+        .collect();
+    all.append(&mut lines);
+    // In time order; lines with the same start keep theirs (a credit first).
+    all.sort_by_key(|l| l.start_ms);
+    all
 }
 
 /// For each line, the translation line that starts closest to it (within a
@@ -325,6 +317,20 @@ mod tests {
         let lines = parse("[60000,1000](0,400,0)Mo(400,600,0)ment\n");
         assert_eq!(lines[0].words[0].start_ms, 60_000);
         assert_eq!(lines[0].words[1].end_ms, 61_000);
+    }
+
+    #[test]
+    fn credits_without_a_time_start_the_song() {
+        // The credit line Jellyfesh v0.1.1 showed raw (NetEase's time -1), with a sung line.
+        let elrc = to_elrc(
+            "{\"t\":-1,\"c\":[{\"tx\":\"作曲: \"},{\"tx\":\"Alexander Hansen\"}]}\n\
+             [2000,1000](2000,500,0)Hold (2500,500,0)on\n",
+            None,
+        );
+        assert_eq!(
+            elrc.as_deref(),
+            Some("[00:00.00]作曲: Alexander Hansen\n[00:02.00]<00:02.00>Hold <00:02.50>on<00:03.00>\n")
+        );
     }
 
     #[test]
