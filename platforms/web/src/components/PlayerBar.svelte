@@ -309,12 +309,12 @@
     color: var(--jf-accent-text);
   }
   .title {
-    font-size: calc(15px * var(--jf-text-scale, 1));
+    font-size: calc(14px * var(--jf-text-scale, 1));
     font-weight: 600;
     color: var(--jf-ink-90);
   }
   .second {
-    font-size: calc(12.5px * var(--jf-text-scale, 1));
+    font-size: calc(12px * var(--jf-text-scale, 1));
     color: var(--jf-ink-70);
   }
   .lyric-line {

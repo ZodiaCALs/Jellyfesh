@@ -123,12 +123,10 @@
     color: var(--jf-ink-90);
     font: inherit;
     font-size: calc(12px * var(--jf-text-scale, 1));
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
-    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
   }
   .badge:hover {
     background: var(--jf-fill-hover);
@@ -168,8 +166,8 @@
   }
   .heading {
     padding-bottom: 4px;
-    font-size: calc(12px * var(--jf-text-scale, 1));
-    font-weight: 700;
+    font-size: calc(11px * var(--jf-text-scale, 1));
+    font-weight: 600;
     color: var(--jf-ink-70);
   }
   .why {
