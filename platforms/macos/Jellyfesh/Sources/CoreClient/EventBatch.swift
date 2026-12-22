@@ -23,7 +23,7 @@ enum EventBatch {
 
     private enum SliceKind: Hashable {
         case playback, queue, nowPlaying, lyrics, theme, settings, devices, sources, remote, scanProgress, library
-        case aiLyrics, look, pro, update, sourceLibrary, downloads, forYou, aiSorting, radio
+        case aiLyrics, look, pro, update, sourceLibrary, downloads, forYou, aiSorting, radio, trial
 
         init?(_ event: CoreEvent) {
             switch event {
@@ -49,6 +49,7 @@ enum EventBatch {
             case .forYou: self = .forYou
             case .aiSorting: self = .aiSorting
             case .radio: self = .radio
+            case .trial: self = .trial
             // Each import's last update is the one that counts, but imports are kept apart; so
             // are a Shuffle's gathering updates, whose last says it is done (ADR-0044).
             case .scan, .playlistCreated, .signIn, .searchResults, .browsePage, .buffering,

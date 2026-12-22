@@ -75,6 +75,27 @@ final class SettingsStore {
         }
     }
 
+    /// Tries a change of the looks on the whole app (ADR-0046): like `update`, but nothing is saved
+    /// until Keep. The page's controls show it at once.
+    func tryLooks(_ change: (inout AppSettings) -> Void) {
+        var next = current
+        change(&next)
+        guard next != current else { return }
+        draft = next
+        onChange?(next)
+        let id = client.send(.trySettings(next))
+        tracker.watch(id) { [weak self] message in
+            self?.clearDraft()
+            self?.toasts.show(message)
+        }
+        draftExpiry?.cancel()
+        draftExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.clearDraft()
+        }
+    }
+
     // MARK: Appearance
 
     func setAppearance(_ value: AppearanceOption) { update { $0.appearance = value } }

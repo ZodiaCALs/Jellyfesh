@@ -6,13 +6,15 @@
 // its version. AI Lyrics adds its On-Device Models (Download, Cancel, Delete… asked first) and the
 // origins it may send audio to (Stop Allowing). Customize and other appearance plugins add Reset to
 // Defaults. A Pro extension says so while Pro is inactive. Install from File… is in the heading
-// where the build may install plugins.
+// where the build may install plugins. An appearance plugin's settings are tried on the whole app
+// before they are kept (ADR-0046); closing its row or leaving the section undoes them.
 
 import SwiftUI
 
 struct ExtensionsSettings: View {
     @Environment(AppModel.self) private var model
     @Environment(SourcesStore.self) private var sources
+    @Environment(TrialStore.self) private var trial
     /// The extensions shown open.
     @State private var expanded: Set<String> = []
 
@@ -25,7 +27,13 @@ struct ExtensionsSettings: View {
                     ExtensionRow(plugin: plugin, expanded: Binding(
                         get: { expanded.contains(plugin.id) },
                         set: { open in
-                            if open { expanded.insert(plugin.id) } else { expanded.remove(plugin.id) }
+                            if open {
+                                expanded.insert(plugin.id)
+                            } else {
+                                expanded.remove(plugin.id)
+                                // Its tried settings go with the form that showed them.
+                                if trial.state.plugin == plugin.id { trial.leave() }
+                            }
                         }
                     ))
                 }
@@ -45,6 +53,7 @@ struct ExtensionsSettings: View {
         .formStyle(.grouped)
         .connectSourceFlow(.constant(nil), in: .extensions)
         .onAppear(perform: reveal)
+        .onDisappear { trial.leave() }
         .onChange(of: model.extensionsFocus) { _, _ in
             reveal()
         }

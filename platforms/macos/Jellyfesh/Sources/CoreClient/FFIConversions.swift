@@ -1638,13 +1638,41 @@ extension CoreState {
                   aiLyrics: AiLyricsState(s.aiLyrics), look: LookState(s.look), pro: ProState(s.pro),
                   update: UpdateState(s.update), sourceLibrary: SourceLibraryState(s.sourceLibrary),
                   downloads: DownloadsState(s.downloads), aiSorting: AiSortingState(s.aiSorting),
-                  radio: RadioState(s.radio))
+                  radio: RadioState(s.radio), trial: TrialState(s.trial))
     }
 }
 
 extension RadioState {
     init(_ r: RadioSnapshot) {
         self.init(version: r.version, on: r.on, seeds: r.seeds, finding: r.finding)
+    }
+}
+
+extension TrialState {
+    init(_ t: TrialSnapshot) {
+        self.init(version: t.version, active: t.active, changes: t.changes.map(TrialChangeKind.init),
+                  plugin: t.plugin, pluginSettingsJSON: t.pluginSettingsJson, needsPro: t.needsPro,
+                  keeping: t.keeping)
+    }
+}
+
+extension TrialChangeKind {
+    init(_ c: TrialChange) {
+        switch c {
+        case .theme: self = .theme
+        case .accent: self = .accent
+        case .transparency: self = .transparency
+        case .glassStyle: self = .glassStyle
+        case .panelMaterial: self = .panelMaterial
+        case .backdrop: self = .backdrop
+        case .fluidMotion: self = .fluidMotion
+        case .lyricsSize: self = .lyricsSize
+        case .lyricsAlign: self = .lyricsAlign
+        case .translation: self = .translation
+        case .romanization: self = .romanization
+        case .lyricsBar: self = .lyricsBar
+        case .plugin: self = .plugin
+        }
     }
 }
 
@@ -1687,6 +1715,7 @@ extension CoreEvent {
         case .radio(let snapshot): self = .radio(RadioState(snapshot))
         case .refreshed(let request, let error): self = .refreshed(request: request, error: error)
         case .collectionLoading(let update): self = .collectionLoading(CollectionLoadingProgress(update))
+        case .trial(let snapshot): self = .trial(TrialState(snapshot))
         }
     }
 }
@@ -1897,6 +1926,10 @@ extension CoreCommand {
         case .removeAllDownloads: return .removeAllDownloads
         case .refresh(let target): return .refresh(page: target.ffi)
         case .cancelCollectionLoading(let request): return .cancelCollectionLoading(request: request)
+        case .trySettings(let settings): return .trySettings(settings: settings.ffi)
+        case .tryPluginSettings(let id, let json): return .tryPluginSettings(id: id, settingsJson: json)
+        case .keepTrial: return .keepTrial
+        case .undoTrial: return .undoTrial
         }
     }
 }

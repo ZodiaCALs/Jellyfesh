@@ -6887,6 +6887,50 @@
         }
       }
     },
+    "Keep": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このままにする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留"
+          }
+        }
+      }
+    },
+    "Keep it, or Undo to go back.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このままにするか、元に戻すかを選べます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以保留，或撤销以恢复原样。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以保留，或復原以回到原樣。"
+          }
+        }
+      }
+    },
     "Keep on Top": {
       "localizations": {
         "ja": {
@@ -6927,6 +6971,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放音樂時關閉視窗，保留迷你播放器。"
+          }
+        }
+      }
+    },
+    "Keeping it needs Jellyfesh Pro.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このままにするには Jellyfesh Pro が必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留需要 Jellyfesh Pro。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留需要 Jellyfesh Pro。"
           }
         }
       }
@@ -14667,6 +14733,28 @@
         }
       }
     },
+    "Trying a new look.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい外観を試しています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在试用新外观。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在試用新外觀。"
+          }
+        }
+      }
+    },
     "Turn Off Apple Music": {
       "localizations": {
         "ja": {
@@ -14773,6 +14861,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "不明確"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元に戻す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復原"
           }
         }
       }

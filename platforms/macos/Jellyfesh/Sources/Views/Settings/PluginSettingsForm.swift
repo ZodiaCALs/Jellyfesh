@@ -4,7 +4,8 @@
 // profile 1.6 fonts (ADR-0039), in a searchable list of the presets and this Mac's families.
 // Text is sent on Return, when its field loses focus and before a sign-in starts; sliders when they
 // are let go; colours once the colour panel rests; everything else at once. Secrets never show the
-// stored value.
+// stored value. An appearance plugin's settings (Customize) are tried on the whole app before they
+// are kept (ADR-0046): the form shows the tried ones, and its sliders try while they are dragged.
 
 import SwiftUI
 
@@ -53,7 +54,7 @@ private struct SchemaFieldRow: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let current = SchemaForm.current(settingsJSON: plugin.settingsJSON, field: field)
+        let current = SchemaForm.current(settingsJSON: sources.shownSettingsJSON(of: plugin), field: field)
         Group {
             switch field.kind {
             case .text(let secret, _):
@@ -80,7 +81,7 @@ private struct SchemaFieldRow: View {
                 }
             case .slider(let low, let high, let step, let integer):
                 SchemaSlider(title: field.title, value: current?.doubleValue ?? low, range: low...high, step: step,
-                             integer: integer) { value in
+                             integer: integer, live: sources.triesSettings(plugin.id)) { value in
                     save(.number(value))
                 }
             case .choice(let options):
@@ -122,6 +123,14 @@ private struct SchemaFieldRow: View {
         }
         .onChange(of: focused) { _, isFocused in
             if !isFocused { sources.commitSettings(plugin.id) }
+        }
+        .onChange(of: current) { _, now in
+            // Tried settings that go (Undo) show the kept ones again in the fields that hold a copy.
+            guard sources.triesSettings(plugin.id), !focused else { return }
+            if case .text(let secret, _) = field.kind, !secret {
+                text = now?.stringValue ?? ""
+            }
+            number = now?.doubleValue ?? 0
         }
         .onDisappear { sources.commitSettings(plugin.id) }
     }
@@ -276,18 +285,22 @@ private struct SchemaFontPicker: View {
     }
 }
 
-/// A number between two bounds: the value beside the slider, sent when the slider is let go.
+/// A number between two bounds: the value beside the slider, sent when the slider is let go, or
+/// while it is dragged when the setting is tried (`live`, ADR-0046) so the whole app follows it.
 private struct SchemaSlider: View {
     var title: String
     var value: Double
     var range: ClosedRange<Double>
     var step: Double?
     var integer: Bool
+    var live = false
     var onCommit: (Double) -> Void
 
     @State private var draft: Double?
     /// The value sent, shown until the core reports it.
     @State private var sent: Double?
+    /// When a live slider last sent: a value at most every 80 ms while it is dragged.
+    @State private var liveSent = Date.distantPast
 
     var body: some View {
         let shown = draft ?? sent ?? value
@@ -310,7 +323,10 @@ private struct SchemaSlider: View {
 
     @ViewBuilder private var slider: some View {
         let binding = Binding(get: { Swift.min(Swift.max(draft ?? sent ?? value, range.lowerBound), range.upperBound) },
-                              set: { draft = $0 })
+                              set: { moved in
+                                  draft = moved
+                                  sendLive(moved)
+                              })
         if let step, step > 0 {
             Slider(value: binding, in: range, step: step, onEditingChanged: finish)
                 .accessibilityLabel(Text(title))
@@ -324,10 +340,23 @@ private struct SchemaSlider: View {
         guard !editing, let chosen = draft else { return }
         let committed = integer ? chosen.rounded() : chosen
         draft = nil
-        if committed != value {
+        liveSent = .distantPast
+        if committed != value && committed != sent {
             sent = committed
             onCommit(committed)
         }
+    }
+
+    /// A tried setting follows the slider while it moves.
+    private func sendLive(_ moved: Double) {
+        guard live else { return }
+        let now = Date()
+        guard now.timeIntervalSince(liveSent) >= 0.08 else { return }
+        let value = integer ? moved.rounded() : moved
+        guard value != (sent ?? self.value) else { return }
+        liveSent = now
+        sent = value
+        onCommit(value)
     }
 }
 

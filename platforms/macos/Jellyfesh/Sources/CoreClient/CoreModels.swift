@@ -1835,6 +1835,8 @@ struct CoreState: Equatable, Sendable {
     var aiSorting: AiSortingState = .empty
     /// Radio (v0.1.0, ADR-0035).
     var radio: RadioState = .off
+    /// Looks being tried (ADR-0046).
+    var trial: TrialState = .none
 }
 
 /// What the core reports (`Event`).
@@ -1885,6 +1887,39 @@ enum CoreEvent: Equatable, Sendable {
     case refreshed(request: CommandID, error: String?)
     /// How a Shuffle gathering a source's whole list goes (v0.1.1, ADR-0044).
     case collectionLoading(CollectionLoadingProgress)
+    /// The `Trial` slice changed: looks being tried (ADR-0046).
+    case trial(TrialState)
+}
+
+// MARK: - Trying looks (ADR-0046)
+
+/// What a trial of looks changes (`TrialChange`), in the order the pages show them.
+enum TrialChangeKind: String, CaseIterable, Hashable, Sendable {
+    case theme, accent, transparency, glassStyle, panelMaterial, backdrop, fluidMotion
+    case lyricsSize, lyricsAlign, translation, romanization, lyricsBar
+    /// The appearance plugin's settings (Customize's page).
+    case plugin
+}
+
+/// Looks being tried (`TrialSnapshot`): from Settings › Appearance or Customize's page, shown on
+/// the whole app and saved only by Keep. While `active` the page shows the bar with Undo and Keep;
+/// its controls show the tried values (the settings slice; `pluginSettingsJSON` for the plugin's
+/// form). The core keeps it in memory only.
+struct TrialState: Hashable, Sendable {
+    var version: UInt64
+    var active: Bool
+    var changes: [TrialChangeKind]
+    /// The appearance plugin whose settings are tried.
+    var plugin: String?
+    /// Those settings (JSON, defaults filled in).
+    var pluginSettingsJSON: String?
+    /// It tries a Pro look while Pro is off: Keep opens the Pro sheet.
+    var needsPro: Bool
+    /// Keep was chosen and waits for Pro: the core keeps the trial once Pro is active.
+    var keeping: Bool
+
+    static let none = TrialState(version: 0, active: false, changes: [], plugin: nil, pluginSettingsJSON: nil,
+                                 needsPro: false, keeping: false)
 }
 
 // MARK: - Refresh and whole lists (v0.1.1, ADR-0044)
@@ -2238,4 +2273,14 @@ enum CoreCommand: Equatable, Sendable {
     case refresh(RefreshTarget)
     /// Cancel on a Shuffle's "Loading Songs…" (`request`: its `playCollection`): the queue stays.
     case cancelCollectionLoading(request: CommandID)
+    // Trying looks (ADR-0046)
+    /// Tries the looks of a modified copy of the settings (Settings › Appearance): the whole app
+    /// shows them, nothing is saved; its other fields are ignored.
+    case trySettings(AppSettings)
+    /// Tries an appearance plugin's settings (Customize): its look shows, Pro or not.
+    case tryPluginSettings(id: String, json: String)
+    /// Keep: saves the trial; one with a Pro look while Pro is off waits for Pro.
+    case keepTrial
+    /// Undo: the saved looks again. Sent when the page is left without Keep.
+    case undoTrial
 }

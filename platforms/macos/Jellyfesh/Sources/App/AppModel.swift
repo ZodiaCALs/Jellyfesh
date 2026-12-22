@@ -66,6 +66,8 @@ final class AppModel {
     let aiSorting: AiSortingStore
     /// Radio (v0.1.0, ADR-0035).
     let radio: RadioStore
+    /// Looks being tried (ADR-0046).
+    let trial: TrialStore
     /// The welcome guide (ADR-0042).
     let welcome: WelcomeStore
     /// Each page's Refresh, and a Shuffle gathering a source's whole list (v0.1.1, ADR-0044).
@@ -134,6 +136,11 @@ final class AppModel {
         forYou = ForYouStore(client: client, tracker: tracker, toasts: toasts)
         aiSorting = AiSortingStore(client: client, tracker: tracker, toasts: toasts)
         radio = RadioStore(client: client, tracker: tracker, toasts: toasts)
+        let trial = TrialStore(client: client)
+        // Customize's form shows the tried settings, and forgets what it sent once they go.
+        sources.trialState = { [trial] in trial.state }
+        trial.onChange = { [sources] before, after in sources.trialChanged(before: before, after: after) }
+        self.trial = trial
         welcome = WelcomeStore()
         refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
         gathering = GatheringStore(client: client, toasts: toasts)
@@ -287,6 +294,7 @@ final class AppModel {
         downloads.apply(state.downloads)
         aiSorting.apply(state.aiSorting)
         radio.apply(state.radio)
+        trial.apply(state.trial)
     }
 
     func handle(_ events: [CoreEvent]) {
@@ -383,6 +391,8 @@ final class AppModel {
                 refresh.apply(refreshed: request, error: error)
             case .collectionLoading(let progress):
                 gathering.apply(progress)
+            case .trial(let state):
+                trial.apply(state)
             }
         }
         if mediaChanged {

@@ -5,9 +5,10 @@
 // previews, Fluid (Pro) and its motion among them; the lyrics' size, alignment,
 // translation and romanization, the lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player
 // (ADR-0026 §4: Keep on Top, Open When the Window Is Closed, Show Lyrics Line); the app icon
-// (ADR-0017); and Customize…, which opens Settings › Extensions › Customize (ADR-0020). Every change
-// applies at once and the core keeps it (SetSettings); sliders send their value when they are let
-// go.
+// (ADR-0017); and Customize…, which opens Settings › Extensions › Customize (ADR-0020). Every look
+// is tried on the whole app first (TrySettings, ADR-0046), sliders while they move, and Settings'
+// trial bar keeps or undoes it; leaving the section undoes what was not kept. Reduce Motion and
+// Transparency, Desktop Lyrics, the mini player and the app icon apply at once (SetSettings).
 
 import SwiftUI
 
@@ -16,10 +17,14 @@ struct AppearanceSettings: View {
     @Environment(ProStore.self) private var pro
     @Environment(SettingsStore.self) private var settings
     @Environment(ThemeStore.self) private var theme
+    @Environment(LookStore.self) private var look
+    @Environment(TrialStore.self) private var trial
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
     @State private var hueDraft: Double?
     @State private var transparencyDraft: Double?
+    /// When a slider last tried its value while it moved: at most every 80 ms (ADR-0046).
+    @State private var lastLiveTry = Date.distantPast
 
     var body: some View {
         SettingsCardsColumn {
@@ -32,12 +37,14 @@ struct AppearanceSettings: View {
             appIconCard
             customizeCard
         }
+        // Another section, another page or the window closing: looks tried here and not kept go.
+        .onDisappear { trial.leave() }
     }
 
     private var themeCard: some View {
         let current = settings.current
         return SettingsCard(title: "Theme", note: Text("Light, dark, or the same as macOS.")) {
-            ThemeChoices(selection: current.appearance) { settings.setAppearance($0) }
+            ThemeChoices(selection: current.appearance) { value in settings.tryLooks { $0.appearance = value } }
                 .padding(.vertical, Tokens.Space.s3)
         }
     }
@@ -50,23 +57,31 @@ struct AppearanceSettings: View {
                                   get: { current.hueSource == .artwork },
                                   set: { follow in
                                       // Turning it off keeps the colour shown now.
-                                      settings.setHueSource(follow ? .artwork
-                                          : .fixed(hue: AccentChoices.normalize(theme.hue)))
+                                      let source: HueSourceOption = follow ? .artwork
+                                          : .fixed(hue: AccentChoices.normalize(theme.hue))
+                                      settings.tryLooks { $0.hueSource = source }
                                   }
                               ))
             if case .fixed(let hue) = current.hueSource {
                 SettingsDivider()
                 AccentSwatches(selected: AccentChoices.swatchIndex(current.hueSource)) { swatch in
                     hueDraft = nil
-                    settings.setHueSource(.fixed(hue: swatch))
+                    settings.tryLooks { $0.hueSource = .fixed(hue: swatch) }
                 }
                 .padding(.vertical, Tokens.Space.s2)
                 SettingsDivider()
                 SettingsRow("Custom") {
                     HStack(spacing: Tokens.Space.s3) {
-                        HueSlider(hue: Binding(get: { hueDraft ?? Double(hue) }, set: { hueDraft = $0 })) { value in
-                            settings.setHueSource(.fixed(hue: AccentChoices.normalize(Float(value))))
+                        // The hue is tried while the thumb moves (ADR-0046).
+                        HueSlider(hue: Binding(get: { hueDraft ?? Double(hue) }, set: { value in
+                            hueDraft = value
+                            let fixed = AccentChoices.normalize(Float(value))
+                            tryWhileMoving { $0.hueSource = .fixed(hue: fixed) }
+                        })) { value in
+                            let fixed = AccentChoices.normalize(Float(value))
+                            settings.tryLooks { $0.hueSource = .fixed(hue: fixed) }
                             hueDraft = nil
+                            lastLiveTry = .distantPast
                         }
                         AccentPreview(hue: Float(hueDraft ?? Double(hue)))
                     }
@@ -84,12 +99,17 @@ struct AppearanceSettings: View {
                     Text("Solid")
                         .lookFont(size: 13)
                         .foregroundStyle(palette[Tokens.Ink.ink70])
-                    Slider(value: Binding(get: { transparency }, set: { transparencyDraft = $0 }),
+                    // Transparency is tried while the slider moves (ADR-0046).
+                    Slider(value: Binding(get: { transparency }, set: { value in
+                               transparencyDraft = value
+                               tryWhileMoving { $0.transparency = Float(value) }
+                           }),
                            in: 0...1, step: 0.05,
                            onEditingChanged: { editing in
                                if !editing, let value = transparencyDraft {
-                                   settings.setTransparency(Float(value))
+                                   settings.tryLooks { $0.transparency = Float(value) }
                                    transparencyDraft = nil
+                                   lastLiveTry = .distantPast
                                }
                            })
                     .accessibilityLabel(Text("Transparency"))
@@ -117,8 +137,8 @@ struct AppearanceSettings: View {
     }
 
     /// Glass Style (ADR-0039, Jellyfesh Pro): a recipe over every glass grade, which the preview
-    /// above draws as the look carries it. Without Pro a style other than Standard opens the Pro
-    /// sheet and the choice stays; solid glass has no style to change.
+    /// above draws as the look carries it. Without Pro a style is tried all the same (ADR-0046):
+    /// keeping one other than Standard opens the Pro sheet. Solid glass has no style to change.
     private var glassStyleRow: some View {
         SettingsRow("Glass Style",
                     help: "How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.") {
@@ -127,8 +147,7 @@ struct AppearanceSettings: View {
                     ProBadge()
                 }
                 Picker("Glass Style", selection: Binding(get: { settings.current.glassStyle }, set: { style in
-                    if SettingsStore.needsPro(style), !pro.require() { return }
-                    settings.setGlassStyle(style)
+                    settings.tryLooks { $0.glassStyle = style }
                 })) {
                     ForEach(GlassStyleOption.allCases, id: \.self) { style in
                         Text(style.title).tag(style)
@@ -150,7 +169,7 @@ struct AppearanceSettings: View {
             : "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them."
         return SettingsRow("Panel Material", help: help) {
             Picker("Panel Material", selection: Binding(get: { settings.current.panelMaterial },
-                                                         set: { settings.setPanelMaterial($0) })) {
+                                                         set: { value in settings.tryLooks { $0.panelMaterial = value } })) {
                 ForEach(PanelMaterial.allCases, id: \.self) { material in
                     Text(material.title).tag(material)
                 }
@@ -166,9 +185,9 @@ struct AppearanceSettings: View {
         let current = settings.current
         return SettingsCard(title: "Now Playing Backdrop", note: Text("Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.")) {
             BackdropChoices(selection: current.nowPlayingBackground, proActive: pro.isActive) { backdrop in
-                // Fluid is Jellyfesh Pro (ADR-0039): without it the Pro sheet opens instead.
-                if SettingsStore.needsPro(backdrop), !pro.require() { return }
-                settings.setNowPlayingBackground(backdrop)
+                // Fluid is Jellyfesh Pro (ADR-0039): tried without it too; keeping it opens the Pro
+                // sheet (ADR-0046).
+                settings.tryLooks { $0.nowPlayingBackground = backdrop }
             }
             .padding(.vertical, Tokens.Space.s3)
             Text("Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.")
@@ -176,11 +195,12 @@ struct AppearanceSettings: View {
                 .foregroundStyle(palette[Tokens.Ink.ink70])
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, Tokens.Space.s3)
-            if current.nowPlayingBackground == .fluid && pro.isActive {
+            // Its motion, while Fluid is drawn: with Pro, or while it is tried.
+            if look.state.backdrop == .fluid {
                 SettingsDivider()
                 SettingsRow("Fluid Motion") {
                     Picker("Fluid Motion", selection: Binding(get: { settings.current.fluidMotion },
-                                                               set: { settings.setFluidMotion($0) })) {
+                                                               set: { value in settings.tryLooks { $0.fluidMotion = value } })) {
                         ForEach(FluidMotionOption.allCases, id: \.self) { motion in
                             Text(motion.title).tag(motion)
                         }
@@ -197,7 +217,8 @@ struct AppearanceSettings: View {
         let current = settings.current
         return SettingsCard(title: "Lyrics", note: Text("Lyrics come from the song's tags or from an .lrc, .ttml or .vtt file with the same name beside it. Jellyfesh never transliterates: romanization shows only when the lyrics carry it.")) {
             SettingsRow("Lyrics Size") {
-                Picker("Lyrics Size", selection: Binding(get: { current.lyricsSize }, set: { settings.setLyricsSize($0) })) {
+                Picker("Lyrics Size", selection: Binding(get: { current.lyricsSize },
+                                                         set: { value in settings.tryLooks { $0.lyricsSize = value } })) {
                     Text("Small").tag(LyricsSizeOption.small)
                     Text("Medium").tag(LyricsSizeOption.medium)
                     Text("Large").tag(LyricsSizeOption.large)
@@ -208,7 +229,8 @@ struct AppearanceSettings: View {
             }
             SettingsDivider()
             SettingsRow("Lyrics Alignment") {
-                Picker("Lyrics Alignment", selection: Binding(get: { current.lyricsAlign }, set: { settings.setLyricsAlign($0) })) {
+                Picker("Lyrics Alignment", selection: Binding(get: { current.lyricsAlign },
+                                                              set: { value in settings.tryLooks { $0.lyricsAlign = value } })) {
                     Text("Start").tag(LyricsAlignOption.start)
                     Text("Centre").tag(LyricsAlignOption.center)
                 }
@@ -219,13 +241,16 @@ struct AppearanceSettings: View {
             SettingsDivider()
             SettingsToggleRow("Show Translations",
                               help: "A line in another language under each lyric line, when the lyrics have one.",
-                              isOn: Binding(get: { current.showTranslation }, set: { settings.setShowTranslation($0) }))
+                              isOn: Binding(get: { current.showTranslation },
+                                            set: { value in settings.tryLooks { $0.showTranslation = value } }))
             SettingsDivider()
             SettingsToggleRow("Show Romanization", help: "How each line reads in Latin letters, when the lyrics have it.",
-                              isOn: Binding(get: { current.showRomanization }, set: { settings.setShowRomanization($0) }))
+                              isOn: Binding(get: { current.showRomanization },
+                                            set: { value in settings.tryLooks { $0.showRomanization = value } }))
             SettingsDivider()
             SettingsToggleRow("Show Lyrics Bar", help: "The line being sung, under the song's title in the player bar.",
-                              isOn: Binding(get: { current.showLyricsBar }, set: { settings.setShowLyricsBar($0) }))
+                              isOn: Binding(get: { current.showLyricsBar },
+                                            set: { value in settings.tryLooks { $0.showLyricsBar = value } }))
             SettingsDivider()
             SettingsToggleRow("Desktop Lyrics",
                               help: "The line being sung and the next one, in a window that stays above other apps.",
@@ -259,6 +284,15 @@ struct AppearanceSettings: View {
         SettingsCard(title: "App Icon", note: Text("Automatic uses Ice in light appearance and Steel in dark appearance. Other choices change the Dock icon while Jellyfesh is open; Finder keeps Ice.")) {
             AppIconPicker()
         }
+    }
+
+    /// A slider's value tried on the whole app while it moves, at most every 80 ms; the value it is
+    /// let go at is always tried.
+    private func tryWhileMoving(_ change: (inout AppSettings) -> Void) {
+        let now = Date()
+        guard now.timeIntervalSince(lastLiveTry) >= 0.08 else { return }
+        lastLiveTry = now
+        settings.tryLooks(change)
     }
 
     private var customizeCard: some View {

@@ -209,11 +209,40 @@ final class SourcesStore {
         send(.installPlugin(path: path))
     }
 
-    /// Reset to Defaults: the core restores a plugin's settings (Customize's look, for one).
+    /// Reset to Defaults: the core restores a plugin's settings. An appearance plugin's defaults are
+    /// tried like any change of its settings (`{}` is every default; ADR-0046).
     func resetSettings(_ id: String) {
         editedSettings[id] = nil
         sentSettings[id] = nil
-        send(.resetPluginSettings(plugin: id))
+        if triesSettings(id) {
+            sentSettings[id] = "{}"
+            send(.tryPluginSettings(id: id, json: "{}"))
+        } else {
+            send(.resetPluginSettings(plugin: id))
+        }
+    }
+
+    // MARK: Trying looks (ADR-0046)
+
+    /// The core's trial of looks, for the settings an appearance plugin's form shows.
+    @ObservationIgnored var trialState: () -> TrialState = { .none }
+
+    /// Whether a plugin's settings are tried before they are kept: an appearance plugin's (Customize).
+    func triesSettings(_ id: String) -> Bool {
+        plugin(id).map { TrialRules.triesSettings(capabilities: $0.capabilities) } ?? false
+    }
+
+    /// The settings a plugin's form shows: the tried ones while the trial holds them.
+    func shownSettingsJSON(of plugin: SourcePlugin) -> String {
+        TrialRules.shownSettings(trialState(), plugin: plugin.id, stored: plugin.settingsJSON)
+    }
+
+    /// The trial changed: a plugin whose settings it no longer tries forgets what its form sent, so
+    /// the next change builds on the settings stored (Undo) or kept.
+    func trialChanged(before: TrialState, after: TrialState) {
+        guard let id = before.plugin, after.plugin != id || !after.active else { return }
+        sentSettings[id] = nil
+        editedSettings[id] = nil
     }
 
     func uninstall(_ id: String) {
@@ -243,8 +272,13 @@ final class SourcesStore {
         send(.allowCommunityPlugins)
     }
 
+    /// Saves a plugin's settings, or tries them for an appearance plugin (ADR-0046).
     func saveSettings(_ id: String, json: String) {
-        send(.setPluginSettings(id: id, json: json))
+        if triesSettings(id) {
+            send(.tryPluginSettings(id: id, json: json))
+        } else {
+            send(.setPluginSettings(id: id, json: json))
+        }
     }
 
     /// Notes a value typed into one of a plugin's settings; `commitSettings` sends it.
@@ -261,7 +295,7 @@ final class SourcesStore {
     /// Sends what was typed into a plugin's settings, when it changes anything.
     func commitSettings(_ id: String) {
         guard let edits = editedSettings.removeValue(forKey: id), !edits.isEmpty,
-              let base = sentSettings[id] ?? plugin(id)?.settingsJSON
+              let base = sentSettings[id] ?? plugin(id).map(shownSettingsJSON(of:))
         else { return }
         var json = base
         for (key, value) in edits.sorted(by: { $0.key < $1.key }) {

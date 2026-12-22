@@ -4,7 +4,8 @@
 // web's (`layout.reading`). The groups are the web's cards over the field; the player bar floats
 // over them like every page. ⌘, and the app menu's Settings… open the page, About Jellyfesh its
 // About section. Every change goes to the core as a settings command, and the app applies the
-// appearance ones.
+// appearance ones. Looks are tried on the whole app before they are kept (ADR-0046): while they
+// are, a bar under the tabs says so with Undo and Keep, and leaving the section undoes them.
 
 import SwiftUI
 
@@ -28,6 +29,7 @@ struct SettingsPage: View {
                     options: SettingsTab.allCases.map { PillTabs<SettingsTab>.Option(value: $0, title: $0.title) },
                     label: "Settings"
                 )
+                TrialBar()
             }
             .frame(maxWidth: Self.readingWidth, alignment: .leading)
             .padding(.horizontal, margin)
