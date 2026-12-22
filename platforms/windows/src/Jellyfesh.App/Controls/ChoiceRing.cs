@@ -11,15 +11,16 @@ namespace Jellyfesh.App.Controls;
 /// <summary>
 /// The ring around a choice's picture in Settings › Appearance (Theme, Now Playing Backdrop), as
 /// macOS draws it: the picture 4 epx inside a ring of radius r-lg, line-soft and 1 epx wide, the
-/// accent and 2 epx wide on the chosen one, never moving the picture. It follows the radio button
-/// it is in (JfChoiceTileStyle), whose label below takes the accent text when chosen.
+/// accent and 2 epx wide on the chosen one, never moving the picture; nothing changes under the
+/// pointer. It follows the radio button it is in (JfChoiceTileStyle), whose label below takes the
+/// accent text when chosen. The ring lies over the picture and under anything after it, such as
+/// the Pro badge on its corner.
 /// </summary>
 public sealed partial class ChoiceRing : Grid
 {
     /// <summary>The ring, over the picture and reaching out across the padding (so its width never moves the picture).</summary>
     private readonly Border _ring = new() { IsHitTestVisible = false, Margin = new Thickness(-4) };
     private ToggleButton? _choice;
-    private bool _hovered;
 
     public ChoiceRing()
     {
@@ -37,9 +38,6 @@ public sealed partial class ChoiceRing : Grid
         {
             _choice.Checked -= OnChanged;
             _choice.Unchecked -= OnChanged;
-            _choice.PointerEntered -= OnEntered;
-            _choice.PointerExited -= OnExited;
-            _choice.PointerCanceled -= OnExited;
             _choice = null;
         }
 
@@ -50,7 +48,7 @@ public sealed partial class ChoiceRing : Grid
 
         if (!Children.Contains(_ring))
         {
-            Children.Add(_ring); // last, over the picture
+            Children.Insert(Math.Min(1, Children.Count), _ring); // over the picture, under a badge
         }
 
         DependencyObject? node = this;
@@ -64,9 +62,6 @@ public sealed partial class ChoiceRing : Grid
         {
             _choice.Checked += OnChanged;
             _choice.Unchecked += OnChanged;
-            _choice.PointerEntered += OnEntered;
-            _choice.PointerExited += OnExited;
-            _choice.PointerCanceled += OnExited;
         }
 
         Draw();
@@ -74,23 +69,11 @@ public sealed partial class ChoiceRing : Grid
 
     private void OnChanged(object sender, RoutedEventArgs e) => Draw();
 
-    private void OnEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-    {
-        _hovered = true;
-        Draw();
-    }
-
-    private void OnExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-    {
-        _hovered = false;
-        Draw();
-    }
-
     private void Draw()
     {
         var chosen = _choice?.IsChecked == true;
         var resources = Application.Current.Resources;
         _ring.BorderThickness = new Thickness(chosen ? 2 : 1);
-        _ring.BorderBrush = (Brush)resources[chosen ? "JfAccent" : _hovered ? "JfLineStrong" : "JfLineSoft"];
+        _ring.BorderBrush = (Brush)resources[chosen ? "JfAccent" : "JfLineSoft"];
     }
 }

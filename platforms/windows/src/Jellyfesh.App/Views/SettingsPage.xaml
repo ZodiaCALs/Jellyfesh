@@ -17,7 +17,13 @@
     NavigationCacheMode="Enabled">
 
     <Page.Resources>
-        <!-- An accent swatch: a 32 px circle in a 44 px target, with an ink ring when chosen. -->
+        <!-- The page's notes and rows' help in 13 epx, as macOS's settings (this page's own JfSecondaryBodyText). -->
+        <Style x:Key="JfSecondaryBodyText" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
+        </Style>
+
+        <!-- An accent swatch, as macOS's: a 26 px dot in a 44 px target, the chosen one ringed in ink-90 1 px outside it; nothing under the pointer. -->
         <Style x:Key="SwatchStyle" TargetType="RadioButton">
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="44" />
@@ -32,11 +38,7 @@
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
-                                    <VisualState x:Name="PointerOver">
-                                        <VisualState.Setters>
-                                            <Setter Target="Ring.Opacity" Value="0.4" />
-                                        </VisualState.Setters>
-                                    </VisualState>
+                                    <VisualState x:Name="PointerOver" />
                                     <VisualState x:Name="Pressed" />
                                     <VisualState x:Name="Disabled" />
                                 </VisualStateGroup>
@@ -50,8 +52,8 @@
                                     <VisualState x:Name="Indeterminate" />
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Ellipse x:Name="Ring" Width="40" Height="40" Opacity="0" Stroke="{ThemeResource JfInk90}" StrokeThickness="2" />
-                            <Ellipse Width="30" Height="30" Fill="{TemplateBinding Background}" Stroke="{ThemeResource JfLineSoft}" StrokeThickness="1" />
+                            <Ellipse x:Name="Ring" Width="32" Height="32" Opacity="0" Stroke="{ThemeResource JfInk90}" StrokeThickness="2" />
+                            <Ellipse Width="26" Height="26" Fill="{TemplateBinding Background}" />
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -70,8 +72,9 @@
             <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
         </Style>
 
-        <!-- A row inside a group: its title above its description. -->
+        <!-- A row inside a group: its title above its description, as macOS's settings rows (15 epx semibold). -->
         <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
@@ -266,19 +269,19 @@
                                     <RadioButton x:Name="SystemMode" x:Uid="Appearance_System" AutomationProperties.Name="System" Checked="OnModeChecked" GroupName="AppearanceMode" Style="{StaticResource JfChoiceTileStyle}">
                                         <StackPanel Spacing="4">
                                             <controls:ChoiceRing><controls:ThemePreview Kind="System" /></controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_SystemLabel" HorizontalAlignment="Center" Text="System" />
+                                            <TextBlock x:Uid="Appearance_SystemLabel" MaxWidth="80" HorizontalAlignment="Center" Text="System" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
                                     <RadioButton x:Name="LightMode" x:Uid="Appearance_Light" AutomationProperties.Name="Light" Checked="OnModeChecked" GroupName="AppearanceMode" Style="{StaticResource JfChoiceTileStyle}">
                                         <StackPanel Spacing="4">
                                             <controls:ChoiceRing><controls:ThemePreview Kind="Light" /></controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_LightLabel" HorizontalAlignment="Center" Text="Light" />
+                                            <TextBlock x:Uid="Appearance_LightLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Light" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
                                     <RadioButton x:Name="DarkMode" x:Uid="Appearance_Dark" AutomationProperties.Name="Dark" Checked="OnModeChecked" GroupName="AppearanceMode" Style="{StaticResource JfChoiceTileStyle}">
                                         <StackPanel Spacing="4">
                                             <controls:ChoiceRing><controls:ThemePreview Kind="Dark" /></controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_DarkLabel" HorizontalAlignment="Center" Text="Dark" />
+                                            <TextBlock x:Uid="Appearance_DarkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Dark" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
                                 </StackPanel>
@@ -378,8 +381,8 @@
                                     <TextBlock x:Uid="Appearance_GlassStyle" Style="{StaticResource JfBodyText}" Text="Glass Style" />
                                     <TextBlock x:Uid="Appearance_GlassStyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Border Grid.Column="1" Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
-                                    <TextBlock x:Uid="Pro_Badge" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
+                                <Border Grid.Column="1" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
                                 </Border>
                                 <ComboBox
                                     x:Name="GlassStyleBox"
@@ -440,7 +443,7 @@
                                                     <Image x:Name="ArtworkStylePreview" Stretch="UniformToFill" />
                                                 </Grid>
                                             </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleArtworkLabel" HorizontalAlignment="Center" Text="Artwork" />
+                                            <TextBlock x:Uid="Appearance_StyleArtworkLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Artwork" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
                                     <RadioButton x:Name="BlurredCoverStyle" x:Uid="Appearance_StyleBlurredCover" AutomationProperties.Name="Blurred Cover" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
@@ -451,7 +454,7 @@
                                                     <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
                                                 </Grid>
                                             </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" HorizontalAlignment="Center" Text="Blurred Cover" />
+                                            <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Blurred Cover" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
                                     <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
@@ -463,7 +466,7 @@
                                                     <Rectangle Fill="{ThemeResource JfAuroraGlow3}" />
                                                 </Grid>
                                             </controls:ChoiceRing>
-                                            <TextBlock x:Uid="Appearance_StyleMistyLabel" HorizontalAlignment="Center" Text="Misty" />
+                                            <TextBlock x:Uid="Appearance_StyleMistyLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Misty" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
                                     <!-- Fluid (ADR-0039, Jellyfesh Pro): a still picture of the cover's colours in glows. -->
@@ -471,13 +474,12 @@
                                         <StackPanel Spacing="4">
                                             <controls:ChoiceRing>
                                                 <Grid x:Name="FluidPreview" Width="72" Height="48" Background="{ThemeResource JfSky}" CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}" />
-                                            </controls:ChoiceRing>
-                                            <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="4">
-                                                <TextBlock x:Uid="Appearance_StyleFluidLabel" Text="Fluid" />
-                                                <Border Padding="5,0" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
-                                                    <TextBlock x:Uid="Pro_Badge" FontSize="10" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
+                                                <!-- The Pro badge on the ring's corner, as on macOS. -->
+                                                <Border Margin="0,-8,-8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
+                                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
                                                 </Border>
-                                            </StackPanel>
+                                            </controls:ChoiceRing>
+                                            <TextBlock x:Uid="Appearance_StyleFluidLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Fluid" TextAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </RadioButton>
                                 </StackPanel>
@@ -624,11 +626,11 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2">
-                                <TextBlock x:Uid="Appearance_Customize" Style="{StaticResource CardHeading}" Text="Customize…" />
+                                <TextBlock x:Uid="Appearance_Customize" Style="{StaticResource RowTitle}" Text="Customize…" />
                                 <TextBlock x:Uid="Appearance_CustomizeHint" Style="{StaticResource JfSecondaryBodyText}" Text="Corners, glass, type, lyrics style and layout." />
                             </StackPanel>
-                            <Border Grid.Column="1" Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CustomizeNeedsPro), Mode=OneWay}">
-                                <TextBlock x:Uid="Pro_Badge" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
+                            <Border Grid.Column="1" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.CustomizeNeedsPro), Mode=OneWay}">
+                                <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
                             </Border>
                             <FontIcon Grid.Column="2" FontSize="12" Foreground="{ThemeResource JfInk50}" Glyph="&#xE76C;" />
                         </Grid>
@@ -1308,8 +1310,8 @@
                                         <StackPanel Spacing="2">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource CardHeading}" Text="{x:Bind Plugin.Name, Mode=OneWay}" />
-                                                <Border Padding="8,1" VerticalAlignment="Center" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Visibility="{x:Bind shell:Bind.Visible(ShowsProBadge), Mode=OneWay}">
-                                                    <TextBlock x:Uid="Pro_Badge" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" Text="Pro" />
+                                                <Border Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ShowsProBadge), Mode=OneWay}">
+                                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
                                                 </Border>
                                             </StackPanel>
                                             <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Info.Description, Mode=OneWay}" TextWrapping="Wrap" />

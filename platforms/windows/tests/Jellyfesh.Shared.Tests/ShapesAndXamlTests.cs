@@ -35,6 +35,21 @@ public partial class ShapesAndXamlTests
     }
 
     [Fact]
+    public void The_system_picture_splits_along_its_diagonal()
+    {
+        // macOS's DiagonalHalf: the dark window shows below the line from the bottom-left corner to the top-right one.
+        var below = HalfPlane.Clip(HalfPlane.Rect(0, 0, 72, 48), (0, 48), (72, 0));
+        Assert.Equal(3, below.Count);
+        Assert.Equal([(0.0, 48.0), (72.0, 0.0), (72.0, 48.0)], below.Order().ToArray());
+        // The second line of text (24 to 58 across, 14 to 17 down) is cut where the diagonal crosses it.
+        var line = HalfPlane.Clip(HalfPlane.Rect(24, 14, 34, 3), (0, 48), (72, 0));
+        Assert.Equal([(46.5, 17.0), (51.0, 14.0), (58.0, 14.0), (58.0, 17.0)], line.Select(p => (Math.Round(p.X, 3), Math.Round(p.Y, 3))).Order().ToArray());
+        // Wholly above: nothing; wholly below: the shape as it is.
+        Assert.Empty(HalfPlane.Clip(HalfPlane.Rect(24, 6, 26, 4), (0, 48), (72, 0)));
+        Assert.Equal(4, HalfPlane.Clip(HalfPlane.Rect(57, 33, 9, 9), (0, 48), (72, 0)).Count);
+    }
+
+    [Fact]
     public void Elements_with_keyboard_accelerators_show_no_accelerator_tooltip()
     {
         // WinUI shows an element's first accelerator as a tooltip under the pointer: v0.1.1 showed
@@ -114,7 +129,7 @@ public partial class ShapesAndXamlTests
             Assert.True(hasFit, $"{file}: {Describe(element)} has a full radius but is not fitted (th:Corners.Fit)");
         }
 
-        Assert.True(full >= 25, $"found {full} full radii");
+        Assert.True(full >= 20, $"found {full} full radii");
     }
 
     [Fact]

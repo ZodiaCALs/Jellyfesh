@@ -27,7 +27,9 @@ public enum PreviewKind
 /// <summary>
 /// A small picture of the theme for the Theme choice, as macOS draws it: a window 72 by 48 at r-md
 /// with a Cloud sidebar, three ink lines on the field and the accent's dot, in the core's colours
-/// at the current hue (light, dark, or light with the dark window's right half over it).
+/// at the current hue (light, dark, or for System the light window with the dark one below its
+/// diagonal, macOS's DiagonalHalf: shapes clipped by Drawing.HalfPlane, since WinUI clips to
+/// rectangles only).
 /// </summary>
 public sealed partial class ThemePreview : Grid
 {
@@ -67,9 +69,7 @@ public sealed partial class ThemePreview : Grid
         if (Kind == PreviewKind.System)
         {
             Children.Add(Window(light));
-            var right = Window(dark);
-            right.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(PictureWidth / 2, 0, PictureWidth / 2, PictureHeight) };
-            Children.Add(right);
+            Children.Add(DarkBelowDiagonal(dark));
         }
         else
         {
@@ -95,6 +95,48 @@ public sealed partial class ThemePreview : Grid
         field.Children.Add(new Ellipse { Width = 9, Height = 9, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Fill = Brush("accent.accent") });
         window.Children.Add(field);
         return window;
+    }
+
+    /// <summary>
+    /// The dark window's parts below the diagonal from the bottom-left corner to the top-right one:
+    /// each part of <see cref="Window"/> (at the same places: the 18 epx sidebar, the field 6 epx in,
+    /// the lines from its top-left corner 4 epx apart, the dot in its bottom-right corner) clipped to
+    /// that half.
+    /// </summary>
+    private static Canvas DarkBelowDiagonal(ThemePalette palette)
+    {
+        SolidColorBrush Brush(string name) => new(ThemeBrushes.ToColor(palette[name]));
+        var canvas = new Canvas { Width = PictureWidth, Height = PictureHeight, IsHitTestVisible = false };
+        var from = (0.0, PictureHeight);
+        var to = (PictureWidth, 0.0);
+        void Part(IReadOnlyList<(double X, double Y)> shape, Brush fill)
+        {
+            var kept = Drawing.HalfPlane.Clip(shape, from, to);
+            if (kept.Count == 0)
+            {
+                return;
+            }
+
+            var polygon = new Polygon { Fill = fill };
+            foreach (var (x, y) in kept)
+            {
+                polygon.Points.Add(new Windows.Foundation.Point(x, y));
+            }
+
+            canvas.Children.Add(polygon);
+        }
+
+        Part(Drawing.HalfPlane.Rect(0, 0, 18, PictureHeight), Brush("glass.cloud"));
+        Part(Drawing.HalfPlane.Rect(18, 0, PictureWidth - 18, PictureHeight), Brush("field.sky"));
+        Part(Drawing.HalfPlane.Rect(24, 6, 26, 4), Brush("ink.ink-70"));
+        Part(Drawing.HalfPlane.Rect(24, 14, 34, 3), Brush("ink.ink-30"));
+        Part(Drawing.HalfPlane.Rect(24, 21, 30, 3), Brush("ink.ink-30"));
+        // The accent's dot lies wholly below the diagonal.
+        var dot = new Ellipse { Width = 9, Height = 9, Fill = Brush("accent.accent") };
+        Canvas.SetLeft(dot, PictureWidth - 6 - 9);
+        Canvas.SetTop(dot, PictureHeight - 6 - 9);
+        canvas.Children.Add(dot);
+        return canvas;
     }
 
     /// <summary>A capsule of text in the picture.</summary>
