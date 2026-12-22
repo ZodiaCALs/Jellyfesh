@@ -54,6 +54,7 @@ Rules:
 | LRC | `[mm:ss.xx]` with 1–3 fraction digits, multiple stamps per line, `[offset:]`, `[ti:]`/`[ar:]`/`[al:]`/`[length:]` metadata | Blank timed lines mark instrumental gaps |
 | Enhanced LRC (A2) | Word stamps `<mm:ss.xx>` inside lines; `v1:`/`v2:` voice prefixes | Last word ends at the next line start or `end` stamp |
 | Bilingual LRC | Two lines with the same stamp | The second becomes a translation track (heuristic: script differs); a toggle turns this off |
+| NetEase credit lines (v0.1.1 hotfix) | JSON objects among LRC or plain lines: `{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Someone"}]}` | Each becomes a line with its pieces' text, starting at `t` ms; a negative or missing `t` starts with the credit before it (the first at 0), so credits keep their order before the sung lines; never half of a bilingual pair; other JSON is skipped as before |
 | TTML | `tt/body/div/p/span` with `begin`/`end`/`dur` in clock and offset time; `itunes:timing` Line or Word; `ttm:agent`; `x-bg` background spans; `ttm:role="x-translation"` and `x-roman` sidecar tracks | Parsed with `quick-xml`; entities and namespaces handled; no DTD or external entities (XXE-safe) |
 | WebVTT | Cues, cue timings, `<c>` and `<v Speaker>` spans, inline timestamps `<00:00:01.000>` for word timing | Positioning and styling ignored |
 | Plain text | Unsynced | Shown as a static, scrollable text |
@@ -67,7 +68,9 @@ Rules:
 Japanese with furigana-style romanization track, Arabic (RTL) lines, mixed
 scripts, duets with agents, background vocals, zero-length words, unsorted
 stamps, repeated stamps, negative offsets, CRLF and BOM, invalid XML,
-truncated files, huge files (limits), and timestamps past the track length.
+truncated files, huge files (limits), timestamps past the track length, and
+NetEase's JSON credit lines (`netease_credits`, with the credit line v0.1.1
+showed raw; `tests/golden/README.md`).
 A failing golden test prints a diff; updating goldens needs an explicit
 `UPDATE_GOLDEN=1` run that shows up in review.
 

@@ -1,0 +1,6 @@
+{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}
+{"t":-1,"c":[]}
+
+Lanterns drift before the song
+Paper boats in the harbour
+{"not":"a credit"}

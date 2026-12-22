@@ -1,0 +1,64 @@
+{
+  "language": null,
+  "timing": "unsynced",
+  "offset_ms": 0,
+  "agents": [],
+  "lines": [
+    {
+      "id": 0,
+      "start_ms": null,
+      "end_ms": null,
+      "agent": null,
+      "text": "作曲: Alexander Hansen",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 1,
+      "start_ms": null,
+      "end_ms": null,
+      "agent": null,
+      "text": "",
+      "words": [],
+      "background": [],
+      "direction": "auto"
+    },
+    {
+      "id": 2,
+      "start_ms": null,
+      "end_ms": null,
+      "agent": null,
+      "text": "Lanterns drift before the song",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 3,
+      "start_ms": null,
+      "end_ms": null,
+      "agent": null,
+      "text": "Paper boats in the harbour",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 4,
+      "start_ms": null,
+      "end_ms": null,
+      "agent": null,
+      "text": "{\"not\":\"a credit\"}",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    }
+  ],
+  "tracks": [],
+  "source": {
+    "format": "plain",
+    "origin": null
+  },
+  "metadata": {}
+}

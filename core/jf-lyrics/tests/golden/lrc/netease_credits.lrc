@@ -1,0 +1,12 @@
+# NetEase's credit lines among LRC lines. The first is the line Jellyfesh v0.1.1 showed as a lyric
+# (a composer credit NetEase sends at time -1); the other lines are invented. Lines like these two
+# comments, and JSON that is not a credit, are skipped.
+[ti:Paper Lanterns]
+{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}
+{"t":-1,"c":[{"tx":"作词: "},{"tx":"Mock Writer","li":"http://p1.music.126.net/mock.jpg"}]}
+{"t":-1,"c":[]}
+{"t":0,"x":"not a credit"}
+{"t":3000,"c":[{"tx":"编曲: "},{"tx":"Mock Arranger"}]}
+[00:00.00]Lanterns drift before the song
+[00:06.50]灯笼在风中
+[00:12.00]Paper boats in the harbour

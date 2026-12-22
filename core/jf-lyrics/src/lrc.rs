@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::build::{DocBuilder, RawAux, RawLine};
+use crate::credits;
 use crate::error::LyricsError;
 use crate::model::{AuxKind, Format, LyricDoc};
 use crate::text::{Script, clean, dominant_script, split_lines, strip_bom};
@@ -44,12 +45,33 @@ pub fn parse_lrc_with(input: &str, options: LrcOptions) -> Result<LyricDoc, Lyri
     let mut builder = DocBuilder::new(Format::Lrc);
     let mut sources: Vec<SourceLine<'_>> = Vec::new();
     let mut entries: Vec<Entry> = Vec::new();
+    // NetEase's credit lines (`credits`): their text, and where each was asked to start.
+    let mut credit_texts: Vec<String> = Vec::new();
+    let mut credit_starts: Vec<Option<u32>> = Vec::new();
     let mut expanded = 0usize;
     let mut offset: i32 = 0;
     let mut enhanced = false;
 
     for raw in split_lines(input) {
-        match classify(raw.trim()) {
+        let line = raw.trim();
+        if let Some(credit) = credits::parse(line) {
+            if !credit.text.trim().is_empty() {
+                if entries.len() + 1 > MAX_LINES {
+                    return Err(LyricsError::TooManyLines {
+                        lines: entries.len() + 1,
+                        limit: MAX_LINES,
+                    });
+                }
+                entries.push(Entry {
+                    stamp: 0, // placed once every stamp is known
+                    source: Source::Credit(credit_texts.len()),
+                });
+                credit_texts.push(credit.text);
+                credit_starts.push(credit.start);
+            }
+            continue;
+        }
+        match classify(line) {
             Parsed::Tag(key, value) => {
                 if key == "offset"
                     && let Some(v) = parse_offset(value)
@@ -80,16 +102,37 @@ pub fn parse_lrc_with(input: &str, options: LrcOptions) -> Result<LyricDoc, Lyri
                     segments,
                     reference: stamps.iter().copied().min().unwrap_or(0),
                 });
-                entries.extend(stamps.into_iter().map(|stamp| Entry { stamp, source }));
+                entries.extend(stamps.into_iter().map(|stamp| Entry {
+                    stamp,
+                    source: Source::Line(source),
+                }));
             }
             Parsed::Skip => {}
+        }
+    }
+
+    // Credits start where NetEase says; those without a time start the song, in order.
+    let placed = credits::place(&credit_starts);
+    for entry in &mut entries {
+        if let Source::Credit(i) = entry.source {
+            entry.stamp = placed[i];
         }
     }
 
     // Positive offsets make lyrics appear earlier (the de-facto LRC convention).
     let apply = |t: u32| (i64::from(t) - i64::from(offset)).clamp(0, i64::from(u32::MAX)) as u32;
     for entry in &entries {
-        let source = &sources[entry.source];
+        let source = match entry.source {
+            Source::Line(i) => &sources[i],
+            Source::Credit(i) => {
+                builder.lines.push(RawLine {
+                    start: Some(apply(entry.stamp)),
+                    text: credit_texts[i].clone(),
+                    ..RawLine::default()
+                });
+                continue;
+            }
+        };
         let start = apply(entry.stamp);
         let mut line = RawLine {
             start: Some(start),
@@ -125,8 +168,12 @@ pub fn parse_lrc_with(input: &str, options: LrcOptions) -> Result<LyricDoc, Lyri
     }
     if options.split_bilingual {
         // Group by the stamps as written: after the offset, distinct stamps
-        // clamped to 0 would look like a shared one.
-        let stamps: Vec<u32> = entries.iter().map(|e| e.stamp).collect();
+        // clamped to 0 would look like a shared one. A credit is never half
+        // of a pair.
+        let stamps: Vec<Option<u32>> = entries
+            .iter()
+            .map(|e| matches!(e.source, Source::Line(_)).then_some(e.stamp))
+            .collect();
         split_bilingual(&mut builder, &stamps);
     }
     Ok(builder.finish())
@@ -142,11 +189,19 @@ struct SourceLine<'a> {
     reference: u32,
 }
 
-/// One timestamp of a source line.
+/// One timestamp of a source line, or a credit line.
 #[derive(Debug)]
 struct Entry {
     stamp: u32,
-    source: usize,
+    source: Source,
+}
+
+/// What an entry shows: a timed source line, or a credit (an index into the
+/// credits' texts).
+#[derive(Debug, Clone, Copy)]
+enum Source {
+    Line(usize),
+    Credit(usize),
 }
 
 #[derive(Debug, PartialEq)]
@@ -283,11 +338,14 @@ fn voice_prefix(s: &str) -> Option<(String, &str)> {
 /// duet with simultaneous lines, is left alone. The translation track has no
 /// language: the file does not say which one it is.
 ///
-/// `stamps[i]` is the timestamp of `builder.lines[i]` as written in the file.
-fn split_bilingual(builder: &mut DocBuilder, stamps: &[u32]) {
+/// `stamps[i]` is the timestamp of `builder.lines[i]` as written in the file,
+/// `None` for a line that takes no part (a credit).
+fn split_bilingual(builder: &mut DocBuilder, stamps: &[Option<u32>]) {
     let mut groups: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
-    for (i, &stamp) in stamps.iter().enumerate() {
-        groups.entry(stamp).or_default().push(i);
+    for (i, stamp) in stamps.iter().enumerate() {
+        if let Some(stamp) = stamp {
+            groups.entry(*stamp).or_default().push(i);
+        }
     }
     let lines = &builder.lines;
     let blank = |i: usize| lines[i].text.trim().is_empty();
@@ -466,6 +524,31 @@ mod tests {
         )
         .unwrap();
         assert_eq!(doc.lines.len(), 2);
+    }
+
+    #[test]
+    fn netease_credits_are_lines_never_pairs() {
+        // The credit line Jellyfesh v0.1.1 showed raw: it starts the song, before the sung lines.
+        let doc = parse_lrc(
+            "{\"t\":-1,\"c\":[{\"tx\":\"作曲: \"},{\"tx\":\"Alexander Hansen\"}]}\n[00:04.00]Hello\n",
+        )
+        .unwrap();
+        let lines: Vec<(Option<u32>, &str)> =
+            doc.lines.iter().map(|l| (l.start_ms, l.text.as_str())).collect();
+        assert_eq!(
+            lines,
+            [(Some(0), "作曲: Alexander Hansen"), (Some(4000), "Hello")]
+        );
+        // A Latin credit and a CJK line on one stamp stay two lines, not a line and its translation.
+        let doc =
+            parse_lrc("{\"t\":1000,\"c\":[{\"tx\":\"Composer: Mock Person\"}]}\n[00:01.00]灯笼\n").unwrap();
+        assert_eq!(doc.lines.len(), 2);
+        assert!(doc.tracks.is_empty());
+        // The offset moves a credit like a stamp; a credit without text is left out.
+        let doc = parse_lrc("[offset:+500]\n{\"t\":2000,\"c\":[{\"tx\":\"Credit\"}]}\n{\"t\":-1,\"c\":[]}\n")
+            .unwrap();
+        assert_eq!(doc.lines.len(), 1);
+        assert_eq!(doc.lines[0].start_ms, Some(1500));
     }
 
     #[test]

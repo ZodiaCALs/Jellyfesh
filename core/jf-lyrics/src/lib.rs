@@ -48,7 +48,14 @@
 //! * `[offset:+500]` makes the lyrics appear 500 ms *earlier*: every time is
 //!   `stamp − offset`, clamped at 0 (the de-facto LRC convention). The value is
 //!   kept in [`LyricDoc::offset_ms`]; the last `offset` tag wins.
-//! * Lines that are neither a tag nor start with a valid stamp are skipped.
+//! * Lines that are neither a tag nor start with a valid stamp are skipped,
+//!   except NetEase Cloud Music's credit lines, JSON objects such as
+//!   `{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Someone"}]}`: each is a line with
+//!   its pieces' text, starting at `t` ms (after the offset, like a stamp);
+//!   a credit with a negative or no time starts with the credit before it,
+//!   the first at the start of the song, so credits without times keep their
+//!   order before the sung lines. A credit is never half of a bilingual pair.
+//!   Plain text reads a credit line as its text.
 //! * Enhanced LRC (A2): word stamps `<mm:ss.xx>` inside the text start the
 //!   following word; a stamp after the last word ends it and the line. Text
 //!   before the first word stamp starts at the line stamp. When a line has
@@ -103,6 +110,7 @@
 //! blocks, cue settings, positioning and styling ignored.
 
 mod build;
+mod credits;
 mod error;
 mod lrc;
 mod model;
