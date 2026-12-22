@@ -37,6 +37,7 @@ use crate::types::{
 use crate::{items, lyrics, theme};
 
 mod radio;
+mod trial;
 
 /// Queue changes are written at most this often.
 const SAVE_DEBOUNCE: Duration = Duration::from_secs(1);
@@ -285,6 +286,11 @@ pub(crate) struct Actor {
     /// A Shuffle gathering a source's whole list (ADR-0044): its request,
     /// and what stops it.
     gathering: Option<(CommandId, jf_plugin_host::Cancel)>,
+    /// Looks being tried (ADR-0046), never saved.
+    trial: Option<crate::trial::Trial>,
+    trial_version: u64,
+    /// The appearance plugin's look for tried settings, while it is asked.
+    trial_look: trial::TrialLook,
 }
 
 /// A page's Refresh waiting for parts the actor hears about (ADR-0044):
@@ -421,6 +427,7 @@ impl Shared {
                     paused: None,
                 }),
                 radio: Arc::default(),
+                trial: Arc::default(),
             }),
             subscribers: Mutex::new(Vec::new()),
             queue: RwLock::new(queue),
@@ -752,6 +759,9 @@ impl Actor {
             radio,
             refreshes: Vec::new(),
             gathering: None,
+            trial: None,
+            trial_version: 0,
+            trial_look: trial::TrialLook::default(),
         };
         actor.sources.set_level(actor.streaming_level());
         let revision = actor.library.revision().unwrap_or(0);
@@ -815,6 +825,7 @@ impl Actor {
                 None => never(),
             };
             let engine_events = self.engine_events.clone();
+            let trial_look = self.trial_look.reply().unwrap_or_else(never);
             select! {
                 recv(rx) -> msg => match msg {
                     Ok(Msg::Command(id, cmd)) => self.on_command(id, cmd),
@@ -840,6 +851,7 @@ impl Actor {
                     Ok(ev) => self.on_engine(ev),
                     Err(_) => self.engine_events = never(),
                 },
+                recv(trial_look) -> reply => self.on_trial_look(reply),
                 recv(save_timer) -> _ => self.save_queue(),
                 recv(pro_timer) -> _ => {
                     let read = self.pro.wake();
@@ -1200,7 +1212,12 @@ impl Actor {
                 self.queue_changed();
                 self.rearm();
             }
-            Command::SetSettings { settings } => self.apply_settings(settings),
+            Command::SetSettings { settings } => {
+                // While looks are tried, the copy's looks join the trial (ADR-0046).
+                let settings = self.settings_beside_trial(settings);
+                self.apply_settings(settings);
+                self.settings_set_beside_trial();
+            }
             Command::SetMuted { muted } => {
                 self.muted = muted;
                 if let Some(engine) = &self.engine {
@@ -1347,6 +1364,7 @@ impl Actor {
                 settings_json,
             } => {
                 self.sources.set_settings(&plugin, &settings_json)?;
+                self.plugin_settings_saved(&plugin);
                 self.publish_sources(true);
                 self.plugin_settings_changed(&plugin);
             }
@@ -1390,6 +1408,7 @@ impl Actor {
             Command::Remote { action } => self.remote_action(action)?,
             Command::ResetPluginSettings { plugin } => {
                 self.sources.reset_settings(&plugin)?;
+                self.plugin_settings_saved(&plugin);
                 self.publish_sources(true);
                 self.plugin_settings_changed(&plugin);
             }
@@ -1470,6 +1489,13 @@ impl Actor {
                     self.stop_gathering();
                 }
             }
+            Command::TrySettings { settings } => self.try_settings(&settings),
+            Command::TryPluginSettings {
+                id: plugin,
+                settings_json,
+            } => self.try_plugin_settings(&plugin, &settings_json)?,
+            Command::KeepTrial => self.keep_trial()?,
+            Command::UndoTrial => self.undo_trial(),
             Command::SetNetworkState { online, metered } => {
                 let back = online && !self.network.online;
                 let changed = online != self.network.online;
@@ -1855,6 +1881,9 @@ impl Actor {
     /// Applies new settings: the parts the core owns take effect at once;
     /// all of them are saved and published.
     fn apply_settings(&mut self, mut settings: Settings) {
+        // What the app shows, tried looks included (ADR-0046), decides what is
+        // published again.
+        let shown_before = self.shown_settings().into_owned();
         // Allow Unofficial Plugins (ADR-0033): off always works; on only once
         // its warning was accepted (`AllowCommunityPlugins`), never in a store
         // build (ADR-0021 §4). A refused change leaves it as it was.
@@ -1904,20 +1933,6 @@ impl Actor {
         self.rg_mode = settings.replaygain_mode;
         self.preamp_db = settings.preamp_db;
         let devices_changed = settings.output_device != self.settings.output_device;
-        let hue_changed = settings.hue_source != self.settings.hue_source;
-        // The Look slice says which glass style and backdrop to draw (ADR-0039)
-        // and whether Now Playing shows the vinyl record (ADR-0038 §4).
-        let look_changed = (
-            settings.glass_style,
-            settings.now_playing_background,
-            settings.fluid_motion,
-            settings.vinyl,
-        ) != (
-            self.settings.glass_style,
-            self.settings.now_playing_background,
-            self.settings.fluid_motion,
-            self.settings.vinyl,
-        );
         let community_changed = settings.allow_community_plugins != self.settings.allow_community_plugins;
         let updates_changed = settings.check_for_updates != self.settings.check_for_updates;
         let quality_changed = settings.streaming_quality != self.settings.streaming_quality;
@@ -1933,7 +1948,22 @@ impl Actor {
             engine.set_output(self.output());
         }
         self.save_setting("settings", &self.settings);
-        let snapshot = Arc::new(self.settings.clone());
+        let shown = self.shown_settings().into_owned();
+        let hue_changed = shown.hue_source != shown_before.hue_source;
+        // The Look slice says which glass style and backdrop to draw (ADR-0039)
+        // and whether Now Playing shows the vinyl record (ADR-0038 §4).
+        let look_changed = (
+            shown.glass_style,
+            shown.now_playing_background,
+            shown.fluid_motion,
+            shown.vinyl,
+        ) != (
+            shown_before.glass_style,
+            shown_before.now_playing_background,
+            shown_before.fluid_motion,
+            shown_before.vinyl,
+        );
+        let snapshot = Arc::new(shown);
         self.shared.update(|s| s.settings = snapshot.clone());
         self.shared.emit(Event::Settings(snapshot));
         if quality_changed {
@@ -3346,6 +3376,8 @@ impl Actor {
             self.sorting.publish(&self.shared);
         }
         self.refresh_look(false);
+        // Settings tried for a plugin that went are dropped (ADR-0046).
+        self.check_trial_plugin();
         // The sources Radio mixes may have changed (ADR-0035).
         self.publish_radio();
     }
@@ -3431,7 +3463,7 @@ impl Actor {
     /// The theme to show: the artwork's, with the hue setting applied. With a
     /// fixed hue there is one even when nothing plays.
     fn current_theme(&self) -> Option<ThemeSnapshot> {
-        let fixed = match self.settings.hue_source {
+        let fixed = match self.shown_settings().hue_source {
             HueSource::Fixed { hue } if hue.is_finite() => Some(hue.rem_euclid(360.0)),
             _ => None,
         };
@@ -4368,10 +4400,16 @@ impl Actor {
         if self.sorting.plugins_changed(active, false) {
             self.sorting.publish(&self.shared);
         }
+        // Keep chosen while it needed Pro: kept now that Pro is active (ADR-0046).
+        self.keep_waiting_trial();
         self.refresh_look(false);
         // The glass style, the Fluid backdrop and the vinyl record need Pro,
         // with or without an appearance plugin (ADR-0039, ADR-0038 §4).
         self.republish_look();
+        // Whether keeping the looks tried needs Pro follows Pro.
+        if self.trial.is_some() {
+            self.publish_trial();
+        }
     }
 
     /// Enter Code (ADR-0032): a text that is not a code fails at once; a code
@@ -4496,16 +4534,7 @@ impl Actor {
     /// the settings, and need Pro; ADR-0038 §4: so does the vinyl record).
     fn republish_look(&mut self) {
         self.look.version += 1;
-        let (look, plugin) = match &self.look.last {
-            Some((look, plugin)) => (Some(look), Some(plugin.as_str())),
-            None => (None, None),
-        };
-        let extras = crate::look::Extras {
-            font_family: self.look.font_family.as_deref(),
-            settings: &self.settings,
-            pro: self.pro.active(),
-        };
-        let snapshot = Arc::new(crate::look::resolve(look, plugin, extras, self.look.version));
+        let snapshot = Arc::new(self.resolved_look(self.look.version));
         self.shared.update(|s| s.look = snapshot.clone());
         self.shared.emit(Event::Look(snapshot));
     }

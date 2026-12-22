@@ -372,6 +372,10 @@ mirror_enum!(CoreCommand => Command {
     StopRadio,
     Refresh { page },
     CancelCollectionLoading { request },
+    TrySettings { settings },
+    TryPluginSettings { id, settings_json },
+    KeepTrial,
+    UndoTrial,
 });
 
 use jf::RefreshPage as CoreRefreshPage;
@@ -1213,6 +1217,7 @@ into_arc!(
     PlaylistImportUpdate => jf::PlaylistImportUpdate,
     ForYouSnapshot => jf::ForYouSnapshot,
     RadioSnapshot => jf::RadioSnapshot,
+    TrialSnapshot => jf::TrialSnapshot,
 );
 
 // ---- AI Lyrics, the look, Pro and updates (ADR-0019 – ADR-0021) ---------------------------------
@@ -1530,6 +1535,32 @@ mirror_struct!(jf::ForYouSnapshot => ForYouSnapshot {
 });
 mirror_struct!(jf::RadioSnapshot => RadioSnapshot { version, on, seeds, finding });
 
+use jf::TrialChange as CoreTrialChange;
+mirror_enum!(CoreTrialChange => TrialChange {
+    Theme,
+    Accent,
+    Transparency,
+    GlassStyle,
+    PanelMaterial,
+    Backdrop,
+    FluidMotion,
+    LyricsSize,
+    LyricsAlign,
+    Translation,
+    Romanization,
+    LyricsBar,
+    Plugin,
+});
+mirror_struct!(jf::TrialSnapshot => TrialSnapshot {
+    version,
+    active,
+    changes,
+    plugin,
+    plugin_settings_json,
+    needs_pro,
+    keeping,
+});
+
 use jf::DownloadsPaused as CoreDownloadsPaused;
 mirror_enum!(CoreDownloadsPaused => DownloadsPaused { Offline, Metered });
 
@@ -1593,6 +1624,7 @@ impl From<jf::Snapshot> for Snapshot {
             source_library: value.source_library.conv(),
             downloads: value.downloads.conv(),
             radio: value.radio.conv(),
+            trial: value.trial.conv(),
         }
     }
 }
@@ -1620,6 +1652,7 @@ impl From<Snapshot> for jf::Snapshot {
             source_library: value.source_library.conv(),
             downloads: value.downloads.conv(),
             radio: value.radio.conv(),
+            trial: value.trial.conv(),
         }
     }
 }
@@ -1717,6 +1750,9 @@ impl From<jf::Event> for Event {
             jf::Event::CollectionLoading(update) => Event::CollectionLoading {
                 update: update.conv(),
             },
+            jf::Event::Trial(snapshot) => Event::Trial {
+                snapshot: snapshot.conv(),
+            },
         }
     }
 }
@@ -1769,6 +1805,7 @@ impl From<Event> for jf::Event {
                 error,
             },
             Event::CollectionLoading { update } => jf::Event::CollectionLoading(Arc::new(update.into())),
+            Event::Trial { snapshot } => jf::Event::Trial(snapshot.conv()),
         }
     }
 }

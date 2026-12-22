@@ -75,6 +75,14 @@ public class JsonContractTests
         Assert.Equal(new Event.Refreshed(7, "it did not answer"), refreshed);
         Event loading = JsonSerializer.Deserialize("""{"type":"CollectionLoading","update":{"request":8,"loaded":200,"total":null,"limit":5000,"done":false,"capped":false}}""", JellyfeshJsonContext.Default.Event)!;
         Assert.Equal(200u, Assert.IsType<Event.CollectionLoading>(loading).Update.Loaded);
+        // Trying looks (ADR-0046).
+        Assert.Equal("""{"type":"KeepTrial"}""", JsonSerializer.Serialize<Command>(new Command.KeepTrial(), JellyfeshJsonContext.Default.Command));
+        string tried = JsonSerializer.Serialize<Command>(new Command.TryPluginSettings("org.jellyfesh.customize", "{}"), JellyfeshJsonContext.Default.Command);
+        Assert.Equal("""{"type":"TryPluginSettings","id":"org.jellyfesh.customize","settings_json":"{}"}""", tried);
+        Event trial = JsonSerializer.Deserialize("""{"type":"Trial","snapshot":{"version":2,"active":true,"changes":["Theme","Plugin"],"plugin":"org.jellyfesh.customize","plugin_settings_json":"{}","needs_pro":true,"keeping":false}}""", JellyfeshJsonContext.Default.Event)!;
+        TrialSnapshot snapshot = Assert.IsType<Event.Trial>(trial).Snapshot;
+        Assert.Equal(new[] { TrialChange.Theme, TrialChange.Plugin }, snapshot.Changes);
+        Assert.True(snapshot.NeedsPro && !snapshot.Keeping);
     }
 
     private static string RoundTrip<T>(JsonElement json, JsonTypeInfo<T> info)

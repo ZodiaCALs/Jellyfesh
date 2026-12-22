@@ -613,6 +613,13 @@ pub fn commands() -> Vec<jf::Command> {
         CancelCollectionLoading {
             request: jf::CommandId(31),
         },
+        TrySettings { settings: settings() },
+        TryPluginSettings {
+            id: "org.jellyfesh.customize".into(),
+            settings_json: r#"{"corners":1.5,"typeface":"Avenir Next"}"#.into(),
+        },
+        KeepTrial,
+        UndoTrial,
     ]);
     out.extend(refresh_pages().into_iter().map(|page| Refresh { page }));
     out
@@ -746,6 +753,23 @@ pub fn grouping_states() -> Vec<jf::GroupingState> {
 
 /// For You with a loaded shelf, one loading after a failure, and a Because You Played shelf.
 /// Radio on, with liked songs to start from, finding more.
+/// A trial of Customize's settings and two looks, one of them Pro, kept once Pro is active.
+pub fn trial() -> jf::TrialSnapshot {
+    jf::TrialSnapshot {
+        version: 5,
+        active: true,
+        changes: vec![
+            jf::TrialChange::Theme,
+            jf::TrialChange::GlassStyle,
+            jf::TrialChange::Plugin,
+        ],
+        plugin: Some("org.jellyfesh.customize".into()),
+        plugin_settings_json: Some(r#"{"corners":1.5,"glass":1}"#.into()),
+        needs_pro: true,
+        keeping: true,
+    }
+}
+
 pub fn radio() -> jf::RadioSnapshot {
     jf::RadioSnapshot {
         version: 3,
@@ -1725,6 +1749,7 @@ pub fn snapshot() -> jf::Snapshot {
         source_library: Arc::new(source_library()),
         downloads: Arc::new(downloads()),
         radio: Arc::new(radio()),
+        trial: Arc::new(trial()),
     }
 }
 
@@ -1878,6 +1903,26 @@ pub fn events() -> Vec<jf::Event> {
         ForYou(Arc::new(for_you())),
         Radio(Arc::new(radio())),
         Radio(Arc::new(jf::RadioSnapshot::default())),
+        Trial(Arc::new(trial())),
+        Trial(Arc::new(jf::TrialSnapshot {
+            version: 6,
+            changes: [
+                jf::TrialChange::Accent,
+                jf::TrialChange::Transparency,
+                jf::TrialChange::PanelMaterial,
+                jf::TrialChange::Backdrop,
+                jf::TrialChange::FluidMotion,
+                jf::TrialChange::LyricsSize,
+                jf::TrialChange::LyricsAlign,
+                jf::TrialChange::Translation,
+                jf::TrialChange::Romanization,
+                jf::TrialChange::LyricsBar,
+            ]
+            .to_vec(),
+            active: true,
+            ..jf::TrialSnapshot::default()
+        })),
+        Trial(Arc::new(jf::TrialSnapshot::default())),
         Refreshed {
             request: jf::CommandId(32),
             error: None,

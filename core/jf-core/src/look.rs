@@ -4,6 +4,8 @@
 //! font setting names, and the glass style and Now Playing backdrop the
 //! settings choose, which need Jellyfesh Pro; and the vinyl record (ADR-0038
 //! §4), which needs Pro but no plugin. Lyrics have no glow (ADR-0038 §1).
+//! While looks are tried (ADR-0046), the tried glass style and backdrop show
+//! without Pro, and the plugin's look is the one for the tried settings.
 
 use jf_plugin_host as host;
 
@@ -21,6 +23,8 @@ pub(crate) struct Extras<'a> {
     pub settings: &'a Settings,
     /// Jellyfesh Pro is active.
     pub pro: bool,
+    /// What a trial shows without Pro because it tries it (ADR-0046).
+    pub unlocks: crate::trial::Unlocks,
 }
 
 /// The slice for `look` from `plugin` (already checked by the host), or the
@@ -33,13 +37,15 @@ pub(crate) fn resolve(
     version: u64,
 ) -> LookSnapshot {
     let settings = extras.settings;
-    let glass_style = if extras.pro {
+    let glass_style = if extras.pro || extras.unlocks.glass_style {
         settings.glass_style
     } else {
         GlassStyle::Standard
     };
     let backdrop = match settings.now_playing_background {
-        NowPlayingBackground::Fluid if !extras.pro => NowPlayingBackground::Artwork,
+        NowPlayingBackground::Fluid if !(extras.pro || extras.unlocks.backdrop) => {
+            NowPlayingBackground::Artwork
+        }
         chosen => chosen,
     };
     let defaults = LookSnapshot {
@@ -166,6 +172,7 @@ mod tests {
             font_family: None,
             settings,
             pro,
+            unlocks: crate::trial::Unlocks::default(),
         }
     }
 
@@ -208,6 +215,7 @@ mod tests {
                 font_family: font,
                 settings,
                 pro: true,
+                unlocks: crate::trial::Unlocks::default(),
             }
         }
         let look = host::Look::default();
@@ -276,6 +284,35 @@ mod tests {
         let with_plugin = resolve(Some(&look), Some("org.x"), extras(&settings, true), 1);
         assert_eq!(with_plugin.glass_style, GlassStyle::Smoked);
         assert_eq!(with_plugin.backdrop, NowPlayingBackground::Fluid);
+    }
+
+    /// A trial shows the glass style and the backdrop it tries without Pro
+    /// (ADR-0046); the ones it leaves alone follow Pro.
+    #[test]
+    fn tried_glass_styles_and_backdrops_show_without_pro() {
+        let settings = Settings {
+            glass_style: GlassStyle::Deep,
+            now_playing_background: NowPlayingBackground::Fluid,
+            ..Settings::default()
+        };
+        let with = |glass_style, backdrop| Extras {
+            unlocks: crate::trial::Unlocks {
+                glass_style,
+                backdrop,
+            },
+            ..extras(&settings, false)
+        };
+        let glass = resolve(None, None, with(true, false), 1);
+        assert_eq!(
+            (glass.glass_style, glass.backdrop),
+            (GlassStyle::Deep, NowPlayingBackground::Artwork)
+        );
+        let backdrop = resolve(None, None, with(false, true), 2);
+        assert_eq!(
+            (backdrop.glass_style, backdrop.backdrop),
+            (GlassStyle::Standard, NowPlayingBackground::Fluid)
+        );
+        assert!(backdrop.fluid.is_some());
     }
 
     #[test]

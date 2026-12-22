@@ -543,6 +543,27 @@ pub enum Command {
     CancelCollectionLoading {
         request: u64,
     },
+
+    // ---- v0.1.1: trying looks (ADR-0046) ------------------------------------------------------
+    /// Tries the looks of a modified copy of the `Settings` slice (Settings › Appearance): the
+    /// whole app shows them, nothing is saved. Its other fields are ignored. Several tries make
+    /// one trial; the `Trial` slice says what is tried, and the `Settings`, `Look` and `Theme`
+    /// slices show it, Pro looks included (a preview).
+    TrySettings {
+        settings: Settings,
+    },
+    /// Tries an appearance plugin's settings (Customize's page), JSON matching its schema: its
+    /// look shows, Pro or not, and nothing is stored.
+    TryPluginSettings {
+        id: String,
+        settings_json: String,
+    },
+    /// Keep: saves the trial. One that tries a Pro look while Pro is off waits for Pro
+    /// (`TrialSnapshot.keeping`): the app opens its Pro sheet, and the core keeps it once Pro is
+    /// active.
+    KeepTrial,
+    /// Undo: the saved looks show again. Sent when the page is left without Keep.
+    UndoTrial,
 }
 
 /// A page whose Refresh (`Command::Refresh`) reloads what it shows (ADR-0044).
@@ -2436,6 +2457,9 @@ pub struct Snapshot {
     pub downloads: DownloadsSnapshot,
     /// Radio (ADR-0035).
     pub radio: RadioSnapshot,
+    /// Looks being tried (ADR-0046).
+    #[serde(default)]
+    pub trial: TrialSnapshot,
 }
 
 /// What the core tells the listener. Slices arrive whole whenever their version changes.
@@ -2581,6 +2605,66 @@ pub enum Event {
     CollectionLoading {
         update: CollectionLoadingUpdate,
     },
+    /// The `Trial` slice changed (ADR-0046).
+    Trial {
+        snapshot: TrialSnapshot,
+    },
+}
+
+// ---- v0.1.1: trying looks (ADR-0046) --------------------------------------------------------------
+
+/// What a trial changes, in the pages' order: a look of Settings › Appearance, or the appearance
+/// plugin's settings (`Plugin`, Customize's page).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum TrialChange {
+    /// `Settings.appearance`.
+    Theme,
+    /// `Settings.hue_source`.
+    Accent,
+    /// `Settings.transparency`.
+    Transparency,
+    /// `Settings.glass_style` (other than Standard: Pro).
+    GlassStyle,
+    /// `Settings.panel_material`.
+    PanelMaterial,
+    /// `Settings.now_playing_background` (Fluid: Pro).
+    Backdrop,
+    /// `Settings.fluid_motion` (Pro with Fluid).
+    FluidMotion,
+    /// `Settings.lyrics_size`.
+    LyricsSize,
+    /// `Settings.lyrics_align`.
+    LyricsAlign,
+    /// `Settings.show_translation`.
+    Translation,
+    /// `Settings.show_romanization`.
+    Romanization,
+    /// `Settings.show_lyrics_bar`.
+    LyricsBar,
+    /// The appearance plugin's settings (Customize: Pro).
+    Plugin,
+}
+
+/// The `Trial` slice (ADR-0046): looks tried on the whole app from Settings › Appearance or
+/// Customize's page, not saved until Keep. While `active` the page shows a bar with Undo and Keep,
+/// and its controls show the tried values (the `Settings` slice; `plugin_settings_json` for the
+/// plugin's form). Never saved: quitting or a crash leaves the saved look.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct TrialSnapshot {
+    pub version: u64,
+    /// A trial is on.
+    pub active: bool,
+    /// What it changes, in the pages' order.
+    pub changes: Vec<TrialChange>,
+    /// The appearance plugin whose settings it tries.
+    pub plugin: Option<String>,
+    /// Those settings (JSON, defaults filled in): the plugin's form shows them in place of
+    /// `PluginSummary.settings_json` while they are tried.
+    pub plugin_settings_json: Option<String>,
+    /// It tries a Pro look while Pro is off: Keep opens the Pro sheet.
+    pub needs_pro: bool,
+    /// Keep was chosen and waits for Pro: the core keeps the trial once Pro is active.
+    pub keeping: bool,
 }
 
 // ---- v0.1.1: whole lists (ADR-0044) ---------------------------------------------------------------

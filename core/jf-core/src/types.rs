@@ -850,6 +850,43 @@ pub enum Command {
     CancelCollectionLoading {
         request: CommandId,
     },
+
+    // ---- v0.1.1: trying looks (ADR-0046) -----------------------------------
+    /// Tries the looks of a modified copy of the `Settings` slice (Settings ›
+    /// Appearance): the whole app shows them at once, but nothing is saved.
+    /// The looks are the theme, the accent colour, transparency, the glass
+    /// style, the panel material, the Now Playing backdrop and its Fluid
+    /// Motion, and the lyrics' size, alignment, translation, romanization and
+    /// lyrics bar ([`TrialChange`]); the copy's other fields are ignored. A
+    /// trial starts when none is on, and several tries make one trial. While
+    /// it is on, the `Settings` slice shows the tried looks over the saved
+    /// settings, the `Look` and `Theme` slices follow them, Pro looks
+    /// included (a preview), and the `Trial` slice says what is tried. A try
+    /// that brings every look back to the saved ones ends the trial.
+    TrySettings {
+        settings: Settings,
+    },
+    /// Tries an appearance plugin's settings (Customize's page), as JSON
+    /// matching its settings schema, like [`Command::TrySettings`]: the look
+    /// it gives with them shows at once, Pro or not, and nothing is stored.
+    /// Fails for a plugin without the `appearance` capability, or settings
+    /// that do not fit its schema. Its look shows while it is the appearance
+    /// plugin in use (the first enabled one).
+    TryPluginSettings {
+        id: String,
+        settings_json: String,
+    },
+    /// Keep: saves the trial (its looks into the settings, the plugin's
+    /// settings into the plugin) and ends it. A trial that tries a Pro look
+    /// while Pro is off is not saved: [`TrialSnapshot::keeping`] turns on, the
+    /// app opens its Pro sheet, and the core keeps the trial as soon as Pro
+    /// is active (a code entered on that sheet). Nothing happens without a
+    /// trial.
+    KeepTrial,
+    /// Undo: ends the trial; the saved looks show again. Apps send it when
+    /// the page that started it is left without Keep. Nothing happens
+    /// without a trial.
+    UndoTrial,
 }
 
 /// A page whose Refresh ([`Command::Refresh`], ADR-0044) reloads what it
@@ -2437,6 +2474,8 @@ pub struct Snapshot {
     pub downloads: Arc<DownloadsSnapshot>,
     /// Radio (ADR-0035).
     pub radio: Arc<RadioSnapshot>,
+    /// Looks being tried (ADR-0046).
+    pub trial: Arc<TrialSnapshot>,
 }
 
 /// What the core tells subscribers. Slices arrive whole whenever their
@@ -2526,6 +2565,8 @@ pub enum Event {
     },
     /// How gathering a source's list for a Shuffle goes (ADR-0044).
     CollectionLoading(Arc<CollectionLoadingUpdate>),
+    /// The `Trial` slice changed (ADR-0046).
+    Trial(Arc<TrialSnapshot>),
 }
 
 /// A Shuffle of a source's list gathers every page first (ADR-0044): sent as
@@ -3572,6 +3613,68 @@ pub struct RadioSnapshot {
     pub seeds: u32,
     /// Radio is finding the next songs (asking the sources).
     pub finding: bool,
+}
+
+// ---- v0.1.1: trying looks (ADR-0046) ---------------------------------------------------------------
+
+/// What a trial changes (ADR-0046), in the order the pages show them: a look
+/// of Settings › Appearance, or the appearance plugin's settings (`Plugin`,
+/// Customize's page).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TrialChange {
+    /// `Settings::appearance`.
+    Theme,
+    /// `Settings::hue_source`: Follow the Artwork, a swatch or a custom hue.
+    Accent,
+    /// `Settings::transparency`.
+    Transparency,
+    /// `Settings::glass_style` (a style other than Standard is Pro).
+    GlassStyle,
+    /// `Settings::panel_material`.
+    PanelMaterial,
+    /// `Settings::now_playing_background` (and `style`, kept in step; Fluid
+    /// is Pro).
+    Backdrop,
+    /// `Settings::fluid_motion` (Pro with the Fluid backdrop).
+    FluidMotion,
+    /// `Settings::lyrics_size`.
+    LyricsSize,
+    /// `Settings::lyrics_align`.
+    LyricsAlign,
+    /// `Settings::show_translation`.
+    Translation,
+    /// `Settings::show_romanization`.
+    Romanization,
+    /// `Settings::show_lyrics_bar`.
+    LyricsBar,
+    /// The appearance plugin's settings (Customize's: Pro).
+    Plugin,
+}
+
+/// The `Trial` slice (ADR-0046): looks tried on the whole app from Settings ›
+/// Appearance or Customize's page, not saved until Keep. The page shows a bar
+/// with Undo and Keep while `active`; its controls show the tried values (the
+/// `Settings` slice, and `plugin_settings_json` for the plugin's form). The
+/// trial lives in memory only: quitting or a crash leaves the saved look.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TrialSnapshot {
+    pub version: u64,
+    /// A trial is on.
+    pub active: bool,
+    /// What it changes, in the pages' order.
+    pub changes: Vec<TrialChange>,
+    /// The appearance plugin whose settings it tries.
+    pub plugin: Option<String>,
+    /// Those settings (JSON, defaults filled in): the plugin's form shows
+    /// them in place of `PluginSummary::settings_json` while they are tried.
+    pub plugin_settings_json: Option<String>,
+    /// It tries a Pro look (a glass style other than Standard, the Fluid
+    /// backdrop or its motion, Customize) while Pro is off: Keep opens the
+    /// Pro sheet, and the look is kept once Pro is active.
+    pub needs_pro: bool,
+    /// Keep was chosen and waits for Pro (`needs_pro`): the core keeps the
+    /// trial as soon as Pro is active. Another try or Undo clears it.
+    pub keeping: bool,
 }
 
 // ---- downloads (ADR-0025) -------------------------------------------------------------------------

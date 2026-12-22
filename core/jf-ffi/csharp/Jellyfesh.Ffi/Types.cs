@@ -200,6 +200,10 @@ public abstract record OutputKind
 [JsonDerivedType(typeof(Command.StopRadio), "StopRadio")]
 [JsonDerivedType(typeof(Command.Refresh), "Refresh")]
 [JsonDerivedType(typeof(Command.CancelCollectionLoading), "CancelCollectionLoading")]
+[JsonDerivedType(typeof(Command.TrySettings), "TrySettings")]
+[JsonDerivedType(typeof(Command.TryPluginSettings), "TryPluginSettings")]
+[JsonDerivedType(typeof(Command.KeepTrial), "KeepTrial")]
+[JsonDerivedType(typeof(Command.UndoTrial), "UndoTrial")]
 public abstract record Command
 {
     private Command() { }
@@ -475,6 +479,23 @@ public abstract record Command
 
     /// <summary>Stops gathering a list for a Shuffle (Request: its PlayCollection command).</summary>
     public sealed record CancelCollectionLoading(ulong Request) : Command;
+
+    /// <summary>Tries the looks of a modified copy of the Settings slice (Settings › Appearance,
+    /// ADR-0046): the whole app shows them, nothing is saved; its other fields are ignored.
+    /// Several tries make one trial, which the Trial slice describes.</summary>
+    public sealed record TrySettings(Settings Settings) : Command;
+
+    /// <summary>Tries an appearance plugin's settings (Customize's page), JSON matching its
+    /// schema: its look shows, Pro or not, and nothing is stored.</summary>
+    public sealed record TryPluginSettings(string Id, string SettingsJson) : Command;
+
+    /// <summary>Keep: saves the trial. One that tries a Pro look while Pro is off waits for Pro
+    /// (TrialSnapshot.Keeping): the app opens its Pro sheet, and the core keeps it once Pro is
+    /// active.</summary>
+    public sealed record KeepTrial : Command;
+
+    /// <summary>Undo: the saved looks show again. Sent when the page is left without Keep.</summary>
+    public sealed record UndoTrial : Command;
 }
 
 /// <summary>A page whose Refresh (Command.Refresh) reloads what it shows (ADR-0044).</summary>
@@ -1814,7 +1835,8 @@ public sealed record Snapshot(
     UpdateSnapshot? Update = null,
     SourceLibrarySnapshot? SourceLibrary = null,
     DownloadsSnapshot? Downloads = null,
-    RadioSnapshot? Radio = null);
+    RadioSnapshot? Radio = null,
+    TrialSnapshot? Trial = null);
 
 /// <summary>What the core tells the listener. Slice events carry the slice as Snapshot.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -1854,6 +1876,7 @@ public sealed record Snapshot(
 [JsonDerivedType(typeof(Event.Radio), "Radio")]
 [JsonDerivedType(typeof(Event.Refreshed), "Refreshed")]
 [JsonDerivedType(typeof(Event.CollectionLoading), "CollectionLoading")]
+[JsonDerivedType(typeof(Event.Trial), "Trial")]
 public abstract record Event
 {
     private Event() { }
@@ -1955,6 +1978,9 @@ public abstract record Event
 
     /// <summary>How gathering a source's list for a Shuffle goes (ADR-0044).</summary>
     public sealed record CollectionLoading(CollectionLoadingUpdate Update) : Event;
+
+    /// <summary>The Trial slice changed (ADR-0046).</summary>
+    public sealed record Trial(TrialSnapshot Snapshot) : Event;
 }
 
 /// <summary>A Shuffle of a source's list gathers every page first (ADR-0044): sent while more pages
@@ -2724,6 +2750,60 @@ public sealed record RadioSnapshot(
     bool On,
     uint Seeds,
     bool Finding);
+
+/// <summary>What a trial changes (ADR-0046), in the pages' order: a look of Settings ›
+/// Appearance, or the appearance plugin's settings (Plugin, Customize's page).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TrialChange>))]
+public enum TrialChange
+{
+    /// <summary>Settings.Appearance.</summary>
+    Theme,
+    /// <summary>Settings.HueSource.</summary>
+    Accent,
+    /// <summary>Settings.Transparency.</summary>
+    Transparency,
+    /// <summary>Settings.GlassStyle (other than Standard: Pro).</summary>
+    GlassStyle,
+    /// <summary>Settings.PanelMaterial.</summary>
+    PanelMaterial,
+    /// <summary>Settings.NowPlayingBackground (Fluid: Pro).</summary>
+    Backdrop,
+    /// <summary>Settings.FluidMotion (Pro with Fluid).</summary>
+    FluidMotion,
+    /// <summary>Settings.LyricsSize.</summary>
+    LyricsSize,
+    /// <summary>Settings.LyricsAlign.</summary>
+    LyricsAlign,
+    /// <summary>Settings.ShowTranslation.</summary>
+    Translation,
+    /// <summary>Settings.ShowRomanization.</summary>
+    Romanization,
+    /// <summary>Settings.ShowLyricsBar.</summary>
+    LyricsBar,
+    /// <summary>The appearance plugin's settings (Customize: Pro).</summary>
+    Plugin,
+}
+
+/// <summary>The Trial slice (ADR-0046): looks tried on the whole app from Settings › Appearance
+/// or Customize's page, not saved until Keep. While Active the page shows a bar with Undo and
+/// Keep, and its controls show the tried values (the Settings slice; PluginSettingsJson for the
+/// plugin's form). Never saved: quitting or a crash leaves the saved look.</summary>
+/// <param name="Active">A trial is on.</param>
+/// <param name="Changes">What it changes, in the pages' order.</param>
+/// <param name="Plugin">The appearance plugin whose settings it tries.</param>
+/// <param name="PluginSettingsJson">Those settings (JSON, defaults filled in): the plugin's form
+/// shows them in place of PluginSummary.SettingsJson while they are tried.</param>
+/// <param name="NeedsPro">It tries a Pro look while Pro is off: Keep opens the Pro sheet.</param>
+/// <param name="Keeping">Keep was chosen and waits for Pro: the core keeps the trial once Pro is
+/// active.</param>
+public sealed record TrialSnapshot(
+    ulong Version,
+    bool Active,
+    IReadOnlyList<TrialChange> Changes,
+    string? Plugin,
+    string? PluginSettingsJson,
+    bool NeedsPro,
+    bool Keeping);
 
 /// <summary>Why downloads wait.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DownloadsPaused>))]

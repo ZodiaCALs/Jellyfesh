@@ -45,6 +45,7 @@ mod sources;
 pub mod targets;
 pub mod theme;
 pub mod timing;
+mod trial;
 mod types;
 mod update;
 

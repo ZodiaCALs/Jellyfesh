@@ -22,7 +22,7 @@ use jf_core::{
     Event, ForYouSnapshot, LookSnapshot, LyricsSnapshot, NowPlaying, PlaybackSnapshot, PlaylistImportUpdate,
     ProSnapshot, QueueSnapshot, RadioSnapshot, RemoteSnapshot, RepeatMode, ScanStatus, SearchPage,
     SearchUpdate, Settings, Snapshot, SourceLibrarySnapshot, SourcesSnapshot, Status, ThemeSnapshot,
-    UpdateSnapshot, monotonic_now_ns,
+    TrialSnapshot, UpdateSnapshot, monotonic_now_ns,
 };
 
 use crate::logic::remote::{self, RemoteView};
@@ -80,6 +80,8 @@ pub enum Change<'a> {
     ForYou,
     /// The `Radio` slice changed (ADR-0035).
     Radio,
+    /// The `Trial` slice changed (ADR-0046).
+    Trial,
     /// How a CSV import goes, and how it ended (ADR-0031 §1).
     PlaylistImport(&'a Arc<PlaylistImportUpdate>),
     /// A page's Refresh ended (ADR-0044): the command, and the first part
@@ -129,6 +131,8 @@ pub struct App {
     pub for_you: RefCell<Option<Arc<ForYouSnapshot>>>,
     /// The `Radio` slice (ADR-0035).
     pub radio: RefCell<Arc<RadioSnapshot>>,
+    /// The `Trial` slice (ADR-0046): looks being tried.
+    pub trial: RefCell<Arc<TrialSnapshot>>,
     pub muted: Cell<bool>,
     pub library_revision: Cell<u64>,
     pub scanning: Cell<bool>,
@@ -188,6 +192,7 @@ struct Dirty {
     source_library: bool,
     for_you: bool,
     radio: bool,
+    trial: bool,
 }
 
 impl App {
@@ -221,6 +226,7 @@ impl App {
             source_library: RefCell::new(snapshot.source_library),
             for_you: RefCell::new(None),
             radio: RefCell::new(snapshot.radio),
+            trial: RefCell::new(snapshot.trial),
             muted: Cell::new(snapshot.muted),
             library_revision: Cell::new(snapshot.library_revision),
             scanning: Cell::new(snapshot.scanning),
@@ -336,6 +342,7 @@ impl App {
             source_library,
             for_you,
             radio,
+            trial,
         } = dirty;
         if settings {
             self.emit(&Change::Settings);
@@ -396,6 +403,9 @@ impl App {
         }
         if radio {
             self.emit(&Change::Radio);
+        }
+        if trial {
+            self.emit(&Change::Trial);
         }
         if playback || now || lyrics || remote {
             self.scheduler.refresh();
@@ -530,6 +540,10 @@ impl App {
             Event::PlaylistImport(update) => self.emit(&Change::PlaylistImport(&update)),
             Event::Refreshed { request, error } => self.emit(&Change::Refreshed(request, error.as_deref())),
             Event::CollectionLoading(loading) => self.emit(&Change::CollectionLoading(&loading)),
+            Event::Trial(t) => {
+                *self.trial.borrow_mut() = t;
+                dirty.trial = true;
+            }
         }
         // Muted is part of the snapshot; it only changes with SetMuted, which
         // republishes the playback slice.
