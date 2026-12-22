@@ -151,28 +151,131 @@ fn offset(page: &PageRequest) -> Result<u32> {
 /// else plain lines), or nothing for no lyrics or an instrumental (NetEase
 /// marks those with a single line, "纯音乐，请欣赏"). Its translation's field
 /// is not known, so none is read.
+///
+/// NetEase's credit lines come as JSON (`{"t":-1,"c":[{"tx":"作曲: "},
+/// {"tx":"Someone"}]}`, `-1` for a credit without a time; Jellyfesh v0.1.1
+/// showed such a line raw as the only lyric): each becomes a line of its
+/// text, in synced lyrics timed at `t`, or at the start of the song for one
+/// without a time, in order, a millisecond apart and never on a sung line's
+/// stamp (the app reads two lines with one stamp as a line and its
+/// translation). An answer with nothing but credits (and the instrumental
+/// line) has no lyrics.
 pub fn lyric_payload(data: &Value) -> Option<LyricPayload> {
     let text = data
         .get("lyric")
         .and_then(|l| l.as_str().or_else(|| l.get("lyric")?.as_str()))
         .map(str::trim)
         .filter(|t| !t.is_empty())?;
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    if lines.len() == 1 && lines[0].contains("纯音乐") {
+    let mut credits: Vec<(Option<u64>, String)> = Vec::new();
+    let mut lines: Vec<&str> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        match credit(line) {
+            Some((start, words)) if !words.is_empty() => credits.push((start, words)),
+            Some(_) => {}
+            None => lines.push(line),
+        }
+    }
+    if lines.is_empty() || (lines.len() == 1 && lines[0].contains("纯音乐")) {
         return None;
     }
-    let synced = lines.iter().any(|line| {
-        line.strip_prefix('[')
-            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
-    });
+    let synced = lines.iter().any(|line| !line_stamps(line).is_empty());
+    let mut out = String::new();
+    if synced {
+        let taken: std::collections::BTreeSet<u64> = lines.iter().flat_map(|l| line_stamps(l)).collect();
+        let mut last: Option<u64> = None;
+        for (start, words) in credits {
+            let at = start.unwrap_or_else(|| {
+                let mut at = last.map_or(0, |t| t + 1);
+                while taken.contains(&at) {
+                    at += 1;
+                }
+                at
+            });
+            last = Some(at);
+            out.push_str(&format!("[{}]{words}\n", lrc_stamp(at)));
+        }
+    } else {
+        for (_, words) in credits {
+            out.push_str(&words);
+            out.push('\n');
+        }
+    }
+    for line in lines {
+        out.push_str(line);
+        out.push('\n');
+    }
     let format = if synced {
         LyricFormat::Lrc
     } else {
         LyricFormat::Plain
     };
-    let mut payload = LyricPayload::new(format, format!("{text}\n"));
+    let mut payload = LyricPayload::new(format, out);
     payload.attribution = Some(LYRICS_FROM.into());
     Some(payload)
+}
+
+/// A credit line's start (ms; `None` for a negative or missing time) and its
+/// pieces' text, spaces collapsed; `None` for a line that is not a JSON object.
+fn credit(line: &str) -> Option<(Option<u64>, String)> {
+    if !line.starts_with('{') {
+        return None;
+    }
+    let value: Value = serde_json::from_str(line).ok()?;
+    let object = value.as_object()?;
+    let words: String = object
+        .get("c")
+        .and_then(Value::as_array)
+        .map(|pieces| pieces.iter().filter_map(|p| p.get("tx")?.as_str()).collect())
+        .unwrap_or_default();
+    let start = object
+        .get("t")
+        .and_then(Value::as_f64)
+        .filter(|t| t.is_finite() && *t >= 0.0)
+        .map(|t| t.round() as u64);
+    Some((start, words.split_whitespace().collect::<Vec<_>>().join(" ")))
+}
+
+/// The LRC stamps a line starts with (`[01:02.50][02:10.00]text`), in ms.
+fn line_stamps(line: &str) -> Vec<u64> {
+    let mut stamps = Vec::new();
+    let mut rest = line;
+    while let Some(inner) = rest.strip_prefix('[') {
+        let Some(end) = inner.find(']') else { break };
+        let Some(ms) = stamp_ms(&inner[..end]) else { break };
+        stamps.push(ms);
+        rest = &inner[end + 1..];
+    }
+    stamps
+}
+
+/// `mm:ss`, `mm:ss.f`, `mm:ss.ff`, `mm:ss.fff` (or `:` before the fraction) in ms.
+fn stamp_ms(text: &str) -> Option<u64> {
+    let (minutes, rest) = text.split_once(':')?;
+    let (seconds, fraction) = rest.split_once(['.', ':']).unwrap_or((rest, ""));
+    let digits =
+        |s: &str, most: usize| !s.is_empty() && s.len() <= most && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(minutes, 5) || !digits(seconds, 2) || !(fraction.is_empty() || digits(fraction, 3)) {
+        return None;
+    }
+    let seconds: u64 = seconds.parse().ok()?;
+    if seconds >= 60 {
+        return None;
+    }
+    let fraction_ms = match fraction.len() {
+        0 => 0,
+        n => fraction.parse::<u64>().ok()? * 10u64.pow(3 - n as u32),
+    };
+    Some(minutes.parse::<u64>().ok()? * 60_000 + seconds * 1000 + fraction_ms)
+}
+
+/// `mm:ss.xx`, or `mm:ss.xxx` when the time is not whole hundredths.
+fn lrc_stamp(ms: u64) -> String {
+    let (minutes, seconds, fraction) = (ms / 60_000, (ms / 1000) % 60, ms % 1000);
+    if fraction.is_multiple_of(10) {
+        format!("{minutes:02}:{seconds:02}.{:02}", fraction / 10)
+    } else {
+        format!("{minutes:02}:{seconds:02}.{fraction:03}")
+    }
 }
 
 /// The error for an answer with `what` that Jellyfesh cannot read, in plain
@@ -681,6 +784,64 @@ mod tests {
         // Nothing to read is no page at all, not a last one.
         assert_eq!(next(json!({ "records": [], "recordCount": 0 }), 0, 20), None);
         assert_eq!(next(json!({ "records": [], "recordCount": 5 }), 5, 20), None);
+    }
+
+    /// The line Jellyfesh v0.1.1 showed raw as the lyrics (the owner's report).
+    const REPORTED: &str = r#"{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}"#;
+
+    fn lyrics(text: &str) -> Option<(LyricFormat, String)> {
+        lyric_payload(&json!({ "lyric": text })).map(|p| (p.format, p.text))
+    }
+
+    #[test]
+    fn credit_lines_become_lines_at_the_start_of_the_song() {
+        let text = format!(
+            "{REPORTED}\n{{\"t\":-1,\"c\":[{{\"tx\":\"作词: \"}},{{\"tx\":\"Mock Writer\"}}]}}\n\
+             [00:04.20]Lanterns in the rain\n[00:09.00]Paper boats\n"
+        );
+        assert_eq!(
+            lyrics(&text),
+            Some((
+                LyricFormat::Lrc,
+                "[00:00.00]作曲: Alexander Hansen\n[00:00.001]作词: Mock Writer\n[00:04.20]Lanterns in \
+                 the rain\n[00:09.00]Paper boats\n"
+                    .into()
+            ))
+        );
+        // A credit with a time keeps it; a sung line's stamp is never shared.
+        assert_eq!(
+            lyrics(&format!(
+                "{{\"t\":1500,\"c\":[{{\"tx\":\"Credit\"}}]}}\n{REPORTED}\n[00:01.501]Hello\n"
+            ))
+            .unwrap()
+            .1,
+            "[00:01.50]Credit\n[00:01.502]作曲: Alexander Hansen\n[00:01.501]Hello\n"
+        );
+        // Unsynced lyrics: the credit as a plain line before them.
+        assert_eq!(
+            lyrics(&format!("{REPORTED}\nWords only\n")),
+            Some((LyricFormat::Plain, "作曲: Alexander Hansen\nWords only\n".into()))
+        );
+        assert_eq!(lyrics("{not json}\n").unwrap().1, "{not json}\n");
+    }
+
+    #[test]
+    fn credits_alone_are_no_lyrics() {
+        assert_eq!(lyrics(REPORTED), None);
+        assert_eq!(lyrics(&format!("{REPORTED}\n[99:00.00]纯音乐，请欣赏")), None);
+        assert_eq!(lyrics("[99:00.00]纯音乐，请欣赏"), None);
+        assert_eq!(lyrics(r#"{"t":0,"c":[]}"#), None);
+    }
+
+    #[test]
+    fn lrc_stamps_read_and_write() {
+        assert_eq!(line_stamps("[00:01.50][01:02.003]x"), [1500, 62_003]);
+        assert_eq!(line_stamps("[ti:Title]"), Vec::<u64>::new());
+        assert_eq!(line_stamps("[00:61.00]x"), Vec::<u64>::new());
+        assert_eq!(
+            (lrc_stamp(1), lrc_stamp(61_500)),
+            ("00:00.001".into(), "01:01.50".into())
+        );
     }
 
     /// The plain words and the log (the plugin host's) are checked in

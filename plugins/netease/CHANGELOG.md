@@ -1,5 +1,19 @@
 # Changelog: NetEase Cloud Music plugin
 
+## 0.0.13 (Jellyfesh v0.1.1 hotfix)
+
+* **Credit lines are lines** (the owner's report: Now Playing showed
+  `{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}` as the only
+  lyric line). The lyrics' JSON credit lines were passed on as they came; they
+  now become lines of their text: in synced lyrics at their time, those
+  without one (`"t":-1`) at the start of the song in their order, a
+  millisecond apart and never on a sung line's stamp; in unsynced lyrics,
+  plain lines before the rest.
+* **Nothing but credits is no lyrics**: an answer with only credits (and
+  NetEase's instrumental line, 纯音乐，请欣赏) gives no lyrics, as an
+  instrumental does.
+* Not yet tested against the live service.
+
 ## 0.0.12 (Jellyfesh v0.1.1, 2026-12-19)
 
 * **Signing in on Windows** (the owner's report): Jellyfesh v0.1.1 keeps a

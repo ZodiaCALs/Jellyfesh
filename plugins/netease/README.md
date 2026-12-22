@@ -40,7 +40,10 @@ could read, and may differ.
   `songId`, the path and parameter several independent clients of the open
   platform use (not documented anywhere we could read). Synced where the
   text has time stamps; instrumentals ("纯音乐，请欣赏") give none. The field
-  of a translation is not known, so none is shown.
+  of a translation is not known, so none is shown. From 0.0.13 NetEase's JSON
+  credit lines become lines of their text (those without a time, `"t":-1`,
+  at the start of the song), and an answer with nothing but credits gives
+  no lyrics.
 * **Respects NetEase's rules**: VIP songs and songs from digital albums show
   as needing a purchase, songs NetEase may not play here as unavailable, and
   songs of which only a preview is free are not played at all (Jellyfesh
