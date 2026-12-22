@@ -12,7 +12,27 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
-### Added
+## [0.1.1] - 2026-12-19
+
+The second full release: Now Playing with crisp lyrics, a Show Translations
+button, artist and album links and a turning record, Customize looks (the
+interface font, glass styles and the Fluid backdrop; Jellyfesh Pro, like
+the record), Radio that reaches further with Explore, a Download sheet at
+each download, installers that let you choose where with an installation
+guide and a welcome guide, expiry dates for Pro codes and device limits in
+builds with the Jellyfesh Pro server, Refresh on every page, a Shuffle that
+gathers the whole list and faster switching, with fixes for signing in to
+NetEase Cloud Music on Windows and Wasmtime 48.0.12
+([release notes](docs/releases/v0.1.1.md); ADR-0038, ADR-0039, ADR-0040,
+ADR-0041, ADR-0042, ADR-0043, ADR-0044, ADR-0045, and ADR-0027's
+amendment 1).
+
+### Hotfix, 2026-12-22
+
+The release's files were rebuilt with these changes, still version 0.1.1
+([release notes](docs/releases/v0.1.1.md#hotfix-2026-12-22)).
+
+#### Added
 
 - **Try a look before you keep it** (ADR-0046), in all five apps and four
   languages. Every look on Settings › Appearance (Theme, Accent Colour and
@@ -28,7 +48,7 @@ Design steps before the first code release are tagged `step-0.x`
   bar says "Keeping it needs Jellyfesh Pro." and Keep opens the Pro sheet.
   Once a code (or a purchase) turns Pro on, the look you tried is kept.
 
-### Changed
+#### Changed
 
 - **Linux, Android and Jellyfesh Web take the Mac app's details**, as the
   owner asked ("make them same for macOS"):
@@ -78,7 +98,7 @@ Design steps before the first code release are tagged `step-0.x`
 - Customize's settings have no Save button on Windows and Jellyfesh Web:
   each change is tried, and Keep keeps it. Reset to Defaults is tried too.
 
-### Fixed
+#### Fixed
 
 - **Windows:** Setup asked for the folder only at the first install, so an
   update could not change it. It now asks every time, suggesting the folder
@@ -143,21 +163,6 @@ Design steps before the first code release are tagged `step-0.x`
   when a customized look lists them, as on macOS.
 - **Windows:** Open Files… and list rows respond to the pointer as on macOS
   (the fill in rounded corners, without the system's selection pill).
-
-## [0.1.1] - 2026-12-19
-
-The second full release: Now Playing with crisp lyrics, a Show Translations
-button, artist and album links and a turning record, Customize looks (the
-interface font, glass styles and the Fluid backdrop; Jellyfesh Pro, like
-the record), Radio that reaches further with Explore, a Download sheet at
-each download, installers that let you choose where with an installation
-guide and a welcome guide, expiry dates for Pro codes and device limits in
-builds with the Jellyfesh Pro server, Refresh on every page, a Shuffle that
-gathers the whole list and faster switching, with fixes for signing in to
-NetEase Cloud Music on Windows and Wasmtime 48.0.12
-([release notes](docs/releases/v0.1.1.md); ADR-0038, ADR-0039, ADR-0040,
-ADR-0041, ADR-0042, ADR-0043, ADR-0044, ADR-0045, and ADR-0027's
-amendment 1).
 
 ### Added
 
