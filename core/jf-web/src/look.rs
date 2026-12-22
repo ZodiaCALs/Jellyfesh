@@ -4,7 +4,8 @@
 //! while Pro is off. From v0.1.1 (ADR-0039) also the font family the plugin's font setting
 //! names, and the glass style and Now Playing backdrop the settings choose, which need Pro; and
 //! the vinyl record (ADR-0038 §4), which needs Pro but no plugin. Lyrics have no glow (ADR-0038
-//! §1). The page applies the resolved values.
+//! §1). While looks are tried (ADR-0046), the tried glass style and backdrop show without Pro.
+//! The page applies the resolved values.
 
 use jf_palette::{FluidMotion, FluidSpec, GlassRecipe, GlassStyle};
 use jf_plugin_model::{
@@ -30,6 +31,8 @@ pub struct LookInputs {
     pub vinyl: bool,
     /// Jellyfesh Pro is active.
     pub pro: bool,
+    /// What a trial shows without Pro because it tries it (ADR-0046).
+    pub unlocks: crate::trial::Unlocks,
 }
 
 /// The look, every value resolved (the core's `LookSnapshot`, without its version).
@@ -112,13 +115,13 @@ pub fn font_family(schema: &str, settings: &serde_json::Value) -> Option<String>
 /// The look from `plugin` (checked here as the host checks it), or the defaults without one,
 /// with the settings' glass style, backdrop and vinyl record (Pro) and the plugin's font family.
 pub fn resolve(look: Option<Look>, plugin: Option<&str>, inputs: &LookInputs) -> LookSnapshot {
-    let glass_style = if inputs.pro {
+    let glass_style = if inputs.pro || inputs.unlocks.glass_style {
         inputs.glass_style
     } else {
         GlassStyle::Standard
     };
     let backdrop = match inputs.backdrop {
-        BackdropStyle::Fluid if !inputs.pro => BackdropStyle::Artwork,
+        BackdropStyle::Fluid if !(inputs.pro || inputs.unlocks.backdrop) => BackdropStyle::Artwork,
         chosen => chosen,
     };
     let defaults = LookSnapshot {
@@ -246,6 +249,7 @@ mod tests {
             fluid_motion: FluidMotion::Calm,
             vinyl: false,
             pro: true,
+            unlocks: crate::trial::Unlocks::default(),
         };
         let on = resolve(Some(Look::default()), Some("org.x"), &inputs);
         assert_eq!(on.font_family.as_deref(), Some("Avenir Next"));
@@ -260,10 +264,34 @@ mod tests {
             None,
             "no plugin, no font"
         );
-        let off = resolve(None, None, &LookInputs { pro: false, ..inputs });
+        let off = resolve(
+            None,
+            None,
+            &LookInputs {
+                pro: false,
+                ..inputs.clone()
+            },
+        );
         assert_eq!(
             (off.glass_style, off.backdrop, off.fluid),
             (GlassStyle::Standard, BackdropStyle::Artwork, None)
+        );
+        // Tried without Pro (ADR-0046): the tried ones show.
+        let tried = resolve(
+            None,
+            None,
+            &LookInputs {
+                pro: false,
+                unlocks: crate::trial::Unlocks {
+                    glass_style: true,
+                    backdrop: false,
+                },
+                ..inputs.clone()
+            },
+        );
+        assert_eq!(
+            (tried.glass_style, tried.backdrop),
+            (GlassStyle::Deep, BackdropStyle::Artwork)
         );
         let schema = r#"{"type": "object", "properties": {"typeface": {"type": "string", "format": "font",
             "oneOf": [{"const": "system", "title": "System"}], "default": "system"}}}"#;

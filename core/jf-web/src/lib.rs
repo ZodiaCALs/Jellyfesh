@@ -62,6 +62,7 @@ pub mod session;
 pub mod settings;
 pub mod source_library;
 pub mod sources;
+pub mod trial;
 
 use jf_plugin_model::links::Links;
 use jf_plugin_model::manifest::AllowRule;
@@ -1292,6 +1293,111 @@ pub fn resolve_look(
 pub fn look_font_family(schema: &str, settings: &str) -> Option<String> {
     let settings: serde_json::Value = serde_json::from_str(settings).ok()?;
     look::font_family(schema, &settings)
+}
+
+// ---- trying looks (ADR-0046) -------------------------------------------------------------------
+
+/// A trial of looks (ADR-0046): Settings › Appearance and Customize's page try a change on the
+/// whole page before it is kept, as the core's `TrySettings`, `TryPluginSettings`, `KeepTrial` and
+/// `UndoTrial` do (`trial::Trial`). The page keeps the saved settings; every method takes them
+/// (`saved`, the `WebSettings` JSON) and the page shows `shown(saved)`. Nothing here is stored.
+#[wasm_bindgen]
+#[derive(Debug, Default)]
+pub struct LookTrial {
+    inner: trial::Trial,
+}
+
+#[wasm_bindgen]
+impl LookTrial {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> LookTrial {
+        LookTrial::default()
+    }
+
+    /// `TrySettings`: tries the looks of `settings` (a modified copy of the shown settings); its
+    /// other fields are ignored. Returns the settings to show.
+    pub fn try_settings(&mut self, saved: &str, settings: &str) -> Result<String, JsError> {
+        let saved = web_settings(saved)?;
+        self.inner.try_settings(&saved, &web_settings(settings)?);
+        Ok(json(&self.inner.shown(&saved)))
+    }
+
+    /// A change of the settings while a trial may be on (the core's `SetSettings`): its looks join
+    /// the trial and the rest is returned to be saved (normalised), the saved looks in it.
+    pub fn beside(&mut self, saved: &str, settings: &str) -> Result<String, JsError> {
+        let saved = web_settings(saved)?;
+        let to_save = self.inner.beside(&saved, web_settings(settings)?);
+        Ok(json(&to_save.normalized()))
+    }
+
+    /// `TryPluginSettings`: an appearance plugin's settings, checked against its schema
+    /// (`validate_settings`), beside the stored ones (`effective_settings`).
+    pub fn try_plugin(&mut self, id: &str, settings: &str, stored: &str) -> Result<(), JsError> {
+        let settings: Value = parse(settings, "settings")?;
+        let stored: Value = parse(stored, "stored settings")?;
+        self.inner.try_plugin(id, settings, &stored);
+        Ok(())
+    }
+
+    /// The plugin's settings were saved some other way, or it went: the saved ones win.
+    pub fn plugin_saved(&mut self, id: &str) {
+        self.inner.plugin_saved(id);
+    }
+
+    /// The settings to show: the saved ones with the tried looks.
+    pub fn shown(&self, saved: &str) -> Result<String, JsError> {
+        Ok(json(&self.inner.shown(&web_settings(saved)?)))
+    }
+
+    /// The `Trial` slice (`trial::TrialSnapshot`) for Pro as it is.
+    pub fn snapshot(&self, saved: &str, pro: bool) -> Result<String, JsError> {
+        Ok(json(&self.inner.snapshot(&web_settings(saved)?, pro)))
+    }
+
+    /// What it shows without Pro (`trial::Unlocks`), for `resolve_look`'s inputs.
+    pub fn unlocks(&self, saved: &str) -> Result<String, JsError> {
+        Ok(json(&self.inner.unlocks(&web_settings(saved)?)))
+    }
+
+    /// The tried plugin settings as `{"id", "settings"}`, or `undefined`.
+    pub fn tried_plugin(&self) -> Option<String> {
+        self.inner.plugin().map(json)
+    }
+
+    /// A trial is on.
+    pub fn active(&self) -> bool {
+        self.inner.is_active()
+    }
+
+    /// Keep waits for Pro.
+    pub fn keeping(&self) -> bool {
+        self.inner.keeping()
+    }
+
+    /// `KeepTrial`: `{"kind": "nothing"}`, `{"kind": "needs_pro"}` (nothing is saved: open the Pro
+    /// sheet, and keep again once Pro is active), or `{"kind": "save", "settings": …, "plugin":
+    /// {"id", "settings"} or null}` (save them; the trial is over).
+    pub fn keep(&mut self, saved: &str, pro: bool) -> Result<String, JsError> {
+        let answer = match self.inner.keep(&web_settings(saved)?, pro) {
+            trial::Keep::Nothing => serde_json::json!({ "kind": "nothing" }),
+            trial::Keep::NeedsPro => serde_json::json!({ "kind": "needs_pro" }),
+            trial::Keep::Save { settings, plugin } => serde_json::json!({
+                "kind": "save",
+                "settings": settings.normalized(),
+                "plugin": plugin,
+            }),
+        };
+        Ok(json(&answer))
+    }
+
+    /// `UndoTrial`.
+    pub fn undo(&mut self) {
+        self.inner.undo();
+    }
+}
+
+fn web_settings(text: &str) -> Result<WebSettings, JsError> {
+    WebSettings::from_json(text).map_err(|e| error(format!("settings: {e}")))
 }
 
 // ---- Jellyfesh Pro ---------------------------------------------------------------------------
