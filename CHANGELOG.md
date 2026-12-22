@@ -12,6 +12,22 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+### Added
+
+- **Try a look before you keep it** (ADR-0046), in all five apps and four
+  languages. Every look on Settings › Appearance (Theme, Accent Colour and
+  its hue, Transparency, Glass Style, Panel Material, Now Playing Backdrop
+  and Fluid Motion, and the lyrics' size, alignment, translations,
+  romanization and lyrics bar) and every one of Customize's settings
+  changes the whole app as you choose it, sliders while they move, and a
+  bar says "Trying a new look." with **Undo** and **Keep**. Undo, or
+  leaving the page or section, brings back the look you had; nothing is
+  saved until Keep, and quitting leaves the saved look.
+- **Pro looks as a preview:** without Jellyfesh Pro you can try a glass
+  style, the Fluid backdrop and Customize's settings on the whole app; the
+  bar says "Keeping it needs Jellyfesh Pro." and Keep opens the Pro sheet.
+  Once a code (or a purchase) turns Pro on, the look you tried is kept.
+
 ### Changed
 
 - **Linux, Android and Jellyfesh Web take the Mac app's details**, as the
@@ -57,6 +73,10 @@ Design steps before the first code release are tagged `step-0.x`
   sooner (docs/windows.md, "How quickly it starts"). Every start writes how
   long it took to the log (`timing:` lines), and the smoke test times Home,
   each page, the covers and Now Playing.
+- Choosing a glass style other than Standard, or Fluid, without Pro tries
+  it instead of opening the Pro sheet (amends ADR-0039 §1).
+- Customize's settings have no Save button on Windows and Jellyfesh Web:
+  each change is tried, and Keep keeps it. Reset to Defaults is tried too.
 
 ### Fixed
 

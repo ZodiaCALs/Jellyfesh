@@ -53,6 +53,7 @@ holds the pinned versions.
 | [0043](0043-pro-devices-limits-expiry-review.md) | Pro devices, device limits, expiry dates and reviewing codes: a Pro server on the owner's Cloudflare account, list format 2, and the controller's details | Your v0.1.1 devices, expiry and review request | Accepted |
 | [0044](0044-refresh-whole-lists-and-card-corners.md) | Refresh on every page (one command per page kind, past the caches), a Shuffle that gathers a source's whole list (5,000 songs at most, with Cancel), and rows that round with their card | Your v0.1.1 "refresh button for each page", "load all the playlist when shuffle" and "layout problems in the corner" requests | Accepted |
 | [0045](0045-faster-switching.md) | Faster switching: shorter switching tokens, opacity and transforms only, pages kept, nothing animating out of sight | Your v0.1.1 "optimize the animations switching panels and windows" request | Accepted (token values Proposed) |
+| [0046](0046-try-looks-before-keeping.md) | Trying looks before keeping them: Settings › Appearance and Customize try a look on the whole app, with Keep and Undo; Pro looks are a preview, kept with Pro | Your v0.1.1 hotfix "appearance change preview" request: both pages, try on the whole app, preview only without Pro | Accepted |
 
 The service-by-service findings behind 0010–0012 are in
 [`../sources-report.md`](../sources-report.md).

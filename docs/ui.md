@@ -872,9 +872,10 @@ in use stays. The core resolves them into the Look slice (`font_family`,
   cover's colours in soft glows that drift slowly behind Now Playing, in a
   still picture beside the other backdrops. "Fluid moves the cover's colours
   slowly behind Now Playing. It stays still while motion is reduced." While
-  it is chosen (and Pro active), **Fluid Motion**: **Calm**, **Flowing**
-  (default), **Lively**. Its colours crossfade between songs like the theme;
-  ink keeps 4.5:1 over every colour. The glows rest under Reduce Motion (the
+  it is drawn (Pro active, or Fluid being tried: "Trying looks" under
+  Settings), **Fluid Motion**: **Calm**, **Flowing** (default), **Lively**.
+  Its colours crossfade between songs like the theme; ink keeps 4.5:1 over
+  every colour. The glows rest under Reduce Motion (the
   system's, or Reduce Motion and Transparency) and stop while Now Playing
   cannot be seen. Only Now Playing has it: the library's screens keep the
   Misty field under their live glass.
@@ -1021,6 +1022,30 @@ this order:
 8. **Language** (Web only).
 9. **Customize…**: "Corners, glass, type, lyrics style and layout." Opens
    Extensions › Customize (with a Pro badge while Pro is inactive).
+
+**Trying looks** (v0.1.1 hotfix, ADR-0046). Each look of Appearance (Theme,
+Accent Colour, Transparency, Glass Style, Panel Material, Now Playing
+Backdrop and Fluid Motion, and the Lyrics rows) and each of Customize's
+settings is tried on the whole app as it is chosen, sliders while they move;
+nothing is saved yet. A bar shows: macOS under the section tabs, Windows
+under the section pills, Linux under Settings' header bar, Android
+floating above the player and the tab bar, Jellyfesh Web at the top of
+Settings and of the Customize sheet:
+
+* **"Trying a new look."**, then "Keep it, or Undo to go back.", or
+  "Keeping it needs Jellyfesh Pro." while it tries a Pro look (a glass style
+  other than Standard, Fluid, Customize's settings) and Pro is off;
+* **Undo**: the saved look again;
+* **Keep** (the suggested button): saves it; while it needs Pro, Keep opens
+  the Pro sheet, and the look is kept once a code (or a purchase) turns Pro
+  on.
+
+Choosing a Pro look without Pro tries it; the Pro badges stay. Leaving the
+page or section (another section, another page, closing Customize's row or
+sheet, or the window) undoes what was not kept. Reduce Motion and
+Transparency, the Mini Player rows, the App Icon, Desktop Lyrics and
+Language apply at once, as do other plugins' settings. Customize's settings
+have no Save; **Reset to Defaults** is tried too.
 
 **Playback**
 1. **Output**: Output Device (System Default, then the devices).

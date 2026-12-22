@@ -12,16 +12,21 @@ Customize is part of **Jellyfesh Pro**. How it works inside:
 ## What it is
 
 The plugin is only its settings: it never uses the network and keeps
-nothing else. When its settings change, every Jellyfesh window takes the
-new look at once. What you leave at its default stays as the app has it
+nothing else. When you change a setting, every Jellyfesh window tries the
+new look at once, and a bar says "Trying a new look." with **Undo** and
+**Keep**: Keep keeps it, Undo (or leaving the page) puts the look you had
+back (ADR-0046). What you leave at its default stays as the app has it
 (the Luminous look of v0.0.6).
 
 ## Set it up
 
-1. You need **Jellyfesh Pro**; without it, the app keeps its own look.
-2. In Jellyfesh's settings, open the plugin **Customize** (among the
-   extensions) and change what you like. **Reset to Defaults** puts
-   everything back.
+1. In Jellyfesh's settings, open the plugin **Customize** (among the
+   extensions) and change what you like: the whole app shows it as you go.
+   **Reset to Defaults** tries every default.
+2. Press **Keep**. Keeping a look needs **Jellyfesh Pro**: without it you
+   can try every setting, and Keep opens the Pro sheet; once a code turns
+   Pro on, the look you tried is kept. Without Pro the app keeps its own
+   look.
 
 ## Settings
 

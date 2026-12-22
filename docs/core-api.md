@@ -56,6 +56,7 @@ Whisper; `None` makes the on-device mode unavailable).
 | `downloads: DownloadsSnapshot` | `Downloads` | the downloads folder, downloads in progress and finished, why they wait (ADR-0025); see "Downloads" |
 | `ai_sorting: AiSortingSnapshot` | `AiSorting` | AI Sorting (ADR-0030): whether to offer Sort…, what each of Language, Singer, Style and Mood needs, the text models, the current grouping; see "AI Sorting" |
 | `radio: RadioSnapshot` | `Radio` | Radio (v0.1.0, ADR-0035): whether it plays, the liked songs it can start from, whether it is finding songs; see "Radio" |
+| `trial: TrialSnapshot` | `Trial` | looks being tried from Settings › Appearance or Customize (v0.1.1 hotfix, ADR-0046): whether a trial is on, what it changes, the appearance plugin's tried settings, whether keeping it needs Pro; see "Trying looks" |
 
 Other events: `PlaylistCreated { request, id }` (after `CreatePlaylist` and
 `ImportPlaylist`), `Auth(AuthUpdate)` (sign-in steps),
@@ -122,6 +123,9 @@ picture is cached, see "Covers"); and from v0.0.8 `SearchPage(SearchPage)`
   `CancelCollectionLoading { request }`; `PlayCollection` and
   `EnqueueCollection` with `Collection::LikedSongs { plugin }`. See "Refresh"
   and "Whole lists".
+* **Trying looks (v0.1.1 hotfix, ADR-0046):** `TrySettings { settings }`,
+  `TryPluginSettings { id, settings_json }`, `KeepTrial`, `UndoTrial`. See
+  "Trying looks".
 
 ## Queries (synchronous, on the caller's thread)
 
@@ -212,7 +216,9 @@ sends it on; once on, the core keeps it on whatever a later `SetSettings`
 says; ADR-0042). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
-read with its default (nested objects field by field).
+read with its default (nested objects field by field). While looks are tried
+(ADR-0046), the slice shows the saved settings with the tried looks; see
+"Trying looks".
 
 Transparency scales the alpha of the glass grades: `jf_palette::glass_alpha`
 (token alpha at 0.5, opaque at 0, half the token alpha at 1) or
@@ -692,7 +698,9 @@ From v0.1.1 (ADR-0039) the slice also carries:
 The core publishes the slice again when Pro, the glass style, the backdrop,
 the Fluid motion or the vinyl choice change. JSON from an app built before
 these fields reads with no font, Standard glass, the Artwork backdrop, no
-Fluid and no vinyl record.
+Fluid and no vinyl record. While looks are tried (ADR-0046) the slice
+resolves from the tried settings and the tried plugin's look, and shows a
+tried glass style, backdrop or plugin look without Pro; see "Trying looks".
 
 **Plugin settings in the app's language** (API 1.2):
 `localized_settings_schema(plugin, language)` returns the plugin's schema
@@ -1268,6 +1276,59 @@ Pro. `Event::Radio(RadioSnapshot { version, on, seeds, finding })`.
 * Skipping and moving entries work as in any queue; removing Radio's songs
   makes it refill. Radio comes back with the queue after a restart.
 * `finding`: Radio is asking the sources (no app shows it today).
+
+## Trying looks (v0.1.1 hotfix, ADR-0046)
+
+Settings › Appearance and Customize's settings try a look on the whole app
+before it is kept. The core holds the trial, in memory only: nothing tried is
+saved until `KeepTrial`, and quitting or a crash leaves the saved look.
+
+* `TrySettings { settings }`: a modified copy of the `Settings` slice, like
+  `SetSettings`; only its looks are read: `appearance`, `hue_source`,
+  `transparency` (kept within 0–1), `glass_style`, `panel_material`,
+  `now_playing_background` (with `style` kept in step), `fluid_motion`,
+  `lyrics_size`, `lyrics_align`, `show_translation`, `show_romanization` and
+  `show_lyrics_bar`. Everything else (Reduce Motion and Transparency, the app
+  icon, the mini player, Desktop Lyrics, vinyl and every other setting) is
+  saved with `SetSettings` as before.
+* `TryPluginSettings { id, settings_json }`: an appearance plugin's settings
+  (JSON matching its schema, checked as `SetPluginSettings` checks it; `{}`
+  is every default, for Reset to Defaults). The core asks the plugin for its
+  look with them without storing them (`PluginHost::appearance_look_for`:
+  the settings, `look`, then the stored settings again, in one job on the
+  plugin's worker), one call at a time: a try made while one is asked is
+  asked once it answers, and the last tried look shows meanwhile. Another
+  plugin's settings fail ("{name} does not change the look, so its settings
+  are saved, not tried").
+* While a trial is on, the `Settings` slice shows the saved settings with
+  the tried looks, and `Theme` and `Look` resolve from them. Several tries
+  make one trial; a try that brings everything back to the saved values
+  ends it. During a trial `SetSettings` saves its other fields with the
+  saved looks and adds its looks to the trial; `SetPluginSettings` or
+  `ResetPluginSettings` of the tried plugin stores its settings (the
+  `Sources` slice goes out first) and ends that part of the trial.
+* **Pro:** a trial tries a Pro look when it changes the glass style to one
+  other than Standard, the backdrop or Fluid Motion while the tried backdrop
+  is Fluid, or the appearance plugin's settings. Without Pro the tried glass
+  style, backdrop (with its motion) and plugin look show anyway; the looks it
+  leaves alone follow Pro as before.
+* `KeepTrial` saves the tried looks and stores the plugin's settings (the
+  plugin's first; if they cannot be stored the trial stays and the command
+  fails). While `needs_pro`, it saves nothing and sets `keeping`: open the
+  Pro sheet; once a code or a purchase turns Pro on, the core keeps the
+  trial itself. Another try or `UndoTrial` ends the wait. `UndoTrial`: the
+  saved looks again. `KeepTrial` and `UndoTrial` without a trial do nothing.
+
+`Event::Trial(TrialSnapshot { version, active, changes, plugin,
+plugin_settings_json, needs_pro, keeping })`: `changes` lists what the trial
+changes in the pages' order (`Theme`, `Accent`, `Transparency`,
+`GlassStyle`, `PanelMaterial`, `Backdrop`, `FluidMotion`, `LyricsSize`,
+`LyricsAlign`, `Translation`, `Romanization`, `LyricsBar`, `Plugin`);
+`plugin` and `plugin_settings_json` are the appearance plugin whose settings
+are tried and those settings, defaults filled in, which its form shows in
+place of `PluginSummary.settings_json`. While `active`, show the bar
+("Trying a new look." with Undo and Keep; docs/ui.md, "Settings"), and send
+`UndoTrial` when the page that tried is left.
 
 ## AI Sorting (ADR-0030)
 

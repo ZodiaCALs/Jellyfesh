@@ -112,6 +112,20 @@ stand-ins and older readers keep working. The server's address and keys are
 built into the core (`JF_PRO_SERVER_URL`, `JF_PRO_SERVER_KEYS`), not passed in
 `CoreConfig`. The C# mirror and `tests/contract/ffi-types.json` follow.
 
+From the v0.1.1 hotfix, trying looks (ADR-0046; `core-api.md`, "Trying
+looks"): `Command::TrySettings { settings }`, `TryPluginSettings { id,
+settings_json }`, `KeepTrial` and `UndoTrial`; `Snapshot::trial` and
+`Event::Trial { snapshot }`, both a `TrialSnapshot { version, active,
+changes, plugin, plugin_settings_json, needs_pro, keeping }`, with `changes`
+a list of `TrialChange` (`Theme`, `Accent`, `Transparency`, `GlassStyle`,
+`PanelMaterial`, `Backdrop`, `FluidMotion`, `LyricsSize`, `LyricsAlign`,
+`Translation`, `Romanization`, `LyricsBar`, `Plugin`). `Snapshot::trial` has
+a default (nothing tried) in JSON and in the C# mirror (`TrialSnapshot? Trial
+= null`, `Command.TrySettings`, `Command.TryPluginSettings`,
+`Command.KeepTrial`, `Command.UndoTrial`, `Event.Trial`, `TrialChange` as
+strings); the apps' mirrors give `trial` a default too, so stand-ins that
+build a snapshot need no change. `tests/contract/ffi-types.json` follows.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.
