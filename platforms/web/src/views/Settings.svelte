@@ -893,8 +893,13 @@
     background: transparent;
     color: var(--jf-ink-70);
     font: inherit;
+    font-size: calc(14px * var(--jf-text-scale, 1));
     font-weight: 600;
     cursor: pointer;
+    transition: color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+  }
+  .sections button:hover {
+    color: var(--jf-ink-90);
   }
   .sections button.on {
     background: var(--jf-cloud);
@@ -971,6 +976,7 @@
     gap: 2px;
   }
   .label {
+    font-size: calc(15px * var(--jf-text-scale, 1));
     font-weight: 600;
   }
   .help,
@@ -1023,60 +1029,87 @@
     box-shadow: var(--jf-elevation-shadow-1);
   }
   .segmented label:has(input:focus-visible),
-  .tile:has(input:focus-visible) .preview,
-  .swatch:has(input:focus-visible) .dot {
+  .tile:has(input:focus-visible)::before {
     box-shadow: var(--jf-elevation-focus);
+  }
+  .tile.on:has(input:focus-visible)::before {
+    box-shadow:
+      inset 0 0 0 2px var(--jf-accent),
+      var(--jf-elevation-focus);
   }
   .tiles {
     display: flex;
     flex-wrap: wrap;
     gap: var(--jf-space-s3);
   }
+  /* The picture tiles as the Mac app draws them: a 72 × 48 picture with r-md corners, 4 px inside a
+     ring with r-lg corners (line-soft; the chosen one's 2 px of accent), the name under it. Nothing
+     fills the tile on hover or when chosen: the ring and the name say which is chosen. */
   .tile {
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--jf-space-s2);
+    gap: var(--jf-space-s1);
+    min-width: 80px;
     cursor: pointer;
   }
+  .tile::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 80px;
+    height: 56px;
+    margin-left: -40px;
+    border-radius: var(--jf-radius-r-lg);
+    box-shadow: inset 0 0 0 1px var(--jf-line-soft);
+    pointer-events: none;
+    transition: box-shadow var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+  }
+  .tile.on::before {
+    box-shadow: inset 0 0 0 2px var(--jf-accent);
+  }
   .tile .name {
-    font-size: calc(13px * var(--jf-text-scale, 1));
-    font-weight: 600;
+    font-size: calc(11px * var(--jf-text-scale, 1));
+    line-height: 1.3;
+    font-weight: 400;
     color: var(--jf-ink-70);
+    text-align: center;
   }
   .tile.on .name {
+    font-weight: 600;
     color: var(--jf-accent-text);
+  }
+  /* A Pro choice's badge sits on the ring's top end corner, as on the Mac. */
+  .tile .name .pro-badge {
+    position: absolute;
+    top: -4px;
+    right: calc(50% - 44px);
+    margin: 0;
   }
   .preview {
     position: relative;
     display: block;
-    width: 112px;
-    height: 72px;
+    width: 72px;
+    height: 48px;
+    margin: 4px;
     overflow: hidden;
-    border-radius: var(--jf-radius-r-lg);
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-    transition: box-shadow var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+    border-radius: var(--jf-radius-r-md);
   }
-  .tile.on .preview {
-    box-shadow:
-      inset 0 0 0 1px var(--jf-line),
-      0 0 0 2px var(--jf-sky),
-      0 0 0 4px var(--jf-accent);
-  }
-  /* A small window in each appearance (the System tile shows both, split). */
+  /* A small window in each appearance (the System tile shows both, split along its diagonal). */
   .look {
     position: absolute;
     inset: 0;
     background: var(--pv-sky);
   }
   .look.dark:not(:first-child) {
-    clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
   }
   .pv-side {
     position: absolute;
     inset: 0 auto 0 0;
-    width: 28%;
+    width: 25%;
     background: var(--pv-cloud);
     box-shadow: inset -1px 0 0 var(--pv-line);
   }
@@ -1094,20 +1127,32 @@
     height: 8px;
     border-radius: 4px;
   }
+  /* The theme pictures' lines and dot, at the Mac's sizes for a 72 × 48 picture. */
+  .look .pv-title,
   .look .pv-line {
-    top: 32px;
-    width: 52%;
+    left: 24px;
+    height: 3px;
+    border-radius: 2px;
+  }
+  .look .pv-title {
+    top: 6px;
+    width: 26px;
+    height: 4px;
+  }
+  .look .pv-line {
+    top: 14px;
+    width: 34px;
   }
   .look .pv-line.short {
-    top: 44px;
-    width: 30%;
+    top: 21px;
+    width: 30px;
   }
   .pv-dot {
     position: absolute;
-    right: 10%;
-    bottom: 10px;
-    width: 14px;
-    height: 14px;
+    right: 6px;
+    bottom: 6px;
+    width: 9px;
+    height: 9px;
     border-radius: var(--jf-radius-r-full);
     background: var(--pv-accent);
   }
@@ -1145,12 +1190,10 @@
      pane holds a still copy of what lies behind it, blurred once (a filter, not a live
      backdrop-filter, so six panes cost no live blur layers), under the style's tint. */
   .glass-styles .preview {
-    width: 88px;
-    height: 60px;
     background: var(--pv-sky);
   }
   .glass-style .pane {
-    inset: 12px 10px 12px 22px;
+    inset: 10px 8px 10px 18px;
     overflow: hidden;
     --style-tint: var(--jf-cloud);
     --style-alpha: var(--jf-glass-styles-standard-alpha);
@@ -1167,10 +1210,10 @@
   }
   .glass-style .frost {
     position: absolute;
-    left: -22px;
-    top: -12px;
-    width: 88px;
-    height: 60px;
+    left: -18px;
+    top: -10px;
+    width: 72px;
+    height: 48px;
     filter: blur(calc(6px * var(--style-blur))) saturate(var(--style-sat));
   }
   .glass-style.clear .pane {
@@ -1202,42 +1245,47 @@
     --style-sat: var(--jf-glass-styles-deep-sat);
   }
   .glass-styles .blob.one {
-    left: 6px;
-    top: 8px;
+    left: 5px;
+    top: 6px;
+    width: 28px;
+    height: 28px;
+  }
+  .glass-styles .blob.two {
+    right: 5px;
+    bottom: -11px;
     width: 34px;
     height: 34px;
   }
-  .glass-styles .blob.two {
-    width: 42px;
-    height: 42px;
-  }
+  /* The Pro badge (the Mac's): 10 px bold accent text on accent-soft. */
   .pro-badge {
     display: inline-block;
     margin-inline-start: 6px;
-    padding: 1px 7px;
+    padding: 1px 6px;
     border-radius: var(--jf-radius-r-full);
     background: var(--jf-accent-soft);
     color: var(--jf-accent-text);
-    font-size: calc(11px * var(--jf-text-scale, 1));
+    font-size: calc(10px * var(--jf-text-scale, 1));
+    line-height: 1.3;
     font-weight: 700;
     vertical-align: middle;
   }
   .pv-cover {
     position: absolute;
-    left: 12px;
+    left: 8px;
     top: 50%;
-    width: 36px;
-    height: 36px;
-    margin-top: -18px;
-    border-radius: 6px;
+    width: 24px;
+    height: 24px;
+    margin-top: -12px;
+    border-radius: 4px;
     background: linear-gradient(135deg, var(--pv-accent), var(--pv-aurora-2));
-    box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.4);
+    box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.4);
   }
+  /* The accent swatches as the Mac draws them: 26 px dots in 44 px targets, the chosen one ringed
+     in ink-90, 1 px outside it; a press sinks it to 92 %. */
   .swatches {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px;
-    margin: 0 -6px;
+    margin: 0 -9px;
   }
   .swatch {
     position: relative;
@@ -1250,24 +1298,31 @@
   .dot {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
     border-radius: var(--jf-radius-r-full);
     background: var(--swatch);
-    color: var(--jf-on-accent);
-    box-shadow: inset 0 0 0 1px var(--jf-line);
-    transition: box-shadow var(--jf-motion-dur-1) var(--jf-motion-ease-fluid);
+    outline: 2px solid transparent;
+    outline-offset: 1px;
+    transition:
+      outline-color var(--jf-motion-dur-1) var(--jf-motion-ease-fluid),
+      scale var(--jf-motion-dur-1) var(--jf-motion-ease-spring);
   }
   .dot :global(svg) {
-    opacity: 0;
+    display: none;
   }
   .swatch:has(input:checked) .dot {
-    box-shadow:
-      0 0 0 2px var(--jf-sky),
-      0 0 0 4px var(--swatch);
+    outline-color: var(--jf-ink-90);
   }
-  .swatch:has(input:checked) .dot :global(svg) {
-    opacity: 1;
+  .swatch:has(input:focus-visible) .dot {
+    outline-color: var(--jf-accent-text);
+    outline-offset: 2px;
+  }
+  .swatch:active .dot {
+    scale: 0.92;
+  }
+  :global(:root[data-motion='reduced']) .swatch:active .dot {
+    scale: none;
   }
   .slider {
     flex: 1 1 240px;

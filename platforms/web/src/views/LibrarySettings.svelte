@@ -157,6 +157,7 @@
     min-width: 0;
   }
   .label {
+    font-size: calc(15px * var(--jf-text-scale, 1));
     font-weight: 600;
     overflow-wrap: anywhere;
   }
