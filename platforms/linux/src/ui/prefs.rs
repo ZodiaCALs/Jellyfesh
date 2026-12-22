@@ -188,17 +188,19 @@ pub(crate) fn segmented(labels: &[String], label: &str) -> (gtk::Box, Vec<gtk::T
 }
 
 /// A row of picture choices (theme, Now Playing background): toggle
-/// buttons each with a preview over its label.
-/// They share the row in equal parts and wrap, as the web's tiles do, when
-/// the row is too narrow for them all: two to a line on a phone, where the
-/// previews give up a little of their width.
+/// buttons each with a preview over its label, as the Mac draws them: each
+/// at its own width, 12 px apart from the start of the row, wrapping when
+/// the row is too narrow for them all.
 fn picture_choices(
     choices: &[(Picture, String)],
     label: &str,
 ) -> (gtk::FlowBox, Vec<gtk::ToggleButton>, Vec<Preview>) {
     let row = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)
-        .homogeneous(true)
+        .homogeneous(false)
+        .halign(gtk::Align::Start)
+        // GTK's flow box asks for the widest choice alone with one a line,
+        // which would put each on a line of its own: two at least.
         .min_children_per_line(choices.len().clamp(1, 2) as u32)
         .max_children_per_line(choices.len().max(1) as u32)
         .column_spacing(12)
@@ -212,7 +214,10 @@ fn picture_choices(
         let preview = Preview::new(*picture);
         let caption = gtk::Label::new(Some(text));
         caption.add_css_class("picture-caption");
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        caption.set_justify(gtk::Justification::Center);
+        caption.set_wrap(true);
+        caption.set_max_width_chars(14);
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 4);
         content.append(&preview);
         content.append(&caption);
         let b = gtk::ToggleButton::builder().child(&content).build();
@@ -391,20 +396,28 @@ pub fn appearance_page() -> gtk::Box {
         .title(tr("Follow the Artwork"))
         .subtitle(tr("The colour of buttons, selections and the Misty field."))
         .build();
+    // As the Mac draws them: 26 px dots in 44 px targets, side by side from
+    // the start of the row, the chosen one ringed.
     let swatch_box = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)
         .homogeneous(true)
+        .halign(gtk::Align::Start)
         .min_children_per_line(5)
         .max_children_per_line(10)
-        .column_spacing(6)
-        .row_spacing(6)
+        .column_spacing(0)
+        .row_spacing(0)
         .build();
     swatch_box.add_css_class("swatches");
     swatch_box.update_property(&[gtk::accessible::Property::Label(&tr("Accent Colour"))]);
     let mut swatches: Vec<gtk::ToggleButton> = Vec::new();
     for (hue, name) in ACCENT_HUES.iter().zip(swatch_names()) {
+        // The dot keeps its own size (26 px and its ring's 3 px) in the
+        // 44 px target.
+        let dot = ColorDot::new(*hue, 26);
+        dot.set_halign(gtk::Align::Center);
+        dot.set_valign(gtk::Align::Center);
         let b = gtk::ToggleButton::builder()
-            .child(&ColorDot::new(*hue, 28))
+            .child(&dot)
             .tooltip_text(&name)
             .build();
         b.add_css_class("swatch");
