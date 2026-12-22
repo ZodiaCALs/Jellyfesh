@@ -411,11 +411,12 @@ public sealed partial class SettingsPage : JfPage
         HueSlider.Background = track;
         ShowHuePreview();
         var backdrop = AppHost.App.BackdropPath;
-        ArtworkStylePreview.Source = backdrop is null ? null : new BitmapImage(new Uri(backdrop)) { DecodePixelWidth = 128 };
+        // The pictures are 72 by 48 epx: decoded for twice that, never at the backdrop's full size.
+        ArtworkStylePreview.Source = backdrop is null ? null : new BitmapImage(new Uri(backdrop)) { DecodePixelWidth = 144 };
 
         // The Blurred Cover as the core baked it for this appearance; the Misty field without a cover.
         var blurred = AppHost.App.BlurredCoverPath;
-        BlurredCoverStylePreview.Source = blurred is null ? null : new BitmapImage(new Uri(blurred));
+        BlurredCoverStylePreview.Source = blurred is null ? null : new BitmapImage(new Uri(blurred)) { DecodePixelWidth = 144 };
         ShowFluidPreview();
     }
 
