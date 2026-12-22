@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -77,7 +78,7 @@ import org.jellyfesh.android.ui.sources.PresetRow
 import org.jellyfesh.android.ui.sources.rememberConnectSheet
 import org.jellyfesh.android.ui.sources.rememberUnofficialWarning
 import org.jellyfesh.android.ui.sources.rememberPluginInstaller
-import org.jellyfesh.android.ui.theme.Badge
+import org.jellyfesh.android.ui.theme.ProBadge
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.GlassGrade
 import org.jellyfesh.android.ui.theme.GlassSurface
@@ -92,6 +93,7 @@ import org.jellyfesh.android.ui.theme.SegmentedControl
 import org.jellyfesh.android.ui.theme.PillTabs
 import org.jellyfesh.android.ui.theme.statusBarFade
 import org.jellyfesh.android.ui.theme.TouchTarget
+import org.jellyfesh.android.ui.theme.pressScale
 import org.jellyfesh.android.ui.theme.VerticalBandSlider
 import org.jellyfesh.logic.core.AppearancePref
 import org.jellyfesh.logic.core.Command
@@ -192,7 +194,8 @@ internal fun SettingsCard(
         blur = false,
         raised = true,
     ) {
-        Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 16.dp else 4.dp, bottom = 8.dp)) {
+        // As the Mac's cards: 20 dp above the heading, 24 dp at the sides (with the rows' 16), 8 dp below.
+        Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 20.dp else 4.dp, bottom = 8.dp)) {
             if (title != null) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     JfText(title, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
@@ -321,7 +324,7 @@ private fun LazyListScope.accentColour(settings: Settings) {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    JfText(stringResource(R.string.accent_custom), style = JfType.small, color = Jf.colors.ink70)
+                    JfText(stringResource(R.string.accent_custom), style = JfType.settingTitle)
                     JfSlider(
                         value = hue,
                         range = 0f..359f,
@@ -425,10 +428,10 @@ private fun GlassStyleChoice(settings: Settings, pro: org.jellyfesh.logic.core.P
     val colors = Jf.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            JfText(stringResource(R.string.glass_style), style = JfType.listTitle.copy(fontSize = JfType.body.fontSize))
-            if (!org.jellyfesh.logic.settings.ProModel.allows(pro)) Badge(stringResource(R.string.pro_badge), warning = false)
+            JfText(stringResource(R.string.glass_style), style = JfType.settingTitle)
+            if (!org.jellyfesh.logic.settings.ProModel.allows(pro)) ProBadge()
         }
-        JfText(stringResource(R.string.glass_style_desc), style = JfType.small, color = colors.ink70)
+        JfText(stringResource(R.string.glass_style_desc), style = JfType.settingHelp, color = colors.ink70)
         Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             org.jellyfesh.logic.theme.GlassStyles.ALL.forEach { style ->
                 val label = stringResource(glassStyleName(style))
@@ -491,10 +494,9 @@ private fun LazyListScope.backdrop(state: CoreState) {
                             },
                         )
                         val fluid = background == NowPlayingBackground.Fluid
-                        val label = if (fluid && !proActive) "$name · ${stringResource(R.string.pro_badge)}" else name
-                        PreviewChoice(label, settings.nowPlayingBackground == background, {
+                        PreviewChoice(name, settings.nowPlayingBackground == background, {
                             if (!fluid || sheets.require(state.pro)) edit { copy(nowPlayingBackground = background) }
-                        }) {
+                        }, pro = fluid && !proActive) {
                             when (background) {
                                 NowPlayingBackground.Misty -> MistyField(Modifier.fillMaxSize())
                                 NowPlayingBackground.BlurredCover -> BakePreview(state.theme?.blurredCover(dark))
@@ -504,7 +506,7 @@ private fun LazyListScope.backdrop(state: CoreState) {
                         }
                     }
                 }
-                JfText(stringResource(R.string.style_fluid_desc), style = JfType.small, color = Jf.colors.ink70)
+                JfText(stringResource(R.string.style_fluid_desc), style = JfType.settingHelp, color = Jf.colors.ink70)
             }
             if (settings.nowPlayingBackground == NowPlayingBackground.Fluid && proActive) {
                 Divider()
@@ -614,27 +616,41 @@ private fun LazyListScope.lyrics(settings: Settings) {
     }
 }
 
-/** A choice with a small picture above its label (Theme, Now Playing background). */
+/**
+ * A choice with a small picture above its label (Theme, Glass Style, Now Playing background), as the
+ * Mac draws it: a 72 × 48 picture with r-md corners, 4 dp inside a ring with r-lg corners (line-soft;
+ * the chosen one's 2 dp of accent), the name under it, 11 sp, semibold in accent text when chosen.
+ * Nothing fills the choice when pressed or chosen; a choice that needs Jellyfesh Pro carries the Pro
+ * badge on the ring's top end corner ([pro]). The name wraps rather than being cut off.
+ */
 @Composable
-private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit, preview: @Composable () -> Unit) {
+private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit, pro: Boolean = false, preview: @Composable () -> Unit) {
     val colors = Jf.colors
-    val shape = rounded(Tokens.Radius.rMd.dp)
+    val ring = rounded(Tokens.Radius.rLg.dp)
     Column(
         Modifier
-            .width(88.dp)
-            .clip(rounded(Tokens.Radius.rLg.dp))
-            .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick)
-            .padding(4.dp),
+            .widthIn(min = 80.dp, max = 112.dp)
+            .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            Modifier
-                .size(width = 80.dp, height = 52.dp)
-                .clip(shape)
-                .border(if (selected) 2.dp else 1.dp, if (selected) colors.accentText else colors.line, shape),
-        ) { preview() }
-        JfText(label, style = JfType.label, color = if (selected) colors.ink90 else colors.ink70, maxLines = 1)
+        Box {
+            Box(
+                Modifier
+                    .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.lineSoft, ring)
+                    .padding(4.dp)
+                    .size(width = 72.dp, height = 48.dp)
+                    .clip(rounded(Tokens.Radius.rMd.dp)),
+            ) { preview() }
+            if (pro) ProBadge(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp))
+        }
+        JfText(
+            label,
+            style = JfType.style(11f, 1.3f, if (selected) 600 else 400),
+            color = if (selected) colors.accentText else colors.ink70,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }
 
@@ -660,19 +676,24 @@ private fun ThemePreview(state: CoreState, pref: AppearancePref) {
     }
 }
 
-/** An accent swatch: a 32 dp circle in a 48 dp target, ringed when chosen. */
+/**
+ * An accent swatch, as the Mac draws it: a 26 dp dot in a 48 dp target, the chosen one ringed in
+ * ink-90 (2 dp, 1 dp outside the dot); a press sinks it to 92 %.
+ */
 @Composable
 private fun Swatch(colour: Color, label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = Jf.colors
+    val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(TouchTarget)
-            .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected, interaction, indication = null, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Box(Modifier.size(42.dp).border(2.dp, colors.ink90, CircleShape))
-        Box(Modifier.size(32.dp).clip(CircleShape).background(colour).border(1.dp, colors.lineSoft, CircleShape))
+        Box(Modifier.size(32.dp).pressScale(interaction).then(if (selected) Modifier.border(2.dp, colors.ink90, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(26.dp).clip(CircleShape).background(colour))
+        }
     }
 }
 
@@ -892,7 +913,7 @@ private fun LazyListScope.downloadFileNames() {
         val colors = Jf.colors
         SettingsCard(title) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                JfText(stringResource(R.string.download_file_names_desc), style = JfType.small, color = colors.ink70)
+                JfText(stringResource(R.string.download_file_names_desc), style = JfType.settingHelp, color = colors.ink70)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = partsLabel },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -912,7 +933,7 @@ private fun LazyListScope.downloadFileNames() {
                         )
                     }
                 }
-                JfText(stringResource(R.string.download_add_part), style = JfType.small, color = colors.ink70)
+                JfText(stringResource(R.string.download_add_part), style = JfType.settingHelp, color = colors.ink70)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DownloadSettingsModel.FIELDS.forEach { field ->
                         JfButton(nameFieldName(field), { edit(NameEdit.Add(NamePart.Field(field))) }, style = ButtonStyle.Quiet)
@@ -1157,7 +1178,7 @@ private fun NotedChoice(label: String, note: String, selected: Boolean, onClick:
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             JfText(label, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize), color = if (selected) colors.accentText else colors.ink90, maxLines = 1)
-            JfText(note, style = JfType.small, color = colors.ink70)
+            JfText(note, style = JfType.settingHelp, color = colors.ink70)
         }
         if (selected) JfIcon(R.drawable.ic_check, colors.accentText, size = 20.dp)
     }
@@ -1364,7 +1385,7 @@ private fun LazyListScope.musicOnThisPhone() {
                     JfButton(stringResource(R.string.action_allow), access.requestMusic, style = ButtonStyle.Accent)
                 }
             } else {
-                JfText(stringResource(R.string.music_access_granted), style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                JfText(stringResource(R.string.music_access_granted), style = JfType.settingHelp, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 Divider()
                 SettingRow(stringResource(R.string.find_music), description = stringResource(R.string.find_music_desc)) {
                     JfButton(stringResource(R.string.action_find), {
@@ -1397,7 +1418,7 @@ private fun LazyListScope.musicFolders(state: CoreState) {
         val removeLabel = stringResource(R.string.action_remove_folder)
         val context = LocalContext.current
         SettingsCard(stringResource(R.string.folders_title)) {
-            JfText(stringResource(R.string.folders_desc), style = JfType.small, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            JfText(stringResource(R.string.folders_desc), style = JfType.settingHelp, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             when (val r = roots) {
                 QueryResult.Loading -> Unit
                 is QueryResult.NotAvailable -> Notice(stringResource(R.string.not_available_yet))
@@ -1627,8 +1648,8 @@ internal fun openLink(context: android.content.Context, url: String) {
 @Composable
 private fun SettingColumn(title: String?, description: String?, control: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (title != null) JfText(title, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize))
-        if (description != null) JfText(description, style = JfType.small, color = Jf.colors.ink70)
+        if (title != null) JfText(title, style = JfType.settingTitle)
+        if (description != null) JfText(description, style = JfType.settingHelp, color = Jf.colors.ink70)
         control()
     }
 }

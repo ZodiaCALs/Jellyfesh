@@ -931,6 +931,21 @@ fun JfTextField(
     }
 }
 
+/** The Pro badge, as the Mac's: "Pro" in 10 sp bold accent text on an accent-soft capsule. */
+@Composable
+fun ProBadge(modifier: Modifier = Modifier) {
+    val colors = Jf.colors
+    val name = androidx.compose.ui.res.stringResource(org.jellyfesh.android.R.string.pro_badge)
+    Box(
+        modifier
+            .background(colors.accentSoft, CircleShape)
+            .padding(horizontal = 6.dp, vertical = 1.dp)
+            .semantics { contentDescription = "Jellyfesh Pro" },
+    ) {
+        JfText(name, style = JfType.style(10f, 1.3f, 700), color = colors.accentText, maxLines = 1)
+    }
+}
+
 /** The badge of a source: Official (accent) or Community · unofficial (warning). */
 @Composable
 fun Badge(text: String, warning: Boolean, modifier: Modifier = Modifier) {

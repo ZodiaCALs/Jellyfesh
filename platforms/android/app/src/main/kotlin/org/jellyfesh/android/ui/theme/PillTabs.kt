@@ -65,7 +65,8 @@ fun <T> PillTabs(
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            JfText(label(option), style = JfType.label, color = if (chosen) colors.ink90 else colors.ink70, maxLines = 1)
+                            // 14 sp semibold, as the Mac's pill tabs.
+                            JfText(label(option), style = JfType.style(14f, 1.3f, 600), color = if (chosen) colors.ink90 else colors.ink70, maxLines = 1)
                         }
                     }
                 },

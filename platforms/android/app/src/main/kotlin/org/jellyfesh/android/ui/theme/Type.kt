@@ -38,6 +38,13 @@ object JfType {
     val caption = style(12f, 1.45f, 600)
     val micro = style(11f, 1.4f, 700)
 
+    /** What a page's collection is ("ALBUM"), over its title: 11 sp bold capitals, spaced 0.6 sp. */
+    val kind = style(11f, 1.3f, 700).copy(letterSpacing = 0.6.sp)
+
+    /** A setting's name and its help under it, as the Mac's settings rows. */
+    val settingTitle = style(15f, 1.3f, 600)
+    val settingHelp = style(13f, 1.45f, 400)
+
     // Player roles.
     val section = of(Tokens.TypeRoles.section)
     val listTitle = of(Tokens.TypeRoles.listTitle)
@@ -47,6 +54,9 @@ object JfType {
 
     /** Clock labels: tabular figures, so the digits do not jiggle as they change. */
     val time = caption.copy(fontFeatureSettings = "tnum")
+
+    /** A row's number and length: the list's secondary role in tabular figures, as on the Mac. */
+    val listTime = listSecondary.copy(fontFeatureSettings = "tnum")
 
     /** A lyric line at [size] (fluid between the tokens' bounds), with the CJK line height when [cjk]. */
     fun lyricLine(size: TextUnit, cjk: Boolean): TextStyle {
