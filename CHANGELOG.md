@@ -38,6 +38,25 @@ Design steps before the first code release are tagged `step-0.x`
   - The player bar's and capsule's titles are 14 px and their second line
     12 px (Jellyfesh Web); the quality badge is 12 px semibold without an
     edge; notices are a light capsule with 13 px medium text.
+- **Windows takes the Mac app's details too:** Settings' Theme and Now
+  Playing Backdrop pictures in rings with their names under them (nothing
+  fills a choice; names wrap; Fluid's Pro badge on its ring's corner; the
+  System picture split along its diagonal) and Customize… as a card; the
+  accent swatches as 26 px dots ringed in ink-90 when chosen; the Pro badge
+  as the Mac's small capsule; Settings' rows 15 px semibold over 13 px help;
+  song rows' number and length in ink-50 at 12 px; list rows and Open
+  Files… highlighted as on the Mac; Home's welcome in a card; tooltips that
+  name the control without its keyboard shortcut.
+- **Windows starts and opens pages sooner:** the core's first snapshot is
+  read while the window is built, the window no longer builds its places
+  twice or lays out every text again at start, the system media controls
+  and the device and network notifications start once the window is drawn,
+  album tiles build their buttons when first pointed at, and Settings
+  decodes its small pictures at their size. Timed on one CI runner with
+  invented music, a start with a library drew its first frame about 15 %
+  sooner (docs/windows.md, "How quickly it starts"). Every start writes how
+  long it took to the log (`timing:` lines), and the smoke test times Home,
+  each page, the covers and Now Playing.
 
 ### Fixed
 
@@ -104,16 +123,6 @@ Design steps before the first code release are tagged `step-0.x`
   when a customized look lists them, as on macOS.
 - **Windows:** Open Files… and list rows respond to the pointer as on macOS
   (the fill in rounded corners, without the system's selection pill).
-
-### Changed
-
-- **Windows starts and opens pages sooner:** the window no longer builds
-  its places twice or lays out every text again at start, the system media
-  controls and the device and network notifications start once the window
-  is drawn, album tiles build their buttons when first pointed at, and
-  Settings decodes its small pictures at their size. Every start writes
-  how long it took to the log (`timing:` lines), and the smoke test times
-  Home, each page, the covers and Now Playing.
 
 ## [0.1.1] - 2026-12-19
 

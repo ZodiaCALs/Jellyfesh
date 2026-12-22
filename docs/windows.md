@@ -26,11 +26,21 @@ From the owner's screenshots of v0.1.1 on Windows, and macOS's code, the visual 
   the radius an element is given and draws at most half its shorter side, as SwiftUI does: the
   styles with large radii set it, as do the templates' full-radius parts and the pages' pills
   and badges. A portable test checks that every full radius in the XAML is fitted.
-* **Settings › Appearance as on macOS:** Theme and Now Playing Backdrop are pictures (72 by 48,
-  r-md) in rings (`Controls/ChoiceRing`, r-lg, line-soft, the accent and 2 epx when chosen) with
-  their labels below (`JfChoiceTileStyle`); the theme pictures are macOS's little windows
-  (`Controls/ThemePreview`). Customize… is a card whose highlight fills it in its corners
+* **Settings › Appearance as on macOS** (the details the Linux and web apps settled too): Theme
+  and Now Playing Backdrop are pictures (72 by 48, r-md) in rings (`Controls/ChoiceRing`, r-lg,
+  line-soft, the accent and 2 epx when chosen; nothing changes under the pointer) with their
+  names below in 11 epx, wrapping within the ring's width (`JfChoiceTileStyle`), and Fluid's Pro
+  badge on its ring's corner; the theme pictures are macOS's little windows, System's split along
+  its diagonal (`Controls/ThemePreview`, `Drawing/HalfPlane`). The accent swatches are 26 epx
+  dots in 44 epx targets, the chosen one ringed in ink-90 1 epx outside it; the Pro badges are
+  macOS's (`JfProBadgeStyle`, 10 epx bold on an accent-soft capsule); a row's name is 15 epx
+  semibold over 13 epx help. Customize… is a card whose highlight fills it in its corners
   (`JfCardButtonStyle`).
+* **Song rows' number and length** in type-roles.list-secondary (12 epx, regular) and ink-50,
+  with tabular figures (`JfRowTimeText`), as macOS's rows.
+* **Tooltips** name the control without its keyboard shortcut, in the four languages (a portable
+  test reads the XAML and the string tables); the shortcuts are in docs/ui.md's Keys and the
+  menus.
 * **"Artist · Album":** the separator between the two links ends with a word joiner
   (`Bind.NameSeparator`): a text block's measure leaves out trailing spaces, which drew
   "Vexento ·Wait For Me".
