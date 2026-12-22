@@ -129,8 +129,13 @@
     font-size: calc(13px * var(--jf-text-scale, 1));
     font-weight: 600;
   }
+  /* Popular and Latest as the Mac's pane titles: 12 px semibold in ink-50. */
   .section {
     margin: var(--jf-space-s4) 0 var(--jf-space-s2);
+    font-size: calc(12px * var(--jf-text-scale, 1));
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--jf-ink-50);
   }
   ul {
     display: flex;

@@ -67,11 +67,11 @@
 </script>
 
 <div class="info">
-  <h2 class="section">{t('About This Song')}</h2>
+  <h2 class="section pane-title">{t('About This Song')}</h2>
   {#if rows}
     {@render list(rows.about)}
     {#if rows.audio.length}
-      <h3 class="section audio">{t('Audio')}</h3>
+      <h3 class="section pane-title audio">{t('Audio')}</h3>
       {@render list(rows.audio)}
     {/if}
     <dl class="lyrics">
@@ -119,6 +119,14 @@
   }
   .muted {
     color: var(--jf-ink-70);
+  }
+  /* The sections' titles as the Mac's Info pane: 12 px semibold in ink-50. */
+  .pane-title {
+    margin: 0 0 var(--jf-space-s2);
+    font-size: calc(12px * var(--jf-text-scale, 1));
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--jf-ink-50);
   }
   .audio {
     margin-top: var(--jf-space-s5);
