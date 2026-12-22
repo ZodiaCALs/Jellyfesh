@@ -18,7 +18,7 @@
     xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:views="using:Jellyfesh.App.Views">
 
-    <Grid x:Name="Root" PreviewKeyDown="OnRootPreviewKeyDown" SizeChanged="OnRootSizeChanged">
+    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" PreviewKeyDown="OnRootPreviewKeyDown" SizeChanged="OnRootSizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

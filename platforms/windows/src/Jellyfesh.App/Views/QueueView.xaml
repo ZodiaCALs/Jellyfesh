@@ -63,6 +63,7 @@
                 ItemContainerStyle="{StaticResource JfTrackRowStyle}"
                 ItemTemplate="{StaticResource QueueRowTemplate}"
                 ItemsSource="{x:Bind Queue.UpNext}"
+                KeyboardAcceleratorPlacementMode="Hidden"
                 SelectionMode="Single">
                 <ListView.KeyboardAccelerators>
                     <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="OnMoveUp" />

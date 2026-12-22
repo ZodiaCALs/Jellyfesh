@@ -22,7 +22,8 @@
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:views="using:Jellyfesh.App.Views"
-    xmlns:vm="using:Jellyfesh.ViewModels">
+    xmlns:vm="using:Jellyfesh.ViewModels"
+    KeyboardAcceleratorPlacementMode="Hidden">
 
     <UserControl.Resources>
         <!-- A comment: the author's picture and name, when, the likes, the text. -->
