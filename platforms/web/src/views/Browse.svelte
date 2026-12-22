@@ -156,14 +156,14 @@
       {#if meta}<p class="meta">{meta}</p>{/if}
       {#if playable}
         <div class="actions">
-          <button class="primary" onclick={() => play(false)}><Icon name="play" size={18} />{t('Play')}</button>
-          <button class="secondary" onclick={() => play(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+          <button class="pill primary" onclick={() => play(false)}><Icon name="play" size={18} />{t('Play')}</button>
+          <button class="pill secondary" onclick={() => play(true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
           <Menu items={menu} label={t('More for {title}', { title: item.title })} />
           <RefreshButton onrefresh={refresh} />
         </div>
       {:else if opensLink && link}
         <div class="actions">
-          <button class="primary" onclick={() => openLink(link.url)}>
+          <button class="pill primary" onclick={() => openLink(link.url)}>
             <Icon name="external" size={18} />{t('Open in {service}', { service: link.service })}
           </button>
           <Menu items={menu} label={t('More for {title}', { title: item.title })} />
@@ -280,51 +280,13 @@
   }
   .actions {
     display: flex;
+    align-items: center;
     gap: var(--jf-space-s2);
     margin-top: var(--jf-space-s4);
   }
-  .actions button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 var(--jf-space-s5);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    transition: scale var(--jf-motion-dur-0) var(--jf-motion-ease-spring);
-  }
-  .actions button:active {
-    scale: 0.97;
-  }
-  :global(:root[data-motion='reduced']) .actions button:active {
-    scale: none;
-  }
+  /* Play, Shuffle and Open in {Service} are the shared page actions (app.css .pill, the Mac's). */
   button:focus-visible {
     outline: none;
-    box-shadow: var(--jf-elevation-focus);
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .primary:hover {
-    background: var(--jf-accent-hover);
-  }
-  /* Glass: Mist with its edge (no live blur needed over the plain page). */
-  .secondary {
-    background: var(--jf-tint-mist);
-    color: var(--jf-accent-text);
-    box-shadow:
-      inset 0 0 0 1px var(--jf-glass-edge),
-      var(--jf-elevation-shadow-1);
-  }
-  .secondary:hover {
-    background: var(--jf-tint-veil);
-  }
-  .actions .secondary:focus-visible {
     box-shadow: var(--jf-elevation-focus);
   }
   .problem {

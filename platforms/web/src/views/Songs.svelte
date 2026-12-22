@@ -41,8 +41,8 @@
     <RefreshButton onrefresh={() => Promise.resolve()} />
     {#if total > 0}
       <div class="tools">
-        <button class="primary" onclick={() => playAll(null, false)}><Icon name="play" size={18} />{t('Play')}</button>
-        <button class="secondary" onclick={() => playAll(null, true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
+        <button class="pill primary" onclick={() => playAll(null, false)}><Icon name="play" size={18} />{t('Play')}</button>
+        <button class="pill secondary" onclick={() => playAll(null, true)}><Icon name="shuffle" size={18} />{t('Shuffle')}</button>
         <SortMenu
           options={[
             ['title', t('Title')],
@@ -77,27 +77,7 @@
     align-items: center;
     gap: var(--jf-space-s2);
   }
-  .primary,
-  .secondary {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--jf-space-s2);
-    min-height: 40px;
-    padding: 0 var(--jf-space-s4);
-    border: 0;
-    border-radius: var(--jf-radius-r-full);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .primary {
-    background: var(--jf-accent);
-    color: var(--jf-on-accent);
-  }
-  .secondary {
-    background: var(--jf-fill);
-    color: var(--jf-ink-90);
-  }
+  /* Play and Shuffle are the shared page actions (app.css .pill, the Mac's). */
   button:focus-visible {
     outline: none;
     box-shadow: var(--jf-elevation-focus);

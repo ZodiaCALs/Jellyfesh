@@ -387,7 +387,7 @@
   <nav class="tabs glass-veil" aria-label={t('Library sections')}>
     {#each PHONE_TABS as [id, label, icon] (id)}
       <button class:on={onTab(id)} aria-current={onTab(id) ? 'page' : undefined} onclick={() => goTab(id)}>
-        <span class="pill"><Icon name={icon} /></span><span>{t(label)}</span>
+        <span class="tab-pill"><Icon name={icon} /></span><span>{t(label)}</span>
       </button>
     {/each}
   </nav>
@@ -834,7 +834,9 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .tabs .pill {
+    /* The glyph's capsule, as the Mac's tabs: accent-soft under the chosen place's, nothing else
+       (it is not a page action's .pill, whose Mist tile and accent text showed under every glyph). */
+    .tabs .tab-pill {
       display: grid;
       place-items: center;
       width: 54px;
@@ -845,7 +847,7 @@
     .tabs button.on {
       color: var(--jf-accent-text);
     }
-    .tabs button.on .pill {
+    .tabs button.on .tab-pill {
       background: var(--jf-accent-soft);
     }
     /* Five places: each as wide as its word, the row scrolling sideways when they do not fit. */
@@ -881,7 +883,7 @@
     }
   }
   @media (max-width: 760px) and (hover: hover) {
-    .tabs button:hover:not(.on) .pill {
+    .tabs button:hover:not(.on) .tab-pill {
       background: var(--jf-fill-hover);
     }
   }

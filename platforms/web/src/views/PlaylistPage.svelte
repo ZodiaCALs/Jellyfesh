@@ -137,6 +137,7 @@
   }
   .actions {
     display: flex;
+    align-items: center;
     gap: var(--jf-space-s2);
     margin-top: var(--jf-space-s4);
   }
