@@ -8,8 +8,9 @@ mod common;
 
 use common::*;
 use jf_plugin_host::sanitize::MAX_SIMILAR;
-use jf_plugin_host::{CallError, Capability, HostError, Item, ItemKind, PluginError};
+use jf_plugin_host::{CallError, Capability, HostError, Item, ItemKind, Limits, PluginError};
 use serde_json::json;
+use std::time::Duration;
 
 const LIBRARY: &str = "org.jellyfesh.test.library";
 const COMPAT: &str = "org.jellyfesh.test.compat14";
@@ -34,7 +35,19 @@ fn library_manifest(capabilities: &str, api: &str, policy: &str) -> String {
 }
 
 fn library_env(capabilities: &str, hostile: bool) -> Env {
-    let env = Env::new();
+    // The hostile answer is ten thousand songs. Building them in a debug build on a busy
+    // machine can take longer than the production CPU limit (200 ms, counted as the call's
+    // time less the host's), which hostile.rs tests for `similar`; here the answer's checks
+    // are under test, so the call gets time to spare.
+    let env = if hostile {
+        Env::with_limits(Limits {
+            cpu: Duration::from_secs(5),
+            wall: Duration::from_secs(10),
+            ..test_limits()
+        })
+    } else {
+        Env::new()
+    };
     env.install_with(
         "library",
         &library_manifest(capabilities, "1.5", ""),
