@@ -655,6 +655,44 @@ export type LyricsAlign = 'start' | 'center';
 /** The Now Playing backdrop (Blurred Cover from v0.0.10, ADR-0029 §6; Fluid from v0.1.1, ADR-0039, Pro). */
 export type BackdropStyle = 'artwork' | 'blurred_cover' | 'misty' | 'fluid';
 
+/** What a trial of looks changes (ADR-0046; jf-web's trial::TrialChange, the core's names). */
+export type TrialChange =
+  | 'Theme'
+  | 'Accent'
+  | 'Transparency'
+  | 'GlassStyle'
+  | 'PanelMaterial'
+  | 'Backdrop'
+  | 'FluidMotion'
+  | 'LyricsSize'
+  | 'LyricsAlign'
+  | 'Translation'
+  | 'Romanization'
+  | 'LyricsBar'
+  | 'Plugin';
+
+/** Looks being tried (ADR-0046; jf-web's trial::TrialSnapshot, the core's Trial slice). */
+export interface TrialSnapshot {
+  /** A trial is on: the page shows the bar with Undo and Keep. */
+  active: boolean;
+  /** What it changes, in the pages' order. */
+  changes: TrialChange[];
+  /** The appearance plugin whose settings it tries. */
+  plugin: string | null;
+  /** Those settings (JSON): the plugin's form shows them while they are tried. */
+  plugin_settings_json: string | null;
+  /** It tries a Pro look while Pro is off: Keep opens the Pro sheet. */
+  needs_pro: boolean;
+  /** Keep was chosen and waits for Pro: kept once Pro is active. */
+  keeping: boolean;
+}
+
+/** What a trial shows without Pro because it tries it (jf-web's trial::Unlocks). */
+export interface TrialUnlocks {
+  glass_style: boolean;
+  backdrop: boolean;
+}
+
 export interface WebSettings {
   appearance: 'system' | 'light' | 'dark';
   /** The Now Playing backdrop (Blurred Cover from v0.0.10, ADR-0029 §6; Fluid from v0.1.1, ADR-0039, Pro). */

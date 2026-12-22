@@ -9,7 +9,7 @@
 // With JF_SHOTS=<folder>, it saves screenshots of each there.
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { NEWCOMER, nav, openAlbum, openApp, PASSWORD, signInSubsonic, snapshot, sourceCard, USER, waitPlaying } from './helpers';
+import { keepLooks, NEWCOMER, nav, openAlbum, openApp, PASSWORD, signInSubsonic, snapshot, sourceCard, USER, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -168,6 +168,8 @@ test('the sidebar is Mist; menus open on solid Cloud, or frosted with Panel Mate
   const frosted = page.getByRole('radiogroup', { name: 'Panel Material' }).getByRole('radio', { name: 'Frosted' });
   await frosted.check();
   expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('frosted');
+  // Tried on the whole page first (ADR-0046): kept with the bar's Keep.
+  await keepLooks(page);
   await page.keyboard.press('Escape');
   await openAlbum(page, 'Subsonic', 'Slow Tide');
   await badge.click();
@@ -197,6 +199,7 @@ test('the sidebar is Mist; menus open on solid Cloud, or frosted with Panel Mate
   expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('frosted');
   await page.getByRole('radiogroup', { name: 'Panel Material' }).getByRole('radio', { name: 'Solid' }).check();
   expect(await page.evaluate(() => document.documentElement.dataset.panelMaterial)).toBe('solid');
+  await keepLooks(page);
 });
 
 test('Blurred Cover shows the cover itself behind Now Playing, toned for each appearance', async () => {
@@ -204,6 +207,7 @@ test('Blurred Cover shows the cover itself behind Now Playing, toned for each ap
   await page.getByRole('tab', { name: 'Appearance' }).click();
   await page.getByRole('radio', { name: 'Blurred Cover' }).check();
   expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.value.style)).toBe('blurred_cover');
+  await keepLooks(page);
   await openAlbum(page, 'Subsonic', 'Paper Lanterns');
   await page.getByRole('button', { name: 'Play Night Ferry' }).click();
   await waitPlaying(page, 'Night Ferry');
@@ -233,6 +237,9 @@ test('Blurred Cover shows the cover itself behind Now Playing, toned for each ap
   expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.value.style)).toBe('misty');
   await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.chooseBackdrop('artwork'));
   expect(await page.evaluate(() => (globalThis as any).jellyfesh.surfaces.backdrop)).toBe('artwork');
+  // Tried, then kept (ADR-0046).
+  await page.evaluate(() => (globalThis as any).jellyfesh.trial.keep());
+  expect(await page.evaluate(() => (globalThis as any).jellyfesh.settings.savedValue.style)).toBe('artwork');
   if (SHOTS) {
     await nav(page, 'Settings').click();
     await page.getByRole('tab', { name: 'Appearance' }).click();

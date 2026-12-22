@@ -187,6 +187,23 @@ function trapText(error: unknown): string {
   return String(error);
 }
 
+/**
+ * The look for settings being tried (ADR-0046): the plugin is told them, asked for its look and
+ * told its stored settings again, so nothing else sees them.
+ */
+function lookFor([tried, stored]: [string, string]): unknown {
+  instance.meta.settingsChanged(tried);
+  try {
+    return instance.appearance.look();
+  } finally {
+    try {
+      instance.meta.settingsChanged(stored);
+    } catch (error) {
+      post({ type: 'log', level: 'warn', message: `the plugin did not take its settings back: ${describe(error)}` });
+    }
+  }
+}
+
 function run(message: Extract<ToWorker, { type: 'call' }>) {
   const [iface, name] = message.method.split('.');
   call.deadline = performance.now() + message.wallMs;
@@ -197,7 +214,7 @@ function run(message: Extract<ToWorker, { type: 'call' }>) {
   audioSeq = message.seq;
   audioRead = false;
   try {
-    const value = instance[iface][name](...message.args);
+    const value = message.method === 'appearance.lookFor' ? lookFor(message.args as [string, string]) : instance[iface][name](...message.args);
     post({ type: 'result', seq: message.seq, ok: true, value, memory: memoryBytes() });
   } catch (error) {
     if (error && typeof error === 'object' && 'payload' in error) {

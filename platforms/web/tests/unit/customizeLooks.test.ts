@@ -156,28 +156,25 @@ describe('glass styles', () => {
     expect(BACKDROPS.filter((b) => needsPro({ backdrop: b }))).toEqual(['fluid']);
   });
 
-  it('open the Pro sheet instead of changing without Pro', () => {
+  it('are tried without Pro, as every look is (ADR-0046)', () => {
     const current = settings();
-    let updates = 0;
+    const tried: string[] = [];
     const store = {
       value: current,
-      update(change: (draft: WebSettings) => void) {
-        updates += 1;
+      update() {
+        throw new Error('looks are tried, not saved');
+      },
+      tryLooks(change: (draft: WebSettings) => void) {
         change(current);
+        tried.push(`${current.glass_style} ${current.style} ${current.fluid_motion}`);
       },
       onChange: () => () => {},
     } as unknown as Settings;
     const surfaces = new Surfaces(store);
-    const pro = { active: false, sheet: false };
-    surfaces.pro = pro;
-    expect(surfaces.setGlassStyle('frosted')).toBe(false);
-    expect(surfaces.chooseBackdrop('fluid')).toBe(false);
-    expect([pro.sheet, updates, current.glass_style, current.style]).toEqual([true, 0, 'standard', 'artwork']);
-    expect(surfaces.chooseBackdrop('misty')).toBe(true);
-    pro.active = true;
-    expect(surfaces.setGlassStyle('frosted') && surfaces.chooseBackdrop('fluid')).toBe(true);
+    surfaces.setGlassStyle('frosted');
+    surfaces.chooseBackdrop('fluid');
     surfaces.setFluidMotion('calm');
-    expect([current.glass_style, current.style, current.fluid_motion]).toEqual(['frosted', 'fluid', 'calm']);
+    expect(tried).toEqual(['frosted artwork flowing', 'frosted fluid flowing', 'frosted fluid calm']);
     expect(FLUID_MOTIONS).toEqual(['calm', 'flowing', 'lively']);
   });
 });

@@ -693,5 +693,10 @@
   "Refresh": "重新整理",
   "Loading Songs… {loaded}": "正在載入歌曲… {loaded}",
   "Loading Songs… {loaded} of {total}": "正在載入歌曲… {loaded}/{total}",
-  "Shuffling the first {n} song.": "將隨機播放前 {n} 首歌曲。"
+  "Shuffling the first {n} song.": "將隨機播放前 {n} 首歌曲。",
+  "Trying a new look.": "正在試用新外觀。",
+  "Keep it, or Undo to go back.": "可以保留，或復原以回到原樣。",
+  "Keeping it needs Jellyfesh Pro.": "保留需要 Jellyfesh Pro。",
+  "Undo": "復原",
+  "Keep": "保留"
 }

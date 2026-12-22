@@ -5,7 +5,7 @@
 // setting off. Morning Harbour's lyrics (tests/mock/library.mjs) start lines at 0.5, 3.4 and 6.7 s.
 
 import { expect, type Page, test } from '@playwright/test';
-import { nav, openAlbum, openApp, signInSubsonic, waitPlaying } from './helpers';
+import { keepLooks, nav, openAlbum, openApp, signInSubsonic, waitPlaying } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -66,12 +66,15 @@ test('Show Lyrics Bar off shows the artist again', async () => {
   const setting = page.getByRole('switch', { name: 'Show Lyrics Bar' });
   await expect(setting).toBeChecked();
   await setting.uncheck();
+  // Tried on the whole page first (ADR-0046): kept with the bar's Keep.
+  await keepLooks(page);
   await playMorningHarbour();
   const bar = page.getByRole('region', { name: 'Now Playing' });
   await expect(bar.locator('.second')).toBeVisible();
   await expect(bar.locator('.lyric-line')).toHaveCount(0);
   await openAppearance();
   await page.getByRole('switch', { name: 'Show Lyrics Bar' }).check();
+  await keepLooks(page);
 });
 
 test('opens Desktop Lyrics in a Picture-in-Picture window; closing it turns the setting off', async () => {

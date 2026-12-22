@@ -9,6 +9,7 @@
   import Icon from '../components/Icon.svelte';
   import SettingsForm from '../components/SettingsForm.svelte';
   import Sheet from '../components/Sheet.svelte';
+  import TrialBar from '../components/TrialBar.svelte';
   import { updateNotice } from '../lib/offers';
   import SignInSheet from '../components/SignInSheet.svelte';
   import { useApp } from '../lib/app';
@@ -16,6 +17,7 @@
   import type { Plugin } from '../lib/plugins/host';
   import { explain, type SourceView } from '../lib/state/sources.svelte';
   import { toast } from '../lib/state/toast.svelte';
+  import { triesSettings } from '../lib/state/trial.svelte';
 
   // With `extensions`, the same list for Settings › Extensions: the extensions installed (AI Lyrics,
   // AI Sorting, Customize, others), each the same way, and Install from File… in the heading. An
@@ -35,6 +37,8 @@
   let addingAccount = $state(false);
   let editing = $state<Plugin | null>(null);
   let editError = $state<string | null>(null);
+  /** Bumped by Undo: an appearance plugin's form is built again with its stored settings. */
+  let formKey = $state(0);
   /** Allow Unofficial Plugins' one warning is showing (ADR-0033). */
   let warning = $state(false);
   let uninstalling = $state<SourceView | null>(null);
@@ -114,6 +118,23 @@
     } catch (error) {
       editError = await explain(error, editing ?? undefined);
     }
+  }
+
+  /** An appearance plugin's settings (Customize) are tried on the whole page as they change
+   *  (ADR-0046); the trial bar keeps them. */
+  async function trySettings(plugin: Plugin, values: Record<string, unknown>) {
+    try {
+      await app.trial.tryPlugin(plugin, { ...plugin.settings, ...values });
+      editError = null;
+    } catch (error) {
+      editError = await explain(error, plugin);
+    }
+  }
+
+  /** The sheet closed: settings tried there and not kept go. */
+  function closeSettings(plugin: Plugin) {
+    if (triesSettings(plugin)) app.trial.leave();
+    editing = null;
   }
 
   async function openSettings(source: SourceView) {
@@ -383,14 +404,21 @@
 
 {#if editing}
   {@const plugin = editing}
-  <Sheet title={plugin.info?.settings_schema.title ?? plugin.name} onclose={() => (editing = null)}>
-    <SettingsForm
-      schema={schemaFor(plugin)}
-      values={plugin.state.settings ?? {}}
-      submitLabel={t('Save')}
-      error={editError}
-      onsubmit={saveSettings}
-    />
+  {@const tries = triesSettings(plugin)}
+  <Sheet title={plugin.info?.settings_schema.title ?? plugin.name} onclose={() => closeSettings(plugin)}>
+    {#key formKey}
+      <SettingsForm
+        schema={schemaFor(plugin)}
+        values={plugin.state.settings ?? {}}
+        submitLabel={t('Save')}
+        error={editError}
+        onsubmit={saveSettings}
+        ontry={tries ? (values) => void trySettings(plugin, values) : undefined}
+      />
+    {/key}
+    {#if tries}
+      <TrialBar inSheet onkept={() => (editing = null)} onundone={() => (formKey += 1)} />
+    {/if}
   </Sheet>
 {/if}
 

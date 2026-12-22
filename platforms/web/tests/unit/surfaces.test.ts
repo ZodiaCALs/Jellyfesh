@@ -18,6 +18,11 @@ function settingsOf(value: Partial<WebSettings>): { settings: Settings; updates:
       count += 1;
       change(current);
     },
+    // Looks are tried (ADR-0046); this stand-in shows them at once.
+    tryLooks(change: (draft: WebSettings) => void) {
+      count += 1;
+      change(current);
+    },
     onChange: () => () => {},
   } as unknown as Settings;
   return { settings, updates: () => count };

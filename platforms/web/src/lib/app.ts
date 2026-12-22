@@ -28,6 +28,7 @@ import { SourceLibraries } from './state/sourceLibrary.svelte';
 import { Sources } from './state/sources.svelte';
 import { Surfaces } from './state/surfaces.svelte';
 import { Theme } from './state/theme.svelte';
+import { Trial } from './state/trial.svelte';
 
 export interface App {
   jf: Jf;
@@ -62,6 +63,8 @@ export interface App {
   downloads: DownloadsFolder;
   /** Radio: songs like the liked ones, from the library and the sources (ADR-0035). */
   radio: Radio;
+  /** Looks tried on the whole page before they are kept (ADR-0046). */
+  trial: Trial;
 }
 
 const KEY = Symbol('jellyfesh');
@@ -91,7 +94,7 @@ export async function createApp(): Promise<App> {
   jf.start();
   const seed = crypto.getRandomValues(new Uint32Array(2));
   const core = new jf.Core(seed[0], seed[1]);
-  const settings = new Settings(core);
+  const settings = new Settings(core, jf.LookTrial);
   const [store, libraryStore] = await Promise.all([openStore(), openLibraryStore(), setLanguage(settings.value.language)]);
   const theme = new Theme(jf, settings.value);
   const surfaces = new Surfaces(settings);
@@ -120,8 +123,12 @@ export async function createApp(): Promise<App> {
     host.proActive = active;
   });
   const look = new Look(jf, host, pro, settings);
-  // The glass styles and the Fluid backdrop are Pro (ADR-0039): without it they open the Pro sheet.
-  surfaces.pro = pro;
+  const trial = new Trial(jf, settings, pro, host, look);
+  // Settings tried for a plugin that went: the saved settings win (ADR-0046).
+  host.onChange(() => {
+    const tried = settings.triedPlugin();
+    if (tried && !host.plugins.some((p) => p.id === tried.id)) settings.pluginSettingsSaved(tried.id);
+  });
   const aiLyrics = new AiLyrics(jf, host, pro, player);
   const aiSorting = new AiSorting(jf, host, pro, store, collections, library, files, aiLyrics);
   look.onChange((value) => theme.setGlass(value.glass, value.glass_recipe));
@@ -167,6 +174,7 @@ export async function createApp(): Promise<App> {
     forYou,
     downloads,
     radio,
+    trial,
   };
   desktopLyrics.attach(app);
   miniPlayer.attach(app);

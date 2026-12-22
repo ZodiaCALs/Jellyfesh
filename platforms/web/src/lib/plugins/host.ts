@@ -201,6 +201,11 @@ export interface CallOptions {
    * (a plugin runs one call at a time; ADR-0037).
    */
   stale?: () => boolean;
+  /**
+   * A look being tried (ADR-0046): answered while Jellyfesh Pro is off, as the page shows it only
+   * while it is tried and keeping it needs Pro.
+   */
+  preview?: boolean;
 }
 
 /** A plugin: its package, state, worker and calls. */
@@ -538,7 +543,7 @@ export class Plugin {
       if (capability && !this.declares(capability)) {
         throw new CallError('not-declared', `The plugin does not declare ${capability}.`);
       }
-      if (capability && PRO_CAPABILITIES.includes(capability) && !this.host.proActive) {
+      if (capability && PRO_CAPABILITIES.includes(capability) && !this.host.proActive && !options.preview) {
         throw new CallError('pro-required', 'This is part of Jellyfesh Pro.');
       }
       const wallMs = options.wallMs ?? CALL_MS;
@@ -955,6 +960,17 @@ export class Plugin {
     return JSON.parse(this.host.jf.check_look(JSON.stringify(lookFromJco(look))));
   }
 
+  /**
+   * The look it would give with `values` (settings already checked against its schema), checked
+   * (ADR-0046, a look being tried). Nothing is stored: in one call the worker tells the plugin the
+   * settings, asks for its look and tells it its stored settings again. Answered while Pro is off.
+   */
+  async lookFor(values: Record<string, unknown>): Promise<Look> {
+    const stored = JSON.stringify(this.state.settings ?? {});
+    const look = await this.call('appearance.lookFor', [JSON.stringify(values), stored], { preview: true });
+    return JSON.parse(this.host.jf.check_look(JSON.stringify(lookFromJco(look))));
+  }
+
   // ---- API 1.4 ------------------------------------------------------------------------------
 
   /** What grouping songs would do now (AI Sorting's `sorter.plan`), checked. */
@@ -1011,6 +1027,7 @@ function capabilityOf(method: string): string | null {
     case 'maker.make':
       return 'MakeLyrics';
     case 'appearance.look':
+    case 'appearance.lookFor':
       return 'Appearance';
     case 'discover.discover':
       return 'Discover';

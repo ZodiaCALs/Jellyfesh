@@ -5,7 +5,9 @@
   // `maximum`, `multipleOf` the step), ordered checklists (an array of known items: the value lists
   // the shown items in order) and group headings (`x-jf-group`). Profile 1.6 adds fonts
   // (`format: font`, a searchable font picker: the choices, common font stacks and the fonts on
-  // this device; ADR-0039). The core checks the values (validate_settings).
+  // this device; ADR-0039). The core checks the values (validate_settings). With `ontry` (an
+  // appearance plugin's settings, ADR-0046) every change is tried on the whole page as it is made,
+  // a slider's values while it moves, and there is no Save: the trial bar keeps them.
   import type { SettingSpec, SettingsSchema } from '../lib/core/types';
   import { t } from '../lib/i18n/index.svelte';
   import FontPicker from './FontPicker.svelte';
@@ -19,6 +21,7 @@
     error = null,
     placeholders = {},
     onsubmit,
+    ontry,
   }: {
     schema: SettingsSchema;
     values: Record<string, unknown>;
@@ -28,7 +31,10 @@
     /** Examples to show in empty text fields, by setting name (a service's example address). */
     placeholders?: Record<string, string>;
     onsubmit: (values: Record<string, unknown>) => void;
+    /** Tries the values as they change, instead of a Save button. */
+    ontry?: (values: Record<string, unknown>) => void;
   } = $props();
+  let form: HTMLFormElement | undefined = $state();
 
   const properties = $derived(Object.entries(schema.properties ?? {}));
   const required = $derived(new Set(schema.required ?? []));
@@ -69,6 +75,7 @@
     const order = [...list.order];
     [order[index], order[to]] = [order[to], order[index]];
     lists[name] = { ...list, order };
+    changed();
   }
 
   function toggle(name: string, value: string, on: boolean) {
@@ -78,11 +85,31 @@
     if (on) set.add(value);
     else set.delete(value);
     lists[name] = { ...list, on: set };
+    changed();
+  }
+
+  /** A change to try: once per frame, after the page has shown it (a font picked, a list moved). */
+  let pending = 0;
+  function changed() {
+    if (!ontry || pending) return;
+    pending = requestAnimationFrame(() => {
+      pending = 0;
+      if (form) ontry?.(collect(form));
+    });
   }
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget as HTMLFormElement);
+    if (ontry) {
+      changed();
+      return;
+    }
+    onsubmit(collect(event.currentTarget as HTMLFormElement));
+  }
+
+  /** The form's values, as the schema types them. */
+  function collect(element: HTMLFormElement): Record<string, unknown> {
+    const form = new FormData(element);
     const out: Record<string, unknown> = {};
     for (const [name, spec] of properties) {
       if (spec.type === 'boolean') {
@@ -100,7 +127,7 @@
       const numeric = spec.type === 'integer' ? Number.parseInt(text, 10) : spec.type === 'number' ? Number(text) : null;
       out[name] = numeric ?? (spec.oneOf && typeof spec.oneOf[0]?.const === 'number' ? Number(text) : text);
     }
-    onsubmit(out);
+    return out;
   }
 </script>
 
@@ -197,7 +224,7 @@
   </div>
 {/snippet}
 
-<form onsubmit={submit} novalidate={false}>
+<form bind:this={form} onsubmit={submit} oninput={changed} onchange={changed} novalidate={false}>
   {#each main as [name, spec], index (name)}
     {#if spec['x-jf-group'] && spec['x-jf-group'] !== main[index - 1]?.[1]['x-jf-group']}
       <h3 class="group">{spec['x-jf-group']}</h3>
@@ -213,7 +240,9 @@
     </details>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <button type="submit" class="primary" disabled={busy}>{busy ? t('Checking…') : submitLabel}</button>
+  {#if !ontry}
+    <button type="submit" class="primary" disabled={busy}>{busy ? t('Checking…') : submitLabel}</button>
+  {/if}
 </form>
 
 <style>

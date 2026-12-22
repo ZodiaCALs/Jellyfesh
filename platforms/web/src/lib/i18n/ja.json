@@ -693,5 +693,10 @@
   "Refresh": "更新",
   "Loading Songs… {loaded}": "曲を読み込んでいます… {loaded}",
   "Loading Songs… {loaded} of {total}": "曲を読み込んでいます… {loaded}/{total}",
-  "Shuffling the first {n} song.": "最初の {n} 曲をシャッフルします。"
+  "Shuffling the first {n} song.": "最初の {n} 曲をシャッフルします。",
+  "Trying a new look.": "新しい外観を試しています。",
+  "Keep it, or Undo to go back.": "このままにするか、元に戻すかを選べます。",
+  "Keeping it needs Jellyfesh Pro.": "このままにするには Jellyfesh Pro が必要です。",
+  "Undo": "元に戻す",
+  "Keep": "このままにする"
 }

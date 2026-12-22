@@ -151,3 +151,10 @@ export async function setCrossfade(page: Page, enabled: boolean, seconds = 2, al
 export async function transitions(page: Page): Promise<{ from: number; to: number; fadeMs: number; leadMs: number }[]> {
   return page.evaluate(() => (globalThis as any).jellyfesh.player.engine.transitions.map((t: any) => ({ ...t })));
 }
+
+/** Keeps the looks being tried (ADR-0046): Keep on the bar Settings shows while they are tried. */
+export async function keepLooks(page: Page) {
+  const bar = page.getByRole('region', { name: 'Trying a new look.' });
+  await bar.getByRole('button', { name: 'Keep' }).click();
+  await expect(bar).toBeHidden();
+}

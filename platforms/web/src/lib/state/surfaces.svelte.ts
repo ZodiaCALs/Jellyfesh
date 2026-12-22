@@ -1,10 +1,11 @@
 // Choices in Settings › Appearance about surfaces (docs/ui.md): the Panel Material menus and
 // popovers open on and the Now Playing backdrop (Artwork, Blurred Cover, Misty; Misty 1.2,
 // v0.0.10), and from v0.1.1 the glass style and the Fluid backdrop with its motion (ADR-0039,
-// Jellyfesh Pro: without Pro, choosing them opens the Pro sheet and changes nothing). All are the
-// web's settings (jf-web's WebSettings, as the core's Settings have them); this module marks the
-// page for the Panel Material and moves the choices this browser kept before they were settings
-// into them, once. The rules are plain functions, which the unit tests check.
+// Jellyfesh Pro). All are the web's settings (jf-web's WebSettings, as the core's Settings have
+// them), and looks: choosing one tries it on the whole page (ADR-0046), Pro looks included, and the
+// bar's Keep saves it (with Pro for a Pro look). This module marks the page for the Panel Material
+// and moves the choices this browser kept before they were settings into them, once. The rules are
+// plain functions, which the unit tests check.
 
 import type { FluidMotion, GlassStyle, WebSettings } from '../core/types';
 import { forget, remembered } from './prefs';
@@ -23,7 +24,8 @@ export const GLASS_STYLES = ['standard', 'clear', 'frosted', 'smoked', 'milky', 
 /** The Fluid backdrop's motions, slowest first. */
 export const FLUID_MOTIONS = ['calm', 'flowing', 'lively'] as const satisfies readonly FluidMotion[];
 
-/** Whether a choice needs Jellyfesh Pro: the Fluid backdrop and every glass style but Standard. */
+/** Whether a choice needs Jellyfesh Pro to be kept: the Fluid backdrop and every glass style but
+ *  Standard (the Pro badge). */
 export function needsPro(choice: { backdrop?: Backdrop; glassStyle?: GlassStyle }): boolean {
   return choice.backdrop === 'fluid' || (choice.glassStyle !== undefined && choice.glassStyle !== 'standard');
 }
@@ -51,17 +53,9 @@ export function keptChoices(
   return Object.keys(change).length > 0 ? change : null;
 }
 
-/** What the surfaces need of Jellyfesh Pro: whether it is on, and its sheet. */
-export interface ProGate {
-  readonly active: boolean;
-  sheet: boolean;
-}
-
 export class Surfaces {
   /** The system asks for less transparency (prefers-reduced-transparency). */
   private systemSolid = $state(false);
-  /** Jellyfesh Pro, once the page has it (the glass styles and Fluid ask for it). */
-  pro: ProGate | null = null;
 
   constructor(private readonly settings: Settings) {
     const change = keptChoices(
@@ -98,8 +92,9 @@ export class Surfaces {
     return this.settings.value.style;
   }
 
+  /** Tries a Panel Material (ADR-0046). */
   setPanelMaterial(material: PanelMaterial) {
-    this.settings.update((draft) => (draft.panel_material = material));
+    this.settings.tryLooks((draft) => (draft.panel_material = material));
   }
 
   /** The glass style chosen in Settings › Appearance › Transparency. */
@@ -112,27 +107,19 @@ export class Surfaces {
     return this.settings.value.fluid_motion;
   }
 
-  /** False, with the Pro sheet open, when `choice` needs Pro and it is off. */
-  private allowed(choice: { backdrop?: Backdrop; glassStyle?: GlassStyle }): boolean {
-    if (!needsPro(choice) || !this.pro || this.pro.active) return true;
-    this.pro.sheet = true;
-    return false;
+  /** Tries a Now Playing backdrop, Fluid too without Pro (ADR-0046: keeping it needs Pro). */
+  chooseBackdrop(backdrop: Backdrop) {
+    this.settings.tryLooks((draft) => (draft.style = backdrop));
   }
 
-  chooseBackdrop(backdrop: Backdrop): boolean {
-    if (!this.allowed({ backdrop })) return false;
-    this.settings.update((draft) => (draft.style = backdrop));
-    return true;
+  /** Tries a glass style, Pro or not (keeping one other than Standard needs Pro). */
+  setGlassStyle(style: GlassStyle) {
+    this.settings.tryLooks((draft) => (draft.glass_style = style));
   }
 
-  setGlassStyle(style: GlassStyle): boolean {
-    if (!this.allowed({ glassStyle: style })) return false;
-    this.settings.update((draft) => (draft.glass_style = style));
-    return true;
-  }
-
+  /** Tries how the Fluid backdrop moves. */
   setFluidMotion(motion: FluidMotion) {
-    this.settings.update((draft) => (draft.fluid_motion = motion));
+    this.settings.tryLooks((draft) => (draft.fluid_motion = motion));
   }
 
   /** Marks the page for app.css: data-panel-material="frosted" only while menus are frosted. */

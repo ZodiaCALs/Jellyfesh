@@ -8,10 +8,12 @@
 // glass style's blur and saturation (its tints are the theme's: theme.svelte.ts) and the Now
 // Playing backdrop to draw (Fluid needs Pro, like the glass styles), and the vinyl record while the
 // Vinyl setting is on and Pro is active (ADR-0038 §4): settings of the page, resolved again when
-// they change.
+// they change. While looks are tried (ADR-0046) the tried glass style and backdrop show without Pro,
+// and the appearance plugin's look is the one it gives for its tried settings (asked with
+// `lookFor`, one call at a time while a slider moves), Pro or not.
 
 import tokens from '../../../generated/tokens.css?raw';
-import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, WebSettings } from '../core/types';
+import type { BackdropStyle, FluidSpec, GlassRecipe, GlassStyle, TrialUnlocks, WebSettings } from '../core/types';
 import type { Jf } from '../core/wasm';
 import { stackFor } from '../fonts';
 import type { HomeSection, MiniPlayerStyle, NowPlayingLayout, Place } from '../look';
@@ -97,8 +99,14 @@ export function lookCss(look: LookValue, scaled = TOKENS, system = SYSTEM_SANS):
   return `${css}}`;
 }
 
-/** What the look takes from the page's settings and Pro (jf-web's LookInputs). */
-export function lookInputs(settings: WebSettings, pro: boolean, fontFamily: string | null): string {
+/** What the look takes from the page's settings and Pro (jf-web's LookInputs), and what a trial of
+ *  looks shows without Pro (ADR-0046). */
+export function lookInputs(
+  settings: WebSettings,
+  pro: boolean,
+  fontFamily: string | null,
+  unlocks: TrialUnlocks = { glass_style: false, backdrop: false },
+): string {
   return JSON.stringify({
     font_family: fontFamily,
     glass_style: settings.glass_style,
@@ -106,6 +114,7 @@ export function lookInputs(settings: WebSettings, pro: boolean, fontFamily: stri
     fluid_motion: settings.fluid_motion,
     vinyl: settings.vinyl === true,
     pro,
+    unlocks,
   });
 }
 
@@ -115,6 +124,11 @@ export class Look {
   private readonly style: HTMLStyleElement | null;
   /** The plugin's last look (checked) and its id; the family its Typeface names. */
   private plugged: { look: string; plugin: string; font: string | null } | null = null;
+  /** The look the appearance plugin gives for the settings being tried (ADR-0046), and for which. */
+  private tried: { look: string; plugin: string; font: string | null; settings: string } | null = null;
+  /** A `lookFor` call is running; `triedAgain`: settings were tried meanwhile. */
+  private asking = false;
+  private triedAgain = false;
   /** The settings the last resolve took, so other changes resolve nothing again. */
   private shown = '';
 
@@ -132,17 +146,78 @@ export class Look {
     settings.onChange(() => {
       if (this.inputs() !== this.shown) this.resolve();
     });
+    settings.onTrialChange(() => void this.tryLook());
+  }
+
+  /** The look that shows: the one for the tried settings while they are tried, else the plugin's. */
+  private current(): { look: string; plugin: string; font: string | null } | null {
+    return this.tried ?? this.plugged;
   }
 
   private inputs(): string {
-    return lookInputs(this.settings.value, this.pro.active, this.plugged?.font ?? null);
+    return lookInputs(this.settings.value, this.pro.active, this.current()?.font ?? null, this.settings.trialUnlocks());
   }
 
   /** Resolves the look again from the plugin's last look, the settings and Pro. */
   private resolve() {
     const inputs = this.inputs();
     this.shown = inputs;
-    this.set(JSON.parse(this.jf.resolve_look(this.plugged?.look, this.plugged?.plugin, inputs)));
+    const current = this.current();
+    this.set(JSON.parse(this.jf.resolve_look(current?.look, current?.plugin, inputs)));
+  }
+
+  /** The appearance plugin in charge, Pro or not (a look tried without Pro shows, ADR-0046). */
+  private inCharge(): Plugin | undefined {
+    return this.host.plugins.find((p) => p.state.enabled && !p.blocked && p.declares('Appearance'));
+  }
+
+  /**
+   * The trial changed: asks the plugin in charge for its look with its tried settings (one call at
+   * a time; settings tried meanwhile are asked for next), or drops the tried look once they are
+   * no longer tried.
+   */
+  private async tryLook() {
+    const wanted = this.settings.triedPlugin();
+    const plugin = wanted ? this.inCharge() : undefined;
+    if (!wanted || !plugin || plugin.id !== wanted.id) {
+      if (this.tried) {
+        this.tried = null;
+        this.resolve();
+      } else if (this.inputs() !== this.shown) {
+        this.resolve();
+      }
+      return;
+    }
+    const settings = JSON.stringify(wanted.settings);
+    if (this.tried?.settings === settings) return;
+    if (this.asking) {
+      this.triedAgain = true;
+      return;
+    }
+    this.asking = true;
+    try {
+      const look = await plugin.lookFor(wanted.settings);
+      const still = this.settings.triedPlugin();
+      if (still && still.id === plugin.id) {
+        const font = plugin.info ? (this.jf.look_font_family(JSON.stringify(plugin.info.settings_schema), settings) ?? null) : null;
+        this.tried = { look: JSON.stringify(look), plugin: plugin.id, font, settings };
+        this.resolve();
+      }
+    } catch {
+      // The plugin refused these settings: the look shown stays.
+    } finally {
+      this.asking = false;
+    }
+    if (this.triedAgain) {
+      this.triedAgain = false;
+      await this.tryLook();
+    }
+  }
+
+  /** Keep is about to save the trial: the look for its plugin settings becomes the plugin's look, so
+   *  nothing flickers while the plugin is asked again with them stored (with Pro). */
+  adoptTried(pro: boolean) {
+    if (pro && this.tried) this.plugged = { look: this.tried.look, plugin: this.tried.plugin, font: this.tried.font };
   }
 
   /** The vinyl record's switch (Now Playing's Vinyl button): without Pro, the Pro sheet. */

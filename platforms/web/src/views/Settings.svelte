@@ -3,14 +3,19 @@
   // colour, transparency, the Now Playing backdrop, lyrics, language), Playback (crossfade, volume
   // levelling, equalizer, streaming quality, Radio's Explore, startup), Library (music folders), Downloads (Ask
   // Each Time, the folder, file names, tags, lyrics and cover files; ADR-0034 §4, ADR-0041), Sources (adding, installing and
-  // managing sources) and About (keyboard shortcuts, version, notices). Every change applies at once
-  // and goes through the core, which keeps the values in range.
+  // managing sources) and About (keyboard shortcuts, version, notices). Every change goes through the
+  // core, which keeps the values in range. Appearance's looks (theme, accent colour, transparency,
+  // glass style, panel material, the Now Playing backdrop and its motion, the lyrics' size, alignment,
+  // translation, romanization and bar) are tried on the whole page first (ADR-0046): the trial bar
+  // keeps them or undoes them, and leaving the section undoes what was not kept. Reduce Motion and
+  // Transparency, Desktop Lyrics, the mini player and the language apply at once.
   import Icon from '../components/Icon.svelte';
   import LineSlider from '../components/LineSlider.svelte';
   import NamePicker from '../components/NamePicker.svelte';
   import LibrarySettings from './LibrarySettings.svelte';
   import ExtensionsSettings from './ExtensionsSettings.svelte';
   import SourcesSettings from './SourcesSettings.svelte';
+  import TrialBar from '../components/TrialBar.svelte';
   import { useApp } from '../lib/app';
   import type { EqSettings, RadioExplore, StreamingQuality, Themes, WebSettings } from '../lib/core/types';
   import { LANGUAGES, pt, t } from '../lib/i18n/index.svelte';
@@ -123,17 +128,20 @@
     lively: t('Lively'),
   });
   const proActive = $derived(app.pro.active);
-  /** A choice that needs Pro was refused (the Pro sheet opens): the radio goes back to the one in use. */
-  function keepChoice(event: Event, current: string) {
-    const input = event.currentTarget as HTMLInputElement;
-    input.checked = false;
-    const kept = input.form?.querySelector<HTMLInputElement>(`input[name="${input.name}"][value="${current}"]`)
-      ?? document.querySelector<HTMLInputElement>(`input[name="${input.name}"][value="${current}"]`);
-    if (kept) kept.checked = true;
-  }
+  /** Fluid's motion shows while Fluid is drawn: with Pro, or while it is tried (ADR-0046). */
+  const fluidDrawn = $derived(app.look.value.backdrop === 'fluid');
   function set(change: (draft: WebSettings) => void) {
     settings.update(change);
   }
+  /** Tries a look on the whole page (ADR-0046). */
+  function look(change: (draft: WebSettings) => void) {
+    app.trial.trySettings(change);
+  }
+  // Leaving Appearance (another section, another page) undoes looks tried there and not kept.
+  $effect(() => {
+    if (section !== 'appearance') return;
+    return () => app.trial.leave();
+  });
 
   function value(event: Event): string {
     return (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
@@ -225,6 +233,7 @@
 
   <div class="panel" role="tabpanel" id="panel-{section}" aria-labelledby="tab-{section}">
   {#if section === 'appearance'}
+  <TrialBar />
   <section class="group" aria-labelledby="g-theme">
     <h2 id="g-theme" class="section">{t('Theme')}</h2>
     <div class="card">
@@ -238,7 +247,7 @@
                 name="theme"
                 value={id}
                 checked={s.appearance === id}
-                onchange={() => set((d) => (d.appearance = id as WebSettings['appearance']))}
+                onchange={() => look((d) => (d.appearance = id as WebSettings['appearance']))}
               />
               <span class="preview window" aria-hidden="true">
                 {#each looksOf(id) as look (look)}
@@ -263,7 +272,7 @@
     <h2 id="g-accent" class="section">{t('Accent Colour')}</h2>
     <div class="card">
       {@render toggle(t('Follow the Artwork'), t('The accent and the field take the hue of what plays.'), s.hue_source.kind === 'artwork', (on) =>
-        set((d) => (d.hue_source = on ? { kind: 'artwork' } : { kind: 'fixed', hue: Math.round(app.theme.themes.hue) })),
+        look((d) => (d.hue_source = on ? { kind: 'artwork' } : { kind: 'fixed', hue: Math.round(app.theme.themes.hue) })),
       )}
       {#if fixedHue !== null}
         <div class="row stacked">
@@ -277,7 +286,7 @@
                   value={swatch.hue}
                   aria-label={swatch.name}
                   checked={fixedHue === swatch.hue}
-                  onchange={() => set((d) => (d.hue_source = { kind: 'fixed', hue: swatch.hue }))}
+                  onchange={() => look((d) => (d.hue_source = { kind: 'fixed', hue: swatch.hue }))}
                 />
                 <span class="dot" aria-hidden="true"><Icon name="check" size={16} /></span>
               </label>
@@ -297,7 +306,7 @@
               valuetext={t('{hue} degrees', { hue: fixedHue })}
               gradient={hueGradient}
               thumb="var(--jf-accent)"
-              oninput={(hue) => set((d) => (d.hue_source = { kind: 'fixed', hue }))}
+              oninput={(hue) => look((d) => (d.hue_source = { kind: 'fixed', hue }))}
             />
             <span class="accent-preview" aria-hidden="true">
               <span class="pv-play"><Icon name="play" size={14} /></span>
@@ -338,7 +347,7 @@
               plain
               disabled={s.reduce_effects}
               valuetext="{Math.round(s.transparency * 100)} %"
-              oninput={(percent) => set((d) => (d.transparency = percent / 100))}
+              oninput={(percent) => look((d) => (d.transparency = percent / 100))}
             />
             <span>{pt('glass', 'Clear')}</span>
             <output for="transparency">{Math.round(s.transparency * 100)} %</output>
@@ -362,9 +371,7 @@
                 value={id}
                 checked={app.surfaces.glassStyle === id}
                 disabled={s.reduce_effects}
-                onchange={(e) => {
-                  if (!app.surfaces.setGlassStyle(id)) keepChoice(e, app.surfaces.glassStyle);
-                }}
+                onchange={() => app.surfaces.setGlassStyle(id)}
               />
               <span class="preview glass-style {id}" aria-hidden="true" style={previewStyle(app.theme.appearance)}>
                 <span class="blob one"></span>
@@ -425,9 +432,7 @@
                 name="background"
                 value={id}
                 checked={app.surfaces.backdrop === id}
-                onchange={(e) => {
-                  if (!app.surfaces.chooseBackdrop(id)) keepChoice(e, app.surfaces.backdrop);
-                }}
+                onchange={() => app.surfaces.chooseBackdrop(id)}
               />
               <span class="preview backdrop {id}" aria-hidden="true" style={previewStyle(app.theme.appearance)}>
                 {#if id === 'artwork' && app.theme.backdrop}<img src={app.theme.backdrop} alt="" />{/if}
@@ -443,7 +448,7 @@
         </div>
         <span class="help">{t('Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced.')}</span>
       </div>
-      {#if app.surfaces.backdrop === 'fluid' && proActive}
+      {#if fluidDrawn}
         <div class="row">
           <span class="text"><span class="label" id="seg-fluid">{t('Fluid Motion')}</span></span>
           <div class="segmented" role="radiogroup" aria-labelledby="seg-fluid">
@@ -477,7 +482,7 @@
           ['large', t('Large')],
         ],
         s.lyrics_size,
-        (v) => set((d) => (d.lyrics_size = v as WebSettings['lyrics_size'])),
+        (v) => look((d) => (d.lyrics_size = v as WebSettings['lyrics_size'])),
       )}
       {@render segmented(
         'lyrics-align',
@@ -487,25 +492,25 @@
           ['center', t('Centre')],
         ],
         s.lyrics_align,
-        (v) => set((d) => (d.lyrics_align = v as WebSettings['lyrics_align'])),
+        (v) => look((d) => (d.lyrics_align = v as WebSettings['lyrics_align'])),
       )}
       {@render toggle(
         t('Show Translations'),
         t('A line in another language under each lyric line, when the lyrics have one.'),
         s.show_translation,
-        (on) => set((d) => (d.show_translation = on)),
+        (on) => look((d) => (d.show_translation = on)),
       )}
       {@render toggle(
         t('Show Romanization'),
         t('How each line reads in Latin letters, when the lyrics have it.'),
         s.show_romanization,
-        (on) => set((d) => (d.show_romanization = on)),
+        (on) => look((d) => (d.show_romanization = on)),
       )}
       {@render toggle(
         t('Show Lyrics Bar'),
         t('The line being sung, under the song’s title in the player bar.'),
         s.show_lyrics_bar,
-        (on) => set((d) => (d.show_lyrics_bar = on)),
+        (on) => look((d) => (d.show_lyrics_bar = on)),
       )}
       {@render toggle(
         t('Desktop Lyrics'),
