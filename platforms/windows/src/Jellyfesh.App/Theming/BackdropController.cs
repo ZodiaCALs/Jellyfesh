@@ -29,9 +29,10 @@ internal sealed class BackdropController
         _window = window;
         _queue = window.DispatcherQueue;
         // These fire on background threads. Each subscription is guarded: some appeared after
-        // Windows 10 1809, the minimum (ADR-0007), and a missing one only loses live updates.
+        // Windows 10 1809, the minimum (ADR-0007), and a missing one only loses live updates. High
+        // contrast is followed by the window (UISettings.ColorValuesChanged, then ApplyTheme, which
+        // refreshes the material): AccessibilitySettings refuses its own event in a desktop app.
         Try(() => _ui.AdvancedEffectsEnabledChanged += (_, _) => _queue.TryEnqueue(Refresh));
-        Try(() => _accessibility.HighContrastChanged += (_, _) => _queue.TryEnqueue(Refresh));
         Try(() => PowerManager.EnergySaverStatusChanged += (_, _) => _queue.TryEnqueue(Refresh));
     }
 

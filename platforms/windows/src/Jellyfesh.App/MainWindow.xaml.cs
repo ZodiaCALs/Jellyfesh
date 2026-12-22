@@ -109,6 +109,19 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, SidebarItem> _libraryTabs = [];
     private readonly SidebarItem _settingsItem;
 
+    /// <summary>The window has closed: the Windows parts started after the first frame are not started any more.</summary>
+    private bool _closed;
+
+    /// <summary>High contrast as last read: ColorValuesChanged follows it (AccessibilitySettings' own event is refused in a desktop app).</summary>
+    private bool? _highContrast;
+
+    /// <summary>The look's order the places were last built for.</summary>
+    private string? _placesOrder;
+
+    /// <summary>The interface face last applied, and the app icon last shown (each applied again only when it changes).</summary>
+    private string? _appliedFace;
+    private string? _appliedIcon;
+
     /// <summary>The place of the page shown, and the library place last shown (where the Library tab goes).</summary>
     private string? _section;
     private string _lastLibraryPlace = "albums";
@@ -227,10 +240,11 @@ public sealed partial class MainWindow : Window
         Bar.MiniPlayerRequested += (_, _) => EnterCompact();
 
         _ui.ColorValuesChanged += (_, _) => queue.TryEnqueue(ReadSystemPreferences);
-        // Either may be refused in a desktop app (both are logged): ColorValuesChanged above still
-        // follows high contrast, whose colours change with it, and the next one reads the animation setting.
+        // May be refused in a desktop app (logged): ColorValuesChanged above still follows high
+        // contrast, whose colours change with it (and reads the animation setting too). High
+        // contrast's own event is not asked for: AccessibilitySettings refuses it in a desktop app
+        // (Element not found), an exception at every start.
         TryHook("live changes of the animation setting", () => _ui.AnimationsEnabledChanged += (_, _) => queue.TryEnqueue(ReadSystemPreferences));
-        TryHook("live changes of high contrast", () => _accessibility.HighContrastChanged += (_, _) => queue.TryEnqueue(ApplyTheme));
         VisibilityChanged += OnVisibilityChanged;
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
@@ -240,6 +254,8 @@ public sealed partial class MainWindow : Window
         var firstState = System.Diagnostics.Stopwatch.GetTimestamp();
         _vm.Start();
         Timing.Took("the core's first state (its snapshot, applied to every view model)", firstState);
+        AppLog.Write(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"timing: of which reading the snapshot: {_vm.Services.Hub.SnapshotTook.TotalMilliseconds:F0} ms"));
         Startup.Step("the system's colours and animation setting");
         Optional("the system's colours and animation setting", ReadSystemPreferences);
         Startup.Step("the window's material and the theme");
@@ -247,11 +263,11 @@ public sealed partial class MainWindow : Window
         Startup.Step("the Windows parts");
 
         // The Windows parts: each that fails is logged and left out, and the window opens without it.
+        // The window's procedure and icon before it shows (the taskbar's buttons come with its first
+        // TaskbarButtonCreated); the media controls, the audio devices and the network state once the
+        // first frame is drawn, which they do not change (they took 50 to 150 ms of every start).
         _shell = Optional("the taskbar buttons and the window icon", () => new WindowShell(_hwnd, _vm.Player, l));
         Optional("the window icon", () => _shell?.SetIcon(_vm.AppIcon));
-        _media = Optional("the system media controls", () => new MediaTransport(_hwnd, _vm.Player, _vm.Services, queue));
-        _devices = Optional("the audio device notifications", () => new AudioDeviceNotifications(queue, c => _vm.Services.Send(c)));
-        _network = Optional("the network state", () => new NetworkStateReporter(queue, c => _vm.Services.Send(c)));
         _vm.Services.Send(new CoreCommand.RefreshDevices());
 
         Startup.Step("opening Home");
@@ -271,6 +287,7 @@ public sealed partial class MainWindow : Window
         {
             CompositionTarget.Rendering -= OnFirstFrame;
             Startup.MarkFirstFrame();
+            queue.TryEnqueue(DispatcherQueuePriority.Low, StartWindowsParts);
         }
 
         Root.Loaded += (_, _) => Startup.Step("the window's content is loaded");
@@ -280,6 +297,20 @@ public sealed partial class MainWindow : Window
     }
 
     public AppViewModel ViewModel => _vm;
+
+    /// <summary>The Windows parts the first frame does not need: the media controls, audio device and network notifications.</summary>
+    private void StartWindowsParts()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        var queue = DispatcherQueue;
+        _media ??= Optional("the system media controls", () => new MediaTransport(_hwnd, _vm.Player, _vm.Services, queue));
+        _devices ??= Optional("the audio device notifications", () => new AudioDeviceNotifications(queue, c => _vm.Services.Send(c)));
+        _network ??= Optional("the network state", () => new NetworkStateReporter(queue, c => _vm.Services.Send(c)));
+    }
 
     /// <summary>Shows the window after another start was redirected here (single instance).</summary>
     public void BringToFront()
@@ -815,19 +846,29 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ApplyLook()
     {
+        Startup.Step("the look");
         var look = _vm.Look;
+        var rebuilt = _placesOrder;
         BuildPlaces();
-        var face = new Microsoft.UI.Xaml.Media.FontFamily(LookRules.FontFamily(look));
-        ContentFrame.FontFamily = face;
-        OpenFilesButton.FontFamily = face;
-        foreach (var item in _places.Values.Concat(_tabs.Values).Concat(_libraryTabs.Values).Append(_settingsItem))
+        rebuilt = ReferenceEquals(rebuilt, _placesOrder) ? null : _placesOrder;
+        var family = LookRules.FontFamily(look);
+        if (family != _appliedFace || rebuilt is not null)
         {
-            item.FontFamily = face;
+            // A new FontFamily lays out every text below it again: only when the face (or the places) changed.
+            _appliedFace = family;
+            var face = new Microsoft.UI.Xaml.Media.FontFamily(family);
+            ContentFrame.FontFamily = face;
+            OpenFilesButton.FontFamily = face;
+            foreach (var item in _places.Values.Concat(_tabs.Values).Concat(_libraryTabs.Values).Append(_settingsItem))
+            {
+                item.FontFamily = face;
+            }
+
+            NowPlaying.FontFamily = face;
+            Bar.FontFamily = face;
+            Mini.FontFamily = face;
         }
 
-        NowPlaying.FontFamily = face;
-        Bar.FontFamily = face;
-        Mini.FontFamily = face;
         Field.Opacity = LookRules.AuroraOpacity(look);
         UpdateActivity(); // the mini-player style: the bar, a compact bar or the floating capsule
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(look, _vm.Settings.Transparency));
@@ -869,11 +910,21 @@ public sealed partial class MainWindow : Window
         var background = _ui.GetColorValue(UIColorType.Background);
         var dark = (background.R + background.G + background.B) / 3 < 128;
         _vm.SetSystemPreferences(dark, !_ui.AnimationsEnabled);
+
+        // High contrast turned on or off: its colours, the solid glass and the material.
+        var highContrast = _accessibility.HighContrast;
+        if (_highContrast is { } before && before != highContrast)
+        {
+            ApplyTheme();
+        }
+
+        _highContrast = highContrast;
     }
 
     /// <summary>Light or dark, the theme colours (crossfaded unless motion is reduced), the material and the icons.</summary>
     private void ApplyTheme()
     {
+        Startup.Step("the theme");
         var dark = _vm.Appearance == Core.Appearance.Dark;
         Root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
         if (_accessibility.HighContrast)
@@ -890,8 +941,14 @@ public sealed partial class MainWindow : Window
         ThemeBrushes.SetPanelMaterial(_vm.Settings.PanelMaterial); // menus and popovers (v0.0.10)
         _backdrop.SetReduceEffects(_vm.Settings.ReduceEffects);
         Optional("the window icon", () => _shell?.SetIcon(_vm.AppIcon));
-        Optional("the title bar's icon", () => TitleIcon.ImageSource = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 32)));
-        Optional("the sidebar's icon", () => BrandIcon.Source = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 64)));
+        if (_vm.AppIcon != _appliedIcon)
+        {
+            // The theme changes with every song's cover; the icons only when another is chosen.
+            _appliedIcon = _vm.AppIcon;
+            Optional("the title bar's icon", () => TitleIcon.ImageSource = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 32)));
+            Optional("the sidebar's icon", () => BrandIcon.Source = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 64)));
+        }
+
         Optional("the caption buttons' colours", () => ApplyCaptionButtons(dark));
         NowPlaying.ApplyTheme();
     }
@@ -926,6 +983,17 @@ public sealed partial class MainWindow : Window
     private void BuildPlaces()
     {
         var look = _vm.Look;
+        // The places are built again only when the look's order changes: the core's first state
+        // brings the look a second time at start, and every Look slice since (v0.1.1 built them anew
+        // each time, during start-up too).
+        var order = string.Join(",", LookRules.SidebarTags(look)) + "|" + string.Join(",", LookRules.PhoneTabs(look));
+        if (order == _placesOrder)
+        {
+            MarkPlace(_section);
+            return;
+        }
+
+        _placesOrder = order;
         Places.Children.Clear();
         _places.Clear();
         var library = true;
@@ -1402,6 +1470,7 @@ public sealed partial class MainWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        _closed = true;
         AppLog.Write("the window closed; shutting down");
 
         // A new start now opens a new window rather than handing itself to this process; and should

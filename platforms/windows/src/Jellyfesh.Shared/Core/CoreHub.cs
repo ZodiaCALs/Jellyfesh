@@ -79,11 +79,16 @@ public sealed class CoreHub : IDisposable
     /// </summary>
     public event Action<CoreEvent>? Notification;
 
+    /// <summary>How long reading the core's first snapshot took (the app's start-up log times it apart from applying it).</summary>
+    public TimeSpan SnapshotTook { get; private set; }
+
     /// <summary>Subscribes, then reads the snapshot; call once on the UI thread.</summary>
     public void Start()
     {
         Core.SetListener(OnCoreEvent);
+        var reading = System.Diagnostics.Stopwatch.GetTimestamp();
         var snapshot = Core.Snapshot();
+        SnapshotTook = System.Diagnostics.Stopwatch.GetElapsedTime(reading);
         lock (_gate)
         {
             // Slices that arrived before the snapshot are older than it; versioned ones are
