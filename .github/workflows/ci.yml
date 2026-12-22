@@ -491,35 +491,6 @@ jobs:
         run: >-
           platforms/windows/scripts/smoke-test.ps1 -DefaultFolders -WorkDir "$env:RUNNER_TEMP\jellyfesh-smoke"
           -Screenshots "$env:RUNNER_TEMP\windows-screenshots" -SampleMusic "$env:RUNNER_TEMP\sample-music"
-      # Temporary, for the v0.1.1 hotfix's measurements: the build with the timing alone (b0ded8ca,
-      # before the hotfix's changes) and this build, timed on the same runner, alternating, twice
-      # each, each on fresh folders with the sample library (a start with an empty library, then a
-      # start with the library). Times differ about twofold between runners, so only times from
-      # one job compare.
-      - name: Times before and after the hotfix (temporary)
-        if: always()
-        continue-on-error: true
-        shell: pwsh
-        timeout-minutes: 40
-        run: |
-          git fetch --no-tags --depth=1 origin b0ded8cade90b09f6709fbdbe3cb21974dbf6fa8
-          $before = Join-Path $env:RUNNER_TEMP 'before'
-          git worktree add $before FETCH_HEAD
-          Copy-Item -Recurse platforms/windows/Generated (Join-Path $before 'platforms/windows/Generated')
-          $env:CARGO_TARGET_DIR = Join-Path $PWD 'target'
-          pwsh (Join-Path $before 'platforms/windows/scripts/build.ps1') -Architectures x64 -SkipNative
-          if ($LASTEXITCODE -ne 0) { throw "the build before the hotfix failed" }
-          $apps = @{
-            before = Join-Path $before 'platforms/windows/publish/win-x64/Jellyfesh'
-            after  = (Resolve-Path 'platforms/windows/publish/win-x64/Jellyfesh').Path
-          }
-          foreach ($round in 1, 2) {
-            foreach ($name in 'before', 'after') {
-              Write-Host "######## $name the hotfix, round $round"
-              platforms/windows/scripts/smoke-test.ps1 -App $apps[$name] -WorkDir "$env:RUNNER_TEMP\times-$name-$round" -InPlaceOnly `
-                -Screenshots "$env:RUNNER_TEMP\times-shots-$name-$round" -SampleMusic "$env:RUNNER_TEMP\sample-music"
-            }
-          }
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@v7
