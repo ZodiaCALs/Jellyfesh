@@ -122,6 +122,9 @@ impl ProgressLine {
         let xp = line.x_at(self.imp().fraction.get()) as f32;
         if xp > x0 {
             let fill = graphene::Rect::new(x0, y - thickness / 2.0, xp - x0, thickness);
+            // Its corners never overlap while it is shorter than it is thick.
+            let end = (thickness / 2.0).min((xp - x0) / 2.0);
+            let r = graphene::Size::new(end, end);
             snapshot.push_rounded_clip(&gsk::RoundedRect::new(fill, r, r, r, r));
             snapshot.append_color(&played, &fill);
             snapshot.pop();
