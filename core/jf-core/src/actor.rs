@@ -1364,8 +1364,9 @@ impl Actor {
                 settings_json,
             } => {
                 self.sources.set_settings(&plugin, &settings_json)?;
-                self.plugin_settings_saved(&plugin);
+                // The stored settings are out before the trial lets go of them.
                 self.publish_sources(true);
+                self.plugin_settings_saved(&plugin);
                 self.plugin_settings_changed(&plugin);
             }
             Command::AllowCommunityPlugins => {
@@ -1408,8 +1409,8 @@ impl Actor {
             Command::Remote { action } => self.remote_action(action)?,
             Command::ResetPluginSettings { plugin } => {
                 self.sources.reset_settings(&plugin)?;
-                self.plugin_settings_saved(&plugin);
                 self.publish_sources(true);
+                self.plugin_settings_saved(&plugin);
                 self.plugin_settings_changed(&plugin);
             }
             Command::MakeLyrics { song } => {
