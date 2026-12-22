@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for release_body.py: the Download table's rows, the Android APK official, unofficial or
-missing, the macOS installer package and the Linux tarball, the installation guide, and the
-Jellyfesh Pro line.
+missing, the macOS installer package and the Linux tarball, the installation guide, the
+Jellyfesh Pro line, and the paragraph a hotfix adds.
 
     python3 tools/release/test_release_body.py
 """
@@ -114,6 +114,55 @@ class OtherRows(unittest.TestCase):
     def test_jellyfesh_pro(self):
         self.assertIn("unlocked in these apps with a Pro code", body([]))
         self.assertIn("free in these preview builds", body([], "--pro-preview"))
+
+
+def body_with_notes(notes, files=(), *flags):
+    """The release text when the release notes say notes."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "v0.1.0.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(notes)
+        return body(list(files), "--notes", path, *flags)
+
+
+NOTES = "# Jellyfesh v0.1.0\n\nReleased **2026-12-19**.\n\n## Highlights\n\n- Things.\n"
+
+
+class Hotfix(unittest.TestCase):
+    """A hotfix replaces a release's files under the same version (docs/github.md, "A hotfix")."""
+
+    def test_no_hotfix_starts_with_the_downloads(self):
+        self.assertTrue(body_with_notes(NOTES).startswith("## Download\n"))
+        self.assertTrue(body([], "--notes", "/nonexistent/v0.1.0.md").startswith("## Download\n"))
+        self.assertTrue(body([]).startswith("## Download\n"))
+
+    def test_a_hotfix_says_when_and_links_to_it(self):
+        notes = NOTES.replace("## Highlights", "## Hotfix, 2026-12-23\n\nFixed things.\n\n## Highlights")
+        text = body_with_notes(notes, ["Jellyfesh-0.1.0-Android.apk"])
+        first = text.split("\n\n")[0]
+        self.assertTrue(first.startswith(
+            "**Updated on 2026-12-23** with fixes, still version 0.1.0 ([what changed]"
+            "(https://github.com/OWNER/NAME/blob/v0.1.0/docs/releases/v0.1.0.md#hotfix-2026-12-23))."), first)
+        self.assertIn("Check for Updates doesn't offer the same version again", first)
+        self.assertIn("download it again here.", first)
+        self.assertNotIn("Android", first)
+        self.assertIn("\n\n## Download\n", text)
+
+    def test_the_newest_hotfix_comes_first(self):
+        notes = NOTES.replace("## Highlights",
+                              "## Hotfix, 2027-01-05\n\nMore.\n\n## Hotfix, 2026-12-23\n\nFixed.\n\n## Highlights")
+        first = body_with_notes(notes).split("\n\n")[0]
+        self.assertIn("**Updated on 2027-01-05**", first)
+        self.assertIn("#hotfix-2027-01-05)", first)
+
+    def test_an_unofficial_apk_is_uninstalled_first(self):
+        notes = NOTES.replace("## Highlights", "## Hotfix, 2026-12-23\n\n## Highlights")
+        first = body_with_notes(notes, ["Jellyfesh-0.1.0-Android-Unofficial.apk"]).split("\n\n")[0]
+        self.assertIn("On Android, uninstall the earlier one first", first)
+
+    def test_a_heading_that_only_starts_alike_is_no_hotfix(self):
+        notes = NOTES.replace("## Highlights", "## Hotfixes planned\n\n## Highlights")
+        self.assertTrue(body_with_notes(notes.replace("Hotfixes", "Hotfixing")).startswith("## Download\n"))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@ installation guide, Jellyfesh Pro and a link to the release notes (release.yml's
 docs/github.md).
 
     python3 tools/release/release_body.py --version 0.0.7 --tag v0.0.7 --repository OWNER/NAME
-        --files DIR [--notarized] [--pkg-notarized] [--windows-signed] [--pro-preview] [--out FILE]
+        --files DIR [--notarized] [--pkg-notarized] [--windows-signed] [--pro-preview]
+        [--notes docs/releases/v0.0.7.md] [--out FILE]
 
 DIR holds the release's files, named Jellyfesh-<version>-<Platform>.<ext>: the macOS disk image and
 installer package, Windows Setup, the Linux Flatpak and tarball, the Android APK, Jellyfesh Web and
@@ -15,9 +16,15 @@ says so. A file that is missing says it is coming instead of linking to nothing.
 notarized and the Windows installer signed; without them, the row says how to open an unsigned
 download. --pro-preview says Pro features are free in these builds. The installation guide is the
 website's install.html (the repository's GitHub Pages address) and docs/install.md (ADR-0042).
+
+--notes names the release notes. A hotfix rebuilds a release's files under the same version, from the
+tag moved to the fixed commit (docs/github.md, "A hotfix"), and the notes get a "## Hotfix, <date>"
+section, the newest first; the text then starts by saying when the files were updated, linking to it,
+and that Check for Updates doesn't offer the same version again.
 """
 import argparse
 import os
+import re
 import sys
 
 # (row, file name after "Jellyfesh-<version>-", requirements)
@@ -89,6 +96,35 @@ def coming(platform):
     return "Coming soon: not in this release yet."
 
 
+def hotfixes(path):
+    """The "## Hotfix, <date>" headings of the release notes at path, in their order (the newest
+    first); none when there is no such file."""
+    if not path or not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        return [line[3:].strip() for line in fh if re.match(r"## Hotfix\b", line)]
+
+
+def anchor(heading):
+    """GitHub's link anchor for a heading: lower case, without punctuation, spaces as hyphens."""
+    return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+
+
+def updated(headings, version, notes, unofficial_android):
+    """The paragraph that opens the text of a release whose files a hotfix replaced, or None."""
+    if not headings:
+        return None
+    latest = headings[0]
+    date = re.search(r"\d{4}-\d{2}-\d{2}", latest)
+    when = f"on {date.group(0)}" if date else "after the release"
+    text = (f"**Updated {when}** with fixes, still version {version} ([what changed]({notes}#{anchor(latest)}))."
+            f" Check for Updates doesn't offer the same version again: if you downloaded {version} before"
+            f" then, download it again here.")
+    if unofficial_android:
+        text += " On Android, uninstall the earlier one first: each unofficial build has a key of its own."
+    return text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--version", required=True, help="the version in the file names, e.g. 0.0.7")
@@ -99,11 +135,20 @@ def main():
     parser.add_argument("--pkg-notarized", action="store_true")
     parser.add_argument("--windows-signed", action="store_true")
     parser.add_argument("--pro-preview", action="store_true")
+    parser.add_argument("--notes", help="the release notes, docs/releases/<tag>.md: their hotfixes")
     parser.add_argument("--out", help="write here instead of standard output")
     args = parser.parse_args()
 
     base = f"https://github.com/{args.repository}/releases/download/{args.tag}"
-    lines = [
+    notes = f"https://github.com/{args.repository}/blob/{args.tag}/docs/releases/{args.tag}.md"
+    lines = []
+    unofficial_android = (not os.path.isfile(os.path.join(args.files, f"Jellyfesh-{args.version}-Android.apk"))
+                          and os.path.isfile(os.path.join(args.files,
+                                                          f"Jellyfesh-{args.version}-{UNOFFICIAL['Android']}")))
+    hotfix = updated(hotfixes(args.notes), args.version, notes, unofficial_android)
+    if hotfix:
+        lines += [hotfix, ""]
+    lines += [
         "## Download",
         "",
         "| | File | Requirements | How to install |",
@@ -142,7 +187,6 @@ def main():
         lines.append("**Jellyfesh Pro** (AI Lyrics, AI Sorting and Customize) is a one-time purchase, unlocked in these apps"
                      " with a Pro code (Settings › Extensions › Jellyfesh Pro › Enter Code…); on Linux and in"
                      " Jellyfesh Web a code is the only way. Apps with a code check it on GitHub when they open.")
-    notes = f"https://github.com/{args.repository}/blob/{args.tag}/docs/releases/{args.tag}.md"
     lines += ["", f"[What's new in Jellyfesh {args.version}: the release notes]({notes})", ""]
     text = "\n".join(lines)
     if args.out:

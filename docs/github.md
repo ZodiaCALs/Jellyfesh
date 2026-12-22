@@ -176,7 +176,8 @@ and how to choose another place is in [`install.md`](install.md) (ADR-0042):
 The release's text is a **Download** table, one row per file with its
 requirements and how to install it, a link to the installation guide (the
 website's `install.html` and `docs/install.md`), then a link to
-`docs/releases/vX.Y.Z.md` (`tools/release/release_body.py`). The website's
+`docs/releases/vX.Y.Z.md` (`tools/release/release_body.py`); after a hotfix it
+starts by saying when the files were updated ([A hotfix](#a-hotfix)). The website's
 download page lists the same files: `web.yml` reads them, with their
 checksums, from the release the website follows: the newest full release
 once there is one, before that the newest release ([Full release or
@@ -525,6 +526,48 @@ built again without Pro Preview whatever the box says; for a pre-release,
 leave **Pro Preview** as the release was built. Publishing an older full
 release again makes it the latest release: afterwards, make the newest one
 latest again (its release page → Edit → Set as the latest release).
+
+## A hotfix
+
+A hotfix fixes a published release without a new version: the same tag, the
+same version and build numbers, new files. It is for fixes people need
+before the next version; anything more is a new version ([Later
+releases](#later-releases)).
+
+1. Put the fixes on `main` as usual, changing no version or build number.
+2. In `docs/releases/vX.Y.Z.md`, add a `## Hotfix, YYYY-MM-DD` section after
+   the opening paragraphs, the newest first, saying what it fixes and how to
+   get it. Move the fixes' `CHANGELOG.md` entries from Unreleased to a
+   `### Hotfix, YYYY-MM-DD` part at the top of the version's entry. The
+   release's text then starts by saying when its files were updated, with a
+   link to that section (`tools/release/release_body.py --notes`).
+3. Move the tag to the fixed commit and push it alone:
+
+   ```bash
+   git fetch origin
+   git tag -f vX.Y.Z origin/main
+   git push -f origin refs/tags/vX.Y.Z
+   ```
+
+   The push starts the Release workflow as a new tag does: it builds every
+   file again, replaces the release's files and text (its name and date
+   stay), and deploys the website again. If no run starts, run it by hand:
+   Actions → **Release** → Run workflow → type the tag, tick **Publish a
+   GitHub release**.
+
+What a hotfix can't do:
+
+* Apps that already have vX.Y.Z don't offer it: Check for Updates offers
+  only a higher version, so people download it again. The release's text
+  and the notes say so. The unofficial Android build is signed with a new
+  key each time, so it installs only after the earlier one is uninstalled.
+* A release that GitHub made immutable takes no new files; its fixes need a
+  new version.
+* A tag such as `vX.Y.Z.1` or `vX.Y.Z-hotfix.1` is no hotfix: it publishes a
+  pre-release built with Pro Preview, Pro free ([Full release or
+  pre-release](#full-release-or-pre-release)).
+* Clones that fetched the tag before keep the old one until
+  `git fetch --tags --force`.
 
 ## The installation files without a release
 

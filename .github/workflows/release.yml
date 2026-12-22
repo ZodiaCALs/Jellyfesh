@@ -23,7 +23,8 @@ name: Release
 #   SHA256SUMS.txt
 #
 # The release's text is a Download table (tools/release/release_body.py) and a link to
-# docs/releases/<tag>.md. Store packages (the Mac App Store .pkg, the Microsoft Store .msixbundle,
+# docs/releases/<tag>.md; after a hotfix (the tag moved to the fixed commit, the same version), it
+# starts by saying when the files were updated. Store packages (the Mac App Store .pkg, the Microsoft Store .msixbundle,
 # the Google Play .aab) are made when their secrets are set and stay on the run's page as
 # artifacts; they are never published here. Every build is the commercial edition
 # (JF_EDITION=commercial, ADR-0021). The direct downloads bundle the unofficial plugins, off until
@@ -927,8 +928,11 @@ jobs:
           if [ "$PKG_NOTARIZED" = true ]; then flags+=(--pkg-notarized); fi
           if [ "$WINDOWS_SIGNED" = true ]; then flags+=(--windows-signed); fi
           if [ "$JF_PRO_PREVIEW" = 1 ]; then flags+=(--pro-preview); fi
+          # The notes' "## Hotfix, <date>" sections make the text say when a hotfix replaced the
+          # files (docs/github.md, "A hotfix").
           python3 tools/release/release_body.py --version "$LABEL" --tag "$NAME" \
-            --repository "$GITHUB_REPOSITORY" --files dist --out release-body.md "${flags[@]}"
+            --repository "$GITHUB_REPOSITORY" --files dist --notes "docs/releases/$NAME.md" \
+            --out release-body.md "${flags[@]}"
           cat release-body.md
       # A full release is published as the repository's latest release; a pre-release is marked so
       # and never latest (the first job decided from the tag; GitHub cannot make a pre-release
