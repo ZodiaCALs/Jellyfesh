@@ -635,7 +635,10 @@ fun ChipButton(icon: Int, text: String, onClick: () -> Unit, modifier: Modifier 
 
 enum class ButtonStyle { Accent, Tonal, Quiet, Danger }
 
-/** A text button: accent (the view's one primary action), tonal, quiet or danger. */
+/**
+ * A text button: accent (the view's one primary action), tonal, quiet or danger. A [pill] is a
+ * capsule, as the Mac's page actions (Play and Shuffle); other buttons have r-md corners.
+ */
 @Composable
 fun JfButton(
     text: String,
@@ -644,6 +647,7 @@ fun JfButton(
     style: ButtonStyle = ButtonStyle.Tonal,
     icon: Int? = null,
     enabled: Boolean = true,
+    pill: Boolean = false,
 ) {
     val colors = Jf.colors
     val interaction = remember { MutableInteractionSource() }
@@ -654,7 +658,7 @@ fun JfButton(
         ButtonStyle.Quiet -> (if (pressed) colors.fillPress else Color.Transparent) to colors.accentText
         ButtonStyle.Danger -> (if (pressed) colors.fillPress else colors.fill) to colors.danger
     }
-    val shape = rounded(Tokens.Radius.rMd.dp)
+    val shape = if (pill) CircleShape else rounded(Tokens.Radius.rMd.dp)
     Row(
         modifier
             .heightIn(min = TouchTarget)

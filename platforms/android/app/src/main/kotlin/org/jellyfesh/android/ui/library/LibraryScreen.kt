@@ -199,8 +199,8 @@ private fun DownloadsPage(state: CoreState, header: LibraryHeader) {
             item(key = "play") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JfButton(stringResource(R.string.action_play), { DownloadsModel.play(downloads, shuffle = false)?.let(graph::send) }, style = ButtonStyle.Accent, icon = R.drawable.ic_play)
-                        JfButton(stringResource(R.string.action_shuffle), { DownloadsModel.play(downloads, shuffle = true)?.let(graph::send) }, icon = R.drawable.ic_shuffle)
+                        JfButton(stringResource(R.string.action_play), { DownloadsModel.play(downloads, shuffle = false)?.let(graph::send) }, style = ButtonStyle.Accent, icon = R.drawable.ic_play, pill = true)
+                        JfButton(stringResource(R.string.action_shuffle), { DownloadsModel.play(downloads, shuffle = true)?.let(graph::send) }, icon = R.drawable.ic_shuffle, pill = true)
                     }
                     val used = stringResource(R.string.downloads_used, Formatter.formatFileSize(context, downloads.bytesUsed))
                     JfText("${pluralStringResource(R.plurals.count_songs, songs, songs)} · $used", style = JfType.small, color = Jf.colors.ink70)
@@ -580,8 +580,8 @@ fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        JfButton(stringResource(R.string.action_play), onPlay, style = ButtonStyle.Accent, icon = R.drawable.ic_play, modifier = Modifier.weight(1f))
-        JfButton(stringResource(R.string.action_shuffle), onShuffle, icon = R.drawable.ic_shuffle, modifier = Modifier.weight(1f))
+        JfButton(stringResource(R.string.action_play), onPlay, style = ButtonStyle.Accent, icon = R.drawable.ic_play, modifier = Modifier.weight(1f), pill = true)
+        JfButton(stringResource(R.string.action_shuffle), onShuffle, icon = R.drawable.ic_shuffle, modifier = Modifier.weight(1f), pill = true)
         extra?.invoke()
     }
 }
@@ -633,7 +633,7 @@ private fun PlaylistsList(state: CoreState, header: LibraryHeader) {
                         returnKey = ReturnFocus.playlist(playlist.id),
                         leading = {
                             if (playlist.artworkHash != null) {
-                                ArtworkImage(ArtKey.ofHash(playlist.artworkHash), playlist.name, 44.dp, rounded(Tokens.Artwork.radiusList.dp))
+                                ArtworkImage(ArtKey.ofHash(playlist.artworkHash), playlist.name, 40.dp, rounded(Tokens.Artwork.radiusList.dp))
                             } else {
                                 InitialTile(playlist.name, icon = R.drawable.ic_playlist)
                             }
@@ -683,7 +683,7 @@ private fun FavouritesList(state: CoreState, header: LibraryHeader) {
                 onPlay = { graph.send(Command.PlayCollection(CollectionRef.Favorites, 0, false)) },
                 onShuffle = { graph.send(Command.PlayCollection(CollectionRef.Favorites, 0, true)) },
                 // Radio (v0.1.0, ADR-0035): songs like the liked ones, here and in the sources.
-                extra = { JfButton(stringResource(R.string.radio), { graph.send(Command.StartRadio) }, icon = R.drawable.ic_radio) },
+                extra = { JfButton(stringResource(R.string.radio), { graph.send(Command.StartRadio) }, icon = R.drawable.ic_radio, pill = true) },
             )
         }
         pagedStates(favourites, R.drawable.ic_heart, R.string.favourites_empty_title, R.string.favourites_empty_body)

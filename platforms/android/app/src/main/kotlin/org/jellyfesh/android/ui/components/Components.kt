@@ -230,8 +230,8 @@ fun TrackRow(
         modifier
             .returnFocus(returnKey)
             .fillMaxWidth()
-            // The look's density spaces the rows (never under the 48 dp touch target).
-            .heightIn(min = maxOf(spaced(Tokens.Player.rowHeight.dp + 8.dp), 48.dp))
+            // 52 dp as on the Mac, at the look's density (never under the 48 dp touch target).
+            .heightIn(min = maxOf(spaced(Tokens.Player.rowHeight.dp), 48.dp))
             .then(if (playing) Modifier.padding(horizontal = 6.dp).background(colors.accentSoft, rounded(Tokens.Radius.rMd.dp)) else Modifier)
             .onSecondaryClick(onMenu)
             .combinedClickable(
@@ -266,12 +266,12 @@ fun TrackRow(
                 when {
                     playing -> LevelGlyph(LocalPlaybackRunning.current)
                     showPlay -> JfIcon(R.drawable.ic_play, colors.ink90, size = 16.dp)
-                    else -> JfText(number.toString(), style = JfType.time, color = colors.ink50, maxLines = 1)
+                    else -> JfText(number.toString(), style = JfType.listTime, color = colors.ink50, maxLines = 1)
                 }
             }
             showArt -> Box {
                 val shape = rounded(Tokens.Artwork.radiusList.dp)
-                ArtworkImage(art, title, 44.dp, shape)
+                ArtworkImage(art, title, RowArt, shape)
                 if (showPlay) {
                     Box(Modifier.matchParentSize().background(colors.scrim, shape), contentAlignment = Alignment.Center) {
                         JfIcon(R.drawable.ic_play, colors.onAccent, size = 18.dp)
@@ -287,7 +287,7 @@ fun TrackRow(
         if (names != null && names.album != null && base.length) {
             // Wide enough for the album's own column? The row's width is the text's and the rest's.
             BoxWithConstraints(Modifier.weight(1f)) {
-                val rest = TrackRowRest + (if (number != null) 28.dp + 12.dp else if (showArt) 44.dp + 12.dp else 0.dp)
+                val rest = TrackRowRest + (if (number != null) 28.dp + 12.dp else if (showArt) RowArt + 12.dp else 0.dp)
                 val layout = SongRows.layout((maxWidth + rest).value, windowWidth, canHover, hasAlbum = true)
                 SongLines(title, titleColor, names, layout, missing)
             }
@@ -308,15 +308,18 @@ fun TrackRow(
             if (heart != null) HeartButton(heart, title)
             if (heart != null && base.length) {
                 Box(Modifier.width(SongRows.LENGTH_DP.dp), contentAlignment = Alignment.CenterEnd) {
-                    if (durationMs != null && durationMs > 0) JfText(TimeFormat.clock(durationMs), style = JfType.time, color = colors.ink50, maxLines = 1)
+                    if (durationMs != null && durationMs > 0) JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = colors.ink50, maxLines = 1)
                 }
             } else if (heart == null && durationMs != null && durationMs > 0) {
-                JfText(TimeFormat.clock(durationMs), style = JfType.time, color = colors.ink50, maxLines = 1)
+                JfText(TimeFormat.clock(durationMs), style = JfType.listTime, color = colors.ink50, maxLines = 1)
             }
             if (onMore != null) JfIconButton(R.drawable.ic_more, moreLabel, onMore, size = 40.dp, iconSize = 20.dp)
         }
     }
 }
+
+/** A track row's artwork: 40 dp, as on the Mac. */
+private val RowArt = 40.dp
 
 /** What a song row's text shares its width with, besides the artwork: the sides, the gaps and the trailing columns. */
 private val TrackRowRest = 16.dp + 16.dp + 12.dp + SongRows.HEART_DP.dp + SongRows.LENGTH_DP.dp + TouchTarget + (2 * SongRows.TRAILING_GAP_DP).dp

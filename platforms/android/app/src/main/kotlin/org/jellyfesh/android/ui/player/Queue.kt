@@ -227,7 +227,7 @@ private fun QueueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ArtworkImage(art, title, 44.dp, rounded(Tokens.Artwork.radiusList.dp))
+        ArtworkImage(art, title, 40.dp, rounded(Tokens.Artwork.radiusList.dp))
         Column(Modifier.weight(1f)) {
             JfText(title, style = JfType.listTitle, maxLines = 1)
             if (subtitle != null) JfText(subtitle, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
