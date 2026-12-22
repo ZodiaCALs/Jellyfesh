@@ -228,7 +228,10 @@ impl Paint {
     }
 }
 
+/// `rect` with every corner rounded by `radius`, at most half its shorter
+/// side: the played part's first pixels stay a round dot.
 fn rounded(rect: graphene::Rect, radius: f32) -> gsk::RoundedRect {
+    let radius = radius.min(rect.width() / 2.0).min(rect.height() / 2.0).max(0.0);
     let r = graphene::Size::new(radius, radius);
     gsk::RoundedRect::new(rect, r, r, r, r)
 }

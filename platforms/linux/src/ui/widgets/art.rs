@@ -88,10 +88,12 @@ mod imp {
             let radius = if self.round.get() {
                 side / 2.0
             } else {
-                // The look's corners (ADR-0020); 1 in Luminous.
+                // The look's corners (ADR-0020); 1 in Luminous. Never past
+                // half the side, so Corners at 2 rounds a small cover into a
+                // circle at most.
                 let scale = crate::ui::state::try_app()
                     .map_or(1.0, |a| crate::logic::look::corner_scale(&a.look.borrow()));
-                (f64::from(self.radius.get()) * scale) as f32
+                ((f64::from(self.radius.get()) * scale) as f32).min(side / 2.0)
             };
             let corner = graphene::Size::new(radius, radius);
             let rounded = gsk::RoundedRect::new(bounds, corner, corner, corner, corner);
