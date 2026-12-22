@@ -190,12 +190,9 @@
     content-visibility: auto;
     contain-intrinsic-size: auto var(--jf-player-row-height);
   }
+  /* The pointer's row takes line.fill, as on the Mac; a press adds nothing more. */
   .row:hover {
     background: var(--jf-fill);
-  }
-  /* Press feedback: the row darkens while pressed. */
-  .row:has(.main:active:not(:disabled)) {
-    background: var(--jf-fill-press);
   }
   .row.playing {
     background: var(--jf-accent-soft);
@@ -378,13 +375,14 @@
     align-self: center;
     display: grid;
   }
+  /* A track's number, as the Mac's: in a 28 px column, the list's secondary role in ink-50. */
   .number {
     display: grid;
     place-items: center;
-    width: 40px;
+    width: 28px;
     font-variant-numeric: tabular-nums;
-    color: var(--jf-ink-70);
-    font-size: calc(14px * var(--jf-text-scale, 1));
+    color: var(--jf-ink-50);
+    font-size: calc(var(--jf-type-roles-list-secondary-size) * var(--jf-text-scale, 1));
   }
   .glyph {
     display: none;
@@ -482,7 +480,6 @@
   }
   .playing .title {
     color: var(--jf-accent-text);
-    font-weight: 600;
   }
   .second {
     font-size: calc(var(--jf-type-roles-list-secondary-size) * var(--jf-text-scale, 1));
@@ -523,9 +520,9 @@
     vertical-align: 1px;
   }
   .length {
-    font-size: calc(13px * var(--jf-text-scale, 1));
+    font-size: calc(var(--jf-type-roles-list-secondary-size) * var(--jf-text-scale, 1));
     font-variant-numeric: tabular-nums;
-    color: var(--jf-ink-70);
+    color: var(--jf-ink-50);
   }
   .chevron {
     color: var(--jf-ink-30);

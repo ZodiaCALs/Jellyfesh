@@ -248,17 +248,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The list roles, as the Mac's cards: the title 14 px medium, the second line 12 px. */
   .title {
-    font-size: calc(15px * var(--jf-text-scale, 1));
-    font-weight: 600;
+    font-size: calc(var(--jf-type-roles-list-title-size) * var(--jf-text-scale, 1));
+    line-height: var(--jf-type-roles-list-title-line-height);
+    font-weight: var(--jf-type-roles-list-title-weight);
     color: var(--jf-ink-90);
   }
   /* A line high even when empty (an artist with no albums has no count), so the cards line up.
-     1.4em is the line under app.css's line-height for browsers without the lh unit. */
+     1.3em is the role's line height for browsers without the lh unit. */
   .second {
-    min-height: 1.4em;
+    min-height: 1.3em;
     min-height: 1lh;
-    font-size: calc(13px * var(--jf-text-scale, 1));
+    font-size: calc(var(--jf-type-roles-list-secondary-size) * var(--jf-text-scale, 1));
+    line-height: var(--jf-type-roles-list-secondary-line-height);
     color: var(--jf-ink-70);
   }
   /* Phones (two lifts' budget of blur is taken by the capsules): the play button is Veil without

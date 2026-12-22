@@ -176,7 +176,7 @@
     white-space: nowrap;
   }
   .title {
-    font-size: calc(14.5px * var(--jf-text-scale, 1));
+    font-size: calc(14px * var(--jf-text-scale, 1));
     font-weight: 600;
     color: var(--jf-ink-90);
   }
