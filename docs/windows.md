@@ -5,6 +5,93 @@ the hand-written `Jellyfesh.Ffi` binding ([`ffi.md`](ffi.md)). Windows 10 1809
 or later; Mica on Windows 11. Everything except XAML and WinUI builds and is
 tested on any OS.
 
+## v0.1.1 hotfix: icons, corners, Home and a quicker start
+
+From the owner's screenshots of v0.1.1 on Windows, and macOS's code, the visual reference:
+
+* **Icons inside buttons** (`Controls/StrokeIcon`): a glyph drew only with a Foreground of its
+  own. WinUI hands an inherited Foreground down without telling the elements below, so the
+  player bar's shuffle, previous, next and repeat, the sidebar's Open Files… and every other glyph
+  that took its button's colour drew nothing. Once loaded, a glyph without its own Foreground
+  follows the nearest ancestor that sets one (the button template's ContentPresenter, or the
+  control) and redraws when it changes.
+* **No shortcut tooltips:** WinUI showed an element's first keyboard accelerator as a tooltip
+  under the pointer ("Space" over Settings, "Esc" over the lyrics). Every element with
+  accelerators sets `KeyboardAcceleratorPlacementMode="Hidden"`; a portable test reads the XAML for
+  it (`ShapesAndXamlTests`).
+* **Corners as macOS draws them** (`Theming/Corners`, `Drawing/CornerFit`): WinUI keeps a corner
+  within half the width across and half the height down separately, so r-full (999) on anything
+  but a square was a flat ellipse whose clip cut what was inside (the Theme and Backdrop tiles,
+  the Customize… row's highlight, the quality badge, the seek line). `th:Corners.Fit="True"` keeps
+  the radius an element is given and draws at most half its shorter side, as SwiftUI does: the
+  styles with large radii set it, as do the templates' full-radius parts and the pages' pills
+  and badges. A portable test checks that every full radius in the XAML is fitted.
+* **Settings › Appearance as on macOS:** Theme and Now Playing Backdrop are pictures (72 by 48,
+  r-md) in rings (`Controls/ChoiceRing`, r-lg, line-soft, the accent and 2 epx when chosen) with
+  their labels below (`JfChoiceTileStyle`); the theme pictures are macOS's little windows
+  (`Controls/ThemePreview`). Customize… is a card whose highlight fills it in its corners
+  (`JfCardButtonStyle`).
+* **"Artist · Album":** the separator between the two links ends with a word joiner
+  (`Bind.NameSeparator`): a text block's measure leaves out trailing spaces, which drew
+  "Vexento ·Wait For Me".
+* **The title bar:** the field reaches under it, and Now Playing's backdrop too (its stage starts
+  below it, `NowPlayingView.TopInset`); v0.1.1 left the row to the window material, a black strip
+  in dark mode.
+* **Home** reads its sections at once (each a query on the thread pool), a section that fails
+  stays empty and says why while the others show, a song chosen in a section plays the section
+  from it, Favourites shows when a customized look lists it, and the welcome is a card, as on
+  macOS.
+* **Rows and Open Files…:** list rows take the theme's fill under the pointer in r-md corners,
+  without the system's selection pill (lightweight styling in `ThemeBrushes`); Open Files… turns
+  ink-90 under the pointer and presses to 97 %, as macOS's panel rows.
+
+### How quickly it starts
+
+Every start writes `timing:` lines to `app.log`, in milliseconds since the process started
+(`Shell/Timing.cs`): the core's start, the window's build, the core's first snapshot (read on the
+thread pool while the window is built, and how long the window still waited for it), the window
+shown and its first frame. The smoke test adds Home's first content, each page it opens (built,
+loaded, its view model's content, drawn), the covers each step asked for, and with
+`JF_SMOKE_TIMING=1` playing and opening Now Playing; `scripts/smoke-test.ps1` prints them after
+each run and, with `-SampleMusic`, starts the app a second time on the same folders (a start with
+a library).
+
+Timed on one GitHub `windows-latest` runner in one job (CI run 51030711706), the build with the
+timing alone (`b0ded8ca`) against the hotfix's, alternating, twice each, each on fresh folders, with
+the smoke test's invented library (generated tones and gradient covers, `tools/screenshots/
+sample-music.mjs`), never anyone's music. Runners differ about twofold (the core's own start took
+36 ms in one run and 76 ms in another), so only times from one job compare; these are a CI
+runner's, not a person's PC.
+
+| Milliseconds | Before (rounds 1, 2) | After (rounds 1, 2) |
+| --- | --- | --- |
+| Start with the library: window built | 749, 692 | 508, 506 |
+| … of it, the core's first state on the UI thread | 413, 375 | 213, 213 |
+| … window shown (since the process started) | 1,049, 963 | 778, 793 |
+| … first frame | 1,150, 1,070 | 938, 955 |
+| … Home's first content drawn | 1,275, 1,218 | 1,046, 1,049 |
+| First start (empty library): window built | 781, 659 | 548, 506 |
+| … first frame | 1,832\*, 1,038 | 956, 897 |
+| … Home's first content drawn | 1,904\*, 1,115 | 1,048, 977 |
+| Albums opened, drawn / its covers drawn | 79 / 126, 79 / 111 | 63 / 95, 63 / 95 |
+| Settings opened, drawn | 259, 274 | 222, 222 |
+| Now Playing opened, drawn | 45, 56 | 45, 63 |
+
+\* The runner's first start of the job, with a cold disk. Opening the other pages took 33 to 166 ms
+before and after alike; the snapshot itself takes about 340 ms on this runner and still keeps the
+window waiting about 165 ms of it, which is where a start can gain most next (which of its slices
+costs most is not measured yet).
+
+What changed for these times: the snapshot is read on the thread pool while the window is built
+(`CoreHub.BeginStart`; about 200 ms of the UI thread before); the sidebar's places are built
+once instead of twice, and the face and the icons are applied only when they change (each Look
+slice set a new FontFamily on every text); the system media controls, the audio device and the
+network notifications start after the first frame; AccessibilitySettings' high contrast event,
+refused in a desktop app with an exception at every start, is no longer asked for (UISettings'
+ColorValuesChanged follows high contrast); album tiles build their play and More buttons the first
+time they lift; Settings decodes its backdrop pictures at their drawn size; For You looks up only
+the strings it has; Home's sections are read at once.
+
 ## v0.0.6: links, remote playback and Luminous
 
 * **Links** ([`ui.md`](ui.md), "Links and remote playback"): an item with a `link` offers **Open in

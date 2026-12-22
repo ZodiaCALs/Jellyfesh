@@ -101,6 +101,17 @@ ADR-0045 measured switching where it can run:
   action org.jellyfesh.Jellyfesh show "'albums'"`) and compare the frames
   after each mark. Under Xvfb GTK draws with software GL, so compare builds
   run one after the other on the same machine rather than absolute times.
+* **Windows** (v0.1.1 hotfix): every start writes `timing:` lines to
+  `app.log` (milliseconds since the process started: the core's start, the
+  window's build and the core's first state, the window shown, its first
+  frame), and `Jellyfesh.exe --smoke-test` adds Home's first content, each
+  page it opens (built, loaded, its content, drawn), the covers each step
+  asked for and, with `JF_SMOKE_TIMING=1`, playing and Now Playing
+  (`Shell/Timing.cs`, `Shell/SmokeTest.cs`). `scripts/smoke-test.ps1` prints
+  them after each run, and with `-SampleMusic` starts the app a second time
+  on the same folders, a start with a library. CI runners differ about
+  twofold in speed, so compare builds timed in one job (docs/windows.md,
+  "How quickly it starts").
 
 ## 2. The real audio-device path without a sound card (cloud, CI)
 

@@ -72,6 +72,48 @@ Design steps before the first code release are tagged `step-0.x`
   in the accent colour; they are in the line's ink and underlined while the
   pointer is over the line, the name under it in the darker ink, as
   docs/ui.md says (ADR-0038 §3).
+- **Lyrics with NetEase's credits:** a NetEase Cloud Music song could show
+  `{"t":-1,"c":[{"tx":"作曲: "},{"tx":"Alexander Hansen"}]}` as its only
+  lyric line. NetEase sends a credit without a time as `-1`, which the
+  plugins did not read. Credits now become lines of their own (those
+  without a time at the start of the song, in order), and a song whose
+  lyrics are nothing but credits shows no lyrics, as an instrumental does.
+  The core reads such lines too, wherever they come from. NetEase Cloud
+  Music (Unofficial) 0.1.6 and NetEase Cloud Music 0.0.13.
+- **Windows:** the player bar's shuffle, previous, next and repeat, the
+  sidebar's Open Files… and other icons inside buttons (Now Playing's dock,
+  More on album pages, Refresh) drew nothing; they show again and take the
+  button's colour as it changes.
+- **Windows:** "Space" and "Esc" floated as tooltips over Settings and over
+  the lyrics; keyboard shortcuts no longer show as tooltips.
+- **Windows:** Settings' Theme and Now Playing Backdrop choices sat in
+  large ovals that cut their labels and corners, the Customize… row had an
+  oval highlight, and the quality badge and the seek bar were oval too.
+  Every corner is now drawn as on macOS: capsules and rounded rectangles,
+  never ellipses. Theme and Backdrop are pictures in rings with their
+  labels below, and Customize… is a card, as on macOS.
+- **Windows:** "Vexento ·Wait For Me" under the title: the space after the
+  dot between the artist and the album is back.
+- **Windows:** a black strip ran across the top of the window above Home;
+  the field reaches under the title bar, and Now Playing's backdrop too,
+  as on macOS.
+- **Windows:** Home could stay empty under its title when one of its
+  sections could not be read; the other sections now show, and the
+  problem is said in the notice bar. Home reads its sections at once, a
+  song chosen there plays its section from it, and Home shows Favourites
+  when a customized look lists them, as on macOS.
+- **Windows:** Open Files… and list rows respond to the pointer as on macOS
+  (the fill in rounded corners, without the system's selection pill).
+
+### Changed
+
+- **Windows starts and opens pages sooner:** the window no longer builds
+  its places twice or lays out every text again at start, the system media
+  controls and the device and network notifications start once the window
+  is drawn, album tiles build their buttons when first pointed at, and
+  Settings decodes its small pictures at their size. Every start writes
+  how long it took to the log (`timing:` lines), and the smoke test times
+  Home, each page, the covers and Now Playing.
 
 ## [0.1.1] - 2026-12-19
 
