@@ -456,7 +456,8 @@ fun NavRow(
             JfText(title, style = JfType.listTitle, maxLines = 1)
             if (subtitle != null) JfText(subtitle, style = JfType.listSecondary, color = colors.ink70, maxLines = 1)
         }
-        if (badge != null) org.jellyfesh.android.ui.theme.Badge(badge, warning = false)
+        // The Pro badge, as the Mac's (the only badge these rows carry).
+        if (badge != null) org.jellyfesh.android.ui.theme.ProBadge()
         if (onMore != null) JfIconButton(R.drawable.ic_more, stringResource(R.string.action_more), onMore, size = 40.dp, iconSize = 20.dp)
         JfIcon(trailingIcon, colors.ink30, size = 18.dp)
     }
@@ -734,7 +735,10 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     }
 }
 
-/** A row inside a [Panel]: a title, an optional description and a control at the end. */
+/**
+ * A row inside a [Panel]: a title, an optional description and a control at the end, as the Mac's
+ * settings rows: at least 60 dp high, the title 15 sp semibold over the description 13 sp in ink-70.
+ */
 @Composable
 fun SettingRow(
     title: String,
@@ -747,15 +751,15 @@ fun SettingRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = maxOf(spaced(56.dp), 48.dp))
+            .heightIn(min = maxOf(spaced(60.dp), 48.dp))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = spaced(8.dp)),
+            .padding(horizontal = 16.dp, vertical = spaced(12.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            JfText(title, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize))
-            if (description != null) JfText(description, style = JfType.small, color = colors.ink70)
+            JfText(title, style = JfType.settingTitle)
+            if (description != null) JfText(description, style = JfType.settingHelp, color = colors.ink70)
         }
         control?.invoke()
     }

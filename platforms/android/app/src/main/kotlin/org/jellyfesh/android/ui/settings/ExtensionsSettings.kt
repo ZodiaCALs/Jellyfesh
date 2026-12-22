@@ -240,7 +240,7 @@ fun ExtensionScreen(pluginId: String, state: CoreState) {
                             stringResource(if (plugin.badge == PluginBadge.Official) R.string.badge_official else R.string.badge_community),
                             warning = plugin.badge == PluginBadge.Community,
                         )
-                        if (needsPro) Badge(stringResource(R.string.pro_badge), warning = false)
+                        if (needsPro) org.jellyfesh.android.ui.theme.ProBadge()
                     }
                 }
             }
