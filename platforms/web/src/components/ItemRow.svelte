@@ -190,8 +190,10 @@
     content-visibility: auto;
     contain-intrinsic-size: auto var(--jf-player-row-height);
   }
-  /* The pointer's row takes line.fill, as on the Mac; a press adds nothing more. */
-  .row:hover {
+  /* The pointer's row takes line.fill, as on the Mac, and so does a pressed one (a touch screen's,
+     which has no hover); a press makes it no darker. */
+  .row:hover,
+  .row:has(.main:active:not(:disabled)) {
     background: var(--jf-fill);
   }
   .row.playing {
