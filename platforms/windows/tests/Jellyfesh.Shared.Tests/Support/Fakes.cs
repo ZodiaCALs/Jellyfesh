@@ -46,7 +46,10 @@ internal sealed class FakeCore : ICoreClient
 
     public CoreQueryException? FailQueriesWith { get; set; }
 
-    public int QueryCount { get; private set; }
+    /// <summary>Queries asked; Home asks several at once, from the thread pool.</summary>
+    public int QueryCount => _queryCount;
+
+    private int _queryCount;
 
     public int SnapshotCount { get; private set; }
 
@@ -131,7 +134,11 @@ internal sealed class FakeCore : ICoreClient
 
     public IReadOnlyList<Track> RecentlyAdded(uint limit) => Page(TrackRows, 0, limit);
 
-    public IReadOnlyList<TrackRow> RecentlyPlayed(uint limit) => Page(FavoriteRows, 0, limit);
+    /// <summary>Makes RecentlyPlayed throw, as a section whose answer cannot be read.</summary>
+    public Exception? RecentlyPlayedFails { get; set; }
+
+    public IReadOnlyList<TrackRow> RecentlyPlayed(uint limit) =>
+        RecentlyPlayedFails is { } failure ? throw failure : Page(FavoriteRows, 0, limit);
 
     public IReadOnlyList<TrackRow> MostPlayed(uint limit) => Page(FavoriteRows, 0, limit);
 
@@ -269,7 +276,7 @@ internal sealed class FakeCore : ICoreClient
 
     private void Count()
     {
-        QueryCount++;
+        Interlocked.Increment(ref _queryCount);
         if (FailQueriesWith is { } e)
         {
             throw e;

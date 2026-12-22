@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Jellyfesh.App.Views;
 
-/// <summary>The library's size, Recently Added albums, Recently Played and Most Played songs; the welcome when there is nothing yet.</summary>
+/// <summary>The library's size, Recently Added albums, Recently Played and Most Played songs (and Favourites when the look lists it); the welcome when there is nothing yet.</summary>
 public sealed partial class HomePage : JfPage
 {
     public HomePage()
@@ -16,7 +16,7 @@ public sealed partial class HomePage : JfPage
         InitializeComponent();
         Lists.Attach(AddedShelf, 168, menu: new CollectionMenu(AppHost.Services, o => o is AlbumItem a ? new Collection.Album(a.Id) : null, goToArtist: true).Flyout);
         var songs = new TrackMenu(AppHost.Services).Flyout;
-        foreach (var list in new[] { PlayedList, MostList })
+        foreach (var list in new[] { PlayedList, MostList, FavouritesList })
         {
             Lists.Attach(list, 40, menu: songs);
         }
@@ -40,6 +40,7 @@ public sealed partial class HomePage : JfPage
             [HomeSection.RecentlyAdded] = RecentlyAddedSection,
             [HomeSection.RecentlyPlayed] = RecentlyPlayedSection,
             [HomeSection.MostPlayed] = MostPlayedSection,
+            [HomeSection.Favourites] = FavouritesSection,
         };
         var first = panels.Values.Select(p => SectionsPanel.Children.IndexOf(p)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
         if (first < 0)

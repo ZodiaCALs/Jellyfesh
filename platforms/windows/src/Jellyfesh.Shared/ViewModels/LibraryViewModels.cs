@@ -372,6 +372,9 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
 
     public ObservableCollection<TrackItem> MostPlayed { get; } = [];
 
+    /// <summary>The songs with the heart, newest first: a section a customized look can list (ADR-0020), as on macOS.</summary>
+    public ObservableCollection<TrackItem> Favourites { get; } = [];
+
     /// <summary>Home's sections in the Look slice's order (ADR-0020); a section not listed is not shown.</summary>
     public IReadOnlyList<HomeSection> Sections => S.Hub.State.Look.Home;
 
@@ -383,40 +386,77 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
 
     public bool ShowsMostPlayed => Sections.Contains(HomeSection.MostPlayed);
 
+    public bool ShowsFavourites => Sections.Contains(HomeSection.Favourites);
+
     /// <summary>Raised when the sections' order changed (the view moves them).</summary>
     public event Action? SectionsChanged;
 
+    /// <summary>
+    /// A song chosen in Recently Played, Most Played or Favourites plays that section from it, as on
+    /// macOS (v0.1.1 played the one song); the section's songs that cannot play here are left out.
+    /// </summary>
     [RelayCommand]
     private void Play(TrackItem? item)
     {
-        if (item?.Ref is { } r)
+        if (item?.Ref is null)
         {
-            S.Send(new CoreCommand.PlayTracks([r], 0));
+            return;
         }
+
+        var section = new[] { RecentlyPlayed, MostPlayed, Favourites }.FirstOrDefault(list => list.Contains(item));
+        var rows = section?.Where(t => t.Ref is not null && (t.IsPlayable || ReferenceEquals(t, item))).ToList() ?? [item];
+        S.Send(new CoreCommand.PlayTracks(rows.Select(t => t.Ref!).ToArray(), (uint)Math.Max(0, rows.IndexOf(item))));
     }
 
     /// <summary>The welcome's Add Music Folder….</summary>
     [RelayCommand]
     private Task AddFolder() => LibraryActions.AddFolderAsync(S);
 
+    /// <summary>
+    /// Reads every section at once, each a query of its own on the thread pool, so Home waits for the
+    /// slowest rather than for all of them one after another (v0.1.1 asked the core four times in a
+    /// row). A section whose query fails stays empty and says why in the notice bar; the others
+    /// still show.
+    /// </summary>
     protected override async Task LoadCoreAsync()
     {
         var l = S.L;
-        var stats = await S.QueryAsync(c => c.Stats());
-        var st = stats.Value;
+        var statsQuery = Section(c => c.Stats());
+        var addedQuery = Section(c => c.AlbumsSorted(AlbumSort.Added, true, 0, SectionSize));
+        var playedQuery = Section(c => c.RecentlyPlayed(SectionSize));
+        var mostQuery = Section(c => c.MostPlayed(SectionSize));
+        var favouritesQuery = ShowsFavourites ? Section(c => c.Favorites(0, SectionSize)) : null;
+
+        var st = (await statsQuery).Value;
         _songs = st?.Tracks ?? 0;
         LibrarySize = st is { Tracks: > 0 }
             ? l.Format("Home_LibrarySize", l.Plural("Count_Songs", (long)st.Tracks), l.Plural("Count_Albums", (long)st.Albums), l.Plural("Count_Artists", (long)st.Artists))
             : string.Empty;
-        var added = await S.QueryAsync(c => c.AlbumsSorted(AlbumSort.Added, true, 0, SectionSize));
+        var added = await addedQuery;
         Fill(RecentlyAdded, added.IsOk ? added.Value!.Select(a => new AlbumItem(a, l)) : []);
-        var played = await S.QueryAsync(c => c.RecentlyPlayed(SectionSize));
-        var most = await S.QueryAsync(c => c.MostPlayed(SectionSize));
+        var played = await playedQuery;
+        var most = await mostQuery;
         PlayStatsAvailable = !played.IsNotAvailable && !most.IsNotAvailable;
         Fill(RecentlyPlayed, played.IsOk ? played.Value!.Select((r, i) => Item(i, x => x.Load(r))) : []);
         Fill(MostPlayed, most.IsOk ? most.Value!.Select((r, i) => Item(i, x => x.Load(r))) : []);
-        IsEmpty = RecentlyAdded.Count == 0 && RecentlyPlayed.Count == 0 && MostPlayed.Count == 0;
+        var favourites = favouritesQuery is null ? QueryResult<IReadOnlyList<TrackRow>>.Failed : await favouritesQuery;
+        Fill(Favourites, favourites.IsOk ? favourites.Value!.Select((r, i) => Item(i, x => x.Load(r))) : []);
+        IsEmpty = RecentlyAdded.Count == 0 && RecentlyPlayed.Count == 0 && MostPlayed.Count == 0 && Favourites.Count == 0;
         UpdateWelcome(S.Hub.State.Sources);
+    }
+
+    /// <summary>One section's query: whatever goes wrong with it is that section's alone, said in the notice bar.</summary>
+    private async Task<QueryResult<T>> Section<T>(Func<ICoreClient, T> query)
+    {
+        try
+        {
+            return await S.QueryAsync(query);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            S.Notifications.Error(S.L.Get("Error_Query"), e.Message);
+            return QueryResult<T>.Failed;
+        }
     }
 
     protected override void OnSlices(SliceChange changes, CoreSnapshot state)
@@ -428,12 +468,18 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
 
         if (changes.HasFlag(SliceChange.Look))
         {
+            var hadFavourites = Favourites.Count > 0;
             OnPropertyChanged(nameof(Sections));
             OnPropertyChanged(nameof(ShowsSummary));
             OnPropertyChanged(nameof(ShowsRecentlyAdded));
             OnPropertyChanged(nameof(ShowsRecentlyPlayed));
             OnPropertyChanged(nameof(ShowsMostPlayed));
+            OnPropertyChanged(nameof(ShowsFavourites));
             SectionsChanged?.Invoke();
+            if (ShowsFavourites && !hadFavourites && Loaded)
+            {
+                _ = LoadAsync(); // a look that newly lists Favourites: read them
+            }
         }
     }
 

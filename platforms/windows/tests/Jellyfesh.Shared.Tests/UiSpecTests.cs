@@ -33,6 +33,49 @@ public class UiSpecTests
     }
 
     [Fact]
+    public async Task Home_keeps_its_other_sections_when_one_fails()
+    {
+        using var h = new AppHarness();
+        h.Core.StatsValue = new LibraryStats(1, 9, 1, 1, 0, 0, 0);
+        h.Core.AlbumRows.Add(new Album(7, "Tides", "Band", 2024, 9, null));
+        h.Core.FavoriteRows.Add(new TrackRow(new TrackRef.Library(1), "Harbour Lights", "Band", "Tides", 200_000, null, null, false, false));
+        h.Core.RecentlyPlayedFails = new InvalidOperationException("an answer Jellyfesh cannot read");
+        h.Started();
+        var home = h.App.CreateHome();
+        await home.LoadAsync();
+
+        Assert.Equal(["Tides"], home.RecentlyAdded.Select(a => a.Title));
+        Assert.Empty(home.RecentlyPlayed);
+        Assert.Equal(["Harbour Lights"], home.MostPlayed.Select(t => t.Title));
+        Assert.Equal("Home_LibrarySize", home.LibrarySize);
+        Assert.Contains(h.S.Notifications.Items, n => n.Message == "an answer Jellyfesh cannot read");
+        Assert.True(home.HasLoaded);
+        Assert.False(home.IsLoading);
+    }
+
+    [Fact]
+    public async Task Home_plays_a_section_from_the_chosen_song_and_shows_favourites_when_the_look_lists_them()
+    {
+        using var h = new AppHarness();
+        h.Core.FavoriteRows.Add(new TrackRow(new TrackRef.Library(1), "First Light", "Band", "Tides", 200_000, null, null, false, false));
+        h.Core.FavoriteRows.Add(new TrackRow(new TrackRef.Library(2), "Moon Jelly", "Band", "Tides", 180_000, null, null, false, false));
+        h.Core.State = CoreSnapshot.Initial with { Look = LookState.Default with { Home = [HomeSection.MostPlayed, HomeSection.Favourites] } };
+        h.Started();
+        var home = h.App.CreateHome();
+        await home.LoadAsync();
+
+        Assert.True(home.ShowsFavourites);
+        Assert.False(home.ShowsRecentlyPlayed);
+        Assert.Equal(["First Light", "Moon Jelly"], home.Favourites.Select(t => t.Title));
+
+        // As on macOS, the section plays from the song chosen.
+        home.PlayCommand.Execute(home.MostPlayed[1]);
+        var play = Assert.IsType<CoreCommand.PlayTracks>(h.Core.Sent[^1]);
+        Assert.Equal([new TrackRef.Library(1), new TrackRef.Library(2)], play.Tracks);
+        Assert.Equal(1u, play.Start);
+    }
+
+    [Fact]
     public async Task Home_welcomes_until_there_is_music_or_a_signed_in_source()
     {
         using var h = new AppHarness();

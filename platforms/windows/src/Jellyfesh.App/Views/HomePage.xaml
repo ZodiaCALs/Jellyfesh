@@ -83,6 +83,14 @@
                     <ListView x:Name="MostList" x:Uid="Home_MostPlayedList" AutomationProperties.Name="Most Played" IsItemClickEnabled="True" ItemClick="OnTrackClick" ItemContainerStyle="{StaticResource JfTrackRowStyle}" ItemTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind ViewModel.MostPlayed}" ScrollViewer.VerticalScrollMode="Disabled" SelectionMode="None" />
                 </Border>
             </StackPanel>
+
+            <!-- Favourites: while a customized look lists it (ADR-0020), as on macOS. -->
+            <StackPanel x:Name="FavouritesSection" Spacing="8" Visibility="{x:Bind shell:Bind.VisibleIfAnyAnd(ViewModel.Favourites.Count, ViewModel.ShowsFavourites), Mode=OneWay}">
+                <TextBlock x:Name="FavouritesHeading" x:Uid="Favorites_Title" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Favourites" />
+                <Border Padding="8" Style="{StaticResource JfCardStyle}">
+                    <ListView x:Name="FavouritesList" AutomationProperties.LabeledBy="{x:Bind FavouritesHeading}" IsItemClickEnabled="True" ItemClick="OnTrackClick" ItemContainerStyle="{StaticResource JfTrackRowStyle}" ItemTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind ViewModel.Favourites}" ScrollViewer.VerticalScrollMode="Disabled" SelectionMode="None" />
+                </Border>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </shell:JfPage>
