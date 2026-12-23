@@ -135,7 +135,12 @@ and on github.com; no command line.
   or a pre-release as the tag says, with a text that is a Download table
   and a link to `docs/releases/v0.1.0.md` ([What a release
   holds](#what-a-release-holds)), and starts `web.yml` again so the
-  website lists the new files. A full release first checks the settings it
+  website lists the new files. If that run's **Deploy the website** job
+  fails, start a fresh one (Actions → **Web** → Run workflow on `main`)
+  instead of re-running it: a re-run finds the first attempt's site
+  package as well and stops ("Multiple artifacts named github-pages"), as
+  after the v0.1.1 hotfix, when GitHub briefly couldn't find the package it
+  had just stored. A full release first checks the settings it
   needs and stops, before anything is built, naming the one it lacks. It
   starts when the tag is pushed alone, or from Actions → Release → Run
   workflow with the tag's name. A job that
