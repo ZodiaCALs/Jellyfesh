@@ -550,8 +550,10 @@ releases](#later-releases)).
    ```
 
    The push starts the Release workflow as a new tag does: it builds every
-   file again, replaces the release's files and text (its name and date
-   stay), and deploys the website again. If no run starts, run it by hand:
+   file again, replaces the release's files and text, and deploys the
+   website again. The release keeps its name; GitHub dates it from the
+   moved tag (the v0.1.1 hotfix moved its date from 2026-12-19 to
+   2026-12-22). If no run starts, run it by hand:
    Actions → **Release** → Run workflow → type the tag, tick **Publish a
    GitHub release**.
 
