@@ -1,21 +1,23 @@
 #!/usr/bin/env node
 // Renders a promo film: every frame of its scene page in Chromium (Playwright), encoded by ffmpeg.
 //
-//   node marketing/promo/render.mjs                          the v0.1.0 film, with its music
+//   node marketing/promo/render.mjs                          the v0.1.1 film, with its music
+//   node marketing/promo/render.mjs --scene v0.1.0           the v0.1.0 film
 //   node marketing/promo/render.mjs --scene v0.0.7           the v0.0.7 film, as it was made
 //   node marketing/promo/render.mjs --fps 30                 another frame rate (default 60)
 //   node marketing/promo/render.mjs --from 7 --to 20         a part, no music (build/part.mp4)
 //   node marketing/promo/render.mjs --stills 1,12.4,33       PNG stills (build/stills/)
 //   --build DIR   where frames and intermediate files go (default marketing/promo/build)
 //   --workers N   pages rendering at once (default 3)
+//   --resume      after an interrupted render: keeps the frames already there
 //
 // The page draws the frame for a time t that this script sets (window.renderAt), so the result
 // is the same however long a frame takes. The whole film is rendered once to JPEG frames
 // (quality 98) and encoded in two passes to a fixed bitrate, so its size is known; the frames
 // are deleted afterwards. Each film's music comes from its script in music/. Output (H.264
-// High, yuv420p, BT.709, +faststart, AAC 192 kb/s): for v0.1.0, build/jellyfesh-v0.1.0-promo.mp4
-// and build/jellyfesh-v0.1.0-poster.jpg; for v0.0.7, website/assets/video/
-// jellyfesh-v0.0.7-public-beta.mp4 and poster.jpg, as before.
+// High, yuv420p, BT.709, +faststart, AAC 192 kb/s): for v0.1.1 and v0.1.0,
+// build/jellyfesh-<film>-promo.mp4 and build/jellyfesh-<film>-poster.jpg; for v0.0.7,
+// website/assets/video/jellyfesh-v0.0.7-public-beta.mp4 and poster.jpg, as before.
 import { spawn, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, promises as fsp, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -56,6 +58,25 @@ const BUILD = path.resolve(opt('build', path.join(HERE, 'build')));
 const VIDEO_DIR = path.join(ROOT, 'website', 'assets', 'video');
 // The films: their page, length, music, bitrate and where the video and its poster go.
 const FILMS = {
+  'v0.1.1': {
+    page: 'marketing/promo/scene-v0.1.1/index.html',
+    duration: 176,
+    music: 'make_music_v0.1.1.py',
+    wav: 'music-v0.1.1.wav',
+    // 176 s at about 2.5 Mb/s of video and 192 kb/s of music stays under 60 MB.
+    kbps: 2480,
+    // The picture is mostly soft gradients, which x264 turns into blocks at this bitrate. So its
+    // levels are dithered, dark places and colour get more of the bits, block edges are smoothed
+    // more, and x264 adds little texture of its own.
+    dither: true,
+    x264: ['-aq-mode', '3', '-chromaoffset', '-12', '-deblock', '1:1', '-psy-rd', '0.3:0'],
+    out: path.join(BUILD, 'jellyfesh-v0.1.1-promo.mp4'),
+    poster: path.join(BUILD, 'jellyfesh-v0.1.1-poster.jpg'),
+    // The name over the ribbons, with the release under it.
+    posterAt: 11.6,
+    // The ribbons are WebGL, drawn in software so no graphics card is needed.
+    chromium: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  },
   'v0.1.0': {
     page: 'marketing/promo/scene-v0.1.0/index.html',
     duration: 148.8,
@@ -80,7 +101,7 @@ const FILMS = {
     posterAt: 6.3,
   },
 };
-const FILM_NAME = opt('scene', 'v0.1.0');
+const FILM_NAME = opt('scene', 'v0.1.1');
 const FILM = FILMS[FILM_NAME];
 if (!FILM) {
   console.error(`Unknown --scene ${FILM_NAME}: one of ${Object.keys(FILMS).join(', ')}`);
@@ -138,18 +159,27 @@ async function openPage(browser, url) {
 }
 
 // x264: High profile, a keyframe every two seconds, BT.709 tagged; film tuning and a slow preset
-// keep gradients and small type clean at this bitrate.
-const X264 = (fps) => ['-c:v', 'libx264', '-preset', 'slow', '-tune', 'film', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '4.2', '-g', String(fps * 2), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
-// JPEG frames are full-range BT.601 YCbCr; PNG frames are RGB.
-const TO_709_FROM_JPEG = 'scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=tv';
-const TO_709_FROM_RGB = 'scale=out_color_matrix=bt709:out_range=tv';
+// keep gradients and small type clean at this bitrate. A film's own options come last.
+const X264 = (fps) => ['-c:v', 'libx264', '-preset', 'slow', '-tune', 'film', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '4.2', '-g', String(fps * 2), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', ...(FILM.x264 ?? [])];
+/** The filter from frames to BT.709 at video levels: JPEG frames are full-range BT.601 YCbCr, PNG frames RGB. */
+function to709(jpeg) {
+  const from = jpeg ? 'in_color_matrix=bt601:in_range=full:' : '';
+  if (!FILM.dither) return `scale=${from}out_color_matrix=bt709:out_range=tv`;
+  // Exact, with the rounding spread over the pixels around it by zimg. An ffmpeg without zimg goes by
+  // way of 16 bits instead, where its own scaler dithers with a fixed pattern (a little less smooth).
+  const zimg = spawnSync('ffmpeg', ['-hide_banner', '-h', 'filter=zscale'], { encoding: 'utf8' }).stdout.includes('Filter zscale');
+  if (zimg) return `zscale=matrixin=${jpeg ? '170m' : 'gbr'}:rangein=full:matrix=709:range=limited:primariesin=709:primaries=709:transferin=709:transfer=709:dither=error_diffusion,format=yuv420p`;
+  const exact = 'flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp';
+  return `scale=${from}${exact},format=gbrp16le,scale=out_color_matrix=bt709:out_range=tv:${exact}`;
+}
 
 async function main() {
   mkdirSync(BUILD, { recursive: true });
   const { chromium } = playwright();
   const server = await serve();
   const url = `http://127.0.0.1:${server.address().port}/${FILM.page}`;
-  const browser = await chromium.launch();
+  const launch = () => chromium.launch({ args: FILM.chromium ?? [] });
+  const browser = await launch();
   const started = Date.now();
 
   if (STILLS) {
@@ -171,7 +201,7 @@ async function main() {
   if (!WHOLE) {
     // A part: PNG frames straight into one constant-quality pass.
     let page = await openPage(browser, url);
-    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', ...X264(FPS), '-crf', opt('crf', '18'), '-vf', TO_709_FROM_RGB, '-movflags', '+faststart', OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', ...X264(FPS), '-crf', opt('crf', '18'), '-vf', to709(false), '-movflags', '+faststart', OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
     for (let i = 0; i < frames; i++) {
       if (i > 0 && i % RECYCLE === 0) {
         await page.context().close();
@@ -190,43 +220,54 @@ async function main() {
     return;
   }
 
-  // The whole video: frames from several pages at once, kept as JPEG for the two passes.
+  // The whole video: frames from several pages at once, kept as JPEG for the two passes. Each page
+  // has a browser of its own, because one browser draws all its pages in a single process.
   const frameDir = path.join(BUILD, `frames-${FILM_NAME}`);
-  rmSync(frameDir, { recursive: true, force: true });
+  if (!args.includes('--resume')) rmSync(frameDir, { recursive: true, force: true });
   mkdirSync(frameDir, { recursive: true });
+  const name = (i) => path.join(frameDir, `f${String(i).padStart(5, '0')}.jpg`);
+  const todo = Array.from({ length: frames }, (_, i) => i).filter((i) => !existsSync(name(i)));
+  let next = 0;
   let done = 0;
   await Promise.all(
     Array.from({ length: WORKERS }, async (_, w) => {
-      let page = await openPage(browser, url);
+      const own = w === 0 ? browser : await launch();
+      let page = await openPage(own, url);
       let count = 0;
-      for (let i = w; i < frames; i += WORKERS) {
+      while (next < todo.length) {
+        const i = todo[next++];
         if (count > 0 && count % RECYCLE === 0) {
           await page.context().close();
-          page = await openPage(browser, url);
+          page = await openPage(own, url);
         }
         count += 1;
         await page.evaluate((x) => window.renderAt(x), i / FPS);
         const shot = await page.screenshot({ type: 'jpeg', quality: 98 });
-        await fsp.writeFile(path.join(frameDir, `f${String(i).padStart(5, '0')}.jpg`), shot);
+        // Under another name first, so a frame that is there is whole.
+        await fsp.writeFile(`${name(i)}.part`, shot);
+        await fsp.rename(`${name(i)}.part`, name(i));
         done += 1;
         if (done % FPS === 0) {
-          const eta = ((Date.now() - started) / done) * (frames - done) / 1000;
-          process.stdout.write(`\rframes ${done}/${frames}  eta ${eta.toFixed(0)} s   `);
+          const eta = ((Date.now() - started) / done) * (todo.length - done) / 1000;
+          process.stdout.write(`\rframes ${frames - todo.length + done}/${frames}  eta ${eta.toFixed(0)} s   `);
         }
       }
-      await page.context().close();
+      await own.close();
     }),
   );
-  await browser.close();
   server.close();
   process.stdout.write(`\nrendered in ${((Date.now() - started) / 1000).toFixed(0)} s\n`);
+  // The poster, from the rendered frame rather than the compressed film.
+  mkdirSync(path.dirname(POSTER), { recursive: true });
+  const poster = Math.min(frames - 1, Math.round(Number(opt('poster-at', String(FILM.posterAt))) * FPS));
+  run('ffmpeg', ['-y', '-loglevel', 'error', '-i', name(poster), '-frames:v', '1', '-q:v', '2', POSTER]);
 
   const silent = path.join(BUILD, 'video.mp4');
   const log = path.join(BUILD, 'x264-2pass');
   const input = ['-framerate', String(FPS), '-i', path.join(frameDir, 'f%05d.jpg')];
   const rate = ['-b:v', `${VIDEO_KBPS}k`, '-maxrate', `${Math.round(VIDEO_KBPS * 2.4)}k`, '-bufsize', `${VIDEO_KBPS * 4}k`, '-passlogfile', log];
-  run('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...X264(FPS), ...rate, '-pass', '1', '-vf', TO_709_FROM_JPEG, '-an', '-f', 'mp4', '/dev/null']);
-  run('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...X264(FPS), ...rate, '-pass', '2', '-vf', TO_709_FROM_JPEG, '-movflags', '+faststart', silent]);
+  run('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...X264(FPS), ...rate, '-pass', '1', '-vf', to709(true), '-an', '-f', 'mp4', '/dev/null']);
+  run('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...X264(FPS), ...rate, '-pass', '2', '-vf', to709(true), '-movflags', '+faststart', silent]);
   if (!args.includes('--keep-frames')) rmSync(frameDir, { recursive: true, force: true });
 
   // The music, then the two together.
@@ -234,9 +275,6 @@ async function main() {
   if (!existsSync(wav)) run('python3', [path.join(HERE, 'music', FILM.music), wav]);
   mkdirSync(path.dirname(OUT), { recursive: true });
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', OUT]);
-  // The poster.
-  mkdirSync(path.dirname(POSTER), { recursive: true });
-  run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', opt('poster-at', String(FILM.posterAt)), '-i', OUT, '-frames:v', '1', '-q:v', '2', POSTER]);
   console.log(`${OUT}: ${(statSync(OUT).size / 1e6).toFixed(2)} MB, ${((Date.now() - started) / 1000).toFixed(0)} s in all`);
 }
 
