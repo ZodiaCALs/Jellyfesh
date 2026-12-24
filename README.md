@@ -24,8 +24,9 @@
 > has been tested and what is known not to work yet.
 
 <p align="center">
-  <a href="https://zodiacals.github.io/Jellyfesh/#film"><img src="website/assets/video/jellyfesh-v0.1.0-overture-play.jpg" width="720" alt="Play the Jellyfesh film, v0.1.0 Overture, on the website"></a><br>
-  <sub><a href="https://zodiacals.github.io/Jellyfesh/#film">Watch the film</a> (2:29) on <a href="https://zodiacals.github.io/Jellyfesh/">the website</a>, or download it as an <a href="website/assets/video/jellyfesh-v0.1.0-overture.mp4">MP4</a>. Simulated screens with sample content, made for v0.1.0.</sub>
+  <a href="https://zodiacals.github.io/Jellyfesh/#film"><img src="website/assets/video/jellyfesh-v0.1.1-refrain-play.jpg" width="720" alt="Play the Jellyfesh film, v0.1.1 Refrain, on the website"></a><br>
+  <sub><a href="https://zodiacals.github.io/Jellyfesh/#film">Watch the film</a> (2:56) on <a href="https://zodiacals.github.io/Jellyfesh/">the website</a>, or download it as an <a href="website/assets/video/jellyfesh-v0.1.1-refrain.mp4">MP4</a>. Simulated screens with sample content, made for v0.1.1.<br>
+  <a href="https://zodiacals.github.io/Jellyfesh/films.html">Earlier films</a>: <a href="https://zodiacals.github.io/Jellyfesh/films.html#v0.1.0">v0.1.0 Overture</a> (2:29) and <a href="https://zodiacals.github.io/Jellyfesh/films.html#v0.0.7">v0.0.7 Verse</a> (1:10).</sub>
 </p>
 
 ## Highlights
