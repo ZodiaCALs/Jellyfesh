@@ -8,12 +8,12 @@ composed for it. None has a voice-over.
 | --- | --- | --- |
 | **v0.1.1 "Refrain"**, the second full release's film | 2:56, 1920 × 1080, 60 fps | `build/jellyfesh-v0.1.1-promo.mp4` and `build/jellyfesh-v0.1.1-poster.jpg` |
 | **v0.1.0 "Overture"**, the first full release's film | 2:28.8, 1920 × 1080, 60 fps | `build/jellyfesh-v0.1.0-promo.mp4` and `build/jellyfesh-v0.1.0-poster.jpg` |
-| **v0.0.7**, the public beta's film | 1:10, 1920 × 1080, 60 fps | `website/assets/video/jellyfesh-v0.0.7-public-beta.mp4` and `poster.jpg` |
+| **v0.0.7**, the public beta's film | 1:10, 1920 × 1080, 60 fps | `website/assets/video/jellyfesh-v0.0.7-public-beta.mp4` and `.jpg` |
 
 `build/` is ignored by git: the videos, frames and music are made, never
-committed. Since v0.1.0 the website no longer shows the v0.0.7 film (it says
-"Public Beta v0.0.7" and that Pro is free during the beta); it is kept here
-so it can still be made as it was.
+committed. The website has a copy of each film
+([The website's copies](#the-websites-copies)): the newest on the home page,
+and all of them on its films page.
 
 | Path | What it is |
 | --- | --- |
@@ -25,6 +25,7 @@ so it can still be made as it was.
 | `assets/themes/`, `assets/backdrops/` | The theme colours and Now Playing backdrops Jellyfesh's core makes from those covers |
 | `assets/qr/quick-connect.json` | The QR code on the sign-in sheet: an invented Quick Connect page (`http://192.0.2.10:8096/…`, an address kept for documentation that no server uses), drawn as `core/jf-web/src/qr.rs` draws it, with the qrcode crate the core uses |
 | `tools/make_assets.py` | Makes the covers, and the themes and backdrops with `jf theme`; `--only` makes just the albums named |
+| `tools/play_button.py` | Makes the main README's picture of a film, its poster with a play button |
 | `music/make_music_v0.1.1.py`, `music/samples_v0.1.1.json` | Play the v0.1.1 film's music with recordings of single notes, and the list of those recordings |
 | `music/make_music_v0.1.0.py`, `music/make_music.py` | Synthesise the two older films' music (numpy only) |
 | `render.mjs` | Renders every frame in Chromium and encodes the video with ffmpeg |
@@ -442,17 +443,30 @@ moment while editing, open a film's `index.html` through any local web server
 at the repository root, then call `await buildAll()` and `renderAt(12.6)` in
 the browser console.
 
-### The website's copy
+### The website's copies
 
-The home page shows the v0.1.0 film from `website/assets/video/`: a smaller
-encode of the render (about 32 MB instead of 57), still 1080p at 60 frames a
-second, at 1.6 Mb/s with x264's animation tuning, which keeps the type and
-the cards' edges clean (SSIM 0.982 against the render over the busiest
-stretch, the sliding wall of features), and the music at AAC 128 kb/s.
-`jellyfesh-v0.1.0-overture.jpg` is the render's poster, and
-`jellyfesh-v0.1.0-overture-play.jpg` the README's, with a play button.
+`website/assets/video/` has every film with its poster. The home page and the
+main README show the newest; `website/films.html` has them all, each under its
+version (`films.html#v0.1.0`), and says of the v0.0.7 film that Pro is no
+longer free, as it was during the beta. A page loads a film only when someone
+plays it.
+
+| File | What it is |
+| --- | --- |
+| `jellyfesh-v0.1.1-refrain.mp4` | A smaller encode of the same frames (about 40 MB instead of 59), still 1080p at 60 frames a second, at 1.6 Mb/s with the film's own settings and the same music: 40.5 dB from the rendered frames in the median (PSNR; the full film is at 41.5 dB), and almost as smooth in its gradients |
+| `jellyfesh-v0.1.0-overture.mp4` | A smaller encode of the render (about 32 MB instead of 57), still 1080p at 60 frames a second, at 1.6 Mb/s with x264's animation tuning, which keeps the type and the cards' edges clean (SSIM 0.982 against the render over the busiest stretch, the sliding wall of features), and the music at AAC 128 kb/s |
+| `jellyfesh-v0.0.7-public-beta.mp4` | The film as `render.mjs` made it (24 MB) |
+| `jellyfesh-v0.1.1-refrain-play.jpg` | The main README's picture |
 
 ```bash
+# v0.1.1: encoded again from the frames of a render made with --keep-frames.
+node marketing/promo/render.mjs --resume --keep-frames --kbps 1600 \
+  --out website/assets/video/jellyfesh-v0.1.1-refrain.mp4 \
+  --poster website/assets/video/jellyfesh-v0.1.1-refrain.jpg
+python3 marketing/promo/tools/play_button.py website/assets/video/jellyfesh-v0.1.1-refrain.jpg \
+  website/assets/video/jellyfesh-v0.1.1-refrain-play.jpg
+
+# v0.1.0: encoded again from the finished film.
 in=marketing/promo/build/jellyfesh-v0.1.0-promo.mp4
 out=website/assets/video/jellyfesh-v0.1.0-overture.mp4
 x264=(-c:v libx264 -preset slow -tune animation -pix_fmt yuv420p -profile:v high -level 4.2 -g 120
@@ -461,6 +475,11 @@ x264=(-c:v libx264 -preset slow -tune animation -pix_fmt yuv420p -profile:v high
 ffmpeg -y -i "$in" "${x264[@]}" -pass 1 -an -f null /dev/null
 ffmpeg -y -i "$in" "${x264[@]}" -pass 2 -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart "$out"
 ```
+
+A new film goes to the top of `films.html` and into the home page's film
+section, and the one it replaces there joins Earlier films.
+`tools/release/test_site.py` checks that every film in `website/assets/video/`
+is on the films page, with its poster and its real size.
 
 ## Rules the films keep
 

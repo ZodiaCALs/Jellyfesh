@@ -17,7 +17,7 @@
 // are deleted afterwards. Each film's music comes from its script in music/. Output (H.264
 // High, yuv420p, BT.709, +faststart, AAC 192 kb/s): for v0.1.1 and v0.1.0,
 // build/jellyfesh-<film>-promo.mp4 and build/jellyfesh-<film>-poster.jpg; for v0.0.7,
-// website/assets/video/jellyfesh-v0.0.7-public-beta.mp4 and poster.jpg, as before.
+// website/assets/video/jellyfesh-v0.0.7-public-beta.mp4 and .jpg.
 import { spawn, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, promises as fsp, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -97,7 +97,7 @@ const FILMS = {
     // 70 s at about 2.55 Mb/s of video and 192 kb/s of music stays under 25 MB.
     kbps: 2550,
     out: path.join(VIDEO_DIR, 'jellyfesh-v0.0.7-public-beta.mp4'),
-    poster: path.join(VIDEO_DIR, 'poster.jpg'),
+    poster: path.join(VIDEO_DIR, 'jellyfesh-v0.0.7-public-beta.jpg'),
     posterAt: 6.3,
   },
 };
