@@ -1,0 +1,3246 @@
+{
+ "about": "Single-note recordings by Versilian Studios, public domain (CC0 1.0). Pitch is measured (MIDI, with the error in cents), so every note is played in tune. Files are fetched by make_music_v0.1.1.py, never committed.",
+ "libraries": {
+  "vsco": {
+   "name": "VSCO 2 Community Edition",
+   "repo": "sgossner/VSCO-2-CE",
+   "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+   "licence": "CC0-1.0"
+  },
+  "vcsl": {
+   "name": "Versilian Community Sample Library",
+   "repo": "sgossner/VCSL",
+   "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+   "licence": "CC0-1.0"
+  }
+ },
+ "instruments": {
+  "piano": [
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#0_vl2_rr1.wav",
+    "sha256": "4122ff60f4a8f7d2b2de87304cf67f5e11464d8375d50607495fbd67c78b9c1e",
+    "layer": 0,
+    "pitch": 21.809,
+    "on": 0,
+    "rms": 0.110234
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C1_vl2_rr1.wav",
+    "sha256": "27f5f3243d6a6bb9997309b285f9da0e214698df61a7b585fed504ac1a38c7be",
+    "layer": 0,
+    "pitch": 23.855,
+    "on": 0,
+    "rms": 0.109082
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D1_vl2_rr1.wav",
+    "sha256": "c20fe653bf8ed93a9c5c266e0b53c50b5be09d56e5c725bc9953a4cee28b97c2",
+    "layer": 0,
+    "pitch": 25.882,
+    "on": 0,
+    "rms": 0.124969
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E1_vl2_rr1.wav",
+    "sha256": "2aecbfafdb9e2b2c3fe536a63b99e4fbd1354d98d3dc5cbba785b34b7ac8ee27",
+    "layer": 0,
+    "pitch": 27.869,
+    "on": 0,
+    "rms": 0.125912
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#1_vl2_rr1.wav",
+    "sha256": "7d73d05ed3f74702e74ab73f17e405b30c60d55884bf3f780af5275f3f8010c3",
+    "layer": 0,
+    "pitch": 29.921,
+    "on": 0,
+    "rms": 0.128676
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#1_vl2_rr1.wav",
+    "sha256": "1fbcf7773c3121a6c42db4fa5f694aa2aea082f20072b7520d961091cf2f07ba",
+    "layer": 0,
+    "pitch": 31.881,
+    "on": 0,
+    "rms": 0.131397
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#1_vl2_rr1.wav",
+    "sha256": "b4a5d68d122056f41299686b2422f3d4af66919629fc248fe9d94ffc74377316",
+    "layer": 0,
+    "pitch": 33.899,
+    "on": 0,
+    "rms": 0.138441
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C2_vl2_rr1.wav",
+    "sha256": "3a4dd3fb33db802db7ec63e559a7fd715e5ff4b4f3134480b4df0272a04d3194",
+    "layer": 0,
+    "pitch": 35.899,
+    "on": 0,
+    "rms": 0.106846
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D2_vl2_rr1.wav",
+    "sha256": "fff1d04b046a6c21b3c0dbc6fe2696b205eb0b1fe2a51be334e26b0980278aea",
+    "layer": 0,
+    "pitch": 37.857,
+    "on": 0,
+    "rms": 0.124282
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E2_vl2_rr1.wav",
+    "sha256": "12553b088d5322638bec391c3a118add253faadc32f24cf88c5689f5b90bc687",
+    "layer": 0,
+    "pitch": 39.957,
+    "on": 0,
+    "rms": 0.128518
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#2_vl2_rr1.wav",
+    "sha256": "70d2fc9948a95686c5e31b93844eda9fb4aa833a6b74bea2793161b3ffa8d1af",
+    "layer": 0,
+    "pitch": 41.937,
+    "on": 0,
+    "rms": 0.131143
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#2_vl2_rr1.wav",
+    "sha256": "0358484d55a9ce5c1b60345f6a1f26686f047635954b2e038486cbf1036c3aec",
+    "layer": 0,
+    "pitch": 43.91,
+    "on": 0,
+    "rms": 0.112646
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#2_vl2_rr1.wav",
+    "sha256": "557dfde33238e4c545f18b49aede282cd8f99459391d0084be8c1c3ec4e8e505",
+    "layer": 0,
+    "pitch": 45.938,
+    "on": 0,
+    "rms": 0.106933
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C3_vl2_rr1.wav",
+    "sha256": "8659d6dfde71a5644ba52b648fa4df12cb6aad62905df1d057ed74075e2cf3fc",
+    "layer": 0,
+    "pitch": 48.0,
+    "on": 0,
+    "rms": 0.104081
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D3_vl2_rr1.wav",
+    "sha256": "75182e2390f558d0e5150237c741e17d1bdffff3f0c596e948d9b3a360c13231",
+    "layer": 0,
+    "pitch": 49.982,
+    "on": 0,
+    "rms": 0.086506
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E3_vl2_rr1.wav",
+    "sha256": "52e28ebe55cdcf9202c3f753a60862cc59a4d417c03a55500f36812b1fd90d7c",
+    "layer": 0,
+    "pitch": 51.966,
+    "on": 0,
+    "rms": 0.09366
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#3_vl2_rr1.wav",
+    "sha256": "95a7f90813206645c7fa4a2b39703f1a74d7fd4d4db2992b8fd222da0fbb360d",
+    "layer": 0,
+    "pitch": 53.962,
+    "on": 0,
+    "rms": 0.097555
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#3_vl2_rr1.wav",
+    "sha256": "e9f010da4ce3333e6f9ce05ee1d7b8498a5b321fcef684c196b3ec97f9b81415",
+    "layer": 0,
+    "pitch": 55.954,
+    "on": 0,
+    "rms": 0.101371
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#3_vl2_rr1.wav",
+    "sha256": "fd825809d7b14e39ecd9c52804947ac79b2ecc7f6098048f8320a417d128bd1b",
+    "layer": 0,
+    "pitch": 57.978,
+    "on": 0,
+    "rms": 0.057914
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl2_rr1.wav",
+    "sha256": "63a1eabb40bc288d310e68b399ffcd3558c41e628fe45733c120248efdff1e9d",
+    "layer": 0,
+    "pitch": 59.994,
+    "on": 0,
+    "rms": 0.105421
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D4_vl2_rr1.wav",
+    "sha256": "645cd3f6f657659b8fb6fa78aff8bbb3e5003d82cdb02687078a861dd48fb913",
+    "layer": 0,
+    "pitch": 61.972,
+    "on": 0,
+    "rms": 0.109511
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E4_vl2_rr1.wav",
+    "sha256": "5f67a30325b3dc46123abc024616f4bc7f3e9b78e2a12112b2ca19f7c7dfa7e3",
+    "layer": 0,
+    "pitch": 63.983,
+    "on": 0,
+    "rms": 0.121128
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#4_vl2_rr1.wav",
+    "sha256": "0e55a62e4f21c9cf765785d598e6df4dd696f7703721bf916e7d23bb59b058c1",
+    "layer": 0,
+    "pitch": 65.974,
+    "on": 0,
+    "rms": 0.113928
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#4_vl2_rr1.wav",
+    "sha256": "67789ba22e2831a15ec967773b87ff3f659425effd8edd8862c4795ac6cf4fa1",
+    "layer": 0,
+    "pitch": 68.0,
+    "on": 0,
+    "rms": 0.076347
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#4_vl2_rr1.wav",
+    "sha256": "90cd801d71632c66de69da4b7483e292264c734e0af24be9c48bcfb2b97b7ad8",
+    "layer": 0,
+    "pitch": 69.985,
+    "on": 0,
+    "rms": 0.094054
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C5_vl2_rr1.wav",
+    "sha256": "f53297008efdec0753c8eedd90a8f97d5d4363ffd897ce06b0dd48de009d1dae",
+    "layer": 0,
+    "pitch": 71.953,
+    "on": 0,
+    "rms": 0.079107
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D5_vl2_rr1.wav",
+    "sha256": "814072dc61808e5bab55c5973a9050df49fc11c770a7ac8cfdc801c674ae44aa",
+    "layer": 0,
+    "pitch": 73.984,
+    "on": 0,
+    "rms": 0.065582
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E5_vl2_rr1.wav",
+    "sha256": "b240ef85e7199960cb9104651e82cde24aef00ab2efcad7d552ec508ef2d3c93",
+    "layer": 0,
+    "pitch": 76.015,
+    "on": 0,
+    "rms": 0.067473
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#5_vl2_rr1.wav",
+    "sha256": "6efc03e12629ce9175276bb1c4bfa55f45fd143ee5b291c147c6c066d3fe84bd",
+    "layer": 0,
+    "pitch": 77.989,
+    "on": 0,
+    "rms": 0.050517
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#5_vl2_rr1.wav",
+    "sha256": "586dbc660203723e95ac64e19606421fa676a37a4efddf835826973e584dce7a",
+    "layer": 0,
+    "pitch": 79.993,
+    "on": 0,
+    "rms": 0.084903
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#5_vl2_rr1.wav",
+    "sha256": "6441ad24da5e4ffb6093516fd576dd2ccee019083a747eb8b50d6cb0b9a3d701",
+    "layer": 0,
+    "pitch": 82.026,
+    "on": 0,
+    "rms": 0.066951
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C6_vl2_rr1.wav",
+    "sha256": "54e543e7cc23701f0abc36099ad27a974426bbb7910a9367dac92115d7b2524e",
+    "layer": 0,
+    "pitch": 84.046,
+    "on": 0,
+    "rms": 0.043364
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D6_vl2_rr1.wav",
+    "sha256": "dff09a446f574b11662ab900ca28366fcf4a2398773fdbeb0f40e47a6d2d8242",
+    "layer": 0,
+    "pitch": 86.023,
+    "on": 0,
+    "rms": 0.037444
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E6_vl2_rr1.wav",
+    "sha256": "49522e664b22afc5ff016db62c4e1ca0ea984d568a2ea8ca55db583214986652",
+    "layer": 0,
+    "pitch": 88.007,
+    "on": 0,
+    "rms": 0.061668
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#6_vl2_rr1.wav",
+    "sha256": "6bd98411743f0b2cafe495b60774466b349782a155d8d8d3628df6d24abe379e",
+    "layer": 0,
+    "pitch": 89.956,
+    "on": 0,
+    "rms": 0.043036
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#6_vl2_rr1.wav",
+    "sha256": "65f847b229ee41aa7cf03255438f3d67f00b415570b17deee99770c93c0d6282",
+    "layer": 0,
+    "pitch": 92.047,
+    "on": 0,
+    "rms": 0.017544
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#6_vl2_rr1.wav",
+    "sha256": "13854c8b43b472e89759ad8a071957cc033fbf686e66c35a7180d6d3d178346b",
+    "layer": 0,
+    "pitch": 93.98,
+    "on": 0,
+    "rms": 0.01479
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C7_vl2_rr1.wav",
+    "sha256": "eb212f49ca0f5c68989cdb6f349bd653a51b5772f36a4f19d1ed2998e2fe887c",
+    "layer": 0,
+    "pitch": 96.133,
+    "on": 0,
+    "rms": 0.024275
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D7_vl2_rr1.wav",
+    "sha256": "9b4da1ebad1204c8eb4062a33c9fcf26e25ad530d07aff49a438009a38c11406",
+    "layer": 0,
+    "pitch": 98.115,
+    "on": 0,
+    "rms": 0.03706
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E7_vl2_rr1.wav",
+    "sha256": "76b455f8ff60eef8304931bb77e3964765a696a8b54d5dac00dafab68315c99c",
+    "layer": 0,
+    "pitch": 100.089,
+    "on": 0,
+    "rms": 0.024217
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#7_vl2_rr1.wav",
+    "sha256": "7865ac856329c1b0186881920be591952d65542fe2a9ec86b96b501abc96566c",
+    "layer": 0,
+    "pitch": 102.108,
+    "on": 0,
+    "rms": 0.019918
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#7_vl2_rr1.wav",
+    "sha256": "93263eca374eaa0064a319813c9019b8dc361e4ee80fd4369d83aa1e04f056de",
+    "layer": 0,
+    "pitch": 104.083,
+    "on": 0,
+    "rms": 0.020011
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#0_vl3_rr1.wav",
+    "sha256": "ee105d9ae493f9846fba63ff8d84a4e30a519a486b13050924d45471fe05c545",
+    "layer": 1,
+    "pitch": 21.822,
+    "on": 0,
+    "rms": 0.111475
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C1_vl3_rr1.wav",
+    "sha256": "e1c7f8c2f29fab2395601fe6ece5551b040be1b4ba918fe36982e2dddde6386d",
+    "layer": 1,
+    "pitch": 23.864,
+    "on": 0,
+    "rms": 0.106798
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D1_vl3_rr1.wav",
+    "sha256": "81a84bec036c3f4ca35ebba758b7d5b6df056fafe3847ce674b5d467959e81a5",
+    "layer": 1,
+    "pitch": 25.891,
+    "on": 0,
+    "rms": 0.125057
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E1_vl3_rr1.wav",
+    "sha256": "fcefc334a8a4e058d87596d0c29b7f4415a506c5f9349b2664d5c877e6afdf83",
+    "layer": 1,
+    "pitch": 27.878,
+    "on": 0,
+    "rms": 0.128126
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#1_vl3_rr1.wav",
+    "sha256": "60b25026c98093a493991735cd2e1182a955545abd708e262a9a50de02bf93b0",
+    "layer": 1,
+    "pitch": 29.926,
+    "on": 0,
+    "rms": 0.126252
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#1_vl3_rr1.wav",
+    "sha256": "04cc6240ec161d0f0abe2aa1cf34ab655ed38f4c1cdabba2e87c367561588c94",
+    "layer": 1,
+    "pitch": 31.889,
+    "on": 0,
+    "rms": 0.128031
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#1_vl3_rr1.wav",
+    "sha256": "c036c0d949de9aae39c6c6324943dd6544d688fe59841943396ec8e99b86d3b8",
+    "layer": 1,
+    "pitch": 33.906,
+    "on": 0,
+    "rms": 0.139536
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C2_vl3_rr1.wav",
+    "sha256": "6d27c3cc5fec4abb27e96e9a0246840804e5925de1e46d1733cc61373d13ee9c",
+    "layer": 1,
+    "pitch": 35.904,
+    "on": 0,
+    "rms": 0.107219
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D2_vl3_rr1.wav",
+    "sha256": "ae914ab03432ea13372bd3a75a88fd43edc972abf5794a3f56c36366ad45b3bc",
+    "layer": 1,
+    "pitch": 37.861,
+    "on": 0,
+    "rms": 0.123157
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E2_vl3_rr1.wav",
+    "sha256": "6303029e8926b8b30dd6062d50c3d6dbf87ed4ec6a9d2309854a21be6a72c667",
+    "layer": 1,
+    "pitch": 39.96,
+    "on": 0,
+    "rms": 0.131444
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#2_vl3_rr1.wav",
+    "sha256": "e78ad53a15654ad2ded47d07a756fac600fa4c243aaac1ea6a5523a6a5ad12f7",
+    "layer": 1,
+    "pitch": 41.942,
+    "on": 0,
+    "rms": 0.130239
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#2_vl3_rr1.wav",
+    "sha256": "728d6c855648b125d0eb9516f26d99963b0193a6bb940ee68c287b0ed63602e0",
+    "layer": 1,
+    "pitch": 43.925,
+    "on": 0,
+    "rms": 0.108051
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#2_vl3_rr1.wav",
+    "sha256": "2edb66a0d4c5fe0cbc9091486caef1f408c0dd94a80775623017fcea67f67d99",
+    "layer": 1,
+    "pitch": 45.942,
+    "on": 0,
+    "rms": 0.117604
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C3_vl3_rr1.wav",
+    "sha256": "9910a6e13c4572d78ed336f053132b3b806fa0483cc32a52730fdf18b4e72489",
+    "layer": 1,
+    "pitch": 48.003,
+    "on": 0,
+    "rms": 0.105435
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D3_vl3_rr1.wav",
+    "sha256": "7a57dcc62f221fb4888629c9484173b26ad51041e78689eeccec70013ad51768",
+    "layer": 1,
+    "pitch": 49.986,
+    "on": 0,
+    "rms": 0.09396
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E3_vl3_rr1.wav",
+    "sha256": "10cfd9b20d0c477407cae841b6e08e5131cca58390fc4963eca2772cd8803470",
+    "layer": 1,
+    "pitch": 51.969,
+    "on": 0,
+    "rms": 0.092238
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#3_vl3_rr1.wav",
+    "sha256": "f818d885b914206b932aff898d3c5eeedc2d53515b266fb44041c8ea0d441cd5",
+    "layer": 1,
+    "pitch": 53.964,
+    "on": 0,
+    "rms": 0.099907
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#3_vl3_rr1.wav",
+    "sha256": "76a501e9bd19eefff87e103a89065b04ede5fab359040dc31184df0436d3ad86",
+    "layer": 1,
+    "pitch": 55.957,
+    "on": 0,
+    "rms": 0.106659
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#3_vl3_rr1.wav",
+    "sha256": "d9d738af699d5cdda769918e60e55e739b2a661d8714d18f88932f17645660ee",
+    "layer": 1,
+    "pitch": 57.979,
+    "on": 0,
+    "rms": 0.061591
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl3_rr1.wav",
+    "sha256": "1e7ec3baf2c9bb784d5c5bc1e3ff2a2dff70ceb2a9c887281a89b6a5df5a2e88",
+    "layer": 1,
+    "pitch": 59.998,
+    "on": 0,
+    "rms": 0.114701
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D4_vl3_rr1.wav",
+    "sha256": "62f07ca9027742ac07e7caa4c08f325585b5de6c9c485780281bd39d14a08b10",
+    "layer": 1,
+    "pitch": 61.978,
+    "on": 0,
+    "rms": 0.114662
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E4_vl3_rr1.wav",
+    "sha256": "27cdbe9e92b07d0412f3378c1206f467f7ec4cda64580615d9797914affad2c4",
+    "layer": 1,
+    "pitch": 64.002,
+    "on": 0,
+    "rms": 0.124874
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#4_vl3_rr1.wav",
+    "sha256": "f1e94953958c04dd9768977581e94e1c55a4898cf68d5af09f9bc6f3b8dd9432",
+    "layer": 1,
+    "pitch": 65.984,
+    "on": 0,
+    "rms": 0.114645
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#4_vl3_rr1.wav",
+    "sha256": "654604eb87a5907fcb81c1a188de34c9bc1d07ad2b519c316d2028230ab2f37a",
+    "layer": 1,
+    "pitch": 67.989,
+    "on": 0,
+    "rms": 0.089029
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#4_vl3_rr1.wav",
+    "sha256": "da064ffab82a822ba6743f08af9277aafc999d71e29b87adda7e8fe56dd93f3a",
+    "layer": 1,
+    "pitch": 69.983,
+    "on": 0,
+    "rms": 0.109032
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C5_vl3_rr1.wav",
+    "sha256": "c1251ce77aac2a28d475f12ccd7d183e427ac79950cb8776187a0ccd79f1328e",
+    "layer": 1,
+    "pitch": 71.962,
+    "on": 0,
+    "rms": 0.085286
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D5_vl3_rr1.wav",
+    "sha256": "ef6aa60760ae682b4948085ff013b8836177eb1dfd08486199c97b1f073e0048",
+    "layer": 1,
+    "pitch": 73.98,
+    "on": 0,
+    "rms": 0.068343
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E5_vl3_rr1.wav",
+    "sha256": "f6b18118f863401320dec215597f14643ac94d7b9dff43d9496b12d0f0916859",
+    "layer": 1,
+    "pitch": 76.017,
+    "on": 0,
+    "rms": 0.07042
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#5_vl3_rr1.wav",
+    "sha256": "30ae5b3b74fe543e3f4dcf8f6df9cc1228285bf9f34810d5c511de1da5249f98",
+    "layer": 1,
+    "pitch": 77.992,
+    "on": 0,
+    "rms": 0.055275
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#5_vl3_rr1.wav",
+    "sha256": "1d3959d90d2832bfa4b800bf055440aecb5f045eebf29a8e622c14aa63de3f98",
+    "layer": 1,
+    "pitch": 80.01,
+    "on": 0,
+    "rms": 0.088864
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#5_vl3_rr1.wav",
+    "sha256": "34634f370b67ec4ea5bb79fa580e84c67a101ea74667415a9ae2c03e931d9d32",
+    "layer": 1,
+    "pitch": 82.032,
+    "on": 0,
+    "rms": 0.072583
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C6_vl3_rr1.wav",
+    "sha256": "5c162458135f81ae20a52851412f79a7b360ca9254af54f6b5c5cb7ffee45d3f",
+    "layer": 1,
+    "pitch": 84.04,
+    "on": 0,
+    "rms": 0.047174
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D6_vl3_rr1.wav",
+    "sha256": "ff1e2ab98bbf970616c6a0544325357b18e85ef3701cae56838d3d0a42eb205d",
+    "layer": 1,
+    "pitch": 86.027,
+    "on": 0,
+    "rms": 0.037717
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E6_vl3_rr1.wav",
+    "sha256": "fd5acdd23d33ff457b6e447714b4fddb5ed83af37e9978450a947c6a233b5646",
+    "layer": 1,
+    "pitch": 88.008,
+    "on": 0,
+    "rms": 0.063663
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#6_vl3_rr1.wav",
+    "sha256": "2395079aa5e0f63ae6000329d46fa655dd6a85fec32612b9abe972ffd53618c9",
+    "layer": 1,
+    "pitch": 89.96,
+    "on": 0,
+    "rms": 0.043326
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#6_vl3_rr1.wav",
+    "sha256": "02a3e88585feb91f2ebdc4a7c372c4570a07a21b85c0a56a49c1f195592dbd89",
+    "layer": 1,
+    "pitch": 92.024,
+    "on": 0,
+    "rms": 0.020305
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_A#6_vl3_rr1.wav",
+    "sha256": "efa47a1720547d0513bf2a33a0a1508f19ea79e741ed269d004b186e97cb2e86",
+    "layer": 1,
+    "pitch": 94.059,
+    "on": 0,
+    "rms": 0.017305
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C7_vl3_rr1.wav",
+    "sha256": "d30b755f954dd09f24dd1c03b7c3deeed8e9df530163969255b720a2d03f5187",
+    "layer": 1,
+    "pitch": 96.136,
+    "on": 0,
+    "rms": 0.023643
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_D7_vl3_rr1.wav",
+    "sha256": "3bd02535ea0d154d10f8f038e1a833ff44bafe5cf3772b9ac7538d1eab84a149",
+    "layer": 1,
+    "pitch": 98.116,
+    "on": 0,
+    "rms": 0.043137
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E7_vl3_rr1.wav",
+    "sha256": "e5e26ffb69858d0c12499a89189324953c7ae1209b03178a10fcfb7c51fba6d4",
+    "layer": 1,
+    "pitch": 100.092,
+    "on": 0,
+    "rms": 0.027931
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_F#7_vl3_rr1.wav",
+    "sha256": "21d81247189d418e88556055f54ff5013aad7a5339806d1cc6777d58febcbe53",
+    "layer": 1,
+    "pitch": 102.176,
+    "on": 0,
+    "rms": 0.020638
+   },
+   {
+    "lib": "vcsl",
+    "file": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#7_vl3_rr1.wav",
+    "sha256": "1fd2954e98163a76a69d69d4c84f425b22b53866b8d0bcf63a780e55012297e9",
+    "layer": 1,
+    "pitch": 104.149,
+    "on": 0,
+    "rms": 0.02475
+   }
+  ],
+  "harp": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_E1_f.wav",
+    "sha256": "70f534627d6155bab46262e0383a8b431c25fde78ca029947d453748b1f73038",
+    "layer": 0,
+    "pitch": 27.755,
+    "on": 786,
+    "rms": 0.006908
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_G1_mp.wav",
+    "sha256": "f9fa1a6ea784320125fef31495ff223ceea675641d0728c2a33b431c06a78bfb",
+    "layer": 0,
+    "pitch": 30.716,
+    "on": 0,
+    "rms": 0.000602
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_B1_mf.wav",
+    "sha256": "284034807efbb429cb63f6fb744834b18e6281a4914e6460de0a5818b5d0d0e6",
+    "layer": 0,
+    "pitch": 34.83,
+    "on": 869,
+    "rms": 0.002598
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_D2_mf.wav",
+    "sha256": "b9cbdc08e43fc0b28ac70246df991cb390f5cbd7f31519b3cc7f70d283b70566",
+    "layer": 0,
+    "pitch": 37.92,
+    "on": 1667,
+    "rms": 0.003858
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_F2_mf.wav",
+    "sha256": "d5c0fb42c176af334fd6f6d1b97858556619c51e177efb5b0c6c23bc19ce6dad",
+    "layer": 0,
+    "pitch": 40.912,
+    "on": 1258,
+    "rms": 0.00325
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_A2_mf.wav",
+    "sha256": "1df9f4d138ca3931fcb458bcdf01304cadf2e5f4eef67bbc17b0e42c0e60fce6",
+    "layer": 0,
+    "pitch": 44.93,
+    "on": 1428,
+    "rms": 0.007732
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_C3_mf.wav",
+    "sha256": "e5d232771704e140959819de8cf2a3e0ba49d021ca77354c42664ce4fce6d9f3",
+    "layer": 0,
+    "pitch": 47.974,
+    "on": 0,
+    "rms": 0.004262
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_E3_mf.wav",
+    "sha256": "aafa9d41ec0f77da8f2891055af8b3f9557e0ba1f1df93d53ae6e1fda07afae5",
+    "layer": 0,
+    "pitch": 51.942,
+    "on": 2089,
+    "rms": 0.006424
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_G3_mf.wav",
+    "sha256": "62600eb1b37bc2829ca65351f7ca7e506c9ae472abd5bea0765a8b8fa7df2772",
+    "layer": 0,
+    "pitch": 54.913,
+    "on": 2716,
+    "rms": 0.016216
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_B3_mf.wav",
+    "sha256": "f6f71be8c640822ef48a448b245585659acdfcc7ed5774e10f37be2fc02fcab4",
+    "layer": 0,
+    "pitch": 58.867,
+    "on": 1261,
+    "rms": 0.014304
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_D4_mf.wav",
+    "sha256": "ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7",
+    "layer": 0,
+    "pitch": 61.862,
+    "on": 864,
+    "rms": 0.013998
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_F4_mf.wav",
+    "sha256": "db27ebbb37334c10e06f2ae63f4d9ff555e4d11704fcc6f0bcf503863867e577",
+    "layer": 0,
+    "pitch": 64.994,
+    "on": 394,
+    "rms": 0.022086
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_A4_mf.wav",
+    "sha256": "3665f3975cad4a33f46784aa4f896f4b4319ba2b7831e892d975bc38c9f09f23",
+    "layer": 0,
+    "pitch": 68.875,
+    "on": 693,
+    "rms": 0.01312
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_C5_mf.wav",
+    "sha256": "7c8b862f6fd3f1442ed87537af976d84bda8c05a5b4900e8907d570b5202a517",
+    "layer": 0,
+    "pitch": 71.886,
+    "on": 857,
+    "rms": 0.012465
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_E5_mf.wav",
+    "sha256": "95dd9ddb0bd15bee7687906e00f25aafcaa43020cc9501f0e8b6cabf0e9a53ec",
+    "layer": 0,
+    "pitch": 75.921,
+    "on": 821,
+    "rms": 0.018324
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_G5_mf.wav",
+    "sha256": "f2004dfc617997fbabc6f849add2af06f4f859361c44a8fca0f993dc7f999540",
+    "layer": 0,
+    "pitch": 78.953,
+    "on": 668,
+    "rms": 0.005727
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_B5_mf.wav",
+    "sha256": "f2757b674c6b7301bed52e17a1ae3e3d34d628b3f7edc5773ebb25798d2541f7",
+    "layer": 0,
+    "pitch": 82.907,
+    "on": 712,
+    "rms": 0.008225
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_D6_mf.wav",
+    "sha256": "b040b61fb279efa1a9b9c60dcbd8626a37f57ffb30f3b50747a2123ee4db5bd2",
+    "layer": 0,
+    "pitch": 85.924,
+    "on": 638,
+    "rms": 0.007907
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_F6_mf.wav",
+    "sha256": "7cf4c012542df737be39900af262fdd980681956e734f43af106718184f34213",
+    "layer": 0,
+    "pitch": 88.936,
+    "on": 992,
+    "rms": 0.003657
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_A6_mf.wav",
+    "sha256": "4605355d22fae6f58190bf0d033d2ebdd745d63e2e43204d6f41ad27e4f09af0",
+    "layer": 0,
+    "pitch": 92.814,
+    "on": 1208,
+    "rms": 0.004174
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_B6_mf.wav",
+    "sha256": "720e56b99f84d4ef1b9bc8cd3c217170320f523edb68488af3da76d2217e16f7",
+    "layer": 0,
+    "pitch": 94.894,
+    "on": 768,
+    "rms": 0.0028
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_D7_f.wav",
+    "sha256": "87ca6f45c5c242d9cd595911278290a4abdba587f71ed263acb1650236fcd4a7",
+    "layer": 0,
+    "pitch": 97.95,
+    "on": 2154,
+    "rms": 0.009447
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Harp/KSHarp_F7_f.wav",
+    "sha256": "638b40d6c6c674257daa89b0b1e5108973ccbf13d7cc282e21266d3fb71500c5",
+    "layer": 0,
+    "pitch": 100.704,
+    "on": 1336,
+    "rms": 0.009783
+   }
+  ],
+  "violins": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v1.wav",
+    "sha256": "feb96c5064fbef43087c495d61a9cab9f70ff1be5b22905147c1f86d5f89547c",
+    "layer": 0,
+    "pitch": 54.97,
+    "on": 3227,
+    "rms": 0.003602
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_A2_v1.wav",
+    "sha256": "5b3ff9f991642a6dc2fdad56a7d94f581077d2c4082cc1ed89156737716ff22c",
+    "layer": 0,
+    "pitch": 57.016,
+    "on": 16491,
+    "rms": 0.004794
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_B2_v1.wav",
+    "sha256": "1a873970a86da78ed8c9aa068303958496c34eee6fa94fcab39d499dbdfb7826",
+    "layer": 0,
+    "pitch": 59.002,
+    "on": 13379,
+    "rms": 0.002589
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav",
+    "sha256": "583e660bc5daa4e094aef5fc014fbb92751040be8741ed7a16847306a1fe0a99",
+    "layer": 0,
+    "pitch": 62.0,
+    "on": 11460,
+    "rms": 0.003877
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1.wav",
+    "sha256": "8dc13d197373f0d1fe1b0744de57796800bde372906d3667398c55d473a383ea",
+    "layer": 0,
+    "pitch": 65.982,
+    "on": 7157,
+    "rms": 0.004534
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav",
+    "sha256": "72817a53dfd2eb61eca94658c14e1cab6017629ca2f27bab8e394c6675bfaad7",
+    "layer": 0,
+    "pitch": 68.948,
+    "on": 8821,
+    "rms": 0.006178
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav",
+    "sha256": "c07edd5b2119fa1da2207aba996961b50dd616f69bbcf2300ab271bc6c16239f",
+    "layer": 0,
+    "pitch": 72.029,
+    "on": 10206,
+    "rms": 0.01393
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav",
+    "sha256": "787fb4bcfb47d5c88ee1573c8db15f32d345386301be4a8eea6a825847413ae2",
+    "layer": 0,
+    "pitch": 76.044,
+    "on": 14258,
+    "rms": 0.004241
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav",
+    "sha256": "ed2a89cf254432d2af073699fa43ebfa16cfbc5552c7fc964a184fc434eaaa39",
+    "layer": 0,
+    "pitch": 79.006,
+    "on": 10133,
+    "rms": 0.004151
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav",
+    "sha256": "ec4cea41ac77f251bf5f4158fe9cbeeae13755e3785106e505808de18fdddc0d",
+    "layer": 0,
+    "pitch": 83.042,
+    "on": 10921,
+    "rms": 0.003574
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v1.wav",
+    "sha256": "f8d870457826c94270b9c3ead8e8ec02cb7e6c4a3481cded055641b7fab7df62",
+    "layer": 0,
+    "pitch": 86.076,
+    "on": 9923,
+    "rms": 0.007506
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v2.wav",
+    "sha256": "c0b06a23f0245c042f0609dc0db704adc14bfc9ea8a34cb5c97d80096715a0e6",
+    "layer": 1,
+    "pitch": 54.969,
+    "on": 2090,
+    "rms": 0.013193
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_A2_v2.wav",
+    "sha256": "db6bad06c78577a105f6c2a5dc5c7ac0643c36e6904742411f0506dd9d6fa84b",
+    "layer": 1,
+    "pitch": 56.942,
+    "on": 1849,
+    "rms": 0.01967
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_B2_v2.wav",
+    "sha256": "a822fd195e60881afac5e0801d8d494b782a8f6787a08f3c711f5e00290b3fb6",
+    "layer": 1,
+    "pitch": 59.023,
+    "on": 1302,
+    "rms": 0.018268
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v2.wav",
+    "sha256": "77893dbf1ea1be8c40ad756d16b916298e6b1b0742495e9853e020375592357c",
+    "layer": 1,
+    "pitch": 62.054,
+    "on": 3910,
+    "rms": 0.017822
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v2.wav",
+    "sha256": "d7bc6b4c259b9543de4fe66228ee107205b8f539c8d7c1de71f5781d45a14fc7",
+    "layer": 1,
+    "pitch": 66.024,
+    "on": 4101,
+    "rms": 0.016156
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+    "sha256": "3fc4a9e22037643fce11e755da72c61c664893f83e637c24a7b5c2d3824ab986",
+    "layer": 1,
+    "pitch": 68.934,
+    "on": 1630,
+    "rms": 0.023059
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+    "sha256": "5857387b40c412f756ef281c1171247664432a4e5078c98142d595d15cd92ef9",
+    "layer": 1,
+    "pitch": 72.02,
+    "on": 893,
+    "rms": 0.042502
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v2.wav",
+    "sha256": "030c09a631ebbc7304fc0b47bb5c346cd646e7451d9fdc531870f2534c60d9e9",
+    "layer": 1,
+    "pitch": 75.934,
+    "on": 3032,
+    "rms": 0.018281
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+    "sha256": "a1d6d5a0397541692e2f88a0cd9820eabe90407784ee631aa3bfa74772637a65",
+    "layer": 1,
+    "pitch": 78.907,
+    "on": 4593,
+    "rms": 0.020803
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",
+    "sha256": "bdb85532f47e4ebd681f9617a415116e7e5aeb786dce2eeab5ab9b93c1b31644",
+    "layer": 1,
+    "pitch": 82.889,
+    "on": 2316,
+    "rms": 0.021997
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v2.wav",
+    "sha256": "0c2ca9de723bed0a0968e32126b934f778cd678b367a29e7fde91004daf84daf",
+    "layer": 1,
+    "pitch": 86.118,
+    "on": 5080,
+    "rms": 0.029857
+   }
+  ],
+  "violas": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_C2_v1_1.wav",
+    "sha256": "8b4e0e0985d245ac9ddc39cdd06cec5bd74fa80056c074736d6eb38fdccfe636",
+    "layer": 0,
+    "pitch": 48.012,
+    "on": 4194,
+    "rms": 0.008157
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_D2_v1_1.wav",
+    "sha256": "49b09bcaec177f67382644913da5ca5582fe1d1d74a9f097edb6e0b5db43d35f",
+    "layer": 0,
+    "pitch": 49.972,
+    "on": 2691,
+    "rms": 0.007204
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_E2_v1_1.wav",
+    "sha256": "5c4c636583ce43b694583e8cbf7a14d1f3efcb0e871fe7dedff8a6b354c432bf",
+    "layer": 0,
+    "pitch": 52.012,
+    "on": 4990,
+    "rms": 0.003741
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav",
+    "sha256": "557c2e033951015c30765bf18266bce0dd0412e3ca646dd1a225c32422c60662",
+    "layer": 0,
+    "pitch": 54.987,
+    "on": 5336,
+    "rms": 0.003883
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav",
+    "sha256": "ad96d747c5125adec8f069c49091ee3ba937efd4a5b909d3c4938f17e3c8513d",
+    "layer": 0,
+    "pitch": 58.99,
+    "on": 3162,
+    "rms": 0.004659
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav",
+    "sha256": "61ab4cfc0ea90c683433a7c50b3bb4fa86a81c9d4854589562707d54ed028349",
+    "layer": 0,
+    "pitch": 61.923,
+    "on": 13584,
+    "rms": 0.004533
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav",
+    "sha256": "7a37f00ecb58fcaa5c32427a5ffb30950787b40c247409a8e18cfe0880955fd8",
+    "layer": 0,
+    "pitch": 64.982,
+    "on": 9384,
+    "rms": 0.006315
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_A3_v1_1.wav",
+    "sha256": "7cea6482a8f67536e3108f01b688d54d198e5820ffcd0ac5a49652d38f6ec065",
+    "layer": 0,
+    "pitch": 69.02,
+    "on": 6324,
+    "rms": 0.013092
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_C4_v1_1.wav",
+    "sha256": "144ec7666be1b3b4da50937db4b1fc3675ca34bc2e871264707d83b8a0d526e6",
+    "layer": 0,
+    "pitch": 71.944,
+    "on": 5552,
+    "rms": 0.007023
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_E4_v1_1.wav",
+    "sha256": "b70d7b94014a9fc40f0e8cc12542fa85e0304386fe411ef4305b55b7f194afcb",
+    "layer": 0,
+    "pitch": 76.022,
+    "on": 4157,
+    "rms": 0.004102
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_G4_v1_1.wav",
+    "sha256": "624a70ef842744cb7847a07fba3115ace5689746a107da91f237bf2534d42b03",
+    "layer": 0,
+    "pitch": 79.044,
+    "on": 8518,
+    "rms": 0.008825
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_B4_v1_1.wav",
+    "sha256": "abb1fe57a4a3175e1e243ceba0c0c0052ec5af5c3061e4f446266b9c832d6d02",
+    "layer": 0,
+    "pitch": 83.008,
+    "on": 5772,
+    "rms": 0.004269
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_D5_v1_1.wav",
+    "sha256": "801bcea9c53c2521900cbbbe70ff2fe4f66a1c182f26744f608144905ec5f880",
+    "layer": 0,
+    "pitch": 85.942,
+    "on": 7338,
+    "rms": 0.00694
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_C2_v2_1.wav",
+    "sha256": "09db4ed2c8eda02d1f6a27258a2292b56e65e94ecc0337265bbbac5d9978dc92",
+    "layer": 1,
+    "pitch": 48.002,
+    "on": 1251,
+    "rms": 0.065619
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_D2_v2_1.wav",
+    "sha256": "d3bf192cc03925a4da5ee626763287f85aad1dc498578abf612a97eb548736eb",
+    "layer": 1,
+    "pitch": 49.954,
+    "on": 48,
+    "rms": 0.070864
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_E2_v2_1.wav",
+    "sha256": "bb31bed6936b5c855fceb94d829e2d3a0492f9af4ad7a2cee57e783719710ceb",
+    "layer": 1,
+    "pitch": 52.019,
+    "on": 32,
+    "rms": 0.05989
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_G2_v2_1.wav",
+    "sha256": "e3552ebd2d1ac5d089cd2424d31ea88be8d887643311cb23abf5b416838ce2ba",
+    "layer": 1,
+    "pitch": 54.962,
+    "on": 463,
+    "rms": 0.086417
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
+    "sha256": "edc77038a83f47cf49296c0009fdac23cb5ade3133a2beabd0d2d1f591ccf3cb",
+    "layer": 1,
+    "pitch": 59.026,
+    "on": 0,
+    "rms": 0.086433
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_D3_v2_1.wav",
+    "sha256": "f941028c5d5e854b4391669056f0f639799f80ac7c8da3939c7788b1a394d16c",
+    "layer": 1,
+    "pitch": 61.963,
+    "on": 1123,
+    "rms": 0.081026
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_F3_v2_1.wav",
+    "sha256": "d281171e60b852451deecce57a6f5e9b623eea9632916336324c52c4ada6c750",
+    "layer": 1,
+    "pitch": 64.979,
+    "on": 150,
+    "rms": 0.073555
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_A3_v2_1.wav",
+    "sha256": "35984c7bfffe781d8e33bee045f66427a827794ff5c53c3d3bb82baeee3272dd",
+    "layer": 1,
+    "pitch": 69.051,
+    "on": 1205,
+    "rms": 0.142808
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_C4_v2_1.wav",
+    "sha256": "81e1ef9109a1434974092c0165ffee44918b2553fd4afeeee42b91b8007ad263",
+    "layer": 1,
+    "pitch": 71.984,
+    "on": 381,
+    "rms": 0.078112
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_E4_v2_1.wav",
+    "sha256": "29899afd4513761c3f1e3a4cc56f5c11cdb4de2b204f9f1467946327362e4bd7",
+    "layer": 1,
+    "pitch": 76.048,
+    "on": 64,
+    "rms": 0.068954
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_G4_v2_1.wav",
+    "sha256": "b09b8338945b814b9ce6dd8980a49323d10e55f89f1c4dcf6d58b04cd672d99c",
+    "layer": 1,
+    "pitch": 79.091,
+    "on": 277,
+    "rms": 0.086561
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_B4_v2_1.wav",
+    "sha256": "cac7c5f73d9f7974156ef52c7b5202428271d8fcf9ceb11936e694c199be2f31",
+    "layer": 1,
+    "pitch": 82.913,
+    "on": 3344,
+    "rms": 0.058567
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/susvib/ViolaEns_susvib_D5_v2_1.wav",
+    "sha256": "d3c5d05da8f90533aa7587649f18f4e68147aa7abc7a5559d8741089bea32239",
+    "layer": 1,
+    "pitch": 85.915,
+    "on": 5503,
+    "rms": 0.065073
+   }
+  ],
+  "cellos": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_C1_v1_1.wav",
+    "sha256": "abdcea431f384e135c469b0f3e4ac2a437f282f521dc5bcbe22abc221536e8de",
+    "layer": 0,
+    "pitch": 35.995,
+    "on": 5036,
+    "rms": 0.011767
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_E1_v1_2.wav",
+    "sha256": "3f8c250028d5364fc9c5584ad204d7a1d4c8c02ae41e90ad482e7b0d7d1bc674",
+    "layer": 0,
+    "pitch": 39.959,
+    "on": 4560,
+    "rms": 0.007838
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_E1_v1_1.wav",
+    "sha256": "de31a61b02d4e1d5a79b8bc432b0f35fe2e434290ad34402cc0f2dd7dc278cde",
+    "layer": 0,
+    "pitch": 39.97,
+    "on": 2028,
+    "rms": 0.007958
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
+    "sha256": "9e5d24e8e28d6c7f650f9bb2b33d43c13e341a8bd33124c64e23881378b181ba",
+    "layer": 0,
+    "pitch": 42.976,
+    "on": 6376,
+    "rms": 0.02495
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_B1_v1_1.wav",
+    "sha256": "4f95c087c4b8d87ee591e9d39c3c9caf085c6f1b9125eac3ca9e4e637da628ee",
+    "layer": 0,
+    "pitch": 46.994,
+    "on": 8011,
+    "rms": 0.024865
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+    "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8",
+    "layer": 0,
+    "pitch": 50.036,
+    "on": 3854,
+    "rms": 0.014025
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_F2_v1_1.wav",
+    "sha256": "162054eab4ba118924f8f8986cf1b17ccfd65211d1945743ffbae30b4953f901",
+    "layer": 0,
+    "pitch": 53.008,
+    "on": 8046,
+    "rms": 0.012466
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_A2_v1_1.wav",
+    "sha256": "c97a003184fdcb153d6b6c0bae8d82a90592a1b04b06bd7caaeda8b9776d5284",
+    "layer": 0,
+    "pitch": 56.971,
+    "on": 2119,
+    "rms": 0.015192
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_C3_v1_1.wav",
+    "sha256": "a614ee7ca821b44660236e47b89620cf914ec6ad27a99bc0d9764f47dbe512e1",
+    "layer": 0,
+    "pitch": 60.031,
+    "on": 2793,
+    "rms": 0.014202
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_E3_v1_1.wav",
+    "sha256": "d2f961e30bf64021cf4acbd88e0e7a1fd1840943ae78c62a711bcce3d109216e",
+    "layer": 0,
+    "pitch": 64.021,
+    "on": 1113,
+    "rms": 0.016446
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_G3_v1_1.wav",
+    "sha256": "8d658346b8d2054fd534b3222b5d7a23196d22a83a68c3a04ffb76b21853a3db",
+    "layer": 0,
+    "pitch": 67.011,
+    "on": 1201,
+    "rms": 0.011063
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_B3_v1_1.wav",
+    "sha256": "bd25d66c1c4e73f5827bf3b931244e51ec8388594d8004529a762be81258097f",
+    "layer": 0,
+    "pitch": 70.98,
+    "on": 2071,
+    "rms": 0.009365
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_D4_v1_1.wav",
+    "sha256": "b4aa3a7fec1f0e783fa560f493868c17045feb271738e3d6834d1b00594b1c38",
+    "layer": 0,
+    "pitch": 73.984,
+    "on": 7075,
+    "rms": 0.007961
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_F4_v1_1.wav",
+    "sha256": "a9888547b4b684c7649a882e693d61964848f18401a18e4646a8449b40c08bad",
+    "layer": 0,
+    "pitch": 77.007,
+    "on": 6132,
+    "rms": 0.008275
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+    "sha256": "19195ab85ab71626bd11e7100febdaeeba1c237ff5887b934fd0ffd8dfad82cb",
+    "layer": 1,
+    "pitch": 35.998,
+    "on": 899,
+    "rms": 0.102235
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_E1_v3_1.wav",
+    "sha256": "ee190b95be4f2416b9f41d248d255a4d7067b722f9b21482b30bc9872a9bb0d1",
+    "layer": 1,
+    "pitch": 39.99,
+    "on": 376,
+    "rms": 0.112469
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_G1_v3_1.wav",
+    "sha256": "e4c61d4ab855ec20ddb69ff608a1c066ff8a779ddd08d1dfe1d534d3a4563ad0",
+    "layer": 1,
+    "pitch": 42.996,
+    "on": 799,
+    "rms": 0.158109
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_B1_v3_1.wav",
+    "sha256": "8331a0e13f41243efab111f9b5e9185524c27ee48631269acecafc954ab7eaa8",
+    "layer": 1,
+    "pitch": 47.044,
+    "on": 93,
+    "rms": 0.174335
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
+    "sha256": "fc946615cd6550570c8f05d61c0d59b9079bf9daba8bf25be7943487fea5a7ae",
+    "layer": 1,
+    "pitch": 49.994,
+    "on": 24,
+    "rms": 0.156226
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_F2_v3_1.wav",
+    "sha256": "d965197faf2e6ab8675f1d65505e5ba934a5ab769412d314bad94133e18f24d0",
+    "layer": 1,
+    "pitch": 52.989,
+    "on": 0,
+    "rms": 0.078291
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
+    "sha256": "b7f226f19b9616abe5fa4a27ef50116667e19eb0127f30eacfa6d1a83e9149f0",
+    "layer": 1,
+    "pitch": 56.978,
+    "on": 974,
+    "rms": 0.097838
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_C3_v3_1.wav",
+    "sha256": "51e884d54eea3bf4ba7ee35289a09f15ddb6a52cd849248d01bf18477ccbd07b",
+    "layer": 1,
+    "pitch": 59.989,
+    "on": 0,
+    "rms": 0.108067
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_E3_v3_1.wav",
+    "sha256": "24a7ffdc23087026c4ef2d421441253c71490df9cf0757e93ffb14b4e61481ef",
+    "layer": 1,
+    "pitch": 63.756,
+    "on": 0,
+    "rms": 0.113279
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_G3_v3_1.wav",
+    "sha256": "17df597c259a849870aa25e9fbfa6093371851f83ba7b9deb9cb9e1ec11463a7",
+    "layer": 1,
+    "pitch": 66.799,
+    "on": 0,
+    "rms": 0.107683
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_B3_v3_1.wav",
+    "sha256": "1c8b571516ac503df871bbea74756dfc3813b4bc10a76921d231afb0175cdbf1",
+    "layer": 1,
+    "pitch": 70.98,
+    "on": 0,
+    "rms": 0.05438
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_D4_v3_1.wav",
+    "sha256": "2ea7f580738dbcf143b9c9f72703071aa7a8f6bfa33cdd2c2e5da961df1805bb",
+    "layer": 1,
+    "pitch": 73.961,
+    "on": 0,
+    "rms": 0.06655
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/susvib/susvib_F4_v3_1.wav",
+    "sha256": "24ea4a0f892cb60c4a52d6a5b1ef8281e4e9a9f78b5f938e078da7cbbfd5ba19",
+    "layer": 1,
+    "pitch": 77.033,
+    "on": 0,
+    "rms": 0.061515
+   }
+  ],
+  "bass": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_F#0_v1_rr1.wav",
+    "sha256": "b965551477a816f38305f65b4cfa4595ca5c0d38e92c8b6128f070eb768671b5",
+    "layer": 0,
+    "pitch": 30.003,
+    "on": 0,
+    "rms": 0.005087
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G0_v1_rr1.wav",
+    "sha256": "b73fed4cfd524f10eb2879032a44e079346d3b88ed6e5a7f776bc2a11103daab",
+    "layer": 0,
+    "pitch": 30.987,
+    "on": 19,
+    "rms": 0.0023
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_A#0_v1_rr1.wav",
+    "sha256": "bfed36e434e4f8a10abecf9ef8875a409ed32a698ab0faad7e253337c7bc6bf6",
+    "layer": 0,
+    "pitch": 34.006,
+    "on": 751,
+    "rms": 0.016182
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_C1_v1_rr1.wav",
+    "sha256": "35031ed9356f18b2ad4de86fff3192fe0cbcf79d5d63c079285246b51472f280",
+    "layer": 0,
+    "pitch": 36.0,
+    "on": 47,
+    "rms": 0.010276
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_D1_v1_rr1.wav",
+    "sha256": "02aafdc953cd07649f4e0be571a5569c80665cf61ac6062b6bae22c302289d2f",
+    "layer": 0,
+    "pitch": 37.997,
+    "on": 842,
+    "rms": 0.005339
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_E1_v1_rr1.wav",
+    "sha256": "ffe06f830d10a24f04beb4683d5aae7516810d27c38dba3cc7a55d1c785840cd",
+    "layer": 0,
+    "pitch": 40.01,
+    "on": 101,
+    "rms": 0.002354
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_F#1_v1_rr1.wav",
+    "sha256": "dbf26625b7e12392fb8222f75b82fc2e48d3121cbb9b7b7ebe6361225b9a2313",
+    "layer": 0,
+    "pitch": 41.988,
+    "on": 1124,
+    "rms": 0.004558
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G#1_v1_rr1.wav",
+    "sha256": "601eda5755db1d15efa3203d457a8c43eb26f85ffe19455bf4efa895ed54adc6",
+    "layer": 0,
+    "pitch": 44.003,
+    "on": 2336,
+    "rms": 0.012503
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_A1_v1_rr1.wav",
+    "sha256": "c1594db9e43851d429e34086cf16944b5a9f5e48d544d10ebd17a4f682d376e1",
+    "layer": 0,
+    "pitch": 45.0,
+    "on": 2075,
+    "rms": 0.031102
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_C#2_v1_rr1.wav",
+    "sha256": "083751a59f87ed5ded98d073226ea975441748ee5a2a1647784029cb60cb4570",
+    "layer": 0,
+    "pitch": 48.998,
+    "on": 503,
+    "rms": 0.007675
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_E2_v1_rr1.wav",
+    "sha256": "1f4f7b8718c3e3562f4dd851981ceccf2200741573adc24d3f8bfe9fc3087123",
+    "layer": 0,
+    "pitch": 51.999,
+    "on": 106,
+    "rms": 0.008859
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G#2_v1_rr1.wav",
+    "sha256": "ddde6da7902a3b00d5086bce6604ce1c4b6b6a45e81cff8ea2225420ab3d397d",
+    "layer": 0,
+    "pitch": 56.0,
+    "on": 1935,
+    "rms": 0.01198
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_B2_v1_rr1.wav",
+    "sha256": "c7d2fcd4794786c654c930b86909cf3ae3e09df37ec1120e13d13a8fbee23f9f",
+    "layer": 0,
+    "pitch": 58.995,
+    "on": 1144,
+    "rms": 0.015326
+   }
+  ],
+  "flute": [
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav",
+    "sha256": "073631c8442b275d803e608e840c2ce6cad3b08320018e08510cf3cb57373154",
+    "layer": 0,
+    "pitch": 59.97,
+    "on": 5665,
+    "rms": 0.014045
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav",
+    "sha256": "831386b21a704a5fccf204b18a536d638ea191f1b56662200192241215e21abd",
+    "layer": 0,
+    "pitch": 63.973,
+    "on": 3517,
+    "rms": 0.019272
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav",
+    "sha256": "4ea04a7a2ba152752e1b475798619a62f2546f54972caa6ddcd88f29a2046c81",
+    "layer": 0,
+    "pitch": 68.997,
+    "on": 2137,
+    "rms": 0.023971
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav",
+    "sha256": "e88a0ff35e6b8c29fd88bc778a4c817d955b2c3a2934def97a7d093b72e2ae97",
+    "layer": 0,
+    "pitch": 72.01,
+    "on": 708,
+    "rms": 0.029795
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_2.wav",
+    "sha256": "20dba9acc31536b3758a50f9b09e17245eb35f7cfffb17a97314b73f8cfe6e60",
+    "layer": 0,
+    "pitch": 72.016,
+    "on": 979,
+    "rms": 0.025218
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav",
+    "sha256": "83d4eed0c54ebfe25fe9dfb0475fb90a88a43d11777bc2afac879b8b695e494c",
+    "layer": 0,
+    "pitch": 75.991,
+    "on": 878,
+    "rms": 0.043457
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_2.wav",
+    "sha256": "84c1ecc4e989f25ca72d50dd2f9a5a7d6dfee5084468bfc0e83a33950ec0ce4d",
+    "layer": 0,
+    "pitch": 75.996,
+    "on": 1823,
+    "rms": 0.039928
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav",
+    "sha256": "cf3c1c30943b8b8ef8b5b9ced89430c014987a037204098d002f86e424391ba9",
+    "layer": 0,
+    "pitch": 80.989,
+    "on": 1155,
+    "rms": 0.052239
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav",
+    "sha256": "ecb78c59069866ea7c3327594851827cd2f50c5d411aad422269a88e53614fbe",
+    "layer": 0,
+    "pitch": 83.932,
+    "on": 1997,
+    "rms": 0.089303
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_1.wav",
+    "sha256": "6eab0a4827c43b49415cb0c846affd40e9555c884c74683422554923faf17681",
+    "layer": 0,
+    "pitch": 88.046,
+    "on": 873,
+    "rms": 0.100564
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_2.wav",
+    "sha256": "87aa10af26ddb9cfbfda1f93831c7031d2f4564f260b71209796a7bc485ec6d4",
+    "layer": 0,
+    "pitch": 88.047,
+    "on": 1840,
+    "rms": 0.111828
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_A5_v1_1.wav",
+    "sha256": "067a42df19ec1864389c28235a6794033471c0ffa3d7e16637396a505ca7d7fd",
+    "layer": 0,
+    "pitch": 93.055,
+    "on": 1317,
+    "rms": 0.135377
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav",
+    "sha256": "0ead172a529daad09ecbab66027027b92189afe79f50f71dc20ee58ca66c9135",
+    "layer": 0,
+    "pitch": 96.031,
+    "on": 3034,
+    "rms": 0.205787
+   }
+  ],
+  "clarinet": [
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D2_v1_rr1_sum.wav",
+    "sha256": "359344f125ee42ea30b1143ef7ad3ea0d8a19f871d400a07bf784bd691b1a72a",
+    "layer": 0,
+    "pitch": 49.995,
+    "on": 1949,
+    "rms": 0.01564
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F2_v1_rr1_sum.wav",
+    "sha256": "008d2f0894c90e912f8315639ff8ed2687454195be14054e5fadee8e0db3b559",
+    "layer": 0,
+    "pitch": 53.011,
+    "on": 2781,
+    "rms": 0.011435
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#2_v1_rr1_sum.wav",
+    "sha256": "f4e51e4addda4e87e84b0a57b1de21cb447adff0a2c1aa5c71b5d3ef5618a93e",
+    "layer": 0,
+    "pitch": 58.044,
+    "on": 2191,
+    "rms": 0.013872
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v1_rr1_sum.wav",
+    "sha256": "74ba0ec6cb0698f314b07cee2f63cd309d5fd30db262d10d1f69e6aec9cd5896",
+    "layer": 0,
+    "pitch": 62.051,
+    "on": 4016,
+    "rms": 0.032297
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F3_v1_rr1_sum.wav",
+    "sha256": "0677787afa8d1fdc99e267a1518a49dacf3f1899dc27239c1fbe93568fda2222",
+    "layer": 0,
+    "pitch": 65.004,
+    "on": 2849,
+    "rms": 0.033056
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v1_rr1_sum.wav",
+    "sha256": "c314aa26ec148ffa30afe988d7f4f178941a38ca401f487ea2633ce635e78d3f",
+    "layer": 0,
+    "pitch": 70.03,
+    "on": 4722,
+    "rms": 0.039848
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v1_rr1_sum.wav",
+    "sha256": "61ff877d4b500c2e1b6b51f693cd1ea8df05c7473c2ea458a207b1450495e430",
+    "layer": 0,
+    "pitch": 74.025,
+    "on": 9242,
+    "rms": 0.036874
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F4_v1_rr1_sum.wav",
+    "sha256": "e7b54b1ac626a6c54db3fa320a38acd3f099c33c936fca0d82259f9f9641e4f3",
+    "layer": 0,
+    "pitch": 77.017,
+    "on": 4023,
+    "rms": 0.024586
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v1_rr1_sum.wav",
+    "sha256": "9669ede565f46af967a1ff72cb106a14736e0325680aa3b62ee148f8750efd88",
+    "layer": 0,
+    "pitch": 82.043,
+    "on": 3781,
+    "rms": 0.028599
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D5_v1_rr1_sum.wav",
+    "sha256": "0ed79db13dc312c9f5adaf11492f6fd871a5619a9e452434043c33d7a1608697",
+    "layer": 0,
+    "pitch": 86.025,
+    "on": 3727,
+    "rms": 0.148671
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F#5_v1_rr1_sum.wav",
+    "sha256": "26fcfdba581d7251cf96007650890bbb3f8c61d020278b45441113d47ce1c05e",
+    "layer": 0,
+    "pitch": 89.819,
+    "on": 2947,
+    "rms": 0.063168
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D2_v2_rr1_sum.wav",
+    "sha256": "b1a793ff45d8f068dd83b591924b1a29bbece98e6e8177b31fc003f2f426fe00",
+    "layer": 1,
+    "pitch": 50.015,
+    "on": 3232,
+    "rms": 0.023535
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F2_v2_rr1_sum.wav",
+    "sha256": "36348e1fd1a1e53485c7f48983cfd758ced036f6af1a832671bf5ef1f8b00448",
+    "layer": 1,
+    "pitch": 53.006,
+    "on": 40,
+    "rms": 0.027083
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#2_v2_rr1_sum.wav",
+    "sha256": "82be872b7915c833e06910846e3398b55591f69bfe6474c39dd4051742db2700",
+    "layer": 1,
+    "pitch": 58.009,
+    "on": 2791,
+    "rms": 0.026149
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v2_rr1_sum.wav",
+    "sha256": "30e686ffc58caa48bbfae309a06f1c27c75b192fb653729ffdf8586cbd9b8405",
+    "layer": 1,
+    "pitch": 62.003,
+    "on": 2059,
+    "rms": 0.053256
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F3_v2_rr1_sum.wav",
+    "sha256": "3c9a237651cd049cacdf4052ef85ff406da1d9e5d4f59439c20f45a7578ff431",
+    "layer": 1,
+    "pitch": 65.04,
+    "on": 3242,
+    "rms": 0.050144
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v2_rr1_sum.wav",
+    "sha256": "779e2cad84f6f5103272f17cb4637a94d8e9c533a5811233595960cad61b391f",
+    "layer": 1,
+    "pitch": 70.011,
+    "on": 2709,
+    "rms": 0.078374
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v2_rr1_sum.wav",
+    "sha256": "4bdc53f3ef917cc9146e10cec5eb33744524e8b510c4a39c080dc5c774b3c956",
+    "layer": 1,
+    "pitch": 74.016,
+    "on": 810,
+    "rms": 0.056027
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F4_v2_rr1_sum.wav",
+    "sha256": "9988142d8fd2856af4217e3983316a42ef1d91b6381afd9fa138072d91122c2e",
+    "layer": 1,
+    "pitch": 77.021,
+    "on": 7628,
+    "rms": 0.032052
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v2_rr1_sum.wav",
+    "sha256": "569e902693e7d04ecd20507f0a3dd0be92a7a3cdf14ab685d89aefacff2a34cb",
+    "layer": 1,
+    "pitch": 82.01,
+    "on": 2268,
+    "rms": 0.036098
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_D5_v2_rr1_sum.wav",
+    "sha256": "4cedd1d7bd779fe357529e34ff398bc0e80c5088fc3908944962d65fcdc94823",
+    "layer": 1,
+    "pitch": 86.034,
+    "on": 3711,
+    "rms": 0.131857
+   },
+   {
+    "lib": "vsco",
+    "file": "Woodwinds/Clarinet/susLong/DCClar_susLong_F#5_v2_rr1_sum.wav",
+    "sha256": "2f024789f1b2ecc25f0e07dcff06084e4c2def83ff74e693c098c28fbec319fc",
+    "layer": 1,
+    "pitch": 89.743,
+    "on": 1577,
+    "rms": 0.087723
+   }
+  ],
+  "horn": [
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_A0_v1_1.wav",
+    "sha256": "cf71214116045722b401d12867c1c4ea0c52314834e5fc0538eeae8b7da6acad",
+    "layer": 0,
+    "pitch": 32.938,
+    "on": 217,
+    "rms": 0.022446
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_C1_v1_1.wav",
+    "sha256": "886fd6f490b64f7f2a597f45fe6af01e8c90da9e01d0bf8bdcaceb540a071283",
+    "layer": 0,
+    "pitch": 35.971,
+    "on": 521,
+    "rms": 0.019879
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_D#1_v1_1.wav",
+    "sha256": "b5568812f0ed56900071c55cae86518d030b2eb23f9ee094b0706e47984b16d8",
+    "layer": 0,
+    "pitch": 38.993,
+    "on": 371,
+    "rms": 0.021315
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_G1_v1_1.wav",
+    "sha256": "f26c86c4ed934343c37291c33324c4797db1de62f5030dee1670d2d6e64dcb65",
+    "layer": 0,
+    "pitch": 42.984,
+    "on": 0,
+    "rms": 0.008408
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_A#1_v1_1.wav",
+    "sha256": "134f9c522ea928e5bfebb49c649b5eeb809075f1b9f42ac6b984f16ff7457fec",
+    "layer": 0,
+    "pitch": 46.025,
+    "on": 0,
+    "rms": 0.004794
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_D2_v1_1.wav",
+    "sha256": "c8a320cff7c6d19f7089c374e3041b1cbbc73718ba9de37149a82a1117866015",
+    "layer": 0,
+    "pitch": 49.991,
+    "on": 2577,
+    "rms": 0.004141
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
+    "sha256": "d3dcfb6c90cb76954887eb56a85041d5e758bad21234ec0ed11e476d6f05352b",
+    "layer": 0,
+    "pitch": 52.994,
+    "on": 0,
+    "rms": 0.009746
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_A2_v1_1.wav",
+    "sha256": "897ffa7cfdf4e0413e4c80e7fa935f28e0a0971691e112f1516c6102da61809f",
+    "layer": 0,
+    "pitch": 56.971,
+    "on": 1486,
+    "rms": 0.021301
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
+    "sha256": "d96bc1821e46352e620fc0e3eaa9bbc415824e0f84f19aac6373c54c6aaa34da",
+    "layer": 0,
+    "pitch": 60.018,
+    "on": 3316,
+    "rms": 0.021679
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
+    "sha256": "2866520e737f3826ee9f53693f148109a9cc2d2e54235db0b92f78b2c100b8f7",
+    "layer": 0,
+    "pitch": 74.005,
+    "on": 731,
+    "rms": 0.11534
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav",
+    "sha256": "580b2e57aa42f5fd6e4ecb65dcb79f01dfe510e98ddc2bea0a77fca1cba8d424",
+    "layer": 0,
+    "pitch": 77.009,
+    "on": 5195,
+    "rms": 0.140686
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_C1_v2_1.wav",
+    "sha256": "23b4446037378ea0145019a6f9902101e690c82d68e603d8070bec6fc6f3df1f",
+    "layer": 1,
+    "pitch": 36.006,
+    "on": 250,
+    "rms": 0.029546
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_D#1_v2_1.wav",
+    "sha256": "da8b40f36b165fcc1f97d174ef6334acdc1e505cba9d966c7af8fb91563ab8a7",
+    "layer": 1,
+    "pitch": 38.983,
+    "on": 426,
+    "rms": 0.037342
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_G1_v2_1.wav",
+    "sha256": "5f0c30569c0e6b77dc0d70a84cb13e1423dbc8bdbf6c47b54bd8a1f46518aa68",
+    "layer": 1,
+    "pitch": 43.051,
+    "on": 321,
+    "rms": 0.026235
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav",
+    "sha256": "1a65415731a0be8a1a51ce31f7989180fde674173821acceaceef0f3511d5f35",
+    "layer": 1,
+    "pitch": 46.001,
+    "on": 0,
+    "rms": 0.00861
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_D2_v2_1.wav",
+    "sha256": "9155ef0c33c06ebe55daeaaaca7dec4090578af6cf3d6a028fbfa7b7f2ec876e",
+    "layer": 1,
+    "pitch": 49.973,
+    "on": 294,
+    "rms": 0.012741
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_F2_v2_1.wav",
+    "sha256": "2e487a49c834ff2d76aff1c9755875fc03013bf202b949a5c5fe354d0c2123c2",
+    "layer": 1,
+    "pitch": 52.985,
+    "on": 350,
+    "rms": 0.016049
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav",
+    "sha256": "8fab29daee8570e8a272b373e7ad906bbe6b4845c1994897e45112e71233c708",
+    "layer": 1,
+    "pitch": 57.002,
+    "on": 285,
+    "rms": 0.044598
+   },
+   {
+    "lib": "vsco",
+    "file": "Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav",
+    "sha256": "c0c0b157dcde094c4417b7c165d645897cde9ea6d74247bbab0c0e75355e78c3",
+    "layer": 1,
+    "pitch": 59.981,
+    "on": 1101,
+    "rms": 0.035731
+   }
+  ],
+  "vibes": [
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F2_v1_rr1_Main.wav",
+    "sha256": "df5cfcc72af80fac2191300d09922474c4ac25c5cbc43ff387953d607f7c1320",
+    "layer": 0,
+    "pitch": 52.966,
+    "on": 70,
+    "rms": 0.000935
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A2_v1_rr1_Main.wav",
+    "sha256": "b6e23a94322107d0ab884d7c38e51be538eb45f613c6a24e980c2261151bed75",
+    "layer": 0,
+    "pitch": 57.0,
+    "on": 19,
+    "rms": 0.00301
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v1_rr2_Main.wav",
+    "sha256": "1dda9a4c3205c365345d66dcb68c8e09c0dca76a310b8fe8108e43c7e8c1cd0a",
+    "layer": 0,
+    "pitch": 59.999,
+    "on": 52,
+    "rms": 0.014661
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E3_v1_rr2_Main.wav",
+    "sha256": "620a241017d0de0e6cb789c97d439401f25d659d08f753746690632e71de8f0b",
+    "layer": 0,
+    "pitch": 64.0,
+    "on": 162,
+    "rms": 0.017367
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v1_rr1_Main.wav",
+    "sha256": "9b479e4c84fb1caafba8c1c106a8922cea20bba81c37d65f93afae339626767f",
+    "layer": 0,
+    "pitch": 66.999,
+    "on": 56,
+    "rms": 0.010931
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_B3_v1_rr1_Main.wav",
+    "sha256": "7edfbd70f93781d2cbb17c2fc8befe474de9987c6353db2358af4e13a0269345",
+    "layer": 0,
+    "pitch": 70.998,
+    "on": 50,
+    "rms": 0.00794
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v1_rr1_Main.wav",
+    "sha256": "daedf613863d4de0a383d66b2db6ab9ffd8dc492d16ff7d735cf3b3107046a26",
+    "layer": 0,
+    "pitch": 74.0,
+    "on": 63,
+    "rms": 0.012553
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F4_v1_rr1_Main.wav",
+    "sha256": "95b7d6eeb71d77cce607c0c52b0a6dfd23d0eeedc2eb393fb9a6c5a5768f4aa5",
+    "layer": 0,
+    "pitch": 77.0,
+    "on": 17,
+    "rms": 0.01117
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v1_rr1_Main.wav",
+    "sha256": "48e942290a982768d7a0038e28a76a99cb666673518b29ebdc55de5e1491025f",
+    "layer": 0,
+    "pitch": 80.999,
+    "on": 18,
+    "rms": 0.005228
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v1_rr1_Main.wav",
+    "sha256": "be995c1164dcbbcf83688d095864a4abd0feaa68b71d1d2e78c35f62461fc03b",
+    "layer": 0,
+    "pitch": 84.0,
+    "on": 23,
+    "rms": 0.009377
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E5_v1_rr1_Main.wav",
+    "sha256": "d2a9412550115bfdc4e1087cad3cd6e9d8146c1f4a91bf47f60aa7936c5f5dbe",
+    "layer": 0,
+    "pitch": 88.0,
+    "on": 8,
+    "rms": 0.004737
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F2_v2_rr1_Main.wav",
+    "sha256": "14c3f7a2492f6a87aecd6463611bbbbfe2094383bfa267a2df67f94766e00df5",
+    "layer": 1,
+    "pitch": 53.009,
+    "on": 8,
+    "rms": 0.021614
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A2_v2_rr1_Main.wav",
+    "sha256": "683d2b5a9ece5e5bcf421a9ae62d74e5004b40493e1b5893f125bb96fd52cb64",
+    "layer": 1,
+    "pitch": 57.001,
+    "on": 10,
+    "rms": 0.024088
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v2_rr1_Main.wav",
+    "sha256": "83950902ab4323f372bbf81b924fc05c6bd0ea42c9742db44464d562c20414bf",
+    "layer": 1,
+    "pitch": 59.996,
+    "on": 17,
+    "rms": 0.023128
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E3_v2_rr1_Main.wav",
+    "sha256": "268f0a703ca5e394533913bce3760e8c06661a5d72841601ade887ea72a00312",
+    "layer": 1,
+    "pitch": 63.999,
+    "on": 48,
+    "rms": 0.066627
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav",
+    "sha256": "ecd350b0fec96ce465a185c44a9c3b2ee966d6b56784c27c17d42e9b5d887882",
+    "layer": 1,
+    "pitch": 66.999,
+    "on": 25,
+    "rms": 0.053015
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_B3_v2_rr1_Main.wav",
+    "sha256": "9d2466c4d3375f2eb24c57f17e15736052a5492d6c84b876c1d0a4997eea99a0",
+    "layer": 1,
+    "pitch": 71.0,
+    "on": 29,
+    "rms": 0.061913
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v2_rr1_Main.wav",
+    "sha256": "aa5626038a653de08057e1dae8a7160b12f2ce26c85a525bc545b8d14843ce80",
+    "layer": 1,
+    "pitch": 74.0,
+    "on": 32,
+    "rms": 0.099819
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F4_v2_rr1_Main.wav",
+    "sha256": "76c2813ea1e87870dfbf3035360af46aee54214eda5e95b03bffb83f64a89b1c",
+    "layer": 1,
+    "pitch": 77.0,
+    "on": 30,
+    "rms": 0.072398
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v2_rr1_Main.wav",
+    "sha256": "fb507c5cb2f2023289fdf1384092f3c5e13f03a2b5b1c39f6792cc57aa77d58d",
+    "layer": 1,
+    "pitch": 81.0,
+    "on": 7,
+    "rms": 0.085028
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v2_rr1_Main.wav",
+    "sha256": "129c5661e386f3c08a4f777c108815f174d96e02f5fb4b4026a9437905327847",
+    "layer": 1,
+    "pitch": 84.0,
+    "on": 2,
+    "rms": 0.086997
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E5_v2_rr1_Main.wav",
+    "sha256": "7e854b01269cd206cd863025c5b61416bba90362fa965597a7b174851d07648e",
+    "layer": 1,
+    "pitch": 88.0,
+    "on": 0,
+    "rms": 0.07841
+   }
+  ],
+  "bowed": [
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A2_rr1_Main.wav",
+    "sha256": "4c2a8cdbfaa4ee77c9f948cae7b764ce9b316a4eb24ea58f17c45072bf12264f",
+    "layer": 0,
+    "pitch": 56.985,
+    "on": 16322,
+    "rms": 0.000881
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_E3_rr1_Main.wav",
+    "sha256": "bd41a203f16bf090677d8cc3ec0778c0f8865ae965cb0e5fe37c0a08ece8e09f",
+    "layer": 0,
+    "pitch": 63.99,
+    "on": 31838,
+    "rms": 0.00477
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav",
+    "sha256": "4b566300ee58c75de89e97278607f710ba0a807622582118d9f2e451d8bf573c",
+    "layer": 0,
+    "pitch": 66.991,
+    "on": 39096,
+    "rms": 0.003031
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav",
+    "sha256": "b5a6ab0a6c51b446832bc3686e27a62489f3169182ad4c872698912536d1ece6",
+    "layer": 0,
+    "pitch": 73.994,
+    "on": 39551,
+    "rms": 0.007944
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav",
+    "sha256": "78be0c9d01f464cb76a46a398b3ae7ed412e9ae3d573f76c99a6821a1a04279f",
+    "layer": 0,
+    "pitch": 80.996,
+    "on": 21924,
+    "rms": 0.004911
+   },
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_E5_rr1_Main.wav",
+    "sha256": "da6ea2e49db457b30e7a72e0361f7da67863ed3077977e73ff45ec09b2a91c65",
+    "layer": 0,
+    "pitch": 87.994,
+    "on": 9980,
+    "rms": 0.017044
+   }
+  ],
+  "glock": [
+   {
+    "lib": "vsco",
+    "file": "Percussion/Glock/glock_medium_G4.wav",
+    "sha256": "6c4649b13e24fa01e4634edad8fe8edf18aef33facc5d49fe53097b376bac4da",
+    "layer": 0,
+    "pitch": 79.084,
+    "on": 5,
+    "rms": 0.003956
+   },
+   {
+    "lib": "vsco",
+    "file": "Percussion/Glock/glock_medium_C5.wav",
+    "sha256": "635f898e0bcb6975b96b18efd9c896f6f1b97ff12174a339ada4814e49675660",
+    "layer": 0,
+    "pitch": 84.113,
+    "on": 2,
+    "rms": 0.004881
+   },
+   {
+    "lib": "vsco",
+    "file": "Percussion/Glock/glock_medium_G5.wav",
+    "sha256": "7045c0ef7260e2f1ad11a64406cf7575ed898d1207a91104d33d78caefac63e4",
+    "layer": 0,
+    "pitch": 91.112,
+    "on": 0,
+    "rms": 0.004031
+   },
+   {
+    "lib": "vsco",
+    "file": "Percussion/Glock/glock_medium_C6.wav",
+    "sha256": "e942cbf502cf6731df2925945fe3234c876cb63f047d91007b6929887f9e4904",
+    "layer": 0,
+    "pitch": 96.154,
+    "on": 0,
+    "rms": 0.003339
+   },
+   {
+    "lib": "vsco",
+    "file": "Percussion/Glock/glock_medium_G6.wav",
+    "sha256": "a2ba94e59119cd5272c1161fc8b8fbfb94c7b44de45a9a6cc5973b1c332103af",
+    "layer": 0,
+    "pitch": 103.158,
+    "on": 0,
+    "rms": 0.004372
+   },
+   {
+    "lib": "vsco",
+    "file": "Percussion/Glock/glock_medium_C7.wav",
+    "sha256": "b2ecbe0e60c983bbfaa49a1f45f8a11559f7dba27b8c8a032eb2cb7366a36910",
+    "layer": 0,
+    "pitch": 108.241,
+    "on": 0,
+    "rms": 0.001986
+   }
+  ],
+  "pluck-violins": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_G2_v1_rr2.wav",
+    "sha256": "80df42a5f496d3f41a13345239baa41ab454bf000c95272eb1690e1a2905a3a7",
+    "layer": 0,
+    "pitch": 54.944,
+    "on": 0,
+    "rms": 0.002039
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_G2_v1_rr1.wav",
+    "sha256": "7e424e4d35016be590f352eb9961e9175d6ecfceb31c010dd9f38d5905e518f6",
+    "layer": 0,
+    "pitch": 54.99,
+    "on": 0,
+    "rms": 0.00201
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_A2_v1_rr2.wav",
+    "sha256": "3f795534c596db359e7675f99b877a3b05bf8475e0a392cc1dc258e16c75e282",
+    "layer": 0,
+    "pitch": 56.839,
+    "on": 0,
+    "rms": 0.003094
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_A2_v1_rr1.wav",
+    "sha256": "056e2e28e989446da8cdda21f62211a7a30699ea03f4ea074045e85c708a0ea8",
+    "layer": 0,
+    "pitch": 57.052,
+    "on": 0,
+    "rms": 0.002246
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_B2_v1_rr2.wav",
+    "sha256": "f01036c3a58c277e487070603c81658ff07e9e1ca8bdfa0e22dd1c9f65c2b432",
+    "layer": 0,
+    "pitch": 58.897,
+    "on": 0,
+    "rms": 0.004656
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_B2_v1_rr1.wav",
+    "sha256": "6c6e279b3013700f7b0d47042b58679c5d4788637860f6a4788ee6ae7fa25940",
+    "layer": 0,
+    "pitch": 59.019,
+    "on": 0,
+    "rms": 0.002311
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_D3_v1_rr2.wav",
+    "sha256": "82cca3cf7e1d9893cedc42b23c5ee4cfcfce1f9d764936e5f72977857c998e13",
+    "layer": 0,
+    "pitch": 62.044,
+    "on": 0,
+    "rms": 0.003415
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_D3_v1_rr1.wav",
+    "sha256": "fb8819b3626d141393a6bd25daaba728dade39b9f611e6ec449d9018fb3f699c",
+    "layer": 0,
+    "pitch": 62.077,
+    "on": 0,
+    "rms": 0.003106
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_F#3_v1_rr2.wav",
+    "sha256": "bfbdce2c919c8959ec11b49224736af943253b31427577ff6e073f0a20f90b74",
+    "layer": 0,
+    "pitch": 65.845,
+    "on": 0,
+    "rms": 0.007367
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_F#3_v1_rr1.wav",
+    "sha256": "a4b60e0fe3090df0282dfd78eb74ac0a4977d8029ed69dd1d67d736e76d33362",
+    "layer": 0,
+    "pitch": 65.937,
+    "on": 0,
+    "rms": 0.007781
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_A3_v1_rr1.wav",
+    "sha256": "6807c9f8a2b8851e866e1f9bb92e9809982693e3593882673d0fe6dedf9b7a96",
+    "layer": 0,
+    "pitch": 69.058,
+    "on": 0,
+    "rms": 0.005277
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_A3_v1_rr2.wav",
+    "sha256": "aa4d92ddd001ca80737ffcd3aa6a10f6e1b27192bb47a184c05f183475343385",
+    "layer": 0,
+    "pitch": 69.097,
+    "on": 0,
+    "rms": 0.005171
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_C4_v1_rr1.wav",
+    "sha256": "7002bd5b93f26bb773ff77e349fbb3b5aa059404889706ddda9673da7488886c",
+    "layer": 0,
+    "pitch": 71.705,
+    "on": 0,
+    "rms": 0.021878
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_C4_v1_rr2.wav",
+    "sha256": "738c073c13a365f5dcc75f07ef5c540eb15c228e493dc406b9467168af894421",
+    "layer": 0,
+    "pitch": 72.21,
+    "on": 0,
+    "rms": 0.011654
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_E4_v1_rr2.wav",
+    "sha256": "93ca0b47eb68569f71ab6c9506f776014d05fc5d88763eec64e7b2704a623231",
+    "layer": 0,
+    "pitch": 75.948,
+    "on": 0,
+    "rms": 0.006949
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_E4_v1_rr1.wav",
+    "sha256": "415fce1c81bcaad3a0eac27d328f0c9c0963f7a639823faba9f430bf6d8d5f81",
+    "layer": 0,
+    "pitch": 76.055,
+    "on": 52,
+    "rms": 0.009147
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_G4_v1_rr1.wav",
+    "sha256": "5e3c5dad3385efc081975f7fc76b7574699d836fe01a714afffa2ef1054f8ef8",
+    "layer": 0,
+    "pitch": 78.926,
+    "on": 0,
+    "rms": 0.002298
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_G4_v1_rr2.wav",
+    "sha256": "2071d0fc7be9b89ad20f646e02acfe6c8fb9aa93f105cfd224c496669adf0ebe",
+    "layer": 0,
+    "pitch": 79.043,
+    "on": 0,
+    "rms": 0.004832
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_B4_v1_rr1.wav",
+    "sha256": "69296888a511f280644945ac4aa2890ed90913308a12e7e1f5b7a1cabeffbd6a",
+    "layer": 0,
+    "pitch": 82.935,
+    "on": 70,
+    "rms": 0.004518
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_B4_v1_rr2.wav",
+    "sha256": "f737d67995a452003352e9d85eb1357c99354b7e040a44cb6c4ac5b57a0d1d20",
+    "layer": 0,
+    "pitch": 82.962,
+    "on": 0,
+    "rms": 0.003251
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_D5_v1_rr1.wav",
+    "sha256": "47e1b6e331e8fd51f820f3676ecbd046b194a240334009d891fe183b32613ab7",
+    "layer": 0,
+    "pitch": 85.999,
+    "on": 0,
+    "rms": 0.006104
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Violin Section/Pizz/VlnEns_Pizz_D5_v1_rr2.wav",
+    "sha256": "e9ac949d9d0e90cd98e00b6ace9e66ea42352920b6de744ae8ae1816cd0e20ee",
+    "layer": 0,
+    "pitch": 86.034,
+    "on": 0,
+    "rms": 0.009181
+   }
+  ],
+  "pluck-violas": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_C2_v1_rr1.wav",
+    "sha256": "7c1486574972c944e0fd795869eb3dc5cc2678abc260a40fbeaa62a6759b07ba",
+    "layer": 0,
+    "pitch": 47.995,
+    "on": 0,
+    "rms": 0.003298
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_C2_v1_rr2.wav",
+    "sha256": "20b30bc1c439a504bef2bb50168fbd9a3ad90c81733f9315cdb40f8031f29d97",
+    "layer": 0,
+    "pitch": 48.008,
+    "on": 0,
+    "rms": 0.003321
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_E2_v1_rr2.wav",
+    "sha256": "2da89a78806c57209e709ada2821a7f0055e42d3f22dc9f6cf4b7fb24f78ff1c",
+    "layer": 0,
+    "pitch": 52.009,
+    "on": 0,
+    "rms": 0.008373
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_E2_v1_rr1.wav",
+    "sha256": "bd8ef240cf0c1e8db5fe1ab5dba119346127a0cdcbc6fc4299517daf3aeab01e",
+    "layer": 0,
+    "pitch": 52.019,
+    "on": 0,
+    "rms": 0.002386
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_G2_v1_rr1.wav",
+    "sha256": "ca80be7af88078d7f241020bb31a4cb0da4856e9bdd7d0b9d3a61f7549024855",
+    "layer": 0,
+    "pitch": 54.914,
+    "on": 0,
+    "rms": 0.006006
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_G2_v1_rr2.wav",
+    "sha256": "31b601bd3217bea300d72a6f08c28019eb739f60cdc85de6d2278e2318279418",
+    "layer": 0,
+    "pitch": 54.96,
+    "on": 0,
+    "rms": 0.005014
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_B2_v1_rr1.wav",
+    "sha256": "3114d2e9350a71196602d4fa7887b7cb4e4d8b3a01c4ee8d43394f22272a49e2",
+    "layer": 0,
+    "pitch": 58.95,
+    "on": 0,
+    "rms": 0.013323
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_B2_v1_rr2.wav",
+    "sha256": "82af1a63240d194f0a9047797bc9afe666bf93c08c2e7e40ba1e23b754d3425b",
+    "layer": 0,
+    "pitch": 59.0,
+    "on": 0,
+    "rms": 0.016953
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_D3_v1_rr2.wav",
+    "sha256": "e1d253bec46fe74fdca4be3f5283bf13d99d56ccfd2dde98ecada5a131647e95",
+    "layer": 0,
+    "pitch": 62.034,
+    "on": 0,
+    "rms": 0.009114
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_D3_v1_rr1.wav",
+    "sha256": "411baec47dcad3627ec9f774e8a78c0a6c39ff8ec7a16fec9bbd4039b85ad765",
+    "layer": 0,
+    "pitch": 62.129,
+    "on": 0,
+    "rms": 0.005286
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_F3_v1_rr2.wav",
+    "sha256": "d00fbddf0426cff8d2d1865d321b34af94e5e792c6492def965929710fe2bd38",
+    "layer": 0,
+    "pitch": 64.901,
+    "on": 0,
+    "rms": 0.018418
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_F3_v1_rr1.wav",
+    "sha256": "7ff4e7d2c5d311577ec4ee301248dc25464a5f971b3c31436134ebe8e8134c38",
+    "layer": 0,
+    "pitch": 65.023,
+    "on": 94,
+    "rms": 0.009492
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_A3_v1_rr2.wav",
+    "sha256": "af663d1ffacd36e638bdc2742b21f3fcfbbcbb748b73e63363528b85089bd691",
+    "layer": 0,
+    "pitch": 68.949,
+    "on": 0,
+    "rms": 0.01924
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_A3_v1_rr1.wav",
+    "sha256": "b90bbeee2427b90f8a9bd91e755d4b0265f6ef33d9dda8dacc696c72effc50cc",
+    "layer": 0,
+    "pitch": 69.161,
+    "on": 0,
+    "rms": 0.00889
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_C4_v1_rr2.wav",
+    "sha256": "3443ba56275c2b160dac32a2e7a49aa68651a0d1846d9ced94c76e695f9625fe",
+    "layer": 0,
+    "pitch": 71.891,
+    "on": 0,
+    "rms": 0.013329
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_C4_v1_rr1.wav",
+    "sha256": "ae794a92443243816ff91a9a2ed0f9010ea3a6ffcbf011c6c6cb91b8c8597d1b",
+    "layer": 0,
+    "pitch": 71.989,
+    "on": 0,
+    "rms": 0.019804
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_E4_v1_rr2.wav",
+    "sha256": "57e5ea4b7fde710f630f2ee98c6afea75bb8a40b9c51faef7f16fc63ed2ae8d8",
+    "layer": 0,
+    "pitch": 75.996,
+    "on": 0,
+    "rms": 0.006285
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_E4_v1_rr1.wav",
+    "sha256": "bca9df94ff9c05e4028ee345181acc0d42880da7661d2b9b96af32a0d9609972",
+    "layer": 0,
+    "pitch": 76.044,
+    "on": 0,
+    "rms": 0.007086
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_G4_v1_rr1.wav",
+    "sha256": "0968449c4f94eb59d39d72ef1d80935dc9c9e2e8089f678abb5b693f6d14ec98",
+    "layer": 0,
+    "pitch": 78.932,
+    "on": 0,
+    "rms": 0.008421
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_G4_v1_rr2.wav",
+    "sha256": "b01205abe0bf09574fae9138c7a98e5361990ba71abe5ced1ced7e1ec1f258b3",
+    "layer": 0,
+    "pitch": 78.956,
+    "on": 0,
+    "rms": 0.007693
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_B4_v1_rr2.wav",
+    "sha256": "12fdc327d5755e49e8ebaae13264552f1838802ee1183bbb5b1074e8f17056cd",
+    "layer": 0,
+    "pitch": 83.029,
+    "on": 0,
+    "rms": 0.015061
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_D5_v1_rr2.wav",
+    "sha256": "7bfe0b5391e8f3cda890bc0d66f8914151824ae00cc35a74f5fce3cc264c558e",
+    "layer": 0,
+    "pitch": 85.745,
+    "on": 0,
+    "rms": 0.02462
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Viola Section/pizz/ViolaEns_pizz_D5_v1_rr1.wav",
+    "sha256": "5b129fe18cc33a3fa9a1999d3a7461975179356c3d3345fa66ebb3815e3ea4dc",
+    "layer": 0,
+    "pitch": 85.959,
+    "on": 0,
+    "rms": 0.02434
+   }
+  ],
+  "pluck-cellos": [
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_C1_v1_RR1.wav",
+    "sha256": "9032689650e38cb7a967616d15f3434bd52865637200e785bf89c3a1a88b29ce",
+    "layer": 0,
+    "pitch": 35.996,
+    "on": 146,
+    "rms": 0.009124
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_C1_v1_RR2.wav",
+    "sha256": "894bd93d7dded6eb60788b8ebf2fc45e9b542c579995d00b518d67727c2d82e5",
+    "layer": 0,
+    "pitch": 35.998,
+    "on": 197,
+    "rms": 0.008718
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_E1_v1_RR2.wav",
+    "sha256": "49103857fc6279932a03af6b09a2432be3b7f120de7a66307ad1cbd3266fa72d",
+    "layer": 0,
+    "pitch": 39.928,
+    "on": 323,
+    "rms": 0.007582
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_E1_v1_RR1.wav",
+    "sha256": "9fed783345f57619ccc7ac1eff282c4e5ec6ff30b7b935ee96da204efb6b6c59",
+    "layer": 0,
+    "pitch": 39.988,
+    "on": 412,
+    "rms": 0.005136
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_G1_v1_RR2.wav",
+    "sha256": "5adede63f128d450b1f63a5cc306a5fc8405b6cedee0de90b589df8a9830dfc6",
+    "layer": 0,
+    "pitch": 42.882,
+    "on": 276,
+    "rms": 0.020592
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_G1_v1_RR1.wav",
+    "sha256": "4bfeddd80e7dd07d71f627d16b7458231c6b14118b8b8b3fe039ba8b73d88236",
+    "layer": 0,
+    "pitch": 43.03,
+    "on": 103,
+    "rms": 0.01632
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_B1_v1_RR1.wav",
+    "sha256": "33bbfc9664e8536e8931fba5c53ab4e06abeb6f75fc3b6186bcdb159d6000604",
+    "layer": 0,
+    "pitch": 46.892,
+    "on": 0,
+    "rms": 0.012456
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_B1_v1_RR2.wav",
+    "sha256": "197600ab555da6f29b368b898a089f7b8d79f9a6b7388ff3fe86560ad9ca6186",
+    "layer": 0,
+    "pitch": 47.053,
+    "on": 284,
+    "rms": 0.011487
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_D2_v1_RR2.wav",
+    "sha256": "f23062710e77ca46c33fe453874f8730e80b1f7f7a769bcafdf7bcd0b6254460",
+    "layer": 0,
+    "pitch": 49.996,
+    "on": 158,
+    "rms": 0.01692
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_D2_v1_RR1.wav",
+    "sha256": "434925e6b7d154cfa7c17e89ccc8e4a126e01a970cabee22fe09a9fb0e462bb6",
+    "layer": 0,
+    "pitch": 49.997,
+    "on": 119,
+    "rms": 0.005912
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_F2_v1_RR1.wav",
+    "sha256": "ff44e135372083b7c7989fc741c2ebc97bf91f11c5ba7d3c99bcf2c967f6c4e8",
+    "layer": 0,
+    "pitch": 53.027,
+    "on": 60,
+    "rms": 0.011181
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_F2_v1_RR2.wav",
+    "sha256": "f8a1804d48d1b0dfc48ec63e8f8de07834ed1efc83fa9a25584bc295235cc196",
+    "layer": 0,
+    "pitch": 53.106,
+    "on": 325,
+    "rms": 0.007469
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_A2_v1_RR1.wav",
+    "sha256": "3ef328e9c07e58797bb65831edef89b1fc946013a736826b6e380776c91b1f83",
+    "layer": 0,
+    "pitch": 56.964,
+    "on": 0,
+    "rms": 0.020393
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_A2_v1_RR2.wav",
+    "sha256": "819d73e9b58d28c3d3888ed566fa9802b3cb6bf5cdd314931ddeafa529ba1408",
+    "layer": 0,
+    "pitch": 56.972,
+    "on": 0,
+    "rms": 0.018097
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_C3_v1_RR1.wav",
+    "sha256": "63353870ad00cebe9882b96abcceae12480d37b78b62ded6228fb638871e8a81",
+    "layer": 0,
+    "pitch": 59.956,
+    "on": 153,
+    "rms": 0.013721
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_C3_v1_RR2.wav",
+    "sha256": "87abaf14ffe66902002c378a504147861102b67af5f562bb5594835c3d647c33",
+    "layer": 0,
+    "pitch": 59.983,
+    "on": 159,
+    "rms": 0.016488
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_E3_v1_RR1.wav",
+    "sha256": "f0ef78c07d2468a5f762aae1bb23806e0439f5372d872b68fa8967943808f1da",
+    "layer": 0,
+    "pitch": 63.959,
+    "on": 119,
+    "rms": 0.010069
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_E3_v1_RR2.wav",
+    "sha256": "816d282efedc9dcdd67374e2ae7c92433f4dba379150962995e1ed4496eb1fcb",
+    "layer": 0,
+    "pitch": 63.989,
+    "on": 57,
+    "rms": 0.017405
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_G3_v1_RR2.wav",
+    "sha256": "bf3df3868e78d086238c9cbee6721a9c92c3d311d789db863daf9540077c713a",
+    "layer": 0,
+    "pitch": 67.023,
+    "on": 0,
+    "rms": 0.029197
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_G3_v1_RR1.wav",
+    "sha256": "e97f815fbeea50ad5dab06ac6f6f435e7df8981556a38a9a69194900ff2c2b5b",
+    "layer": 0,
+    "pitch": 67.031,
+    "on": 10,
+    "rms": 0.016049
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_B3_v1_RR2.wav",
+    "sha256": "20cc1931f37d67a3d7dd7fbc920fff45005bacd0bb306dbeff69ce8a8dac5e0a",
+    "layer": 0,
+    "pitch": 70.985,
+    "on": 22,
+    "rms": 0.009343
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_B3_v1_RR1.wav",
+    "sha256": "ded9d0b8a7651e21883c937fc4cce2199f0d973ca683fac5d61582093b0f00fa",
+    "layer": 0,
+    "pitch": 71.016,
+    "on": 0,
+    "rms": 0.005705
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_D4_v1_RR1.wav",
+    "sha256": "e1950b741b2aca0a3f2f71b41bb3d5ddefe33a1d93f24a11b3962a64a0bbef06",
+    "layer": 0,
+    "pitch": 73.968,
+    "on": 43,
+    "rms": 0.00726
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_D4_v1_RR2.wav",
+    "sha256": "960c7551e554cf3d2d9ef1cb5f1a7150ee3cdb508ac34c8dc212d81c6e0e7078",
+    "layer": 0,
+    "pitch": 74.015,
+    "on": 8,
+    "rms": 0.008612
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_F4_v1_RR1.wav",
+    "sha256": "0bb67ae171aa7f8a5a1caa6072ec9b5a858622881ad4efc42fb609d7f6015505",
+    "layer": 0,
+    "pitch": 76.722,
+    "on": 0,
+    "rms": 0.003768
+   },
+   {
+    "lib": "vsco",
+    "file": "Strings/Cello Section/pizzT/pizzT_F4_v1_RR2.wav",
+    "sha256": "ab8363414cd632add810a88b62f7e2d1f3a3cb1817b83212c6354e2f98c4ddca",
+    "layer": 0,
+    "pitch": 77.262,
+    "on": 0,
+    "rms": 0.010243
+   }
+  ],
+  "shimmer": [
+   {
+    "lib": "vcsl",
+    "file": "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_asc1.wav",
+    "sha256": "4da1f0ec4ed2d94902a35995faef9ce2bd747a525761c0db7ace093359939693",
+    "layer": 0,
+    "pitch": 60.0,
+    "on": 2688,
+    "rms": 0.005131
+   }
+  ]
+ }
+}
