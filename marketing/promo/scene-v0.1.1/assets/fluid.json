@@ -1,0 +1,116 @@
+{
+ "colours": {
+  "velvet": {
+   "dark": [
+    "#460042",
+    "#53001b",
+    "#360038",
+    "#37004a"
+   ],
+   "light": [
+    "#ffd4f9",
+    "#fedbde",
+    "#fdc9fd",
+    "#f0d4fe"
+   ]
+  },
+  "glass-kites": {
+   "dark": [
+    "#292a55",
+    "#301f59",
+    "#47194b",
+    "#08275a"
+   ],
+   "light": [
+    "#e4e7ff",
+    "#e7e3fe",
+    "#fdddfe",
+    "#d8e6fe"
+   ]
+  },
+  "saltglass": {
+   "dark": [
+    "#02393b",
+    "#35224f",
+    "#342e45",
+    "#471e42"
+   ],
+   "light": [
+    "#c0f6f7",
+    "#ebe2fe",
+    "#ede7ff",
+    "#fedef8"
+   ]
+  },
+  "paper-moons": {
+   "dark": [
+    "#472516",
+    "#3f1f1a",
+    "#3d1b19",
+    "#3d342b"
+   ],
+   "light": [
+    "#fee2d6",
+    "#fedcd5",
+    "#ffd9d5",
+    "#f7ebdf"
+   ]
+  },
+  "slow-orbit": {
+   "dark": [
+    "#022d40",
+    "#001653",
+    "#023638",
+    "#001a39"
+   ],
+   "light": [
+    "#c7ebff",
+    "#cddefe",
+    "#a1faff",
+    "#c3ddfe"
+   ]
+  },
+  "low-tide": {
+   "dark": [
+    "#01272b",
+    "#002529",
+    "#002b2e",
+    "#002023"
+   ],
+   "light": [
+    "#94f2fc",
+    "#9ceef8",
+    "#96f4fb",
+    "#abe7ef"
+   ]
+  },
+  "citrus-hour": {
+   "dark": [
+    "#452802",
+    "#403102",
+    "#530d00",
+    "#432601"
+   ],
+   "light": [
+    "#ffe4c9",
+    "#ffeab5",
+    "#feded6",
+    "#ffe2c7"
+   ]
+  },
+  "copper": {
+   "dark": [
+    "#002b23",
+    "#3c1e01",
+    "#381800",
+    "#442401"
+   ],
+   "light": [
+    "#b7efe1",
+    "#fedcc1",
+    "#fed7be",
+    "#fee1c9"
+   ]
+  }
+ }
+}
