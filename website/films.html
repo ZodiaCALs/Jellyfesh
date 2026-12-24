@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jellyfesh films</title>
+  <meta name="description" content="Every Jellyfesh film to watch or download: v0.1.1 Refrain, v0.1.0 Overture and v0.0.7 Verse.">
+  <link rel="icon" href="assets/icon-ice.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <!-- Every film (marketing/promo), the newest first, each under its version (films.html#v0.1.0):
+       the home page and the README link to them. All are simulated screens with invented songs and
+       covers, labelled as such in the films and here. A film is loaded only when it is played. -->
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="assets/icon-ice.svg" alt="" width="30" height="30"><span>Jellyfesh</span></a>
+      <nav aria-label="Site">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="download.html" data-i18n="nav.download">Download</a>
+        <a href="privacy.html" data-i18n="nav.privacy">Privacy</a>
+        <select class="lang" aria-label="Language"></select>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="films">
+      <div class="wrap">
+        <h2 data-i18n="films.title">Films</h2>
+        <p class="lead" data-i18n="films.lead">Every Jellyfesh film, newest first. Each one shows the version it was made for, so the earlier ones differ from Jellyfesh today.</p>
+
+        <article class="movie" id="v0.1.1" aria-labelledby="refrain">
+          <header>
+            <h3 id="refrain">v0.1.1 Refrain</h3>
+            <p class="length">2:56</p>
+          </header>
+          <figure>
+            <div class="player">
+              <video class="light" controls playsinline preload="none" poster="assets/video/jellyfesh-v0.1.1-refrain.jpg" width="1920" height="1080" aria-labelledby="refrain">
+                <source src="assets/video/jellyfesh-v0.1.1-refrain.mp4" type="video/mp4">
+              </video>
+              <button class="play" type="button" aria-describedby="refrain" hidden><span data-i18n="film.play">Play the film</span></button>
+            </div>
+            <figcaption data-i18n="film.caption" data-version="0.1.1">Simulated screens with sample content, made for v0.1.1. Some features vary by platform and device.</figcaption>
+          </figure>
+          <div class="about">
+            <p data-i18n="films.v011.d">Crisp lyrics and a turning record, any font on your device, six kinds of glass, Radio that reaches further, the Download sheet, AI Lyrics, AI Sorting and much more, in one film.</p>
+            <p><a href="assets/video/jellyfesh-v0.1.1-refrain.mp4" download data-i18n="film.download" data-size="38 MB">Download the film (MP4, 38 MB)</a></p>
+          </div>
+        </article>
+
+        <article class="movie" id="v0.1.0" aria-labelledby="overture">
+          <header>
+            <h3 id="overture">v0.1.0 Overture</h3>
+            <p class="length">2:29</p>
+          </header>
+          <figure>
+            <div class="player">
+              <video controls playsinline preload="none" poster="assets/video/jellyfesh-v0.1.0-overture.jpg" width="1920" height="1080" aria-labelledby="overture">
+                <source src="assets/video/jellyfesh-v0.1.0-overture.mp4" type="video/mp4">
+              </video>
+              <button class="play" type="button" aria-describedby="overture" hidden><span data-i18n="film.play">Play the film</span></button>
+            </div>
+            <figcaption data-i18n="film.caption" data-version="0.1.0">Simulated screens with sample content, made for v0.1.0. Some features vary by platform and device.</figcaption>
+          </figure>
+          <div class="about">
+            <p data-i18n="films.v010.d">Radio, signing in from your phone, downloads your way, AI Lyrics, Customize, AI Sorting and Jellyfesh Pro, in one film.</p>
+            <p><a href="assets/video/jellyfesh-v0.1.0-overture.mp4" download data-i18n="film.download" data-size="31 MB">Download the film (MP4, 31 MB)</a></p>
+          </div>
+        </article>
+
+        <article class="movie" id="v0.0.7" aria-labelledby="verse">
+          <header>
+            <h3 id="verse">v0.0.7 Verse</h3>
+            <p class="length">1:10</p>
+          </header>
+          <figure>
+            <div class="player">
+              <video controls playsinline preload="none" poster="assets/video/jellyfesh-v0.0.7-public-beta.jpg" width="1920" height="1080" aria-labelledby="verse">
+                <source src="assets/video/jellyfesh-v0.0.7-public-beta.mp4" type="video/mp4">
+              </video>
+              <button class="play" type="button" aria-describedby="verse" hidden><span data-i18n="film.play">Play the film</span></button>
+            </div>
+            <figcaption data-i18n="film.caption" data-version="0.0.7">Simulated screens with sample content, made for v0.0.7. Some features vary by platform and device.</figcaption>
+          </figure>
+          <div class="about">
+            <p data-i18n="films.v007.d">AI Lyrics, the lyrics bar, Desktop Lyrics, Customize, Discover, Get Info and comments, in seventy seconds.</p>
+            <p data-i18n="films.v007.note">It says Jellyfesh Pro is free, as it was during the beta. Since v0.1.0, a code unlocks Pro.</p>
+            <p><a href="assets/video/jellyfesh-v0.0.7-public-beta.mp4" download data-i18n="film.download" data-size="23 MB">Download the film (MP4, 23 MB)</a></p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <img class="wm-light" src="assets/wordmark-ink.svg" alt="JELLYFESH" width="80" height="12">
+      <img class="wm-dark" src="assets/wordmark-white.svg" alt="JELLYFESH" width="80" height="12">
+      <span data-i18n="footer.rights">© 2026 Jellyfesh. All rights reserved.</span>
+      <nav aria-label="Legal">
+        <a href="privacy.html" data-i18n="nav.privacy">Privacy</a>
+        <a href="legal/index.html" data-i18n="footer.legal">Legal</a>
+        <a href="THIRD_PARTY_NOTICES.html" data-i18n="footer.notices">Third-party notices</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="assets/site.js"></script>
+</body>
+</html>

@@ -10,7 +10,8 @@ const STRINGS = {
     "hero.download": "Download", "hero.notes": "What’s new",
     "hero.web": "Open Jellyfesh Web", "hero.downloadFor": "Download for {os}", "hero.sample": "Jellyfesh Web with sample music.",
     "hero.film": "Watch the film",
-    "film.eyebrow": "The film", "film.title": "v0.1.0 Overture in two and a half minutes", "film.lead": "Radio, signing in from your phone, downloads your way, AI Lyrics, Customize, AI Sorting and Jellyfesh Pro, in one film.", "film.caption": "Simulated screens with sample content, made for v0.1.0. Some features vary by platform and device.", "film.download": "Download the film (MP4)",
+    "film.eyebrow": "The film", "film.title": "v0.1.1 Refrain in three minutes", "film.caption": "Simulated screens with sample content, made for v{version}. Some features vary by platform and device.", "film.play": "Play the film", "film.download": "Download the film (MP4, {size})",
+    "films.title": "Films", "films.lead": "Every Jellyfesh film, newest first. Each one shows the version it was made for, so the earlier ones differ from Jellyfesh today.", "films.earlier": "Earlier films", "films.all": "All films", "films.v011.d": "Crisp lyrics and a turning record, any font on your device, six kinds of glass, Radio that reaches further, the Download sheet, AI Lyrics, AI Sorting and much more, in one film.", "films.v010.d": "Radio, signing in from your phone, downloads your way, AI Lyrics, Customize, AI Sorting and Jellyfesh Pro, in one film.", "films.v007.d": "AI Lyrics, the lyrics bar, Desktop Lyrics, Customize, Discover, Get Info and comments, in seventy seconds.", "films.v007.note": "It says Jellyfesh Pro is free, as it was during the beta. Since v0.1.0, a code unlocks Pro.",
     "features.title": "Made to be listened to",
     "features.lead": "One small Rust core does the work; each system gets a native app on top.",
     "f1.t": "Every word, on time", "f1.d": "Word-by-word lyrics with translation and romanization, drawn in step with what you hear.",
@@ -113,7 +114,8 @@ const STRINGS = {
     "hero.download": "下载", "hero.notes": "更新内容",
     "hero.web": "打开 Jellyfesh Web", "hero.downloadFor": "下载 {os} 版", "hero.sample": "Jellyfesh Web，播放示例音乐。",
     "hero.film": "观看短片",
-    "film.eyebrow": "短片", "film.title": "两分半钟看 v0.1.0 Overture", "film.lead": "电台、用手机登录、随心下载、AI 歌词、自定义、AI 分类和 Jellyfesh Pro，尽在一部短片。", "film.caption": "模拟画面，示例内容，为 v0.1.0 制作。部分功能因平台和设备而异。", "film.download": "下载短片（MP4）",
+    "film.eyebrow": "短片", "film.title": "三分钟看 v0.1.1 Refrain", "film.caption": "模拟画面，示例内容，为 v{version} 制作。部分功能因平台和设备而异。", "film.play": "播放短片", "film.download": "下载短片（MP4，{size}）",
+    "films.title": "短片", "films.lead": "所有 Jellyfesh 短片，最新的在前。每部展示的都是制作时的版本，因此往期短片与现在的 Jellyfesh 会有不同。", "films.earlier": "往期短片", "films.all": "所有短片", "films.v011.d": "清晰的歌词和转动的黑胶唱片、设备上的任意字体、六种玻璃、延伸更远的电台、下载面板、AI 歌词、AI 分类等等，尽在一部短片。", "films.v010.d": "电台、用手机登录、随心下载、AI 歌词、自定义、AI 分类和 Jellyfesh Pro，尽在一部短片。", "films.v007.d": "AI 歌词、歌词栏、桌面歌词、自定义、发现页、显示简介和评论，七十秒看完。", "films.v007.note": "片中说 Jellyfesh Pro 免费，那是测试期间的情况。自 v0.1.0 起，Pro 用激活码解锁。",
     "features.title": "为聆听而生",
     "features.lead": "由一个小巧的 Rust 内核完成工作，每个系统上都是原生应用。",
     "f1.t": "每个字，都准时", "f1.d": "逐字歌词，含翻译与罗马音，与你听到的声音同步呈现。",
@@ -213,7 +215,8 @@ const STRINGS = {
     "hero.download": "下載", "hero.notes": "更新內容",
     "hero.web": "開啟 Jellyfesh Web", "hero.downloadFor": "下載 {os} 版", "hero.sample": "Jellyfesh Web，播放範例音樂。",
     "hero.film": "觀看短片",
-    "film.eyebrow": "短片", "film.title": "兩分半鐘看 v0.1.0 Overture", "film.lead": "電台、用手機登入、隨心下載、AI 歌詞、自訂、AI 分類與 Jellyfesh Pro，盡在一部短片。", "film.caption": "模擬畫面，範例內容，為 v0.1.0 製作。部分功能因平台和裝置而異。", "film.download": "下載短片（MP4）",
+    "film.eyebrow": "短片", "film.title": "三分鐘看 v0.1.1 Refrain", "film.caption": "模擬畫面，範例內容，為 v{version} 製作。部分功能因平台和裝置而異。", "film.play": "播放短片", "film.download": "下載短片（MP4，{size}）",
+    "films.title": "短片", "films.lead": "所有 Jellyfesh 短片，最新的在前。每部展示的都是製作時的版本，因此先前的短片與現在的 Jellyfesh 會有不同。", "films.earlier": "先前的短片", "films.all": "所有短片", "films.v011.d": "清晰的歌詞和轉動的黑膠唱片、裝置上的任何字體、六種玻璃、延伸更遠的電台、下載面板、AI 歌詞、AI 分類等等，盡在一部短片。", "films.v010.d": "電台、用手機登入、隨心下載、AI 歌詞、自訂、AI 分類與 Jellyfesh Pro，盡在一部短片。", "films.v007.d": "AI 歌詞、歌詞列、桌面歌詞、自訂、探索頁、顯示簡介和評論，七十秒看完。", "films.v007.note": "片中說 Jellyfesh Pro 免費，那是測試期間的情況。自 v0.1.0 起，Pro 用啟用碼解鎖。",
     "features.title": "為聆聽而生",
     "features.lead": "由一個小巧的 Rust 核心完成工作，每個系統上都是原生應用程式。",
     "f1.t": "每個字，都準時", "f1.d": "逐字歌詞，含翻譯與羅馬拼音，與你聽到的聲音同步呈現。",
@@ -313,7 +316,8 @@ const STRINGS = {
     "hero.download": "ダウンロード", "hero.notes": "新機能",
     "hero.web": "Jellyfesh Web を開く", "hero.downloadFor": "{os} 版をダウンロード", "hero.sample": "サンプル音楽を再生中の Jellyfesh Web。",
     "hero.film": "映像を見る",
-    "film.eyebrow": "映像", "film.title": "2 分半で見る v0.1.0 Overture", "film.lead": "ラジオ、スマートフォンからのサインイン、思いどおりのダウンロード、AI 歌詞、カスタマイズ、AI 分類、Jellyfesh Pro を 1 本の映像で。", "film.caption": "画面はシミュレーションで、内容はサンプルです。v0.1.0 向けに制作しました。一部の機能はプラットフォームやデバイスによって異なります。", "film.download": "映像をダウンロード（MP4）",
+    "film.eyebrow": "映像", "film.title": "3 分で見る v0.1.1 Refrain", "film.caption": "画面はシミュレーションで、内容はサンプルです。v{version} 向けに制作しました。一部の機能はプラットフォームやデバイスによって異なります。", "film.play": "映像を再生", "film.download": "映像をダウンロード（MP4、{size}）",
+    "films.title": "映像", "films.lead": "Jellyfesh の映像を新しい順に並べています。どの映像も制作時のバージョンを紹介しているため、以前のものは現在の Jellyfesh と異なるところがあります。", "films.earlier": "これまでの映像", "films.all": "すべての映像", "films.v011.d": "くっきりした歌詞と回るレコード、デバイスにある好きなフォント、6 種類のガラス、さらに広がるラジオ、ダウンロードのシート、AI 歌詞、AI 分類など、たくさんの機能を 1 本の映像で。", "films.v010.d": "ラジオ、スマートフォンからのサインイン、思いどおりのダウンロード、AI 歌詞、カスタマイズ、AI 分類、Jellyfesh Pro を 1 本の映像で。", "films.v007.d": "AI 歌詞、歌詞バー、デスクトップ歌詞、カスタマイズ、発見ページ、「情報を見る」、コメントを 70 秒で。", "films.v007.note": "映像では Jellyfesh Pro が無料とされていますが、これはベータ期間中のことです。v0.1.0 からは、コードで Pro を有効にします。",
     "features.title": "聴くためにつくられました",
     "features.lead": "小さな Rust コアがすべてを担い、各システムにはネイティブのアプリを。",
     "f1.t": "一語一語、ぴったりに", "f1.d": "翻訳とローマ字付きの逐語歌詞を、聴こえる音に合わせて表示します。",
@@ -432,8 +436,9 @@ const t = (key, vars = {}) =>
 
 function applyLanguage() {
   document.documentElement.lang = lang;
+  // A text's {placeholders} come from the element's own data- attributes, else from the page's.
   for (const el of document.querySelectorAll("[data-i18n]")) {
-    el.textContent = t(el.dataset.i18n, window.__vars || {});
+    el.textContent = t(el.dataset.i18n, { ...window.__vars, ...el.dataset });
   }
   for (const el of document.querySelectorAll("[data-i18n-alt]")) el.alt = t(el.dataset.i18nAlt);
   // The hero's Download names the visitor's system when it is one Jellyfesh is made for.
@@ -673,8 +678,30 @@ function setupAppShot() {
   else img.addEventListener("error", hide);
 }
 
+// A film shows its poster under a play button until it is started, then the browser's controls:
+// Chrome's own ignore a click on the picture of a film that has loaded nothing yet. Starting one
+// film pauses the others.
+function setupFilms() {
+  const videos = [...document.querySelectorAll(".player video")];
+  for (const video of videos) {
+    const play = video.parentElement.querySelector(".play");
+    video.controls = false;
+    play.hidden = false;
+    play.addEventListener("click", () => video.play().catch(() => { /* the controls say what went wrong */ }));
+    video.addEventListener("play", () => {
+      const focused = document.activeElement === play;
+      video.controls = true;
+      play.hidden = true;
+      // The keyboard goes on from the button to the film: Space pauses it.
+      if (focused) video.focus({ preventScroll: true });
+      for (const other of videos) if (other !== video) other.pause();
+    });
+  }
+}
+
 setupLanguagePicker();
 applyLanguage();
+setupFilms();
 setupDownloads();
 setupWebLink();
 setupGetTiles();

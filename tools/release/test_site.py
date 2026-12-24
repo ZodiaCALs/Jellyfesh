@@ -11,6 +11,10 @@
   the mock servers: its name ends in -mock-server), and the page says so;
 * every picture states its size, so nothing moves when it loads, and every
   one below the hero loads lazily;
+* every film in assets/video/ is on the films page, with its poster, the size
+  its download states and nothing loaded before it is played; the home page
+  shows the newest, and links to a film (films.html#v0.1.0, from the README
+  and the release notes too) lead to one;
 * the owner's Pro codes controller (admin/, ADR-0032 §4) is linked from no
   page, asks search engines to leave it out, talks only to GitHub's API, and
   build_site.py gives it the list the apps of the build read;
@@ -42,14 +46,23 @@ def strings():
 
 
 class Page(HTMLParser):
-    """The keys, links and pictures of one page."""
+    """The keys, links, pictures and films of one page."""
 
     def __init__(self):
         super().__init__()
         self.keys, self.links, self.images = set(), [], []
+        self.ids, self.films, self.sizes = set(), [], {}
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if a.get("id"):
+            self.ids.add(a["id"])
+        if tag == "video":
+            self.films.append(a)
+        if tag == "source" and a.get("src"):
+            self.films[-1]["src"] = a["src"]
+        if a.get("data-size"):
+            self.sizes[a["href"]] = a["data-size"]
         for name in ("data-i18n", "data-i18n-alt"):
             if a.get(name):
                 self.keys.add(a[name])
@@ -126,6 +139,42 @@ def test_pictures_keep_their_place(problems):
                 problems.append(f"{name}: <img src={src}> below the hero should load lazily")
 
 
+def test_films(problems):
+    found = pages()
+    films = found["films.html"]
+    shown = [film["src"] for film in films.films]
+    for name in sorted(os.listdir(os.path.join(WEBSITE, "assets", "video"))):
+        path = f"assets/video/{name}"
+        if name.endswith(".mp4") and path not in shown:
+            problems.append(f"films.html: {path} is on the website, but not on its films page")
+        if os.path.getsize(os.path.join(WEBSITE, path)) > 50 * 1024 ** 2:
+            problems.append(f"{path}: over 50 MB, more than GitHub recommends for a file")
+    if found["index.html"].films[0]["src"] != shown[0]:
+        problems.append(f"index.html: its film is not the newest on films.html ({shown[0]})")
+    for name, page in found.items():
+        for film in page.films:
+            if film.get("preload") != "none":
+                problems.append(f'{name}: {film["src"]} would load before it is played (preload="none")')
+            if not (film.get("poster") and film.get("width") and film.get("height") and "controls" in film):
+                problems.append(f'{name}: {film["src"]} needs a poster, its width and height, and controls')
+        for path, stated in page.sizes.items():
+            file = os.path.join(WEBSITE, path)
+            size = f"{os.path.getsize(file) / 1024 ** 2:.0f} MB" if os.path.exists(file) else stated
+            if size != stated:
+                problems.append(f"{name}: {path} is {size}, not {stated}")
+        for link in page.links:
+            if link.startswith("films.html#") and link.partition("#")[2] not in films.ids:
+                problems.append(f"{name}: {link} is not on the films page")
+    for name in ("README.md", os.path.join("docs", "releases", "v0.0.7.md")):
+        text = open(os.path.join(ROOT, name), encoding="utf-8").read()
+        for anchor in re.findall(r"/films\.html#([\w.-]+)", text):
+            if anchor not in films.ids:
+                problems.append(f"{name}: films.html#{anchor} is not on the films page")
+        for path in re.findall(r'(?:src|href)="(website/[^"]+)"', text):
+            if not os.path.exists(os.path.join(ROOT, path)):
+                problems.append(f"{name}: {path} does not exist")
+
+
 def test_controller_stays_out_of_sight(problems):
     for name, page in pages().items():
         for link in page.links:
@@ -184,7 +233,7 @@ def main():
     problems = []
     for test in (test_every_string_in_every_language, test_links_and_pictures,
                  test_screenshots_are_labelled_samples, test_pictures_keep_their_place,
-                 test_controller_stays_out_of_sight, test_no_public_beta):
+                 test_films, test_controller_stays_out_of_sight, test_no_public_beta):
         test(problems)
     for problem in problems:
         print(problem)

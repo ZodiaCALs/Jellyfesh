@@ -477,23 +477,35 @@
       </div>
     </section>
 
-    <!-- The v0.1.0 film (marketing/promo, scene-v0.1.0): simulated screens with invented songs and
+    <!-- The newest film (marketing/promo, scene-v0.1.1): simulated screens with invented songs and
          covers, labelled as such in the film and here. The page's copy is a smaller encode of the
-         render (marketing/promo/README.md, "The website's copy"). -->
+         render (marketing/promo/README.md, "The website's copies"). The earlier films are played on
+         films.html, which has them all. -->
     <section class="feature film" id="film" aria-labelledby="film-title">
       <div class="wrap">
         <header class="head reveal">
           <p class="eyebrow" data-i18n="film.eyebrow">The film</p>
-          <h2 class="title" id="film-title" data-i18n="film.title">v0.1.0 Overture in two and a half minutes</h2>
-          <p class="lead" data-i18n="film.lead">Radio, signing in from your phone, downloads your way, AI Lyrics, Customize, AI Sorting and Jellyfesh Pro, in one film.</p>
+          <h2 class="title" id="film-title" data-i18n="film.title">v0.1.1 Refrain in three minutes</h2>
+          <p class="lead" data-i18n="films.v011.d">Crisp lyrics and a turning record, any font on your device, six kinds of glass, Radio that reaches further, the Download sheet, AI Lyrics, AI Sorting and much more, in one film.</p>
         </header>
         <figure class="reveal">
-          <video controls playsinline preload="none" poster="assets/video/jellyfesh-v0.1.0-overture.jpg" width="1920" height="1080">
-            <source src="assets/video/jellyfesh-v0.1.0-overture.mp4" type="video/mp4">
-            <a href="assets/video/jellyfesh-v0.1.0-overture.mp4" data-i18n="film.download">Download the film (MP4)</a>
-          </video>
-          <figcaption data-i18n="film.caption">Simulated screens with sample content, made for v0.1.0. Some features vary by platform and device.</figcaption>
+          <div class="player">
+            <video class="light" controls playsinline preload="none" poster="assets/video/jellyfesh-v0.1.1-refrain.jpg" width="1920" height="1080" aria-labelledby="film-title">
+              <source src="assets/video/jellyfesh-v0.1.1-refrain.mp4" type="video/mp4">
+              <a href="assets/video/jellyfesh-v0.1.1-refrain.mp4" data-i18n="film.download" data-size="38 MB">Download the film (MP4, 38 MB)</a>
+            </video>
+            <button class="play" type="button" aria-describedby="film-title" hidden><span data-i18n="film.play">Play the film</span></button>
+          </div>
+          <figcaption data-i18n="film.caption" data-version="0.1.1">Simulated screens with sample content, made for v0.1.1. Some features vary by platform and device.</figcaption>
         </figure>
+        <div class="earlier reveal">
+          <h3 data-i18n="films.earlier">Earlier films</h3>
+          <a class="all" href="films.html" data-i18n="films.all">All films</a>
+          <ul>
+            <li><a href="films.html#v0.1.0"><span class="poster play"><img src="assets/video/jellyfesh-v0.1.0-overture.jpg" alt="" width="1920" height="1080" loading="lazy" decoding="async"></span><b>v0.1.0 Overture</b> <span class="length">2:29</span></a></li>
+            <li><a href="films.html#v0.0.7"><span class="poster play"><img src="assets/video/jellyfesh-v0.0.7-public-beta.jpg" alt="" width="1920" height="1080" loading="lazy" decoding="async"></span><b>v0.0.7 Verse</b> <span class="length">1:10</span></a></li>
+          </ul>
+        </div>
       </div>
     </section>
 

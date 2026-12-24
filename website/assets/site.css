@@ -342,15 +342,62 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .home .duo figcaption { grid-area: 2 / 1; position: relative; z-index: 2; margin-top: calc(6% + 24px); }
 .foryou .duo { margin-bottom: 0; }
 
-/* Download: a tile per platform; the visitor's own is ringed in the accent. */
-/* The v0.1.0 film: 16:9 in the cards' corners and shadow, on the film's own black until it
-   loads, its label under it. */
+/* The films: 16:9 in the cards' corners and shadow, on the film's own black (or its pale blue)
+   until the poster loads, the label under it. */
 .film figure { margin: 40px 0 0; }
-.film video {
-  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-l);
-  background: #0c0f16; box-shadow: var(--shadow-2); border: 1px solid var(--line);
+.player { position: relative; }
+.player video {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-l);
+  background: #0c0f16 padding-box; box-shadow: var(--shadow-2); border: 1px solid var(--line);
+}
+.player video.light { background-color: #dce8fb; }
+.length { color: var(--ink-50); font-variant-numeric: tabular-nums; }
+
+/* The play mark on a poster, under its title: on a film it is a button the size of the picture,
+   shown until the film is started (site.js); on an earlier film's card it is only a mark. */
+.play::after {
+  content: ""; position: absolute; top: 85%; left: 50%; translate: -50% -50%; width: max(44px, 7%); aspect-ratio: 1;
+  background: url("play.svg") center / contain no-repeat; transition: scale 0.16s var(--ease);
+}
+.play:hover::after, a:hover .play::after { scale: 1.08; }
+.player .play { position: absolute; inset: 0; padding: 0; border: 0; border-radius: var(--radius-l); background: none; cursor: pointer; }
+.player .play[hidden] { display: none; }
+.player .play span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The earlier films under the newest one, each to its place on films.html. */
+.earlier { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 16px; margin-top: 56px; }
+.earlier h3 { margin: 0; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.15; letter-spacing: -0.015em; }
+.earlier .all { font-weight: 600; }
+.earlier ul { grid-column: 1 / -1; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 2.4vw, 24px); margin: 0; padding: 0; }
+.earlier li a { display: block; color: var(--ink-90); border-radius: var(--radius-l); }
+.earlier li a:hover { text-decoration: none; }
+.earlier .poster { position: relative; display: block; margin-bottom: 10px; }
+.earlier .poster::after { width: max(28px, 8.5%); }
+.earlier .poster img { width: 100%; height: auto; border-radius: var(--radius-l); box-shadow: var(--shadow-2); border: 1px solid var(--line); }
+
+/* The films page: each film beside what it shows; on a narrow window its name, the film, the rest. */
+.movie {
+  display: grid; grid-template: "film name" auto "film about" 1fr / minmax(0, 7fr) minmax(0, 4fr);
+  column-gap: clamp(28px, 4vw, 52px); margin-top: 56px; scroll-margin-top: calc(var(--top-h) + 28px);
+}
+.lead + .movie { margin-top: 0; }
+.movie header { grid-area: name; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 14px; }
+.movie h3 { margin: 0; font-size: clamp(22px, 2.3vw, 28px); line-height: 1.15; letter-spacing: -0.015em; }
+.movie .length { margin: 0; font-size: 17px; }
+.movie figure { grid-area: film; margin: 0; }
+.movie figcaption { margin-top: 10px; color: var(--ink-50); font-size: 13px; }
+.movie .about { grid-area: about; color: var(--ink-70); }
+.movie .about p { margin: 0 0 14px; }
+@media (max-width: 899px) {
+  .movie { grid-template: "name" "film" "about" / minmax(0, 1fr); }
+  .movie .about { margin-top: 14px; }
+}
+@media (max-width: 520px) {
+  .earlier .poster img { border-radius: var(--radius-m); }
+  .earlier .poster::after { top: 81%; width: 24px; }
 }
 
+/* Download: a tile per platform; the visitor's own is ringed in the accent. */
 .get { position: relative; overflow: hidden; padding: 112px 0 96px; text-align: center; }
 .get .glow { opacity: 1; inset: 0 -10% -30%; }
 .get .head { position: relative; z-index: 1; }
