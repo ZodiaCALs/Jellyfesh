@@ -1,17 +1,23 @@
 # Credits
 
-For both films: the v0.1.0 "Overture" film (`scene-v0.1.0/`) and the v0.0.7
-public beta film (`scene/`).
+For all three films: the v0.1.1 "Refrain" film (`scene-v0.1.1/`), the v0.1.0
+"Overture" film (`scene-v0.1.0/`) and the v0.0.7 public beta film (`scene/`).
 
 ## Typefaces
 
-All four are under the SIL Open Font License 1.1; each licence is in
-`fonts/` next to its font. The files are the Latin subsets served by Google
-Fonts (fonts.google.com), unmodified.
+All are under the SIL Open Font License 1.1; each licence is in `fonts/`
+next to its font. Unless the table says otherwise, the files are the Latin
+subsets served by Google Fonts (fonts.google.com), unmodified; Open Sans,
+Fraunces and Caveat come from Fontsource's packages of them
+(`@fontsource-variable/…` on npm), also unmodified.
 
 | Font | Used for | Copyright | Licence |
 | --- | --- | --- | --- |
-| Inter (variable, with optical sizes) | All type, and the apps' system font in the simulated screens | Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter) | SIL OFL 1.1, `fonts/OFL-Inter.txt` |
+| Open Sans | The v0.1.1 film's own type, and one of the fonts chosen in its Typeface scene | Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans) | SIL OFL 1.1, `fonts/OFL-OpenSans.txt` |
+| Inter (variable, with optical sizes) | All type in the two older films, and the apps' system font in every film's simulated screens | Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter) | SIL OFL 1.1, `fonts/OFL-Inter.txt` |
+| Fraunces | A font chosen in the v0.1.1 film's Typeface scene | Copyright 2020 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces) | SIL OFL 1.1, `fonts/OFL-Fraunces.txt` |
+| Caveat | A font chosen in the v0.1.1 film's Typeface scene | Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat) | SIL OFL 1.1, `fonts/OFL-Caveat.txt` |
+| Noto Sans CJK 2.004, Medium | The names 简体中文, 繁體中文 and 日本語 in the v0.1.1 film. Modified: each `NotoSans…-names.woff2` holds only the characters of one name | Copyright 2014–2021 Adobe (http://www.adobe.com/) | SIL OFL 1.1, `fonts/OFL-NotoSansCJK.txt` |
 | Nunito | "Rounded" in the Customize scenes | Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) | SIL OFL 1.1, `fonts/OFL-Nunito.txt` |
 | Source Serif 4 | "Serif" in the Customize scenes | Copyright 2014 The Source Serif 4 Project Authors (https://github.com/adobe-fonts/source-serif) | SIL OFL 1.1, `fonts/OFL-SourceSerif4.txt` |
 | JetBrains Mono | "Monospaced" in the Customize scenes; the name picker's marks and the code field in the v0.1.0 film, where the apps use the system's monospaced face | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | SIL OFL 1.1, `fonts/OFL-JetBrainsMono.txt` |
@@ -21,10 +27,23 @@ faces. In the films these open faces stand in for them.
 
 ## Music
 
-Original, made for the films by `music/make_music_v0.1.0.py` (v0.1.0, a new
-piece in F major at 100 BPM) and `music/make_music.py` (v0.0.7): synthesised
-from sine waves and noise with numpy, with no samples, loops or recordings
-of any kind. Their compositions and the code are part of Jellyfesh.
+Original, composed for the films; the compositions and the code are part of
+Jellyfesh. No loops, phrases or recordings of anyone's performance are used.
+
+* **v0.1.1:** "Refrain", a waltz in D flat major at 90 BPM
+  (`music/make_music_v0.1.1.py`). It is played with recordings of single
+  notes from two libraries by Versilian Studios, both dedicated to the
+  public domain under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): VSCO 2
+  Community Edition (https://github.com/sgossner/VSCO-2-CE) and the
+  Versilian Community Sample Library, VCSL
+  (https://github.com/sgossner/VCSL). `music/samples_v0.1.1.json` lists
+  every file used, with its commit and SHA-256. CC0 asks for no credit;
+  thank you all the same. The recordings are fetched when the music is made
+  and are not part of this repository.
+* **v0.1.0:** a piece in F major at 100 BPM (`music/make_music_v0.1.0.py`),
+  and **v0.0.7** (`music/make_music.py`): synthesised from sine waves and
+  noise with numpy, with no samples.
 
 ## Sample content
 
@@ -35,7 +54,7 @@ servers' addresses are in 192.0.2.0/24, a block kept for documentation
 (RFC 5737) that no real server uses, and the QR code on the sign-in sheet
 (`assets/qr/quick-connect.json`) encodes one of them, drawn with the qrcode
 crate (MIT or Apache-2.0) the way Jellyfesh's core draws QR codes. The
-Jellyfesh Pro code typed in the v0.1.0 film is made up and unlocks nothing.
+Jellyfesh Pro codes typed in the films are made up and unlock nothing.
 Any likeness to real releases or people is unintended.
 
 ## Jellyfesh's own material
@@ -55,7 +74,9 @@ the plugins and `docs/ui.md`).
 ## Names
 
 macOS and SwiftUI are trademarks of Apple Inc.; Windows, WinUI and Edge of
-Microsoft Corporation; Android, Jetpack Compose and Chrome of Google LLC;
+Microsoft Corporation (the v0.1.1 film is styled after product films like
+Microsoft's, but isn't made, endorsed or sponsored by Microsoft); Android,
+Jetpack Compose and Chrome of Google LLC;
 Linux® is the registered trademark of Linus Torvalds. Spotify is a trademark
 of Spotify AB, QQ Music of Tencent, and NetEase Cloud Music of NetEase, Inc.
 Jellyfin, Navidrome, Subsonic, OpenSubsonic, Airsonic, Gonic, GTK, Svelte
