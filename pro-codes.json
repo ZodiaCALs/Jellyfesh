@@ -1,6 +1,6 @@
 {
-  "format": 1,
+  "format": 2,
   "key_id": 1,
-  "payload": "{\"version\":2,\"updated_ms\":1797334936581,\"check_at_launch\":true,\"codes\":[{\"hash\":\"2ece7975daf1dbbb82c1cba78f594fcee05d44b64f589b113fd0b64b7187afcb\",\"added\":\"2026-12-14\"},{\"hash\":\"be4adebafc17107225d90fd9a98a88e7581c46e0e0c308cb96924264aee8d26a\",\"added\":\"2026-12-15\"}]}",
-  "signature": "ea03b8cb8f0bc66a7082c8f3c6d6ccaab5240f80fbdcdd1f7094bce4fbd84750f2d829385fe18934cdcbea92dbcc411408afef44ea8dd51318d11f0848ecfd06"
+  "payload": "{\"version\":3,\"updated_ms\":1798302782696,\"check_at_launch\":true,\"codes\":[{\"hash\":\"2ece7975daf1dbbb82c1cba78f594fcee05d44b64f589b113fd0b64b7187afcb\",\"added\":\"2026-12-14\"},{\"hash\":\"be4adebafc17107225d90fd9a98a88e7581c46e0e0c308cb96924264aee8d26a\",\"added\":\"2026-12-15\"},{\"hash\":\"cc4605e90618e3b85d07b3bc19bdb5db4c65232f25a6193cfc5d3ec83998b281\",\"lock\":\"bd577a869dc8dd23bc181380db1f38ee5504095b90bba4ac230534591263e9cf\",\"added\":\"2026-12-26\",\"devices\":1,\"code\":\"xnCqo72/cXimsOXUk8UbDT/uG/3hoE1Cq8OOTuaS9jYxKjfgJOpW1LLrlNZXLZr0\"}]}",
+  "signature": "03cfb2ec58fe9b5cc6664e415655a21b904ced7fdeb34e7fb118c9073432fb8d33b7c98a86dae6076f40174104b8e4af47356a5b3d5fbabc1e3bce6922838601"
 }
