@@ -38,6 +38,25 @@ struct ShellLayout: Equatable {
     /// The icon rail: the same panel, as wide as a 44 pt target and its margins.
     static let railWidth: CGFloat = 68
 
+    /// The sidebar's rows: the web's 42 pt, lower in a window with no room for all of them. From
+    /// 36 pt on the list scrolls instead.
+    static let rowHeights: ClosedRange<CGFloat> = 36...42
+    /// The rail's circles in the same way, the largest that all fit.
+    static let railCircles: [CircleSize] = [.large, .bar, .page]
+
+    /// The height of the sidebar's rows in a panel `height` high, `other` of which its margins, the
+    /// wordmark and the gaps take.
+    static func rowHeight(rows: Int, other: CGFloat, height: CGFloat) -> CGFloat {
+        guard rows > 0 else { return rowHeights.upperBound }
+        let room = ((height - other) / CGFloat(rows)).rounded(.down)
+        return min(max(room, rowHeights.lowerBound), rowHeights.upperBound)
+    }
+
+    /// The size of the rail's circles in a panel `height` high, `other` of which is taken.
+    static func railCircle(rows: Int, other: CGFloat, height: CGFloat) -> CircleSize {
+        railCircles.first { other + CGFloat(rows) * $0.side <= height } ?? .page
+    }
+
     /// The top bar, as far from the window's edges as the panel. The pages scroll out under it, in a
     /// short fade.
     static let topBarHeight: CGFloat = 56

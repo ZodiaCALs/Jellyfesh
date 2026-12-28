@@ -4,9 +4,10 @@
 // and Sources, and at its foot Open Files… and Settings; while the core scans, the scan's progress
 // above them. A panel of Mist glass (it carries text; Misty 1.2 clause 11.4, docs/ui.md v0.0.10)
 // with `r-2xl` corners and `shadow-1`, 12 pt from the window's edges; solid Cloud when transparency
-// is reduced. The places are the web's rows: 42 pt high, the chosen one in accent text on
-// `accent-soft`, the artwork's accent or the person's own colour and never the system's blue
-// (PRI-05). A customized look lists the places it shows in its order (ADR-0020).
+// is reduced. The places are the web's rows: 42 pt high (lower in a low window, so that they all
+// show; ShellLayout), the chosen one in accent text on `accent-soft`, the artwork's accent or the
+// person's own colour and never the system's blue (PRI-05). A customized look lists the places it
+// shows in its order (ADR-0020).
 
 import AppKit
 import SwiftUI
@@ -16,50 +17,72 @@ struct SidebarPanel: View {
     @Environment(Router.self) private var router
     @Environment(\.look) private var look
 
+    /// Between two rows of the list.
+    private static let gap: CGFloat = 3
+    private static let markSide: CGFloat = 32
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Wordmark()
-                .padding(.horizontal, 10)
-                .padding(.bottom, Tokens.Space.s6)
-            FadingList {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(SidebarItem.panelEntries(for: look), id: \.self) { entry in
-                        switch entry {
-                        case .place(let item):
-                            PanelItem(title: item.title, symbol: item.symbol, selected: router.selection == item) {
-                                router.show(item)
+        let entries = SidebarItem.panelEntries(for: look)
+        GeometryReader { panel in
+            let rowHeight = Self.rowHeight(entries, height: panel.size.height)
+            VStack(alignment: .leading, spacing: 0) {
+                Wordmark(side: Self.markSide)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, Tokens.Space.s6)
+                FadingList {
+                    VStack(alignment: .leading, spacing: Self.gap) {
+                        ForEach(entries, id: \.self) { entry in
+                            switch entry {
+                            case .place(let item):
+                                PanelItem(title: item.title, symbol: item.symbol, selected: router.selection == item,
+                                          height: rowHeight) {
+                                    router.show(item)
+                                }
+                            case .separator:
+                                PanelSeparator()
                             }
-                        case .separator:
-                            PanelSeparator()
                         }
                     }
                 }
-            }
-            ScanStatus()
-            VStack(alignment: .leading, spacing: 2) {
-                PanelItem(title: "Open Files…", symbol: OpenFilesButton.symbol, selected: false) {
-                    FilePanels.chooseAudioFiles { urls in model.open(urls) }
+                ScanStatus()
+                VStack(alignment: .leading, spacing: 2) {
+                    PanelItem(title: "Open Files…", symbol: OpenFilesButton.symbol, selected: false,
+                              height: rowHeight) {
+                        FilePanels.chooseAudioFiles { urls in model.open(urls) }
+                    }
+                    .disabled(model.startupError != nil)
+                    PanelItem(title: SidebarItem.settings.title, symbol: SidebarItem.settings.symbol,
+                              selected: router.selection == .settings, height: rowHeight) {
+                        router.show(.settings)
+                    }
                 }
-                .disabled(model.startupError != nil)
-                PanelItem(title: SidebarItem.settings.title, symbol: SidebarItem.settings.symbol,
-                          selected: router.selection == .settings) {
-                    router.show(.settings)
-                }
+                .padding(.top, Tokens.Space.s2)
             }
-            .padding(.top, Tokens.Space.s2)
+            .padding(.vertical, Tokens.Space.s5)
+            .padding(.horizontal, Tokens.Space.s3)
         }
-        .padding(.vertical, Tokens.Space.s5)
-        .padding(.horizontal, Tokens.Space.s3)
         .frame(width: ShellLayout.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .modifier(PanelGlass())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Library sections"))
     }
+
+    /// The rows' height, with Open Files… and Settings among them, in a panel this high.
+    private static func rowHeight(_ entries: [PanelEntry], height: CGFloat) -> CGFloat {
+        let lines = entries.filter { $0 == .separator }.count
+        let gaps = CGFloat(max(0, entries.count - 1)) * gap + 2
+        let other = 2 * Tokens.Space.s5 + markSide + Tokens.Space.s6 + CGFloat(lines) * PanelSeparator.height + gaps
+            + Tokens.Space.s2
+        return ShellLayout.rowHeight(rows: entries.count - lines + 2, other: other, height: height)
+    }
 }
 
 /// The line between the library's places and Search and Sources.
 struct PanelSeparator: View {
+    /// With its margins.
+    static let height: CGFloat = 1 + 2 * Tokens.Space.s2
+
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -133,11 +156,12 @@ struct AppMark: View {
 
 /// The app's icon and name at the top of the panel.
 private struct Wordmark: View {
+    var side: CGFloat
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: 11) {
-            AppMark(side: 32)
+            AppMark(side: side)
             Text(verbatim: "Jellyfesh")
                 .lookFont(size: 16, weight: .bold)
                 .tracking(-0.16)
@@ -154,6 +178,7 @@ private struct PanelItem: View {
     var title: LocalizedStringKey
     var symbol: String
     var selected: Bool
+    var height: CGFloat
     var action: () -> Void
 
     @Environment(\.palette) private var palette
@@ -175,7 +200,7 @@ private struct PanelItem: View {
             }
             .foregroundStyle(foreground)
             .padding(.horizontal, Tokens.Space.s3)
-            .frame(minHeight: 42)
+            .frame(minHeight: height)
             .background(shape.fill(background))
             .contentShape(shape)
         }

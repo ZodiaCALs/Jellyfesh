@@ -41,6 +41,25 @@ final class PlacesLayoutTests: XCTestCase {
         XCTAssertFalse(ShellLayout(width: 1180, navigation: .topBar).searchInBar(for: LookStyle(state: state)))
     }
 
+    /// The panel is 52 pt lower than its window: the title bar's 28 pt and two margins.
+    func testRowsGetLowerBeforeThePlacesScroll() {
+        func rows(_ window: CGFloat) -> CGFloat { ShellLayout.rowHeight(rows: 12, other: 153, height: window - 52) }
+        XCTAssertEqual(rows(760), 42, "the window the app opens with")
+        XCTAssertEqual(rows(684), 39)
+        XCTAssertLessThanOrEqual(153 + 12 * rows(684), 684 - 52, "every place shows")
+        XCTAssertEqual(rows(600), 36, "the lowest window: from here the list scrolls")
+        XCTAssertEqual(rows(2000), 42)
+        XCTAssertEqual(ShellLayout.rowHeight(rows: 0, other: 0, height: 100), 42)
+    }
+
+    func testTheRailTakesTheLargestCirclesThatAllFit() {
+        func circle(_ window: CGFloat) -> CircleSize { ShellLayout.railCircle(rows: 12, other: 139, height: window - 52) }
+        XCTAssertEqual(circle(760), .large)
+        XCTAssertEqual(circle(684), .bar)
+        XCTAssertEqual(circle(640), .page)
+        XCTAssertEqual(circle(600), .page, "from here the list scrolls")
+    }
+
     func testMessagesStartUnderTheBar() {
         XCTAssertEqual(28 + ShellLayout.topBarClearance, ShellLayout.margin + ShellLayout.topBarHeight)
     }
