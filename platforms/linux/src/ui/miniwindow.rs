@@ -87,6 +87,12 @@ pub fn open() {
         .default_width(360)
         .build();
     window.add_css_class("mini-window");
+    // Previous and Next are the app's actions. The window is none of the
+    // application's own, or it would keep it running once the main window
+    // has closed.
+    if let Some(application) = gtk::gio::Application::default() {
+        window.insert_action_group("app", Some(&application));
+    }
 
     // The cover, the title and the artist, and the lyrics line.
     let art = Art::new(56, 12.0);
