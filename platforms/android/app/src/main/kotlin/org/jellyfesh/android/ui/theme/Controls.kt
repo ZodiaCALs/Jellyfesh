@@ -56,14 +56,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
@@ -123,13 +126,20 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
     }
 }
 
-/** Misty's focus ring for keyboards, D-pads and switch access: 2 dp of field, then 4 dp of accent. */
+/**
+ * Misty's focus ring for keyboards, D-pads and switch access: 2 dp of field, then 4 dp of accent.
+ * Drawn over the control, so a control that takes the focus keeps its size.
+ */
 @Composable
 fun Modifier.focusRing(interaction: MutableInteractionSource, shape: androidx.compose.ui.graphics.Shape = CircleShape): Modifier {
     val focused by interaction.collectIsFocusedAsState()
     if (!focused) return this
     val colors = Jf.colors
-    return border(4.dp, colors.accentText, shape).padding(2.dp).border(2.dp, colors.sky, shape)
+    return drawWithContent {
+        drawContent()
+        inset(1.dp.toPx()) { drawOutline(shape.createOutline(size, layoutDirection, this), colors.accentText, style = Stroke(2.dp.toPx())) }
+        inset(3.dp.toPx()) { drawOutline(shape.createOutline(size, layoutDirection, this), colors.sky, style = Stroke(2.dp.toPx())) }
+    }
 }
 
 /** A glyph button: transparent at rest, a soft fill and 92 % while pressed. */

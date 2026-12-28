@@ -14,8 +14,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -281,6 +284,25 @@ fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp
             val end = size.height - bottom.toPx()
             val start = end - fade.toPx()
             drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = start, endY = end), blendMode = BlendMode.DstIn)
+        }
+
+/**
+ * Fades what this draws towards its top and bottom edge, over [fraction] of its height at each (the
+ * lyrics pane's, as on the Mac), so lines leave softly instead of being cut. One layer and two
+ * gradients, made again only for another size: nothing is worked out per frame.
+ */
+fun Modifier.fadeEdges(fraction: Float): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithCache {
+            val band = Size(size.width, size.height * fraction)
+            val foot = Offset(0f, size.height - band.height)
+            val top = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = band.height)
+            val bottom = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = foot.y, endY = size.height)
+            onDrawWithContent {
+                drawContent()
+                drawRect(top, size = band, blendMode = BlendMode.DstIn)
+                drawRect(bottom, topLeft = foot, size = band, blendMode = BlendMode.DstIn)
+            }
         }
 
 /** [topEdgeFade] under the status bar and a little below it, in the field colour. */
