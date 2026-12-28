@@ -182,14 +182,24 @@ struct NowPlayingBar: View {
     @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
     @Environment(SourcesStore.self) private var sources
-    @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
 
     var body: some View {
         @Bindable var router = router
         let comments = CommentsModel.item(for: playback.nowPlaying?.track, remote: playback.isRemote,
                                           showsComments: { sources.plugin($0)?.hasComments == true }) != nil
-        ZStack {
+        StageBarColumns(spacing: Tokens.Space.s2) {
+            Button {
+                router.showNowPlaying(false, reduceMotion: !effects.animates)
+            } label: {
+                Label("Library", systemImage: "chevron.left")
+            }
+            .buttonStyle(PillButtonStyle(size: .bar))
+            .keyboardShortcut(.escape, modifiers: [])
+            .accessibilityLabel(Text("Back to Library"))
+            .help(Text("Back to Library"))
+            .nowPlayingFrame("Library")
+
             SegmentedControl(
                 selection: $router.panel,
                 options: Self.panes(comments: comments),
@@ -203,17 +213,6 @@ struct NowPlayingBar: View {
             .nowPlayingFrame("views")
 
             HStack(spacing: Tokens.Space.s2) {
-                Button {
-                    router.showNowPlaying(false, reduceMotion: !effects.animates)
-                } label: {
-                    Label("Library", systemImage: "chevron.left")
-                }
-                .buttonStyle(PillButtonStyle(size: .bar))
-                .keyboardShortcut(.escape, modifiers: [])
-                .accessibilityLabel(Text("Back to Library"))
-                .help(Text("Back to Library"))
-                .nowPlayingFrame("Library")
-                Spacer(minLength: 0)
                 NowPlayingToolButtons()
                     .nowPlayingFrame("tools")
                 NowPlayingMiniPlayerButton()
@@ -235,6 +234,30 @@ struct NowPlayingBar: View {
             panes.append(.init(value: .comments, title: "Comments"))
         }
         return panes
+    }
+}
+
+/// The bar's three parts: one at each end, and one in the window's middle, which moves aside in a
+/// narrow window instead of lying over the buttons at an end (LuminousGeometry.barMiddle).
+private struct StageBarColumns: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let own = sizes.reduce(0) { $0 + $1.width } + CGFloat(max(sizes.count - 1, 0)) * spacing
+        return CGSize(width: proposal.replacingUnspecifiedDimensions(by: CGSize(width: own, height: 0)).width,
+                      height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let middle = LuminousGeometry.barMiddle(width: bounds.width, leading: sizes[0].width, middle: sizes[1].width,
+                                                trailing: sizes[2].width, spacing: spacing)
+        let starts = [0, middle, bounds.width - sizes[2].width]
+        for (subview, start) in zip(subviews, starts) {
+            subview.place(at: CGPoint(x: bounds.minX + start, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+        }
     }
 }
 

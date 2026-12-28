@@ -336,6 +336,17 @@ enum LuminousGeometry {
         return (wide ? SeekGeometry.barHeight : Tokens.Player.miniHeight) + playerMargin
     }
 
+    /// Where the middle part of a bar begins, between a part at each end: in the bar's middle while
+    /// it fits there, else as near to it as leaves `spacing` to both ends. Where it does not fit at
+    /// all, it runs as far over the one end as over the other.
+    static func barMiddle(width: CGFloat, leading: CGFloat, middle: CGFloat, trailing: CGFloat,
+                          spacing: CGFloat) -> CGFloat {
+        let first = leading + spacing
+        let last = width - trailing - spacing - middle
+        guard first <= last else { return (first + last) / 2 }
+        return min(max((width - middle) / 2, first), last)
+    }
+
     /// The artwork on the stage: 380 pt, smaller when the window leaves less room (the top bar, the
     /// dock and the title under the artwork take about 370 pt of the height).
     static func stageArtworkSide(width: CGFloat, height: CGFloat) -> CGFloat {
