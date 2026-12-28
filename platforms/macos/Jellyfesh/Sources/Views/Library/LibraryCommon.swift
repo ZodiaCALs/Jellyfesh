@@ -107,7 +107,7 @@ enum CardControl: Hashable {
 
 /// "Play {title}" among VoiceOver's actions on a card that plays, which shows its play button only
 /// on hover or focus; VoiceOver's Show Menu opens the card's menu.
-private struct CardPlayAction: ViewModifier {
+struct CardPlayAction: ViewModifier {
     var title: String
     var play: (() -> Void)?
 
