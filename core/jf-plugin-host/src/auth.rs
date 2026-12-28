@@ -379,7 +379,7 @@ impl Driver {
             ctx.owner = owner;
             let _ = tx.send(job(ctx));
         });
-        if !self.scheduler.submit(&self.plugin, job) {
+        if !self.scheduler.submit(&self.plugin, job, false) {
             return Ok(Err("The plugin is not available.".into()));
         }
         let deadline = self.remaining()?;

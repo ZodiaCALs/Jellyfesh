@@ -92,8 +92,10 @@ Every method you leave out answers `unsupported`, and the host only calls
 what the manifest declares. Things to know:
 
 * **State.** Methods are associated functions; the host may restart an
-  instance at any time (after a trap, a limit, or a password sign-in). Keep
-  caches in `thread_local!` cells, anything that must last in `kv` (at most
+  instance at any time (after a trap, a limit, a password sign-in, or when
+  the person presses Refresh). Keep caches in `thread_local!` cells: Refresh
+  empties them, so an answer kept for a few minutes never makes it stale.
+  Keep anything that must last in `kv` (at most
   1 MiB), and credentials in `kv::secret` (the system keystore). Never store
   a password: during a password-exchange sign-in the host refuses to store
   any value that contains it. Tie stored credentials to the server address
@@ -107,7 +109,10 @@ what the manifest declares. Things to know:
 * **Network.** `[network] allow` lists fixed host names (https only) or
   `${settings.<key>}`, the origin the person entered, which may be on the
   local network (`core/jf-plugin-host/src/manifest.rs`). Redirects are
-  re-checked; `max_rps` is capped at 20.
+  re-checked; `max_rps` is capped at 20. A plugin may send `max_rps`
+  requests at once and that many a second after them; further requests wait
+  for their turn inside `send`, up to 10 s a call in addition to its own
+  time, and get `timeout` after that.
 * **Items.** Ids are yours and opaque to the host: make them stable and tell
   your kinds apart (the official plugins use `tr:`, `al:`, `ar:`, `pl:`, `f:`
   prefixes). Lyrics, artwork and recommendation calls may get items from
@@ -118,7 +123,13 @@ what the manifest declares. Things to know:
   return `next: None` on the last page and `total` when the service says.
 * **Errors.** `auth-required` makes the app offer to sign in again,
   `not-found`, `network`, `service(text)` (shown to the person), `internal`
-  for bugs. HTTP failures convert with `?`.
+  for bugs. HTTP failures convert with `?`. Return `rate-limited` when the
+  service says it is asked too often, in whatever way it says so (HTTP 429,
+  503, a code of its own), and never retry in the plugin: Jellyfesh asks
+  again by itself after growing waits, or after the time in the service's
+  `Retry-After`, with the same cursor, and says that the service is busy
+  only when that takes long (ADR-0053). Keep what a call already read, so
+  that asking again costs only the request that failed.
 * **Streams and images.** Put credentials in `StreamInfo::headers` (and
   `ImageRef::headers`) rather than in URLs where the service allows it; set
   `expires_at_ms` when the URL stops working. Item artwork may be stored with
@@ -127,9 +138,14 @@ what the manifest declares. Things to know:
   `submit`), `api-key`, `qr` (a QR code or, with `show-code`, a code to type
   elsewhere, then `poll`), `oauth` (PKCE in the system browser) and
   `cookie-import`. The WIT `auth` interface documents each flow.
-* **Limits.** About 200 ms of CPU per call (2 s for `auth.begin`), 10 s of
-  wall time (30 s for sign-in steps), 64 MiB of memory, 16 MiB per HTTP
-  response. Waiting for HTTP does not count as CPU.
+* **Limits.** About 200 ms of CPU per call (2 s for `auth.begin`) and 100 ms
+  more for every MiB the call receives, 10 s of wall time (30 s for sign-in
+  steps), 64 MiB of memory, 16 MiB per HTTP response. Waiting for HTTP does
+  not count as CPU.
+* **Requests.** Ask for as much at once as the service's own clients do, and
+  for nothing twice: services count requests. Calls the person waits for run
+  before the ones Jellyfesh makes in the background, such as the rest of a
+  long list, but a call that has begun is not interrupted: keep them short.
 
 ### API 1.1: links and remote control
 

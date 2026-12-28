@@ -26,6 +26,8 @@ pub(crate) type Job = Box<dyn FnOnce(&mut JobContext<'_>) + Send>;
 #[derive(Default)]
 pub(crate) struct Slot {
     pub queue: VecDeque<Job>,
+    /// Calls nobody is waiting for (`PluginHost::in_background`): they run when `queue` is empty.
+    pub later: VecDeque<Job>,
     /// In the pool's ready queue or running on a worker.
     pub scheduled: bool,
     /// Uninstalled: accept no more work.
@@ -38,10 +40,28 @@ impl std::fmt::Debug for Slot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Slot")
             .field("queued", &self.queue.len())
+            .field("later", &self.later.len())
             .field("scheduled", &self.scheduled)
             .field("closed", &self.closed)
             .field("live", &self.instance.is_some())
             .finish()
+    }
+}
+
+impl Slot {
+    /// The next call to run.
+    pub(crate) fn next(&mut self) -> Option<Job> {
+        self.queue.pop_front().or_else(|| self.later.pop_front())
+    }
+
+    pub(crate) fn is_idle(&self) -> bool {
+        self.queue.is_empty() && self.later.is_empty()
+    }
+
+    /// Drops the pending calls, which disconnects their replies.
+    pub(crate) fn clear(&mut self) {
+        self.queue.clear();
+        self.later.clear();
     }
 }
 
