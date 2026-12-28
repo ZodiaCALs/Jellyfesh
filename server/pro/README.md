@@ -15,14 +15,16 @@ daily counts, and signs devices out for it. The owner's steps to set it up are i
 | `src/protocol.ts` | the list (formats 1 and 2), locks, signed answers and admin requests, as `core/jf-licence` |
 | `src/retention.ts` | how long records are kept; run daily by the cron trigger |
 | `migrations/` | the database's tables, applied by the workflow before each deploy |
+| `deploy/account.mjs` | the workflow's first step: whether Cloudflare accepts the two secrets, in words the panel shows, and a workers.dev name for an account that has none |
 | `wrangler.jsonc` | the Worker's settings (no secrets: the workflow adds the database id, `--var`s and the key) |
 
 Tests run in workerd, the runtime Cloudflare uses, with a local database and no account or network:
 
 ```bash
 npm ci
-npm test        # vitest with @cloudflare/vitest-plugin
-npm run check   # TypeScript
+npm test              # vitest with @cloudflare/vitest-plugin
+npm run test:deploy   # the deploy's own script, in Node
+npm run check         # TypeScript
 ```
 
 The tests use the golden vectors in `tests/contract/pro-server.json` (TEST keys, never release

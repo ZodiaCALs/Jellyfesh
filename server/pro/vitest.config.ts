@@ -23,6 +23,8 @@ export default defineConfig({
     })),
   ],
   test: {
+    // deploy/ runs in Node, not in the Worker: its tests are `npm run test:deploy`.
+    include: ['test/**/*.test.ts'],
     setupFiles: ['./test/apply-migrations.ts'],
   },
   server: {
