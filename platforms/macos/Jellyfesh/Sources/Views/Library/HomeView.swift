@@ -84,7 +84,9 @@ struct HomeView: View {
                     }
                     .padding(.bottom, Tokens.Space.s2)
                 }
-                .scrollIndicators(.hidden)
+                // Never, not only hidden: that would still show a bar under the covers to people
+                // with a mouse.
+                .scrollIndicators(.never)
             }
         }
     }

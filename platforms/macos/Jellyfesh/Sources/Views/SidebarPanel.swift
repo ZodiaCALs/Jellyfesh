@@ -21,7 +21,7 @@ struct SidebarPanel: View {
             Wordmark()
                 .padding(.horizontal, 10)
                 .padding(.bottom, Tokens.Space.s6)
-            ScrollView(.vertical) {
+            FadingList {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(SidebarItem.panelEntries(for: look), id: \.self) { entry in
                         switch entry {
@@ -40,7 +40,6 @@ struct SidebarPanel: View {
                     }
                 }
             }
-            .scrollIndicators(.never)
             ScanStatus()
             VStack(alignment: .leading, spacing: 2) {
                 PanelItem(title: "Open Files…", symbol: "doc.badge.plus", selected: false) {
