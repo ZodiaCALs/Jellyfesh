@@ -407,6 +407,7 @@ private struct LyricLineView: View, Equatable {
         }
         .animation(Motion.unless(effects.reduceMotion, Motion.hover), value: isPointedAt)
         .contentShape(Rectangle())
+        .contentShape(.focusEffect, RoundedRectangle(cornerRadius: style.radius(Tokens.Radius.rMd), style: .continuous))
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(role == .active ? .isSelected : [])
@@ -430,7 +431,8 @@ private struct LyricLineView: View, Equatable {
 }
 
 /// A timed line plays from its start when it is clicked, wherever on it, and says so: the pointing
-/// hand, and VoiceOver's action. A drag is no click. A line without a time does none of it.
+/// hand, and VoiceOver's action. A drag is no click. With keyboard navigation on, Tab reaches it and
+/// Return or Space plays from it. A line without a time does none of it.
 private struct LyricJump: ViewModifier {
     var action: (() -> Void)?
 
@@ -442,8 +444,14 @@ private struct LyricJump: ViewModifier {
                     if LyricsLayout.isClick(moved: press.translation) { action() }
                 })
                 .pointingHand()
+                .focusable(interactions: .activate)
+                .onKeyPress(keys: [.return, .space], phases: .down) { _ in
+                    action()
+                    return .handled
+                }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { action() }
+                .accessibilityAction(named: Text("Play from this line")) { action() }
         } else {
             content
         }

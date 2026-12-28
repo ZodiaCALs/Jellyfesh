@@ -9945,6 +9945,28 @@
         }
       }
     },
+    "Play from this line": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この行から再生"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这句歌词开始播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從這句歌詞開始播放"
+          }
+        }
+      }
+    },
     "Play or Pause": {
       "localizations": {
         "ja": {
