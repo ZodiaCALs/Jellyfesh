@@ -220,6 +220,12 @@ pub fn settings() -> jf::Settings {
             open_when_window_closed: true,
             show_lyrics_line: false,
             android_pip: true,
+            layout: jf::MiniPlayerLayout::Cover,
+            shape: jf::MiniPlayerShape::Capsule,
+            size: jf::MiniPlayerSize::Custom,
+            width: 260,
+            height: 260,
+            hide_at_edge: false,
         },
         now_playing_background: jf::NowPlayingBackground::BlurredCover,
         panel_material: jf::PanelMaterial::Frosted,
@@ -228,6 +234,11 @@ pub fn settings() -> jf::Settings {
         fluid_motion: jf::FluidMotion::Lively,
         vinyl: true,
         welcome_seen: true,
+        plugin_guide_seen: true,
+        opening_animation: false,
+        navigation: jf::Navigation::TopBar,
+        home_layout: jf::HomeLayout::Compact,
+        lyrics_gradual: false,
     }
 }
 
@@ -1087,7 +1098,22 @@ pub fn look() -> jf::LookSnapshot {
         backdrop: jf::NowPlayingBackground::Fluid,
         fluid: Some(jf::fluid_spec(jf::FluidMotion::Lively)),
         vinyl: true,
+        mini_window: mini_window(),
     }
+}
+
+/// A thin capsule dragged long, in a look with rounder corners and larger text.
+pub fn mini_window() -> jf::MiniWindow {
+    jf::MiniWindow {
+        layout: jf::MiniPlayerLayout::Bar,
+        shape: jf::MiniPlayerShape::Capsule,
+        lyrics_line: false,
+        hide_at_edge: true,
+        corner_scale: 1.5,
+        text_scale: 1.15,
+        ..jf::LookSnapshot::defaults(0).mini_window
+    }
+    .sized(560.0, 72.0)
 }
 
 /// A code checked on 2026-12-08 whose last check failed: Pro stays on until 2026-12-22.
@@ -1917,6 +1943,9 @@ pub fn events() -> Vec<jf::Event> {
                 jf::TrialChange::Translation,
                 jf::TrialChange::Romanization,
                 jf::TrialChange::LyricsBar,
+                jf::TrialChange::LyricsGradual,
+                jf::TrialChange::Navigation,
+                jf::TrialChange::HomeLayout,
             ]
             .to_vec(),
             active: true,

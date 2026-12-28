@@ -501,6 +501,45 @@ pub fn edit_download_template(template: String, edit: TemplateEdit) -> String {
     jf::edit_download_template(&template, &edit.into())
 }
 
+/// The mini player's window while the person drags its edge (ADR-0049): `window` at `width` ×
+/// `height`, or the nearest size its layout can have, with every part of it. When they let go,
+/// save its size as `MiniPlayerSize::Custom`.
+#[uniffi::export]
+pub fn mini_window_sized(window: MiniWindow, width: f32, height: f32) -> MiniWindow {
+    jf::MiniWindow::from(window).sized(width, height).into()
+}
+
+/// Hide at the Screen's Edge (ADR-0049): where a mini player dropped at `window` shows, hides and
+/// leaves its tab, or none when it is clear of every edge it can hide at: the left, right or top
+/// one of its display, where the desktop has nothing of its own and no other display continues.
+/// Pass every display, in one space of logical pixels with y downwards. Ask again when the
+/// window was moved, was resized or the displays changed.
+#[uniffi::export]
+pub fn mini_window_dock(window: WindowRect, screens: Vec<WindowScreen>) -> Option<WindowDock> {
+    let screens: Vec<jf::WindowScreen> = screens.conv();
+    jf::dock_window(window.into(), &screens).conv()
+}
+
+/// Where a mini player of this size opens the first time: the top corner at the end of the
+/// screen, clear of its edges.
+#[uniffi::export]
+pub fn mini_window_first_place(width: f32, height: f32, screen: WindowScreen) -> WindowRect {
+    jf::first_window_place(width, height, &screen.into()).into()
+}
+
+/// The mini player at `window` with a new size (another layout or size): the sides nearest to
+/// the screen's stay where they are, so it grows into the screen, and all of it is on the screen.
+#[uniffi::export]
+pub fn mini_window_resized(
+    window: WindowRect,
+    width: f32,
+    height: f32,
+    screens: Vec<WindowScreen>,
+) -> WindowRect {
+    let screens: Vec<jf::WindowScreen> = screens.conv();
+    jf::resized_window(window.into(), width, height, &screens).into()
+}
+
 /// The version of this library (`jf-ffi`, released with the core).
 #[uniffi::export]
 pub fn library_version() -> String {
