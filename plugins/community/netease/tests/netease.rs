@@ -1078,27 +1078,34 @@ fn credits_without_a_time_start_the_song() {
     );
 }
 
+/// Word by word, with the translation and the romanisation in tracks of their own.
 #[test]
-fn word_timed_lyrics_come_as_enhanced_lrc() {
+fn word_timed_lyrics() {
     let mock = quick_mock();
     let env = env_for(&mock);
     let words = recv(env.host.lyrics(ID, track(1003))).unwrap().expect("lyrics");
-    assert_eq!(words.format, LyricFormat::Elrc);
-    assert_eq!(words.text, include_str!("golden/1003.elrc"));
+    assert_eq!(words.format, LyricFormat::Ttml);
+    assert_eq!(words.text, include_str!("golden/1003-words.ttml"));
     let asked = mock
         .decoded()
         .into_iter()
         .rfind(|d| d.endpoint == "/song/lyric/v1")
         .unwrap();
-    assert_eq!(
-        (asked.params["yv"].clone(), asked.params["ytv"].clone()),
-        (json!(-1), json!(-1))
-    );
-    // Without translations: the words alone.
+    for flag in ["yv", "ytv", "yrv"] {
+        assert_eq!(asked.params[flag], -1, "{flag}");
+    }
+    let japanese = recv(env.host.lyrics(ID, track(1011))).unwrap().expect("lyrics");
+    assert_eq!(japanese.format, LyricFormat::Ttml);
+    assert_eq!(japanese.text, include_str!("golden/1011-words.ttml"));
+    // Without translations: the words alone, as enhanced LRC.
     let (env, info) = with_mock(dir(), PACKAGE, &mock.server, json!({ "translations": false }));
     let alone = recv(env.host.lyrics(&info.id, track(1003))).unwrap().unwrap();
-    assert!(!alone.text.contains("灯笼"), "{}", alone.text);
-    assert_eq!(alone.text.lines().count(), 3);
+    assert_eq!(alone.format, LyricFormat::Elrc);
+    assert_eq!(alone.text, include_str!("golden/1003.elrc"));
+    // The romanisation stays.
+    let japanese = recv(env.host.lyrics(&info.id, track(1011))).unwrap().unwrap();
+    assert_eq!(japanese.format, LyricFormat::Ttml);
+    assert!(japanese.text.contains("yozora") && !japanese.text.contains("夜空中的星"));
 }
 
 #[test]

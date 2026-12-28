@@ -332,6 +332,8 @@ pub struct Lyrics {
     pub yrc: Option<LyricText>,
     /// The translation timed for `yrc`.
     pub ytlrc: Option<LyricText>,
+    /// The romanisation timed for `yrc`.
+    pub yromalrc: Option<LyricText>,
     /// No lyrics: an instrumental.
     pub nolyric: bool,
     /// Nobody has added lyrics yet.
