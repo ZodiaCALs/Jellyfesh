@@ -87,6 +87,17 @@ The Linux app and Jellyfesh Web run here: the web's own screenshots are
 `JF_SCREENSHOTS=1 npx playwright test screenshots` (`docs/web.md`), and the
 Linux app runs under Xvfb.
 
+Where artifacts cannot be downloaded, a run by hand can print small copies
+of chosen pictures of the Mac and Windows apps into the job's log, which the
+GitHub API serves as text (`tools/ci/pictures.py`), and can build only the
+jobs it names:
+
+```bash
+gh workflow run ci.yml --ref <branch> -f jobs=windows-smoke -f pictures='home*,now-playing*'
+gh api repos/OWNER/REPO/actions/jobs/<job id>/logs > job.log
+python3 tools/ci/pictures.py read job.log pictures/
+```
+
 ### How quickly the apps switch
 
 ADR-0045 measured switching where it can run:

@@ -14,6 +14,10 @@ on:
         description: "Only these jobs, separated by commas (check, licences, packaging, audio, speech, bindings, macos-app, windows-app, windows-smoke, android-app); empty: all"
         type: string
         default: ""
+      pictures:
+        description: "Print small copies of these pictures into the log of the Mac app's and windows-smoke's jobs: file names with *, separated by commas (tools/ci/pictures.py)"
+        type: string
+        default: ""
 
 env:
   CARGO_TERM_COLOR: always
@@ -322,6 +326,11 @@ jobs:
           pkgs=(platforms/macos/build/Jellyfesh-*.pkg)
           pkgutil --payload-files "${pkgs[0]}" | head -n 3
           platforms/macos/scripts/test-pkg.sh "${pkgs[0]}"
+      - name: Small copies of the chosen screenshots in this log (sample data)
+        if: always() && inputs.pictures != ''
+        run: python3 tools/ci/pictures.py print /tmp/jellyfesh-snapshots "$PICTURES"
+        env:
+          PICTURES: ${{ inputs.pictures }}
       - name: Keep the screenshots (sample data)
         if: always()
         uses: actions/upload-artifact@v7
@@ -514,6 +523,14 @@ jobs:
           name: windows-smoke-logs
           path: ${{ runner.temp }}/jellyfesh-smoke/logs/
           if-no-files-found: ignore
+      - name: Small copies of the chosen screenshots in this log (sample data)
+        if: always() && inputs.pictures != ''
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python tools/ci/pictures.py print "$env:RUNNER_TEMP\windows-screenshots" "$env:PICTURES"
+        env:
+          PICTURES: ${{ inputs.pictures }}
       - name: Keep the screenshots (sample data)
         if: always()
         uses: actions/upload-artifact@v7
