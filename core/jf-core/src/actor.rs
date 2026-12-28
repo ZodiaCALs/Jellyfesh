@@ -1957,28 +1957,16 @@ impl Actor {
         self.save_setting("settings", &self.settings);
         let shown = self.shown_settings().into_owned();
         let hue_changed = shown.hue_source != shown_before.hue_source;
-        // The Look slice says which glass style and backdrop to draw (ADR-0039)
-        // and whether Now Playing shows the vinyl record (ADR-0038 §4).
-        let look_changed = (
-            shown.glass_style,
-            shown.now_playing_background,
-            shown.fluid_motion,
-            shown.vinyl,
-        ) != (
-            shown_before.glass_style,
-            shown_before.now_playing_background,
-            shown_before.fluid_motion,
-            shown_before.vinyl,
-        );
         let snapshot = Arc::new(shown);
         self.shared.update(|s| s.settings = snapshot.clone());
         self.shared.emit(Event::Settings(snapshot));
         if quality_changed {
             self.update_streaming_level(true);
         }
-        if look_changed {
-            self.republish_look();
-        }
+        // The Look slice says which glass style and backdrop to draw (ADR-0039),
+        // whether Now Playing shows the vinyl record (ADR-0038 §4), and the
+        // mini player's window (ADR-0049).
+        self.refresh_shown_look();
         if hue_changed {
             self.publish_theme(true);
         }
