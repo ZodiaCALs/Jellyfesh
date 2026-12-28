@@ -7,6 +7,7 @@ import SwiftUI
 struct ToastOverlay: View {
     @Environment(ToastCenter.self) private var toasts
     @Environment(GatheringStore.self) private var gathering
+    @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
 
@@ -19,6 +20,8 @@ struct ToastOverlay: View {
             }
             toast
         }
+        // Under the top bar, not over the places in it; Now Playing has no bar.
+        .padding(.top, router.places == .topBar && !router.nowPlayingShown ? ShellLayout.topBarClearance : 0)
         .animation(Motion.unless(effects.reduceMotion, Motion.move), value: gathering.progress?.request)
     }
 

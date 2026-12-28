@@ -1,13 +1,29 @@
 // The window's layout for its width (ADR-0023): Jellyfesh Web's breakpoints and measures. From
-// 761 pt wide the floating sidebar panel sits beside the pages; up to 760 pt the phone tabs float at
-// the bottom instead. The full player bar shows from 900 pt, the capsule below that (both measured
-// on the window, as the web measures its viewport). The rules are pure, for tests.
+// 761 pt wide the places sit beside the pages in a floating panel (the sidebar, or the icon rail)
+// or above them in the top bar, as Settings › Appearance › Layout says (ADR-0050); up to 760 pt the
+// phone tabs float at the bottom instead, whatever it says. The full player bar shows from 900 pt,
+// the capsule below that (both measured on the window, as the web measures its viewport). The rules
+// are pure, for tests.
 
 import CoreGraphics
 
 struct ShellLayout: Equatable {
     /// The window's width in points.
     var width: CGFloat
+    /// Where a wide window has its places.
+    var navigation: NavigationOption = .sidebar
+
+    /// Where the places are.
+    enum Places: Hashable {
+        /// The floating panel beside the pages.
+        case sidebar
+        /// The panel narrowed to icons.
+        case rail
+        /// The floating bar above the pages, with the search field.
+        case topBar
+        /// The phone tabs under the pages.
+        case tabs
+    }
 
     /// The widest window that takes the phone layout.
     static let narrowMax: CGFloat = 760
@@ -19,18 +35,47 @@ struct ShellLayout: Equatable {
     static let sidebarWidth: CGFloat = 236
     static let margin: CGFloat = 12
 
+    /// The icon rail: the same panel, as wide as a 44 pt target and its margins.
+    static let railWidth: CGFloat = 68
+
+    /// The top bar, as far from the window's edges as the panel. The pages scroll out under it, in a
+    /// short fade.
+    static let topBarHeight: CGFloat = 56
+    static let topBarFade: CGFloat = 16
+    /// How far down what floats at the window's top (a message, a notice) starts to clear the bar,
+    /// measured from under the title bar's 28 pt, where it starts otherwise.
+    static let topBarClearance: CGFloat = margin + topBarHeight - 28
+    /// The bar's search field, which gives up width before the places give up their names.
+    static let searchFieldMin: CGFloat = 200
+    static let searchFieldMax: CGFloat = 320
+
     /// The phone tabs: a capsule 68 pt high, 14 pt from the window's sides and 24 pt above its
     /// bottom; the capsule player floats above it.
     static let tabsHeight: CGFloat = 68
     static let tabsSideMargin: CGFloat = 14
     static let tabsBottomMargin: CGFloat = 24
 
+    var places: Places {
+        guard width > Self.narrowMax else { return .tabs }
+        switch navigation {
+        case .sidebar: return .sidebar
+        case .topBar: return .topBar
+        case .rail: return .rail
+        }
+    }
+
     /// The floating sidebar panel beside the pages.
-    var showsSidebar: Bool { width > Self.narrowMax }
+    var showsSidebar: Bool { places == .sidebar }
     /// The phone tabs under the pages.
-    var showsTabs: Bool { !showsSidebar }
+    var showsTabs: Bool { places == .tabs }
     /// The full player bar rather than the capsule.
     var showsPlayerBar: Bool { SeekGeometry.usesPlayerBar(width: width) }
+
+    /// The top bar's field stands for Search while the look keeps Search among the places: there
+    /// is one search field, so Search's page has none of its own then.
+    func searchInBar(for look: LookStyle) -> Bool {
+        places == .topBar && look.sidebar.contains(.search)
+    }
 
     /// The player floats over every page while something plays, and is not drawn while Now Playing
     /// is open: Now Playing has its own dock (ADR-0023 §2).

@@ -1,5 +1,6 @@
-// Search by source (ADR-0024 §4, docs/ui.md "Search"): the field, then the tabs All, Library and one
-// per source that answered. All: the library's results first, then From Your Sources, one group per
+// Search by source (ADR-0024 §4, docs/ui.md "Search"): the field (SearchField.swift; in the top bar
+// instead when the places are there, ADR-0050), then the tabs All, Library and one per source that
+// answered. All: the library's results first, then From Your Sources, one group per
 // source that allows merging, each appearing as it arrives, grouped by kind; Apple Music, when on,
 // in its own group (ADR-0010: never merged with other sources); then a link to the tab of each
 // source whose terms forbid merging ("Results from Spotify"). A source that failed, merging or
@@ -16,45 +17,18 @@ struct SearchView: View {
     @Environment(AppleMusicStore.self) private var appleMusic
     @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
-    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         @Bindable var search = search
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s6) {
-                HStack(spacing: Tokens.Space.s3) {
-                    HStack(spacing: Tokens.Space.s2) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(palette[Tokens.Ink.ink50])
-                        TextField("Songs, albums and artists", text: $search.text)
-                            .textFieldStyle(.plain)
-                            .lookFont(size: 17)
-                            .focused($fieldFocused)
-                            .onSubmit { search.search(search.text) }
-                            .accessibilityLabel(Text("Search"))
-                        if search.isWaiting {
-                            ProgressView().controlSize(.small)
-                        }
-                        if !search.text.isEmpty {
-                            Button {
-                                search.text = ""
-                                search.clear()
-                            } label: {
-                                Image(systemName: "xmark")
-                            }
-                            .buttonStyle(IconButtonStyle(.small))
-                            .accessibilityLabel(Text("Clear Search"))
-                            .help(Text("Clear Search"))
-                        }
+                if !router.searchInBar {
+                    HStack(spacing: Tokens.Space.s3) {
+                        SearchField(place: .page)
+                            .frame(maxWidth: 640)
+                        // The results' Refresh (ADR-0044), beside the field.
+                        RefreshButton()
                     }
-                    .padding(.leading, Tokens.Space.s4)
-                    // The clear button's circle sits as far from the field's end as from its top.
-                    .padding(.trailing, Tokens.Space.s2)
-                    .frame(height: 44)
-                    .surface(in: Capsule())
-                    .frame(maxWidth: 640)
-                    // The results' Refresh (ADR-0044), beside the field.
-                    RefreshButton()
                 }
 
                 if search.query.isEmpty {
@@ -66,7 +40,13 @@ struct SearchView: View {
                                message: "Try other words.")
                         .frame(maxWidth: .infinity, minHeight: 320)
                 } else {
-                    PillTabs(selection: $search.tab, options: tabOptions, label: "Search")
+                    HStack(spacing: Tokens.Space.s3) {
+                        PillTabs(selection: $search.tab, options: tabOptions, label: "Search")
+                        if router.searchInBar {
+                            // The field is in the top bar: Refresh stands beside the tabs.
+                            RefreshButton()
+                        }
+                    }
                     switch search.tab {
                     case .all:
                         allTab
@@ -92,12 +72,6 @@ struct SearchView: View {
         .pageRefresh(search.query.isEmpty ? nil : .search(query: search.query, area: .all), onSent: { id in
             search.refreshing(id)
         })
-        .onChange(of: search.text) { _, _ in
-            search.textChanged()
-        }
-        .onChange(of: router.searchFocusRequest, initial: true) { _, _ in
-            fieldFocused = true
-        }
         .task(id: AppleMusicQuery(words: search.query, on: appleMusic.isAvailable)) {
             // Apple Music's own search, beside the core's (its results never merge with others).
             await appleMusic.unifiedSearch.run(search.query, using: appleMusic.catalog)

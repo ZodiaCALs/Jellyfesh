@@ -1,4 +1,5 @@
-// The floating sidebar panel (ADR-0023, Jellyfesh Web's), in windows wider than 760 pt: the
+// The floating sidebar panel (ADR-0023, Jellyfesh Web's), in windows wider than 760 pt unless the
+// places are in the icon rail (IconRail.swift) or the top bar (TopBar.swift; ADR-0050): the
 // wordmark, then Home, Albums, Artists, Songs, Playlists, Favourites and Downloads, a line, Search
 // and Sources, and at its foot Open Files… and Settings; while the core scans, the scan's progress
 // above them. A panel of Mist glass (it carries text; Misty 1.2 clause 11.4, docs/ui.md v0.0.10)
@@ -13,7 +14,6 @@ import SwiftUI
 struct SidebarPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
-    @Environment(\.palette) private var palette
     @Environment(\.look) private var look
 
     var body: some View {
@@ -27,28 +27,23 @@ struct SidebarPanel: View {
                         switch entry {
                         case .place(let item):
                             PanelItem(title: item.title, symbol: item.symbol, selected: router.selection == item) {
-                                show(item)
+                                router.show(item)
                             }
                         case .separator:
-                            Rectangle()
-                                .fill(palette[Tokens.Line.lineSoft])
-                                .frame(height: 1)
-                                .padding(.horizontal, Tokens.Space.s3)
-                                .padding(.vertical, Tokens.Space.s2)
-                                .accessibilityHidden(true)
+                            PanelSeparator()
                         }
                     }
                 }
             }
             ScanStatus()
             VStack(alignment: .leading, spacing: 2) {
-                PanelItem(title: "Open Files…", symbol: "doc.badge.plus", selected: false) {
+                PanelItem(title: "Open Files…", symbol: OpenFilesButton.symbol, selected: false) {
                     FilePanels.chooseAudioFiles { urls in model.open(urls) }
                 }
                 .disabled(model.startupError != nil)
                 PanelItem(title: SidebarItem.settings.title, symbol: SidebarItem.settings.symbol,
                           selected: router.selection == .settings) {
-                    show(.settings)
+                    router.show(.settings)
                 }
             }
             .padding(.top, Tokens.Space.s2)
@@ -61,27 +56,88 @@ struct SidebarPanel: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Library sections"))
     }
+}
 
-    private func show(_ item: SidebarItem) {
-        router.showNowPlaying(false, reduceMotion: true)
-        router.select(item)
+/// The line between the library's places and Search and Sources.
+struct PanelSeparator: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Rectangle()
+            .fill(palette[Tokens.Line.lineSoft])
+            .frame(height: 1)
+            .padding(.horizontal, Tokens.Space.s3)
+            .padding(.vertical, Tokens.Space.s2)
+            .accessibilityHidden(true)
     }
 }
 
-/// The app's icon and name at the top of the panel. The icon is the one chosen in Settings ›
-/// Appearance › App Icon (Automatic: Steel in a dark window, Ice in a light one).
-private struct Wordmark: View {
+/// A place as an icon (the rail, and the top bar once its names have folded away): accent on
+/// `accent-soft` while it is shown, its name as the tooltip and for VoiceOver.
+struct PlaceButton: View {
+    var item: SidebarItem
+    var size: CircleSize
+
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let selected = router.selection == item
+        Button {
+            router.show(item)
+        } label: {
+            Image(systemName: item.symbol)
+        }
+        .buttonStyle(ToggleButtonStyle(isOn: selected, size: size))
+        .accessibilityLabel(Text(item.title))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .help(Text(item.title))
+    }
+}
+
+/// Open Files… as an icon, at the rail's foot and the top bar's end.
+struct OpenFilesButton: View {
+    static let symbol = "doc.badge.plus"
+
+    var size: CircleSize
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            FilePanels.chooseAudioFiles { urls in model.open(urls) }
+        } label: {
+            Image(systemName: Self.symbol)
+        }
+        .buttonStyle(IconButtonStyle(size))
+        .disabled(model.startupError != nil)
+        .accessibilityLabel(Text("Open Files…"))
+        .help(Text("Open Files…"))
+    }
+}
+
+/// The app's icon, the one chosen in Settings › Appearance › App Icon (Automatic: Steel in a dark
+/// window, Ice in a light one).
+struct AppMark: View {
+    var side: CGFloat
     @Environment(SettingsStore.self) private var settings
     @Environment(\.palette) private var palette
 
     var body: some View {
+        Image(AppIconChoice.wordmarkThumbnail(for: settings.current.appIcon, dark: palette.isDark))
+            .resizable()
+            .interpolation(.high)
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: side * 9 / 32, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The app's icon and name at the top of the panel.
+private struct Wordmark: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         HStack(spacing: 11) {
-            Image(AppIconChoice.wordmarkThumbnail(for: settings.current.appIcon, dark: palette.isDark))
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 32, height: 32)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .accessibilityHidden(true)
+            AppMark(side: 32)
             Text(verbatim: "Jellyfesh")
                 .lookFont(size: 16, weight: .bold)
                 .tracking(-0.16)
@@ -140,10 +196,11 @@ private struct PanelItem: View {
     }
 }
 
-/// The panel's glass: Mist with its live blur, the full glass edge and `shadow-1` (docs/ui.md
-/// v0.0.10); solid Cloud when transparency is reduced. Not Liquid Glass on macOS 26 either: the
-/// places carry text, and the chosen one must show the accent as it is (PRI-05).
-private struct PanelGlass: ViewModifier {
+/// The panel's glass, the rail's and the top bar's: Mist with its live blur, the full glass edge and
+/// `shadow-1` (docs/ui.md v0.0.10); solid Cloud when transparency is reduced. Not Liquid Glass on
+/// macOS 26 either: the places carry text, and the chosen one must show the accent as it is
+/// (PRI-05).
+struct PanelGlass: ViewModifier {
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
@@ -181,5 +238,26 @@ private struct ScanStatus: View {
             .padding(.vertical, Tokens.Space.s2)
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// The same where there is room for a spinner only (the rail, the top bar): the words are its
+/// tooltip and VoiceOver's.
+struct ScanSpinner: View {
+    @Environment(LibraryStore.self) private var library
+
+    var body: some View {
+        if library.scanning {
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityLabel(words)
+                .help(words)
+        }
+    }
+
+    private var words: String {
+        let scanning = String(localized: "Scanning Library")
+        guard case .progress(let seen, _, _)? = library.scan else { return scanning }
+        return scanning + ". " + String(localized: "Files checked: \(seen)")
     }
 }

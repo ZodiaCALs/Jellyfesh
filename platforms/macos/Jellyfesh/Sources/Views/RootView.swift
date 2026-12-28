@@ -1,6 +1,7 @@
 // The main window, in Jellyfesh Web's layout (ADR-0023): the field behind everything; from 761 pt
-// wide the floating sidebar panel beside the pages, up to 760 pt the pages over the phone tabs;
-// the player floating over every page, Settings included; Now Playing opening over everything.
+// wide the floating sidebar panel beside the pages (or the icon rail there, or the top bar above
+// them, ADR-0050), up to 760 pt the pages over the phone tabs; the player floating over every page,
+// Settings included; Now Playing opening over everything.
 // The window frame and its title-bar controls stay the system's (a hidden title bar over the
 // field). Every view below gets the theme's palette for the window's appearance and the effects
 // the system and the person allow.
@@ -148,20 +149,44 @@ struct RootView: View {
     }
 }
 
-/// Jellyfesh Web's layout for the window's width (ShellLayout): the floating sidebar panel beside
-/// the pages from 761 pt, the pages alone (over the phone tabs) up to 760 pt; the field behind both.
+/// Jellyfesh Web's layout for the window's width (ShellLayout): from 761 pt the places in a floating
+/// panel beside the pages (the sidebar or the icon rail) or above them (the top bar), as the person
+/// chose; the pages alone (over the phone tabs) up to 760 pt; the field behind all of it.
 struct AppShell: View {
+    @Environment(SettingsStore.self) private var settings
+    @Environment(Router.self) private var router
+    @Environment(\.look) private var look
     /// The window's width, once measured (the default window's until then).
     @State private var width: CGFloat?
 
     var body: some View {
-        let layout = ShellLayout(width: width ?? 1180)
+        let layout = ShellLayout(width: width ?? 1180, navigation: settings.current.navigation)
         HStack(spacing: 0) {
-            if layout.showsSidebar {
+            switch layout.places {
+            case .sidebar:
                 SidebarPanel()
                     .padding([.leading, .top, .bottom], ShellLayout.margin)
+            case .rail:
+                IconRail()
+                    .padding([.leading, .top, .bottom], ShellLayout.margin)
+            case .topBar, .tabs:
+                EmptyView()
             }
-            ContentColumn(layout: layout)
+            VStack(spacing: 0) {
+                if layout.places == .topBar {
+                    TopBar()
+                        .padding([.leading, .top, .trailing], ShellLayout.margin)
+                }
+                ContentColumn(layout: layout)
+            }
+            // The top bar takes the title bar's place, with the window's buttons in it.
+            .ignoresSafeArea(.container, edges: layout.places == .topBar ? .top : [])
+        }
+        .onChange(of: layout.places, initial: true) { _, places in
+            router.places = places
+        }
+        .onChange(of: layout.searchInBar(for: look), initial: true) { _, inBar in
+            router.searchInBar = inBar
         }
         .nowPlayingFrame("shell")
         .background {
@@ -220,7 +245,8 @@ struct ContentColumn: View {
             router.pathChanged(from: old, to: new)
         }
         .mask {
-            PlayerFadeMask(playerZone: ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs))
+            PlayerFadeMask(playerZone: ShellLayout.bottomZone(playerHeight: playerHeight, tabs: layout.showsTabs),
+                           top: layout.places == .topBar ? ShellLayout.topBarFade : 0)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
