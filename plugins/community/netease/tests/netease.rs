@@ -7,6 +7,7 @@
 //! not that NetEase answers that way today (see the README).
 
 mod mock;
+mod requests;
 
 use std::path::Path;
 

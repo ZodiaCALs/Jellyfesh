@@ -22,6 +22,8 @@ use jf_community_testsupport::{Request, Response, TestServer, split_host};
 use rsa::BoxedUint;
 use serde_json::{Value, json};
 
+pub mod long;
+
 /// The web client's fixed key of the inner AES layer.
 const PRESET_KEY: &[u8; 16] = b"0CoJUm6Qyw8W8jud";
 /// The IV of both layers.
@@ -79,6 +81,8 @@ pub struct State {
     pub lyric_v1_fails: bool,
     /// Search answers in the scrambled form used outside mainland China.
     pub scrambled_search: bool,
+    /// Songs of the long playlist and of the liked songs ([`long`]); none when 0.
+    pub long: usize,
     qr_polls: HashMap<String, usize>,
     keys_issued: u32,
     /// Live sessions: (MUSIC_U, csrf).
@@ -101,8 +105,11 @@ impl Mock {
     pub fn with(setup: impl FnOnce(&mut State)) -> Mock {
         let mut state = State::default();
         setup(&mut state);
+        let mut library: Value = serde_json::from_str(include_str!("../fixtures/library.json")).unwrap();
+        if state.long > 0 {
+            long::add(&mut library, state.long);
+        }
         let state = Arc::new(Mutex::new(state));
-        let library: Value = serde_json::from_str(include_str!("../fixtures/library.json")).unwrap();
         let shared = state.clone();
         let server = TestServer::start(move |request| handle(&library, &shared, request));
         Mock { server, state }
@@ -386,14 +393,21 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
         {
             Some(list) => {
                 let ids = ids_of(&list["trackIds"]);
+                // Every id, but only the first songs: as many as asked for (`n`, at most 1,000) of a long
+                // list, ten when signed out; two of a short one, so the plugin cannot rely on them.
+                let given = match ids.len() {
+                    0..=20 => 2,
+                    _ if !signed_in => 10,
+                    _ => params["n"].as_u64().unwrap_or(0).min(1000) as usize,
+                };
                 let first: Vec<Value> = ids
                     .iter()
-                    .take(2)
+                    .take(given)
                     .filter_map(|id| song(library, *id, false))
                     .collect();
                 let privileges: Vec<Value> = ids
                     .iter()
-                    .take(2)
+                    .take(given)
                     .filter_map(|id| privilege(library, *id))
                     .collect();
                 let mut playlist = list.clone();

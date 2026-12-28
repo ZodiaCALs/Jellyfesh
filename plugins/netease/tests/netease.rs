@@ -5,6 +5,7 @@
 //! live service.
 
 mod mock;
+mod requests;
 
 use std::path::Path;
 
