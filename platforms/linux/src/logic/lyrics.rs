@@ -37,6 +37,10 @@ pub fn aux_lines(
     out
 }
 
+/// The lines fade out over this share of the pane's height at its top and
+/// at its bottom, instead of being cut there (12 % and 88 %, as on the Mac).
+pub const PANE_FADE: f64 = 0.12;
+
 /// How a line is drawn relative to the active one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LineState {

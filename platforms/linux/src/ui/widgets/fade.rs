@@ -1,6 +1,6 @@
 //! A bin whose child fades out over bands at its top and bottom edges
 //! (Luminous: the pages fade out just above the floating player, and the
-//! lyrics fade at their ends). The middle draws as is; only the bands go
+//! lyrics towards the pane's ends). The middle draws as is; only the bands go
 //! through a mask (GSK mask nodes, GTK 4.10 and later), and the child's
 //! render node is reused for both parts, so a frame costs one offscreen of
 //! the band's size.
@@ -18,8 +18,10 @@ mod imp {
     #[derive(Debug, Default)]
     pub struct FadeBin {
         pub child: std::cell::RefCell<Option<gtk::Widget>>,
+        /// The bands, in px or as shares of the height.
         pub top: Cell<f64>,
         pub bottom: Cell<f64>,
+        pub shares: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -49,7 +51,8 @@ mod imp {
                 return;
             };
             let (w, h) = (widget.width() as f32, widget.height() as f32);
-            let (top, bottom) = fade_bands(f64::from(h), self.top.get(), self.bottom.get());
+            let unit = if self.shares.get() { f64::from(h) } else { 1.0 };
+            let (top, bottom) = fade_bands(f64::from(h), self.top.get() * unit, self.bottom.get() * unit);
             let (top, bottom) = (top as f32, bottom as f32);
             if w <= 0.0 || h <= 0.0 || (top <= 0.0 && bottom <= 0.0) {
                 widget.snapshot_child(&child, snapshot);
@@ -102,12 +105,22 @@ impl FadeBin {
 
     /// The fade bands at the top and bottom, in px (0: none).
     pub fn set_fades(&self, top: f64, bottom: f64) {
+        self.set_bands(top, bottom, false);
+    }
+
+    /// The fade bands at the top and bottom, as shares of the height, 0 to 1.
+    pub fn set_fade_shares(&self, top: f64, bottom: f64) {
+        self.set_bands(top, bottom, true);
+    }
+
+    fn set_bands(&self, top: f64, bottom: f64, shares: bool) {
         let imp = self.imp();
-        // Both are kept, whichever changed (a new top band must not keep
+        // All are kept, whichever changed (a new top band must not keep
         // the bottom one from being set).
         let top_changed = imp.top.replace(top) != top;
         let bottom_changed = imp.bottom.replace(bottom) != bottom;
-        if top_changed || bottom_changed {
+        let unit_changed = imp.shares.replace(shares) != shares;
+        if top_changed || bottom_changed || unit_changed {
             self.queue_draw();
         }
     }

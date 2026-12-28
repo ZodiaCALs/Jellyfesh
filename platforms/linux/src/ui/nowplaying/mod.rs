@@ -391,20 +391,20 @@ impl NowPlaying {
             .transition_duration(crate::logic::motion::pane_crossfade_ms(style::allowed()))
             .vexpand(true)
             .build();
-        // The lyrics fade out at both ends; the queue and info, whose
-        // headings stay at the top, at the bottom only.
-        for (pane, tab, top) in [
-            (
-                lyrics.root.clone().upcast::<gtk::Widget>(),
-                Tab::Lyrics,
-                PANEL_FADE_TOP,
-            ),
-            (queue_panel.root.clone().upcast(), Tab::Queue, 0.0),
-            (info.root.clone().upcast(), Tab::Info, 0.0),
-            (comments_pane.root.clone().upcast(), Tab::Comments, 0.0),
+        // The lyrics fade out towards both ends, as far as on the Mac; the
+        // queue and info, whose headings stay at the top, at the bottom only.
+        for (pane, tab) in [
+            (lyrics.root.clone().upcast::<gtk::Widget>(), Tab::Lyrics),
+            (queue_panel.root.clone().upcast(), Tab::Queue),
+            (info.root.clone().upcast(), Tab::Info),
+            (comments_pane.root.clone().upcast(), Tab::Comments),
         ] {
             let faded = FadeBin::new(&pane);
-            faded.set_fades(top, PANEL_FADE_BOTTOM);
+            if tab == Tab::Lyrics {
+                faded.set_fade_shares(lyrics_logic::PANE_FADE, lyrics_logic::PANE_FADE);
+            } else {
+                faded.set_fades(0.0, PANEL_FADE_BOTTOM);
+            }
             panel.add_named(&faded, Some(tab.name()));
         }
         panel.add_css_class("np-panel");
@@ -929,8 +929,7 @@ const EXTRAS_GAP_NARROW: i32 = 8;
 const DOCK_MAX: i32 = 1088;
 /// The volume line's natural width in the dock.
 const VOLUME_WIDTH: i32 = 112;
-/// The panels fade out over these bands at their top and bottom.
-const PANEL_FADE_TOP: f64 = 40.0;
+/// The queue, info and comments fade out over this band at their bottom.
 const PANEL_FADE_BOTTOM: f64 = 56.0;
 
 /// What the stage needs besides the artwork: the top bar, the titles, the
