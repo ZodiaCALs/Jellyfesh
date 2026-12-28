@@ -24,17 +24,28 @@ public interface IDisplayClock
 /// <summary>Where the playhead is in the lyrics.</summary>
 public readonly record struct LyricsCursor(int? Line, int? Word, float WordProgress);
 
-/// <summary>The lyrics cursor over one timeline: the shared port of jf-lyrics' cursor and next_change.</summary>
+/// <summary>
+/// Where the lyrics stay (the core's rule, docs/lyrics-model.md, "The current line"): the line being
+/// sung, and in a pause the one sung last.
+/// </summary>
+/// <param name="Line">Null before the first line.</param>
+/// <param name="Current">Whether it is the current line, the bright one: false once it has dimmed in a long pause.</param>
+public readonly record struct LyricPlace(int? Line, bool Current);
+
+/// <summary>The lyrics cursor over one timeline: the shared port of jf-lyrics' cursor, place and next_change.</summary>
 public interface ILyricsCursor
 {
     bool IsEmpty { get; }
 
     LyricsCursor Cursor(uint tMs);
 
+    /// <summary>Which line is the current one, in the pauses too. It changes only where <see cref="NextChange"/> wakes.</summary>
+    LyricPlace Place(uint tMs);
+
     /// <summary>The next time (ms) the line or word changes or the current word finishes; null when nothing changes.</summary>
     uint? NextChange(uint tMs);
 
-    /// <summary>What the lyrics bar shows at <paramref name="tMs"/> (<see cref="LyricsBars.At"/> with this cursor's line).</summary>
+    /// <summary>What the lyrics bar shows at <paramref name="tMs"/> (<see cref="LyricsBars.At"/> with this cursor's line and place).</summary>
     LyricsBarState Bar(uint tMs);
 }
 

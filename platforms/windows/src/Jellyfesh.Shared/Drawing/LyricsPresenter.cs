@@ -6,11 +6,57 @@ using Jellyfesh.Formatting;
 namespace Jellyfesh.Drawing;
 
 /// <summary>
-/// The word being sung on the active line. The view sweeps it with a compositor animation from
-/// <see cref="Progress"/> to the end over <see cref="Remaining"/>, so no app code runs per frame;
-/// it is told again when the word, the line or the anchor changes.
+/// How much of a word-timed line is sung: the words before <see cref="Word"/> (every one when it is
+/// past the last), and of that word <see cref="Progress"/> (0 to 1). The view sweeps it with a
+/// compositor animation from there to its end over <see cref="Remaining"/> while <see cref="Running"/>,
+/// so no app code runs per frame; it is told again when the word, the line or the anchor changes.
 /// </summary>
-public readonly record struct SweepState(int Line, int Word, float Progress, TimeSpan Remaining, bool Running);
+public readonly record struct SweepState(int Line, int Word, float Progress, TimeSpan Remaining, bool Running)
+{
+    /// <summary>
+    /// How much of <paramref name="line"/> is sung at <paramref name="tMs"/>, where <paramref name="cursor"/>
+    /// is; null for a line without word timing, which is lit as a whole. No cursor: the line is over (a
+    /// pause), however late its words are said to end.
+    /// </summary>
+    public static SweepState? Of(LyricLineViewModel line, LyricsCursor? cursor, uint tMs, bool running)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (!line.HasWords)
+        {
+            return null;
+        }
+
+        if (cursor is not { } at)
+        {
+            return new SweepState(line.Index, line.Words.Count, 0, TimeSpan.Zero, false);
+        }
+
+        if (at.Word is not { } word || word >= line.Words.Count)
+        {
+            return new SweepState(line.Index, 0, 0, TimeSpan.Zero, false); // its first word is still to come
+        }
+
+        var end = line.Words[word].EndMs;
+        return new SweepState(line.Index, word, at.WordProgress, TimeSpan.FromMilliseconds(end > tMs ? end - tMs : 0), running);
+    }
+
+    /// <summary>
+    /// This sweep <paramref name="elapsed"/> later, for a view that has to draw it again meanwhile (the
+    /// text's size or weight changed).
+    /// </summary>
+    public SweepState After(TimeSpan elapsed)
+    {
+        if (!Running || Remaining <= TimeSpan.Zero || elapsed <= TimeSpan.Zero)
+        {
+            return this;
+        }
+
+        var left = Remaining - elapsed;
+        return left <= TimeSpan.Zero
+            ? this with { Progress = 1, Remaining = TimeSpan.Zero }
+            : this with { Progress = 1 - ((1 - Progress) * (float)(left / Remaining)), Remaining = left };
+    }
+}
 
 public sealed class LyricWordViewModel(string text, bool joinsNext, uint startMs, uint endMs)
 {
@@ -39,10 +85,12 @@ public sealed partial class LyricLineViewModel : ObservableObject
     [ObservableProperty]
     private bool _showRomanization;
 
-    public LyricLineViewModel(int index, LyricLine line, string? translation, string? romanization, bool cjk, bool alternateVoice)
+    public LyricLineViewModel(int index, LyricLine line, string? translation, string? romanization, bool cjk, bool alternateVoice, LyricLineKind kind = LyricLineKind.Words)
     {
         Index = index;
         Text = line.Text;
+        IsInstrumental = kind == LyricLineKind.Dots;
+        Shown = IsInstrumental ? LyricText.Dots : LyricText.Of(line.Text, line.Words);
         StartMs = line.StartMs;
         Translation = string.IsNullOrWhiteSpace(translation) ? null : translation;
         Romanization = string.IsNullOrWhiteSpace(romanization) ? null : romanization;
@@ -55,9 +103,13 @@ public sealed partial class LyricLineViewModel : ObservableObject
         IsAlternateVoice = alternateVoice;
     }
 
+    /// <summary>The line's place in the list that shows it.</summary>
     public int Index { get; }
 
     public string Text { get; }
+
+    /// <summary>The line as it is drawn, sung or not: its text (an instrumental's dots) and where its words stand in it.</summary>
+    public LyricText Shown { get; }
 
     public uint? StartMs { get; }
 
@@ -77,8 +129,8 @@ public sealed partial class LyricLineViewModel : ObservableObject
     /// <summary>A second singer in a duet: the view aligns the line to the other side.</summary>
     public bool IsAlternateVoice { get; }
 
-    /// <summary>An empty timed line marks an instrumental gap.</summary>
-    public bool IsInstrumental => Text.Length == 0;
+    /// <summary>An instrumental the lyrics mark (<see cref="LyricLineKind.Dots"/>): shown as dots.</summary>
+    public bool IsInstrumental { get; }
 
     public bool HasWords => Words.Count > 0;
 
@@ -92,21 +144,27 @@ public sealed partial class LyricLineViewModel : ObservableObject
 }
 
 /// <summary>
-/// The lyrics view's state. It draws when the active line or word changes (next_change), never
-/// per frame: the sweep inside a word is the view's compositor animation (<see cref="SweepState"/>).
+/// The lyrics view's state. It draws when the current line or word changes (next_change), never per
+/// frame: the sweep inside a word is the view's compositor animation (<see cref="SweepState"/>). Which
+/// line is the current one, in the pauses too, is the core's rule (<see cref="ILyricsCursor.Place"/>).
 /// </summary>
 public sealed partial class LyricsPresenter : ObservableObject, ITimedView
 {
     private readonly IDrawingTime _time;
     private ILyricsCursor? _timeline;
+    private uint[] _starts = [];
+    private int[] _rows = [];
+    private LyricPlace _place;
     private LyricDocument? _doc;
-    private (int Line, int Word, bool Running, long Serial) _lastSweep = (-1, -1, false, -1);
+    private (int Line, int Word, bool Running, long Serial) _lastSweep = NoSweep;
     private bool _showTranslation = true;
     private bool _showRomanization = true;
 
+    /// <summary>The current line, an index into <see cref="Lines"/>; -1 for none (before the first line, in a long pause).</summary>
     [ObservableProperty]
     private int _activeIndex = -1;
 
+    /// <summary>The line the view keeps at its anchor: the current one, in a pause the one sung last, before the first line that one.</summary>
     [ObservableProperty]
     private int _scrollIndex = -1;
 
@@ -130,7 +188,13 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
 
     public LyricsPresenter(IDrawingTime time) => _time = time;
 
+    private static (int Line, int Word, bool Running, long Serial) NoSweep => (-1, -1, false, -1);
+
+    /// <summary>The lines on show, in order: every line but those that only say when the one before them ends.</summary>
     public ObservableCollection<LyricLineViewModel> Lines { get; } = [];
+
+    /// <summary>Raised when <see cref="Lines"/> are another song's: the view starts again at their line.</summary>
+    public event Action? LinesReplaced;
 
     /// <summary>The track these lyrics belong to.</summary>
     public ulong? Uid { get; private set; }
@@ -141,7 +205,7 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
     /// <summary>Reduced motion: no sweep, the active line lights as a whole and the view jumps.</summary>
     public bool ReduceMotion { get; set; }
 
-    /// <summary>The word sweep to show, or null for none (line timing, a gap, reduced motion).</summary>
+    /// <summary>How much of the current line is sung, or null when it is lit as a whole (line timing, reduced motion) or there is none.</summary>
     public SweepState? Sweep { get; private set; }
 
     public event Action<SweepState?>? SweepChanged;
@@ -187,11 +251,14 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
 
         Uid = state?.Uid;
         _doc = state?.Doc;
-        _timeline = state?.Timeline is { } t && _doc is { IsSynced: true } ? _time.CreateCursor(t) : null;
+        var timeline = _doc is { IsSynced: true } ? state?.Timeline : null;
+        _timeline = timeline is null ? null : _time.CreateCursor(timeline);
+        _starts = timeline?.LineStarts ?? [];
+        _place = default;
         Lines.Clear();
         ActiveIndex = -1;
         ScrollIndex = -1;
-        _lastSweep = (-1, -1, false, -1);
+        _lastSweep = NoSweep;
         SetSweep(null);
 
         var doc = _doc;
@@ -199,109 +266,104 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
         IsSynced = _timeline is { IsEmpty: false };
         HasWordTiming = doc?.Timing == LyricTiming.Word;
         Language = doc?.Language;
-        if (doc is null)
-        {
-            HasTranslation = HasRomanization = false;
-            return;
-        }
-
-        var translation = doc.Track(AuxKind.Translation);
-        var romanization = doc.Track(AuxKind.Romanization);
-        HasTranslation = translation is { Lines.Count: > 0 };
-        HasRomanization = romanization is { Lines.Count: > 0 };
-        var cjkLanguage = Script.IsCjkLanguage(doc.Language);
-        var firstAgent = doc.Lines.Select(l => l.Agent).FirstOrDefault(a => a is not null);
-        for (var i = 0; i < doc.Lines.Count; i++)
-        {
-            var line = doc.Lines[i];
-            var vm = new LyricLineViewModel(
-                i,
-                line,
-                translation?.Lines.GetValueOrDefault(line.Id)?.Text,
-                romanization?.Lines.GetValueOrDefault(line.Id)?.Text,
-                cjkLanguage || Script.HasCjk(line.Text),
-                alternateVoice: firstAgent is not null && line.Agent is not null && line.Agent != firstAgent)
-            {
-                ShowTranslation = _showTranslation,
-                ShowRomanization = _showRomanization,
-            };
-            Lines.Add(vm);
-        }
+        HasTranslation = doc?.Track(AuxKind.Translation) is { Lines.Count: > 0 };
+        HasRomanization = doc?.Track(AuxKind.Romanization) is { Lines.Count: > 0 };
+        AddLines(doc, timeline?.LineKinds ?? []);
+        LinesReplaced?.Invoke();
     }
 
     public void Render(in TimedFrame frame)
     {
-        if (_timeline is null || _doc is null)
+        if (_timeline is null)
         {
             return;
         }
 
         var tMs = ToMs(frame.PositionUs);
-        var cursor = _timeline.Cursor(tMs);
-        var active = cursor.Line ?? -1;
-        if (active != ActiveIndex)
+        var place = _timeline.Place(tMs);
+        if (place != _place || ScrollIndex < 0)
         {
-            if (ActiveIndex >= 0 && ActiveIndex < Lines.Count)
-            {
-                Lines[ActiveIndex].IsActive = false;
-            }
-
-            if (active >= 0 && active < Lines.Count)
-            {
-                Lines[active].IsActive = true;
-                ScrollIndex = active;
-            }
-
-            UpdateRoles(ActiveIndex, active);
-            ActiveIndex = active;
+            MoveTo(place, tMs);
         }
 
-        UpdateSweep(cursor, tMs, frame);
-    }
-
-    /// <summary>
-    /// The lines whose role changed when the active line moved from <paramref name="from"/> to
-    /// <paramref name="to"/>: those between the two (every line when either is none).
-    /// </summary>
-    private void UpdateRoles(int from, int to)
-    {
-        if (Lines.Count == 0)
-        {
-            return;
-        }
-
-        var all = from < 0 || to < 0;
-        var lo = all ? 0 : Math.Max(0, Math.Min(from, to));
-        var hi = all ? Lines.Count - 1 : Math.Min(Lines.Count - 1, Math.Max(from, to));
-        for (var i = lo; i <= hi; i++)
-        {
-            Lines[i].Role = NowPlayingMotion.Role(i, to);
-        }
+        UpdateSweep(_timeline.Cursor(tMs), tMs, frame);
     }
 
     public long? NextChangeUs(long positionUs) =>
         _timeline?.NextChange(ToMs(positionUs)) is { } next ? next * 1_000L : null;
 
+    private void AddLines(LyricDocument? doc, IReadOnlyList<LyricLineKind> kinds)
+    {
+        _rows = new int[doc?.Lines.Count ?? 0];
+        if (doc is null)
+        {
+            return;
+        }
+
+        var translation = doc.Track(AuxKind.Translation);
+        var romanization = doc.Track(AuxKind.Romanization);
+        var cjkLanguage = Script.IsCjkLanguage(doc.Language);
+        var firstAgent = doc.Lines.Select(l => l.Agent).FirstOrDefault(a => a is not null);
+        for (var i = 0; i < doc.Lines.Count; i++)
+        {
+            var line = doc.Lines[i];
+            // Lyrics without times keep their blank lines: they part the verses.
+            var kind = i < kinds.Count ? kinds[i] : LyricLineKind.Words;
+            _rows[i] = Lines.Count;
+            if (kind == LyricLineKind.End)
+            {
+                continue;
+            }
+
+            Lines.Add(new LyricLineViewModel(
+                Lines.Count,
+                line,
+                translation?.Lines.GetValueOrDefault(line.Id)?.Text,
+                romanization?.Lines.GetValueOrDefault(line.Id)?.Text,
+                cjkLanguage || Script.HasCjk(line.Text),
+                alternateVoice: firstAgent is not null && line.Agent is not null && line.Agent != firstAgent,
+                kind)
+            {
+                ShowTranslation = _showTranslation,
+                ShowRomanization = _showRomanization,
+            });
+        }
+    }
+
+    /// <summary>The lyrics move to <paramref name="place"/>: its line is the current one, or dims in a long pause, and nothing scrolls then.</summary>
+    private void MoveTo(LyricPlace place, uint tMs)
+    {
+        _place = place;
+        var row = place.Line is { } line && line < _rows.Length ? _rows[line] : -1;
+        var active = place.Current ? row : -1;
+        var started = _starts.Count(s => s <= tMs);
+        for (var i = 0; i < _rows.Length; i++)
+        {
+            // A line that is not shown has the row of the next one that is.
+            if (_rows[i] < Lines.Count && (i + 1 == _rows.Length || _rows[i + 1] != _rows[i]))
+            {
+                Lines[_rows[i]].IsActive = _rows[i] == active;
+                Lines[_rows[i]].Role = NowPlayingMotion.Role(i, place, started);
+            }
+        }
+
+        ActiveIndex = active;
+        ScrollIndex = row >= 0 ? row : Lines.Count > 0 ? 0 : -1;
+    }
+
     private void UpdateSweep(LyricsCursor cursor, uint tMs, in TimedFrame frame)
     {
-        if (ReduceMotion || cursor is not { Line: { } line, Word: { } word }
-            || line >= Lines.Count || word >= Lines[line].Words.Count)
-        {
-            _lastSweep = (-1, -1, false, frame.AnchorSerial);
-            SetSweep(null);
-            return;
-        }
+        var sweep = ReduceMotion || ActiveIndex < 0 || _place.Line is not { } line
+            ? null
+            : SweepState.Of(Lines[ActiveIndex], cursor.Line == line ? cursor : null, tMs, frame.IsRunning);
 
-        var key = (line, word, frame.IsRunning, frame.AnchorSerial);
-        if (key == _lastSweep)
+        // Told again only when the word, the line, running or the anchor changes (not at every wake).
+        var key = sweep is { } s ? (s.Line, s.Word, s.Running, frame.AnchorSerial) : NoSweep;
+        if (key != _lastSweep)
         {
-            return;
+            _lastSweep = key;
+            SetSweep(sweep);
         }
-
-        _lastSweep = key;
-        var w = Lines[line].Words[word];
-        var remainingMs = w.EndMs > tMs ? w.EndMs - tMs : 0;
-        SetSweep(new SweepState(line, word, cursor.WordProgress, TimeSpan.FromMilliseconds(remainingMs), frame.IsRunning));
     }
 
     private void SetSweep(SweepState? sweep)

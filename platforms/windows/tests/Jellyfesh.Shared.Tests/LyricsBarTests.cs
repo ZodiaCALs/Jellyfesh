@@ -21,7 +21,13 @@ public class LyricsBarTests
         var doc = new LyricDocument("en", LyricTiming.Word, 0, lines, [translation], "EnhancedLrc", null);
         var timeline = new LyricTimelineData(
             [1_000, 4_000, 8_000], [2_000, 5_000, uint.MaxValue], [1_000, 2_000, 4_000, 5_000, 8_000], [0, uint.MaxValue, 1, uint.MaxValue, 2],
-            [0, 2, 4, 4], [1_000, 1_500, 4_000, 4_400], [1_500, 2_000, 4_400, 5_000]);
+            [0, 2, 4, 4], [1_000, 1_500, 4_000, 4_400], [1_500, 2_000, 4_400, 5_000])
+        {
+            LineKinds = [LyricLineKind.Words, LyricLineKind.Words, LyricLineKind.Words],
+            PlaceStarts = [1_000, 4_000, 8_000],
+            PlaceLines = [0, 1, 2],
+            PlaceCurrent = [true, true, true],
+        };
         return new LyricsState(uid, doc, timeline, new LyricsOrigin.Sidecar("/a.lrc"));
     }
 
@@ -55,7 +61,7 @@ public class LyricsBarTests
         var bar = Bar(out var sweeps);
         bar.Render(At(1_250));
         Assert.Equal((0, 1), (bar.Line!.Index, bar.Next!.Index));
-        Assert.True(bar.Line.IsActive); // the bar's own copy is always lit
+        Assert.True(bar.Line.IsActive); // the bar's own copy
         var sweep = Assert.IsType<SweepState>(sweeps[^1]);
         Assert.Equal((0, 0, 0.5f, TimeSpan.FromMilliseconds(250), true), (sweep.Line, sweep.Word, sweep.Progress, sweep.Remaining, sweep.Running));
 

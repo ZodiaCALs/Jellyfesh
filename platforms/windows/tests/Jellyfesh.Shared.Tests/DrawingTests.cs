@@ -20,11 +20,7 @@ public class DrawingTests
         var queries = 0;
         foreach (var c in contract.RootElement.GetProperty("cases").EnumerateArray())
         {
-            var t = c.GetProperty("timeline");
-            uint[] A(string name) => t.GetProperty(name).EnumerateArray().Select(e => e.GetUInt32()).ToArray();
-            var cursor = Time.CreateCursor(new LyricTimelineData(
-                A("line_starts"), A("line_ends"), A("segment_starts"), A("segment_lines"),
-                A("word_offsets"), A("word_starts"), A("word_ends")));
+            var cursor = Time.CreateCursor(Timelines.Read(c.GetProperty("timeline")));
             foreach (var q in c.GetProperty("queries").EnumerateArray())
             {
                 var at = q.GetProperty("t").GetUInt32();
@@ -34,6 +30,7 @@ public class DrawingTests
                 Assert.InRange(got.WordProgress, q.GetProperty("word_progress").GetSingle() - 1e-6f, q.GetProperty("word_progress").GetSingle() + 1e-6f);
                 var next = q.GetProperty("next_change");
                 Assert.Equal(next.ValueKind == JsonValueKind.Null ? null : next.GetUInt32(), cursor.NextChange(at));
+                Assert.Equal(new LyricPlace(Nullable(q, "place"), q.GetProperty("current").GetBoolean()), cursor.Place(at));
                 queries++;
             }
         }
@@ -48,11 +45,7 @@ public class DrawingTests
         var queries = 0;
         foreach (var c in contract.RootElement.GetProperty("cases").EnumerateArray())
         {
-            var t = c.GetProperty("timeline");
-            uint[] A(string name) => t.GetProperty(name).EnumerateArray().Select(e => e.GetUInt32()).ToArray();
-            var cursor = Time.CreateCursor(new LyricTimelineData(
-                A("line_starts"), A("line_ends"), A("segment_starts"), A("segment_lines"),
-                A("word_offsets"), A("word_starts"), A("word_ends")));
+            var cursor = Time.CreateCursor(Timelines.Read(c.GetProperty("timeline")));
             foreach (var q in c.GetProperty("queries").EnumerateArray())
             {
                 var at = q.GetProperty("t").GetUInt32();
@@ -60,6 +53,8 @@ public class DrawingTests
                 var what = $"{c.GetProperty("name").GetString()} at {at}";
                 Assert.True(Nullable(q, "line") == bar.Line, $"line, {what}");
                 Assert.True(Nullable(q, "next") == bar.Next, $"next, {what}");
+                Assert.True(q.GetProperty("current").GetBoolean() == bar.Current, $"current, {what}");
+                Assert.True(q.GetProperty("dots").GetBoolean() == bar.Dots, $"dots, {what}");
                 var words = q.GetProperty("words").EnumerateArray().Select(e => e.GetSingle()).ToArray();
                 Assert.Equal(words.Length, bar.Words.Count);
                 for (var i = 0; i < words.Length; i++)
@@ -73,7 +68,7 @@ public class DrawingTests
             }
         }
 
-        Assert.Equal(66, queries);
+        Assert.Equal(100, queries);
     }
 
     [Fact]
@@ -241,11 +236,11 @@ public class DrawingTests
         lyrics.Render(new TimedFrame(1_300_000, true, 0, 1));
         Assert.Single(sweeps);
 
-        // Between lines nothing is active and nothing sweeps.
+        // Between lines the one just sung stays the current one, all of it lit (ADR-0051).
         lyrics.Render(new TimedFrame(2_500_000, true, 0, 1));
-        Assert.Equal(-1, lyrics.ActiveIndex);
-        Assert.Equal(0, lyrics.ScrollIndex); // keeps its place
-        Assert.Null(sweeps.Last());
+        Assert.Equal(0, lyrics.ActiveIndex);
+        Assert.Equal(0, lyrics.ScrollIndex);
+        Assert.Equal(new SweepState(0, 2, 0, TimeSpan.Zero, false), sweeps.Last());
 
         lyrics.Render(new TimedFrame(3_100_000, true, 0, 1));
         Assert.Equal(1, lyrics.ActiveIndex);
@@ -295,7 +290,13 @@ public class DrawingTests
             SegmentLines: [0, uint.MaxValue, 1, uint.MaxValue],
             WordOffsets: [0, 2, 4],
             WordStarts: [1_000, 1_500, 3_000, 3_500],
-            WordEnds: [1_500, 2_000, 3_500, 4_000]);
+            WordEnds: [1_500, 2_000, 3_500, 4_000])
+        {
+            LineKinds = [LyricLineKind.Words, LyricLineKind.Words],
+            PlaceStarts = [1_000, 3_000, 4_000],
+            PlaceLines = [0, 1, 1],
+            PlaceCurrent = [true, true, false],
+        };
         return new LyricsState(uid, doc, timeline, new LyricsOrigin.Embedded());
     }
 

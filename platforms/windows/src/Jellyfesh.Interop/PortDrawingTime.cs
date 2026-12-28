@@ -49,6 +49,12 @@ public sealed class PortDrawingTime : IDrawingTime
 
         public uint? NextChange(uint tMs) => timeline.NextChange(tMs);
 
-        public LyricsBarState Bar(uint tMs) => LyricsBars.At(model, timeline.Cursor(tMs).Line, tMs);
+        public Drawing.LyricPlace Place(uint tMs)
+        {
+            var p = timeline.Place(tMs);
+            return new Drawing.LyricPlace(p.Line, p.Current);
+        }
+
+        public LyricsBarState Bar(uint tMs) => LyricsBars.At(model, timeline.Cursor(tMs).Line, Place(tMs), tMs);
     }
 }

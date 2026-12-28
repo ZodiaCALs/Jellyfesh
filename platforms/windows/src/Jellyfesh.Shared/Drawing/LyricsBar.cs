@@ -7,15 +7,17 @@ namespace Jellyfesh.Drawing;
 /// lyrics bar"): the line, the line after it, how much of each word is sung, and for lines without
 /// word timing how much of the line is over.
 /// </summary>
-/// <param name="Line">The active line, or in a gap between lines the last one that started; null
-/// before the first line and for unsynced lyrics.</param>
-/// <param name="Next">The next line by start (before the first line, the first one).</param>
+/// <param name="Line">Where the lyrics stay (<see cref="LyricPlace"/>): the line being sung, and in a
+/// pause the one sung last; null before the first line and for unsynced lyrics.</param>
+/// <param name="Next">The next line with words to start (before the first line, the first one).</param>
 /// <param name="Words">Each word of <paramref name="Line"/> from 0 (to come) to 1 (sung); empty for
 /// lines without word timing.</param>
 /// <param name="LineProgress">0–1 through <paramref name="Line"/>, for lines without word timing.</param>
-public sealed record LyricsBarState(int? Line, int? Next, IReadOnlyList<float> Words, float LineProgress)
+/// <param name="Current">Whether <paramref name="Line"/> is the current line: false once it has dimmed in a long pause.</param>
+/// <param name="Dots">Whether <paramref name="Line"/> is an instrumental the lyrics mark, shown as dots.</param>
+public sealed record LyricsBarState(int? Line, int? Next, IReadOnlyList<float> Words, float LineProgress, bool Current, bool Dots)
 {
-    public static LyricsBarState Empty { get; } = new(null, null, [], 0f);
+    public static LyricsBarState Empty { get; } = new(null, null, [], 0f, false, false);
 }
 
 /// <summary>
@@ -29,77 +31,48 @@ public static class LyricsBars
 
     /// <summary>
     /// The bar at <paramref name="tMs"/>; <paramref name="activeLine"/> is the lyrics cursor's line at
-    /// that time (<see cref="ILyricsCursor.Cursor"/>), which the bar keeps through gaps.
+    /// that time (<see cref="ILyricsCursor.Cursor"/>) and <paramref name="place"/> where the lyrics
+    /// stay (<see cref="ILyricsCursor.Place"/>).
     /// </summary>
-    public static LyricsBarState At(LyricTimelineData timeline, int? activeLine, uint tMs)
+    public static LyricsBarState At(LyricTimelineData timeline, int? activeLine, LyricPlace place, uint tMs)
     {
+        ArgumentNullException.ThrowIfNull(timeline);
         var starts = timeline.LineStarts;
-        var count = starts.Length;
-        bool Timed(int i) => i >= 0 && i < count && starts[i] != Untimed;
-
-        var active = activeLine is not null;
-        var line = activeLine;
-        if (line is null)
-        {
-            // The last line that started, if any: it stays through the gap.
-            for (var i = PartitionPoint(starts, tMs) - 1; i >= 0; i--)
-            {
-                if (Timed(i))
-                {
-                    line = i;
-                    break;
-                }
-            }
-        }
-
+        var kinds = timeline.LineKinds;
         int? next = null;
-        for (var i = line is { } from ? from + 1 : 0; i < count; i++)
+        for (var i = PartitionPoint(starts, tMs); i < starts.Length; i++)
         {
-            if (Timed(i))
+            if (starts[i] != Untimed && i < kinds.Length && kinds[i] == LyricLineKind.Words)
             {
                 next = i;
                 break;
             }
         }
 
-        if (line is not { } l)
+        if (place.Line is not { } l)
         {
-            return new LyricsBarState(null, next, [], 0f);
+            return LyricsBarState.Empty with { Next = next };
         }
+
+        // In a pause the line is over, however late its words are said to end.
+        var over = activeLine != l;
+        float Share(uint start, uint end) =>
+            over || tMs >= end ? 1f : tMs < start ? 0f : (float)(tMs - start) / (float)(end - start);
 
         var offsets = timeline.WordOffsets;
-        var (first, end) = l + 1 < offsets.Length ? ((int)offsets[l], (int)offsets[l + 1]) : (0, 0);
-        var words = new float[Math.Max(0, end - first)];
-        for (var w = first; w < end; w++)
+        var (first, last) = l + 1 < offsets.Length ? ((int)offsets[l], (int)offsets[l + 1]) : (0, 0);
+        var words = new float[Math.Max(0, last - first)];
+        for (var w = first; w < last; w++)
         {
             var start = timeline.WordStarts[w];
-            var stop = Math.Max(timeline.WordEnds[w], start);
-            words[w - first] = tMs < start ? 0f
-                : tMs >= stop ? 1f
-                : (float)(tMs - start) / (float)(stop - start);
+            words[w - first] = !over && tMs < start ? 0f : Share(start, Math.Max(timeline.WordEnds[w], start));
         }
 
-        var lineStart = starts[l];
         uint? lineEnd = l < timeline.LineEnds.Length && timeline.LineEnds[l] != Untimed
             ? timeline.LineEnds[l]
             : next is { } n ? starts[n] : null;
-        float progress;
-        if (!active && tMs >= lineStart)
-        {
-            // In the gap after the line: it is over.
-            progress = words.Length == 0 ? 0f : 1f;
-        }
-        else if (lineEnd is { } e && e > lineStart)
-        {
-            var into = tMs > lineStart ? tMs - lineStart : 0u;
-            progress = Math.Clamp((float)into / (float)(e - lineStart), 0f, 1f);
-        }
-        else
-        {
-            progress = 0f;
-        }
-
-        return new LyricsBarState(l, next, words, progress);
+        var progress = lineEnd is { } end ? Share(starts[l], end) : over ? 1f : 0f;
+        return new LyricsBarState(l, next, words, progress, place.Current, l < kinds.Length && kinds[l] == LyricLineKind.Dots);
     }
 
     /// <summary>The number of leading starts at or before <paramref name="tMs"/> (starts are in order).</summary>
