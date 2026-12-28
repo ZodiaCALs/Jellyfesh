@@ -20,8 +20,9 @@ public static class Corners
     public static readonly DependencyProperty FitProperty =
         DependencyProperty.RegisterAttached("Fit", typeof(bool), typeof(Corners), new PropertyMetadata(false, OnFitChanged));
 
-    /// <summary>What each fitted element was given, and the radius last drawn (which its own change callback must not take for a new one).</summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, Fitting> Fittings = new();
+    /// <summary>Set once an element is fitted: a second style that asks for it changes nothing.</summary>
+    private static readonly DependencyProperty IsFittedProperty =
+        DependencyProperty.RegisterAttached("IsFitted", typeof(bool), typeof(Corners), new PropertyMetadata(false));
 
     public static bool GetFit(DependencyObject element) => (bool)element.GetValue(FitProperty);
 
@@ -29,31 +30,33 @@ public static class Corners
 
     private static void OnFitChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not FrameworkElement element || e.NewValue is not true || Fittings.TryGetValue(element, out _))
+        if (d is not FrameworkElement element || e.NewValue is not true || (bool)element.GetValue(IsFittedProperty)
+            || RadiusProperty(element) is not { } property)
         {
             return;
         }
 
-        if (RadiusProperty(element) is not { } property)
-        {
-            return;
-        }
+        element.SetValue(IsFittedProperty, true);
 
+        // What the element was given lives in its two handlers, which the element itself holds. Nothing
+        // is looked up by its managed wrapper: .NET collects the wrapper of an element that nothing in
+        // the app refers to (no name, no binding), and v0.1.1, which kept a table by wrapper, then drew
+        // the 999 it could not fit any more. The handlers take the element from their sender; a captured
+        // one would never be freed.
         var fitting = new Fitting(property) { Given = (CornerRadius)element.GetValue(property) };
-        Fittings.Add(element, fitting);
         element.RegisterPropertyChangedCallback(property, (sender, _) =>
         {
-            if (sender is FrameworkElement changed && Fittings.TryGetValue(changed, out var f) && !f.Drawing)
+            if (!fitting.Drawing && sender is FrameworkElement changed)
             {
-                f.Given = (CornerRadius)changed.GetValue(f.Property);
-                Apply(changed, f);
+                fitting.Given = (CornerRadius)changed.GetValue(fitting.Property);
+                Apply(changed, fitting);
             }
         });
         element.SizeChanged += (sender, _) =>
         {
-            if (sender is FrameworkElement resized && Fittings.TryGetValue(resized, out var f))
+            if (sender is FrameworkElement resized)
             {
-                Apply(resized, f);
+                Apply(resized, fitting);
             }
         };
         Apply(element, fitting);
@@ -99,6 +102,7 @@ public static class Corners
         _ => null,
     };
 
+    /// <summary>What a fitted element was given, and whether its radius is just being drawn (its change callback must not take that for a new one).</summary>
     private sealed class Fitting(DependencyProperty property)
     {
         public DependencyProperty Property { get; } = property;
