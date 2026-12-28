@@ -214,14 +214,15 @@ select {
   }
 }
 
-/* A lyric word being sung: its sung layer (a background clipped to the text) grows from where the
- * word is (--from) to the whole word, in the time the word has left (--ms, linear). Two names, so
- * a redraw restarts the sweep from the new place: the Lyrics pane and the lyrics bar alternate
- * them by redraw. Global, because the name is set inline. */
+/* The word being sung, in the lyrics pane and the one-line views: its sung layer grows from how much
+ * of it is sung now (--from, 0 to 1) to all of it, in the time the word has left (--ms, linear). The
+ * layer's end is a feather 0.3 em wide, so it grows from nothing to the word and that feather: a
+ * word still to come shows none of it, and a word that is over ends fully lit. Two names, so a
+ * redraw at the same word starts a new animation. */
 @keyframes jf-sweep-0 {
   from {
     background-size:
-      calc(var(--from) + 0.3em) 100%,
+      calc((100% + 0.3em) * var(--from)) 100%,
       100% 100%;
   }
   to {
@@ -234,7 +235,7 @@ select {
 @keyframes jf-sweep-1 {
   from {
     background-size:
-      calc(var(--from) + 0.3em) 100%,
+      calc((100% + 0.3em) * var(--from)) 100%,
       100% 100%;
   }
   to {

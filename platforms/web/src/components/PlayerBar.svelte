@@ -23,7 +23,7 @@
   import { miniPlayerEntries, nowPlayingMenu, playingHeart, playingNames } from '../lib/items';
   import { crossfade } from '../lib/motion';
   import { t } from '../lib/i18n/index.svelte';
-  import { LyricsBarClock, showsLyricsBar } from '../lib/state/lyricsBar.svelte';
+  import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
   import { toast } from '../lib/state/toast.svelte';
   import DeviceButton from './DeviceButton.svelte';
   import Icon from './Icon.svelte';
@@ -48,19 +48,18 @@
   /** The rows' heart for the song playing (none for a dropped file). */
   const heart = $derived(row ? (void app.collections.revision, playingHeart(app, row, toast)) : null);
 
-  const lyrics = $derived(player.lyrics.status === 'ready' ? player.lyrics.lyrics : null);
-  const showsBar = $derived(showsLyricsBar(settings.value.show_lyrics_bar, lyrics));
+  const lyrics = $derived(
+    settings.value.show_lyrics_bar && player.lyrics.status === 'ready' ? timedLyrics(player.lyrics.lyrics) : null,
+  );
   const clock = new LyricsBarClock();
   $effect(() => {
-    const timeline = showsBar && lyrics ? lyrics.timeline : null;
+    const followed = lyrics;
     const anchor = player.anchor;
-    untrack(() => clock.set(timeline, anchor));
+    untrack(() => clock.set(followed, anchor));
   });
   $effect(() => clock.setActive(active));
   $effect(() => () => clock.destroy());
-  const barLine = $derived(
-    showsBar && lyrics && !player.waitingForPlay && clock.bar.line !== null ? (lyrics.doc.lines[clock.bar.line] ?? null) : null,
-  );
+  const barLine = $derived(player.waitingForPlay ? null : clock.line);
   /** The artist and the album as links, unless the line being sung or "Press play" replaces them. */
   const names = $derived(row && !barLine && !player.waitingForPlay ? (void app.sources.revision, playingNames(app, row)) : null);
   const translation = $derived.by(() => {
@@ -80,10 +79,8 @@
             {/each}
           </span>
           <span class="title">{row.title}</span>
-          {#if barLine && lyrics}
-            <span class="lyric-line" lang={lyrics.doc.language ?? undefined}>
-              <LyricsBarLine line={barLine} {clock} wordTimed={lyrics.doc.timing === 'word'} reduced={theme.reducedMotion} />
-            </span>
+          {#if barLine}
+            <span class="lyric-line"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></span>
             {#if translation}<span class="translation">{translation}</span>{/if}
           {:else if !names}
             <span class="second">{second}</span>

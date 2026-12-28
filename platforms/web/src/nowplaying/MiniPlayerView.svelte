@@ -13,7 +13,7 @@
   import { nextDrawUs } from '../lib/drawing/steps';
   import { Ticker } from '../lib/drawing/ticker';
   import { t } from '../lib/i18n/index.svelte';
-  import { LyricsBarClock } from '../lib/state/lyricsBar.svelte';
+  import { LyricsBarClock, timedLyrics } from '../lib/state/lyricsBar.svelte';
 
   let { app, win, onclose }: { app: App; win: Window; onclose: () => void } = $props();
   // The window is made for one app and closed with it.
@@ -58,15 +58,13 @@
   // The line being sung, with timed lyrics, unless Show Lyrics Line is off.
   const clock = new LyricsBarClock(hidden);
   const lyrics = $derived(
-    settings.value.mini_player.show_lyrics_line && player.lyrics.status === 'ready' ? player.lyrics.lyrics : null,
+    settings.value.mini_player.show_lyrics_line && player.lyrics.status === 'ready' ? timedLyrics(player.lyrics.lyrics) : null,
   );
-  const timed = $derived(lyrics !== null && lyrics.synced && lyrics.doc.timing !== 'unsynced');
   $effect(() => {
-    const timeline = timed && lyrics ? lyrics.timeline : null;
+    const followed = lyrics;
     const anchor = player.anchor;
-    untrack(() => clock.set(timeline, anchor));
+    untrack(() => clock.set(followed, anchor));
   });
-  const sung = $derived(timed && lyrics && clock.bar.line !== null ? (lyrics.doc.lines[clock.bar.line] ?? null) : null);
 
   $effect(() => {
     const wake = () => {
@@ -115,10 +113,10 @@
         <Icon name="next" size={20} />
       </button>
     </div>
-    {#if sung && lyrics}
-      <p class="lyric" lang={lyrics.doc.language ?? undefined}>
-        <LyricsBarLine line={sung} {clock} wordTimed={lyrics.doc.timing === 'word'} reduced={theme.reducedMotion} />
-      </p>
+    <!-- Its row is there from the start of a song with timed lyrics, so nothing moves when the
+         first line begins. -->
+    {#if lyrics}
+      <p class="lyric"><LyricsBarLine {clock} reduced={theme.reducedMotion} /></p>
     {/if}
   </div>
   <button class="close" aria-label={t('Close Mini Player')} title={t('Close Mini Player')} onclick={onclose}>
@@ -235,6 +233,8 @@
   .lyric {
     font-size: calc(14px * var(--jf-text-scale, 1));
     font-weight: 600;
+    line-height: 1.4;
+    min-height: 1.4em;
   }
   .close {
     position: absolute;

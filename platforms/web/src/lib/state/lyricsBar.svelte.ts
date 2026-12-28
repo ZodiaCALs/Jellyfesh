@@ -1,20 +1,21 @@
-// The lyrics bar's state at the playback position (ADR-0022 §6, docs/ui.md "Lyrics, word by
-// word"): which line shows, the next one, and how far each word is sung, from the port of the
-// core's `lyrics_bar` (src/lib/drawing/lyricsBar.ts). Redrawn only when a line or a word changes
-// (the timeline's next_change); the word being sung sweeps as a CSS animation, so nothing runs per
-// frame. The player bar and Desktop Lyrics each keep one.
+// The one-line lyrics at the playback position (ADR-0022 §6, docs/ui.md "Lyrics, word by word"):
+// which line shows, the next one, and how far each word is sung, from the port of the core's
+// `lyrics_bar` (src/lib/drawing/lyricsBar.ts) and the Lyrics pane's rule for the time between two
+// lines (lyricPlace.ts). Redrawn only when a line or a word changes (the timeline's next_change);
+// the word being sung sweeps as a CSS animation, so nothing runs per frame. The player bar, the
+// mini player, the Artwork layout and Desktop Lyrics each keep one.
 
-import { nextChange, type LyricTimeline } from '../drawing/lyricCursor';
 import type { PlaybackAnchor } from '../drawing/displayClock';
-import { type LyricsBar, lyricsBar } from '../drawing/lyricsBar';
+import { nextChange } from '../drawing/lyricCursor';
+import { type LyricPlaces, lyricPlaces, type PlacedBar, placedBar } from '../drawing/lyricPlace';
 import { Ticker } from '../drawing/ticker';
-import type { Lyrics } from '../core/types';
+import type { Line, Lyrics } from '../core/types';
 
-const EMPTY: LyricsBar = { line: null, next: null, words: [], lineProgress: 0 };
+const EMPTY: PlacedBar = { line: null, next: null, words: [], lineProgress: 0, current: false, dots: false };
 
-/** Whether the lyrics bar shows: the setting is on and the lyrics are timed (as the apps decide). */
-export function showsLyricsBar(setting: boolean, lyrics: Lyrics | null): boolean {
-  return setting && lyrics !== null && lyrics.synced && lyrics.doc.timing !== 'unsynced';
+/** `lyrics` when a one-line view can follow them: they are timed (as the apps decide). */
+export function timedLyrics(lyrics: Lyrics | null): Lyrics | null {
+  return lyrics?.synced && lyrics.doc.timing !== 'unsynced' ? lyrics : null;
 }
 
 /**
@@ -28,14 +29,21 @@ export function sweepOf(words: number[]): { word: number; progress: number } | n
 }
 
 export class LyricsBarClock {
-  bar = $state.raw<LyricsBar>(EMPTY);
+  /** The timed lyrics it follows, if any. */
+  lyrics = $state.raw<Lyrics | null>(null);
+  bar = $state.raw<PlacedBar>(EMPTY);
+  /** The line to show (`bar.dots`: an instrumental), null before the first one. */
+  readonly line = $derived(this.lineAt(this.bar.line));
+  /** The next line with text. */
+  readonly next = $derived(this.lineAt(this.bar.next));
   /** Whether the position moves (playing, not buffering). */
   running = $state(false);
   /** How long the word being sung still sweeps, ms of wall time. */
   remainingMs = $state(0);
   /** Changes on every redraw, so a sweep restarts from where the word is. */
   parity = $state(0);
-  private timeline: LyricTimeline | null = null;
+  private places: LyricPlaces | null = null;
+  private endMs: number | null = null;
   private rate = 1;
   private readonly ticker: Ticker;
 
@@ -44,11 +52,16 @@ export class LyricsBarClock {
     this.ticker = new Ticker((us, running) => this.draw(us, running), hidden);
   }
 
-  /** New lyrics or a new anchor from the engine. */
-  set(timeline: LyricTimeline | null, anchor: PlaybackAnchor) {
-    this.timeline = timeline;
+  /** New timed lyrics (null: none) or a new anchor from the engine. */
+  set(lyrics: Lyrics | null, anchor: PlaybackAnchor) {
+    const endMs = anchor.durationUs === null ? null : Number(anchor.durationUs / 1000n);
+    if (lyrics !== this.lyrics || endMs !== this.endMs) {
+      this.lyrics = lyrics;
+      this.endMs = endMs;
+      this.places = lyrics ? lyricPlaces(lyrics.doc.lines, lyrics.timeline, endMs) : null;
+    }
     this.rate = anchor.rate > 0 ? anchor.rate : 1;
-    if (!timeline) {
+    if (!lyrics) {
       this.bar = EMPTY;
       this.remainingMs = 0;
     }
@@ -69,11 +82,15 @@ export class LyricsBarClock {
     this.ticker.destroy();
   }
 
+  private lineAt(index: number | null): Line | null {
+    return index === null ? null : (this.lyrics?.doc.lines[index] ?? null);
+  }
+
   private draw(us: bigint, running: boolean): bigint | null {
-    const tl = this.timeline;
-    if (!tl) return null;
+    const tl = this.lyrics?.timeline;
+    if (!tl || !this.places) return null;
     const ms = Number(us / 1000n);
-    const bar = lyricsBar(tl, ms);
+    const bar = placedBar(tl, this.places, ms);
     this.bar = bar;
     this.running = running;
     const sweeping = bar.words.findIndex((w) => w > 0 && w < 1);
