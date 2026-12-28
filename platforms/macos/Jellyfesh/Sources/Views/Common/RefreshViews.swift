@@ -68,18 +68,14 @@ struct RefreshButton: View {
             Button {
                 action.perform()
             } label: {
-                Group {
-                    if running {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                    }
+                if running {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: "arrow.clockwise")
                 }
-                .frame(width: 16, height: 16)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(IconButtonStyle(.page, backing: .surface, busy: running))
             .disabled(running)
             .help(Text("Refresh"))
             .accessibilityLabel(Text("Refresh"))
@@ -105,11 +101,11 @@ struct GatheringNotice: View {
                 Button("Cancel") {
                     gathering.cancel()
                 }
-                .buttonStyle(.plain)
-                .lookFont(size: 13, weight: .semibold)
-                .foregroundStyle(palette[Tokens.Accent.accentText])
+                .buttonStyle(.pillSmall)
             }
-            .padding(.horizontal, Tokens.Space.s4)
+            .padding(.leading, Tokens.Space.s4)
+            // The button's round end sits as far from the notice's end as from its top and bottom.
+            .padding(.trailing, Tokens.Space.s2)
             .padding(.vertical, Tokens.Space.s2)
             .glass(.veil, in: Capsule())
             .elevation(Tokens.Elevation.shadow2)

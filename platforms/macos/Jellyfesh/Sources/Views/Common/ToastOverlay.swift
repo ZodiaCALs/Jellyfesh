@@ -37,13 +37,13 @@ struct ToastOverlay: View {
                         toasts.dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(palette[Tokens.Ink.ink50])
+                    .buttonStyle(IconButtonStyle(.small))
                     .accessibilityLabel(Text("Dismiss"))
                 }
-                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.leading, Tokens.Space.s4)
+                // The button's circle sits as far from the message's end as from its top and bottom.
+                .padding(.trailing, Tokens.Space.s2)
                 .padding(.vertical, Tokens.Space.s2)
                 .glass(.veil, in: Capsule())
                 .elevation(Tokens.Elevation.shadow2)
@@ -68,6 +68,7 @@ struct StartupErrorView: View {
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }
+            .buttonStyle(.pill)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

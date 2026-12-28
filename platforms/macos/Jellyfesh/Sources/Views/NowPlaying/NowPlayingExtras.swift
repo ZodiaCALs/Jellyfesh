@@ -107,20 +107,11 @@ struct NowPlayingToolButtons: View {
         var on: Bool
         var action: () -> Void
 
-        @Environment(\.palette) private var palette
-
         var body: some View {
             Button(action: action) {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(on ? palette[Tokens.Accent.accentText] : palette[Tokens.Ink.ink90])
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(on ? palette[Tokens.Accent.accentSoft] : .clear))
-                    .glass(.veil, in: Circle())
-                    .elevation(Tokens.Elevation.shadow1)
-                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ToggleButtonStyle(isOn: on, size: .bar, backing: .veil))
             .accessibilityLabel(Text(label))
             .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityValue(on ? Text("On") : Text("Off"))

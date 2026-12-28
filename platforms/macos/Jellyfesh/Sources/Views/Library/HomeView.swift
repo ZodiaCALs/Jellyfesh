@@ -140,8 +140,8 @@ struct WelcomeCard: View {
                 } label: {
                     Label("Add a Source", systemImage: "antenna.radiowaves.left.and.right")
                 }
+                .buttonStyle(.pill)
             }
-            .controlSize(.large)
         }
         .padding(Tokens.Space.s6)
         .frame(maxWidth: 560, alignment: .leading)

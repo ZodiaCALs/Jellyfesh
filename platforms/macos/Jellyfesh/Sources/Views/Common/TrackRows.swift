@@ -119,7 +119,7 @@ enum TrackRowStyle {
 /// widths 4 pt apart, so they line up down the list. From 720 pt of row width the album has a
 /// column of its own, the title taking 1.4 parts to its 1; narrower, it follows the artist.
 enum RowColumns {
-    static let heart: CGFloat = 32
+    static let heart = CircleSize.medium.side
     static let length: CGFloat = 48
     static let gap: CGFloat = Tokens.Space.s1
     /// The row width from which the album has a column of its own.
@@ -411,12 +411,8 @@ struct TrackRowView<MoreItems: View>: View {
                 if let play = shownPlay {
                     Button(action: play) {
                         Image(systemName: "play.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(palette[Tokens.Ink.ink90])
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IconButtonStyle(.small, prominent: true))
                     .focused($focus, equals: .play)
                     .accessibilityLabel(Text("Play \(title)"))
                     .help(Text("Play \(title)"))
@@ -580,7 +576,7 @@ struct FavoriteHeart: View {
             toggle?()
         } label: {
             Image(systemName: on ? "heart.fill" : "heart")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: CircleSize.medium.glyph, weight: .medium))
                 .foregroundStyle(palette[on ? Tokens.Accent.accentText : (hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink50)])
                 .frame(width: RowColumns.heart, height: RowColumns.heart)
                 .background(Circle().fill(hovering && toggle != nil ? palette[Tokens.Line.fillHover] : .clear))
@@ -687,7 +683,7 @@ enum RowControl: Hashable {
     case play, heart, more
 
     /// More's side, kept free while it is hidden.
-    static let moreSide: CGFloat = 28
+    static let moreSide = CircleSize.small.side
 }
 
 /// More (…), which opens the same menu as the row's or card's right-click (docs/ui.md, "Rows and
@@ -699,34 +695,11 @@ struct MoreMenuButton<Items: View>: View {
     var onCover = false
     @ViewBuilder var items: Items
 
-    @Environment(\.palette) private var palette
-    @State private var hovering = false
-
     var body: some View {
-        Menu {
+        IconMenu(symbol: "ellipsis", size: .small, backing: onCover ? .surface : .none,
+                 label: Text("More for \(title)")) {
             items
-        } label: {
-            let glyph = Image(systemName: "ellipsis")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette[hovering || onCover ? Tokens.Ink.ink90 : Tokens.Ink.ink70])
-                .frame(width: RowControl.moreSide, height: RowControl.moreSide)
-            if onCover {
-                glyph
-                    .surface(in: Circle())
-                    .contentShape(Circle())
-            } else {
-                glyph
-                    .background(Circle().fill(hovering ? palette[Tokens.Line.fillHover] : .clear))
-                    .contentShape(Circle())
-            }
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .onHover { hovering = $0 }
-        .accessibilityLabel(Text("More for \(title)"))
-        .help(Text("More for \(title)"))
     }
 }
 
@@ -958,16 +931,9 @@ struct CollectionMoreMenu<Extra: View>: View {
     @ViewBuilder var extra: Extra
 
     var body: some View {
-        Menu {
+        IconMenu(symbol: "ellipsis", size: .page, backing: .surface, label: Text("More Actions")) {
             CollectionMenuItems(collection: collection, playlistID: playlistID) { extra }
-        } label: {
-            Label("More", systemImage: "ellipsis")
         }
-        .menuStyle(.button)
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .fixedSize()
-        .accessibilityLabel(Text("More Actions"))
     }
 }
 
@@ -1050,8 +1016,11 @@ struct PageHeader<Actions: View>: View {
                     }
                 }
                 Spacer(minLength: 0)
-                actions
-                RefreshButton()
+                // Centred on each other, whatever their baselines: capsules and circles of one height.
+                HStack(alignment: .center, spacing: Tokens.Space.s2) {
+                    actions
+                    RefreshButton()
+                }
             }
         }
     }
@@ -1133,13 +1102,13 @@ struct PlayShuffleButtons: View {
             } label: {
                 Label("Play", systemImage: "play.fill")
             }
-            .buttonStyle(PillButtonStyle(prominent: true))
+            .buttonStyle(.pillProminent)
             Button {
                 play(shuffle: true)
             } label: {
                 Label("Shuffle", systemImage: "shuffle")
             }
-            .buttonStyle(PillButtonStyle(prominent: false))
+            .buttonStyle(.pill)
         }
         .disabled(disabled)
     }
@@ -1150,52 +1119,6 @@ struct PlayShuffleButtons: View {
         } else if let collection {
             playback.play(collection, shuffle: shuffle)
         }
-    }
-}
-
-/// A capsule button with a glyph and a label: accent-filled, or on a Mist surface.
-struct PillButtonStyle: ButtonStyle {
-    var prominent: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        PillButtonBody(configuration: configuration, prominent: prominent)
-    }
-}
-
-private struct PillButtonBody: View {
-    let configuration: ButtonStyleConfiguration
-    let prominent: Bool
-    @State private var hovering = false
-    @Environment(\.palette) private var palette
-    @Environment(\.effects) private var effects
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        let shape = Capsule()
-        let label = configuration.label
-            .lookFont(size: 13, weight: .semibold)
-            .padding(.horizontal, 18)
-            .frame(minWidth: 96, minHeight: 36)
-            .contentShape(shape)
-        Group {
-            if prominent {
-                label
-                    .foregroundStyle(palette[Tokens.Accent.onAccent])
-                    .background(shape.fill(palette[configuration.isPressed
-                        ? Tokens.Accent.accentPress
-                        : (hovering ? Tokens.Accent.accentHover : Tokens.Accent.accent)]))
-            } else {
-                label
-                    .foregroundStyle(palette[Tokens.Ink.ink90])
-                    .surface(in: shape)
-                    .overlay(shape.fill(palette[Tokens.Ink.ink06]).opacity(hovering ? 1 : 0))
-            }
-        }
-        .scaleEffect(configuration.isPressed ? 0.96 : 1)
-        .opacity(isEnabled ? 1 : 0.4)
-        .animation(Motion.unless(!effects.animates, Motion.press), value: configuration.isPressed)
-        .animation(Motion.unless(!effects.animates, Motion.hover), value: hovering)
-        .onHover { hovering = $0 }
     }
 }
 

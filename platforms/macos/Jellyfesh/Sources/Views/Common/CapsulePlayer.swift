@@ -41,13 +41,13 @@ struct CapsulePlayer: View {
                     NowPlayingHeart()
 
                     HStack(spacing: 0) {
-                        PlayPauseButton(size: 44, glyph: 16, prominent: false)
+                        PlayPauseButton(.glyph(.large))
                         Button {
                             playback.next()
                         } label: {
                             Image(systemName: "forward.fill")
                         }
-                        .buttonStyle(IconButtonStyle(size: 44, glyph: 15, prominent: true))
+                        .buttonStyle(IconButtonStyle(.large, prominent: true))
                         .accessibilityLabel(Text("Next"))
                         .help(Text("Next"))
                     }
@@ -148,41 +148,41 @@ enum RemoteText {
 /// Play or pause, morphing into each other (an SF Symbol replace, dur-2 Spring). On the mini player
 /// a plain glyph button (never accent-filled); on Now Playing and the player bar the accent circle.
 struct PlayPauseButton: View {
-    var size: CGFloat
-    var glyph: CGFloat
-    /// The accent circle (Now Playing, the player bar) instead of a plain glyph.
-    var prominent: Bool
+    enum Look {
+        /// The accent circle, this wide: Now Playing's dock 54 pt, the player bar 44 pt, the mini
+        /// player 34 pt, each larger than the buttons beside it.
+        case accent(CGFloat)
+        /// A glyph like the buttons beside it.
+        case glyph(CircleSize)
+    }
 
+    private let look: Look
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.effects) private var effects
 
+    init(_ look: Look) {
+        self.look = look
+    }
+
     var body: some View {
         let playing = playback.isPlaying
+        let button = Button {
+            playback.togglePlayPause()
+        } label: {
+            Image(systemName: playing ? "pause.fill" : "play.fill")
+                .contentTransition(.symbolEffect(.replace))
+        }
         Group {
-            if prominent {
-                Button {
-                    playback.togglePlayPause()
-                } label: {
-                    glyphImage(playing)
-                }
-                .buttonStyle(PlayButtonStyle(size: size))
-            } else {
-                Button {
-                    playback.togglePlayPause()
-                } label: {
-                    glyphImage(playing)
-                }
-                .buttonStyle(IconButtonStyle(size: size, glyph: glyph, prominent: true))
+            switch look {
+            case .accent(let size):
+                button.buttonStyle(PlayButtonStyle(size: size))
+            case .glyph(let size):
+                button.buttonStyle(IconButtonStyle(size, prominent: true))
             }
         }
         .animation(Motion.unless(!effects.animates, Motion.spring(Tokens.Motion.dur2Ms)), value: playing)
         .accessibilityLabel(playing ? Text("Pause") : Text("Play"))
         .help(playing ? Text("Pause") : Text("Play"))
-    }
-
-    private func glyphImage(_ playing: Bool) -> some View {
-        Image(systemName: playing ? "pause.fill" : "play.fill")
-            .contentTransition(.symbolEffect(.replace))
     }
 }
 

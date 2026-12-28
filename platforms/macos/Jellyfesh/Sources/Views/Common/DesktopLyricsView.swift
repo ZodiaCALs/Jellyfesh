@@ -161,13 +161,8 @@ private struct DesktopLyricsControls: View {
     private func control(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.white.opacity(0.18)))
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButtonStyle(.small, backing: .plate))
         .accessibilityLabel(Text(label))
         .help(Text(label))
     }

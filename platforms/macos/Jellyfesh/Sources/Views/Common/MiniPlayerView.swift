@@ -40,13 +40,8 @@ struct MiniPlayerView: View {
                 miniPlayer.close()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(palette[Tokens.Ink.ink70])
-                    .frame(width: 22, height: 22)
-                    .background(Circle().fill(palette[Tokens.Line.fill]))
-                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IconButtonStyle(.small))
             .padding(Tokens.Space.s2)
             .opacity(hovering ? 1 : 0.55)
             .accessibilityLabel(Text("Close Mini Player"))
@@ -135,25 +130,26 @@ private struct MiniPlayerContent: View {
                     } label: {
                         Image(systemName: "backward.fill")
                     }
-                    .buttonStyle(IconButtonStyle(size: 32, glyph: 13, prominent: true))
+                    .buttonStyle(IconButtonStyle(.medium, prominent: true))
                     .accessibilityLabel(Text("Previous"))
                     .help(Text("Previous"))
 
-                    PlayPauseButton(size: 34, glyph: 13, prominent: true)
+                    PlayPauseButton(.accent(34))
 
                     Button {
                         playback.next()
                     } label: {
                         Image(systemName: "forward.fill")
                     }
-                    .buttonStyle(IconButtonStyle(size: 32, glyph: 13, prominent: true))
+                    .buttonStyle(IconButtonStyle(.medium, prominent: true))
                     .accessibilityLabel(Text("Next"))
                     .help(Text("Next"))
                 }
                 .disabled(!playback.hasTrack)
             }
             .frame(height: 84)
-            .padding(.trailing, Tokens.Space.s5)
+            // The lines end before the close button.
+            .padding(.trailing, Tokens.Space.s6)
         }
     }
 }

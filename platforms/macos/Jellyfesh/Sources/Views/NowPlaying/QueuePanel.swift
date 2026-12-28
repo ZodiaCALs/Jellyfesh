@@ -87,9 +87,7 @@ private struct LocalQueuePanel: View {
                         Button("Clear Queue") {
                             confirmClear = true
                         }
-                        .buttonStyle(.plain)
-                        .lookFont(size: 12, weight: .semibold)
-                        .foregroundStyle(palette[Tokens.Accent.accentText])
+                        .buttonStyle(.pillSmall)
                     }
                 }
             }
@@ -240,9 +238,8 @@ private struct RemoteInfoPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .surfaceCard()
                     OpenInServiceButton(link: item.link, source: remote.source)
-                        .buttonStyle(.link)
-                        .lookFont(size: 13)
-                        .padding(.top, Tokens.Space.s1)
+                        .buttonStyle(.pill)
+                        .padding(.top, Tokens.Space.s2)
                 }
                 .padding(.vertical, Tokens.Space.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,24 +306,21 @@ private struct LocalInfoPanel: View {
                     }
                     // Get Info, as docs/ui.md ("Details") has the Info pane offer it, and as
                     // Windows and Linux do (More has it too).
-                    Button("Get Info") {
-                        let item = TrackItem(nowPlaying: now)
-                        router.infoRequest = InfoRequest.song(item, sourceName: item.source.map { sources.name(of: $0) })
-                    }
-                    .buttonStyle(.link)
-                    .lookFont(size: 13)
-                    if let path = now.path {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                    HStack(spacing: Tokens.Space.s2) {
+                        Button("Get Info") {
+                            let item = TrackItem(nowPlaying: now)
+                            router.infoRequest = InfoRequest.song(item, sourceName: item.source.map { sources.name(of: $0) })
                         }
-                        .buttonStyle(.link)
-                        .lookFont(size: 13)
+                        if let path = now.path {
+                            Button("Show in Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                            }
+                        }
+                        if case .source(let song) = now.track {
+                            OpenInServiceButton(link: now.link, source: song.plugin)
+                        }
                     }
-                    if case .source(let song) = now.track {
-                        OpenInServiceButton(link: now.link, source: song.plugin)
-                            .buttonStyle(.link)
-                            .lookFont(size: 13)
-                    }
+                    .buttonStyle(.pill)
                 }
                 .padding(.vertical, Tokens.Space.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -380,10 +374,9 @@ private struct LocalInfoPanel: View {
 /// (`SetOutputDevice`; none follows the system default).
 struct OutputDeviceMenu: View {
     @Environment(PlaybackStore.self) private var playback
-    @Environment(\.palette) private var palette
 
     var body: some View {
-        Menu {
+        IconMenu(symbol: "hifispeaker", size: .bar, label: Text("Output Device"), tip: Text(currentName)) {
             Picker("Output", selection: Binding<String?>(
                 get: { playback.devices.selected },
                 set: { playback.selectOutput($0) }
@@ -398,20 +391,8 @@ struct OutputDeviceMenu: View {
             Button("Refresh Devices") {
                 playback.refreshDevices()
             }
-        } label: {
-            Image(systemName: "hifispeaker")
-                .font(.system(size: 17))
-                .foregroundStyle(palette[Tokens.Ink.ink90])
-                .frame(width: 40, height: 40)
-                .contentShape(Circle())
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel(Text("Output Device"))
         .accessibilityValue(Text(currentName))
-        .help(Text(currentName))
     }
 
     private var currentName: String {

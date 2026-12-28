@@ -98,6 +98,7 @@ private struct ForYouSourceShelfView: View {
                     Button("Try Again") {
                         forYou.retry(shelf.plugin)
                     }
+                    .buttonStyle(.pillSmall)
                     .disabled(shelf.loading)
                 }
             }
