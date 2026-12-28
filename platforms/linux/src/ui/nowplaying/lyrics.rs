@@ -5,8 +5,10 @@
 //! word-timed lyrics; translation and
 //! romanization lines per settings; the Lyrics size and alignment settings.
 //! When the active line changes the lines move up in a cascade (`dur-3`
-//! Fluid, each following line `lyrics.stagger` later). Tapping a line, or
-//! pressing Enter on it, seeks to it.
+//! Fluid, each following line `lyrics.stagger` later). Between two lines the
+//! one sung last stays the current one, except in a long pause
+//! (`logic::lyrics::place`). Tapping a line, or pressing Enter on it, seeks
+//! to it.
 //!
 //! Drawing follows the core's rules: the cursor comes from the display
 //! clock, the panel wakes at `LyricTimeline::next_change`, and a frame clock
@@ -23,8 +25,8 @@ use gtk::glib;
 use jf_core::{Command, Cursor, LyricsAlign, LyricsSize, LyricsSnapshot};
 
 use crate::logic::lyrics::{
-    LineState, aux_lines, aux_sizes, cascade_ms, cascade_offset, last_started, line_size, line_state,
-    scroll_target,
+    LineState, Place, aux_lines, aux_sizes, cascade_ms, cascade_offset, has_words, last_started, line_size,
+    line_state, place, scroll_target,
 };
 use crate::logic::motion::{self, FLUID};
 use crate::logic::schedule::{self, cursor_ms};
@@ -44,7 +46,8 @@ const MAX_STAGGERED: usize = 12;
 struct Line {
     container: gtk::Box,
     text: LyricLine,
-    words: bool,
+    /// How many words are timed (0: the line has no word timing).
+    words: usize,
 }
 
 /// The settings the lines were built for.
@@ -72,7 +75,10 @@ pub struct Lyrics {
     lines: RefCell<Vec<Line>>,
     lyrics: RefCell<Option<Arc<LyricsSnapshot>>>,
     synced: Cell<bool>,
+    /// The current line, and the one the view stays at ([`Place`]).
     active: Cell<Option<usize>>,
+    at: Cell<Option<usize>>,
+    /// The line that started last.
     last: Cell<Option<usize>>,
     tick: RefCell<Option<gtk::TickCallbackId>>,
     paused_until: Cell<Option<Instant>>,
@@ -168,6 +174,7 @@ impl Lyrics {
             lyrics: RefCell::new(None),
             synced: Cell::new(false),
             active: Cell::new(None),
+            at: Cell::new(None),
             last: Cell::new(None),
             tick: RefCell::new(None),
             paused_until: Cell::new(None),
@@ -320,7 +327,7 @@ impl Lyrics {
                 return glib::ControlFlow::Continue;
             }
             l.waiting_layout.set(false);
-            l.follow_with(l.active.get().or(l.last.get()), false);
+            l.follow_with(l.at.get(), false);
             glib::ControlFlow::Break
         });
     }
@@ -437,6 +444,7 @@ impl Lyrics {
         self.column.clear();
         self.lines.borrow_mut().clear();
         self.active.set(None);
+        self.at.set(None);
         self.last.set(None);
         let (look, _) = settings_look();
         self.look.set(Some(look));
@@ -459,11 +467,7 @@ impl Lyrics {
             self.update_making();
             return;
         };
-        if doc
-            .lines
-            .iter()
-            .all(|l| l.text.trim().is_empty() && l.words.is_empty())
-        {
+        if !doc.lines.iter().any(has_words) {
             self.stack.set_visible_child_name("empty");
             self.update_making();
             return;
@@ -500,8 +504,7 @@ impl Lyrics {
                 });
                 container.append(&label);
             }
-            let empty_line = line.text.trim().is_empty() && line.words.is_empty();
-            container.set_visible(!empty_line);
+            container.set_visible(has_words(line));
             if synced && let Some(start) = line.start_ms {
                 // Tap a line, or press Enter on it, to sing from there.
                 let seek = move || {
@@ -529,7 +532,7 @@ impl Lyrics {
             lines.push(Line {
                 container,
                 text,
-                words: !line.words.is_empty(),
+                words: line.words.len(),
             });
         }
         *self.lines.borrow_mut() = lines;
@@ -540,8 +543,9 @@ impl Lyrics {
         self.scroll.vadjustment().set_value(0.0);
         self.column.set_motion(|_| 0.0);
         if let Some(a) = try_app() {
-            let pos = a.position_us();
-            self.update(pos, a.clock.borrow().is_running());
+            // Read first: drawing asks the clock for the song's length.
+            let running = a.clock.borrow().is_running();
+            self.update(a.position_us(), running);
         }
     }
 
@@ -549,6 +553,20 @@ impl Lyrics {
         let lyrics = self.lyrics.borrow();
         let timeline = lyrics.as_ref()?.timeline.as_ref()?;
         Some(timeline.cursor(cursor_ms(pos_us)))
+    }
+
+    /// The current line, where the view stays, and the line that started
+    /// last.
+    fn place(&self, pos_us: i64) -> Option<(Place, Option<usize>)> {
+        let lyrics = self.lyrics.borrow();
+        let lyrics = lyrics.as_ref()?;
+        let (doc, timeline) = (lyrics.doc.as_ref()?, lyrics.timeline.as_ref()?);
+        let t = cursor_ms(pos_us);
+        let song_end = try_app().and_then(|a| a.duration_us()).map(cursor_ms);
+        Some((
+            place(doc, timeline, song_end, t),
+            last_started(&timeline.line_starts, t),
+        ))
     }
 
     /// When the lyrics next change while playing.
@@ -570,18 +588,20 @@ impl Lyrics {
             return;
         }
         let Some(cursor) = self.cursor(pos_us) else { return };
-        let started = {
-            let lyrics = self.lyrics.borrow();
-            lyrics
-                .as_ref()
-                .and_then(|l| l.timeline.as_ref())
-                .and_then(|t| last_started(&t.line_starts, cursor_ms(pos_us)))
+        let Some((place, started)) = self.place(pos_us) else {
+            return;
         };
-        if cursor.line != self.active.get() || started != self.last.get() {
-            self.active.set(cursor.line);
+        let begins = place.current != self.active.get() && place.current.is_some();
+        let moves = place.at != self.at.get();
+        if (place.current, place.at, started) != (self.active.get(), self.at.get(), self.last.get()) {
+            self.active.set(place.current);
+            self.at.set(place.at);
             self.last.set(started);
             self.restyle();
-            self.follow(cursor.line.or(started));
+        }
+        // A line that only dims (a long pause) moves nothing.
+        if begins || moves {
+            self.follow(place.at);
         }
         let sweeping = self.apply_sweep(&cursor);
         if sweeping && running {
@@ -607,7 +627,7 @@ impl Lyrics {
                     c.remove_css_class(class);
                 }
             }
-            if line.words && state == LineState::Active && style::animations_enabled() {
+            if line.words > 0 && state == LineState::Active && style::animations_enabled() {
                 c.add_css_class("swept");
             } else {
                 c.remove_css_class("swept");
@@ -626,17 +646,27 @@ impl Lyrics {
 
     /// Updates the active line's sweep; true while a word is being swept.
     fn apply_sweep(&self, cursor: &Cursor) -> bool {
-        let Some(index) = cursor.line else { return false };
+        let Some(index) = self.active.get() else {
+            return false;
+        };
         let lines = self.lines.borrow();
         let Some(line) = lines.get(index) else {
             return false;
         };
-        if !line.words || !style::animations_enabled() {
+        if line.words == 0 || !style::animations_enabled() {
             return false;
         }
-        let sung = style::lyrics_sung();
-        line.text
-            .set_sweep(cursor.word.map(|w| (w, cursor.word_progress)), &sung);
+        let singing = cursor.line == Some(index);
+        let sweep = if singing {
+            cursor.word.map(|w| (w, cursor.word_progress))
+        } else {
+            // In the pause after the line every word of it stays lit.
+            Some((line.words - 1, 1.0))
+        };
+        line.text.set_sweep(sweep, &style::lyrics_sung());
+        if !singing {
+            return false;
+        }
         let lyrics = self.lyrics.borrow();
         let doc_line = lyrics
             .as_ref()
@@ -706,7 +736,7 @@ impl Lyrics {
                     return glib::ControlFlow::Continue;
                 }
                 l.waiting_layout.set(false);
-                l.follow_with(l.active.get().or(l.last.get()), false);
+                l.follow_with(l.at.get(), false);
                 glib::ControlFlow::Break
             });
             return;

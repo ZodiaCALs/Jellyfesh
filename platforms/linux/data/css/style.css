@@ -1391,6 +1391,13 @@ button.desktop-lyrics-control:hover {
   color: {{ink.ink-70}};
 }
 
+/* In a long pause the line sung last stays, dimmed to lyrics.ink-inactive
+ * (logic::lyrics). */
+.lyrics-bar .resting .lyrics-bar-text,
+.lyrics-bar .resting .lyrics-bar-translation {
+  color: {{ink.ink-50}};
+}
+
 /* Get Info and Open in {Service}, under the Info pane's rows. */
 .np-info-buttons {
   margin-top: {{space.s2}};

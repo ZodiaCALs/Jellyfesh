@@ -282,13 +282,14 @@ fn update_ink(d: &Desktop) {
             .copied()
             .map_or_else(|| "white".to_owned(), crate::logic::theme::css_color)
     };
-    let (title, unsung) = (ink("ink.ink-90"), ink("ink.ink-70"));
+    let (title, unsung, resting) = (ink("ink.ink-90"), ink("ink.ink-70"), ink("ink.ink-50"));
     let sung = crate::ui::style::lyrics_sung_on_dark();
     d.ink.load_from_string(&format!(
         "window.desktop-lyrics .lyrics-bar-text, window.desktop-lyrics .lyrics-bar-next, \
          window.desktop-lyrics .desktop-lyrics-artist {{ color: {unsung}; }}\n\
          window.desktop-lyrics .desktop-lyrics-title {{ color: {title}; }}\n\
-         window.desktop-lyrics .lyrics-bar-text.sung {{ color: {sung}; }}\n"
+         window.desktop-lyrics .lyrics-bar-text.sung {{ color: {sung}; }}\n\
+         window.desktop-lyrics .resting .lyrics-bar-text {{ color: {resting}; }}\n"
     ));
 }
 

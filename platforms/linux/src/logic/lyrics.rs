@@ -1,9 +1,10 @@
-//! Lyrics view decisions: which extra lines to show, where to scroll, how
-//! each line is coloured and sized (every line the same size, ADR-0038), and
-//! how the lines cascade when the active one changes (design-controls.md,
-//! "Now Playing").
+//! Lyrics view decisions: which extra lines to show, which line is the
+//! current one between two lines, where to scroll, how each line is
+//! coloured and sized (every line the same size, ADR-0038), and how the
+//! lines cascade when the active one changes (design-controls.md, "Now
+//! Playing").
 
-use jf_core::{AuxKind, Line, LyricDoc, LyricsSize};
+use jf_core::{AuxKind, Line, LyricDoc, LyricTimeline, LyricsBar, LyricsSize};
 use jf_tokens::lyrics as tokens;
 
 use crate::logic::easing::CubicBezier;
@@ -37,24 +38,124 @@ pub fn aux_lines(
     out
 }
 
+/// Whether a line has something to sing: blank timed lines only mark a
+/// pause (docs/lyrics-model.md), and are never drawn.
+pub fn has_words(line: &Line) -> bool {
+    !line.text.trim().is_empty() || !line.words.is_empty()
+}
+
+/// A pause after a line this long or longer (ms) dims the line; in a
+/// shorter one it stays the current line until the next begins.
+pub const LONG_PAUSE_MS: u32 = 8_000;
+/// The same for a pause the lyrics mark as instrumental, with a blank timed
+/// line. A shorter one only says where the line before it ends.
+pub const MARKED_PAUSE_MS: u32 = 4_000;
+
+/// Where the song is in its lines.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Place {
+    /// The current line: the one being sung, and in the pause after it the
+    /// same one until the next begins. `None` before the first line and in a
+    /// long pause, when every line already sung is dim.
+    pub current: Option<usize>,
+    /// The line the view stays at: the current one, or in a long pause the
+    /// one sung last, so nothing moves when it dims.
+    pub at: Option<usize>,
+}
+
+/// Where the song is at `t_ms`. `song_end_ms` ends the pause after the last
+/// line (`None`, not known: a long one).
+pub fn place(doc: &LyricDoc, timeline: &LyricTimeline, song_end_ms: Option<u32>, t_ms: u32) -> Place {
+    let (starts, lines) = (&timeline.segment_starts, &timeline.segment_lines);
+    // The timeline's stretches, each with its line: one with words, a blank
+    // one, or none.
+    let line = |k: usize| {
+        let index = lines.get(k).map(|&l| l as usize)?;
+        (index < doc.lines.len()).then_some(index)
+    };
+    let with_words = |k: usize| line(k).filter(|&l| has_words(&doc.lines[l]));
+    let Some(now) = starts.partition_point(|&s| s <= t_ms).checked_sub(1) else {
+        return Place::default();
+    };
+    if let Some(l) = with_words(now) {
+        return Place {
+            current: Some(l),
+            at: Some(l),
+        };
+    }
+    let Some(before) = (0..now).rev().find(|&k| with_words(k).is_some()) else {
+        return Place::default();
+    };
+    let next = (now + 1..starts.len()).find(|&k| with_words(k).is_some());
+    let marked = (before + 1..next.unwrap_or(starts.len())).any(|k| line(k).is_some());
+    let least = if marked { MARKED_PAUSE_MS } else { LONG_PAUSE_MS };
+    let long = next
+        .map(|k| starts[k])
+        .or(song_end_ms)
+        .is_none_or(|end| end.saturating_sub(starts[before + 1]) >= least);
+    let at = with_words(before);
+    Place {
+        current: at.filter(|_| !long),
+        at,
+    }
+}
+
+/// What one line of lyrics shows (the lyrics bar, the mini player, the
+/// Artwork layout's line and Desktop Lyrics).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OneLine {
+    /// The line, the next one and the words' progress, as the core has them
+    /// (`jf_core::lyrics_bar`), but never a blank line.
+    pub bar: LyricsBar,
+    /// In a long pause the line stays, dimmed ([`Place::current`]).
+    pub resting: bool,
+}
+
+/// One line of lyrics at `t_ms`, by the pane's rule ([`place`]); `None`
+/// before the first line.
+pub fn one_line(
+    doc: &LyricDoc,
+    timeline: &LyricTimeline,
+    song_end_ms: Option<u32>,
+    t_ms: u32,
+) -> Option<OneLine> {
+    let place = place(doc, timeline, song_end_ms, t_ms);
+    let line = place.at?;
+    let mut bar = jf_core::lyrics_bar(timeline, t_ms);
+    if bar.line != Some(line) {
+        // A blank line: the one sung last stays, every word of it lit.
+        let words = |i: usize| timeline.word_offsets.get(i).map_or(0, |&w| w as usize);
+        bar.line = Some(line);
+        bar.words = vec![1.0; words(line + 1).saturating_sub(words(line))];
+        bar.line_progress = 0.0;
+    }
+    let started = timeline.line_starts.partition_point(|&s| s <= t_ms);
+    bar.next =
+        (started..doc.lines.len()).find(|&i| doc.lines[i].start_ms.is_some() && has_words(&doc.lines[i]));
+    Some(OneLine {
+        bar,
+        resting: place.current.is_none(),
+    })
+}
+
 /// The lines fade out over this share of the pane's height at its top and
 /// at its bottom, instead of being cut there (12 % and 88 %, as on the Mac).
 pub const PANE_FADE: f64 = 0.12;
 
-/// How a line is drawn relative to the active one.
+/// How a line is drawn relative to the current one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LineState {
     /// Sung already.
     Past,
-    /// Being sung.
+    /// The current one ([`Place::current`]).
     Active,
     /// Not reached yet.
     Future,
 }
 
-/// The state of line `index` when `active` is the cursor's line. In a gap
-/// between lines (no active line) every line is drawn inactive; lines before
-/// `last_started` count as past.
+/// The state of line `index` when `active` is the current line
+/// ([`Place::current`]). Without one (a long pause) every line is drawn
+/// inactive; lines up to `last_started` count as past.
 pub fn line_state(index: usize, active: Option<usize>, last_started: Option<usize>) -> LineState {
     match active {
         Some(a) if a == index => LineState::Active,
@@ -65,8 +166,7 @@ pub fn line_state(index: usize, active: Option<usize>, last_started: Option<usiz
     }
 }
 
-/// The index of the last line that started at or before `t_ms`, which a
-/// gap between lines keeps in place (the view stays where it was).
+/// The index of the last line that started at or before `t_ms`.
 pub fn last_started(line_starts: &[u32], t_ms: u32) -> Option<usize> {
     line_starts.partition_point(|&s| s <= t_ms).checked_sub(1)
 }
@@ -186,12 +286,181 @@ mod tests {
         assert_eq!(line_state(2, Some(2), Some(2)), LineState::Active);
         assert_eq!(line_state(1, Some(2), Some(2)), LineState::Past);
         assert_eq!(line_state(3, Some(2), Some(2)), LineState::Future);
-        // In a gap after line 2, line 2 is past and nothing is active.
+        // In a long pause after line 2 nothing is current: line 2 is past.
         assert_eq!(line_state(2, None, Some(2)), LineState::Past);
+        assert_eq!(line_state(3, None, Some(2)), LineState::Future);
         assert_eq!(line_state(0, None, None), LineState::Future);
         assert_eq!(last_started(&[1000, 2000, 3000], 999), None);
         assert_eq!(last_started(&[1000, 2000, 3000], 2000), Some(1));
         assert_eq!(last_started(&[1000, 2000, 3000], 9000), Some(2));
+    }
+
+    /// Lines by start, end and text (one word each when `words`), with their
+    /// timeline.
+    fn timed(lines: &[(u32, Option<u32>, &str)], words: bool) -> (LyricDoc, LyricTimeline) {
+        let lines: Vec<_> = lines
+            .iter()
+            .enumerate()
+            .map(|(id, &(start, end, text))| {
+                let words = if words && !text.is_empty() {
+                    json!([{ "start_ms": start, "end_ms": end, "text": text, "joins_next": false }])
+                } else {
+                    json!([])
+                };
+                json!({ "id": id, "start_ms": start, "end_ms": end, "agent": null, "text": text,
+                        "words": words, "background": [], "direction": "ltr" })
+            })
+            .collect();
+        let doc: LyricDoc = serde_json::from_value(json!({
+            "language": "en", "timing": if words { "word" } else { "line" }, "offset_ms": 0,
+            "agents": [], "lines": lines, "tracks": [],
+            "source": { "format": "lrc", "origin": null }, "metadata": {}
+        }))
+        .unwrap();
+        let timeline = doc.timeline();
+        (doc, timeline)
+    }
+
+    /// The current line and the line the view stays at, at `t` ms.
+    fn at(lyrics: &(LyricDoc, LyricTimeline), end: Option<u32>, t: u32) -> (Option<usize>, Option<usize>) {
+        let p = place(&lyrics.0, &lyrics.1, end, t);
+        (p.current, p.at)
+    }
+
+    #[test]
+    fn a_line_stays_current_until_the_next_begins() {
+        let l = timed(
+            &[
+                (1_000, Some(4_000), "one"),
+                (5_500, Some(9_000), "two"),
+                (9_000, Some(12_000), "three"),
+            ],
+            true,
+        );
+        assert_eq!(at(&l, None, 999), (None, None), "before the first line");
+        assert_eq!(at(&l, None, 1_000), (Some(0), Some(0)));
+        // The pause of 1.5 s: line 0 is sung, and still the current line.
+        assert_eq!(at(&l, None, 4_000), (Some(0), Some(0)));
+        assert_eq!(at(&l, None, 5_499), (Some(0), Some(0)));
+        assert_eq!(at(&l, None, 5_500), (Some(1), Some(1)));
+        // Lines that meet hand over at once.
+        assert_eq!(at(&l, None, 8_999), (Some(1), Some(1)));
+        assert_eq!(at(&l, None, 9_000), (Some(2), Some(2)));
+    }
+
+    #[test]
+    fn a_long_pause_dims_the_line_sung_last() {
+        let lines = |next: u32| {
+            timed(
+                &[(1_000, Some(4_000), "one"), (next, Some(next + 3_000), "two")],
+                false,
+            )
+        };
+        // Just under 8 s: it stays; from 8 s on it dims as soon as it is sung,
+        // and the view stays at it.
+        assert_eq!(at(&lines(11_999), None, 4_000), (Some(0), Some(0)));
+        assert_eq!(at(&lines(12_000), None, 3_999), (Some(0), Some(0)));
+        assert_eq!(at(&lines(12_000), None, 4_000), (None, Some(0)));
+        assert_eq!(at(&lines(12_000), None, 11_999), (None, Some(0)));
+        assert_eq!(at(&lines(12_000), None, 12_000), (Some(1), Some(1)));
+    }
+
+    #[test]
+    fn a_pause_the_lyrics_mark_dims_it_sooner() {
+        // A blank line says where a line ends: a short one changes nothing.
+        let lines = |next: u32| {
+            timed(
+                &[
+                    (1_000, Some(4_000), "one"),
+                    (4_000, Some(next), ""),
+                    (next, Some(next + 3_000), "two"),
+                ],
+                false,
+            )
+        };
+        assert_eq!(at(&lines(7_999), None, 4_500), (Some(0), Some(0)));
+        assert_eq!(at(&lines(8_000), None, 4_500), (None, Some(0)));
+        assert_eq!(at(&lines(8_000), None, 8_000), (Some(2), Some(2)));
+        // The pause is counted from the end of the line, not from the mark.
+        let l = timed(
+            &[
+                (1_000, Some(4_000), "one"),
+                (7_000, Some(8_500), ""),
+                (8_500, Some(9_000), "two"),
+            ],
+            true,
+        );
+        assert_eq!(at(&l, None, 4_000), (None, Some(0)));
+        assert_eq!(at(&l, None, 7_500), (None, Some(0)));
+        // Blank lines before the first words: nothing is current yet.
+        let l = timed(&[(0, Some(2_000), ""), (2_000, Some(3_000), "one")], false);
+        assert_eq!(at(&l, None, 500), (None, None));
+        assert_eq!(at(&l, None, 2_000), (Some(1), Some(1)));
+    }
+
+    #[test]
+    fn the_last_line_stays_through_a_short_ending() {
+        let l = timed(&[(1_000, Some(4_000), "one")], true);
+        // 6 s to the end of the song, 9 s, and a song of unknown length.
+        assert_eq!(at(&l, Some(10_000), 5_000), (Some(0), Some(0)));
+        assert_eq!(at(&l, Some(13_000), 5_000), (None, Some(0)));
+        assert_eq!(at(&l, None, 5_000), (None, Some(0)));
+        // Metadata that says the song ends before its words do.
+        assert_eq!(at(&l, Some(2_000), 5_000), (Some(0), Some(0)));
+        // A line without an end is sung to the end of the song.
+        let l = timed(&[(1_000, None, "one")], false);
+        assert_eq!(at(&l, None, 60_000), (Some(0), Some(0)));
+    }
+
+    #[test]
+    fn overlapping_lines_leave_the_one_that_ended_last() {
+        // A duet: the second voice comes and goes inside the first one's line.
+        let l = timed(
+            &[
+                (1_000, Some(9_000), "one"),
+                (3_000, Some(5_000), "two"),
+                (11_000, Some(12_000), "three"),
+            ],
+            true,
+        );
+        assert_eq!(at(&l, None, 4_000), (Some(1), Some(1)));
+        assert_eq!(at(&l, None, 6_000), (Some(0), Some(0)));
+        assert_eq!(at(&l, None, 10_000), (Some(0), Some(0)));
+        assert_eq!(at(&l, None, 11_000), (Some(2), Some(2)));
+    }
+
+    #[test]
+    fn one_line_keeps_the_line_sung_last() {
+        let l = timed(
+            &[
+                (1_000, Some(4_000), "one"),
+                (4_000, Some(6_000), ""),
+                (6_000, Some(9_000), "two"),
+                (9_000, Some(20_000), ""),
+                (20_000, Some(21_000), "three"),
+            ],
+            true,
+        );
+        let show = |t: u32| one_line(&l.0, &l.1, Some(22_000), t);
+        assert_eq!(show(500), None, "before the first line");
+        let sung = show(2_500).unwrap();
+        assert_eq!((sung.bar.line, sung.bar.next), (Some(0), Some(2)));
+        assert_eq!(sung.bar.words, vec![0.5]);
+        assert!(!sung.resting);
+        // The blank line never shows: the line before it stays, whole, and
+        // what comes next is the next line with words.
+        let short = show(5_000).unwrap();
+        assert_eq!((short.bar.line, short.bar.next), (Some(0), Some(2)));
+        assert_eq!(short.bar.words, vec![1.0]);
+        assert!(!short.resting);
+        let long = show(12_000).unwrap();
+        assert_eq!((long.bar.line, long.bar.next), (Some(2), Some(4)));
+        assert_eq!(long.bar.words, vec![1.0]);
+        assert!(long.resting);
+        // Nothing comes after the last line.
+        let last = show(21_500).unwrap();
+        assert_eq!((last.bar.line, last.bar.next), (Some(4), None));
+        assert!(!last.resting);
     }
 
     #[test]

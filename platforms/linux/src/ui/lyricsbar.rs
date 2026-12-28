@@ -4,10 +4,13 @@
 //! Translations is on. The player bar shows it under the title, instead of
 //! the artist; Desktop Lyrics shows it with the next line. In the player bar
 //! and the mini player a line too long for its column fades out at the
-//! column's edge, and its translation ends with "…" (v0.0.9).
+//! column's edge, and its translation ends with "…" (v0.0.9). Between two
+//! lines the one sung last stays, and dims in a long pause; the second row
+//! keeps its place through the song, so nothing moves from line to line.
 //!
 //! What shows when comes from the core's timing helper
-//! (`jf_core::lyrics_bar`): the view wakes when a line or a word changes
+//! (`jf_core::lyrics_bar`) and the pane's rule for pauses
+//! (`logic::lyrics::one_line`): the view wakes when a line or a word changes
 //! (`LyricTimeline::next_change`) and draws every frame only while a word
 //! is being sung.
 
@@ -17,9 +20,9 @@ use std::sync::Arc;
 
 use gtk::glib;
 use gtk::prelude::*;
-use jf_core::{LyricsBar, LyricsSnapshot};
+use jf_core::LyricsSnapshot;
 
-use crate::logic::lyrics::aux_lines;
+use crate::logic::lyrics::{OneLine, aux_lines, one_line};
 use crate::logic::lyricsbar;
 use crate::logic::schedule::cursor_ms;
 use crate::logic::sweep::line_text;
@@ -46,6 +49,14 @@ pub enum Mode {
 /// Told whether a line shows.
 type ShowingFn = Box<dyn Fn(bool)>;
 
+/// The lyrics on screen.
+struct Shown {
+    lyrics: Arc<LyricsSnapshot>,
+    line: usize,
+    /// Show Translations, as the second row was made for.
+    translations: bool,
+}
+
 pub struct LyricsBarView {
     /// Always shown (so the clock keeps updating it); holds `content`.
     pub root: gtk::Box,
@@ -54,8 +65,7 @@ pub struct LyricsBarView {
     slot: gtk::Box,
     second: gtk::Label,
     line: RefCell<Option<LyricLine>>,
-    /// The lyrics and the line on screen.
-    shown: RefCell<Option<(Arc<LyricsSnapshot>, usize)>>,
+    shown: RefCell<Option<Shown>>,
     tick: RefCell<Option<gtk::TickCallbackId>>,
     mode: Mode,
     /// Called with true while a line shows.
@@ -151,9 +161,10 @@ impl LyricsBarView {
         lyricsbar::shown(setting, a.is_remote(), synced).then_some(lyrics)
     }
 
-    fn bar_at(lyrics: &LyricsSnapshot, pos_us: i64) -> Option<LyricsBar> {
-        let timeline = lyrics.timeline.as_ref()?;
-        Some(jf_core::lyrics_bar(timeline, cursor_ms(pos_us)))
+    fn line_at(lyrics: &LyricsSnapshot, pos_us: i64) -> Option<OneLine> {
+        let (doc, timeline) = (lyrics.doc.as_ref()?, lyrics.timeline.as_ref()?);
+        let song_end = try_app().and_then(|a| a.duration_us()).map(cursor_ms);
+        one_line(doc, timeline, song_end, cursor_ms(pos_us))
     }
 
     /// When the bar next changes while playing.
@@ -169,28 +180,31 @@ impl LyricsBarView {
             self.hide();
             return;
         };
-        let Some(bar) = Self::bar_at(&lyrics, pos_us) else {
+        let Some((now, doc)) = Self::line_at(&lyrics, pos_us).zip(lyrics.doc.as_ref()) else {
             self.hide();
             return;
         };
-        let Some(index) = bar.line else {
+        let Some((index, line)) = now.bar.line.and_then(|i| Some((i, doc.lines.get(i)?))) else {
             self.hide();
             return;
         };
-        let Some(doc) = lyrics.doc.as_ref() else {
-            self.hide();
-            return;
-        };
-        let Some(line) = doc.lines.get(index) else {
-            self.hide();
-            return;
-        };
-        let same = self
-            .shown
-            .borrow()
-            .as_ref()
-            .is_some_and(|(l, i)| Arc::ptr_eq(l, &lyrics) && *i == index);
-        if !same {
+        let translations = try_app().is_some_and(|a| a.settings.borrow().show_translation);
+        let (same_song, same_line) = self.shown.borrow().as_ref().map_or((false, false), |s| {
+            let song = Arc::ptr_eq(&s.lyrics, &lyrics) && s.translations == translations;
+            (song, song && s.line == index)
+        });
+        if !same_song {
+            // The row for the translation (or the next line) is there for the
+            // whole song when any line of it has one.
+            self.second.set_visible(match self.mode {
+                Mode::Line | Mode::Cover | Mode::Mini => doc
+                    .lines
+                    .iter()
+                    .any(|l| !aux_lines(doc, l, translations, false).is_empty()),
+                Mode::WithNext => true,
+            });
+        }
+        if !same_line {
             let widget = LyricLine::new(line_text(line));
             widget.set_single_line(true);
             // In the player bar and the mini player a long line fades out
@@ -208,22 +222,30 @@ impl LyricsBarView {
             self.slot.append(&widget);
             *self.line.borrow_mut() = Some(widget);
             let second = match self.mode {
-                Mode::Line | Mode::Cover | Mode::Mini => {
-                    let show = try_app().is_some_and(|a| a.settings.borrow().show_translation);
-                    aux_lines(doc, line, show, false)
-                        .into_iter()
-                        .map(|(_, text)| text)
-                        .next()
-                }
-                Mode::WithNext => bar.next.and_then(|n| doc.lines.get(n)).map(|l| l.text.clone()),
+                Mode::Line | Mode::Cover | Mode::Mini => aux_lines(doc, line, translations, false)
+                    .into_iter()
+                    .map(|(_, text)| text)
+                    .next(),
+                Mode::WithNext => now
+                    .bar
+                    .next
+                    .and_then(|n| doc.lines.get(n))
+                    .map(|l| l.text.clone()),
             };
             self.second.set_label(second.as_deref().unwrap_or_default());
-            self.second
-                .set_visible(second.is_some_and(|s| !s.trim().is_empty()));
-            *self.shown.borrow_mut() = Some((lyrics.clone(), index));
+            *self.shown.borrow_mut() = Some(Shown {
+                lyrics: lyrics.clone(),
+                line: index,
+                translations,
+            });
+        }
+        if now.resting {
+            self.content.add_css_class("resting");
+        } else {
+            self.content.remove_css_class("resting");
         }
         self.show();
-        let sweeping = self.apply_sweep(&bar);
+        let sweeping = self.apply_sweep(&now);
         if sweeping && running && style::animations_enabled() {
             self.start_tick();
         } else {
@@ -232,17 +254,22 @@ impl LyricsBarView {
     }
 
     /// Draws the words' progress; true while a word is being sung.
-    fn apply_sweep(&self, bar: &LyricsBar) -> bool {
+    fn apply_sweep(&self, now: &OneLine) -> bool {
         let line = self.line.borrow();
         let Some(widget) = line.as_ref() else {
             return false;
         };
+        let bar = &now.bar;
         // Desktop Lyrics draws light ink over the desktop, whatever the
         // appearance.
         let sung = match self.mode {
             Mode::Line | Mode::Cover | Mode::Mini => style::lyrics_sung(),
             Mode::WithNext => style::lyrics_sung_on_dark(),
         };
+        if now.resting {
+            widget.set_sweep(None, &sung);
+            return false;
+        }
         if !style::animations_enabled() {
             // With reduced motion a word lights whole as it starts.
             let lit: Vec<f32> = bar
@@ -292,10 +319,13 @@ impl LyricsBarView {
             };
             let now = frame_time_to_core_ns(clock.frame_time());
             let pos = a.display_clock().position_us(now);
-            let shown = view.shown.borrow().as_ref().map(|(l, i)| (l.clone(), *i));
-            let bar = shown.as_ref().and_then(|(l, _)| Self::bar_at(l, pos));
-            let same_line = matches!((&shown, &bar), (Some((_, i)), Some(b)) if b.line == Some(*i));
-            if !same_line || !bar.as_ref().is_some_and(|b| view.apply_sweep(b)) {
+            // The line as it is now, while it is still the one on screen.
+            let now = view
+                .shown
+                .borrow()
+                .as_ref()
+                .and_then(|s| Self::line_at(&s.lyrics, pos).filter(|now| now.bar.line == Some(s.line)));
+            if !now.is_some_and(|now| view.apply_sweep(&now)) {
                 // The word ended or the line moved on: the scheduler takes
                 // over until the next change.
                 view.tick.borrow_mut().take();
