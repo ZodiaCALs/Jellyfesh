@@ -1,9 +1,10 @@
 // Settings › Appearance (docs/design-controls.md, "v0.0.4"), as the web's cards (SettingsCards): the
 // theme with small previews; the accent colour (follow the artwork, ten swatches or a custom hue
 // on a hue track); transparency from Solid to Clear with a live preview, and from v0.1.1 the glass
-// style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; the Now Playing background with
-// previews, Fluid (Pro) and its motion among them; the lyrics' size, alignment,
-// translation and romanization, the lyrics bar and Desktop Lyrics (ADR-0022 §6); the mini player
+// style (ADR-0039, Jellyfesh Pro); Reduce motion and transparency; where the places are and how Home
+// shows its music (ADR-0050); the Now Playing background with previews, Fluid (Pro) and its motion
+// among them; the lyrics' size, alignment, translation and romanization, the lyrics bar and Desktop
+// Lyrics (ADR-0022 §6); the mini player
 // (ADR-0026 §4: Keep on Top, Open When the Window Is Closed, Show Lyrics Line); the app icon
 // (ADR-0017); and Customize…, which opens Settings › Extensions › Customize (ADR-0020). Every look
 // is tried on the whole app first (TrySettings, ADR-0046), sliders while they move, and Settings'
@@ -31,6 +32,7 @@ struct AppearanceSettings: View {
             themeCard
             accentCard
             transparencyCard
+            layoutCard
             backdropCard
             lyricsCard
             miniPlayerCard
@@ -178,6 +180,27 @@ struct AppearanceSettings: View {
         }
     }
 
+    /// Where the places are in a wide window, and how Home shows its music (ADR-0050).
+    private var layoutCard: some View {
+        let current = settings.current
+        return SettingsCard(title: "Layout") {
+            SettingsRow("Navigation", help: "Where the places are in a wide window.") {
+                NavigationChoices(selection: current.navigation) { value in
+                    settings.tryLooks { $0.navigation = value }
+                }
+            }
+            SettingsDivider()
+            SettingsRow("Home", help: "Compact shows more of your music at once.") {
+                SegmentedControl<HomeLayoutOption>(
+                    selection: Binding(get: { current.homeLayout },
+                                       set: { value in settings.tryLooks { $0.homeLayout = value } }),
+                    options: HomeLayoutOption.allCases.map { .init(value: $0, title: $0.title) },
+                    label: "Home"
+                )
+            }
+        }
+    }
+
     private var backdropCard: some View {
         let current = settings.current
         return SettingsCard(title: "Now Playing Backdrop", note: Text("Artwork tones the cover’s colours behind Now Playing; Blurred Cover shows the cover itself, blurred; Misty uses the Misty field in its colour.")) {
@@ -302,7 +325,7 @@ struct AppearanceSettings: View {
                         Text("Customize…")
                             .lookFont(size: 15, weight: .semibold)
                             .foregroundStyle(palette[Tokens.Ink.ink90])
-                        Text("Corners, glass, type, lyrics style and layout.")
+                        Text("Corners, glass, type, lyrics style, layout and shortcut keys.")
                             .lookFont(size: 13)
                             .foregroundStyle(palette[Tokens.Ink.ink70])
                     }
@@ -321,55 +344,29 @@ struct AppearanceSettings: View {
     }
 }
 
-/// System, Light and Dark as small pictures of the window; the chosen one has an accent ring.
+/// System, Light and Dark as small pictures of the window.
 private struct ThemeChoices: View {
     var selection: AppearanceOption
     var choose: (AppearanceOption) -> Void
 
     @Environment(ThemeStore.self) private var theme
-    @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: Tokens.Space.s3) {
-            ForEach(AppearanceOption.allCases, id: \.self) { option in
-                Button {
-                    choose(option)
-                } label: {
-                    VStack(spacing: Tokens.Space.s1) {
-                        ZStack {
-                            switch option {
-                            case .light:
-                                MiniWindow(palette: theme.palette(dark: false))
-                            case .dark:
-                                MiniWindow(palette: theme.palette(dark: true))
-                            case .system:
-                                MiniWindow(palette: theme.palette(dark: false))
-                                MiniWindow(palette: theme.palette(dark: true))
-                                    .mask { DiagonalHalf() }
-                            }
-                        }
-                        .frame(width: 72, height: 48)
-                        // The preview's corners nest 4 pt inside the ring's, on the radius scale.
-                        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.rMd, style: .continuous))
-                        .padding(4)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Tokens.Radius.rLg, style: .continuous)
-                                .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
-                                              lineWidth: selection == option ? 2 : 1)
-                        }
-                        Text(Self.title(option))
-                            .font(.system(size: 11, weight: selection == option ? .semibold : .regular))
-                            .foregroundStyle(selection == option ? palette[Tokens.Accent.accentText] : palette[Tokens.Ink.ink70])
-                    }
-                    .contentShape(Rectangle())
+        PictureChoices(label: "Theme", options: AppearanceOption.allCases, selection: selection, title: Self.title,
+                       choose: choose) { option in
+            ZStack {
+                switch option {
+                case .light:
+                    WindowSketch(palette: theme.palette(dark: false))
+                case .dark:
+                    WindowSketch(palette: theme.palette(dark: true))
+                case .system:
+                    WindowSketch(palette: theme.palette(dark: false))
+                    WindowSketch(palette: theme.palette(dark: true))
+                        .mask { DiagonalHalf() }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(Self.title(option)))
-                .accessibilityAddTraits(selection == option ? [.isButton, .isSelected] : .isButton)
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Theme"))
     }
 
     static func title(_ option: AppearanceOption) -> LocalizedStringKey {
@@ -381,30 +378,18 @@ private struct ThemeChoices: View {
     }
 }
 
-/// A window in one appearance, drawn small: the field, a sidebar, lines of text and the accent.
-private struct MiniWindow: View {
-    var palette: Palette
+/// Sidebar, Top Bar and Icon Rail as small pictures of the window (ADR-0050).
+private struct NavigationChoices: View {
+    var selection: NavigationOption
+    var choose: (NavigationOption) -> Void
+
+    @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: 0) {
-            Rectangle()
-                .fill(palette[Tokens.Glass.cloud])
-                .frame(width: 18)
-            VStack(alignment: .leading, spacing: 4) {
-                Capsule().fill(palette[Tokens.Ink.ink70]).frame(width: 26, height: 4)
-                Capsule().fill(palette[Tokens.Ink.ink30]).frame(width: 34, height: 3)
-                Capsule().fill(palette[Tokens.Ink.ink30]).frame(width: 30, height: 3)
-                Spacer(minLength: 0)
-                HStack {
-                    Spacer(minLength: 0)
-                    Circle().fill(palette[Tokens.Accent.accent]).frame(width: 9, height: 9)
-                }
-            }
-            .padding(6)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(palette[Tokens.Field.sky])
+        PictureChoices(label: "Navigation", options: NavigationOption.allCases, selection: selection,
+                       title: \.title, choose: choose) { option in
+            WindowSketch(palette: palette, navigation: option)
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -587,8 +572,8 @@ private struct TransparencyPreview: View {
     }
 }
 
-/// Artwork, Blurred Cover, Misty and Fluid as small pictures of Now Playing; the chosen one has an
-/// accent ring. Fluid carries the Pro badge while Pro is off.
+/// Artwork, Blurred Cover, Misty and Fluid as small pictures of Now Playing. Fluid carries the Pro
+/// badge while Pro is off.
 private struct BackdropChoices: View {
     var selection: BackdropOption
     var proActive: Bool
@@ -598,37 +583,9 @@ private struct BackdropChoices: View {
     @Environment(ThemeStore.self) private var theme
 
     var body: some View {
-        HStack(spacing: Tokens.Space.s3) {
-            ForEach(BackdropOption.allCases, id: \.self) { option in
-                Button {
-                    choose(option)
-                } label: {
-                    VStack(spacing: Tokens.Space.s1) {
-                        preview(option)
-                            .frame(width: 72, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.rMd, style: .continuous))
-                            .padding(4)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: Tokens.Radius.rLg, style: .continuous)
-                                    .strokeBorder(selection == option ? palette[Tokens.Accent.accent] : palette[Tokens.Line.lineSoft],
-                                                  lineWidth: selection == option ? 2 : 1)
-                            }
-                            .overlay(alignment: .topTrailing) {
-                                if SettingsStore.needsPro(option) && !proActive {
-                                    ProBadge()
-                                        .offset(x: 4, y: -4)
-                                }
-                            }
-                        Text(option.title)
-                            .font(.system(size: 11, weight: selection == option ? .semibold : .regular))
-                            .foregroundStyle(selection == option ? palette[Tokens.Accent.accentText] : palette[Tokens.Ink.ink70])
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(option.title))
-                .accessibilityAddTraits(selection == option ? [.isButton, .isSelected] : .isButton)
-            }
+        PictureChoices(label: "Now Playing Backdrop", options: BackdropOption.allCases, selection: selection,
+                       title: \.title, badged: { SettingsStore.needsPro($0) && !proActive }, choose: choose) { option in
+            preview(option)
         }
     }
 
@@ -673,6 +630,25 @@ private struct BackdropChoices: View {
                 RadialGradient(colors: [colors[3], colors[3].opacity(0)], center: UnitPoint(x: 0.3, y: 0.9),
                                startRadius: 0, endRadius: 34)
             }
+        }
+    }
+}
+
+private extension NavigationOption {
+    var title: LocalizedStringKey {
+        switch self {
+        case .sidebar: return "Sidebar"
+        case .topBar: return "Top Bar"
+        case .rail: return "Icon Rail"
+        }
+    }
+}
+
+private extension HomeLayoutOption {
+    var title: LocalizedStringKey {
+        switch self {
+        case .shelves: return "Shelves"
+        case .compact: return "Compact"
         }
     }
 }

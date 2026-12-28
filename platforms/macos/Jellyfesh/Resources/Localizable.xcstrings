@@ -3433,6 +3433,50 @@
         }
       }
     },
+    "Compact": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンパクト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紧凑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "精簡"
+          }
+        }
+      }
+    },
+    "Compact shows more of your music at once.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「コンパクト」にすると、一度により多くの音楽を表示します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“紧凑”一次显示更多音乐。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「精簡」一次顯示更多音樂。"
+          }
+        }
+      }
+    },
     "Composer": {
       "localizations": {
         "ja": {
@@ -3587,24 +3631,24 @@
         }
       }
     },
-    "Corners, glass, type, lyrics style and layout.": {
+    "Corners, glass, type, lyrics style, layout and shortcut keys.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "角の丸み、ガラス、文字、歌詞のスタイル、レイアウト。"
+            "value": "角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "圆角、玻璃、字体、歌词样式和布局。"
+            "value": "圆角、玻璃、字体、歌词样式、布局和快捷键。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "圓角、玻璃、字體、歌詞樣式和版面配置。"
+            "value": "圓角、玻璃、字體、歌詞樣式、版面配置和快速鍵。"
           }
         }
       }
@@ -6249,6 +6293,28 @@
         }
       }
     },
+    "Icon Rail": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンレール"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图标栏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圖示列"
+          }
+        }
+      }
+    },
     "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.": {
       "localizations": {
         "ja": {
@@ -7191,6 +7257,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "拉丁"
+          }
+        }
+      }
+    },
+    "Layout": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レイアウト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布局"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版面配置"
           }
         }
       }
@@ -8357,6 +8445,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "名稱組成部分"
+          }
+        }
+      }
+    },
+    "Navigation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ナビゲーション"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导航"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "導覽"
           }
         }
       }
@@ -12255,6 +12365,28 @@
         }
       }
     },
+    "Shelves": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シェルフ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "横排封面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "橫排封面"
+          }
+        }
+      }
+    },
     "Show Lyrics Bar": {
       "localizations": {
         "ja": {
@@ -12485,6 +12617,28 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Sidebar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドバー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "边栏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "側邊欄"
           }
         }
       }
@@ -14579,6 +14733,28 @@
         }
       }
     },
+    "Top Bar": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トップバー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顶栏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "頂端列"
+          }
+        }
+      }
+    },
     "Track": {
       "localizations": {
         "ja": {
@@ -15851,6 +16027,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jellyfesh 的安裝位置"
+          }
+        }
+      }
+    },
+    "Where the places are in a wide window.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広いウインドウで、各画面への入口を置く場所です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宽窗口中各页面入口的位置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寬視窗中各頁面入口的位置。"
           }
         }
       }
