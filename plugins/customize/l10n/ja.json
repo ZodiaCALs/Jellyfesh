@@ -37,7 +37,7 @@
   "properties.now_playing.title": "再生中",
   "properties.now_playing.description": "「ステージ」はおなじみの表示です。「アートワーク」は大きなアートワークの下に歌われている行を、「歌詞」は画面いっぱいの歌詞と隅の小さなアートワークを表示します。",
   "properties.now_playing.x-jf-group": "レイアウト",
-  "properties.mini_player.title": "ミニプレーヤー",
+  "properties.mini_player.title": "プレーヤーバー",
   "properties.mini_player.description": "下部のプレーヤー：フルサイズのバー、アートワークと曲名と再生ボタンだけのコンパクトなバー、またはフローティングのカプセル。",
   "properties.mini_player.x-jf-group": "レイアウト",
   "choices.system": "システム",

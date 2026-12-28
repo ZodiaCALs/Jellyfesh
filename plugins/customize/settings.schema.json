@@ -264,7 +264,7 @@
     },
     "mini_player": {
       "type": "string",
-      "title": "Mini-Player",
+      "title": "Player Bar",
       "description": "The player at the bottom: the full bar, a compact bar with the cover, title and Play, or a floating capsule.",
       "oneOf": [
         {

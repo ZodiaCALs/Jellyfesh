@@ -3,7 +3,7 @@ name = "Customize"
 version = "0.0.8"
 api_version = "1.6"
 author = "Jellyfesh"
-description = "The app's look and layout: corners, glass, typeface, lyrics style, sidebar, Home, Now Playing and the mini-player"
+description = "The app's look and layout: corners, glass, typeface, lyrics style, sidebar, Home, Now Playing and the player bar"
 official = true
 # appearance is a Jellyfesh Pro capability (ADR-0020, ADR-0021). No network:
 # the look comes from the settings alone. API 1.6 for Typeface's

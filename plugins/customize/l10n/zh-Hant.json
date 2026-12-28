@@ -37,7 +37,7 @@
   "properties.now_playing.title": "正在播放",
   "properties.now_playing.description": "「舞台」是你熟悉的樣式；「封面」顯示大幅封面，下方是正在演唱的歌詞行；「歌詞」讓歌詞填滿畫面，角落顯示小封面。",
   "properties.now_playing.x-jf-group": "版面配置",
-  "properties.mini_player.title": "迷你播放器",
+  "properties.mini_player.title": "播放列",
   "properties.mini_player.description": "底部的播放器：完整的播放列、只有封面、標題和播放按鈕的精簡播放列，或浮動膠囊。",
   "properties.mini_player.x-jf-group": "版面配置",
   "choices.system": "系統",

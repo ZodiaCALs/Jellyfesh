@@ -3,7 +3,7 @@
 //!
 //! Three groups of settings: **Look** (Corners, Glass, Aurora, Typeface,
 //! Text Size, Density), **Lyrics** (Weight, Highlight, Highlight Colour) and
-//! **Layout** (Sidebar, Home, Now Playing, Mini-Player). Lyrics have no glow
+//! **Layout** (Sidebar, Home, Now Playing, Player Bar). Lyrics have no glow
 //! since 0.0.8 (ADR-0038): a `lyrics_glow` kept from 0.0.7 is ignored, and
 //! the host drops it from the stored settings when it loads the plugin. The
 //! host calls `look` when the plugin loads and after its settings change;

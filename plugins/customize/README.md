@@ -26,7 +26,7 @@ the answer live in every window.
 | Layout | Sidebar | Home, Albums, Artists, Songs, Playlists, Favourites, Search, Sources: shown ones in order |
 | Layout | Home | Library Summary, Recently Added, Recently Played, Most Played (and Favourites): shown ones in order |
 | Layout | Now Playing | Stage, Artwork, Lyrics |
-| Layout | Mini-Player | Bar, Compact, Floating |
+| Layout | Player Bar | Bar, Compact, Floating |
 
 Everything left at its default is left to the app, so the apps keep their
 own defaults (the v0.0.6 Luminous look). The app still checks every answer:

@@ -44,7 +44,7 @@ back (ADR-0046). What you leave at its default stays as the app has it
 | Layout | Sidebar | which of Home, Albums, Artists, Songs, Playlists, Favourites, Search and Sources show, in your order |
 | Layout | Home | which of Library Summary, Recently Added, Recently Played, Most Played and Favourites show, in your order |
 | Layout | Now Playing | Stage, Artwork or Lyrics |
-| Layout | Mini-Player | Bar, Compact or Floating |
+| Layout | Player Bar | Bar, Compact or Floating |
 
 The settings are in English, Simplified Chinese, Traditional Chinese and
 Japanese.

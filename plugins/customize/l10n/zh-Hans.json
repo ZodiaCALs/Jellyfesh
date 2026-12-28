@@ -37,8 +37,8 @@
   "properties.now_playing.title": "正在播放",
   "properties.now_playing.description": "“舞台”是你熟悉的样式；“封面”显示大幅封面，下方是正在演唱的歌词行；“歌词”让歌词铺满画面，角落显示小封面。",
   "properties.now_playing.x-jf-group": "布局",
-  "properties.mini_player.title": "迷你播放器",
-  "properties.mini_player.description": "底部的播放器：完整的播放条、只有封面、标题和播放按钮的紧凑播放条，或悬浮胶囊。",
+  "properties.mini_player.title": "播放栏",
+  "properties.mini_player.description": "底部的播放器：完整的播放栏、只有封面、标题和播放按钮的紧凑播放栏，或悬浮胶囊。",
   "properties.mini_player.x-jf-group": "布局",
   "choices.system": "系统",
   "choices.rounded": "圆体",
@@ -69,6 +69,6 @@
   "choices.most-played": "最常播放",
   "choices.stage": "舞台",
   "choices.lyrics": "歌词",
-  "choices.bar": "播放条",
+  "choices.bar": "播放栏",
   "choices.floating": "悬浮"
 }

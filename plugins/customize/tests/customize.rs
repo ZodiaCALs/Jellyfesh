@@ -46,7 +46,7 @@ fn installs_with_its_settings_in_every_app_language() {
         "最近播放"
     );
     let ja = localized("ja");
-    assert_eq!(ja["properties"]["mini_player"]["title"], "ミニプレーヤー");
+    assert_eq!(ja["properties"]["mini_player"]["title"], "プレーヤーバー");
     assert_eq!(
         ja["properties"]["now_playing"]["oneOf"][1]["title"],
         "アートワーク"
