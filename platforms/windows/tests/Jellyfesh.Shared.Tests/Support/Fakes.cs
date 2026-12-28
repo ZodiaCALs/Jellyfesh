@@ -218,6 +218,23 @@ internal sealed class FakeCore : ICoreClient
         return EditTemplate(template, edit);
     }
 
+    /// <summary>What MiniWindowDock answers: nothing unless a test says otherwise (the core's own tests hold the geometry).</summary>
+    public Func<WindowRect, IReadOnlyList<WindowScreen>, WindowDock?> Dock { get; set; } = (_, _) => null;
+
+    public MiniWindow MiniWindowSized(MiniWindow window, float width, float height) => window with
+    {
+        Width = Math.Clamp(width, window.Limits.MinWidth, window.Limits.MaxWidth),
+        Height = Math.Clamp(height, window.Limits.MinHeight, window.Limits.MaxHeight),
+    };
+
+    public WindowDock? MiniWindowDock(WindowRect window, IReadOnlyList<WindowScreen> screens) => Dock(window, screens);
+
+    public WindowRect MiniWindowFirstPlace(float width, float height, WindowScreen screen) =>
+        new(screen.Work.X + screen.Work.Width - width - 24, screen.Work.Y + 24, width, height);
+
+    public WindowRect MiniWindowResized(WindowRect window, float width, float height, IReadOnlyList<WindowScreen> screens) =>
+        window with { Width = width, Height = height };
+
     public IReadOnlyList<EqPreset> EqPresets()
     {
         Count();

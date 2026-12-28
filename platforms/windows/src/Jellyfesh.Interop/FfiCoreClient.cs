@@ -243,6 +243,21 @@ public sealed class FfiCoreClient : ICoreClient
     public string EditDownloadTemplate(string template, NameEdit edit) =>
         Query(() => F.JellyfeshMethods.EditDownloadTemplate(template, FfiMapping.ToFfi(edit)));
 
+    public MiniWindow MiniWindowSized(MiniWindow window, float width, float height) =>
+        Query(() => FfiMapping.ToModel(F.JellyfeshMethods.MiniWindowSized(FfiMapping.ToFfi(window), width, height)));
+
+    public WindowDock? MiniWindowDock(WindowRect window, IReadOnlyList<WindowScreen> screens) => Query(() =>
+        F.JellyfeshMethods.MiniWindowDock(FfiMapping.ToFfi(window), screens.Select(FfiMapping.ToFfi).ToArray()) is { } dock
+            ? FfiMapping.ToModel(dock)
+            : null);
+
+    public WindowRect MiniWindowFirstPlace(float width, float height, WindowScreen screen) =>
+        Query(() => FfiMapping.ToModel(F.JellyfeshMethods.MiniWindowFirstPlace(width, height, FfiMapping.ToFfi(screen))));
+
+    public WindowRect MiniWindowResized(WindowRect window, float width, float height, IReadOnlyList<WindowScreen> screens) =>
+        Query(() => FfiMapping.ToModel(F.JellyfeshMethods.MiniWindowResized(
+            FfiMapping.ToFfi(window), width, height, screens.Select(FfiMapping.ToFfi).ToArray())));
+
     public void SetStoreEntitlement(StoreEntitlement entitlement) => Query(() =>
     {
         _core.SetStoreEntitlement(FfiMapping.ToFfi(entitlement));

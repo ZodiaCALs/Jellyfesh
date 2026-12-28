@@ -173,13 +173,6 @@ public sealed record ShownTemplate(IReadOnlyList<NamePart> Parts, IReadOnlyList<
     public static ShownTemplate None { get; } = new([], [], false, string.Empty);
 }
 
-/// <summary>Settings › Appearance › Mini Player (ADR-0026 §4).</summary>
-public sealed record MiniPlayerSettings(bool KeepOnTop, bool OpenWhenWindowClosed, bool ShowLyricsLine, bool AndroidPip)
-{
-    /// <summary>The core's defaults, which settings saved before v0.0.8 read as.</summary>
-    public static MiniPlayerSettings Default { get; } = new(KeepOnTop: true, OpenWhenWindowClosed: false, ShowLyricsLine: true, AndroidPip: false);
-}
-
 /// <summary>Why the quality menu offers no levels; the app words it.</summary>
 public abstract record QualityNote
 {

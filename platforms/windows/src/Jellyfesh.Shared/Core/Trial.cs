@@ -21,6 +21,9 @@ public enum TrialChange
     Translation,
     Romanization,
     LyricsBar,
+    LyricsGradual,
+    Navigation,
+    HomeLayout,
 
     /// <summary>The appearance plugin's settings (Customize).</summary>
     Plugin,
