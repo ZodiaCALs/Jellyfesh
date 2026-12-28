@@ -842,6 +842,55 @@ fn the_glass_style_the_fluid_backdrop_and_the_font_follow_pro() {
     );
 }
 
+/// The mini player's window (ADR-0049) follows its settings in the look, also when nothing else
+/// changes; hiding at the screen's edge is on and waits for Pro.
+#[test]
+fn the_mini_players_window_follows_its_settings_and_hides_with_pro() {
+    use jf_core::{MiniPlayerLayout, MiniPlayerSettings, MiniPlayerSize};
+    let list = CodeList::start(&[&code()], true);
+    let env = Env::with(list.direct(T0));
+    let settings = (*env.core.snapshot().settings).clone();
+    assert!(settings.mini_player.hide_at_edge, "it is on by default");
+    let first = env.core.snapshot().look.mini_window;
+    assert_eq!((first.width, first.height), (340.0, 122.0));
+    assert!(!first.hide_at_edge, "and does nothing without Pro");
+
+    let with = |mini_player: MiniPlayerSettings| Command::SetSettings {
+        settings: Settings {
+            mini_player,
+            ..settings.clone()
+        },
+    };
+    let bar = MiniPlayerSettings {
+        layout: MiniPlayerLayout::Bar,
+        size: MiniPlayerSize::Large,
+        ..settings.mini_player
+    };
+    env.run(
+        with(bar),
+        |e| matches!(e, Event::Look(l) if (l.mini_window.width, l.mini_window.height) == (520.0, 64.0)),
+    );
+    env.run(
+        with(MiniPlayerSettings {
+            show_lyrics_line: false,
+            ..bar
+        }),
+        |e| matches!(e, Event::Look(l) if !l.mini_window.lyrics_line),
+    );
+
+    env.run(
+        Command::EnterCode { code: CODE.into() },
+        |e| matches!(e, Event::Look(l) if l.mini_window.hide_at_edge),
+    );
+    env.run(
+        with(MiniPlayerSettings {
+            hide_at_edge: false,
+            ..bar
+        }),
+        |e| matches!(e, Event::Look(l) if !l.mini_window.hide_at_edge),
+    );
+}
+
 /// A look plugin of API 1.7 with shortcut keys (ADR-0052), as Customize has them.
 const KEYS_SCHEMA: &str = r#"{
     "type": "object",
