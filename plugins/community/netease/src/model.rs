@@ -25,6 +25,11 @@ fn lenient_opt_i64<'de, D: Deserializer<'de>>(de: D) -> Result<Option<i64>, D::E
     })
 }
 
+/// True for `true` only.
+fn lenient_bool<'de, D: Deserializer<'de>>(de: D) -> Result<bool, D::Error> {
+    Ok(Value::deserialize(de)? == Value::Bool(true))
+}
+
 /// A list of strings; anything else in it (or no list at all) is dropped.
 fn lenient_strings<'de, D: Deserializer<'de>>(de: D) -> Result<Vec<String>, D::Error> {
     Ok(match Value::deserialize(de)? {
@@ -100,6 +105,10 @@ pub struct Privilege {
     /// The best bit rate there is.
     #[serde(deserialize_with = "lenient_opt_i64")]
     pub maxbr: Option<i64>,
+    /// The web player would say "because of rights, not available in your
+    /// region for now".
+    #[serde(deserialize_with = "lenient_bool")]
+    pub toast: bool,
 }
 
 /// A song in the current answer format (`songs` of search, details,
