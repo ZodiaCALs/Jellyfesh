@@ -568,6 +568,19 @@ fn json_shapes_for_csharp() {
     )
     .unwrap();
     assert_eq!((old.expires_ms, old.signed_in), (None, false));
+    // Signing in a device whose code was entered before there was a server (ADR-0054), and JSON
+    // from before the offer.
+    assert_eq!(json(&Command::SignInDevice), r#"{"type":"SignInDevice"}"#);
+    assert_eq!(json(&Command::PutOffSignIn), r#"{"type":"PutOffSignIn"}"#);
+    assert_eq!(
+        json(&ProSignIn::from(common::sign_in())),
+        r#"{"until_ms":1800057600000,"needed":false,"prompt":true,"signing_in":false,"error":null,"devices_in_use":null,"code_needed":false}"#
+    );
+    let old: ProSnapshot = serde_json::from_str(
+        r#"{"version":1,"active":false,"source":{"type":"None"},"preview":false,"stores":[],"codes":true,"code":null,"entering":false,"code_error":null}"#,
+    )
+    .unwrap();
+    assert_eq!((old.signs_in, old.sign_in), (false, None));
     assert_eq!(json(&CodeError::Limit), r#""Limit""#);
     assert_eq!(json(&CodeState::SignedOut), r#""SignedOut""#);
     assert_eq!(json(&CodeError::NotListed), r#""NotListed""#);

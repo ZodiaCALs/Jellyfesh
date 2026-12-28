@@ -345,6 +345,8 @@ mirror_enum!(CoreCommand => Command {
     EnterCode { code },
     RemoveCode,
     CheckCode,
+    SignInDevice,
+    PutOffSignIn,
     CheckForUpdates,
     Discover { source },
     Details { item },
@@ -1381,6 +1383,15 @@ mirror_struct!(jf::ProCodeStatus => ProCodeStatus {
     expires_ms,
     signed_in,
 });
+mirror_struct!(jf::ProSignIn => ProSignIn {
+    until_ms,
+    needed,
+    prompt,
+    signing_in,
+    error,
+    devices_in_use,
+    code_needed,
+});
 mirror_struct!(jf::ProSnapshot => ProSnapshot {
     version,
     active,
@@ -1393,6 +1404,7 @@ mirror_struct!(jf::ProSnapshot => ProSnapshot {
     code_error,
     devices_in_use,
     signs_in,
+    sign_in,
 });
 
 mirror_struct!(jf::UpdateInfo => UpdateInfo { version, url });

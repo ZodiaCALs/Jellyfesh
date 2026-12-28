@@ -131,6 +131,12 @@ sealed interface Command {
 
     /** Check Again: the core checks the code now. */
     data object CheckCode : Command
+
+    /** Sign In This Device (ADR-0054): signs this device in with the code kept on it; a refusal is [ProSignIn.error]. */
+    data object SignInDevice : Command
+
+    /** Not Now: the offer to sign this device in was seen, and isn't shown by itself again. */
+    data object PutOffSignIn : Command
     data object CheckForUpdates : Command
 
     // ---- Discover, details and comments (ADR-0022)

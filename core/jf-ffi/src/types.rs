@@ -412,6 +412,12 @@ pub enum Command {
     RemoveCode,
     /// Check Again: checks the code now (only reads the controller's switch while it is off).
     CheckCode,
+    /// Sign In This Device (ADR-0054): signs this device in with the Jellyfesh Pro server, with the
+    /// code kept on it, once the app has shown what that keeps (`ProSnapshot.sign_in`). A refusal
+    /// sets `ProSignIn.error` and fails the command.
+    SignInDevice,
+    /// Not Now: the person saw the offer to sign this device in; it isn't shown by itself again.
+    PutOffSignIn,
     /// Checks for a newer release now (direct downloads only).
     CheckForUpdates,
     /// A source's Discover page (`library` for the library's); answered by `Event::Discover`.
@@ -3348,7 +3354,7 @@ pub enum CodeState {
     Checking,
     /// "Couldn't check your code; Pro stays on until {date}." (`until_ms`).
     Unchecked,
-    /// Pro is paused, saying why (`problem`).
+    /// Pro is paused, saying why (`problem`), or until this device signs in (`ProSignIn.needed`).
     Paused,
     /// "This code was removed, so Pro is off."
     Removed,
@@ -3407,6 +3413,28 @@ pub enum CodeError {
     Expired,
 }
 
+/// The offer to sign this device in with the Jellyfesh Pro server (ADR-0054): there is one, and
+/// this device isn't signed in with it. Nothing is sent to it before `Command::SignInDevice`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct ProSignIn {
+    /// When Pro pauses unless this device signs in, ms since the Unix epoch.
+    pub until_ms: i64,
+    /// Pro is paused until this device signs in: "Pro is paused: sign in this device to use your
+    /// code."
+    pub needed: bool,
+    /// The person hasn't seen the offer: show it now, by itself, until Sign In This Device or Not
+    /// Now (`Command::PutOffSignIn`).
+    pub prompt: bool,
+    /// The sign-in is running: Sign In This Device reads "Signing In…".
+    pub signing_in: bool,
+    /// Why the last try didn't sign this device in, worded as Enter Code's.
+    pub error: Option<CodeError>,
+    /// With `error` `Limit`: how many devices the code is signed in on.
+    pub devices_in_use: Option<u32>,
+    /// The code isn't in the keystore any more: open Enter Code, which signs this device in.
+    pub code_needed: bool,
+}
+
 /// The `Pro` slice.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct ProSnapshot {
@@ -3428,11 +3456,16 @@ pub struct ProSnapshot {
     #[uniffi(default = None)]
     #[serde(default)]
     pub devices_in_use: Option<u32>,
-    /// Entering a code signs this device in with the Jellyfesh Pro server (ADR-0043): Settings
-    /// says what that sends.
+    /// Entering a code signs this device in with the Jellyfesh Pro server (ADR-0043): Settings and
+    /// Enter Code say what that sends.
     #[uniffi(default = false)]
     #[serde(default)]
     pub signs_in: bool,
+    /// The offer to sign this device in with the Jellyfesh Pro server (ADR-0054), while there is
+    /// one.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub sign_in: Option<ProSignIn>,
 }
 
 // ---- updates (ADR-0021 §5) ----------------------------------------------------------------------
