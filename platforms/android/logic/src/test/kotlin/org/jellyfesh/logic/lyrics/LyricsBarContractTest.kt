@@ -15,6 +15,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import org.jellyfesh.logic.core.LyricLine
+import org.jellyfesh.logic.core.TextDir
+import org.jellyfesh.logic.timelineOf
 
 /**
  * The lyrics bar port against tests/contract/lyrics-bar.json, recorded from the core's
@@ -41,6 +44,21 @@ class LyricsBarContractTest {
         wordStarts = longs(o, "word_starts"),
         wordEnds = longs(o, "word_ends"),
     )
+
+    /** The other tests' own timelines ([timelineOf]) are built as the core builds these. */
+    @Test
+    fun theTestsTimelinesAreTheCores() {
+        for (case in contract["cases"]!!.jsonArray) {
+            val t = timeline(case.jsonObject["timeline"]!!.jsonObject)
+            val lines = t.lineStarts.indices.map { i ->
+                val end = t.lineEnds[i].takeIf { it != TimelineArrays.NONE }
+                LyricLine(i, t.lineStarts[i], end, null, "", emptyList(), emptyList(), TextDir.Auto)
+            }
+            val built = timelineOf(lines)
+            assertEquals(t.segmentStarts.toList(), built.segmentStarts.toList())
+            assertEquals(t.segmentLines.toList(), built.segmentLines.toList())
+        }
+    }
 
     @Test
     fun replaysTheContract() {

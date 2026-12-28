@@ -1,6 +1,7 @@
 package org.jellyfesh.logic.time
 
 import org.jellyfesh.logic.core.PlaybackAnchor
+import org.jellyfesh.logic.lyrics.TimelineArrays
 
 // The drawing-time helpers the shell uses, as interfaces. The implementations are the shared
 // Kotlin ports in platforms/shared/kotlin (DisplayClock, LyricTimeline.cursor and nextChange),
@@ -27,11 +28,8 @@ interface LyricTimelineLookup {
      */
     fun nextChange(tMs: Long): Long?
 
-    /**
-     * What the one-line lyrics bar shows at [tMs]: the core's `lyrics_bar`, ported
-     * ([org.jellyfesh.logic.lyrics.LyricsBars]) so it can run every frame.
-     */
-    fun bar(tMs: Long): org.jellyfesh.logic.lyrics.LyricsBar
+    /** The timeline's arrays, for the current line between two lines ([org.jellyfesh.logic.lyrics.LyricPlaces]). */
+    val arrays: TimelineArrays
 }
 
 /**

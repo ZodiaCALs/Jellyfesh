@@ -235,6 +235,7 @@
     <string name="lyrics_none_title">歌詞がありません</string>
     <string name="lyrics_none_body">Jellyfesh は、曲と同じ場所にある .lrc・.ttml・.vtt ファイルや、曲のタグから歌詞を表示します。</string>
     <string name="lyrics_unsynced">この歌詞にはタイミングがありません。</string>
+    <string name="a11y_play_from_line">この行から再生</string>
     <string name="queue_up_next">次に再生</string>
     <string name="queue_clear">キューを消去</string>
     <string name="queue_remove">キューから削除</string>

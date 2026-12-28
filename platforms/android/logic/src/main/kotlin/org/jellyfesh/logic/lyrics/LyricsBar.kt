@@ -88,9 +88,6 @@ object LyricsBars {
         return doc.timing != Timing.Unsynced && doc.lines.isNotEmpty() && !timeline.isEmpty
     }
 
-    /** The line the bar shows: the bar's line, or before the first line the one to come. */
-    fun shownLine(bar: LyricsBar): Int? = bar.line ?: bar.next
-
     /** The active line at [tMs] (the line of the core's `LyricTimeline::cursor`), or null. */
     fun activeLine(timeline: TimelineArrays, tMs: Long): Int? {
         val k = countAtMost(timeline.segmentStarts, 0, timeline.segmentStarts.size, tMs)
@@ -100,7 +97,7 @@ object LyricsBars {
     }
 
     /** How many of the ascending values in `[lo, hi)` are at most [t] (Rust's `partition_point`). */
-    private fun countAtMost(values: LongArray, lo: Int, hi: Int, t: Long): Int {
+    internal fun countAtMost(values: LongArray, lo: Int, hi: Int, t: Long): Int {
         var low = lo
         var high = hi
         while (low < high) {

@@ -3,12 +3,12 @@ package org.jellyfesh.logic.player
 import kotlin.math.min
 import org.jellyfesh.logic.core.LyricsSize
 
-/** Where a lyric line is relative to the line being sung. */
+/** Where a lyric line is relative to the current one ([org.jellyfesh.logic.lyrics.LyricPlace.role]). */
 enum class LyricLineRole {
     /** Not yet sung: lyrics.ink-inactive (ink-50). */
     Upcoming,
 
-    /** The line being sung: ink-90 at full size. */
+    /** The current line, the one being sung or just sung: ink-90. */
     Active,
 
     /** Already sung: ink-30. */
@@ -69,14 +69,6 @@ object NowPlayingMotion {
         LyricsSize.Small -> SMALL_LYRICS
         LyricsSize.Medium -> 1f
         LyricsSize.Large -> LARGE_LYRICS
-    }
-
-    /** The role of line [index] while line [active] is sung (null: none yet). */
-    fun role(index: Int, active: Int?): LyricLineRole = when {
-        active == null -> LyricLineRole.Upcoming
-        index == active -> LyricLineRole.Active
-        index < active -> LyricLineRole.Sung
-        else -> LyricLineRole.Upcoming
     }
 
     /** How much later than the scroll line [index] starts moving: 0 at and above [active], then 40 ms per line. */

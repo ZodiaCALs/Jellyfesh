@@ -1,10 +1,19 @@
 package org.jellyfesh.logic.lyrics
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.jellyfesh.logic.core.AuxKind
 import org.jellyfesh.logic.core.AuxLine
 import org.jellyfesh.logic.core.AuxTrack
@@ -44,6 +53,41 @@ class LyricsLayoutTest {
     }
 
     @Test
+    fun textWithoutATimeOfItsOwnStaysInTheLine() {
+        val (text, ranges) = LyricsLayout.displayText(line(0, "(ooh), yeah !", listOf(word("yeah", 0, 100))))
+        assertEquals("(ooh), yeah !", text)
+        assertEquals(listOf(7..10), ranges)
+        // "at" without a time is in "that" too; the timed one stands alone.
+        assertEquals(listOf(5..6), LyricsLayout.displayText(line(0, "that at", listOf(word("at", 0, 100)))).second)
+        assertEquals(listOf(0..1, 3..4, 6..7), LyricsLayout.displayText(line(0, "la la la", List(3) { word("la", it * 100L, it * 100L + 90) })).second)
+        val syllables = listOf(word("won", 0, 1, joins = true), word("der", 1, 2, joins = true), word("ful", 2, 3), word("night", 3, 4))
+        assertEquals(listOf(0..2, 3..5, 6..8, 10..14), LyricsLayout.displayText(line(0, "wonderful night", syllables)).second)
+    }
+
+    /** jf-lyrics' own golden documents (core/jf-lyrics/tests/golden): every line keeps its text, with its words in order. */
+    @Test
+    fun everyLineOfTheGoldenDocumentsKeepsItsText() {
+        var dir: File? = File("").absoluteFile
+        while (dir != null && !dir.resolve("core/jf-lyrics/tests/golden").isDirectory) dir = dir.parentFile
+        val golden = requireNotNull(dir) { "core/jf-lyrics/tests/golden not found" }.resolve("core/jf-lyrics/tests/golden")
+        var timed = 0
+        for (file in golden.walkTopDown().filter { it.extension == "json" }) {
+            val lines = (Json.parseToJsonElement(file.readText()) as? JsonObject)?.get("lines") as? JsonArray ?: continue
+            lines.map { it.jsonObject }.forEachIndexed { i, json ->
+                val words = json["words"]!!.jsonArray.map { it.jsonObject }.map {
+                    word(it["text"]!!.jsonPrimitive.content, it["start_ms"]!!.jsonPrimitive.long, it["end_ms"]!!.jsonPrimitive.long, it["joins_next"]!!.jsonPrimitive.boolean)
+                }
+                val text = json["text"]!!.jsonPrimitive.content
+                val (shown, ranges) = LyricsLayout.displayText(line(i, text, words))
+                assertEquals(text, shown, "${file.name}, line $i")
+                assertEquals(words.map { it.text }, ranges.map { shown.substring(it) }, "${file.name}, line $i")
+                timed += words.size
+            }
+        }
+        assertTrue(timed > 50, "$timed timed words")
+    }
+
+    @Test
     fun auxiliaryTracksFollowTheSettings() {
         val tracks = listOf(
             AuxTrack(AuxKind.Translation, "zh-Hans", mapOf(0 to AuxLine("清晨", emptyList()))),
@@ -64,6 +108,8 @@ class LyricsLayoutTest {
         val rows = LyricsLayout.rows(doc(listOf(line(0, "Main", background = listOf(word("ooh", 0, 1))), line(1, ""))), true, true)
         assertEquals("ooh", rows[0].background)
         assertTrue(rows[1].isGap)
+        // Background vocals alone are something to sing.
+        assertFalse(LyricsLayout.rows(doc(listOf(line(0, "", background = listOf(word("ooh", 0, 1))))), true, true)[0].isGap)
         assertFalse(LyricsLayout.rows(doc(listOf(line(0, "")), timing = Timing.Unsynced), true, true)[0].isGap)
     }
 
@@ -75,6 +121,9 @@ class LyricsLayoutTest {
         // A finished word lights the space after it too.
         assertEquals(Sweep(6, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, 0, 1f), reduceMotion = false))
         assertEquals(Sweep(10, null, 0f), LyricsLayout.sweep(row, LyricCursor(0, 1, 1f), reduceMotion = false))
+        // Between two lines, when the cursor has left it, all of the line is sung.
+        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor.None, reduceMotion = false))
+        assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor(1, null, 0f), reduceMotion = false))
         // Reduced motion lights the whole active line at once.
         assertEquals(Sweep.allSung(row), LyricsLayout.sweep(row, LyricCursor(0, 0, 0.1f), reduceMotion = true))
     }

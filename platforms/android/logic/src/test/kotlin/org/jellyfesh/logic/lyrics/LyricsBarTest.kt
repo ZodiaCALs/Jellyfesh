@@ -42,8 +42,13 @@ class LyricsBarTest {
 
     @Test
     fun beforeTheFirstLineTheBarShowsTheOneToCome() {
-        assertEquals(0, LyricsBars.shownLine(timeline.bar(500)))
-        assertEquals(0, LyricsBars.shownLine(timeline.bar(1_200)))
-        assertNull(LyricsBars.shownLine(LyricsBar.Empty))
+        val rows = LyricsLayout.rows(doc(Timing.Word), showTranslation = true, showRomanization = true)
+        val places = LyricPlaces.of(rows, timeline.arrays, endMs = null)
+        assertEquals(0, places.shownLine(places.at(500)))
+        assertEquals(0, places.shownLine(places.at(1_200)))
+        assertNull(LyricPlaces.of(emptyList(), timeline.arrays, endMs = null).shownLine(LyricPlace.Nowhere))
+        // It is not lit before it is sung, whatever the timing and with reduced motion too.
+        assertEquals(Sweep.NoneSung, LyricsLayout.barSweep(rows[0], places.bar(500), reduceMotion = true))
+        assertEquals(Sweep(0, 0..2, 0.4f), LyricsLayout.barSweep(rows[0], places.bar(1_200), reduceMotion = false))
     }
 }

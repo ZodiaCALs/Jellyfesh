@@ -235,6 +235,7 @@
     <string name="lyrics_none_title">没有歌词</string>
     <string name="lyrics_none_body">Jellyfesh 会显示歌曲旁的 .lrc、.ttml 或 .vtt 文件中的歌词，或文件标签中的歌词。</string>
     <string name="lyrics_unsynced">这些歌词没有时间轴。</string>
+    <string name="a11y_play_from_line">从这句歌词开始播放</string>
     <string name="queue_up_next">接下来播放</string>
     <string name="queue_clear">清空播放队列</string>
     <string name="queue_remove">从播放队列中移除</string>

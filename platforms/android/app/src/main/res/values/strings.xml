@@ -277,6 +277,7 @@
     <string name="lyrics_none_title">No Lyrics</string>
     <string name="lyrics_none_body">Jellyfesh shows lyrics from a .lrc, .ttml or .vtt file next to the song, or from its tags.</string>
     <string name="lyrics_unsynced">These lyrics are not timed.</string>
+    <string name="a11y_play_from_line">Play from this line</string>
 
     <!-- Queue -->
     <string name="queue_up_next">Up Next</string>

@@ -56,13 +56,19 @@ import org.jellyfesh.android.ui.time.TimeDemandEffect
 import org.jellyfesh.logic.core.AuxKind
 import org.jellyfesh.logic.core.TextDir
 import org.jellyfesh.logic.core.Timing
-import org.jellyfesh.logic.lyrics.LyricsBars
+import org.jellyfesh.logic.lyrics.LyricLineKind
+import org.jellyfesh.logic.lyrics.LyricPlaces
+import org.jellyfesh.logic.lyrics.LyricRow
 import org.jellyfesh.logic.lyrics.LyricsLayout
+import org.jellyfesh.logic.lyrics.Sweep
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.time.TimeDemand
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.tokens.Tokens
+
+/** An instrumental the lyrics mark. */
+internal const val LYRIC_DOTS = "• • •"
 
 /** The lyrics bar's height: one line, or two with the line's translation. */
 fun lyricsBarHeight(withTranslation: Boolean): Dp = if (withTranslation) 58.dp else 42.dp
@@ -133,31 +139,67 @@ private class FadeOverflowNode(var rtl: Boolean, var fade: Dp) : Modifier.Node()
 fun lyricsBarTranslates(state: CoreState): Boolean =
     state.settings.showTranslation && state.currentLyrics?.doc?.tracks?.any { it.kind == AuxKind.Translation } == true
 
+/** What a one-line view shows now ([rememberShownLine]). */
+private class ShownLine(
+    /** The line; null for an instrumental's dots. */
+    val row: LyricRow?,
+    /** Whether the line has dimmed: a long gap follows it. */
+    val dim: Boolean,
+    /** How much of the line is sung; read it while drawing. */
+    val sweep: () -> Sweep,
+) {
+    /** Right to left: the line's own direction, or the screen's for one without letters. */
+    val rtl: Boolean
+        @Composable get() = row != null &&
+            (row.direction == TextDir.Rtl || LocalLayoutDirection.current == LayoutDirection.Rtl && row.direction == TextDir.Auto)
+}
+
 /**
- * The lyrics bar above the mini-player (docs/ui.md, "Lyrics, word by word"; ADR-0022 §6): the
- * line being sung, filling word by word in the highlight colour as the core's `lyrics_bar` says
- * (ported, [LyricsBars], so it runs every frame without asking the core), and its translation
- * when Show Translations is on. Before the first line it shows the one to come; in a gap, the last
- * one sung. A line-timed line lights whole, as in Now Playing, and under reduced motion every line
- * does. Choosing it opens Now Playing's lyrics. Tint only (no live blur): the tab bar and the
- * mini-player are the screen's two blur layers.
+ * The line of the one-line views (the lyrics bar, the picture-in-picture's, the Artwork layout's),
+ * by the pane's rule ([LyricPlaces]): the one being sung, filling word by word; between two lines
+ * the one sung last, which dims in a long gap; an instrumental's dots; before the first line, the
+ * one to come. Null without timed lyrics.
+ *
+ * Recomposes only when the line changes; the sweep is worked out while drawing, by the ported
+ * [org.jellyfesh.logic.lyrics.LyricsBars], so it runs every frame without asking the core.
  */
 @Composable
-fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val lyrics = state.currentLyrics ?: return
-    val doc = lyrics.doc ?: return
-    val timeline = lyrics.timeline ?: return
-    val colors = Jf.colors
+private fun rememberShownLine(state: CoreState, translates: Boolean): ShownLine? {
+    val lyrics = state.currentLyrics ?: return null
+    val doc = lyrics.doc ?: return null
+    val timeline = lyrics.timeline?.takeIf { !it.isEmpty && doc.timing != Timing.Unsynced } ?: return null
     val time = LocalPlaybackTime.current
     val reduce = Jf.effects.systemReducesMotion
     val words = doc.timing == Timing.Word
     val playing = PlayerModel.isPlaying(state.playback.status)
     TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = words && playing && !reduce))
-    val translates = lyricsBarTranslates(state)
     val rows = remember(doc, translates) { LyricsLayout.rows(doc, translates, false) }
-    // Recomposes only when the line changes; the sweep is read while drawing.
-    val line by remember(timeline) { derivedStateOf { LyricsBars.shownLine(timeline.bar(Math.floorDiv(time.positionUs, 1_000L))) } }
-    val row = line?.let { rows.getOrNull(it) }
+    val endMs = PlayerModel.durationUs(state)?.div(1_000)
+    val places = remember(rows, timeline, endMs) { LyricPlaces.of(rows, timeline.arrays, endMs) }
+    val place by remember(places, time) { derivedStateOf { places.at(Math.floorDiv(time.positionUs, 1_000L)) } }
+    val line = places.shownLine(place)
+    val row = line?.takeIf { places.kinds[it] != LyricLineKind.Dots }?.let { rows[it] }
+    val dim = place.line != null && !place.current
+    return remember(places, row, dim, reduce, words, time) {
+        ShownLine(row, dim) {
+            // A line-timed line lights whole, as in Now Playing, and under reduced motion every line does.
+            if (row == null || dim) Sweep.NoneSung else LyricsLayout.barSweep(row, places.bar(Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words)
+        }
+    }
+}
+
+/**
+ * The lyrics bar above the mini-player (docs/ui.md, "Lyrics, word by word"; ADR-0022 §6): the
+ * line being sung ([rememberShownLine]), filling word by word in the highlight colour, and its
+ * translation when Show Translations is on. Choosing it opens Now Playing's lyrics. Tint only (no
+ * live blur): the tab bar and the mini-player are the screen's two blur layers.
+ */
+@Composable
+fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val translates = lyricsBarTranslates(state)
+    val shown = rememberShownLine(state, translates) ?: return
+    val colors = Jf.colors
+    val row = shown.row
     val lyricsLabel = stringResource(R.string.np_lyrics)
     val shape = rounded(lyricsBarHeight(translates) / 2)
     GlassSurface(
@@ -176,8 +218,8 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         ) {
-            if (row == null || row.isGap) {
-                BasicText("• • •", style = JfType.listTitle.copy(color = colors.ink50))
+            if (row == null) {
+                BasicText(LYRIC_DOTS, style = JfType.listTitle.copy(color = colors.ink50))
             } else {
                 // The look's weight and face; its highlight colours the sung words (the accent in Luminous).
                 val look = Jf.look
@@ -187,19 +229,18 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
                     fontFamily = look.fontFamily(),
                     textAlign = TextAlign.Center,
                 )
-                val sung = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
-                val rtl = row.direction == TextDir.Rtl || LocalLayoutDirection.current == LayoutDirection.Rtl && row.direction == TextDir.Auto
-                SweepText(
+                LyricText(
                     row,
-                    { LyricsLayout.barSweep(row, timeline.bar(Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words) },
                     style,
-                    sung = sung,
-                    unsung = colors.ink70,
-                    rtl = rtl,
+                    ink = if (shown.dim) colors.ink50 else colors.ink70,
+                    lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk(),
+                    sweep = shown.sweep,
                     fadesOut = true,
+                    rtl = shown.rtl,
                 )
                 row.translation?.let {
-                    BasicText(it, style = JfType.caption.copy(color = colors.ink70, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val ink = if (shown.dim) colors.ink50 else colors.ink70
+                    BasicText(it, style = JfType.caption.copy(color = ink, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -214,22 +255,12 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
  */
 @Composable
 fun BarLyricsLine(state: CoreState, modifier: Modifier = Modifier) {
-    val lyrics = state.currentLyrics ?: return
-    val doc = lyrics.doc ?: return
-    val timeline = lyrics.timeline ?: return
+    val shown = rememberShownLine(state, lyricsBarTranslates(state)) ?: return
     val colors = Jf.colors
-    val time = LocalPlaybackTime.current
-    val reduce = Jf.effects.systemReducesMotion
-    val words = doc.timing == Timing.Word
-    val playing = PlayerModel.isPlaying(state.playback.status)
-    TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = words && playing && !reduce))
-    val translates = lyricsBarTranslates(state)
-    val rows = remember(doc, translates) { LyricsLayout.rows(doc, translates, false) }
-    val line by remember(timeline) { derivedStateOf { LyricsBars.shownLine(timeline.bar(Math.floorDiv(time.positionUs, 1_000L))) } }
-    val row = line?.let { rows.getOrNull(it) }
+    val row = shown.row
     Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        if (row == null || row.isGap) {
-            BasicText("• • •", style = JfType.listSecondary.copy(color = colors.ink50), maxLines = 1)
+        if (row == null) {
+            BasicText(LYRIC_DOTS, style = JfType.listSecondary.copy(color = colors.ink50), maxLines = 1)
         } else {
             val look = Jf.look
             val style = JfType.listSecondary.copy(
@@ -237,19 +268,18 @@ fun BarLyricsLine(state: CoreState, modifier: Modifier = Modifier) {
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 fontFamily = look.fontFamily(),
             )
-            val sung = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
-            val rtl = row.direction == TextDir.Rtl || LocalLayoutDirection.current == LayoutDirection.Rtl && row.direction == TextDir.Auto
-            SweepText(
+            LyricText(
                 row,
-                { LyricsLayout.barSweep(row, timeline.bar(Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words) },
                 style,
-                sung = sung,
-                unsung = colors.ink70,
-                rtl = rtl,
+                ink = if (shown.dim) colors.ink50 else colors.ink70,
+                lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk(),
+                sweep = shown.sweep,
                 fadesOut = true,
+                rtl = shown.rtl,
             )
             row.translation?.let {
-                BasicText(it, style = JfType.caption.copy(fontSize = 11.sp, color = colors.ink70), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val ink = if (shown.dim) colors.ink50 else colors.ink70
+                BasicText(it, style = JfType.caption.copy(fontSize = 11.sp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -262,41 +292,23 @@ fun BarLyricsLine(state: CoreState, modifier: Modifier = Modifier) {
  */
 @Composable
 fun SungLine(state: CoreState, modifier: Modifier = Modifier) {
-    val lyrics = state.currentLyrics ?: return
-    val doc = lyrics.doc ?: return
-    val timeline = lyrics.timeline?.takeIf { !it.isEmpty && doc.timing != Timing.Unsynced } ?: return
+    val shown = rememberShownLine(state, state.settings.showTranslation) ?: return
     val colors = Jf.colors
-    val time = LocalPlaybackTime.current
-    val reduce = Jf.effects.systemReducesMotion
-    val words = doc.timing == Timing.Word
-    val playing = PlayerModel.isPlaying(state.playback.status)
-    TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = words && playing && !reduce))
-    val translates = state.settings.showTranslation
-    val rows = remember(doc, translates) { LyricsLayout.rows(doc, translates, false) }
-    val line by remember(timeline) { derivedStateOf { LyricsBars.shownLine(timeline.bar(Math.floorDiv(time.positionUs, 1_000L))) } }
-    val row = line?.let { rows.getOrNull(it) } ?: return
+    val row = shown.row
     val look = Jf.look
-    val style = JfType.lyricLine(26.sp, row.cjk).copy(
+    val style = JfType.lyricLine(26.sp, row?.cjk == true).copy(
         fontWeight = androidx.compose.ui.text.font.FontWeight(look.lyricsWeight(Tokens.Lyrics.line.weight)),
         fontFamily = look.fontFamily(),
         textAlign = TextAlign.Center,
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (row.isGap) {
-            BasicText("• • •", style = style.copy(color = colors.ink50))
+        if (row == null) {
+            BasicText(LYRIC_DOTS, style = style.copy(color = colors.ink50))
         } else {
-            val rtl = row.direction == TextDir.Rtl || LocalLayoutDirection.current == LayoutDirection.Rtl && row.direction == TextDir.Auto
-            SweepText(
-                row,
-                { LyricsLayout.barSweep(row, timeline.bar(Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words) },
-                style,
-                sung = sungInk(),
-                unsung = colors.ink70,
-                rtl = rtl,
-                maxLines = 2,
-            )
+            LyricText(row, style, ink = if (shown.dim) colors.ink50 else colors.ink70, lit = sungInk(), sweep = shown.sweep, maxLines = 2)
             row.translation?.let {
-                BasicText(it, style = JfType.small.copy(color = colors.ink70, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val ink = if (shown.dim) colors.ink50 else colors.ink70
+                BasicText(it, style = JfType.small.copy(color = ink, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
