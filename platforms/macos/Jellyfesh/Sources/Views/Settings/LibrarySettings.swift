@@ -83,7 +83,7 @@ struct LibrarySettings: View {
                 } label: {
                     Image(systemName: "magnifyingglass")
                 }
-                .buttonStyle(IconButtonStyle(.page, backing: .surface))
+                .buttonStyle(IconButtonStyle(.page, backing: .pill))
                 .help(Text("Show in Finder"))
                 .accessibilityLabel(Text("Show in Finder"))
                 Button("Remove Folder…") {

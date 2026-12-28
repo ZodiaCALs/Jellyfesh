@@ -605,7 +605,7 @@ private struct SourcePageMoreMenu: View {
     }
 
     var body: some View {
-        IconMenu(symbol: "ellipsis", size: .page, backing: .surface, label: Text("More Actions")) {
+        IconMenu(symbol: "ellipsis", size: .page, backing: .pill, label: Text("More Actions")) {
             if let collection, !sources.isRemote(plugin) {
                 Button("Play Next") { playback.enqueue(collection, next: true) }
                 Button("Play Last") { playback.enqueue(collection, next: false) }

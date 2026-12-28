@@ -1,8 +1,8 @@
-// The app's labelled buttons: a capsule in one of three sizes (ButtonSizes.swift) on a surface of
-// its own, or filled with the accent for the one main action of a view (COL-04). A button that
-// opens a menu (PillMenu) and a choice among a few (ChoiceMenu) are the same capsule with a
-// chevron, so the system's bordered buttons and pop-up buttons stand nowhere between the app's own
-// (docs/macos.md, "Buttons"); the menus that open are the system's.
+// The app's labelled buttons: a capsule in one of three sizes (ButtonSizes.swift) on what suits the
+// place it is in (ButtonGround.swift), or filled with the accent for the one main action of a view
+// (COL-04). A button that opens a menu (PillMenu) and a choice among a few (ChoiceMenu) are the same
+// capsule with a chevron, so the system's bordered buttons and pop-up buttons stand nowhere between
+// the app's own (docs/macos.md, "Buttons"); the menus that open are the system's.
 
 import SwiftUI
 
@@ -34,14 +34,12 @@ private struct PillFace: ViewModifier {
             } else {
                 switch size {
                 case .regular:
-                    words.surface(in: shape)
+                    words.modifier(ButtonBase(shape: shape, filled: !isOn))
                 case .small:
-                    // It stands on a card, a row or a notice, which is a surface already.
-                    words.overlay(shape.strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
+                    // It stands in a row, a notice or a heading, on a surface already.
+                    words.modifier(ButtonBase(shape: shape, filled: !isOn, on: .surface))
                 case .bar:
-                    words
-                        .glass(.veil, in: shape)
-                        .elevation(Tokens.Elevation.shadow1)
+                    words.modifier(ButtonBase(shape: shape, filled: !isOn, on: .stage))
                 }
             }
         }
@@ -60,7 +58,6 @@ private struct PillFace: ViewModifier {
             return palette[pressed ? Tokens.Accent.accentPress : (hovering ? Tokens.Accent.accentHover : Tokens.Accent.accent)]
         }
         if isOn { return palette[Tokens.Accent.accentSoft] }
-        if size == .small { return palette[hovering || pressed ? Tokens.Ink.ink10 : Tokens.Ink.ink06] }
         return hovering || pressed ? palette[Tokens.Ink.ink06] : .clear
     }
 }

@@ -225,6 +225,7 @@ private struct SurfaceCard: ViewModifier {
         // card, the first and last rows round with its corners instead of drawing a second, tighter
         // curve past them (v0.1.1).
         content
+            .environment(\.buttonGround, .surface)
             .clipShape(shape)
             .surface(in: shape)
     }

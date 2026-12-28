@@ -46,6 +46,7 @@ struct LyricsPanel: View {
                         // Make Again's job, over the lyrics it replaces.
                         if AiLyricsText.step(job: aiLyrics.job(forEntry: uid), state: aiLyrics.state).isJob {
                             LyricsMakingActions(jobsOnly: true)
+                                .environment(\.buttonGround, .surface)
                                 .padding(Tokens.Space.s4)
                                 .glass(.veil, in: RoundedRectangle(cornerRadius: Tokens.Radius.rXl, style: .continuous))
                                 .padding(.bottom, Tokens.Space.s4)

@@ -11,7 +11,9 @@ import SwiftUI
 enum ButtonBacking {
     /// Nothing until the pointer is over it: in a bar or a row, which is the surface.
     case none
-    /// A Mist surface of its own: on a page beside its pills, and on a cover.
+    /// What the pills beside it have (ButtonGround.swift).
+    case pill
+    /// A Mist surface of its own: on a cover.
     case surface
     /// Veil: on Now Playing's stage, over the backdrop.
     case veil
@@ -100,12 +102,12 @@ private struct IconFace: ViewModifier {
             switch backing {
             case .none:
                 glyph
+            case .pill:
+                glyph.modifier(ButtonBase(shape: shape, filled: isOn != true))
             case .surface:
-                glyph.surface(in: shape)
+                glyph.modifier(ButtonBase(shape: shape, on: .page))
             case .veil:
-                glyph
-                    .glass(.veil, in: shape)
-                    .elevation(Tokens.Elevation.shadow1)
+                glyph.modifier(ButtonBase(shape: shape, on: .stage))
             case .plate:
                 glyph.background(shape.fill(Color.white.opacity(0.18)))
             }

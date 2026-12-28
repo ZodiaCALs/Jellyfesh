@@ -75,6 +75,7 @@ struct NowPlayingView: View {
                 .nowPlayingFrame("now playing")
             }
         }
+        .environment(\.buttonGround, .stage)
         .onExitCommand {
             router.showNowPlaying(false, reduceMotion: !effects.animates)
         }

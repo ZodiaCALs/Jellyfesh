@@ -18,6 +18,7 @@ private struct GetInfoPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(item: Binding(get: { router.infoRequest }, set: { router.infoRequest = $0 })) { request in
             GetInfoSheet(request: request)
+                .sheetGround()
         }
     }
 }

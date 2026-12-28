@@ -931,7 +931,7 @@ struct CollectionMoreMenu<Extra: View>: View {
     @ViewBuilder var extra: Extra
 
     var body: some View {
-        IconMenu(symbol: "ellipsis", size: .page, backing: .surface, label: Text("More Actions")) {
+        IconMenu(symbol: "ellipsis", size: .page, backing: .pill, label: Text("More Actions")) {
             CollectionMenuItems(collection: collection, playlistID: playlistID) { extra }
         }
     }

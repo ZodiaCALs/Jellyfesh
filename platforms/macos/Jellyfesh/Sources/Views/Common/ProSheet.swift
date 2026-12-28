@@ -23,10 +23,12 @@ private struct ProSheetPresenter: ViewModifier {
             .sheet(isPresented: Binding(get: { pro.sheetShown && pro.sheetWindow == window },
                                         set: { if !$0 { pro.sheetShown = false } })) {
                 ProSheet()
+                    .sheetGround()
             }
             .sheet(isPresented: Binding(get: { pro.codeEntryShown && !pro.sheetShown && pro.sheetWindow == window },
                                         set: { if !$0 { pro.codeEntryShown = false } })) {
                 CodeEntrySheet()
+                    .sheetGround()
             }
     }
 }
@@ -103,6 +105,7 @@ struct ProSheet: View {
         // Over the Pro sheet; Pro turning on closes both.
         .sheet(isPresented: Binding(get: { pro.codeEntryShown }, set: { pro.codeEntryShown = $0 })) {
             CodeEntrySheet()
+                .sheetGround()
         }
     }
 }

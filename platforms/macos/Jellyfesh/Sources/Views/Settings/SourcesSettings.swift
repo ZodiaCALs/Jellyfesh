@@ -116,11 +116,13 @@ private struct ConnectSourceFlow: ViewModifier {
                 ConnectSourceSheet(preset: preset) { address, method in
                     chosen = ConnectChoice(preset: preset, address: address, method: method)
                 }
+                .sheetGround()
             }
             .sheet(item: Binding(get: { sources.signInFlow(in: window) }, set: { flow in
                 if flow == nil { sources.endSignIn() }
             })) { _ in
                 SignInSheet()
+                    .sheetGround()
             }
     }
 

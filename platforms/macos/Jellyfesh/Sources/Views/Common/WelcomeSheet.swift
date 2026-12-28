@@ -24,6 +24,7 @@ private struct WelcomeSheetPresenter: ViewModifier {
             .sheet(isPresented: Binding(get: { welcome.shown },
                                         set: { if !$0 { welcome.close(settings: settings) } })) {
                 WelcomeSheet()
+                    .sheetGround()
             }
     }
 }

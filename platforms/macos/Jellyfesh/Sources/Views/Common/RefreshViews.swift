@@ -75,7 +75,7 @@ struct RefreshButton: View {
                     Image(systemName: "arrow.clockwise")
                 }
             }
-            .buttonStyle(IconButtonStyle(.page, backing: .surface, busy: running))
+            .buttonStyle(IconButtonStyle(.page, backing: .pill, busy: running))
             .disabled(running)
             .help(Text("Refresh"))
             .accessibilityLabel(Text("Refresh"))
