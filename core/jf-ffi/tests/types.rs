@@ -228,7 +228,7 @@ fn source_tracks_and_rows_without_ids_read() {
 
 /// Settings JSON from an older app or file, without the newer fields, reads with their
 /// defaults: Check for Updates and Show Lyrics Bar on, Desktop Lyrics off, the welcome guide not
-/// seen (ADR-0042).
+/// seen (ADR-0042); and those of v0.1.2 (ADR-0047 to 0051).
 #[test]
 fn settings_without_newer_fields_take_their_defaults() {
     let mut json = serde_json::to_value(Settings::from(common::settings())).unwrap();
@@ -238,8 +238,17 @@ fn settings_without_newer_fields_take_their_defaults() {
         "show_lyrics_bar",
         "desktop_lyrics",
         "welcome_seen",
+        "plugin_guide_seen",
+        "opening_animation",
+        "navigation",
+        "home_layout",
+        "lyrics_gradual",
     ] {
         assert!(fields.remove(key).is_some(), "{key} is written");
+    }
+    let mini_player = fields["mini_player"].as_object_mut().unwrap();
+    for key in ["layout", "shape", "size", "width", "height", "hide_at_edge"] {
+        assert!(mini_player.remove(key).is_some(), "mini_player.{key} is written");
     }
     // Downloads without the v0.1.0 fields (ADR-0034): every tag on, no cover file, originals
     // untouched; an app that leaves out its null tags (C#) gets the same.
@@ -262,6 +271,25 @@ fn settings_without_newer_fields_take_their_defaults() {
     assert!(
         !read.welcome_seen,
         "settings from before v0.1.1 have not seen the welcome guide"
+    );
+    assert!(!read.plugin_guide_seen && read.opening_animation && read.lyrics_gradual);
+    assert_eq!(
+        (read.navigation, read.home_layout),
+        (Navigation::Sidebar, HomeLayout::Shelves)
+    );
+    let mini = read.mini_player;
+    assert_eq!(
+        (mini.layout, mini.shape, mini.size),
+        (
+            MiniPlayerLayout::Card,
+            MiniPlayerShape::Rounded,
+            MiniPlayerSize::Medium
+        )
+    );
+    assert_eq!((mini.width, mini.height, mini.hide_at_edge), (340, 122, true));
+    assert!(
+        !mini.keep_on_top && mini.open_when_window_closed,
+        "the saved fields keep their values"
     );
     assert_eq!(read.downloads.tags, DownloadTags::default());
     assert!(read.downloads.tags.genre && read.downloads.tags.lyrics);
@@ -319,6 +347,47 @@ fn download_choices_cross_the_ffi() {
         ..jf::DownloadChoices::default()
     };
     check::<jf::DownloadChoices, DownloadChoices>(chosen);
+}
+
+/// The mini player's window (ADR-0049) over the FFI: a Look from an app built before it reads
+/// with the Card of v0.1.1, and the functions answer as the core does.
+#[test]
+fn the_mini_players_window_crosses_the_ffi() {
+    let window = MiniWindow::from(common::mini_window());
+    assert_eq!((window.width, window.height, window.corner), (560.0, 72.0, 36.0));
+    assert_eq!(jf::MiniWindow::from(window), common::mini_window());
+    let mut json = serde_json::to_value(LookSnapshot::from(common::look())).unwrap();
+    assert!(json.as_object_mut().unwrap().remove("mini_window").is_some());
+    let old: LookSnapshot = serde_json::from_value(json).unwrap();
+    let card = old.mini_window;
+    assert_eq!(
+        (card.layout, card.width, card.height),
+        (MiniPlayerLayout::Card, 340.0, 122.0)
+    );
+    assert!(!card.hide_at_edge);
+
+    // Dragged longer and higher than a Bar can be: the nearest size it can have.
+    let dragged = jf_ffi::mini_window_sized(window, 500.0, 200.0);
+    assert_eq!((dragged.width, dragged.height), (500.0, 88.0));
+    assert!(dragged.hide_at_edge && !dragged.lyrics_line);
+    let rect = |x, y, width, height| WindowRect { x, y, width, height };
+    let screen = WindowScreen {
+        bounds: rect(0.0, 0.0, 1920.0, 1080.0),
+        work: rect(0.0, 0.0, 1920.0, 1032.0),
+    };
+    let first = jf_ffi::mini_window_first_place(340.0, 122.0, screen);
+    assert_eq!(first, rect(1556.0, 24.0, 340.0, 122.0));
+    assert_eq!(jf_ffi::mini_window_dock(first, vec![screen]), None);
+    let dock = jf_ffi::mini_window_dock(rect(1590.0, 300.0, 340.0, 122.0), vec![screen]).unwrap();
+    assert_eq!(dock.edge, WindowEdge::Right);
+    assert_eq!(dock.shown, rect(1572.0, 300.0, 340.0, 122.0));
+    assert_eq!(dock.hidden, rect(1920.0, 300.0, 340.0, 122.0));
+    assert_eq!(dock.tab, rect(1908.0, 325.0, 12.0, 72.0));
+    // At the end of the screen a larger layout grows towards its middle.
+    assert_eq!(
+        jf_ffi::mini_window_resized(first, 424.0, 152.0, vec![screen]),
+        rect(1472.0, 24.0, 424.0, 152.0)
+    );
 }
 
 /// The looks of v0.1.1 (ADR-0039) over the FFI: a Look and a Theme from an app built before

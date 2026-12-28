@@ -36,6 +36,13 @@ fn query(f: Query, core: *const jf_ffi::JellyfeshCore, args: Value) -> Value {
     serde_json::from_str(&take(unsafe { f(core, args.as_ptr()) })).unwrap()
 }
 
+/// Calls a function that needs no core.
+fn call(f: unsafe extern "C" fn(*const c_char) -> *mut c_char, args: Value) -> Value {
+    let args = c(&args.to_string());
+    // SAFETY: `args` outlives the call; the result is taken (and freed) at once.
+    serde_json::from_str(&take(unsafe { f(args.as_ptr()) })).unwrap()
+}
+
 fn ok(result: Value) -> Value {
     assert!(result.get("error").is_none(), "{result}");
     result["ok"].clone()
@@ -477,11 +484,6 @@ fn the_apps_secret_store_over_callbacks() {
 /// definition) and the download name preview; NULL and bad JSON are errors, never a crash.
 #[test]
 fn stateless_v0_0_8_functions_over_json() {
-    let call = |f: unsafe extern "C" fn(*const c_char) -> *mut c_char, args: Value| -> Value {
-        let args = c(&args.to_string());
-        // SAFETY: `args` outlives the call; the result is taken (and freed) at once.
-        serde_json::from_str(&take(unsafe { f(args.as_ptr()) })).unwrap()
-    };
     for (address, local) in [
         ("http://192.168.1.20:4533", true),
         ("http://[fe80::1]:8096", true),
@@ -534,11 +536,6 @@ fn stateless_v0_0_8_functions_over_json() {
 /// errors, never a crash.
 #[test]
 fn the_name_picker_over_json() {
-    let call = |f: unsafe extern "C" fn(*const c_char) -> *mut c_char, args: Value| -> Value {
-        let args = c(&args.to_string());
-        // SAFETY: `args` outlives the call; the result is taken (and freed) at once.
-        serde_json::from_str(&take(unsafe { f(args.as_ptr()) })).unwrap()
-    };
     assert_eq!(
         call(
             jf_download_template,
@@ -624,4 +621,61 @@ fn the_name_picker_over_json() {
         json!({ "template": "{title}", "edit": { "type": "Rename" } }),
     );
     assert_eq!(unknown_edit["error"]["kind"], "InvalidArgument", "{unknown_edit}");
+}
+
+/// The mini player's window over the C ABI (ADR-0049): the same answers as the UniFFI functions,
+/// null for a window clear of the edges, and an error for bad arguments.
+#[test]
+fn the_mini_players_window_answers_over_the_c_abi() {
+    let window = serde_json::to_value(jf_ffi::MiniWindow::from(common::mini_window())).unwrap();
+    let sized = call(
+        jf_mini_window_sized,
+        json!({ "window": window, "width": 500.0, "height": 200.0 }),
+    );
+    assert_eq!(sized["ok"]["width"], 500.0, "{sized}");
+    assert_eq!(sized["ok"]["height"], 88.0);
+    assert_eq!(sized["ok"]["shape"], "Capsule");
+    let screen = json!({
+        "bounds": { "x": 0.0, "y": 0.0, "width": 1920.0, "height": 1080.0 },
+        "work": { "x": 0.0, "y": 0.0, "width": 1920.0, "height": 1032.0 },
+    });
+    let first = call(
+        jf_mini_window_first_place,
+        json!({ "width": 340.0, "height": 122.0, "screen": screen }),
+    );
+    assert_eq!(
+        first,
+        json!({ "ok": { "x": 1556.0, "y": 24.0, "width": 340.0, "height": 122.0 } })
+    );
+    let clear = call(
+        jf_mini_window_dock,
+        json!({ "window": first["ok"], "screens": [screen] }),
+    );
+    assert_eq!(clear, json!({ "ok": null }));
+    let docked = call(
+        jf_mini_window_dock,
+        json!({
+            "window": { "x": -20.0, "y": 300.0, "width": 340.0, "height": 122.0 },
+            "screens": [screen],
+        }),
+    );
+    assert_eq!(docked["ok"]["edge"], "Left", "{docked}");
+    assert_eq!(docked["ok"]["hidden"]["x"], -340.0);
+    let resized = call(
+        jf_mini_window_resized,
+        json!({ "window": first["ok"], "width": 424.0, "height": 152.0, "screens": [screen] }),
+    );
+    assert_eq!(resized["ok"]["x"], 1472.0, "{resized}");
+    for f in [
+        jf_mini_window_sized,
+        jf_mini_window_dock,
+        jf_mini_window_first_place,
+        jf_mini_window_resized,
+    ] {
+        // SAFETY: NULL is allowed and answered with an error.
+        let null: Value = serde_json::from_str(&take(unsafe { f(ptr::null()) })).unwrap();
+        assert_eq!(null["error"]["kind"], "InvalidArgument", "{null}");
+        let bad = call(f, json!({ "nothing": 1 }));
+        assert_eq!(bad["error"]["kind"], "InvalidArgument", "{bad}");
+    }
 }

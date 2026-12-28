@@ -1,4 +1,4 @@
-// Reference port of LyricTimeline::cursor and ::next_change (core/jf-lyrics/src/timeline.rs) on
+// Reference port of LyricTimeline::cursor, ::next_change and ::place (core/jf-lyrics/src/timeline.rs) on
 // the generated JellyfeshFFI types. Tests/DrawingContractTests.swift replays
 // tests/contract/lyrics-cursor.json. Swift 5 language mode; not compiled in this repository's CI
 // yet (no Swift toolchain there): see docs/ffi.md.
@@ -24,6 +24,22 @@ public struct LyricCursor: Equatable, Sendable {
     }
 
     public static let none = LyricCursor(line: nil, word: nil, wordProgress: 0)
+}
+
+/// Where the lyrics stay.
+public struct LyricPlace: Equatable, Sendable {
+    /// Index of the line being sung, and in a pause of the one sung last; nil before the first
+    /// line.
+    public var line: Int?
+    /// Whether it is the current line, the bright one; false once it has dimmed in a long pause.
+    public var current: Bool
+
+    public init(line: Int?, current: Bool) {
+        self.line = line
+        self.current = current
+    }
+
+    public static let none = LyricPlace(line: nil, current: false)
 }
 
 extension LyricTimeline {
@@ -71,6 +87,15 @@ extension LyricTimeline {
             next = next.map { min($0, end) } ?? end
         }
         return next
+    }
+
+    /// Where the lyrics stay at `tMs`, by the core's rule for pauses (docs/lyrics-model.md): every
+    /// lyrics view draws this line as the current one, or none when `current` is false.
+    public func place(_ tMs: UInt32) -> LyricPlace {
+        let k = Self.countAtMost(placeStarts, 0, placeStarts.count, tMs) - 1
+        guard let line = Self.at(placeLines, k), line != Self.noLine, k < placeCurrent.count
+        else { return .none }
+        return LyricPlace(line: Int(line), current: placeCurrent[k])
     }
 
     /// The active line at `tMs` from the segment arrays, or nil for none.

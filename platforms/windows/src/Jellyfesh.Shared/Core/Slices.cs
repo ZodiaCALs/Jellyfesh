@@ -108,6 +108,16 @@ public sealed record LyricDocument(
     public AuxTrack? Track(AuxKind kind) => Tracks.FirstOrDefault(t => t.Kind == kind);
 }
 
+/// <summary>What a line of synced lyrics is to the views (jf-lyrics <c>LineKind</c>): one with
+/// words, an instrumental the lyrics mark (shown as dots), or only the end of the line before it
+/// (not shown).</summary>
+public enum LyricLineKind
+{
+    Words,
+    Dots,
+    End,
+}
+
 /// <summary>
 /// The flat arrays the lyrics cursor searches (jf-lyrics <c>LyricTimeline</c>); empty when unsynced.
 /// </summary>
@@ -120,6 +130,17 @@ public sealed record LyricTimelineData(
     uint[] WordStarts,
     uint[] WordEnds)
 {
+    /// <summary>What each line is to the views, by its index.</summary>
+    public LyricLineKind[] LineKinds { get; init; } = [];
+
+    /// <summary>Where the lyrics stay, in the pauses too: from each start, the line and whether it
+    /// is the current one (false once it has dimmed in a long pause).</summary>
+    public uint[] PlaceStarts { get; init; } = [];
+
+    public uint[] PlaceLines { get; init; } = [];
+
+    public bool[] PlaceCurrent { get; init; } = [];
+
     public static LyricTimelineData Empty { get; } = new([], [], [], [], [], [], []);
 }
 

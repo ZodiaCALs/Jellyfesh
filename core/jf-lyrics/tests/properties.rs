@@ -2,7 +2,8 @@
 //! parsers never panic and always produce well-formed documents.
 
 use jf_lyrics::{
-    Cursor, Direction, Format, Line, LyricDoc, Timing, Word, parse, parse_lrc, parse_ttml, parse_vtt,
+    Cursor, Direction, Format, Line, LineKind, LyricDoc, Timing, Word, parse, parse_lrc, parse_ttml,
+    parse_vtt,
 };
 use proptest::prelude::*;
 
@@ -86,6 +87,19 @@ fn line_specs() -> impl Strategy<Value = Vec<LineSpec>> {
     )
 }
 
+/// As [`line_specs`], with a long pause now and then; a line without words is
+/// one without text.
+fn paused_specs() -> impl Strategy<Value = Vec<LineSpec>> {
+    prop::collection::vec(
+        (
+            prop_oneof![3 => 0u32..1_500, 1 => 3_000u32..12_000],
+            prop::option::weighted(0.9, 0u32..4_000),
+            prop::collection::vec((0u32..700, 0u32..900), 0..3),
+        ),
+        0..16,
+    )
+}
+
 fn check_document(doc: &LyricDoc) {
     for (i, line) in doc.lines.iter().enumerate() {
         assert_eq!(line.id as usize, i);
@@ -153,6 +167,47 @@ proptest! {
         times.push(u32::MAX);
         for t in times {
             prop_assert_eq!(tl.cursor(t), linear_cursor(&doc, t), "t = {}", t);
+        }
+    }
+
+    /// The rules on `LyricTimeline`, each checked on its own.
+    #[test]
+    fn places_follow_the_rules(specs in paused_specs(), end in prop::option::of(0u32..90_000), probes in prop::collection::vec(0u32..90_000, 1..24)) {
+        let doc = sorted_doc(specs);
+        let tl = doc.timeline_until(end);
+        prop_assert!(tl.place_starts.windows(2).all(|w| w[0] < w[1]));
+        prop_assert!(tl.place_starts.iter().all(|t| tl.segment_starts.contains(t)), "no change of its own");
+        prop_assert_eq!(tl.place_starts.len(), tl.place_lines.len());
+        prop_assert_eq!(tl.place_starts.len(), tl.place_current.len());
+        prop_assert_eq!(tl.line_kinds.len(), doc.lines.len());
+        // The line with words being sung at a time, if any.
+        let sung = |t: u32| tl.cursor(t).line.filter(|&l| !doc.lines[l].words.is_empty());
+        for t in probes.into_iter().chain(tl.segment_starts.iter().copied()) {
+            let place = tl.place(t);
+            if let Some(line) = sung(t) {
+                prop_assert_eq!((place.line, place.current), (Some(line), true), "t = {}", t);
+                continue;
+            }
+            // A pause: from the first change with nothing sung to the next line with words.
+            let began = tl.segment_starts.iter().copied().filter(|&s| s <= t).rev().take_while(|&s| sung(s).is_none()).last();
+            let next = tl.segment_starts.iter().copied().find(|&s| s > t && sung(s).is_some());
+            let long = |from: u32, least: u32| next.or(end).is_none_or(|e| e.saturating_sub(from) >= least);
+            match (place.line, began) {
+                (None, _) => prop_assert!(!place.current && tl.segment_starts.iter().all(|&s| s > t || sung(s).is_none())),
+                (Some(_), None) => prop_assert!(false, "a place before the first change"),
+                (Some(line), Some(began)) if tl.line_kinds[line] == LineKind::Words => {
+                    prop_assert_eq!(Some(line), sung(began - 1), "the line sung last");
+                    // A mark further on keeps the line current until the dots.
+                    let dots = tl.line_kinds.iter().enumerate().any(|(i, &kind)| {
+                        kind == LineKind::Dots && tl.line_starts[i] > t && next.is_some_and(|n| tl.line_starts[i] < n)
+                    });
+                    prop_assert_eq!(place.current, dots || !long(began, 8_000), "t = {}", t);
+                }
+                (Some(line), Some(_)) => {
+                    prop_assert_eq!(tl.line_kinds[line], LineKind::Dots, "a line's end is not shown");
+                    prop_assert!(place.current && next.is_some() && long(tl.line_starts[line], 4_000));
+                }
+            }
         }
     }
 

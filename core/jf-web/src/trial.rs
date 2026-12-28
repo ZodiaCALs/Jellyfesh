@@ -26,13 +26,16 @@ pub enum TrialChange {
     Translation,
     Romanization,
     LyricsBar,
+    LyricsGradual,
+    Navigation,
+    HomeLayout,
     Plugin,
 }
 
 /// The looks a trial tries, in the pages' order (the core's `trial::LOOKS`). Everything else
-/// (Reduce Motion and Transparency, the language, the mini player, Desktop Lyrics, vinyl and every
-/// setting not about looks) applies at once.
-pub const LOOKS: [TrialChange; 12] = [
+/// (Reduce Motion and Transparency, the opening animation, the language, the mini player, Desktop
+/// Lyrics, vinyl and every setting not about looks) applies at once.
+pub const LOOKS: [TrialChange; 15] = [
     TrialChange::Theme,
     TrialChange::Accent,
     TrialChange::Transparency,
@@ -45,6 +48,9 @@ pub const LOOKS: [TrialChange; 12] = [
     TrialChange::Translation,
     TrialChange::Romanization,
     TrialChange::LyricsBar,
+    TrialChange::LyricsGradual,
+    TrialChange::Navigation,
+    TrialChange::HomeLayout,
 ];
 
 /// Copies the looks of `from` into `to`; the other settings stay.
@@ -61,6 +67,9 @@ pub fn copy_looks(to: &mut WebSettings, from: &WebSettings) {
     to.show_translation = from.show_translation;
     to.show_romanization = from.show_romanization;
     to.show_lyrics_bar = from.show_lyrics_bar;
+    to.lyrics_gradual = from.lyrics_gradual;
+    to.navigation = from.navigation;
+    to.home_layout = from.home_layout;
 }
 
 /// Whether the look `change` differs between `a` and `b`.
@@ -78,6 +87,9 @@ fn differs(change: TrialChange, a: &WebSettings, b: &WebSettings) -> bool {
         TrialChange::Translation => a.show_translation != b.show_translation,
         TrialChange::Romanization => a.show_romanization != b.show_romanization,
         TrialChange::LyricsBar => a.show_lyrics_bar != b.show_lyrics_bar,
+        TrialChange::LyricsGradual => a.lyrics_gradual != b.lyrics_gradual,
+        TrialChange::Navigation => a.navigation != b.navigation,
+        TrialChange::HomeLayout => a.home_layout != b.home_layout,
         TrialChange::Plugin => false,
     }
 }
