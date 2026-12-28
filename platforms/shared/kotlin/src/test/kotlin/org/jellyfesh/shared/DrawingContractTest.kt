@@ -8,6 +8,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jellyfesh.ffi.LyricLineKind
 import org.jellyfesh.ffi.LyricTimeline
 import org.jellyfesh.ffi.PlaybackAnchor
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -19,7 +20,7 @@ class DrawingContractTest {
     @Test
     fun lyricsCursorContract() {
         val contract = Contract.read("lyrics-cursor.json")
-        assertEquals(1, contract.field("version").jsonPrimitive.int)
+        assertEquals(2, contract.field("version").jsonPrimitive.int)
         var checked = 0
         for (case in contract.field("cases").jsonArray) {
             case as JsonObject
@@ -33,6 +34,10 @@ class DrawingContractTest {
                 wordOffsets = tl.field("word_offsets").uints(),
                 wordStarts = tl.field("word_starts").uints(),
                 wordEnds = tl.field("word_ends").uints(),
+                lineKinds = tl.field("line_kinds").jsonArray.map { LyricLineKind.valueOf(it.text().uppercase()) },
+                placeStarts = tl.field("place_starts").uints(),
+                placeLines = tl.field("place_lines").uints(),
+                placeCurrent = tl.field("place_current").jsonArray.map { it.jsonPrimitive.boolean },
             )
             for (query in case.field("queries").jsonArray) {
                 query as JsonObject
@@ -50,6 +55,11 @@ class DrawingContractTest {
                     query.field("next_change").longOrNull()?.toUInt(),
                     timeline.nextChange(t),
                     "$name: next change after $t",
+                )
+                assertEquals(
+                    LyricPlace(query.field("place").intOrNull(), query.field("current").jsonPrimitive.boolean),
+                    timeline.place(t),
+                    "$name: place at $t",
                 )
                 checked++
             }

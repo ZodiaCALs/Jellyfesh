@@ -13,7 +13,7 @@ public class DrawingContractTests
     public void LyricsCursorContract()
     {
         using JsonDocument contract = Contract.Read("lyrics-cursor.json");
-        Assert.Equal(1, contract.RootElement.GetProperty("version").GetInt32());
+        Assert.Equal(2, contract.RootElement.GetProperty("version").GetInt32());
         int checkedQueries = 0;
         foreach (JsonElement testCase in contract.RootElement.GetProperty("cases").EnumerateArray())
         {
@@ -26,7 +26,11 @@ public class DrawingContractTests
                 SegmentLines: UInts(tl.GetProperty("segment_lines")),
                 WordOffsets: UInts(tl.GetProperty("word_offsets")),
                 WordStarts: UInts(tl.GetProperty("word_starts")),
-                WordEnds: UInts(tl.GetProperty("word_ends")));
+                WordEnds: UInts(tl.GetProperty("word_ends")),
+                LineKinds: tl.GetProperty("line_kinds").EnumerateArray().Select(k => System.Enum.Parse<LyricLineKind>(k.GetString()!)).ToArray(),
+                PlaceStarts: UInts(tl.GetProperty("place_starts")),
+                PlaceLines: UInts(tl.GetProperty("place_lines")),
+                PlaceCurrent: tl.GetProperty("place_current").EnumerateArray().Select(c => c.GetBoolean()).ToArray());
             foreach (JsonElement query in testCase.GetProperty("queries").EnumerateArray())
             {
                 uint t = query.GetProperty("t").GetUInt32();
@@ -38,6 +42,8 @@ public class DrawingContractTests
                 JsonElement next = query.GetProperty("next_change");
                 uint? expected = next.ValueKind == JsonValueKind.Null ? null : next.GetUInt32();
                 Assert.True(expected == timeline.NextChange(t), $"{name}: next change after {t}");
+                var place = new LyricPlace(Nullable(query.GetProperty("place")), query.GetProperty("current").GetBoolean());
+                Assert.True(place == timeline.Place(t), $"{name}: place at {t}");
                 checkedQueries++;
             }
         }

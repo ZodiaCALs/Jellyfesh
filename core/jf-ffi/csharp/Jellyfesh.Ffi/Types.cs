@@ -1743,10 +1743,25 @@ public enum Format
     Plain,
 }
 
+/// <summary>What a line of synced lyrics is to the views: one with words, an instrumental the
+/// lyrics mark (shown as dots), or only the end of the line before it (not shown).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<LyricLineKind>))]
+public enum LyricLineKind
+{
+    Words,
+    Dots,
+    End,
+}
+
 /// <summary>
-/// Flat lookup arrays for the per-frame lyric cursor (see LyricTimeline.Cursor in
-/// platforms/shared/csharp). SegmentLines and LineEnds use uint.MaxValue for "no line" and "no end".
+/// Flat lookup arrays for the per-frame lyric cursor and the current line (see
+/// LyricTimeline.Cursor and Place in platforms/shared/csharp). SegmentLines, PlaceLines and
+/// LineEnds use uint.MaxValue for "no line" and "no end".
 /// </summary>
+/// <param name="LineKinds">What each line is to the views, by its index.</param>
+/// <param name="PlaceStarts">Breakpoints of the places: where the lyrics stay, in the pauses too.</param>
+/// <param name="PlaceLines">The line the lyrics stay at from the matching breakpoint.</param>
+/// <param name="PlaceCurrent">Whether that line is the current one; false once it has dimmed.</param>
 public sealed record LyricTimeline(
     IReadOnlyList<uint> LineStarts,
     IReadOnlyList<uint> LineEnds,
@@ -1754,7 +1769,11 @@ public sealed record LyricTimeline(
     IReadOnlyList<uint> SegmentLines,
     IReadOnlyList<uint> WordOffsets,
     IReadOnlyList<uint> WordStarts,
-    IReadOnlyList<uint> WordEnds);
+    IReadOnlyList<uint> WordEnds,
+    IReadOnlyList<LyricLineKind> LineKinds,
+    IReadOnlyList<uint> PlaceStarts,
+    IReadOnlyList<uint> PlaceLines,
+    IReadOnlyList<bool> PlaceCurrent);
 
 /// <summary>Where lyrics came from.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -2641,8 +2660,16 @@ public sealed record CommentsPage(
 public sealed record ArtworkReady(string Url, uint SizePx, string? Path);
 
 /// <summary>What the lyrics bar shows at a time (JellyfeshMethods.LyricsBar): the line, the next
-/// line, each word's progress (0–1) and, for lines without word timing, the line's progress.</summary>
-public sealed record LyricsBar(uint? Line, uint? Next, IReadOnlyList<float> Words, float LineProgress);
+/// line, each word's progress (0–1) and, for lines without word timing, the line's progress;
+/// whether the line is the current one (false once it has dimmed in a long pause) and whether it
+/// is an instrumental, shown as dots.</summary>
+public sealed record LyricsBar(
+    uint? Line,
+    uint? Next,
+    IReadOnlyList<float> Words,
+    float LineProgress,
+    bool Current,
+    bool Dots);
 
 // ---- v0.0.8: source libraries and downloads (ADR-0024, ADR-0025) ------------------------------
 

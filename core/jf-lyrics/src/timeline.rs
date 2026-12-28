@@ -4,10 +4,30 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::LyricDoc;
+use crate::model::{Line, LyricDoc};
 
-/// Marks "no active line" in [`LyricTimeline::segment_lines`].
+/// Marks "no active line" in [`LyricTimeline::segment_lines`] and "before the
+/// first line" in [`LyricTimeline::place_lines`].
 pub const NO_LINE: u32 = u32::MAX;
+
+/// The shortest pause without a mark in which the line before it dims.
+const LONG_PAUSE_MS: u32 = 8_000;
+/// The shortest pause the lyrics mark (a timed line without text) that shows
+/// as an instrumental.
+const MARKED_PAUSE_MS: u32 = 4_000;
+
+/// What a line of a synced document is to the views.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LineKind {
+    /// A line with words, or with background vocals alone.
+    #[default]
+    Words,
+    /// An instrumental the lyrics mark, shown as dots ("• • •").
+    Dots,
+    /// Only the end of the line before it (many LRC files have one after every
+    /// line): not shown.
+    End,
+}
 
 /// Sorted lookup arrays for a document; unsynced documents give empty arrays.
 ///
@@ -34,6 +54,23 @@ pub const NO_LINE: u32 = u32::MAX;
 /// `segment_lines[k]` ([`NO_LINE`] for none). A shell finds `k` with one binary
 /// search (the last breakpoint `≤ t`), then the word with a second one in the
 /// line's slice of `word_starts`.
+///
+/// # The current line
+///
+/// The cursor says what is being sung; [`LyricTimeline::place`] says where the
+/// lyrics stay, and which line is bright, in the pauses too (v0.1.2). Every
+/// lyrics view follows it, and it changes only at the cursor's own breakpoints.
+///
+/// * The line just sung stays the current one until the next begins, so
+///   nothing changes while a singer breathes.
+/// * In a pause of 8 s or more it dims as soon as it is sung, like the lines
+///   before it, and the lyrics stay at it with no line bright.
+/// * A pause of 4 s or more that the lyrics mark as instrumental, with a timed
+///   line without text, shows that line as dots ([`LineKind::Dots`]), and they
+///   are the current line until the next one. Any other line without text only
+///   ends the line before it and is not shown ([`LineKind::End`]).
+/// * After the last line the song's end closes the pause, if it is known; an
+///   unknown one counts as long. There are no dots: they say that more comes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LyricTimeline {
     /// Start of each line (`lines[i]` ↔ index `i`), ascending.
@@ -50,6 +87,24 @@ pub struct LyricTimeline {
     pub word_starts: Vec<u32>,
     /// Word ends, never before the word's start.
     pub word_ends: Vec<u32>,
+    /// What each line is to the views, by its index.
+    pub line_kinds: Vec<LineKind>,
+    /// Breakpoints of the places, strictly ascending.
+    pub place_starts: Vec<u32>,
+    /// The line the lyrics stay at from the matching breakpoint, or [`NO_LINE`].
+    pub place_lines: Vec<u32>,
+    /// Whether that line is the current one; false once it has dimmed.
+    pub place_current: Vec<bool>,
+}
+
+/// Where the lyrics stay at a time; see [`LyricTimeline`] for the rules.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Place {
+    /// Index of the line in [`LyricDoc::lines`]: the one being sung, and in a
+    /// pause the one sung last. `None` before the first line.
+    pub line: Option<usize>,
+    /// Whether it is the current line, the bright one.
+    pub current: bool,
 }
 
 /// Position of the playhead in the lyrics; see [`LyricTimeline`] for the rules.
@@ -64,11 +119,18 @@ pub struct Cursor {
 }
 
 impl LyricDoc {
-    /// Builds the flat lookup arrays for this document.
+    /// Builds the flat lookup arrays for this document, in a song whose end is
+    /// not known.
+    pub fn timeline(&self) -> LyricTimeline {
+        self.timeline_until(None)
+    }
+
+    /// Builds the flat lookup arrays for this document in a song that ends at
+    /// `end_ms`, which only the pause after the last line needs.
     ///
     /// Lines without a start (unsynced documents) are never active. Word starts
     /// are made non-decreasing per line, as the parsers already guarantee.
-    pub fn timeline(&self) -> LyricTimeline {
+    pub fn timeline_until(&self, end_ms: Option<u32>) -> LyricTimeline {
         let mut tl = LyricTimeline::default();
         if !self.is_synced() {
             return tl;
@@ -87,6 +149,19 @@ impl LyricDoc {
             tl.word_offsets.push(tl.word_starts.len() as u32);
         }
         (tl.segment_starts, tl.segment_lines) = segments(&tl.line_starts, &tl.line_ends);
+        let blank = |line: &Line| line.text.is_empty() && line.words.is_empty() && line.background.is_empty();
+        tl.line_kinds = self
+            .lines
+            .iter()
+            .map(|line| {
+                if blank(line) {
+                    LineKind::End
+                } else {
+                    LineKind::Words
+                }
+            })
+            .collect();
+        tl.set_places(end_ms);
         tl
     }
 }
@@ -129,6 +204,82 @@ fn segments(starts: &[u32], ends: &[u32]) -> (Vec<u32>, Vec<u32>) {
 }
 
 impl LyricTimeline {
+    /// Works out the places from the active lines, and which lines without
+    /// text show as dots.
+    fn set_places(&mut self, end_ms: Option<u32>) {
+        let count = self.segment_starts.len();
+        let active = |k: usize| self.segment_lines[k];
+        let sung = |k: usize| {
+            self.line_kinds
+                .get(active(k) as usize)
+                .is_some_and(|&kind| kind == LineKind::Words)
+        };
+        let mut places: Vec<(u32, u32, bool)> = Vec::new();
+        let mut put = |from: u32, line: u32, current: bool| {
+            if places.last().is_none_or(|&(_, l, c)| (l, c) != (line, current)) {
+                places.push((from, line, current));
+            }
+        };
+        let mut dots = Vec::new();
+        // The line that was sung last.
+        let mut held = NO_LINE;
+        let mut k = 0;
+        while k < count {
+            let start = self.segment_starts[k];
+            if sung(k) {
+                held = active(k);
+                put(start, held, true);
+                k += 1;
+                continue;
+            }
+            // A pause: to the next line with words, or to the end of the song.
+            let next = (k..count).find(|&k| sung(k));
+            // A mark begins in the pause: an empty line that outlasts the one sung over it
+            // marks nothing.
+            let mark = (k..next.unwrap_or(count))
+                .find(|&k| self.line_starts.get(active(k) as usize) == Some(&self.segment_starts[k]));
+            let end = next.map(|k| self.segment_starts[k]);
+            match (mark, end) {
+                (Some(mark), Some(end)) if end - self.segment_starts[mark] >= MARKED_PAUSE_MS => {
+                    if mark > k {
+                        put(start, held, held != NO_LINE);
+                    }
+                    put(self.segment_starts[mark], active(mark), true);
+                    dots.push(active(mark) as usize);
+                }
+                _ => {
+                    let long = end
+                        .or(end_ms)
+                        .is_none_or(|end| end.saturating_sub(start) >= LONG_PAUSE_MS);
+                    put(start, held, held != NO_LINE && !long);
+                }
+            }
+            k = next.unwrap_or(count);
+        }
+        for line in dots {
+            self.line_kinds[line] = LineKind::Dots;
+        }
+        self.place_starts = places.iter().map(|p| p.0).collect();
+        self.place_lines = places.iter().map(|p| p.1).collect();
+        self.place_current = places.iter().map(|p| p.2).collect();
+    }
+
+    /// Where the lyrics stay at `t_ms`, following the rules on
+    /// [`LyricTimeline`]. Costs one binary search.
+    pub fn place(&self, t_ms: u32) -> Place {
+        let k = self.place_starts.partition_point(|&s| s <= t_ms);
+        let Some(k) = k.checked_sub(1) else {
+            return Place::default();
+        };
+        match (self.place_lines.get(k), self.place_current.get(k)) {
+            (Some(&line), Some(&current)) if line != NO_LINE => Place {
+                line: Some(line as usize),
+                current,
+            },
+            _ => Place::default(),
+        }
+    }
+
     /// True when the timeline has no timed lines.
     pub fn is_empty(&self) -> bool {
         self.segment_starts.is_empty()
@@ -206,7 +357,7 @@ impl LyricTimeline {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Direction, Format, Line, Timing, Word};
+    use crate::model::{Direction, Format, Timing, Word};
 
     fn word(start: u32, end: u32) -> Word {
         Word {
@@ -310,6 +461,123 @@ mod tests {
         assert_eq!(tl.segment_lines, [0, 2, 1, 0, NO_LINE]);
     }
 
+    /// Lines by start, end and text, in a song that ends at `end`.
+    fn lines(rows: &[(u32, u32, &str)], end: Option<u32>) -> LyricTimeline {
+        let mut d = doc(&rows
+            .iter()
+            .map(|&(start, end, _)| (start, Some(end), vec![]))
+            .collect::<Vec<_>>());
+        for (line, (_, _, text)) in d.lines.iter_mut().zip(rows) {
+            line.text = (*text).into();
+        }
+        d.timeline_until(end)
+    }
+
+    fn place(tl: &LyricTimeline, t: u32) -> (Option<usize>, bool) {
+        let p = tl.place(t);
+        (p.line, p.current)
+    }
+
+    #[test]
+    fn a_line_stays_current_until_the_next_begins() {
+        let tl = lines(
+            &[
+                (1_000, 4_000, "one"),
+                (5_500, 9_000, "two"),
+                (9_000, 12_000, "three"),
+            ],
+            None,
+        );
+        assert_eq!(place(&tl, 999), (None, false), "before the first line");
+        assert_eq!(place(&tl, 1_000), (Some(0), true));
+        assert_eq!(tl.cursor(4_500).line, None, "nothing is being sung");
+        assert_eq!(place(&tl, 4_000), (Some(0), true));
+        assert_eq!(place(&tl, 5_499), (Some(0), true));
+        assert_eq!(place(&tl, 5_500), (Some(1), true));
+        assert_eq!(place(&tl, 9_000), (Some(2), true), "lines that meet");
+    }
+
+    #[test]
+    fn a_long_pause_dims_the_line_sung_last() {
+        let pause = |next| lines(&[(1_000, 4_000, "one"), (next, next + 3_000, "two")], None);
+        assert_eq!(place(&pause(11_999), 4_000), (Some(0), true), "just under 8 s");
+        let long = pause(12_000);
+        assert_eq!(place(&long, 3_999), (Some(0), true));
+        assert_eq!(place(&long, 4_000), (Some(0), false), "as soon as it is sung");
+        assert_eq!(place(&long, 11_999), (Some(0), false), "the lyrics stay at it");
+        assert_eq!(place(&long, 12_000), (Some(1), true));
+    }
+
+    #[test]
+    fn a_marked_pause_shows_dots() {
+        let marked = |next| {
+            lines(
+                &[
+                    (1_000, 4_000, "one"),
+                    (5_000, next, ""),
+                    (next, next + 3_000, "two"),
+                ],
+                None,
+            )
+        };
+        let short = marked(8_999);
+        assert_eq!(
+            short.line_kinds,
+            [LineKind::Words, LineKind::End, LineKind::Words]
+        );
+        assert_eq!(place(&short, 6_000), (Some(0), true), "a line's end is not shown");
+        let long = marked(9_000);
+        assert_eq!(
+            long.line_kinds,
+            [LineKind::Words, LineKind::Dots, LineKind::Words]
+        );
+        assert_eq!(place(&long, 4_500), (Some(0), true), "up to the mark");
+        assert_eq!(place(&long, 5_000), (Some(1), true));
+        assert_eq!(place(&long, 9_000), (Some(2), true));
+        // An intro the lyrics mark.
+        let intro = lines(&[(0, 15_000, ""), (15_000, 18_000, "one")], None);
+        assert_eq!(place(&intro, 0), (Some(0), true));
+        assert_eq!(intro.line_kinds[0], LineKind::Dots);
+    }
+
+    #[test]
+    fn an_empty_line_marks_only_the_pause_it_begins_in() {
+        // It has no end, so it is the active line again after "two".
+        let mut d = doc(&[
+            (0, Some(1_000), vec![]),
+            (5_000, None, vec![]),
+            (6_000, Some(7_000), vec![]),
+            (12_000, Some(13_000), vec![]),
+        ]);
+        for (line, text) in d.lines.iter_mut().zip(["one", "", "two", "three"]) {
+            line.text = text.into();
+        }
+        let tl = d.timeline();
+        assert_eq!(tl.cursor(8_000).line, Some(1));
+        assert_eq!(tl.line_kinds[1], LineKind::End);
+        assert_eq!(place(&tl, 8_000), (Some(2), true));
+    }
+
+    #[test]
+    fn the_songs_end_closes_the_last_pause() {
+        let rows = [(1_000, 4_000, "one"), (4_000, 200_000, "")];
+        assert_eq!(place(&lines(&rows, Some(11_999)), 5_000), (Some(0), true));
+        assert_eq!(place(&lines(&rows, Some(12_000)), 5_000), (Some(0), false));
+        assert_eq!(place(&lines(&rows, None), 5_000), (Some(0), false), "not known");
+        assert_eq!(
+            lines(&rows, Some(60_000)).line_kinds,
+            [LineKind::Words, LineKind::End],
+            "no dots: they say that more comes"
+        );
+    }
+
+    #[test]
+    fn background_vocals_alone_are_words() {
+        let mut d = doc(&[(0, Some(1_000), vec![]), (1_000, Some(2_000), vec![])]);
+        d.lines[0].background = vec![word(0, 500)];
+        assert_eq!(d.timeline().line_kinds, [LineKind::Words, LineKind::End]);
+    }
+
     #[test]
     fn unsynced_documents_have_no_cursor() {
         let mut d = doc(&[(0, None, vec![])]);
@@ -317,6 +585,8 @@ mod tests {
         let tl = d.timeline();
         assert!(tl.is_empty());
         assert_eq!(tl.cursor(5), Cursor::default());
+        assert_eq!(tl.place(5), Place::default());
+        assert!(tl.line_kinds.is_empty());
     }
 
     #[test]

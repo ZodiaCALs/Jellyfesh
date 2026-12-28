@@ -2562,6 +2562,14 @@ pub fn lyrics_from_tags(text: &str) -> Result<String, JsError> {
     Ok(json(&lyrics::from_tags(text).map_err(error)?))
 }
 
+/// The timeline of lyrics' `doc` in a song that ends at `end_ms` (none: not
+/// known), which the pause after the last line needs.
+#[wasm_bindgen]
+pub fn lyric_timeline(doc: &str, end_ms: Option<u32>) -> Result<String, JsError> {
+    let doc: jf_lyrics::LyricDoc = parse(doc, "doc")?;
+    Ok(json(&lyrics::timeline_until(&doc, end_ms)))
+}
+
 /// `audio`, `lyrics` or `other`.
 #[wasm_bindgen]
 pub fn classify_file(name: &str, mime: &str) -> String {

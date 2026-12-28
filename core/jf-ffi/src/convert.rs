@@ -1095,6 +1095,9 @@ mirror_struct!(jf_lyrics::SourceInfo => SourceInfo { format, origin });
 use jf_lyrics::Format as CoreFormat;
 mirror_enum!(CoreFormat => Format { Lrc, EnhancedLrc, Ttml, WebVtt, Plain });
 
+use jf_lyrics::LineKind as CoreLineKind;
+mirror_enum!(CoreLineKind => LyricLineKind { Words, Dots, End });
+
 mirror_struct!(jf::LyricTimeline => LyricTimeline {
     line_starts,
     line_ends,
@@ -1103,6 +1106,10 @@ mirror_struct!(jf::LyricTimeline => LyricTimeline {
     word_offsets,
     word_starts,
     word_ends,
+    line_kinds,
+    place_starts,
+    place_lines,
+    place_current,
 });
 
 impl From<jf::LyricsSource> for LyricsSource {
@@ -1597,6 +1604,8 @@ impl From<jf::LyricsBar> for LyricsBar {
             next: value.next.conv(),
             words: value.words,
             line_progress: value.line_progress,
+            current: value.current,
+            dots: value.dots,
         }
     }
 }

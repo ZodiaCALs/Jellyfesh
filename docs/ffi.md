@@ -296,15 +296,16 @@ keeps the Rust names. In the C# tokens,
 ## Drawing-time ports
 
 Reference ports of `LyricTimeline::cursor`, `LyricTimeline::next_change`,
+`LyricTimeline::place` (v0.1.2: where the lyrics stay, pauses included),
 `DisplayClock` (same behaviour as `core/jf-core/src/timing.rs`, including
 `PlaybackAnchor::position_at`), `next_second_us` and `next_step_us`, on the
 generated types:
 
 | Language | Files | API |
 | --- | --- | --- |
-| Swift | `platforms/shared/swift/Sources/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `LyricCursor`, `DisplayClock` (struct), `anchor.positionAt(now)`, `nextSecond(_:)`, `nextStep(_:step:)`, `glassAlpha(_:transparency:)` |
-| Kotlin | `platforms/shared/kotlin/src/main/kotlin/org/jellyfesh/shared/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `LyricCursor`, `DisplayClock`, `anchor.positionAt(now)`, `nextSecond`, `nextStep`, `glassAlpha` |
-| C# | `platforms/shared/csharp/Jellyfesh.Shared/` (namespace `Jellyfesh.Shared`) | `timeline.Cursor(t)`, `timeline.NextChange(t)`, `LyricCursor`, `DisplayClock`, `anchor.PositionAt(now)`, `DrawingTime.NextSecond`, `DrawingTime.NextStep`, `Glass.Alpha` |
+| Swift | `platforms/shared/swift/Sources/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `timeline.place(t)`, `LyricCursor`, `LyricPlace`, `DisplayClock` (struct), `anchor.positionAt(now)`, `nextSecond(_:)`, `nextStep(_:step:)`, `glassAlpha(_:transparency:)` |
+| Kotlin | `platforms/shared/kotlin/src/main/kotlin/org/jellyfesh/shared/` | `timeline.cursor(t)`, `timeline.nextChange(t)`, `timeline.place(t)`, `LyricCursor`, `LyricPlace`, `DisplayClock`, `anchor.positionAt(now)`, `nextSecond`, `nextStep`, `glassAlpha` |
+| C# | `platforms/shared/csharp/Jellyfesh.Shared/` (namespace `Jellyfesh.Shared`) | `timeline.Cursor(t)`, `timeline.NextChange(t)`, `timeline.Place(t)`, `LyricCursor`, `LyricPlace`, `DisplayClock`, `anchor.PositionAt(now)`, `DrawingTime.NextSecond`, `DrawingTime.NextStep`, `Glass.Alpha` |
 
 `waitUntil` returns a `Duration` (Kotlin; Swift on macOS 13, plus
 `waitUntilUs` in microseconds) or a `TimeSpan` (C#). Each port replays

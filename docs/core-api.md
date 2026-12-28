@@ -234,17 +234,21 @@ Never ask the core per frame. Feed every `PlaybackSnapshot.anchor` into a
 visible changes: `next_second_us`, `next_step_us` (progress bars),
 `LyricTimeline::next_change` (lyrics) and `DisplayClock::wait_until` turn
 those into sleeps. Shells in other languages port `DisplayClock`,
-`LyricTimeline::cursor` and `next_change` and must pass
+`LyricTimeline::cursor`, `next_change` and, from v0.1.2, `place` (where the
+lyrics stay and whether that line is the current one, pauses included:
+`lyrics-model.md`, "The current line") and must pass
 `tests/contract/lyrics-cursor.json`. Monotonic time: `monotonic_now_ns()`.
 
 **The lyrics bar** (ADR-0022 §6): `lyrics_bar(timeline, t_ms) -> LyricsBar`
 says what the one-line lyrics bar (player bar, mini-player) and Desktop
-Lyrics show at a time: `line` (the active line, or in a gap between lines
-the last one that started; `None` before the first line), `next` (the next
-line by start; before the first line, the first one), `words` (each word of
-`line` from 0, still to come, to 1, sung: the share of the word's time for
-the word being sung) and `line_progress` (0–1 through `line`, for lines
-without word timing; its end, or the next line's start). Draw the sung part
+Lyrics show at a time: `line` (where the lyrics stay: the line being sung,
+and in a pause the one sung last; `None` before the first line), `next` (the
+next line with words to start; before the first line, the first one), `words`
+(each word of `line` from 0, still to come, to 1, sung: the share of the
+word's time for the word being sung), `line_progress` (0–1 through `line`,
+for lines without word timing: to its end, or the next line's start; 1 in the
+pause after it) and, from v0.1.2, `current` (false once the line has dimmed
+in a long pause) and `dots` (an instrumental, shown as dots). Draw the sung part
 of each word by its value. Shells that draw every frame port it (it is a
 binary search and one pass over a line's words) and must pass
 `tests/contract/lyrics-bar.json`; the FFI also exports it.

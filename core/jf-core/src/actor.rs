@@ -136,6 +136,8 @@ enum MediaJob {
         audio: PathBuf,
         library_id: Option<i64>,
         artwork: Option<PathBuf>,
+        /// Where the song ends, for its lyrics' last pause.
+        end_ms: Option<u32>,
     },
     /// A source track: lyrics and artwork through its plugin.
     Source {
@@ -146,6 +148,7 @@ enum MediaJob {
         listed: Option<ImageRef>,
         /// Now Playing's picture URL, which the fetched picture is kept under.
         artwork_url: Option<String>,
+        end_ms: Option<u32>,
     },
 }
 
@@ -2570,6 +2573,7 @@ impl Actor {
 
     /// The lyrics, artwork and theme to find for a queue entry.
     fn media_job(&self, item: &QueueItem, now: &NowPlaying) -> Option<MediaJob> {
+        let end_ms = now.duration_ms.and_then(|ms| u32::try_from(ms).ok());
         match &item.track {
             TrackRef::Source(track) => self.sources.ctx().map(|ctx| {
                 let item_record = ctx.track_item(track);
@@ -2580,6 +2584,7 @@ impl Actor {
                     item: Box::new(item_record),
                     listed,
                     artwork_url: track.artwork_url.clone(),
+                    end_ms,
                 }
             }),
             TrackRef::Library(_) | TrackRef::File(_) => now.path.clone().map(|audio| MediaJob::Local {
@@ -2593,6 +2598,7 @@ impl Actor {
                     Some(ArtworkRef::File(path)) => Some(path.clone()),
                     _ => None,
                 },
+                end_ms,
             }),
         }
     }
@@ -5244,6 +5250,7 @@ fn spawn_media_worker(
                     audio,
                     library_id,
                     artwork,
+                    end_ms,
                 } => {
                     // Files outside the library: their own tags, with the cover.
                     let file_tags = if library_id.is_none() {
@@ -5271,7 +5278,7 @@ fn spawn_media_worker(
                             engine: meta.engine,
                         });
                     }
-                    let timeline = doc.as_ref().map(|d| d.timeline());
+                    let timeline = doc.as_ref().map(|d| d.timeline_until(end_ms));
                     let lyrics = LyricsSnapshot {
                         uid,
                         doc,
@@ -5289,6 +5296,7 @@ fn spawn_media_worker(
                     item,
                     listed,
                     artwork_url,
+                    end_ms,
                 } => {
                     let found = sources.as_ref().and_then(|ctx| ctx.lyrics(&plugin, &item));
                     // Made lyrics show synced only where the source's content policy allows it.
@@ -5305,7 +5313,7 @@ fn spawn_media_worker(
                     let lyrics = match (found, made_lyrics) {
                         (_, Some((doc, meta))) => LyricsSnapshot {
                             uid,
-                            timeline: Some(doc.timeline()),
+                            timeline: Some(doc.timeline_until(end_ms)),
                             doc: Some(doc),
                             source: Some(LyricsSource::Made {
                                 plugin: meta.plugin,
@@ -5315,7 +5323,7 @@ fn spawn_media_worker(
                         (Some((doc, synced)), None) => LyricsSnapshot {
                             uid,
                             // Unsynced (content policy): no timeline to follow.
-                            timeline: synced.then(|| doc.timeline()),
+                            timeline: synced.then(|| doc.timeline_until(end_ms)),
                             doc: Some(doc),
                             source: Some(LyricsSource::Plugin(plugin.clone())),
                         },

@@ -2265,9 +2265,25 @@ pub enum Format {
     Plain,
 }
 
-/// Flat lookup arrays for the per-frame lyric cursor (ported to every shell as
-/// `LyricTimeline.cursor` and `nextChange`). `segment_lines` and `line_ends` use
-/// `u32::MAX` (4294967295) for "no line" and "no end".
+/// What a line of synced lyrics is to the views.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum LyricLineKind {
+    /// A line with words, or with background vocals alone.
+    Words,
+    /// An instrumental the lyrics mark, shown as dots ("• • •").
+    Dots,
+    /// Only the end of the line before it: not shown.
+    End,
+}
+
+/// Flat lookup arrays for the per-frame lyric cursor and the current line (ported to every shell
+/// as `LyricTimeline.cursor`, `nextChange` and `place`). `segment_lines`, `place_lines` and
+/// `line_ends` use `u32::MAX` (4294967295) for "no line" and "no end".
+///
+/// The cursor says what is being sung. The place says where the lyrics stay and which line is
+/// bright, in the pauses too: the line just sung stays the current one until the next begins; in
+/// a pause of 8 s or more it dims; an instrumental the lyrics mark shows as dots. It changes only
+/// at the cursor's own breakpoints, so a view needs no timer for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct LyricTimeline {
     /// Start of each line, ascending.
@@ -2284,6 +2300,22 @@ pub struct LyricTimeline {
     pub word_starts: Vec<u32>,
     /// Word ends, never before the word's start.
     pub word_ends: Vec<u32>,
+    /// What each line is to the views, by its index.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub line_kinds: Vec<LyricLineKind>,
+    /// Breakpoints of the places, strictly ascending.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub place_starts: Vec<u32>,
+    /// The line the lyrics stay at from the matching breakpoint, or `u32::MAX` before the first.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub place_lines: Vec<u32>,
+    /// Whether that line is the current one, the bright one; false once it has dimmed.
+    #[serde(default)]
+    #[uniffi(default = [])]
+    pub place_current: Vec<bool>,
 }
 
 /// Where lyrics came from.
@@ -3612,6 +3644,12 @@ pub struct LyricsBar {
     pub next: Option<u32>,
     pub words: Vec<f32>,
     pub line_progress: f32,
+    /// Whether `line` is the current one: false once it has dimmed in a long pause.
+    #[serde(default)]
+    pub current: bool,
+    /// Whether `line` is an instrumental the lyrics mark, shown as dots.
+    #[serde(default)]
+    pub dots: bool,
 }
 
 /// JSON for the map fields: keys sorted, so the same value always gives the same text, and
