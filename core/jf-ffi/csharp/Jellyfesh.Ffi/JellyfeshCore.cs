@@ -434,6 +434,38 @@ public static class JellyfeshMethods
         Results.Unwrap(
             Native.TakeString(Native.jf_edit_download_template(JsonSerializer.Serialize(new EditTemplateArgs(template, edit), InteropJsonContext.Default.EditTemplateArgs))),
             JellyfeshJsonContext.Default.String) ?? template;
+
+    /// <summary>The mini player's window while the person drags its edge (ADR-0049): window at
+    /// width × height, or the nearest size its layout can have, with every part of it. When they
+    /// let go, save its size as MiniPlayerSize.Custom.</summary>
+    public static MiniWindow MiniWindowSized(MiniWindow window, float width, float height) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_sized(JsonSerializer.Serialize(new MiniWindowSizedArgs(window, width, height), InteropJsonContext.Default.MiniWindowSizedArgs))),
+            JellyfeshJsonContext.Default.MiniWindow)!;
+
+    /// <summary>Hide at the Screen's Edge (ADR-0049): where a mini player dropped at window
+    /// shows, hides and leaves its tab, or null when it is clear of every edge it can hide at.
+    /// Pass every display, in one space of logical pixels with y downwards. Ask again when the
+    /// window was moved, was resized or the displays changed.</summary>
+    public static WindowDock? MiniWindowDock(WindowRect window, IReadOnlyList<WindowScreen> screens) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_dock(JsonSerializer.Serialize(new MiniWindowDockArgs(window, screens), InteropJsonContext.Default.MiniWindowDockArgs))),
+            JellyfeshJsonContext.Default.WindowDock);
+
+    /// <summary>Where a mini player of this size opens the first time: the top corner at the end
+    /// of the screen, clear of its edges.</summary>
+    public static WindowRect MiniWindowFirstPlace(float width, float height, WindowScreen screen) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_first_place(JsonSerializer.Serialize(new MiniWindowFirstPlaceArgs(width, height, screen), InteropJsonContext.Default.MiniWindowFirstPlaceArgs))),
+            JellyfeshJsonContext.Default.WindowRect)!;
+
+    /// <summary>The mini player at window with a new size (another layout or size): the sides
+    /// nearest to the screen's stay where they are, so it grows into the screen, and all of it is
+    /// on the screen.</summary>
+    public static WindowRect MiniWindowResized(WindowRect window, float width, float height, IReadOnlyList<WindowScreen> screens) =>
+        Results.Unwrap(
+            Native.TakeString(Native.jf_mini_window_resized(JsonSerializer.Serialize(new MiniWindowResizedArgs(window, width, height, screens), InteropJsonContext.Default.MiniWindowResizedArgs))),
+            JellyfeshJsonContext.Default.WindowRect)!;
 }
 
 /// <summary>Reads {"ok": value} or {"error": {kind, message}}.</summary>

@@ -25,6 +25,8 @@ jellyfesh/
 │   ├── jf-session/            queue, history, persistence, media-session state
 │   ├── jf-radio/              Radio's station (seeds, picks, no-repeat window, resting sources),
 │   │                          plain data shared by jf-core and jf-web (ADR-0035)
+│   ├── jf-window/             the mini player's window: its layouts, shapes and sizes, and the
+│   │                          screen's edge it hides at; shared by jf-core and jf-web (ADR-0049)
 │   ├── jf-core/               actor facade: Command in, Snapshot/Event out; settings; secrets trait
 │   ├── jf-tokens/             generated design tokens for Rust
 │   └── jf-ffi/                UniFFI scaffolding (Swift, Kotlin) + C# bindings (ADR-0002)

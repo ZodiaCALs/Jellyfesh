@@ -1,0 +1,154 @@
+{
+  "language": null,
+  "timing": "word",
+  "offset_ms": 0,
+  "agents": [],
+  "lines": [
+    {
+      "id": 0,
+      "start_ms": 0,
+      "end_ms": 6000,
+      "agent": null,
+      "text": "",
+      "words": [],
+      "background": [],
+      "direction": "auto"
+    },
+    {
+      "id": 1,
+      "start_ms": 6000,
+      "end_ms": 9000,
+      "agent": null,
+      "text": "The tide goes out at seven",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 2,
+      "start_ms": 9000,
+      "end_ms": 10500,
+      "agent": null,
+      "text": "",
+      "words": [],
+      "background": [],
+      "direction": "auto"
+    },
+    {
+      "id": 3,
+      "start_ms": 10500,
+      "end_ms": 13500,
+      "agent": null,
+      "text": "and leaves its letters in the sand",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 4,
+      "start_ms": 13500,
+      "end_ms": 19000,
+      "agent": null,
+      "text": "",
+      "words": [],
+      "background": [],
+      "direction": "auto"
+    },
+    {
+      "id": 5,
+      "start_ms": 19000,
+      "end_ms": 22000,
+      "agent": null,
+      "text": "Nobody reads them twice",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 6,
+      "start_ms": 22000,
+      "end_ms": 24000,
+      "agent": null,
+      "text": "The lamp goes round",
+      "words": [
+        {
+          "start_ms": 22000,
+          "end_ms": 22400,
+          "text": "The",
+          "joins_next": false
+        },
+        {
+          "start_ms": 22400,
+          "end_ms": 22900,
+          "text": "lamp",
+          "joins_next": false
+        },
+        {
+          "start_ms": 22900,
+          "end_ms": 23300,
+          "text": "goes",
+          "joins_next": false
+        },
+        {
+          "start_ms": 23300,
+          "end_ms": 24000,
+          "text": "round",
+          "joins_next": false
+        }
+      ],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 7,
+      "start_ms": 33000,
+      "end_ms": 34000,
+      "agent": null,
+      "text": "and round",
+      "words": [
+        {
+          "start_ms": 33000,
+          "end_ms": 33400,
+          "text": "and",
+          "joins_next": false
+        },
+        {
+          "start_ms": 33400,
+          "end_ms": 34000,
+          "text": "round",
+          "joins_next": false
+        }
+      ],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 8,
+      "start_ms": 36000,
+      "end_ms": 39000,
+      "agent": null,
+      "text": "Until the morning",
+      "words": [],
+      "background": [],
+      "direction": "ltr"
+    },
+    {
+      "id": 9,
+      "start_ms": 39000,
+      "end_ms": null,
+      "agent": null,
+      "text": "",
+      "words": [],
+      "background": [],
+      "direction": "auto"
+    }
+  ],
+  "tracks": [],
+  "source": {
+    "format": "enhanced_lrc",
+    "origin": null
+  },
+  "metadata": {
+    "ti": "Pauses"
+  }
+}

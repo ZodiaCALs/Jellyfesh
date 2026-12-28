@@ -150,13 +150,13 @@ pub fn next_step_us(position_us: i64, step_us: i64) -> Option<i64> {
 /// What the lyrics bar shows at a time (see [`lyrics_bar`]).
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LyricsBar {
-    /// The line to show, as an index into `LyricDoc::lines`: the active line
-    /// ([`LyricTimeline::cursor`]), or in a gap between lines the last one
-    /// that started (it stays until the next one starts). `None` before the
-    /// first line and for unsynced lyrics.
+    /// The line to show, as an index into `LyricDoc::lines`: where the lyrics
+    /// stay ([`LyricTimeline::place`]), so in a pause the last line stays until
+    /// the next one starts. `None` before the first line and for unsynced
+    /// lyrics.
     pub line: Option<usize>,
-    /// The line after it, shown dimmed or on a second row: the next line by
-    /// start (before the first line, the first one).
+    /// The line after it, shown dimmed or on a second row: the next line with
+    /// words to start (before the first line, the first one).
     pub next: Option<usize>,
     /// How much of each word of `line` is sung, `0.0..=1.0`: 1 for words
     /// that ended, 0 for words still to come, the share of the word's time
@@ -165,72 +165,79 @@ pub struct LyricsBar {
     pub words: Vec<f32>,
     /// How much of `line` is over, `0.0..=1.0`, for lines without word
     /// timing: from its start to its end (or, without an end, the next
-    /// line's start). 0 when neither is known, and in a gap after the line.
+    /// line's start), and 1 in the pause after it. 0 when neither is known.
     pub line_progress: f32,
+    /// Whether `line` is the current one: false once it has dimmed in a long
+    /// pause.
+    pub current: bool,
+    /// Whether `line` is an instrumental the lyrics mark, shown as dots.
+    pub dots: bool,
 }
 
 /// What the one-line lyrics bar (and Desktop Lyrics) shows at `t_ms`
 /// (ADR-0022 §6): the line, the next line and each word's progress, from the
 /// lyrics' [`LyricTimeline`]. Lines are in start order, as the timeline
-/// keeps them. Costs a binary search and one pass over the line's words, so
-/// it may run every frame while words are swept.
+/// keeps them. Costs two binary searches and one pass over the line's words,
+/// so it may run every frame while words are swept.
 pub fn lyrics_bar(timeline: &LyricTimeline, t_ms: u32) -> LyricsBar {
-    let timed = |i: usize| timeline.line_starts.get(i).is_some_and(|&s| s != u32::MAX);
-    let count = timeline.line_starts.len();
-    let cursor = timeline.cursor(t_ms);
-    let active = cursor.line.is_some();
-    let line = cursor.line.or_else(|| {
-        // The last line that started, if any: it stays through the gap.
-        let started = timeline.line_starts.partition_point(|&s| s <= t_ms);
-        (0..started).rev().find(|&i| timed(i))
+    let place = timeline.place(t_ms);
+    let from = timeline.line_starts.partition_point(|&s| s <= t_ms);
+    let next = (from..timeline.line_starts.len()).find(|&i| {
+        timeline.line_starts[i] != u32::MAX
+            && timeline
+                .line_kinds
+                .get(i)
+                .is_some_and(|&kind| kind == jf_lyrics::LineKind::Words)
     });
-    let next = match line {
-        Some(l) => (l + 1..count).find(|&i| timed(i)),
-        None => (0..count).find(|&i| timed(i)),
-    };
-    let Some(l) = line else {
+    let Some(l) = place.line else {
         return LyricsBar {
             next,
             ..LyricsBar::default()
         };
     };
+    // In a pause the line is over, however late its words are said to end.
+    let over = timeline.cursor(t_ms).line != Some(l);
     let (from, to) = match (timeline.word_offsets.get(l), timeline.word_offsets.get(l + 1)) {
         (Some(&from), Some(&to)) => (from as usize, to as usize),
         _ => (0, 0),
     };
+    let share = |start: u32, end: u32| {
+        if over || t_ms >= end {
+            1.0
+        } else if t_ms < start {
+            0.0
+        } else {
+            (t_ms - start) as f32 / (end - start) as f32
+        }
+    };
     let words: Vec<f32> = (from..to)
         .map(|w| {
             let start = timeline.word_starts[w];
-            let end = timeline.word_ends[w].max(start);
-            if t_ms < start {
-                0.0
-            } else if t_ms >= end {
-                1.0
-            } else {
-                (t_ms - start) as f32 / (end - start) as f32
+            if !over && t_ms < start {
+                return 0.0;
             }
+            share(start, timeline.word_ends[w].max(start))
         })
         .collect();
-    let start = timeline.line_starts[l];
     let end = match timeline.line_ends.get(l) {
         Some(&end) if end != u32::MAX => Some(end),
         _ => next.map(|n| timeline.line_starts[n]),
     };
     let line_progress = match end {
-        _ if !active && t_ms >= start => {
-            // In the gap after the line: it is over.
-            if words.is_empty() { 0.0 } else { 1.0 }
-        }
-        Some(end) if end > start => {
-            ((t_ms.saturating_sub(start)) as f32 / (end - start) as f32).clamp(0.0, 1.0)
-        }
-        _ => 0.0,
+        Some(end) => share(timeline.line_starts[l], end),
+        None if over => 1.0,
+        None => 0.0,
     };
     LyricsBar {
         line: Some(l),
         next,
         words,
         line_progress,
+        current: place.current,
+        dots: timeline
+            .line_kinds
+            .get(l)
+            .is_some_and(|&kind| kind == jf_lyrics::LineKind::Dots),
     }
 }
 
@@ -349,6 +356,7 @@ mod tests {
         assert_eq!((gap.line, gap.next), (Some(0), Some(1)));
         assert_eq!(gap.words, vec![1.0, 1.0]);
         assert_eq!(gap.line_progress, 1.0);
+        assert!(first.current && gap.current && !gap.dots);
 
         // A line without words: progress through the line to the next start.
         let plain = lyrics_bar(&tl, 9_000);
@@ -356,6 +364,28 @@ mod tests {
         assert!(plain.words.is_empty());
         assert_eq!(plain.line_progress, 0.0, "no end and no next line");
         assert_eq!(lyrics_bar(&LyricTimeline::default(), 1_000), LyricsBar::default());
+    }
+
+    #[test]
+    fn the_lyrics_bar_never_shows_a_line_that_only_ends_another() {
+        let text = "[00:01.00]one\n[00:03.00]\n[00:05.00]two\n[00:08.00]\n[00:14.00]three\n[00:16.00]\n";
+        let tl = jf_lyrics::parse(text, Some(jf_lyrics::Format::Lrc))
+            .unwrap()
+            .timeline_until(Some(30_000));
+        // A breath: the line stays, sung whole, and the next is the one with words.
+        let breath = lyrics_bar(&tl, 4_000);
+        assert_eq!(
+            (breath.line, breath.next, breath.current),
+            (Some(0), Some(2), true)
+        );
+        assert_eq!(breath.line_progress, 1.0);
+        // An instrumental: its dots, filling until the next line.
+        let dots = lyrics_bar(&tl, 11_000);
+        assert_eq!((dots.line, dots.next, dots.current), (Some(3), Some(4), true));
+        assert!(dots.dots && dots.line_progress == 0.5);
+        // The outro: the last line stays, dimmed.
+        let outro = lyrics_bar(&tl, 20_000);
+        assert_eq!((outro.line, outro.next, outro.current), (Some(4), None, false));
     }
 
     #[test]

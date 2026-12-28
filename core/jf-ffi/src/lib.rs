@@ -31,7 +31,8 @@ pub mod types;
 pub use api::{
     CoreListener, JellyfeshCore, address_is_local, audio_extensions, default_cache_dir, default_data_dir,
     download_preview, download_template, edit_download_template, eq_presets, library_version, lyrics_bar,
-    monotonic_now_ns, output_devices,
+    mini_window_dock, mini_window_first_place, mini_window_resized, mini_window_sized, monotonic_now_ns,
+    output_devices,
 };
 pub use error::CoreFfiError;
 pub use external::{ExternalItem, ExternalPlayer, ExternalPlayerError, ExternalState};

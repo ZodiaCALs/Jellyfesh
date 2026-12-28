@@ -1,4 +1,4 @@
-// Reference port of LyricTimeline::cursor and ::next_change (core/jf-lyrics/src/timeline.rs).
+// Reference port of LyricTimeline::cursor, ::next_change and ::place (core/jf-lyrics/src/timeline.rs).
 // Tested against tests/contract/lyrics-cursor.json; keep it in step with the Rust original.
 
 package org.jellyfesh.shared
@@ -19,6 +19,20 @@ val NO_LINE: UInt = UInt.MAX_VALUE
 data class LyricCursor(val line: Int?, val word: Int?, val wordProgress: Float) {
     companion object {
         val NONE = LyricCursor(null, null, 0f)
+    }
+}
+
+/**
+ * Where the lyrics stay.
+ *
+ * @property line index of the line being sung, and in a pause of the one sung last; null before
+ *   the first line.
+ * @property current whether it is the current line, the bright one; false once it has dimmed in a
+ *   long pause.
+ */
+data class LyricPlace(val line: Int?, val current: Boolean) {
+    companion object {
+        val NONE = LyricPlace(null, false)
     }
 }
 
@@ -72,6 +86,17 @@ fun LyricTimeline.nextChange(tMs: UInt): UInt? {
         }
     }
     return next
+}
+
+/**
+ * Where the lyrics stay at [tMs], by the core's rule for pauses (docs/lyrics-model.md): every
+ * lyrics view draws this line as the current one, or none when `current` is false.
+ */
+fun LyricTimeline.place(tMs: UInt): LyricPlace {
+    val k = placeStarts.countAtMost(0, placeStarts.size, tMs) - 1
+    val line = placeLines.getOrNull(k) ?: return LyricPlace.NONE
+    val current = placeCurrent.getOrNull(k) ?: return LyricPlace.NONE
+    return if (line == NO_LINE) LyricPlace.NONE else LyricPlace(line.toInt(), current)
 }
 
 /** The active line at [tMs] from the segment arrays, as an index, or null for none. */

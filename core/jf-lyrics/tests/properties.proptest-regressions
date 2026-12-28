@@ -7,3 +7,4 @@
 cc cb377015e7ee2962ebe1cb164c41a77d432da87d8801b34d53b83e294e77f698 # shrinks to specs = [(0, None, [])], probes = []
 cc d097de17f4a16ca3f312c6df6c1abe25efaec2c3d68ae1cf2a2844769f9f9cf6 # shrinks to ps = [(Some(0), None, [])]
 cc 0216a31f838066401c5910947aba61df21a48fd7f102a33fda0fa57e6fba9ba5 # shrinks to lines = [([(0, 0, 0)], "", [])], offset = 0
+cc 044e529686730389ede48100c787a510b50f65e50e21a9c03359451154445c77 # shrinks to specs = [(0, Some(1), [(0, 0)]), (7096, None, []), (905, Some(1), [(0, 0)]), (3947, None, []), (54, None, [(0, 0)])], end = None, probes = [0]

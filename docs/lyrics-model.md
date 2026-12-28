@@ -43,9 +43,34 @@ Rules:
   applying offsets. Overlapping lines are allowed (duets); the cursor picks
   the latest started line per agent.
 * `LyricTimeline` (sent to shells) flattens line starts and word starts into
-  sorted arrays so shells only binary-search (ADR-0001).
+  sorted arrays so shells only binary-search (ADR-0001). It also says where
+  the lyrics stay (below).
 * Text keeps the source's characters; we never transliterate. Romanization
   comes only from a source that provides it.
+
+## The current line (v0.1.2)
+
+The cursor says what is being sung; the **place** says where the lyrics stay
+and which line is bright, in the pauses too. The core works the places out
+once for a song (`LyricTimeline::place`; `place_starts`, `place_lines`,
+`place_current` and `line_kinds`), and every lyrics view follows them: Now
+Playing's lyrics, the lyrics bar, the mini player and Desktop Lyrics.
+
+* The line just sung stays the current one until the next begins, so nothing
+  changes while a singer breathes.
+* In a pause of 8 s or more it dims as soon as it is sung, like the lines
+  before it; the lyrics stay where they are, with no line bright.
+* A pause of 4 s or more that the lyrics mark, with a timed line without
+  text that begins in it, is an instrumental: that line shows as dots
+  ("• • •") and is the current line until the next one. Any other line
+  without text only says when the line before it ends (many LRC files have
+  one after every line) and is not shown.
+* After the last line the song's end closes the pause; while the length is
+  not known the pause counts as long. No dots there: they say that more
+  comes.
+
+Places change only at the cursor's own breakpoints, so a view that wakes at
+`next_change` needs no timer for them.
 
 ## Formats
 

@@ -62,6 +62,7 @@ jf-library = { path = "core/jf-library" }
 jf-engine = { path = "core/jf-engine" }
 jf-session = { path = "core/jf-session" }
 jf-radio = { path = "core/jf-radio" }
+jf-window = { path = "core/jf-window" }
 jf-core = { path = "core/jf-core" }
 jf-plugin-host = { path = "core/jf-plugin-host" }
 jf-plugin-model = { path = "core/jf-plugin-model" }
