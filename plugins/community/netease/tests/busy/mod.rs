@@ -1,11 +1,11 @@
 //! NetEase answering "too frequent": every call says so in the one way the app waits on (it asks
 //! again, ADR-0053), and what was already read is not asked for again.
 
-use jf_community_testsupport::{item, kinds, next_page, page, recv};
-use jf_plugin_host::{DownloadQuality, ItemKind, PluginError, Quality};
+use jf_community_testsupport::{final_step, item, kinds, login, next_page, next_step, page, recv};
+use jf_plugin_host::{AuthKind, AuthStep, DownloadQuality, ItemKind, PluginError, Quality};
 
 use super::mock::{Busy, Mock, long};
-use super::{ID, env_for, plugin_error, quick_mock, sign_in, track};
+use super::{ID, env_for, plugin_error, quick_mock, sign_in, stored_session, track};
 
 const TOO_FREQUENT: [Busy; 6] = [
     Busy::Code(405),
@@ -169,4 +169,63 @@ fn discover_asks_only_for_the_rest() {
     ] {
         assert_eq!(mock.calls(endpoint), calls, "{endpoint}");
     }
+}
+
+/// While NetEase is busy the code stays on screen; once it signed the person in, only who that is
+/// is asked again, never the code.
+#[test]
+fn signing_in_waits_for_a_busy_service() {
+    let mock = Mock::with(|state| {
+        state.qr_script = vec![802, 803];
+        state.busy = vec![
+            ("/login/qrcode/client/login", Busy::Code(405)),
+            ("/login/qrcode/client/login", Busy::Http(429, Some(2))),
+            ("/nuser/account/get", Busy::Code(406)),
+            ("/nuser/account/get", Busy::Http(503, None)),
+        ];
+    });
+    let env = env_for(&mock);
+    let flow = login(&env.host, ID, AuthKind::Qr);
+    // The code, then twice again, then the scan.
+    for _ in 0..3 {
+        assert!(matches!(next_step(&flow), AuthStep::ShowQr { .. }));
+    }
+    assert!(matches!(next_step(&flow), AuthStep::Waiting { message } if message.contains("Confirm")));
+    for _ in 0..2 {
+        assert_eq!(
+            next_step(&flow),
+            AuthStep::Waiting {
+                message: "Signed in. Waiting for NetEase Cloud Music to say who you are.".into()
+            }
+        );
+    }
+    assert_eq!(
+        next_step(&flow),
+        AuthStep::Done {
+            account: "Mock Listener".into()
+        }
+    );
+    assert_eq!(mock.calls("/login/qrcode/client/login"), 4, "never after 803");
+    assert_eq!(mock.calls("/nuser/account/get"), 3);
+    assert!(stored_session(&env).unwrap().contains("mockcsrf0001"));
+    assert!(mock.violations().is_empty(), "{:?}", mock.violations());
+}
+
+#[test]
+fn a_sign_in_ends_in_plain_words_when_netease_stays_busy() {
+    let ends = |busy: Vec<(&'static str, Busy)>| {
+        let mock = Mock::with(|state| {
+            state.qr_script = vec![801];
+            state.busy = busy;
+        });
+        let env = env_for(&mock);
+        assert_eq!(
+            final_step(&login(&env.host, ID, AuthKind::Qr)),
+            AuthStep::Failed {
+                message: "NetEase Cloud Music is busy. Start again in a minute.".into()
+            }
+        );
+    };
+    ends(vec![("/login/qrcode/unikey", Busy::Code(405))]);
+    ends(vec![("/login/qrcode/client/login", Busy::Code(405)); 3]);
 }

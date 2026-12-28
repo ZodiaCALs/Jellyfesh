@@ -27,22 +27,26 @@
 //!
 //! Every request carries the device cookies the web player's own scripts
 //! set in a browser ([`crate::api::Device`]), never a NetEase app's identity.
-//! A poll that gets no answer keeps the code on screen; three in a row end
-//! the sign-in with the error. Each poll's code goes to the log at debug
-//! level (never the key or a cookie).
+//! A poll that gets no answer, or the answer that NetEase is busy, keeps the
+//! code on screen; three in a row end the sign-in with the error. So does the
+//! question who signed in: the sign-in itself is done by then, so only that
+//! question is asked again. Each poll's code goes to the log at debug level
+//! (never the key or a cookie).
 //!
-//! The key travels in the flow state; it is shown to everyone in the QR code
-//! anyway, so it is not a secret.
+//! The key and, once signed in, the csrf value travel in the flow state, which
+//! the host keeps in memory while the sign-in is on screen. The key is shown
+//! to everyone in the QR code anyway, so it is not a secret.
 
 use jf_plugin_sdk::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::api::{self, Answer, Session};
+use crate::api::{self, Answer, Session, TOO_OFTEN};
 use crate::model::{Account, Profile};
 
-/// How often the host asks how the sign-in is going.
-const POLL_MS: u32 = 2000;
+/// How often the host asks how the sign-in is going. NetEase counts these requests too, and a
+/// person takes longer than this to find the scan button.
+const POLL_MS: u32 = 3000;
 
 /// Polls in a row without an answer before the sign-in ends.
 pub const MAX_MISSES: u32 = 3;
@@ -58,12 +62,17 @@ struct Pending {
     /// The QR code's text, chainId included, shown again while waiting.
     #[serde(default)]
     url: String,
-    /// What the waiting step said once NetEase reported the scan (802).
+    /// What the waiting step said once NetEase reported the scan (802) or the
+    /// sign-in (803).
     #[serde(default)]
     scanned: Option<String>,
     /// Polls in a row that got no answer.
     #[serde(default)]
     misses: u32,
+    /// The csrf value once NetEase signed the person in (803), while it has not
+    /// said yet who that is. The code is not asked about again.
+    #[serde(default)]
+    signed_in: Option<String>,
 }
 
 /// `v1_<device>_web_login_<ms>`: what the web player adds to its QR code.
@@ -83,8 +92,11 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
         json!({ "type": 1, "noCheckToken": true }),
         "",
     ) {
+        Ok(answer) if TOO_OFTEN.contains(&answer.code()) => {
+            return Ok(FlowStep::failed(gave_up(&PluginError::RateLimited)));
+        }
         Ok(answer) => answer,
-        Err(error) => return Ok(FlowStep::failed(unreachable(&error))),
+        Err(error) => return Ok(FlowStep::failed(gave_up(&error))),
     };
     let key = answer
         .body
@@ -108,8 +120,7 @@ pub fn begin(flow: Flow) -> Result<FlowStep> {
     Ok(show_qr(&Pending {
         key,
         url,
-        scanned: None,
-        misses: 0,
+        ..Pending::default()
     }))
 }
 
@@ -142,11 +153,22 @@ fn waiting(pending: &Pending, message: String) -> FlowStep {
         .poll_after_ms(POLL_MS)
 }
 
-/// The step on screen again: the code, or the wait for the confirmation.
-fn again(pending: &Pending) -> FlowStep {
+/// The step on screen again after a request without an answer: the code, or
+/// the wait for the confirmation. After [`MAX_MISSES`] in a row the sign-in
+/// ends.
+fn missed(mut pending: Pending, error: &PluginError) -> FlowStep {
+    pending.misses += 1;
+    jf_plugin_sdk::debug!(
+        "QR sign-in: no answer ({} of {MAX_MISSES} in a row): {}",
+        pending.misses,
+        crate::error_text(error)
+    );
+    if pending.misses >= MAX_MISSES {
+        return FlowStep::failed(gave_up(error));
+    }
     match &pending.scanned {
-        Some(message) => waiting(pending, message.clone()),
-        None => show_qr(pending),
+        Some(message) => waiting(&pending, message.clone()),
+        None => show_qr(&pending),
     }
 }
 
@@ -155,23 +177,20 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
     let Ok(mut pending) = serde_json::from_str::<Pending>(&flow.state) else {
         return Ok(FlowStep::failed("The sign-in was interrupted. Start again."));
     };
+    if let Some(csrf) = pending.signed_in.clone() {
+        return Ok(finish(pending, csrf));
+    }
     let answer = match api::send_with(
         "/login/qrcode/client/login",
         json!({ "key": pending.key, "type": 1, "noCheckToken": true }),
         "",
     ) {
+        Ok(answer) if TOO_OFTEN.contains(&answer.code()) => {
+            return Ok(missed(pending, &PluginError::RateLimited));
+        }
         Ok(answer) => answer,
         Err(error @ (PluginError::Network(_) | PluginError::RateLimited)) => {
-            pending.misses += 1;
-            jf_plugin_sdk::debug!(
-                "QR sign-in poll: no answer ({} of {MAX_MISSES} in a row): {}",
-                pending.misses,
-                crate::error_text(&error)
-            );
-            if pending.misses >= MAX_MISSES {
-                return Ok(FlowStep::failed(gave_up(&error)));
-            }
-            return Ok(again(&pending));
+            return Ok(missed(pending, &error));
         }
         Err(error) => return Ok(FlowStep::failed(unreachable(&error))),
     };
@@ -197,7 +216,15 @@ pub fn poll(flow: Flow) -> Result<FlowStep> {
             pending.scanned = Some(message.clone());
             Ok(waiting(&pending, message))
         }
-        803 => finish(&answer),
+        803 => {
+            let csrf = api::set_cookie(&answer.response, "__csrf").unwrap_or_default();
+            if csrf.is_empty() {
+                jf_plugin_sdk::warn!("the sign-in answer set no __csrf cookie; continuing without one");
+            }
+            pending.signed_in = Some(csrf.clone());
+            pending.scanned = Some("Signed in. Waiting for NetEase Cloud Music to say who you are.".into());
+            Ok(finish(pending, csrf))
+        }
         800 => Ok(FlowStep::failed(
             "The QR code expired. Start again for a new one.",
         )),
@@ -219,26 +246,26 @@ fn field_names(body: &serde_json::Value) -> String {
         .unwrap_or_default()
 }
 
-/// Signed in: keep the session.
-fn finish(answer: &Answer) -> Result<FlowStep> {
-    let csrf = api::set_cookie(&answer.response, "__csrf").unwrap_or_default();
-    if csrf.is_empty() {
-        jf_plugin_sdk::warn!("the sign-in answer set no __csrf cookie; continuing without one");
-    }
+/// Signed in: ask who, and keep the session.
+fn finish(pending: Pending, csrf: String) -> FlowStep {
     let account = match api::send_with("/nuser/account/get", json!({}), &csrf) {
         Ok(account) if account.code() == 200 => account,
+        Ok(account) if TOO_OFTEN.contains(&account.code()) => {
+            return missed(pending, &PluginError::RateLimited);
+        }
         Ok(account) => {
             jf_plugin_sdk::debug!("QR sign-in: the account request answered code {}", account.code());
-            return Ok(FlowStep::failed(format!(
+            return FlowStep::failed(format!(
                 "Signed in, but NetEase Cloud Music did not say which account: {}",
                 refused(&account)
-            )));
+            ));
         }
+        Err(error @ (PluginError::Network(_) | PluginError::RateLimited)) => return missed(pending, &error),
         Err(error) => {
-            return Ok(FlowStep::failed(format!(
+            return FlowStep::failed(format!(
                 "Signed in, but NetEase Cloud Music did not say which account: {}",
                 unreachable(&error)
-            )));
+            ));
         }
     };
     let profile: Option<Profile> = account
@@ -272,9 +299,7 @@ fn finish(answer: &Answer) -> Result<FlowStep> {
         }
     );
     if user_id == 0 {
-        return Ok(FlowStep::failed(
-            "NetEase Cloud Music did not confirm the sign-in. Start again.",
-        ));
+        return FlowStep::failed("NetEase Cloud Music did not confirm the sign-in. Start again.");
     }
     let nickname = profile
         .and_then(|p| p.nickname)
@@ -287,11 +312,11 @@ fn finish(answer: &Answer) -> Result<FlowStep> {
         csrf,
     };
     match api::save_session(&session) {
-        Ok(()) => Ok(FlowStep::done(nickname)),
-        Err(error) => Ok(FlowStep::failed(format!(
+        Ok(()) => FlowStep::done(nickname),
+        Err(error) => FlowStep::failed(format!(
             "Jellyfesh could not keep the sign-in in your system's keystore: {}",
             crate::error_text(&error)
-        ))),
+        )),
     }
 }
 
@@ -321,12 +346,10 @@ pub fn security_check(answer: &Answer) -> String {
     )
 }
 
-/// Why the sign-in ends after [`MAX_MISSES`] polls in a row without an answer.
+/// Why the sign-in ends without an answer, and what to do.
 fn gave_up(error: &PluginError) -> String {
     match error {
-        PluginError::RateLimited => {
-            "NetEase Cloud Music kept asking Jellyfesh to slow down. Start again in a minute.".into()
-        }
+        PluginError::RateLimited => "NetEase Cloud Music is busy. Start again in a minute.".into(),
         other => format!(
             "{}. Check the connection and start again.",
             unreachable(other).trim_end_matches('.')
@@ -365,7 +388,7 @@ mod tests {
         );
         assert_eq!(
             gave_up(&PluginError::RateLimited),
-            "NetEase Cloud Music kept asking Jellyfesh to slow down. Start again in a minute."
+            "NetEase Cloud Music is busy. Start again in a minute."
         );
     }
 
@@ -373,7 +396,8 @@ mod tests {
     fn an_old_flow_state_still_reads() {
         let pending: Pending = serde_json::from_str(r#"{"key":"k1"}"#).unwrap();
         assert_eq!(pending.key, "k1");
-        assert!(pending.url.is_empty() && pending.scanned.is_none() && pending.misses == 0);
+        assert!(pending.url.is_empty() && pending.scanned.is_none() && pending.signed_in.is_none());
+        assert_eq!(pending.misses, 0);
     }
 
     #[test]
