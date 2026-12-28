@@ -2555,6 +2555,7 @@ dependencies = [
  "jf-speech",
  "jf-text",
  "jf-tokens",
+ "jf-window",
  "keyring",
  "lofty",
  "rustls",
@@ -3156,6 +3157,7 @@ dependencies = [
  "jf-sorting",
  "jf-tokens",
  "jf-web-media",
+ "jf-window",
  "lofty",
  "qrcode",
  "semver",
@@ -3197,6 +3199,15 @@ dependencies = [
  "sha2 0.11.1",
  "url",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "jf-window"
+version = "0.1.1"
+dependencies = [
+ "proptest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

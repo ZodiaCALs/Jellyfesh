@@ -1196,6 +1196,56 @@ pub struct Settings {
     /// before v0.1.1. Once on, it stays on: a `SetSettings` copy made before
     /// the guide was closed cannot turn it off again.
     pub welcome_seen: bool,
+    /// The plugin guide has been seen (ADR-0048): every app shows it once,
+    /// after the welcome guide, and turns this on when the person closes it;
+    /// Plugin Guide… opens it again without changing this. Off by default,
+    /// also for settings saved before v0.1.2. It stays on as `welcome_seen`
+    /// does.
+    pub plugin_guide_seen: bool,
+    /// Opening Animation (Settings › Appearance; ADR-0047): the app icon
+    /// draws itself over the window at a cold start, while the app loads
+    /// underneath (`jf_tokens::opening`). On by default. The window is up
+    /// before the core, so the apps keep a copy of this (and of `app_icon`)
+    /// of their own and read it at the next start.
+    pub opening_animation: bool,
+    /// Navigation (Settings › Appearance › Layout; ADR-0050): where the
+    /// places are in a wide window. Phones and narrow windows keep their
+    /// tabs. The places and their order are the look's
+    /// ([`LookSnapshot::sidebar`]) in all three.
+    pub navigation: Navigation,
+    /// Home (Settings › Appearance › Layout; ADR-0050): how Home's sections
+    /// are laid out; which they are is the look's ([`LookSnapshot::home`]).
+    pub home_layout: HomeLayout,
+    /// Gradual Change (Settings › Appearance › Lyrics; ADR-0051): lyric lines
+    /// brighten and dim gradually, a word fills with a soft edge, and lines
+    /// fade further at the pane's top and bottom (`jf_tokens::lyrics`, the
+    /// `*_GRADUAL` values and `SWEEP_EDGE`). On by default.
+    pub lyrics_gradual: bool,
+}
+
+/// Where the places are in a wide window (ADR-0050).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Navigation {
+    /// The panel at the side, with the places' names.
+    #[default]
+    Sidebar,
+    /// A bar at the top: the places and the search field.
+    TopBar,
+    /// A narrow strip of icons at the side.
+    Rail,
+}
+
+/// How Home is laid out (ADR-0050).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HomeLayout {
+    /// Shelves of covers.
+    #[default]
+    Shelves,
+    /// Every section as columns of small rows, so more of the library shows
+    /// at once.
+    Compact,
 }
 
 /// What Now Playing shows behind it (ADR-0029 §6).
@@ -1571,8 +1621,20 @@ pub use jf_plugin_host::filenames::template::{
     Separator as TemplateSeparator, Shown as DownloadTemplate,
 };
 
-/// Settings › Appearance › Mini Player (ADR-0026 §4). The apps apply them;
-/// the core keeps them.
+/// The mini player's window (ADR-0049; `jf-window`): what the person chooses
+/// ([`MiniPlayerLayout`], [`MiniPlayerShape`], [`MiniPlayerSize`]), the window
+/// that comes of it with every length resolved ([`LookSnapshot::mini_window`]),
+/// and the screen edge it hides at ([`dock_window`]).
+pub use jf_window::{
+    Close as MiniWindowClose, Dock as WindowDock, Edge as WindowEdge, Layout as MiniPlayerLayout,
+    Limits as MiniWindowLimits, Lines as MiniWindowLines, MiniWindow, Progress as MiniWindowProgress,
+    Rect as WindowRect, Screen as WindowScreen, Shape as MiniPlayerShape, Size as MiniPlayerSize,
+    dock as dock_window, first_place as first_window_place, resized as resized_window,
+};
+
+/// Settings › Appearance › Mini Player (ADR-0026 §4, ADR-0049). The apps
+/// apply them, the window's size from [`LookSnapshot::mini_window`]; the core
+/// keeps them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MiniPlayerSettings {
@@ -1586,6 +1648,20 @@ pub struct MiniPlayerSettings {
     /// Android: Mini Player in Picture-in-Picture when leaving the app while
     /// music plays. Off by default.
     pub android_pip: bool,
+    /// Layout: Card, Cover or Bar.
+    pub layout: MiniPlayerLayout,
+    /// Shape: Rounded, Square or Capsule (a circle with the Cover layout).
+    pub shape: MiniPlayerShape,
+    /// Size: Small, Medium, Large, or Custom once the person dragged the
+    /// window's edge.
+    pub size: MiniPlayerSize,
+    /// The dragged size, logical pixels, read with Custom.
+    pub width: u32,
+    pub height: u32,
+    /// Hide at the Screen's Edge (Jellyfesh Pro): at the left, right or top
+    /// edge of the screen the window slides out of sight but for a tab. On by
+    /// default; without Pro it does nothing ([`MiniWindow::hide_at_edge`]).
+    pub hide_at_edge: bool,
 }
 
 impl Default for MiniPlayerSettings {
@@ -1595,7 +1671,41 @@ impl Default for MiniPlayerSettings {
             open_when_window_closed: false,
             show_lyrics_line: true,
             android_pip: false,
+            layout: MiniPlayerLayout::Card,
+            shape: MiniPlayerShape::Rounded,
+            size: MiniPlayerSize::Medium,
+            width: 340,
+            height: 122,
+            hide_at_edge: true,
         }
+    }
+}
+
+impl MiniPlayerSettings {
+    /// The settings as the core keeps them: the dragged size within what the
+    /// layout can have.
+    pub(crate) fn normalized(mut self) -> Self {
+        let (width, height) = jf_window::fit(self.layout, self.width as f32, self.height as f32);
+        // Another size keeps the dragged one for the layout it was made in.
+        if self.size == MiniPlayerSize::Custom {
+            (self.width, self.height) = (width as u32, height as u32);
+        }
+        self
+    }
+
+    /// The window they give, with the look's corners and text size.
+    pub(crate) fn window(&self, corner_scale: f32, text_scale: f32, pro: bool) -> MiniWindow {
+        jf_window::mini_window(&jf_window::MiniWindowInputs {
+            layout: self.layout,
+            shape: self.shape,
+            size: self.size,
+            width: self.width as f32,
+            height: self.height as f32,
+            lyrics: self.show_lyrics_line,
+            hide_at_edge: self.hide_at_edge && pro,
+            corner_scale,
+            text_scale,
+        })
     }
 }
 
@@ -1633,6 +1743,11 @@ impl Default for Settings {
             fluid_motion: FluidMotion::Flowing,
             vinyl: false,
             welcome_seen: false,
+            plugin_guide_seen: false,
+            opening_animation: true,
+            navigation: Navigation::Sidebar,
+            home_layout: HomeLayout::Shelves,
+            lyrics_gradual: true,
         }
     }
 }
@@ -3033,6 +3148,10 @@ pub struct LookSnapshot {
     /// [`Settings::vinyl`] while Pro is active, false without Pro. With Pro
     /// off the vinyl button opens the Pro sheet.
     pub vinyl: bool,
+    /// The mini player's window (ADR-0049): `Settings::mini_player`'s layout,
+    /// shape and size with this look's corners and text size, every length
+    /// resolved; it hides at the screen's edge only while Pro is active.
+    pub mini_window: MiniWindow,
     /// The app's shortcut keys on this platform (ADR-0052): every command it
     /// has, in the order to list them, with the keys it has now. The
     /// platform's own, or the ones the appearance plugin's settings choose
@@ -3079,6 +3198,7 @@ impl LookSnapshot {
             backdrop: NowPlayingBackground::Artwork,
             fluid: None,
             vinyl: false,
+            mini_window: MiniPlayerSettings::default().window(1.0, 1.0, false),
             shortcuts: crate::look::app_shortcuts(&jf_plugin_host::shortcuts::ChosenShortcuts::default()),
         }
     }
@@ -3661,6 +3781,12 @@ pub enum TrialChange {
     Romanization,
     /// `Settings::show_lyrics_bar`.
     LyricsBar,
+    /// `Settings::lyrics_gradual`.
+    LyricsGradual,
+    /// `Settings::navigation`.
+    Navigation,
+    /// `Settings::home_layout`.
+    HomeLayout,
     /// The appearance plugin's settings (Customize's: Pro).
     Plugin,
 }

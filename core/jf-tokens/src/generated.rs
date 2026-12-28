@@ -574,6 +574,12 @@ pub mod lyrics {
 
     /// Active line sits at 38% of the viewport height.
     pub const ANCHOR_POSITION: f32 = 0.38;
+    /// With Gradual Change on, a line's colours change over this when it becomes the current line or stops being it, on motion.ease-fluid (motion.dur-2 without).
+    pub const CHANGE_GRADUAL_MS: u32 = 600;
+    /// Lines fade out over this share of the pane's height at its top and at its bottom.
+    pub const FADE: f32 = 0.12;
+    /// The same with Gradual Change on.
+    pub const FADE_GRADUAL: f32 = 0.24;
     /// Active line colour role.
     pub const INK_ACTIVE: &str = "ink-90";
     /// Inactive lines (Misty tertiary ink).
@@ -601,10 +607,28 @@ pub mod lyrics {
     pub const SCROLL: &str = "dur-3 fluid";
     /// Delay between successive lines as the lyrics scroll, so they settle in a cascade.
     pub const STAGGER_MS: u32 = 40;
+    /// With Gradual Change on, the edge between the sung and the unsung part of a word is a gradient this wide, in ems of the line's size; without, a sharp edge.
+    pub const SWEEP_EDGE: f32 = 0.8;
     /// Translation track under a line.
     pub const TRANSLATION: Typography = Typography::new(18.0, 1.45, 500);
     /// Karaoke fill is progress, so Linear (Misty MOT-06). Reduced motion: whole line highlights at once.
     pub const WORD_SWEEP: &str = "linear, word duration";
+}
+
+/// The mini player's window (ADR-0049). Its sizes come from the core (jf-window, the Look slice's mini_window); these are how it moves at the screen's edge (Hide at the Screen's Edge, Jellyfesh Pro) and how its controls show. Under Reduce Motion it appears and goes without sliding.
+pub mod mini_window {
+    /// The Cover layout's lines and buttons fading in over the cover, and out.
+    pub const CONTROLS_MS: u32 = 160;
+    /// How long after the pointer leaves the window it slides away.
+    pub const HIDE_DELAY_MS: u32 = 600;
+    /// The dark over the cover behind them, at its strongest (the bottom).
+    pub const SCRIM: f32 = 0.56;
+    /// How long the pointer rests on the tab before the window comes back; a click brings it at once.
+    pub const SHOW_DELAY_MS: u32 = 80;
+    /// The window coming back from past the edge, on motion.ease-fluid.
+    pub const SLIDE_IN_MS: u32 = 220;
+    /// The window going past the edge, on motion.ease-exit.
+    pub const SLIDE_OUT_MS: u32 = 200;
 }
 
 /// Durations and curves.
@@ -617,6 +641,120 @@ pub mod motion {
     pub const EASE_EXIT: [f32; 4] = [0.4, 0.0, 1.0, 1.0];
     pub const EASE_FLUID: [f32; 4] = [0.22, 1.0, 0.36, 1.0];
     pub const EASE_SPRING: [f32; 4] = [0.34, 1.36, 0.64, 1.0];
+}
+
+/// The opening animation (ADR-0047): the app icon draws itself over the window while Jellyfesh loads underneath, then lets it through. Every part is a delay from the start and a length, so each toolkit's own compositor runs it. The glyph is the icon's (design/icons), on its canvas of 1024; its colours are the chosen app icon's. Under Reduce Motion the finished icon and the name only fade in and out, over motion.dur-1. A click, a tap or a key ends it (skip).
+pub mod opening {
+    /// The middle of the arcs and of the half disc's base.
+    pub const ARC_CENTER: [f32; 2] = [512.0, 478.0];
+    /// The inner arc's radius.
+    pub const ARC_INNER: f32 = 168.0;
+    /// The outer arc's radius: a half circle over the middle.
+    pub const ARC_OUTER: f32 = 246.0;
+    /// The side of the canvas the glyph's lengths below are on.
+    pub const CANVAS: f32 = 1024.0;
+    /// It grows from the middle of its base (arc-center), from nothing, on motion.ease-spring.
+    pub const CORE_MS: u32 = 320;
+    /// The half disc in the bell's middle starts.
+    pub const CORE_DELAY_MS: u32 = 120;
+    /// The half disc's radius.
+    pub const CORE_RADIUS: f32 = 92.0;
+    /// The tile's corner radius, a share of its side.
+    pub const CORNER: f32 = 0.2246;
+    /// Between the icon and the name's artwork.
+    pub const GAP: f32 = 22.0;
+    /// The diameter of the soft glow behind the tile, a share of its side: the tile's top colour at 40 %, fading to nothing at its edge.
+    pub const GLOW: f32 = 2.36;
+    /// The icon's side in a window.
+    pub const ICON: f32 = 132.0;
+    /// Abyss: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_ABYSS: &str = "#002d5e #030d1e #73dee9 #13c0d4 #1db8ce8c";
+    /// The icon's side on phones and in windows as narrow.
+    pub const ICON_COMPACT: f32 = 112.0;
+    /// Electric: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_ELECTRIC: &str = "#00d7e8 #0049c6 #eafdff #6ce6f3 #92f1f673";
+    /// Ice (Automatic in the light appearance): the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_ICE: &str = "#e7f9fd #a4dcea #0058a3 #032e84 #ffffff99";
+    /// Lagoon: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_LAGOON: &str = "#85e3e8 #0077c2 #ffffff #d1f7fb #d0f7f980";
+    /// Navy Tide: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_NAVY_TIDE: &str = "#00a5bd #041d50 #d1f7fb #73dee9 #13c0d459";
+    /// Original: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_ORIGINAL: &str = "#13c0d4 #0a2a81 #d1f7fb #13c0d4 #73dee966";
+    /// Royal: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_ROYAL: &str = "#29aed4 #0f278e #d1f6ff #81d1f1 #7cd3eb66";
+    /// Sea Glass: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_SEA_GLASS: &str = "#79d1be #005874 #e1fcf6 #95e3d3 #b5ecdc73";
+    /// Steel (Automatic in the dark appearance): the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_STEEL: &str = "#7299ab #192f46 #e1f2f8 #7dccda #9cc5d659";
+    /// Teal Deep: the tile's top and bottom, the glyph's top and bottom, and the light on the tile (with its opacity).
+    pub const ICON_TEAL_DEEP: &str = "#2eb4b0 #003958 #d1f8f4 #67d2cc #8bdcd466";
+    /// It is drawn from its top down both sides at once, on motion.ease-fluid.
+    pub const INNER_MS: u32 = 360;
+    /// The inner arc starts.
+    pub const INNER_DELAY_MS: u32 = 220;
+    /// It fades out while the icon and the name grow to leave-scale, on motion.ease-exit.
+    pub const LEAVE_MS: u32 = 260;
+    /// The cover over the window starts to go.
+    pub const LEAVE_DELAY_MS: u32 = 1240;
+    /// Their scale at the end.
+    pub const LEAVE_SCALE: f32 = 1.06;
+    /// The glyph's opacity.
+    pub const LINE_ALPHA: f32 = 0.9;
+    /// The glyph's colour runs from the palette's third colour to its fourth between these heights.
+    pub const LINE_GRADIENT: [f32; 2] = [200.0, 820.0];
+    /// It fades in and rises by name-rise, on motion.ease-fluid.
+    pub const NAME_MS: u32 = 340;
+    /// The name under the icon starts.
+    pub const NAME_DELAY_MS: u32 = 640;
+    /// The height of the name's artwork (design/brand/wordmark/type-*.svg, which has space of its own around the letters).
+    pub const NAME_HEIGHT: f32 = 46.0;
+    /// How far the name rises.
+    pub const NAME_RISE: f32 = 10.0;
+    /// It is drawn as the inner one is.
+    pub const OUTER_MS: u32 = 400;
+    /// The outer arc starts.
+    pub const OUTER_DELAY_MS: u32 = 320;
+    /// The middle of the light on the tile, the palette's fifth colour.
+    pub const SHINE_CENTER: [f32; 2] = [512.0, 120.0];
+    /// Its radius: full in the middle, 42 % of that at 55 %, nothing at the edge.
+    pub const SHINE_RADIUS: f32 = 520.0;
+    /// The fade when a click, a tap or a key ends it early.
+    pub const SKIP_MS: u32 = 140;
+    /// Under Reduce Motion the finished icon and the name fade in over motion.dur-1, and from this moment out over motion.dur-1. Nothing moves.
+    pub const STILL_MS: u32 = 800;
+    /// The width of the arcs and the tentacles, with round ends.
+    pub const STROKE: f32 = 36.0;
+    /// Up by swim-rise at 55 % of this and back, eased in and out; at 35 % the bell is drawn in to swim-width.
+    pub const SWIM_MS: u32 = 480;
+    /// The jellyfish takes one stroke: the bell (the arcs and the half disc) starts to rise.
+    pub const SWIM_DELAY_MS: u32 = 820;
+    /// How far it rises, a share of the icon's side.
+    pub const SWIM_RISE: f32 = 0.033;
+    /// The middle tentacle follows the bell this long after it, on the same path.
+    pub const SWIM_TRAIL_MS: u32 = 40;
+    /// The next pair follows this long after the one inside it.
+    pub const SWIM_TRAIL_STEP_MS: u32 = 30;
+    /// The bell's width at its narrowest, about its middle.
+    pub const SWIM_WIDTH: f32 = 0.95;
+    /// Each is drawn from its top down, on motion.ease-fluid.
+    pub const TENTACLE_MS: u32 = 380;
+    /// The middle tentacle starts.
+    pub const TENTACLE_DELAY_MS: u32 = 460;
+    /// Where each ends.
+    pub const TENTACLE_END: [f32; 5] = [634.0, 720.0, 786.0, 700.0, 628.0];
+    /// The next pair of tentacles starts this long after the one inside it.
+    pub const TENTACLE_STEP_MS: u32 = 50;
+    /// Where they all start.
+    pub const TENTACLE_TOP: f32 = 524.0;
+    /// The five tentacles, from the left.
+    pub const TENTACLE_X: [f32; 5] = [352.0, 432.0, 512.0, 592.0, 672.0];
+    /// The icon's tile, first: it fades in and grows from tile-scale, on motion.ease-fluid. Its glow behind it comes with it over twice as long.
+    pub const TILE_MS: u32 = 280;
+    /// The tile's scale when it starts.
+    pub const TILE_SCALE: f32 = 0.9;
+    /// All of it, to the window with nothing over it.
+    pub const TOTAL_MS: u32 = 1500;
 }
 
 /// Settings panels (Misty 1.2 MAT-05, elevation 2): solid Cloud, or a frosted fill over the toolbar's blur, as Settings › Appearance › Panel Material chooses.

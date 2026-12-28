@@ -30,6 +30,12 @@ impl Lyrics {
     }
 }
 
+/// The timeline of `doc` in a song that ends at `end_ms`, which only the
+/// pause after the last line needs; the page asks once it knows the length.
+pub fn timeline_until(doc: &LyricDoc, end_ms: Option<u32>) -> LyricTimeline {
+    doc.timeline_until(end_ms)
+}
+
 /// The parser for a plugin's lyric format; `None` for a format the core does
 /// not read (JSON syllables).
 pub fn format_of(format: LyricFormat) -> Option<Format> {
@@ -190,6 +196,17 @@ mod tests {
     }
 
     #[test]
+    fn the_songs_end_decides_the_last_pause() {
+        let doc = jf_lyrics::parse("[00:01.00]One\n[00:04.00]\n", None).unwrap();
+        assert!(timeline_until(&doc, Some(8_000)).place(5_000).current);
+        assert!(!timeline_until(&doc, Some(60_000)).place(5_000).current);
+        assert!(
+            !timeline_until(&doc, None).place(5_000).current,
+            "not known: a long one"
+        );
+    }
+
+    #[test]
     fn plugin_lyrics_follow_the_core() {
         let lyrics = from_payload(
             payload(LyricFormat::Lrc, "[00:01.00]One\n[00:02.00]Two\n"),
@@ -200,6 +217,7 @@ mod tests {
         assert_eq!(lyrics.doc.source.origin.as_deref(), Some("Subsonic"));
         assert_eq!(lyrics.doc.language.as_deref(), Some("en"));
         assert_eq!(lyrics.timeline.line_starts, [1000, 2000]);
+        assert_eq!(lyrics.timeline.place_starts, [1000, 2000]);
         let unsynced = from_payload(payload(LyricFormat::Lrc, "[00:01.00]One\n"), "S", false).unwrap();
         assert!(unsynced.timeline.line_starts.is_empty());
         assert!(!unsynced.synced);

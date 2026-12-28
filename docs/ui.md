@@ -106,11 +106,42 @@ menu's Settings… open it, and About Jellyfesh opens Settings › About; the
 menu bar's other items go to the same places. Jellyfesh Web has no Downloads
 place (see Allowed differences).
 
+**Navigation layouts** (v0.1.2, ADR-0050). In a window 761 px or wider the
+person chooses where the places are, in Settings › Appearance › Layout ›
+Navigation. The places and their order are the same in all three, and pages do
+not change. *(core)*
+
+* **Sidebar** (the default): the panel above.
+* **Top Bar**: a floating bar of 56 px along the top, with the sidebar's glass
+  and corners, 12 px from the window's edges. From the start: the jellyfish mark
+  (no name), the places as capsule buttons with icon and name, the **search
+  field**, then Open Files… and Settings as icon buttons.
+  * The place shown is a filled capsule. While a page has none of the places
+    (Settings), none is filled but its own button.
+  * The search field stands for Search, which is not among the places here, and
+    shows while Customize keeps Search. Its placeholder is Search's own. Typing in
+    it opens Search with the results, and Search's own field is not shown: there
+    is one. The Search key (Ctrl+F, ⌘F) puts the focus in it. Esc clears it, and
+    again goes back.
+  * When the names no longer fit, the field gives up width first (320 px down to
+    200 px), then the names fold away, all at once: icons with tooltips.
+  * It moves the window where it has no control. macOS keeps the window's three
+    buttons at its start, Windows its caption buttons at its end.
+* **Icon Rail**: the sidebar's panel, 68 px wide: the mark, the places as icons in
+  targets of 44 px with their names as tooltips and for screen readers, the
+  separator, Search and Sources; Open Files… and Settings at its foot.
+
 ## Pages
 
 **Home.** The library size ("1,204 songs · 96 albums · 41 artists"), then
 Recently Added (albums), Recently Played (songs) and Most Played (songs),
 every row with its cover.
+**Compact** (v0.1.2, ADR-0050; Settings › Appearance › Layout › Home): every
+section is columns of small rows instead of a shelf: a 44 px cover, the title
+over the artist, and a song's length at the end. As many columns as fit, each at
+least 260 px wide, and at most four rows, filled column by column. A row does what
+the shelf's card does, has its menu, and shows Play over its cover while pointed
+at. Phones show one column. *(core)*
 With nothing in the library and no source signed in, a welcome instead:
 "Welcome to Jellyfesh", "Add your music folders, or connect a server in
 Sources.", buttons **Add Music Folder…** and **Add a Source**.
@@ -477,6 +508,37 @@ It closes from its own button. It is a window on macOS, Windows, Linux and
 in the web (Document Picture-in-Picture), and picture-in-picture on Android
 when the setting is on.
 
+**Its layouts, shapes and sizes** (v0.1.2, ADR-0049) are in Settings › Appearance ›
+Mini Player and in its own menu. Every length is the core's
+(`LookSnapshot::mini_window`). *(core)*
+
+* **Card** (the default): the cover, with the lines and the buttons beside it.
+  **Cover**: the cover alone; the title, the artist and the buttons show over a dark
+  veil at its bottom (`mini-window.scrim`) while the pointer is on the window or it
+  has the keyboard's focus. **Bar**: one thin row.
+* **Rounded** (the default), **Square** or **Capsule**: round ends, and a circle with the Cover
+  layout, whose progress is a ring along its edge.
+* **Small**, **Medium** (the default), **Large**, or any size by dragging the
+  window's edge or corner, which Size then shows as **Custom**.
+* The title and the artist end with "…" when too long. The line being sung is
+  shown where the layout has room for it. Its buttons are Previous, Play or Pause, and
+  Next; Close Mini Player shows while the pointer is on the window (always, in
+  the web's and for the keyboard).
+* A click on the cover opens Jellyfesh (in the Cover layout: a double click). The
+  rest of the window moves it.
+* **Its menu** (a secondary click, a long press or the menu key): **Layout**,
+  **Shape** and **Size** with their choices, the one in use checked; then **Keep on
+  Top**, **Show Lyrics Line**, **Hide at the Screen’s Edge**; then **Open
+  Jellyfesh** and **Close Mini Player**.
+* **Hide at the Screen’s Edge** (Jellyfesh Pro): dropped at the left, right or top
+  edge of the screen, the window stays there and slides out of sight when the
+  pointer leaves it (after 600 ms); a small tab stays at the edge, and pointing at it
+  or clicking it brings the window back. It does not hide while its menu is open,
+  while it has the keyboard's focus or while it is dragged; dragged away from the
+  edge it is an ordinary window again. The tab's name for screen readers is "Show Mini
+  Player". It does not hide at an edge where the taskbar, the Dock, the
+  menu bar or another display is. With Reduce Motion it fades instead.
+
 ## Rows, glass and Misty 1.2 (v0.0.10)
 
 Jellyfesh follows **Misty 1.2**. In this section and the next, *(core)*
@@ -605,6 +667,44 @@ Blurred Cover, Misty.
 * It is drawn once per song, never blurred per frame.
 * *(core)* for the setting; Jellyfesh Web keeps it in the browser until
   then.
+
+## Buttons (v0.1.2)
+
+One shape and one size for each kind of control, on every page of every app,
+in one place in each app's code; a view chooses a kind and never a number. No
+button is an ellipse, and none keeps its toolkit's own rounded rectangle among
+the others.
+
+* **A button with words**, a chip and a button that opens a menu are
+  **capsules**: the radius is half the height, also when the element changes its
+  size and at every Corners setting.
+* **A button with only an icon** is a **circle**.
+* **A few choices side by side** are a capsule track with a capsule thumb, 3 px
+  inside it all round.
+* **A choice from a list** is a capsule with the chosen one's words and a chevron.
+
+| Kind | Height | At the sides | Words | Icon |
+| --- | --- | --- | --- | --- |
+| Button on a page, a sheet, a settings card | 36, at least 96 wide | 18 | 13 semibold | 13–16, 6 from the words |
+| Small button: in a row, a notice, a heading, a system form | 28 | 12 | 12 semibold | as the words |
+| Button on Now Playing's stage | 40 | 18 | 13 semibold | as the words |
+| Icon button: previous, next and the heart on the stage | 44 | | | 18 |
+| … in the player bar, Now Playing's top bar, on a cover | 40 | | | 16 |
+| … beside a page's buttons (Refresh, More) | 36 | | | 15 |
+| … the heart in rows, the mini player's previous and next | 32 | | | 13 |
+| … in rows, cards, notices; what closes a small window | 28 | | | 13 |
+| Choices side by side | as the buttons beside them: 36, or 40 on the stage | 16 a segment | 13 semibold | |
+
+* **What they stand on**: on a page the Mist surface with its edge; on a card, a
+  sheet or a row a quiet fill (`ink-06`) with a soft edge; in a bar nothing until
+  they are pointed at; on Now Playing's stage Veil. A view has at most one button
+  filled with the accent, its main action. One that is on is `accent-text` on
+  `accent-soft`. One that deletes has its words in `danger`.
+* **States**: `ink-06` more under the pointer; 96 % (a circle 92 %) while pressed;
+  40 % while disabled; the focus ring follows the shape.
+* **Touch**: what a finger can hit is 44 px (48 dp on Android) even where the shape
+  is smaller; under a finger Jellyfesh Web's buttons are 44 px high themselves.
+* Menus and dialogs the system draws stay native.
 
 ## Sources, accounts and For You (v0.0.10)
 
@@ -926,6 +1026,31 @@ ADR-0038, in every app.
   Go to Album as its hint, and choosing it closes Now Playing and opens the
   page the way the player bar's names do.
 
+## Lyrics that stay still (v0.1.2)
+
+ADR-0051, in every app. *(core)* for what is current and for the setting.
+
+* **One layout.** A line's breaks, spaces and height never change: what is sung
+  is colour painted over its one layout.
+* **Pauses.** The line just sung stays the current one until the next begins. In a
+  pause of 8 s or more it dims as soon as it is sung, like the lines before it. A
+  pause of 4 s or more that the lyrics mark shows three dots, "• • •", as the
+  current line; screen readers say "Instrumental". Sung lines stay `ink-30`:
+  between two lines nothing turns bright.
+* **A click plays from there.** A click or tap on a line of synced lyrics plays from
+  its start (also when paused), and brings the lyrics back to the music after they were
+  scrolled away. Pointed at, a line brightens one step over a soft fill, with the
+  platform's link pointer. For the keyboard and screen readers each line is a
+  button, "Play from this line". A press that moves is a scroll and plays nothing.
+  Lyrics without times do none of this.
+* **Gradual Change** (Settings › Appearance › Lyrics, on): a line's colours change
+  over 600 ms when it becomes the current one and when it stops; the sung part of a
+  word fills with a soft edge of 0.8 em; lines fade out over the top and bottom 24 %
+  of the pane. Off: the colours change over dur-2, the edge is sharp, and the
+  fade is 12 %. With Reduce Motion the whole line lights at once, over dur-1.
+  The values are tokens (`lyrics.change-gradual`, `sweep-edge`, `fade-gradual`,
+  `fade`).
+
 ## Refresh and whole lists (v0.1.1)
 
 ADR-0044. *(core)*
@@ -1006,26 +1131,41 @@ this order:
 3. **Transparency**: Solid … Clear; **Glass Style** (Standard, Clear,
    Frosted, Smoked, Milky, Deep; v0.1.1, Pro); **Panel Material** (Solid,
    Frosted; v0.0.10); Reduce Motion and Transparency.
-4. **Now Playing Backdrop**: Artwork, Blurred Cover (v0.0.10), Misty, Fluid
+4. **Layout** (v0.1.2, ADR-0050): **Navigation**: Sidebar, Top Bar, Icon Rail,
+   each with a small picture, "Where the places are in a wide window." (not on
+   phones); **Home**: Shelves, Compact, "Compact shows more of your music at once."
+5. **Now Playing Backdrop**: Artwork, Blurred Cover (v0.0.10), Misty, Fluid
    (v0.1.1, Pro); with Fluid, **Fluid Motion** (Calm, Flowing, Lively).
-5. **Lyrics**: Lyrics Size (Small, Medium, Large), Lyrics Alignment (Start,
-   Centre), Show Translations, Show Romanization. Lyrics settings live only
-   here: no separate Lyrics section.
-6. **Mini Player** (v0.0.8):
+6. **Lyrics**: Lyrics Size (Small, Medium, Large), Lyrics Alignment (Start,
+   Centre), Show Translations, Show Romanization, **Gradual Change** (on; v0.1.2):
+   "Lines brighten and dim gradually, words fill with a soft edge, and lines fade
+   at the top and bottom."; then Show Lyrics Bar and Desktop Lyrics. Lyrics
+   settings live only here: no separate Lyrics section.
+7. **Mini Player** (v0.0.8; v0.1.2, ADR-0049):
+   * **Layout**: Card, Cover, Bar, each with a small picture;
+   * **Shape**: Rounded, Square, Capsule;
+   * **Size**: Small, Medium, Large, and Custom once the window was dragged to a
+     size of its own: "Drag the mini player’s edge for any other size.";
    * **Keep on Top** (on);
    * **Open When the Window Is Closed** (off): "Keep the mini player when
      you close the window while music plays.";
    * **Show Lyrics Line** (on);
+   * **Hide at the Screen’s Edge** (on with Pro; with a Pro badge and off without,
+     when it opens the Pro sheet): "Dragged to an edge, the mini player slides out of
+     sight until you point at its tab.";
    * on Android instead, **Mini Player in Picture-in-Picture** (off):
-     "Show the mini player when you leave Jellyfesh while music plays.".
-7. **App Icon** (macOS, Windows, Android).
-8. **Language** (Web only).
-9. **Customize…**: "Corners, glass, type, lyrics style and layout." Opens
-   Extensions › Customize (with a Pro badge while Pro is inactive).
+     "Show the mini player when you leave Jellyfesh while music plays.", and
+     **Layout** with Card and Cover.
+8. **App Icon** (macOS, Windows, Android).
+9. **Opening Animation** (on; v0.1.2, ADR-0047): "The Jellyfesh icon draws itself when
+   the app opens." Turning it on plays it once.
+10. **Language** (Web only).
+11. **Customize…**: "Corners, glass, type, lyrics style, layout and shortcut keys."
+    Opens Extensions › Customize (with a Pro badge while Pro is inactive).
 
 **Trying looks** (v0.1.1 hotfix, ADR-0046). Each look of Appearance (Theme,
-Accent Colour, Transparency, Glass Style, Panel Material, Now Playing
-Backdrop and Fluid Motion, and the Lyrics rows) and each of Customize's
+Accent Colour, Transparency, Glass Style, Panel Material, Layout (v0.1.2), Now
+Playing Backdrop and Fluid Motion, and the Lyrics rows) and each of Customize's
 settings is tried on the whole app as it is chosen, sliders while they move;
 nothing is saved yet. A bar shows: macOS under the section tabs, Windows
 under the section pills, Linux under Settings' header bar, Android
@@ -1043,8 +1183,8 @@ Settings and of the Customize sheet:
 Choosing a Pro look without Pro tries it; the Pro badges stay. Leaving the
 page or section (another section, another page, closing Customize's row or
 sheet, or the window) undoes what was not kept. Reduce Motion and
-Transparency, the Mini Player rows, the App Icon, Desktop Lyrics and
-Language apply at once, as do other plugins' settings. Customize's settings
+Transparency, the Mini Player rows, the App Icon, the Opening Animation,
+Desktop Lyrics and Language apply at once, as do other plugins' settings. Customize's settings
 have no Save; **Reset to Defaults** is tried too.
 
 **Playback**
@@ -1205,7 +1345,8 @@ have no Save; **Reset to Defaults** is tried too.
 
 **About**: **Keyboard Shortcuts** on desktops and the web (the shared keys
 listed under Keyboard, with the platform's modifier); the version (from the
-build, never typed in), **Welcome Guide…** (v0.1.1, below), and the website
+build, never typed in), **Welcome Guide…** (v0.1.1, below), **Plugin Guide…**
+(v0.1.2, below), and the website
 and the third-party licences where the build knows where they are published;
 **Licence Agreement** and **Privacy Policy**. Direct downloads also have
 **Check for Updates** and **Check for Updates Automatically**; when a newer
@@ -1262,6 +1403,56 @@ Each app's view logic decides what it shows (`logic::welcome` on Linux,
 `WelcomeModel` on Android, `WelcomeInfo` on macOS, `WelcomeViewModel` on
 Windows, `lib/welcome.ts` on the web), with tests; the words are in
 docs/translations.md.
+
+### Plugin Guide (v0.1.2, ADR-0048)
+
+**Managing Plugins** opens once as a sheet over the window, while the core's
+`Settings::plugin_guide_seen` is off: when the Welcome Guide closes, or, for
+people who have seen that one, at the first start after the update. It waits
+for the opening animation and for an open sheet. Closing it any way (**Skip**,
+**Done**, Esc or Back, the close button, a tap outside) turns the setting on, and
+the core keeps it on. **Plugin Guide…** opens it again and changes nothing: a button in
+the headings of Settings › Sources and Settings › Extensions, and a row in
+Settings › About under Welcome Guide…. Test runs keep it shut, as they do the Welcome
+Guide (Jellyfesh Web's `?e2e` unless the address also has `&plugins`).
+
+Each page has an icon in a tinted circle, its title, its text, then the controls,
+which are the ones of Settings › Sources and Settings › Extensions and do the same.
+At the foot: **Skip** (not on the last page), a dot for each page (for screen readers "Page 2 of
+5"), **Back** (from the second page) and **Continue**, the suggested button, which is
+**Done** on the last page. ← and → turn the pages; a sign-in opened from the guide comes
+back to it.
+
+1. **What Plugins Are**: "Jellyfesh plays the music in your folders. Plugins add the
+   rest." Then two lines with icons: "**Sources** play music from your own server or a
+   service." and "**Extensions** add features, such as AI Lyrics and
+   Customize." Then "A plugin can reach only the addresses it lists, and never
+   your files."
+2. **Add a Source**: "Choose a service, then sign in. You can add more later in
+   Sources." The services of Add a Source; one that is signed in says so.
+3. **Unofficial Plugins**: "Some services have no official way in. Unofficial plugins
+   connect without their permission, so they are off until you allow them."
+   The switch **Allow Unofficial Plugins**, with its warning the first time (Steps
+   that ask first). Not in the store builds, which have none.
+4. **Turn On, Update and Uninstall**: "Turn a plugin off and its sign-in and settings
+   stay. The plugins that come with Jellyfesh update with it." The
+   installed plugins, sources first, each with its icon, its name, the Official or
+   Community · unofficial badge and Enabled; then "To remove one, choose
+   Uninstall… under it in Settings."
+5. **Install from a File**: "A plugin is one .jfpkg file. Install only plugins whose
+   maker you trust: Jellyfesh doesn’t check unofficial ones." **Install from File…**
+   (where the build has it; else the page has only its last line). Then "You
+   find all of this in Settings › Sources and Settings › Extensions."
+
+### Opening Animation (v0.1.2, ADR-0047)
+
+At a cold start the app icon draws itself over the window while the app loads
+underneath: 1.5 s, by the `opening` tokens, in the palette of the chosen App Icon
+(Automatic: Ice in the light appearance, Steel in the dark one) on the window's field.
+A click, a tap or a key ends it. It never holds the app up, does not take the focus,
+and is not read by screen readers. With Reduce Motion the finished icon fades in and out. Test
+runs have none unless they ask for it. The switch is Settings › Appearance ›
+Opening Animation.
 
 ## Steps that ask first
 
@@ -1345,8 +1536,9 @@ Linux and Shift+R on the web.
   * The mini player needs Document Picture-in-Picture (Chrome and Edge 116+,
     Firefox 151+, desktops).
     * Elsewhere its button is hidden and Ctrl+M does nothing.
-    * Its Settings group has only Show Lyrics Line: a picture-in-picture
-      window always stays on top and closes with the page.
+    * Its Settings group has only Layout, Size and Show Lyrics Line: a
+      picture-in-picture window has the browser's own shape, always stays on top,
+      closes with the page and cannot be moved by it. Its menu has the same three.
     * A page has one picture-in-picture window at a time, so opening the
       mini player closes Desktop Lyrics and the other way round. The mini
       player's lyrics line shows the line being sung.
@@ -1373,7 +1565,8 @@ Linux and Shift+R on the web.
   * On Wayland, Desktop Lyrics and the mini player are normal windows,
     because Wayland lets no app keep its window above the others. The mini
     player's **Keep on Top…** opens the desktop's window menu, where Always
-    on Top may be offered. On X11 both stay above other windows.
+    on Top may be offered. On X11 both stay above other windows. Hide at the
+    Screen’s Edge is on X11 only: on Wayland an app cannot place its windows.
   * Customize's Rounded typeface is the system's sans: GNOME has no rounded
     face.
   * Fluid redraws from the window's frame clock, at most about 30 times a
@@ -1391,7 +1584,10 @@ Linux and Shift+R on the web.
     the home network (Android 17).
   * No Desktop Lyrics: the lyrics bar above the capsule shows the line being
     sung.
-  * The mini player is picture-in-picture, off until turned on.
+  * The mini player is picture-in-picture, off until turned on. Its Layout is
+    Card or Cover (the system allows no window as wide as the Bar); its shape,
+    its size and hiding at the screen's edge are the system's.
+  * Phones have no Navigation setting: they keep their tabs.
   * Its Rounded typeface is the system's: Android has no rounded system
     face.
   * The glass styles change tint and blur, with no saturation step
