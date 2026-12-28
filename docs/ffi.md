@@ -126,6 +126,31 @@ a default (nothing tried) in JSON and in the C# mirror (`TrialSnapshot? Trial
 strings); the apps' mirrors give `trial` a default too, so stand-ins that
 build a snapshot need no change. `tests/contract/ffi-types.json` follows.
 
+From v0.1.2, where the lyrics stay (ADR-0051; `lyrics-model.md`, "The current
+line"): `LyricTimeline` gains `line_kinds` (`LyricLineKind`: `Words`, `Dots`,
+`End`), `place_starts`, `place_lines` and `place_current`, which the ports
+below read as `place`; `LyricsBar` gains `current` and `dots`.
+
+From v0.1.2, layouts and the mini player (ADR-0047 to 0050; `core-api.md`,
+"The mini player's window"): `Settings` gains `plugin_guide_seen`,
+`opening_animation` (on), `navigation` (`Navigation`: `Sidebar`, `TopBar`,
+`Rail`), `home_layout` (`HomeLayout`: `Shelves`, `Compact`) and
+`lyrics_gradual` (on); `MiniPlayerSettings` gains `layout`
+(`MiniPlayerLayout`), `shape` (`MiniPlayerShape`), `size` (`MiniPlayerSize`),
+`width`, `height` and `hide_at_edge` (on); `LookSnapshot` gains `mini_window`
+(`MiniWindow`); `TrialChange` gains `LyricsGradual`, `Navigation` and
+`HomeLayout`. New functions, pure as `lyrics_bar` is: `mini_window_sized`,
+`mini_window_dock`, `mini_window_first_place` and `mini_window_resized`
+(Swift and Kotlin `miniWindowSized(window:width:height:)` and so on; C#
+`JellyfeshMethods.MiniWindowSized`, `MiniWindowDock`, `MiniWindowFirstPlace`,
+`MiniWindowResized`; C ABI `jf_mini_window_*` with JSON in and out). Every new
+field reads with its default from JSON written before it. UniFFI gives the
+bools and numbers their defaults; the enums and `mini_window` have none, so
+Swift and Kotlin stand-ins that build `Settings`, `MiniPlayerSettings` or
+`LookSnapshot` name them. The C# mirror's new parameters are optional
+(`LookSnapshot.MiniWindow` null in a stand-in). `tests/contract/ffi-types.json`
+follows.
+
 ## Names
 
 The shells code against these names; they follow the Rust ones.

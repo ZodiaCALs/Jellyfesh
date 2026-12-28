@@ -1381,7 +1381,7 @@ Guide (Jellyfesh Web's `?e2e` unless the address also has `&plugins`).
 Each page has an icon in a tinted circle, its title, its text, then the controls,
 which are the ones of Settings › Sources and Settings › Extensions and do the same.
 At the foot: **Skip** (not on the last page), a dot for each page (for screen readers "Page 2 of
-5"), **Back** (from the second page) and **Next**, the suggested button, which is
+5"), **Back** (from the second page) and **Continue**, the suggested button, which is
 **Done** on the last page. ← and → turn the pages; a sign-in opened from the guide comes
 back to it.
 
