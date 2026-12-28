@@ -209,7 +209,9 @@ pub fn build() -> PlayerBar {
     open.set_valign(gtk::Align::Center);
     open.set_tooltip_text(Some(&tr("Open Now Playing")));
     open.connect_clicked(|_| window::open_now_playing(None));
-    // The heart follows the lines, in 32 px of its own.
+    // The heart follows the lines, in 32 px of its own, at the column's end
+    // whatever their length: it stays where it is from one line of the
+    // lyrics to the next.
     let heart = songheart::button();
 
     // Middle: the transport capsule above the seek bar.
@@ -364,7 +366,7 @@ pub fn build() -> PlayerBar {
     // to 340, and the lines take the rest (`layout::bar_columns`). Each
     // keeps to its own; the title, the artist and the translation end with
     // "…", the sung line fades.
-    open.set_halign(gtk::Align::Start);
+    open.set_hexpand(true);
     let start = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
     start.append(&open);
     start.append(&heart);
