@@ -1,7 +1,8 @@
 // Screenshots for CI (docs/testing.md, "Screenshots"). The main window's RootView is drawn with
 // sample data in a window styled as the app's own (a hidden title bar over the field, the traffic
 // lights where the system puts them), at the sizes and in the appearances that Now Playing and the
-// corners are checked at, and each picture is written as a PNG whose name ends in "-sample-data":
+// corners are checked at, then in each state of ScreenshotScenes.swift; each picture is written as a
+// PNG whose name ends in "-sample-data":
 // the library (two artists, six albums), the covers, the lyrics and the backdrops are invented
 // here, never read from a person's library. The real main window of the test host is captured
 // too, as the core left it (nothing playing), then with the same sample song on Now Playing.
@@ -44,14 +45,15 @@ final class ScreenshotTests: XCTestCase {
 
         // The test host's own window first, as the app's Window scene made it: anything that goes
         // wrong with the test's window below can then be told apart from the app's.
-        await shootRealWindow(sample: sample, folder: folder)
+        let ownWindowOnly = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+        await shootRealWindow(sample: sample, folder: folder, scenes: ownWindowOnly)
 
         // On macOS 26 (CI, Xcode 26.6) the test's own window, an NSHostingController's in a plain
         // NSWindow, widens pass after pass (NSHostingView sizing the window to its content) until
         // AppKit ends the test host with an Update Constraints exception, while the app's own
         // window, which its Window scene makes, keeps its size. Until that is understood, macOS 26
         // pictures the app's own window only.
-        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+        if ownWindowOnly {
             note("")
             note("macOS 26: the test's own window is left out; the pictures are the app's own window")
             try finish(folder: folder, media: media)
@@ -129,7 +131,28 @@ final class ScreenshotTests: XCTestCase {
             await shoot(name, window: stage, size: size, dark: dark, folder: folder, probe: false)
         }
 
+        // The rest, each from the library's Home and back (ScreenshotScenes.swift).
+        for scene in ScreenshotScene.all {
+            putBack(model, sample: sample, props: stage.props)
+            scene.setUp(model, sample, stage.props)
+            await shoot(scene.name, window: stage, size: scene.size, dark: scene.dark, scrolled: scene.scrolled,
+                        folder: folder, probe: false)
+        }
+
         try finish(folder: folder, media: media)
+    }
+
+    /// The library's Home with the sample song playing, everything as the app starts.
+    private func putBack(_ model: AppModel, sample: SampleLibrary, props: SceneProps?) {
+        props?.pointedLyric = nil
+        props?.locale = Locale(identifier: "en")
+        model.router.showNowPlaying(false, reduceMotion: true)
+        model.search.text = ""
+        model.search.clear()
+        model.settingsTab = .appearance
+        model.router.path = []
+        model.router.select(.home)
+        model.handle([sample.settings { _ in }, .look(.luminous)] + sample.events(backdrop: .artwork))
     }
 
     /// Writes diagnostics.txt and the README, and removes the sample media.
@@ -142,11 +165,13 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: Shots
 
-    private func shoot(_ name: String, window: ShotWindow, size: CGSize, dark: Bool, folder: URL, probe: Bool) async {
+    private func shoot(_ name: String, window: ShotWindow, size: CGSize, dark: Bool, scrolled: CGFloat = 0,
+                       folder: URL, probe: Bool) async {
         guard !grown else { return }
         window.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.resize(to: size)
         await settle()
+        await scroll(window.window, to: scrolled)
         let file = "\(name)-sample-data.png"
         note("")
         note("== \(file) (\(Int(size.width))×\(Int(size.height)) pt, \(dark ? "dark" : "light"))")
@@ -180,7 +205,27 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    private func shootRealWindow(sample: SampleLibrary, folder: URL) async {
+    /// Scrolls the page: the window's tallest list, when it is asked to be scrolled.
+    private func scroll(_ window: NSWindow, to offset: CGFloat) async {
+        guard offset > 0, let content = window.contentView else { return }
+        func lists(in view: NSView) -> [NSScrollView] {
+            view.subviews.flatMap { ($0 as? NSScrollView).map { [$0] } ?? lists(in: $0) }
+        }
+        func length(_ list: NSScrollView) -> CGFloat {
+            (list.documentView?.frame.height ?? 0) - list.contentView.bounds.height
+        }
+        guard let page = lists(in: content).max(by: { length($0) < length($1) }) else {
+            note("nothing to scroll")
+            return
+        }
+        page.contentView.scroll(to: CGPoint(x: 0, y: min(offset, max(length(page), 0))))
+        page.reflectScrolledClipView(page.contentView)
+        try? await Task.sleep(nanoseconds: 700_000_000)
+    }
+
+    /// `scenes`: the states of ScreenshotScenes.swift that this window can show too (macOS 26, where
+    /// it is the only one pictured).
+    private func shootRealWindow(sample: SampleLibrary, folder: URL, scenes: Bool) async {
         let real = AppModel.shared
         guard let window = real.system.mainWindow ?? NSApp.windows.first(where: {
             $0.isVisible && $0.contentView != nil && $0.title == "Jellyfesh"
@@ -216,6 +261,28 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertLessThan(window.frame.width, width + 1, "Now Playing widened the app's window: \(window.frame)")
         real.router.showNowPlaying(false, reduceMotion: true)
         real.router.panel = saved
+        if scenes {
+            let settings = real.settings.current
+            let look = real.look.state
+            let frame = window.frame
+            let props = SceneProps()
+            for scene in ScreenshotScene.all where scene.inOwnWindow {
+                putBack(real, sample: sample, props: nil)
+                scene.setUp(real, sample, props)
+                window.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
+                window.setContentSize(scene.size)
+                await settle()
+                await scroll(window, to: scene.scrolled)
+                note("")
+                note("== \(scene.name)-sample-data.png: the app's own window (its library is empty)")
+                note(Self.describe(window))
+                save(window, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
+            }
+            putBack(real, sample: sample, props: nil)
+            window.appearance = nil
+            window.setFrame(frame, display: true)
+            real.handle([.settings(settings), .look(look)])
+        }
         real.handle([.nowPlaying(nil), .queue(.empty), .playback(CoreState.offline.playback)])
     }
 
@@ -380,6 +447,17 @@ private final class ReportedFrames {
     var now: [String: CGRect] = [:]
 }
 
+/// The main window's view, with what a scene asks for besides.
+private struct SceneRoot: View {
+    var props: SceneProps
+
+    var body: some View {
+        RootView()
+            .environment(\.pointedLyric, props.pointedLyric)
+            .environment(\.locale, props.locale)
+    }
+}
+
 /// A window styled as the app's main window (`.windowStyle(.hiddenTitleBar)`): titled, closable,
 /// resizable, its content under a transparent title bar with the title hidden, holding RootView in
 /// a hosting controller that bridges toolbars and titles to the window as a scene's does.
@@ -387,6 +465,7 @@ private final class ReportedFrames {
 private final class ShotWindow {
     let window: NSWindow
     let frames = ReportedFrames()
+    let props = SceneProps()
 
     init(model: AppModel, size: CGSize) {
         window = NSWindow(
@@ -400,7 +479,7 @@ private final class ShotWindow {
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         let frames = self.frames
-        let root = RootView()
+        let root = SceneRoot(props: props)
             .stores(model)
             .onPreferenceChange(NowPlayingFrames.self) { reported in
                 MainActor.assumeIsolated { frames.now = reported }
@@ -522,245 +601,5 @@ enum WindowPicture {
             throw CocoaError(.fileWriteUnknown)
         }
         return data
-    }
-}
-
-/// The invented library the screenshots show: names, covers (gradients drawn here), lyrics and a
-/// backdrop and Blurred Cover made from the cover's colours in place of the core's bake.
-@MainActor
-private final class SampleLibrary {
-    struct Album {
-        var id: Int64
-        var title: String
-        var artist: String
-        var year: Int32
-        var from: (CGFloat, CGFloat, CGFloat)
-        var to: (CGFloat, CGFloat, CGFloat)
-        var tracks: [String]
-    }
-
-    static let albums: [Album] = [
-        Album(id: 1, title: "Slow Tide", artist: "Glass Harbour", year: 2025, from: (38, 132, 160), to: (22, 40, 92),
-              tracks: ["Morning Harbour", "Rope and Mast", "Lanterns", "Still Water"]),
-        Album(id: 2, title: "Paper Lanterns", artist: "Tidal Choir", year: 2024, from: (236, 132, 104),
-              to: (104, 60, 152), tracks: ["Night Ferry", "海の灯", "Salt Road"]),
-        Album(id: 3, title: "Harbour Lights", artist: "Glass Harbour", year: 2023, from: (120, 190, 140),
-              to: (24, 70, 80), tracks: ["Every Rope and Mast", "Low Water"]),
-        Album(id: 4, title: "Weathervane", artist: "Tidal Choir", year: 2022, from: (230, 200, 120),
-              to: (150, 70, 60), tracks: ["North Quay", "Gull Circles"]),
-        Album(id: 5, title: "Blue Hours", artist: "Glass Harbour", year: 2021, from: (110, 140, 230),
-              to: (40, 30, 110), tracks: ["Sounding", "Abyssal Plain"]),
-        Album(id: 6, title: "Cedar and Salt", artist: "Tidal Choir", year: 2020, from: (200, 120, 170),
-              to: (60, 40, 90), tracks: ["Paper Boats", "Lighthouse Keeper"]),
-    ]
-
-    static let lyrics = [
-        "Morning folds the harbour into light",
-        "Every rope and mast remembers night",
-        "Slow tide, carry me",
-        "Lanterns drift where the water ends",
-        "Gulls write circles over the pier",
-        "Hold the evening a little longer",
-        "Slow tide, carry me home",
-        "The ferry hums its one low note",
-    ]
-
-    let albumSummaries: [AlbumSummary]
-    let songs: [Song]
-    private let covers: [Int64: String]
-    private let backdrops: (light: String, dark: String, blurredLight: String, blurredDark: String)
-
-    init(media: URL) throws {
-        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
-        var covers: [Int64: String] = [:]
-        var summaries: [AlbumSummary] = []
-        var songs: [Song] = []
-        var nextSong: Int64 = 1
-        for album in Self.albums {
-            let cover = media.appendingPathComponent("cover-\(album.id).png")
-            try WindowPicture.png(Self.gradient(size: 600, from: album.from, to: album.to, disc: true)).write(to: cover)
-            covers[album.id] = cover.path
-            summaries.append(AlbumSummary(id: album.id, title: album.title, albumArtist: album.artist, year: album.year,
-                                          trackCount: UInt32(album.tracks.count), artworkHash: "cover-\(album.id)"))
-            for (index, title) in album.tracks.enumerated() {
-                songs.append(Song(id: nextSong, path: "/Music/\(album.artist)/\(album.title)/\(index + 1) \(title).flac",
-                                  title: title, artist: album.artist, album: album.title, albumArtist: album.artist,
-                                  albumID: album.id, trackNumber: UInt32(index + 1), year: album.year,
-                                  durationMs: UInt64(180_000 + 17_000 * index), sampleRate: 44_100, channels: 2,
-                                  bitDepth: 16, codec: "FLAC", artworkHash: "cover-\(album.id)"))
-                nextSong += 1
-            }
-        }
-        // In place of the core's bake (docs/design-tokens.md): the first cover's colours, toned into
-        // the light and dark bands, without detail.
-        let first = Self.albums[0]
-        func toned(_ c: (CGFloat, CGFloat, CGFloat), toward t: CGFloat, amount: CGFloat) -> (CGFloat, CGFloat, CGFloat) {
-            (c.0 + (t - c.0) * amount, c.1 + (t - c.1) * amount, c.2 + (t - c.2) * amount)
-        }
-        let paths = ["backdrop-light", "backdrop-dark", "blurred-light", "blurred-dark"].map {
-            media.appendingPathComponent("\($0).png")
-        }
-        try WindowPicture.png(Self.gradient(size: 256, from: toned(first.from, toward: 240, amount: 0.78),
-                                            to: toned(first.to, toward: 232, amount: 0.72), disc: false)).write(to: paths[0])
-        try WindowPicture.png(Self.gradient(size: 256, from: toned(first.from, toward: 14, amount: 0.62),
-                                            to: toned(first.to, toward: 10, amount: 0.5), disc: false)).write(to: paths[1])
-        try WindowPicture.png(Self.gradient(size: 96, from: toned(first.from, toward: 245, amount: 0.55),
-                                            to: toned(first.to, toward: 235, amount: 0.5), disc: true)).write(to: paths[2])
-        try WindowPicture.png(Self.gradient(size: 96, from: toned(first.from, toward: 12, amount: 0.45),
-                                            to: toned(first.to, toward: 8, amount: 0.35), disc: true)).write(to: paths[3])
-        backdrops = (paths[0].path, paths[1].path, paths[2].path, paths[3].path)
-        self.covers = covers
-        albumSummaries = summaries
-        self.songs = songs
-    }
-
-    /// The song on Now Playing: the first album's first song, a minute in, playing.
-    private var current: Song { songs[0] }
-    private let uid: UInt64 = 7
-
-    func client(backdrop: BackdropOption) -> FakeCoreClient {
-        let client = FakeCoreClient()
-        client.state = state(backdrop: backdrop)
-        client.albumsResult = albumSummaries
-        client.artistsResult = [
-            ArtistSummary(id: 1, name: "Glass Harbour", trackCount: UInt32(songs.filter { $0.artist == "Glass Harbour" }.count)),
-            ArtistSummary(id: 2, name: "Tidal Choir", trackCount: UInt32(songs.filter { $0.artist == "Tidal Choir" }.count)),
-        ]
-        client.songsResult = songs
-        client.songsByID = Dictionary(uniqueKeysWithValues: songs.map { ($0.id, $0) })
-        client.favoriteSet = [songs[0].reference, songs[5].reference]
-        client.rootsResult = ["/Music"]
-        client.statsResult = LibraryStatistics(roots: 1, tracks: UInt64(songs.count), albums: UInt64(albumSummaries.count),
-                                               artists: 2, artwork: UInt64(albumSummaries.count),
-                                               totalDurationMs: songs.reduce(0) { $0 + ($1.durationMs ?? 0) },
-                                               totalBytes: 412_000_000)
-        client.playlistsResult = [
-            PlaylistInfo(id: 1, name: "Evening Walk", entryCount: 3, durationMs: 624_000, updatedAtMs: 1_764_000_000_000,
-                         artworkHash: "cover-2"),
-            PlaylistInfo(id: 2, name: "Harbour Mornings", entryCount: 2, durationMs: 401_000,
-                         updatedAtMs: 1_763_000_000_000, artworkHash: "cover-1"),
-        ]
-        client.thumbnailPaths = Dictionary(uniqueKeysWithValues: covers.map { ("cover-\($0.key)", $0.value) })
-        let rows = songs.prefix(6).map { song in
-            SongRow(track: song.reference, title: song.title, artist: song.artist, album: song.album,
-                    durationMs: song.durationMs, artworkHash: song.artworkHash,
-                    favorite: client.favoriteSet.contains(song.reference), missing: false)
-        }
-        client.recentlyPlayedResult = Array(rows)
-        client.mostPlayedResult = Array(rows.reversed())
-        client.favoritesResult = rows.filter(\.favorite)
-        client.queueWindowResult = upNext
-        return client
-    }
-
-    /// The Now Playing Backdrop setting, as the core would report it.
-    func use(backdrop: BackdropOption, in model: AppModel) {
-        model.handle([.settings(settings(backdrop: backdrop))])
-    }
-
-    /// The sample song's slices, for a model that already runs (the test host's own).
-    func events(backdrop: BackdropOption) -> [CoreEvent] {
-        let state = state(backdrop: backdrop)
-        var events: [CoreEvent] = [.queue(state.queue), .playback(state.playback), .nowPlaying(state.nowPlaying)]
-        if let lyrics = state.lyrics { events.append(.lyrics(lyrics)) }
-        if let theme = state.theme { events.append(.theme(theme)) }
-        return events
-    }
-
-    /// The song playing with a title and names long enough for two lines each (invented).
-    var longNamesNowPlaying: NowPlayingInfo? {
-        var info = state(backdrop: .artwork).nowPlaying
-        info?.title = "Every Rope and Mast Remembers the Night the Harbour Lights Went Out"
-        info?.artist = "Glass Harbour with the Tidal Choir and the Weathervane Strings"
-        info?.album = "Slow Tide (Extended Harbour Edition, Remastered)"
-        return info
-    }
-
-    private var upNext: [QueueEntry] {
-        songs.dropFirst().prefix(8).enumerated().map { QueueEntry(uid: uid + 1 + UInt64($0.offset), track: $0.element.reference) }
-    }
-
-    private func settings(backdrop: BackdropOption) -> AppSettings {
-        var settings = AppSettings.defaults
-        settings.nowPlayingBackground = backdrop
-        return settings
-    }
-
-    private func state(backdrop: BackdropOption) -> CoreState {
-        let song = current
-        var state = CoreState.offline
-        let entry = QueueEntry(uid: uid, track: song.reference)
-        state.queue = QueueState(version: 1, length: UInt32(1 + upNext.count), position: 0, current: entry, shuffle: false,
-                                 repeatMode: .all, upNext: upNext)
-        state.nowPlaying = NowPlayingInfo(
-            uid: uid, track: song.reference, path: song.path, title: song.title, artist: song.artist, album: song.album,
-            durationMs: song.durationMs, artwork: covers[song.albumID ?? 1].map { ArtworkLocation.file(path: $0) },
-            format: StreamFormat(codec: "FLAC", sampleRate: 44_100, channels: 2,
-                                 durationUs: Int64(song.durationMs ?? 0) * 1_000, gapless: true, bitsPerSample: 16),
-            quality: AudioQuality(codec: "FLAC", sampleRateHz: 44_100, bitDepth: 16, channels: 2, lossless: true,
-                                  label: .lossless),
-            qualityNote: .filesPlayAsTheyAre
-        )
-        state.playback = PlaybackState(
-            version: 1, status: .playing,
-            anchor: Anchor(trackGeneration: 1, positionUs: 9_400_000, anchorMonoNs: 10_000_000_000, rate: 1,
-                           durationUs: Int64(song.durationMs ?? 0) * 1_000),
-            volume: 0.7, eq: EqualizerConfig(enabled: false, preampDb: 0, bands: []), replayGain: .off, preampDb: 0
-        )
-        let starts: [UInt32] = Self.lyrics.indices.map { UInt32($0) * 3_200 + 400 }
-        let lines = Self.lyrics.enumerated().map { index, text in
-            LyricsLine(id: UInt32(index), startMs: starts[index],
-                       endMs: index + 1 < starts.count ? starts[index + 1] : nil,
-                       text: text, words: [], background: [], direction: .leftToRight)
-        }
-        let timeline = LyricsTimeline(
-            lineStarts: starts,
-            lineEnds: Array(starts.dropFirst()) + [UInt32.max],
-            segmentStarts: starts,
-            segmentLines: starts.indices.map { UInt32($0) },
-            wordOffsets: Array(repeating: 0, count: starts.count + 1),
-            wordStarts: [],
-            wordEnds: []
-        )
-        state.lyrics = LyricsState(uid: uid,
-                                   document: LyricsDocument(language: "en", timing: .line, lines: lines, tracks: [],
-                                                            format: "lrc"),
-                                   timeline: timeline, origin: .sidecar(path: "/Music/sample.lrc"))
-        state.theme = ThemeState(
-            uid: uid, hue: FallbackTheme.hue, fromArtwork: false,
-            light: ThemePalette(hue: FallbackTheme.hue, colors: FallbackTheme.light),
-            dark: ThemePalette(hue: FallbackTheme.hue, colors: FallbackTheme.dark),
-            backdropLight: backdrops.light, backdropDark: backdrops.dark,
-            blurredCoverLight: backdrops.blurredLight, blurredCoverDark: backdrops.blurredDark
-        )
-        state.settings = settings(backdrop: backdrop)
-        state.libraryRevision = 1
-        return state
-    }
-
-    /// A square diagonal gradient between two colours (0–255), with a soft light disc when `disc`.
-    static func gradient(size: Int, from: (CGFloat, CGFloat, CGFloat), to: (CGFloat, CGFloat, CGFloat),
-                         disc: Bool) throws -> CGImage {
-        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        func color(_ c: (CGFloat, CGFloat, CGFloat), alpha: CGFloat = 1) -> CGColor {
-            CGColor(colorSpace: space, components: [c.0 / 255, c.1 / 255, c.2 / 255, alpha]) ?? CGColor(gray: 0.5, alpha: 1)
-        }
-        let side = CGFloat(size)
-        if let gradient = CGGradient(colorsSpace: space, colors: [color(from), color(to)] as CFArray, locations: [0, 1]) {
-            context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: side), end: CGPoint(x: side, y: 0), options: [])
-        }
-        if disc, let glow = CGGradient(colorsSpace: space,
-                                       colors: [color((255, 255, 255), alpha: 0.35), color((255, 255, 255), alpha: 0)] as CFArray,
-                                       locations: [0, 1]) {
-            let center = CGPoint(x: side * 0.62, y: side * 0.62)
-            context.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center,
-                                       endRadius: side * 0.3, options: [])
-        }
-        guard let image = context.makeImage() else { throw CocoaError(.fileWriteUnknown) }
-        return image
     }
 }

@@ -1,0 +1,159 @@
+// The states the screenshots show beside the first list of ScreenshotTests.swift: the lyrics as they
+// are sung (v0.1.2: a line in the middle of a word, a pause, the line under the pointer), the
+// buttons of every settings section and page header, and where the places are (ADR-0050). Each
+// says how the app gets there from the library's Home; the test puts everything back after it.
+
+import AppKit
+import SwiftUI
+@testable import Jellyfesh
+
+/// What a picture is asked for that the app itself has no state for.
+@MainActor
+@Observable
+final class SceneProps {
+    /// The lyric line the pointer is over (a test has no pointer).
+    var pointedLyric: Int?
+    /// The language of the words.
+    var locale = Locale(identifier: "en")
+}
+
+/// One state to picture.
+@MainActor
+struct ScreenshotScene {
+    var name: String
+    var size = CGSize(width: 1180, height: 760)
+    var dark = false
+    /// How far down the page is scrolled, in points.
+    var scrolled: CGFloat = 0
+    /// Also on macOS 26, in the app's own window, whose library is empty.
+    var inOwnWindow = false
+    var setUp: @MainActor (_ model: AppModel, _ sample: SampleLibrary, _ props: SceneProps) -> Void
+
+    static let all: [ScreenshotScene] = lyrics + buttons + layouts
+
+    // MARK: Lyrics
+
+    private static func sing(_ name: String, _ lyrics: TimedLyrics, atMs: Int64, dark: Bool = false,
+                             size: CGSize = CGSize(width: 1180, height: 760), pointed: Int? = nil, own: Bool = false,
+                             settings: @escaping (inout AppSettings) -> Void = { _ in }) -> ScreenshotScene {
+        ScreenshotScene(name: name, size: size, dark: dark, inOwnWindow: own) { model, sample, props in
+            model.handle([sample.settings {
+                $0.showTranslation = true
+                $0.showRomanization = true
+                settings(&$0)
+            }])
+            model.handle(sample.playing(lyrics, atMs: atMs))
+            model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+            props.pointedLyric = pointed
+        }
+    }
+
+    static let lyrics: [ScreenshotScene] = [
+        // "remembers", in the second row of a wrapped line.
+        sing("lyrics-word-light", SampleLibrary.sungLyrics, atMs: 7_050, own: true),
+        sing("lyrics-word-dark", SampleLibrary.sungLyrics, atMs: 7_050, dark: true, own: true),
+        // Between two lines: the line just sung stays, those before it stay dim.
+        sing("lyrics-gap-light", SampleLibrary.sungLyrics, atMs: 9_500),
+        // In a marked pause: the dots.
+        sing("lyrics-dots-dark", SampleLibrary.sungLyrics, atMs: 15_000, dark: true),
+        sing("lyrics-pointed-light", SampleLibrary.sungLyrics, atMs: 7_050, pointed: 2),
+        sing("lyrics-pointed-dark", SampleLibrary.sungLyrics, atMs: 7_050, dark: true, pointed: 2),
+        sing("lyrics-japanese-dark", SampleLibrary.sungInJapanese, atMs: 7_100, dark: true, own: true),
+        sing("lyrics-centred-light", SampleLibrary.sungLyrics, atMs: 7_050) { $0.lyricsAlign = .center },
+        sing("lyrics-large-light", SampleLibrary.sungLyrics, atMs: 7_050) { $0.lyricsSize = .large },
+    ]
+
+    // MARK: Buttons
+
+    private static func place(_ name: String, _ item: SidebarItem, size: CGSize = CGSize(width: 1180, height: 760),
+                              dark: Bool = false, scrolled: CGFloat = 0, own: Bool = false, route: Route? = nil,
+                              settings: ((inout AppSettings) -> Void)? = nil,
+                              look: ((inout LookState) -> Void)? = nil) -> ScreenshotScene {
+        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own) { model, sample, _ in
+            if let settings { model.handle([sample.settings(settings)]) }
+            if let look { model.handle([sample.look(look)]) }
+            model.router.select(item)
+            if let route { model.router.open(route) }
+        }
+    }
+
+    private static func section(_ name: String, _ tab: SettingsTab, scrolled: CGFloat = 0, dark: Bool = false,
+                                size: CGSize = CGSize(width: 1180, height: 760), own: Bool = false) -> ScreenshotScene {
+        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own) { model, _, _ in
+            model.settingsTab = tab
+            model.router.select(.settings)
+        }
+    }
+
+    static let buttons: [ScreenshotScene] = [
+        section("settings-appearance-2-light", .appearance, scrolled: 620, own: true),
+        section("settings-appearance-3-light", .appearance, scrolled: 1_240, own: true),
+        section("settings-appearance-4-light", .appearance, scrolled: 1_860),
+        section("settings-appearance-narrow-light", .appearance, scrolled: 620, size: CGSize(width: 600, height: 760)),
+        section("settings-playback-light", .playback, own: true),
+        section("settings-library-light", .library),
+        section("settings-downloads-light", .downloads),
+        section("settings-sources-dark", .sources, dark: true, own: true),
+        section("settings-extensions-light", .extensions),
+        section("settings-about-light", .about),
+        place("playlist-light", .playlists, route: .playlist(1)),
+        place("sidebar-low-light", .home, size: CGSize(width: 1180, height: 600)),
+        ScreenshotScene(name: "search-light") { model, sample, _ in
+            model.router.select(.search)
+            search("harbour", model, sample)
+        },
+    ]
+
+    private static func search(_ words: String, _ model: AppModel, _ sample: SampleLibrary) {
+        model.search.text = words
+        model.search.search(words)
+        if let request = model.search.request {
+            model.handle(sample.results(of: words, request: request))
+        }
+    }
+
+    // MARK: Layouts (ADR-0050)
+
+    private static let bar: (inout AppSettings) -> Void = { $0.navigation = .topBar }
+    private static let rail: (inout AppSettings) -> Void = { $0.navigation = .rail }
+    private static let compact: (inout AppSettings) -> Void = { $0.homeLayout = .compact }
+    private static let largeType: (inout LookState) -> Void = {
+        $0.customized = true
+        $0.textScale = 1.3
+    }
+
+    static let layouts: [ScreenshotScene] = [
+        place("top-bar-light", .home, own: true, settings: bar),
+        place("top-bar-dark", .albums, dark: true, own: true, settings: bar),
+        place("top-bar-wide-light", .albums, size: CGSize(width: 1440, height: 760), settings: bar),
+        place("top-bar-narrow-light", .songs, size: CGSize(width: 761, height: 700), settings: bar),
+        place("top-bar-large-type-dark", .playlists, size: CGSize(width: 1440, height: 760), dark: true, settings: bar,
+              look: largeType),
+        ScreenshotScene(name: "top-bar-japanese-light", size: CGSize(width: 1440, height: 760)) { model, sample, props in
+            props.locale = Locale(identifier: "ja")
+            model.handle([sample.settings(bar)])
+        },
+        ScreenshotScene(name: "top-bar-search-light") { model, sample, _ in
+            model.handle([sample.settings(bar)])
+            model.router.openSearch()
+            search("harbour", model, sample)
+        },
+        ScreenshotScene(name: "top-bar-settings-dark", dark: true, inOwnWindow: true) { model, sample, _ in
+            model.handle([sample.settings(bar)])
+            model.settingsTab = .appearance
+            model.router.select(.settings)
+        },
+        ScreenshotScene(name: "top-bar-now-playing-light", inOwnWindow: true) { model, sample, _ in
+            model.handle([sample.settings(bar)])
+            model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+        },
+        place("rail-light", .home, own: true, settings: rail),
+        place("rail-dark", .albums, dark: true, own: true, settings: rail),
+        place("rail-low-light", .songs, size: CGSize(width: 1000, height: 600), settings: rail),
+        place("home-compact-light", .home, settings: compact),
+        place("home-compact-dark", .home, dark: true, settings: { compact(&$0); rail(&$0) }),
+        place("home-compact-phone-light", .home, size: CGSize(width: 700, height: 760), settings: compact),
+        place("home-compact-large-type-light", .home, size: CGSize(width: 1180, height: 760), settings: compact,
+              look: largeType),
+    ]
+}
