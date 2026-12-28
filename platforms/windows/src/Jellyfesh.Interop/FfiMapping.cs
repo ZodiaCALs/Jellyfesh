@@ -315,7 +315,18 @@ public static class FfiMapping
 
     public static M.LyricTimelineData ToModel(F.LyricTimeline t) => new(
         t.LineStarts.ToArray(), t.LineEnds.ToArray(), t.SegmentStarts.ToArray(), t.SegmentLines.ToArray(),
-        t.WordOffsets.ToArray(), t.WordStarts.ToArray(), t.WordEnds.ToArray());
+        t.WordOffsets.ToArray(), t.WordStarts.ToArray(), t.WordEnds.ToArray())
+    {
+        LineKinds = List(t.LineKinds, k => k switch
+        {
+            F.LyricLineKind.Dots => M.LyricLineKind.Dots,
+            F.LyricLineKind.End => M.LyricLineKind.End,
+            _ => M.LyricLineKind.Words,
+        }),
+        PlaceStarts = t.PlaceStarts.ToArray(),
+        PlaceLines = t.PlaceLines.ToArray(),
+        PlaceCurrent = t.PlaceCurrent.ToArray(),
+    };
 
     public static M.ThemeState ToModel(F.ThemeSnapshot t) => new(
         t.Uid, t.Hue, t.FromArtwork, ToModel(t.Light), ToModel(t.Dark), t.BackdropLight, t.BackdropDark, t.BlurredCoverLight, t.BlurredCoverDark,
@@ -1387,7 +1398,23 @@ public static class FfiMapping
         new(a.TrackGeneration, a.PositionUs, a.AnchorMonoNs, a.Rate, a.DurationUs);
 
     public static F.LyricTimeline ToFfi(M.LyricTimelineData t) =>
-        new(t.LineStarts, t.LineEnds, t.SegmentStarts, t.SegmentLines, t.WordOffsets, t.WordStarts, t.WordEnds);
+        new(
+            t.LineStarts,
+            t.LineEnds,
+            t.SegmentStarts,
+            t.SegmentLines,
+            t.WordOffsets,
+            t.WordStarts,
+            t.WordEnds,
+            List(t.LineKinds, k => k switch
+            {
+                M.LyricLineKind.Dots => F.LyricLineKind.Dots,
+                M.LyricLineKind.End => F.LyricLineKind.End,
+                _ => F.LyricLineKind.Words,
+            }),
+            t.PlaceStarts,
+            t.PlaceLines,
+            t.PlaceCurrent);
 
     private static TOut[] List<TIn, TOut>(IReadOnlyList<TIn>? items, Func<TIn, TOut> map)
     {

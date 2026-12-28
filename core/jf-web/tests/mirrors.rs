@@ -118,6 +118,11 @@ fn settings_share_the_cores_names_and_defaults() {
         "fluid_motion",
         "vinyl",
         "welcome_seen",
+        "plugin_guide_seen",
+        "opening_animation",
+        "navigation",
+        "home_layout",
+        "lyrics_gradual",
     ];
     for key in shared {
         assert_eq!(ours[key], core[key], "{key}");
@@ -156,10 +161,32 @@ fn settings_share_the_cores_names_and_defaults() {
             ..Default::default()
         },
         radio_explore: jf_core::RadioExplore::Familiar,
+        navigation: jf_core::Navigation::TopBar,
+        home_layout: jf_core::HomeLayout::Compact,
+        mini_player: jf_core::MiniPlayerSettings {
+            layout: jf_core::MiniPlayerLayout::Cover,
+            shape: jf_core::MiniPlayerShape::Capsule,
+            size: jf_core::MiniPlayerSize::Custom,
+            width: 260,
+            height: 260,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let loaded: WebSettings = serde_json::from_value(as_json(&core_settings)).unwrap();
     assert_eq!(loaded.radio_explore, jf_radio::Explore::Familiar);
+    assert_eq!(
+        (loaded.navigation, loaded.home_layout),
+        (
+            jf_web::settings::Navigation::TopBar,
+            jf_web::settings::HomeLayout::Compact
+        )
+    );
+    assert_eq!(as_json(&loaded.mini_player), as_json(&core_settings.mini_player));
+    for navigation in [jf_core::Navigation::Rail, jf_core::Navigation::Sidebar] {
+        let ours: jf_web::settings::Navigation = serde_json::from_value(as_json(&navigation)).unwrap();
+        assert_eq!(as_json(&ours), as_json(&navigation));
+    }
     // The streaming levels are the core's, with the same JSON.
     for (ours, core) in [
         (
