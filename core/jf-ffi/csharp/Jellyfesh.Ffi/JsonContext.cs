@@ -30,6 +30,9 @@ namespace Jellyfesh.Ffi;
 [JsonSerializable(typeof(StoreEntitlement))]
 [JsonSerializable(typeof(LyricsBar))]
 [JsonSerializable(typeof(LyricTimeline))]
+[JsonSerializable(typeof(MiniWindow))]
+[JsonSerializable(typeof(WindowRect))]
+[JsonSerializable(typeof(WindowDock))]
 [JsonSerializable(typeof(IReadOnlyList<Track>))]
 [JsonSerializable(typeof(IReadOnlyList<Album>))]
 [JsonSerializable(typeof(IReadOnlyList<Artist>))]
@@ -317,6 +320,10 @@ public partial class JellyfeshJsonContext : JsonSerializerContext
 [JsonSerializable(typeof(AddressArgs))]
 [JsonSerializable(typeof(TemplateArgs))]
 [JsonSerializable(typeof(EditTemplateArgs))]
+[JsonSerializable(typeof(MiniWindowSizedArgs))]
+[JsonSerializable(typeof(MiniWindowDockArgs))]
+[JsonSerializable(typeof(MiniWindowFirstPlaceArgs))]
+[JsonSerializable(typeof(MiniWindowResizedArgs))]
 [JsonSerializable(typeof(ErrorJson))]
 [JsonSerializable(typeof(SecretRequest))]
 [JsonSerializable(typeof(SecretAnswer))]
@@ -367,6 +374,14 @@ internal sealed record AddressArgs(string Address);
 internal sealed record TemplateArgs(string Template);
 
 internal sealed record EditTemplateArgs(string Template, TemplateEdit Edit);
+
+internal sealed record MiniWindowSizedArgs(MiniWindow Window, float Width, float Height);
+
+internal sealed record MiniWindowDockArgs(WindowRect Window, IReadOnlyList<WindowScreen> Screens);
+
+internal sealed record MiniWindowFirstPlaceArgs(float Width, float Height, WindowScreen Screen);
+
+internal sealed record MiniWindowResizedArgs(WindowRect Window, float Width, float Height, IReadOnlyList<WindowScreen> Screens);
 
 /// <summary>A secret store request from the core: op is get, set or delete.</summary>
 internal sealed record SecretRequest(string Op, string Key, string? Value);
