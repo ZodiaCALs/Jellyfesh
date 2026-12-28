@@ -194,13 +194,15 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
 }
 
 /// Lyrics as the core hands them over: a document and the timeline the core makes of it (the rules
-/// of jf-lyrics' `LyricDoc::timeline`: a line is active from its start to its end, and of several
-/// the one that started last).
+/// of jf-lyrics' `LyricDoc::timeline_until`: a line is active from its start to its end, of several
+/// the one that started last; and where the lyrics stay in the pauses). LyricsTests.swift holds it
+/// against the core's own contract.
 struct TimedLyrics {
     var document: LyricsDocument
     var timeline: LyricsTimeline
 
-    init(_ lines: [LyricsLine], language: String? = "en", tracks: [LyricsAuxTrack] = []) {
+    /// `endMs`: when the song ends, if that is known.
+    init(_ lines: [LyricsLine], language: String? = "en", tracks: [LyricsAuxTrack] = [], endMs: UInt32? = nil) {
         let synced = lines.contains { $0.startMs != nil }
         let worded = lines.contains { !$0.words.isEmpty }
         document = LyricsDocument(language: language, timing: !synced ? .unsynced : worded ? .word : .line, lines: lines,
@@ -226,10 +228,48 @@ struct TimedLyrics {
         }
         var offsets: [UInt32] = [0]
         for line in lines { offsets.append((offsets.last ?? 0) + UInt32(line.words.count)) }
+
+        // Where the lyrics stay (docs/lyrics-model.md, "The current line").
+        let blank = lines.map { $0.text.isEmpty && $0.words.isEmpty && $0.background.isEmpty }
+        var kinds: [LyricsLineKind] = blank.map { $0 ? .end : .words }
+        var places: [(start: UInt32, line: UInt32, current: Bool)] = []
+        func put(_ start: UInt32, _ line: UInt32, _ current: Bool) {
+            if let last = places.last, last.line == line, last.current == current { return }
+            places.append((start, line, current))
+        }
+        func isSung(_ k: Int) -> Bool { segmentLines[k] != none && !blank[Int(segmentLines[k])] }
+        let count = segmentStarts.count
+        var held = none
+        var k = 0
+        while k < count {
+            let start = segmentStarts[k]
+            if isSung(k) {
+                held = segmentLines[k]
+                put(start, held, true)
+                k += 1
+                continue
+            }
+            let next = (k..<count).first(where: isSung)
+            let mark = (k..<(next ?? count)).first {
+                segmentLines[$0] != none && starts[Int(segmentLines[$0])] == segmentStarts[$0]
+            }
+            let end = next.map { segmentStarts[$0] }
+            if let mark, let end, end - segmentStarts[mark] >= 4_000 {
+                if mark > k { put(start, held, held != none) }
+                put(segmentStarts[mark], segmentLines[mark], true)
+                kinds[Int(segmentLines[mark])] = .dots
+            } else {
+                let isLong = (end ?? endMs).map { $0 > start && $0 - start >= 8_000 } ?? true
+                put(start, held, held != none && !isLong)
+            }
+            k = next ?? count
+        }
         timeline = LyricsTimeline(lineStarts: starts, lineEnds: ends, segmentStarts: segmentStarts,
                                   segmentLines: segmentLines, wordOffsets: offsets,
                                   wordStarts: lines.flatMap { $0.words.map(\.startMs) },
-                                  wordEnds: lines.flatMap { $0.words.map(\.endMs) })
+                                  wordEnds: lines.flatMap { $0.words.map(\.endMs) }, lineKinds: kinds,
+                                  placeStarts: places.map(\.start), placeLines: places.map(\.line),
+                                  placeCurrent: places.map(\.current))
     }
 }
 

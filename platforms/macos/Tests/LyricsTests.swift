@@ -1,22 +1,19 @@
-// The lyrics views' rules (docs/macos.md, "Lyrics"): which line is the current one between two lines
-// (Support/LyricPlaces.swift, the same cases as the other apps' tests), the pieces and the sweep of a
-// line whose words are timed (Support/LyricPieces.swift), and what a click on a line does. The views
-// themselves are drawn and clicked in LyricLineTests.swift.
+// The lyrics views' rules (docs/macos.md, "Lyrics"): how the lines look where the core says the lyrics
+// stay (CoreClient/DrawingTime.swift, Support/LyricsLayout.swift), the pieces and the sweep of a line
+// whose words are timed (Support/LyricPieces.swift), and what a click on a line does. The rule for the
+// pauses itself is the core's, with its own tests. The views are drawn and clicked in
+// LyricLineTests.swift.
 
 import XCTest
 @testable import Jellyfesh
 
-final class LyricPlacesTests: XCTestCase {
-    private func rule(for lyrics: TimedLyrics, endMs: UInt32? = nil) -> LyricPlaces {
-        LyricPlaces(lines: lyrics.document.lines, timeline: lyrics.timeline, endMs: endMs)
-    }
-
+final class LyricPlaceTests: XCTestCase {
     /// How the lines on show look at a time: + the current one, - sung, . to come.
-    private func look(_ places: LyricPlaces, _ ms: UInt32) -> String {
-        let place = places.place(atMs: ms)
+    private func look(_ lyrics: TimedLyrics, _ ms: UInt32) -> String {
+        let place = lyrics.timeline.place(atMs: ms)
         var look = ""
-        for index in places.kinds.indices where places.kinds[index] != .end {
-            switch place.role(of: index) {
+        for index in lyrics.document.lines.indices where lyrics.timeline.kind(of: index) != .end {
+            switch LyricsLayout.role(of: index, at: place) {
             case .active: look += "+"
             case .sung: look += "-"
             case .upcoming: look += "."
@@ -25,222 +22,125 @@ final class LyricPlacesTests: XCTestCase {
         return look
     }
 
-    // MARK: Between two lines
+    /// The line the pane keeps at its anchor.
+    private func scrollLine(_ lyrics: TimedLyrics, _ ms: UInt32) -> Int? {
+        lyrics.timeline.scrollLine(at: lyrics.timeline.place(atMs: ms))
+    }
 
     func testTheLineJustSungStaysTheCurrentOneUntilTheNextBegins() {
-        let places = rule(for: TimedLyrics([
+        let song = TimedLyrics([
             Fixture.line("Morning light", 1_000, 3_000), Fixture.line("Evening tide", 5_000, 7_000),
             Fixture.line("Night", 7_000, 9_000),
-        ]))
-        XCTAssertEqual(places.place(atMs: 999), .nowhere)
-        XCTAssertEqual(look(places, 999), "...")
-        XCTAssertEqual(look(places, 1_000), "+..")
-        XCTAssertEqual(look(places, 2_999), "+..")
-        // The gap from 3 to 5 seconds changes nothing.
-        XCTAssertEqual(places.place(atMs: 4_999), places.place(atMs: 1_000))
-        XCTAssertEqual(look(places, 4_999), "+..")
-        XCTAssertEqual(look(places, 5_000), "-+.")
-        XCTAssertEqual(look(places, 7_000), "--+")
+        ])
+        XCTAssertEqual(song.timeline.place(atMs: 999), .nowhere)
+        XCTAssertEqual(look(song, 999), "...")
+        XCTAssertEqual(look(song, 1_000), "+..")
+        // The pause from 3 to 5 seconds changes nothing.
+        XCTAssertNil(song.timeline.position(atMs: 4_999).line)
+        XCTAssertEqual(song.timeline.place(atMs: 4_999), song.timeline.place(atMs: 1_000))
+        XCTAssertEqual(look(song, 4_999), "+..")
+        XCTAssertEqual(look(song, 5_000), "-+.")
+        XCTAssertEqual(look(song, 7_000), "--+")
     }
 
-    func testALongGapDimsTheLineAndTheListStaysWhereItIs() {
-        XCTAssertEqual(LyricPlaces.longGapMs, 8_000)
-        let long = rule(for: TimedLyrics([
+    func testALongPauseDimsTheLineAndTheListStaysWhereItIs() {
+        let song = TimedLyrics([
             Fixture.line("Morning light", 1_000, 3_000), Fixture.line("Evening tide", 11_000, 13_000),
-        ]))
-        XCTAssertEqual(look(long, 2_999), "+.")
-        XCTAssertEqual(look(long, 3_000), "-.", "the lines sung stay dim: none looks as one to come")
-        XCTAssertEqual(look(long, 10_999), "-.")
-        XCTAssertEqual(long.scrollLine(at: long.place(atMs: 10_999)), 0, "nothing moves")
-        XCTAssertEqual(look(long, 11_000), "-+")
-
-        let shorter = rule(for: TimedLyrics([
-            Fixture.line("Morning light", 1_000, 3_000), Fixture.line("Evening tide", 10_999, 13_000),
-        ]))
-        XCTAssertEqual(look(shorter, 10_998), "+.")
+        ])
+        XCTAssertEqual(look(song, 2_999), "+.")
+        XCTAssertEqual(look(song, 3_000), "-.", "the lines sung stay dim: none looks as one to come")
+        XCTAssertEqual(look(song, 10_999), "-.")
+        XCTAssertEqual(scrollLine(song, 10_999), 0, "nothing moves")
+        XCTAssertEqual(look(song, 11_000), "-+")
     }
 
-    // MARK: Instrumentals the lyrics mark
-
-    func testAMarkedInstrumentalIsTheCurrentLineAsDots() {
-        XCTAssertEqual(LyricPlaces.markedGapMs, 4_000)
-        let places = rule(for: TimedLyrics([
+    func testAnInstrumentalIsTheCurrentLineAsDots() {
+        let song = TimedLyrics([
             Fixture.line("Morning light", 1_000, 3_000), Fixture.line("", 3_000, 7_000),
             Fixture.line("Evening tide", 7_000),
-        ]))
-        XCTAssertEqual(places.kinds, [.words, .dots, .words])
-        XCTAssertEqual(look(places, 2_999), "+..")
-        XCTAssertEqual(places.place(atMs: 3_000).line, 1)
-        XCTAssertEqual(look(places, 3_000), "-+.")
-        XCTAssertEqual(look(places, 7_000), "--+")
+        ])
+        XCTAssertEqual((0..<3).map(song.timeline.kind(of:)), [.words, .dots, .words])
+        XCTAssertEqual((0..<3).map(song.timeline.row(of:)), [0, 1, 2])
+        XCTAssertEqual(look(song, 2_999), "+..")
+        XCTAssertEqual(look(song, 3_000), "-+.")
+        XCTAssertEqual(look(song, 7_000), "--+")
     }
 
-    func testAShortMarkOnlySaysWhereTheLineBeforeItEnds() {
-        let places = rule(for: TimedLyrics([
+    func testALineThatOnlyEndsAnotherIsNotShown() {
+        let song = TimedLyrics([
             Fixture.line("Morning light", 1_000, 3_000), Fixture.line("", 3_000, 6_900),
             Fixture.line("Evening tide", 6_900),
-        ]))
-        XCTAssertEqual(places.kinds, [.words, .end, .words], "it is not shown")
-        XCTAssertEqual(places.rows, [0, 1, 1], "and takes no row of its own")
-        XCTAssertEqual(places.place(atMs: 3_000).line, 0)
-        XCTAssertEqual(look(places, 3_000), "+.")
-        XCTAssertEqual(look(places, 6_899), "+.")
-        XCTAssertEqual(look(places, 6_900), "-+")
-    }
-
-    func testAnInstrumentalStartsWhereTheLyricsPutIt() {
-        let places = rule(for: TimedLyrics([
-            Fixture.line("Morning light", 1_000, 2_000,
-                         words: Fixture.words(["Morning", "light"], from: 1_000, each: 500)),
-            Fixture.line("", 5_000, 12_000), Fixture.line("Evening tide", 12_000),
-        ]))
-        XCTAssertEqual(look(places, 2_000), "+..")
-        XCTAssertEqual(look(places, 4_999), "+..")
-        XCTAssertEqual(look(places, 5_000), "-+.")
-        XCTAssertEqual(look(places, 12_000), "--+")
-    }
-
-    func testAGapHasOneRowOfDotsHoweverManyMarks() {
-        let places = rule(for: TimedLyrics([
-            Fixture.line("Morning light", 1_000, 3_000), Fixture.line("", 3_000, 6_000),
-            Fixture.line("", 6_000, 12_000), Fixture.line("Evening tide", 12_000),
-        ]))
-        XCTAssertEqual(places.kinds, [.words, .dots, .end, .words])
-        XCTAssertEqual(places.place(atMs: 6_000), places.place(atMs: 3_000))
-        XCTAssertEqual(places.place(atMs: 11_999).line, 1)
-    }
-
-    func testAnInstrumentalMayComeFirst() {
-        let intro = rule(for: TimedLyrics([Fixture.line("", 0, 9_000), Fixture.line("Morning light", 9_000)]))
-        XCTAssertEqual(intro.kinds, [.dots, .words])
-        XCTAssertEqual(look(intro, 0), "+.")
-
-        let short = rule(for: TimedLyrics([Fixture.line("", 0, 2_000), Fixture.line("Morning light", 2_000)]))
-        XCTAssertEqual(short.kinds, [.end, .words])
-        XCTAssertNil(short.place(atMs: 0).line)
-        XCTAssertEqual(look(short, 0), ".")
-        XCTAssertEqual(short.scrollLine(at: short.place(atMs: 0)), 1, "the list waits at the first line on show")
-    }
-
-    func testALineOfBackgroundVocalsAloneIsNoInstrumental() {
-        let places = rule(for: TimedLyrics([
-            Fixture.line("Morning light", 1_000, 3_000),
-            Fixture.line("", 3_000, 9_000, background: Fixture.words(["ooh"], from: 3_000, each: 1_000)),
-            Fixture.line("Evening tide", 9_000, 11_000),
-        ]))
-        XCTAssertEqual(places.kinds, [.words, .words, .words])
-    }
-
-    // MARK: After the last line
-
-    func testTheLastLineStaysToANearEndAndDimsBeforeAFarOne() {
-        let song = TimedLyrics([
-            Fixture.line("Morning light", 1_000, 3_000), Fixture.line("Evening tide", 4_000, 6_000),
         ])
-        XCTAssertEqual(look(rule(for: song, endMs: 13_999), 13_998), "-+")
-        XCTAssertEqual(look(rule(for: song, endMs: 14_000), 6_000), "--")
-        XCTAssertEqual(rule(for: song, endMs: 14_000).place(atMs: 14_000).line, 1)
-        XCTAssertEqual(look(rule(for: song), 6_000), "--", "an end that is not known is far")
-
-        let open = TimedLyrics([Fixture.line("Morning light", 1_000, 3_000), Fixture.line("Evening tide", 3_000)])
-        XCTAssertEqual(look(rule(for: open, endMs: 60_000), 59_999), "-+",
-                       "a line without an end is sung to the song's")
+        XCTAssertEqual((0..<3).map(song.timeline.kind(of:)), [.words, .end, .words])
+        XCTAssertEqual((0..<3).map(song.timeline.row(of:)), [0, 1, 1], "and takes no row of its own")
+        XCTAssertEqual(look(song, 6_899), "+.")
+        XCTAssertEqual(look(song, 6_900), "-+")
     }
 
-    func testNoDotsAfterTheLastLine() {
-        let song = TimedLyrics([Fixture.line("Morning light", 1_000, 3_000), Fixture.line("", 3_000)])
-        XCTAssertEqual(rule(for: song, endMs: 60_000).kinds, [.words, .end], "nothing more is coming")
-        XCTAssertEqual(look(rule(for: song, endMs: 60_000), 2_999), "+")
-        XCTAssertEqual(look(rule(for: song, endMs: 60_000), 3_000), "-")
-        XCTAssertEqual(look(rule(for: song, endMs: 10_000), 9_999), "+")
+    func testTheListWaitsAtTheFirstLineOnShow() {
+        let song = TimedLyrics([Fixture.line("", 0, 2_000), Fixture.line("Morning light", 2_000)])
+        XCTAssertNil(song.timeline.place(atMs: 0).line)
+        XCTAssertEqual(look(song, 0), ".")
+        XCTAssertEqual(scrollLine(song, 0), 1)
     }
-
-    // MARK: Two voices, and every change
 
     func testTheShorterOfTwoVoicesDoesNotLookLikeOneToCome() {
-        let places = rule(for: TimedLyrics([
+        let song = TimedLyrics([
             Fixture.line("Morning light, morning light", 1_000, 9_000), Fixture.line("and evening", 3_000, 5_000),
             Fixture.line("Night", 12_000, 14_000),
-        ]))
-        XCTAssertEqual(look(places, 2_000), "+..")
-        XCTAssertEqual(look(places, 4_000), "-+.")
-        XCTAssertEqual(look(places, 6_000), "+-.", "back to the longer line; the shorter one is over")
-        XCTAssertEqual(places.scrollLine(at: places.place(atMs: 6_000)), 0, "the one being sung, not the last begun")
-        XCTAssertEqual(look(places, 9_500), "+-.")
-        XCTAssertEqual(places.bar(atMs: 9_500).next, 2)
-        XCTAssertEqual(look(places, 12_000), "--+")
-    }
-
-    func testThePlacesChangeOnlyWhereTheTimelineDoes() {
-        // The views wake at the timeline's own changes (LyricsSchedule) and miss none of these.
-        let songs = [
-            TimedLyrics([
-                Fixture.line("", 0, 9_000), Fixture.line("One", 9_000, 10_000), Fixture.line("", 10_000, 11_000),
-                Fixture.line("Two", 11_000, 20_000), Fixture.line("", 20_000, 31_000),
-                Fixture.line("Three", 31_000, 33_000), Fixture.line("", 33_000),
-            ]),
-            TimedLyrics([
-                Fixture.line("One", 1_000, 9_000), Fixture.line("two", 3_000, 5_000),
-                Fixture.line("Three", 12_000, 14_000), Fixture.line("Four", 30_000, 31_000),
-            ]),
-            TimedLyrics([
-                Fixture.line("one two", 1_000, 2_000, words: Fixture.words(["one", "two"], from: 1_000, each: 500)),
-                Fixture.line("three four", 4_000, 5_000,
-                             words: Fixture.words(["three", "four"], from: 4_000, each: 400)),
-                Fixture.line("five six", 20_000),
-            ]),
-        ]
-        for song in songs {
-            let places = rule(for: song, endMs: 40_000)
-            var changes = 0
-            for ms in UInt32(1)...40_000 where places.place(atMs: ms) != places.place(atMs: ms - 1) {
-                changes += 1
-                XCTAssertEqual(song.timeline.nextChange(afterMs: ms - 1), ms)
-            }
-            XCTAssertGreaterThan(changes, 3)
-        }
+        ])
+        XCTAssertEqual(look(song, 2_000), "+..")
+        XCTAssertEqual(look(song, 4_000), "-+.")
+        XCTAssertEqual(look(song, 6_000), "+-.", "back to the longer line; the shorter one is over")
+        XCTAssertEqual(scrollLine(song, 6_000), 0, "the one being sung, not the last begun")
+        XCTAssertEqual(look(song, 9_500), "+-.")
+        XCTAssertEqual(look(song, 12_000), "--+")
     }
 
     func testLyricsWithoutTimesHaveNoPlaces() {
-        let places = rule(for: TimedLyrics([Fixture.line("One", nil), Fixture.line("Two", nil)]), endMs: 60_000)
-        XCTAssertEqual(places.place(atMs: 10_000), .nowhere)
-        XCTAssertNil(places.bar(atMs: 10_000).line)
+        let song = TimedLyrics([Fixture.line("One", nil), Fixture.line("Two", nil)], endMs: 60_000)
+        XCTAssertEqual(song.timeline.place(atMs: 10_000), .nowhere)
+        XCTAssertNil(song.timeline.bar(atMs: 10_000).line)
+        XCTAssertEqual(song.timeline.kind(of: 1), .words)
+        XCTAssertEqual(song.timeline.row(of: 1), 1)
     }
 
-    // MARK: The one-line views
-
-    func testTheBarIsTheCoresWhereTheLyricsMarkNothing() {
-        let song = TimedLyrics([
-            Fixture.line("one two", 1_000, 2_000, words: Fixture.words(["one", "two"], from: 1_000, each: 500)),
-            Fixture.line("three four", 4_000, 5_000, words: Fixture.words(["three", "four"], from: 4_000, each: 400)),
-            Fixture.line("five six", 8_000),
-        ])
-        let places = rule(for: song)
-        for ms in stride(from: UInt32(0), through: 9_000, by: 125) {
-            XCTAssertEqual(places.bar(atMs: ms), song.timeline.bar(atMs: ms), "at \(ms)")
+    /// The lyrics the tests make have the arrays the core makes, pauses included: the golden documents
+    /// of core/jf-lyrics against the contract recorded from them.
+    func testTheTestsLyricsAreAsTheCoreMakesThem() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() } // the file, Tests, macos, platforms
+        func json(_ path: String) throws -> [String: Any] {
+            let data = try Data(contentsOf: root.appendingPathComponent(path))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         }
-    }
-
-    func testTheBarKeepsTheLineAllOfItSungThroughTheMarkForItsEnd() {
-        let places = rule(for: TimedLyrics([
-            Fixture.line("one two", 1_000, 2_000, words: Fixture.words(["one", "two"], from: 1_000, each: 500)),
-            Fixture.line("", 2_000, 4_000), Fixture.line("three", 4_000),
-        ]))
-        XCTAssertEqual(places.bar(atMs: 1_750), LyricsBarState(line: 0, next: 2, words: [1, 0.5], lineProgress: 0.75))
-        XCTAssertEqual(places.bar(atMs: 3_000), LyricsBarState(line: 0, next: 2, words: [1, 1], lineProgress: 1))
-        XCTAssertEqual(places.bar(atMs: 4_000).line, 2)
-        XCTAssertNil(places.bar(atMs: 4_000).next)
-    }
-
-    func testTheBarShowsAnInstrumentalWithTheNextLine() {
-        let places = rule(for: TimedLyrics([
-            Fixture.line("One", 1_000, 3_000), Fixture.line("", 3_000, 12_000), Fixture.line("Two", 12_000),
-        ]))
-        XCTAssertNil(places.bar(atMs: 500).line)
-        XCTAssertEqual(places.bar(atMs: 500).next, 0)
-        XCTAssertEqual(places.bar(atMs: 5_000).line, 1)
-        XCTAssertEqual(places.kinds[1], .dots)
-        XCTAssertEqual(places.bar(atMs: 5_000).next, 2)
+        func ms(_ value: Any?) -> UInt32? { (value as? NSNumber)?.uint32Value }
+        func words(_ value: Any?) -> [LyricsWord] {
+            (value as? [[String: Any]] ?? []).map {
+                LyricsWord(startMs: ms($0["start_ms"]) ?? 0, endMs: ms($0["end_ms"]) ?? 0,
+                           text: $0["text"] as? String ?? "", joinsNext: $0["joins_next"] as? Bool ?? false)
+            }
+        }
+        let cases = try XCTUnwrap(json("tests/contract/lyrics-cursor.json")["cases"] as? [[String: Any]])
+        for name in ["lrc/basic", "lrc/enhanced_words", "lrc/pauses"] {
+            let document = try json("core/jf-lyrics/tests/golden/\(name).json")
+            let lines = try XCTUnwrap(document["lines"] as? [[String: Any]]).map {
+                Fixture.line($0["text"] as? String ?? "", ms($0["start_ms"]), ms($0["end_ms"]),
+                             words: words($0["words"]), background: words($0["background"]))
+            }
+            let timeline = TimedLyrics(lines).timeline
+            let recorded = try XCTUnwrap(cases.first { $0["name"] as? String == "\(name).lrc" })
+            for query in try XCTUnwrap(recorded["queries"] as? [[String: Any]]) {
+                let t = try XCTUnwrap(ms(query["t"]))
+                let place = timeline.place(atMs: t)
+                XCTAssertEqual(place.line, (query["place"] as? NSNumber)?.intValue, "\(name): place at \(t)")
+                XCTAssertEqual(place.current, query["current"] as? Bool, "\(name): current at \(t)")
+                XCTAssertEqual(timeline.position(atMs: t).line, (query["line"] as? NSNumber)?.intValue,
+                               "\(name): line at \(t)")
+            }
+            let kinds = try XCTUnwrap((recorded["timeline"] as? [String: Any])?["line_kinds"] as? [String])
+            XCTAssertEqual(lines.indices.map { "\(timeline.kind(of: $0))" }, kinds.map { $0.lowercased() }, name)
+        }
     }
 }
 
@@ -395,14 +295,14 @@ final class LyricSweepTests: XCTestCase {
                          direction: .rightToLeft),
         ])
         let lines = song.document.lines
-        let places = LyricPlaces(lines: lines, timeline: song.timeline, endMs: nil)
         func sweep(_ index: Int, _ ms: UInt32, moving: Bool = true) -> LyricSweep? {
-            LyricSweep(line: lines[index], index: index, places: places, atMs: ms, moving: moving)
+            LyricSweep(line: lines[index], index: index, timeline: song.timeline, atMs: ms, moving: moving)
         }
         XCTAssertNil(sweep(0, 999), "it has not begun")
         XCTAssertEqual(sweep(0, 1_250)?.drawn, [0.5, 0])
         XCTAssertEqual(sweep(0, 1_250)?.live, true)
         XCTAssertEqual(sweep(0, 1_250)?.fills(atMs: 1_375), [0.75, 0], "each frame reads its own time")
+        XCTAssertEqual(sweep(0, 1_250)?.fills(atMs: 3_001), [1, 1], "the next line has begun: this one is sung")
         XCTAssertEqual(sweep(0, 1_250, moving: false)?.live, false)
         XCTAssertEqual(sweep(0, 1_250, moving: false)?.fills(atMs: 1_375), [0.5, 0], "paused, it stands still")
         XCTAssertNil(sweep(0, 2_000), "every word is sung: the line shows whole")
@@ -415,8 +315,8 @@ final class LyricSweepTests: XCTestCase {
         let words = [LyricsWord(startMs: 1_000, endMs: 1_200, text: "one", joinsNext: false),
                      LyricsWord(startMs: 2_000, endMs: 2_200, text: "two", joinsNext: false)]
         let song = TimedLyrics([Fixture.line("one two", 1_000, 3_000, words: words)])
-        let places = LyricPlaces(lines: song.document.lines, timeline: song.timeline, endMs: nil)
-        let sweep = LyricSweep(line: song.document.lines[0], index: 0, places: places, atMs: 1_500, moving: true)
+        let sweep = LyricSweep(line: song.document.lines[0], index: 0, timeline: song.timeline, atMs: 1_500,
+                               moving: true)
         XCTAssertEqual(sweep?.drawn, [1, 0])
         XCTAssertEqual(sweep?.live, false)
     }

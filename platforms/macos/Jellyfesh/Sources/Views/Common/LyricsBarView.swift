@@ -1,10 +1,10 @@
 // The lyrics bar (ADR-0022 §6, docs/ui.md "Lyrics, word by word"): with Show Lyrics Bar on and
 // timed lyrics, the player bar shows the line being sung under the title, filling word by word in
 // the highlight colour (and its translation when Show Translations is on); Desktop Lyrics shows
-// the same line and the next one. What shows when comes from the core's timing helper
-// (`LyricsTimeline.bar`, a port replayed against tests/contract/lyrics-bar.json) and, between two
-// lines, from the Lyrics pane's rule (`LyricPlaces`). The view wakes when a line or word changes
-// and draws every frame only while a word is being sung.
+// the same line and the next one. What shows when, in the pauses too, comes from the core
+// (`LyricsTimeline.place` and `bar`, ports replayed against tests/contract/lyrics-cursor.json and
+// lyrics-bar.json). The view wakes when a line or word changes and draws every frame only while a
+// word is being sung.
 
 import SwiftUI
 
@@ -25,18 +25,17 @@ struct PlayerBarLines: View {
         let uid = playback.nowPlaying?.uid
         if settings.current.showLyricsBar, !item.isRemote, let document = lyrics.document(for: uid),
            let timeline = lyrics.timeline(for: uid) {
-            let places = LyricPlaces(lines: document.lines, timeline: timeline, endMs: playback.endMs)
             TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
                                         active: effects.windowVisible)) { _ in
                 let ms = lyricMilliseconds(playback.positionUs())
-                if let index = places.place(atMs: ms).line, index < document.lines.count {
+                if let index = timeline.place(atMs: ms).line, index < document.lines.count {
                     let line = document.lines[index]
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title)
                             .lookFont(size: 14, weight: .semibold)
                             .foregroundStyle(palette[Tokens.Ink.ink90])
                             .lineLimit(1)
-                        LyricsBarLine(line: line, index: index, places: places, tMs: ms, fontSize: 13,
+                        LyricsBarLine(line: line, index: index, timeline: timeline, tMs: ms, fontSize: 13,
                                       weight: .semibold)
                         if settings.current.showTranslation,
                            let translation = LyricsBarText.translation(in: document, line: line) {
@@ -70,12 +69,11 @@ struct NowPlayingSungLine: View {
     var body: some View {
         let uid = playback.nowPlaying?.uid
         if !playback.isRemote, let document = lyrics.document(for: uid), let timeline = lyrics.timeline(for: uid) {
-            let places = LyricPlaces(lines: document.lines, timeline: timeline, endMs: playback.endMs)
             TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
                                         active: effects.windowVisible)) { _ in
                 let ms = lyricMilliseconds(playback.positionUs())
-                if let index = places.place(atMs: ms).line, index < document.lines.count {
-                    LyricsBarLine(line: document.lines[index], index: index, places: places, tMs: ms,
+                if let index = timeline.place(atMs: ms).line, index < document.lines.count {
+                    LyricsBarLine(line: document.lines[index], index: index, timeline: timeline, tMs: ms,
                                   fontSize: fontSize, weight: look.lyricsWeight(token: Tokens.Lyrics.line.weight),
                                   centred: true)
                 }
@@ -87,7 +85,7 @@ struct NowPlayingSungLine: View {
 /// One lyric line in one row, its words filling from the start edge as they are sung (the
 /// highlight colour over the unsung ink). A line without word timing, a right-to-left line, and
 /// any line under Reduce Motion show whole in the sung colour. Until the next line begins the line
-/// stays, dimmed in a long gap; an instrumental the lyrics mark shows as dots. The line takes the
+/// stays, dimmed in a long pause; an instrumental the lyrics mark shows as dots. The line takes the
 /// row's width, never more: one too long for it fades out at the row's edge and is cut there
 /// (docs/ui.md, "The player bar and the mini player": nothing in the bar overlaps); a centred one
 /// that fits stays centred.
@@ -95,7 +93,7 @@ struct LyricsBarLine: View {
     var line: LyricsLine
     /// Its place in the document.
     var index: Int
-    var places: LyricPlaces
+    var timeline: LyricsTimeline
     /// When it is drawn; while a word is sung each frame reads its own time.
     var tMs: UInt32
     var fontSize: CGFloat
@@ -108,8 +106,8 @@ struct LyricsBarLine: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let dots = places.kinds[index] == .dots
-        let current = places.place(atMs: tMs).current
+        let dots = timeline.kind(of: index) == .dots
+        let current = timeline.place(atMs: tMs).current
         fitted(LyricLineText(pieces: dots ? LyricPiece.dots : LyricPiece.pieces(of: line),
                              ink: current ? look.sungInk(palette) : palette[Tokens.Ink.ink30],
                              unsung: palette.ink(Tokens.Lyrics.inkUnsung),
@@ -121,7 +119,7 @@ struct LyricsBarLine: View {
     private var sweep: LyricSweep? {
         // Under Reduce Motion the whole line lights at once.
         guard effects.sweepsLyrics else { return nil }
-        return LyricSweep(line: line, index: index, places: places, atMs: tMs,
+        return LyricSweep(line: line, index: index, timeline: timeline, atMs: tMs,
                           moving: playback.isPlaying && !playback.buffering && effects.windowVisible)
     }
 

@@ -28,8 +28,26 @@ enum LyricsLayout {
         return out
     }
 
-    /// The last line that started at or before `tMs`. A gap between lines keeps it, so the view
-    /// stays where it was.
+    /// Each line's row among the lines on show; one that is not shown has the next one's.
+    static func rows(of kinds: [LyricsLineKind]) -> [Int] {
+        var rows: [Int] = []
+        var shown = 0
+        for kind in kinds {
+            rows.append(shown)
+            if kind != .end { shown += 1 }
+        }
+        return rows
+    }
+
+    /// How line `index` is drawn while the lyrics stay at `place`: a line that was sung stays dim,
+    /// whether another is sung now or not.
+    static func role(of index: Int, at place: LyricsPlace) -> LyricLineRole {
+        if index == place.line, !place.current { return .sung }
+        let role = NowPlayingMotion.role(index: index, active: place.line)
+        return role == .upcoming && index < place.started ? .sung : role
+    }
+
+    /// The last line that started at or before `tMs`.
     static func lastStarted(lineStarts: [UInt32], atMs tMs: UInt32) -> Int? {
         var low = 0
         var high = lineStarts.count

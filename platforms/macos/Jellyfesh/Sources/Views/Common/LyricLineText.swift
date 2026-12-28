@@ -24,23 +24,22 @@ struct LyricSweep: Equatable {
     /// The sweep of line `index` at `tMs`, or nil for one that shows whole: a line without word
     /// timing, a right-to-left one, one that is not the current one, and one with every word sung.
     /// `moving` says whether playback moves and can be seen.
-    init?(line: LyricsLine, index: Int, places: LyricPlaces, atMs tMs: UInt32, moving: Bool) {
-        let place = places.place(atMs: tMs)
-        guard place.current, place.line == index, !line.words.isEmpty, line.direction != .rightToLeft
-        else { return nil }
-        let bar = places.bar(atMs: tMs)
-        guard bar.words.contains(where: { $0 < 1 }) else { return nil }
+    init?(line: LyricsLine, index: Int, timeline: LyricsTimeline, atMs tMs: UInt32, moving: Bool) {
+        guard !line.words.isEmpty, line.direction != .rightToLeft else { return nil }
+        let bar = timeline.bar(atMs: tMs)
+        guard bar.current, bar.line == index, bar.words.contains(where: { $0 < 1 }) else { return nil }
         self.line = index
-        timeline = places.timeline
+        self.timeline = timeline
         drawn = bar.words
         live = moving && LyricsBarText.isSweeping(bar)
     }
 
-    /// Each word's progress at `tMs`, while it moves.
+    /// Each word's progress at `tMs`, while it moves. In the frame before the view hears that the next
+    /// line has begun, this one is all sung.
     func fills(atMs tMs: UInt32) -> [Float] {
         guard live else { return drawn }
         let now = timeline.bar(atMs: tMs)
-        return now.line == line ? now.words : drawn
+        return now.line == line ? now.words : drawn.map { _ in 1 }
     }
 }
 

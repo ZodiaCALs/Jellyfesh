@@ -6,9 +6,10 @@
 // sung (LyricLineText.swift). In word-timed lyrics each word fills over its own duration, as the
 // core's timing helper says (`LyricsTimeline.bar`, shared with the lyrics bar), in the look's
 // highlight and weight. Between two lines the line just sung stays the current one; it dims only in
-// a long gap, and an instrumental the lyrics mark shows as dots (LyricPlaces.swift). The view wakes
-// only when a line or word changes (LyricsSchedule) and draws per frame only while a word is being
-// sung. The current line scrolls to 38 % of the panel in 380 ms and the lines below follow 40 ms
+// a long pause, and an instrumental the lyrics mark shows as dots, as the core says
+// (`LyricsTimeline.place`; docs/lyrics-model.md, "The current line"). The view wakes only when a
+// line or word changes (LyricsSchedule) and draws per frame only while a word is being sung. The
+// current line scrolls to 38 % of the panel in 380 ms and the lines below follow 40 ms
 // apart (the cascade); manual scrolling pauses that for 4 s. A click on a timed line plays from it
 // and brings the list back to it. Under reduced motion there is no cascade and the view jumps;
 // under the system's Reduce Motion there is no sweep. While a remote session plays, no lyrics show:
@@ -89,11 +90,10 @@ private struct SyncedLyrics: View {
 
     var body: some View {
         let start = playback.scheduleStart()
-        let places = LyricPlaces(lines: document.lines, timeline: timeline, endMs: playback.endMs)
         TimelineView(LyricsSchedule(timeline: timeline, start: start, active: effects.windowVisible)) { context in
             LyricsScroller(
                 document: document,
-                places: places,
+                timeline: timeline,
                 tMs: lyricMilliseconds(playback.positionUs()),
                 translation: translation,
                 romanization: romanization,
@@ -123,7 +123,7 @@ private struct SyncedLyrics: View {
 /// The lines in a scroll view that keeps the current one at 38 % of its height.
 private struct LyricsScroller: View {
     var document: LyricsDocument
-    var places: LyricPlaces
+    var timeline: LyricsTimeline
     /// The time the lines are drawn at.
     var tMs: UInt32
     var translation: Bool
@@ -145,21 +145,21 @@ private struct LyricsScroller: View {
         // The Lyrics Size setting and the look's text scale.
         let size = (LyricsLayout.lineSize(forWidth: width) * look.scale * style.textScale).rounded()
         let anchor = Tokens.Lyrics.anchorPosition
-        let place = places.place(atMs: tMs)
-        let scrollLine = places.scrollLine(at: place)
+        let place = timeline.place(atMs: tMs)
+        let scrollLine = timeline.scrollLine(at: place)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: look.centred ? .center : .leading, spacing: Tokens.Lyrics.lineGap) {
                     ForEach(Array(document.lines.enumerated()), id: \.offset) { index, line in
                         // A line that only says where the one before it ends is not shown.
-                        if places.kinds[index] != .end {
+                        if timeline.kind(of: index) != .end {
                             LyricLineView(
                                 line: line,
                                 index: index,
-                                dots: places.kinds[index] == .dots,
+                                dots: timeline.kind(of: index) == .dots,
                                 aux: LyricsLayout.auxLines(in: document, for: line, translation: translation,
                                                            romanization: romanization),
-                                role: place.role(of: index),
+                                role: LyricsLayout.role(of: index, at: place),
                                 sweep: index == place.line ? sweep(of: line, at: index) : nil,
                                 fontSize: size,
                                 look: look,
@@ -170,7 +170,7 @@ private struct LyricsScroller: View {
                             .modifier(CascadeOffset(
                                 cascade: cascade,
                                 delayMs: effects.animates
-                                    ? NowPlayingMotion.cascadeDelayMs(index: places.rows[index],
+                                    ? NowPlayingMotion.cascadeDelayMs(index: timeline.row(of: index),
                                                                       active: cascade.row) : 0
                             ))
                             .id(index)
@@ -201,9 +201,9 @@ private struct LyricsScroller: View {
             .onChange(of: scrollLine, initial: true) { previous, line in
                 guard following, let line else { return }
                 if effects.animates {
-                    if let previous, line > previous, places.rows[line] - places.rows[previous] <= 2 {
+                    if let previous, line > previous, timeline.row(of: line) - timeline.row(of: previous) <= 2 {
                         // The lines below follow the scroll one after another.
-                        cascade = cascade.next(row: places.rows[line],
+                        cascade = cascade.next(row: timeline.row(of: line),
                                                distance: advance(from: previous, to: line, size: size))
                     }
                     withAnimation(Motion.lyricScroll) {
@@ -247,7 +247,7 @@ private struct LyricsScroller: View {
     /// between, one row each with their translation and romanization, and the gaps.
     private func advance(from: Int, to: Int, size: CGFloat) -> CGFloat {
         var distance: CGFloat = 0
-        for index in from..<min(to, document.lines.count) where places.kinds[index] != .end {
+        for index in from..<min(to, document.lines.count) where timeline.kind(of: index) != .end {
             let line = document.lines[index]
             distance += size * CGFloat(LyricsLayout.lineHeight(for: line.text, language: document.language))
             for extra in LyricsLayout.auxLines(in: document, for: line, translation: translation,
@@ -264,7 +264,7 @@ private struct LyricsScroller: View {
     private func sweep(of line: LyricsLine, at index: Int) -> LyricSweep? {
         // Under Reduce Motion the whole line lights at once.
         guard effects.sweepsLyrics else { return nil }
-        return LyricSweep(line: line, index: index, places: places, atMs: tMs,
+        return LyricSweep(line: line, index: index, timeline: timeline, atMs: tMs,
                           moving: playback.isPlaying && !playback.buffering && effects.windowVisible)
     }
 }

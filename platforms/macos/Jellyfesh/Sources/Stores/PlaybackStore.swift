@@ -278,9 +278,6 @@ final class PlaybackStore {
         return nowPlaying?.durationMs.map { Int64(clamping: $0) * 1_000 }
     }
 
-    /// When the song ends, in the lyrics' milliseconds; nil while its length is not known.
-    var endMs: UInt32? { durationUs.map(lyricMilliseconds) }
-
     /// The position to draw now. Cheap; call it where it is drawn, not to store it.
     func positionUs() -> Int64 {
         if let pending = pendingSeekUs { return pending }

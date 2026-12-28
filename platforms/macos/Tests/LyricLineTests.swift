@@ -29,8 +29,7 @@ final class LyricLineDrawingTests: XCTestCase {
         let words = Fixture.words(setting.words, from: 1_000, each: 500, joined: setting.joined)
         let song = TimedLyrics([Fixture.line(setting.text, 1_000, 60_000, words: words)])
         let line = song.document.lines[0]
-        let places = LyricPlaces(lines: song.document.lines, timeline: song.timeline, endMs: nil)
-        let sweep = ms.flatMap { LyricSweep(line: line, index: 0, places: places, atMs: $0, moving: false) }
+        let sweep = ms.flatMap { LyricSweep(line: line, index: 0, timeline: song.timeline, atMs: $0, moving: false) }
         return LyricLineText(pieces: LyricPiece.pieces(of: line), ink: sung, unsung: unsung, sweep: sweep,
                              rows: setting.rows)
             .font(.system(size: setting.size, weight: setting.weight))

@@ -1,6 +1,7 @@
 // The lyrics bar port (Support/LyricsBar.swift) replays tests/contract/lyrics-bar.json, recorded
-// from jf_core::lyrics_bar by core/jf-ffi/tests/lyrics_bar_contract.rs: line and next exactly,
-// each word's progress and the line's progress within 1e-6 (the file rounds them to millionths).
+// from jf_core::lyrics_bar by core/jf-ffi/tests/lyrics_bar_contract.rs: line, next, current and dots
+// exactly, each word's progress and the line's progress within 1e-6 (the file rounds them to
+// millionths).
 // Then the rules the lyrics bar draws by (Views/Common/LyricsBarView.swift).
 
 import Foundation
@@ -18,7 +19,7 @@ final class LyricsBarContractTests: XCTestCase {
 
     func testTheLyricsBarContract() throws {
         let file = try contract()
-        XCTAssertEqual(file["version"] as? Int, 1)
+        XCTAssertEqual(file["version"] as? Int, 2)
         var checked = 0
         for case let testCase as [String: Any] in try XCTUnwrap(file["cases"] as? [Any]) {
             let name = testCase["name"] as? String ?? "?"
@@ -26,6 +27,7 @@ final class LyricsBarContractTests: XCTestCase {
             func uints(_ key: String) -> [UInt32] {
                 ((arrays[key] as? [NSNumber]) ?? []).map { $0.uint32Value }
             }
+            let kinds: [String: LyricsLineKind] = ["Words": .words, "Dots": .dots, "End": .end]
             let timeline = LyricsTimeline(
                 lineStarts: uints("line_starts"),
                 lineEnds: uints("line_ends"),
@@ -33,13 +35,19 @@ final class LyricsBarContractTests: XCTestCase {
                 segmentLines: uints("segment_lines"),
                 wordOffsets: uints("word_offsets"),
                 wordStarts: uints("word_starts"),
-                wordEnds: uints("word_ends")
+                wordEnds: uints("word_ends"),
+                lineKinds: try XCTUnwrap(arrays["line_kinds"] as? [String]).map { try XCTUnwrap(kinds[$0]) },
+                placeStarts: uints("place_starts"),
+                placeLines: uints("place_lines"),
+                placeCurrent: try XCTUnwrap(arrays["place_current"] as? [Bool])
             )
             for case let query as [String: Any] in try XCTUnwrap(testCase["queries"] as? [Any]) {
                 let t = try XCTUnwrap(query["t"] as? NSNumber).uint32Value
                 let bar = timeline.bar(atMs: t)
                 XCTAssertEqual(bar.line, (query["line"] as? NSNumber)?.intValue, "\(name): line at \(t)")
                 XCTAssertEqual(bar.next, (query["next"] as? NSNumber)?.intValue, "\(name): next at \(t)")
+                XCTAssertEqual(bar.current, query["current"] as? Bool, "\(name): current at \(t)")
+                XCTAssertEqual(bar.dots, query["dots"] as? Bool, "\(name): dots at \(t)")
                 let words = ((query["words"] as? [NSNumber]) ?? []).map(\.doubleValue)
                 XCTAssertEqual(bar.words.count, words.count, "\(name): words at \(t)")
                 for (got, want) in zip(bar.words, words) {
