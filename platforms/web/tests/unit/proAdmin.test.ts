@@ -108,6 +108,31 @@ describe('format 2 lists and the Pro server agree with the Rust side (ADR-0043)'
     expect(next.codes[0]).toEqual({ hash: v1.codes[0].hash, added: v1.codes[0].added, note: v1.codes[0].note });
   });
 
+  it('names the Pro server as the Rust side does, keeps it named through every other change, and reads one the apps can’t use as none (ADR-0054)', async () => {
+    const keys = codes.parsePublicKeys(server.public_key)!;
+    const key = await codes.signingKey(server.test_seed, 3);
+    expect(codes.payloadTextV2(JSON.parse(server.payload_with_server))).toBe(server.payload_with_server);
+    expect(await codes.signListV2(server.payload_with_server, key)).toBe(server.list_with_server);
+    const { list } = await codes.verifyList(server.list_with_server, keys);
+    expect(list?.server).toEqual(server.server);
+    expect((await codes.verifyList(server.list, keys)).list?.server).toBeNull();
+    // A code added, the switch turned: the server stays. Another one, or none, only when asked.
+    const next = (...change: any[]) => JSON.parse(codes.nextPayload(list, list!.codes, false, list!.updated_ms + 1, ...change));
+    expect(next().server).toEqual(server.server);
+    expect(next({ url: 'https://other.example', keys: server.server.keys }).server.url).toBe('https://other.example');
+    expect(next(null)).not.toHaveProperty('server');
+    expect(JSON.parse(codes.nextPayload(null, [], true))).not.toHaveProperty('server');
+    // Only https, a host and a port, and at least one key: anything else is no server.
+    const read = async (named: unknown) => (await codes.verifyList(await codes.signListV2(JSON.stringify({ version: 1, updated_ms: 1, check_at_launch: true, server: named, codes: [] }), key), keys)).list;
+    expect((await read({ url: 'https://pro.example:8443/', keys: server.server.keys }))?.server?.url).toBe('https://pro.example:8443');
+    for (const bad of [{ url: 'http://pro.example' }, { url: 'https://pro.example/v1' }, { url: 'https://me@pro.example' }, { url: 'https://pro.example:0' }, { url: 7 }, { keys: '' }, { keys: 'nonsense' }]) {
+      const unusable = await read({ ...server.server, ...bad });
+      expect(unusable, JSON.stringify(bad)).toBeTruthy();
+      expect(unusable!.server, JSON.stringify(bad)).toBeNull();
+    }
+    expect((await read('https://pro.example'))?.server).toBeNull();
+  });
+
   it('makes the same proofs and locks, and seals codes to the same bytes', async () => {
     for (const code of server.codes) {
       const plain = codes.normalise(code.code)!;
