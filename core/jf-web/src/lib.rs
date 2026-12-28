@@ -1265,7 +1265,8 @@ impl AiSorting {
 /// The look to apply (`look::LookSnapshot` plus `density_scale`): an appearance plugin's answer
 /// (`jf_plugin_model::Look`) checked and with the Luminous defaults filled in, or the defaults
 /// when there is none (no plugin, or Pro off); with `inputs` (`look::LookInputs`: the plugin's
-/// font family, the settings' glass style, backdrop, Fluid motion and Vinyl, and Pro).
+/// font family, the settings' glass style, backdrop, Fluid motion, Vinyl and mini player, and
+/// Pro).
 #[wasm_bindgen]
 pub fn resolve_look(
     look: Option<String>,
@@ -1284,6 +1285,15 @@ pub fn resolve_look(
     let mut value = serde_json::to_value(&resolved).map_err(error)?;
     value["density_scale"] = serde_json::json!(look::density_scale(resolved.density));
     Ok(json(&value))
+}
+
+/// The mini player's window (`look::LookSnapshot`'s `mini_window`) in a picture-in-picture window
+/// the person sized to `width` × `height` (ADR-0049): the nearest size its layout can have, with
+/// every part of it.
+#[wasm_bindgen]
+pub fn mini_window_sized(window: &str, width: f32, height: f32) -> Result<String, JsError> {
+    let window: jf_window::MiniWindow = parse(window, "window")?;
+    Ok(json(&window.sized(width, height)))
 }
 
 /// The family an appearance plugin's font setting names (`format: font`, ADR-0039), from its

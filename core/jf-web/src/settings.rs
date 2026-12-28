@@ -3,9 +3,11 @@
 //! compares them with `jf_core::Settings`), plus one of its own: the
 //! interface language. Settings saved before v0.0.8 kept the streaming
 //! quality as `quality` (`"Lossless"`…); they read as `streaming_quality`.
-//! From v0.1.0 Settings › Downloads is here too (ADR-0034 §4), and from
-//! v0.1.1 Radio's Explore (ADR-0040) and whether the welcome guide has been seen
-//! (ADR-0042).
+//! From v0.1.0 Settings › Downloads is here too (ADR-0034 §4), from v0.1.1
+//! Radio's Explore (ADR-0040) and whether the welcome guide has been seen
+//! (ADR-0042), and from v0.1.2 the opening animation, the plugin guide, the
+//! mini player's layouts, the page layouts and Gradual Change (ADR-0047 to
+//! 0051).
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -77,9 +79,33 @@ pub enum LyricsAlign {
     Center,
 }
 
-/// Settings › Appearance › Mini Player (ADR-0026 §4), as the core keeps
-/// them. The web shows Show Lyrics Line only: a picture-in-picture window
-/// always stays on top and closes with the page.
+/// Where the places are in a wide window (Settings › Appearance › Layout;
+/// ADR-0050): the panel at the side, a bar at the top with the places and the
+/// search field, or a narrow strip of icons at the side. Narrow windows keep
+/// their tabs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Navigation {
+    #[default]
+    Sidebar,
+    TopBar,
+    Rail,
+}
+
+/// How Home is laid out (ADR-0050): shelves of covers, or every section as
+/// columns of small rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HomeLayout {
+    #[default]
+    Shelves,
+    Compact,
+}
+
+/// Settings › Appearance › Mini Player (ADR-0026 §4, ADR-0049), as the core
+/// keeps them. The web shows Show Lyrics Line, Layout and Size: a
+/// picture-in-picture window has the browser's own corners, always stays on
+/// top, closes with the page and cannot be moved by it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MiniPlayerSettings {
@@ -88,6 +114,14 @@ pub struct MiniPlayerSettings {
     /// The lyrics bar's current line in the mini player. On by default.
     pub show_lyrics_line: bool,
     pub android_pip: bool,
+    pub layout: jf_window::Layout,
+    pub shape: jf_window::Shape,
+    pub size: jf_window::Size,
+    /// The dragged size, read with Custom.
+    pub width: u32,
+    pub height: u32,
+    /// Hide at the Screen's Edge (Jellyfesh Pro).
+    pub hide_at_edge: bool,
 }
 
 impl Default for MiniPlayerSettings {
@@ -97,7 +131,40 @@ impl Default for MiniPlayerSettings {
             open_when_window_closed: false,
             show_lyrics_line: true,
             android_pip: false,
+            layout: jf_window::Layout::Card,
+            shape: jf_window::Shape::Rounded,
+            size: jf_window::Size::Medium,
+            width: 340,
+            height: 122,
+            hide_at_edge: true,
         }
+    }
+}
+
+impl MiniPlayerSettings {
+    /// The dragged size within what the layout can have, as the core keeps it.
+    fn normalized(mut self) -> Self {
+        if self.size == jf_window::Size::Custom {
+            let (width, height) = jf_window::fit(self.layout, self.width as f32, self.height as f32);
+            (self.width, self.height) = (width as u32, height as u32);
+        }
+        self
+    }
+
+    /// The window they give, with the look's corners and text size (the core's
+    /// `MiniPlayerSettings::window`).
+    pub(crate) fn window(&self, corner_scale: f32, text_scale: f32, pro: bool) -> jf_window::MiniWindow {
+        jf_window::mini_window(&jf_window::MiniWindowInputs {
+            layout: self.layout,
+            shape: self.shape,
+            size: self.size,
+            width: self.width as f32,
+            height: self.height as f32,
+            lyrics: self.show_lyrics_line,
+            hide_at_edge: self.hide_at_edge && pro,
+            corner_scale,
+            text_scale,
+        })
     }
 }
 
@@ -246,6 +313,20 @@ pub struct WebSettings {
     /// when the page opens while this is off, on once the person closes it.
     /// Off by default, also for settings saved before v0.1.1.
     pub welcome_seen: bool,
+    /// The plugin guide has been seen (ADR-0048), as in the core: shown once
+    /// after the welcome guide. Off by default, also for settings saved
+    /// before v0.1.2.
+    pub plugin_guide_seen: bool,
+    /// Opening Animation (ADR-0047): the icon draws itself over the page while
+    /// it loads. On by default, as in the core.
+    pub opening_animation: bool,
+    /// Settings › Appearance › Layout › Navigation.
+    pub navigation: Navigation,
+    /// Settings › Appearance › Layout › Home.
+    pub home_layout: HomeLayout,
+    /// Settings › Appearance › Lyrics › Gradual Change (ADR-0051). On by
+    /// default, as in the core.
+    pub lyrics_gradual: bool,
 }
 
 impl Default for WebSettings {
@@ -277,6 +358,11 @@ impl Default for WebSettings {
             radio_explore: jf_radio::Explore::Balanced,
             vinyl: false,
             welcome_seen: false,
+            plugin_guide_seen: false,
+            opening_animation: true,
+            navigation: Navigation::Sidebar,
+            home_layout: HomeLayout::Shelves,
+            lyrics_gradual: true,
         }
     }
 }
@@ -334,6 +420,7 @@ impl WebSettings {
         if self.downloads.name_template.trim().is_empty() {
             self.downloads.name_template = jf_plugin_model::filenames::DEFAULT_TEMPLATE.to_owned();
         }
+        self.mini_player = self.mini_player.normalized();
         self
     }
 }
@@ -431,6 +518,41 @@ mod tests {
             .normalized();
         assert!(seen.welcome_seen, "normalizing keeps it");
         assert_eq!(serde_json::to_value(&seen).unwrap()["welcome_seen"], true);
+    }
+
+    #[test]
+    fn settings_saved_before_v0_1_2_take_its_defaults() {
+        let before =
+            WebSettings::from_json(r#"{"style": "misty", "mini_player": {"show_lyrics_line": false}}"#)
+                .unwrap()
+                .normalized();
+        assert!(before.opening_animation && before.lyrics_gradual && !before.plugin_guide_seen);
+        assert_eq!(
+            (before.navigation, before.home_layout),
+            (Navigation::Sidebar, HomeLayout::Shelves)
+        );
+        assert_eq!(
+            before.mini_player,
+            MiniPlayerSettings {
+                show_lyrics_line: false,
+                ..MiniPlayerSettings::default()
+            }
+        );
+        let chosen = WebSettings::from_json(
+            r#"{"navigation": "top_bar", "home_layout": "compact", "lyrics_gradual": false,
+                "mini_player": {"layout": "bar", "size": "custom", "width": 100, "height": 300}}"#,
+        )
+        .unwrap()
+        .normalized();
+        assert_eq!(
+            (chosen.navigation, chosen.home_layout),
+            (Navigation::TopBar, HomeLayout::Compact)
+        );
+        assert_eq!(
+            (chosen.mini_player.width, chosen.mini_player.height),
+            (260, 52),
+            "a dragged size is one the layout can have"
+        );
     }
 
     #[test]

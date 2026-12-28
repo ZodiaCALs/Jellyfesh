@@ -77,11 +77,16 @@ fn the_page_tries_looks_as_the_core_does() {
         json!({ "fluid_motion": "lively" }),
         json!({ "lyrics_size": "large", "lyrics_align": "center" }),
         json!({ "show_translation": false, "show_romanization": false, "show_lyrics_bar": false }),
+        json!({ "lyrics_gradual": false }),
+        json!({ "navigation": "top_bar" }),
+        json!({ "home_layout": "compact" }),
         json!({ "glass_style": "standard" }),
         json!({ "style": "misty" }),
         json!({ "appearance": "system", "hue_source": { "kind": "artwork" }, "transparency": 0.5 }),
         json!({ "panel_material": "solid", "lyrics_size": "medium", "lyrics_align": "start" }),
         json!({ "show_translation": true, "show_romanization": true, "show_lyrics_bar": true }),
+        json!({ "lyrics_gradual": true, "navigation": "rail", "home_layout": "shelves" }),
+        json!({ "navigation": "sidebar" }),
         json!({ "style": "artwork", "fluid_motion": "flowing" }),
     ];
     for change in tries {
@@ -175,6 +180,9 @@ fn every_change_the_core_names_the_page_names() {
         jf_core::TrialChange::Translation,
         jf_core::TrialChange::Romanization,
         jf_core::TrialChange::LyricsBar,
+        jf_core::TrialChange::LyricsGradual,
+        jf_core::TrialChange::Navigation,
+        jf_core::TrialChange::HomeLayout,
         jf_core::TrialChange::Plugin,
     ]
     .into_iter()
