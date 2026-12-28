@@ -93,6 +93,6 @@ pub fn add(library: &mut Value, count: usize) {
         "id": LIST, "name": "Mock Long List", "userId": 90_001, "specialType": 0, "subscribed": false,
         "creator": { "userId": 90_001, "nickname": "Mock Listener" },
         "coverImgUrl": "http://p4.music.126.net/mock/playlist-3900.jpg", "trackIds": ids,
-        "description": "Invented songs, many of them."
+        "trackUpdateTime": 1_766_000_000_000_u64, "description": "Invented songs, many of them."
     }));
 }

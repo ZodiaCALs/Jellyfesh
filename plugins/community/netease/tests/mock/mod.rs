@@ -13,7 +13,7 @@
 //! is invented.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use aes::cipher::block_padding::Pkcs7;
 use aes::cipher::{BlockModeDecrypt, KeyIvInit};
@@ -61,6 +61,15 @@ pub struct Decoded {
     pub cookies: String,
 }
 
+/// What NetEase says when there were too many requests.
+#[derive(Debug, Clone, Copy)]
+pub enum Busy {
+    /// A code in a usual answer: 405 or 406, "too frequent, try again later".
+    Code(i64),
+    /// An HTTP status, with `Retry-After` in seconds.
+    Http(u16, Option<u32>),
+}
+
 /// What the mock remembers and how it behaves.
 #[derive(Debug, Default)]
 pub struct State {
@@ -83,6 +92,16 @@ pub struct State {
     pub scrambled_search: bool,
     /// Songs of the long playlist and of the liked songs ([`long`]); none when 0.
     pub long: usize,
+    /// Requests turned away: each entry answers one request to its endpoint ("" for any).
+    pub busy: Vec<(&'static str, Busy)>,
+    /// A playlist's details have ten songs at most, signed in too.
+    pub ten_songs_only: bool,
+    /// Albums, new songs and daily picks come without what the account may do with their songs.
+    pub bare_songs: bool,
+    /// `song/detail` refuses to give more songs than this at once.
+    pub most_details: Option<usize>,
+    /// The library, as [`Mock::change`] left it.
+    library: Arc<Value>,
     qr_polls: HashMap<String, usize>,
     keys_issued: u32,
     /// Live sessions: (MUSIC_U, csrf).
@@ -109,10 +128,23 @@ impl Mock {
         if state.long > 0 {
             long::add(&mut library, state.long);
         }
+        state.library = Arc::new(library);
         let state = Arc::new(Mutex::new(state));
         let shared = state.clone();
-        let server = TestServer::start(move |request| handle(&library, &shared, request));
+        let server = TestServer::start(move |request| {
+            let library = shared.lock().unwrap().library.clone();
+            handle(&library, &shared, request)
+        });
         Mock { server, state }
+    }
+
+    /// Changes the library, as the person does with NetEase's own app.
+    pub fn change(&self, change: impl FnOnce(&mut Value)) {
+        change(Arc::make_mut(&mut self.state().library));
+    }
+
+    pub fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap()
     }
 
     /// Every weapi request so far, decoded.
@@ -316,6 +348,20 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
     });
     let signed_in = session.as_deref().is_some_and(|csrf| csrf == param_csrf);
     let needs_session = json!({ "code": 301, "message": "mock: needs a sign-in" });
+    let turned_away = |(only, _): &(&str, Busy)| only.is_empty() || *only == endpoint;
+    if let Some(at) = state.busy.iter().position(turned_away) {
+        let (_, busy) = state.busy.remove(at);
+        return match busy {
+            Busy::Code(code) => ok(json!({ "code": code, "message": "操作频繁，请稍候再试" })),
+            Busy::Http(status, retry_after) => {
+                let answer = Response::text(status, "mock: too many requests");
+                match retry_after {
+                    Some(seconds) => answer.header("retry-after", &seconds.to_string()),
+                    None => answer,
+                }
+            }
+        };
+    }
 
     match endpoint {
         "/login/qrcode/unikey" => {
@@ -387,7 +433,14 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
             }
             ok(search(library, &params))
         }
-        "/v3/song/detail" => ok(song_details(library, &params)),
+        "/v3/song/detail" => {
+            let found = song_details(library, &params);
+            let asked = found["songs"].as_array().map_or(0, Vec::len);
+            if state.most_details.is_some_and(|most| asked > most) {
+                return ok(json!({ "code": 400, "message": "mock: too many songs at once" }));
+            }
+            ok(found)
+        }
         "/v6/playlist/detail" => match find(library, "playlists", params["id"].as_u64())
             .or_else(|| find(library, "charts", params["id"].as_u64()))
         {
@@ -397,7 +450,7 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
                 // list, ten when signed out; two of a short one, so the plugin cannot rely on them.
                 let given = match ids.len() {
                     0..=20 => 2,
-                    _ if !signed_in => 10,
+                    _ if !signed_in || state.ten_songs_only => 10,
                     _ => params["n"].as_u64().unwrap_or(0).min(1000) as usize,
                 };
                 let first: Vec<Value> = ids
@@ -423,10 +476,10 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
             ok(needs_session)
         }
         "/v3/discovery/recommend/songs" => {
-            // Song 1003 comes with its privilege, the others without.
+            // Bare, song 1003 still comes with its privilege.
             let songs: Vec<Value> = ids_of(&library["daily"])
                 .iter()
-                .filter_map(|id| song(library, *id, *id == 1003))
+                .filter_map(|id| song(library, *id, !state.bare_songs || *id == 1003))
                 .collect();
             ok(json!({ "data": { "dailySongs": songs, "recommendReasons": [] } }))
         }
@@ -455,10 +508,16 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
                 .into_iter()
                 .filter_map(|id| find(library, "songs", Some(id)))
                 .map(|song| {
+                    let mut older = json!({
+                        "id": song["id"], "name": song["name"], "artists": song["ar"],
+                        "album": song["al"], "duration": song["dt"], "no": song["no"], "disc": song["cd"]
+                    });
+                    older["album"]["publishTime"] = song["publishTime"].clone();
+                    if !state.bare_songs {
+                        older["privilege"] = song["privilege"].clone();
+                    }
                     json!({
-                        "id": song["id"], "name": song["name"], "picUrl": song["al"]["picUrl"],
-                        "song": { "id": song["id"], "name": song["name"], "artists": song["ar"],
-                                  "album": song["al"], "duration": song["dt"] }
+                        "id": song["id"], "name": song["name"], "picUrl": song["al"]["picUrl"], "song": older
                     })
                 })
                 .collect();
@@ -513,7 +572,12 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
             ok(json!({ "data": page, "count": all.len(), "hasMore": more }))
         }
         "/song/like/get" if !signed_in => ok(needs_session),
-        "/song/like/get" => ok(json!({ "ids": library["liked"], "checkPoint": 0 })),
+        "/song/like/get" => {
+            // In no order: the order they were liked in is the playlist's.
+            let mut ids = ids_of(&library["liked"]);
+            ids.sort_unstable();
+            ok(json!({ "ids": ids, "checkPoint": 0 }))
+        }
         "/song/enhance/player/url/v1" if state.v1_fails => {
             ok(json!({ "code": -2, "message": "mock: this endpoint is unavailable" }))
         }
@@ -569,10 +633,9 @@ fn weapi(library: &Value, state: &Mutex<State>, request: &Request, path: &str) -
             if let Some(id) = endpoint.strip_prefix("/v1/album/") {
                 return match find(library, "albums", id.parse().ok()) {
                     Some(album) => {
-                        // Songs without privileges, so the plugin has to ask.
                         let songs: Vec<Value> = ids_of(&album["songs"])
                             .iter()
-                            .filter_map(|id| song(library, *id, false))
+                            .filter_map(|id| song(library, *id, !state.bare_songs))
                             .collect();
                         let mut album = album.clone();
                         album.as_object_mut().unwrap().remove("songs");

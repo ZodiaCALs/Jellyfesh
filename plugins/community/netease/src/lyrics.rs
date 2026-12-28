@@ -14,6 +14,9 @@
 //! `yromalrc`), they win, and the apps show them word by word: as TTML too
 //! with a translation or a romanisation, else as enhanced LRC
 //! ([`crate::yrc`]).
+//!
+//! A song's lyrics are asked for once and kept for an hour ([`crate::kept`]):
+//! a song on repeat asks for nothing.
 
 use std::collections::BTreeSet;
 
@@ -22,6 +25,7 @@ use jf_plugin_sdk::prelude::*;
 
 use crate::api;
 use crate::credits::{self, Credit};
+use crate::kept;
 use crate::model::{LyricText, Lyrics};
 use crate::yrc;
 
@@ -86,12 +90,25 @@ fn extra(text: &str) -> lrc::Lrc {
     lrc::parse(&split_credits(text).0)
 }
 
+/// The lyrics of song `id`, with NetEase's translation where `translations`
+/// wants it; `None` when it has none.
+pub fn of_song(id: u64, translations: bool) -> Result<Option<LyricPayload>> {
+    let now = clock::monotonic_ms();
+    let key = (id, translations);
+    if let Some(found) = kept::with(|store| store.lyrics.get(&key, now, kept::SONG_MS)) {
+        return Ok(found);
+    }
+    let found = payload(&fetch(id)?, translations);
+    kept::with(|store| store.lyrics.put(key, now, found.clone()));
+    Ok(found)
+}
+
 /// The lyric answer for song `id`: `song/lyric/v1`, which can add the
 /// word-timed lyrics (`yv`, `ytv`, `yrv`), else the older `song/lyric` when
 /// that fails (the web interface's support for the newer endpoint is not
 /// confirmed). The sign-in, the rate limit and the network are not retried.
-pub fn fetch(id: u64) -> Result<Lyrics> {
-    let newer = api::call_as::<Lyrics>(
+fn fetch(id: u64) -> Result<Lyrics> {
+    let newer = api::call::<Lyrics>(
         "/song/lyric/v1",
         serde_json::json!({
             "id": id, "cp": false, "lv": -1, "tv": -1, "rv": -1, "yv": -1, "ytv": -1, "yrv": -1
@@ -104,7 +121,7 @@ pub fn fetch(id: u64) -> Result<Lyrics> {
         }
         Err(error) => {
             jf_plugin_sdk::info!("song/lyric/v1 did not answer ({error:?}); asking song/lyric");
-            api::call_as(
+            api::call(
                 "/song/lyric",
                 serde_json::json!({ "id": id, "lv": -1, "tv": -1, "rv": -1 }),
             )

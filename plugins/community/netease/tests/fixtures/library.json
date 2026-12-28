@@ -84,7 +84,8 @@
     {
       "id": 3001, "name": "Mock Listener's Liked Songs", "specialType": 5, "userId": 90001,
       "creator": { "userId": 90001, "nickname": "Mock Listener" }, "subscribed": false,
-      "coverImgUrl": "http://p4.music.126.net/mock/playlist-3001.jpg", "trackIds": [1002, 1001, 1007]
+      "coverImgUrl": "http://p4.music.126.net/mock/playlist-3001.jpg", "trackIds": [1002, 1001, 1007],
+      "trackUpdateTime": 1765000000000
     },
     {
       "id": 3002, "name": "Mock Road Trip", "specialType": 0, "userId": 90001,
@@ -92,12 +93,13 @@
       "coverImgUrl": "http://p4.music.126.net/mock/playlist-3002.jpg",
       "trackIds": [1001, 1002, 1003, 1004, 1005, 1006, 1007],
       "description": "Invented songs for a long drive.", "tags": ["华语", "Mock"], "playCount": 1234567,
-      "createTime": 1600000000000, "commentCount": 5
+      "createTime": 1600000000000, "commentCount": 5, "trackUpdateTime": 1764000000000
     },
     {
       "id": 3003, "name": "Mock Saved Mix", "specialType": 0, "userId": 90002,
       "creator": { "userId": 90002, "nickname": "Someone Else (mock)" }, "subscribed": true,
-      "coverImgUrl": "http://p4.music.126.net/mock/playlist-3003.jpg", "trackIds": [1002, 1001]
+      "coverImgUrl": "http://p4.music.126.net/mock/playlist-3003.jpg", "trackIds": [1002, 1001],
+      "trackUpdateTime": 1763000000000
     }
   ],
   "liked": [1002, 1001, 1007],

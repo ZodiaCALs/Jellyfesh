@@ -25,7 +25,8 @@ mock-service = []
 jf-plugin-sdk.workspace = true
 jf-community-common.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# `raw_value`: a long list is read song by song from the answer's own text, not as one big tree of values.
+serde_json = { workspace = true, features = ["raw_value"] }
 
 [dev-dependencies]
 jf-plugin-host.workspace = true

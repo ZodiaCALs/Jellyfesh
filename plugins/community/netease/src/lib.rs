@@ -27,13 +27,15 @@
 //!   ([`discover`]).
 //! * Requests: weapi encoding ([`weapi`], with the raw RSA step in
 //!   [`rsa_raw`]), sent only to music.163.com; streams and pictures only from
-//!   music.126.net subdomains.
+//!   music.126.net subdomains. What was answered is kept in memory for a while
+//!   ([`kept`], ADR-0053), so nothing is asked for twice.
 
 mod api;
 mod catalog;
 mod credits;
 mod discover;
 mod items;
+mod kept;
 mod login;
 mod lyrics;
 mod model;
@@ -63,35 +65,31 @@ pub(crate) fn error_text(error: &PluginError) -> String {
         | PluginError::Network(text)
         | PluginError::Service(text)
         | PluginError::Internal(text) => text.clone(),
-        PluginError::RateLimited => "NetEase Cloud Music asked Jellyfesh to slow down.".into(),
+        PluginError::RateLimited => "NetEase Cloud Music is busy. Try again in a minute.".into(),
     }
 }
 
-/// The picture URL behind one of the plugin's items.
-fn own_cover(id: Id<'_>, item_id: &str) -> Result<Option<String>> {
-    if let Some(cover) = api::cover_of(item_id) {
-        return Ok(Some(cover));
+/// The picture URL behind one of the plugin's items: the one the item came with, else its details'.
+fn own_cover(id: Id<'_>, item: &Item) -> Result<Option<String>> {
+    if let Some(picture) = item.artwork.as_ref().and_then(|a| api::picture_of(&a.url)) {
+        return Ok(Some(picture));
     }
-    let cover = match id {
-        Id::Track(id) => catalog::song(id)?.al.and_then(|a| a.pic_url),
-        Id::Album(id) => catalog::album(id)?.0.pic_url,
+    Ok(match id {
+        Id::Track(id) => catalog::song(id)?.picture.clone(),
+        Id::Album(id) => catalog::album(id)?.facts.pic_url.clone(),
         Id::Artist(id) => {
             let artist = catalog::artist(id)?;
-            artist.pic_url.or(artist.img1v1_url)
+            artist.pic_url.clone().or_else(|| artist.img1v1_url.clone())
         }
-        Id::Playlist(id) => catalog::playlist(id)?.cover().map(str::to_owned),
+        Id::Playlist(id) => catalog::playlist(id)?.facts.cover().map(str::to_owned),
         Id::Folder(_) => None,
-    };
-    api::remember_cover(item_id, cover.as_deref());
-    Ok(cover)
+    })
 }
 
 /// The picture URL for an item from another source, found by search.
 fn foreign_cover(item: &Item) -> Result<Option<String>> {
     Ok(match item.kind {
-        ItemKind::Track => catalog::find_song(item)?
-            .and_then(|s| s.al)
-            .and_then(|a| a.pic_url),
+        ItemKind::Track => catalog::find_song(item)?.and_then(|song| song.picture.clone()),
         ItemKind::Album => catalog::find_album(item)?.and_then(|a| a.pic_url),
         _ => None,
     })
@@ -131,7 +129,7 @@ impl Plugin for NetEase {
         // End the session on NetEase too; the host deletes the stored
         // session and the cookies whatever this answers.
         if api::session().ok().flatten().is_some()
-            && let Err(error) = api::call("/logout", json!({}))
+            && let Err(error) = api::call::<serde_json::Value>("/logout", json!({}))
         {
             jf_plugin_sdk::info!("signing out on NetEase did not work: {}", error_text(&error));
         }
@@ -168,7 +166,7 @@ impl Plugin for NetEase {
                 None => return Ok(None),
             },
         };
-        Ok(lyrics::payload(&lyrics::fetch(id)?, api::settings().translations))
+        lyrics::of_song(id, api::settings().translations)
     }
 
     fn discover() -> Result<Vec<Shelf>> {
@@ -197,7 +195,7 @@ impl Plugin for NetEase {
 
     fn artwork(item: Item, size: u32) -> Result<Option<ImageRef>> {
         let cover = match Id::parse(&item.id) {
-            Some(id) => own_cover(id, &item.id)?,
+            Some(id) => own_cover(id, &item)?,
             None => foreign_cover(&item)?,
         };
         Ok(cover.and_then(|url| api::image(&url, size)))

@@ -81,7 +81,6 @@ pub fn folder(id: &str, title: &str) -> Item {
 }
 
 fn art(item: &mut Item, pic_url: Option<&str>) {
-    api::remember_cover(&item.id, pic_url);
     item.artwork = pic_url.and_then(|url| api::image(url, ITEM_ART));
 }
 
@@ -162,18 +161,6 @@ pub fn track(song: &Song, privilege: Option<&Privilege>) -> Option<Item> {
         item.unplayable = Some(reason);
     }
     Some(item)
-}
-
-/// Songs as track items, with privileges from a separate list where the
-/// answer has one.
-pub fn tracks(songs: &[Song], privileges: &[Privilege]) -> Vec<Item> {
-    songs
-        .iter()
-        .filter_map(|song| {
-            let privilege = privileges.iter().find(|p| p.id == song.id);
-            track(song, privilege)
-        })
-        .collect()
 }
 
 /// An album item.

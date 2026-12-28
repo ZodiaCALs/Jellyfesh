@@ -4,11 +4,113 @@
 //! and numbers may come as JSON numbers or strings: an answer that lacks a
 //! field, or changes a type, degrades an item instead of failing a whole page.
 
+use std::cell::Cell;
+use std::fmt;
+use std::marker::PhantomData;
+
+use serde::de::{DeserializeOwned, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
+use serde_json::value::RawValue;
+
+thread_local! {
+    /// Whether each entry of a list is read on its own ([`read`]).
+    static APART: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Reads an answer from its text, once: a list of a thousand songs is megabytes of JSON, most of it
+/// fields the plugin has no use for, and the host limits the time a call may think. Only when an
+/// entry of a list does not fit is the text read again, each entry on its own, to leave that one out.
+pub fn read<T: DeserializeOwned>(text: &[u8]) -> serde_json::Result<T> {
+    serde_json::from_slice(text).or_else(|_| {
+        APART.set(true);
+        let read = serde_json::from_slice(text);
+        APART.set(false);
+        read
+    })
+}
+
+/// A list of an answer. An entry that does not fit is left out (see [`read`]), and anything that is
+/// not a list is an empty one.
+#[derive(Debug, Clone)]
+pub struct Entries<T> {
+    pub list: Vec<T>,
+    /// How many entries the answer had, the ones left out included.
+    pub given: usize,
+}
+
+impl<T> Default for Entries<T> {
+    fn default() -> Entries<T> {
+        Entries {
+            list: Vec::new(),
+            given: 0,
+        }
+    }
+}
+
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Entries<T> {
+    fn deserialize<D: Deserializer<'de>>(de: D) -> Result<Entries<T>, D::Error> {
+        struct Read<T>(PhantomData<T>);
+
+        impl<'de, T: DeserializeOwned> Visitor<'de> for Read<T> {
+            type Value = Entries<T>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a list")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Entries<T>, A::Error> {
+                let mut found = Entries::default();
+                if APART.get() {
+                    while let Some(entry) = seq.next_element::<Box<RawValue>>()? {
+                        found.given += 1;
+                        found.list.extend(serde_json::from_str::<T>(entry.get()));
+                    }
+                } else {
+                    while let Some(entry) = seq.next_element::<T>()? {
+                        found.given += 1;
+                        found.list.push(entry);
+                    }
+                }
+                Ok(found)
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Entries<T>, A::Error> {
+                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+                Ok(Entries::default())
+            }
+
+            fn visit_unit<E>(self) -> Result<Entries<T>, E> {
+                Ok(Entries::default())
+            }
+
+            fn visit_bool<E>(self, _: bool) -> Result<Entries<T>, E> {
+                Ok(Entries::default())
+            }
+
+            fn visit_i64<E>(self, _: i64) -> Result<Entries<T>, E> {
+                Ok(Entries::default())
+            }
+
+            fn visit_u64<E>(self, _: u64) -> Result<Entries<T>, E> {
+                Ok(Entries::default())
+            }
+
+            fn visit_f64<E>(self, _: f64) -> Result<Entries<T>, E> {
+                Ok(Entries::default())
+            }
+
+            fn visit_str<E>(self, _: &str) -> Result<Entries<T>, E> {
+                Ok(Entries::default())
+            }
+        }
+
+        de.deserialize_any(Read(PhantomData))
+    }
+}
 
 /// A number given as a JSON number or a string; anything else is 0.
-fn lenient_u64<'de, D: Deserializer<'de>>(de: D) -> Result<u64, D::Error> {
+pub fn lenient_u64<'de, D: Deserializer<'de>>(de: D) -> Result<u64, D::Error> {
     Ok(match Value::deserialize(de)? {
         Value::Number(n) => n.as_u64().or_else(|| n.as_f64().map(|f| f as u64)).unwrap_or(0),
         Value::String(s) => s.trim().parse().unwrap_or(0),
@@ -17,7 +119,7 @@ fn lenient_u64<'de, D: Deserializer<'de>>(de: D) -> Result<u64, D::Error> {
 }
 
 /// An optional number given as a JSON number or a string.
-fn lenient_opt_i64<'de, D: Deserializer<'de>>(de: D) -> Result<Option<i64>, D::Error> {
+pub fn lenient_opt_i64<'de, D: Deserializer<'de>>(de: D) -> Result<Option<i64>, D::Error> {
     Ok(match Value::deserialize(de)? {
         Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
         Value::String(s) => s.trim().parse().ok(),
@@ -25,8 +127,12 @@ fn lenient_opt_i64<'de, D: Deserializer<'de>>(de: D) -> Result<Option<i64>, D::E
     })
 }
 
+/// A number of a list of numbers, given as a JSON number or a string.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct Number(#[serde(deserialize_with = "lenient_u64")] pub u64);
+
 /// True for `true` only.
-fn lenient_bool<'de, D: Deserializer<'de>>(de: D) -> Result<bool, D::Error> {
+pub fn lenient_bool<'de, D: Deserializer<'de>>(de: D) -> Result<bool, D::Error> {
     Ok(Value::deserialize(de)? == Value::Bool(true))
 }
 
@@ -84,6 +190,9 @@ pub struct AlbumRef {
     pub name: Option<String>,
     #[serde(rename = "picUrl")]
     pub pic_url: Option<String>,
+    /// Release date, ms since the epoch (the older shape only).
+    #[serde(rename = "publishTime", deserialize_with = "lenient_opt_i64")]
+    pub publish_time: Option<i64>,
 }
 
 /// What the account may do with a song: `privilege` inside a song, or the
@@ -139,6 +248,46 @@ pub struct Song {
     /// Set when the service has no rights to the song.
     #[serde(rename = "noCopyrightRcmd")]
     pub no_copyright: Option<Value>,
+}
+
+/// A song in the older shape some answers still have (recommended new songs).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct OlderSong {
+    #[serde(deserialize_with = "lenient_u64")]
+    id: u64,
+    name: Option<String>,
+    artists: Vec<Artist>,
+    album: Option<AlbumRef>,
+    #[serde(deserialize_with = "lenient_opt_i64")]
+    duration: Option<i64>,
+    #[serde(deserialize_with = "lenient_opt_i64")]
+    no: Option<i64>,
+    #[serde(deserialize_with = "lenient_opt_i64")]
+    disc: Option<i64>,
+    #[serde(deserialize_with = "lenient_opt_i64")]
+    fee: Option<i64>,
+    privilege: Option<Privilege>,
+    #[serde(rename = "noCopyrightRcmd")]
+    no_copyright: Option<Value>,
+}
+
+impl From<OlderSong> for Song {
+    fn from(older: OlderSong) -> Song {
+        Song {
+            id: older.id,
+            name: older.name,
+            ar: older.artists,
+            dt: older.duration,
+            no: older.no,
+            cd: older.disc,
+            fee: older.fee,
+            publish_time: older.album.as_ref().and_then(|a| a.publish_time),
+            al: older.album,
+            privilege: older.privilege,
+            no_copyright: older.no_copyright,
+        }
+    }
 }
 
 /// An album (search results, album details, an artist's albums).
@@ -210,9 +359,14 @@ pub struct Playlist {
     #[serde(rename = "userId", deserialize_with = "lenient_u64")]
     pub user_id: u64,
     pub subscribed: Option<bool>,
+    /// The ids of all its songs (details).
     #[serde(rename = "trackIds")]
-    pub track_ids: Vec<TrackId>,
-    pub tracks: Vec<Song>,
+    pub track_ids: Entries<TrackId>,
+    /// Some of its songs, from the first one (details).
+    pub tracks: Entries<Song>,
+    /// When its songs last changed, ms since the epoch.
+    #[serde(rename = "trackUpdateTime", deserialize_with = "lenient_opt_i64")]
+    pub changed: Option<i64>,
     /// The cover where `coverImgUrl` is missing (recommended playlists).
     #[serde(rename = "picUrl")]
     pub pic_url: Option<String>,
@@ -388,6 +542,43 @@ mod tests {
         assert!(song.no_copyright.is_none());
         let odd: Song = serde_json::from_value(json!({ "id": null, "cd": "A", "ar": [] })).unwrap();
         assert_eq!((odd.id, odd.cd), (0, None));
+    }
+
+    #[test]
+    fn an_entry_that_does_not_fit_is_left_out() {
+        #[derive(Default, Deserialize)]
+        #[serde(default)]
+        struct Answer {
+            songs: Entries<Song>,
+        }
+        let songs = |answer: Value| {
+            let read: Answer = read(answer.to_string().as_bytes()).unwrap();
+            let ids: Vec<u64> = read.songs.list.iter().map(|s| s.id).collect();
+            (ids, read.songs.given)
+        };
+        assert_eq!(
+            songs(json!({ "songs": [{ "id": 1 }, { "id": "2" }] })),
+            (vec![1, 2], 2)
+        );
+        assert_eq!(
+            songs(json!({ "songs": [{ "id": 1 }, { "id": 2, "ar": 7 }, null, { "id": 3 }], "more": 1 })),
+            (vec![1, 3], 4)
+        );
+        // Not a list at all.
+        for odd in [
+            json!(null),
+            json!({}),
+            json!({ "a": [1] }),
+            json!("x"),
+            json!(1),
+            json!(true),
+        ] {
+            assert_eq!(songs(json!({ "songs": odd })), (vec![], 0));
+        }
+        assert_eq!(songs(json!({})), (vec![], 0));
+        assert!(super::read::<Answer>(b"<html>").is_err());
+        // The next answer is read in one go again.
+        assert!(!APART.get());
     }
 
     #[test]
