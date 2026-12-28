@@ -122,6 +122,10 @@ struct LyricsTimeline: Equatable, @unchecked Sendable {
     var lineStarts: [UInt32] { timeline.lineStarts }
     /// End of each line; `UInt32.max` when the line never ends.
     var lineEnds: [UInt32] { timeline.lineEnds }
+    /// When each stretch of time with one active line, or with none, begins, ascending.
+    var segmentStarts: [UInt32] { timeline.segmentStarts }
+    /// The active line in each stretch; `UInt32.max` for none.
+    var segmentLines: [UInt32] { timeline.segmentLines }
     /// Words of line `i` are at `wordOffsets[i]..<wordOffsets[i + 1]` in the word arrays.
     var wordOffsets: [UInt32] { timeline.wordOffsets }
     var wordStarts: [UInt32] { timeline.wordStarts }

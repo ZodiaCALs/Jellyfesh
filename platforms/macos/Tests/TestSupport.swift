@@ -193,6 +193,46 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     }
 }
 
+/// Lyrics as the core hands them over: a document and the timeline the core makes of it (the rules
+/// of jf-lyrics' `LyricDoc::timeline`: a line is active from its start to its end, and of several
+/// the one that started last).
+struct TimedLyrics {
+    var document: LyricsDocument
+    var timeline: LyricsTimeline
+
+    init(_ lines: [LyricsLine], language: String? = "en", tracks: [LyricsAuxTrack] = []) {
+        let synced = lines.contains { $0.startMs != nil }
+        let worded = lines.contains { !$0.words.isEmpty }
+        document = LyricsDocument(language: language, timing: !synced ? .unsynced : worded ? .word : .line, lines: lines,
+                                  tracks: tracks, format: "lrc", origin: nil)
+        guard synced else {
+            timeline = LyricsTimeline(lineStarts: [], lineEnds: [], segmentStarts: [], segmentLines: [], wordOffsets: [],
+                                      wordStarts: [], wordEnds: [])
+            return
+        }
+        let none = UInt32.max
+        let starts = lines.map { $0.startMs ?? none }
+        let ends = lines.map { $0.endMs ?? none }
+        let live = lines.indices.filter { starts[$0] < ends[$0] }
+        var segmentStarts: [UInt32] = []
+        var segmentLines: [UInt32] = []
+        for point in Set(live.flatMap { [starts[$0], ends[$0]] }).subtracting([none]).sorted() {
+            let active = live.last { starts[$0] <= point && point < ends[$0] }
+            let line = active.map { UInt32($0) } ?? none
+            if segmentLines.last != line {
+                segmentStarts.append(point)
+                segmentLines.append(line)
+            }
+        }
+        var offsets: [UInt32] = [0]
+        for line in lines { offsets.append((offsets.last ?? 0) + UInt32(line.words.count)) }
+        timeline = LyricsTimeline(lineStarts: starts, lineEnds: ends, segmentStarts: segmentStarts,
+                                  segmentLines: segmentLines, wordOffsets: offsets,
+                                  wordStarts: lines.flatMap { $0.words.map(\.startMs) },
+                                  wordEnds: lines.flatMap { $0.words.map(\.endMs) })
+    }
+}
+
 /// Waits (at most about two seconds) for work started on the main actor to finish.
 @MainActor
 func eventually(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
@@ -204,6 +244,23 @@ func eventually(_ condition: () -> Bool, file: StaticString = #filePath, line: U
 }
 
 enum Fixture {
+    /// A lyric line sung from `start` to `end` in milliseconds (no end: until the song's).
+    static func line(_ text: String, _ start: UInt32?, _ end: UInt32? = nil, words: [LyricsWord] = [],
+                     background: [LyricsWord] = [], direction: TextDirection = .leftToRight,
+                     id: UInt32 = 0) -> LyricsLine {
+        LyricsLine(id: id, startMs: start, endMs: end, agent: nil, text: text, words: words, background: background,
+                   direction: direction)
+    }
+
+    /// Words sung one after another from `start`, each for `each` milliseconds; `joined` ones have no
+    /// space between them.
+    static func words(_ texts: [String], from start: UInt32, each: UInt32, joined: Bool = false) -> [LyricsWord] {
+        texts.enumerated().map { index, text in
+            LyricsWord(startMs: start + UInt32(index) * each, endMs: start + UInt32(index + 1) * each, text: text,
+                       joinsNext: joined && index + 1 < texts.count)
+        }
+    }
+
     static func song(_ id: Int64, title: String? = nil, album: Int64? = nil, artwork: String? = nil) -> Song {
         Song(id: id, path: "/Music/\(id).flac", title: title ?? "Song \(id)", artist: "Artist", album: "Album",
              albumID: album, durationMs: 180_000, artworkHash: artwork)
