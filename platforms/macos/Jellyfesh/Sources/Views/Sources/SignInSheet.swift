@@ -24,6 +24,7 @@ struct SignInSheet: View {
                     Button(flow.isOver ? LocalizedStringKey("Done") : LocalizedStringKey("Cancel")) {
                         sources.endSignIn()
                     }
+                    .buttonStyle(PillButtonStyle(prominent: flow.isOver))
                     .keyboardShortcut(flow.isOver ? .defaultAction : .cancelAction)
                 }
             }
@@ -76,6 +77,7 @@ private struct SignInStepView: View {
                     Button("Open Browser Again") {
                         Self.open(address)
                     }
+                    .buttonStyle(.pill)
                 }
                 .task(id: address) {
                     Self.open(address)
@@ -195,6 +197,7 @@ private struct SignInFieldsForm: View {
                 Button("Sign In") {
                     sources.submitSignIn(fields: values)
                 }
+                .buttonStyle(.pillSmallProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!SignInForm.canSubmit(fields, values: values))
             }

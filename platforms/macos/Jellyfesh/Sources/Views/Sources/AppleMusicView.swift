@@ -138,7 +138,7 @@ struct AppleMusicView: View {
                             appleMusic.turnOff()
                             router.back()
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.pill)
                         Spacer(minLength: 0)
                     }
                     .padding(.top, Tokens.Space.s4)

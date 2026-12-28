@@ -132,10 +132,10 @@ final class ShellLayoutTests: XCTestCase {
         XCTAssertEqual(cramped.lines, 600 - 300 - 32 - 220)
     }
 
-    /// The quality badge at its widest (132 pt) and as "Lossless" draws it (about 86 pt), each with
-    /// its 4 pt margin.
-    private static let widestBadge: CGFloat = 132 + 4
-    private static let lossless: CGFloat = 86 + 4
+    /// The quality badge at its widest and as "Lossless" draws it (about 90 pt), each with its 4 pt
+    /// margin.
+    private static let widestBadge: CGFloat = QualityBadge.widest + 4
+    private static let lossless: CGFloat = 90 + 4
 
     /// The tools at their widest at a bar width: the widest badge while the engine plays (a remote
     /// session's badge is a level's name, so its device button keeps within this width).

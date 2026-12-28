@@ -49,13 +49,16 @@ struct TrialBar: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Tokens.Space.s3)
-            Button("Undo") {
-                trial.undo()
+            HStack(spacing: Tokens.Space.s2) {
+                Button("Undo") {
+                    trial.undo()
+                }
+                .buttonStyle(.pillSmall)
+                Button("Keep") {
+                    trial.keep { pro.require() }
+                }
+                .buttonStyle(.pillSmallProminent)
             }
-            Button("Keep") {
-                trial.keep { pro.require() }
-            }
-            .buttonStyle(.borderedProminent)
         }
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, Tokens.Space.s2)

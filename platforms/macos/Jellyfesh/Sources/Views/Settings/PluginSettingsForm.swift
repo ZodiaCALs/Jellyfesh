@@ -85,17 +85,23 @@ private struct SchemaFieldRow: View {
                     save(.number(value))
                 }
             case .choice(let options):
-                Picker(field.title, selection: Binding<Int>(
-                    get: { options.firstIndex { $0.value == current } ?? -1 },
-                    set: { index in
-                        if options.indices.contains(index) { save(options[index].value) }
-                    }
-                )) {
-                    if current == nil {
-                        Text("Choose…").tag(-1)
-                    }
-                    ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                        Text(option.label).tag(index)
+                let index = options.firstIndex { $0.value == current }
+                LabeledContent(field.title) {
+                    ChoiceMenu(label: Text(field.title),
+                               selection: Binding<Int>(
+                                   get: { index ?? -1 },
+                                   set: { chosen in
+                                       if options.indices.contains(chosen) { save(options[chosen].value) }
+                                   }
+                               ),
+                               chosen: index.map { Text(options[$0].label) } ?? Text("Choose…"),
+                               size: .small) {
+                        if index == nil {
+                            Text("Choose…").tag(-1)
+                        }
+                        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                            Text(option.label).tag(index)
+                        }
                     }
                 }
             case .color:
@@ -186,15 +192,15 @@ private struct SchemaFontPicker: View {
                 Button {
                     open = true
                 } label: {
-                    HStack(spacing: Tokens.Space.s1) {
+                    HStack(spacing: PillSize.small.gap) {
                         Text(shown)
                             .font(sample(value))
-                            .lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: PillSize.small.chevron, weight: .semibold))
                             .accessibilityHidden(true)
                     }
                 }
+                .buttonStyle(.pillSmall)
                 .accessibilityLabel(Text(title))
                 .accessibilityValue(Text(shown))
                 .popover(isPresented: $open, arrowEdge: .bottom) {
@@ -445,7 +451,7 @@ private struct SchemaChecklist: View {
         } label: {
             Image(systemName: symbol)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(IconButtonStyle(.small))
         .accessibilityLabel(Text(label))
         .help(Text(label))
     }

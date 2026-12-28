@@ -40,6 +40,7 @@ struct PlaylistImportSheet: View {
             Button("Cancel") {
                 library.cancelPlaylistImport()
             }
+            .buttonStyle(.pill)
             .keyboardShortcut(.cancelAction)
         }
     }
@@ -78,6 +79,7 @@ struct PlaylistImportSheet: View {
             Button("Done") {
                 library.dismissPlaylistImport()
             }
+            .buttonStyle(.pillProminent)
             .keyboardShortcut(.defaultAction)
         }
     }

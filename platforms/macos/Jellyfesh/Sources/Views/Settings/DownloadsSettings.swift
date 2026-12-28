@@ -76,6 +76,7 @@ struct DownloadsSettings: View {
                     Button("Remove All Downloads…") {
                         removingAll = true
                     }
+                    .buttonStyle(.pill)
                     .disabled(downloads.state.items.isEmpty)
                 }
             }
@@ -102,7 +103,7 @@ struct DownloadsSettings: View {
                 } label: {
                     Image(systemName: "magnifyingglass")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(IconButtonStyle(.page, backing: .surface))
                 .disabled(folder.isEmpty)
                 .help(Text("Show in Finder"))
                 .accessibilityLabel(Text("Show in Finder"))
@@ -112,6 +113,7 @@ struct DownloadsSettings: View {
                         settings.update { $0.downloads.folder = url.path }
                     }
                 }
+                .buttonStyle(.pill)
             }
         }
         .help(folder)
@@ -122,16 +124,16 @@ struct DownloadsSettings: View {
         let quality = settings.current.downloads.quality
         return SettingsRow(title: Text("Quality"),
                            help: quality == .original ? Text("The file exactly as your server keeps it.") : nil) {
-            Picker("Quality", selection: Binding(
-                get: { settings.current.downloads.quality },
-                set: { value in settings.update { $0.downloads.quality = value } }
-            )) {
+            ChoiceMenu(label: Text("Quality"),
+                       selection: Binding(
+                           get: { settings.current.downloads.quality },
+                           set: { value in settings.update { $0.downloads.quality = value } }
+                       ),
+                       chosen: Text(verbatim: quality.title)) {
                 ForEach(DownloadQualityOption.allCases, id: \.self) { option in
                     Text(verbatim: option.title).tag(option)
                 }
             }
-            .labelsHidden()
-            .fixedSize()
         }
     }
 
@@ -185,7 +187,7 @@ private struct NamePickerView: View {
     var body: some View {
         let shown = downloads.template(draft.text)
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            ChipFlow(spacing: 6) {
+            PillRow(spacing: 6) {
                 ForEach(Array(shown.parts.enumerated()), id: \.offset) { index, part in
                     chip(index: index, count: shown.parts.count, part: part)
                 }
@@ -196,7 +198,7 @@ private struct NamePickerView: View {
                 Text("Add")
                     .lookFont(size: 13, weight: .semibold)
                     .foregroundStyle(palette[Tokens.Ink.ink70])
-                ChipFlow(spacing: 6) {
+                PillRow(spacing: 6) {
                     ForEach(NameField.allCases, id: \.self) { field in
                         Button {
                             edit(.add(.field(field)))
@@ -213,6 +215,7 @@ private struct NamePickerView: View {
                         .accessibilityLabel(Text(verbatim: mark.name))
                     }
                 }
+                .buttonStyle(.pillSmall)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(Text("Add"))
             }
@@ -232,11 +235,12 @@ private struct NamePickerView: View {
             }
             HStack(spacing: Tokens.Space.s2) {
                 Toggle("Edit as Text", isOn: $asText)
-                    .toggleStyle(.button)
+                    .toggleStyle(PillToggleStyle())
                 if !draft.isDefault {
                     Button("Use Default") {
                         change(DownloadOptions.defaults.nameTemplate)
                     }
+                    .buttonStyle(.pillSmall)
                 }
             }
             if asText {
@@ -271,18 +275,15 @@ private struct NamePickerView: View {
     /// A part's chip: a menu with Move Left, Move Right and Remove.
     private func chip(index: Int, count: Int, part: NamePart) -> some View {
         let label = NameWords.chip(part)
-        return Menu {
+        return PillMenu(size: .small) {
             Button("Move Left") { edit(.move(from: index, to: index - 1)) }
                 .disabled(index == 0)
             Button("Move Right") { edit(.move(from: index, to: index + 1)) }
                 .disabled(index + 1 >= count)
             Button("Remove") { edit(.remove(index: index)) }
-        } label: {
+        } words: {
             Text(verbatim: label.shown)
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .fixedSize()
         .help(Text(verbatim: label.name))
         .accessibilityLabel(Text(verbatim: label.name))
     }
@@ -297,54 +298,5 @@ private struct NamePickerView: View {
             settings.update { $0.downloads.nameTemplate = save }
         }
         typed = draft.text
-    }
-}
-
-/// Chips left to right, wrapping at the offered width.
-private struct ChipFlow: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(subviews: subviews, width: proposal.width ?? .infinity)
-        let width = rows.map(\.width).max() ?? 0
-        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(subviews: subviews, width: bounds.width) {
-            for item in row.items {
-                subviews[item.index].place(at: CGPoint(x: bounds.minX + item.x, y: y), anchor: .topLeading,
-                                           proposal: .unspecified)
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Row {
-        var items: [(index: Int, x: CGFloat)] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func arrange(subviews: Subviews, width: CGFloat) -> [Row] {
-        var rows: [Row] = []
-        var row = Row()
-        var x: CGFloat = 0
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width {
-                rows.append(row)
-                row = Row()
-                x = 0
-            }
-            row.items.append((index, x))
-            row.width = x + size.width
-            row.height = max(row.height, size.height)
-            x += size.width + spacing
-        }
-        if !row.items.isEmpty { rows.append(row) }
-        return rows
     }
 }

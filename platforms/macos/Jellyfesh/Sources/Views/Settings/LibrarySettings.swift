@@ -33,6 +33,7 @@ struct LibrarySettings: View {
                             for url in urls { library.addFolder(url) }
                         }
                     }
+                    .buttonStyle(.pill)
                 }
                 .padding(.vertical, Tokens.Space.s3)
             }
@@ -49,6 +50,7 @@ struct LibrarySettings: View {
                     Button("Rescan Library") {
                         library.rescan()
                     }
+                    .buttonStyle(.pill)
                     .disabled(library.scanning || library.roots.isEmpty)
                 }
                 scanStatus
@@ -81,12 +83,13 @@ struct LibrarySettings: View {
                 } label: {
                     Image(systemName: "magnifyingglass")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(IconButtonStyle(.page, backing: .surface))
                 .help(Text("Show in Finder"))
                 .accessibilityLabel(Text("Show in Finder"))
                 Button("Remove Folder…") {
                     removing = root
                 }
+                .buttonStyle(.pill)
             }
         }
         .help(root)

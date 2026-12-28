@@ -63,19 +63,20 @@ struct ProSheet: View {
                                 .frame(maxWidth: .infinity)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.pillProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(pro.buying || pro.price == nil)
                     Button("Restore Purchases") {
                         pro.restorePurchases()
                     }
+                    .buttonStyle(.pill)
                     .disabled(pro.buying)
                 }
                 if pro.state.codes {
                     Button("Enter Code…") {
                         pro.startCodeEntry()
                     }
+                    .buttonStyle(.pill)
                 }
                 if let failure = pro.storeFailure {
                     Text(failure)
@@ -86,15 +87,15 @@ struct ProSheet: View {
             }
             .frame(maxWidth: 300)
             if let links {
-                HStack(spacing: Tokens.Space.s4) {
-                    Link("Licence Agreement", destination: links.licenceAgreement)
-                    Link("Privacy Policy", destination: links.privacyPolicy)
+                HStack(spacing: Tokens.Space.s2) {
+                    PillLink("Licence Agreement", destination: links.licenceAgreement)
+                    PillLink("Privacy Policy", destination: links.privacyPolicy)
                 }
-                .font(.footnote)
             }
             Button("Not Now") {
                 pro.sheetShown = false
             }
+            .buttonStyle(.pill)
             .keyboardShortcut(.cancelAction)
         }
         .padding(Tokens.Space.s6)
@@ -131,7 +132,7 @@ struct CodeEntrySheet: View {
                     .foregroundStyle(palette[Tokens.Semantic.danger])
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
+            HStack(spacing: Tokens.Space.s2) {
                 if pro.activating {
                     ProgressView()
                         .controlSize(.small)
@@ -140,10 +141,12 @@ struct CodeEntrySheet: View {
                 Button("Cancel", role: .cancel) {
                     pro.codeEntryShown = false
                 }
+                .buttonStyle(.pill)
                 .keyboardShortcut(.cancelAction)
                 Button(action: activate) {
                     Text(pro.activating ? String(localized: "Checking…") : String(localized: "Activate"))
                 }
+                .buttonStyle(.pillProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pro.activating)
             }

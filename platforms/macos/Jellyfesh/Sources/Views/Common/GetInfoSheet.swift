@@ -82,6 +82,7 @@ struct GetInfoSheet: View {
                 Button("Done") {
                     router.infoRequest = nil
                 }
+                .buttonStyle(.pillProminent)
                 .keyboardShortcut(.defaultAction)
             }
         }

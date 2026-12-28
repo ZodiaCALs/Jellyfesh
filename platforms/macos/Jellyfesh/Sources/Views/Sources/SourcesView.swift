@@ -84,7 +84,7 @@ struct SourcesView: View {
                 Button("Sources Settings…") {
                     model.openSettings(.sources)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.pill)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, Tokens.Space.s5)
@@ -299,6 +299,7 @@ struct BrowseView: View {
                 HStack {
                     Spacer()
                     Button("Load More") { model.loadMore(sources) }
+                        .buttonStyle(.pillSmall)
                         .disabled(model.isLoading)
                     Spacer()
                 }
@@ -410,7 +411,7 @@ struct BrowseView: View {
             } label: {
                 Label(String(localized: "Open in \(sources.name(of: plugin))"), systemImage: "arrow.up.right.square")
             }
-            .buttonStyle(PillButtonStyle(prominent: true))
+            .buttonStyle(.pillProminent)
         }
         let info = sources.plugin(plugin)?.hasDetails == true
             ? InfoRequest.container(item, sourceName: sources.name(of: plugin)) : nil
@@ -604,7 +605,7 @@ private struct SourcePageMoreMenu: View {
     }
 
     var body: some View {
-        Menu {
+        IconMenu(symbol: "ellipsis", size: .page, backing: .surface, label: Text("More Actions")) {
             if let collection, !sources.isRemote(plugin) {
                 Button("Play Next") { playback.enqueue(collection, next: true) }
                 Button("Play Last") { playback.enqueue(collection, next: false) }
@@ -635,14 +636,7 @@ private struct SourcePageMoreMenu: View {
                     router.infoRequest = info
                 }
             }
-        } label: {
-            Label("More", systemImage: "ellipsis")
         }
-        .menuStyle(.button)
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .fixedSize()
-        .accessibilityLabel(Text("More Actions"))
     }
 }
 
@@ -664,7 +658,8 @@ struct ExpandableNotes: View {
                 Button("More") {
                     expanded = true
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.pillSmall)
+                .padding(.top, Tokens.Space.s1)
             }
         }
         .frame(maxWidth: 720, alignment: .leading)

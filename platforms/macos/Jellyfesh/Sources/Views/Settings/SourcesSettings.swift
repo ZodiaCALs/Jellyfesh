@@ -54,7 +54,7 @@ struct SourcesSettings: View {
                         Button("Install from File…") {
                             FilePanels.choosePlugin { url in sources.install(path: url.path) }
                         }
-                        .buttonStyle(.link)
+                        .buttonStyle(.pillSmall)
                     }
                 }
             }
@@ -207,11 +207,12 @@ private struct ConnectSourceSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack {
+            HStack(spacing: Tokens.Space.s2) {
                 Spacer()
                 Button("Cancel") {
                     dismiss()
                 }
+                .buttonStyle(.pill)
                 .keyboardShortcut(.cancelAction)
                 ForEach(preset.signInMethods, id: \.self) { method in
                     methodButton(method)
@@ -219,7 +220,7 @@ private struct ConnectSourceSheet: View {
             }
         }
         .padding(Tokens.Space.s6)
-        .frame(width: 440)
+        .frame(width: 480)
     }
 
     /// One sign-in method, once the address is there. Signing in with a password is the default.
@@ -230,9 +231,11 @@ private struct ConnectSourceSheet: View {
         }
         .disabled(!sources.canConnect(preset, address: address))
         if method == .passwordExchange {
-            button.keyboardShortcut(.defaultAction)
-        } else {
             button
+                .buttonStyle(.pillProminent)
+                .keyboardShortcut(.defaultAction)
+        } else {
+            button.buttonStyle(.pill)
         }
     }
 }
@@ -271,6 +274,7 @@ private struct PluginSettingsRow: View {
                 Button("Uninstall…", role: .destructive) {
                     confirmUninstall = true
                 }
+                .buttonStyle(.pillSmall)
             }
         } label: {
             HStack(spacing: Tokens.Space.s3) {
@@ -312,6 +316,7 @@ private struct PluginSettingsRow: View {
                     Button(Self.title(of: method)) {
                         sources.beginSignIn(plugin, method: method)
                     }
+                    .buttonStyle(.pillSmall)
                     .disabled(!plugin.enabled)
                 }
             }

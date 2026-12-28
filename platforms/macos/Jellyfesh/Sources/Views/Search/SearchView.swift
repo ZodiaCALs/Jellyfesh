@@ -40,14 +40,16 @@ struct SearchView: View {
                                 search.text = ""
                                 search.clear()
                             } label: {
-                                Image(systemName: "xmark.circle.fill")
+                                Image(systemName: "xmark")
                             }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(palette[Tokens.Ink.ink50])
+                            .buttonStyle(IconButtonStyle(.small))
                             .accessibilityLabel(Text("Clear Search"))
+                            .help(Text("Clear Search"))
                         }
                     }
-                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.leading, Tokens.Space.s4)
+                    // The clear button's circle sits as far from the field's end as from its top.
+                    .padding(.trailing, Tokens.Space.s2)
                     .frame(height: 44)
                     .surface(in: Capsule())
                     .frame(maxWidth: 640)
@@ -266,6 +268,7 @@ private struct SourceTabView: View {
                             Button("Show More") {
                                 search.showMore(source: section.source, kind: group.kind)
                             }
+                            .buttonStyle(.pillSmall)
                             .disabled(loading)
                             if loading {
                                 ProgressView()

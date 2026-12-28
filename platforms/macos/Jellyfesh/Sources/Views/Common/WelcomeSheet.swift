@@ -82,19 +82,19 @@ struct WelcomeSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(spacing: Tokens.Space.s4) {
+            HStack(spacing: Tokens.Space.s2) {
                 if let links {
-                    Link("Licence Agreement", destination: links.licenceAgreement)
-                    Link("Privacy Policy", destination: links.privacyPolicy)
-                    Link("Terms of Sale", destination: links.termsOfSale)
+                    PillLink("Licence Agreement", destination: links.licenceAgreement)
+                    PillLink("Privacy Policy", destination: links.privacyPolicy)
+                    PillLink("Terms of Sale", destination: links.termsOfSale)
                 }
                 Spacer(minLength: 0)
                 Button("Continue") {
                     welcome.close(settings: settings)
                 }
+                .buttonStyle(.pillProminent)
                 .keyboardShortcut(.defaultAction)
             }
-            .font(.callout)
         }
         .padding(Tokens.Space.s6)
         .frame(width: 520, height: 600)

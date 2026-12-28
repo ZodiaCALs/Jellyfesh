@@ -33,7 +33,7 @@ struct PillTabs<Value: Hashable>: View {
             ScrollView(.horizontal) {
                 PillTabsRow(selection: $selection, options: options, stretch: false)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(label))
@@ -87,6 +87,7 @@ private struct PillTab: View {
                     }
                 }
                 .contentShape(Capsule())
+                .contentShape(.focusEffect, Capsule())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

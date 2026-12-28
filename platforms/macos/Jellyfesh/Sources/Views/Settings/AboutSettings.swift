@@ -61,18 +61,18 @@ struct AboutSettings: View {
                     Button("Welcome Guide…") {
                         welcome.show()
                     }
+                    .buttonStyle(.pill)
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, Tokens.Space.s3)
                 if let links {
                     SettingsDivider()
-                    HStack(spacing: Tokens.Space.s4) {
-                        Link("Website", destination: links.website)
-                        Link("Third-Party Licences", destination: links.licences)
-                        Link("Licence Agreement", destination: links.licenceAgreement)
-                        Link("Privacy Policy", destination: links.privacyPolicy)
+                    PillRow {
+                        PillLink("Website", destination: links.website)
+                        PillLink("Third-Party Licences", destination: links.licences)
+                        PillLink("Licence Agreement", destination: links.licenceAgreement)
+                        PillLink("Privacy Policy", destination: links.privacyPolicy)
                     }
-                    .lookFont(size: 13)
                     .padding(.vertical, Tokens.Space.s3)
                 }
                 if updates.state.supported {
@@ -118,16 +118,13 @@ private struct KeyCaps: View {
 private struct UpdateCheck: View {
     @Environment(UpdatesStore.self) private var updates
     @Environment(SettingsStore.self) private var settings
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let state = updates.state
         if let release = state.available {
             SettingsRow(title: Text(verbatim: UpdatesStore.availableTitle(release))) {
                 if let url = UpdatesStore.releaseURL(release) {
-                    Button("View Release") {
-                        openURL(url)
-                    }
+                    PillLink("View Release", destination: url, size: .regular)
                 }
             }
             SettingsDivider()
@@ -141,6 +138,7 @@ private struct UpdateCheck: View {
                 Button("Check for Updates") {
                     updates.check()
                 }
+                .buttonStyle(.pill)
                 .disabled(state.checking)
             }
         }

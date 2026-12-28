@@ -78,6 +78,7 @@ struct CommentsPanel: View {
                                     model.load(app.answers)
                                 }
                             }
+                            .buttonStyle(.pill)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, Tokens.Space.s3)

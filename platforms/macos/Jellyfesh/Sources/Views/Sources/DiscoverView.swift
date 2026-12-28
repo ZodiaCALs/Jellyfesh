@@ -31,7 +31,7 @@ struct DiscoverView: View {
                         } label: {
                             Label("Browse", systemImage: "folder")
                         }
-                        .buttonStyle(PillButtonStyle(prominent: false))
+                        .buttonStyle(.pill)
                     }
                 }
                 if let source = sources.plugin(plugin) {
@@ -45,6 +45,7 @@ struct DiscoverView: View {
                             Button("Try Again") {
                                 page.load(model.answers)
                             }
+                            .buttonStyle(.pill)
                             .disabled(page.loading)
                         }
                         .frame(maxWidth: .infinity, minHeight: 240)
@@ -97,14 +98,14 @@ private struct ShelfView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center) {
                 SectionTitle(verbatim: title)
                 Spacer(minLength: 0)
                 if let more = shelf.more {
                     Button("See All") {
                         router.open(.browse(plugin: plugin, node: more, title: title))
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.pillSmall)
                 }
             }
             ShelfItems(shelf: shelf)
@@ -132,7 +133,7 @@ struct ShelfItems: View {
                     }
                     .padding(.bottom, Tokens.Space.s2)
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
             case .grid:
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: look.spacing(Tokens.Space.s5),
                                              alignment: .top)],

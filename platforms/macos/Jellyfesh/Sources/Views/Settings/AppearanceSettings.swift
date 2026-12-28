@@ -146,15 +146,15 @@ struct AppearanceSettings: View {
                 if !pro.isActive {
                     ProBadge()
                 }
-                Picker("Glass Style", selection: Binding(get: { settings.current.glassStyle }, set: { style in
-                    settings.tryLooks { $0.glassStyle = style }
-                })) {
+                ChoiceMenu(label: Text("Glass Style"),
+                           selection: Binding(get: { settings.current.glassStyle }, set: { style in
+                               settings.tryLooks { $0.glassStyle = style }
+                           }),
+                           chosen: Text(settings.current.glassStyle.title)) {
                     ForEach(GlassStyleOption.allCases, id: \.self) { style in
                         Text(style.title).tag(style)
                     }
                 }
-                .labelsHidden()
-                .fixedSize()
                 .disabled(effects.solidGlass)
             }
         }
@@ -168,15 +168,12 @@ struct AppearanceSettings: View {
             ? "Menus and popovers stay solid while transparency is reduced."
             : "Menus and popovers open on a solid surface. Frosted lets the page show faintly through them."
         return SettingsRow("Panel Material", help: help) {
-            Picker("Panel Material", selection: Binding(get: { settings.current.panelMaterial },
-                                                         set: { value in settings.tryLooks { $0.panelMaterial = value } })) {
-                ForEach(PanelMaterial.allCases, id: \.self) { material in
-                    Text(material.title).tag(material)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            SegmentedControl<PanelMaterial>(
+                selection: Binding(get: { settings.current.panelMaterial },
+                                   set: { value in settings.tryLooks { $0.panelMaterial = value } }),
+                options: PanelMaterial.allCases.map { .init(value: $0, verbatim: $0.title) },
+                label: "Panel Material"
+            )
             .disabled(effects.solidGlass)
         }
     }
@@ -199,15 +196,12 @@ struct AppearanceSettings: View {
             if look.state.backdrop == .fluid {
                 SettingsDivider()
                 SettingsRow("Fluid Motion") {
-                    Picker("Fluid Motion", selection: Binding(get: { settings.current.fluidMotion },
-                                                               set: { value in settings.tryLooks { $0.fluidMotion = value } })) {
-                        ForEach(FluidMotionOption.allCases, id: \.self) { motion in
-                            Text(motion.title).tag(motion)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    SegmentedControl<FluidMotionOption>(
+                        selection: Binding(get: { settings.current.fluidMotion },
+                                           set: { value in settings.tryLooks { $0.fluidMotion = value } }),
+                        options: FluidMotionOption.allCases.map { .init(value: $0, title: $0.title) },
+                        label: "Fluid Motion"
+                    )
                 }
             }
         }
@@ -217,26 +211,28 @@ struct AppearanceSettings: View {
         let current = settings.current
         return SettingsCard(title: "Lyrics", note: Text("Lyrics come from the song's tags or from an .lrc, .ttml or .vtt file with the same name beside it. Jellyfesh never transliterates: romanization shows only when the lyrics carry it.")) {
             SettingsRow("Lyrics Size") {
-                Picker("Lyrics Size", selection: Binding(get: { current.lyricsSize },
-                                                         set: { value in settings.tryLooks { $0.lyricsSize = value } })) {
-                    Text("Small").tag(LyricsSizeOption.small)
-                    Text("Medium").tag(LyricsSizeOption.medium)
-                    Text("Large").tag(LyricsSizeOption.large)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SegmentedControl<LyricsSizeOption>(
+                    selection: Binding(get: { current.lyricsSize },
+                                       set: { value in settings.tryLooks { $0.lyricsSize = value } }),
+                    options: [
+                        .init(value: .small, title: "Small"),
+                        .init(value: .medium, title: "Medium"),
+                        .init(value: .large, title: "Large"),
+                    ],
+                    label: "Lyrics Size"
+                )
             }
             SettingsDivider()
             SettingsRow("Lyrics Alignment") {
-                Picker("Lyrics Alignment", selection: Binding(get: { current.lyricsAlign },
-                                                              set: { value in settings.tryLooks { $0.lyricsAlign = value } })) {
-                    Text("Start").tag(LyricsAlignOption.start)
-                    Text("Centre").tag(LyricsAlignOption.center)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SegmentedControl<LyricsAlignOption>(
+                    selection: Binding(get: { current.lyricsAlign },
+                                       set: { value in settings.tryLooks { $0.lyricsAlign = value } }),
+                    options: [
+                        .init(value: .start, title: "Start"),
+                        .init(value: .center, title: "Centre"),
+                    ],
+                    label: "Lyrics Alignment"
+                )
             }
             SettingsDivider()
             SettingsToggleRow("Show Translations",

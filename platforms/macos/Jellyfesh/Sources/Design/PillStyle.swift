@@ -171,7 +171,7 @@ struct PillMenu<Items: View, Words: View>: View {
 /// it. It stands where the system's pop-up button would.
 struct ChoiceMenu<Value: Hashable, Options: View>: View {
     /// What is chosen, for VoiceOver.
-    var label: LocalizedStringKey
+    var label: Text
     @Binding var selection: Value
     /// The chosen one's words.
     var chosen: Text
@@ -184,8 +184,10 @@ struct ChoiceMenu<Value: Hashable, Options: View>: View {
 
     var body: some View {
         PillMenu(size: size, choice: true) {
-            Picker(label, selection: $selection) {
+            Picker(selection: $selection) {
                 options
+            } label: {
+                label
             }
             .pickerStyle(.inline)
             .labelsHidden()
@@ -194,14 +196,14 @@ struct ChoiceMenu<Value: Hashable, Options: View>: View {
                 chosen
             }
         }
-        .accessibilityLabel(Text(label))
+        .accessibilityLabel(label)
         .accessibilityValue(chosen)
     }
 }
 
 /// Its content at its own width, but never wider than `width`: a frame with a largest width would
 /// let a label that asks for its ideal size run past it.
-private struct AtMost: Layout {
+struct AtMost: Layout {
     var width: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -211,5 +213,78 @@ private struct AtMost: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// A web page to open, as a pill: the system's own link keeps the look of a word in a text.
+struct PillLink: View {
+    var title: LocalizedStringKey
+    var destination: URL
+    var size = PillSize.small
+    @Environment(\.openURL) private var openURL
+
+    init(_ title: LocalizedStringKey, destination: URL, size: PillSize = .small) {
+        self.title = title
+        self.destination = destination
+        self.size = size
+    }
+
+    var body: some View {
+        Button(title) {
+            openURL(destination)
+        }
+        .buttonStyle(PillButtonStyle(size: size))
+        .accessibilityRemoveTraits(.isButton)
+        .accessibilityAddTraits(.isLink)
+        .help(Text(verbatim: destination.absoluteString))
+    }
+}
+
+/// Pills left to right, going on in a new row where the offered width ends.
+struct PillRow: Layout {
+    var spacing: CGFloat = Tokens.Space.s2
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews: subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(subviews: subviews, width: bounds.width) {
+            for item in row.items {
+                subviews[item.index].place(at: CGPoint(x: bounds.minX + item.x, y: y), anchor: .topLeading,
+                                           proposal: .unspecified)
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var items: [(index: Int, x: CGFloat)] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        var x: CGFloat = 0
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                rows.append(row)
+                row = Row()
+                x = 0
+            }
+            row.items.append((index, x))
+            row.width = x + size.width
+            row.height = max(row.height, size.height)
+            x += size.width + spacing
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
     }
 }

@@ -45,7 +45,7 @@ struct ExtensionsSettings: View {
                         Button("Install from File…") {
                             FilePanels.choosePlugin { url in sources.install(path: url.path) }
                         }
-                        .buttonStyle(.link)
+                        .buttonStyle(.pillSmall)
                     }
                 }
             }
@@ -92,6 +92,7 @@ private struct ProSection: View {
                         }
                     }
                 }
+                .buttonStyle(.pillSmall)
             } label: {
                 Text(verbatim: "Jellyfesh Pro")
                 Text(ProText.status(pro.state))
@@ -123,10 +124,12 @@ private struct ProSection: View {
                                     .controlSize(.small)
                             }
                         }
+                        .buttonStyle(.pillSmallProminent)
                         .disabled(pro.buying || pro.price == nil)
                         Button("Restore Purchases") {
                             pro.restorePurchases()
                         }
+                        .buttonStyle(.pillSmall)
                         .disabled(pro.buying)
                     }
                 }
@@ -134,6 +137,7 @@ private struct ProSection: View {
                     Button("Enter Code…") {
                         pro.startCodeEntry(in: .main)
                     }
+                    .buttonStyle(.pillSmall)
                 }
                 if let failure = pro.storeFailure {
                     Text(failure)
@@ -142,12 +146,11 @@ private struct ProSection: View {
                 }
             }
             if let links {
-                HStack(spacing: Tokens.Space.s4) {
-                    Link("Licence Agreement", destination: links.licenceAgreement)
-                    Link("Privacy Policy", destination: links.privacyPolicy)
-                    Link("Terms of Sale", destination: links.termsOfSale)
+                PillRow {
+                    PillLink("Licence Agreement", destination: links.licenceAgreement)
+                    PillLink("Privacy Policy", destination: links.privacyPolicy)
+                    PillLink("Terms of Sale", destination: links.termsOfSale)
                 }
-                .font(.footnote)
             }
         }
         .confirmationDialog(Text("Remove the Code?"), isPresented: $confirmRemove, titleVisibility: .visible) {
@@ -184,6 +187,7 @@ private struct ExtensionRow: View {
                     Button("Learn More…") {
                         pro.require()
                     }
+                    .buttonStyle(.pillSmall)
                 }
             }
             if !plugin.signInMethods.isEmpty {
@@ -212,6 +216,7 @@ private struct ExtensionRow: View {
                     Button("Clear Sorting Results") {
                         aiSorting.clearResults()
                     }
+                    .buttonStyle(.pillSmall)
                 }
             }
             if makesLyrics {
@@ -223,6 +228,7 @@ private struct ExtensionRow: View {
                             Button("Stop Allowing") {
                                 aiLyrics.stopAllowing(consent)
                             }
+                            .buttonStyle(.pillSmall)
                         }
                     }
                 }
@@ -236,6 +242,7 @@ private struct ExtensionRow: View {
                     Button("Reset to Defaults") {
                         sources.resetSettings(plugin.id)
                     }
+                    .buttonStyle(.pillSmall)
                 }
             }
         } label: {
@@ -278,11 +285,13 @@ private struct ExtensionRow: View {
                 Button("Sign Out") {
                     sources.logout(plugin.id)
                 }
+                .buttonStyle(.pillSmall)
             }
         } else if let method = plugin.signInMethods.first {
             Button("Sign In") {
                 sources.beginSignIn(plugin, method: method, in: .extensions)
             }
+            .buttonStyle(.pillSmall)
             .disabled(!plugin.enabled)
         }
     }
@@ -333,6 +342,7 @@ private struct SpeechModelRow: View {
         } label: {
             Text(AiLyricsText.modelLine(model))
         }
+        .buttonStyle(.pillSmall)
         .confirmationDialog(Text("Delete the \(model.name) Model?"), isPresented: $confirmDelete,
                             titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -389,6 +399,7 @@ private struct TextModelRow: View {
         } label: {
             Text(verbatim: "\(model.name) · \(ByteCountFormatter.string(fromByteCount: Int64(clamping: model.bytes), countStyle: .file))")
         }
+        .buttonStyle(.pillSmall)
         .confirmationDialog(Text("Delete the \(model.name) Model?"), isPresented: $confirmDelete,
                             titleVisibility: .visible) {
             Button("Delete", role: .destructive) {

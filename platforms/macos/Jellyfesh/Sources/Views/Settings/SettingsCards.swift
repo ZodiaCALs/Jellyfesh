@@ -70,7 +70,8 @@ extension SettingsCard where Accessory == EmptyView {
     }
 }
 
-/// A row: its label and a line of help, and its control at the end (or under them, `stacked`).
+/// A row: its label and a line of help, and its control at the end; or under them, `stacked`, and
+/// where the card is too narrow for a wide control beside its label (a small window, long words).
 struct SettingsRow<Control: View>: View {
     var title: Text
     var help: Text?
@@ -80,23 +81,33 @@ struct SettingsRow<Control: View>: View {
 
     @Environment(\.palette) private var palette
 
+    /// The least room a label keeps beside its control.
+    private static var labelWidth: CGFloat { 160 }
+
     var body: some View {
         Group {
             if stacked {
-                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                    label
-                    control
-                }
+                under
             } else {
-                HStack(alignment: .center, spacing: Tokens.Space.s3) {
-                    label
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    control
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: Tokens.Space.s3) {
+                        label
+                            .frame(idealWidth: Self.labelWidth, maxWidth: .infinity, alignment: .leading)
+                        control
+                    }
+                    under
                 }
             }
         }
         .padding(.vertical, Tokens.Space.s3)
         .frame(minHeight: 60)
+    }
+
+    private var under: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            label
+            control
+        }
     }
 
     private var label: some View {

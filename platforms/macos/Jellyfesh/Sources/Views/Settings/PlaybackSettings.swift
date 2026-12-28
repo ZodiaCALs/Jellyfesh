@@ -27,17 +27,23 @@ struct PlaybackSettings: View {
     private var outputCard: some View {
         SettingsCard(title: "Output") {
             SettingsRow("Output Device", help: "Where the sound goes.") {
-                Picker("Output Device", selection: Binding<String?>(get: { playback.devices.selected },
-                                                                    set: { playback.selectOutput($0) })) {
+                ChoiceMenu(label: Text("Output Device"),
+                           selection: Binding<String?>(get: { playback.devices.selected },
+                                                       set: { playback.selectOutput($0) }),
+                           chosen: outputName) {
                     Text("System Default").tag(String?.none)
                     ForEach(playback.devices.devices) { device in
                         Text(device.name).tag(String?.some(device.id))
                     }
                 }
-                .labelsHidden()
-                .fixedSize()
             }
         }
+    }
+
+    /// The chosen device's name, or the system's default (also for a device that has gone).
+    private var outputName: Text {
+        let chosen = playback.devices.devices.first { $0.id == playback.devices.selected }
+        return chosen.map { Text($0.name) } ?? Text("System Default")
     }
 
     private var crossfadeCard: some View {
@@ -89,14 +95,15 @@ struct PlaybackSettings: View {
         return SettingsCard(title: "Volume Levelling",
                             note: Text("Evens out loudness using the ReplayGain tags in your files.")) {
             SettingsRow("ReplayGain") {
-                Picker("ReplayGain", selection: Binding(get: { current.replayGain }, set: { settings.setReplayGain($0) })) {
-                    Text("Off").tag(ReplayGainOption.off)
-                    Text("Track").tag(ReplayGainOption.track)
-                    Text("Album").tag(ReplayGainOption.album)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SegmentedControl<ReplayGainOption>(
+                    selection: Binding(get: { current.replayGain }, set: { settings.setReplayGain($0) }),
+                    options: [
+                        .init(value: .off, title: "Off"),
+                        .init(value: .track, title: "Track"),
+                        .init(value: .album, title: "Album"),
+                    ],
+                    label: "ReplayGain"
+                )
             }
             if current.replayGain != .off {
                 let db = preampDraft ?? Double(current.preampDb)
@@ -129,18 +136,18 @@ struct PlaybackSettings: View {
     private var streamingCard: some View {
         SettingsCard(title: "Streaming") {
             SettingsRow("Streaming Quality", help: "Auto plays lossless, or High on a metered connection.") {
-                Picker("Streaming Quality", selection: Binding(
-                    get: { settings.current.streamingQuality },
-                    set: { value in settings.update { $0.streamingQuality = value } }
-                )) {
+                ChoiceMenu(label: Text("Streaming Quality"),
+                           selection: Binding(
+                               get: { settings.current.streamingQuality },
+                               set: { value in settings.update { $0.streamingQuality = value } }
+                           ),
+                           chosen: Text(settings.current.streamingQuality.title)) {
                     ForEach(StreamingQualityOption.settingsLevels(offered: offeredLevels,
                                                                   chosen: settings.current.streamingQuality),
                             id: \.self) { level in
                         Text(level.title).tag(level)
                     }
                 }
-                .labelsHidden()
-                .fixedSize()
             }
         }
     }
@@ -150,15 +157,15 @@ struct PlaybackSettings: View {
     private var radioCard: some View {
         SettingsCard(title: "Radio") {
             SettingsRow("Explore", help: "How far Radio reaches beyond your liked songs.") {
-                Picker("Explore", selection: Binding(get: { settings.current.radioExplore },
-                                                     set: { settings.setRadioExplore($0) })) {
-                    Text("Familiar").tag(RadioExploreOption.familiar)
-                    Text("Balanced").tag(RadioExploreOption.balanced)
-                    Text("Adventurous").tag(RadioExploreOption.adventurous)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SegmentedControl<RadioExploreOption>(
+                    selection: Binding(get: { settings.current.radioExplore }, set: { settings.setRadioExplore($0) }),
+                    options: [
+                        .init(value: .familiar, title: "Familiar"),
+                        .init(value: .balanced, title: "Balanced"),
+                        .init(value: .adventurous, title: "Adventurous"),
+                    ],
+                    label: "Explore"
+                )
             }
         }
     }
@@ -216,6 +223,7 @@ private struct EqualizerSection: View {
                         for index in flat.bands.indices { flat.bands[index].gainDb = 0 }
                         settings.setEqualizer(flat)
                     }
+                    .buttonStyle(.pill)
                     .disabled(eq.preampDb == 0 && eq.bands.allSatisfy { $0.gainDb == 0 })
                 }
                 .padding(.vertical, Tokens.Space.s3)
@@ -225,13 +233,15 @@ private struct EqualizerSection: View {
 
     /// Flat, Bass Boost, Vocal and Treble from the core, and Custom once a band has moved.
     private func presetPicker(matched: EqualizerPreset?) -> some View {
-        Picker("Preset", selection: Binding<String>(
-            get: { matched?.id ?? Self.custom },
-            set: { id in
-                guard let preset = settings.equalizerPresets.first(where: { $0.id == id }) else { return }
-                apply(preset)
-            }
-        )) {
+        ChoiceMenu(label: Text("Preset"),
+                   selection: Binding<String>(
+                       get: { matched?.id ?? Self.custom },
+                       set: { id in
+                           guard let preset = settings.equalizerPresets.first(where: { $0.id == id }) else { return }
+                           apply(preset)
+                       }
+                   ),
+                   chosen: matched.map { Text(EqualizerPresetText.name($0.id)) } ?? Text("Custom")) {
             ForEach(settings.equalizerPresets) { preset in
                 Text(EqualizerPresetText.name(preset.id)).tag(preset.id)
             }
@@ -239,8 +249,6 @@ private struct EqualizerSection: View {
                 Text("Custom").tag(Self.custom)
             }
         }
-        .labelsHidden()
-        .fixedSize()
     }
 
     /// A preset replaces whatever a slider was still sending.
