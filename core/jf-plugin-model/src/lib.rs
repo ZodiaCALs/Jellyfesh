@@ -27,6 +27,9 @@
 //!   every platform (ADR-0025; the core and Jellyfesh Web share them).
 //! * [`gather`]: every page of a source's list before a Shuffle, up to a
 //!   limit (ADR-0044; the core and Jellyfesh Web share it).
+//! * [`shortcuts`]: shortcut keys: the commands, the keys each app has for them,
+//!   and the ones a person records in Customize (ADR-0052; the core and
+//!   Jellyfesh Web share them).
 //! * [`HostError`], [`CallError`]: the host API's errors.
 
 pub mod allow;
@@ -47,6 +50,7 @@ pub mod package;
 pub mod presets;
 pub mod sanitize;
 pub mod schema;
+pub mod shortcuts;
 pub mod trust;
 pub mod types;
 
