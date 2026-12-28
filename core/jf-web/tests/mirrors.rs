@@ -219,6 +219,31 @@ fn settings_share_the_cores_names_and_defaults() {
     assert!(loaded.crossfade.enabled);
 }
 
+/// The page lists the shortcut commands the core lists (ADR-0052), in its order, but for Downloads,
+/// which is no place of the page.
+#[test]
+fn shortcut_keys_are_the_cores_commands() {
+    use jf_core::{Shortcut, ShortcutCommand};
+    use jf_web::look::{LookInputs, resolve};
+    let commands = |list: &[Shortcut]| list.iter().map(|s| (s.command, s.group)).collect::<Vec<_>>();
+    let mut core = commands(&jf_core::LookSnapshot::defaults(0).shortcuts);
+    core.retain(|(command, _)| *command != ShortcutCommand::Downloads);
+    let page = |mac| {
+        let inputs = LookInputs {
+            mac,
+            ..LookInputs::default()
+        };
+        resolve(None, None, &inputs).shortcuts
+    };
+    assert_eq!(commands(&page(false)), core);
+    assert_eq!(commands(&page(true)), core);
+    // Its JSON has the names a plugin's schema uses.
+    let play = as_json(&page(true)[0]);
+    assert_eq!(play["command"], ShortcutCommand::PlayPause.id());
+    assert_eq!(play["group"], "playback");
+    assert_eq!(play["chords"][0]["caps"], serde_json::json!(["Space"]));
+}
+
 #[test]
 fn library_text_rules_match_the_library() {
     for text in [
