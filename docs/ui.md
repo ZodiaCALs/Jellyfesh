@@ -668,6 +668,44 @@ Blurred Cover, Misty.
 * *(core)* for the setting; Jellyfesh Web keeps it in the browser until
   then.
 
+## Buttons (v0.1.2)
+
+One shape and one size for each kind of control, on every page of every app,
+in one place in each app's code; a view chooses a kind and never a number. No
+button is an ellipse, and none keeps its toolkit's own rounded rectangle among
+the others.
+
+* **A button with words**, a chip and a button that opens a menu are
+  **capsules**: the radius is half the height, also when the element changes its
+  size and at every Corners setting.
+* **A button with only an icon** is a **circle**.
+* **A few choices side by side** are a capsule track with a capsule thumb, 3 px
+  inside it all round.
+* **A choice from a list** is a capsule with the chosen one's words and a chevron.
+
+| Kind | Height | At the sides | Words | Icon |
+| --- | --- | --- | --- | --- |
+| Button on a page, a sheet, a settings card | 36, at least 96 wide | 18 | 13 semibold | 13–16, 6 from the words |
+| Small button: in a row, a notice, a heading, a system form | 28 | 12 | 12 semibold | as the words |
+| Button on Now Playing's stage | 40 | 18 | 13 semibold | as the words |
+| Icon button: previous, next and the heart on the stage | 44 | | | 18 |
+| … in the player bar, Now Playing's top bar, on a cover | 40 | | | 16 |
+| … beside a page's buttons (Refresh, More) | 36 | | | 15 |
+| … the heart in rows, the mini player's previous and next | 32 | | | 13 |
+| … in rows, cards, notices; what closes a small window | 28 | | | 13 |
+| Choices side by side | as the buttons beside them: 36, or 40 on the stage | 16 a segment | 13 semibold | |
+
+* **What they stand on**: on a page the Mist surface with its edge; on a card, a
+  sheet or a row a quiet fill (`ink-06`) with a soft edge; in a bar nothing until
+  they are pointed at; on Now Playing's stage Veil. A view has at most one button
+  filled with the accent, its main action. One that is on is `accent-text` on
+  `accent-soft`. One that deletes has its words in `danger`.
+* **States**: `ink-06` more under the pointer; 96 % (a circle 92 %) while pressed;
+  40 % while disabled; the focus ring follows the shape.
+* **Touch**: what a finger can hit is 44 px (48 dp on Android) even where the shape
+  is smaller; under a finger Jellyfesh Web's buttons are 44 px high themselves.
+* Menus and dialogs the system draws stay native.
+
 ## Sources, accounts and For You (v0.0.10)
 
 **The quality menu** adds **Master** and **Hi-Res** above Lossless, where
