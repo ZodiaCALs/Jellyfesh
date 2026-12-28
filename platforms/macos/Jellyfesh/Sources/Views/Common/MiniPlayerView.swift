@@ -169,11 +169,12 @@ private struct MiniPlayerLyricsLine: View {
         let uid = playback.nowPlaying?.uid
         if let item = playback.playing, !item.isRemote, let document = lyrics.document(for: uid),
            let timeline = lyrics.timeline(for: uid) {
+            let places = LyricPlaces(lines: document.lines, timeline: timeline, endMs: playback.endMs)
             TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
                                         active: effects.windowVisible)) { _ in
-                let bar = timeline.bar(atMs: lyricMilliseconds(playback.positionUs()))
-                if let index = bar.line, index < document.lines.count {
-                    LyricsBarLine(line: document.lines[index], index: index, bar: bar, timeline: timeline,
+                let ms = lyricMilliseconds(playback.positionUs())
+                if let index = places.place(atMs: ms).line, index < document.lines.count {
+                    LyricsBarLine(line: document.lines[index], index: index, places: places, tMs: ms,
                                   fontSize: 13, weight: .semibold)
                 }
             }

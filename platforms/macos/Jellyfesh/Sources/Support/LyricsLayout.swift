@@ -44,11 +44,6 @@ enum LyricsLayout {
         return low > 0 ? low - 1 : nil
     }
 
-    /// The line the view keeps at the anchor: the active one, else the last one that started.
-    static func scrollLine(active: Int?, lastStarted: Int?) -> Int? {
-        active ?? lastStarted
-    }
-
     /// The lyric line size for a lyrics column `width` points wide (`lyrics.line`): Luminous's 40
     /// once the column is 640 pt wide, fluid down to 28 in narrow windows, in whole points so text
     /// does not reflow on every resize step.

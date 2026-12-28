@@ -89,12 +89,14 @@ private struct DesktopLyricsLines: View {
                 let uid = playback.nowPlaying?.uid
                 if !item.isRemote, let document = lyrics.document(for: uid), !document.lines.isEmpty,
                    let timeline = lyrics.timeline(for: uid) {
+                    let places = LyricPlaces(lines: document.lines, timeline: timeline, endMs: playback.endMs)
                     TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
                                                 active: effects.windowVisible)) { _ in
-                        let bar = timeline.bar(atMs: lyricMilliseconds(playback.positionUs()))
+                        let ms = lyricMilliseconds(playback.positionUs())
+                        let bar = places.bar(atMs: ms)
                         VStack(spacing: Tokens.Space.s1) {
                             if let index = bar.line, index < document.lines.count {
-                                LyricsBarLine(line: document.lines[index], index: index, bar: bar, timeline: timeline,
+                                LyricsBarLine(line: document.lines[index], index: index, places: places, tMs: ms,
                                               fontSize: mainSize,
                                               weight: look.lyricsWeight(token: Tokens.Lyrics.line.weight),
                                               centred: true)

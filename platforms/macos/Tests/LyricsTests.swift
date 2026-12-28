@@ -1,5 +1,7 @@
 // The lyrics views' rules (docs/macos.md, "Lyrics"): which line is the current one between two lines
-// (Support/LyricPlaces.swift, the same cases as the other apps' tests).
+// (Support/LyricPlaces.swift, the same cases as the other apps' tests), and the pieces and the sweep of
+// a line whose words are timed (Support/LyricPieces.swift). The views themselves are drawn in
+// LyricLineTests.swift.
 
 import XCTest
 @testable import Jellyfesh
@@ -239,5 +241,183 @@ final class LyricPlacesTests: XCTestCase {
         XCTAssertEqual(places.bar(atMs: 5_000).line, 1)
         XCTAssertEqual(places.kinds[1], .dots)
         XCTAssertEqual(places.bar(atMs: 5_000).next, 2)
+    }
+}
+
+final class LyricPieceTests: XCTestCase {
+    private func pieces(_ text: String, _ words: [LyricsWord]) -> [LyricPiece] {
+        LyricPiece.pieces(of: Fixture.line(text, 0, words: words))
+    }
+
+    /// Words by their texts; one ending in "+" joins the next.
+    private func words(_ texts: String...) -> [LyricsWord] {
+        texts.map { LyricsWord(startMs: 0, endMs: 0, text: $0.replacingOccurrences(of: "+", with: ""),
+                               joinsNext: $0.hasSuffix("+")) }
+    }
+
+    func testTextWithoutATimeStandsWithTheWordBeforeIt() {
+        XCTAssertEqual(pieces("(ooh), yeah !", words("yeah")), [
+            LyricPiece(text: "(ooh), ", word: -1, timed: false), LyricPiece(text: "yeah", word: 0, timed: true),
+            LyricPiece(text: " !", word: 0, timed: false),
+        ])
+    }
+
+    func testSyllablesAndHanJoinWithoutASpace() {
+        XCTAssertEqual(pieces("wonderful night", words("won+", "der+", "ful", "night")), [
+            LyricPiece(text: "won", word: 0, timed: true), LyricPiece(text: "der", word: 1, timed: true),
+            LyricPiece(text: "ful", word: 2, timed: true), LyricPiece(text: " ", word: 2, timed: false),
+            LyricPiece(text: "night", word: 3, timed: true),
+        ])
+        XCTAssertEqual(pieces("海の灯", words("海の+", "灯")).map(\.text), ["海の", "灯"])
+    }
+
+    func testAWordIsFoundAtTheStartOfAWordNotInsideAnother() {
+        XCTAssertEqual(pieces("that at", words("at")), [
+            LyricPiece(text: "that ", word: -1, timed: false), LyricPiece(text: "at", word: 0, timed: true),
+        ])
+        XCTAssertEqual(pieces("la la la", words("la", "la", "la")).map(\.word), [0, 0, 1, 1, 2])
+    }
+
+    func testALineWithoutWordTimesIsOnePiece() {
+        XCTAssertEqual(pieces("five six", []), [LyricPiece(text: "five six", word: -1, timed: false)])
+        XCTAssertEqual(pieces("", []), [])
+    }
+
+    func testWordsThatAreNotInTheTextStandAlone() {
+        XCTAssertEqual(pieces("something else", words("one", "two+", "three")).map(\.text).joined(), "one twothree")
+    }
+
+    /// Every line of the lyrics parsers' own documents (core/jf-lyrics/tests/golden): the pieces are
+    /// its text, so it has the same letters whether it is being sung or not.
+    func testThePiecesAreTheLinesTextInEveryGoldenDocument() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() } // the file, Tests, macos, platforms
+        var timed = 0
+        for format in ["lrc", "ttml", "vtt", "plain"] {
+            let folder = root.appendingPathComponent("core/jf-lyrics/tests/golden/\(format)")
+            for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            where file.pathExtension == "json" {
+                let json = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+                for case let line as [String: Any] in json?["lines"] as? [Any] ?? [] {
+                    let text = try XCTUnwrap(line["text"] as? String)
+                    let words = (line["words"] as? [[String: Any]] ?? []).map {
+                        LyricsWord(startMs: 0, endMs: 0, text: $0["text"] as? String ?? "",
+                                   joinsNext: $0["joins_next"] as? Bool ?? false)
+                    }
+                    let split = pieces(text, words)
+                    XCTAssertEqual(split.map(\.text).joined(), text, file.lastPathComponent)
+                    XCTAssertEqual(split.filter(\.timed).map(\.text), words.map(\.text), file.lastPathComponent)
+                    XCTAssertEqual(split.filter(\.timed).map(\.word), Array(words.indices), file.lastPathComponent)
+                    timed += words.count
+                }
+            }
+        }
+        XCTAssertGreaterThan(timed, 50)
+    }
+}
+
+final class LyricSweepTests: XCTestCase {
+    private typealias Run = LyricSweepGeometry.Run
+    private typealias Row = LyricSweepGeometry.Row
+
+    private func word(_ index: Int, _ minX: CGFloat, _ maxX: CGFloat, rightToLeft: Bool = false) -> Run {
+        Run(word: index, timed: true, minX: minX, maxX: maxX, rightToLeft: rightToLeft)
+    }
+
+    private func gap(after index: Int, _ minX: CGFloat, _ maxX: CGFloat) -> Run {
+        Run(word: index, timed: false, minX: minX, maxX: maxX)
+    }
+
+    /// Two rows of 40 pt, 8 pt apart, with two words each.
+    private func wrapped() throws -> LyricSweepGeometry {
+        try XCTUnwrap(LyricSweepGeometry(rows: [
+            Row(minY: 0, maxY: 40, runs: [word(0, 0, 80), gap(after: 0, 80, 90), word(1, 90, 170),
+                                          gap(after: 1, 170, 180)]),
+            Row(minY: 48, maxY: 88, runs: [word(2, 0, 100), gap(after: 2, 100, 110), word(3, 110, 160)]),
+        ]))
+    }
+
+    func testTheEdgeMovesThroughAWordInStepWithIt() throws {
+        let line = try wrapped()
+        XCTAssertEqual(line.bounds, CGRect(x: -20, y: -20, width: 220, height: 128))
+        XCTAssertEqual(line.sung([0, 0, 0, 0]), [])
+        XCTAssertEqual(line.sung([0.5, 0, 0, 0]), [CGRect(x: -20, y: -20, width: 60, height: 64)])
+        XCTAssertEqual(line.sung([1, 0, 0, 0]), [CGRect(x: -20, y: -20, width: 110, height: 64)],
+                       "the space after a word goes with it")
+        XCTAssertEqual(line.sung([1, 0.25, 0, 0]), [CGRect(x: -20, y: -20, width: 130, height: 64)])
+    }
+
+    func testARowIsFilledBeforeTheNextAndTheyMeetHalfway() throws {
+        let line = try wrapped()
+        let first = CGRect(x: -20, y: -20, width: 220, height: 64)
+        XCTAssertEqual(line.sung([1, 1, 0, 0]), [first])
+        XCTAssertEqual(line.sung([1, 1, 0.5, 0]), [first, CGRect(x: -20, y: 44, width: 70, height: 64)])
+        XCTAssertEqual(line.sung([1, 1, 1, 1]), [first, CGRect(x: -20, y: 44, width: 220, height: 64)],
+                       "all of the line, and no point twice")
+    }
+
+    func testAWordBrokenOverRowsFillsOneAfterTheOther() throws {
+        let line = try XCTUnwrap(LyricSweepGeometry(rows: [
+            Row(minY: 0, maxY: 40, runs: [word(0, 0, 300)]), Row(minY: 48, maxY: 88, runs: [word(0, 0, 100)]),
+        ]))
+        let first = CGRect(x: -20, y: -20, width: 340, height: 64)
+        XCTAssertEqual(line.sung([0.5]), [CGRect(x: -20, y: -20, width: 220, height: 64)])
+        XCTAssertEqual(line.sung([0.75]), [first])
+        XCTAssertEqual(line.sung([0.875]), [first, CGRect(x: -20, y: 44, width: 70, height: 64)])
+        XCTAssertEqual(line.sung([1]), [first, CGRect(x: -20, y: 44, width: 340, height: 64)])
+    }
+
+    func testAWordThatReadsFromTheRightFillsFromTheRight() throws {
+        let line = try XCTUnwrap(LyricSweepGeometry(rows: [
+            Row(minY: 0, maxY: 40, runs: [word(0, 0, 50), gap(after: 0, 50, 60), word(1, 60, 120, rightToLeft: true),
+                                          gap(after: 1, 120, 130), word(2, 130, 200)]),
+        ]))
+        XCTAssertEqual(line.sung([1, 0.5, 0]), [CGRect(x: -20, y: -20, width: 80, height: 80),
+                                                CGRect(x: 90, y: -20, width: 30, height: 80)])
+        XCTAssertEqual(line.sung([1, 1, 0]), [CGRect(x: -20, y: -20, width: 150, height: 80)])
+        XCTAssertEqual(line.sung([1, 1, 0.5]), [CGRect(x: -20, y: -20, width: 185, height: 80)])
+    }
+
+    func testTextBeforeTheFirstWordLightsWithTheLine() throws {
+        let line = try XCTUnwrap(LyricSweepGeometry(rows: [
+            Row(minY: 0, maxY: 40, runs: [gap(after: -1, 0, 30), word(0, 30, 90)]),
+        ]))
+        XCTAssertEqual(line.sung([0]), [CGRect(x: -20, y: -20, width: 50, height: 80)])
+        XCTAssertEqual(line.sung([0.5]), [CGRect(x: -20, y: -20, width: 80, height: 80)])
+        XCTAssertNil(LyricSweepGeometry(rows: []), "nothing was laid out")
+    }
+
+    func testOnlyTheCurrentLineIsSweptWhileWordsAreToCome() {
+        let song = TimedLyrics([
+            Fixture.line("one two", 1_000, 3_000, words: Fixture.words(["one", "two"], from: 1_000, each: 500)),
+            Fixture.line("three", 3_000, 4_000),
+            Fixture.line("أربعة", 4_000, 5_000, words: Fixture.words(["أربعة"], from: 4_000, each: 1_000),
+                         direction: .rightToLeft),
+        ])
+        let lines = song.document.lines
+        let places = LyricPlaces(lines: lines, timeline: song.timeline, endMs: nil)
+        func sweep(_ index: Int, _ ms: UInt32, moving: Bool = true) -> LyricSweep? {
+            LyricSweep(line: lines[index], index: index, places: places, atMs: ms, moving: moving)
+        }
+        XCTAssertNil(sweep(0, 999), "it has not begun")
+        XCTAssertEqual(sweep(0, 1_250)?.drawn, [0.5, 0])
+        XCTAssertEqual(sweep(0, 1_250)?.live, true)
+        XCTAssertEqual(sweep(0, 1_250)?.fills(atMs: 1_375), [0.75, 0], "each frame reads its own time")
+        XCTAssertEqual(sweep(0, 1_250, moving: false)?.live, false)
+        XCTAssertEqual(sweep(0, 1_250, moving: false)?.fills(atMs: 1_375), [0.5, 0], "paused, it stands still")
+        XCTAssertNil(sweep(0, 2_000), "every word is sung: the line shows whole")
+        XCTAssertNil(sweep(1, 1_250), "another line is the current one")
+        XCTAssertNil(sweep(1, 3_500), "no words of its own")
+        XCTAssertNil(sweep(2, 4_500), "a right-to-left line lights whole")
+    }
+
+    func testAPauseBetweenWordsDrawsNoFrames() {
+        let words = [LyricsWord(startMs: 1_000, endMs: 1_200, text: "one", joinsNext: false),
+                     LyricsWord(startMs: 2_000, endMs: 2_200, text: "two", joinsNext: false)]
+        let song = TimedLyrics([Fixture.line("one two", 1_000, 3_000, words: words)])
+        let places = LyricPlaces(lines: song.document.lines, timeline: song.timeline, endMs: nil)
+        let sweep = LyricSweep(line: song.document.lines[0], index: 0, places: places, atMs: 1_500, moving: true)
+        XCTAssertEqual(sweep?.drawn, [1, 0])
+        XCTAssertEqual(sweep?.live, false)
     }
 }
