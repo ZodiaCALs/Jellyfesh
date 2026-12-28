@@ -585,7 +585,12 @@ extension AppSettings {
             glassStyle: GlassStyleOption(s.glassStyle),
             fluidMotion: FluidMotionOption(s.fluidMotion),
             vinyl: s.vinyl,
-            welcomeSeen: s.welcomeSeen
+            welcomeSeen: s.welcomeSeen,
+            pluginGuideSeen: s.pluginGuideSeen,
+            openingAnimation: s.openingAnimation,
+            navigation: NavigationOption(s.navigation),
+            homeLayout: HomeLayoutOption(s.homeLayout),
+            lyricsGradual: s.lyricsGradual
         )
     }
 
@@ -644,8 +649,47 @@ extension AppSettings {
             glassStyle: glassStyle.ffi,
             fluidMotion: fluidMotion.ffi,
             vinyl: vinyl,
-            welcomeSeen: welcomeSeen
+            welcomeSeen: welcomeSeen,
+            pluginGuideSeen: pluginGuideSeen,
+            openingAnimation: openingAnimation,
+            navigation: navigation.ffi,
+            homeLayout: homeLayout.ffi,
+            lyricsGradual: lyricsGradual
         )
+    }
+}
+
+extension NavigationOption {
+    init(_ n: Navigation) {
+        switch n {
+        case .sidebar: self = .sidebar
+        case .topBar: self = .topBar
+        case .rail: self = .rail
+        }
+    }
+
+    var ffi: Navigation {
+        switch self {
+        case .sidebar: return .sidebar
+        case .topBar: return .topBar
+        case .rail: return .rail
+        }
+    }
+}
+
+extension HomeLayoutOption {
+    init(_ l: HomeLayout) {
+        switch l {
+        case .shelves: self = .shelves
+        case .compact: self = .compact
+        }
+    }
+
+    var ffi: HomeLayout {
+        switch self {
+        case .shelves: return .shelves
+        case .compact: return .compact
+        }
     }
 }
 
@@ -918,12 +962,71 @@ extension DownloadChoiceSet {
 extension MiniPlayerOptions {
     init(_ m: MiniPlayerSettings) {
         self.init(keepOnTop: m.keepOnTop, openWhenWindowClosed: m.openWhenWindowClosed,
-                  showLyricsLine: m.showLyricsLine, androidPip: m.androidPip)
+                  showLyricsLine: m.showLyricsLine, androidPip: m.androidPip,
+                  layout: MiniPlayerLayoutOption(m.layout), shape: MiniPlayerShapeOption(m.shape),
+                  size: MiniPlayerSizeOption(m.size), width: m.width, height: m.height, hideAtEdge: m.hideAtEdge)
     }
 
     var ffi: MiniPlayerSettings {
         MiniPlayerSettings(keepOnTop: keepOnTop, openWhenWindowClosed: openWhenWindowClosed,
-                           showLyricsLine: showLyricsLine, androidPip: androidPip)
+                           showLyricsLine: showLyricsLine, androidPip: androidPip, layout: layout.ffi,
+                           shape: shape.ffi, size: size.ffi, width: width, height: height, hideAtEdge: hideAtEdge)
+    }
+}
+
+extension MiniPlayerLayoutOption {
+    init(_ l: MiniPlayerLayout) {
+        switch l {
+        case .card: self = .card
+        case .cover: self = .cover
+        case .bar: self = .bar
+        }
+    }
+
+    var ffi: MiniPlayerLayout {
+        switch self {
+        case .card: return .card
+        case .cover: return .cover
+        case .bar: return .bar
+        }
+    }
+}
+
+extension MiniPlayerShapeOption {
+    init(_ s: MiniPlayerShape) {
+        switch s {
+        case .rounded: self = .rounded
+        case .square: self = .square
+        case .capsule: self = .capsule
+        }
+    }
+
+    var ffi: MiniPlayerShape {
+        switch self {
+        case .rounded: return .rounded
+        case .square: return .square
+        case .capsule: return .capsule
+        }
+    }
+}
+
+extension MiniPlayerSizeOption {
+    init(_ s: MiniPlayerSize) {
+        switch s {
+        case .small: self = .small
+        case .medium: self = .medium
+        case .large: self = .large
+        case .custom: self = .custom
+        }
+    }
+
+    var ffi: MiniPlayerSize {
+        switch self {
+        case .small: return .small
+        case .medium: return .medium
+        case .large: return .large
+        case .custom: return .custom
+        }
     }
 }
 
@@ -1538,7 +1641,7 @@ extension LookState {
                   customized: l.customized, plugin: l.plugin, fontFamily: l.fontFamily,
                   glassStyle: GlassStyleOption(l.glassStyle), glassRecipe: GlassStyleRecipe(l.glassRecipe),
                   backdrop: BackdropOption(l.backdrop), fluid: l.fluid.map(FluidBackdropSpec.init),
-                  vinyl: l.vinyl)
+                  vinyl: l.vinyl, miniWindow: MiniWindowSpec(l.miniWindow))
     }
 }
 
@@ -1671,6 +1774,9 @@ extension TrialChangeKind {
         case .translation: self = .translation
         case .romanization: self = .romanization
         case .lyricsBar: self = .lyricsBar
+        case .lyricsGradual: self = .lyricsGradual
+        case .navigation: self = .navigation
+        case .homeLayout: self = .homeLayout
         case .plugin: self = .plugin
         }
     }

@@ -651,6 +651,29 @@ struct AppSettings: Hashable, Sendable {
     var vinyl: Bool = false
     /// The welcome guide has been seen (ADR-0042); the core keeps it on once it is.
     var welcomeSeen: Bool = false
+    /// The plugin guide has been seen (ADR-0048); the core keeps it on once it is.
+    var pluginGuideSeen: Bool = false
+    /// Settings › Appearance › Opening Animation (ADR-0047). The window is up before the core, so
+    /// the next start reads a copy (Platform/OpeningCopy.swift).
+    var openingAnimation: Bool = true
+    /// Settings › Appearance › Layout › Navigation (ADR-0050).
+    var navigation: NavigationOption = .sidebar
+    /// Settings › Appearance › Layout › Home (ADR-0050).
+    var homeLayout: HomeLayoutOption = .shelves
+    /// Settings › Appearance › Lyrics › Gradual Change (ADR-0051).
+    var lyricsGradual: Bool = true
+}
+
+/// Where the places are in a wide window (`Navigation`, ADR-0050): the panel at its side, the bar at
+/// its top or the narrow rail at its side. A narrow window has its tab bar in each.
+enum NavigationOption: Hashable, Sendable, CaseIterable {
+    case sidebar, topBar, rail
+}
+
+/// How Home shows its rows of music (`HomeLayout`, ADR-0050): shelves of covers, or columns of small
+/// rows.
+enum HomeLayoutOption: Hashable, Sendable, CaseIterable {
+    case shelves, compact
 }
 
 /// How far Radio reaches from the liked songs (`RadioExplore`, ADR-0040), from Familiar to
@@ -971,10 +994,141 @@ struct MiniPlayerOptions: Hashable, Sendable {
     var showLyricsLine: Bool
     /// Android's Mini Player in Picture-in-Picture; kept as the core has it.
     var androidPip: Bool
+    var layout: MiniPlayerLayoutOption = .card
+    var shape: MiniPlayerShapeOption = .rounded
+    var size: MiniPlayerSizeOption = .medium
+    /// The size the person dragged the window to, read with `size` Custom.
+    var width: UInt32 = 340
+    var height: UInt32 = 122
+    /// Hide at the Screen's Edge (Jellyfesh Pro): the window follows `MiniWindowSpec.hideAtEdge`,
+    /// which is off without Pro.
+    var hideAtEdge: Bool = true
 
-    /// The core's defaults (ADR-0026 §4).
+    /// The core's defaults (ADR-0026 §4, ADR-0049).
     static let defaults = MiniPlayerOptions(keepOnTop: true, openWhenWindowClosed: false, showLyricsLine: true,
                                             androidPip: false)
+}
+
+/// What the mini player shows (`MiniPlayerLayout`, ADR-0049).
+enum MiniPlayerLayoutOption: Hashable, Sendable, CaseIterable {
+    /// The cover, with the lines and the buttons beside it.
+    case card
+    /// The cover alone; the lines and the buttons show over it while the window is pointed at or has
+    /// the keyboard's focus.
+    case cover
+    /// One thin row.
+    case bar
+}
+
+/// The mini player's outline (`MiniPlayerShape`): a capsule's cover alone is a circle.
+enum MiniPlayerShapeOption: Hashable, Sendable, CaseIterable {
+    case rounded, square, capsule
+}
+
+/// How large the mini player is (`MiniPlayerSize`): Custom once the person dragged its edge.
+enum MiniPlayerSizeOption: Hashable, Sendable, CaseIterable {
+    case small, medium, large, custom
+}
+
+/// The mini player's window with every length resolved, in points (`MiniWindow`, ADR-0049;
+/// docs/core-api.md, "The mini player's window"). The app has no number of its own for this window.
+struct MiniWindowSpec: Hashable, Sendable {
+    /// How small and large the window can be dragged.
+    struct Limits: Hashable, Sendable {
+        var minWidth: CGFloat
+        var minHeight: CGFloat
+        var maxWidth: CGFloat
+        var maxHeight: CGFloat
+        /// Its width and height stay equal.
+        var square: Bool
+    }
+
+    /// How many lines of text have room beside the cover.
+    enum Lines: Hashable, Sendable {
+        /// "Title · Artist".
+        case one
+        /// The title over the artist; the line being sung takes the artist's place while there is one.
+        case two
+        /// The line being sung has its own.
+        case three
+    }
+
+    /// Where Close Mini Player is: the top corner at the end, the end of the row, or the top in the
+    /// middle.
+    enum ClosePlace: Hashable, Sendable {
+        case corner, end, top
+    }
+
+    /// A line along the bottom edge, or a ring along the circle's.
+    enum Progress: Hashable, Sendable {
+        case line, ring
+    }
+
+    var layout: MiniPlayerLayoutOption
+    var shape: MiniPlayerShapeOption
+    var width: CGFloat
+    var height: CGFloat
+    var limits: Limits
+    var corner: CGFloat
+    /// From the window's edges to the cover.
+    var padding: CGFloat
+    /// From the end edge to the lines and the buttons: Close has its room there.
+    var endPadding: CGFloat
+    /// From the cover's edges to what lies over it (the Cover layout).
+    var inset: CGFloat
+    var cover: CGFloat
+    var coverCorner: CGFloat
+    /// Between the cover and the lines, and the lines and the buttons.
+    var gap: CGFloat
+    var lines: Lines
+    /// The line being sung has a place; `lyricsLine` is Show Lyrics Line itself.
+    var lyrics: Bool
+    var lyricsLine: Bool
+    /// Text sizes, before the look's text scale.
+    var title: CGFloat
+    var second: CGFloat
+    var lyric: CGFloat
+    /// Diameters of play, of previous and next, and of Close; `glyph` is the drawing in the first three.
+    var play: CGFloat
+    var skip: CGFloat
+    var glyph: CGFloat
+    var close: CGFloat
+    var closeAt: ClosePlace
+    var progress: Progress
+    var progressWidth: CGFloat
+    /// From the window's sides to the line's ends.
+    var progressInset: CGFloat
+    /// It hides at the screen's edge: the setting, with Pro active.
+    var hideAtEdge: Bool
+    /// What it was made with, for `MiniWindowGeometry.sized`.
+    var cornerScale: CGFloat
+    var textScale: CGFloat
+
+    var size: CGSize { CGSize(width: width, height: height) }
+
+    /// The core's default, a rounded Card of the middle size, for the frames before its snapshot
+    /// (tests hold it against the core's own).
+    static let standard = MiniWindowSpec(
+        layout: .card, shape: .rounded, width: 340, height: 122,
+        limits: Limits(minWidth: 260, minHeight: 92, maxWidth: 720, maxHeight: 220, square: false),
+        corner: 16, padding: 14, endPadding: 14, inset: 0, cover: 84, coverCorner: 12, gap: 12, lines: .three,
+        lyrics: true, lyricsLine: true, title: 14, second: 12, lyric: 13, play: 34, skip: 32, glyph: 13, close: 22,
+        closeAt: .corner, progress: .line, progressWidth: 2, progressInset: 16, hideAtEdge: false, cornerScale: 1,
+        textScale: 1
+    )
+}
+
+/// Where the mini player is while it is kept at an edge of its screen (`WindowDock`), in AppKit's
+/// coordinates: where it shows, where it is hidden, and the tab that brings it back.
+struct MiniWindowDock: Equatable, Sendable {
+    enum Edge: Hashable, Sendable {
+        case left, right, top
+    }
+
+    var edge: Edge
+    var shown: CGRect
+    var hidden: CGRect
+    var tab: CGRect
 }
 
 // MARK: - Sources
@@ -1630,6 +1784,8 @@ struct LookState: Hashable, Sendable {
     /// Now Playing's artwork as a turning record (ADR-0038 §4): the Vinyl setting while Pro is
     /// active, with or without an appearance plugin.
     var vinyl: Bool = false
+    /// The mini player's window (ADR-0049): the settings, the look's corners and text size.
+    var miniWindow: MiniWindowSpec = .standard
 
     /// The Luminous look (`LookSnapshot::defaults`).
     static let luminous = LookState(
@@ -1896,7 +2052,8 @@ enum CoreEvent: Equatable, Sendable {
 /// What a trial of looks changes (`TrialChange`), in the order the pages show them.
 enum TrialChangeKind: String, CaseIterable, Hashable, Sendable {
     case theme, accent, transparency, glassStyle, panelMaterial, backdrop, fluidMotion
-    case lyricsSize, lyricsAlign, translation, romanization, lyricsBar
+    case lyricsSize, lyricsAlign, translation, romanization, lyricsBar, lyricsGradual
+    case navigation, homeLayout
     /// The appearance plugin's settings (Customize's page).
     case plugin
 }
