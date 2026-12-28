@@ -321,8 +321,9 @@ struct LookState {
     /// The plugin's last look and its id, published with the settings' glass
     /// style and backdrop again when those change.
     last: Option<(jf_plugin_host::Look, String)>,
-    /// The family the plugin's font setting names (ADR-0039).
-    font_family: Option<String>,
+    /// What the host read from the plugin's settings itself: the font
+    /// (ADR-0039) and the shortcut keys (ADR-0052).
+    choices: crate::look::PluginChoices,
 }
 
 impl Shared {
@@ -4485,15 +4486,12 @@ impl Actor {
             self.publish_look(None, None);
             return;
         };
-        // Its font setting is read here, from its settings (plugin API 1.6).
-        self.look.font_family = host.plugin(&plugin).and_then(|info| {
-            jf_plugin_host::schema::SettingsSchema::parse_with(
-                &info.settings_schema_text,
-                jf_plugin_host::schema::Profile::V1_6,
-            )
-            .ok()?
-            .font_family(&info.settings)
-        });
+        // Its font and its shortcut keys are read here, from its settings
+        // (plugin API 1.6 and 1.7).
+        self.look.choices = host
+            .plugin(&plugin)
+            .map(|info| crate::look::PluginChoices::read(&info.settings_schema_text, &info.settings))
+            .unwrap_or_default();
         let (generation, tx) = (self.look.generation, self.tx.clone());
         let spawned = thread::Builder::new().name("jf-look".into()).spawn(move || {
             let result = match host.appearance_look(&plugin).recv_timeout(LOOK_WAIT) {

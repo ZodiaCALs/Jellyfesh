@@ -13,6 +13,7 @@
 use jf_plugin_host::Look;
 use serde_json::Value;
 
+use crate::look::PluginChoices;
 use crate::types::{GlassStyle, NowPlayingBackground, Settings, TrialChange, TrialSnapshot};
 
 /// The looks of `Settings` a trial tries, in the pages' order. Everything
@@ -95,8 +96,8 @@ pub(crate) struct TriedPlugin {
     /// The look the plugin gives with them, once it answered (checked by the
     /// host); the saved look shows until then.
     pub look: Option<Look>,
-    /// The family its font setting names with them (plugin API 1.6).
-    pub font_family: Option<String>,
+    /// What the host reads from them itself: the font and the shortcut keys.
+    pub choices: PluginChoices,
 }
 
 /// A trial: the tried looks and plugin settings over the saved ones.
@@ -471,7 +472,7 @@ mod tests {
             id: "org.x".into(),
             settings: serde_json::json!({ "corners": 1.5 }),
             look: None,
-            font_family: None,
+            choices: PluginChoices::default(),
         });
         assert!(trial.tries_pro_look(&free));
         assert_eq!(trial.changes(&free), vec![TrialChange::Plugin]);
