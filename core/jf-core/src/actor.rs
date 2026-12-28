@@ -1919,6 +1919,9 @@ impl Actor {
         // The welcome guide, once seen, stays seen (ADR-0042): a copy of the
         // settings an app made before the guide was closed leaves it on.
         settings.welcome_seen |= self.settings.welcome_seen;
+        // So does the plugin guide (ADR-0048).
+        settings.plugin_guide_seen |= self.settings.plugin_guide_seen;
+        settings.mini_player = settings.mini_player.normalized();
         let downloads_changed = settings.downloads != self.settings.downloads;
         if let Some(engine) = &self.engine {
             if settings.eq != self.settings.eq {
