@@ -213,6 +213,33 @@ struct SegmentedControl<Value: Hashable>: View {
     }
 }
 
+/// The pointing hand over what a click acts on without looking like a button (a lyric line).
+private struct PointingHand: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.pointerStyle(.link)
+        } else {
+            content
+                .onHover { show($0) }
+                .onDisappear { show(false) }
+        }
+    }
+
+    private func show(_ hand: Bool) {
+        guard hand != shown else { return }
+        shown = hand
+        if hand { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+    }
+}
+
+extension View {
+    func pointingHand() -> some View {
+        modifier(PointingHand())
+    }
+}
+
 /// A section heading on library pages (`type-roles.section`).
 struct SectionTitle: View {
     private let text: Text

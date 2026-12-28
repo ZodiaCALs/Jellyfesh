@@ -1,7 +1,7 @@
 // The lyrics views' rules (docs/macos.md, "Lyrics"): which line is the current one between two lines
-// (Support/LyricPlaces.swift, the same cases as the other apps' tests), and the pieces and the sweep of
-// a line whose words are timed (Support/LyricPieces.swift). The views themselves are drawn in
-// LyricLineTests.swift.
+// (Support/LyricPlaces.swift, the same cases as the other apps' tests), the pieces and the sweep of a
+// line whose words are timed (Support/LyricPieces.swift), and what a click on a line does. The views
+// themselves are drawn and clicked in LyricLineTests.swift.
 
 import XCTest
 @testable import Jellyfesh
@@ -419,5 +419,31 @@ final class LyricSweepTests: XCTestCase {
         let sweep = LyricSweep(line: song.document.lines[0], index: 0, places: places, atMs: 1_500, moving: true)
         XCTAssertEqual(sweep?.drawn, [1, 0])
         XCTAssertEqual(sweep?.live, false)
+    }
+}
+
+@MainActor
+final class LyricClickTests: XCTestCase {
+    func testADragIsNoClick() {
+        XCTAssertTrue(LyricsLayout.isClick(moved: .zero))
+        XCTAssertTrue(LyricsLayout.isClick(moved: CGSize(width: -4, height: 4)), "a hand is never quite still")
+        XCTAssertFalse(LyricsLayout.isClick(moved: CGSize(width: 0, height: 7)))
+        XCTAssertFalse(LyricsLayout.isClick(moved: CGSize(width: 40, height: -3)))
+    }
+
+    func testAClickPlaysOnFromTheLineWhenPaused() {
+        let client = FakeCoreClient()
+        let store = PlaybackStore(client: client, tracker: CommandTracker())
+        store.apply(Fixture.playback(status: .paused, positionUs: 5_000_000, monoNs: client.nowNs, rate: 0))
+        store.play(fromUs: 42_000_000)
+        XCTAssertEqual(client.sent, [.seek(positionMs: 42_000), .play])
+    }
+
+    func testAClickOnlyMovesPlaybackThatRuns() {
+        let client = FakeCoreClient()
+        let store = PlaybackStore(client: client, tracker: CommandTracker())
+        store.apply(Fixture.playback(positionUs: 5_000_000, monoNs: client.nowNs))
+        store.play(fromUs: 42_000_000)
+        XCTAssertEqual(client.sent, [.seek(positionMs: 42_000)])
     }
 }

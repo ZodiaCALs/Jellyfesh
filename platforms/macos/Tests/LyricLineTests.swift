@@ -1,6 +1,8 @@
-// The lyrics views drawn (docs/macos.md, "Lyrics"): a line keeps its breaks, its width and its height
-// while it is sung, and only the part sung is lit (Views/Common/LyricLineText.swift).
+// The lyrics views drawn and clicked (docs/macos.md, "Lyrics"): a line keeps its breaks, its width and
+// its height while it is sung, only the part sung is lit (Views/Common/LyricLineText.swift), and a
+// click anywhere on a timed line of the Lyrics pane plays from it, where a drag does nothing.
 
+import AppKit
 import SwiftUI
 import XCTest
 @testable import Jellyfesh
@@ -128,5 +130,100 @@ final class LyricLineDrawingTests: XCTestCase {
             }
         }
         return (Array(sung), Array(unsung))
+    }
+}
+
+/// A window that takes every click, whether the test host is the active app or not.
+private final class ClickedWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+}
+
+@MainActor
+final class LyricClickInPaneTests: XCTestCase {
+    private let size = CGSize(width: 640, height: 480)
+
+    /// The Lyrics pane with one-row lines, 2 seconds each from the second on; the third is being sung.
+    private func pane(status: PlaybackStatus) async throws -> (NSWindow, FakeCoreClient, AppModel) {
+        let client = FakeCoreClient()
+        let song = TimedLyrics(["One", "Two", "Three", "Four", "Five", "Six"].enumerated().map { index, text in
+            Fixture.line(text, UInt32(index + 1) * 2_000, UInt32(index + 2) * 2_000, id: UInt32(index))
+        })
+        var state = CoreState.offline
+        state.nowPlaying = NowPlayingInfo(uid: 1, track: .library(id: 1), path: nil, title: "Song", artist: nil,
+                                          album: nil, durationMs: 200_000, artwork: nil, format: nil)
+        state.playback = Fixture.playback(status: status, positionUs: 6_500_000, monoNs: client.nowNs,
+                                          rate: status == .playing ? 1 : 0)
+        state.lyrics = LyricsState(uid: 1, document: song.document, timeline: song.timeline, origin: .embedded)
+        client.state = state
+        let model = AppModel(client: client)
+        model.start()
+
+        let view = LyricsPanel().stores(model).frame(width: size.width, height: size.height)
+        let host = NSHostingView(rootView: view)
+        host.sizingOptions = []
+        let window = ClickedWindow(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size),
+                                   styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        // The pane scrolls the line being sung to its place.
+        try await Task.sleep(for: .milliseconds(900))
+        return (window, client, model)
+    }
+
+    /// Presses at `point` (from the pane's top left), moves the pointer by `moved` and releases.
+    private func press(_ window: NSWindow, at point: CGPoint, moved: CGSize = .zero) async throws {
+        func send(_ type: NSEvent.EventType, _ at: CGPoint) throws {
+            let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: at.x, y: size.height - at.y),
+                                           modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                           clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
+            window.sendEvent(try XCTUnwrap(event))
+        }
+        try send(.leftMouseDown, point)
+        let end = CGPoint(x: point.x + moved.width, y: point.y + moved.height)
+        if moved != .zero {
+            try send(.leftMouseDragged, CGPoint(x: point.x + moved.width / 2, y: point.y + moved.height / 2))
+            try send(.leftMouseDragged, end)
+        }
+        try send(.leftMouseUp, end)
+        try await Task.sleep(for: .milliseconds(100))
+    }
+
+    private func seeks(_ client: FakeCoreClient) -> [CoreCommand] {
+        client.sent.filter { command in
+            if case .seek = command { return true }
+            return command == .play
+        }
+    }
+
+    /// The line being sung stands at 38 % of the pane's height: a click on its text, and on its row to
+    /// the pane's both edges, plays from its start.
+    func testAClickOnEveryPartOfALinePlaysFromIt() async throws {
+        let (window, client, model) = try await pane(status: .playing)
+        defer { window.close(); model.shutdown() }
+        let y = size.height * Tokens.Lyrics.anchorPosition
+        for x in [4, 30, size.width / 2, size.width - 6] {
+            let before = seeks(client).count
+            try await press(window, at: CGPoint(x: x, y: y))
+            XCTAssertEqual(seeks(client).dropFirst(before), [.seek(positionMs: 6_000)], "at x \(x)")
+        }
+    }
+
+    func testAClickPlaysOnWhenPaused() async throws {
+        let (window, client, model) = try await pane(status: .paused)
+        defer { window.close(); model.shutdown() }
+        try await press(window, at: CGPoint(x: 40, y: size.height * Tokens.Lyrics.anchorPosition))
+        XCTAssertEqual(seeks(client), [.seek(positionMs: 6_000), .play])
+    }
+
+    func testADragPlaysNothing() async throws {
+        let (window, client, model) = try await pane(status: .playing)
+        defer { window.close(); model.shutdown() }
+        let point = CGPoint(x: 200, y: size.height * Tokens.Lyrics.anchorPosition)
+        try await press(window, at: point, moved: CGSize(width: 0, height: 24))
+        try await press(window, at: point, moved: CGSize(width: -90, height: 2))
+        XCTAssertEqual(seeks(client), [])
     }
 }

@@ -44,6 +44,14 @@ enum LyricsLayout {
         return low > 0 ? low - 1 : nil
     }
 
+    /// How far the pointer may slip between the press and the release of a click on a line, in points.
+    /// Further is a drag, which plays nothing.
+    static let clickSlip: CGFloat = 6
+
+    static func isClick(moved: CGSize) -> Bool {
+        hypot(moved.width, moved.height) <= clickSlip
+    }
+
     /// The lyric line size for a lyrics column `width` points wide (`lyrics.line`): Luminous's 40
     /// once the column is 640 pt wide, fluid down to 28 in narrow windows, in whole points so text
     /// does not reflow on every resize step.

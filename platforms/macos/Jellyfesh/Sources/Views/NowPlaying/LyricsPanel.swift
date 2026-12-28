@@ -9,11 +9,12 @@
 // a long gap, and an instrumental the lyrics mark shows as dots (LyricPlaces.swift). The view wakes
 // only when a line or word changes (LyricsSchedule) and draws per frame only while a word is being
 // sung. The current line scrolls to 38 % of the panel in 380 ms and the lines below follow 40 ms
-// apart (the cascade); manual scrolling pauses that for 4 s. Under reduced motion there is no
-// cascade and the view jumps; under the system's Reduce Motion there is no sweep. While a remote
-// session plays, no lyrics show: the service plays its own track. AI Lyrics (LyricsMaking.swift)
-// offers Create Synced Lyrics with no lyrics and Time These Lyrics under plain ones, shows a job's
-// stage over the pane, and credits made lyrics under their last line.
+// apart (the cascade); manual scrolling pauses that for 4 s. A click on a timed line plays from it
+// and brings the list back to it. Under reduced motion there is no cascade and the view jumps;
+// under the system's Reduce Motion there is no sweep. While a remote session plays, no lyrics show:
+// the service plays its own track. AI Lyrics (LyricsMaking.swift) offers Create Synced Lyrics with
+// no lyrics and Time These Lyrics under plain ones, shows a job's stage over the pane, and credits
+// made lyrics under their last line.
 
 import AppKit
 import SwiftUI
@@ -99,7 +100,8 @@ private struct SyncedLyrics: View {
                 look: look,
                 madeBy: madeBy,
                 following: following(at: context.date),
-                onUserScroll: { userScrolledAt = Date() }
+                onUserScroll: { userScrolledAt = Date() },
+                onJump: { jump(to: $0) }
             )
         }
     }
@@ -108,6 +110,13 @@ private struct SyncedLyrics: View {
     private func following(at date: Date) -> Bool {
         guard let scrolled = userScrolledAt else { return true }
         return date.timeIntervalSince(scrolled) > 4
+    }
+
+    /// A click on a timed line plays from it, and the list follows again at once.
+    private func jump(to line: LyricsLine) {
+        guard let start = line.startMs else { return }
+        userScrolledAt = nil
+        playback.play(fromUs: Int64(start) * 1_000)
     }
 }
 
@@ -123,6 +132,7 @@ private struct LyricsScroller: View {
     var madeBy: String?
     var following: Bool
     var onUserScroll: () -> Void
+    var onJump: (LyricsLine) -> Void
 
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.effects) private var effects
@@ -153,7 +163,8 @@ private struct LyricsScroller: View {
                                 sweep: index == place.line ? sweep(of: line, at: index) : nil,
                                 fontSize: size,
                                 look: look,
-                                language: document.language
+                                language: document.language,
+                                onJump: { onJump(line) }
                             )
                             .equatable()
                             .modifier(CascadeOffset(
@@ -163,8 +174,6 @@ private struct LyricsScroller: View {
                                                                       active: cascade.row) : 0
                             ))
                             .id(index)
-                            .onTapGesture { seek(to: line) }
-                            .accessibilityAction { seek(to: line) }
                         }
                     }
                     if let madeBy {
@@ -173,6 +182,7 @@ private struct LyricsScroller: View {
                 }
                 .padding(.top, height * anchor)
                 .padding(.bottom, height * (1 - anchor))
+                .padding(.horizontal, LyricLineView.outset.width)
                 .frame(maxWidth: .infinity, alignment: look.centred ? .center : .leading)
             }
             .scrollIndicators(.never)
@@ -186,6 +196,8 @@ private struct LyricsScroller: View {
                 ], startPoint: .top, endPoint: .bottom)
             }
             .modifier(UserScrollDetector(onScroll: onUserScroll))
+            // Room beside the lines for the fill under the one pointed at; the lines keep their place.
+            .padding(.horizontal, -LyricLineView.outset.width)
             .onChange(of: scrollLine, initial: true) { previous, line in
                 guard following, let line else { return }
                 if effects.animates {
@@ -229,13 +241,6 @@ private struct LyricsScroller: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Lyrics"))
-    }
-
-    /// Tapping a timed line plays from it.
-    private func seek(to line: LyricsLine) {
-        if let start = line.startMs {
-            playback.seek(toUs: Int64(start) * 1_000)
-        }
     }
 
     /// About how far the lines scroll when the current line moves from `from` to `to`: the lines
@@ -312,8 +317,12 @@ private struct CascadeOffset: ViewModifier {
     }
 }
 
-/// One lyric line with its translation and romanization lines.
+/// One lyric line with its translation and romanization lines. A click anywhere on a timed line plays
+/// from it; pointed at, it brightens a little over a soft fill.
 private struct LyricLineView: View, Equatable {
+    /// How far the fill reaches past the line, which keeps its place (as the web's: 8 and 4 pt).
+    static let outset = CGSize(width: Tokens.Space.s2, height: Tokens.Space.s1)
+
     var line: LyricsLine
     /// Its place in the document.
     var index: Int
@@ -325,14 +334,23 @@ private struct LyricLineView: View, Equatable {
     var fontSize: CGFloat
     var look: LyricsLook
     var language: String?
+    /// Plays from this line. Not compared: for the same line it does the same.
+    var onJump: () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
     @Environment(\.look) private var style
+    @Environment(\.pointedLyric) private var pointedLyric
+    @State private var hovering = false
 
     static func == (a: LyricLineView, b: LyricLineView) -> Bool {
         a.line == b.line && a.index == b.index && a.dots == b.dots && a.aux == b.aux && a.role == b.role
             && a.sweep == b.sweep && a.fontSize == b.fontSize && a.look == b.look && a.language == b.language
     }
+
+    /// Only a line with a time can be played from.
+    private var isTimed: Bool { line.startMs != nil }
+    private var isPointedAt: Bool { isTimed && (hovering || pointedLyric == index) }
 
     /// Start, end or centre, for the stack, the frame and the text under the line.
     private var alignment: HorizontalAlignment {
@@ -346,12 +364,12 @@ private struct LyricLineView: View, Equatable {
     }
 
     /// The main line's ink: ink-90 for the current one (or the look's highlight), ink-50 to come,
-    /// ink-30 sung.
+    /// ink-30 sung; a step brighter while it is pointed at.
     private var lineInk: Color {
         switch role {
         case .active: return style.customized ? style.sungInk(palette) : palette.ink(Tokens.Lyrics.inkActive)
-        case .upcoming: return palette.ink(Tokens.Lyrics.inkInactive)
-        case .sung: return palette[Tokens.Ink.ink30]
+        case .upcoming: return palette.ink(isPointedAt ? Tokens.Lyrics.inkUnsung : Tokens.Lyrics.inkInactive)
+        case .sung: return palette[isPointedAt ? Tokens.Ink.ink50 : Tokens.Ink.ink30]
         }
     }
 
@@ -379,9 +397,21 @@ private struct LyricLineView: View, Equatable {
             }
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+        .padding(.horizontal, Self.outset.width)
+        .padding(.vertical, Self.outset.height)
+        .background {
+            RoundedRectangle(cornerRadius: style.radius(Tokens.Radius.rMd), style: .continuous)
+                .fill(palette[Tokens.Line.fill])
+                .opacity(isPointedAt ? 1 : 0)
+        }
+        .animation(Motion.unless(effects.reduceMotion, Motion.hover), value: isPointedAt)
         .contentShape(Rectangle())
+        .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(role == .active ? .isSelected : [])
+        .modifier(LyricJump(action: isTimed ? onJump : nil))
+        .padding(.horizontal, -Self.outset.width)
+        .padding(.vertical, -Self.outset.height)
     }
 
     /// The line itself, the same text at the same size in every state; only its inks change.
@@ -395,6 +425,40 @@ private struct LyricLineView: View, Equatable {
             .font(style.face(size: fontSize, weight: style.lyricsWeight(token: Tokens.Lyrics.line.weight)))
             .lineSpacing(max(0, fontSize * CGFloat(lineHeight - 1.2)))
             .environment(\.layoutDirection, line.direction == .rightToLeft ? .rightToLeft : .leftToRight)
+    }
+}
+
+/// A timed line plays from its start when it is clicked, wherever on it, and says so: the pointing
+/// hand, and VoiceOver's action. A drag is no click. A line without a time does none of it.
+private struct LyricJump: ViewModifier {
+    var action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content
+                // Measured in the window: the list may scroll on under a still pointer.
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).onEnded { press in
+                    if LyricsLayout.isClick(moved: press.translation) { action() }
+                })
+                .pointingHand()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { action() }
+        } else {
+            content
+        }
+    }
+}
+
+/// The line drawn as pointed at whatever the pointer does, for pictures of one
+/// (Tests/ScreenshotTests.swift).
+private struct PointedLyricKey: EnvironmentKey {
+    static let defaultValue: Int? = nil
+}
+
+extension EnvironmentValues {
+    var pointedLyric: Int? {
+        get { self[PointedLyricKey.self] }
+        set { self[PointedLyricKey.self] = newValue }
     }
 }
 
