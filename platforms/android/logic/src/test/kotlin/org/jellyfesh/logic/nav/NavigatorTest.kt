@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.jellyfesh.logic.player.NowPlayingPanel
 
 class NavigatorTest {
     @Test
@@ -42,6 +43,14 @@ class NavigatorTest {
         assertEquals(Tab.Home, nav.tab)
         assertFalse(nav.canGoBack)
         assertNull(Navigator.back(nav), "at Home's root back leaves the app")
+    }
+
+    @Test
+    fun nowPlayingOpensWithThePanelAskedFor() {
+        val lyrics = Navigator.openNowPlaying(NavState(), NowPlayingPanel.Lyrics)
+        assertEquals(NowPlayingPanel.Lyrics, lyrics.nowPlayingPanel)
+        // The capsule asks for none: the layout's own, whatever was open the last time.
+        assertNull(Navigator.openNowPlaying(Navigator.closeNowPlaying(lyrics)).nowPlayingPanel)
     }
 
     @Test

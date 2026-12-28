@@ -112,7 +112,6 @@ import org.jellyfesh.android.ui.time.LocalPlaybackTime
 import org.jellyfesh.android.ui.time.rememberPlaybackTime
 import org.jellyfesh.logic.player.MiniPlayerKind
 import org.jellyfesh.logic.player.NowPlayingLayouts
-import org.jellyfesh.logic.player.NowPlayingPanel
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.nav.Screen
 import org.jellyfesh.logic.nav.SwitchMotion
@@ -227,7 +226,6 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     val hasPlayer = PlayerModel.track(state) != null
     // Show Lyrics Bar: the line being sung above the player, while the song playing here has timed lyrics.
     val lyricsBar = hasPlayer && LyricsBars.shows(state.settings.showLyricsBar, state.currentLyrics, PlayerModel.isRemote(state))
-    var requestedPanel by remember { mutableStateOf<NowPlayingPanel?>(null) }
     val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     SignalMessages(graph, overlays)
     // The welcome guide, once the core's settings are in, until it has been seen (ADR-0042).
@@ -334,10 +332,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                 onSelect = nav::select,
                                 lyricsBar = lyricsBar,
                                 sides = if (sidebar) gutter(windowWidth) else null,
-                                onOpenNowPlaying = { panel ->
-                                    requestedPanel = panel
-                                    nav.openNowPlaying()
-                                },
+                                onOpenNowPlaying = nav::openNowPlaying,
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
                         }
@@ -352,7 +347,7 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                 ) {
                     Box(Modifier.fillMaxSize().then(if (overlays.isOpen) Modifier.clearAndSetSemantics {} else Modifier)) {
                         CompositionLocalProvider(LocalWindowWidthDp provides windowWidth) {
-                            NowPlayingScreen(state, onClose = nav::closeNowPlaying, requestedPanel = requestedPanel)
+                            NowPlayingScreen(state, onClose = nav::closeNowPlaying, requestedPanel = navState.nowPlayingPanel)
                         }
                     }
                 }

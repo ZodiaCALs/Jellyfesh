@@ -146,7 +146,7 @@ class NavController(private val state: MutableStateFlow<NavState>, private val r
         ReturnFocus.returnedTo(before, after)?.let { (page, _) -> returns?.returnedTo(pageKey(after.tab, page)) }
     }
 
-    fun openNowPlaying() = state.update(Navigator::openNowPlaying)
+    fun openNowPlaying(panel: NowPlayingPanel? = null) = state.update { Navigator.openNowPlaying(it, panel) }
 
     fun closeNowPlaying() = state.update(Navigator::closeNowPlaying)
 

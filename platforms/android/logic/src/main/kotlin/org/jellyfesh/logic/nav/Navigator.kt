@@ -2,6 +2,7 @@ package org.jellyfesh.logic.nav
 
 import org.jellyfesh.logic.core.ArtworkRef
 import org.jellyfesh.logic.core.ItemKind
+import org.jellyfesh.logic.player.NowPlayingPanel
 
 /**
  * The places of the phone layout's tab bar, up to 760 dp wide (docs/ui.md, "Navigation";
@@ -74,6 +75,8 @@ data class NavState(
     val tab: Tab = Tab.Home,
     val stacks: Map<Tab, List<Screen>> = Tab.entries.associateWith { listOf(root(it)) },
     val nowPlayingOpen: Boolean = false,
+    /** The panel Now Playing opens with (the player's Lyrics or Queue button); null for the layout's own. */
+    val nowPlayingPanel: NowPlayingPanel? = null,
 ) {
     val stack: List<Screen> get() = stacks[tab].orEmpty().ifEmpty { listOf(root(tab)) }
     val screen: Screen get() = stack.last()
@@ -139,7 +142,7 @@ object Navigator {
     fun showSettingsSection(state: NavState, section: SettingsSection): NavState =
         if (state.screen is Screen.Settings) replaceTop(state, Screen.Settings(section)) else openSettings(state, section)
 
-    fun openNowPlaying(state: NavState): NavState = state.copy(nowPlayingOpen = true)
+    fun openNowPlaying(state: NavState, panel: NowPlayingPanel? = null): NavState = state.copy(nowPlayingOpen = true, nowPlayingPanel = panel)
 
     fun closeNowPlaying(state: NavState): NavState = state.copy(nowPlayingOpen = false)
 }
