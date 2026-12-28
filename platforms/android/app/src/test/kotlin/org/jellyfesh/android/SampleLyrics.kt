@@ -12,12 +12,17 @@ import org.jellyfesh.logic.core.Timing
 import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.lyrics.TimelineArrays
 import org.jellyfesh.logic.time.LyricCursor
+import org.jellyfesh.logic.time.LyricLineKind
+import org.jellyfesh.logic.time.LyricPlace
 import org.jellyfesh.logic.time.LyricTimelineLookup
+
+/** Lyrics with the timeline the core would send for them. */
+internal class SampleSong(val doc: LyricDoc, val timeline: LyricTimelineLookup)
 
 /** The invented lyrics of the pictures: a song timed by line, and one timed word by word with lines of every kind. */
 internal object SampleLyrics {
     /** The first lines of the other apps' screenshots, each until the next one. */
-    val byLine: LyricDoc = listOf(
+    val byLine: SampleSong = listOf(
         "Morning folds the harbour into light",
         "Every rope and mast remembers night",
         "Slow tide, carry me",
@@ -29,7 +34,7 @@ internal object SampleLyrics {
     ).let { texts ->
         val starts = texts.indices.map { it * 3_200L + 400 }
         val lines = texts.mapIndexed { i, text -> LyricLine(i, starts[i], starts.getOrNull(i + 1), null, text, emptyList(), emptyList(), TextDir.Ltr) }
-        LyricDoc("en", Timing.Line, 0, emptyList(), lines, emptyList(), LyricFormat.Lrc, null)
+        SampleSong(LyricDoc("en", Timing.Line, 0, emptyList(), lines, emptyList(), LyricFormat.Lrc, null), SampleTimeline(lines))
     }
 
     /**
@@ -37,7 +42,9 @@ internal object SampleLyrics {
      * a romanization, Han and Kana, Arabic, background vocals; then a short gap between two
      * lines, an instrumental the lyrics mark and, before the last line, a long gap they do not.
      */
-    val byWord: LyricDoc = song(
+    val byWord: SampleSong = song(
+        // The line before the long gap dims in it, and the last one until the song ends.
+        dims = mapOf(34_000L to 8, 49_000L to 9),
         Sung(1_000, 5_000, "Every lantern on the harbour wall remembers how the evening tide came softly over the stones", "港口墙上的每一盏灯笼都记得傍晚的潮水如何轻轻漫过石头"),
         Sung(5_000, 9_000, "夕暮れの|港に|灯りが|ともり、|波の音|だけが|静かに|響いて|いる", "黄昏的港口亮起灯火，只有海浪的声音静静回响", "yūgure no minato ni akari ga tomori, nami no oto dake ga shizuka ni hibiite iru"),
         Sung(9_000, 13_000, "清晨把|港湾|折进|光里，|每根|绳索|都还|记得夜", roman = "qīngchén bǎ gǎngwān zhé jìn guāng lǐ, měi gēn shéngsuǒ dōu hái jìde yè"),
@@ -70,7 +77,7 @@ internal object SampleLyrics {
         return parts.mapIndexed { i, (part, joins) -> LyricWord(from + i * step, from + (i + 1) * step, part, joins) }
     }
 
-    private fun song(vararg sung: Sung): LyricDoc {
+    private fun song(vararg sung: Sung, dims: Map<Long, Int>): SampleSong {
         val lines = sung.mapIndexed { i, line ->
             LyricLine(
                 i, line.from, line.to, null, line.text.replace("|", ""), words(line.text, line.from, line.to),
@@ -80,12 +87,16 @@ internal object SampleLyrics {
         fun track(kind: AuxKind, language: String, text: (Sung) -> String?) =
             AuxTrack(kind, language, sung.withIndex().mapNotNull { (i, line) -> text(line)?.let { i to AuxLine(it, emptyList()) } }.toMap())
         val tracks = listOf(track(AuxKind.Translation, "zh-Hans") { it.translation }, track(AuxKind.Romanization, "und-Latn") { it.roman })
-        return LyricDoc("en", Timing.Word, 0, emptyList(), lines, tracks, LyricFormat.Ttml, null)
+        return SampleSong(LyricDoc("en", Timing.Word, 0, emptyList(), lines, tracks, LyricFormat.Ttml, null), SampleTimeline(lines, dims))
     }
 }
 
-/** The timeline the core would send for lines that follow one another: found with the app's own port of its lookup. */
-internal class SampleTimeline(lines: List<LyricLine>) : LyricTimelineLookup {
+/**
+ * The timeline the core would send for lines that follow one another, looked up by the app's own
+ * port. Each line is the current one until the next begins; [dims] are the lines a long pause
+ * follows, from when on. A line without text is an instrumental.
+ */
+internal class SampleTimeline(lines: List<LyricLine>, dims: Map<Long, Int> = emptyMap()) : LyricTimelineLookup {
     override val arrays: TimelineArrays
 
     init {
@@ -96,6 +107,7 @@ internal class SampleTimeline(lines: List<LyricLine>) : LyricTimelineLookup {
             listOfNotNull(starts[i] to i.toLong(), (ends[i] to TimelineArrays.NONE).takeIf { (end) -> end < (starts.getOrNull(i + 1) ?: Long.MAX_VALUE) && end != TimelineArrays.NONE })
         }
         val words = lines.flatMap { it.words }
+        val stays = (starts.mapIndexed { i, start -> Triple(start, i, true) } + dims.map { (from, line) -> Triple(from, line, false) }).sortedBy { it.first }
         arrays = TimelineArrays(
             lineStarts = starts.toLongArray(),
             lineEnds = ends.toLongArray(),
@@ -104,8 +116,14 @@ internal class SampleTimeline(lines: List<LyricLine>) : LyricTimelineLookup {
             wordOffsets = lines.runningFold(0L) { sum, line -> sum + line.words.size }.toLongArray(),
             wordStarts = words.map { it.startMs }.toLongArray(),
             wordEnds = words.map { it.endMs }.toLongArray(),
+            lineKinds = lines.map { if (it.text.isEmpty()) LyricLineKind.Dots else LyricLineKind.Words },
+            placeStarts = stays.map { it.first }.toLongArray(),
+            placeLines = stays.map { it.second.toLong() }.toLongArray(),
+            placeCurrent = stays.map { it.third },
         )
     }
+
+    override fun place(tMs: Long): LyricPlace = LyricsBars.place(arrays, tMs)
 
     override val isEmpty: Boolean get() = arrays.lineStarts.isEmpty()
 

@@ -13,6 +13,7 @@ import org.jellyfesh.logic.core.DeviceInfo
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
 import org.jellyfesh.logic.core.LibraryStats
+import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.NameIssue
 import org.jellyfesh.logic.core.PlaylistEntry
@@ -87,6 +88,9 @@ class FakeCoreClient(private var snapshot: CoreSnapshot) : CoreClient {
     override fun outputDevices(): List<DeviceInfo> = emptyList()
     override fun eqPresets(): List<EqPreset> = presets
     override fun libraryVersion(): String = version
+
+    /** A stand-in: the size alone; the core lays the window out (jf-window's own tests). */
+    override fun miniWindowSized(window: MiniWindow, width: Float, height: Float): MiniWindow = window.copy(width = width, height = height)
 
     /** Addresses the fake core calls local (the real rule is the core's `address_is_local`). */
     val localAddresses = mutableSetOf<String>()

@@ -2,11 +2,13 @@ package org.jellyfesh.logic.lyrics
 
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.Timing
+import org.jellyfesh.logic.time.LyricLineKind
+import org.jellyfesh.logic.time.LyricPlace
 
 /**
  * The core's `LyricTimeline` arrays, copied once per Lyrics slice: times in milliseconds, with
- * [NONE] (the core's `u32::MAX`) for "no line" in [segmentLines] and "no end" in [lineEnds].
- * Lines are in start order, as the core keeps them.
+ * [NONE] (the core's `u32::MAX`) for "no line" in [segmentLines] and [placeLines] and "no end" in
+ * [lineEnds]. Lines are in start order, as the core keeps them.
  */
 class TimelineArrays(
     val lineStarts: LongArray,
@@ -16,7 +18,16 @@ class TimelineArrays(
     val wordOffsets: LongArray,
     val wordStarts: LongArray,
     val wordEnds: LongArray,
+    /** What each line is, by its index. */
+    val lineKinds: List<LyricLineKind>,
+    /** From each of these on, where the lyrics stay: the matching [placeLines] and [placeCurrent]. */
+    val placeStarts: LongArray,
+    val placeLines: LongArray,
+    val placeCurrent: List<Boolean>,
 ) {
+    /** What line [index] is. */
+    fun kind(index: Int): LyricLineKind = lineKinds.getOrElse(index) { LyricLineKind.Words }
+
     companion object {
         /** `u32::MAX`: no line, or no end. */
         const val NONE: Long = 4_294_967_295L
@@ -25,14 +36,33 @@ class TimelineArrays(
 
 /**
  * What the one-line lyrics bar shows at a time (the core's `LyricsBar`, ADR-0022 §6): the line
- * (the active one, or in a gap the last one that started), the next line, how much of each word
- * of the line is sung (0 to 1) and, for lines without word timing, how much of the line is over.
+ * (where the lyrics stay: the one being sung, and in a pause the one sung last), the next line with
+ * words, how much of each word of the line is sung (0 to 1) and, for lines without word timing, how
+ * much of the line is over.
+ *
+ * @property current whether [line] is the current one; false once it has dimmed in a long pause.
+ * @property dots whether [line] is an instrumental, shown as dots.
  */
-data class LyricsBar(val line: Int?, val next: Int?, val words: List<Float>, val lineProgress: Float) {
+data class LyricsBar(
+    val line: Int?,
+    val next: Int?,
+    val words: List<Float>,
+    val lineProgress: Float,
+    val current: Boolean = false,
+    val dots: Boolean = false,
+) {
     companion object {
         val Empty = LyricsBar(null, null, emptyList(), 0f)
     }
 }
+
+/**
+ * The line a one-line view shows, without how much of it is sung: [LyricsBar.line], or before the
+ * first line the one to come.
+ *
+ * @property dim whether the line has dimmed: a long pause follows it.
+ */
+data class LyricsBarLine(val line: Int?, val dots: Boolean, val dim: Boolean)
 
 /**
  * The port of the core's `lyrics_bar` (core/jf-core/src/timing.rs): a binary search and one pass
@@ -42,13 +72,17 @@ data class LyricsBar(val line: Int?, val next: Int?, val words: List<Float>, val
 object LyricsBars {
     /** What the lyrics bar shows at [tMs] for [timeline]. */
     fun bar(timeline: TimelineArrays, tMs: Long): LyricsBar {
-        val starts = timeline.lineStarts
-        fun timed(i: Int): Boolean = i in starts.indices && starts[i] != TimelineArrays.NONE
-        val active = activeLine(timeline, tMs)
-        // In a gap, the last line that started stays.
-        val line = active ?: (countAtMost(starts, 0, starts.size, tMs) - 1 downTo 0).firstOrNull(::timed)
-        val next = if (line != null) (line + 1 until starts.size).firstOrNull(::timed) else starts.indices.firstOrNull(::timed)
-        if (line == null) return LyricsBar(null, next, emptyList(), 0f)
+        val place = place(timeline, tMs)
+        val next = nextLine(timeline, tMs)
+        val line = place.line ?: return LyricsBar(null, next, emptyList(), 0f)
+        // In a pause the line is over, however late its words are said to end.
+        val over = activeLine(timeline, tMs) != line
+        fun share(start: Long, end: Long): Float = when {
+            over -> 1f
+            tMs < start -> 0f
+            tMs >= end -> 1f
+            else -> (tMs - start).toFloat() / (end - start).toFloat()
+        }
         val from = timeline.wordOffsets.getOrNull(line)
         val to = timeline.wordOffsets.getOrNull(line + 1)
         val words = if (from == null || to == null || from > to) {
@@ -56,25 +90,36 @@ object LyricsBars {
         } else {
             (from.toInt() until to.toInt()).map { w ->
                 val start = timeline.wordStarts.getOrElse(w) { 0L }
-                val end = maxOf(timeline.wordEnds.getOrElse(w) { start }, start)
-                when {
-                    tMs < start -> 0f
-                    tMs >= end -> 1f
-                    else -> (tMs - start).toFloat() / (end - start).toFloat()
-                }
+                share(start, maxOf(timeline.wordEnds.getOrElse(w) { start }, start))
             }
         }
-        val start = starts[line]
-        val ownEnd = timeline.lineEnds.getOrNull(line)?.takeIf { it != TimelineArrays.NONE }
-        val end = ownEnd ?: next?.let { starts[it] }
-        val lineProgress = when {
-            // In the gap after the line: it is over.
-            active == null && tMs >= start -> if (words.isEmpty()) 0f else 1f
-            end != null && end > start -> ((tMs - start).coerceAtLeast(0).toFloat() / (end - start).toFloat()).coerceIn(0f, 1f)
-            else -> 0f
-        }
-        return LyricsBar(line, next, words, lineProgress)
+        val end = timeline.lineEnds.getOrNull(line)?.takeIf { it != TimelineArrays.NONE } ?: next?.let { timeline.lineStarts[it] }
+        val lineProgress = if (end != null) share(timeline.lineStarts[line], end) else if (over) 1f else 0f
+        return LyricsBar(line, next, words, lineProgress, place.current, dots = timeline.kind(line) == LyricLineKind.Dots)
     }
+
+    /** The line a one-line view shows at [tMs]: what [bar] says of it, without its words. */
+    fun line(timeline: TimelineArrays, tMs: Long): LyricsBarLine {
+        val place = place(timeline, tMs)
+        val line = place.line ?: nextLine(timeline, tMs)
+        return LyricsBarLine(line, dots = line != null && timeline.kind(line) == LyricLineKind.Dots, dim = place.line != null && !place.current)
+    }
+
+    /** Where the lyrics stay at [tMs] (the port's `LyricTimeline.place`). */
+    fun place(timeline: TimelineArrays, tMs: Long): LyricPlace {
+        val k = countAtMost(timeline.placeStarts, 0, timeline.placeStarts.size, tMs) - 1
+        val line = timeline.placeLines.getOrNull(k)?.takeIf { it != TimelineArrays.NONE } ?: return LyricPlace.None
+        return LyricPlace(line.toInt(), timeline.placeCurrent.getOrElse(k) { false })
+    }
+
+    /** The next line with words to start after [tMs]. */
+    private fun nextLine(timeline: TimelineArrays, tMs: Long): Int? =
+        (started(timeline, tMs) until timeline.lineStarts.size).firstOrNull {
+            timeline.lineStarts[it] != TimelineArrays.NONE && timeline.kind(it) == LyricLineKind.Words
+        }
+
+    /** How many lines have started by [tMs]. */
+    fun started(timeline: TimelineArrays, tMs: Long): Int = countAtMost(timeline.lineStarts, 0, timeline.lineStarts.size, tMs)
 
     /**
      * Whether the lyrics bar shows above the mini-player (docs/ui.md, "Lyrics, word by word"):
@@ -97,7 +142,7 @@ object LyricsBars {
     }
 
     /** How many of the ascending values in `[lo, hi)` are at most [t] (Rust's `partition_point`). */
-    internal fun countAtMost(values: LongArray, lo: Int, hi: Int, t: Long): Int {
+    private fun countAtMost(values: LongArray, lo: Int, hi: Int, t: Long): Int {
         var low = lo
         var high = hi
         while (low < high) {

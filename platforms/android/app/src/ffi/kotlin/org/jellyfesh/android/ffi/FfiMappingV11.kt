@@ -54,6 +54,9 @@ object FfiMappingV11 {
         FTrialChange.TRANSLATION -> TrialChange.Translation
         FTrialChange.ROMANIZATION -> TrialChange.Romanization
         FTrialChange.LYRICS_BAR -> TrialChange.LyricsBar
+        FTrialChange.LYRICS_GRADUAL -> TrialChange.LyricsGradual
+        FTrialChange.NAVIGATION -> TrialChange.Navigation
+        FTrialChange.HOME_LAYOUT -> TrialChange.HomeLayout
         FTrialChange.PLUGIN -> TrialChange.Plugin
     }
 

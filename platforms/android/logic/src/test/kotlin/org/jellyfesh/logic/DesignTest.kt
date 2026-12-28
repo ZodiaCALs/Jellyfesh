@@ -15,10 +15,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jellyfesh.logic.core.HueSource
 import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.player.CubicBezier
-import org.jellyfesh.logic.lyrics.LyricPlace
+import org.jellyfesh.logic.lyrics.LyricStand
 import org.jellyfesh.logic.player.LyricLineRole
 import org.jellyfesh.logic.player.NowPlayingMotion
 import org.jellyfesh.logic.player.VinylSpin
+import org.jellyfesh.logic.time.LyricPlace
 import org.jellyfesh.logic.seek.SeekBarState
 import org.jellyfesh.logic.seek.SeekGeometry
 import org.jellyfesh.logic.seek.SeekKey
@@ -140,11 +141,11 @@ class DesignTest {
         assertEquals(1f, NowPlayingMotion.artworkScale(playing = true, reduceMotion = false))
         assertEquals(0.8f, NowPlayingMotion.lyricsScale(LyricsSize.Small))
         assertEquals(1.2f, NowPlayingMotion.lyricsScale(LyricsSize.Large))
-        val sung = LyricPlace(3, current = true, started = 4)
+        val sung = LyricStand(LyricPlace(3, current = true), started = 4)
         assertEquals(LyricLineRole.Sung, sung.role(1))
         assertEquals(LyricLineRole.Active, sung.role(3))
         assertEquals(LyricLineRole.Upcoming, sung.role(4))
-        assertEquals(LyricLineRole.Upcoming, LyricPlace.Nowhere.role(0))
+        assertEquals(LyricLineRole.Upcoming, LyricStand.None.role(0))
         // Luminous: the cascade 40 ms apart.
         assertEquals(0, NowPlayingMotion.cascadeDelayMs(3, 3))
         assertEquals(80, NowPlayingMotion.cascadeDelayMs(5, 3))

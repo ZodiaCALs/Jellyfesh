@@ -23,7 +23,14 @@ import org.jellyfesh.logic.core.LyricLine
 import org.jellyfesh.logic.core.LyricWord
 import org.jellyfesh.logic.core.TextDir
 import org.jellyfesh.logic.core.Timing
+import org.jellyfesh.logic.SpanTimeline
+import org.jellyfesh.logic.Stay
+import org.jellyfesh.logic.player.LyricLineRole
 import org.jellyfesh.logic.time.LyricCursor
+import org.jellyfesh.logic.time.LyricLineKind
+import org.jellyfesh.logic.time.LyricPlace
+import org.jellyfesh.logic.time.LyricTimelineLookup
+import org.jellyfesh.logic.timelineOf
 
 class LyricsLayoutTest {
     private fun word(text: String, start: Long, end: Long, joins: Boolean = false) = LyricWord(start, end, text, joins)
@@ -104,13 +111,54 @@ class LyricsLayoutTest {
     }
 
     @Test
-    fun backgroundVocalsAndGaps() {
+    fun backgroundVocalsAreUnderTheirLine() {
         val rows = LyricsLayout.rows(doc(listOf(line(0, "Main", background = listOf(word("ooh", 0, 1))), line(1, ""))), true, true)
         assertEquals("ooh", rows[0].background)
-        assertTrue(rows[1].isGap)
-        // Background vocals alone are something to sing.
-        assertFalse(LyricsLayout.rows(doc(listOf(line(0, "", background = listOf(word("ooh", 0, 1))))), true, true)[0].isGap)
-        assertFalse(LyricsLayout.rows(doc(listOf(line(0, "")), timing = Timing.Unsynced), true, true)[0].isGap)
+        assertNull(rows[1].background)
+    }
+
+    @Test
+    fun aLineThatOnlyEndsTheOneBeforeItIsNotShown() {
+        val d = doc(listOf(line(0, "One"), line(1, ""), line(2, ""), line(3, "Two")), timing = Timing.Line)
+        val rows = LyricsLayout.rows(d, true, true)
+        val timeline = object : LyricTimelineLookup by SpanTimeline(emptyList()) {
+            override val arrays = timelineOf(d.lines, kinds = listOf(LyricLineKind.Words, LyricLineKind.End, LyricLineKind.Dots, LyricLineKind.Words))
+        }
+        assertEquals(listOf(0, 2, 3), LyricsLayout.shown(rows, timeline).map { it.index })
+        assertEquals(rows, LyricsLayout.shown(rows, null), "lyrics without times keep their blank lines")
+    }
+
+    /** The lines' looks: + the current one, - sung, . to come. */
+    private fun LyricStand.look(lines: Int) = (0 until lines).joinToString("") {
+        when (role(it)) {
+            LyricLineRole.Active -> "+"
+            LyricLineRole.Sung -> "-"
+            LyricLineRole.Upcoming -> "."
+        }
+    }
+
+    @Test
+    fun whatWasSungStaysDimBetweenTheLines() {
+        assertEquals("...", LyricStand.None.look(3))
+        assertEquals("-+.", LyricStand(LyricPlace(1, current = true), started = 2).look(3))
+        // A long pause: the line just sung dims, and nothing turns bright.
+        assertEquals("--.", LyricStand(LyricPlace(1, current = false), started = 2).look(3))
+    }
+
+    @Test
+    fun theShorterOfTwoVoicesStaysDimWhenTheLongerOneGoesOn() {
+        fun line(id: Int, startMs: Long, endMs: Long) = LyricLine(id, startMs, endMs, null, "la", emptyList(), emptyList(), TextDir.Ltr)
+        val lines = listOf(line(0, 1_000, 9_000), line(1, 3_000, 5_000), line(2, 12_000, 14_000))
+        // The core goes back to the longer voice at 5 s.
+        val arrays = timelineOf(lines, stays = listOf(Stay(1_000, 0), Stay(3_000, 1), Stay(5_000, 0), Stay(12_000, 2)))
+        val timeline = object : LyricTimelineLookup by SpanTimeline(emptyList()) {
+            override val arrays = arrays
+            override fun place(tMs: Long) = LyricsBars.place(arrays, tMs)
+        }
+        assertEquals("+..", LyricsLayout.stand(timeline, 2_000).look(3))
+        assertEquals("-+.", LyricsLayout.stand(timeline, 4_000).look(3))
+        assertEquals("+-.", LyricsLayout.stand(timeline, 6_000).look(3), "the second voice is over: it does not turn bright again")
+        assertEquals("--+", LyricsLayout.stand(timeline, 12_000).look(3))
     }
 
     @Test
@@ -174,7 +222,7 @@ class LyricsLayoutTest {
 
     @Test
     fun theLyricsBarFillsWordsByTheCoresProgress() {
-        val row = LyricRow(0, "one two three", listOf(0..2, 4..6, 8..12), 0, null, null, null, org.jellyfesh.logic.core.TextDir.Ltr, cjk = false, isGap = false)
+        val row = LyricRow(0, "one two three", listOf(0..2, 4..6, 8..12), 0, null, null, null, org.jellyfesh.logic.core.TextDir.Ltr, cjk = false)
         // The first word sung, the second half-way.
         assertEquals(Sweep(4, 4..6, 0.5f), LyricsLayout.barSweep(row, LyricsBar(0, 1, listOf(1f, 0.5f, 0f), 0.4f), reduceMotion = false))
         // Every word sung: the whole line, with the gap after it.
@@ -187,7 +235,7 @@ class LyricsLayoutTest {
 
     @Test
     fun aLineWithoutWordTimingFillsByItsProgress() {
-        val row = LyricRow(0, "a timed line", emptyList(), 0, null, null, null, org.jellyfesh.logic.core.TextDir.Ltr, cjk = false, isGap = false)
+        val row = LyricRow(0, "a timed line", emptyList(), 0, null, null, null, org.jellyfesh.logic.core.TextDir.Ltr, cjk = false)
         assertEquals(Sweep(0, 0 until 12, 0.25f), LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 0.25f), reduceMotion = false))
         assertEquals(Sweep.NoneSung, LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 0f), reduceMotion = false))
         assertEquals(Sweep.allSung(row), LyricsLayout.barSweep(row, LyricsBar(0, null, emptyList(), 1f), reduceMotion = false))

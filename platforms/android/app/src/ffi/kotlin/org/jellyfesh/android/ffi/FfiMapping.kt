@@ -415,6 +415,11 @@ object FfiMapping {
         fluidMotion = FfiMappingV11.ffi(settings.fluidMotion),
         vinyl = settings.vinyl,
         welcomeSeen = settings.welcomeSeen,
+        pluginGuideSeen = settings.pluginGuideSeen,
+        openingAnimation = settings.openingAnimation,
+        navigation = FfiMappingV12.ffi(settings.navigation),
+        homeLayout = FfiMappingV12.ffi(settings.homeLayout),
+        lyricsGradual = settings.lyricsGradual,
     )
 
     fun ffi(sort: TrackSort): FTrackSort = when (sort) {
@@ -824,6 +829,11 @@ object FfiMapping {
         fluidMotion = with(FfiMappingV11) { fluidMotion.toLogic() },
         vinyl = vinyl,
         welcomeSeen = welcomeSeen,
+        pluginGuideSeen = pluginGuideSeen,
+        openingAnimation = openingAnimation,
+        navigation = with(FfiMappingV12) { navigation.toLogic() },
+        homeLayout = with(FfiMappingV12) { homeLayout.toLogic() },
+        lyricsGradual = lyricsGradual,
     )
 
     fun FDeviceInfo.toLogic(): DeviceInfo = DeviceInfo(id, name, isDefault, sampleRates.map { it.toInt() })

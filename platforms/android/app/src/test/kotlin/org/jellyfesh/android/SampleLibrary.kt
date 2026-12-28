@@ -23,9 +23,9 @@ import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
 import org.jellyfesh.logic.core.ItemRef
 import org.jellyfesh.logic.core.LibraryStats
-import org.jellyfesh.logic.core.LyricDoc
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.LyricsSource
+import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
 import org.jellyfesh.logic.core.NowPlaying
 import org.jellyfesh.logic.core.PlaybackAnchor
@@ -53,7 +53,7 @@ import org.jellyfesh.logic.time.DrawClock
 
 /** What a picture shows of the song and the settings; the library is always the same. */
 internal data class SampleState(
-    val lyrics: LyricDoc = SampleLyrics.byLine,
+    val lyrics: SampleSong = SampleLyrics.byLine,
     val positionMs: Long = 9_400,
     /** Paused, the song stays where it is: a picture in the middle of a word. */
     val playing: Boolean = true,
@@ -144,7 +144,7 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
                 ArtworkRef.File(covers.getValue(1)), TrackInfo("FLAC", 44_100, 2, durationUs, true, null, 16),
                 artists = listOf(ArtistLink(song.artist.orEmpty(), ItemRef.Artist(1))), albumPage = ItemRef.Album(1),
             ),
-            lyrics = LyricsSnapshot(UID, state.lyrics, SampleTimeline(state.lyrics.lines), LyricsSource.Sidecar("/Music/sample.lrc")),
+            lyrics = LyricsSnapshot(UID, state.lyrics.doc, state.lyrics.timeline, LyricsSource.Sidecar("/Music/sample.lrc")),
             theme = ThemeSnapshot(
                 UID, FallbackTheme.HUE, false,
                 Theme(FallbackTheme.HUE, Appearance.Light, FallbackTheme.light),
@@ -198,6 +198,7 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
     override fun outputDevices(): List<DeviceInfo> = emptyList()
     override fun eqPresets(): List<EqPreset> = emptyList()
     override fun libraryVersion(): String = "sample"
+    override fun miniWindowSized(window: MiniWindow, width: Float, height: Float): MiniWindow = window.copy(width = width, height = height)
     override fun addressIsLocal(address: String): Boolean = false
     override fun downloadPreview(template: String): String = template
     // The screenshots never open the name picker: no parts and nothing to save.

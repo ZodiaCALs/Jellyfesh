@@ -56,9 +56,8 @@ import org.jellyfesh.android.ui.time.TimeDemandEffect
 import org.jellyfesh.logic.core.AuxKind
 import org.jellyfesh.logic.core.TextDir
 import org.jellyfesh.logic.core.Timing
-import org.jellyfesh.logic.lyrics.LyricLineKind
-import org.jellyfesh.logic.lyrics.LyricPlaces
 import org.jellyfesh.logic.lyrics.LyricRow
+import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.lyrics.LyricsLayout
 import org.jellyfesh.logic.lyrics.Sweep
 import org.jellyfesh.logic.player.PlayerModel
@@ -143,7 +142,7 @@ fun lyricsBarTranslates(state: CoreState): Boolean =
 private class ShownLine(
     /** The line; null for an instrumental's dots. */
     val row: LyricRow?,
-    /** Whether the line has dimmed: a long gap follows it. */
+    /** Whether the line has dimmed: a long pause follows it. */
     val dim: Boolean,
     /** How much of the line is sung; read it while drawing. */
     val sweep: () -> Sweep,
@@ -156,12 +155,12 @@ private class ShownLine(
 
 /**
  * The line of the one-line views (the lyrics bar, the picture-in-picture's, the Artwork layout's),
- * by the pane's rule ([LyricPlaces]): the one being sung, filling word by word; between two lines
- * the one sung last, which dims in a long gap; an instrumental's dots; before the first line, the
- * one to come. Null without timed lyrics.
+ * by the pane's rule (the core's, ADR-0051): the one being sung, filling word by word; between two
+ * lines the one sung last, which dims in a long pause; an instrumental's dots; before the first
+ * line, the one to come. Null without timed lyrics.
  *
  * Recomposes only when the line changes; the sweep is worked out while drawing, by the ported
- * [org.jellyfesh.logic.lyrics.LyricsBars], so it runs every frame without asking the core.
+ * [LyricsBars], so it runs every frame without asking the core.
  */
 @Composable
 private fun rememberShownLine(state: CoreState, translates: Boolean): ShownLine? {
@@ -174,16 +173,14 @@ private fun rememberShownLine(state: CoreState, translates: Boolean): ShownLine?
     val playing = PlayerModel.isPlaying(state.playback.status)
     TimeDemandEffect(TimeDemand.Lyrics(timeline, sweep = words && playing && !reduce))
     val rows = remember(doc, translates) { LyricsLayout.rows(doc, translates, false) }
-    val endMs = PlayerModel.durationUs(state)?.div(1_000)
-    val places = remember(rows, timeline, endMs) { LyricPlaces.of(rows, timeline.arrays, endMs) }
-    val place by remember(places, time) { derivedStateOf { places.at(Math.floorDiv(time.positionUs, 1_000L)) } }
-    val line = places.shownLine(place)
-    val row = line?.takeIf { places.kinds[it] != LyricLineKind.Dots }?.let { rows[it] }
-    val dim = place.line != null && !place.current
-    return remember(places, row, dim, reduce, words, time) {
+    val arrays = timeline.arrays
+    val line by remember(arrays, time) { derivedStateOf { LyricsBars.line(arrays, Math.floorDiv(time.positionUs, 1_000L)) } }
+    val row = line.line?.takeIf { !line.dots }?.let(rows::getOrNull)
+    val dim = line.dim
+    return remember(arrays, row, dim, reduce, words, time) {
         ShownLine(row, dim) {
             // A line-timed line lights whole, as in Now Playing, and under reduced motion every line does.
-            if (row == null || dim) Sweep.NoneSung else LyricsLayout.barSweep(row, places.bar(Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words)
+            if (row == null || dim) Sweep.NoneSung else LyricsLayout.barSweep(row, LyricsBars.bar(arrays, Math.floorDiv(time.positionUs, 1_000L)), reduceMotion = reduce || !words)
         }
     }
 }

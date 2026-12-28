@@ -5,8 +5,11 @@ import org.jellyfesh.logic.core.LyricDoc
 import org.jellyfesh.logic.core.LyricLine
 import org.jellyfesh.logic.core.LyricWord
 import org.jellyfesh.logic.core.TextDir
-import org.jellyfesh.logic.core.Timing
+import org.jellyfesh.logic.player.LyricLineRole
 import org.jellyfesh.logic.time.LyricCursor
+import org.jellyfesh.logic.time.LyricLineKind
+import org.jellyfesh.logic.time.LyricPlace
+import org.jellyfesh.logic.time.LyricTimelineLookup
 
 /**
  * One lyric line as the view draws it.
@@ -26,8 +29,6 @@ data class LyricRow(
     val direction: TextDir,
     /** Han, Kana or Hangul: drawn with the CJK line height (tokens: lyrics.line-cjk-line-height). */
     val cjk: Boolean,
-    /** A timed line without text: an instrumental, or only the end of the line before it ([LyricPlaces]). */
-    val isGap: Boolean,
 )
 
 /** How much of the active line is sung. */
@@ -44,8 +45,39 @@ data class Sweep(
     }
 }
 
+/**
+ * Where the lyrics stay at a time, for the pane: the core's [place], and how many lines have
+ * [started], which tells a line after the current one that is over already (the shorter of two
+ * voices at once) from those to come.
+ */
+data class LyricStand(val place: LyricPlace, val started: Int) {
+    /** What line [index] is then: a line that was sung stays so, whether another is sung now or not. */
+    fun role(index: Int): LyricLineRole {
+        val line = place.line
+        return when {
+            line == null -> LyricLineRole.Upcoming
+            index == line -> if (place.current) LyricLineRole.Active else LyricLineRole.Sung
+            index < line || index < started -> LyricLineRole.Sung
+            else -> LyricLineRole.Upcoming
+        }
+    }
+
+    companion object {
+        /** Before the first line, and for lyrics without times. */
+        val None = LyricStand(LyricPlace.None, 0)
+    }
+}
+
 /** Turns a [LyricDoc] into rows and a cursor into a sweep. Pure; tested on the JVM. */
 object LyricsLayout {
+    /** Where the lyrics of [timeline] stay at [tMs]. */
+    fun stand(timeline: LyricTimelineLookup, tMs: Long): LyricStand =
+        LyricStand(timeline.place(tMs), LyricsBars.started(timeline.arrays, tMs))
+
+    /** The rows the pane shows: not a line that only says when the one before it ends. */
+    fun shown(rows: List<LyricRow>, timeline: LyricTimelineLookup?): List<LyricRow> =
+        if (timeline == null) rows else rows.filter { timeline.arrays.kind(it.index) != LyricLineKind.End }
+
     fun rows(doc: LyricDoc, showTranslation: Boolean, showRomanization: Boolean): List<LyricRow> {
         val translation = doc.tracks.firstOrNull { it.kind == AuxKind.Translation }.takeIf { showTranslation }
         val romanization = doc.tracks.firstOrNull { it.kind == AuxKind.Romanization }.takeIf { showRomanization }
@@ -62,7 +94,6 @@ object LyricsLayout {
                 background = background,
                 direction = line.direction,
                 cjk = isCjk(text),
-                isGap = text.isBlank() && background == null && doc.timing != Timing.Unsynced,
             )
         }
     }
@@ -132,7 +163,7 @@ object LyricsLayout {
     }
 
     /**
-     * The sweep of a one-line view's line from [LyricPlaces.bar]: the words sung whole, then the
+     * The sweep of a one-line view's line from [LyricsBars.bar]: the words sung whole, then the
      * share of the word being sung; a line without word timing fills as one by its line progress.
      * With [reduceMotion] the line lights whole. Before the first line the one to come is unsung.
      */

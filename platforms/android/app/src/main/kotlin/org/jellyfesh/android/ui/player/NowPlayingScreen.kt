@@ -372,7 +372,6 @@ private fun PanelContent(panel: NowPlayingPanel, state: CoreState, track: Player
                 state.settings.showTranslation,
                 state.settings.showRomanization,
                 playing = PlayerModel.isPlaying(PlayerModel.status(state)),
-                durationMs = PlayerModel.durationUs(state)?.div(1_000),
                 size = state.settings.lyricsSize,
                 align = state.settings.lyricsAlign,
                 making = if (LyricsMakingModel.shows(step, lyrics)) ({ LyricsMakingCard(step, lyrics) }) else null,

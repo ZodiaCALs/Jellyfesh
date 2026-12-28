@@ -4,9 +4,12 @@ import org.jellyfesh.logic.core.LyricLine
 import org.jellyfesh.logic.core.LyricWord
 import org.jellyfesh.logic.core.PlaybackAnchor
 import org.jellyfesh.logic.core.TextDir
+import org.jellyfesh.logic.lyrics.LyricsBars
 import org.jellyfesh.logic.lyrics.TimelineArrays
 import org.jellyfesh.logic.time.DrawClock
 import org.jellyfesh.logic.time.LyricCursor
+import org.jellyfesh.logic.time.LyricLineKind
+import org.jellyfesh.logic.time.LyricPlace
 import org.jellyfesh.logic.time.LyricTimelineLookup
 
 /** A plain extrapolating clock (no slew): enough to test scheduling around the real port. */
@@ -55,6 +58,8 @@ class SpanTimeline(private val words: List<Span>) : LyricTimelineLookup {
         return points.minOrNull()
     }
 
+    override fun place(tMs: Long): LyricPlace = LyricsBars.place(arrays, tMs)
+
     /** The arrays the core sends for these spans: lines in order, words back to back. */
     override val arrays: TimelineArrays by lazy {
         timelineOf(
@@ -74,11 +79,20 @@ class SpanTimeline(private val words: List<Span>) : LyricTimelineLookup {
     }
 }
 
+/** From [startMs] on the lyrics stay at [line], the current one or a dimmed one. */
+data class Stay(val startMs: Long, val line: Int?, val current: Boolean = true)
+
 /**
  * The timeline arrays the core builds for [lines] (jf-lyrics' `LyricDoc::timeline`): from each
- * start and end on, the active line is the last one that started and is not over.
+ * start and end on, the active line is the last one that started and is not over. Where the lyrics
+ * stay is the core's rule for pauses, so a test with a pause says it: by default each line is the
+ * current one until the next, and every line has words.
  */
-fun timelineOf(lines: List<LyricLine>): TimelineArrays {
+fun timelineOf(
+    lines: List<LyricLine>,
+    stays: List<Stay> = lines.mapIndexedNotNull { i, line -> line.startMs?.let { Stay(it, i) } },
+    kinds: List<LyricLineKind> = lines.map { LyricLineKind.Words },
+): TimelineArrays {
     val starts = lines.map { it.startMs ?: TimelineArrays.NONE }
     val ends = lines.map { it.endMs ?: TimelineArrays.NONE }
     val segments = (starts + ends).filter { it != TimelineArrays.NONE }.distinct().sorted()
@@ -93,6 +107,10 @@ fun timelineOf(lines: List<LyricLine>): TimelineArrays {
         wordOffsets = lines.runningFold(0L) { count, line -> count + line.words.size }.toLongArray(),
         wordStarts = words.map { it.startMs }.toLongArray(),
         wordEnds = words.map { it.endMs }.toLongArray(),
+        lineKinds = kinds,
+        placeStarts = stays.map { it.startMs }.toLongArray(),
+        placeLines = stays.map { it.line?.toLong() ?: TimelineArrays.NONE }.toLongArray(),
+        placeCurrent = stays.map { it.current },
     )
 }
 

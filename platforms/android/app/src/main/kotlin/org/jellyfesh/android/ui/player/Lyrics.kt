@@ -82,10 +82,8 @@ import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.core.LyricsSnapshot
 import org.jellyfesh.logic.core.TextDir
 import org.jellyfesh.logic.core.Timing
-import org.jellyfesh.logic.lyrics.LyricLineKind
-import org.jellyfesh.logic.lyrics.LyricPlace
-import org.jellyfesh.logic.lyrics.LyricPlaces
 import org.jellyfesh.logic.lyrics.LyricRow
+import org.jellyfesh.logic.lyrics.LyricStand
 import org.jellyfesh.logic.lyrics.LyricsFollow
 import org.jellyfesh.logic.lyrics.LyricsLayout
 import org.jellyfesh.logic.player.LyricLineRole
@@ -93,6 +91,7 @@ import org.jellyfesh.logic.player.NowPlayingMotion
 import org.jellyfesh.logic.player.PlayerModel
 import org.jellyfesh.logic.theme.Luminous
 import org.jellyfesh.logic.time.LyricCursor
+import org.jellyfesh.logic.time.LyricLineKind
 import org.jellyfesh.logic.time.TimeDemand
 import org.jellyfesh.tokens.Tokens
 
@@ -108,8 +107,8 @@ import org.jellyfesh.tokens.Tokens
  * animation: the current line lights whole and the view jumps.
  *
  * A line keeps its layout while it is sung, as every line is drawn from one text ([LyricText]);
- * between two lines the one just sung stays the current one, and dims only in a long gap
- * ([LyricPlaces]).
+ * between two lines the one just sung stays the current one, and dims only in a long pause, by the
+ * core's rule ([org.jellyfesh.logic.time.LyricTimelineLookup.place], ADR-0051).
  *
  * Scrolling by hand pauses the follow for 4 s. A tap anywhere on a timed line plays from it, and
  * brings the list back to it if the person had scrolled away.
@@ -124,8 +123,6 @@ fun LyricsView(
     showTranslation: Boolean,
     showRomanization: Boolean,
     playing: Boolean,
-    /** How long the song is, which closes the gap after its last line; null when not known. */
-    durationMs: Long?,
     modifier: Modifier = Modifier,
     size: LyricsSize = LyricsSize.Medium,
     align: LyricsAlign = LyricsAlign.Start,
@@ -142,9 +139,7 @@ fun LyricsView(
     val effects = Jf.effects
     val rows = remember(doc, showTranslation, showRomanization) { LyricsLayout.rows(doc, showTranslation, showRomanization) }
     val timeline = lyrics.timeline?.takeIf { !it.isEmpty && doc.timing != Timing.Unsynced }
-    val places = remember(rows, timeline, durationMs) { timeline?.let { LyricPlaces.of(rows, it.arrays, durationMs) } }
-    // A line that only says when the one before it ends is not shown.
-    val shown = remember(rows, places) { if (places == null) rows else rows.filter { places.kinds[it.index] != LyricLineKind.End } }
+    val shown = remember(rows, timeline) { LyricsLayout.shown(rows, timeline) }
     val reduce = effects.systemReducesMotion
     val sweeping = timeline != null && playing && !reduce && doc.timing == Timing.Word
     TimeDemandEffect(timeline?.let { TimeDemand.Lyrics(it, sweeping) })
@@ -152,18 +147,18 @@ fun LyricsView(
     val cursor: State<LyricCursor> = remember(timeline, time) {
         derivedStateOf { timeline?.cursor(Math.floorDiv(time.positionUs, 1_000L)) ?: LyricCursor.None }
     }
-    val place by remember(places, time) {
-        derivedStateOf { places?.at(Math.floorDiv(time.positionUs, 1_000L)) ?: LyricPlace.Nowhere }
+    val stand by remember(timeline, time) {
+        derivedStateOf { timeline?.let { LyricsLayout.stand(it, Math.floorDiv(time.positionUs, 1_000L)) } ?: LyricStand.None }
     }
     // Another song's lyrics start at their own start.
     val listState = key(lyrics.uid) { rememberLazyListState() }
     var cascade by remember { mutableStateOf<Cascade?>(null) }
     val follow = remember(lyrics.uid) { FollowState() }
     // A line that was just chosen is where the song is about to be.
-    val target = follow.chosen ?: place.line
+    val target = follow.chosen ?: stand.place.line
     LaunchedEffect(follow, follow.returns) {
         val line = follow.chosen ?: return@LaunchedEffect
-        withTimeoutOrNull(LyricsFollow.PAUSE_MS) { snapshotFlow { place.line }.first { it == line } }
+        withTimeoutOrNull(LyricsFollow.PAUSE_MS) { snapshotFlow { stand.place.line }.first { it == line } }
         follow.chosen = null
     }
     val held by listState.interactionSource.collectIsDraggedAsState()
@@ -176,7 +171,7 @@ fun LyricsView(
         // What the lines are set with: another one moves them all, and the current one goes back at once.
         val setting = remember(shown, maxWidth, maxHeight, fontSize, align, LocalDensity.current, Jf.look) { Any() }
         LaunchedEffect(target, setting, follow, follow.scrolls, follow.returns, held) {
-            if (places == null || held) return@LaunchedEffect
+            if (timeline == null || held) return@LaunchedEffect
             follow.awaitFollowing()
             val settled = follow.placedIn === setting
             // The lines' new heights are there after this frame's layout.
@@ -192,7 +187,7 @@ fun LyricsView(
         val haptics = LocalHapticFeedback.current
         val play = { row: LyricRow, startMs: Long ->
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            follow.choose(places?.at(startMs)?.line ?: row.index)
+            follow.choose(timeline?.place(startMs)?.line ?: row.index)
             PlayerModel.playFrom(startMs, playing).forEach(graph::send)
         }
         val listLabel = stringResource(R.string.np_lyrics)
@@ -222,10 +217,10 @@ fun LyricsView(
                 }
             }
             itemsIndexed(shown, key = { _, row -> row.index }) { at, row ->
-                val role = if (timeline == null) LyricLineRole.Active else place.role(row.index)
+                val role = if (timeline == null) LyricLineRole.Active else stand.role(row.index)
                 LyricLine(
                     row = row,
-                    dots = places != null && places.kinds[row.index] == LyricLineKind.Dots,
+                    dots = timeline != null && timeline.arrays.kind(row.index) == LyricLineKind.Dots,
                     role = role,
                     synced = timeline != null,
                     cursor = cursor.takeIf { role == LyricLineRole.Active && timeline != null && !reduce },

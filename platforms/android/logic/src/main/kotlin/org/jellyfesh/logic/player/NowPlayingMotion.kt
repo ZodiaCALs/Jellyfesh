@@ -3,7 +3,7 @@ package org.jellyfesh.logic.player
 import kotlin.math.min
 import org.jellyfesh.logic.core.LyricsSize
 
-/** Where a lyric line is relative to the current one ([org.jellyfesh.logic.lyrics.LyricPlace.role]). */
+/** What a lyric line is while the lyrics stay at one ([org.jellyfesh.logic.lyrics.LyricStand.role]). */
 enum class LyricLineRole {
     /** Not yet sung: lyrics.ink-inactive (ink-50). */
     Upcoming,
