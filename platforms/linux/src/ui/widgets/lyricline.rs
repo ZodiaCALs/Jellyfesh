@@ -178,6 +178,11 @@ impl LyricLine {
         l
     }
 
+    /// Whether the line reads right to left (it starts at the right edge).
+    pub fn is_rtl(&self) -> bool {
+        self.imp().rtl.get()
+    }
+
     /// Keeps the line on one row, shrunk when it does not fit (the lyrics
     /// bar and Desktop Lyrics).
     pub fn set_single_line(&self, single: bool) {

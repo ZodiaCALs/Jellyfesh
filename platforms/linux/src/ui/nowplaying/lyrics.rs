@@ -488,14 +488,17 @@ impl Lyrics {
             text.add_css_class("lyric-text");
             text.set_centred(centred);
             container.append(&text);
+            // A right-to-left line keeps its translation and romanization at
+            // its own edge.
+            let (xalign, justify) = match (centred, text.is_rtl()) {
+                (true, _) => (0.5, gtk::Justification::Center),
+                (false, true) => (1.0, gtk::Justification::Right),
+                (false, false) => (0.0, gtk::Justification::Left),
+            };
             for (kind, aux) in aux_lines(doc, line, look.translation, look.romanization) {
                 let label = gtk::Label::new(Some(&aux));
-                label.set_xalign(if centred { 0.5 } else { 0.0 });
-                label.set_justify(if centred {
-                    gtk::Justification::Center
-                } else {
-                    gtk::Justification::Left
-                });
+                label.set_xalign(xalign);
+                label.set_justify(justify);
                 label.set_wrap(true);
                 label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
                 label.add_css_class(match kind {
