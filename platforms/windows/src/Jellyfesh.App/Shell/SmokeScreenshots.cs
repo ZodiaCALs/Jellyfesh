@@ -128,7 +128,7 @@ internal sealed class SmokeScreenshots
     }
 
     /// <summary>Now Playing's Lyrics, Queue and Info panes, then Now Playing closed again.</summary>
-    public async Task NowPlayingAsync(MainWindow window, string prefix, bool allPanes = true)
+    public async Task NowPlayingAsync(MainWindow window, string prefix, SmokeShapes shapes, bool allPanes = true)
     {
         if (!AppHost.App.Player.HasTrack)
         {
@@ -136,16 +136,22 @@ internal sealed class SmokeScreenshots
             return;
         }
 
+        SmokeShapes.Collect();
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         window.OpenNowPlaying(NowPlayingPanel.Lyrics);
         await SmokeTest.FramesAsync(3);
         Timing.Took($"opening Now Playing ({prefix}lyrics): drawn", started);
+        await shapes.CheckAsync(window, prefix + "Now Playing");
         await CaptureAsync(window, prefix + "now-playing-lyrics", settle: 1500);
         if (allPanes)
         {
+            SmokeShapes.Collect();
             window.OpenNowPlaying(NowPlayingPanel.Queue);
+            await shapes.CheckAsync(window, prefix + "Now Playing's queue");
             await CaptureAsync(window, prefix + "now-playing-queue");
+            SmokeShapes.Collect();
             window.OpenNowPlaying(NowPlayingPanel.Info);
+            await shapes.CheckAsync(window, prefix + "Now Playing's info");
             await CaptureAsync(window, prefix + "now-playing-info");
             window.OpenNowPlaying(NowPlayingPanel.Lyrics);
         }

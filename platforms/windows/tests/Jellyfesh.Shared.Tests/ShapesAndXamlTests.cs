@@ -35,6 +35,22 @@ public partial class ShapesAndXamlTests
     }
 
     [Fact]
+    public void A_radius_larger_than_half_the_shorter_side_draws_an_ellipse()
+    {
+        // About's "Welcome Guide…" in v0.1.1: 999 drew 73 across and 18 down.
+        Assert.False(CornerFit.IsRound(146, 36, 999));
+        Assert.False(CornerFit.IsRound(36, 146, 999));
+        Assert.False(CornerFit.IsRound(120, 28, 24));
+        // Fitted, it is a capsule; a square is a circle either way; a radius that fits is its own.
+        Assert.True(CornerFit.IsRound(146, 36, CornerFit.Fit(146, 36, 999)));
+        Assert.True(CornerFit.IsRound(44, 44, 999));
+        Assert.True(CornerFit.IsRound(300, 200, 24));
+        Assert.True(CornerFit.IsRound(300, 200, 0));
+        // Half a pixel of rounding is not an ellipse.
+        Assert.True(CornerFit.IsRound(146, 35.5, 18));
+    }
+
+    [Fact]
     public void The_system_picture_splits_along_its_diagonal()
     {
         // macOS's DiagonalHalf: the dark window shows below the line from the bottom-left corner to the top-right one.

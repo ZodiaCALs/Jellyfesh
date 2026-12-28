@@ -760,6 +760,16 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), (int)(height * scale)));
     }
 
+    /// <summary>The smoke test's change of size: a little narrower and back, each laid out and drawn.</summary>
+    internal async Task NudgeForSmokeTestAsync()
+    {
+        var size = AppWindow.Size;
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(size.Width - 32, size.Height - 16));
+        await SmokeTest.FramesAsync(2);
+        AppWindow.Resize(size);
+        await SmokeTest.FramesAsync(2);
+    }
+
     /// <summary>Whether the window shows the phone layout (the smoke test checks it got there).</summary>
     internal bool UsesPhoneLayout => !_layout.Sidebar;
 
