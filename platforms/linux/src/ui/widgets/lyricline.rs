@@ -3,10 +3,11 @@
 //! sung colour clipped to the swept region, so the sweep moves smoothly
 //! through each word instead of jumping a letter at a time.
 //!
-//! On one row a line too long for its column ends with "…" (Desktop
-//! Lyrics, Now Playing's cover), or with its edge fade: clipped at the
-//! column's edge and fading out over the last 28 px (the player bar and the
-//! mini player, docs/ui.md v0.0.9).
+//! On one row a line too long for its column shrinks to fit it, down to
+//! 60 %, and ends with "…" only past that (Desktop Lyrics, Now Playing's
+//! cover), or has its edge fade: clipped at the column's edge and fading out
+//! over the last 28 px (the player bar and the mini player, docs/ui.md
+//! v0.0.9). The row keeps its height either way.
 //!
 //! Lines are crisp (ADR-0038): no glow, shadow or blur is drawn under the
 //! words; colour alone tells sung from unsung.
@@ -16,7 +17,7 @@ use std::cell::{Cell, RefCell};
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, pango, prelude::*};
 
-use crate::logic::lyricsbar::{EdgeFade, edge_fade};
+use crate::logic::lyricsbar::{EdgeFade, LEAST_FIT, edge_fade, fit};
 use crate::logic::sweep::{LineText, Span, sung_spans};
 
 /// Line heights from the lyrics tokens: `lyrics.line` (1.18 in Luminous),
@@ -42,10 +43,10 @@ mod imp {
         pub sung: RefCell<Option<gdk::RGBA>>,
         pub rtl: Cell<bool>,
         pub centred: Cell<bool>,
-        /// One row, cut with an ellipsis (the lyrics bar, Desktop Lyrics).
+        /// One row (the lyrics bar, Desktop Lyrics).
         pub single: Cell<bool>,
         /// On one row: clipped at the column's edge with a fade instead of
-        /// an ellipsis (the player bar, the mini player).
+        /// shrinking to fit (the player bar, the mini player).
         pub fade: Cell<bool>,
     }
 
@@ -84,7 +85,8 @@ mod imp {
                     (min, w, -1, -1)
                 }
                 _ => {
-                    let layout = obj.make_layout(for_size);
+                    // One row keeps its height when its line shrinks.
+                    let layout = obj.make_layout(if self.single.get() { -1 } else { for_size });
                     let (_, h) = layout.pixel_size();
                     (h, h, -1, -1)
                 }
@@ -140,6 +142,31 @@ fn is_cjk(text: &str) -> bool {
     })
 }
 
+/// Shrinks a one-row layout `width` px wide to the size its whole text fits
+/// at, as far as it may.
+fn fit_layout(layout: &pango::Layout, text: &str, width: i32) {
+    let whole = layout.copy();
+    whole.set_width(-1);
+    whole.set_ellipsize(pango::EllipsizeMode::None);
+    whole.set_text(text);
+    let mut scale = fit(f64::from(whole.pixel_size().0), f64::from(width));
+    // The words' widths are rounded a little differently at each size: a
+    // line that is to fit does.
+    for _ in 0..4 {
+        if scale >= 1.0 {
+            return;
+        }
+        let attrs = pango::AttrList::new();
+        attrs.insert(pango::AttrFloat::new_scale(scale));
+        whole.set_attributes(Some(&attrs));
+        layout.set_attributes(Some(&attrs));
+        if scale <= LEAST_FIT || whole.pixel_size().0 <= width {
+            return;
+        }
+        scale = (scale * 0.99).max(LEAST_FIT);
+    }
+}
+
 impl LyricLine {
     pub fn new(text: LineText) -> LyricLine {
         let l: LyricLine = glib::Object::new();
@@ -151,8 +178,8 @@ impl LyricLine {
         l
     }
 
-    /// Keeps the line on one row, cut with an ellipsis when it does not fit
-    /// (the lyrics bar and Desktop Lyrics).
+    /// Keeps the line on one row, shrunk when it does not fit (the lyrics
+    /// bar and Desktop Lyrics).
     pub fn set_single_line(&self, single: bool) {
         let imp = self.imp();
         if imp.single.replace(single) != single {
@@ -162,7 +189,7 @@ impl LyricLine {
     }
 
     /// On one row, clips the line at its column's edge with a fade instead
-    /// of an ellipsis (the player bar and the mini player).
+    /// of shrinking it (the player bar and the mini player).
     pub fn set_edge_fade(&self, fade: bool) {
         let imp = self.imp();
         if imp.fade.replace(fade) != fade {
@@ -219,6 +246,9 @@ impl LyricLine {
         }
         if width > 0 && !fades {
             layout.set_width(width * pango::SCALE);
+        }
+        if self.imp().single.get() && width > 0 && !fades {
+            fit_layout(&layout, text, width);
         }
         if self.imp().centred.get() {
             layout.set_alignment(pango::Alignment::Center);
@@ -291,11 +321,21 @@ impl LyricLine {
         *imp.rows.borrow_mut() = rows;
     }
 
+    /// How far down a line that shrank to fit its row is drawn: in the
+    /// middle of the row.
+    fn drop(&self) -> f32 {
+        if !self.imp().single.get() || self.fades() {
+            return 0.0;
+        }
+        let height = self.layout().pixel_size().1;
+        ((self.height() - height) / 2).max(0) as f32
+    }
+
     fn draw(&self, snapshot: &gtk::Snapshot) {
-        let x = self.edge().x as f32;
-        if x != 0.0 {
+        let (x, y) = (self.edge().x as f32, self.drop());
+        if x != 0.0 || y != 0.0 {
             snapshot.save();
-            snapshot.translate(&graphene::Point::new(x, 0.0));
+            snapshot.translate(&graphene::Point::new(x, y));
             self.draw_text(snapshot);
             snapshot.restore();
         } else {
