@@ -8,9 +8,9 @@
 //! corner scale, spacing × the density, every type size × the text scale,
 //! the aurora's strength, glass blur × the glass, and the lyrics' weight;
 //! [`extra_css`] adds the typeface. Glass alpha is the Transparency
-//! setting × the glass ([`transparency`]); the highlight is drawn in code
-//! (lyrics have no glow, ADR-0038); the sidebar, Home and the layouts are
-//! widgets. The vinyl record ([`vinyl`]) needs Pro but no appearance plugin.
+//! setting × the glass ([`transparency`]); the highlight of a word being
+//! sung is drawn in code (lyrics have no glow, ADR-0038); the sidebar, Home
+//! and the layouts are widgets. The vinyl record ([`vinyl`]) needs Pro but no appearance plugin.
 //!
 //! From v0.1.1 (ADR-0039) the slice also says the glass style, the font
 //! family and the backdrop, which follow Pro rather than `customized`: the
@@ -353,10 +353,11 @@ const LYRIC_SIZES: std::ops::RangeInclusive<u32> = 19..=48;
 
 /// What the tokens cannot say: the typeface or font for every window (a
 /// family only while it is `installed`), the Lyrics pane's fluid sizes at
-/// the text scale, and the lyrics' weight where the stylesheet gives one of
-/// its own (the lyrics bar and Desktop Lyrics). Empty while not customized.
+/// the text scale, the lyrics' weight where the stylesheet gives one of
+/// its own (the lyrics bar and Desktop Lyrics), and the highlight for lines
+/// sung whole. Empty while not customized.
 pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
-    use crate::logic::tokens_css::num;
+    use crate::logic::tokens_css::{color_name, num};
     let mut css = String::new();
     let k = text_scale(look);
     if (k - 1.0).abs() > 1e-6 {
@@ -391,6 +392,18 @@ pub fn extra_css(look: &LookSnapshot, installed: &[String]) -> String {
     if let Some(weight) = lyrics_weight(look) {
         css.push_str(&format!(
             ".lyrics-bar-text, .desktop-lyrics .lyrics-bar-text, .desktop-lyrics-title {{ font-weight: {weight}; }}\n"
+        ));
+    }
+    // Words fill with the highlight in code; a line without word timing
+    // takes it whole.
+    let highlight = match sung(look) {
+        Sung::Ink => None,
+        Sung::Accent => Some(format!("@{}", color_name("accent.accent-text"))),
+        Sung::Rgb(rgb) => Some(format!("#{rgb:06x}")),
+    };
+    if let Some(color) = highlight {
+        css.push_str(&format!(
+            ".lyric.active .lyric-text, .lyrics-bar-text.sung {{ color: {color}; }}\n"
         ));
     }
     css
@@ -490,10 +503,15 @@ mod tests {
     fn the_highlight() {
         let mut look = custom();
         assert_eq!(sung(&look), Sung::Ink);
+        assert!(!extra_css(&look, &[]).contains("color:"));
         look.lyrics_highlight = LyricsHighlight::Accent;
         assert_eq!(sung(&look), Sung::Accent);
+        // A line without word timing is sung whole, in the same colour.
+        let whole = ".lyric.active .lyric-text, .lyrics-bar-text.sung";
+        assert!(extra_css(&look, &[]).contains(&format!("{whole} {{ color: @jf_accent_text; }}")));
         look.lyrics_highlight = LyricsHighlight::Custom { rgb: 0xFF12_3456 };
         assert_eq!(sung(&look), Sung::Rgb(0x12_3456));
+        assert!(extra_css(&look, &[]).contains(&format!("{whole} {{ color: #123456; }}")));
     }
 
     #[test]

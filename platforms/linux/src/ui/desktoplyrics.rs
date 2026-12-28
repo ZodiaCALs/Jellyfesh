@@ -272,7 +272,8 @@ fn update_fallback(d: &Desktop) {
         .set_visible(artist.is_some_and(|a| !a.trim().is_empty()));
 }
 
-/// The words in the dark appearance's ink, whatever the shown one.
+/// The words in the dark appearance's ink, whatever the shown one; a line
+/// without word timing in the look's highlight.
 fn update_ink(d: &Desktop) {
     let colors = crate::ui::style::colors_for(&app(), true);
     let ink = |name: &str| {
@@ -281,11 +282,13 @@ fn update_ink(d: &Desktop) {
             .copied()
             .map_or_else(|| "white".to_owned(), crate::logic::theme::css_color)
     };
-    let (sung, unsung) = (ink("ink.ink-90"), ink("ink.ink-70"));
+    let (title, unsung) = (ink("ink.ink-90"), ink("ink.ink-70"));
+    let sung = crate::ui::style::lyrics_sung_on_dark();
     d.ink.load_from_string(&format!(
         "window.desktop-lyrics .lyrics-bar-text, window.desktop-lyrics .lyrics-bar-next, \
          window.desktop-lyrics .desktop-lyrics-artist {{ color: {unsung}; }}\n\
-         window.desktop-lyrics .lyrics-bar-text.sung, window.desktop-lyrics .desktop-lyrics-title {{ color: {sung}; }}\n"
+         window.desktop-lyrics .desktop-lyrics-title {{ color: {title}; }}\n\
+         window.desktop-lyrics .lyrics-bar-text.sung {{ color: {sung}; }}\n"
     ));
 }
 

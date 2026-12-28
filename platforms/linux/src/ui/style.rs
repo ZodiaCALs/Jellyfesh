@@ -358,8 +358,8 @@ pub fn apply_glass() {
     s.glass_on.set(on);
 }
 
-/// Applies the look's shapes, glass, aurora, type, density and lyrics
-/// weight (ADR-0020): the stylesheets are expanded again from their
+/// Applies the look's shapes, glass, aurora, type, density and the lyrics'
+/// weight and highlight (ADR-0020): the stylesheets are expanded again from their
 /// templates and the design tokens with the look, or are the build's own
 /// while it is not customized. The glass's alpha follows in the theme.
 pub fn apply_look() {
@@ -367,7 +367,7 @@ pub fn apply_look() {
     let look = app.look.borrow().clone();
     let s = style();
     let key = format!(
-        "{} {} {} {} {:?} {} {:?} {:?} {:?} {:?}",
+        "{} {} {} {} {:?} {} {:?} {:?} {:?} {:?} {:?}",
         look.customized,
         look.corner_scale,
         look.glass,
@@ -376,6 +376,7 @@ pub fn apply_look() {
         look.text_scale,
         look.density,
         look.lyrics_weight,
+        look.lyrics_highlight,
         look.font_family,
         look.glass_style
     );
