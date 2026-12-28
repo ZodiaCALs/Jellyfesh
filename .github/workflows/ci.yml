@@ -6,7 +6,14 @@ on:
   pull_request:
   # By hand on any branch, so work in progress is built and tested on every
   # platform before it reaches main: gh workflow run ci.yml --ref <branch>.
+  # Work on one app runs only its jobs, by their names below:
+  # gh workflow run ci.yml --ref <branch> -f jobs=windows-app,windows-smoke
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Only these jobs, separated by commas (check, licences, packaging, audio, speech, bindings, macos-app, windows-app, windows-smoke, android-app); empty: all"
+        type: string
+        default: ""
 
 env:
   CARGO_TERM_COLOR: always
@@ -16,6 +23,7 @@ env:
 
 jobs:
   check:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',check,')
     name: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -70,6 +78,7 @@ jobs:
       - run: cargo xtask tokens --check
 
   licences:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',licences,')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -79,6 +88,7 @@ jobs:
   # PowerShell parser, the dry runs that work on Linux (each signing script skips with a notice),
   # what release.yml makes of a tag, and the website's legal pages against legal/.
   packaging:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',packaging,')
     name: Packaging scripts
     runs-on: ubuntu-24.04
     steps:
@@ -169,6 +179,7 @@ jobs:
   # without a sound card (PulseAudio virtual speaker), records it and checks
   # gapless joins, dropouts and pitch. See tools/cloud-audio-check/run.sh.
   audio:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',audio,')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -186,6 +197,7 @@ jobs:
   # Face, cached under its SHA-1 and checked against it; the log shows its SHA-256 for the
   # catalogue (core/jf-speech/src/catalogue.rs).
   speech:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',speech,')
     runs-on: ubuntu-24.04
     env:
       TINY_SHA1: bd577a113a864445d4c299885e0cb97d4ba92b5f
@@ -238,6 +250,7 @@ jobs:
 
   # The Kotlin and C# bindings against the real core (docs/ffi.md, "Tests").
   bindings:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',bindings,')
     name: Kotlin and C# bindings
     runs-on: ubuntu-24.04
     steps:
@@ -273,6 +286,7 @@ jobs:
   # alone compiles the Liquid Glass code (docs/macos.md, "Glass"), and tests and pictures the app
   # on macOS 26. Its Rust cache is its own: the core's C parts are built with that Xcode's clang.
   macos-app:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',macos-app,')
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -318,6 +332,7 @@ jobs:
 
   # The WinUI app compiles only on Windows; its portable projects are tested too.
   windows-app:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',windows-app,')
     name: Windows app
     runs-on: windows-2025
     env:
@@ -462,6 +477,7 @@ jobs:
   # run plays an invented library to a null output and pictures every step; the pictures are kept
   # too (docs/testing.md, "Screenshots").
   windows-smoke:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',windows-smoke,')
     name: Windows app starts
     runs-on: windows-latest
     env:
@@ -508,6 +524,7 @@ jobs:
 
   # The Android app: logic tests on the JVM, then the APK (docs/android.md), then the screenshots.
   android-app:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == '' || contains(format(',{0},', inputs.jobs), ',android-app,')
     name: Android app
     runs-on: ubuntu-24.04
     steps:
