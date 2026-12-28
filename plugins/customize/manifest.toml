@@ -1,13 +1,14 @@
 id = "org.jellyfesh.customize"
 name = "Customize"
-version = "0.0.8"
-api_version = "1.6"
+version = "0.0.9"
+api_version = "1.7"
 author = "Jellyfesh"
-description = "The app's look and layout: corners, glass, typeface, lyrics style, sidebar, Home, Now Playing and the player bar"
+description = "The app's look and layout: corners, glass, typeface, lyrics style, sidebar, Home, Now Playing, the player bar and your own shortcut keys"
 official = true
 # appearance is a Jellyfesh Pro capability (ADR-0020, ADR-0021). No network:
-# the look comes from the settings alone. API 1.6 for Typeface's
-# "format": "font" (ADR-0039): the host reads an installed font's name itself.
+# the look comes from the settings alone. API 1.7 for the settings the host
+# reads itself: an installed font's name (Typeface's "format": "font",
+# ADR-0039) and the shortcut keys ("format": "shortcut", ADR-0052).
 capabilities = ["appearance"]
 playback_mode = "stream"
 

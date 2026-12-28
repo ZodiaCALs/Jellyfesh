@@ -27,6 +27,7 @@ the answer live in every window.
 | Layout | Home | Library Summary, Recently Added, Recently Played, Most Played (and Favourites): shown ones in order |
 | Layout | Now Playing | Stage, Artwork, Lyrics |
 | Layout | Player Bar | Bar, Compact, Floating |
+| Shortcut Keys | one for each of the app's 31 commands, from Play or Pause to Back (from 0.0.9) | the app's own key; a recorded one, such as `Ctrl+Shift+K`; `none` |
 
 Everything left at its default is left to the app, so the apps keep their
 own defaults (the v0.0.6 Luminous look). The app still checks every answer:
@@ -34,6 +35,12 @@ numbers are kept within their ranges, a place shown twice is shown once, at
 least one place of the library stays in the sidebar, and Settings is always
 there. Reduce Transparency and Reduce Motion still win over Glass and the
 aurora. **Reset to Defaults** under the plugin's settings restores them.
+
+The host reads the shortcut keys from the settings itself
+(`"format": "shortcut"`, ADR-0052), as it reads an installed font's name; the
+look has nothing of them. Which commands and keys each platform has, and what
+the recorder answers, is `jf_plugin_model::shortcuts`; the settings are named
+`shortcut_` and the command's id. Phones show none of them.
 
 The settings come in English, Simplified and Traditional Chinese and
 Japanese (`l10n/`).
@@ -49,5 +56,7 @@ cargo test -p jf-customize
 ```
 
 Unit tests for the settings-to-look mapping (every setting, the defaults,
-the schema's defaults matching the plugin's); the real component in the
-real host for Pro gating, the translations and the checked look.
+the schema's defaults matching the plugin's), a shortcut setting for every
+command and words for every setting in every language; the real component in
+the real host for Pro gating, the translations, the checked look and the
+recorded keys.

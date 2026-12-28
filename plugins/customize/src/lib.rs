@@ -1,9 +1,10 @@
 //! Customize: the app's look and layout from the plugin's settings
 //! (ADR-0020 §4), a Jellyfesh Pro capability (`appearance`).
 //!
-//! Three groups of settings: **Look** (Corners, Glass, Aurora, Typeface,
-//! Text Size, Density), **Lyrics** (Weight, Highlight, Highlight Colour) and
-//! **Layout** (Sidebar, Home, Now Playing, Player Bar). Lyrics have no glow
+//! Four groups of settings: **Look** (Corners, Glass, Aurora, Typeface,
+//! Text Size, Density), **Lyrics** (Weight, Highlight, Highlight Colour),
+//! **Layout** (Sidebar, Home, Now Playing, Player Bar) and **Shortcut Keys**
+//! (one setting for each of the app's commands). Lyrics have no glow
 //! since 0.0.8 (ADR-0038): a `lyrics_glow` kept from 0.0.7 is ignored, and
 //! the host drops it from the stored settings when it loads the plugin. The
 //! host calls `look` when the plugin loads and after its settings change;
@@ -14,6 +15,9 @@
 //! Typeface is a font setting (`"format": "font"`, API 1.6, ADR-0039): the
 //! four presets map to the look's typeface here; a font's family name reads
 //! as System here, and the host takes the family from the settings itself.
+//!
+//! The host reads the shortcut keys itself too (`"format": "shortcut"`, API
+//! 1.7, ADR-0052): the look has nothing of them.
 
 use std::cell::RefCell;
 
@@ -234,6 +238,7 @@ jf_plugin_sdk::export_plugin!(Customize);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jf_plugin_host::shortcuts::ShortcutCommand;
     use serde_json::json;
 
     fn untouched() -> Look {
@@ -276,7 +281,10 @@ mod tests {
             .map(|(name, p)| (name.clone(), p["default"].clone()))
             .collect();
         assert_eq!(Settings::parse(&Value::Object(defaults)), Settings::default());
-        assert_eq!(schema["properties"].as_object().unwrap().len(), 13);
+        assert_eq!(
+            schema["properties"].as_object().unwrap().len(),
+            13 + ShortcutCommand::ALL.len()
+        );
         assert!(
             schema["properties"].get("lyrics_glow").is_none(),
             "no glow (ADR-0038)"
@@ -358,7 +366,55 @@ mod tests {
         let schema: Value = serde_json::from_str(include_str!("../settings.schema.json")).unwrap();
         assert_eq!(schema["properties"]["typeface"]["format"], "font");
         let manifest = include_str!("../manifest.toml");
-        assert!(manifest.lines().any(|l| l == "api_version = \"1.6\""));
+        assert!(manifest.lines().any(|l| l == "api_version = \"1.7\""));
+    }
+
+    /// Shortcut Keys (ADR-0052) has a setting for every command the apps
+    /// have, last in the form and in the commands' order. The look has
+    /// nothing of them.
+    #[test]
+    fn every_command_has_a_shortcut_setting() {
+        let text = include_str!("../settings.schema.json");
+        let schema: Value = serde_json::from_str(text).unwrap();
+        let mut last = text.find("\"mini_player\"").unwrap();
+        for command in ShortcutCommand::ALL {
+            let name = format!("shortcut_{}", command.id());
+            let property = &schema["properties"][&name];
+            assert_eq!(property["format"], "shortcut", "{name}");
+            assert_eq!(property["x-jf-command"], command.id());
+            assert_eq!(property["default"], "", "{name}: the app's own key");
+            assert_eq!(property["x-jf-group"], "Shortcut Keys");
+            let place = text.find(&format!("\"{name}\"")).unwrap();
+            assert!(place > last, "{name} is out of order");
+            last = place;
+        }
+        let recorded = json!({ "shortcut_like": "Ctrl+Shift+K", "shortcut_search": "none" });
+        assert_eq!(look(&Settings::parse(&recorded)), untouched());
+    }
+
+    /// Every setting has its title, its description and its group in every
+    /// language the apps have, and no two shortcut keys share a title.
+    #[test]
+    fn every_setting_has_words_in_every_language() {
+        let schema: Value = serde_json::from_str(include_str!("../settings.schema.json")).unwrap();
+        for (language, words) in [
+            ("ja", include_str!("../l10n/ja.json")),
+            ("zh-Hans", include_str!("../l10n/zh-Hans.json")),
+            ("zh-Hant", include_str!("../l10n/zh-Hant.json")),
+        ] {
+            let words: Value = serde_json::from_str(words).unwrap();
+            let mut titles = std::collections::BTreeSet::new();
+            for name in schema["properties"].as_object().unwrap().keys() {
+                for part in ["title", "description", "x-jf-group"] {
+                    let key = format!("properties.{name}.{part}");
+                    let word = words[&key].as_str().unwrap_or_default();
+                    assert!(!word.is_empty(), "{language}: {key}");
+                    if part == "title" && name.starts_with("shortcut_") {
+                        assert!(titles.insert(word), "{language}: {word} twice");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

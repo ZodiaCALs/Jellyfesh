@@ -3,7 +3,8 @@
 The Customize plugin changes how Jellyfesh looks and is laid out: corners,
 glass, the aurora behind the artwork, the typeface and text size, how
 lyrics are highlighted, and which places the sidebar and Home show, in what
-order. It comes with every Jellyfesh app from v0.0.7 and updates with it;
+order. On a computer it also gives the app's commands shortcut keys of your
+own. It comes with every Jellyfesh app from v0.0.7 and updates with it;
 the same plugin is also published as a separate download
 (`org.jellyfesh.customize`, signed with the Jellyfesh release key).
 Customize is part of **Jellyfesh Pro**. How it works inside:
@@ -45,6 +46,7 @@ back (ADR-0046). What you leave at its default stays as the app has it
 | Layout | Home | which of Library Summary, Recently Added, Recently Played, Most Played and Favourites show, in your order |
 | Layout | Now Playing | Stage, Artwork or Lyrics |
 | Layout | Player Bar | Bar, Compact or Floating |
+| Shortcut Keys | one for each command | the key the app has; one you record; or none |
 
 The settings are in English, Simplified Chinese, Traditional Chinese and
 Japanese.
@@ -54,6 +56,36 @@ Customize 0.0.8 (Jellyfesh v0.1.1) has no **Glow**: lyrics are drawn crisp
 your other choices stay. **Vinyl**, the turning record on Now Playing, is
 part of Customize too, but its button is on Now Playing itself and the app
 keeps the choice, so it works without changing anything here (with Pro).
+
+## Shortcut keys
+
+From Customize 0.0.9 (Jellyfesh v0.1.2), on macOS, Windows and Linux and in
+Jellyfesh Web, every command of the app has a row under **Shortcut Keys**, with
+the key it has now:
+
+* **Playback:** Play or Pause, Stop, Next Song, Previous Song, Skip Forward and
+  Skip Back 5 Seconds, Volume Up and Down, Mute, Shuffle, Repeat, Add to
+  Favourites;
+* **the window:** Now Playing, Lyrics, Queue, Show Translations, Desktop Lyrics,
+  Open Mini Player, Refresh;
+* **the places:** Home, For You, Albums, Artists, Songs, Playlists, Favourites,
+  Downloads (not on the web), Search, Sources, Settings, and Back.
+
+Click the key and press the new one, alone or with Ctrl, Alt and Shift (⌃, ⌥, ⇧
+and ⌘ on a Mac). **Esc** leaves it as it was, **Backspace** takes the key away,
+and **Reset** brings back the app's own. The new key works at once, while you try
+it; **Keep** keeps it, as with a look.
+
+* **A key another command has:** Jellyfesh says which, and **Replace** gives the
+  key to this command and takes it from the other.
+* **Keys it does not take:** the ones text fields, your system or your browser
+  need, such as ⌘C, Alt+F4 or Ctrl+T in a browser. It says why.
+* **A letter alone** (K for Shuffle) works too, but not while you type in a text
+  field.
+* A letter is the one on your keyboard's layout, not a place on the keyboard.
+
+Media keys go on working as before. Android has no shortcut keys, so it does not
+show these rows.
 
 ## What the app keeps in its own hands
 

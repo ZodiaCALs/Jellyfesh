@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use jf_plugin_host::schema::{Profile, SettingsSchema};
+use jf_plugin_host::shortcuts::{Platform, ShortcutCommand, resolve};
 use jf_plugin_host::{
     CallError, Capability, Density, Highlight, HomeSection, LyricsWeight, MiniPlayerStyle, NowPlayingLayout,
     Place, Typeface,
@@ -51,6 +53,13 @@ fn installs_with_its_settings_in_every_app_language() {
         ja["properties"]["now_playing"]["oneOf"][1]["title"],
         "アートワーク"
     );
+    let queue = |schema: &Value| {
+        let queue = &schema["properties"]["shortcut_queue"];
+        (queue["x-jf-group"].clone(), queue["title"].clone())
+    };
+    assert_eq!(queue(&hans), (json!("快捷键"), json!("播放队列")));
+    assert_eq!(queue(&hant), (json!("快捷鍵"), json!("播放佇列")));
+    assert_eq!(queue(&ja), (json!("ショートカットキー"), json!("キュー")));
 }
 
 #[test]
@@ -134,8 +143,50 @@ fn settings_become_the_look() {
     );
 }
 
-/// Settings kept by Customize 0.0.7 still have a glow (ADR-0038): the next start drops it and
-/// keeps the rest, and the look has no glow.
+/// Shortcut Keys (ADR-0052): a recorded key is kept in one spelling and read by the host; a text
+/// that is no key never gets there.
+#[test]
+fn recorded_shortcut_keys_are_the_hosts_to_read() {
+    let env = env();
+    env.host.set_pro(true);
+    env.settings(
+        ID,
+        json!({ "shortcut_like": "shift+ctrl+k", "shortcut_search": "none" }),
+    );
+    let info = env.host.plugin(ID).unwrap();
+    assert_eq!(info.settings["shortcut_like"], "Ctrl+Shift+K");
+    let schema = SettingsSchema::parse_with(&info.settings_schema_text, Profile::LATEST).unwrap();
+    let keys = resolve(Platform::Linux, &schema.shortcuts(&info.settings));
+    let changed: Vec<_> = keys
+        .iter()
+        .filter(|s| s.changed)
+        .map(|s| {
+            (
+                s.command,
+                s.chords.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        changed,
+        [
+            (ShortcutCommand::Like, vec!["Ctrl+Shift+K"]),
+            (ShortcutCommand::Search, vec![])
+        ]
+    );
+    assert_eq!(
+        recv(env.host.appearance_look(ID)).unwrap(),
+        jf_plugin_host::Look::default(),
+        "the look has nothing of them"
+    );
+    for no_key in ["Ctrl", "Ctrl+Ctrl+K", "Play"] {
+        let settings = json!({ "shortcut_like": no_key }).to_string();
+        assert!(env.host.set_settings(ID, &settings).is_err(), "{no_key}");
+    }
+}
+
+/// Settings kept by Customize 0.0.7 still have a glow (ADR-0038), and no shortcut keys: the next
+/// start drops the one, gives the others the app's own, and keeps the rest; the look has no glow.
 #[test]
 fn a_glow_kept_from_before_is_dropped() {
     let env = env();
@@ -147,6 +198,9 @@ fn a_glow_kept_from_before_is_dropped() {
         .expect("the stored settings");
     let mut old: Value = serde_json::from_slice(&std::fs::read(stored).unwrap()).unwrap();
     old["lyrics_glow"] = json!(0.9);
+    old.as_object_mut()
+        .unwrap()
+        .retain(|name, _| !name.starts_with("shortcut_"));
     std::fs::write(stored, old.to_string()).unwrap();
 
     let host = env.reopen();
@@ -154,6 +208,7 @@ fn a_glow_kept_from_before_is_dropped() {
     assert_eq!(settings.get("lyrics_glow"), None);
     assert_eq!(settings["corners"], 0.5);
     assert_eq!(settings["lyrics_weight"], "heavy");
+    assert_eq!(settings["shortcut_play_pause"], "", "the app's own key");
     host.set_pro(true);
     let look = recv(host.appearance_look(ID)).unwrap();
     assert_eq!(look.corner_scale, Some(0.5));
