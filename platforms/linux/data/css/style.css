@@ -1463,7 +1463,7 @@ button.desktop-lyrics-control:hover {
 
 /* Making lyrics in the Lyrics pane (AI Lyrics). */
 .lyrics-making.after-lines {
-  margin-top: {{space.s6}};
+  margin: {{space.s6}} {{space.s2}} 0;
 }
 
 .lyrics-making-text {
@@ -1608,22 +1608,44 @@ scrolledwindow.lyrics-scroll.following > scrollbar.overlay-indicator:not(.hoveri
   opacity: 0;
 }
 
-.lyrics-column {
-  padding: 0 {{space.s2}};
-}
-
 .lyric {
-  border-radius: {{radius.r-md}};
   transition: opacity {{motion.dur-3}} {{motion.ease-fluid}};
 }
 
-.lyric:focus-visible {
+/* A line's words and what is written under them. A timed line is a button
+ * (lyrics.rs): under the moving pointer it takes the web's soft rounded fill
+ * and brightens one step, and a click sings from there. The room for the
+ * fill is always there, so nothing moves. */
+.lyric-words,
+button.lyric-jump {
+  min-width: 0;
+  min-height: 0;
+  padding: 4px {{space.s2}};
+  border-radius: {{radius.r-md}};
+}
+
+button.lyric-jump {
+  background: none;
+  box-shadow: none;
+  transition: background-color {{motion.dur-1}} {{motion.ease-fluid}};
+}
+
+.pointing button.lyric-jump:hover {
+  background-color: {{line.fill}};
+}
+
+.pointing button.lyric-jump:active {
+  background-color: {{line.fill-hover}};
+}
+
+button.lyric-jump:focus-visible {
   outline: 2px solid {{accent.accent-text}};
-  outline-offset: 4px;
+  outline-offset: -2px;
 }
 
 /* Inactive lines in lyrics.ink-inactive (ink-50), sung ones in ink-30; the
- * active one in ink-90. Their scale (0.96) is the column's. */
+ * current one in ink-90. Colour alone changes: every line keeps its size,
+ * its breaks and its place (ADR-0038). */
 .lyric-text {
   {{lyrics.line}};
   color: {{ink.ink-50}};
@@ -1664,6 +1686,20 @@ scrolledwindow.lyrics-scroll.following > scrollbar.overlay-indicator:not(.hoveri
 
 .lyric.active .lyric-translation,
 .lyric.active .lyric-romanization {
+  color: {{ink.ink-70}};
+}
+
+/* Under the pointer: sung lines as those to come, those to come as the
+ * current one's unsung words. */
+.pointing .lyric.past button.lyric-jump:hover .lyric-text,
+.pointing .lyric.past button.lyric-jump:hover .lyric-translation,
+.pointing .lyric.past button.lyric-jump:hover .lyric-romanization {
+  color: {{ink.ink-50}};
+}
+
+.pointing .lyric.future button.lyric-jump:hover .lyric-text,
+.pointing .lyric.future button.lyric-jump:hover .lyric-translation,
+.pointing .lyric.future button.lyric-jump:hover .lyric-romanization {
   color: {{ink.ink-70}};
 }
 

@@ -171,6 +171,30 @@ pub fn last_started(line_starts: &[u32], t_ms: u32) -> Option<usize> {
     line_starts.partition_point(|&s| s <= t_ms).checked_sub(1)
 }
 
+/// Where a key takes the keyboard's focus in the lines, which are one Tab
+/// stop, entered at the current line, with Up and Down from line to line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyStep {
+    /// Into the lines.
+    Enter,
+    Up,
+    Down,
+}
+
+/// The line `step` goes to from line `from` (for [`KeyStep::Enter`], the
+/// one the view stays at), of those that can be chosen: a line without a
+/// time, or blank, cannot. `None`: no line that way.
+pub fn key_line(choosable: &[bool], from: Option<usize>, step: KeyStep) -> Option<usize> {
+    let from = from.unwrap_or(0).min(choosable.len());
+    let up = || (0..from).rev().find(|&i| choosable[i]);
+    let down = |first: usize| (first..choosable.len()).find(|&i| choosable[i]);
+    match step {
+        KeyStep::Enter => down(from).or_else(up),
+        KeyStep::Up => up(),
+        KeyStep::Down => down(from + 1),
+    }
+}
+
 /// The scroll offset that puts the middle of a line at `anchor` (a fraction
 /// of the viewport height, 0.38 in the tokens), within `0..=max_offset`.
 pub fn scroll_target(line_top: f64, line_height: f64, viewport: f64, anchor: f64, max_offset: f64) -> f64 {
@@ -427,6 +451,26 @@ mod tests {
         assert_eq!(at(&l, None, 6_000), (Some(0), Some(0)));
         assert_eq!(at(&l, None, 10_000), (Some(0), Some(0)));
         assert_eq!(at(&l, None, 11_000), (Some(2), Some(2)));
+    }
+
+    #[test]
+    fn the_keyboard_goes_from_line_to_line() {
+        // Line 1 is blank and line 4 has no time.
+        let lines = [true, false, true, true, false];
+        // Into the lines at the one the view stays at, or the nearest.
+        assert_eq!(key_line(&lines, Some(2), KeyStep::Enter), Some(2));
+        assert_eq!(key_line(&lines, Some(1), KeyStep::Enter), Some(2));
+        assert_eq!(key_line(&lines, Some(4), KeyStep::Enter), Some(3));
+        assert_eq!(key_line(&lines, None, KeyStep::Enter), Some(0));
+        // Up and Down pass over the lines that cannot be chosen, and stop at
+        // the ends.
+        assert_eq!(key_line(&lines, Some(0), KeyStep::Down), Some(2));
+        assert_eq!(key_line(&lines, Some(3), KeyStep::Down), None);
+        assert_eq!(key_line(&lines, Some(2), KeyStep::Up), Some(0));
+        assert_eq!(key_line(&lines, Some(0), KeyStep::Up), None);
+        // Lyrics without times have nothing to go to.
+        assert_eq!(key_line(&[false, false], Some(1), KeyStep::Enter), None);
+        assert_eq!(key_line(&[], Some(1), KeyStep::Enter), None);
     }
 
     #[test]

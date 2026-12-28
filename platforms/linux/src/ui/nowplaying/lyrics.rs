@@ -7,8 +7,9 @@
 //! When the active line changes the lines move up in a cascade (`dur-3`
 //! Fluid, each following line `lyrics.stagger` later). Between two lines the
 //! one sung last stays the current one, except in a long pause
-//! (`logic::lyrics::place`). Tapping a line, or pressing Enter on it, seeks
-//! to it.
+//! (`logic::lyrics::place`). A timed line is a button: a click anywhere on
+//! it, or Enter, sings on from its start; the keyboard enters the lines at
+//! the current one and goes from line to line with Up and Down.
 //!
 //! Drawing follows the core's rules: the cursor comes from the display
 //! clock, the panel wakes at `LyricTimeline::next_change`, and a frame clock
@@ -42,9 +43,15 @@ use crate::ui::widgets::lyricscolumn::LyricsColumn;
 const FOLLOW_PAUSE: Duration = Duration::from_secs(4);
 /// Lines further down the screen than this all start with the last one.
 const MAX_STAGGERED: usize = 12;
+/// The room above and below a line's words, inside the fill it shows under
+/// the pointer (`.lyric-words` in style.css). It is always there, so
+/// pointing at a line moves nothing, and is part of the space between lines.
+const LINE_PADDING: i32 = 4;
 
 struct Line {
     container: gtk::Box,
+    /// What seeks to the line, when it has a time.
+    button: Option<gtk::Button>,
     text: LyricLine,
     /// How many words are timed (0: the line has no word timing).
     words: usize,
@@ -125,7 +132,8 @@ fn settings_look() -> (Look, LyricsSize) {
 
 impl Lyrics {
     pub fn new() -> Rc<Lyrics> {
-        let column = LyricsColumn::new(jf_tokens::lyrics::LINE_GAP.round() as i32);
+        let gap = jf_tokens::lyrics::LINE_GAP.round() as i32;
+        let column = LyricsColumn::new((gap - 2 * LINE_PADDING).max(0));
         column.add_css_class("lyrics-column");
         column.update_property(&[gtk::accessible::Property::Label(&tr("Lyrics"))]);
         let scroll = gtk::ScrolledWindow::builder()
@@ -262,6 +270,25 @@ impl Lyrics {
         });
         lyrics.root.add_controller(keys);
         let weak = Rc::downgrade(&lyrics);
+        lyrics.column.connect_focus_line(move |line| {
+            if let Some(l) = weak.upgrade() {
+                l.focus_line(line);
+            }
+        });
+        // A line shows its fill while the pointer moves over it, not when
+        // the lines move under a pointer at rest.
+        let pointer = gtk::EventControllerMotion::new();
+        let at = Cell::new((f64::NAN, f64::NAN));
+        let column = lyrics.column.downgrade();
+        pointer.connect_motion(move |_, x, y| {
+            if at.replace((x, y)) != (x, y)
+                && let Some(c) = column.upgrade()
+            {
+                c.add_css_class("pointing");
+            }
+        });
+        lyrics.scroll.add_controller(pointer);
+        let weak = Rc::downgrade(&lyrics);
         // The size arrives during layout; the padding and type size follow
         // right after it, so a frame never lays itself out again and again.
         sizer.connect_resize(move |_, w, h| {
@@ -298,7 +325,9 @@ impl Lyrics {
     /// Re-lays the panel for its size: padding so the first and last lines
     /// can reach the anchor, and the fluid line size.
     pub fn resized(&self, width: i32, height: i32) {
-        let top = (f64::from(height) * f64::from(jf_tokens::lyrics::ANCHOR_POSITION)) as i32;
+        // The first line's words begin at the anchor, its padding above it.
+        let top = ((f64::from(height) * f64::from(jf_tokens::lyrics::ANCHOR_POSITION)) as i32 - LINE_PADDING)
+            .max(0);
         if self.column.margin_top() != top {
             self.column.set_margin_top(top);
             self.column.set_margin_bottom((height - top).max(0));
@@ -476,18 +505,12 @@ impl Lyrics {
         self.synced.set(synced);
         let centred = look.align == LyricsAlign::Center;
         let mut lines = Vec::with_capacity(doc.lines.len());
-        for line in &doc.lines {
-            let container = gtk::Box::builder()
-                .orientation(gtk::Orientation::Vertical)
-                .spacing(4)
-                .accessible_role(gtk::AccessibleRole::ListItem)
-                .build();
-            container.add_css_class("lyric");
-            container.add_css_class(if synced { "future" } else { "plain" });
+        for (index, line) in doc.lines.iter().enumerate() {
+            let words = gtk::Box::new(gtk::Orientation::Vertical, 4);
             let text = LyricLine::new(line_text(line));
             text.add_css_class("lyric-text");
             text.set_centred(centred);
-            container.append(&text);
+            words.append(&text);
             // A right-to-left line keeps its translation and romanization at
             // its own edge.
             let (xalign, justify) = match (centred, text.is_rtl()) {
@@ -505,35 +528,31 @@ impl Lyrics {
                     jf_core::AuxKind::Translation => "lyric-translation",
                     jf_core::AuxKind::Romanization => "lyric-romanization",
                 });
-                container.append(&label);
+                words.append(&label);
+            }
+            let container = gtk::Box::builder()
+                .accessible_role(gtk::AccessibleRole::ListItem)
+                .build();
+            container.add_css_class("lyric");
+            container.add_css_class(if synced { "future" } else { "plain" });
+            let button = line
+                .start_ms
+                .filter(|_| synced)
+                .map(|start| self.jump_button(index, start, &line.text, &words));
+            match &button {
+                Some(button) => container.append(button),
+                None => {
+                    words.set_hexpand(true);
+                    words.add_css_class("lyric-words");
+                    container.append(&words);
+                }
             }
             container.set_visible(has_words(line));
-            if synced && let Some(start) = line.start_ms {
-                // Tap a line, or press Enter on it, to sing from there.
-                let seek = move || {
-                    app().send(Command::Seek {
-                        position_ms: u64::from(start),
-                    });
-                };
-                let click = gtk::GestureClick::new();
-                let tap = seek;
-                click.connect_released(move |_, _, _, _| tap());
-                container.add_controller(click);
-                let keys = gtk::EventControllerKey::new();
-                keys.connect_key_pressed(move |_, key, _, _| match key {
-                    gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter => {
-                        seek();
-                        glib::Propagation::Stop
-                    }
-                    _ => glib::Propagation::Proceed,
-                });
-                container.add_controller(keys);
-                container.set_focusable(true);
-                container.set_cursor_from_name(Some("pointer"));
-            }
-            self.column.append(&container);
+            self.column
+                .append_line(&container, button.is_some() && has_words(line));
             lines.push(Line {
                 container,
+                button,
                 text,
                 words: line.words.len(),
             });
@@ -549,6 +568,89 @@ impl Lyrics {
             // Read first: drawing asks the clock for the song's length.
             let running = a.clock.borrow().is_running();
             self.update(a.position_us(), running);
+        }
+    }
+
+    /// A timed line, as a button around its words: a click anywhere on it,
+    /// or Enter, sings on from its start, and the list goes back to
+    /// following the song.
+    fn jump_button(
+        self: &Rc<Self>,
+        index: usize,
+        start_ms: u32,
+        text: &str,
+        words: &gtk::Box,
+    ) -> gtk::Button {
+        let button = gtk::Button::builder()
+            .child(words)
+            .hexpand(true)
+            // The keyboard stays where it was, so Space still plays and
+            // pauses after a click.
+            .focus_on_click(false)
+            .build();
+        button.add_css_class("lyric-words");
+        button.add_css_class("lyric-jump");
+        button.set_cursor_from_name(Some("pointer"));
+        button.update_property(&[gtk::accessible::Property::Label(text)]);
+        let weak = Rc::downgrade(self);
+        button.connect_clicked(move |_| {
+            if let Some(l) = weak.upgrade() {
+                l.jump(index, start_ms);
+            }
+        });
+        // A press that moves is no click. (A finger that moves scrolls: the
+        // scrolled window takes the touch.)
+        let drag = gtk::GestureDrag::new();
+        drag.set_propagation_phase(gtk::PropagationPhase::Capture);
+        drag.connect_drag_update(|drag, dx, dy| {
+            if drag
+                .widget()
+                .is_some_and(|w| w.drag_check_threshold(0, 0, dx as i32, dy as i32))
+            {
+                drag.set_state(gtk::EventSequenceState::Claimed);
+            }
+        });
+        button.add_controller(drag);
+        button
+    }
+
+    /// Puts the keyboard's focus on a line, and the line where the current
+    /// one is. It pauses following, as scrolling by hand does, or the next
+    /// line sung would take the list away from the chosen one.
+    fn focus_line(self: &Rc<Self>, index: usize) {
+        let Some(button) = self.lines.borrow().get(index).and_then(|l| l.button.clone()) else {
+            return;
+        };
+        // The scrolled window would first jump the least way to the line,
+        // which may leave it in the fade at the pane's end.
+        let viewport = self.scroll.child().and_downcast::<gtk::Viewport>();
+        if let Some(v) = &viewport {
+            v.set_scroll_to_focus(false);
+        }
+        let focused = button.grab_focus();
+        if let Some(v) = &viewport {
+            v.set_scroll_to_focus(true);
+        }
+        if focused {
+            self.manual();
+            self.bring(Some(index), true);
+        }
+    }
+
+    /// Sings from line `index`, playing on when the music was paused.
+    fn jump(self: &Rc<Self>, index: usize, start_ms: u32) {
+        self.paused_until.set(None);
+        let a = app();
+        a.send(Command::Seek {
+            position_ms: u64::from(start_ms),
+        });
+        if !a.is_playing() {
+            a.send(Command::Play);
+        }
+        // Another line comes back with the position; the current one may
+        // have been scrolled away.
+        if self.active.get() == Some(index) {
+            self.follow(Some(index));
         }
     }
 
@@ -600,6 +702,7 @@ impl Lyrics {
             self.active.set(place.current);
             self.at.set(place.at);
             self.last.set(started);
+            self.column.set_entry(place.at);
             self.restyle();
         }
         // A line that only dims (a long pause) moves nothing.
@@ -744,10 +847,20 @@ impl Lyrics {
             });
             return;
         }
+        if following {
+            // Following again: the scroll moves by itself, out of sight.
+            self.scroll.add_css_class("following");
+        }
+        self.bring(index.filter(|_| following), cascade);
+    }
+
+    /// Moves line `index` to the anchor (`None`: the view stays), in a
+    /// cascade or at once, as [`Lyrics::follow_with`].
+    fn bring(self: &Rc<Self>, index: Option<usize>, cascade: bool) {
         let adj = self.scroll.vadjustment();
         let from = adj.value();
-        let target = match (following, index.and_then(|i| self.column.line_rect(i))) {
-            (true, Some((top, height))) => {
+        let target = match index.and_then(|i| self.column.line_rect(i)) {
+            Some((top, height)) => {
                 let viewport = adj.page_size();
                 // Rects are in the column's own coordinates; its top margin
                 // (the room above the first line) is part of the content.
@@ -759,11 +872,14 @@ impl Lyrics {
                     adj.upper() - viewport,
                 )
             }
-            _ => from,
+            None => from,
         };
-        if following {
-            // Following again: the scroll moves by itself, out of sight.
-            self.scroll.add_css_class("following");
+        if (target - from).abs() >= 1.0 {
+            // The pointer has not moved to the line now under it.
+            self.column.remove_css_class("pointing");
+        }
+        if target == from && (0..self.column.len()).all(|i| self.column.motion(i) == 0.0) {
+            return;
         }
         let plan = motion::lyrics_cascade(style::allowed()).filter(|_| cascade);
         let Some((duration_ms, stagger_ms)) = plan.filter(|_| self.scroll.is_mapped()) else {

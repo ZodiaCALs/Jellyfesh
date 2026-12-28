@@ -3,18 +3,32 @@
 //! changes). Every line keeps its size (ADR-0038: no depth). A frame of the
 //! cascade only re-allocates the lines with new offsets; their layout is
 //! measured once per width.
+//!
+//! For the keyboard the lines are one Tab stop, entered at the current line,
+//! with Up and Down from line to line (`logic::lyrics::key_line`): a song has
+//! too many lines to Tab through.
 
 use std::cell::{Cell, RefCell};
 
 use gtk::subclass::prelude::*;
 use gtk::{glib, graphene, gsk, prelude::*};
 
+use crate::logic::lyrics::{KeyStep, key_line};
+
+/// Puts the keyboard's focus on a line.
+type FocusLineFn = Box<dyn Fn(usize)>;
+
 mod imp {
     use super::*;
 
-    #[derive(Debug)]
     pub struct LyricsColumn {
         pub children: RefCell<Vec<gtk::Widget>>,
+        /// Whether each line can be chosen; what follows the lines (Time
+        /// These Lyrics) has no entry.
+        pub choosable: RefCell<Vec<bool>>,
+        /// The line Tab goes to.
+        pub entry: Cell<Option<usize>>,
+        pub focus_line: RefCell<Option<FocusLineFn>>,
         /// Per line: offset (px, down).
         pub motion: RefCell<Vec<f64>>,
         /// Per line, from the last allocation: top and height, unmoved.
@@ -22,10 +36,19 @@ mod imp {
         pub spacing: Cell<i32>,
     }
 
+    impl std::fmt::Debug for LyricsColumn {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("LyricsColumn").finish_non_exhaustive()
+        }
+    }
+
     impl Default for LyricsColumn {
         fn default() -> Self {
             LyricsColumn {
                 children: RefCell::new(Vec::new()),
+                choosable: RefCell::new(Vec::new()),
+                entry: Cell::new(None),
+                focus_line: RefCell::new(None),
                 motion: RefCell::new(Vec::new()),
                 rects: RefCell::new(Vec::new()),
                 spacing: Cell::new(20),
@@ -53,7 +76,66 @@ mod imp {
         }
     }
 
+    impl LyricsColumn {
+        /// Takes the focus to the line `step` leads to from `from`; false
+        /// when there is none that way.
+        fn step(&self, from: Option<usize>, step: KeyStep) -> bool {
+            let Some(line) = key_line(&self.choosable.borrow(), from, step) else {
+                return false;
+            };
+            if let Some(f) = self.focus_line.borrow().as_ref() {
+                f(line);
+            }
+            true
+        }
+
+        /// Takes the focus into what follows the lines.
+        fn into_the_rest(&self, direction: gtk::DirectionType) -> bool {
+            let lines = self.choosable.borrow().len();
+            let rest: Vec<gtk::Widget> = self.children.borrow().iter().skip(lines).cloned().collect();
+            rest.iter().any(|w| w.child_focus(direction))
+        }
+    }
+
     impl WidgetImpl for LyricsColumn {
+        fn focus(&self, direction: gtk::DirectionType) -> bool {
+            use gtk::DirectionType::{Down, TabBackward, TabForward, Up};
+            let obj = self.obj();
+            // The child with the focus, and where it is among the children.
+            let within = obj
+                .focus_child()
+                .filter(|_| obj.state_flags().contains(gtk::StateFlags::FOCUS_WITHIN))
+                .and_then(|child| {
+                    let at = self.children.borrow().iter().position(|c| *c == child)?;
+                    Some((at, child))
+                });
+            let enter = || self.step(self.entry.get(), KeyStep::Enter);
+            let lines = self.choosable.borrow().len();
+            match (within, direction) {
+                (None, TabBackward) => self.into_the_rest(direction) || enter(),
+                (None, _) => enter() || self.into_the_rest(direction),
+                // On a line: Up and Down go no further than the ends, and
+                // Tab leaves.
+                (Some((line, _)), Up) if line < lines => {
+                    self.step(Some(line), KeyStep::Up);
+                    true
+                }
+                (Some((line, _)), Down) if line < lines => {
+                    if !self.step(Some(line), KeyStep::Down) {
+                        self.into_the_rest(direction);
+                    }
+                    true
+                }
+                (Some((line, _)), _) if line < lines => {
+                    direction == TabForward && self.into_the_rest(direction)
+                }
+                // After the lines.
+                (Some((_, child)), _) => {
+                    child.child_focus(direction) || (matches!(direction, TabBackward | Up) && enter())
+                }
+            }
+        }
+
         fn request_mode(&self) -> gtk::SizeRequestMode {
             gtk::SizeRequestMode::HeightForWidth
         }
@@ -127,6 +209,13 @@ impl LyricsColumn {
         c
     }
 
+    /// Adds a line; `choosable`: the keyboard can go to it.
+    pub fn append_line(&self, line: &impl IsA<gtk::Widget>, choosable: bool) {
+        self.imp().choosable.borrow_mut().push(choosable);
+        self.append(line);
+    }
+
+    /// Adds a widget after the lines.
     pub fn append(&self, child: &impl IsA<gtk::Widget>) {
         child.set_parent(self);
         self.imp().children.borrow_mut().push(child.clone().upcast());
@@ -138,9 +227,21 @@ impl LyricsColumn {
         for child in self.imp().children.borrow_mut().drain(..) {
             child.unparent();
         }
+        self.imp().choosable.borrow_mut().clear();
+        self.imp().entry.set(None);
         self.imp().motion.borrow_mut().clear();
         self.imp().rects.borrow_mut().clear();
         self.queue_resize();
+    }
+
+    /// The line Tab goes to: the one the view stays at.
+    pub fn set_entry(&self, line: Option<usize>) {
+        self.imp().entry.set(line);
+    }
+
+    /// Calls `f` to put the keyboard's focus on a line.
+    pub fn connect_focus_line(&self, f: impl Fn(usize) + 'static) {
+        *self.imp().focus_line.borrow_mut() = Some(Box::new(f));
     }
 
     pub fn len(&self) -> usize {
