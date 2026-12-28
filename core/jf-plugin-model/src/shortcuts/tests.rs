@@ -782,9 +782,9 @@ proptest! {
 
 // ---- presses ----
 
-fn press(modifiers: &str, key: &str, shifted: &str, latin: &str) -> KeyPress {
+fn press(modifiers: &str, key: &str, shifted: &str, latin: &str) -> PressedKey {
     let has = |name: &str| modifiers.split('+').any(|m| m == name);
-    KeyPress {
+    PressedKey {
         ctrl: has("Ctrl"),
         cmd: has("Cmd"),
         alt: has("Alt"),
@@ -886,7 +886,7 @@ proptest! {
         latin in any::<String>(),
     ) {
         let [ctrl, cmd, alt, shift] = held;
-        let press = KeyPress { ctrl, cmd, alt, shift, key, shifted, latin };
+        let press = PressedKey { ctrl, cmd, alt, shift, key, shifted, latin };
         if let Pressed::Chord(chord) = press.read() {
             prop_assert_eq!(chord.to_string().parse::<Chord>(), Ok(chord));
         }
@@ -901,13 +901,13 @@ proptest! {
         let shortcuts = resolve(platform, &choices);
         for shortcut in &shortcuts {
             for chord in &shortcut.chords {
-                let press = KeyPress {
+                let press = PressedKey {
                     ctrl: chord.ctrl,
                     cmd: chord.cmd,
                     alt: chord.alt,
                     shift: chord.shift,
                     key: chord.key.clone(),
-                    ..KeyPress::default()
+                    ..PressedKey::default()
                 };
                 let works = chord.while_typing || !typing;
                 prop_assert_eq!(

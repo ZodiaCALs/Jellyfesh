@@ -1,5 +1,6 @@
 //! Shortcut keys (ADR-0052): what a key can do, the keys each app has for it, and the ones a person
-//! records in an appearance plugin's settings (Customize's Shortcut Keys).
+//! records in an appearance plugin's settings (Customize's Shortcut Keys, `"format": "shortcut"`
+//! in [`crate::schema`]).
 //!
 //! The core and Jellyfesh Web work them out here, so every app has the same commands, refuses the
 //! same keys and settles conflicts the same way:
@@ -9,13 +10,16 @@
 //! * [`Platform`]: the defaults, how a chord looks, and the keys nobody can have there;
 //! * [`resolve`]: the keys in force. A key the person chose wins over another command's default,
 //!   which comes back as soon as the key is free again;
-//! * [`KeyPress`] and [`command_for`]: a key as an app reports it, and the command it is for.
+//! * [`PressedKey`] and [`command_for`]: a key as an app reports it, and the command it is for;
+//! * [`rows`] and [`choose`]: the settings form's rows, and what comes of a key pressed to record
+//!   it: it is fine, refused with a reason, or in use by another command.
 //!
 //! Whatever an app has to say comes as a kind ([`ShortcutRefusal`], [`ShortcutCommand`]) that it
 //! puts into words itself.
 
 mod chord;
 mod platform;
+mod record;
 #[cfg(test)]
 mod tests;
 
@@ -27,6 +31,7 @@ use serde::{Deserialize, Serialize};
 
 pub use chord::{Chord, ChordError, Key, MAX_CHORD_TEXT, Modifiers};
 pub use platform::Platform;
+pub use record::{ShortcutAnswer, ShortcutChange, ShortcutChoice, ShortcutRow, choose, rows};
 
 /// Something a key can do: what every desktop app does with a key, and what each can do without.
 /// The names are stable; settings schemas write them as [`ShortcutCommand::id`].
@@ -202,7 +207,7 @@ impl ShortcutCommand {
     }
 }
 
-/// The person's choice for one command, as a setting holds it.
+/// What a `"format": "shortcut"` setting holds: the person's choice for one command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Chosen {
     /// The platform's keys (stored as an empty text).
@@ -237,7 +242,8 @@ impl fmt::Display for Chosen {
     }
 }
 
-/// The person's choices, as their settings hold them: a command without one has the default.
+/// The person's choices, as their settings hold them: a command without one has the default. Read
+/// from a plugin's settings by [`SettingsSchema::shortcuts`].
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ChosenShortcuts(BTreeMap<ShortcutCommand, String>);
@@ -372,7 +378,7 @@ fn held(platform: Platform, chosen: &ChosenShortcuts) -> Vec<(ShortcutCommand, V
 /// layouts are here, so every app reads a key the same way.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct KeyPress {
+pub struct PressedKey {
     pub ctrl: bool,
     /// ⌘, or the Windows or Super key.
     pub cmd: bool,
@@ -390,7 +396,7 @@ pub struct KeyPress {
     pub latin: String,
 }
 
-/// What a [`KeyPress`] is.
+/// What a [`PressedKey`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Pressed {
     /// Only keys that are held with another so far.
@@ -400,7 +406,7 @@ enum Pressed {
     Unknown,
 }
 
-impl KeyPress {
+impl PressedKey {
     fn read(&self) -> Pressed {
         // The space bar types a space, which is all of its text.
         let name = if self.key == " " { "Space" } else { self.key.trim() };
@@ -445,7 +451,7 @@ fn is_latin(c: char) -> bool {
 
 /// The command `press` is for, with the keys in force (`shortcuts`, from [`resolve`]). While a text
 /// field has the focus (`typing`), only for a key that works there too.
-pub fn command_for(shortcuts: &[Shortcut], press: &KeyPress, typing: bool) -> Option<ShortcutCommand> {
+pub fn command_for(shortcuts: &[Shortcut], press: &PressedKey, typing: bool) -> Option<ShortcutCommand> {
     let Pressed::Chord(chord) = press.read() else {
         return None;
     };
