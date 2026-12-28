@@ -1415,6 +1415,68 @@ use jf::NowPlayingLayout as CoreNowPlayingLayout;
 mirror_enum!(CoreNowPlayingLayout => NowPlayingLayout { Stage, Artwork, Lyrics });
 use jf::MiniPlayerStyle as CoreMiniPlayerStyle;
 mirror_enum!(CoreMiniPlayerStyle => MiniPlayerStyle { Bar, Compact, Floating });
+
+use jf::ShortcutCommand as CoreShortcutCommand;
+mirror_enum!(CoreShortcutCommand => ShortcutCommand {
+    PlayPause,
+    Stop,
+    Next,
+    Previous,
+    SkipForward,
+    SkipBack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+    Shuffle,
+    Repeat,
+    Like,
+    NowPlaying,
+    Lyrics,
+    Queue,
+    Translations,
+    DesktopLyrics,
+    MiniPlayer,
+    Refresh,
+    Home,
+    ForYou,
+    Albums,
+    Artists,
+    Songs,
+    Playlists,
+    Favourites,
+    Downloads,
+    Search,
+    Sources,
+    Settings,
+    Back,
+});
+use jf::ShortcutGroup as CoreShortcutGroup;
+mirror_enum!(CoreShortcutGroup => ShortcutGroup { Playback, View, Go });
+mirror_struct!(jf::ShortcutChord => ShortcutChord { text, caps, ctrl, cmd, alt, shift, key, while_typing });
+mirror_struct!(jf::Shortcut => Shortcut { command, group, chords, changed });
+mirror_struct!(jf::PressedKey => PressedKey { ctrl, cmd, alt, shift, key, shifted, latin });
+mirror_struct!(jf::ShortcutRow => ShortcutRow { setting, shortcut });
+mirror_struct!(jf::ShortcutChange => ShortcutChange { setting, value });
+use jf::ShortcutRefusal as CoreShortcutRefusal;
+mirror_enum!(CoreShortcutRefusal => ShortcutRefusal {
+    UnknownKey,
+    TextEditing,
+    Navigation,
+    System,
+    Browser,
+    App,
+});
+use jf::ShortcutChoice as CoreShortcutChoice;
+mirror_enum!(CoreShortcutChoice => ShortcutChoice { Press { key }, NoKey, Reset });
+use jf::ShortcutAnswer as CoreShortcutAnswer;
+mirror_enum!(CoreShortcutAnswer => ShortcutAnswer {
+    Waiting,
+    Cancelled,
+    Done { changes },
+    InUse { chord, by, changes },
+    Refused { chord, reason },
+});
+
 mirror_struct!(jf::LookSnapshot => LookSnapshot {
     version,
     corner_scale,
@@ -1438,6 +1500,7 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     fluid,
     vinyl,
     mini_window,
+    shortcuts,
 });
 
 use jf::ProSource as CoreProSource;

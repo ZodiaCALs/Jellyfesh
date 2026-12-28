@@ -1099,7 +1099,119 @@ pub fn look() -> jf::LookSnapshot {
         fluid: Some(jf::fluid_spec(jf::FluidMotion::Lively)),
         vinyl: true,
         mini_window: mini_window(),
+        shortcuts: shortcuts(),
     }
+}
+
+/// A command with a recorded key, one with its platform's two, and one with none. The same on
+/// every system, where `LookSnapshot::defaults` has the system's own.
+pub fn shortcuts() -> Vec<jf::Shortcut> {
+    let back = |text: &str, caps: &[&str], alt: bool, key: &str| jf::ShortcutChord {
+        text: text.into(),
+        caps: caps.iter().map(|cap| (*cap).to_owned()).collect(),
+        ctrl: false,
+        cmd: false,
+        alt,
+        shift: false,
+        key: key.into(),
+        while_typing: false,
+    };
+    vec![
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Like,
+            group: jf::ShortcutGroup::Playback,
+            chords: vec![shortcut_chord()],
+            changed: true,
+        },
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Back,
+            group: jf::ShortcutGroup::Go,
+            chords: vec![
+                back("Esc", &["Esc"], false, "Esc"),
+                back("Alt+Left", &["Alt", "←"], true, "Left"),
+            ],
+            changed: false,
+        },
+        jf::Shortcut {
+            command: jf::ShortcutCommand::Queue,
+            group: jf::ShortcutGroup::View,
+            chords: vec![],
+            changed: false,
+        },
+    ]
+}
+
+/// Their rows in Customize's settings form.
+pub fn shortcut_rows() -> Vec<jf::ShortcutRow> {
+    shortcuts()
+        .into_iter()
+        .map(|shortcut| jf::ShortcutRow {
+            setting: format!("shortcut_{}", shortcut.command.id()),
+            shortcut,
+        })
+        .collect()
+}
+
+/// ⌃⇧⌘K, which works while a text field has the focus.
+pub fn shortcut_chord() -> jf::ShortcutChord {
+    jf::ShortcutChord {
+        text: "Ctrl+Cmd+Shift+K".into(),
+        caps: ["⌃", "⇧", "⌘", "K"].map(str::to_owned).to_vec(),
+        ctrl: true,
+        cmd: true,
+        alt: false,
+        shift: true,
+        key: "K".into(),
+        while_typing: true,
+    }
+}
+
+/// Ctrl+Alt+Л on a Russian keyboard.
+pub fn pressed_key() -> jf::PressedKey {
+    jf::PressedKey {
+        ctrl: true,
+        cmd: false,
+        alt: true,
+        shift: false,
+        key: "л".into(),
+        shifted: "Л".into(),
+        latin: "k".into(),
+    }
+}
+
+pub fn shortcut_choices() -> Vec<jf::ShortcutChoice> {
+    vec![
+        jf::ShortcutChoice::Press { key: pressed_key() },
+        jf::ShortcutChoice::NoKey,
+        jf::ShortcutChoice::Reset,
+    ]
+}
+
+pub fn shortcut_answers() -> Vec<jf::ShortcutAnswer> {
+    let changes = vec![jf::ShortcutChange {
+        setting: "shortcut_like".into(),
+        value: "Ctrl+Cmd+Shift+K".into(),
+    }];
+    vec![
+        jf::ShortcutAnswer::Waiting,
+        jf::ShortcutAnswer::Cancelled,
+        jf::ShortcutAnswer::Done {
+            changes: changes.clone(),
+        },
+        jf::ShortcutAnswer::InUse {
+            chord: shortcut_chord(),
+            by: jf::ShortcutCommand::Repeat,
+            changes,
+        },
+        jf::ShortcutAnswer::Refused {
+            chord: Some(shortcut_chord()),
+            reason: jf::ShortcutRefusal::System,
+        },
+        jf::ShortcutAnswer::Refused {
+            chord: None,
+            reason: jf::ShortcutRefusal::UnknownKey,
+        },
+    ]
 }
 
 /// A thin capsule dragged long, in a look with rounder corners and larger text.
@@ -2072,7 +2184,10 @@ pub fn events() -> Vec<jf::Event> {
             ..ai_sorting()
         })),
         Look(Arc::new(look())),
-        Look(Arc::new(jf::LookSnapshot::defaults(1))),
+        Look(Arc::new(jf::LookSnapshot {
+            shortcuts: vec![],
+            ..jf::LookSnapshot::defaults(1)
+        })),
         Pro(Arc::new(pro())),
         Pro(Arc::new(jf::ProSnapshot {
             source: jf::ProSource::Store {
