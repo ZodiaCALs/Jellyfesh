@@ -265,7 +265,7 @@ impl Actor {
     }
 
     /// Publishes the look when what it resolves to changed.
-    fn refresh_shown_look(&mut self) {
+    pub(super) fn refresh_shown_look(&mut self) {
         let next = self.resolved_look(self.look.version + 1);
         let unchanged = {
             let shown = self.shared.snapshot.read().unwrap_or_else(|e| e.into_inner());
