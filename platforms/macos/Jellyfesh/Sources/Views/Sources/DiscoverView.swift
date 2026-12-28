@@ -124,16 +124,12 @@ struct ShelfItems: View {
         Group {
             switch shelf.layout {
             case .row:
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: look.spacing(Tokens.Space.s5)) {
-                        ForEach(shelf.items) { item in
-                            ShelfItemCard(item: item, shelf: shelf)
-                                .frame(width: 160)
-                        }
+                CoverShelf {
+                    ForEach(shelf.items) { item in
+                        ShelfItemCard(item: item, shelf: shelf)
+                            .frame(width: 160)
                     }
-                    .padding(.bottom, Tokens.Space.s2)
                 }
-                .scrollIndicators(.never)
             case .grid:
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: look.spacing(Tokens.Space.s5),
                                              alignment: .top)],

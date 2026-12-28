@@ -99,17 +99,11 @@ struct HomeView: View {
                         CompactAlbumRow(album: albums[index])
                     }
                 } else {
-                    ScrollView(.horizontal) {
-                        LazyHStack(alignment: .top, spacing: look.spacing(Tokens.Space.s5)) {
-                            ForEach(albums) { album in
-                                AlbumCard(album: album, size: 160)
-                            }
+                    CoverShelf {
+                        ForEach(albums) { album in
+                            AlbumCard(album: album, size: 160)
                         }
-                        .padding(.bottom, Tokens.Space.s2)
                     }
-                    // Never, not only hidden: that would still show a bar under the covers to people
-                    // with a mouse.
-                    .scrollIndicators(.never)
                 }
             }
         }
