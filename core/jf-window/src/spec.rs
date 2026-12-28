@@ -146,8 +146,10 @@ pub struct MiniWindow {
     /// Between the cover and the lines.
     pub gap: f32,
     pub lines: Lines,
-    /// The line being sung has a place (Show Lyrics Line is on).
+    /// The line being sung has a place: Show Lyrics Line is on
+    /// (`lyrics_line`) and the layout has room for it.
     pub lyrics: bool,
+    pub lyrics_line: bool,
     /// Text sizes before the look's text scale.
     pub title: f32,
     pub second: f32,
@@ -166,6 +168,29 @@ pub struct MiniWindow {
     pub progress_inset: f32,
     /// The window hides at the screen's edge ([`crate::dock`]).
     pub hide_at_edge: bool,
+    /// What it was made with, so it can be made again at another size
+    /// ([`MiniWindow::sized`]).
+    pub corner_scale: f32,
+    pub text_scale: f32,
+}
+
+impl MiniWindow {
+    /// The same window dragged to `width` × `height`: the nearest size it can
+    /// have ([`fit`]), with every part of it. While the person drags it, the
+    /// app shows this; when they let go, it saves the size as Custom.
+    pub fn sized(&self, width: f32, height: f32) -> MiniWindow {
+        mini_window(&MiniWindowInputs {
+            layout: self.layout,
+            shape: self.shape,
+            size: Size::Custom,
+            width,
+            height,
+            lyrics: self.lyrics_line,
+            hide_at_edge: self.hide_at_edge,
+            corner_scale: self.corner_scale,
+            text_scale: self.text_scale,
+        })
+    }
 }
 
 /// Small, Medium and Large of each layout. Card's Medium is the Mac's mini
@@ -256,6 +281,7 @@ pub fn mini_window(inputs: &MiniWindowInputs) -> MiniWindow {
         gap: 0.0,
         lines: Lines::Two,
         lyrics: inputs.lyrics,
+        lyrics_line: inputs.lyrics,
         title: 0.0,
         second: 0.0,
         lyric: 0.0,
@@ -268,6 +294,8 @@ pub fn mini_window(inputs: &MiniWindowInputs) -> MiniWindow {
         progress_width: 2.0,
         progress_inset: 0.0,
         hide_at_edge: inputs.hide_at_edge,
+        corner_scale: scale,
+        text_scale: text,
     };
     match layout {
         Layout::Card => {
@@ -574,6 +602,28 @@ mod tests {
             ..MiniWindowInputs::default()
         });
         assert_eq!((bar.width, bar.height), (500.0, 88.0));
+    }
+
+    /// While it is dragged the window keeps what it was made with, and at a size of its own it
+    /// is the same window.
+    #[test]
+    fn a_window_can_be_made_again_at_another_size() {
+        let inputs = MiniWindowInputs {
+            layout: Layout::Bar,
+            shape: Shape::Capsule,
+            corner_scale: 0.5,
+            text_scale: 1.3,
+            hide_at_edge: true,
+            ..MiniWindowInputs::default()
+        };
+        let window = mini_window(&inputs);
+        assert_eq!(window.sized(window.width, window.height), window);
+        let wide = window.sized(700.0, 60.0);
+        assert_eq!((wide.width, wide.height), (700.0, 60.0));
+        assert!(wide.hide_at_edge && wide.shape == Shape::Capsule && wide.text_scale == 1.3);
+        // The sung line comes back once there is room for it.
+        let small = window.sized(260.0, 40.0);
+        assert!(!small.lyrics && small.sized(700.0, 80.0).lyrics);
     }
 
     #[test]
