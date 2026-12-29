@@ -232,6 +232,8 @@ final class LyricClickInPaneTests: XCTestCase {
 @Observable
 private final class DrawnAppearance {
     var palette = Palette.fallbackLight
+    /// The line drawn as pointed at.
+    var pointed: Int?
 }
 
 private struct AppearanceStage: View {
@@ -240,6 +242,7 @@ private struct AppearanceStage: View {
     var body: some View {
         LyricsPanel()
             .environment(\.palette, appearance.palette)
+            .environment(\.pointedLyric, appearance.pointed)
     }
 }
 
@@ -288,10 +291,24 @@ final class LyricAppearanceTests: XCTestCase {
         let dark = try inks(of: window)
         XCTAssertGreaterThan(dark.bright, 200, "bright ink in the dark one")
         XCTAssertEqual(dark.dark, 0, "nothing keeps the ink of the light one")
+
+        // Pointed at, a line brightens over a soft fill as wide as the pane.
+        let still = try pixels(of: window)
+        appearance.pointed = 3
+        try await Task.sleep(for: .milliseconds(500))
+        let pointed = try pixels(of: window)
+        let changed = zip(still, pointed).filter { abs(Int($0) - Int($1)) > 2 }.count
+        XCTAssertGreaterThan(changed, 480 * 30, "the fill under the line that is pointed at")
     }
 
     /// How many pixels are much darker, and much brighter, than the window's grey.
     private func inks(of window: NSWindow) throws -> (dark: Int, bright: Int) {
+        let values = try pixels(of: window)
+        return (values.filter { $0 < 88 }.count, values.filter { $0 > 168 }.count)
+    }
+
+    /// The window's pixels, each as its mean value.
+    private func pixels(of window: NSWindow) throws -> [UInt8] {
         window.contentView?.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         let (image, _) = try XCTUnwrap(WindowPicture.capture(window), "no picture of the window")
@@ -303,13 +320,8 @@ final class LyricAppearanceTests: XCTestCase {
                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
-        var dark = 0
-        var bright = 0
-        for pixel in 0..<(width * height) where bytes[pixel * 4 + 3] > 250 {
-            let value = (Int(bytes[pixel * 4]) + Int(bytes[pixel * 4 + 1]) + Int(bytes[pixel * 4 + 2])) / 3
-            if value < 88 { dark += 1 }
-            if value > 168 { bright += 1 }
+        return (0..<(width * height)).map { pixel in
+            UInt8((Int(bytes[pixel * 4]) + Int(bytes[pixel * 4 + 1]) + Int(bytes[pixel * 4 + 2])) / 3)
         }
-        return (dark, bright)
     }
 }

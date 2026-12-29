@@ -61,6 +61,7 @@ final class ScreenshotTests: XCTestCase {
             note("")
             note("macOS 26: the test's own window is left out; the pictures are the app's own window")
             await shootMiniPlayers(sample: sample, folder: folder)
+            await shootShortcutKeys(folder: folder)
             try finish(folder: folder, media: media)
             return
         }
@@ -147,7 +148,39 @@ final class ScreenshotTests: XCTestCase {
         }
 
         await shootMiniPlayers(sample: sample, folder: folder)
+        await shootShortcutKeys(folder: folder)
         try finish(folder: folder, media: media)
+    }
+
+    /// Customize's Shortcut Keys (ShortcutKeyPictures.swift).
+    private func shootShortcutKeys(folder: URL) async {
+        for sheet in ShortcutKeySheet.all {
+            let client = FakeCoreClient()
+            client.state.sources.plugins = [CustomizeSample.plugin]
+            let model = AppModel(client: client)
+            model.start()
+            sheet.setUp(model.recorder, client)
+            await shoot(ShortcutKeySheetView(dark: sheet.dark).stores(model), as: sheet.name,
+                        size: CGSize(width: 680, height: 560), dark: sheet.dark, folder: folder)
+            model.shutdown()
+        }
+    }
+
+    /// A view by itself, in a window of its size.
+    private func shoot(_ content: some View, as name: String, size: CGSize, dark: Bool, folder: URL) async {
+        let view = NSHostingView(rootView: content)
+        view.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 20, y: 80), size: size), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.contentView = view
+        window.orderFrontRegardless()
+        await settle(window, seconds: 1.2)
+        note("")
+        note("== \(name)-sample-data.png")
+        save(window, as: folder.appendingPathComponent("\(name)-sample-data.png"))
+        window.close()
     }
 
     /// The mini player: its layouts side by side (MiniPlayerPictures.swift), then the real window in three
@@ -166,19 +199,8 @@ final class ScreenshotTests: XCTestCase {
             if sheet.nothingPlays {
                 model.handle([.nowPlaying(nil), .queue(.empty), .playback(CoreState.offline.playback)])
             }
-            let view = NSHostingView(rootView: MiniPlayerSheetView(sheet).stores(model))
-            view.sizingOptions = []
-            let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 20, y: 80), size: sheet.size),
-                                  styleMask: [.borderless], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.appearance = NSAppearance(named: sheet.dark ? .darkAqua : .aqua)
-            window.contentView = view
-            window.orderFrontRegardless()
-            await settle(window, seconds: 1.4)
-            note("")
-            note("== \(sheet.name)-sample-data.png")
-            save(window, as: folder.appendingPathComponent("\(sheet.name)-sample-data.png"))
-            window.close()
+            await shoot(MiniPlayerSheetView(sheet).stores(model), as: sheet.name, size: sheet.size, dark: sheet.dark,
+                        folder: folder)
         }
 
         model.handle(sample.events(backdrop: .artwork) + sample.playing(SampleLibrary.sungLyrics, atMs: 7_050))
@@ -218,7 +240,7 @@ final class ScreenshotTests: XCTestCase {
         model.settingsTab = .appearance
         model.router.path = []
         model.router.select(.home)
-        model.handle([sample.settings { _ in }, .look(.luminous)] + sample.events(backdrop: .artwork))
+        model.handle([sample.settings { _ in }, sample.look { _ in }] + sample.events(backdrop: .artwork))
     }
 
     /// Writes diagnostics.txt and the README, and removes the sample media.
@@ -370,6 +392,8 @@ final class ScreenshotTests: XCTestCase {
         for _ in 0..<2 {
             window.contentView?.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
+            // As after every event in the app, of which a test has none.
+            NSApplication.shared.updateWindows()
             try? await Task.sleep(for: .milliseconds(150))
         }
         if frames.count < 10 || !window.occlusionState.contains(.visible) {

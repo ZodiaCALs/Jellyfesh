@@ -153,6 +153,7 @@ final class SampleLibrary {
     func look(_ change: (inout LookState) -> Void) -> CoreEvent {
         var look = LookState.luminous
         look.version = 1
+        look.shortcuts = MacKeys.own
         change(&look)
         return .look(look)
     }

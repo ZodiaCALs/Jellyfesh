@@ -36,6 +36,15 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     var cachedSourceArtwork: [String: String] = [:]
     /// Plugins' settings schemas by plugin id and language.
     var localizedSchemas: [String: String] = [:]
+    /// What each key press is for (others: nothing), by the press.
+    var commands: [ReportedKey: KeyCommand] = [:]
+    /// The key presses asked about, and whether a text field had the focus.
+    private(set) var keysAsked: [(press: ReportedKey, typing: Bool)] = []
+    /// The rows of a plugin's shortcut settings, whatever its settings are.
+    var keySettingsResult: [KeySetting] = []
+    /// What comes of a choice in such a row (others: cancelled), and what was asked.
+    var keyAnswers: [KeyChoice: KeyAnswer] = [:]
+    private(set) var keyChoices: [(settings: String, command: KeyCommand, choice: KeyChoice)] = []
     /// Entitlements reported with `setStoreEntitlement`, in order.
     private(set) var storeEntitlements: [ProEntitlement] = []
     private(set) var sourceArtworkRequests: [(url: String, sizePx: Int)] = []
@@ -80,6 +89,19 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
         templateEdits.append(edit)
         return template + "+"
     }
+
+    func command(for press: ReportedKey, typing: Bool) -> KeyCommand? {
+        keysAsked.append((press, typing))
+        return commands[press]
+    }
+
+    func keySettings(plugin: String, settingsJSON: String) -> [KeySetting] { keySettingsResult }
+
+    func chooseKey(plugin: String, settingsJSON: String, command: KeyCommand, choice: KeyChoice) -> KeyAnswer {
+        keyChoices.append((settingsJSON, command, choice))
+        return keyAnswers[choice] ?? .cancelled
+    }
+
     func shutdown() {}
 
     func registerExternalPlayer(id: String, name: String, player: AppPlayer) throws {
