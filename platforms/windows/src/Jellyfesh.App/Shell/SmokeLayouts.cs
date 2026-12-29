@@ -116,7 +116,8 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
             return;
         }
 
-        Visuals.All<GridViewItem>(home).First(entry => entry is { ActualWidth: > 0, ActualHeight: > 0 }).Focus(FocusState.Keyboard);
+        // The first that takes it: Home has the rows of its other layout too, hidden.
+        Require(Visuals.All<GridViewItem>(home).Any(entry => entry.Focus(FocusState.Keyboard)), "no cover or row of Home takes the keyboard's focus");
         await SmokeTest.FramesAsync(2);
         await shots.CaptureAsync(window, name);
         home.TakeFocus();
