@@ -99,13 +99,20 @@
 {/snippet}
 
 <style>
+  /* The lists share their two columns, so every value starts on one line. */
   .info {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--jf-space-s5);
     padding: 0 var(--jf-space-s2);
+  }
+  .info > * {
+    grid-column: 1 / -1;
   }
   dl {
     display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--jf-space-s3) var(--jf-space-s5);
+    grid-template-columns: subgrid;
+    row-gap: var(--jf-space-s3);
     margin: 0;
   }
   dt {
@@ -135,6 +142,7 @@
     margin-top: var(--jf-space-s3);
   }
   .open-in {
+    justify-self: start;
     margin-top: var(--jf-space-s6);
   }
 </style>
