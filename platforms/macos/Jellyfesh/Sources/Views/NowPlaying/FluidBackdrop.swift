@@ -48,8 +48,7 @@ final class FluidLayerView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        // A layer-hosting view: its layers are ours. Top-left origin, as the core's shares are.
-        root.isGeometryFlipped = true
+        // A layer-hosting view: its layers are ours.
         root.masksToBounds = true
         layer = root
         wantsLayer = true
@@ -63,9 +62,24 @@ final class FluidLayerView: NSView {
     /// Clicks go to what is drawn over the backdrop.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        turnDown()
+    }
+
     override func layout() {
         super.layout()
+        turnDown()
         if bounds.size != laidOut { build() }
+    }
+
+    /// Top-left origin, as the core's shares are.
+    private func turnDown() {
+        guard window != nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        root.turnDown()
+        CATransaction.commit()
     }
 
     override func setFrameSize(_ newSize: NSSize) {
