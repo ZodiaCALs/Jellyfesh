@@ -27,6 +27,8 @@
 //!   every platform (ADR-0025; the core and Jellyfesh Web share them).
 //! * [`gather`]: every page of a source's list before a Shuffle, up to a
 //!   limit (ADR-0044; the core and Jellyfesh Web share it).
+//! * [`patience`]: how long to wait for a source that is busy or out of
+//!   reach before asking again (ADR-0053; the core and Jellyfesh Web share it).
 //! * [`shortcuts`]: shortcut keys: the commands, the keys each app has for them,
 //!   and the ones a person records in Customize (API 1.7, ADR-0052; the core
 //!   and Jellyfesh Web share them).
@@ -47,6 +49,7 @@ pub mod links;
 pub mod manifest;
 pub mod merge;
 pub mod package;
+pub mod patience;
 pub mod presets;
 pub mod sanitize;
 pub mod schema;

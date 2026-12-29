@@ -1,5 +1,24 @@
 # Changelog: NetEase Cloud Music plugin
 
+## 0.0.14 (Jellyfesh v0.1.2)
+
+* **Far fewer requests** (ADR-0053). What NetEase answered stays in the
+  plugin's memory for a while: the songs of a list, an album or an artist for
+  ten minutes, the account's lists of playlists for two, the daily songs for
+  half an hour, a song's lyrics for an hour. Reading a thousand liked songs
+  asked which playlist holds them ten times and now asks once; playing the
+  list then asked for everything again and now asks for nothing. Discover
+  shows the first of the playlists the Playlists page read. Refresh in
+  Jellyfesh asks NetEase again; signing in or out forgets it all.
+* **Three requests a second** at most instead of five.
+* **A busy sign-in waits.** NetEase's "too fast" (-444, -446, -447, HTTP 429 or
+  503) keeps the QR code on screen, as a poll without an answer does; three
+  in a row end the sign-in with "NetEase Cloud Music is busy. Start again in
+  a minute."
+* With Jellyfesh v0.1.2, lists, songs and pages wait for a busy NetEase and go
+  on by themselves instead of ending with an error.
+* Not yet tested against the live service.
+
 ## 0.0.13 (Jellyfesh v0.1.1 hotfix)
 
 * **Credit lines are lines** (the owner's report: Now Playing showed

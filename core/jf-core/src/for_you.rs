@@ -575,12 +575,14 @@ pub(crate) fn fetch_source(ctx: &Ctx, plugin: &str) -> Result<Vec<Item>, Failure
         cursor: None,
         limit: SOURCE_ITEMS,
     };
-    let answer = ctx
-        .host
-        .recommendations_for_user(plugin, page)
-        .recv_timeout(CALL_WAIT)
-        .unwrap_or(Err(jf_plugin_host::CallError::Timeout));
-    match answer {
+    let ask = || {
+        ctx.host
+            .recommendations_for_user(plugin, page.clone())
+            .recv_timeout(CALL_WAIT)
+            .unwrap_or(Err(jf_plugin_host::CallError::Timeout))
+    };
+    let patience = &mut jf_plugin_host::patience::Patience::short();
+    match ctx.patiently(plugin, patience, || false, ask) {
         Ok(found) => {
             ctx.remember(plugin, &found.items);
             Ok(found.items)
@@ -588,7 +590,7 @@ pub(crate) fn fetch_source(ctx: &Ctx, plugin: &str) -> Result<Vec<Item>, Failure
         Err(jf_plugin_host::CallError::Plugin(jf_plugin_host::PluginError::Unsupported)) => {
             Err(Failure::Unsupported)
         }
-        Err(e) => Err(Failure::Error(e.to_string())),
+        Err(e) => Err(Failure::Error(ctx.failure(plugin, &e))),
     }
 }
 

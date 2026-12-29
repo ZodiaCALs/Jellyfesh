@@ -107,6 +107,12 @@ default.
 
 ## Favourites and Playlists
 
+From version 0.0.14 (Jellyfesh v0.1.2) lists are read once and kept for a few
+minutes, so opening, playing and opening them again ask NetEase for nothing
+twice. Something you changed in NetEase's own app shows after two minutes
+(your playlists and liked songs) or ten (the songs of a list), or at once
+with **Refresh**.
+
 From Jellyfesh v0.0.8, Favourites shows your liked songs (the red-heart
 playlist, newest first, as NetEase keeps it) and Playlists shows your
 created playlists, then the ones you collected. The open platform offers no
@@ -142,7 +148,7 @@ device. The next sign-in asks for them again.
 | The QR code expired. | Start again and scan within five minutes. |
 | NetEase Cloud Music did not give a sign-in code (…). Other developers report that NetEase's open platform may answer only NetEase's own command-line client … | Check the App ID and key first. If they are right, NetEase may be refusing apps other than its own client, as other developers' live tests report (not verified here). Jellyfesh does not pose as NetEase's client, so it cannot sign in until NetEase allows other apps. |
 | NetEase Cloud Music's daily play limit is reached … (今日播放次数已达上限…) | Try again tomorrow. |
-| Too many requests (the source pauses) | NetEase asks to slow down; wait a moment. |
+| NetEase Cloud Music is busy. … | NetEase says that it is asked too often. Jellyfesh waits and asks again by itself: a long list goes on loading while its songs play, and a song waits instead of being skipped. If a page still says so after a few seconds, try again in a minute. |
 | Jellyfesh cannot sign with your private key … | Sign out and sign in again with the key from the console. |
 | Sign in again. | The sign-in expired and could not be renewed. |
 | NetEase Cloud Music didn't say which playlist holds your liked songs. | NetEase's answer named no playlist Jellyfesh could find. Report it with the log line "NetEase's liked-songs answer names no playlist". |

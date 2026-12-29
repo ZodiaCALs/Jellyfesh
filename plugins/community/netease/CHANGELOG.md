@@ -1,5 +1,40 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
+## 0.1.7 (Jellyfesh v0.1.2)
+
+* **Far fewer requests** (the owner's report: a long list ended with
+  "…: the service asked to slow down"; ADR-0053). NetEase counts requests and
+  answers "too frequent" (405, 406) after too many.
+  * A playlist comes with its first thousand songs, as the web player asks
+    for them, and the rest a thousand at a time (200 before): a playlist of a
+    thousand songs is opened, scrolled and played with 1 request instead of 17.
+    Where NetEase gives fewer songs at once, a page asks for its own only.
+  * What NetEase answered stays in the plugin's memory for a while: a playlist
+    until your playlists say that its songs changed (ten minutes at most),
+    your own lists for two minutes, Discover for half an hour, songs and
+    lyrics for an hour. Refresh in Jellyfesh asks NetEase again; signing in or
+    out forgets it all.
+  * Songs that come with what your account may do with them are not asked for
+    again (albums, new songs, daily picks, search).
+  * Three requests a second at most instead of five.
+* **Liked Songs in the order you liked them**, the latest first: they come from
+  their playlist. The list of liked ids that was read before has no order.
+* **A busy sign-in waits.** "Too frequent" keeps the QR code on screen instead
+  of ending the sign-in, and once you confirmed, only who signed in is asked
+  again; three in a row end it with "NetEase Cloud Music is busy. Start again
+  in a minute."
+* **Word-timed lyrics keep the translation and the romanisation apart**: both
+  come as tracks of their own (TTML), as the line-timed ones do since 0.1.4.
+  Before, a translation in Chinese under a Japanese song was a second line of
+  the song, and the romanisation was left out. The romanisation NetEase times
+  for the words (`yromalrc`) is asked for too.
+* **Songs that play are not greyed out** because of a hint that NetEase has no
+  rights to them (your own uploads have it): what NetEase says about your
+  account counts first. A song NetEase does not offer in your region says so.
+* With Jellyfesh v0.1.2, lists, songs and pages wait for a busy NetEase and go
+  on by themselves instead of ending with an error.
+* Not yet tested against the live service.
+
 ## 0.1.6 (Jellyfesh v0.1.1 hotfix)
 
 * **Credits without a time** (the owner's report: Now Playing showed

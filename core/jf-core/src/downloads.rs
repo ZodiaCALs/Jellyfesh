@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::Sender;
 use jf_plugin_host::filenames::{self, CoverPlace, NameFields, render, unique_file_name};
+use jf_plugin_host::patience::Patience;
 use jf_plugin_host::{CallError, PluginError};
 use jf_session::SourceTrack;
 use serde::{Deserialize, Serialize};
@@ -719,12 +720,20 @@ fn run(ctx: &Ctx, job: Job, tx: &Sender<Msg>) {
 /// when it was stopped.
 fn download(ctx: &Ctx, job: &Job, send: &dyn Fn(DownloadMsg)) -> Result<(PathBuf, Extras), Option<Failure>> {
     let quality = host_quality(job.settings.quality);
+    // Nobody waits for it: a busy source may take its time (ADR-0053).
+    let stop = || job.stop.load(Ordering::Relaxed);
     let info = ctx
-        .host
-        .download(&job.plugin, job.item.clone(), quality)
-        .recv_timeout(CALL_WAIT)
-        .unwrap_or(Err(CallError::Timeout))
+        .patiently(&job.plugin, &mut Patience::long(), stop, || {
+            ctx.host
+                .in_background()
+                .download(&job.plugin, job.item.clone(), quality)
+                .recv_timeout(CALL_WAIT)
+                .unwrap_or(Err(CallError::Timeout))
+        })
         .map_err(|error| {
+            if stop() {
+                return None;
+            }
             tracing::debug!(plugin = %job.plugin, %error, "no download from the plugin");
             Some(match error {
                 CallError::Plugin(PluginError::Unsupported) => Failure::NotAllowed {
@@ -1059,7 +1068,11 @@ fn finish(ctx: &Ctx, job: &Job, path: &Path, original: bool) -> Extras {
     let mode = tag_mode(original, settings);
     let tag_lyrics = mode.is_some() && settings.tags.lyrics;
     let lyrics = (tag_lyrics || settings.save_lrc_files)
-        .then(|| ctx.lyrics(&job.plugin, &job.item))
+        .then(|| {
+            let stop = || job.stop.load(Ordering::Relaxed);
+            let found = ctx.lyrics(&job.plugin, &job.item, &mut Patience::brief(), stop);
+            found.ok().flatten()
+        })
         .flatten();
     let synced = lyrics
         .as_ref()

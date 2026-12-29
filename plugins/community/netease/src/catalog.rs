@@ -3,36 +3,52 @@
 //! * Search: `weapi/cloudsearch/get/web` once per kind (`type` 1 songs, 10
 //!   albums, 100 artists, 1000 playlists). Songs come with the account's
 //!   privileges.
-//! * Library: the liked songs (`weapi/song/like/get`, ids), the account's own
-//!   and saved playlists (`weapi/user/playlist`), the saved albums
-//!   (`weapi/album/sublist`) and the followed artists (`weapi/artist/sublist`),
-//!   both paged by the service; the same lists for the app's Favourites and
-//!   Playlists pages (API 1.3 `library`).
-//! * A playlist's songs: its `trackIds` (`weapi/v6/playlist/detail`), then
-//!   the songs of one page with their privileges (`weapi/v3/song/detail`).
+//! * Library: the account's playlists, its own and the ones it saved
+//!   (`weapi/user/playlist`); the liked songs, which are the playlist with
+//!   `specialType` 5 among them; the saved albums (`weapi/album/sublist`) and
+//!   the followed artists (`weapi/artist/sublist`), both paged by the service.
+//!   The same lists fill the app's Favourites and Playlists pages (API 1.3
+//!   `library`).
+//! * A playlist's songs: `weapi/v6/playlist/detail` has the ids of all of
+//!   them (`trackIds`) and its first songs with what the account may do with
+//!   them (`tracks`, `privileges`: up to a thousand signed in, ten otherwise).
+//!   The others are asked for many at a time (`weapi/v3/song/detail`).
 //! * An album's songs: `weapi/v1/album/<id>`. An artist's albums:
 //!   `weapi/artist/albums/<id>`.
+//!
+//! What was read is kept for a while ([`crate::kept`]): the next pages of a
+//! list, playing it, its details and opening it again ask for nothing.
+
+use std::collections::HashMap;
+use std::rc::Rc;
 
 use jf_community_common::matching::{self, Candidate};
 use jf_community_common::paging;
 use jf_plugin_sdk::prelude::*;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::de::DeserializeOwned;
+use serde_json::json;
+use serde_json::value::RawValue;
 
 use crate::api;
 use crate::items::{self, Id};
-use crate::model::{Album, Artist, Playlist, Privilege, Song};
+use crate::kept::{self, KeptAlbum, KeptMatch, KeptPlaylist, KeptSong, KeptStretch};
+use crate::model::{self, Album, Artist, Entries, Playlist, Privilege, Song};
 
-/// The search kinds in the order results are listed: (kind, `type`, result
-/// list, result count).
-const KINDS: [(ItemKind, u32, &str, &str); 4] = [
-    (ItemKind::Artist, 100, "artists", "artistCount"),
-    (ItemKind::Album, 10, "albums", "albumCount"),
-    (ItemKind::Playlist, 1000, "playlists", "playlistCount"),
-    (ItemKind::Track, 1, "songs", "songCount"),
+/// The search kinds in the order results are listed, with NetEase's `type`.
+const KINDS: [(ItemKind, u32); 4] = [
+    (ItemKind::Artist, 100),
+    (ItemKind::Album, 10),
+    (ItemKind::Playlist, 1000),
+    (ItemKind::Track, 1),
 ];
-/// The track kind's index in [`KINDS`].
+/// The album kind's and the track kind's index in [`KINDS`].
+const ALBUMS: usize = 1;
 const TRACKS: usize = 3;
+
+/// How many of a playlist's songs its details are asked for, as the web player asks, and the most
+/// songs `v3/song/detail` gives at once.
+const BATCH: usize = 1000;
 
 /// What NetEase sends outside mainland China instead of search results.
 const SCRAMBLED_RESULTS: &str = "NetEase Cloud Music sent its search results in the scrambled form it uses outside \
@@ -117,6 +133,50 @@ pub fn allocation(wanted: [bool; 4], limit: u32) -> [u32; 4] {
     out
 }
 
+/// A search answer's `result`: the lists by kind, or a string (the scrambled form).
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct SearchAnswer {
+    result: Option<Box<RawValue>>,
+}
+
+/// What a search found, of the one kind it asked for.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Found {
+    artists: Entries<Artist>,
+    #[serde(rename = "artistCount", deserialize_with = "model::lenient_opt_i64")]
+    artist_count: Option<i64>,
+    albums: Entries<Album>,
+    #[serde(rename = "albumCount", deserialize_with = "model::lenient_opt_i64")]
+    album_count: Option<i64>,
+    playlists: Entries<Playlist>,
+    #[serde(rename = "playlistCount", deserialize_with = "model::lenient_opt_i64")]
+    playlist_count: Option<i64>,
+    songs: Entries<Song>,
+    #[serde(rename = "songCount", deserialize_with = "model::lenient_opt_i64")]
+    song_count: Option<i64>,
+}
+
+/// Searches for one kind.
+fn find(query: &str, kind: usize, count: u32, offset: usize, total: bool) -> Result<Found> {
+    let answer: SearchAnswer = api::call(
+        "/cloudsearch/get/web",
+        json!({
+            "s": query,
+            "type": KINDS[kind].1,
+            "limit": count,
+            "offset": offset,
+            "total": total,
+        }),
+    )?;
+    let result = answer.result.as_deref().map_or("null", RawValue::get);
+    if result.starts_with('"') {
+        return Err(PluginError::service(SCRAMBLED_RESULTS));
+    }
+    Ok(model::read::<Option<Found>>(result.as_bytes())?.unwrap_or_default())
+}
+
 /// One kind's search answer: the items, how many entries the answer had,
 /// and the total, if said.
 fn search_kind(
@@ -125,45 +185,36 @@ fn search_kind(
     count: u32,
     offset: usize,
 ) -> Result<(Vec<Item>, usize, Option<usize>)> {
-    let (_, search_type, list_key, count_key) = KINDS[kind];
-    let body = api::call(
-        "/cloudsearch/get/web",
-        json!({
-            "s": query,
-            "type": search_type,
-            "limit": count,
-            "offset": offset,
-            "total": true,
-        }),
-    )?;
-    let result = body.get("result").cloned().unwrap_or(Value::Null);
-    if result.is_string() {
-        return Err(PluginError::service(SCRAMBLED_RESULTS));
-    }
-    let total = result.get(count_key).and_then(Value::as_u64).map(|t| t as usize);
-    let list = result.get(list_key).cloned().unwrap_or(Value::Null);
-    let entries = list.as_array().map_or(0, Vec::len).min(count as usize);
-    let items = match kind {
-        0 => list_of::<Artist>(list).iter().filter_map(items::artist).collect(),
-        1 => list_of::<Album>(list).iter().filter_map(items::album).collect(),
-        2 => list_of::<Playlist>(list)
-            .iter()
-            .filter_map(items::playlist)
-            .collect(),
-        _ => items::tracks(&list_of::<Song>(list), &[]),
+    let found = find(query, kind, count, offset, true)?;
+    let (items, given, total) = match KINDS[kind].0 {
+        ItemKind::Artist => (
+            found.artists.list.iter().filter_map(items::artist).collect(),
+            found.artists.given,
+            found.artist_count,
+        ),
+        ItemKind::Album => (
+            found.albums.list.iter().filter_map(items::album).collect(),
+            found.albums.given,
+            found.album_count,
+        ),
+        ItemKind::Playlist => (
+            found.playlists.list.iter().filter_map(items::playlist).collect(),
+            found.playlists.given,
+            found.playlist_count,
+        ),
+        _ => (
+            keep_songs(&found.songs.list, Entries::default()),
+            found.songs.given,
+            found.song_count,
+        ),
     };
-    Ok((items.into_iter().take(count as usize).collect(), entries, total))
-}
-
-/// A JSON list read entry by entry: an entry that does not fit is skipped.
-pub fn list_of<T: serde::de::DeserializeOwned>(value: Value) -> Vec<T> {
-    match value {
-        Value::Array(entries) => entries
-            .into_iter()
-            .filter_map(|entry| serde_json::from_value(entry).ok())
-            .collect(),
-        _ => Vec::new(),
-    }
+    let mut items: Vec<Item> = items;
+    items.truncate(count as usize);
+    Ok((
+        items,
+        given.min(count as usize),
+        total.and_then(|t| usize::try_from(t).ok()),
+    ))
 }
 
 /// `catalog.search`.
@@ -173,7 +224,7 @@ pub fn search(query: &str, filters: &SearchFilters, page: &PageRequest) -> Resul
         return Ok(ItemPage::new(Vec::new()));
     }
     let wants = |kind| filters.kinds.is_empty() || filters.kinds.contains(&kind);
-    let wanted = KINDS.map(|(kind, ..)| wants(kind));
+    let wanted = KINDS.map(|(kind, _)| wants(kind));
     let mut cursor = SearchCursor::parse(page.cursor.as_deref())?;
     let left = [0, 1, 2, 3].map(|i| wanted[i] && !cursor.done[i]);
     let counts = allocation(left, paging::limit(page) as u32);
@@ -217,7 +268,7 @@ pub fn browse(node: Option<&Item>, page: &PageRequest) -> Result<ItemPage> {
         return Ok(root());
     };
     match Id::parse(&node.id) {
-        Some(Id::Folder("liked")) => liked(page, false),
+        Some(Id::Folder("liked")) => liked(page),
         Some(Id::Folder(which @ ("playlists" | "saved"))) => {
             let (own, saved) = user_playlists()?;
             paging::slice(if which == "playlists" { own } else { saved }, page)
@@ -227,145 +278,239 @@ pub fn browse(node: Option<&Item>, page: &PageRequest) -> Result<ItemPage> {
         Some(Id::Folder(name)) => {
             crate::discover::browse_folder(name, page).unwrap_or(Err(PluginError::NotFound))
         }
-        Some(Id::Playlist(id)) => playlist_tracks(id, page),
-        Some(Id::Album(id)) => paging::slice(album_tracks(id)?, page),
+        Some(Id::Playlist(id)) => page_of_songs(&playlist(id)?.ids, page),
+        Some(Id::Album(id)) => paging::slice(album(id)?.songs.clone(), page),
         Some(Id::Artist(id)) => artist_albums(id, page),
         Some(Id::Track(_)) => Err(PluginError::invalid_input("a track has no children")),
         None => Err(PluginError::NotFound),
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-struct LikedIds {
-    ids: Vec<Value>,
-}
-
-/// The liked songs, newest first. `refresh` asks NetEase again instead of
-/// paging through the ids fetched a moment ago.
-fn liked(page: &PageRequest, refresh: bool) -> Result<ItemPage> {
-    let session = api::require_session()?;
-    let key = format!("liked:{}", session.user_id);
-    let cached = if refresh { None } else { api::cached_ids(&key) };
-    let ids = match cached {
-        Some(ids) => ids,
-        None => {
-            let found: LikedIds = api::call_as("/song/like/get", json!({ "uid": session.user_id }))?;
-            let ids: Vec<u64> = found
-                .ids
-                .iter()
-                .filter_map(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()))
-                .filter(|id| *id > 0)
-                .collect();
-            api::keep_ids(&key, &ids);
-            ids
-        }
-    };
-    page_of_songs(&ids, page)
-}
-
-/// One page of a list of song ids, as tracks.
-fn page_of_songs(ids: &[u64], page: &PageRequest) -> Result<ItemPage> {
-    let start = paging::offset(page)?;
-    let end = start.saturating_add(paging::limit(page)).min(ids.len());
-    let chunk = if start < end { &ids[start..end] } else { &[][..] };
-    let items = song_details(chunk)?;
-    Ok(ItemPage {
-        items,
-        next: (end < ids.len()).then(|| end.to_string()),
-        total: u32::try_from(ids.len()).ok(),
+/// The songs of an answer by id, each with whether the answer says what the account may do with it:
+/// in the privileges next to the songs, or inside them.
+fn by_id<'a>(
+    songs: &'a [Song],
+    privileges: Entries<Privilege>,
+) -> impl Iterator<Item = (u64, bool, Rc<KeptSong>)> + 'a {
+    let rights: HashMap<u64, Privilege> = privileges.list.into_iter().map(|p| (p.id, p)).collect();
+    songs.iter().filter_map(move |song| {
+        let privilege = rights.get(&song.id).or(song.privilege.as_ref());
+        let kept = KeptSong {
+            item: items::track(song, privilege)?,
+            picture: song.al.as_ref().and_then(|a| a.pic_url.clone()),
+            released: song.publish_time,
+        };
+        Some((song.id, privilege.is_some(), Rc::new(kept)))
     })
+}
+
+/// The songs of an answer as tracks, in its order. The ones that say what the account may do with
+/// them are kept.
+pub fn keep_songs(songs: &[Song], privileges: Entries<Privilege>) -> Vec<Item> {
+    let now = clock::monotonic_ms();
+    let found: Vec<_> = by_id(songs, privileges).collect();
+    let items = found.iter().map(|(.., song)| song.item.clone()).collect();
+    let sure = found.into_iter().filter(|(_, sure, _)| *sure);
+    kept::with(|store| store.keep_songs(sure.map(|(id, _, song)| (id, Some(song))), now));
+    items
+}
+
+/// The songs of a short list as tracks. The ones that came without their privileges are asked for
+/// in one more request, so that nothing that cannot play looks playable.
+pub fn tracks(list: &[Song]) -> Result<Vec<Item>> {
+    let mut items = keep_songs(list, Entries::default());
+    let ids: Vec<u64> = list.iter().map(|s| s.id).filter(|id| *id > 0).collect();
+    read_ahead(&ids, ids.len())?;
+    let now = clock::monotonic_ms();
+    kept::with(|store| {
+        for item in &mut items {
+            if let Some(Id::Track(id)) = Id::parse(&item.id)
+                && let Some(Some(song)) = store.song(id, now)
+            {
+                *item = song.item.clone();
+            }
+        }
+    });
+    Ok(items)
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct Details {
-    songs: Vec<Value>,
-    privileges: Vec<Value>,
+    songs: Entries<Song>,
+    privileges: Entries<Privilege>,
 }
 
-/// The songs with these ids and their privileges, in the order asked.
-pub fn songs(ids: &[u64]) -> Result<(Vec<Song>, Vec<Privilege>)> {
-    if ids.is_empty() {
-        return Ok((Vec::new(), Vec::new()));
-    }
+/// Asks for the songs with these ids (at most [`BATCH`]) and keeps them; one that NetEase leaves out
+/// is kept as gone.
+fn read_songs(ids: &[u64]) -> Result<()> {
     let wanted: Vec<String> = ids.iter().map(|id| format!("{{\"id\":{id}}}")).collect();
-    let found: Details = api::call_as(
+    let now = clock::monotonic_ms();
+    let found: Details = api::call(
         "/v3/song/detail",
         json!({ "c": format!("[{}]", wanted.join(",")) }),
     )?;
-    let songs = list_of::<Song>(Value::Array(found.songs));
-    let privileges = list_of::<Privilege>(Value::Array(found.privileges));
-    let ordered = ids
-        .iter()
-        .filter_map(|id| songs.iter().find(|s| s.id == *id).cloned())
+    let mut songs: HashMap<u64, Rc<KeptSong>> = by_id(&found.songs.list, found.privileges)
+        .map(|(id, _, song)| (id, song))
         .collect();
-    Ok((ordered, privileges))
+    let all: Vec<_> = ids.iter().map(|id| (*id, songs.remove(id))).collect();
+    kept::with(|store| store.keep_songs(all, now));
+    Ok(())
 }
 
-/// Tracks for song ids, in the order asked.
-fn song_details(ids: &[u64]) -> Result<Vec<Item>> {
-    let (songs, privileges) = songs(ids)?;
-    Ok(items::tracks(&songs, &privileges))
+/// Reads songs of the list `ids` that are not known: those among its first `needed`, and as many of
+/// the ones after them as NetEase gives at once, which are shown or played next.
+fn read_ahead(ids: &[u64], needed: usize) -> Result<()> {
+    let now = clock::monotonic_ms();
+    let own = kept::with(|store| store.unknown(&ids[..needed], BATCH, now));
+    if own.is_empty() {
+        return Ok(());
+    }
+    if !kept::with(|store| store.few_at_once) {
+        match read_songs(&kept::with(|store| store.unknown(ids, BATCH, now))) {
+            Err(PluginError::Service(error)) if ids.len() > needed => {
+                jf_plugin_sdk::info!("NetEase did not give many songs at once ({error}); asking for fewer");
+                kept::with(|store| store.few_at_once = true);
+            }
+            other => return other,
+        }
+    }
+    read_songs(&own)
+}
+
+/// The first `count` songs of a list of ids, as tracks, without the ones NetEase no longer has.
+pub fn songs(ids: &[u64], count: usize) -> Result<Vec<Item>> {
+    read_ahead(ids, count)?;
+    let now = clock::monotonic_ms();
+    Ok(kept::with(|store| {
+        ids[..count]
+            .iter()
+            .filter_map(|id| store.song(*id, now)?)
+            .map(|song| song.item.clone())
+            .collect()
+    }))
+}
+
+/// One page of a list of song ids, as tracks.
+fn page_of_songs(ids: &[u64], page: &PageRequest) -> Result<ItemPage> {
+    let start = paging::offset(page)?.min(ids.len());
+    let end = start.saturating_add(paging::limit(page)).min(ids.len());
+    Ok(ItemPage {
+        items: songs(&ids[start..], end - start)?,
+        next: (end < ids.len()).then(|| end.to_string()),
+        total: u32::try_from(ids.len()).ok(),
+    })
 }
 
 /// One song.
-pub fn song(id: u64) -> Result<Song> {
-    songs(&[id])?.0.into_iter().next().ok_or(PluginError::NotFound)
+pub fn song(id: u64) -> Result<Rc<KeptSong>> {
+    let now = clock::monotonic_ms();
+    if kept::with(|store| store.song(id, now)).is_none() {
+        read_songs(&[id])?;
+    }
+    kept::with(|store| store.song(id, now))
+        .flatten()
+        .ok_or(PluginError::NotFound)
 }
 
-/// `library.likes`: the liked songs (a first page, the app refreshing the
-/// list, asks NetEase again), the saved albums and the followed artists.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct LikedIds {
+    ids: Entries<model::Number>,
+}
+
+/// The liked songs, the one liked last first: the account's playlist with `specialType` 5. Without
+/// one, the liked ids, which NetEase gives in no order.
+fn liked(page: &PageRequest) -> Result<ItemPage> {
+    if let Some(list) = account_playlists()?.iter().find(|l| l.special_type == Some(5)) {
+        return page_of_songs(&playlist(list.id)?.ids, page);
+    }
+    let session = api::require_session()?;
+    let now = clock::monotonic_ms();
+    if let Some(ids) = kept::with(|store| store.liked.get(&session.user_id, now, kept::ACCOUNT_MS)) {
+        return page_of_songs(&ids, page);
+    }
+    let found: LikedIds = api::call("/song/like/get", json!({ "uid": session.user_id }))?;
+    let ids: Rc<Vec<u64>> = Rc::new(found.ids.list.iter().map(|n| n.0).filter(|id| *id > 0).collect());
+    kept::with(|store| store.liked.put(session.user_id, now, ids.clone()));
+    page_of_songs(&ids, page)
+}
+
+/// `library.likes`: the liked songs, the saved albums and the followed artists.
 pub fn library_likes(kind: ItemKind, page: &PageRequest) -> Result<ItemPage> {
     match kind {
-        ItemKind::Track => liked(page, page.cursor.as_deref().is_none_or(str::is_empty)),
+        ItemKind::Track => liked(page),
         ItemKind::Album => saved_albums(page),
         ItemKind::Artist => followed_artists(page),
         _ => Err(PluginError::Unsupported),
     }
 }
 
-/// One page of a list the service pages (`album/sublist`,
-/// `artist/sublist`): its entries, how many there are, and where the next
-/// page starts.
-fn sublist(path: &str, page: &PageRequest) -> Result<(Vec<Value>, Option<u32>, Option<String>)> {
-    api::require_session()?;
+/// One page of a list NetEase pages itself. It is asked for as many entries at once as a page may
+/// have, which are kept for `age`: smaller pages and other readings of the list are cut from them.
+fn paged<T: DeserializeOwned>(
+    path: &str,
+    page: &PageRequest,
+    age: u64,
+    stretch: impl FnOnce(T) -> KeptStretch,
+) -> Result<ItemPage> {
     let offset = paging::offset(page)?;
-    let limit = paging::limit(page);
-    let body = api::call(path, json!({ "limit": limit, "offset": offset, "total": true }))?;
-    let entries = body
-        .get("data")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let total = body
-        .get("count")
-        .and_then(|c| c.as_u64().or_else(|| c.as_str()?.parse().ok()))
-        .and_then(|c| u32::try_from(c).ok());
-    let more = body.get("hasMore").and_then(Value::as_bool).unwrap_or(false);
-    let got = entries.len();
-    let next = (more && got > 0).then(|| (offset + got).to_string());
-    Ok((entries, total, next))
+    let now = clock::monotonic_ms();
+    let known = kept::with(|store| store.stretch(path, offset, now, age));
+    let (start, found) = match known {
+        Some(known) => known,
+        None => {
+            let answer = api::call(
+                path,
+                json!({ "limit": paging::MAX_PAGE, "offset": offset, "total": true }),
+            )?;
+            let found = Rc::new(stretch(answer));
+            kept::with(|store| store.keep_stretch(path, offset, found.clone(), now));
+            (offset, found)
+        }
+    };
+    let from = offset - start;
+    let to = from.saturating_add(paging::limit(page)).min(found.items.len());
+    let next = if to < found.items.len() {
+        Some(start + to)
+    } else {
+        (found.more && found.given > 0).then_some(start + found.given)
+    };
+    Ok(ItemPage {
+        items: found.items.get(from..to).unwrap_or_default().to_vec(),
+        next: next.map(|n| n.to_string()),
+        total: found.total.and_then(|t| u32::try_from(t).ok()),
+    })
+}
+
+/// A page of what the account saved or follows.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, bound = "T: DeserializeOwned + Default")]
+struct Saved<T> {
+    data: Entries<T>,
+    #[serde(deserialize_with = "model::lenient_opt_i64")]
+    count: Option<i64>,
+    #[serde(rename = "hasMore", deserialize_with = "model::lenient_bool")]
+    more: bool,
 }
 
 /// The account's saved albums, newest first.
 fn saved_albums(page: &PageRequest) -> Result<ItemPage> {
-    let (entries, total, next) = sublist("/album/sublist", page)?;
-    let items = list_of::<Album>(Value::Array(entries))
-        .iter()
-        .filter_map(items::album)
-        .collect();
-    Ok(ItemPage { items, next, total })
+    api::require_session()?;
+    paged("/album/sublist", page, kept::ACCOUNT_MS, |found: Saved<Album>| {
+        KeptStretch::new(&found.data, items::album, found.more, found.count)
+    })
 }
 
 /// The artists the account follows.
 fn followed_artists(page: &PageRequest) -> Result<ItemPage> {
-    let (entries, total, next) = sublist("/artist/sublist", page)?;
-    let items = list_of::<Artist>(Value::Array(entries))
-        .iter()
-        .filter_map(items::artist)
-        .collect();
-    Ok(ItemPage { items, next, total })
+    api::require_session()?;
+    paged(
+        "/artist/sublist",
+        page,
+        kept::ACCOUNT_MS,
+        |found: Saved<Artist>| KeptStretch::new(&found.data, items::artist, found.more, found.count),
+    )
 }
 
 /// `library.playlists`: the account's own playlists, then the ones it saved
@@ -391,18 +536,35 @@ pub fn library_playlists(page: &PageRequest) -> Result<PlaylistPage> {
     })
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct AccountPlaylists {
+    playlist: Entries<Playlist>,
+}
+
+/// The account's playlists: its own, the liked songs' among them, and the ones it saved.
+fn account_playlists() -> Result<Rc<Vec<Playlist>>> {
+    let session = api::require_session()?;
+    let now = clock::monotonic_ms();
+    if let Some(lists) = kept::with(|store| store.account(now)) {
+        return Ok(lists);
+    }
+    let found: AccountPlaylists = api::call(
+        "/user/playlist",
+        json!({ "uid": session.user_id, "limit": 1000, "offset": 0, "includeVideo": true }),
+    )?;
+    let lists = Rc::new(found.playlist.list);
+    kept::with(|store| store.keep_account(lists.clone(), now));
+    Ok(lists)
+}
+
 /// The account's own playlists (without the liked songs, which have their
 /// own section) and the playlists it saved.
 fn user_playlists() -> Result<(Vec<Item>, Vec<Item>)> {
     let session = api::require_session()?;
-    let body = api::call(
-        "/user/playlist",
-        json!({ "uid": session.user_id, "limit": 1000, "offset": 0, "includeVideo": true }),
-    )?;
-    let lists = list_of::<Playlist>(body.get("playlist").cloned().unwrap_or(Value::Null));
     let mut own = Vec::new();
     let mut saved = Vec::new();
-    for list in &lists {
+    for list in account_playlists()?.iter() {
         let creator = list.creator.as_ref().map(|c| c.user_id).unwrap_or(list.user_id);
         let mine = creator == session.user_id && list.subscribed != Some(true);
         if mine && list.special_type == Some(5) {
@@ -423,89 +585,66 @@ fn user_playlists() -> Result<(Vec<Item>, Vec<Item>)> {
 #[serde(default)]
 struct PlaylistAnswer {
     playlist: Option<Playlist>,
+    privileges: Entries<Privilege>,
 }
 
-/// A playlist with its track ids.
-pub fn playlist(id: u64) -> Result<Playlist> {
-    let found: PlaylistAnswer =
-        api::call_as("/v6/playlist/detail", json!({ "id": id, "n": 100_000, "s": 8 }))?;
-    found.playlist.filter(|p| p.id != 0).ok_or(PluginError::NotFound)
-}
-
-fn playlist_tracks(id: u64, page: &PageRequest) -> Result<ItemPage> {
-    let key = format!("playlist:{id}");
-    let ids = match api::cached_ids(&key) {
-        Some(ids) => ids,
-        None => {
-            let found = playlist(id)?;
-            api::remember_cover(&items::playlist_id(id), found.cover_img_url.as_deref());
-            let mut ids: Vec<u64> = found
-                .track_ids
-                .iter()
-                .map(|t| t.id)
-                .filter(|id| *id > 0)
-                .collect();
-            if ids.is_empty() {
-                ids = found.tracks.iter().map(|t| t.id).filter(|id| *id > 0).collect();
-            }
-            api::keep_ids(&key, &ids);
-            ids
-        }
+/// A playlist and the ids of all its songs. The songs NetEase sends with it are kept.
+pub fn playlist(id: u64) -> Result<Rc<KeptPlaylist>> {
+    let now = clock::monotonic_ms();
+    if let Some(list) = kept::with(|store| store.playlist(id, now)) {
+        return Ok(list);
+    }
+    let answer: PlaylistAnswer = api::call("/v6/playlist/detail", json!({ "id": id, "n": BATCH, "s": 8 }))?;
+    let mut facts = answer
+        .playlist
+        .filter(|p| p.id != 0)
+        .ok_or(PluginError::NotFound)?;
+    let songs = std::mem::take(&mut facts.tracks).list;
+    let named = std::mem::take(&mut facts.track_ids).list;
+    let ids: Vec<u64> = match named.is_empty() {
+        true => songs.iter().map(|s| s.id).collect(),
+        false => named.iter().map(|t| t.id).collect(),
     };
-    page_of_songs(&ids, page)
+    keep_songs(&songs, answer.privileges);
+    let ids = ids.into_iter().filter(|id| *id > 0).collect();
+    Ok(kept::with(|store| store.keep_playlist(id, facts, ids, now)))
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct AlbumAnswer {
     album: Option<Album>,
-    songs: Vec<Value>,
+    songs: Entries<Song>,
 }
 
 /// An album and its songs.
-pub fn album(id: u64) -> Result<(Album, Vec<Song>)> {
-    let found: AlbumAnswer = api::call_as(&format!("/v1/album/{id}"), json!({}))?;
-    let album = found.album.filter(|a| a.id != 0).ok_or(PluginError::NotFound)?;
-    Ok((album, list_of::<Song>(Value::Array(found.songs))))
+pub fn album(id: u64) -> Result<Rc<KeptAlbum>> {
+    let now = clock::monotonic_ms();
+    if let Some(album) = kept::with(|store| store.albums.get(&id, now, kept::LIST_MS)) {
+        return Ok(album);
+    }
+    let answer: AlbumAnswer = api::call(&format!("/v1/album/{id}"), json!({}))?;
+    let album = Rc::new(KeptAlbum {
+        facts: answer.album.filter(|a| a.id != 0).ok_or(PluginError::NotFound)?,
+        songs: tracks(&answer.songs.list)?,
+    });
+    kept::with(|store| store.albums.put(id, now, album.clone()));
+    Ok(album)
 }
 
-/// An album's tracks. When the songs come without privileges, they are
-/// asked for in one more request, so nothing unplayable looks playable.
-fn album_tracks(id: u64) -> Result<Vec<Item>> {
-    let (album, songs) = album(id)?;
-    api::remember_cover(&items::album_id(id), album.pic_url.as_deref());
-    let missing: Vec<u64> = songs
-        .iter()
-        .filter(|s| s.privilege.is_none())
-        .map(|s| s.id)
-        .collect();
-    let privileges = if missing.is_empty() {
-        Vec::new()
-    } else {
-        songs_privileges(&missing)?
-    };
-    Ok(items::tracks(&songs, &privileges))
-}
-
-fn songs_privileges(ids: &[u64]) -> Result<Vec<Privilege>> {
-    Ok(songs(ids)?.1)
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct ArtistAlbums {
+    #[serde(rename = "hotAlbums")]
+    albums: Entries<Album>,
+    #[serde(deserialize_with = "model::lenient_bool")]
+    more: bool,
 }
 
 fn artist_albums(id: u64, page: &PageRequest) -> Result<ItemPage> {
-    let offset = paging::offset(page)?;
-    let limit = paging::limit(page);
-    let body = api::call(
-        &format!("/artist/albums/{id}"),
-        json!({ "limit": limit, "offset": offset, "total": true }),
-    )?;
-    let albums = list_of::<Album>(body.get("hotAlbums").cloned().unwrap_or(Value::Null));
-    let more = body.get("more").and_then(Value::as_bool).unwrap_or(false);
-    let items: Vec<Item> = albums.iter().filter_map(items::album).collect();
-    let got = albums.len();
-    Ok(ItemPage {
-        items,
-        next: (more && got > 0).then(|| (offset + got).to_string()),
-        total: None,
+    let path = format!("/artist/albums/{id}");
+    paged(&path, page, kept::LIST_MS, |found: ArtistAlbums| {
+        KeptStretch::new(&found.albums, items::album, found.more, None)
     })
 }
 
@@ -516,14 +655,34 @@ struct ArtistAnswer {
 }
 
 /// An artist's details.
-pub fn artist(id: u64) -> Result<Artist> {
-    let found: ArtistAnswer = api::call_as(&format!("/v1/artist/{id}"), json!({}))?;
-    found.artist.filter(|a| a.id != 0).ok_or(PluginError::NotFound)
+pub fn artist(id: u64) -> Result<Rc<Artist>> {
+    let now = clock::monotonic_ms();
+    if let Some(artist) = kept::with(|store| store.artists.get(&id, now, kept::LIST_MS)) {
+        return Ok(artist);
+    }
+    let answer: ArtistAnswer = api::call(&format!("/v1/artist/{id}"), json!({}))?;
+    let artist = Rc::new(answer.artist.filter(|a| a.id != 0).ok_or(PluginError::NotFound)?);
+    kept::with(|store| store.artists.put(id, now, artist.clone()));
+    Ok(artist)
+}
+
+/// Asks for the ten best results of one kind; none when NetEase scrambles them.
+fn matches(query: &str, kind: usize) -> Result<Found> {
+    match find(query, kind, 10, 0, false) {
+        Err(PluginError::Service(message)) if message == SCRAMBLED_RESULTS => Ok(Found::default()),
+        found => found,
+    }
+}
+
+/// The names of `artists`, as Jellyfesh joins them.
+fn names<'a>(artists: impl IntoIterator<Item = &'a Artist>) -> Option<String> {
+    jf_community_common::join_artists(artists.into_iter().filter_map(|a| a.name.as_deref()))
 }
 
 /// Finds NetEase's own song for an item from another source (see
-/// `jf_community_common::matching`).
-pub fn find_song(item: &Item) -> Result<Option<Song>> {
+/// `jf_community_common::matching`). The answer is kept: the song's lyrics and
+/// its cover are asked for one after the other.
+pub fn find_song(item: &Item) -> Result<Option<Rc<KeptMatch>>> {
     let title = item.title.trim();
     if title.is_empty() {
         return Ok(None);
@@ -532,27 +691,28 @@ pub fn find_song(item: &Item) -> Result<Option<Song>> {
         Some(artist) => format!("{title} {}", matching::primary_artist(artist)),
         None => title.to_string(),
     };
-    let body = api::call(
-        "/cloudsearch/get/web",
-        json!({ "s": query, "type": 1, "limit": 10, "offset": 0, "total": false }),
-    )?;
-    let result = body.get("result").cloned().unwrap_or(Value::Null);
-    if result.is_string() {
-        return Ok(None);
+    let now = clock::monotonic_ms();
+    let key = (query.clone(), item.album.clone(), item.duration_ms);
+    if let Some(found) = kept::with(|store| store.matches.get(&key, now, kept::SONG_MS)) {
+        return Ok(found);
     }
-    let found = list_of::<Song>(result.get("songs").cloned().unwrap_or(Value::Null));
-    let artists: Vec<Option<String>> = found
-        .iter()
-        .map(|s| jf_community_common::join_artists(s.ar.iter().filter_map(|a| a.name.as_deref())))
-        .collect();
+    let found = matches(&query, TRACKS)?.songs.list;
+    let artists: Vec<Option<String>> = found.iter().map(|s| names(&s.ar)).collect();
     let paired: Vec<(&Song, Option<&str>)> = found.iter().zip(artists.iter().map(|a| a.as_deref())).collect();
-    Ok(matching::best(item, &paired, |(song, artist)| Candidate {
+    let best = matching::best(item, &paired, |(song, artist)| Candidate {
         title: song.name.as_deref().unwrap_or_default(),
         artist: *artist,
         album: song.al.as_ref().and_then(|a| a.name.as_deref()),
         duration_ms: song.dt.and_then(|d| u32::try_from(d).ok()),
     })
-    .map(|(song, _)| (*song).clone()))
+    .map(|(song, _)| {
+        Rc::new(KeptMatch {
+            id: song.id,
+            picture: song.al.as_ref().and_then(|a| a.pic_url.clone()),
+        })
+    });
+    kept::with(|store| store.matches.put(key, now, best.clone()));
+    Ok(best)
 }
 
 /// Finds NetEase's own album for an album item from another source.
@@ -561,24 +721,12 @@ pub fn find_album(item: &Item) -> Result<Option<Album>> {
     if title.is_empty() {
         return Ok(None);
     }
-    let body = api::call(
-        "/cloudsearch/get/web",
-        json!({ "s": title, "type": 10, "limit": 10, "offset": 0, "total": false }),
-    )?;
-    let result = body.get("result").cloned().unwrap_or(Value::Null);
-    if result.is_string() {
-        return Ok(None);
-    }
-    let found = list_of::<Album>(result.get("albums").cloned().unwrap_or(Value::Null));
+    let found = matches(title, ALBUMS)?.albums.list;
     let artists: Vec<Option<String>> = found
         .iter()
-        .map(|a| {
-            let list: Vec<&Artist> = if a.artists.is_empty() {
-                a.artist.iter().collect()
-            } else {
-                a.artists.iter().collect()
-            };
-            jf_community_common::join_artists(list.iter().filter_map(|x| x.name.as_deref()))
+        .map(|a| match a.artists.is_empty() {
+            true => names(&a.artist),
+            false => names(&a.artists),
         })
         .collect();
     let paired: Vec<(&Album, Option<&str>)> =

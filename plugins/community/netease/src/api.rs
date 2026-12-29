@@ -1,5 +1,6 @@
 //! Talking to NetEase Cloud Music: the stored session, weapi requests and
-//! their errors, media URLs, and the plugin's small in-memory caches.
+//! their errors, and media URLs. What the answers said is kept in
+//! [`crate::kept`].
 //!
 //! Every request is a weapi `POST https://music.163.com/weapi/<path>` with
 //! the parameters encoded by [`crate::weapi`], the session's `csrf_token`
@@ -11,13 +12,15 @@
 //! the `__csrf` value, in the system keystore.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use jf_community_common::{host_in, upgrade_to_https, url_host};
 use jf_plugin_sdk::prelude::*;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::kept;
+use crate::model::{self, lenient_opt_i64};
 use crate::settings::Settings;
 use crate::weapi;
 
@@ -31,10 +34,6 @@ pub const MEDIA_DOMAIN: &str = "music.126.net";
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 /// The keystore entry with the session.
 const SESSION: &str = "session";
-/// How long a fetched list is reused while the person pages through it.
-const LIST_TTL_MS: u64 = 2 * 60 * 1000;
-/// Most picture URLs remembered.
-const MAX_COVERS: usize = 20_000;
 /// Wait at most this long for one answer.
 const TIMEOUT_MS: u32 = 15_000;
 /// Where the device cookies are kept (the plugin's storage, per account).
@@ -60,10 +59,6 @@ struct State {
     settings: Settings,
     /// The session read from the keystore: outer `None` means not read yet.
     session: Option<Option<Session>>,
-    /// Item id → picture URL, from listings, so `artwork` needs no request.
-    covers: HashMap<String, String>,
-    /// Lists of song ids (a playlist's, the liked songs) kept for paging.
-    lists: Vec<(String, u64, Vec<u64>)>,
     /// The device cookies, once read or made.
     device: Option<Device>,
 }
@@ -225,17 +220,20 @@ pub fn require_session() -> Result<Session> {
     session()?.ok_or(PluginError::AuthRequired)
 }
 
-/// Keeps a new session in the keystore.
+/// Keeps a new session in the keystore. What was answered before is
+/// forgotten: it said what someone else (or nobody) may play.
 pub fn save_session(session: &Session) -> Result<()> {
     let text = serde_json::to_string(session).map_err(|e| PluginError::internal(e.to_string()))?;
     kv::secret::set(SESSION, &text)?;
     STATE.with(|s| s.borrow_mut().session = Some(Some(session.clone())));
+    kept::forget();
     Ok(())
 }
 
-/// Forgets the session and everything cached (sign-out; the host deletes
+/// Forgets the session and everything kept (sign-out; the host deletes
 /// the keystore entry and the cookies itself).
 pub fn forget() {
+    kept::forget();
     STATE.with(|s| {
         let mut state = s.borrow_mut();
         let settings = state.settings.clone();
@@ -263,14 +261,9 @@ impl Answer {
     }
 }
 
-/// Sends a weapi request with the stored session's `csrf_token`.
-pub fn send(path: &str, params: Value) -> Result<Answer> {
-    let csrf = session()?.map(|s| s.csrf).unwrap_or_default();
-    send_with(path, params, &csrf)
-}
-
-/// Sends a weapi request with this `csrf_token` (empty when signed out).
-pub fn send_with(path: &str, params: Value, csrf: &str) -> Result<Answer> {
+/// Sends a weapi request with this `csrf_token` (empty when signed out). An
+/// HTTP status that means "later" is an error whatever the answer says.
+fn post(path: &str, params: Value, csrf: &str) -> Result<http::Response> {
     let mut params = match params {
         Value::Object(map) => map,
         _ => Map::new(),
@@ -293,22 +286,92 @@ pub fn send_with(path: &str, params: Value, csrf: &str) -> Result<Answer> {
         ])
         .timeout_ms(TIMEOUT_MS)
         .send()?;
+    match response.status {
+        429 | 503 => Err(PluginError::RateLimited),
+        _ => Ok(response),
+    }
+}
+
+/// Sends a weapi request with this `csrf_token` and gives the whole answer,
+/// whatever its code (signing in reads the codes and the cookies).
+pub fn send_with(path: &str, params: Value, csrf: &str) -> Result<Answer> {
+    let response = post(path, params, csrf)?;
     match serde_json::from_slice::<Value>(&response.body) {
         Ok(body) if body.is_object() => Ok(Answer { body, response }),
         _ => Err(status_error(response.status)),
     }
 }
 
-/// Sends a weapi request and turns error codes into errors.
-pub fn call(path: &str, params: Value) -> Result<Value> {
-    let answer = send(path, params)?;
-    check(&answer.body)?;
-    Ok(answer.body)
+/// How an answer went: its `code` and its own words.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Status {
+    #[serde(deserialize_with = "lenient_opt_i64")]
+    code: Option<i64>,
+    message: Value,
+    msg: Value,
 }
 
-/// Like [`call`], then reads the answer as `T`.
-pub fn call_as<T: serde::de::DeserializeOwned>(path: &str, params: Value) -> Result<T> {
-    Ok(serde_json::from_value(call(path, params)?)?)
+impl Status {
+    /// The status of an answer; `None` when it is not a JSON object.
+    fn of(body: &[u8]) -> Option<Status> {
+        if fine(body) {
+            return Some(Status::default());
+        }
+        body.trim_ascii_start()
+            .starts_with(b"{")
+            .then(|| serde_json::from_slice(body).ok())?
+    }
+
+    /// Turns an error code into an error.
+    fn check(&self) -> Result<()> {
+        let said = words([&self.message, &self.msg]);
+        match self.code.unwrap_or(200) {
+            200 => Ok(()),
+            // "Needs a sign-in": signed out, or the session expired.
+            301 => Err(PluginError::AuthRequired),
+            404 => Err(PluginError::NotFound),
+            code if TOO_OFTEN.contains(&code) => Err(PluginError::RateLimited),
+            -460 => Err(PluginError::service(
+                "NetEase Cloud Music turned the request away as automated (code -460). Try again later.",
+            )),
+            code @ (-462 | 8821) => Err(PluginError::service(format!(
+                "NetEase Cloud Music asked for a security check that Jellyfesh cannot show (code {code}). \
+                 Try again later."
+            ))),
+            code => Err(PluginError::service(match said {
+                Some(message) => format!("NetEase Cloud Music: {message} (code {code})"),
+                None => format!("NetEase Cloud Music reported error {code}."),
+            })),
+        }
+    }
+}
+
+/// Whether an answer says at its very start or end that it went well, where NetEase puts its `code`:
+/// known without reading megabytes of songs for it.
+fn fine(body: &[u8]) -> bool {
+    let body = body.trim_ascii();
+    let first = body.starts_with(b"{\"code\":200,");
+    let last = body.starts_with(b"{") && body.ends_with(b",\"code\":200}");
+    first || last
+}
+
+/// The codes that mean "later": too many requests (405, 406, and the HTTP
+/// ones some gateways repeat in the answer), and "the server is busy, try
+/// again later" (-447). The core waits and asks again.
+pub const TOO_OFTEN: [i64; 5] = [405, 406, 429, 503, -447];
+
+/// Sends a weapi request with the stored session's `csrf_token` and reads
+/// the answer as `T`; error codes become errors. The answer is read from its
+/// bytes, never as a tree of values: a long playlist's is megabytes.
+pub fn call<T: DeserializeOwned>(path: &str, params: Value) -> Result<T> {
+    let csrf = session()?.map(|s| s.csrf).unwrap_or_default();
+    let response = post(path, params, &csrf)?;
+    match Status::of(&response.body) {
+        Some(status) => status.check()?,
+        None => return Err(status_error(response.status)),
+    }
+    Ok(model::read(&response.body)?)
 }
 
 /// An answer's `code`; 200 when it has none.
@@ -318,36 +381,16 @@ pub fn code_of(body: &Value) -> i64 {
 
 /// An answer's own message, if it has one.
 pub fn message_of(body: &Value) -> Option<String> {
-    ["message", "msg"]
-        .iter()
-        .filter_map(|key| body.get(*key).and_then(Value::as_str))
+    words(["message", "msg"].map(|key| &body[key]))
+}
+
+fn words(values: [&Value; 2]) -> Option<String> {
+    values
+        .into_iter()
+        .filter_map(Value::as_str)
         .map(str::trim)
         .find(|m| !m.is_empty())
         .map(str::to_string)
-}
-
-/// Turns an answer's error code into an error.
-pub fn check(body: &Value) -> Result<()> {
-    let code = code_of(body);
-    match code {
-        200 => Ok(()),
-        // "Needs a sign-in": signed out, or the session expired.
-        301 => Err(PluginError::AuthRequired),
-        404 => Err(PluginError::NotFound),
-        // "Too many requests".
-        405 | 406 => Err(PluginError::RateLimited),
-        -460 => Err(PluginError::service(
-            "NetEase Cloud Music turned the request away as automated (code -460). Try again later.",
-        )),
-        -462 | 8821 => Err(PluginError::service(format!(
-            "NetEase Cloud Music asked for a security check that Jellyfesh cannot show (code {code}). \
-             Try again later."
-        ))),
-        _ => Err(PluginError::service(match message_of(body) {
-            Some(message) => format!("NetEase Cloud Music: {message} (code {code})"),
-            None => format!("NetEase Cloud Music reported error {code}."),
-        })),
-    }
 }
 
 /// An answer that is not NetEase JSON.
@@ -360,7 +403,6 @@ fn status_error(status: u16) -> PluginError {
         404 => PluginError::service(
             "NetEase Cloud Music no longer answers at this address (HTTP 404); the plugin may need an update.",
         ),
-        429 => PluginError::RateLimited,
         500..=599 => PluginError::service(format!(
             "NetEase Cloud Music had an internal error (HTTP {status}). Try again later."
         )),
@@ -403,51 +445,16 @@ pub fn image(pic_url: &str, size: u32) -> Option<ImageRef> {
     Some(image)
 }
 
-/// Remembers the picture of an item from a listing.
-pub fn remember_cover(item_id: &str, pic_url: Option<&str>) {
-    if let Some(url) = pic_url.filter(|u| !u.trim().is_empty()) {
-        STATE.with(|s| {
-            let mut state = s.borrow_mut();
-            if state.covers.len() >= MAX_COVERS {
-                state.covers.clear();
-            }
-            state.covers.insert(item_id.to_string(), url.to_string());
-        });
-    }
-}
-
-/// The picture of an item listed earlier, if remembered.
-pub fn cover_of(item_id: &str) -> Option<String> {
-    STATE.with(|s| s.borrow().covers.get(item_id).cloned())
-}
-
-/// A list of song ids fetched in the last two minutes.
-pub fn cached_ids(key: &str) -> Option<Vec<u64>> {
-    let now = clock::monotonic_ms();
-    STATE.with(|s| {
-        let mut state = s.borrow_mut();
-        state
-            .lists
-            .retain(|(_, at, _)| now.saturating_sub(*at) < LIST_TTL_MS);
-        state
-            .lists
-            .iter()
-            .find(|(k, _, _)| k == key)
-            .map(|(_, _, ids)| ids.clone())
-    })
-}
-
-/// Keeps a list of song ids for paging (the last four lists).
-pub fn keep_ids(key: &str, ids: &[u64]) {
-    let now = clock::monotonic_ms();
-    STATE.with(|s| {
-        let mut state = s.borrow_mut();
-        state.lists.retain(|(k, _, _)| k != key);
-        if state.lists.len() >= 4 {
-            state.lists.remove(0);
-        }
-        state.lists.push((key.to_string(), now, ids.to_vec()));
-    });
+/// The picture behind an address [`image`] made for an item, without its
+/// size: another size of it needs no request to NetEase.
+pub fn picture_of(url: &str) -> Option<String> {
+    #[cfg(feature = "mock-service")]
+    let url = &match mock_origin().and_then(|origin| url.strip_prefix(&format!("{origin}/"))) {
+        Some(rest) => format!("https://{rest}"),
+        None => url.to_string(),
+    };
+    let picture = media_url(url)?;
+    Some(picture.split(['?', '#']).next().unwrap_or_default().to_string())
 }
 
 #[cfg(test)]
@@ -455,20 +462,47 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn check(body: Value) -> Result<()> {
+        Status::of(body.to_string().as_bytes()).unwrap().check()
+    }
+
     #[test]
     fn maps_codes() {
-        assert!(check(&json!({ "code": 200 })).is_ok());
-        assert!(check(&json!({})).is_ok());
-        assert_eq!(check(&json!({ "code": 301 })), Err(PluginError::AuthRequired));
-        assert_eq!(check(&json!({ "code": 405 })), Err(PluginError::RateLimited));
-        assert_eq!(check(&json!({ "code": 404 })), Err(PluginError::NotFound));
+        assert!(check(json!({ "code": 200 })).is_ok());
+        assert!(check(json!({})).is_ok());
+        assert_eq!(check(json!({ "code": 301 })), Err(PluginError::AuthRequired));
+        assert_eq!(check(json!({ "code": 404 })), Err(PluginError::NotFound));
         assert_eq!(
-            check(&json!({ "code": 50, "message": " busy " })),
+            check(json!({ "code": 50, "message": " busy " })),
             Err(PluginError::Service("NetEase Cloud Music: busy (code 50)".into()))
         );
-        assert!(
-            matches!(check(&json!({ "code": -460 })), Err(PluginError::Service(m)) if m.contains("-460"))
+        assert_eq!(
+            check(json!({ "code": "50", "message": null, "msg": "words" })),
+            Err(PluginError::Service(
+                "NetEase Cloud Music: words (code 50)".into()
+            ))
         );
+        assert!(matches!(check(json!({ "code": -460 })), Err(PluginError::Service(m)) if m.contains("-460")));
+        // Later, not never.
+        for code in [405, 406, 429, 503, -447] {
+            assert_eq!(
+                check(json!({ "code": code, "message": "操作频繁，请稍候再试" })),
+                Err(PluginError::RateLimited)
+            );
+        }
+        // The usual places of the code, and codes that are not the answer's own.
+        for text in [r#"{"code":200,"songs":[1]}"#, " {\"songs\":[1],\"code\":200}\n"] {
+            assert!(fine(text.as_bytes()), "{text}");
+        }
+        for text in [
+            r#"{"songs":[{"a":1,"code":200}],"code":405}"#,
+            r#"{"code":2001,"songs":[]}"#,
+            r#"[{"code":200},{"a":1,"code":200}"#,
+        ] {
+            assert!(!fine(text.as_bytes()), "{text}");
+        }
+        // Not an object: the HTTP status says what it was.
+        assert!(Status::of(b"[]").is_none() && Status::of(b"<html>").is_none() && Status::of(b"").is_none());
     }
 
     #[test]
@@ -484,6 +518,11 @@ mod tests {
         let pic = image("http://p1.music.126.net/abc==/1.jpg?old=1", 5000).unwrap();
         assert_eq!(pic.url, "https://p1.music.126.net/abc==/1.jpg?param=1200y1200");
         assert_eq!(pic.width, Some(1200));
+        assert_eq!(
+            picture_of(&pic.url).as_deref(),
+            Some("https://p1.music.126.net/abc==/1.jpg")
+        );
+        assert_eq!(picture_of("https://elsewhere.example/1.jpg"), None);
     }
 
     #[test]

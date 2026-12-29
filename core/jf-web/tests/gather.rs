@@ -58,3 +58,35 @@ fn the_core_and_the_web_gather_alike() {
 mod jf_core_limits {
     pub use jf_plugin_host::gather::{PAGE, SONGS};
 }
+
+/// The page waits for a busy source as the core does (ADR-0053): the same waits, in ms.
+#[test]
+fn the_web_waits_as_the_core_does() {
+    use jf_plugin_host::patience::{EASE, Patience as Core, SHUFFLE_WAITS};
+    use jf_web::patience::{Patience, hold_of};
+    let mut patience = Patience::brief();
+    patience.next(None, 0.0);
+    patience.lengthen();
+    let mut core = Core::long();
+    core.next(None, 0.0);
+    for _ in 0..7 {
+        let wait = core.next(None, 0.0).map(|w| w.as_secs_f64() * 1000.0);
+        assert_eq!(patience.next(None, 0.0), wait);
+    }
+    patience.answered();
+    assert_eq!(
+        patience.next(Some(4_000.0), 0.0),
+        Some(4_000.0),
+        "as the service asks"
+    );
+    assert_eq!(patience.next(None, 1.0), Some(6_000.0), "a fifth longer at most");
+    assert_eq!(Patience::ease(), EASE.as_secs_f64() * 1000.0);
+    assert_eq!(Patience::shuffle_waits(), SHUFFLE_WAITS.as_secs_f64() * 1000.0);
+    assert_eq!(hold_of("\"RateLimited\"").as_deref(), Some("Busy"));
+    assert_eq!(
+        hold_of(r#"{"Network":"timed out"}"#).as_deref(),
+        Some("Unreachable")
+    );
+    assert_eq!(hold_of(r#"{"Service":"gone"}"#), None);
+    assert_eq!(hold_of("no error at all"), None);
+}

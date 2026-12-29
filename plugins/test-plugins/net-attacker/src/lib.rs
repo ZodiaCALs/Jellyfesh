@@ -4,7 +4,8 @@
 //! `err <http-error>`. The tests choose URLs for oversized responses,
 //! redirect escapes, DNS rebinding, private addresses and direct IPs.
 //! `browse` sends 50 requests as fast as it can and reports how many
-//! were refused by the rate limit.
+//! were refused by the rate limit, and whether any was told that the
+//! service is busy.
 
 use std::cell::RefCell;
 
@@ -51,19 +52,19 @@ impl Plugin for Attacker {
 
     fn browse(_node: Option<Item>, _page: PageRequest) -> Result<ItemPage> {
         let server = SERVER.with(|s| s.borrow().clone());
-        let mut refused = 0;
-        let mut sent = 0;
+        let (mut sent, mut refused, mut busy) = (0, 0, 0);
         for _ in 0..50 {
             match Request::get(format!("{server}/ping")).send() {
                 Ok(_) => sent += 1,
-                Err(jf_plugin_sdk::http::HttpError::RateLimited) => refused += 1,
+                Err(jf_plugin_sdk::http::HttpError::Timeout) => refused += 1,
+                Err(jf_plugin_sdk::http::HttpError::RateLimited) => busy += 1,
                 Err(_) => {}
             }
         }
         Ok(ItemPage::new(vec![Item::new(
             ItemKind::Track,
             "rate",
-            format!("sent {sent} refused {refused}"),
+            format!("sent {sent} refused {refused} busy {busy}"),
         )]))
     }
 }

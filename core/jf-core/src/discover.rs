@@ -17,6 +17,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use jf_library::{Library, PlaylistItem};
+use jf_plugin_host::patience::{Hold, Patience};
 use jf_plugin_host::{self as host, CallError, Capability};
 
 use crate::sources::{Ctx, LIBRARY, source_item};
@@ -31,8 +32,19 @@ const ROOT_SHELVES: usize = 6;
 /// Songs not played for this long can be rediscovered.
 const REDISCOVER_AFTER_MS: i64 = 60 * 24 * 60 * 60 * 1000;
 
-fn wait<T>(reply: &host::Reply<T>) -> Result<T, CallError> {
-    reply.recv_timeout(CALL_WAIT).unwrap_or(Err(CallError::Timeout))
+/// Asks a source, and again for a few seconds while it is busy or out of reach (ADR-0053).
+fn ask<T>(
+    ctx: &Ctx,
+    plugin: &str,
+    patience: &mut Patience,
+    call: impl Fn(&host::PluginHost) -> host::Reply<T>,
+) -> Result<T, CallError> {
+    let ask = || {
+        call(&ctx.host)
+            .recv_timeout(CALL_WAIT)
+            .unwrap_or(Err(CallError::Timeout))
+    };
+    ctx.patiently(plugin, patience, || false, ask)
 }
 
 fn shelf_style(style: host::ShelfStyle) -> ShelfStyle {
@@ -51,14 +63,17 @@ pub(crate) fn source_shelves(ctx: &Ctx, plugin: &str) -> (Vec<host::Shelf>, Opti
     let Some(info) = host.plugin(plugin) else {
         return (Vec::new(), Some(format!("the source {plugin} is not installed")));
     };
+    let mut patience = Patience::short();
     if info.capabilities.contains(&Capability::Discover) {
-        match wait(&host.discover(plugin)) {
+        match ask(ctx, plugin, &mut patience, |host| host.discover(plugin)) {
             Ok(shelves) => {
                 return (
                     shelves.into_iter().filter(|s| !s.items.is_empty()).collect(),
                     None,
                 );
             }
+            // Making one takes many more requests, of a source that has too many already.
+            Err(e) if Hold::of(&e).is_some() => return (Vec::new(), Some(ctx.failure(plugin, &e))),
             Err(e) => tracing::info!(%plugin, error = %e, "no Discover page from the plugin; making one"),
         }
     }
@@ -66,7 +81,9 @@ pub(crate) fn source_shelves(ctx: &Ctx, plugin: &str) -> (Vec<host::Shelf>, Opti
     let mut errors = Vec::new();
     let first = |limit| host::PageRequest { cursor: None, limit };
     if info.capabilities.contains(&Capability::Recommendations) {
-        match wait(&host.recommendations_for_user(plugin, first(SHELF_ITEMS))) {
+        match ask(ctx, plugin, &mut patience, |host| {
+            host.recommendations_for_user(plugin, first(SHELF_ITEMS))
+        }) {
             Ok(found) if !found.items.is_empty() => shelves.push(host::Shelf {
                 id: "for_you".into(),
                 title: "For You".into(),
@@ -75,11 +92,13 @@ pub(crate) fn source_shelves(ctx: &Ctx, plugin: &str) -> (Vec<host::Shelf>, Opti
                 more: None,
             }),
             Ok(_) => {}
-            Err(e) => errors.push(e.to_string()),
+            Err(e) => errors.push(ctx.failure(plugin, &e)),
         }
     }
     if info.capabilities.contains(&Capability::Browse) {
-        match wait(&host.browse(plugin, None, first(50))) {
+        match ask(ctx, plugin, &mut patience, |host| {
+            host.browse(plugin, None, first(50))
+        }) {
             Ok(root) => {
                 ctx.remember(plugin, &root.items);
                 let (folders, loose): (Vec<host::Item>, Vec<host::Item>) = root
@@ -87,7 +106,9 @@ pub(crate) fn source_shelves(ctx: &Ctx, plugin: &str) -> (Vec<host::Shelf>, Opti
                     .into_iter()
                     .partition(|i| matches!(i.kind, host::ItemKind::Folder | host::ItemKind::Playlist));
                 for folder in folders.into_iter().take(ROOT_SHELVES) {
-                    match wait(&host.browse(plugin, Some(folder.clone()), first(SHELF_ITEMS))) {
+                    match ask(ctx, plugin, &mut patience, |host| {
+                        host.browse(plugin, Some(folder.clone()), first(SHELF_ITEMS))
+                    }) {
                         Ok(found) if !found.items.is_empty() => shelves.push(host::Shelf {
                             id: folder.id.clone(),
                             title: folder.title.clone(),
@@ -96,7 +117,7 @@ pub(crate) fn source_shelves(ctx: &Ctx, plugin: &str) -> (Vec<host::Shelf>, Opti
                             more: Some(folder.id),
                         }),
                         Ok(_) => {}
-                        Err(e) => errors.push(e.to_string()),
+                        Err(e) => errors.push(ctx.failure(plugin, &e)),
                     }
                 }
                 if !loose.is_empty() {
@@ -109,7 +130,7 @@ pub(crate) fn source_shelves(ctx: &Ctx, plugin: &str) -> (Vec<host::Shelf>, Opti
                     });
                 }
             }
-            Err(e) => errors.push(e.to_string()),
+            Err(e) => errors.push(ctx.failure(plugin, &e)),
         }
     }
     let error = shelves.is_empty().then(|| {

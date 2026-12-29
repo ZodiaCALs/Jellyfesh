@@ -1,7 +1,8 @@
-//! NetEase's word-timed lyrics ("YRC") as enhanced LRC.
+//! NetEase's word-timed lyrics ("YRC"), read, and written as enhanced LRC.
 //!
 //! NetEase sends word timing in a format of its own, which the core does not
-//! read, so the plugin converts it (ADR-0022 §6). A YRC line is a line stamp
+//! read, so the plugin converts it (ADR-0022 §6): to enhanced LRC here, or,
+//! with a translation or a romanisation, to TTML ([`crate::ttml`]). A YRC line is a line stamp
 //! `[start,duration]` followed by words, each `(start,duration,0)text`, all
 //! in milliseconds from the start of the song:
 //!
@@ -21,11 +22,9 @@
 //! and the line. Spaces stay where the words had them (CJK characters come
 //! without). Credit lines come as JSON, as in NetEase's LRC, and become
 //! plain timed lines, those without a time (`-1`) at the start of the song
-//! ([`crate::credits`]). A translation (LRC) goes under the line it translates,
-//! with the same stamp, which the core reads as a translation. Word stamps
-//! that start more than a second before their line are read as relative to
-//! it (the older karaoke form). Pieces that do not parse are left out, never
-//! guessed at.
+//! ([`crate::credits`]). Word stamps that start more than a second before
+//! their line are read as relative to it (the older karaoke form). Pieces
+//! that do not parse are left out, never guessed at.
 
 use std::collections::BTreeSet;
 
@@ -33,7 +32,7 @@ use jf_community_common::lrc;
 
 use crate::credits;
 
-/// A translation line belongs to a lyric line that starts this close to it.
+/// A line of a translation or romanisation belongs to a lyric line that starts this close to it.
 const TRANSLATION_SLACK_MS: u64 = 1000;
 /// Word stamps this much before their line are relative to it.
 const RELATIVE_SLACK_MS: u64 = 1000;
@@ -59,8 +58,14 @@ pub struct Line {
 }
 
 impl Line {
-    fn is_sung(&self) -> bool {
+    /// Whether it has word times: a credit has none.
+    pub fn is_sung(&self) -> bool {
         !self.words.is_empty()
+    }
+
+    /// When its last word ends.
+    pub fn end_ms(&self) -> Option<u64> {
+        self.words.iter().map(|w| w.end_ms).max()
     }
 
     fn sung_text(&self) -> String {
@@ -174,10 +179,11 @@ fn words(body: &str, line_start: u64) -> (Vec<Word>, String) {
     (out, clean(&leading))
 }
 
-/// Reads YRC text. Lines that are neither stamped lines nor JSON credits
-/// are skipped; credits come first, those without a time at the start of
-/// the song on stamps no sung line has ([`credits::place`]).
-pub fn parse(text: &str) -> Vec<Line> {
+/// Reads YRC text; `None` when it times no word. Lines that are neither
+/// stamped lines nor JSON credits are skipped; credits come first, those
+/// without a time at the start of the song on stamps no sung line has
+/// ([`credits::place`]).
+pub fn parse(text: &str) -> Option<Vec<Line>> {
     let mut lines = Vec::new();
     let mut found = Vec::new();
     for raw in text.lines() {
@@ -212,13 +218,14 @@ pub fn parse(text: &str) -> Vec<Line> {
     all.append(&mut lines);
     // In time order; lines with the same start keep theirs (a credit first).
     all.sort_by_key(|l| l.start_ms);
-    all
+    all.iter().any(Line::is_sung).then_some(all)
 }
 
-/// For each line, the translation line that starts closest to it (within a
-/// second), each used once. Empty lines, `//` (NetEase's "no translation
-/// here") and lines that repeat the original are left out.
-fn translations(lines: &[Line], translation: &lrc::Lrc) -> Vec<Option<String>> {
+/// For each line, the line of a translation or romanisation that starts
+/// closest to it (within a second), each used once. Empty lines, `//`
+/// (NetEase's "no translation here") and lines that repeat the original are
+/// left out.
+pub fn beside(lines: &[Line], translation: &lrc::Lrc) -> Vec<Option<String>> {
     let mut used = vec![false; translation.lines.len()];
     lines
         .iter()
@@ -239,42 +246,24 @@ fn translations(lines: &[Line], translation: &lrc::Lrc) -> Vec<Option<String>> {
         .collect()
 }
 
-/// The lines as enhanced LRC, with the translation's lines under theirs.
-pub fn render(lines: &[Line], translation: Option<&lrc::Lrc>) -> String {
-    let translated = translation.map_or_else(|| vec![None; lines.len()], |t| translations(lines, t));
+/// The lines as enhanced LRC.
+pub fn to_elrc(lines: &[Line]) -> String {
     let mut out = String::new();
-    for (line, translated) in lines.iter().zip(translated) {
-        let stamp = lrc::format_time(line.start_ms);
-        out.push_str(&format!("[{stamp}]"));
-        if line.is_sung() {
-            for word in &line.words {
-                out.push_str(&format!("<{}>{}", lrc::format_time(word.start_ms), word.text));
-                if word.space_after {
-                    out.push(' ');
-                }
+    for line in lines {
+        out.push_str(&format!("[{}]", lrc::format_time(line.start_ms)));
+        for word in &line.words {
+            out.push_str(&format!("<{}>{}", lrc::format_time(word.start_ms), word.text));
+            if word.space_after {
+                out.push(' ');
             }
-            let end = line.words.iter().map(|w| w.end_ms).max().unwrap_or(line.start_ms);
-            out.push_str(&format!("<{}>", lrc::format_time(end)));
-        } else {
-            out.push_str(&line.text);
+        }
+        match line.end_ms() {
+            Some(end) => out.push_str(&format!("<{}>", lrc::format_time(end))),
+            None => out.push_str(&line.text),
         }
         out.push('\n');
-        if let Some(text) = translated {
-            out.push_str(&format!("[{stamp}]{text}\n"));
-        }
     }
     out
-}
-
-/// Enhanced LRC from YRC and an optional translation in LRC, or `None` when
-/// the YRC times no word.
-pub fn to_elrc(yrc: &str, translation: Option<&str>) -> Option<String> {
-    let lines = parse(yrc);
-    if !lines.iter().any(Line::is_sung) {
-        return None;
-    }
-    let translation = translation.map(lrc::parse).filter(lrc::Lrc::is_synced);
-    Some(render(&lines, translation.as_ref()))
 }
 
 #[cfg(test)]
@@ -295,7 +284,8 @@ mod tests {
 
     #[test]
     fn words_keep_their_spaces_and_order() {
-        let lines = parse("[1000,2000](1000,300,0)Hold (1300,200,0)on (1500,100,0) (1600,900,0)(tight)ly\n");
+        let lines =
+            parse("[1000,2000](1000,300,0)Hold (1300,200,0)on (1500,100,0) (1600,900,0)(tight)ly\n").unwrap();
         let words: Vec<(&str, u64, u64, bool)> = lines[0]
             .words
             .iter()
@@ -314,7 +304,7 @@ mod tests {
 
     #[test]
     fn relative_word_stamps_are_moved_to_the_line() {
-        let lines = parse("[60000,1000](0,400,0)Mo(400,600,0)ment\n");
+        let lines = parse("[60000,1000](0,400,0)Mo(400,600,0)ment\n").unwrap();
         assert_eq!(lines[0].words[0].start_ms, 60_000);
         assert_eq!(lines[0].words[1].end_ms, 61_000);
     }
@@ -322,24 +312,21 @@ mod tests {
     #[test]
     fn credits_without_a_time_start_the_song() {
         // The credit line Jellyfesh v0.1.1 showed raw (NetEase's time -1), with a sung line.
-        let elrc = to_elrc(
+        let lines = parse(
             "{\"t\":-1,\"c\":[{\"tx\":\"作曲: \"},{\"tx\":\"Alexander Hansen\"}]}\n\
              [2000,1000](2000,500,0)Hold (2500,500,0)on\n",
-            None,
-        );
+        )
+        .unwrap();
         assert_eq!(
-            elrc.as_deref(),
-            Some("[00:00.00]作曲: Alexander Hansen\n[00:02.00]<00:02.00>Hold <00:02.50>on<00:03.00>\n")
+            to_elrc(&lines),
+            "[00:00.00]作曲: Alexander Hansen\n[00:02.00]<00:02.00>Hold <00:02.50>on<00:03.00>\n"
         );
     }
 
     #[test]
     fn nothing_timed_is_none() {
-        assert_eq!(to_elrc("", None), None);
-        assert_eq!(
-            to_elrc("{\"t\":0,\"c\":[{\"tx\":\"作词: Someone\"}]}\n", None),
-            None
-        );
-        assert_eq!(to_elrc("[00:01.00]An LRC line\n", None), None);
+        assert_eq!(parse(""), None);
+        assert_eq!(parse("{\"t\":0,\"c\":[{\"tx\":\"作词: Someone\"}]}\n"), None);
+        assert_eq!(parse("[00:01.00]An LRC line\n"), None);
     }
 }
