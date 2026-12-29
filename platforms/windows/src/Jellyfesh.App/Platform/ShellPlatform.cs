@@ -18,7 +18,6 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
     private ContentDialog? _open;
     private ContentDialog? _guide;
     private bool _steppedAside;
-    private int _instead;
     private int _over;
 
     /// <summary>The dialog that is open.</summary>
@@ -176,7 +175,6 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             return ContentDialogResult.None;
         }
 
-        var instead = false;
         if (_open is not null)
         {
             if (_guide is null || _open != _guide)
@@ -185,8 +183,6 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             }
 
             // The guide gives its place to what was opened from it (ShowGuideAsync).
-            instead = true;
-            _instead++;
             _steppedAside = true;
             _guide.Hide();
             for (var i = 0; i < 50 && _open is not null; i++)
@@ -211,10 +207,6 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         finally
         {
             _open = null;
-            if (instead)
-            {
-                _instead--;
-            }
         }
     }
 
@@ -235,7 +227,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
                 while (_steppedAside)
                 {
                     await Task.Delay(150); // one may follow another: how to sign in, then the sign-in
-                    if (_instead == 0)
+                    if (_open is null)
                     {
                         break;
                     }
