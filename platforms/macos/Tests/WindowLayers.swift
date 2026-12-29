@@ -1,6 +1,6 @@
 // What the app's layers have at a place of a window, for diagnostics.txt. The window server of GitHub's macOS 15
-// machines leaves parts of some shapes with a shadow out of its pictures (a capsule's round ends, a card's fill):
-// a scene that asks about such a place (`ScreenshotScene.looksAt`) tells that from a shape the app does not have.
+// machines has left things out of its pictures that the app has (docs/macos.md, "Pictures"): a scene that asks
+// about such a place (`ScreenshotScene.looksAt`) tells the two apart.
 
 import AppKit
 import QuartzCore
