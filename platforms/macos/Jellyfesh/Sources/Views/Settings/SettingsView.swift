@@ -15,8 +15,6 @@ struct SettingsPage: View {
 
     /// Settings' column, as wide as the web's (`layout.reading`).
     static let readingWidth: CGFloat = Tokens.Layout.reading
-    /// Room beside the cards for their shadows, inside the list that scrolls: the cards line up with the title.
-    static let cardMargin: CGFloat = 20
 
     var body: some View {
         @Bindable var model = model
@@ -36,8 +34,7 @@ struct SettingsPage: View {
             .padding(.top, look.spacing(Tokens.Space.s6))
 
             section(model.settingsTab)
-                .frame(maxWidth: Self.readingWidth + 2 * Self.cardMargin, maxHeight: .infinity, alignment: .top)
-                .padding(.horizontal, max(0, margin - Self.cardMargin))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .id(model.settingsTab)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -7,17 +7,20 @@
 
 import SwiftUI
 
-/// A section's groups, one under another, in Settings' column.
+/// A section's groups, one under another, in Settings' column. The list is as wide as the page, so it scrolls
+/// under the pointer anywhere and its bar stands at the window's edge.
 struct SettingsCardsColumn<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.look) private var look
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s5) {
                 content
             }
-            // Their edges line up with the title, and their shadows are not cut.
-            .padding(.horizontal, SettingsPage.cardMargin)
+            .frame(maxWidth: SettingsPage.readingWidth, alignment: .leading)
+            // In line with the title over them.
+            .padding(.horizontal, look.spacing(Tokens.Space.s7))
             .padding(.top, Tokens.Space.s5)
             .padding(.bottom, Tokens.Space.s7)
             .frame(maxWidth: .infinity, alignment: .leading)
