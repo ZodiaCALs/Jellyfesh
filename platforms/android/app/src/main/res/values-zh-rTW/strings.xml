@@ -515,6 +515,24 @@
     <string name="welcome_privacy_server">如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。</string>
     <string name="welcome_continue">繼續</string>
     <string name="about_welcome_guide">歡迎指南…</string>
+    <!-- v0.1.2: the plugin guide (ADR-0048; docs/ui.md, "Plugin Guide"). -->
+    <string name="plugin_guide_title">管理外掛</string>
+    <string name="about_plugin_guide">外掛指南…</string>
+    <string name="plugin_guide_skip">略過</string>
+    <string name="plugin_guide_page">第 %1$d 頁，共 %2$d 頁</string>
+    <string name="plugin_guide_what_title">什麼是外掛</string>
+    <string name="plugin_guide_what">Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。</string>
+    <string name="plugin_guide_sources">**來源**播放你自己的伺服器或某項服務中的音樂。</string>
+    <string name="plugin_guide_extensions">**延伸功能**加入功能，例如 AI 歌詞和自訂。</string>
+    <string name="plugin_guide_reach">外掛只能連線到它列出的位址，絕不會接觸你的檔案。</string>
+    <string name="plugin_guide_add">選擇一項服務，然後登入。之後可以在「來源」中新增更多。</string>
+    <string name="plugin_guide_unofficial">有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許之前保持關閉。</string>
+    <string name="plugin_guide_manage_title">開啟、更新和解除安裝</string>
+    <string name="plugin_guide_manage">關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更新。</string>
+    <string name="plugin_guide_remove">要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。</string>
+    <string name="plugin_guide_install_title">從檔案安裝</string>
+    <string name="plugin_guide_install">一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。</string>
+    <string name="plugin_guide_where">這些都在「設定 › 來源」和「設定 › 延伸功能」中。</string>
     <string name="customize_row">自訂…</string>
     <string name="customize_row_desc">圓角、玻璃效果、字體、歌詞樣式和版面。</string>
     <string name="ai_api_key_added">已加入 API 金鑰</string>

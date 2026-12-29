@@ -515,6 +515,24 @@
     <string name="welcome_privacy_server">Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。</string>
     <string name="welcome_continue">続ける</string>
     <string name="about_welcome_guide">ウェルカムガイド…</string>
+    <!-- v0.1.2: the plugin guide (ADR-0048; docs/ui.md, "Plugin Guide"). -->
+    <string name="plugin_guide_title">プラグインの管理</string>
+    <string name="about_plugin_guide">プラグインガイド…</string>
+    <string name="plugin_guide_skip">スキップ</string>
+    <string name="plugin_guide_page">%2$d ページ中 %1$d ページ目</string>
+    <string name="plugin_guide_what_title">プラグインとは</string>
+    <string name="plugin_guide_what">Jellyfesh はフォルダにある音楽を再生します。それ以外はプラグインが加えます。</string>
+    <string name="plugin_guide_sources">**ソース**は、自分のサーバーやサービスの音楽を再生します。</string>
+    <string name="plugin_guide_extensions">**拡張機能**は、AI 歌詞やカスタマイズなどの機能を加えます。</string>
+    <string name="plugin_guide_reach">プラグインが接続できるのは、自身が示しているアドレスだけです。あなたのファイルには触れません。</string>
+    <string name="plugin_guide_add">サービスを選んでサインインします。後から「ソース」でさらに追加できます。</string>
+    <string name="plugin_guide_unofficial">公式の接続方法がないサービスもあります。非公式プラグインはサービスの許可なく接続するため、許可するまでオフのままです。</string>
+    <string name="plugin_guide_manage_title">オン、アップデート、アンインストール</string>
+    <string name="plugin_guide_manage">プラグインをオフにしても、サインインと設定は残ります。Jellyfesh に付属するプラグインは、Jellyfesh と一緒にアップデートされます。</string>
+    <string name="plugin_guide_remove">削除するには、「設定」でそのプラグインの下にある「アンインストール…」を選びます。</string>
+    <string name="plugin_guide_install_title">ファイルからインストール</string>
+    <string name="plugin_guide_install">プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。</string>
+    <string name="plugin_guide_where">これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。</string>
     <string name="customize_row">カスタマイズ…</string>
     <string name="customize_row_desc">角、ガラス、文字、歌詞のスタイル、レイアウト。</string>
     <string name="ai_api_key_added">API キーを追加済み</string>

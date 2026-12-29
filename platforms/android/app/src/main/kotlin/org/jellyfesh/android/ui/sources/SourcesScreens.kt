@@ -116,6 +116,7 @@ import org.jellyfesh.android.ui.components.ChoiceRow
 import org.jellyfesh.logic.sources.Accounts
 import org.jellyfesh.logic.sources.BrowseModel
 import org.jellyfesh.logic.sources.BrowseState
+import org.jellyfesh.logic.settings.SettingsEdits
 import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.sources.Links
 import org.jellyfesh.logic.sources.SourceItems
@@ -309,6 +310,57 @@ fun rememberUnofficialWarning(): UnofficialWarning {
     val overlays = LocalOverlays.current
     val context = LocalContext.current
     return remember(overlays, context) { UnofficialWarning(overlays, context) }
+}
+
+/**
+ * Allow Unofficial Plugins' switch (Settings › Sources, the plugin guide): the first time it turns on it
+ * shows the one warning (ADR-0033); on, every unofficial plugin is on with no question of its own.
+ */
+@Composable
+fun AllowUnofficialSwitch(state: CoreState) {
+    val graph = LocalGraph.current
+    val warning = rememberUnofficialWarning()
+    JfSwitch(state.settings.allowCommunityPlugins, { on ->
+        when (UnofficialPlugins.step(on, state.sources.communityWarning)) {
+            UnofficialPlugins.Step.Warn -> warning.show { graph.send(Command.AllowCommunityPlugins) }
+            UnofficialPlugins.Step.Allow -> graph.send(Command.AllowCommunityPlugins)
+            UnofficialPlugins.Step.TurnOff -> graph.send(SettingsEdits.set(state.settings) { copy(allowCommunityPlugins = false) })
+        }
+    })
+}
+
+/**
+ * An installed plugin: its icon, name and badge with Enabled (Settings › Sources › Installed, the plugin
+ * guide). An unofficial plugin's switch works while Allow Unofficial Plugins is on and asks nothing
+ * (ADR-0033); a source the core calls local asks for Local Network access (Android 17).
+ */
+@Composable
+fun PluginHead(plugin: PluginSummary, modifier: Modifier = Modifier) {
+    val graph = LocalGraph.current
+    val localNetwork = LocalLocalNetwork.current
+    val enabledLabel = stringResource(R.string.source_enabled)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PluginIcon(plugin.name, plugin.icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            JfText(plugin.name, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize, fontWeight = FontWeight.SemiBold), maxLines = 2)
+            Badge(
+                stringResource(if (plugin.badge == PluginBadge.Official) R.string.badge_official else R.string.badge_community),
+                warning = plugin.badge == PluginBadge.Community,
+            )
+        }
+        JfSwitch(
+            plugin.enabled,
+            { on ->
+                val send = {
+                    graph.send(Command.SetPluginEnabled(plugin.id, on))
+                    Unit
+                }
+                if (on && localNetwork != null) localNetwork.beforeConnecting(plugin.name, plugin.localNetwork, send) else send()
+            },
+            Modifier.semantics { contentDescription = enabledLabel },
+            enabled = UnofficialPlugins.canSwitch(plugin, graph.store.state.value.sources),
+        )
+    }
 }
 
 /**
@@ -522,49 +574,24 @@ private fun SourceAccounts(plugin: PluginSummary) {
 
 /**
  * One installed source in Settings › Sources › Installed, inline as on Jellyfesh Web (docs/ui.md,
- * "Settings"): its icon, name and badge with Enabled; "Version 1.2.0 · Author"; "Signed in as …"
- * or "Not signed in"; then Sign In (each way it offers) or Sign Out, Settings (its own settings,
- * with Save, in a sheet) and Uninstall…, which asks first. An unofficial plugin's Enabled works while
- * Allow Unofficial Plugins is on and asks nothing (ADR-0033); a source the core calls local asks for
- * Local Network access (Android 17).
+ * "Settings"): its icon, name and badge with Enabled ([PluginHead]); "Version 1.2.0 · Author"; "Signed in
+ * as …" or "Not signed in"; then Sign In (each way it offers) or Sign Out, Settings (its own settings,
+ * with Save, in a sheet) and Uninstall…, which asks first.
  */
 @Composable
 fun InstalledSource(plugin: PluginSummary, modifier: Modifier = Modifier) {
     val graph = LocalGraph.current
     val overlays = LocalOverlays.current
-    val localNetwork = LocalLocalNetwork.current
     val signIn = rememberSignIn()
     val addAccount = rememberAddAccount(plugin)
     val colors = Jf.colors
     val uninstallTitle = stringResource(R.string.source_uninstall_title, plugin.name)
     val uninstallBody = stringResource(R.string.source_uninstall_body)
     val uninstallLabel = stringResource(R.string.action_uninstall)
-    val enabledLabel = stringResource(R.string.source_enabled)
     val signInTitle = stringResource(R.string.sign_in_title, plugin.name)
     val methodLabels = plugin.authMethods.map { stringResource(signInLabel(it)) }
-    fun turnOn(commands: List<Command>) {
-        val send = { commands.forEach(graph::send) }
-        if (localNetwork == null) send() else localNetwork.beforeConnecting(plugin.name, plugin.localNetwork, send)
-    }
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PluginIcon(plugin.name, plugin.icon)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                JfText(plugin.name, style = JfType.listTitle.copy(fontSize = JfType.body.fontSize, fontWeight = FontWeight.SemiBold), maxLines = 2)
-                Badge(
-                    stringResource(if (plugin.badge == PluginBadge.Official) R.string.badge_official else R.string.badge_community),
-                    warning = plugin.badge == PluginBadge.Community,
-                )
-            }
-            JfSwitch(
-                plugin.enabled,
-                { on ->
-                    if (on) turnOn(listOf(Command.SetPluginEnabled(plugin.id, true))) else graph.send(Command.SetPluginEnabled(plugin.id, false))
-                },
-                Modifier.semantics { contentDescription = enabledLabel },
-                enabled = UnofficialPlugins.canSwitch(plugin, graph.store.state.value.sources),
-            )
-        }
+        PluginHead(plugin)
         JfText(stringResource(R.string.source_version, plugin.version, plugin.author), style = JfType.caption, color = colors.ink50)
         val account = plugin.account
         when {

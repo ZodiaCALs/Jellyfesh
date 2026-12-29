@@ -66,6 +66,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import org.jellyfesh.android.AppGraph
 import org.jellyfesh.android.CoreStartup
@@ -95,7 +96,9 @@ import org.jellyfesh.android.ui.search.SearchScreen
 import org.jellyfesh.android.ui.settings.ExtensionScreen
 import org.jellyfesh.android.ui.settings.SettingsScreen
 import org.jellyfesh.android.ui.settings.TrialBar
+import org.jellyfesh.android.ui.settings.rememberPluginGuide
 import org.jellyfesh.android.ui.settings.rememberWelcomeGuide
+import org.jellyfesh.logic.settings.PluginGuideModel
 import org.jellyfesh.logic.settings.WelcomeModel
 import org.jellyfesh.android.ui.signals.SignalMessages
 import org.jellyfesh.android.ui.sources.SourceBrowseScreen
@@ -244,6 +247,17 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
     val welcome = rememberWelcomeGuide()
     val welcomeDue = WelcomeModel.due(state)
     LaunchedEffect(welcomeDue) { if (welcomeDue) welcome.open() }
+    // Then the plugin guide, once too (ADR-0048), when nothing else is open.
+    val pluginGuide = rememberPluginGuide()
+    var pluginGuideShown by rememberSaveable { mutableStateOf(false) }
+    val pluginGuideDue = PluginGuideModel.due(state) && !pluginGuideShown && !overlays.isOpen
+    LaunchedEffect(pluginGuideDue) {
+        if (!pluginGuideDue) return@LaunchedEffect
+        // The sheet before it has slid away.
+        delay(GUIDE_PAUSE_MS)
+        pluginGuideShown = true
+        pluginGuide.open()
+    }
     // A CSV import's progress and result (v0.0.10).
     org.jellyfesh.android.ui.library.PlaylistImportSheets()
     val rise = with(LocalDensity.current) { SwitchMotion.PAGE_RISE_DP.dp.roundToPx() }
@@ -407,6 +421,9 @@ private fun rememberTouchExploration(): Boolean {
     }
     return on
 }
+
+/** Between a sheet that closed and the guide that opens by itself after it. */
+private const val GUIDE_PAUSE_MS = 400L
 
 /** Settings' page, whatever section it shows: changing sections is no page change. */
 private object SETTINGS_PAGE

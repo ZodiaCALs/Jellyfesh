@@ -63,6 +63,15 @@ line plays from it, and TalkBack says so. The pane fades at its top and bottom o
   so also on a phone turned on its side; both rows are looks to try (ADR-0046).
 * **The bar of a look being tried** stands on the player, a part of the window's floating chrome.
 
+### Plugin guide (ADR-0048)
+
+`ui/settings/PluginGuideSheet.kt`, with its rules in `settings/PluginGuideModel.kt`: "Managing Plugins", a
+sheet of five pages (four in a store build), each with the control of Settings itself (`PresetRow`,
+`AllowUnofficialSwitch`, `PluginHead`, the installer). It opens once, after the welcome guide and when nothing
+else is open; Plugin Guide… opens it again, beside the title of Settings › Sources and Settings › Extensions and
+under Welcome Guide… in About. The pages turn with a swipe, the buttons, or the arrow keys. A sheet can **stay**
+under one opened from it (`Overlays.showSheet(stays = true)`): the steps of a sign-in come back to the guide.
+
 ## v0.0.8: Jellyfesh Web's layout (ADR-0023)
 
 The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; the rules are in

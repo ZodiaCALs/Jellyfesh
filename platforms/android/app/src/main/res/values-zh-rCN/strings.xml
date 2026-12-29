@@ -515,6 +515,24 @@
     <string name="welcome_privacy_server">如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。</string>
     <string name="welcome_continue">继续</string>
     <string name="about_welcome_guide">欢迎指南…</string>
+    <!-- v0.1.2: the plugin guide (ADR-0048; docs/ui.md, "Plugin Guide"). -->
+    <string name="plugin_guide_title">管理插件</string>
+    <string name="about_plugin_guide">插件指南…</string>
+    <string name="plugin_guide_skip">跳过</string>
+    <string name="plugin_guide_page">第 %1$d 页，共 %2$d 页</string>
+    <string name="plugin_guide_what_title">什么是插件</string>
+    <string name="plugin_guide_what">Jellyfesh 播放你文件夹中的音乐，其余的由插件添加。</string>
+    <string name="plugin_guide_sources">**来源**播放你自己的服务器或某项服务中的音乐。</string>
+    <string name="plugin_guide_extensions">**扩展**添加功能，例如 AI 歌词和自定义。</string>
+    <string name="plugin_guide_reach">插件只能访问它列出的地址，绝不会接触你的文件。</string>
+    <string name="plugin_guide_add">选择一项服务，然后登录。以后可以在“来源”中添加更多。</string>
+    <string name="plugin_guide_unofficial">有些服务没有官方的接入方式。非官方插件未经这些服务许可就会连接，因此在你允许之前保持关闭。</string>
+    <string name="plugin_guide_manage_title">开启、更新和卸载</string>
+    <string name="plugin_guide_manage">关闭插件后，它的登录和设置仍会保留。Jellyfesh 自带的插件会随 Jellyfesh 一起更新。</string>
+    <string name="plugin_guide_remove">要移除插件，请在“设置”中该插件下方选择“卸载…”。</string>
+    <string name="plugin_guide_install_title">从文件安装</string>
+    <string name="plugin_guide_install">一个插件就是一个 .jfpkg 文件。请只安装你信任其作者的插件：Jellyfesh 不会检查非官方插件。</string>
+    <string name="plugin_guide_where">这些都在“设置 › 来源”和“设置 › 扩展”中。</string>
     <string name="customize_row">自定义…</string>
     <string name="customize_row_desc">圆角、玻璃效果、字体、歌词样式和布局。</string>
     <string name="ai_api_key_added">已添加 API 密钥</string>

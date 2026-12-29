@@ -85,10 +85,10 @@ import org.jellyfesh.android.ui.data.rememberQuery
 import org.jellyfesh.android.ui.library.listPadding
 import org.jellyfesh.android.ui.library.rememberLibraryAccess
 import org.jellyfesh.android.ui.nav.LocalNav
+import org.jellyfesh.android.ui.sources.AllowUnofficialSwitch
 import org.jellyfesh.android.ui.sources.InstalledSource
 import org.jellyfesh.android.ui.sources.PresetRow
 import org.jellyfesh.android.ui.sources.rememberConnectSheet
-import org.jellyfesh.android.ui.sources.rememberUnofficialWarning
 import org.jellyfesh.android.ui.sources.rememberPluginInstaller
 import org.jellyfesh.android.ui.theme.ProBadge
 import org.jellyfesh.android.ui.theme.ButtonStyle
@@ -148,7 +148,6 @@ import org.jellyfesh.logic.settings.SettingsEdits
 import org.jellyfesh.logic.settings.TrialModel
 import org.jellyfesh.logic.settings.SettingsGroup
 import org.jellyfesh.logic.settings.SettingsLayout
-import org.jellyfesh.logic.sources.UnofficialPlugins
 import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.logic.theme.AccentChoices
@@ -175,7 +174,13 @@ fun SettingsScreen(section: SettingsSection, state: CoreState) {
     val nav = LocalNav.current
     if (section == SettingsSection.Appearance) UndoTrialWhenLeft(section, state.trial)
     LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "title") { ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) }
+        item(key = "title") {
+            val guide = rememberPluginGuide()
+            ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
+                // Where the plugins are, their guide is a button away (ADR-0048).
+                if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
+            }
+        }
         item(key = "sections") {
             PillTabs(
                 options = SettingsSection.entries,
@@ -1635,27 +1640,13 @@ private fun LazyListScope.installed(state: CoreState) {
 }
 
 /**
- * Unofficial Plugins: what they are, and Allow Unofficial Plugins, which shows its one warning the
- * first time it turns on (ADR-0033); on, every unofficial plugin is on with no question of its own.
- * Not in store builds, which allow no unofficial plugins (`can_install_plugins` false).
+ * Unofficial Plugins: what they are, and Allow Unofficial Plugins ([AllowUnofficialSwitch]). Not in store builds, which allow no unofficial plugins (`can_install_plugins` false).
  */
 private fun LazyListScope.communityPlugins(state: CoreState) {
     if (!state.sources.canInstallPlugins) return
-    val settings = state.settings
     item(key = "community") {
-        val graph = LocalGraph.current
-        val edit = rememberEdit(settings)
-        val warning = rememberUnofficialWarning()
         SettingsCard(stringResource(R.string.community_plugins)) {
-            SettingRow(stringResource(R.string.allow_community), description = stringResource(R.string.allow_community_desc)) {
-                JfSwitch(settings.allowCommunityPlugins, { on ->
-                    when (UnofficialPlugins.step(on, state.sources.communityWarning)) {
-                        UnofficialPlugins.Step.Warn -> warning.show { graph.send(Command.AllowCommunityPlugins) }
-                        UnofficialPlugins.Step.Allow -> graph.send(Command.AllowCommunityPlugins)
-                        UnofficialPlugins.Step.TurnOff -> edit { copy(allowCommunityPlugins = false) }
-                    }
-                })
-            }
+            SettingRow(stringResource(R.string.allow_community), description = stringResource(R.string.allow_community_desc)) { AllowUnofficialSwitch(state) }
         }
     }
 }
@@ -1673,12 +1664,17 @@ private fun LazyListScope.about() {
         val core = rememberQuery(Unit) { it.libraryVersion() }
         val links = remember { AboutInfo.links(BuildConfig.WEBSITE) }
         val welcome = rememberWelcomeGuide()
+        val plugins = rememberPluginGuide()
         SettingsCard(null) {
             SettingRow(stringResource(R.string.about_version_title)) {
                 JfText(AboutInfo.version(BuildConfig.VERSION_NAME, core.ok), style = JfType.small, color = Jf.colors.ink70)
             }
             Divider()
-            SettingRow(stringResource(R.string.about_welcome_guide), onClick = { welcome.open() }) {
+            SettingRow(stringResource(R.string.about_welcome_guide), onClick = welcome::open) {
+                JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink30, size = 18.dp)
+            }
+            Divider()
+            SettingRow(stringResource(R.string.about_plugin_guide), onClick = plugins::open) {
                 JfIcon(R.drawable.ic_chevron_right, Jf.colors.ink30, size = 18.dp)
             }
             if (links != null) {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -34,7 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +82,9 @@ internal sealed interface DialogSpec {
     data class Prompt(val title: String, val label: String, val initial: String, val confirm: String, val onConfirm: (String) -> Unit) : DialogSpec
 }
 
+/** A sheet: its [title], what it draws, what closing it tells its owner, and whether it [stays] under others. */
+internal class SheetSpec(val title: String?, val content: SheetContent, val onClose: (() -> Unit)?, val stays: Boolean)
+
 /**
  * Sheets, dialogs and short messages over the app, drawn in-app. Sheets (the song menu, More, the
  * quality menu) open on the Panel Material (solid Cloud, or Frosted where chosen, v0.0.10);
@@ -88,8 +94,10 @@ internal sealed interface DialogSpec {
  */
 @Stable
 class Overlays {
-    internal var sheet by mutableStateOf<SheetContent?>(null)
-    internal var sheetTitle by mutableStateOf<String?>(null)
+    internal var sheet by mutableStateOf<SheetSpec?>(null)
+
+    /** The sheet that comes back when the one opened from it has closed. */
+    private var under: SheetSpec? = null
     internal var dialog by mutableStateOf<DialogSpec?>(null)
     internal val messages = mutableStateListOf<String>()
     /** A message that stays while something runs, with Cancel (a Shuffle gathering a list, ADR-0044). */
@@ -97,20 +105,22 @@ class Overlays {
 
     val isOpen: Boolean get() = sheet != null || dialog != null
 
-    /** What closing the shown sheet tells its owner: Back, a tap outside, or its own Done. */
-    private var sheetClosed: (() -> Unit)? = null
-
-    fun showSheet(title: String?, onClose: (() -> Unit)? = null, content: SheetContent) {
-        sheetTitle = title
-        sheet = content
-        sheetClosed = onClose
+    /**
+     * Shows a sheet in place of the one shown. [onClose] hears that it closed: by Back, a tap outside, or its
+     * own Done. One that [stays] comes back when a sheet opened from it has closed (the plugin guide, after
+     * the steps of a sign-in).
+     */
+    fun showSheet(title: String?, onClose: (() -> Unit)? = null, stays: Boolean = false, content: SheetContent) {
+        val now = sheet
+        if (now?.stays == true) under = now
+        sheet = SheetSpec(title, content, onClose, stays)
     }
 
     fun dismissSheet() {
-        val closed = sheetClosed
-        sheetClosed = null
-        sheet = null
-        closed?.invoke()
+        val closed = sheet ?: return
+        sheet = under
+        under = null
+        closed.onClose?.invoke()
     }
 
     /** An action sheet: a title, an optional subtitle and a list of actions. */
@@ -155,6 +165,12 @@ class Overlays {
 }
 
 val LocalOverlays = staticCompositionLocalOf<Overlays> { error("Overlays are missing") }
+
+/** The highest a sheet gets; a taller one scrolls. */
+private val SheetHeight = 640.dp
+
+/** How high a sheet can be in this window, for one that keeps its height from page to page. */
+val LocalSheetHeight = compositionLocalOf { SheetHeight }
 
 @Composable
 fun OverlayHost(overlays: Overlays, bottomInset: androidx.compose.ui.unit.Dp) {
@@ -225,9 +241,10 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
                 .clickable(remember { MutableInteractionSource() }, indication = null) { overlays.dismissSheet() },
         )
     }
-    var lastSheet by remember { mutableStateOf<SheetContent?>(null) }
+    var lastSheet by remember { mutableStateOf<SheetSpec?>(null) }
     if (sheet != null) lastSheet = sheet
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        val most = minOf(SheetHeight, maxHeight)
         AnimatedVisibility(
             sheet != null,
             // It slides up; under reduced motion it fades in where it rests.
@@ -236,28 +253,30 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
             exit = slideOutVertically(JfMotion.exit(Tokens.Motion.dur1Ms, reduce)) { it } +
                 fadeOut(JfMotion.fadeOut(Tokens.Motion.dur1Ms, reduce)),
         ) {
-            val content = lastSheet
-            val title = overlays.sheetTitle
-            Column(
-                Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
-                    .panelSurface(roundedTop(24.dp))
-                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                    .semantics { if (title != null) paneTitle = title }
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .imePadding()
-                    .heightIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 12.dp, bottom = 12.dp),
-            ) {
-                // The grabber.
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).background(colors.lineStrong, RoundedCornerShape(2.dp)).padding(horizontal = 18.dp, vertical = 2.dp))
-                if (title != null) {
-                    JfText(title, style = JfType.heading, maxLines = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            val shown = lastSheet ?: return@AnimatedVisibility
+            // One sheet after another is another sheet, scrolled to its top.
+            key(shown) {
+                Column(
+                    Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        // Menus and sheets open on the Panel Material: solid Cloud, or Frosted (v0.0.10).
+                        .panelSurface(roundedTop(24.dp))
+                        .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                        .semantics { if (shown.title != null) paneTitle = shown.title }
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .imePadding()
+                        .heightIn(max = SheetHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 12.dp, bottom = 12.dp),
+                ) {
+                    // The grabber.
+                    Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).background(colors.lineStrong, RoundedCornerShape(2.dp)).padding(horizontal = 18.dp, vertical = 2.dp))
+                    if (shown.title != null) {
+                        JfText(shown.title, style = JfType.heading, maxLines = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                    }
+                    CompositionLocalProvider(LocalSheetHeight provides most) { shown.content(this) { overlays.dismissSheet() } }
                 }
-                content?.invoke(this) { overlays.dismissSheet() }
             }
         }
     }

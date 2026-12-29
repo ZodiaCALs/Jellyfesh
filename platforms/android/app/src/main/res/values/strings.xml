@@ -558,6 +558,24 @@
     <string name="welcome_privacy_server">If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.</string>
     <string name="welcome_continue">Continue</string>
     <string name="about_welcome_guide">Welcome Guide…</string>
+    <!-- v0.1.2: the plugin guide (ADR-0048; docs/ui.md, "Plugin Guide"). -->
+    <string name="plugin_guide_title">Managing Plugins</string>
+    <string name="about_plugin_guide">Plugin Guide…</string>
+    <string name="plugin_guide_skip">Skip</string>
+    <string name="plugin_guide_page">Page %1$d of %2$d</string>
+    <string name="plugin_guide_what_title">What Plugins Are</string>
+    <string name="plugin_guide_what">Jellyfesh plays the music in your folders. Plugins add the rest.</string>
+    <string name="plugin_guide_sources">**Sources** play music from your own server or a service.</string>
+    <string name="plugin_guide_extensions">**Extensions** add features, such as AI Lyrics and Customize.</string>
+    <string name="plugin_guide_reach">A plugin can reach only the addresses it lists, and never your files.</string>
+    <string name="plugin_guide_add">Choose a service, then sign in. You can add more later in Sources.</string>
+    <string name="plugin_guide_unofficial">Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them.</string>
+    <string name="plugin_guide_manage_title">Turn On, Update and Uninstall</string>
+    <string name="plugin_guide_manage">Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it.</string>
+    <string name="plugin_guide_remove">To remove one, choose Uninstall… under it in Settings.</string>
+    <string name="plugin_guide_install_title">Install from a File</string>
+    <string name="plugin_guide_install">A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones.</string>
+    <string name="plugin_guide_where">You find all of this in Settings › Sources and Settings › Extensions.</string>
     <string name="customize_row">Customize…</string>
     <string name="customize_row_desc">Corners, glass, type, lyrics style and layout.</string>
     <string name="ai_api_key_added">API Key Added</string>

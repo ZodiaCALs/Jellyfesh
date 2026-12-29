@@ -94,6 +94,9 @@ class ScreenshotTest {
             Shot("home-compact-phone-dark", "$PHONE-night-xhdpi", NavState(), laidOut(home = HomeLayout.Compact)),
             Shot("home-compact-wide-light", "$WIDE-notnight-hdpi", NavState(), laidOut(home = HomeLayout.Compact)),
             Shot("home-compact-top-bar-wide-dark", "$WIDE-night-hdpi", NavState(), laidOut(Navigation.TopBar, HomeLayout.Compact)),
+            // The plugin guide's first page, as it opens by itself once the welcome guide has been seen (ADR-0048).
+            Shot("plugin-guide-phone-light", "$PHONE-notnight-xhdpi", NavState(), SampleState(settings = Settings(welcomeSeen = true))),
+            Shot("plugin-guide-wide-dark", "$WIDE-night-hdpi", NavState(), SampleState(settings = Settings(welcomeSeen = true))),
         ) + SettingsSection.entries.drop(1).flatMap { section ->
             val name = "settings-${section.name.lowercase()}"
             listOf(
