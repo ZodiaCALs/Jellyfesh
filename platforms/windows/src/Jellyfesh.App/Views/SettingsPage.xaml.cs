@@ -225,6 +225,13 @@ public sealed partial class SettingsPage : JfPage
     internal void ScrollToForSmokeTest(string group) =>
         (FindName(group) as FrameworkElement)?.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = false });
 
+    /// <summary>The section shown from this far down; false when it is not that long.</summary>
+    internal bool ScrollToForSmokeTest(double offset)
+    {
+        Scroller.ChangeView(null, offset, null, disableAnimation: true);
+        return offset <= Scroller.ScrollableHeight;
+    }
+
     /// <summary>The pills fill the track as wide as the reading measure, and scroll sideways when they do not fit.</summary>
     private void OnSectionScrollerSizeChanged(object sender, SizeChangedEventArgs e) => SectionTrack.MinWidth = e.NewSize.Width;
 
