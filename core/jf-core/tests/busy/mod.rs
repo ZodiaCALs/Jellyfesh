@@ -17,7 +17,7 @@ fn play(collection: Collection) -> Command {
 }
 
 fn busy() -> ListNotice {
-    ListNotice::Busy { source: NAME.into() }
+    ListNotice::Busy { service: NAME.into() }
 }
 
 /// A core on a manual clock with the paged service installed.
@@ -236,7 +236,7 @@ fn a_refresh_goes_on_with_a_list_that_was_left() {
     assert_eq!(
         said.notice,
         Some(ListNotice::Failed {
-            source: NAME.into(),
+            service: NAME.into(),
             error: "the service answered HTTP 500".into()
         }),
         "waiting does not mend this"
@@ -258,7 +258,10 @@ fn a_list_waits_for_the_network_too() {
     knobs.answer_later([Trouble::HangUp]);
     let id = env.core.send(play(playlist()));
     let (_, said) = until_said(&env, id, |l| l.notice.is_some());
-    assert_eq!(said.notice, Some(ListNotice::Unreachable { source: NAME.into() }));
+    assert_eq!(
+        said.notice,
+        Some(ListNotice::Unreachable { service: NAME.into() })
+    );
     pass(&waits, 2);
     until_said(&env, id, |l| l.done && l.notice.is_none());
     assert!(until(Duration::from_secs(10), || queue_len(&env) == 300));

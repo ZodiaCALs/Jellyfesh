@@ -395,7 +395,22 @@ mirror_enum!(CoreRefreshPage => RefreshPage {
     Source { plugin, node, item_kind },
 });
 
-mirror_struct!(jf::CollectionLoadingUpdate => CollectionLoadingUpdate { request, loaded, total, limit, done, capped });
+mirror_struct!(jf::CollectionLoadingUpdate => CollectionLoadingUpdate {
+    request,
+    loaded,
+    total,
+    limit,
+    done,
+    capped,
+    notice,
+});
+
+use jf::ListNotice as CoreListNotice;
+mirror_enum!(CoreListNotice => ListNotice {
+    Busy { service },
+    Unreachable { service },
+    Failed { service, error },
+});
 
 use jf::DownloadTarget as CoreDownloadTarget;
 mirror_enum!(CoreDownloadTarget => DownloadTarget {

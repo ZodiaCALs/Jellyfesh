@@ -2722,12 +2722,12 @@ pub struct CollectionLoadingUpdate {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ListNotice {
     /// The service (its display name) says that it is asked too often.
-    Busy { source: String },
+    Busy { service: String },
     /// The service cannot be reached.
-    Unreachable { source: String },
+    Unreachable { service: String },
     /// Something else, which waiting does not mend (a sign-in that ended),
     /// in the words of the core or the source.
-    Failed { source: String, error: String },
+    Failed { service: String, error: String },
 }
 
 // ---- AI Lyrics (ADR-0019) ------------------------------------------------------------------------

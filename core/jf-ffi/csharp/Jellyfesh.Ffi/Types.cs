@@ -2184,21 +2184,49 @@ public abstract record Event
     public sealed record Trial(TrialSnapshot Snapshot) : Event;
 }
 
-/// <summary>A Shuffle of a source's list gathers every page first (ADR-0044): sent while more pages
-/// are to come, and once more when the list is in or gathering stopped (Done).</summary>
-/// <param name="Request">The PlayCollection command.</param>
-/// <param name="Loaded">Songs gathered so far.</param>
+/// <summary>How a source's long list loads. A Shuffle gathers every page first (ADR-0044): sent while
+/// more pages are to come, and once more when the list is in or loading it stopped (Done). Any other
+/// list says so only once its source keeps it waiting (Notice, ADR-0053), and from then on as a Shuffle
+/// does.</summary>
+/// <param name="Request">The command that loads the list (PlayCollection, EnqueueCollection…), as
+/// CancelCollectionLoading takes it.</param>
+/// <param name="Loaded">Songs loaded so far.</param>
 /// <param name="Total">How many items the list has, when the source says.</param>
-/// <param name="Limit">The most songs a Shuffle gathers (5,000).</param>
-/// <param name="Done">The list is in, or gathering stopped.</param>
+/// <param name="Limit">The most songs of the list that are loaded (5,000 for a Shuffle).</param>
+/// <param name="Done">The list is in, or loading it stopped.</param>
 /// <param name="Capped">The list has more than Limit songs: its first Limit are shuffled.</param>
+/// <param name="Notice">Why the list is not whole yet (v0.1.2, ADR-0053). While Done is false: what it
+/// waits for; Jellyfesh asks again by itself. With Done: why it ended early; the songs loaded are in the
+/// queue, and Jellyfesh asks for the rest with the next song. Show it where the loading is shown, never
+/// as an alert.</param>
 public sealed record CollectionLoadingUpdate(
     ulong Request,
     uint Loaded,
     uint? Total,
     uint Limit,
     bool Done,
-    bool Capped);
+    bool Capped,
+    ListNotice? Notice = null);
+
+/// <summary>Why a source's list is not whole yet (v0.1.2, ADR-0053); the apps word it. Service is the
+/// source's display name.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(ListNotice.Busy), "Busy")]
+[JsonDerivedType(typeof(ListNotice.Unreachable), "Unreachable")]
+[JsonDerivedType(typeof(ListNotice.Failed), "Failed")]
+public abstract record ListNotice
+{
+    private ListNotice() { }
+
+    /// <summary>"{Service} is busy.": it says that it is asked too often.</summary>
+    public sealed record Busy(string Service) : ListNotice;
+
+    /// <summary>"{Service} can't be reached."</summary>
+    public sealed record Unreachable(string Service) : ListNotice;
+
+    /// <summary>Something that waiting does not mend: "{Service}: {Error}".</summary>
+    public sealed record Failed(string Service, string Error) : ListNotice;
+}
 
 // ---- AI Lyrics (ADR-0019) -------------------------------------------------------------------
 

@@ -75,6 +75,10 @@ public class JsonContractTests
         Assert.Equal(new Event.Refreshed(7, "it did not answer"), refreshed);
         Event loading = JsonSerializer.Deserialize("""{"type":"CollectionLoading","update":{"request":8,"loaded":200,"total":null,"limit":5000,"done":false,"capped":false}}""", JellyfeshJsonContext.Default.Event)!;
         Assert.Equal(200u, Assert.IsType<Event.CollectionLoading>(loading).Update.Loaded);
+        Assert.Null(((Event.CollectionLoading)loading).Update.Notice);
+        // What a list waits for (v0.1.2, ADR-0053).
+        Event waiting = JsonSerializer.Deserialize("""{"type":"CollectionLoading","update":{"request":8,"loaded":340,"total":1200,"limit":5000,"done":false,"capped":false,"notice":{"type":"Busy","service":"Example Source"}}}""", JellyfeshJsonContext.Default.Event)!;
+        Assert.Equal(new ListNotice.Busy("Example Source"), Assert.IsType<Event.CollectionLoading>(waiting).Update.Notice);
         // Trying looks (ADR-0046).
         Assert.Equal("""{"type":"KeepTrial"}""", JsonSerializer.Serialize<Command>(new Command.KeepTrial(), JellyfeshJsonContext.Default.Command));
         string tried = JsonSerializer.Serialize<Command>(new Command.TryPluginSettings("org.jellyfesh.customize", "{}"), JellyfeshJsonContext.Default.Command);

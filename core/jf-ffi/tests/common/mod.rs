@@ -1967,6 +1967,7 @@ pub fn events() -> Vec<jf::Event> {
             limit: 5_000,
             done: false,
             capped: false,
+            notice: None,
         })),
         CollectionLoading(Arc::new(jf::CollectionLoadingUpdate {
             request: jf::CommandId(35),
@@ -1975,6 +1976,41 @@ pub fn events() -> Vec<jf::Event> {
             limit: 5_000,
             done: true,
             capped: true,
+            notice: None,
+        })),
+        CollectionLoading(Arc::new(jf::CollectionLoadingUpdate {
+            request: jf::CommandId(36),
+            loaded: 340,
+            total: Some(1_200),
+            limit: 10_000,
+            done: false,
+            capped: false,
+            notice: Some(jf::ListNotice::Busy {
+                service: "Example Source".into(),
+            }),
+        })),
+        CollectionLoading(Arc::new(jf::CollectionLoadingUpdate {
+            request: jf::CommandId(37),
+            loaded: 0,
+            total: None,
+            limit: 5_000,
+            done: false,
+            capped: false,
+            notice: Some(jf::ListNotice::Unreachable {
+                service: "Example Source".into(),
+            }),
+        })),
+        CollectionLoading(Arc::new(jf::CollectionLoadingUpdate {
+            request: jf::CommandId(38),
+            loaded: 340,
+            total: Some(1_200),
+            limit: 10_000,
+            done: true,
+            capped: false,
+            notice: Some(jf::ListNotice::Failed {
+                service: "Example Source".into(),
+                error: "you need to log in".into(),
+            }),
         })),
         SourceLibraryPage(Arc::new(jf::SourceLibraryPage {
             request: jf::CommandId(25),

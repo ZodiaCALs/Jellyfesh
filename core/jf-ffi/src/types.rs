@@ -2930,22 +2930,45 @@ pub struct TrialSnapshot {
 
 // ---- v0.1.1: whole lists (ADR-0044) ---------------------------------------------------------------
 
-/// A Shuffle of a source's list gathers every page first: sent while more pages are to come,
-/// and once more when the list is in or gathering stopped (`done`).
+/// How a source's long list loads. A Shuffle gathers every page first: sent while more pages are
+/// to come, and once more when the list is in or loading it stopped (`done`). Any other list says
+/// so only once its source keeps it waiting (`notice`, ADR-0053), and from then on as a Shuffle
+/// does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct CollectionLoadingUpdate {
-    /// The `PlayCollection` command.
+    /// The command that loads the list (`PlayCollection`, `EnqueueCollection`…), as
+    /// `CancelCollectionLoading` takes it.
     pub request: u64,
-    /// Songs gathered so far.
+    /// Songs loaded so far.
     pub loaded: u32,
     /// How many items the list has, when the source says.
     pub total: Option<u32>,
-    /// The most songs a Shuffle gathers (5,000).
+    /// The most songs of the list that are loaded (5,000 for a Shuffle).
     pub limit: u32,
-    /// The list is in, or gathering stopped.
+    /// The list is in, or loading it stopped.
     pub done: bool,
     /// The list has more than `limit` songs: its first `limit` are shuffled.
     pub capped: bool,
+    /// Why the list is not whole yet (v0.1.2, ADR-0053). While `done` is false: what it waits
+    /// for; Jellyfesh asks again by itself. With `done`: why it ended early; the songs loaded are
+    /// in the queue, and Jellyfesh asks for the rest with the next song. Show it where the loading
+    /// is shown, never as an alert.
+    #[uniffi(default = None)]
+    #[serde(default)]
+    pub notice: Option<ListNotice>,
+}
+
+/// Why a source's list is not whole yet (v0.1.2, ADR-0053); the apps word it. `service` is the
+/// source's display name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum ListNotice {
+    /// "{Service} is busy.": it says that it is asked too often.
+    Busy { service: String },
+    /// "{Service} can't be reached."
+    Unreachable { service: String },
+    /// Something that waiting does not mend: "{Service}: {error}".
+    Failed { service: String, error: String },
 }
 
 // ---- v0.0.10: CSV playlists and For You (ADR-0031) ----------------------------------------------

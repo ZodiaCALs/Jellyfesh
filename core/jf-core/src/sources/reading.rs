@@ -456,7 +456,7 @@ impl Reader {
             let notice = match Hold::of(error) {
                 Some(hold) => self.notice(hold),
                 None => ListNotice::Failed {
-                    source: self.ctx.name(&self.reading.plugin),
+                    service: self.ctx.name(&self.reading.plugin),
                     error: error.to_string(),
                 },
             };
@@ -471,10 +471,10 @@ impl Reader {
     }
 
     fn notice(&self, hold: Hold) -> ListNotice {
-        let source = self.ctx.name(&self.reading.plugin);
+        let service = self.ctx.name(&self.reading.plugin);
         match hold {
-            Hold::Busy => ListNotice::Busy { source },
-            Hold::Unreachable => ListNotice::Unreachable { source },
+            Hold::Busy => ListNotice::Busy { service },
+            Hold::Unreachable => ListNotice::Unreachable { service },
         }
     }
 
