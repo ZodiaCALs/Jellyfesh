@@ -19,6 +19,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.openWindow) private var openWindow
     /// The name typed for a New Playlist….
     @State private var playlistName = ""
 
@@ -121,6 +122,7 @@ struct RootView: View {
             }
         }
         .task {
+            model.openMainWindow = { [openWindow] in openWindow(id: JellyfeshApp.mainWindowID) }
             model.start()
         }
         .onDisappear {

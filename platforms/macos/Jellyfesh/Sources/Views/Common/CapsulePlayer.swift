@@ -186,9 +186,11 @@ struct PlayPauseButton: View {
     }
 }
 
-/// The mini player's progress: a straight `player.mini-progress` line, the rest faint and the
-/// played part in ink-90, one step per device pixel.
+/// The capsule's and the mini player's progress: a straight line (`player.mini-progress` thick), the
+/// rest faint and the played part in ink-90, one step per device pixel.
 struct MiniProgressLine: View {
+    var thickness: CGFloat = SeekGeometry.miniProgress
+
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
@@ -207,7 +209,7 @@ struct MiniProgressLine: View {
                     .frame(width: width * CGFloat(min(max(fraction, 0), 1)))
             }
         }
-        .frame(height: SeekGeometry.miniProgress)
+        .frame(height: thickness)
         .background {
             GeometryReader { geometry in
                 Color.clear

@@ -89,6 +89,8 @@ final class AppModel {
     private let network = NetworkMonitor()
     @ObservationIgnored private var deviceWatcher: DeviceWatcher?
     @ObservationIgnored private var started = false
+    /// Opens the main window again after it was closed: its scene's, which only its views can ask for.
+    @ObservationIgnored var openMainWindow: (() -> Void)?
     /// The app is quitting: its windows closing is not the person closing the main window.
     @ObservationIgnored private var quitting = false
     /// Music folders that moved since the last launch (sandboxed builds), passed to the core once
@@ -149,6 +151,15 @@ final class AppModel {
         nowPlayingCenter = NowPlayingCenter(playback: playback, artwork: artwork)
         dockIcon = DockIcon()
         keys = SharedKeyMonitor()
+        // Dragged to a size of its own, the mini player keeps it.
+        miniPlayer.keepSize = { [settings] size in
+            settings.update {
+                $0.miniPlayer.size = .custom
+                $0.miniPlayer.width = UInt32(size.width.rounded())
+                $0.miniPlayer.height = UInt32(size.height.rounded())
+            }
+        }
+        miniPlayer.openApp = { [weak self] in self?.showMainWindow() }
     }
 
     /// Starts the core in the default folders with the plugins bundled in the app and this
@@ -180,9 +191,15 @@ final class AppModel {
             model.desktopLyrics.attach(DesktopLyricsWindow { [unowned model] in
                 AnyView(DesktopLyricsView().stores(model))
             })
-            model.miniPlayer.attach(MiniPlayerWindow { [unowned model] in
+            model.miniPlayer.attach(MiniPlayerWindow(player: model.miniPlayer, content: { [unowned model] in
                 AnyView(MiniPlayerView().stores(model))
-            })
+            }, tab: { [unowned model] in
+                AnyView(MiniPlayerTab().stores(model))
+            }, menu: { [unowned model] in
+                MiniPlayerMenu.make(for: model)
+            }, still: { [unowned model] in
+                NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || model.settings.current.reduceEffects
+            }))
             return model
         } catch {
             let reason = CoreClientError.describe(error)
@@ -287,7 +304,7 @@ final class AppModel {
         library.apply(scanning: state.scanning)
         library.apply(revision: state.libraryRevision)
         aiLyrics.apply(state.aiLyrics)
-        look.apply(state.look)
+        apply(look: state.look)
         pro.apply(state.pro)
         updates.apply(state.update)
         sourceLibrary.apply(state.sourceLibrary)
@@ -295,6 +312,12 @@ final class AppModel {
         aiSorting.apply(state.aiSorting)
         radio.apply(state.radio)
         trial.apply(state.trial)
+    }
+
+    /// The look, and in it the mini player's window as its settings and the look make it.
+    private func apply(look state: LookState) {
+        look.apply(state)
+        miniPlayer.follow(state.miniWindow)
     }
 
     func handle(_ events: [CoreEvent]) {
@@ -358,7 +381,7 @@ final class AppModel {
             case .aiLyrics(let state):
                 aiLyrics.apply(state)
             case .look(let state):
-                look.apply(state)
+                apply(look: state)
             case .pro(let state):
                 pro.apply(state)
             case .update(let state):
@@ -426,8 +449,7 @@ final class AppModel {
         dockIcon.apply(value.appIcon)
         desktopLyrics.apply(enabled: value.desktopLyrics)
         miniPlayer.apply(keepOnTop: value.miniPlayer.keepOnTop,
-                         opensWhenWindowCloses: value.miniPlayer.openWhenWindowClosed,
-                         showsLyricsLine: value.miniPlayer.showLyricsLine)
+                         opensWhenWindowCloses: value.miniPlayer.openWhenWindowClosed)
     }
 
     // MARK: Navigation helpers
@@ -438,6 +460,18 @@ final class AppModel {
         if let tab { settingsTab = tab }
         router.showNowPlaying(false, reduceMotion: true)
         router.select(.settings)
+    }
+
+    /// Brings Jellyfesh's window up (the mini player's Open Jellyfesh): from behind other windows, out of
+    /// the Dock, or opened again after it was closed.
+    func showMainWindow() {
+        if let window = system.mainWindow, window.isVisible || window.isMiniaturized {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            openMainWindow?()
+        }
+        NSApplication.shared.activate()
     }
 
     /// The main window closed: Open When the Window Is Closed opens the mini player while music
