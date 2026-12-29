@@ -53,8 +53,10 @@ struct BusySourceSheetView: View {
     var body: some View {
         VStack(spacing: Tokens.Space.s5) {
             ForEach(stores.indices, id: \.self) { index in
-                GatheringNotice()
-                    .environment(stores[index])
+                if let progress = stores[index].progress {
+                    GatheringNotice(progress: progress)
+                        .environment(stores[index])
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

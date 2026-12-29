@@ -16,8 +16,8 @@ struct ToastOverlay: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if gathering.progress != nil && !onSheet {
-                GatheringNotice()
+            if let progress = gathering.progress, !onSheet {
+                GatheringNotice(progress: progress)
                     .padding(.top, Tokens.Space.s3)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }

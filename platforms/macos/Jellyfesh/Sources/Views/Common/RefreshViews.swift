@@ -87,6 +87,9 @@ struct RefreshButton: View {
 /// and under it what the list waits for while its service is busy. Of a list that ended early it says how much is
 /// in the queue, with Load the Rest, and goes by itself (GatheringStore; docs/busy-sources.md). It takes no focus.
 struct GatheringNotice: View {
+    /// What it says; it keeps its last words while it leaves.
+    var progress: CollectionLoadingProgress
+
     @Environment(GatheringStore.self) private var gathering
     @State private var pointed = false
     @FocusState private var focused: Part?
@@ -98,40 +101,38 @@ struct GatheringNotice: View {
     }
 
     var body: some View {
-        if let progress = gathering.progress {
-            let count = GatheringText.count(progress)
-            let reason = GatheringText.reason(progress)
-            HStack(spacing: Tokens.Space.s3) {
-                if !progress.done {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-                GatheringWords(count: count, reason: reason)
-                    .accessibilityFocused($heard, equals: .words)
-                if progress.done {
-                    endedEarly
-                } else {
-                    Button("Cancel") {
-                        gathering.cancel()
-                    }
-                    .buttonStyle(.pillSmall)
-                }
+        let count = GatheringText.count(progress)
+        let reason = GatheringText.reason(progress)
+        HStack(spacing: Tokens.Space.s3) {
+            if !progress.done {
+                ProgressView()
+                    .controlSize(.small)
             }
-            // The words stand clear of the round end; the spinner may come closer to it.
-            .padding(.leading, progress.done ? Tokens.Space.s5 : Tokens.Space.s4)
-            // The button's round end sits as far from the notice's end as from its top and bottom.
-            .padding(.trailing, count == nil || reason == nil ? Tokens.Space.s2 : 10)
-            .padding(.vertical, Tokens.Space.s2)
-            .glass(.veil, in: Capsule())
-            .elevation(Tokens.Elevation.shadow2)
-            .onHover { pointed = $0 }
-            .frame(maxWidth: 520)
-            .accessibilityElement(children: .contain)
-            .onChange(of: pointed || focused != nil || heard != nil) { _, holds in
-                gathering.hold(holds)
+            GatheringWords(count: count, reason: reason)
+                .accessibilityFocused($heard, equals: .words)
+            if progress.done {
+                endedEarly
+            } else {
+                Button("Cancel") {
+                    gathering.cancel()
+                }
+                .buttonStyle(.pillSmall)
             }
-            .onDisappear { gathering.hold(false) }
         }
+        // The words stand clear of the round end; the spinner may come closer to it.
+        .padding(.leading, progress.done ? Tokens.Space.s5 : Tokens.Space.s4)
+        // The button's round end sits as far from the notice's end as from its top and bottom.
+        .padding(.trailing, count == nil || reason == nil ? Tokens.Space.s2 : 10)
+        .padding(.vertical, Tokens.Space.s2)
+        .glass(.veil, in: Capsule())
+        .elevation(Tokens.Elevation.shadow2)
+        .onHover { pointed = $0 }
+        .frame(maxWidth: 520)
+        .accessibilityElement(children: .contain)
+        .onChange(of: pointed || focused != nil || heard != nil) { _, holds in
+            gathering.hold(holds)
+        }
+        .onDisappear { gathering.hold(false) }
     }
 
     private var endedEarly: some View {
