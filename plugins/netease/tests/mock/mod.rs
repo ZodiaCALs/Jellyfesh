@@ -54,7 +54,8 @@ pub struct State {
     pub polls: BTreeMap<String, usize>,
     /// Statuses to answer, in order, for every QR key. `0` answers nothing
     /// (the connection drops); 1000 and over answer that code instead of
-    /// data (a refusal; the codes and words are the mock's).
+    /// data (a refusal; the codes and words are the mock's), and so do
+    /// negative ones (-447: "too fast").
     pub statuses: Vec<i64>,
     /// Tokens this many characters long (NetEase's length is not known).
     pub token_len: Option<usize>,
@@ -315,6 +316,7 @@ fn answer(state: &Mutex<State>, public: &rsa::PublicKey, request: &Request) -> R
             let status = s.statuses.get(n - 1).copied().unwrap_or(800);
             match status {
                 0 => return Response::hang_up(),
+                ..0 => return code(status, "操作太频繁 (mock)"),
                 1000.. => return code(status, "mock: the sign-in is refused"),
                 800..=802 => return data(json!({ "status": status })),
                 803 => {}

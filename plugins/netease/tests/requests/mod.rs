@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use jf_plugin_host::{AuthKind, Item, ItemKind, Quality};
+use jf_plugin_host::{AuthKind, AuthStep, Item, ItemKind, Quality};
 use jf_plugin_testkit::*;
 
 use super::mock::{self, Mock};
@@ -109,9 +109,13 @@ fn a_playlist_of_a_thousand_songs() {
     );
     // Scrolling to its end, then playing it.
     assert_eq!(someone.read(&list, 100).len(), 1000);
-    assert_eq!(someone.requests(), ["10 /playlist/song/list/get/v3"]);
+    assert_eq!(someone.requests(), ["9 /playlist/song/list/get/v3"]);
     assert_eq!(someone.read(&list, 200).len(), 1000);
-    assert_eq!(someone.requests(), ["10 /playlist/song/list/get/v3"]);
+    assert!(someone.requests().is_empty());
+    // Refresh asks NetEase again.
+    someone.env.host.refresh(ID);
+    recv(someone.env.host.browse(ID, Some(list), page(100))).unwrap();
+    assert_eq!(someone.requests(), ["1 /playlist/song/list/get/v3"]);
 }
 
 #[test]
@@ -120,14 +124,11 @@ fn a_thousand_liked_songs() {
     assert_eq!(someone.liked(100).len(), 1000);
     assert_eq!(
         someone.requests(),
-        ["10 /playlist/song/list/get/v3", "10 /playlist/star/get/v2"]
+        ["10 /playlist/song/list/get/v3", "1 /playlist/star/get/v2"]
     );
     // Played from the list just read.
     assert_eq!(someone.liked(200).len(), 1000);
-    assert_eq!(
-        someone.requests(),
-        ["10 /playlist/song/list/get/v3", "10 /playlist/star/get/v2"]
-    );
+    assert!(someone.requests().is_empty());
 }
 
 #[test]
@@ -143,10 +144,13 @@ fn favourites_playlists_discover_and_for_you() {
         "1 /playlist/subed/get/v2",
     ];
     assert_eq!(someone.requests(), lists);
+    // Discover shows the first of the same lists.
     recv(host.discover(ID)).unwrap();
-    assert_eq!(someone.requests(), lists);
-    recv(host.recommendations_for_user(ID, page(20))).unwrap();
-    assert_eq!(someone.requests(), ["1 /recommend/songlist/get/v2"]);
+    assert!(someone.requests().is_empty());
+    for expected in [vec!["1 /recommend/songlist/get/v2"], vec![]] {
+        recv(host.recommendations_for_user(ID, page(20))).unwrap();
+        assert_eq!(someone.requests(), expected);
+    }
 }
 
 #[test]
@@ -182,7 +186,7 @@ fn a_search_an_album_and_an_artist() {
     }
     assert_eq!(
         someone.requests(),
-        ["2 /album/song/list/get/v2", "2 /artists/hotsong/list/get/v2"]
+        ["1 /album/song/list/get/v2", "1 /artists/hotsong/list/get/v2"]
     );
 }
 
@@ -196,8 +200,29 @@ fn three_songs_in_a_row() {
         recv(host.resolve_stream(ID, song.clone(), Quality::High)).unwrap();
         recv(host.lyrics(ID, song)).unwrap();
     }
+    // Jellyfesh itself keeps a stream's address while that is good.
     assert_eq!(
         someone.requests(),
-        ["3 /song/detail/get/v2", "3 /song/lyric/get/v2"]
+        ["3 /song/detail/get/v2", "2 /song/lyric/get/v2"]
+    );
+}
+
+/// NetEase answering "too fast" (-447): the QR code stays on screen, and three in a row end the
+/// sign-in in plain words.
+#[test]
+fn a_busy_service_does_not_end_the_sign_in() {
+    let ends = |statuses: &[i64]| {
+        let mock = mock::start(statuses);
+        sign_in(&install(&mock), mock::APP_ID, &mock.key_base64)
+    };
+    assert!(matches!(
+        ends(&[-447, -447, 801, -447, 803]),
+        AuthStep::Done { .. }
+    ));
+    assert_eq!(
+        ends(&[801, -447, -447, -447]),
+        AuthStep::Failed {
+            message: "NetEase Cloud Music is busy. Start again in a minute.".into()
+        }
     );
 }
