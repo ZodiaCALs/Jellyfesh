@@ -120,15 +120,16 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         Clipboard.SetContent(package);
     }
 
-    public async Task<bool> ConfirmAsync(string title, string body, string primary, string secondary)
+    public async Task<bool> ConfirmAsync(string title, string body, string primary, string secondary, bool deletes = true)
     {
         var dialog = new ContentDialog
         {
             Title = title,
             Content = new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = primary,
+            PrimaryButtonStyle = (Style)Application.Current.Resources[deletes ? "JfDangerPillStyle" : "JfAccentPillStyle"],
             CloseButtonText = secondary,
-            DefaultButton = ContentDialogButton.Close,
+            DefaultButton = ContentDialogButton.Close, // Enter never deletes or allows by itself
         };
         return await ShowAsync(dialog) == ContentDialogResult.Primary;
     }
@@ -150,7 +151,11 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         return await ShowAsync(dialog) == ContentDialogResult.Primary ? box.Text : null;
     }
 
-    /// <summary>Shows a dialog over the window; only one ContentDialog may be open at a time.</summary>
+    /// <summary>
+    /// Shows a dialog over the window in the app's own look (Styles/Dialogs.xaml); only one
+    /// ContentDialog may be open at a time. Its action is the one accent fill when Enter presses it;
+    /// a dialog that says otherwise (a question that deletes, the welcome guide) has set its styles.
+    /// </summary>
     public async Task<ContentDialogResult> ShowAsync(ContentDialog dialog)
     {
         if (_dialogOpen || window.Content?.XamlRoot is null)
@@ -158,10 +163,12 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
             return ContentDialogResult.None;
         }
 
+        var resources = Application.Current.Resources;
         dialog.XamlRoot = window.Content.XamlRoot;
-        if (Application.Current.Resources.TryGetValue("DefaultContentDialogStyle", out var style) && style is Style s)
+        dialog.Style = (Style)resources["JfDialogStyle"];
+        if (dialog.DefaultButton == ContentDialogButton.Primary && dialog.ReadLocalValue(ContentDialog.PrimaryButtonStyleProperty) == DependencyProperty.UnsetValue)
         {
-            dialog.Style = s;
+            dialog.PrimaryButtonStyle = (Style)resources["JfAccentPillStyle"];
         }
 
         _dialogOpen = true;

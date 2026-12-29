@@ -53,7 +53,7 @@ internal sealed class FakePlatform : IShellPlatform
 
     public void CopyText(string text) => Copied.Add(text);
 
-    public Task<bool> ConfirmAsync(string title, string body, string primary, string secondary)
+    public Task<bool> ConfirmAsync(string title, string body, string primary, string secondary, bool deletes = true)
     {
         Confirmations.Add(title);
         Asked.Add((title, body, primary));

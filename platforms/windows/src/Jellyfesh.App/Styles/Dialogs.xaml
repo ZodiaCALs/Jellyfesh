@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every dialog of the app (Platform/ShellPlatform shows them, one at a time): a sheet of solid Cloud
+    with one hairline edge and radius r-2xl, as Jellyfesh Web's: its title, what it holds (which scrolls
+    in a low window) and its buttons at the end, in Windows' order. They are the app's capsules
+    (Styles/Buttons.xaml). At most one is filled with the accent, the dialog's main action
+    (ShellPlatform.ShowAsync says which); WinUI's own template fills the button Enter presses, also a
+    Cancel, with an accent button of its own that no resource changes.
+
+    The parts and the states keep WinUI's names, by which the control finds them. It always opens in a
+    popup (ContentDialog.ShowAsync), whose transitions scale and fade it.
+
+    Loaded by App after Styles/Buttons.xaml.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    xmlns:th="using:Jellyfesh.App.Theming">
+
+    <Style x:Key="JfDialogStyle" TargetType="ContentDialog">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
+        <Setter Property="Background" Value="{ThemeResource JfCloud}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource JfLineSoft}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.2xl, Kind=Corner}" />
+        <Setter Property="PrimaryButtonStyle" Value="{StaticResource JfPillStyle}" />
+        <Setter Property="SecondaryButtonStyle" Value="{StaticResource JfPillStyle}" />
+        <Setter Property="CloseButtonStyle" Value="{StaticResource JfPillStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentDialog">
+                    <Border x:Name="Container">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="DialogShowingStates">
+                                <VisualState x:Name="DialogHidden" />
+                                <VisualState x:Name="DialogShowing">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.IsTabStop" Value="True" />
+                                        <Setter Target="SecondaryButton.IsTabStop" Value="True" />
+                                        <Setter Target="CloseButton.IsTabStop" Value="True" />
+                                        <Setter Target="LayoutRoot.Visibility" Value="Visible" />
+                                        <Setter Target="BackgroundElement.TabFocusNavigation" Value="Cycle" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <!-- In its popup, where the scrim has a popup of its own. -->
+                                <VisualState x:Name="DialogShowingWithoutSmokeLayer">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.IsTabStop" Value="True" />
+                                        <Setter Target="SecondaryButton.IsTabStop" Value="True" />
+                                        <Setter Target="CloseButton.IsTabStop" Value="True" />
+                                        <Setter Target="LayoutRoot.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="DialogSizingStates">
+                                <VisualState x:Name="DefaultDialogSizing" />
+                                <VisualState x:Name="FullDialogSizing">
+                                    <VisualState.Setters>
+                                        <Setter Target="BackgroundElement.VerticalAlignment" Value="Stretch" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ButtonsVisibilityStates">
+                                <VisualState x:Name="AllVisible" />
+                                <VisualState x:Name="NoneVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="CommandSpace.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PrimaryVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
+                                        <Setter Target="CloseButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="SecondaryVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
+                                        <Setter Target="CloseButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CloseVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
+                                        <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PrimaryAndSecondaryVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="CloseButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PrimaryAndCloseVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="SecondaryAndCloseVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="LayoutRoot" Visibility="Collapsed">
+                            <Rectangle x:Name="SmokeLayerBackground" Fill="{ThemeResource JfScrim}" />
+                            <Border
+                                x:Name="BackgroundElement"
+                                MinWidth="320"
+                                MaxWidth="560"
+                                MaxHeight="756"
+                                Margin="16"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                FlowDirection="{TemplateBinding FlowDirection}"
+                                RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform x:Name="ScaleTransform" />
+                                </Border.RenderTransform>
+                                <Grid x:Name="DialogSpace">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <ContentControl
+                                        x:Name="Title"
+                                        Margin="24,22,24,0"
+                                        HorizontalAlignment="Left"
+                                        Content="{TemplateBinding Title}"
+                                        ContentTemplate="{TemplateBinding TitleTemplate}"
+                                        FontSize="{th:Token Key=Type.Section}"
+                                        FontWeight="Bold"
+                                        Foreground="{TemplateBinding Foreground}"
+                                        IsTabStop="False">
+                                        <ContentControl.Template>
+                                            <ControlTemplate TargetType="ContentControl">
+                                                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" MaxLines="3" TextWrapping="Wrap" />
+                                            </ControlTemplate>
+                                        </ContentControl.Template>
+                                    </ContentControl>
+                                    <ScrollViewer
+                                        x:Name="ContentScrollViewer"
+                                        Grid.Row="1"
+                                        HorizontalScrollBarVisibility="Disabled"
+                                        IsTabStop="False"
+                                        VerticalScrollBarVisibility="Auto"
+                                        ZoomMode="Disabled">
+                                        <ContentPresenter
+                                            x:Name="Content"
+                                            Margin="24,12,24,4"
+                                            Content="{TemplateBinding Content}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                                            FontSize="14"
+                                            Foreground="{TemplateBinding Foreground}"
+                                            TextWrapping="Wrap" />
+                                    </ScrollViewer>
+                                    <Grid x:Name="CommandSpace" Grid.Row="2" Padding="24,16,24,24" XYFocusKeyboardNavigation="Enabled">
+                                        <controls:WrapPanel HorizontalAlignment="Right" Spacing="8">
+                                            <Button x:Name="PrimaryButton" Content="{TemplateBinding PrimaryButtonText}" ElementSoundMode="FocusOnly" IsEnabled="{TemplateBinding IsPrimaryButtonEnabled}" IsTabStop="False" Style="{TemplateBinding PrimaryButtonStyle}" />
+                                            <Button x:Name="SecondaryButton" Content="{TemplateBinding SecondaryButtonText}" ElementSoundMode="FocusOnly" IsEnabled="{TemplateBinding IsSecondaryButtonEnabled}" IsTabStop="False" Style="{TemplateBinding SecondaryButtonStyle}" />
+                                            <Button x:Name="CloseButton" Content="{TemplateBinding CloseButtonText}" ElementSoundMode="FocusOnly" IsTabStop="False" Style="{TemplateBinding CloseButtonStyle}" />
+                                        </controls:WrapPanel>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

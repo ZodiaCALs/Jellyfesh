@@ -787,7 +787,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private async Task ConfirmUnofficialAsync()
     {
-        if (await S.Platform.ConfirmAsync(S.L.Get("Community_Title"), S.L.Get("Community_Disclosure"), S.L.Get("Community_Accept"), S.L.Get("Action_Cancel")))
+        if (await S.Platform.ConfirmAsync(S.L.Get("Community_Title"), S.L.Get("Community_Disclosure"), S.L.Get("Community_Accept"), S.L.Get("Action_Cancel"), deletes: false))
         {
             S.Send(new CoreCommand.AllowCommunityPlugins());
         }

@@ -162,7 +162,8 @@ public sealed partial class AiLyricsViewModel : ObservableObject
                         _s.L.Format("AiLyrics_ConsentTitle", c.Origin),
                         _s.L.Format("AiLyrics_ConsentBody", c.Origin),
                         _s.L.Get("AiLyrics_Allow"),
-                        _s.L.Get("Action_Cancel")))
+                        _s.L.Get("Action_Cancel"),
+                        deletes: false))
                 {
                     return;
                 }
