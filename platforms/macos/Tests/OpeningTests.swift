@@ -240,6 +240,31 @@ final class OpeningStoreTests: XCTestCase {
         XCTAssertLessThan(taken, 0.9, "over 140 ms, and what a busy machine adds")
     }
 
+    /// The icon stands over its name, in a view of SwiftUI's as in AppKit's own.
+    func testTheIconStandsOverItsName() async throws {
+        let look = OpeningLook(icon: "abyss", palette: .fallbackLight)
+        let size = CGSize(width: 300, height: 300)
+        let inSwiftUI = NSHostingView(rootView: OpeningCover(run: OpeningStore.Run(id: 1, icon: "abyss", still: false),
+                                                             look: look, skipping: false, moment: 1.239,
+                                                             onClick: {}, onEnd: {}))
+        inSwiftUI.sizingOptions = []
+        let views: [NSView] = [inSwiftUI, OpeningCoverView(look: look, still: false, moment: 1.239)]
+        for view in views {
+            let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 40, y: 40), size: size), styleMask: [.borderless],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            window.orderFrontRegardless()
+            defer { window.close() }
+            try await Task.sleep(for: .milliseconds(500))
+            // 112 points of icon, 22 between, 46 of name, all of it in the middle: the tile is from 60 to 172.
+            let tile = try XCTUnwrap(WindowPicture.brightness(at: CGPoint(x: 100, y: 120), of: window))
+            let between = try XCTUnwrap(WindowPicture.brightness(at: CGPoint(x: 100, y: 183), of: window))
+            XCTAssertLessThan(tile, 100, "Abyss is dark: \(type(of: view))")
+            XCTAssertGreaterThan(between, 170, "the light field: \(type(of: view))")
+        }
+    }
+
     func testAClickIsTheCoversAndTheFocusIsNot() throws {
         let (view, window) = cover()
         defer { window.close() }

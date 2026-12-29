@@ -238,19 +238,33 @@ private final class DrawnAppearance {
 
 private struct AppearanceStage: View {
     var appearance: DrawnAppearance
+    /// As pictures are taken: every change at once.
+    var picture: PictureMode?
 
     var body: some View {
         LyricsPanel()
+            .stillForPictures(picture)
             .environment(\.palette, appearance.palette)
+            .environment(\.effects, Effects(still: picture != nil))
             .environment(\.pointedLyric, appearance.pointed)
     }
 }
 
 @MainActor
 final class LyricAppearanceTests: XCTestCase {
-    /// The window turns dark while the lyrics are open: every line takes the new inks, and so does
-    /// each translation, whose words stay the same.
-    func testEveryLineTakesTheInksOfTheNewAppearance() async throws {
+    /// Five lines with their translations on a window of their own, the third sung.
+    @MainActor
+    private struct Stage {
+        let model: AppModel
+        let window: NSWindow
+
+        func close() {
+            window.close()
+            model.shutdown()
+        }
+    }
+
+    private func stage(_ appearance: DrawnAppearance, picture: PictureMode? = nil) async throws -> Stage {
         let client = FakeCoreClient()
         let texts = ["One", "Two", "Three", "Four", "Five"]
         let song = TimedLyrics(texts.enumerated().map { index, text in
@@ -266,11 +280,9 @@ final class LyricAppearanceTests: XCTestCase {
         client.state = state
         let model = AppModel(client: client)
         model.start()
-        defer { model.shutdown() }
 
-        let appearance = DrawnAppearance()
         let size = CGSize(width: 480, height: 480)
-        let host = NSHostingView(rootView: AppearanceStage(appearance: appearance).stores(model)
+        let host = NSHostingView(rootView: AppearanceStage(appearance: appearance, picture: picture).stores(model)
             .frame(width: size.width, height: size.height))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 80, y: 80), size: size), styleMask: [.borderless],
@@ -279,26 +291,51 @@ final class LyricAppearanceTests: XCTestCase {
         window.backgroundColor = NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)
         window.contentView = host
         window.orderFrontRegardless()
-        defer { window.close() }
-
         try await Task.sleep(for: .milliseconds(900))
-        let light = try inks(of: window)
+        return Stage(model: model, window: window)
+    }
+
+    /// The window turns dark while the lyrics are open: every line takes the new inks, and so does
+    /// each translation, whose words stay the same.
+    func testEveryLineTakesTheInksOfTheNewAppearance() async throws {
+        let appearance = DrawnAppearance()
+        let shown = try await stage(appearance)
+        defer { shown.close() }
+        let light = try inks(of: shown.window)
         XCTAssertGreaterThan(light.dark, 200, "dark ink in the light appearance")
         XCTAssertEqual(light.bright, 0)
 
         appearance.palette = .fallbackDark
         try await Task.sleep(for: .milliseconds(900))
-        let dark = try inks(of: window)
+        let dark = try inks(of: shown.window)
         XCTAssertGreaterThan(dark.bright, 200, "bright ink in the dark one")
         XCTAssertEqual(dark.dark, 0, "nothing keeps the ink of the light one")
+    }
 
-        // Pointed at, a line brightens over a soft fill as wide as the pane.
-        let still = try pixels(of: window)
-        appearance.pointed = 3
-        try await Task.sleep(for: .milliseconds(500))
-        let pointed = try pixels(of: window)
-        let changed = zip(still, pointed).filter { abs(Int($0) - Int($1)) > 2 }.count
-        XCTAssertGreaterThan(changed, 480 * 30, "the fill under the line that is pointed at")
+    /// Pointed at, a line brightens over a soft fill as wide as the pane: when the pointer comes to it, and
+    /// when it is there from the start; as people see it, and as pictures are taken.
+    func testALineThatIsPointedAtHasItsFill() async throws {
+        for picture in [nil, PictureMode()] {
+            let appearance = DrawnAppearance()
+            let first = try await stage(appearance, picture: picture)
+            defer { first.close() }
+            let rest = try pixels(of: first.window)
+            appearance.pointed = 3
+            try await Task.sleep(for: .milliseconds(500))
+            let pointed = try pixels(of: first.window)
+            XCTAssertGreaterThan(changed(rest, pointed), 480 * 30, "it came to it, picture: \(picture != nil)")
+
+            let there = DrawnAppearance()
+            there.pointed = 3
+            let second = try await stage(there, picture: picture)
+            defer { second.close() }
+            let fromTheStart = try pixels(of: second.window)
+            XCTAssertGreaterThan(changed(rest, fromTheStart), 480 * 30, "from the start, picture: \(picture != nil)")
+        }
+    }
+
+    private func changed(_ first: [UInt8], _ second: [UInt8]) -> Int {
+        zip(first, second).filter { abs(Int($0) - Int($1)) > 2 }.count
     }
 
     /// How many pixels are much darker, and much brighter, than the window's grey.

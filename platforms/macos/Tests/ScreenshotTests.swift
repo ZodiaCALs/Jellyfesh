@@ -147,7 +147,7 @@ final class ScreenshotTests: XCTestCase {
             putBack(model, sample: sample, props: stage.props)
             scene.setUp(model, sample, stage.props)
             await shoot(scene.name, window: stage, size: scene.size, dark: scene.dark, scrolled: scene.scrolled,
-                        folder: folder, probe: false)
+                        then: scene.then, folder: folder, probe: false)
         }
 
         await shootMiniPlayers(sample: sample, folder: folder)
@@ -221,6 +221,7 @@ final class ScreenshotTests: XCTestCase {
         await settle(window, seconds: 1.2)
         note("")
         note("== \(name)-sample-data.png")
+        await drawAgain(window)
         save(window, as: folder.appendingPathComponent("\(name)-sample-data.png"))
         window.close()
     }
@@ -299,12 +300,16 @@ final class ScreenshotTests: XCTestCase {
     // MARK: Shots
 
     private func shoot(_ name: String, window: ShotWindow, size: CGSize, dark: Bool, scrolled: CGFloat = 0,
-                       folder: URL, probe: Bool) async {
+                       then: (@MainActor (SceneProps) -> Void)? = nil, folder: URL, probe: Bool) async {
         guard !grown else { return }
         window.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.resize(to: size)
         await settle(window.window)
         await scroll(window.window, to: scrolled)
+        if let then {
+            then(window.props)
+            try? await Task.sleep(for: .milliseconds(500))
+        }
         let file = "\(name)-sample-data.png"
         note("")
         note("== \(file) (\(Int(size.width))×\(Int(size.height)) pt, \(dark ? "dark" : "light"))")
@@ -321,7 +326,9 @@ final class ScreenshotTests: XCTestCase {
             note(Self.describe(window.window))
         }
         // A sheet is a window of its own: a scene that opens one is a picture of it.
-        let picture = save(window.window.attachedSheet ?? window.window, as: folder.appendingPathComponent(file))
+        let shown = window.window.attachedSheet ?? window.window
+        await drawAgain(shown)
+        let picture = save(shown, as: folder.appendingPathComponent(file))
         // Now Playing and the pages under it take the window's size; wider pages are noted.
         for name in ["now playing", "shell"] {
             if let frame = window.frames.now[name] {
@@ -428,7 +435,9 @@ final class ScreenshotTests: XCTestCase {
                 note("")
                 note("== \(scene.name)-sample-data.png: the app's own window (its library is empty)")
                 note(Self.describe(window))
-                save(window.attachedSheet ?? window, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
+                let shown = window.attachedSheet ?? window
+                await drawAgain(shown)
+                save(shown, as: folder.appendingPathComponent("\(scene.name)-sample-data.png"))
             }
             putBack(real, sample: sample, props: nil, sources: sources, pro: pro)
             NSApplication.shared.appearance = nil
@@ -456,6 +465,22 @@ final class ScreenshotTests: XCTestCase {
         if frames.count < 10 || !window.occlusionState.contains(.visible) {
             note("the window server drew \(frames.count) frames, window visible: "
                 + "\(window.occlusionState.contains(.visible))")
+        }
+    }
+
+    /// The virtual displays of GitHub's machines sometimes leave a layer undrawn (a word, a capsule's round
+    /// ends) though the app has it there: taken off the window and put back, every layer goes to the window
+    /// server again. What changes by that was missing before, and is noted.
+    private func drawAgain(_ window: NSWindow) async {
+        let before = WindowPicture.capture(window)?.0
+        window.contentView?.isHidden = true
+        try? await Task.sleep(for: .milliseconds(60))
+        window.contentView?.isHidden = false
+        try? await Task.sleep(for: .milliseconds(250))
+        guard let before, let after = WindowPicture.capture(window)?.0 else { return }
+        let missing = WindowPicture.difference(before, after)
+        if !missing.isEmpty {
+            note("drawn only the second time: \(missing.pixels) pixels within \(missing.box)")
         }
     }
 
@@ -717,6 +742,59 @@ enum WindowPicture {
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let image = rep.cgImage else { return nil }
         return (image, "cacheDisplay (no materials' blur)")
+    }
+
+    /// How bright a window is at a point from its top left, 0 to 255.
+    static func brightness(at point: CGPoint, of window: NSWindow) -> Int? {
+        guard let image = capture(window)?.0, let pixels = bytes(of: image) else { return nil }
+        let scale = CGFloat(image.width) / window.frame.width
+        let (x, y) = (Int(point.x * scale), Int(point.y * scale))
+        guard x < image.width, y < image.height else { return nil }
+        let index = (y * image.width + x) * 4
+        return (Int(pixels[index]) + Int(pixels[index + 1]) + Int(pixels[index + 2])) / 3
+    }
+
+    /// Where two pictures of the same size are not the same, by more than a shade.
+    struct Difference {
+        var pixels = 0
+        var box = CGRect.null
+        var isEmpty: Bool { pixels < 30 }
+    }
+
+    static func difference(_ first: CGImage, _ second: CGImage) -> Difference {
+        var difference = Difference()
+        guard first.width == second.width, first.height == second.height, let a = bytes(of: first),
+              let b = bytes(of: second) else { return difference }
+        let width = first.width
+        var (left, top, right, bottom) = (width, first.height, -1, -1)
+        for index in stride(from: 0, to: a.count, by: 4) {
+            let red = abs(Int(a[index]) - Int(b[index]))
+            let green = abs(Int(a[index + 1]) - Int(b[index + 1]))
+            let blue = abs(Int(a[index + 2]) - Int(b[index + 2]))
+            guard max(red, green, blue) > 24 else { continue }
+            let pixel = index / 4
+            difference.pixels += 1
+            left = min(left, pixel % width)
+            right = max(right, pixel % width)
+            top = min(top, pixel / width)
+            bottom = max(bottom, pixel / width)
+        }
+        if right >= 0 { difference.box = CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1) }
+        return difference
+    }
+
+    /// Red, green, blue and alpha, from the top left.
+    private static func bytes(of image: CGImage) -> [UInt8]? {
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height,
+                                          bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        return drawn ? pixels : nil
     }
 
     /// Every pixel the same: the window server gave an empty picture.

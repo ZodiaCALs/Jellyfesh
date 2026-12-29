@@ -1,6 +1,6 @@
-// Pictures of Customize's Shortcut Keys (ADR-0052): rows of the real form at rest, with one that listens, one
-// whose key another command has, and one whose key cannot be had. The words are the plugin's own schema's,
-// and the keys the Mac's.
+// Pictures of Customize's Shortcut Keys (ADR-0052): the form's rows in their card at rest, with one that
+// listens, one whose key another command has, and one whose key cannot be had. The words are the plugin's
+// own schema's, and the keys the Mac's.
 
 import SwiftUI
 @testable import Jellyfesh
@@ -53,21 +53,19 @@ struct ShortcutKeySheetView: View {
     var body: some View {
         let fields = (try? SchemaForm.fields(schemaJSON: CustomizeSample.schema)) ?? []
         let keys = ShortcutKeySheet.keys
-        Form {
-            Section {
-                ForEach(ShortcutKeySheet.commands, id: \.self) { command in
-                    if let field = fields.first(where: { $0.key == CustomizeSample.setting(of: command) }),
-                       let row = keys.first(where: { $0.command == command }) {
-                        ShortcutKeyRow(plugin: LookStore.customizeID, field: field, keys: row,
-                                       titles: [.next: "Next Song"])
+        SettingsCard(title: "Shortcut Keys") {
+            ForEach(ShortcutKeySheet.commands, id: \.self) { command in
+                if let field = fields.first(where: { $0.key == CustomizeSample.setting(of: command) }),
+                   let row = keys.first(where: { $0.command == command }) {
+                    if command != ShortcutKeySheet.commands.first {
+                        SettingsDivider()
                     }
+                    ShortcutKeyRow(plugin: LookStore.customizeID, field: field, keys: row, titles: [.next: "Next Song"])
                 }
-            } header: {
-                Text("Shortcut Keys")
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
+        .padding(Tokens.Space.s6)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background { MistyField() }
         .environment(\.palette, dark ? .fallbackDark : .fallbackLight)
         .environment(\.effects, Effects(still: true))

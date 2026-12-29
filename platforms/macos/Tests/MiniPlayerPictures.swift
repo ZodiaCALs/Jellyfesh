@@ -68,7 +68,7 @@ struct MiniPlayerSheet {
                         rows: [[player(.card, .rounded, 340, 122, type: 1.3), player(.card, .rounded, 424, 152, type: 1.3)],
                                [player(.bar, .rounded, 320, 44, type: 1.3), player(.bar, .rounded, 520, 64, type: 1.3)],
                                [player(.cover, .rounded, 168, 168, pointed: true, type: 1.3)]]),
-        MiniPlayerSheet(name: "mini-nothing-light", size: CGSize(width: 1100, height: 320), nothingPlays: true,
+        MiniPlayerSheet(name: "mini-nothing-light", size: CGSize(width: 1100, height: 440), nothingPlays: true,
                         rows: [[player(.card, .rounded, 340, 122), player(.bar, .rounded, 400, 52)],
                                [player(.cover, .rounded, 120, 120, pointed: true)]], tabs: true),
     ]

@@ -29,6 +29,8 @@ struct ScreenshotScene {
     /// Also on macOS 26, in the app's own window, whose library is empty.
     var inOwnWindow = false
     var setUp: @MainActor (_ model: AppModel, _ sample: SampleLibrary, _ props: SceneProps) -> Void
+    /// What happens once that has settled, as a pointer comes to a line that is there.
+    var then: (@MainActor (_ props: SceneProps) -> Void)?
 
     static let all: [ScreenshotScene] = lyrics + buttons + layouts + sheets
 
@@ -37,7 +39,7 @@ struct ScreenshotScene {
     private static func sing(_ name: String, _ lyrics: TimedLyrics, atMs: Int64, dark: Bool = false,
                              size: CGSize = CGSize(width: 1180, height: 760), pointed: Int? = nil, own: Bool = false,
                              settings: @escaping (inout AppSettings) -> Void = { _ in }) -> ScreenshotScene {
-        ScreenshotScene(name: name, size: size, dark: dark, inOwnWindow: own) { model, sample, props in
+        ScreenshotScene(name: name, size: size, dark: dark, inOwnWindow: own) { model, sample, _ in
             model.handle([sample.settings {
                 $0.showTranslation = true
                 $0.showRomanization = true
@@ -45,6 +47,7 @@ struct ScreenshotScene {
             }])
             model.handle(sample.playing(lyrics, atMs: atMs))
             model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+        } then: { props in
             props.pointedLyric = pointed
         }
     }
@@ -101,6 +104,8 @@ struct ScreenshotScene {
         section("settings-sources-dark", .sources, dark: true, own: true),
         section("settings-sources-2-light", .sources, scrolled: 400),
         section("settings-extensions-light", .extensions),
+        customize("settings-customize-light", scrolled: 330),
+        customize("settings-customize-2-dark", scrolled: 1_250, dark: true, own: true),
         section("settings-about-light", .about),
         section("sign-in-this-device-settings-light", .extensions, pro: SignInSample.state()),
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
@@ -112,6 +117,24 @@ struct ScreenshotScene {
             search("harbour", model, sample)
         },
     ]
+
+    /// Settings › Extensions with Customize open, its settings from the plugin's own schema.
+    private static func customize(_ name: String, scrolled: CGFloat, dark: Bool = false,
+                                  own: Bool = false) -> ScreenshotScene {
+        ScreenshotScene(name: name, dark: dark, scrolled: scrolled, inOwnWindow: own) { model, _, _ in
+            var sources = PluginGuideSample.sources
+            sources.plugins = sources.plugins.map { plugin in
+                guard plugin.id == LookStore.customizeID else { return plugin }
+                var customize = CustomizeSample.plugin
+                customize.iconPath = plugin.iconPath
+                return customize
+            }
+            model.handle([.sources(sources)])
+            model.settingsTab = .extensions
+            model.extensionsFocus = LookStore.customizeID
+            model.router.select(.settings)
+        }
+    }
 
     private static func search(_ words: String, _ model: AppModel, _ sample: SampleLibrary) {
         model.search.text = words

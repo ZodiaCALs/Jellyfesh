@@ -115,6 +115,7 @@ final class SampleLibrary {
                                                artists: 2, artwork: UInt64(albumSummaries.count),
                                                totalDurationMs: songs.reduce(0) { $0 + ($1.durationMs ?? 0) },
                                                totalBytes: 412_000_000)
+        client.keySettingsResult = CustomizeSample.rows()
         client.playlistsResult = [
             PlaylistInfo(id: 1, name: "Evening Walk", entryCount: 3, durationMs: 624_000, updatedAtMs: 1_764_000_000_000,
                          artworkHash: "cover-2"),
