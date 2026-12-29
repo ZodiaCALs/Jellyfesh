@@ -128,6 +128,17 @@ buttons over the window when it is tapped, and lets nothing point at it, so what
 under the pointer never shows here, and the Card's lines have the buttons' room: three wherever they fit, else the
 line being sung takes the artist's place. A window smaller than the layout can be is drawn smaller as a whole.
 
+### Busy sources (ADR-0053)
+
+The notice "Loading Songs…" (`ui/components/Gathering.kt`, its rules in `library/Refresh.kt`: `GatherNotice`,
+`Gathering`) also says that a list's service is busy or can't be reached, and, once a list ended early, how
+many of its songs are in the queue, with **Load the Rest** (docs/busy-sources.md has the states and the words).
+It is one of the app's notices (`Overlays.showNotice`): one that can wait has a close button, whose buttons go
+under the words where the window is narrow, and it goes by itself after ten seconds, or longer where the person
+set more time for reading in Android's accessibility settings. TalkBack hears its words when they change, not its
+count. A busy source can also take a minute to answer for a song's lyrics: until then neither the Lyrics pane nor
+Info says that the song has none (`CoreState.lyricsPending`).
+
 ## v0.0.8: Jellyfesh Web's layout (ADR-0023)
 
 The app draws Jellyfesh Web's structure with Compose, at the web's breakpoints; the rules are in

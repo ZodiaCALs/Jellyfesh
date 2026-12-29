@@ -900,6 +900,15 @@
     <plurals name="gather_capped">
         <item quantity="other">将随机播放前 %,d 首歌曲。</item>
     </plurals>
+    <string name="gather_busy">%1$s 当前繁忙，Jellyfesh 会自动继续加载。</string>
+    <string name="gather_unreachable">无法连接到 %1$s，Jellyfesh 会自动继续加载。</string>
+    <string name="gather_left_of">%2$,d 首歌曲中的 %1$,d 首已加入播放队列。</string>
+    <plurals name="gather_left">
+        <item quantity="other">%1$,d 首歌曲已加入播放队列。</item>
+    </plurals>
+    <string name="gather_rest_later">下一首开始播放时会加载其余歌曲。</string>
+    <string name="gather_failed">%1$s: %2$s</string>
+    <string name="gather_load_rest">加载其余歌曲</string>
 
     <string name="trial_title">正在试用新外观。</string>
     <string name="trial_keep_or_undo">可以保留，或撤销以恢复原样。</string>

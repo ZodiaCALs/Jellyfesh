@@ -10,6 +10,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,9 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -60,8 +67,10 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Ground
+import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
+import org.jellyfesh.android.ui.theme.JfIconButton
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfTextField
 import org.jellyfesh.android.ui.theme.JfType
@@ -91,6 +100,12 @@ internal sealed interface DialogSpec {
     data class Prompt(val title: String, val label: String, val initial: String, val confirm: String, val onConfirm: (String) -> Unit) : DialogSpec
 }
 
+/**
+ * A notice at the bottom: its [lines], the later ones quieter, and a button. One with [onClose] has a close button
+ * too and goes by itself after a while. [spoken] is what TalkBack says, when it changes.
+ */
+internal class Notice(val lines: List<String>, val spoken: String, val action: String, val onAction: () -> Unit, val onClose: (() -> Unit)?)
+
 /** A sheet: its [title], what it draws, what closing it tells its owner, and whether it [stays] under others. */
 internal class SheetSpec(val title: String?, val content: SheetContent, val onClose: (() -> Unit)?, val stays: Boolean)
 
@@ -109,8 +124,9 @@ class Overlays {
     private var under: SheetSpec? = null
     internal var dialog by mutableStateOf<DialogSpec?>(null)
     internal val messages = mutableStateListOf<String>()
-    /** A message that stays while something runs, with Cancel (a Shuffle gathering a list, ADR-0044). */
-    internal var progress by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    /** What stays at the bottom while something runs, or until it was read (a source's long list, ADR-0044 and ADR-0053). */
+    internal var notice by mutableStateOf<Notice?>(null)
+        private set
 
     val isOpen: Boolean get() = sheet != null || dialog != null
 
@@ -172,13 +188,17 @@ class Overlays {
         dialog = DialogSpec.Prompt(title, label, initial, confirm, onConfirm)
     }
 
-    /** A message that stays, with Cancel, until [hideProgress]: "Loading Songs… 1,200 of 3,000". */
-    fun showProgress(text: String, onCancel: () -> Unit) {
-        progress = text to onCancel
+    /**
+     * A notice that stays, with the button [action], until [hideNotice]: "Loading Songs… 1,200 of 3,000" with
+     * Cancel. One that [closes] can wait: it has a close button, and goes after ten seconds in which neither the pointer nor
+     * the focus is on it. TalkBack says [spoken] when that changes.
+     */
+    fun showNotice(lines: List<String>, spoken: String, action: String, closes: Boolean = false, onAction: () -> Unit) {
+        notice = Notice(lines, spoken, action, onAction, if (closes) ::hideNotice else null)
     }
 
-    fun hideProgress() {
-        progress = null
+    fun hideNotice() {
+        notice = null
     }
 
     /** A short message at the bottom for a few seconds (announced politely to TalkBack). */
@@ -215,24 +235,9 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        val progress = overlays.progress
-        if (progress != null) {
-            // Above the messages: it stays until what it is about ends, with Cancel.
-            androidx.compose.foundation.layout.Row(
-                Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp, start = 16.dp, end = 16.dp)
-                    .widthIn(max = 560.dp)
-                    .shadow(8.dp, CircleShape)
-                    .background(colors.cloud, CircleShape)
-                    .border(1.dp, colors.line, CircleShape)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-                    .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                JfText(progress.first, style = JfType.small, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-                JfButton(stringResource(R.string.action_cancel), progress.second, kind = ButtonKind.Small)
-            }
+        overlays.notice?.let {
+            // Above the messages.
+            NoticeCard(it, Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = bottomInset + if (message != null) 68.dp else 12.dp, start = 16.dp, end = 16.dp))
         }
         if (message != null) {
             Box(
@@ -383,6 +388,81 @@ private fun OpenOverlays(overlays: Overlays, bottomInset: androidx.compose.ui.un
                     }
                 }
             }
+        }
+    }
+}
+
+/** How long a notice that closes by itself stays; longer where the person set more time for reading and choosing. */
+private const val NOTICE_MS = 10_000L
+
+/** A notice on Cloud, a capsule while it has one line: what it says, its button, and the close button of one that can wait. */
+@Composable
+private fun NoticeCard(notice: Notice, modifier: Modifier) {
+    val colors = Jf.colors
+    val shape = RoundedCornerShape(22.dp)
+    val close = notice.onClose
+    val interaction = remember { MutableInteractionSource() }
+    val pointed by interaction.collectIsHoveredAsState()
+    var focused by remember { mutableStateOf(false) }
+    if (close != null) {
+        val ms = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(NOTICE_MS, containsText = true, containsControls = true) ?: NOTICE_MS
+        LaunchedEffect(notice, pointed, focused) {
+            if (pointed || focused) return@LaunchedEffect
+            delay(ms)
+            close()
+        }
+    }
+    var chosen by remember(notice) { mutableStateOf(false) }
+    BesideOrUnder(
+        modifier
+            .widthIn(max = 560.dp)
+            .hoverable(interaction)
+            .onFocusChanged { focused = it.hasFocus }
+            .shadow(8.dp, shape)
+            .background(colors.cloud, shape)
+            .border(1.dp, colors.line, shape)
+            .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        // One small button stays beside its words, however many rows they take.
+        under = close != null,
+    ) {
+        Column(
+            Modifier.padding(top = 4.dp, bottom = 4.dp, end = 6.dp).clearAndSetSemantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = notice.spoken
+            },
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            notice.lines.forEachIndexed { i, line ->
+                JfText(line, style = if (i == 0) JfType.small else JfType.settingHelp, color = if (i == 0) colors.ink90 else colors.ink70, maxLines = 3)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            JfButton(
+                notice.action,
+                {
+                    chosen = true
+                    notice.onAction()
+                },
+                kind = ButtonKind.Small,
+                enabled = !chosen,
+            )
+            if (close != null) JfIconButton(R.drawable.ic_close, stringResource(R.string.action_close), close, kind = IconKind.Row)
+        }
+    }
+}
+
+/** Words with their buttons beside them; [under] them at the end where the words would have to wrap for that. */
+@Composable
+private fun BesideOrUnder(modifier: Modifier, under: Boolean, content: @Composable () -> Unit) {
+    Layout(content, modifier) { (words, buttons), constraints ->
+        val own = buttons.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val beside = !under || words.maxIntrinsicWidth(Constraints.Infinity) + own.width <= constraints.maxWidth
+        val said = words.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = if (beside) (constraints.maxWidth - own.width).coerceAtLeast(0) else constraints.maxWidth))
+        val width = if (beside) said.width + own.width else maxOf(said.width, own.width)
+        val height = if (beside) maxOf(said.height, own.height) else said.height + own.height
+        layout(width, height) {
+            said.placeRelative(0, if (beside) (height - said.height) / 2 else 0)
+            own.placeRelative(width - own.width, if (beside) (height - own.height) / 2 else said.height)
         }
     }
 }

@@ -21,7 +21,10 @@ import org.jellyfesh.android.ui.theme.JfEffects
 import org.jellyfesh.android.ui.theme.JfTheme
 import org.jellyfesh.logic.core.CodeError
 import org.jellyfesh.logic.core.CodeState
+import org.jellyfesh.logic.core.CollectionLoadingUpdate
+import org.jellyfesh.logic.core.CoreEvent
 import org.jellyfesh.logic.core.HomeLayout
+import org.jellyfesh.logic.core.ListNotice
 import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.MiniPlayerSettings
 import org.jellyfesh.logic.core.Navigation
@@ -70,6 +73,8 @@ class ScreenshotTest {
         val openingMs: Int? = null,
         /** The window is the mini player's, in picture-in-picture. */
         val mini: Boolean = false,
+        /** What the core says once the window is there. */
+        val says: CoreEvent? = null,
     )
 
     @Test
@@ -142,6 +147,10 @@ class ScreenshotTest {
             Shot("mini-card-light", "$CARD-notnight-xxhdpi", NavState(), inMini(MiniPlayerLayout.Card), mini = true),
             Shot("mini-card-dark", "$CARD-night-xxhdpi", NavState(), inMini(MiniPlayerLayout.Card), mini = true),
             Shot("mini-cover-light", "$COVER-notnight-xxhdpi", NavState(), inMini(MiniPlayerLayout.Cover), mini = true),
+            // A source's long list whose service is busy (ADR-0053): while it waits, and once it was left.
+            Shot("busy-source-phone-light", "$PHONE-notnight-xhdpi", NavState(), says = gathered(done = false)),
+            Shot("busy-source-left-phone-dark", "$PHONE-night-xhdpi", NavState(), says = gathered(done = true)),
+            Shot("busy-source-left-wide-light", "$WIDE-notnight-hdpi", NavState(), says = gathered(done = true)),
             Shot("settings-pro-sign-in-phone-dark", "$PHONE-night-xhdpi", stacked(Tab.Settings, Screen.Settings(SettingsSection.Extensions)), offered { copy(prompt = false, needed = true) }),
         ) + SettingsSection.entries.drop(1).flatMap { section ->
             val name = "settings-${section.name.lowercase()}"
@@ -169,6 +178,10 @@ class ScreenshotTest {
                     }
                 }
                 settle()
+                shot.says?.let {
+                    sample.say(it)
+                    settle()
+                }
                 captureScreenRoboImage(File(out, "${shot.name}-sample-data.png"), options)
                 controller.pause().stop().destroy()
                 taken++
@@ -211,6 +224,10 @@ class ScreenshotTest {
     /** The song timed word by word, paused there: the picture is the same however long it takes to draw. */
     private fun sungTo(positionMs: Long, change: Settings.() -> Settings = { this }) =
         SampleState(SampleLyrics.byWord, positionMs, playing = false).let { it.copy(settings = it.settings.change()) }
+
+    /** 340 of a list's 1,200 songs came before its service was busy. */
+    private fun gathered(done: Boolean) =
+        CoreEvent.CollectionLoading(CollectionLoadingUpdate(4, 340, 1_200, 10_000, done, capped = false, notice = ListNotice.Busy("Example Source")))
 
     /** The mini player while the song is sung word by word. */
     private fun inMini(layout: MiniPlayerLayout) = sungTo(3_130) { copy(showLyricsBar = true, miniPlayer = MiniPlayerSettings(androidPip = true, layout = layout)) }

@@ -57,7 +57,7 @@ import org.jellyfesh.logic.state.CoreState
  * says: Title, Artist, Album and Length.
  */
 @Composable
-fun InfoView(track: PlayerTrack, lyrics: LyricsSnapshot?, durationUs: Long?, modifier: Modifier = Modifier) {
+fun InfoView(track: PlayerTrack, lyrics: LyricsSnapshot?, durationUs: Long?, modifier: Modifier = Modifier, lyricsKnown: Boolean = true) {
     val actions = rememberTrackActions()
     val now = track.local
     val link = track.link
@@ -87,7 +87,8 @@ fun InfoView(track: PlayerTrack, lyrics: LyricsSnapshot?, durationUs: Long?, mod
                     Timing.Unsynced -> stringResource(R.string.timing_unsynced)
                     null -> null
                 }
-                InfoRow(stringResource(R.string.info_lyrics), listOfNotNull(lyricsSource, timing).joinToString(" · "))
+                // Not before their source has answered.
+                if (lyricsKnown) InfoRow(stringResource(R.string.info_lyrics), listOfNotNull(lyricsSource, timing).joinToString(" · "))
             }
         }
     }

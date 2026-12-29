@@ -947,6 +947,16 @@
         <item quantity="one">Shuffling the first %,d song.</item>
         <item quantity="other">Shuffling the first %,d songs.</item>
     </plurals>
+    <string name="gather_busy">%1$s is busy. The rest will load by itself.</string>
+    <string name="gather_unreachable">%1$s can’t be reached. The rest will load by itself.</string>
+    <string name="gather_left_of">%1$,d of %2$,d songs are in the queue.</string>
+    <plurals name="gather_left">
+        <item quantity="one">%1$,d song is in the queue.</item>
+        <item quantity="other">%1$,d songs are in the queue.</item>
+    </plurals>
+    <string name="gather_rest_later">The rest will load when the next song starts.</string>
+    <string name="gather_failed">%1$s: %2$s</string>
+    <string name="gather_load_rest">Load the Rest</string>
 
     <!-- Looks being tried (ADR-0046): the bar on Settings › Appearance and Customize's page. -->
     <string name="trial_title">Trying a new look.</string>

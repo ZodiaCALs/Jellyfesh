@@ -900,6 +900,15 @@
     <plurals name="gather_capped">
         <item quantity="other">最初の %,d 曲をシャッフルします。</item>
     </plurals>
+    <string name="gather_busy">%1$s が混み合っています。続きは自動で読み込みます。</string>
+    <string name="gather_unreachable">%1$s に接続できません。続きは自動で読み込みます。</string>
+    <string name="gather_left_of">%2$,d 曲中 %1$,d 曲がキューにあります。</string>
+    <plurals name="gather_left">
+        <item quantity="other">%1$,d 曲がキューにあります。</item>
+    </plurals>
+    <string name="gather_rest_later">残りは、次の曲が始まるときに読み込みます。</string>
+    <string name="gather_failed">%1$s: %2$s</string>
+    <string name="gather_load_rest">残りを読み込む</string>
 
     <string name="trial_title">新しい外観を試しています。</string>
     <string name="trial_keep_or_undo">このままにするか、元に戻すかを選べます。</string>

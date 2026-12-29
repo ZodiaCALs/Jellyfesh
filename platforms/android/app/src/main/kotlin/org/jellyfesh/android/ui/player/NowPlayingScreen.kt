@@ -339,6 +339,9 @@ private fun PanelContent(panel: NowPlayingPanel, state: CoreState, track: Player
     when (panel) {
         NowPlayingPanel.Lyrics -> if (remote != null) {
             RemoteNote(R.drawable.ic_lyrics, stringResource(R.string.remote_lyrics, remote.service))
+        } else if (state.lyricsPending) {
+            // Its source has not answered yet: nothing says that the song has none.
+            Spacer(Modifier.fillMaxSize())
         } else {
             val lyrics = state.currentLyrics
             // AI Lyrics: the song's job, or what making lyrics would take (ADR-0019).
@@ -360,7 +363,7 @@ private fun PanelContent(panel: NowPlayingPanel, state: CoreState, track: Player
         } else {
             QueueView(state.queue, radio = state.radio)
         }
-        NowPlayingPanel.Info -> InfoView(track, state.currentLyrics.takeIf { remote == null }, PlayerModel.durationUs(state))
+        NowPlayingPanel.Info -> InfoView(track, state.currentLyrics.takeIf { remote == null }, PlayerModel.durationUs(state), lyricsKnown = remote != null || !state.lyricsPending)
         NowPlayingPanel.Comments -> CommentsView(
             DetailsModel.itemFor(track.local),
             CommentsModel.plugin(state.sources, track.local?.track)?.name,

@@ -162,7 +162,17 @@ internal class SampleLibrary(media: File, private val now: () -> Long) : CoreCli
         return state.more(snapshot)
     }
 
-    override fun setListener(listener: ((CoreEvent) -> Unit)?) = Unit
+    private var listener: ((CoreEvent) -> Unit)? = null
+
+    override fun setListener(listener: ((CoreEvent) -> Unit)?) {
+        this.listener = listener
+    }
+
+    /** Says [event] as a core would. */
+    fun say(event: CoreEvent) {
+        listener?.invoke(event)
+    }
+
     override fun albums(offset: Int, limit: Int): List<Album> = albums.drop(offset).take(limit)
     override fun albumsSorted(sort: AlbumSort, descending: Boolean, offset: Int, limit: Int): List<Album> = albums(offset, limit)
     override fun artists(offset: Int, limit: Int): List<Artist> =
