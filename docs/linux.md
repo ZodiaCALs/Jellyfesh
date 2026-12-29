@@ -130,6 +130,25 @@ command, the mini player's the music's and its own.
   goes, and when the page is left. The other rows ask the core again after every
   change of the form's settings, tried ones too.
 
+## The opening animation (v0.1.2, ADR-0047)
+
+`src/ui/opening.rs` is one widget over everything in the window, drawn as GSK
+paths and gradients from the tokens (`jf_tokens::opening`), so it is sharp at
+every scale; `logic::opening` says how it looks at each moment.
+
+* The window is built after the core has started, so the settings are known: the
+  app keeps no copy of them for the animation.
+* It goes by the window's frame clock and starts with the first frame that comes
+  soon after the one before: a window's first frames take long. What a slow frame
+  takes later is not cut from it, up to half a second in all
+  (`logic::opening::Pace`).
+* A click on it is taken, and what comes after it goes to the window. Keys are only
+  watched, in the capture phase.
+* With the system's animations off, or Reduce Motion and Transparency, the finished
+  icon fades in and out.
+* The name's letters are the brand's artwork (`design/brand/wordmark/type-*.svg`),
+  made at the size and scale they are shown at.
+
 ## The Flatpak's permissions
 
 `platforms/linux/packaging/org.jellyfesh.Jellyfesh.json` asks for:
@@ -272,7 +291,7 @@ stand-in plugins, the release on the real one.
 ## What opens by itself
 
 `src/ui/byitself.rs` opens one sheet at a time over the window, in the order of
-`logic::byitself`, never over a dialog that is open:
+`logic::byitself`, never over the opening animation or a dialog that is open:
 
 1. **The welcome guide** (`src/ui/welcome.rs`), at the first launch while the
    core's `welcome_seen` is off (docs/ui.md, "Welcome Guide"): the executable's

@@ -30,6 +30,7 @@ mod mpris;
 mod navigation;
 mod network;
 mod nowplaying;
+mod opening;
 mod outputs;
 mod pages;
 mod playerbar;

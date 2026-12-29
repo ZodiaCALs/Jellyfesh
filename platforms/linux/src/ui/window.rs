@@ -219,7 +219,11 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     root.add_overlay(&now_playing_bin);
     let toasts = adw::ToastOverlay::new();
     toasts.set_child(Some(&root));
-    window.set_content(Some(&toasts));
+    // Over all of it, the opening animation while it plays.
+    let top = gtk::Overlay::new();
+    top.set_child(Some(&toasts));
+    top.add_overlay(&crate::ui::opening::cover());
+    window.set_content(Some(&top));
 
     // Up to 760 px: the phone layout (the setters apply during the
     // allocation, so the window never asks for the places' width).
@@ -304,6 +308,10 @@ pub fn build(application: &adw::Application, state: &Rc<App>) -> adw::Applicatio
     crate::ui::keys::attach(&window, crate::ui::keys::Reach::Everything);
     track_visibility(&window);
     show_section(Section::Home);
+    // With the window's first frame; the app loads under it (ADR-0047).
+    if state.settings.borrow().opening_animation {
+        crate::ui::opening::play();
+    }
     window
 }
 

@@ -1988,6 +1988,12 @@ button.desktop-lyrics-control:active {
   background-color: {{line.fill-hover}};
 }
 
+/* The opening animation (ADR-0047) lies over the window on the field's
+ * colour. */
+opening {
+  background-color: {{field.sky}};
+}
+
 /* The welcome guide (ADR-0042): headings over each part, the app's path. */
 .welcome-sheet {
   margin: 0 {{space.s6}} {{space.s6}};

@@ -1,7 +1,7 @@
 //! What opens over the window by itself, one after another (`logic::byitself`):
 //! the welcome guide, the plugin guide and the offer to sign this device in,
-//! each when the core says that it has not been seen, and never over a dialog
-//! that is open.
+//! each when the core says that it has not been seen, and never over the
+//! opening animation or a dialog that is open.
 
 use std::cell::Cell;
 use std::time::Duration;
@@ -12,7 +12,7 @@ use gtk::glib;
 use crate::logic::byitself::{Sheet, due, next};
 use crate::logic::pro::offers_itself;
 use crate::ui::state::{Change, app, try_app};
-use crate::ui::{pluginguide, prosignin, welcome};
+use crate::ui::{opening, pluginguide, prosignin, welcome};
 
 thread_local! {
     /// The last one that opened.
@@ -38,7 +38,7 @@ pub fn follow() {
 }
 
 /// After what is going on now: a dialog closing, or another about to open.
-fn soon() {
+pub fn soon() {
     glib::timeout_add_local_once(Duration::from_millis(250), open_next);
 }
 
@@ -53,7 +53,7 @@ fn open_next() {
     };
     let window = a.window.borrow().upgrade();
     let free = window.is_some_and(|w| w.is_mapped() && w.visible_dialog().is_none());
-    if !free {
+    if !free || opening::playing() {
         return;
     }
     LAST.set(Some(sheet));

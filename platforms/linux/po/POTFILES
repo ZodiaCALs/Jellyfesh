@@ -35,6 +35,7 @@ src/ui/nowplaying/lyrics.rs
 src/ui/nowplaying/making.rs
 src/ui/nowplaying/mod.rs
 src/ui/nowplaying/queue.rs
+src/ui/opening.rs
 src/ui/outputs.rs
 src/ui/pages/detail.rs
 src/ui/pages/discover.rs

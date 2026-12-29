@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jellyfesh\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 11:56+0000\n"
+"POT-Creation-Date: 2026-12-29 11:58+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -152,7 +152,7 @@ msgstr ""
 #: src/ui/importsheet.rs:70 src/ui/nowplaying/making.rs:69
 #: src/ui/nowplaying/queue.rs:261 src/ui/pages/downloads.rs:221
 #: src/ui/pages/downloads.rs:299 src/ui/pages/playlists.rs:168
-#: src/ui/prefs.rs:1894 src/ui/pro.rs:310 src/ui/pro.rs:420
+#: src/ui/prefs.rs:1919 src/ui/pro.rs:310 src/ui/pro.rs:420
 #: src/ui/shortcuts.rs:241 src/ui/sortsheet.rs:450 src/ui/sources_ui.rs:516
 #: src/ui/sources_ui.rs:890
 #, no-c-format
@@ -178,7 +178,7 @@ msgstr ""
 #: src/ui/miniplayer.rs:159 src/ui/miniwindow.rs:168 src/ui/miniwindow.rs:334
 #: src/ui/pages/detail.rs:83 src/ui/pages/mod.rs:516 src/ui/rows.rs:610
 #: src/ui/rows.rs:946 src/ui/transport.rs:36 src/ui/transport.rs:37
-#: src/ui/transport.rs:48 src/ui/window.rs:367
+#: src/ui/transport.rs:48 src/ui/window.rs:375
 #, no-c-format
 msgid "Play"
 msgstr ""
@@ -259,7 +259,7 @@ msgid "Delete Playlist…"
 msgstr ""
 
 #: src/ui/actions.rs:417 src/ui/actions.rs:543 src/ui/downloads_prefs.rs:67
-#: src/ui/prefs.rs:1880
+#: src/ui/prefs.rs:1905
 #, no-c-format
 msgid "Show in Files"
 msgstr ""
@@ -306,7 +306,7 @@ msgstr ""
 msgid "Add to Playlist"
 msgstr ""
 
-#: src/ui/actions.rs:868 src/ui/downloads_prefs.rs:369 src/ui/window.rs:338
+#: src/ui/actions.rs:868 src/ui/downloads_prefs.rs:369 src/ui/window.rs:346
 #, no-c-format
 msgid "Add"
 msgstr ""
@@ -446,7 +446,7 @@ msgstr ""
 
 #: src/ui/details.rs:148 src/ui/downloads_prefs.rs:546
 #: src/ui/pages/detail.rs:239 src/ui/pages/detail.rs:271
-#: src/ui/pages/library.rs:176 src/ui/pages/sources.rs:549 src/ui/prefs.rs:1309
+#: src/ui/pages/library.rs:176 src/ui/pages/sources.rs:549 src/ui/prefs.rs:1334
 #, no-c-format
 msgid "Album"
 msgstr ""
@@ -482,7 +482,7 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
-#: src/ui/details.rs:155 src/ui/prefs.rs:1293
+#: src/ui/details.rs:155 src/ui/prefs.rs:1318
 #, no-c-format
 msgid "Length"
 msgstr ""
@@ -509,7 +509,7 @@ msgstr ""
 msgid "Size"
 msgstr ""
 
-#: src/ui/details.rs:160 src/ui/prefs.rs:1309
+#: src/ui/details.rs:160 src/ui/prefs.rs:1334
 #, no-c-format
 msgid "ReplayGain"
 msgstr ""
@@ -559,7 +559,7 @@ msgstr ""
 msgid "Disc"
 msgstr ""
 
-#: src/ui/details.rs:182 src/ui/prefs.rs:1309
+#: src/ui/details.rs:182 src/ui/prefs.rs:1334
 #, no-c-format
 msgid "Track"
 msgstr ""
@@ -1245,7 +1245,7 @@ msgstr ""
 msgid "Pause"
 msgstr ""
 
-#: src/ui/miniwindow.rs:134 src/ui/miniwindow.rs:210 src/ui/prefs.rs:1109
+#: src/ui/miniwindow.rs:134 src/ui/miniwindow.rs:210 src/ui/prefs.rs:1134
 #, no-c-format
 msgid "Mini Player"
 msgstr ""
@@ -1320,33 +1320,33 @@ msgctxt "mini player"
 msgid "Custom"
 msgstr ""
 
-#: src/ui/miniwindow.rs:884 src/ui/prefs.rs:626 src/ui/prefs.rs:1116
-#: src/ui/prefs.rs:1118
+#: src/ui/miniwindow.rs:884 src/ui/prefs.rs:626 src/ui/prefs.rs:1141
+#: src/ui/prefs.rs:1143
 #, no-c-format
 msgid "Layout"
 msgstr ""
 
-#: src/ui/miniwindow.rs:891 src/ui/prefs.rs:1127
+#: src/ui/miniwindow.rs:891 src/ui/prefs.rs:1152
 #, no-c-format
 msgid "Shape"
 msgstr ""
 
-#: src/ui/miniwindow.rs:899 src/ui/prefs.rs:1138
+#: src/ui/miniwindow.rs:899 src/ui/prefs.rs:1163
 msgctxt "mini player"
 msgid "Size"
 msgstr ""
 
-#: src/ui/miniwindow.rs:910 src/ui/prefs.rs:1150
+#: src/ui/miniwindow.rs:910 src/ui/prefs.rs:1175
 #, no-c-format
 msgid "Keep on Top"
 msgstr ""
 
-#: src/ui/miniwindow.rs:911 src/ui/prefs.rs:1157
+#: src/ui/miniwindow.rs:911 src/ui/prefs.rs:1182
 #, no-c-format
 msgid "Show Lyrics Line"
 msgstr ""
 
-#: src/ui/miniwindow.rs:913 src/ui/prefs.rs:1160
+#: src/ui/miniwindow.rs:913 src/ui/prefs.rs:1185
 #, no-c-format
 msgid "Hide at the Screen’s Edge"
 msgstr ""
@@ -1677,7 +1677,7 @@ msgstr ""
 msgid "Playback stops and every song is removed from the queue."
 msgstr ""
 
-#: src/ui/outputs.rs:52 src/ui/outputs.rs:125 src/ui/prefs.rs:1278
+#: src/ui/outputs.rs:52 src/ui/outputs.rs:125 src/ui/prefs.rs:1303
 #, no-c-format
 msgid "Output Device"
 msgstr ""
@@ -1687,7 +1687,7 @@ msgstr ""
 msgid "Devices"
 msgstr ""
 
-#: src/ui/outputs.rs:130 src/ui/outputs.rs:134 src/ui/prefs.rs:1678
+#: src/ui/outputs.rs:130 src/ui/outputs.rs:134 src/ui/prefs.rs:1703
 #, no-c-format
 msgid "System Default"
 msgstr ""
@@ -1831,7 +1831,7 @@ msgstr ""
 msgid "Waiting"
 msgstr ""
 
-#: src/ui/pages/downloads.rs:192 src/ui/prefs.rs:832
+#: src/ui/pages/downloads.rs:192 src/ui/prefs.rs:842
 #: src/ui/widgets/seekbar.rs:823
 #, no-c-format
 msgid "{percent} %"
@@ -1873,7 +1873,7 @@ msgstr ""
 msgid "Favourites"
 msgstr ""
 
-#: src/ui/pages/favourites.rs:59 src/ui/prefs.rs:1449 src/ui/radio.rs:82
+#: src/ui/pages/favourites.rs:59 src/ui/prefs.rs:1474 src/ui/radio.rs:82
 #, no-c-format
 msgid "Radio"
 msgstr ""
@@ -2313,7 +2313,7 @@ msgstr ""
 msgid "Install a source plugin from a .jfpkg file."
 msgstr ""
 
-#: src/ui/pages/sources.rs:255 src/ui/prefs.rs:1309
+#: src/ui/pages/sources.rs:255 src/ui/prefs.rs:1334
 #, no-c-format
 msgid "Off"
 msgstr ""
@@ -2559,7 +2559,7 @@ msgstr ""
 msgid "Custom Hue"
 msgstr ""
 
-#: src/ui/prefs.rs:533 src/ui/prefs.rs:1635
+#: src/ui/prefs.rs:533 src/ui/prefs.rs:1660
 #, no-c-format
 msgid "Custom"
 msgstr ""
@@ -2824,264 +2824,274 @@ msgstr ""
 
 #: src/ui/prefs.rs:747
 #, no-c-format
+msgid "Opening Animation"
+msgstr ""
+
+#: src/ui/prefs.rs:748
+#, no-c-format
+msgid "The Jellyfesh icon draws itself when the app opens."
+msgstr ""
+
+#: src/ui/prefs.rs:757
+#, no-c-format
 msgid "Customize…"
 msgstr ""
 
-#: src/ui/prefs.rs:749
+#: src/ui/prefs.rs:759
 #, no-c-format
 msgid "Corners, glass, type, lyrics style, layout and shortcut keys."
 msgstr ""
 
-#: src/ui/prefs.rs:1139
+#: src/ui/prefs.rs:1164
 #, no-c-format
 msgid "Drag the mini player’s edge for any other size."
 msgstr ""
 
-#: src/ui/prefs.rs:1152
+#: src/ui/prefs.rs:1177
 #, no-c-format
 msgid "Open When the Window Is Closed"
 msgstr ""
 
-#: src/ui/prefs.rs:1154
+#: src/ui/prefs.rs:1179
 #, no-c-format
 msgid "Keep the mini player when you close the window while music plays."
 msgstr ""
 
-#: src/ui/prefs.rs:1162
+#: src/ui/prefs.rs:1187
 #, no-c-format
 msgid ""
 "Dragged to an edge, the mini player slides out of sight until you point at "
 "its tab."
 msgstr ""
 
-#: src/ui/prefs.rs:1248
+#: src/ui/prefs.rs:1273
 #, no-c-format
 msgid "Flat"
 msgstr ""
 
-#: src/ui/prefs.rs:1249
+#: src/ui/prefs.rs:1274
 #, no-c-format
 msgid "Bass Boost"
 msgstr ""
 
-#: src/ui/prefs.rs:1250
+#: src/ui/prefs.rs:1275
 #, no-c-format
 msgid "Vocal"
 msgstr ""
 
-#: src/ui/prefs.rs:1251
+#: src/ui/prefs.rs:1276
 #, no-c-format
 msgid "Treble"
 msgstr ""
 
-#: src/ui/prefs.rs:1264
+#: src/ui/prefs.rs:1289
 #, no-c-format
 msgid "{n} s"
 msgstr ""
 
-#: src/ui/prefs.rs:1276
+#: src/ui/prefs.rs:1301
 #, no-c-format
 msgid "Output"
 msgstr ""
 
-#: src/ui/prefs.rs:1279
+#: src/ui/prefs.rs:1304
 #, no-c-format
 msgid "Where the sound goes."
 msgstr ""
 
-#: src/ui/prefs.rs:1286 src/ui/prefs.rs:1288
+#: src/ui/prefs.rs:1311 src/ui/prefs.rs:1313
 #, no-c-format
 msgid "Crossfade"
 msgstr ""
 
-#: src/ui/prefs.rs:1289
+#: src/ui/prefs.rs:1314
 #, no-c-format
 msgid "Blend the end of a song into the next."
 msgstr ""
 
-#: src/ui/prefs.rs:1296
+#: src/ui/prefs.rs:1321
 #, no-c-format
 msgid "Album Continuity"
 msgstr ""
 
-#: src/ui/prefs.rs:1297
+#: src/ui/prefs.rs:1322
 #, no-c-format
 msgid "Songs of the same album join without a fade."
 msgstr ""
 
-#: src/ui/prefs.rs:1306
+#: src/ui/prefs.rs:1331
 #, no-c-format
 msgid "Volume Levelling"
 msgstr ""
 
-#: src/ui/prefs.rs:1307
+#: src/ui/prefs.rs:1332
 #, no-c-format
 msgid "Evens out loudness using the ReplayGain tags in your files."
 msgstr ""
 
-#: src/ui/prefs.rs:1311 src/ui/prefs.rs:1327
+#: src/ui/prefs.rs:1336 src/ui/prefs.rs:1352
 #, no-c-format
 msgid "Preamp"
 msgstr ""
 
-#: src/ui/prefs.rs:1312
+#: src/ui/prefs.rs:1337
 #, no-c-format
 msgid "Decibels added to every song"
 msgstr ""
 
-#: src/ui/prefs.rs:1320 src/ui/prefs.rs:1321
+#: src/ui/prefs.rs:1345 src/ui/prefs.rs:1346
 #, no-c-format
 msgid "Equalizer"
 msgstr ""
 
-#: src/ui/prefs.rs:1324
+#: src/ui/prefs.rs:1349
 #, no-c-format
 msgid "Preset"
 msgstr ""
 
-#: src/ui/prefs.rs:1328
+#: src/ui/prefs.rs:1353
 #, no-c-format
 msgid "Decibels added before the bands"
 msgstr ""
 
-#: src/ui/prefs.rs:1345
+#: src/ui/prefs.rs:1370
 #, no-c-format
 msgid "{freq} Hz"
 msgstr ""
 
-#: src/ui/prefs.rs:1357
+#: src/ui/prefs.rs:1382
 #, no-c-format
 msgid "Reset to Flat"
 msgstr ""
 
-#: src/ui/prefs.rs:1381
+#: src/ui/prefs.rs:1406
 #, no-c-format
 msgid "Streaming"
 msgstr ""
 
-#: src/ui/prefs.rs:1404
+#: src/ui/prefs.rs:1429
 #, no-c-format
 msgid "Streaming Quality"
 msgstr ""
 
-#: src/ui/prefs.rs:1405
+#: src/ui/prefs.rs:1430
 #, no-c-format
 msgid "Auto plays lossless, or High on a metered connection."
 msgstr ""
 
-#: src/ui/prefs.rs:1451
+#: src/ui/prefs.rs:1476
 #, no-c-format
 msgid "Explore"
 msgstr ""
 
-#: src/ui/prefs.rs:1452
+#: src/ui/prefs.rs:1477
 #, no-c-format
 msgid "Familiar"
 msgstr ""
 
-#: src/ui/prefs.rs:1452
+#: src/ui/prefs.rs:1477
 #, no-c-format
 msgid "Balanced"
 msgstr ""
 
-#: src/ui/prefs.rs:1452
+#: src/ui/prefs.rs:1477
 #, no-c-format
 msgid "Adventurous"
 msgstr ""
 
-#: src/ui/prefs.rs:1454
+#: src/ui/prefs.rs:1479
 #, no-c-format
 msgid "How far Radio reaches beyond your liked songs."
 msgstr ""
 
-#: src/ui/prefs.rs:1474
+#: src/ui/prefs.rs:1499
 #, no-c-format
 msgid "Startup"
 msgstr ""
 
-#: src/ui/prefs.rs:1476
+#: src/ui/prefs.rs:1501
 #, no-c-format
 msgid "Resume Playback"
 msgstr ""
 
-#: src/ui/prefs.rs:1477
+#: src/ui/prefs.rs:1502
 #, no-c-format
 msgid "Start playing where you left off when Jellyfesh opens."
 msgstr ""
 
-#: src/ui/prefs.rs:1719
+#: src/ui/prefs.rs:1744
 #, no-c-format
 msgid "Music Folders"
 msgstr ""
 
-#: src/ui/prefs.rs:1720
+#: src/ui/prefs.rs:1745
 #, no-c-format
 msgid "Jellyfesh reads every audio file in these folders."
 msgstr ""
 
-#: src/ui/prefs.rs:1730
+#: src/ui/prefs.rs:1755
 #, no-c-format
 msgid "Watch Folders"
 msgstr ""
 
-#: src/ui/prefs.rs:1731
+#: src/ui/prefs.rs:1756
 #, no-c-format
 msgid "Update the library when files change."
 msgstr ""
 
-#: src/ui/prefs.rs:1739
+#: src/ui/prefs.rs:1764
 #, no-c-format
 msgid "Look for new, changed and removed files."
 msgstr ""
 
-#: src/ui/prefs.rs:1741
+#: src/ui/prefs.rs:1766
 #, no-c-format
 msgid "Rescan Library"
 msgstr ""
 
-#: src/ui/prefs.rs:1756
+#: src/ui/prefs.rs:1781
 #, no-c-format
 msgid "Last Scan"
 msgstr ""
 
-#: src/ui/prefs.rs:1795
+#: src/ui/prefs.rs:1820
 #, no-c-format
 msgid "No Folders Yet"
 msgstr ""
 
-#: src/ui/prefs.rs:1803
+#: src/ui/prefs.rs:1828
 #, no-c-format
 msgid "Add Folder…"
 msgstr ""
 
-#: src/ui/prefs.rs:1835
+#: src/ui/prefs.rs:1860
 msgid "{n} file checked"
 msgid_plural "{n} files checked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/prefs.rs:1844
+#: src/ui/prefs.rs:1869
 #, no-c-format
 msgid "{added} added, {updated} updated, {removed} removed"
 msgstr ""
 
-#: src/ui/prefs.rs:1884
+#: src/ui/prefs.rs:1909
 #, no-c-format
 msgid "Remove Folder…"
 msgstr ""
 
-#: src/ui/prefs.rs:1889
+#: src/ui/prefs.rs:1914
 #, no-c-format
 msgid "Remove “{name}” from the library?"
 msgstr ""
 
-#: src/ui/prefs.rs:1891
+#: src/ui/prefs.rs:1916
 #, no-c-format
 msgid ""
 "Its songs leave the library and its playlists. The files stay where they are."
 msgstr ""
 
-#: src/ui/prefs.rs:1895
+#: src/ui/prefs.rs:1920
 #, no-c-format
 msgid "Remove Folder"
 msgstr ""
@@ -4106,22 +4116,22 @@ msgstr ""
 msgid "{position} of {duration}"
 msgstr ""
 
-#: src/ui/window.rs:337
+#: src/ui/window.rs:345
 #, no-c-format
 msgid "Add Music Folder"
 msgstr ""
 
-#: src/ui/window.rs:349
+#: src/ui/window.rs:357
 #, no-c-format
 msgid "Adding the folder to your library…"
 msgstr ""
 
-#: src/ui/window.rs:358
+#: src/ui/window.rs:366
 #, no-c-format
 msgid "Audio Files"
 msgstr ""
 
-#: src/ui/window.rs:366
+#: src/ui/window.rs:374
 #, no-c-format
 msgid "Open Files"
 msgstr ""

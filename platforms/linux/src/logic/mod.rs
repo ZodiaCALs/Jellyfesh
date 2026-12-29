@@ -42,6 +42,7 @@ pub mod motion;
 pub mod names;
 pub mod nav;
 pub mod nowplaying;
+pub mod opening;
 pub mod paging;
 pub mod playback;
 pub mod pluginguide;

@@ -466,11 +466,11 @@ fn swatch_names() -> [String; 10] {
 }
 
 /// Appearance (docs/ui.md, "Settings"): Theme, Accent Colour,
-/// Transparency, Layout, Now Playing Backdrop, Lyrics, and the note on the
-/// app icon.
+/// Transparency, Layout, Now Playing Backdrop, Lyrics, the mini player, the
+/// note on the app icon and Opening Animation.
 /// The looks are tried on the whole app before they are kept (ADR-0046):
 /// Settings' bar offers Undo and Keep. Reduce Motion and Transparency,
-/// Desktop Lyrics and the mini player apply at once.
+/// Desktop Lyrics, the mini player and Opening Animation apply at once.
 pub fn appearance_page() -> gtk::Box {
     let p = section("appearance");
     let guard = Rc::new(Cell::new(false));
@@ -740,6 +740,16 @@ pub fn appearance_page() -> gtk::Box {
     );
     p.append(&icon);
 
+    // Opening Animation (ADR-0047): at once, and turning it on plays it over
+    // the window as it is.
+    let opening_group = adw::PreferencesGroup::new();
+    let opening = adw::SwitchRow::builder()
+        .title(tr("Opening Animation"))
+        .subtitle(tr("The Jellyfesh icon draws itself when the app opens."))
+        .build();
+    opening_group.add(&opening);
+    p.append(&opening_group);
+
     // Customize…: Settings › Extensions with Customize open; the Pro badge
     // while Pro is inactive.
     let customize_group = adw::PreferencesGroup::new();
@@ -847,6 +857,17 @@ pub fn appearance_page() -> gtk::Box {
         }
         let on = r.is_active();
         app().update_settings(|s| s.reduce_effects = on);
+    });
+    let g = guard.clone();
+    opening.connect_active_notify(move |r| {
+        if g.get() {
+            return;
+        }
+        let on = r.is_active();
+        app().update_settings(|s| s.opening_animation = on);
+        if on {
+            crate::ui::opening::play();
+        }
     });
     // Fluid and the glass styles are Jellyfesh Pro (ADR-0039): without Pro
     // they are tried all the same, and keeping them opens the Pro sheet
@@ -1011,6 +1032,7 @@ pub fn appearance_page() -> gtk::Box {
             row.set_visible(app().look.borrow().backdrop == jf_core::NowPlayingBackground::Fluid);
         }
     });
+    let opening = opening.downgrade();
     follow_settings(&p, guard, move |s| {
         let (
             Some(follow),
@@ -1067,6 +1089,9 @@ pub fn appearance_page() -> gtk::Box {
             glass_preview.set_transparency(s.transparency);
         }
         reduce.set_active(s.reduce_effects);
+        if let Some(row) = opening.upgrade() {
+            row.set_active(s.opening_animation);
+        }
         show_panels();
         if let Some(b) = styles.get(look::background_index(s.now_playing_background) as usize) {
             b.set_active(true);
