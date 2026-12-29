@@ -9,7 +9,8 @@ icon's tile, bare, in the middle of the window and as large as the opening draws
   288 dp, and drawable-w761dp/ for wide windows, where the opening's icon is larger;
 * values/splash.xml and values-night/splash.xml: Automatic's, Ice by day and Steel by night;
 * values-v31/splash.xml: a theme for each App Icon and Theme the person can choose, and those with
-  Opening Animation off, which show the whole launcher icon (system/SplashScreens.kt sets it);
+  Opening Animation off, which show the whole launcher icon (system/SplashScreens.kt sets it).
+  values/splash.xml names them too, with nothing in them, as a resource must exist without qualifiers;
 * drawable/wordmark_light.xml and wordmark_dark.xml: the name, from the brand's artwork.
 
 Usage: python3 platforms/android/scripts/gen_opening.py [repo-root]
@@ -124,6 +125,8 @@ def wordmark(svg):
 # ---- the splash screen's themes ------------------------------------------------------------------
 
 def style(name, parent, **items):
+    if not items:
+        return f'    <style name="{name}" parent="{parent}" />\n'
     lines = "".join(f'        <item name="android:{key}">{value}</item>\n' for key, value in items.items())
     return f'    <style name="{name}" parent="{parent}">\n{lines}    </style>\n'
 
@@ -132,11 +135,14 @@ def pascal(icon):
     return "".join(word.capitalize() for word in icon.split("-"))
 
 
-def themes(light, dark):
+#: The appearances a person can choose: the prefix of their themes, and the theme each builds on.
+LOOKS = (("Splash", "Theme.Jellyfesh"), ("Splash.Light", "Splash.Light"), ("Splash.Dark", "Splash.Dark"))
+
+
+def themes():
     icon = "windowSplashScreenAnimatedIcon"
     out = (
         '<?xml version="1.0" encoding="utf-8"?>\n' + HEADER + "<resources>\n"
-        f'    <color name="splash_light">{light}</color>\n    <color name="splash_dark">{dark}</color>\n\n'
         "    <!-- The manifest's: Automatic's tile, in the system's appearance. The opening, and the splash screen\n"
         "         before it, take the whole window, round a camera too, as the app does. -->\n"
     )
@@ -149,16 +155,27 @@ def themes(light, dark):
     out += style("Splash.Dark", "Theme.Jellyfesh", windowSplashScreenBackground="@color/splash_dark", **{icon: "@drawable/splash_steel"}, windowLightStatusBar="false")
     out += "\n    <!-- The other app icons. -->\n"
     for name in ICONS:
-        for prefix, parent in (("Splash", "Theme.Jellyfesh"), ("Splash.Light", "Splash.Light"), ("Splash.Dark", "Splash.Dark")):
+        for prefix, parent in LOOKS:
             out += style(f"{prefix}.{pascal(name)}", parent, **{icon: f"@drawable/splash_{name.replace('-', '_')}"})
     out += "\n    <!-- Opening Animation off: the launcher's whole icon, as Android shows it for any app. -->\n"
-    for prefix, parent in (("Splash", "Theme.Jellyfesh"), ("Splash.Light", "Splash.Light"), ("Splash.Dark", "Splash.Dark")):
+    for prefix, parent in LOOKS:
         out += style(f"{prefix}.Whole", parent, **{icon: "@null"})
     return out + "</resources>\n"
 
 
-def automatic(icon):
-    return f'<?xml version="1.0" encoding="utf-8"?>\n{HEADER}<resources>\n    <drawable name="splash_automatic">@drawable/splash_{icon}</drawable>\n</resources>\n'
+def values(icon, rest=""):
+    """Automatic's tile, by the system's appearance, and [rest]."""
+    return f'<?xml version="1.0" encoding="utf-8"?>\n{HEADER}<resources>\n    <drawable name="splash_automatic">@drawable/splash_{icon}</drawable>\n{rest}</resources>\n'
+
+
+def names(light, dark):
+    """The colours of Theme › Light and Dark, and every theme of values-v31 as the app's own."""
+    out = f'    <color name="splash_light">{light}</color>\n    <color name="splash_dark">{dark}</color>\n\n'
+    out += "    <!-- Before Android 12 there is no splash screen to look otherwise. -->\n"
+    out += style("Splash.Light", "Theme.Jellyfesh") + style("Splash.Dark", "Theme.Jellyfesh")
+    for name in [*map(pascal, ICONS), "Whole"]:
+        out += "".join(style(f"{prefix}.{name}", parent) for prefix, parent in LOOKS)
+    return out
 
 
 def main(repo):
@@ -175,10 +192,10 @@ def main(repo):
         name = f"splash_{icon.replace('-', '_')}.xml"
         files[f"drawable/{name}"] = tile(opening, icon, opening["icon-compact"])
         files[f"drawable-w{WIDE}dp/{name}"] = tile(opening, icon, opening["icon"])
-    files["values/splash.xml"] = automatic("ice")
-    files["values-night/splash.xml"] = automatic("steel")
     field = {night: re.search(r'name="window_background">(#[0-9A-F]{8})<', (res / f"values{night}/themes.xml").read_text()).group(1) for night in ("", "-night")}
-    files["values-v31/splash.xml"] = themes(field[""], field["-night"])
+    files["values/splash.xml"] = values("ice", names(field[""], field["-night"]))
+    files["values-night/splash.xml"] = values("steel")
+    files["values-v31/splash.xml"] = themes()
     for look in ("light", "dark"):
         files[f"drawable/wordmark_{look}.xml"] = wordmark(repo / f"design/brand/wordmark/type-{look}.svg")
     for name, text in files.items():
