@@ -192,7 +192,12 @@ v0.1.1, also for settings saved before it: the apps open the Download sheet
 before each download; see "Downloads"))
 mini_player (`MiniPlayerSettings`: `keep_on_top` (on),
 `open_when_window_closed` (off), `show_lyrics_line` (on), `android_pip`
-(off); the apps apply them), and from v0.0.10 now_playing_background
+(off), and from v0.1.2 `layout` (`Card`, `Cover`, `Bar`), `shape`
+(`Rounded`, `Square`, `Capsule`), `size` (`Small`, `Medium`, `Large`,
+`Custom`), `width` and `height` (the size with `Custom`; the core fits it to
+the layout) and `hide_at_edge` (on; Jellyfesh Pro); the apps draw
+`LookSnapshot::mini_window`, "The mini player's window"), and from v0.0.10
+now_playing_background
 (`Artwork`, the default: the baked backdrop; `BlurredCover`: draw
 `ThemeSnapshot::blurred_cover_light`/`blurred_cover_dark`, the cover at
 96 px blurred under the smallest scrim that keeps ink-90 at 4.5:1, scaled up
@@ -213,7 +218,12 @@ default: the artwork as a turning record, shown through
 (the first-launch welcome guide has been seen: off by default, also in
 settings saved before it, so every app shows the guide once and then
 sends it on; once on, the core keeps it on whatever a later `SetSettings`
-says; ADR-0042). The core applies playback, library, source and
+says; ADR-0042), and from v0.1.2 plugin_guide_seen (the plugin guide, in the
+same way; ADR-0048), opening_animation (on; each app keeps a copy for its next
+start, before the core is up; ADR-0047), navigation (`Sidebar`, the default,
+`TopBar`, `Rail`: where the places are in a wide window) and home_layout
+(`Shelves`, the default, `Compact`; ADR-0050), and lyrics_gradual (Gradual
+Change, on; ADR-0051). The core applies playback, library, source and
 download settings; shells apply the appearance ones, the lyrics bar, Desktop
 Lyrics and the mini player among them. Settings saved before a field existed
 read with its default (nested objects field by field). While looks are tried
@@ -234,17 +244,21 @@ Never ask the core per frame. Feed every `PlaybackSnapshot.anchor` into a
 visible changes: `next_second_us`, `next_step_us` (progress bars),
 `LyricTimeline::next_change` (lyrics) and `DisplayClock::wait_until` turn
 those into sleeps. Shells in other languages port `DisplayClock`,
-`LyricTimeline::cursor` and `next_change` and must pass
+`LyricTimeline::cursor`, `next_change` and, from v0.1.2, `place` (where the
+lyrics stay and whether that line is the current one, pauses included:
+`lyrics-model.md`, "The current line") and must pass
 `tests/contract/lyrics-cursor.json`. Monotonic time: `monotonic_now_ns()`.
 
 **The lyrics bar** (ADR-0022 §6): `lyrics_bar(timeline, t_ms) -> LyricsBar`
 says what the one-line lyrics bar (player bar, mini-player) and Desktop
-Lyrics show at a time: `line` (the active line, or in a gap between lines
-the last one that started; `None` before the first line), `next` (the next
-line by start; before the first line, the first one), `words` (each word of
-`line` from 0, still to come, to 1, sung: the share of the word's time for
-the word being sung) and `line_progress` (0–1 through `line`, for lines
-without word timing; its end, or the next line's start). Draw the sung part
+Lyrics show at a time: `line` (where the lyrics stay: the line being sung,
+and in a pause the one sung last; `None` before the first line), `next` (the
+next line with words to start; before the first line, the first one), `words`
+(each word of `line` from 0, still to come, to 1, sung: the share of the
+word's time for the word being sung), `line_progress` (0–1 through `line`,
+for lines without word timing: to its end, or the next line's start; 1 in the
+pause after it) and, from v0.1.2, `current` (false once the line has dimmed
+in a long pause) and `dots` (an instrumental, shown as dots). Draw the sung part
 of each word by its value. Shells that draw every frame port it (it is a
 binary search and one pass over a line's words) and must pass
 `tests/contract/lyrics-bar.json`; the FFI also exports it.
@@ -666,6 +680,45 @@ is off.
   false without Pro, with or without an appearance plugin, so it is the one
   value that may be true while `customized` is false. A change of the
   setting or of Pro sends a new `Look`.
+* **`mini_window`** (v0.1.2, ADR-0049): the mini player's window, below. It
+  follows the settings with or without an appearance plugin, and the look's
+  corners and text size.
+
+### The mini player's window (v0.1.2, ADR-0049)
+
+`LookSnapshot::mini_window` (`MiniWindow`) is the small window with every
+length resolved, in points (Windows and the web: px at 100 %): `width`,
+`height` and the `limits` for dragging it (`square`: both stay equal);
+`corner`, `padding`, `end_padding`, `inset`, `cover`, `cover_corner`, `gap`;
+`lines` (`One`: "Title · Artist"; `Two`: the line being sung takes the
+artist's place while there is one; `Three`: it has its own) and `lyrics` (it
+has a place); the text sizes `title`, `second` and `lyric`, before
+`text_scale`; the buttons `play`, `skip`, `glyph` and `close`, and `close_at`
+(`Corner`, `End`, `Top`); `progress` (`Line` along the bottom, `Ring` along a
+circle's edge), `progress_width` and `progress_inset`; and `hide_at_edge`
+(the setting, with Pro active). An app has no number of its own for this
+window.
+
+Four pure functions of the FFI (and `mini_window_sized` of the web core) do
+the rest, on `WindowRect { x, y, width, height }`, y downwards, and
+`WindowScreen { bounds, work }` (`work` without the menu bar, the Dock or the
+taskbar); macOS turns its coordinates over before and after:
+
+* `mini_window_sized(window, width, height)`: the window at the nearest size
+  its layout can have, with every part of it. Draw it while the person drags
+  the window's edge; when they let go, save `size: Custom` with its `width`
+  and `height` (`SetSettings`).
+* `mini_window_dock(window, screens)`: whether a window dropped there hides
+  at an edge, and then `WindowDock`: the `edge` (`Left`, `Right`, `Top`), and
+  where the window is `shown`, `hidden` and leaves its `tab`. Ask it when a
+  move ends, the size changes or the displays do, and only while
+  `mini_window.hide_at_edge`. Never the bottom, an edge with something of the
+  desktop's own, or one another display goes on past.
+* `mini_window_first_place(width, height, screen)`: where it opens the first
+  time (the top corner at the end). Later the app opens it where it was, a
+  place each app keeps itself.
+* `mini_window_resized(window, width, height, screens)`: where it goes when
+  its layout or size changes: the sides nearest to the screen's stay.
 
 From v0.1.1 (ADR-0039) the slice also carries:
 
@@ -1055,6 +1108,13 @@ link-local fe80::/10 and unique local fc00::/7; multicast and broadcast;
 
 ## Status in this release's development
 
+v0.1.2: the types and commands of the sections above are the contract. New in
+v0.1.2: where the lyrics stay (`LyricTimeline::place`, `LyricsBar::current`
+and `dots`; ADR-0051); the settings `opening_animation` (ADR-0047),
+`plugin_guide_seen` (ADR-0048), `navigation` and `home_layout` (ADR-0050) and
+`lyrics_gradual` (ADR-0051); and the mini player's layout, shape, size and
+edge (`LookSnapshot::mini_window` and its functions; ADR-0049).
+
 v0.1.1: the types and commands of the sections above are the contract, and
 all of them are implemented. New in v0.1.1: Now Playing's names
 (`NowPlaying::artists` as `ArtistLink`s, `album_page`; ADR-0038 §3), the
@@ -1287,8 +1347,9 @@ saved until `KeepTrial`, and quitting or a crash leaves the saved look.
   `SetSettings`; only its looks are read: `appearance`, `hue_source`,
   `transparency` (kept within 0–1), `glass_style`, `panel_material`,
   `now_playing_background` (with `style` kept in step), `fluid_motion`,
-  `lyrics_size`, `lyrics_align`, `show_translation`, `show_romanization` and
-  `show_lyrics_bar`. Everything else (Reduce Motion and Transparency, the app
+  `lyrics_size`, `lyrics_align`, `show_translation`, `show_romanization`,
+  `show_lyrics_bar` and, from v0.1.2, `lyrics_gradual`, `navigation` and
+  `home_layout`. Everything else (Reduce Motion and Transparency, the app
   icon, the mini player, Desktop Lyrics, vinyl and every other setting) is
   saved with `SetSettings` as before.
 * `TryPluginSettings { id, settings_json }`: an appearance plugin's settings
@@ -1323,8 +1384,8 @@ saved until `KeepTrial`, and quitting or a crash leaves the saved look.
 plugin_settings_json, needs_pro, keeping })`: `changes` lists what the trial
 changes in the pages' order (`Theme`, `Accent`, `Transparency`,
 `GlassStyle`, `PanelMaterial`, `Backdrop`, `FluidMotion`, `LyricsSize`,
-`LyricsAlign`, `Translation`, `Romanization`, `LyricsBar`, `Plugin`);
-`plugin` and `plugin_settings_json` are the appearance plugin whose settings
+`LyricsAlign`, `Translation`, `Romanization`, `LyricsBar`, `LyricsGradual`,
+`Navigation`, `HomeLayout`, `Plugin`); `plugin` and `plugin_settings_json` are the appearance plugin whose settings
 are tried and those settings, defaults filled in, which its form shows in
 place of `PluginSummary.settings_json`. While `active`, show the bar
 ("Trying a new look." with Undo and Keep; docs/ui.md, "Settings"), and send

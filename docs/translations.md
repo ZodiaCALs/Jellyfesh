@@ -136,6 +136,27 @@ Android: `platforms/android/app/src/main/res/values-{ja,zh-rCN,zh-rTW}/strings.x
 | No Fonts Found | フォントが見つかりません | 未找到字体 | 找不到字體 |  |
 | Vinyl (Now Playing's button: the artwork as a turning record, v0.1.1, ADR-0038) | レコード | 黑胶唱片 | 黑膠唱片 | The record itself, not the material: not ビニール, 乙烯基. |
 | Show Translations (Now Playing's button since v0.1.1, as the Lyrics setting) | 翻訳を表示 | 显示翻译 | 顯示翻譯 | One string for the setting and the button. |
+| Layout (the group of Settings › Appearance; the mini player's setting) | レイアウト | 布局 | 版面配置 | v0.1.2, as Customize's group. Not 佈局 in a new string. |
+| Navigation (where the places are) | ナビゲーション | 导航 | 導覽 | v0.1.2, ADR-0050. |
+| Sidebar | サイドバー | 边栏 | 側邊欄 | As in Customize. Not 侧边栏. |
+| Top Bar | トップバー | 顶栏 | 頂端列 |  |
+| Icon Rail | アイコンレール | 图标栏 | 圖示列 |  |
+| Shelves (Home's layout) | シェルフ | 横排封面 | 橫排封面 | Rows of covers. Not 棚, 货架. |
+| Compact (Home's layout) | コンパクト | 紧凑 | 精簡 | As Customize's Density. |
+| Card (the mini player's layout) | カード | 卡片 | 卡片 | v0.1.2, ADR-0049. |
+| Cover (the mini player's layout) | ジャケット | 封面 | 封面 |  |
+| Bar (the mini player's layout) | バー | 横条 | 橫條 | The player bar inside the window is プレーヤーバー / 播放栏 / 播放列. |
+| Player Bar (Customize; it was Mini-Player) | プレーヤーバー | 播放栏 | 播放列 | The bar inside the window. Mini Player is only the small window. |
+| Shape | 形 | 形状 | 形狀 |  |
+| Rounded (the mini player's shape) | 角丸 | 圆角 | 圓角 |  |
+| Square | 四角 | 方角 | 方角 |  |
+| Capsule | カプセル | 胶囊 | 膠囊 |  |
+| Size (the mini player's) | サイズ | 大小 | 大小 | The web's key is `mini\|Size`: Size alone is an AI model's (规模). |
+| Small, Medium, Large | 小、中、大 | 小、中、大 | 小、中、大 | As Lyrics Size. |
+| Custom (a size of one's own) | カスタム | 自定义 | 自訂 |  |
+| Gradual Change (of the lyrics) | なめらかに変化 | 渐变 | 漸變 | v0.1.2, ADR-0051. |
+| Opening Animation | オープニングアニメーション | 开场动画 | 開場動畫 | v0.1.2, ADR-0047. Not 启动动画. |
+| Plugin | プラグイン | 插件 | 外掛 |  |
 
 ### Radio
 
@@ -357,6 +378,51 @@ Japanese and Chinese write "{loaded}/{total}" as the CSV import's
 | Loading Songs… {loaded} | 曲を読み込んでいます… {loaded} | 正在加载歌曲… {loaded} | 正在載入歌曲… {loaded} |
 | Loading Songs… {loaded} of {total} | 曲を読み込んでいます… {loaded}/{total} | 正在加载歌曲… {loaded}/{total} | 正在載入歌曲… {loaded}/{total} |
 | Shuffling the first {n} songs. | 最初の {n} 曲をシャッフルします。 | 将随机播放前 {n} 首歌曲。 | 將隨機播放前 {n} 首歌曲。 |
+
+### Layouts, lyrics, the mini player and the opening animation (v0.1.2, ADR-0047 and ADR-0049 to 0051)
+
+Settings › Appearance, the mini player's menu, and what screen readers say.
+Keep on Top is 常に手前に表示 / 保持在最前 / 保持在最上層.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Where the places are in a wide window. | 広いウインドウで、各画面への入口を置く場所です。 | 宽窗口中各页面入口的位置。 | 寬視窗中各頁面入口的位置。 |
+| Compact shows more of your music at once. | 「コンパクト」にすると、一度により多くの音楽を表示します。 | “紧凑”一次显示更多音乐。 | 「精簡」一次顯示更多音樂。 |
+| Lines brighten and dim gradually, words fill with a soft edge, and lines fade at the top and bottom. | 行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行が薄れます。 | 歌词行逐渐变亮和变暗，逐字填充的边缘柔和，上下两端的歌词逐渐淡出。 | 歌詞行逐漸變亮和變暗，逐字填色的邊緣柔和，上下兩端的歌詞逐漸淡出。 |
+| Drag the mini player’s edge for any other size. | ミニプレーヤーの端をドラッグすると、好きな大きさにできます。 | 拖动迷你播放器的边缘即可调成其他大小。 | 拖曳迷你播放器的邊緣即可調成其他大小。 |
+| Hide at the Screen’s Edge | 画面の端に隠す | 在屏幕边缘隐藏 | 在螢幕邊緣隱藏 |
+| Dragged to an edge, the mini player slides out of sight until you point at its tab. | 画面の端までドラッグすると、ミニプレーヤーは隠れます。端に残るつまみにポインタを合わせると戻ります。 | 将迷你播放器拖到屏幕边缘后，它会滑出视线；指向边缘的小标签即可让它回来。 | 將迷你播放器拖到螢幕邊緣後，它會滑出視線；指向邊緣的小標籤即可讓它回來。 |
+| Show Mini Player (the tab, for screen readers) | ミニプレーヤーを表示 | 显示迷你播放器 | 顯示迷你播放器 |
+| Open Jellyfesh | Jellyfesh を開く | 打开 Jellyfesh | 開啟 Jellyfesh |
+| Play from this line (a lyric line, for screen readers) | この行から再生 | 从这句歌词开始播放 | 從這句歌詞開始播放 |
+| The Jellyfesh icon draws itself when the app opens. | アプリを開くと、Jellyfesh のアイコンが描かれます。 | 打开应用时，Jellyfesh 的图标会自己画出来。 | 開啟應用程式時，Jellyfesh 的圖示會自己畫出來。 |
+| Corners, glass, type, lyrics style, layout and shortcut keys. | 角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。 | 圆角、玻璃、字体、歌词样式、布局和快捷键。 | 圓角、玻璃、字體、歌詞樣式、版面配置和快速鍵。 |
+
+### Plugin Guide (v0.1.2, ADR-0048)
+
+The words between ** ** are bold. Add a Source, Unofficial Plugins, Allow
+Unofficial Plugins, Install from File…, Enabled and the badges are the ones of
+Settings › Sources. Back, Continue and Done are the ones the apps have.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Managing Plugins (the guide's title) | プラグインの管理 | 管理插件 | 管理外掛 |
+| Plugin Guide… | プラグインガイド… | 插件指南… | 外掛指南… |
+| Skip | スキップ | 跳过 | 略過 |
+| Page {n} of {total} (for screen readers) | {total} ページ中 {n} ページ目 | 第 {n} 页，共 {total} 页 | 第 {n} 頁，共 {total} 頁 |
+| What Plugins Are | プラグインとは | 什么是插件 | 什麼是外掛 |
+| Jellyfesh plays the music in your folders. Plugins add the rest. | Jellyfesh はフォルダにある音楽を再生します。それ以外はプラグインが加えます。 | Jellyfesh 播放你文件夹中的音乐，其余的由插件添加。 | Jellyfesh 播放你資料夾中的音樂，其餘的由外掛加入。 |
+| **Sources** play music from your own server or a service. | **ソース**は、自分のサーバーやサービスの音楽を再生します。 | **来源**播放你自己的服务器或某项服务中的音乐。 | **來源**播放你自己的伺服器或某項服務中的音樂。 |
+| **Extensions** add features, such as AI Lyrics and Customize. | **拡張機能**は、AI 歌詞やカスタマイズなどの機能を加えます。 | **扩展**添加功能，例如 AI 歌词和自定义。 | **延伸功能**加入功能，例如 AI 歌詞和自訂。 |
+| A plugin can reach only the addresses it lists, and never your files. | プラグインが接続できるのは、自身が示しているアドレスだけです。あなたのファイルには触れません。 | 插件只能访问它列出的地址，绝不会接触你的文件。 | 外掛只能連線到它列出的位址，絕不會接觸你的檔案。 |
+| Choose a service, then sign in. You can add more later in Sources. | サービスを選んでサインインします。後から「ソース」でさらに追加できます。 | 选择一项服务，然后登录。以后可以在“来源”中添加更多。 | 選擇一項服務，然後登入。之後可以在「來源」中新增更多。 |
+| Some services have no official way in. Unofficial plugins connect without their permission, so they are off until you allow them. | 公式の接続方法がないサービスもあります。非公式プラグインはサービスの許可なく接続するため、許可するまでオフのままです。 | 有些服务没有官方的接入方式。非官方插件未经这些服务许可就会连接，因此在你允许之前保持关闭。 | 有些服務沒有官方的連線方式。非官方外掛未經這些服務許可就會連線，因此在你允許之前保持關閉。 |
+| Turn On, Update and Uninstall | オン、アップデート、アンインストール | 开启、更新和卸载 | 開啟、更新和解除安裝 |
+| Turn a plugin off and its sign-in and settings stay. The plugins that come with Jellyfesh update with it. | プラグインをオフにしても、サインインと設定は残ります。Jellyfesh に付属するプラグインは、Jellyfesh と一緒にアップデートされます。 | 关闭插件后，它的登录和设置仍会保留。Jellyfesh 自带的插件会随 Jellyfesh 一起更新。 | 關閉外掛後，它的登入和設定仍會保留。Jellyfesh 內建的外掛會隨 Jellyfesh 一起更新。 |
+| To remove one, choose Uninstall… under it in Settings. | 削除するには、「設定」でそのプラグインの下にある「アンインストール…」を選びます。 | 要移除插件，请在“设置”中该插件下方选择“卸载…”。 | 要移除外掛，請在「設定」中該外掛下方選擇「解除安裝…」。 |
+| Install from a File | ファイルからインストール | 从文件安装 | 從檔案安裝 |
+| A plugin is one .jfpkg file. Install only plugins whose maker you trust: Jellyfesh doesn’t check unofficial ones. | プラグインは 1 つの .jfpkg ファイルです。作者を信頼できるプラグインだけをインストールしてください。Jellyfesh は非公式のものを確認しません。 | 一个插件就是一个 .jfpkg 文件。请只安装你信任其作者的插件：Jellyfesh 不会检查非官方插件。 | 一個外掛就是一個 .jfpkg 檔案。請只安裝你信任其作者的外掛：Jellyfesh 不會檢查非官方外掛。 |
+| You find all of this in Settings › Sources and Settings › Extensions. | これらはすべて「設定 › ソース」と「設定 › 拡張機能」にあります。 | 这些都在“设置 › 来源”和“设置 › 扩展”中。 | 這些都在「設定 › 來源」和「設定 › 延伸功能」中。 |
 
 ### Signing in with a code (v0.1.0, ADR-0036)
 

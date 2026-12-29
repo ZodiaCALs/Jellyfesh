@@ -1,4 +1,4 @@
-// Reference port of LyricTimeline::cursor and ::next_change (core/jf-lyrics/src/timeline.rs).
+// Reference port of LyricTimeline::cursor, ::next_change and ::place (core/jf-lyrics/src/timeline.rs).
 // Tested against tests/contract/lyrics-cursor.json; keep it in step with the Rust original.
 
 using System;
@@ -16,7 +16,15 @@ public readonly record struct LyricCursor(int? Line, int? Word, float WordProgre
     public static LyricCursor None => new(null, null, 0f);
 }
 
-/// <summary>The per-frame lyric lookups: two binary searches each.</summary>
+/// <summary>Where the lyrics stay: the line being sung, and in a pause the one sung last.</summary>
+/// <param name="Line">Index of the line in LyricDoc.Lines; null before the first line.</param>
+/// <param name="Current">Whether it is the current line, the bright one; false once it has dimmed in a long pause.</param>
+public readonly record struct LyricPlace(int? Line, bool Current)
+{
+    public static LyricPlace None => new(null, false);
+}
+
+/// <summary>The per-frame lyric lookups: at most two binary searches each.</summary>
 public static class LyricTimelineExtensions
 {
     /// <summary>"No active line" in SegmentLines and "no end" in LineEnds.</summary>
@@ -82,6 +90,21 @@ public static class LyricTimelineExtensions
             next = next is uint n ? Math.Min(n, end) : end;
         }
         return next;
+    }
+
+    /// <summary>
+    /// Where the lyrics stay at tMs, by the core's rule for pauses (docs/lyrics-model.md): every
+    /// lyrics view draws this line as the current one, or none when Current is false.
+    /// </summary>
+    public static LyricPlace Place(this LyricTimeline timeline, uint tMs)
+    {
+        ArgumentNullException.ThrowIfNull(timeline);
+        int k = CountAtMost(timeline.PlaceStarts, 0, timeline.PlaceStarts.Count, tMs) - 1;
+        if (At(timeline.PlaceLines, k) is not uint line || line == NoLine || k >= timeline.PlaceCurrent.Count)
+        {
+            return LyricPlace.None;
+        }
+        return new LyricPlace((int)line, timeline.PlaceCurrent[k]);
     }
 
     /// <summary>The active line at tMs from the segment arrays, or null for none.</summary>

@@ -16,10 +16,10 @@ use serde_json::Value;
 use crate::types::{GlassStyle, NowPlayingBackground, Settings, TrialChange, TrialSnapshot};
 
 /// The looks of `Settings` a trial tries, in the pages' order. Everything
-/// else (Reduce Motion and Transparency, the app icon, the language, the
-/// mini player window, Desktop Lyrics, vinyl and every setting not about
-/// looks) applies at once, as before.
-pub(crate) const LOOKS: [TrialChange; 12] = [
+/// else (Reduce Motion and Transparency, the opening animation, the app icon,
+/// the language, the mini player window, Desktop Lyrics, vinyl and every
+/// setting not about looks) applies at once, as before.
+pub(crate) const LOOKS: [TrialChange; 15] = [
     TrialChange::Theme,
     TrialChange::Accent,
     TrialChange::Transparency,
@@ -32,6 +32,9 @@ pub(crate) const LOOKS: [TrialChange; 12] = [
     TrialChange::Translation,
     TrialChange::Romanization,
     TrialChange::LyricsBar,
+    TrialChange::LyricsGradual,
+    TrialChange::Navigation,
+    TrialChange::HomeLayout,
 ];
 
 /// Copies the looks of `from` into `to`; the other settings stay.
@@ -49,6 +52,9 @@ pub(crate) fn copy_looks(to: &mut Settings, from: &Settings) {
     to.show_translation = from.show_translation;
     to.show_romanization = from.show_romanization;
     to.show_lyrics_bar = from.show_lyrics_bar;
+    to.lyrics_gradual = from.lyrics_gradual;
+    to.navigation = from.navigation;
+    to.home_layout = from.home_layout;
 }
 
 /// Whether the look `change` differs between `a` and `b`.
@@ -66,6 +72,9 @@ pub(crate) fn differs(change: TrialChange, a: &Settings, b: &Settings) -> bool {
         TrialChange::Translation => a.show_translation != b.show_translation,
         TrialChange::Romanization => a.show_romanization != b.show_romanization,
         TrialChange::LyricsBar => a.show_lyrics_bar != b.show_lyrics_bar,
+        TrialChange::LyricsGradual => a.lyrics_gradual != b.lyrics_gradual,
+        TrialChange::Navigation => a.navigation != b.navigation,
+        TrialChange::HomeLayout => a.home_layout != b.home_layout,
         TrialChange::Plugin => false,
     }
 }
@@ -205,7 +214,8 @@ impl Trial {
 mod tests {
     use super::*;
     use crate::types::{
-        AppearancePref, BackdropStyle, FluidMotion, HueSource, LyricsAlign, LyricsSize, PanelMaterial,
+        AppearancePref, BackdropStyle, FluidMotion, HomeLayout, HueSource, LyricsAlign, LyricsSize,
+        Navigation, PanelMaterial,
     };
 
     /// Every look changed at once, from the defaults.
@@ -223,6 +233,9 @@ mod tests {
             show_translation: false,
             show_romanization: false,
             show_lyrics_bar: false,
+            lyrics_gradual: false,
+            navigation: Navigation::TopBar,
+            home_layout: HomeLayout::Compact,
             ..Settings::default()
         }
     }
@@ -280,7 +293,7 @@ mod tests {
     /// or not, so a new look is never forgotten by the trial.
     #[test]
     fn every_setting_is_a_look_or_not() {
-        const LOOK_FIELDS: [&str; 13] = [
+        const LOOK_FIELDS: [&str; 16] = [
             "appearance",
             "hue_source",
             "transparency",
@@ -294,8 +307,11 @@ mod tests {
             "show_translation",
             "show_romanization",
             "show_lyrics_bar",
+            "lyrics_gradual",
+            "navigation",
+            "home_layout",
         ];
-        const OTHER_FIELDS: [&str; 18] = [
+        const OTHER_FIELDS: [&str; 20] = [
             "app_icon",
             "reduce_effects",
             "crossfade",
@@ -314,6 +330,8 @@ mod tests {
             "radio_explore",
             "vinyl",
             "welcome_seen",
+            "plugin_guide_seen",
+            "opening_animation",
         ];
         let fields = serde_json::to_value(Settings::default()).unwrap();
         for (field, _) in fields.as_object().unwrap() {

@@ -529,7 +529,17 @@ mirror_struct!(jf::Settings => Settings {
     fluid_motion,
     vinyl,
     welcome_seen,
+    plugin_guide_seen,
+    opening_animation,
+    navigation,
+    home_layout,
+    lyrics_gradual,
 });
+
+use jf::Navigation as CoreNavigation;
+mirror_enum!(CoreNavigation => Navigation { Sidebar, TopBar, Rail });
+use jf::HomeLayout as CoreHomeLayout;
+mirror_enum!(CoreHomeLayout => HomeLayout { Shelves, Compact });
 
 use jf::NowPlayingBackground as CoreNowPlayingBackground;
 mirror_enum!(CoreNowPlayingBackground => NowPlayingBackground { Artwork, BlurredCover, Misty, Fluid });
@@ -674,7 +684,71 @@ mirror_struct!(jf::MiniPlayerSettings => MiniPlayerSettings {
     open_when_window_closed,
     show_lyrics_line,
     android_pip,
+    layout,
+    shape,
+    size,
+    width,
+    height,
+    hide_at_edge,
 });
+
+// ---- the mini player's window (ADR-0049) --------------------------------------------------------
+
+use jf::MiniPlayerLayout as CoreMiniPlayerLayout;
+mirror_enum!(CoreMiniPlayerLayout => MiniPlayerLayout { Card, Cover, Bar });
+use jf::MiniPlayerShape as CoreMiniPlayerShape;
+mirror_enum!(CoreMiniPlayerShape => MiniPlayerShape { Rounded, Square, Capsule });
+use jf::MiniPlayerSize as CoreMiniPlayerSize;
+mirror_enum!(CoreMiniPlayerSize => MiniPlayerSize { Small, Medium, Large, Custom });
+use jf::MiniWindowLines as CoreMiniWindowLines;
+mirror_enum!(CoreMiniWindowLines => MiniWindowLines { One, Two, Three });
+use jf::MiniWindowClose as CoreMiniWindowClose;
+mirror_enum!(CoreMiniWindowClose => MiniWindowClose { Corner, End, Top });
+use jf::MiniWindowProgress as CoreMiniWindowProgress;
+mirror_enum!(CoreMiniWindowProgress => MiniWindowProgress { Line, Ring });
+mirror_struct!(jf::MiniWindowLimits => MiniWindowLimits {
+    min_width,
+    min_height,
+    max_width,
+    max_height,
+    square,
+});
+mirror_struct!(jf::MiniWindow => MiniWindow {
+    layout,
+    shape,
+    width,
+    height,
+    limits,
+    corner,
+    padding,
+    end_padding,
+    inset,
+    cover,
+    cover_corner,
+    gap,
+    lines,
+    lyrics,
+    lyrics_line,
+    title,
+    second,
+    lyric,
+    play,
+    skip,
+    glyph,
+    close,
+    close_at,
+    progress,
+    progress_width,
+    progress_inset,
+    hide_at_edge,
+    corner_scale,
+    text_scale,
+});
+mirror_struct!(jf::WindowRect => WindowRect { x, y, width, height });
+mirror_struct!(jf::WindowScreen => WindowScreen { bounds, work });
+use jf::WindowEdge as CoreWindowEdge;
+mirror_enum!(CoreWindowEdge => WindowEdge { Left, Right, Top });
+mirror_struct!(jf::WindowDock => WindowDock { edge, shown, hidden, tab });
 
 use jf::ReplayGainMode as CoreReplayGainMode;
 mirror_enum!(CoreReplayGainMode => ReplayGainMode { Off, Track, Album });
@@ -1095,6 +1169,9 @@ mirror_struct!(jf_lyrics::SourceInfo => SourceInfo { format, origin });
 use jf_lyrics::Format as CoreFormat;
 mirror_enum!(CoreFormat => Format { Lrc, EnhancedLrc, Ttml, WebVtt, Plain });
 
+use jf_lyrics::LineKind as CoreLineKind;
+mirror_enum!(CoreLineKind => LyricLineKind { Words, Dots, End });
+
 mirror_struct!(jf::LyricTimeline => LyricTimeline {
     line_starts,
     line_ends,
@@ -1103,6 +1180,10 @@ mirror_struct!(jf::LyricTimeline => LyricTimeline {
     word_offsets,
     word_starts,
     word_ends,
+    line_kinds,
+    place_starts,
+    place_lines,
+    place_current,
 });
 
 impl From<jf::LyricsSource> for LyricsSource {
@@ -1356,6 +1437,7 @@ mirror_struct!(jf::LookSnapshot => LookSnapshot {
     backdrop,
     fluid,
     vinyl,
+    mini_window,
 });
 
 use jf::ProSource as CoreProSource;
@@ -1549,6 +1631,9 @@ mirror_enum!(CoreTrialChange => TrialChange {
     Translation,
     Romanization,
     LyricsBar,
+    LyricsGradual,
+    Navigation,
+    HomeLayout,
     Plugin,
 });
 mirror_struct!(jf::TrialSnapshot => TrialSnapshot {
@@ -1597,6 +1682,8 @@ impl From<jf::LyricsBar> for LyricsBar {
             next: value.next.conv(),
             words: value.words,
             line_progress: value.line_progress,
+            current: value.current,
+            dots: value.dots,
         }
     }
 }

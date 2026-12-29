@@ -127,7 +127,7 @@ pub use model::{
     Agent, AgentKind, AuxKind, AuxLine, AuxTrack, Direction, Format, Line, LyricDoc, SourceInfo, Timing, Word,
 };
 pub use plain::parse_plain;
-pub use timeline::{Cursor, LyricTimeline, NO_LINE};
+pub use timeline::{Cursor, LineKind, LyricTimeline, NO_LINE, Place};
 pub use ttml::parse_ttml;
 pub use vtt::parse_vtt;
 
