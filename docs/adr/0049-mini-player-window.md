@@ -107,8 +107,9 @@ its layout or size changes (it grows into the screen).
 * One set of numbers, tested once: a property test makes windows of every
   layout, shape, size, corner and text size, and checks that each part has its
   room and no corner is larger than half the height.
-* The Mac's card is what it was, to the pixel; Linux's, Windows' and the web's
-  become that card.
+* The Mac's card is what it was, but for its buttons (31 and 29 px, once 34 and
+  32), which leave the line being sung 4 px of room; Linux's, Windows' and the
+  web's become that card.
 
 ## Not chosen
 
