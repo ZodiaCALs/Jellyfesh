@@ -201,12 +201,14 @@ fun LyricsBarStrip(state: CoreState, onOpen: () -> Unit, modifier: Modifier = Mo
                     fontFamily = look.fontFamily(),
                     textAlign = TextAlign.Center,
                 )
+                val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
                 LyricText(
                     row,
                     style,
-                    ink = if (shown.dim) colors.ink50 else colors.ink70,
-                    lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk(),
+                    ink = { if (shown.dim) colors.ink50 else colors.ink70 },
+                    lit = { lit },
                     sweep = shown.sweep,
+                    softEdge = state.settings.lyricsGradual,
                     fadesOut = true,
                     rtl = shown.rtl,
                 )
@@ -240,12 +242,14 @@ fun BarLyricsLine(state: CoreState, modifier: Modifier = Modifier) {
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 fontFamily = look.fontFamily(),
             )
+            val lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk()
             LyricText(
                 row,
                 style,
-                ink = if (shown.dim) colors.ink50 else colors.ink70,
-                lit = if (look.sungInk == org.jellyfesh.logic.theme.SungInk.Token) colors.accentText else sungInk(),
+                ink = { if (shown.dim) colors.ink50 else colors.ink70 },
+                lit = { lit },
                 sweep = shown.sweep,
+                softEdge = state.settings.lyricsGradual,
                 fadesOut = true,
                 rtl = shown.rtl,
             )
@@ -277,7 +281,16 @@ fun SungLine(state: CoreState, modifier: Modifier = Modifier) {
         if (row == null) {
             BasicText(LYRIC_DOTS, style = style.copy(color = colors.ink50))
         } else {
-            LyricText(row, style, ink = if (shown.dim) colors.ink50 else colors.ink70, lit = sungInk(), sweep = shown.sweep, maxLines = 2)
+            val lit = sungInk()
+            LyricText(
+                row,
+                style,
+                ink = { if (shown.dim) colors.ink50 else colors.ink70 },
+                lit = { lit },
+                sweep = shown.sweep,
+                softEdge = state.settings.lyricsGradual,
+                maxLines = 2,
+            )
             row.translation?.let {
                 val ink = if (shown.dim) colors.ink50 else colors.ink70
                 BasicText(it, style = JfType.small.copy(color = ink, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,17 +34,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -67,6 +72,7 @@ import org.jellyfesh.android.ui.components.EmptyState
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.theme.Jf
+import org.jellyfesh.android.ui.theme.JfColors
 import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.fadeEdges
@@ -86,6 +92,7 @@ import org.jellyfesh.logic.lyrics.LyricRow
 import org.jellyfesh.logic.lyrics.LyricStand
 import org.jellyfesh.logic.lyrics.LyricsFollow
 import org.jellyfesh.logic.lyrics.LyricsLayout
+import org.jellyfesh.logic.lyrics.Sweep
 import org.jellyfesh.logic.player.LyricLineRole
 import org.jellyfesh.logic.player.NowPlayingMotion
 import org.jellyfesh.logic.player.PlayerModel
@@ -105,6 +112,10 @@ import org.jellyfesh.tokens.Tokens
  * in a cascade; the lines fade towards the pane's top and bottom. The Lyrics size and alignment
  * settings apply live. Under reduced motion there is no sweep, no cascade and no scrolling
  * animation: the current line lights whole and the view jumps.
+ *
+ * With [gradual] (Settings › Appearance › Lyrics › Gradual Change, ADR-0051) a line's colours
+ * change slowly as it becomes the current one and as it stops ([InkTurn]), a word fills with a
+ * soft edge, and the lines fade over more of the pane; without it all three are quick and sharp.
  *
  * A line keeps its layout while it is sung, as every line is drawn from one text ([LyricText]);
  * between two lines the one just sung stays the current one, and dims only in a long pause, by the
@@ -126,6 +137,7 @@ fun LyricsView(
     modifier: Modifier = Modifier,
     size: LyricsSize = LyricsSize.Medium,
     align: LyricsAlign = LyricsAlign.Start,
+    gradual: Boolean = true,
     making: (@Composable () -> Unit)? = null,
     madeBy: String? = null,
 ) {
@@ -195,7 +207,7 @@ fun LyricsView(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .fadeEdges(EDGE_FADE)
+                .fadeEdges(if (gradual) Tokens.Lyrics.fadeGradual else Tokens.Lyrics.fade)
                 .nestedScroll(follow.byHand)
                 .semantics { contentDescription = listLabel },
             contentPadding = PaddingValues(
@@ -227,6 +239,7 @@ fun LyricsView(
                     fontSize = fontSize,
                     scale = scale,
                     centred = align == LyricsAlign.Center,
+                    gradual = gradual,
                     lag = cascade?.takeIf { at > it.active && !effects.reduceMotion }?.let { it to at },
                     onPlay = row.startMs?.takeIf { timeline != null }?.let { start -> { play(row, start) } },
                 )
@@ -251,9 +264,6 @@ fun LyricsView(
         }
     }
 }
-
-/** The lines fade out over this much of the pane at its top and its bottom, as on the Mac. */
-private const val EDGE_FADE = 0.12f
 
 /** The room of a line's press state around its text. It is always there, so touching a line moves nothing. */
 private object LineRoom {
@@ -346,6 +356,66 @@ private suspend fun scrollToAnchor(state: LazyListState, line: Int, at: Int, anc
     }
 }
 
+/** What decides a line's colours: its part in the song, whether its words fill one by one, and whether the pointer is on it. */
+private data class LineState(val synced: Boolean, val role: LyricLineRole, val fills: Boolean, val pointed: Boolean)
+
+/** What a lyric line is drawn in: its words still to come, those sung, and the lines under it. */
+private data class LineInk(val rest: Color, val lit: Color, val under: Color) {
+    constructor(all: Color) : this(all, all, all)
+}
+
+/** The colours of a line in [state]: pointed at, a line that is not the current one brightens a step. */
+private fun lineInk(state: LineState, colors: JfColors, sung: Color): LineInk = when {
+    !state.synced -> LineInk(colors.ink90, colors.ink90, colors.ink70)
+    state.role == LyricLineRole.Active -> LineInk(if (state.fills) colors.ink70 else sung, sung, colors.ink70)
+    state.role == LyricLineRole.Sung -> LineInk(if (state.pointed) colors.ink50 else colors.ink30)
+    else -> LineInk(if (state.pointed) colors.ink70 else colors.ink50)
+}
+
+/**
+ * A line's colours on their way: from those it showed when its [state] became another to its own ([to],
+ * which the theme may still change). They are read while drawing, so a change draws the line again and
+ * composes nothing.
+ */
+@Stable
+private class InkTurn(val state: LineState, private val from: LineInk?, to: LineInk) {
+    var to by mutableStateOf(to)
+    private val share = Animatable(if (from == null) 1f else 0f)
+
+    val rest: Color get() = now { it.rest }
+    val lit: Color get() = now { it.lit }
+    val under: Color get() = now { it.under }
+
+    private inline fun now(ink: (LineInk) -> Color): Color = if (from == null) ink(to) else lerp(ink(from), ink(to), share.value)
+
+    fun now(): LineInk = LineInk(rest, lit, under)
+
+    suspend fun run(ms: Int) {
+        if (from != null) share.animateTo(1f, tween(ms, easing = JfMotion.Fluid))
+    }
+}
+
+/**
+ * The colours of a line that is in [state], where [to] are the ones of that state. Another state starts from
+ * the colours that show, in the same frame, and takes [changeMs]; the pointer alone changes them as fast
+ * as the fill it brings.
+ */
+@Composable
+private fun rememberInkTurn(state: LineState, to: LineInk, changeMs: Int): InkTurn {
+    val last = remember { Ref<InkTurn>() }
+    val before = last.value
+    val turn = remember(state) { InkTurn(state, before?.let { Snapshot.withoutReadObservation { it.now() } }, to) }
+    turn.to = to
+    last.value = turn
+    LaunchedEffect(turn) { turn.run(if (before?.state == state.copy(pointed = !state.pointed)) Tokens.Motion.dur1Ms else changeMs) }
+    return turn
+}
+
+/** How much of a line was sung when it was drawn last: it keeps that while its colours leave it. */
+private class LastSweep {
+    var at = Sweep.NoneSung
+}
+
 /**
  * One lyric line, with its background vocals, translation and romanization under it, on the side
  * the line starts from: its ink from its [role], drawn lower by the cascade's lag while the list
@@ -363,10 +433,10 @@ private fun LyricLine(
     fontSize: androidx.compose.ui.unit.TextUnit,
     scale: Float,
     centred: Boolean,
+    gradual: Boolean,
     lag: Pair<Cascade, Int>?,
     onPlay: (() -> Unit)?,
 ) {
-    val colors = Jf.colors
     val active = role == LyricLineRole.Active
     val dir = when (row.direction) {
         TextDir.Ltr -> TextDirection.Ltr
@@ -389,7 +459,19 @@ private fun LyricLine(
         fontWeight = FontWeight(look.lyricsWeight(Tokens.Lyrics.line.weight)),
         fontFamily = look.fontFamily(),
     )
-    val inactive = if (role == LyricLineRole.Sung) colors.ink30 else colors.ink50
+    val interaction = remember { MutableInteractionSource() }
+    val pointed by interaction.collectIsHoveredAsState()
+    val state = LineState(synced, role, fills = cursor != null && row.wordRanges.isNotEmpty(), pointed)
+    val ink = rememberInkTurn(
+        state,
+        lineInk(state, Jf.colors, sung),
+        changeMs = when {
+            Jf.effects.reduceMotion -> Tokens.Motion.dur1Ms
+            gradual -> Tokens.Lyrics.changeGradualMs
+            else -> Tokens.Motion.dur2Ms
+        },
+    )
+    val left = remember { LastSweep() }
     val offset = remember { Animatable(0f) }
     LaunchedEffect(lag?.first?.serial) {
         val (change, index) = lag ?: return@LaunchedEffect
@@ -409,7 +491,7 @@ private fun LyricLine(
     Column(
         whole
             .graphicsLayer { translationY = offset.value }
-            .then(if (onPlay != null) Modifier.playsFromHere(onPlay) else Modifier)
+            .then(if (onPlay != null) Modifier.playsFromHere(interaction, onPlay) else Modifier)
             .semantics { if (synced) selected = active }
             .padding(horizontal = LineRoom.across, vertical = LineRoom.above),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -417,34 +499,28 @@ private fun LyricLine(
         when {
             dots -> {
                 val instrumental = stringResource(R.string.group_instrumental)
-                BasicText(
-                    LYRIC_DOTS,
-                    whole.clearAndSetSemantics { contentDescription = instrumental },
-                    style = style.copy(color = if (active) colors.ink70 else inactive),
-                )
+                BasicText(LYRIC_DOTS, whole.clearAndSetSemantics { contentDescription = instrumental }, style = style, color = { ink.under })
             }
             // A line of background vocals alone has no words of its own.
             row.text.isEmpty() && row.background != null -> Unit
             else -> LyricText(
                 row,
                 style,
-                ink = when {
-                    !synced -> colors.ink90
-                    !active -> inactive
-                    cursor != null && row.wordRanges.isNotEmpty() -> colors.ink70
-                    else -> sung
+                ink = { ink.rest },
+                lit = { ink.lit },
+                sweep = {
+                    if (cursor != null) left.at = LyricsLayout.sweep(row, cursor.value, reduceMotion = false)
+                    left.at
                 },
-                lit = sung,
-                sweep = cursor?.let { { LyricsLayout.sweep(row, it.value, reduceMotion = false) } },
                 modifier = whole,
+                softEdge = gradual,
             )
         }
-        val aux = if (active) colors.ink70 else inactive
-        val translation = JfType.lyricTranslation.let { it.copy(fontSize = it.fontSize * scale, color = aux, textDirection = TextDirection.Content, textAlign = textAlign) }
-        val romanization = JfType.lyricRomanization.let { it.copy(fontSize = it.fontSize * scale, color = aux, textAlign = textAlign) }
-        row.background?.let { BasicText(it, whole, style = romanization.copy(textDirection = dir)) }
-        row.translation?.let { BasicText(it, whole, style = translation) }
-        row.romanization?.let { BasicText(it, whole, style = romanization) }
+        val translation = JfType.lyricTranslation.let { it.copy(fontSize = it.fontSize * scale, textDirection = TextDirection.Content, textAlign = textAlign) }
+        val romanization = JfType.lyricRomanization.let { it.copy(fontSize = it.fontSize * scale, textAlign = textAlign) }
+        row.background?.let { BasicText(it, whole, style = romanization.copy(textDirection = dir), color = { ink.under }) }
+        row.translation?.let { BasicText(it, whole, style = translation, color = { ink.under }) }
+        row.romanization?.let { BasicText(it, whole, style = romanization, color = { ink.under }) }
     }
 }
 
@@ -454,8 +530,7 @@ private fun LyricLine(
  * keyboard.
  */
 @Composable
-private fun Modifier.playsFromHere(onPlay: () -> Unit): Modifier {
-    val interaction = remember { MutableInteractionSource() }
+private fun Modifier.playsFromHere(interaction: MutableInteractionSource, onPlay: () -> Unit): Modifier {
     val shape = rounded(Tokens.Radius.rMd.dp)
     return pointerHoverIcon(PointerIcon.Hand)
         .focusRing(interaction, shape)

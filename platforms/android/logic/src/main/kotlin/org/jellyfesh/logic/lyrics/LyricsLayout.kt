@@ -254,6 +254,9 @@ data class Box(val left: Float, val top: Float, val right: Float, val bottom: Fl
     val width: Float get() = right - left
 }
 
+/** A row of a word filling with a soft edge: its box, all lit up to [from] and not beyond [to], between them from one to the other. */
+data class SoftRow(val box: Box, val from: Float, val to: Float)
+
 /**
  * Geometry of the word sweep: which parts of a word's glyph boxes are lit at a progress. A word
  * that wraps over rows lights row by row, each in proportion to its width; right-to-left lines
@@ -279,6 +282,24 @@ object SweepGeometry {
         return rows
     }
 
+    /**
+     * Merges character boxes into the runs they make: neighbours that touch on one row. Unlike [rows] it
+     * leaves out what lies between two runs, as a line of two scripts can have words that come later there.
+     */
+    fun runs(charBoxes: List<Box>): List<Box> {
+        val runs = ArrayList<Box>()
+        for (box in charBoxes) {
+            val last = runs.lastOrNull()
+            val touches = last != null && kotlin.math.abs(last.top - box.top) < 0.5f && box.left <= last.right + 0.5f && box.right >= last.left - 0.5f
+            if (last != null && touches) {
+                runs[runs.lastIndex] = Box(minOf(last.left, box.left), last.top, maxOf(last.right, box.right), maxOf(last.bottom, box.bottom))
+            } else {
+                runs += box
+            }
+        }
+        return runs
+    }
+
     /** The lit parts of [rows] at [progress] (0 to 1), in reading order. */
     fun lit(rows: List<Box>, progress: Float, rtl: Boolean): List<Box> {
         val total = rows.sumOf { it.width.toDouble() }.toFloat()
@@ -292,5 +313,22 @@ object SweepGeometry {
             remaining -= take
         }
         return out
+    }
+
+    /**
+     * The [rows] of a word filling with an edge [edge] wide (Gradual Change, ADR-0051). The edge runs a
+     * little ahead of the time and a little behind it, so that a word begins and ends unmarked: at the
+     * word's start its middle is half an edge before the word, at its end half an edge after it. The rows
+     * share one edge, as if they stood side by side.
+     */
+    fun soft(rows: List<Box>, progress: Float, edge: Float, rtl: Boolean): List<SoftRow> {
+        val total = rows.sumOf { it.width.toDouble() }.toFloat()
+        // From the word's start, where it is all lit; the edge ends one width further on.
+        var from = progress.coerceIn(0f, 1f) * (total + edge) - edge
+        return rows.map { row ->
+            val soft = if (rtl) SoftRow(row, row.right - from, row.right - from - edge) else SoftRow(row, row.left + from, row.left + from + edge)
+            from -= row.width
+            soft
+        }
     }
 }

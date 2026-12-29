@@ -350,6 +350,7 @@ private fun PanelContent(panel: NowPlayingPanel, state: CoreState, track: Player
                 playing = PlayerModel.isPlaying(PlayerModel.status(state)),
                 size = state.settings.lyricsSize,
                 align = state.settings.lyricsAlign,
+                gradual = state.settings.lyricsGradual,
                 making = if (LyricsMakingModel.shows(step, lyrics)) ({ LyricsMakingCard(step, lyrics) }) else null,
                 madeBy = LyricsMakingModel.madeWith(lyrics),
             )

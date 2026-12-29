@@ -89,6 +89,11 @@ class ScreenshotTest {
             Shot("lyrics-kana-phone-light", "$PHONE-notnight-xhdpi", lyrics, sungTo(7_300)),
             Shot("lyrics-gap-phone-light", "$PHONE-notnight-xhdpi", lyrics, sungTo(23_000)),
             Shot("lyrics-long-gap-phone-dark", "$PHONE-night-xhdpi", lyrics, sungTo(40_000)),
+            // Without Gradual Change (ADR-0051): a sharp edge in the word, and less of the pane fades.
+            Shot("lyrics-sharp-phone-light", "$PHONE-notnight-xhdpi", lyrics, sungTo(3_130) { copy(lyricsGradual = false) }),
+            // The lyrics bar with a line longer than its column, above the capsule and in the full bar.
+            Shot("lyrics-bar-phone-light", "$PHONE-notnight-xhdpi", NavState(), sungTo(3_130) { copy(showLyricsBar = true) }),
+            Shot("lyrics-bar-wide-dark", "$WIDE-night-hdpi", NavState(), sungTo(3_130) { copy(showLyricsBar = true) }),
             // The other page layouts (ADR-0050): the top bar, as icons where its names do not fit, the icon rail,
             // and Home in columns of small rows.
             Shot("top-bar-wide-light", "$WIDE-notnight-hdpi", NavState(), laidOut(Navigation.TopBar)),
@@ -168,7 +173,8 @@ class ScreenshotTest {
     }
 
     /** The song timed word by word, paused there: the picture is the same however long it takes to draw. */
-    private fun sungTo(positionMs: Long) = SampleState(SampleLyrics.byWord, positionMs, playing = false)
+    private fun sungTo(positionMs: Long, change: Settings.() -> Settings = { this }) =
+        SampleState(SampleLyrics.byWord, positionMs, playing = false).let { it.copy(settings = it.settings.change()) }
 
     companion object {
         const val FOLDER_PROPERTY = "jellyfesh.screenshots"

@@ -221,6 +221,43 @@ class LyricsLayoutTest {
     }
 
     @Test
+    fun whatIsSungIsInRunsThatLeaveOutTheWordsBetween() {
+        // "ab" left to right, then "cd" of a right-to-left word further right: "ef" lies between them, still to come.
+        val sung = listOf(Box(0f, 0f, 10f, 20f), Box(10f, 0f, 20f, 20f), Box(60f, 0f, 70f, 20f), Box(50f, 0f, 60f, 20f), Box(0f, 30f, 8f, 50f))
+        assertEquals(listOf(Box(0f, 0f, 20f, 20f), Box(50f, 0f, 70f, 20f), Box(0f, 30f, 8f, 50f)), SweepGeometry.runs(sung))
+        assertEquals(emptyList(), SweepGeometry.runs(emptyList()))
+    }
+
+    @Test
+    fun aSoftEdgeRunsAheadOfTheTimeAndBehindItSoAWordBeginsAndEndsUnmarked() {
+        val word = listOf(Box(100f, 0f, 140f, 20f))
+        fun at(progress: Float, rtl: Boolean = false) = SweepGeometry.soft(word, progress, edge = 10f, rtl).single()
+        // All of the edge before the word, then its middle on the word's, then all of it past the word.
+        assertEquals(SoftRow(word[0], from = 90f, to = 100f), at(0f))
+        assertEquals(SoftRow(word[0], from = 115f, to = 125f), at(0.5f))
+        assertEquals(SoftRow(word[0], from = 140f, to = 150f), at(1f))
+        // Right to left it runs from the right.
+        assertEquals(SoftRow(word[0], from = 150f, to = 140f), at(0f, rtl = true))
+        assertEquals(SoftRow(word[0], from = 125f, to = 115f), at(0.5f, rtl = true))
+        assertEquals(SoftRow(word[0], from = 100f, to = 90f), at(1f, rtl = true))
+    }
+
+    @Test
+    fun aWordOverTwoRowsHasOneEdge() {
+        val rows = listOf(Box(100f, 0f, 120f, 20f), Box(0f, 30f, 20f, 50f))
+        // Half of 40 px and an edge of 10: its middle is where the rows meet, half of it on each.
+        assertEquals(
+            listOf(SoftRow(rows[0], 115f, 125f), SoftRow(rows[1], -5f, 5f)),
+            SweepGeometry.soft(rows, 0.5f, 10f, rtl = false),
+        )
+        // Further on the first row is all lit.
+        assertEquals(
+            listOf(SoftRow(rows[0], 127.5f, 137.5f), SoftRow(rows[1], 7.5f, 17.5f)),
+            SweepGeometry.soft(rows, 0.75f, 10f, rtl = false),
+        )
+    }
+
+    @Test
     fun theLyricsBarFillsWordsByTheCoresProgress() {
         val row = LyricRow(0, "one two three", listOf(0..2, 4..6, 8..12), 0, null, null, null, org.jellyfesh.logic.core.TextDir.Ltr, cjk = false)
         // The first word sung, the second half-way.

@@ -362,6 +362,8 @@
     <string name="show_translation_desc">歌词附有翻译时，在每行歌词下方显示另一种语言。</string>
     <string name="show_romanization">显示罗马字</string>
     <string name="show_romanization_desc">歌词附有罗马字时，显示每行的拉丁字母读法。</string>
+    <string name="gradual_change">渐变</string>
+    <string name="gradual_change_desc">歌词行逐渐变亮和变暗，逐字填充的边缘柔和，上下两端的歌词逐渐淡出。</string>
     <string name="show_lyrics_bar">显示歌词栏</string>
     <string name="show_lyrics_bar_desc">在迷你播放器上方显示正在唱的那一行。</string>
     <string name="allow_community">允许非官方插件</string>

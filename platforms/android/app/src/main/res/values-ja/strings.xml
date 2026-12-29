@@ -362,6 +362,8 @@
     <string name="show_translation_desc">歌詞に翻訳があるとき、各行の下に別の言語の行を表示します。</string>
     <string name="show_romanization">ローマ字を表示</string>
     <string name="show_romanization_desc">歌詞にローマ字があるとき、各行の読みをラテン文字で表示します。</string>
+    <string name="gradual_change">なめらかに変化</string>
+    <string name="gradual_change_desc">行がゆっくり明るくなって暗くなり、単語はやわらかな境目で塗られ、上下の端で行が薄れます。</string>
     <string name="show_lyrics_bar">歌詞バーを表示</string>
     <string name="show_lyrics_bar_desc">歌われている行をミニプレーヤーの上に表示します。</string>
     <string name="allow_community">非公式プラグインを許可</string>
