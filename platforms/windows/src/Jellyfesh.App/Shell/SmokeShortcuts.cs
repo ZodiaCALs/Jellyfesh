@@ -47,8 +47,9 @@ internal sealed class SmokeShortcuts(MainWindow window, SmokeScreenshots shots, 
             await RecordAsync(settings, rows.Select(f => f.Shortcut!).First(r => r.Shortcut!.Command == ShortcutCommand.Albums));
         }
 
+        // The page may be another by now, so the core's state is asked.
         AppHost.Services.Send(new CoreCommand.UninstallPlugin(plugin.Id));
-        await SmokeTest.UntilAsync(() => Customize(settings) is null, "Customize is uninstalled");
+        await SmokeTest.UntilAsync(() => AppHost.Services.Hub.State.Sources.Find(plugin.Id) is null, "Customize is uninstalled", seconds: 20);
     }
 
     private async Task RecordAsync(SettingsPage settings, ShortcutField row)
