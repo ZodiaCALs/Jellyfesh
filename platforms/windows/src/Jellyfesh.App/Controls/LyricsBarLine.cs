@@ -29,7 +29,7 @@ public sealed partial class LyricsBarLine : StackPanel
         DependencyProperty.Register(nameof(LineFontSize), typeof(double), typeof(LyricsBarLine), new PropertyMetadata(13.0, (d, _) => ((LyricsBarLine)d).ApplyType()));
 
     public static readonly DependencyProperty DimProperty =
-        DependencyProperty.Register(nameof(Dim), typeof(bool), typeof(LyricsBarLine), new PropertyMetadata(false, (d, _) => ((LyricsBarLine)d).ApplyInk(TimeSpan.Zero)));
+        DependencyProperty.Register(nameof(Dim), typeof(bool), typeof(LyricsBarLine), new PropertyMetadata(false, (d, _) => ((LyricsBarLine)d).OnDimChanged()));
 
     private readonly SungText _text = new() { OneRow = true };
     private readonly TextBlock _translation = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
@@ -57,7 +57,7 @@ public sealed partial class LyricsBarLine : StackPanel
         set => SetValue(LineFontSizeProperty, value);
     }
 
-    /// <summary>Desktop Lyrics' next line: quieter, and not swept.</summary>
+    /// <summary>Desktop Lyrics' next line: quieter, not swept, and only its own words, so that the window has room for both lines.</summary>
     public bool Dim
     {
         get => (bool)GetValue(DimProperty);
@@ -124,7 +124,13 @@ public sealed partial class LyricsBarLine : StackPanel
         }
     }
 
-    private void ShowTranslation() => _translation.Visibility = Bind.Visible(Line is { TranslationVisible: true });
+    private void OnDimChanged()
+    {
+        ShowTranslation();
+        ApplyInk(TimeSpan.Zero);
+    }
+
+    private void ShowTranslation() => _translation.Visibility = Bind.Visible(!Dim && Line is { TranslationVisible: true });
 
     private void ApplyType()
     {

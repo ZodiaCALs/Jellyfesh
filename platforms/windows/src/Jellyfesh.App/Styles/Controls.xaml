@@ -81,6 +81,8 @@
     <Thickness x:Key="MenuFlyoutPresenterBorderThemeThickness">1</Thickness>
     <Thickness x:Key="FlyoutBorderThemeThickness">1</Thickness>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+    <!-- The focus ring around a card follows its cover's corners (artwork.radius-grid). -->
+    <CornerRadius x:Key="GridViewItemCornerRadius">16</CornerRadius>
 
     <!-- Fields to type in (every TextBox, PasswordBox and AutoSuggestBox): as high as the pills beside them, radius r-md (8).
          A check box is no field: it keeps r-xs (4). -->
@@ -92,9 +94,10 @@
     </Style>
 
     <!-- A switch at a row's end (Controls/SwitchRow): it says On or Off by itself, and Narrator reads it, so WinUI's words
-         beside it go, with the room it keeps for them (154 wide, 12 after the switch), and every switch ends where its row does. -->
+         beside it go, with the room it keeps for them (154 wide, 12 after the switch), and every switch ends where its row does.
+         52 is the 40 of the switch and the 12 after it (a 0 here leaves WinUI's 154). -->
     <Style TargetType="ToggleSwitch">
-        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinWidth" Value="52" />
         <Setter Property="Margin" Value="0,0,-12,0" />
         <Setter Property="OnContent" Value="" />
         <Setter Property="OffContent" Value="" />

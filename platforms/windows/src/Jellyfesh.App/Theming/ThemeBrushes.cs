@@ -123,6 +123,24 @@ internal static class ThemeBrushes
         resources["ListViewItemBackgroundSelectedPointerOver"] = Solid["JfFillHover"];
         resources["ListViewItemBackgroundSelectedPressed"] = Solid["JfFillPress"];
         resources["ListViewItemSelectionIndicatorVisualEnabled"] = false;
+
+        // A card says that it is pointed at by itself (it lifts, and shows Play and More): no box around it.
+        foreach (var key in new[] { "GridViewItemBackgroundPointerOver", "GridViewItemBackgroundPressed", "GridViewItemPointerOverBorderBrush" })
+        {
+            resources[key] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        }
+
+        // The keyboard's focus in the accent, as on every button, around rows and cards too.
+        foreach (var kind in new[] { "ListViewItem", "GridViewItem" })
+        {
+            resources[kind + "FocusVisualPrimaryBrush"] = Solid["JfAccentText"];
+            resources[kind + "FocusVisualSecondaryBrush"] = Solid["JfSky"];
+        }
+
+        resources["FocusStrokeColorOuterBrush"] = Solid["JfAccentText"];
+        resources["FocusStrokeColorInnerBrush"] = Solid["JfSky"];
+        resources["SystemControlFocusVisualPrimaryBrush"] = Solid["JfAccentText"];
+        resources["SystemControlFocusVisualSecondaryBrush"] = Solid["JfSky"];
         // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
         ApplyPanel();
 

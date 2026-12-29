@@ -697,7 +697,6 @@
                                 </Grid.ColumnDefinitions>
                                 <Slider
                                     x:Uid="Playback_CrossfadeLength"
-                                    MaxWidth="420"
                                     HorizontalAlignment="Stretch"
                                     Header="Length"
                                     IsEnabled="{x:Bind ViewModel.CrossfadeEnabled, Mode=OneWay}"
@@ -749,7 +748,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Slider x:Uid="Playback_Preamp" MaxWidth="420" HorizontalAlignment="Stretch" Header="Preamp" Maximum="15" Minimum="-15" StepFrequency="0.5" Value="{x:Bind ViewModel.ReplayGainPreampDb, Mode=TwoWay}" />
+                                <Slider x:Uid="Playback_Preamp" HorizontalAlignment="Stretch" Header="Preamp" Maximum="15" Minimum="-15" StepFrequency="0.5" Value="{x:Bind ViewModel.ReplayGainPreampDb, Mode=TwoWay}" />
                                 <TextBlock Grid.Column="1" MinWidth="64" VerticalAlignment="Bottom" Margin="0,0,0,8" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.ReplayGainPreampText, Mode=OneWay}" TextAlignment="Right" />
                             </Grid>
                         </StackPanel>
