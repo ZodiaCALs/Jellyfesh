@@ -136,7 +136,10 @@ mod imp {
                 (width, 0)
             };
             let rtl = obj.direction() == gtk::TextDirection::Rtl;
+            // As wide as its words at most: in a wider label, words written from right to left
+            // stand at the far end, away from the artwork.
             let place = |child: &gtk::Label, x: i32, y: i32, w: i32, h: i32| {
+                let w = child.measure(gtk::Orientation::Horizontal, -1).1.min(w);
                 let x = if rtl { width - x - w } else { x };
                 child.size_allocate(&gtk::Allocation::new(x, y, w, h), -1);
             };
