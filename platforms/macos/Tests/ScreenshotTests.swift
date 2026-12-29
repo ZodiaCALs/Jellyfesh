@@ -529,8 +529,13 @@ final class ScreenshotTests: XCTestCase {
         }
         let inBar = model.router.places == .topBar && !model.router.nowPlayingShown
         let expected = inBar ? ShellLayout.margin + ShellLayout.topBarHeight / 2 : system
-        XCTAssertEqual(middle, expected, accuracy: 1,
-                       "\(scene): the window's buttons, \(String(describing: TitleBarButtons(window)?.places))")
+        func rooms(in view: NSView) -> [Bool] {
+            view.subviews.flatMap { child in
+                (child as? WindowButtonsRoom.RoomView).map { [$0.holds] } ?? rooms(in: child)
+            }
+        }
+        XCTAssertEqual(middle, expected, accuracy: 1, "\(scene): the window's buttons, "
+            + "\(String(describing: TitleBarButtons(window)?.places)), held: \(window.contentView.map(rooms) ?? [])")
     }
 
     /// What the app has at a place of the window, beside what the picture shows there.

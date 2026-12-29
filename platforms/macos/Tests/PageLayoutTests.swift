@@ -2,6 +2,7 @@
 // and Home's Compact layout (ADR-0050).
 
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
@@ -230,6 +231,34 @@ final class TitleBarButtonsTests: XCTestCase {
 
         room.removeFromSuperview()
         XCTAssertEqual(title.places, system, "the system's places come back")
+    }
+
+    /// The real bar, as Now Playing opens over it and closes.
+    func testNowPlayingHasTheButtonsAtTheSystemsPlaces() async throws {
+        let model = AppModel(client: FakeCoreClient())
+        model.start()
+        let window = makeWindow()
+        defer {
+            window.close()
+            model.shutdown()
+        }
+        let system = try XCTUnwrap(TitleBarButtons(window)).places
+        let bar = VStack(spacing: 0) {
+            TopBar()
+                .padding([.leading, .top, .trailing], ShellLayout.margin)
+            Spacer(minLength: 0)
+        }
+        window.contentView = NSHostingView(rootView: bar.ignoresSafeArea().stores(model))
+        window.setContentSize(CGSize(width: 900, height: 640))
+        window.orderFrontRegardless()
+        func inBar() -> Bool {
+            TitleBarButtons(window).map { abs(middle(of: $0.buttons[0], in: window).y - 40) < 1 } ?? false
+        }
+        await eventually { inBar() }
+        model.router.showNowPlaying(true, reduceMotion: true)
+        await eventually { TitleBarButtons(window)?.places == system }
+        model.router.showNowPlaying(false, reduceMotion: true)
+        await eventually { inBar() }
     }
 
     func testTheSystemsPlacesComeBackWhateverHappenedInTheBar() throws {

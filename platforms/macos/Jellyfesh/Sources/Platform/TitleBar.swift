@@ -81,6 +81,9 @@ struct TitleBarButtons {
 struct WindowButtonsRoom: NSViewRepresentable {
     /// Off while Now Playing covers the bar, whose own top row starts beside the system's places.
     var holds: Bool
+    /// The same, asked whenever the buttons are looked at: for a bar that is made in the moment Now Playing opens,
+    /// `holds` is from before.
+    var holdsNow: @MainActor () -> Bool
     /// The strip reaches this far down from the window's top.
     var depth: CGFloat
     /// The window is in full screen, where its buttons are not in the bar and need no room.
@@ -96,6 +99,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
     func updateNSView(_ view: RoomView, context: Context) {
         view.onFullScreen = { fullScreen = $0 }
         view.depth = depth
+        view.holdsNow = holdsNow
         view.holds = holds
         view.place()
     }
@@ -111,6 +115,7 @@ struct WindowButtonsRoom: NSViewRepresentable {
     final class RoomView: NSView {
         var onFullScreen: ((Bool) -> Void)?
         var depth: CGFloat = 0
+        var holdsNow: @MainActor () -> Bool = { true }
         var holds = false {
             didSet { if !holds { release() } }
         }
@@ -176,9 +181,14 @@ struct WindowButtonsRoom: NSViewRepresentable {
             place()
         }
 
-        /// Moves the buttons into the room, if they are to be there and are not.
+        /// Moves the buttons into the room, if they are to be there and are not, or back.
         func place() {
-            guard holds, !releasing, !leaving, let window, !window.styleMask.contains(.fullScreen), bounds.width > 0,
+            guard !releasing, !leaving else { return }
+            guard holds, holdsNow() else {
+                release()
+                return
+            }
+            guard let window, !window.styleMask.contains(.fullScreen), bounds.width > 0,
                   let title = TitleBarButtons(window), let top = title.strip.superview?.bounds.maxY else { return }
             watch(title)
             if system == nil { system = Self.system(of: window, now: title.places) }
