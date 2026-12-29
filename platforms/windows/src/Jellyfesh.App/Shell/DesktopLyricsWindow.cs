@@ -3,6 +3,7 @@ using Jellyfesh.App.Platform;
 using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Microsoft.UI;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -29,6 +30,9 @@ internal sealed partial class DesktopLyricsWindow : Window
     private readonly LyricsBarLine _next = new() { LineFontSize = 20, Dim = true };
     private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0 };
     private readonly nint _hwnd;
+
+    /// <summary>A press on the glass: where the pointer and the window were then, in the displays' pixels.</summary>
+    private (PixelRect Pointer, PointInt32 Window)? _press;
 
     /// <summary>The colour the current line's words light up in (the look's, or the accent).</summary>
     public Brush? Highlight
@@ -66,6 +70,9 @@ internal sealed partial class DesktopLyricsWindow : Window
         root.PointerEntered += (_, _) => _tools.Opacity = 1;
         root.PointerExited += (_, _) => _tools.Opacity = 0;
         root.PointerPressed += OnPointerPressed;
+        root.PointerMoved += OnPointerMoved;
+        root.PointerReleased += (_, e) => root.ReleasePointerCapture(e.Pointer);
+        root.PointerCaptureLost += (_, _) => _press = null;
         Content = root;
         SystemBackdrop = new DesktopAcrylicBackdrop();
 
@@ -147,16 +154,32 @@ internal sealed partial class DesktopLyricsWindow : Window
         AppWindow.MoveAndResize(new RectInt32(area.X + ((area.Width - width) / 2), area.Y + area.Height - height - (int)(48 * scale), width, height));
     }
 
-    /// <summary>Drags the window by its glass: a window without a title bar asks Windows to move it.</summary>
+    /// <summary>
+    /// The window is moved by its glass, as the mini player's is: it takes the pointer and goes where that goes.
+    /// Windows' own way, a press sent to the title bar the window does not have, did not move it with a real mouse.
+    /// </summary>
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source && IsInside(source, _tools))
+        var root = (UIElement)sender;
+        if ((e.OriginalSource is DependencyObject source && IsInside(source, _tools))
+            || (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !e.GetCurrentPoint(root).Properties.IsLeftButtonPressed))
         {
             return;
         }
 
-        Win32.ReleaseCapture();
-        Win32.SendMessage(_hwnd, Win32.WM_NCLBUTTONDOWN, Win32.HTCAPTION, 0);
+        if (root.CapturePointer(e.Pointer))
+        {
+            _press = (Displays.Pointer(e, root), AppWindow.Position);
+        }
+    }
+
+    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_press is { } press)
+        {
+            var now = Displays.Pointer(e, (UIElement)sender);
+            AppWindow.Move(new PointInt32(press.Window.X + now.X - press.Pointer.X, press.Window.Y + now.Y - press.Pointer.Y));
+        }
     }
 
     private static bool IsInside(DependencyObject element, DependencyObject container)

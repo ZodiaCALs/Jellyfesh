@@ -345,7 +345,7 @@ public sealed partial class MiniPlayerView : UserControl
 
         if (Ground.CapturePointer(e.Pointer))
         {
-            _press = (e.Pointer, Displays.Pointer(), EdgeAt(point.Position), false);
+            _press = (e.Pointer, Displays.Pointer(e, Ground), EdgeAt(point.Position), false);
             e.Handled = _press.Value.Edge is not null;
         }
     }
@@ -358,7 +358,7 @@ public sealed partial class MiniPlayerView : UserControl
             return;
         }
 
-        var now = Displays.Pointer();
+        var now = Displays.Pointer(e, Ground);
         var (x, y) = (now.X - press.From.X, now.Y - press.From.Y);
         if (!press.Began)
         {

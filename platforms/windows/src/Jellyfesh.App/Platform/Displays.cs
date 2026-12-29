@@ -1,7 +1,10 @@
 using System.Runtime.InteropServices;
 using Jellyfesh.Drawing;
 using Microsoft.UI;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 using Windows.Graphics;
 
 namespace Jellyfesh.App.Platform;
@@ -28,6 +31,23 @@ internal static partial class Displays
     public static DesktopDisplay Of(WindowId window) => Of(DisplayArea.GetFromWindowId(window, DisplayAreaFallback.Primary));
 
     public static PixelRect Pointer() => GetCursorPos(out var at) ? new(at.X, at.Y, 1, 1) : default;
+
+    /// <summary>
+    /// Where the pointer of an event on <paramref name="element"/> is. A mouse is where Windows says; its place does not
+    /// follow a finger or a pen, whose own is worked out of their place in the window, wherever that has moved to.
+    /// </summary>
+    public static PixelRect Pointer(PointerRoutedEventArgs e, UIElement element)
+    {
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse)
+        {
+            return Pointer();
+        }
+
+        var root = element.XamlRoot;
+        var at = e.GetCurrentPoint(null).Position;
+        var window = AppWindow.GetFromWindowId(root.ContentIslandEnvironment.AppWindowId).Position;
+        return new(window.X + (int)Math.Round(at.X * root.RasterizationScale), window.Y + (int)Math.Round(at.Y * root.RasterizationScale), 1, 1);
+    }
 
     private static DesktopDisplay Of(DisplayArea area) => new(Rect(area.OuterBounds), Rect(area.WorkArea), Scale(area));
 

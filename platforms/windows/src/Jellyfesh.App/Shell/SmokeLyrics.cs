@@ -245,7 +245,7 @@ internal sealed class SmokeLyrics(MainWindow window, SmokeScreenshots shots)
         await shots.CaptureAsync(handle, glass, "lyrics-desktop-pointed", settle: 200);
         var before = desktop.AppWindow.Position;
         await SmokeDesktop.DragAsync(-40);
-        await SmokeTest.UntilAsync(() => desktop.AppWindow.Position.Y < before.Y, "a drag on its glass moves Desktop Lyrics");
+        await SmokeTest.UntilAsync(() => desktop.AppWindow.Position is { } now && now.X == before.X && Math.Abs(before.Y - now.Y - 40) <= 1, "a drag on its glass moves Desktop Lyrics");
 
         // As dark as the app, on a Windows that is light.
         await shots.SetAppearanceAsync(AppearancePreference.Dark);
