@@ -69,7 +69,8 @@ public class ShapesAndXamlTests
     public void Elements_with_keyboard_accelerators_show_no_accelerator_tooltip()
     {
         // WinUI shows an element's first accelerator as a tooltip under the pointer: v0.1.1 showed
-        // "Space" over Settings and "Esc" over the lyrics.
+        // "Space" over Settings and "Esc" over the lyrics. The app's keys come from the core since
+        // v0.1.2 (ADR-0052); what is left are the lists' own: moving and removing a song.
         var hosts = 0;
         foreach (var (file, element) in AppXaml.Elements())
         {
@@ -84,7 +85,7 @@ public class ShapesAndXamlTests
                 $"{file}: {element.Name.LocalName} has keyboard accelerators and shows them as a tooltip");
         }
 
-        Assert.True(hosts >= 4, $"found {hosts} elements with accelerators");
+        Assert.True(hosts >= 2, $"found {hosts} elements with accelerators");
     }
 
     [Fact]

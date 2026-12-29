@@ -55,6 +55,10 @@ public sealed partial class MiniPlayerView : UserControl
         SungLine.Highlight = LyricsLook.BarHighlight(Shell.Look);
         GotFocus += (_, _) => FollowFocus();
         LostFocus += (_, _) => FollowFocus();
+
+        // The app's keys work here too; Back's closes it.
+        PreviewKeyDown += (_, e) => AppHost.Window.OnKey(e, XamlRoot, first: true);
+        KeyDown += (_, e) => AppHost.Window.OnKey(e, XamlRoot, first: false);
         Lay();
     }
 

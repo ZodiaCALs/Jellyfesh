@@ -22,8 +22,7 @@
     xmlns:shell="using:Jellyfesh.App.Shell"
     xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:views="using:Jellyfesh.App.Views"
-    xmlns:vm="using:Jellyfesh.ViewModels"
-    KeyboardAcceleratorPlacementMode="Hidden">
+    xmlns:vm="using:Jellyfesh.ViewModels">
 
     <UserControl.Resources>
         <!-- A comment: the author's picture and name, when, the likes, the text. -->
@@ -45,10 +44,6 @@
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
-
-    <UserControl.KeyboardAccelerators>
-        <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
-    </UserControl.KeyboardAccelerators>
 
     <Grid x:Name="Surface" SizeChanged="OnSizeChanged">
         <Grid.RenderTransform>

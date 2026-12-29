@@ -174,7 +174,7 @@ internal static class PlayerMenus
 
         if (openMiniPlayer is not null)
         {
-            var mini = new MenuFlyoutItem { Text = s.L.Get("Shortcut_MiniPlayer"), KeyboardAcceleratorTextOverride = "Ctrl+M" };
+            var mini = new MenuFlyoutItem { Text = s.L.Get("Shortcut_MiniPlayer"), KeyboardAcceleratorTextOverride = KeyboardShortcuts.MenuText(s.Hub.State.Look, ShortcutCommand.MiniPlayer, s.L) };
             mini.Click += (_, _) => openMiniPlayer();
             menu.Items.Add(mini);
         }

@@ -29,6 +29,9 @@ public enum SettingFieldKind
     /// or the family name of an installed font, in a searchable picker.
     /// </summary>
     Font,
+
+    /// <summary>"format": "shortcut" (profile 1.7, ADR-0052): a command's key, recorded in its row (<see cref="SettingField.Shortcut"/>).</summary>
+    Shortcut,
 }
 
 /// <summary>A choice of a settings field: the value saved and the title shown (oneOf, or enum values as they are).</summary>
@@ -102,6 +105,9 @@ public sealed partial class SettingField : ObservableObject
     public bool Integral { get; init; }
 
     public string? Placeholder { get; init; }
+
+    /// <summary>A shortcut field's row: its keys, and recording one.</summary>
+    public ShortcutField? Shortcut { get; internal set; }
 
     /// <summary>The heading (x-jf-group) the field is shown under.</summary>
     public string? Group { get; init; }
@@ -298,7 +304,7 @@ public sealed class PluginSettingsForm
 
                         w.WriteEndArray();
                         break;
-                    case SettingFieldKind.Text or SettingFieldKind.Secret or SettingFieldKind.Url when f.Text.Length > 0 || f.Required:
+                    case SettingFieldKind.Text or SettingFieldKind.Secret or SettingFieldKind.Url or SettingFieldKind.Shortcut when f.Text.Length > 0 || f.Required:
                         w.WriteString(f.Name, f.Text);
                         break;
                 }
@@ -326,6 +332,7 @@ public sealed class PluginSettingsForm
             ("integer", _) => SettingFieldKind.Integer,
             ("number", _) => SettingFieldKind.Number,
             ("string", "font") => SettingFieldKind.Font, // profile 1.6: its oneOf are the presets
+            ("string", "shortcut") => SettingFieldKind.Shortcut, // profile 1.7: x-jf-command, which the core reads
             ("string", _) when choices.Count > 0 => SettingFieldKind.Choice,
             ("string", "color") => SettingFieldKind.Color,
             ("string", "password") => SettingFieldKind.Secret,

@@ -208,6 +208,54 @@
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
             </StackPanel>
         </DataTemplate>
+        <!--
+            Profile 1.7 (ADR-0052): "format": "shortcut", a command's key. Its button shows the keys as key
+            caps, or No Key, and listens for another when it is chosen (the window gives the row every key
+            press then); under it what the row says: how to cancel, who has the key (Replace, Cancel), or
+            why the key cannot be used.
+        -->
+        <DataTemplate x:Key="FieldShortcut" x:DataType="settings:SettingField">
+            <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.Visible(Shortcut.IsShown), Mode=OneWay}">
+                <TextBlock Margin="0,8,0,0" Style="{StaticResource RowTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,8,0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
+                        <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                    </StackPanel>
+                    <Button x:Uid="Shortcut_Default" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind Shortcut.ResetCommand}" Content="Use Default" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.CanReset), Mode=OneWay}" />
+                    <Button
+                        x:Uid="Shortcut_Key"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        AutomationProperties.HelpText="Changes the shortcut key."
+                        AutomationProperties.ItemStatus="{x:Bind Shortcut.KeysText, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind Label}"
+                        Command="{x:Bind Shortcut.ListenCommand}"
+                        Style="{StaticResource JfPillStyle}">
+                        <Grid>
+                            <controls:KeyCapsRow Chords="{x:Bind Shortcut.Chords, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.ShowsKeys), Mode=OneWay}" />
+                            <TextBlock x:Uid="Shortcut_None" Foreground="{ThemeResource JfInk50}" Text="No Key" Visibility="{x:Bind shell:Bind.Visible(Shortcut.ShowsNoKey), Mode=OneWay}" />
+                            <TextBlock x:Uid="Shortcut_Pressing" Foreground="{ThemeResource JfAccentText}" Text="Press the keys…" Visibility="{x:Bind shell:Bind.Visible(Shortcut.IsListening), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+                </Grid>
+                <Grid ColumnSpacing="8" Visibility="{x:Bind shell:Bind.VisibleIf(Shortcut.Note), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Shortcut.Note, Mode=OneWay}" TextAlignment="End" TextWrapping="Wrap" />
+                    <Button x:Uid="Shortcut_Cancel" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind Shortcut.CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
+                    <Button x:Uid="Shortcut_ReplaceKey" Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind Shortcut.ReplaceCommand}" Content="Replace" Style="{StaticResource JfSmallAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.OffersReplace), Mode=OneWay}" />
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
         <shell:SettingFieldTemplates
             x:Key="FieldTemplates"
             Checklist="{StaticResource FieldChecklist}"
@@ -215,6 +263,7 @@
             Color="{StaticResource FieldColor}"
             Font="{StaticResource FieldFont}"
             Secret="{StaticResource FieldSecret}"
+            Shortcut="{StaticResource FieldShortcut}"
             Slider="{StaticResource FieldSlider}"
             Text="{StaticResource FieldText}"
             Toggle="{StaticResource FieldToggle}" />
@@ -1505,11 +1554,11 @@
 
                 <!-- ===== About: the version (from the build), the website and the licences where the build knows them, the log folder ===== -->
                 <StackPanel x:Name="AboutPanel" Spacing="16" Visibility="Collapsed">
-                    <!-- Keyboard Shortcuts: the keys every desktop app shares (docs/ui.md, "Keyboard"). -->
+                    <!-- Keyboard Shortcuts: the keys there are now, as the look lists them (ADR-0052): a key recorded in Customize shows here at once. -->
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="About_Shortcuts" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource CardHeading}" Text="Keyboard Shortcuts" />
-                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Shortcuts}">
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Shortcuts, Mode=OneWay}">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="8" />
                                 </ItemsRepeater.Layout>
@@ -1517,12 +1566,10 @@
                                     <DataTemplate x:DataType="vm:KeyboardShortcut">
                                         <Grid ColumnSpacing="20">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="112" />
+                                                <ColumnDefinition Width="132" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{ThemeResource JfFill}" BorderBrush="{ThemeResource JfLine}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.Sm, Kind=Corner}">
-                                                <TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Keys}" />
-                                            </Border>
+                                            <controls:KeyCapsRow AutomationProperties.AccessibilityView="Content" AutomationProperties.Name="{x:Bind Keys}" Caps="{x:Bind Caps}" />
                                             <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Action}" />
                                         </Grid>
                                     </DataTemplate>

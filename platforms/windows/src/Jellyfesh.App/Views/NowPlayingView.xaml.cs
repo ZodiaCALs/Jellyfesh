@@ -695,15 +695,6 @@ public sealed partial class NowPlayingView : UserControl
 
     private void OnCompactClick(object sender, RoutedEventArgs e) => CompactRequested?.Invoke(this, EventArgs.Empty);
 
-    private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (_open)
-        {
-            CloseRequested?.Invoke(this, EventArgs.Empty);
-            args.Handled = true;
-        }
-    }
-
     /// <summary>Get Info for what plays: the core's details, with what the player knows meanwhile.</summary>
     private void OnGetInfoClick(object sender, RoutedEventArgs e)
     {

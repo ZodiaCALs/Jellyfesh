@@ -4,6 +4,7 @@ using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.Services;
+using Jellyfesh.Settings;
 
 namespace Jellyfesh.ViewModels;
 
@@ -55,6 +56,9 @@ public sealed class ShellServices
 
     /// <summary>Choices kept on this device beside the core's settings (the Panel Material, v0.0.10); in memory unless the app gives a file.</summary>
     public DevicePreferences Device { get; init; } = new(null);
+
+    /// <summary>The row of Customize's Shortcut Keys that listens for a key, if one does (ADR-0052).</summary>
+    public ShortcutRecorder Recorder { get; } = new();
 
     private const int MaxFailureHandlers = 64;
     private readonly HashSet<ulong> _handled = [];

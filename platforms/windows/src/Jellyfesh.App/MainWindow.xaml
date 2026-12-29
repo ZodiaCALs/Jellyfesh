@@ -19,36 +19,7 @@
     xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:views="using:Jellyfesh.App.Views">
 
-    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" PreviewKeyDown="OnRootPreviewKeyDown" SizeChanged="OnRootSizeChanged">
-        <!--
-            The keys every Jellyfesh app shares (docs/ui.md, "Keyboard"): Space plays or pauses, Ctrl+F
-            searches, Ctrl+M opens the mini player and Esc goes back (closing Now Playing first);
-            Ctrl+Right and Ctrl+Left, Ctrl+Up and Ctrl+Down, Shift+Right and Shift+Left are handled in
-            OnRootPreviewKeyDown, ahead of lists and sliders. None of them acts while a text box has
-            focus. Ctrl+, (Settings) and the keyboard's Back key are added in code. The Groove and
-            Windows Media Player keys below reuse none of them.
-        -->
-        <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="Space" Invoked="OnSpaceKey" />
-            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchKey" />
-            <KeyboardAccelerator Key="Escape" Invoked="OnEscapeKey" />
-            <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="OnPlayPauseKey" />
-            <KeyboardAccelerator Key="B" Modifiers="Control" Invoked="OnPreviousKey" />
-            <KeyboardAccelerator Key="E" Modifiers="Control" Invoked="OnSearchKey" />
-            <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnNowPlayingKey" />
-            <KeyboardAccelerator Key="M" Modifiers="Control" Invoked="OnCompactKey" />
-            <KeyboardAccelerator Key="H" Modifiers="Control" Invoked="OnShuffleKey" />
-            <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="OnRepeatKey" />
-            <KeyboardAccelerator Key="T" Modifiers="Control,Shift" Invoked="OnTranslationsKey" />
-            <KeyboardAccelerator Key="F8" Invoked="OnMuteKey" />
-            <KeyboardAccelerator Key="F9" Invoked="OnVolumeDownKey" />
-            <KeyboardAccelerator Key="F10" Invoked="OnVolumeUpKey" />
-            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
-            <!-- Refresh the page shown (ADR-0044): Ctrl+R and F5, as in a browser; neither is a shared key. -->
-            <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="OnRefreshKey" />
-            <KeyboardAccelerator Key="F5" Invoked="OnRefreshKey" />
-        </Grid.KeyboardAccelerators>
-
+    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" KeyDown="OnRootKeyDown" PreviewKeyDown="OnRootPreviewKeyDown" SizeChanged="OnRootSizeChanged">
         <!--
             The Luminous field at the theme hue: the sky and four large glows (no photograph, MAT-02),
             behind the sidebar and the title bar too, as macOS's field reaches under its title bar

@@ -1588,6 +1588,99 @@
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>保留</value>
   </data>
+  <data name="Shortcut_Albums" xml:space="preserve">
+    <value>专辑</value>
+  </data>
+  <data name="Shortcut_App" xml:space="preserve">
+    <value>Jellyfesh 已将 {0} 用于其他操作。</value>
+  </data>
+  <data name="Shortcut_Artists" xml:space="preserve">
+    <value>艺人</value>
+  </data>
+  <data name="Shortcut_DesktopLyrics" xml:space="preserve">
+    <value>桌面歌词</value>
+  </data>
+  <data name="Shortcut_Downloads" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="Shortcut_Favourites" xml:space="preserve">
+    <value>收藏</value>
+  </data>
+  <data name="Shortcut_ForYou" xml:space="preserve">
+    <value>为你推荐</value>
+  </data>
+  <data name="Shortcut_Home" xml:space="preserve">
+    <value>首页</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} 已用于“{1}”。</value>
+  </data>
+  <data name="Shortcut_Like" xml:space="preserve">
+    <value>收藏歌曲</value>
+  </data>
+  <data name="Shortcut_Lyrics" xml:space="preserve">
+    <value>歌词</value>
+  </data>
+  <data name="Shortcut_Mute" xml:space="preserve">
+    <value>静音</value>
+  </data>
+  <data name="Shortcut_Navigation" xml:space="preserve">
+    <value>{0} 用于在 Jellyfesh 中导航。</value>
+  </data>
+  <data name="Shortcut_Next" xml:space="preserve">
+    <value>下一首</value>
+  </data>
+  <data name="Shortcut_NoKey" xml:space="preserve">
+    <value>无按键</value>
+  </data>
+  <data name="Shortcut_NowPlaying" xml:space="preserve">
+    <value>正在播放</value>
+  </data>
+  <data name="Shortcut_Playlists" xml:space="preserve">
+    <value>歌单</value>
+  </data>
+  <data name="Shortcut_Press" xml:space="preserve">
+    <value>请按下按键…</value>
+  </data>
+  <data name="Shortcut_PressHint" xml:space="preserve">
+    <value>按 Esc 取消，按 {0} 移除按键。</value>
+  </data>
+  <data name="Shortcut_Previous" xml:space="preserve">
+    <value>上一首</value>
+  </data>
+  <data name="Shortcut_Queue" xml:space="preserve">
+    <value>播放队列</value>
+  </data>
+  <data name="Shortcut_Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Shortcut_Repeat" xml:space="preserve">
+    <value>循环</value>
+  </data>
+  <data name="Shortcut_Shuffle" xml:space="preserve">
+    <value>随机播放</value>
+  </data>
+  <data name="Shortcut_Songs" xml:space="preserve">
+    <value>歌曲</value>
+  </data>
+  <data name="Shortcut_Sources" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Shortcut_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Shortcut_System" xml:space="preserve">
+    <value>{0} 已被系统使用。</value>
+  </data>
+  <data name="Shortcut_TextEditing" xml:space="preserve">
+    <value>{0} 用于编辑文字。</value>
+  </data>
+  <data name="Shortcut_Translations" xml:space="preserve">
+    <value>显示翻译</value>
+  </data>
+  <data name="Shortcut_Unknown" xml:space="preserve">
+    <value>无法使用此按键。</value>
+  </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>可以保留，或撤销以恢复原样。</value>
   </data>
@@ -2692,14 +2785,8 @@
   <data name="Shortcut_MiniPlayer" xml:space="preserve">
     <value>打开迷你播放器</value>
   </data>
-  <data name="Shortcut_NextSong" xml:space="preserve">
-    <value>下一首</value>
-  </data>
   <data name="Shortcut_PlayPause" xml:space="preserve">
     <value>播放或暂停</value>
-  </data>
-  <data name="Shortcut_PreviousSong" xml:space="preserve">
-    <value>上一首</value>
   </data>
   <data name="Shortcut_Search" xml:space="preserve">
     <value>搜索</value>

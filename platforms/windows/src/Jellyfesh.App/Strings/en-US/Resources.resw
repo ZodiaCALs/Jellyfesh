@@ -1588,6 +1588,99 @@
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>Keep</value>
   </data>
+  <data name="Shortcut_Albums" xml:space="preserve">
+    <value>Albums</value>
+  </data>
+  <data name="Shortcut_App" xml:space="preserve">
+    <value>Jellyfesh uses {0} for something else.</value>
+  </data>
+  <data name="Shortcut_Artists" xml:space="preserve">
+    <value>Artists</value>
+  </data>
+  <data name="Shortcut_DesktopLyrics" xml:space="preserve">
+    <value>Desktop Lyrics</value>
+  </data>
+  <data name="Shortcut_Downloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="Shortcut_Favourites" xml:space="preserve">
+    <value>Favourites</value>
+  </data>
+  <data name="Shortcut_ForYou" xml:space="preserve">
+    <value>For You</value>
+  </data>
+  <data name="Shortcut_Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} is used for {1}.</value>
+  </data>
+  <data name="Shortcut_Like" xml:space="preserve">
+    <value>Add to Favourites</value>
+  </data>
+  <data name="Shortcut_Lyrics" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Shortcut_Mute" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="Shortcut_Navigation" xml:space="preserve">
+    <value>{0} is for moving around in Jellyfesh.</value>
+  </data>
+  <data name="Shortcut_Next" xml:space="preserve">
+    <value>Next Song</value>
+  </data>
+  <data name="Shortcut_NoKey" xml:space="preserve">
+    <value>No Key</value>
+  </data>
+  <data name="Shortcut_NowPlaying" xml:space="preserve">
+    <value>Now Playing</value>
+  </data>
+  <data name="Shortcut_Playlists" xml:space="preserve">
+    <value>Playlists</value>
+  </data>
+  <data name="Shortcut_Press" xml:space="preserve">
+    <value>Press the keys…</value>
+  </data>
+  <data name="Shortcut_PressHint" xml:space="preserve">
+    <value>Esc cancels, {0} removes the key.</value>
+  </data>
+  <data name="Shortcut_Previous" xml:space="preserve">
+    <value>Previous Song</value>
+  </data>
+  <data name="Shortcut_Queue" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="Shortcut_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Shortcut_Repeat" xml:space="preserve">
+    <value>Repeat</value>
+  </data>
+  <data name="Shortcut_Shuffle" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="Shortcut_Songs" xml:space="preserve">
+    <value>Songs</value>
+  </data>
+  <data name="Shortcut_Sources" xml:space="preserve">
+    <value>Sources</value>
+  </data>
+  <data name="Shortcut_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Shortcut_System" xml:space="preserve">
+    <value>Your system uses {0}.</value>
+  </data>
+  <data name="Shortcut_TextEditing" xml:space="preserve">
+    <value>{0} is for editing text.</value>
+  </data>
+  <data name="Shortcut_Translations" xml:space="preserve">
+    <value>Show Translations</value>
+  </data>
+  <data name="Shortcut_Unknown" xml:space="preserve">
+    <value>Jellyfesh can’t use this key.</value>
+  </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>Keep it, or Undo to go back.</value>
   </data>
@@ -2692,14 +2785,8 @@
   <data name="Shortcut_MiniPlayer" xml:space="preserve">
     <value>Open Mini Player</value>
   </data>
-  <data name="Shortcut_NextSong" xml:space="preserve">
-    <value>Next Song</value>
-  </data>
   <data name="Shortcut_PlayPause" xml:space="preserve">
     <value>Play or Pause</value>
-  </data>
-  <data name="Shortcut_PreviousSong" xml:space="preserve">
-    <value>Previous Song</value>
   </data>
   <data name="Shortcut_Search" xml:space="preserve">
     <value>Search</value>

@@ -1588,6 +1588,99 @@
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>このままにする</value>
   </data>
+  <data name="Shortcut_Albums" xml:space="preserve">
+    <value>アルバム</value>
+  </data>
+  <data name="Shortcut_App" xml:space="preserve">
+    <value>{0} は Jellyfesh のほかの操作に使われています。</value>
+  </data>
+  <data name="Shortcut_Artists" xml:space="preserve">
+    <value>アーティスト</value>
+  </data>
+  <data name="Shortcut_DesktopLyrics" xml:space="preserve">
+    <value>デスクトップ歌詞</value>
+  </data>
+  <data name="Shortcut_Downloads" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
+  <data name="Shortcut_Favourites" xml:space="preserve">
+    <value>お気に入り</value>
+  </data>
+  <data name="Shortcut_ForYou" xml:space="preserve">
+    <value>あなたへのおすすめ</value>
+  </data>
+  <data name="Shortcut_Home" xml:space="preserve">
+    <value>ホーム</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} は「{1}」に使われています。</value>
+  </data>
+  <data name="Shortcut_Like" xml:space="preserve">
+    <value>お気に入りに追加</value>
+  </data>
+  <data name="Shortcut_Lyrics" xml:space="preserve">
+    <value>歌詞</value>
+  </data>
+  <data name="Shortcut_Mute" xml:space="preserve">
+    <value>ミュート</value>
+  </data>
+  <data name="Shortcut_Navigation" xml:space="preserve">
+    <value>{0} は Jellyfesh の操作に使うキーです。</value>
+  </data>
+  <data name="Shortcut_Next" xml:space="preserve">
+    <value>次の曲</value>
+  </data>
+  <data name="Shortcut_NoKey" xml:space="preserve">
+    <value>キーなし</value>
+  </data>
+  <data name="Shortcut_NowPlaying" xml:space="preserve">
+    <value>再生中</value>
+  </data>
+  <data name="Shortcut_Playlists" xml:space="preserve">
+    <value>プレイリスト</value>
+  </data>
+  <data name="Shortcut_Press" xml:space="preserve">
+    <value>キーを押してください…</value>
+  </data>
+  <data name="Shortcut_PressHint" xml:space="preserve">
+    <value>Esc でキャンセル、{0} でキーをなしにします。</value>
+  </data>
+  <data name="Shortcut_Previous" xml:space="preserve">
+    <value>前の曲</value>
+  </data>
+  <data name="Shortcut_Queue" xml:space="preserve">
+    <value>キュー</value>
+  </data>
+  <data name="Shortcut_Refresh" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Shortcut_Repeat" xml:space="preserve">
+    <value>リピート</value>
+  </data>
+  <data name="Shortcut_Shuffle" xml:space="preserve">
+    <value>シャッフル</value>
+  </data>
+  <data name="Shortcut_Songs" xml:space="preserve">
+    <value>曲</value>
+  </data>
+  <data name="Shortcut_Sources" xml:space="preserve">
+    <value>ソース</value>
+  </data>
+  <data name="Shortcut_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Shortcut_System" xml:space="preserve">
+    <value>{0} はシステムが使うキーです。</value>
+  </data>
+  <data name="Shortcut_TextEditing" xml:space="preserve">
+    <value>{0} は文字の編集に使うキーです。</value>
+  </data>
+  <data name="Shortcut_Translations" xml:space="preserve">
+    <value>翻訳を表示</value>
+  </data>
+  <data name="Shortcut_Unknown" xml:space="preserve">
+    <value>このキーは使えません。</value>
+  </data>
   <data name="Trial_KeepOrUndo" xml:space="preserve">
     <value>このままにするか、元に戻すかを選べます。</value>
   </data>
@@ -2692,14 +2785,8 @@
   <data name="Shortcut_MiniPlayer" xml:space="preserve">
     <value>ミニプレーヤーを開く</value>
   </data>
-  <data name="Shortcut_NextSong" xml:space="preserve">
-    <value>次の曲</value>
-  </data>
   <data name="Shortcut_PlayPause" xml:space="preserve">
     <value>再生または一時停止</value>
-  </data>
-  <data name="Shortcut_PreviousSong" xml:space="preserve">
-    <value>前の曲</value>
   </data>
   <data name="Shortcut_Search" xml:space="preserve">
     <value>検索</value>

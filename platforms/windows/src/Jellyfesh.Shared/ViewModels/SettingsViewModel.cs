@@ -335,10 +335,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Output devices live on the player (the same list as Now Playing's picker).</summary>
     public PlayerViewModel Player { get; }
 
-    /// <summary>About › Keyboard Shortcuts: the keys every desktop app shares (docs/ui.md, "Keyboard").</summary>
-    public IReadOnlyList<KeyboardShortcut> Shortcuts => _shortcuts ??= KeyboardShortcuts.All(S.L);
+    /// <summary>About › Keyboard Shortcuts: the keys there are now (ADR-0052), a recorded one too.</summary>
+    public IReadOnlyList<KeyboardShortcut> Shortcuts => KeyboardShortcuts.All(S.Hub.State.Look, S.L);
 
-    private IReadOnlyList<KeyboardShortcut>? _shortcuts;
 
     public ObservableCollection<AppIconChoice> Icons { get; } = [];
 
@@ -379,6 +378,13 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>Looks being tried from Appearance or Customize (ADR-0046): the bar with Undo and Keep.</summary>
     public TrialViewModel Trial { get; }
+
+    /// <summary>Another section or another page: looks tried here and not kept go (ADR-0046), and a row that listened for a key stops (ADR-0052).</summary>
+    public void Leave()
+    {
+        S.Recorder.Stop();
+        Trial.Leave();
+    }
 
     /// <summary>Check for Updates (About, direct downloads).</summary>
     public UpdatesViewModel Updates { get; }
@@ -499,6 +505,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
         if (changes.HasFlag(SliceChange.Look))
         {
+            OnPropertyChanged(nameof(Shortcuts)); // a key recorded in Customize
             OnPropertyChanged(nameof(ShowFluidMotion));
         }
 
@@ -1311,7 +1318,9 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
             Watch(old, false);
         }
 
+        s.Recorder.Stop();
         Form = form;
+        MakeShortcuts(form);
         _triedJson = null;
         if (Info is { } info && TrialRules.TriesSettings(info))
         {
@@ -1378,6 +1387,65 @@ public sealed partial class PluginViewModel(ShellServices s, SettingsViewModel o
         _triedJson = json;
         _lastEditMs = Environment.TickCount64;
         s.Send(new CoreCommand.TryPluginSettings(info.Id, json));
+        ShowShortcuts(form);
+    }
+
+    // ---- shortcut keys (ADR-0052) ----
+
+    /// <summary>The rows of the form's shortcut settings: what the core says of the keys pressed in them goes into the form, and is tried.</summary>
+    private void MakeShortcuts(PluginSettingsForm form)
+    {
+        if (Info is not { } info || !form.Fields.Any(f => f.Kind == SettingFieldKind.Shortcut))
+        {
+            return;
+        }
+
+        foreach (var field in form.Fields.Where(f => f.Kind == SettingFieldKind.Shortcut))
+        {
+            field.Shortcut = new ShortcutField(
+                field.Label,
+                s.L,
+                s.Recorder,
+                (command, choice) => s.Core.ChooseShortcut(info.Id, form.ToJson(), command, choice),
+                changes => ChangeShortcuts(form, changes),
+                command => form.Fields.FirstOrDefault(f => f.Shortcut?.Shortcut?.Command == command)?.Label ?? KeyboardShortcuts.Name(command, s.L));
+        }
+
+        ShowShortcuts(form);
+    }
+
+    /// <summary>Every row's keys with the form's settings: a key taken from one command changes another's row too.</summary>
+    private void ShowShortcuts(PluginSettingsForm form)
+    {
+        if (Info is not { } info || !form.Fields.Any(f => f.Shortcut is not null))
+        {
+            return;
+        }
+
+        var rows = s.Core.PluginShortcuts(info.Id, form.ToJson()).ToDictionary(r => r.Setting, r => r.Shortcut, StringComparer.Ordinal);
+        foreach (var field in form.Fields)
+        {
+            if (field.Shortcut is { } row)
+            {
+                row.Shortcut = rows.GetValueOrDefault(field.Name);
+            }
+        }
+    }
+
+    /// <summary>The changes a key makes, all at once: one of them may take the key from another command.</summary>
+    private void ChangeShortcuts(PluginSettingsForm form, IReadOnlyList<ShortcutChange> changes)
+    {
+        _syncing = true;
+        foreach (var change in changes)
+        {
+            if (form.Fields.FirstOrDefault(f => f.Name == change.Setting) is { } field)
+            {
+                field.Text = change.Value;
+            }
+        }
+
+        _syncing = false;
+        TrySettings();
     }
 
     /// <summary>

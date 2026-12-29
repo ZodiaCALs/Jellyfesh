@@ -33,11 +33,8 @@ namespace Jellyfesh.App;
 /// icon, device notifications, backdrop) and keeps the drawing-time views active only while they
 /// can be seen, so a minimised or covered-by-Now-Playing view draws nothing (Still mode).
 /// </summary>
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IShortcutWindow
 {
-    /// <summary>Shift+Right and Shift+Left skip this far (docs/ui.md, "Keyboard").</summary>
-    private const double SkipSeconds = 5;
-
     /// <summary>The page of each place: the sidebar's, the phone tabs' (Library opens the library place last shown) and Settings.</summary>
     private static readonly Dictionary<string, Type> TopPages = new()
     {
@@ -201,11 +198,6 @@ public sealed partial class MainWindow : Window
         backKey.Invoked += OnBackKey;
         Root.KeyboardAccelerators.Add(backKey);
 
-        // Ctrl+, opens Settings (docs/ui.md, "Keyboard"); VirtualKey has no name for the comma key (VK_OEM_COMMA).
-        var settingsKey = new KeyboardAccelerator { Key = (VirtualKey)0xBC, Modifiers = Windows.System.VirtualKeyModifiers.Control };
-        settingsKey.Invoked += OnSettingsKey;
-        Root.KeyboardAccelerators.Add(settingsKey);
-
         // The places: the sidebar's and the phone tabs' from the look, Settings always at the sidebar's foot.
         _settingsItem = MakePlace("settings", "JfSidebarItemStyle", "Places");
         Foot.Children.Add(_settingsItem);
@@ -269,6 +261,13 @@ public sealed partial class MainWindow : Window
         // (Element not found), an exception at every start.
         TryHook("live changes of the animation setting", () => _ui.AnimationsEnabledChanged += (_, _) => queue.TryEnqueue(ReadSystemPreferences));
         VisibilityChanged += OnVisibilityChanged;
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState == WindowActivationState.Deactivated)
+            {
+                _vm.Services.Recorder.Stop(); // a row that listened for a key
+            }
+        };
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
@@ -648,6 +647,12 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
+        if (_vm.Services.Recorder.IsListening && Keys.IsDown(VirtualKey.Menu))
+        {
+            args.Cancel = true; // Alt+F4 pressed for a row that listens: the row says that Windows uses it
+            return;
+        }
+
         if (!_compact && _vm.Player.IsPlaying && _vm.MiniPlayer.OpenWhenWindowClosed)
         {
             args.Cancel = true;
@@ -1375,7 +1380,7 @@ public sealed partial class MainWindow : Window
         bar.MarkIcon = AppAssets.IconPng(_vm.AppIcon, 64);
         bar.Show(_section);
         bar.ShowScan(_vm.IsScanning, _vm.ScanText);
-        bar.BackRequested += GoBack;
+        bar.BackRequested += () => GoBack();
         bar.RefreshRequested += RefreshShownPage;
         bar.OpenFilesRequested += () => _vm.OpenFilesCommand.Execute(null);
         bar.SearchRequested += () =>
@@ -1521,9 +1526,6 @@ public sealed partial class MainWindow : Window
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => RefreshShownPage();
 
-    /// <summary>Ctrl+R and F5 refresh the page shown.</summary>
-    private void OnRefreshKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ => RefreshShownPage());
-
     // ---- a Shuffle's whole list (ADR-0044) ----
 
     private void ShowGathering()
@@ -1555,7 +1557,8 @@ public sealed partial class MainWindow : Window
         _regions?.Changed();
     }
 
-    private void GoBack()
+    /// <summary>Closes the mini player, then Now Playing, else goes back a page; false when there is nothing to go back to.</summary>
+    private bool GoBack()
     {
         if (_compact)
         {
@@ -1565,7 +1568,11 @@ public sealed partial class MainWindow : Window
         {
             CloseNowPlaying();
         }
-        else if (ContentFrame.CanGoBack)
+        else if (!ContentFrame.CanGoBack)
+        {
+            return false;
+        }
+        else
         {
             var depth = ContentFrame.BackStack.Count - 1;
             var target = depth < _returns.Count ? _returns[depth] : null;
@@ -1580,12 +1587,15 @@ public sealed partial class MainWindow : Window
                 Refocus(target);
             }
         }
+
+        return true;
     }
 
     private void OnBackClick(object sender, RoutedEventArgs e) => GoBack();
 
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {
+        _vm.Services.Recorder.Stop(); // a click elsewhere (on the row's own button, its click starts or stops it)
         // The mouse's back button.
         if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed)
         {
@@ -1594,131 +1604,107 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // ---- keys (also listed in docs/windows.md) ----
+    // ---- keys (docs/shortcut-keys.md; docs/windows.md, "Keys") ----
 
     /// <summary>Text boxes keep their keys: Space types, Esc and the arrows edit (docs/ui.md, "Keyboard").</summary>
     private static bool IsTextInput(object? element) => element is TextBox or PasswordBox or RichEditBox or AutoSuggestBox;
 
-    /// <summary>Whether a text box has focus, in the window or in a dialog over it.</summary>
-    private bool IsTyping() => Root.XamlRoot is { } root && IsTextInput(FocusManager.GetFocusedElement(root));
+    private void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e) => OnKey(e, Root.XamlRoot, first: true);
 
-    private static bool IsDown(VirtualKey key) =>
-        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs e) => OnKey(e, Root.XamlRoot, first: false);
 
     /// <summary>
-    /// Ctrl+Right and Ctrl+Left (next and previous song), Ctrl+Up and Ctrl+Down (volume), Shift+Right
-    /// and Shift+Left (skip 5 seconds). They are read before the focused control sees them, so a
-    /// list or slider with focus does not take them, except a text box, which keeps its own.
+    /// A key pressed in one of the app's windows. The core says which command it is for (ADR-0052): there is
+    /// no table of keys here. It is asked before the focused control sees the key for keys with Ctrl or Alt,
+    /// the F keys and the arrows with Shift, and after it for the rest (KeyPresses.IsSeenFirst). While a row
+    /// of Customize's Shortcut Keys listens, every key is that row's and nothing else's.
     /// </summary>
-    private void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    internal void OnKey(KeyRoutedEventArgs e, XamlRoot? root, bool first)
     {
-        if (e.Handled || e.Key is not (VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down) || IsTextInput(e.OriginalSource))
+        if (e.Handled || root is null || Keys.Read(e) is not { } press)
         {
             return;
         }
 
-        var ctrl = IsDown(VirtualKey.Control);
-        var shift = IsDown(VirtualKey.Shift);
-        if (ctrl == shift || IsDown(VirtualKey.Menu))
+        if (_vm.Services.Recorder.IsListening)
         {
-            return; // exactly one of Ctrl and Shift
-        }
+            if (first && !e.KeyStatus.WasKeyDown)
+            {
+                _vm.Services.Recorder.Press(press);
+            }
 
-        var player = _vm.Player;
-        Action? action = (e.Key, ctrl) switch
-        {
-            (VirtualKey.Right, true) when player.HasTrack => () => player.NextCommand.Execute(null),
-            (VirtualKey.Left, true) when player.HasTrack => () => player.PreviousCommand.Execute(null),
-            (VirtualKey.Up, true) => () => player.VolumeUpCommand.Execute(null),
-            (VirtualKey.Down, true) => () => player.VolumeDownCommand.Execute(null),
-            (VirtualKey.Right, false) when player.HasTrack => () => player.SeekBy(SkipSeconds),
-            (VirtualKey.Left, false) when player.HasTrack => () => player.SeekBy(-SkipSeconds),
-            _ => null,
-        };
-        if (action is not null)
-        {
-            action();
             e.Handled = true;
+            return;
         }
-    }
 
-    /// <summary>Space plays or pauses, unless a text box has focus (a focused button or list takes Space first).</summary>
-    private void OnSpaceKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!IsTyping())
+        if (KeyPresses.IsHeldAlone(press) || KeyPresses.IsSeenFirst(press) != first
+            || _vm.Services.Core.ShortcutFor(press, typing: IsTextInput(FocusManager.GetFocusedElement(root))) is not { } command)
         {
-            Run(args, _vm.Player.PlayPauseCommand.Execute);
+            return;
         }
+
+        // Held down, only skipping and the volume go on; the other repeats do nothing.
+        e.Handled = (e.KeyStatus.WasKeyDown && !ShortcutActions.GoesOn(command)) || ShortcutActions.Do(command, _vm, this);
     }
 
-    /// <summary>Esc goes back (closing Now Playing first), unless a text box has focus.</summary>
-    private void OnEscapeKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!IsTyping())
-        {
-            Run(args, _ => GoBack());
-        }
-    }
+    /// <summary>The keyboard's Back key, the mouse's and the media keys stay the app's own (docs/shortcut-keys.md).</summary>
+    private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => args.Handled = GoBack();
 
-    private void OnPlayPauseKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.PlayPauseCommand.Execute);
-
-    private void OnPreviousKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.PreviousCommand.Execute);
-
-    private void OnShuffleKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.ToggleShuffleCommand.Execute);
-
-    private void OnRepeatKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.CycleRepeatCommand.Execute);
-
-    /// <summary>Ctrl+Shift+T: Show Translations (ADR-0038 §2; Ctrl+T is Repeat), while the song has a translation.</summary>
-    private void OnTranslationsKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.ToggleTranslationsCommand.Execute);
-
-    private void OnMuteKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.ToggleMuteCommand.Execute);
-
-    private void OnVolumeDownKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.VolumeDownCommand.Execute);
-
-    private void OnVolumeUpKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _vm.Player.VolumeUpCommand.Execute);
-
-    private void OnSearchKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ => ShowSearch());
-
-    /// <summary>Ctrl+, opens Settings, unless a text box has focus.</summary>
-    private void OnSettingsKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!IsTyping())
-        {
-            Run(args, _ => ShowSettings());
-        }
-    }
-
-    private void OnBackKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ => GoBack());
-
-    private void OnNowPlayingKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ =>
+    bool IShortcutWindow.ToggleNowPlaying()
     {
         if (_nowPlayingOpen)
         {
             CloseNowPlaying();
+            return true;
         }
-        else
-        {
-            OpenNowPlaying();
-        }
-    });
 
-    private void OnCompactKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Run(args, _ =>
+        OpenNowPlaying();
+        return _nowPlayingOpen;
+    }
+
+    bool IShortcutWindow.ShowNowPlaying(bool queue)
     {
-        if (_compact)
+        OpenNowPlaying(queue ? NowPlayingPanel.Queue : NowPlayingPanel.Lyrics);
+        return _nowPlayingOpen;
+    }
+
+    bool IShortcutWindow.ToggleMiniPlayer()
+    {
+        var open = _compact;
+        if (open)
         {
             ExitCompact();
         }
         else
         {
-            EnterCompact();
+            EnterCompact(withKeyboard: true);
         }
-    });
 
-    private static void Run(KeyboardAcceleratorInvokedEventArgs args, Action<object?> action)
-    {
-        action(null);
-        args.Handled = true;
+        return _compact != open;
     }
+
+    bool IShortcutWindow.RefreshPage()
+    {
+        var can = !_nowPlayingOpen && !_compact && _refreshModel is { CanRefresh: true };
+        RefreshShownPage();
+        return can;
+    }
+
+    bool IShortcutWindow.OpenPlace(string place)
+    {
+        ExitCompact();
+        CloseNowPlaying();
+        SelectSection(place);
+        return true;
+    }
+
+    bool IShortcutWindow.OpenSearch()
+    {
+        ShowSearch();
+        return true;
+    }
+
+    bool IShortcutWindow.GoBack() => GoBack();
 
     // ---- notices ----
 

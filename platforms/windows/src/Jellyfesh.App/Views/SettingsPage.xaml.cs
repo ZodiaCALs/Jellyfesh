@@ -98,10 +98,9 @@ public sealed partial class SettingsPage : JfPage
         base.OnNavigatedTo(e);
     }
 
-    /// <summary>Another page: looks tried here and not kept go (ADR-0046).</summary>
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
-        ViewModel.Trial.Leave();
+        ViewModel.Leave();
         base.OnNavigatedFrom(e);
     }
 
@@ -202,8 +201,7 @@ public sealed partial class SettingsPage : JfPage
     {
         if (section != _shown)
         {
-            // Looks tried in the section left and not kept go (ADR-0046).
-            ViewModel.Trial.Leave();
+            ViewModel.Leave();
             _shown = section;
         }
 
