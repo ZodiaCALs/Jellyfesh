@@ -101,7 +101,18 @@ busy service, and sessions for Jellyfesh Pro codes with a new control panel
   ellipse. The smoke test now fails on any shape that is not round.
 - **Windows: lyrics changed their layout while they were sung**: spaces
   vanished, lines broke in other places, and the last word could cover the
-  translation.
+  translation. With Windows' larger text the lines also ran into each other.
+- **Windows, with the mouse and the keyboard:** Desktop Lyrics could not be
+  dragged by its glass; a row's play button, heart and More stayed when a menu
+  or a dialog opened over it, and an album's cover stayed lifted after a click;
+  Enter in the welcome guide opened the Licence Agreement in the browser
+  instead of going on; and on a page just opened Space pressed Back instead of
+  playing or pausing.
+- **Windows, what shows:** covers were missing for songs in folders whose names
+  have letters outside ASCII (Chinese, é); dialogs had Windows' theme and
+  accent instead of Jellyfesh's, and Desktop Lyrics Windows' light or dark; a
+  song without a cover showed a speech bubble in Now Playing; and a note that
+  had gone left an empty line on Downloads and Search.
 - **Between two lines of lyrics** every line turned bright, sung ones too.
 - **Linux:** Previous and Next were greyed out in the mini player; the player
   bar's heart moved with every line sung; long lines were cut off in Desktop

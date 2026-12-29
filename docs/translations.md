@@ -576,7 +576,8 @@ v0.1.2.
 ### Busy sources (v0.1.2, ADR-0053)
 
 In the notice that says "Loading Songs…" ([`busy-sources.md`](busy-sources.md)).
-Busy, of a service, is 混み合っています / 繁忙 / 忙碌.
+Busy, of a service, is 混み合っています / 繁忙 / 忙碌. The name of a notice's close button on
+Windows, Dismiss, is 閉じる / 关闭 / 關閉.
 
 | English | ja | zh-Hans | zh-Hant |
 |---|---|---|---|
