@@ -114,6 +114,43 @@ impl JellyfeshCore {
         self.query(|core| Ok(core.localized_settings_schema(&plugin, &language)))
     }
 
+    /// The command a key press is for with the shortcut keys in force (`LookSnapshot.shortcuts`,
+    /// ADR-0052), or `None` when it is for none and stays the app's. `typing`: a text field has
+    /// the focus, where only the keys that work there too count. Cheap: ask for every key press.
+    pub fn shortcut_for(
+        &self,
+        press: PressedKey,
+        typing: bool,
+    ) -> Result<Option<ShortcutCommand>, CoreFfiError> {
+        self.query(|core| Ok(core.shortcut_for(&press.into(), typing)))
+    }
+
+    /// The shortcut settings (`"format": "shortcut"`) of a plugin's settings form, with
+    /// `settings_json` as the form has them: each with its command and the keys it has, in the
+    /// commands' order. The form shows a shortcut setting only when it is here (none on phones).
+    pub fn plugin_shortcuts(
+        &self,
+        plugin: String,
+        settings_json: String,
+    ) -> Result<Vec<ShortcutRow>, CoreFfiError> {
+        self.query(|core| Ok(core.plugin_shortcuts(&plugin, &settings_json)))
+    }
+
+    /// What comes of `choice` for `command` in that form: a key pressed while its recorder
+    /// listens, no key, or the platform's own again. Nothing is stored: the form makes the
+    /// answer's changes in its settings and tries them as any other change
+    /// (`Command.TryPluginSettings`).
+    pub fn choose_shortcut(
+        &self,
+        plugin: String,
+        settings_json: String,
+        command: ShortcutCommand,
+        choice: ShortcutChoice,
+    ) -> Result<ShortcutAnswer, CoreFfiError> {
+        let choice = choice.into();
+        self.query(|core| Ok(core.choose_shortcut(&plugin, &settings_json, command.into(), &choice)))
+    }
+
     /// A source picture (an `ArtworkRef.Url` of a source item, Now Playing, a shelf, details or
     /// comments) as a cached file fitted to about `size_px`: the path at once when it is cached,
     /// otherwise `None` while the core fetches it, and an `Event.Artwork` follows.

@@ -1335,7 +1335,8 @@ have no Save; **Reset to Defaults** is tried too.
    in Cantonese.", on); the text model as AI Lyrics shows its models (Jellyfesh
    Web instead says it has none: see Allowed differences);
    **Clear Sorting Results**; "Version 1.2.0 · Author".
-4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout);
+4. **Customize**: Enabled; its settings by group (Look, Lyrics, Layout, and on
+   desktops and the web Shortcut Keys, v0.1.2);
    **Reset to Defaults**.
 5. Any other extension the same way, and **Install from File…** in the
    section heading. Every extension ends with "Version · Author" and
@@ -1343,9 +1344,9 @@ have no Save; **Reset to Defaults** is tried too.
    settings and sign-in are removed."); a bundled extension the person
    uninstalls stays uninstalled until they install it again.
 
-**About**: **Keyboard Shortcuts** on desktops and the web (the shared keys
-listed under Keyboard, with the platform's modifier); the version (from the
-build, never typed in), **Welcome Guide…** (v0.1.1, below), **Plugin Guide…**
+**About**: **Keyboard Shortcuts** on desktops and the web (from v0.1.2 every
+command that has a key, from the `Look` slice, with the key in force; then the
+app's own keys that are no command); the version (from the build, never typed in), **Welcome Guide…** (v0.1.1, below), **Plugin Guide…**
 (v0.1.2, below), and the website
 and the third-party licences where the build knows where they are published;
 **Licence Agreement** and **Privacy Policy**. Direct downloads also have
@@ -1500,10 +1501,19 @@ is ⌥⌘T on macOS, Ctrl+T on Linux, Ctrl+Shift+T on Windows and T on the
 web; Refresh (ADR-0044) is ⌘R on macOS, Ctrl+R and F5 on Windows, F5 on
 Linux and Shift+R on the web.
 
+These are the keys when nobody changed any. With Customize (v0.1.2, Jellyfesh
+Pro; ADR-0052) a person records their own for any of the 31 commands, in its group
+**Shortcut Keys**. The core has the commands, each platform's keys and the rules
+(which keys nobody can have, what happens to a key two commands want), and menus
+and Settings › About show the keys in force. How an app reads a key, shows it and
+draws the rows, with the words: [`shortcut-keys.md`](shortcut-keys.md). *(core)*
+
 ## Allowed differences
 
 * **Web:**
   * Remove Folder… says only "Its songs leave the library.".
+  * Shortcut Keys (v0.1.2) has no Downloads, a place the web has not, and a
+    browser's own keys (Ctrl+T, Ctrl+W, F5…) cannot be recorded.
   * The Download sheet (ADR-0041 §4) has no Quality (the web saves
     originals). Its Folder is the chosen folder or "Your browser’s
     downloads", with **Change…** (**Choose Folder…** for the browser's
@@ -1574,6 +1584,7 @@ Linux and Shift+R on the web.
     and saturation need live glass (GTK 4.22 and later), else they change
     the tint alone (ADR-0039).
 * **Android:**
+  * No shortcut keys: Customize has no Shortcut Keys group there.
   * It asks for access to music and offers "Find Music on This Phone" before
     folders.
   * The Download sheet's Folder is Music/Jellyfesh without Change…, as in

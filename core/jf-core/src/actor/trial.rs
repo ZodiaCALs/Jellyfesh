@@ -16,6 +16,7 @@ use jf_plugin_host::{CallError, Capability, Look};
 
 use super::Actor;
 use crate::CoreError;
+use crate::look::PluginChoices;
 use crate::trial::{Trial, TriedPlugin};
 use crate::types::{Event, LookSnapshot, Settings, TrialSnapshot};
 
@@ -104,12 +105,7 @@ impl Actor {
         let settings = host
             .check_settings(plugin, json)
             .map_err(|e| CoreError::Other(e.to_string()))?;
-        let font_family = jf_plugin_host::schema::SettingsSchema::parse_with(
-            &info.settings_schema_text,
-            jf_plugin_host::schema::Profile::V1_6,
-        )
-        .ok()
-        .and_then(|schema| schema.font_family(&settings));
+        let choices = PluginChoices::read(&info.settings_schema_text, &settings);
         let before = self.shown_settings().into_owned();
         let trial = self.trial.get_or_insert_with(|| Trial::new(&self.settings));
         let was = trial.plugin.clone();
@@ -127,7 +123,7 @@ impl Actor {
                     .as_ref()
                     .filter(|p| p.id == plugin)
                     .and_then(|p| p.look.clone()),
-                font_family,
+                choices,
             })
         };
         let changed = trial.plugin != was;
@@ -171,7 +167,7 @@ impl Actor {
                 && self.look.plugin.as_ref().is_some_and(|(id, _)| *id == plugin.id)
             {
                 self.look.last = Some((look, plugin.id.clone()));
-                self.look.font_family = plugin.font_family;
+                self.look.choices = plugin.choices;
             }
             self.publish_sources(true);
             self.plugin_settings_changed(&plugin.id);
@@ -298,22 +294,14 @@ impl Actor {
             .as_ref()
             .and_then(|t| t.plugin.as_ref())
             .filter(|p| self.appearance_plugin().as_deref() == Some(p.id.as_str()))
-            .and_then(|p| {
-                p.look
-                    .as_ref()
-                    .map(|look| (look, p.id.as_str(), p.font_family.as_deref()))
-            });
-        let (look, plugin, font_family) = match (tried, &self.look.last) {
-            (Some(tried), _) => (Some(tried.0), Some(tried.1), tried.2),
-            (None, Some((look, plugin))) => (
-                Some(look),
-                Some(plugin.as_str()),
-                self.look.font_family.as_deref(),
-            ),
+            .and_then(|p| p.look.as_ref().map(|look| (look, p.id.as_str(), &p.choices)));
+        let (look, plugin, choices) = match (tried, &self.look.last) {
+            (Some(tried), _) => (Some(tried.0), Some(tried.1), Some(tried.2)),
+            (None, Some((look, plugin))) => (Some(look), Some(plugin.as_str()), Some(&self.look.choices)),
             (None, None) => (None, None, None),
         };
         let extras = crate::look::Extras {
-            font_family,
+            choices,
             settings: &shown,
             pro: self.pro.active(),
             unlocks,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Customize",
-  "description": "How Jellyfesh looks in every app: its shapes, glass and type, the lyrics, and the order of its places. Reset to Defaults brings back the Luminous look.",
+  "description": "How Jellyfesh looks in every app: its shapes, glass and type, the lyrics, and the order of its places. On a computer, your own shortcut keys too. Reset to Defaults brings back the Luminous look and each app's own keys.",
   "type": "object",
   "properties": {
     "corners": {
@@ -264,7 +264,7 @@
     },
     "mini_player": {
       "type": "string",
-      "title": "Mini-Player",
+      "title": "Player Bar",
       "description": "The player at the bottom: the full bar, a compact bar with the cover, title and Play, or a floating capsule.",
       "oneOf": [
         {
@@ -282,6 +282,285 @@
       ],
       "default": "bar",
       "x-jf-group": "Layout"
+    },
+    "shortcut_play_pause": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "play_pause",
+      "title": "Play or Pause",
+      "description": "Plays the song, or pauses it.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_stop": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "stop",
+      "title": "Stop",
+      "description": "Stops playing.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_next": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "next",
+      "title": "Next Song",
+      "description": "Goes to the next song in the queue.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_previous": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "previous",
+      "title": "Previous Song",
+      "description": "Goes back to the start of the song, or to the song before.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_skip_forward": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "skip_forward",
+      "title": "Skip Forward 5 Seconds",
+      "description": "Jumps ahead in the song.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_skip_back": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "skip_back",
+      "title": "Skip Back 5 Seconds",
+      "description": "Jumps back in the song.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_volume_up": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "volume_up",
+      "title": "Volume Up",
+      "description": "Makes the sound louder.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_volume_down": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "volume_down",
+      "title": "Volume Down",
+      "description": "Makes the sound quieter.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_mute": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "mute",
+      "title": "Mute",
+      "description": "Turns the sound off, or on again.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_shuffle": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "shuffle",
+      "title": "Shuffle",
+      "description": "Turns Shuffle on or off.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_repeat": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "repeat",
+      "title": "Repeat",
+      "description": "Goes from Off to All to One.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_like": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "like",
+      "title": "Add to Favourites",
+      "description": "Adds the song playing to Favourites, or takes it out.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_now_playing": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "now_playing",
+      "title": "Now Playing",
+      "description": "Shows Now Playing, or closes it.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_lyrics": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "lyrics",
+      "title": "Lyrics",
+      "description": "Shows the lyrics in Now Playing.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_queue": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "queue",
+      "title": "Queue",
+      "description": "Shows the queue in Now Playing.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_translations": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "translations",
+      "title": "Show Translations",
+      "description": "Shows the translation under the lyrics, or hides it.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_desktop_lyrics": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "desktop_lyrics",
+      "title": "Desktop Lyrics",
+      "description": "Shows the lyrics on the desktop, or hides them.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_mini_player": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "mini_player",
+      "title": "Open Mini Player",
+      "description": "Opens the mini player, or closes it.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_refresh": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "refresh",
+      "title": "Refresh",
+      "description": "Reloads the page shown.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_home": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "home",
+      "title": "Home",
+      "description": "Opens Home.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_for_you": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "for_you",
+      "title": "For You",
+      "description": "Opens For You.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_albums": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "albums",
+      "title": "Albums",
+      "description": "Opens Albums.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_artists": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "artists",
+      "title": "Artists",
+      "description": "Opens Artists.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_songs": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "songs",
+      "title": "Songs",
+      "description": "Opens Songs.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_playlists": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "playlists",
+      "title": "Playlists",
+      "description": "Opens Playlists.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_favourites": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "favourites",
+      "title": "Favourites",
+      "description": "Opens Favourites.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_downloads": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "downloads",
+      "title": "Downloads",
+      "description": "Opens Downloads.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_search": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "search",
+      "title": "Search",
+      "description": "Opens Search.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_sources": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "sources",
+      "title": "Sources",
+      "description": "Opens Sources.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_settings": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "settings",
+      "title": "Settings",
+      "description": "Opens Settings.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
+    },
+    "shortcut_back": {
+      "type": "string",
+      "format": "shortcut",
+      "x-jf-command": "back",
+      "title": "Back",
+      "description": "Goes back to the page before, or closes Now Playing.",
+      "default": "",
+      "x-jf-group": "Shortcut Keys"
     }
   },
   "additionalProperties": false

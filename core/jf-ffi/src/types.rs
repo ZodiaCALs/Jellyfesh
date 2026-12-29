@@ -3579,6 +3579,12 @@ pub struct LookSnapshot {
     /// edge only while Pro is active.
     #[serde(default = "default_mini_window")]
     pub mini_window: MiniWindow,
+    /// The app's shortcut keys on this platform (ADR-0052): every command it has, in the order to
+    /// list them, with the keys it has now. Always filled (Customize's Shortcut Keys change them
+    /// while Pro is active), and empty on phones.
+    #[uniffi(default = [])]
+    #[serde(default)]
+    pub shortcuts: Vec<Shortcut>,
 }
 
 fn standard_recipe() -> GlassRecipe {
@@ -3587,6 +3593,190 @@ fn standard_recipe() -> GlassRecipe {
 
 fn default_mini_window() -> MiniWindow {
     jf_core::LookSnapshot::defaults(0).mini_window.into()
+}
+
+// ---- v0.1.2: shortcut keys (ADR-0052) -------------------------------------------------------------
+
+/// Something a key can do, in the order lists and settings show them. The app does it and names it
+/// in its own words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum ShortcutCommand {
+    PlayPause,
+    Stop,
+    Next,
+    Previous,
+    /// 5 seconds on.
+    SkipForward,
+    /// 5 seconds back.
+    SkipBack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+    Shuffle,
+    /// The next repeat mode.
+    Repeat,
+    /// The heart of the song playing: add it to Favourites, or take it out.
+    Like,
+    /// Show Now Playing, or hide it.
+    NowPlaying,
+    /// Now Playing's lyrics.
+    Lyrics,
+    /// Now Playing's queue (Up Next).
+    Queue,
+    /// Show Translations.
+    Translations,
+    DesktopLyrics,
+    MiniPlayer,
+    /// Refresh the page shown.
+    Refresh,
+    Home,
+    ForYou,
+    Albums,
+    Artists,
+    Songs,
+    Playlists,
+    Favourites,
+    Downloads,
+    Search,
+    Sources,
+    Settings,
+    Back,
+}
+
+/// Where a command belongs in a list of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum ShortcutGroup {
+    Playback,
+    View,
+    Go,
+}
+
+/// A key, with the modifiers held, as the app shows it and makes its own accelerators of it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct ShortcutChord {
+    /// The text that is stored (`Ctrl+Shift+K`), the same on every platform.
+    pub text: String,
+    /// The key caps to show, in order (`⇧` `⌘` `K`, or `Ctrl` `Shift` `K`). Only `Space` is a word
+    /// to translate.
+    pub caps: Vec<String>,
+    pub ctrl: bool,
+    /// ⌘ on a Mac.
+    pub cmd: bool,
+    /// ⌥ on a Mac.
+    pub alt: bool,
+    pub shift: bool,
+    /// The key without its modifiers: the character it types (a capital letter, `,`), or its name
+    /// (`Space`, `Left`, `F5`).
+    pub key: String,
+    /// The app acts on it while a text field has the focus too.
+    pub while_typing: bool,
+}
+
+/// A command and the keys it has now.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct Shortcut {
+    pub command: ShortcutCommand,
+    pub group: ShortcutGroup,
+    /// The keys, the one to show first; empty when it has none. No key is in two commands.
+    pub chords: Vec<ShortcutChord>,
+    /// They are not the platform's own.
+    pub changed: bool,
+}
+
+/// A key press as the app reports it (`shortcut_for`, `ShortcutChoice.Press`): what the key is, not
+/// what it means. `docs/shortcut-keys.md` says how to read one in each toolkit.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+#[serde(default)]
+pub struct PressedKey {
+    #[uniffi(default = false)]
+    pub ctrl: bool,
+    /// ⌘, or the Windows or Super key.
+    #[uniffi(default = false)]
+    pub cmd: bool,
+    /// ⌥ on a Mac.
+    #[uniffi(default = false)]
+    pub alt: bool,
+    #[uniffi(default = false)]
+    pub shift: bool,
+    /// The key: the character it types on the person's layout without any modifier (`k`, `ö`,
+    /// `,`), or its name (`Space`, `Left`, `F5`, `Escape`; also a modifier's, `Shift`).
+    #[uniffi(default = "")]
+    pub key: String,
+    /// The character it types with Shift, or empty when the app cannot tell.
+    #[uniffi(default = "")]
+    pub shifted: String,
+    /// The character it types on a layout with Latin letters, or empty.
+    #[uniffi(default = "")]
+    pub latin: String,
+}
+
+/// A shortcut setting's row in a plugin's settings form (`plugin_shortcuts`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct ShortcutRow {
+    /// The setting's name in the plugin's schema.
+    pub setting: String,
+    /// Its command, with the keys it has with the form's settings.
+    pub shortcut: Shortcut,
+}
+
+/// What the person does with a command's key in that form (`choose_shortcut`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum ShortcutChoice {
+    /// They pressed a key while its recorder listens. Every press goes to the core, Esc and
+    /// Backspace too.
+    Press { key: PressedKey },
+    /// No key.
+    NoKey,
+    /// The platform's keys again.
+    Reset,
+}
+
+/// A setting to change: its name in the plugin's schema and its new value.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct ShortcutChange {
+    pub setting: String,
+    pub value: String,
+}
+
+/// What comes of a `ShortcutChoice`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+#[serde(tag = "type")]
+pub enum ShortcutAnswer {
+    /// Only modifier keys are down: go on listening.
+    Waiting,
+    /// Esc: stop listening and change nothing.
+    Cancelled,
+    /// Fine: stop listening and make these changes (none when it was so already).
+    Done { changes: Vec<ShortcutChange> },
+    /// Another command has the key: stop listening and offer Replace, which makes these changes.
+    InUse {
+        chord: ShortcutChord,
+        by: ShortcutCommand,
+        changes: Vec<ShortcutChange>,
+    },
+    /// The command cannot have the key: say why and go on listening. No chord for an unknown key.
+    Refused {
+        chord: Option<ShortcutChord>,
+        reason: ShortcutRefusal,
+    },
+}
+
+/// Why a command cannot have a key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum ShortcutRefusal {
+    /// Not a key that can be told from others.
+    UnknownKey,
+    /// Text fields copy, paste, select, undo or delete with it.
+    TextEditing,
+    /// It moves around in the app: Tab, Enter, Esc, the arrows and the page keys alone.
+    Navigation,
+    /// The system uses it: ⌘Q, Alt+F4, screenshots.
+    System,
+    /// The browser uses it (Jellyfesh Web only).
+    Browser,
+    /// The app has it for something that keeps its key.
+    App,
 }
 
 // ---- Jellyfesh Pro (ADR-0021, ADR-0032) -------------------------------------------------------

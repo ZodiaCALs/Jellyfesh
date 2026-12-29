@@ -396,7 +396,31 @@ Keep on Top is 常に手前に表示 / 保持在最前 / 保持在最上層.
 | Open Jellyfesh | Jellyfesh を開く | 打开 Jellyfesh | 開啟 Jellyfesh |
 | Play from this line (a lyric line, for screen readers) | この行から再生 | 从这句歌词开始播放 | 從這句歌詞開始播放 |
 | The Jellyfesh icon draws itself when the app opens. | アプリを開くと、Jellyfesh のアイコンが描かれます。 | 打开应用时，Jellyfesh 的图标会自己画出来。 | 開啟應用程式時，Jellyfesh 的圖示會自己畫出來。 |
-| Corners, glass, type, lyrics style, layout and shortcut keys. | 角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。 | 圆角、玻璃、字体、歌词样式、布局和快捷键。 | 圓角、玻璃、字體、歌詞樣式、版面配置和快速鍵。 |
+| Corners, glass, type, lyrics style, layout and shortcut keys. | 角の丸み、ガラス、文字、歌詞のスタイル、レイアウト、ショートカットキー。 | 圆角、玻璃、字体、歌词样式、布局和快捷键。 | 圓角、玻璃、字體、歌詞樣式、版面配置和快捷鍵。 |
+
+### Shortcut Keys (v0.1.2, ADR-0052)
+
+Shortcut Keys is ショートカットキー / 快捷键 / 快捷鍵 (not 快速鍵). The names of the
+commands are Customize's (`plugins/customize/l10n/*.json`). `{keys}` is the key as
+it is shown, such as Ctrl+Shift+K or ⇧⌘K; `{backspace}` is ⌫ on a Mac and Backspace
+elsewhere; `{command}` is a command's name.
+
+| English | ja | zh-Hans | zh-Hant |
+|---|---|---|---|
+| Press the keys… | キーを押してください… | 请按下按键… | 請按下按鍵… |
+| Esc cancels, {backspace} removes the key. | Esc でキャンセル、{backspace} でキーをなしにします。 | 按 Esc 取消，按 {backspace} 移除按键。 | 按 Esc 取消，按 {backspace} 移除按鍵。 |
+| No Key | キーなし | 无按键 | 無按鍵 |
+| Use Default (as in Downloads) | デフォルトに戻す | 恢复默认 | 恢復預設 |
+| {keys} is used for {command}. | {keys} は「{command}」に使われています。 | {keys} 已用于“{command}”。 | {keys} 已用於「{command}」。 |
+| Replace | 置き換える | 替换 | 取代 |
+| Jellyfesh can’t use this key. | このキーは使えません。 | 无法使用此按键。 | 無法使用此按鍵。 |
+| {keys} is for editing text. | {keys} は文字の編集に使うキーです。 | {keys} 用于编辑文字。 | {keys} 用於編輯文字。 |
+| {keys} is for moving around in Jellyfesh. | {keys} は Jellyfesh の操作に使うキーです。 | {keys} 用于在 Jellyfesh 中导航。 | {keys} 用於在 Jellyfesh 中瀏覽。 |
+| Your system uses {keys}. | {keys} はシステムが使うキーです。 | {keys} 已被系统使用。 | {keys} 已被系統使用。 |
+| Your browser uses {keys}. (web) | {keys} はブラウザが使うキーです。 | {keys} 已被浏览器使用。 | {keys} 已被瀏覽器使用。 |
+| Jellyfesh uses {keys} for something else. | {keys} は Jellyfesh のほかの操作に使われています。 | Jellyfesh 已将 {keys} 用于其他操作。 | Jellyfesh 已將 {keys} 用於其他操作。 |
+| Changes the shortcut key. (for screen readers) | ショートカットキーを変更します。 | 更改快捷键。 | 更改快捷鍵。 |
+| Space (the key cap) | スペース | 空格 | 空格 |
 
 ### Plugin Guide (v0.1.2, ADR-0048)
 
