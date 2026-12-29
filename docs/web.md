@@ -204,7 +204,8 @@ after Apple Music and Windows Media Player.
   artwork (56 px) and two lines open Now Playing; in the middle the transport
   (shuffle, previous, play, next, repeat; play is its one accent fill) sits
   above the seek bar and its times; at the end, Lyrics, Queue and the volume
-  (under about 1040 px the volume keeps only its mute button). Narrower
+  (in a bar narrower than 1,100 px, a button that opens the volume above the
+  bar). Narrower
   windows and phones keep the floating **capsule** (artwork, two lines, the
   play button), with its progress as a 2 px straight line along its bottom
   edge, between the ends' curves; on phones it floats above the tab bar.
@@ -227,13 +228,21 @@ after Apple Music and Windows Media Player.
   {Service}). It has no device button: a browser decides where sound goes,
   and Jellyfesh Web has no remote sessions. The artwork settles at 88 %
   while paused and springs back when playing; play and pause morph into each
-  other; the backdrop crossfades between songs; lyrics are 40 px bold at line
-  height 1.18 where the pane is wide (`lyrics.line`; 28 px on phones) and move
-  up in a cascade, each line 40 ms after the one above (`lyrics.stagger`), the
-  active line full size and the others faded and at 92 %
-  (`lyrics.scale-inactive`). Tap a line to go there. As it opens, its
+  other; the backdrop crossfades between songs. As it opens, its
   artwork grows out of the player's (a view transition; where a browser has
   none, Now Playing rises and fades in); it closes sinking back.
+* **Lyrics** are 40 px bold at line height 1.18 where the pane is wide
+  (`lyrics.line`; 28 px on phones) and move up in a cascade, each line 40 ms
+  after the one above (`lyrics.stagger`). A line keeps its size, its line
+  breaks and its place when it becomes the sung one: only its ink changes.
+  Between two lines the one just sung stays the current one until the next
+  begins; in a long pause, or one the lyrics mark as instrumental, it dims
+  with the others, and nothing moves. All of a line is a button that goes
+  there, its translation and romanization too: under a pointer it gets a soft
+  fill around it and a little more ink, and nothing in it moves. Dragging to
+  scroll or to select text goes nowhere; after scrolling away, a click brings
+  the list back to the current line; Enter goes to the line with the focus.
+  Lines without times do none of this.
 * **Library**: page titles at 48 px (`type.text-h1`) on wide windows; covers
   with 16 px corners (`artwork.radius-grid`) and `shadow-2`, four to a row on
   a 1280 px window, lifting 4 px with `shadow-3` on hover or keyboard focus
@@ -248,8 +257,8 @@ after Apple Music and Windows Media Player.
   and covers of a list rise in one after another (16 ms apart, the first 8);
   an album, artist or playlist opened from its cover grows out of it (a view
   transition of 240 ms; elsewhere the page rises as usual); sheets and menus
-  grow from 96 % (180 ms); pill buttons sink to 97 % while pressed,
-  covers lift on hover; theme colours crossfade over 600 ms and a new song's
+  grow from 96 % (180 ms); a pressed button sinks to 96 %, a circle to
+  92 %; covers lift on hover; theme colours crossfade over 600 ms and a new song's
   artwork crossfades in over the last; a sung word's light has a soft
   leading edge; while loading, placeholders the shape of what comes have a
   slow sheen; and while music plays the aurora drifts very slowly (two
@@ -291,6 +300,52 @@ The apps' app icon picker has no counterpart here: an installed web app
 takes its icon from the manifest.
 
 ![Settings, Appearance, dark, against the mock server](screenshots/web/preferences-appearance-dark-desktop-mock-server.png)
+
+### The controls
+
+Every control is one of a few kinds, and a kind has one shape and one size
+wherever it stands ([ui.md](ui.md), "Buttons (v0.1.2)"): with words a
+capsule, with only an icon a circle, a few choices side by side a capsule in
+a capsule track, as far from its edge on every side. The kinds are the
+classes of `platforms/web/src/controls.css`. A component chooses one, places
+it and may give it a colour; it never sets a control's corners, height,
+padding or icon size itself. A row, a tile or a link that can be clicked is
+not a button to the eye and keeps its surface's corners.
+
+| Kind | Class | With a mouse |
+| --- | --- | --- |
+| Button on a page (Mist), a card or a sheet (`quiet`); a view's main action (`primary`) | `.pill` | 36 px high, at least 96 px wide, 18 px at the sides, 13 px semibold |
+| The same in a row, a notice or a heading | `.pill.small` | 28 px, 12 px at the sides, 12 px semibold |
+| The same on Now Playing | `.pill.on-stage` (Veil) | 40 px |
+| A smaller choice in a card or a field (a part of a name, Descending) | `.chip` | 36 px, 14 px at the sides |
+| Back to the page before | `.back-button` | 40 px |
+| Icon button: Now Playing's previous, next and heart | `.icon-button` | 44 px |
+| … in the player bar, Now Playing's top bar and dock, on a cover | `.in-bar` (`.on-stage`, `.on-cover`: on Veil) | 40 px |
+| … beside a page's buttons (Refresh, More) | `.in-page` | 36 px |
+| … a row's heart; the mini player's previous and next | `.in-row.heart`, `.in-mini` | 32 px |
+| … in rows, cards and notices, and what closes a small window | `.in-row` | 28 px |
+| Play and pause in the players | `.play-button` | `--size`: 44 px, 54 px in the dock |
+| A few choices side by side | `components/Segmented.svelte` (`.segmented`) | 36 px, 40 px on Now Playing, 3 px inside its track |
+| Tabs | `.pill-tabs` | 44 px, 4 px inside their track |
+| A choice from a list | `components/Select.svelte` (`.select`) | 36 px, with a chevron |
+| Words to type; words to search for | `.text-field`; `components/SearchField.svelte` (`.search-field`) | 44 px, with `r-md` corners; a capsule of 36 px, 48 px on the Search page, with Clear |
+| On and off; one of several; how far | `.switch`, `.checkbox`, `.progress` | 32 px, 20 px, 4 px |
+
+Under a finger (`pointer: coarse`) every button is 44 px high. A view has at
+most one accent-filled button, its main action. A button that deletes has
+its words in the danger colour; one that is on is accent-soft with accent
+text. A page's heading (`.title-row` in `app.css`) has the title, then the
+page's tools (Play, Sort), then Refresh at its end; where there is no room,
+the tools take a line of their own. The icons lie on a 24-unit grid with 3 units of room
+around the drawing, so their boxes are a third larger than the sizes in
+ui.md, which are the drawings'. Nothing keeps the browser's own look: lists
+open on the Panel Material where the browser lets a page draw them (Chrome
+and Edge 135), and on the system's list elsewhere. With the system's forced
+colours, switches, checkboxes and lists are the browser's own again.
+
+`tests/e2e/controls.spec.ts` opens every page, sheet, menu, pane and small
+window, on a computer and on a phone, and `tests/e2e/shapes.ts` measures
+every control there against this table. A new kind of control goes into both.
 
 ## Browsers
 
@@ -828,7 +883,12 @@ Tests:
   motion, nothing moving or redrawing while paused, and Luminous (48 px
   titles, 40 px lyrics, covers at radius 16 with `shadow-2`, and the live blur
   layers counted: three at most on a desktop, two on a phone, none with
-  Reduce Motion and Transparency); and API 1.1 (`links.spec.ts`): a plugin
+  Reduce Motion and Transparency); one shape and one size for each kind of
+  control (`controls.spec.ts`, "The controls" above); lyrics
+  (`lyrics.spec.ts`): a line's breaks, height and place before and while it
+  is sung, for wrapped, Japanese, right-to-left and centred lines with a
+  translation and a romanization, the pauses between lines, and clicks,
+  taps, drags, selections and Enter on them; and API 1.1 (`links.spec.ts`): a plugin
   made from the Subsonic package with `[links]` offers Open in {Service} in
   search results and on its album page, and one with
   `playback_mode = "remote"` is refused at install; motion (`motion.spec.ts`:
