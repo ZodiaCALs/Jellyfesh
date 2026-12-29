@@ -327,6 +327,39 @@ pub fn on_docked(dock: &WindowDock, x: f32, y: f32) -> bool {
     (left..=right).contains(&x) && (top..=bottom).contains(&y)
 }
 
+/// Who keeps the window above the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnTop {
+    /// The app asks for it, so Keep on Top is a switch (X11).
+    App,
+    /// The person, in the desktop's window menu, which Keep on Top… opens:
+    /// Wayland lets no app do it.
+    Desktop,
+    /// Nobody the app can ask: the desktop has no such menu.
+    Nobody,
+}
+
+/// The desktops that open a window menu for an app on Wayland, as
+/// `XDG_CURRENT_DESKTOP` names them.
+const MENU_DESKTOPS: [&str; 5] = ["GNOME", "KDE", "COSMIC", "X-Cinnamon", "Pantheon"];
+
+/// `menu` is whether the desktop has a window menu, as GTK knows it from 4.20
+/// on; before that its names say it (`XDG_CURRENT_DESKTOP`).
+pub fn on_top(on_x11: bool, menu: Option<bool>, desktop: &str) -> OnTop {
+    let named = || {
+        desktop
+            .split(':')
+            .any(|name| MENU_DESKTOPS.iter().any(|d| d.eq_ignore_ascii_case(name)))
+    };
+    if on_x11 {
+        OnTop::App
+    } else if menu.unwrap_or_else(named) {
+        OnTop::Desktop
+    } else {
+        OnTop::Nobody
+    }
+}
+
 /// What the window does next at the screen's edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -548,6 +581,22 @@ mod tests {
     fn screen(x: f32, width: f32, height: f32) -> Screen {
         let bounds = Rect::new(x, 0.0, width, height);
         Screen { bounds, work: bounds }
+    }
+
+    #[test]
+    fn keep_on_top_is_a_switch_only_where_the_app_can_do_it() {
+        assert_eq!(on_top(true, None, "ubuntu:GNOME"), OnTop::App);
+        assert_eq!(on_top(true, Some(false), ""), OnTop::App);
+        // On Wayland the desktop's menu, where there is one.
+        for desktop in ["GNOME", "ubuntu:GNOME", "KDE", "pantheon"] {
+            assert_eq!(on_top(false, None, desktop), OnTop::Desktop, "{desktop}");
+        }
+        for desktop in ["", "sway", "Hyprland", "weston", "GNOMEish"] {
+            assert_eq!(on_top(false, None, desktop), OnTop::Nobody, "{desktop}");
+        }
+        // What GTK heard from the desktop itself goes before its name.
+        assert_eq!(on_top(false, Some(true), "sway"), OnTop::Desktop);
+        assert_eq!(on_top(false, Some(false), "GNOME"), OnTop::Nobody);
     }
 
     #[test]

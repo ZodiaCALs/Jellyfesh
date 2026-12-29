@@ -1209,7 +1209,12 @@ fn mini_player_group(guard: &Rc<Cell<bool>>) -> adw::PreferencesGroup {
         });
     }
 
-    let keep_on_top = adw::SwitchRow::builder().title(tr("Keep on Top")).build();
+    // The app's to keep only on X11; on Wayland the mini player itself has Keep
+    // on Top…, which asks the desktop and cannot from another window.
+    let keep_on_top = adw::SwitchRow::builder()
+        .title(tr("Keep on Top"))
+        .visible(crate::ui::x11::places_windows(&g))
+        .build();
     let open_when_closed = adw::SwitchRow::builder()
         .title(tr("Open When the Window Is Closed"))
         .subtitle(tr(

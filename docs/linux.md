@@ -125,10 +125,18 @@ for it (`LookSnapshot::mini_window`) by `widgets/miniview.rs`, whose parts
     opens and while it is open: pushed to the edge of another it would hide there.
     `xrandr --newmode`, `--addmode` and `--output screen --mode` make Xvfb's
     smaller.
-* **On Wayland** no app can place its windows: the desktop chooses where it
-  opens, only the right and bottom edges can be dragged, Keep on Top… stands
-  beside Close and opens the desktop's window menu, and Hide at the Screen's
-  Edge is not offered.
+* **On Wayland** no app can place its windows or keep one above the others: the
+  desktop chooses where it opens, only the right and bottom edges can be dragged,
+  and Hide at the Screen's Edge and the switch Keep on Top are not offered.
+  * **Keep on Top…**, beside Close and first in the window's menu, opens the
+    desktop's window menu where the desktop has one (`logic::miniwindow::on_top`):
+    GTK knows it from 4.20 on, and before that the desktop's name says it.
+  * GNOME opens its menu only for the last press, and while the pointer is on that
+    window itself. So this choice is beside the pointer, the app asks once its own
+    menu is gone, and Settings, which is another window, has no row for it. Asked
+    for from the keyboard there is no press, and the choice is grey.
+  * To try it, `kwin_wayland --x11-display` in a window under Xvfb has the menu
+    (`XDG_CURRENT_DESKTOP=KDE` for the app); Weston has none.
 * To picture one from a script: `"'mini-player-look:cover capsule large'"` with
   the action `command`.
 

@@ -15,8 +15,9 @@
 //! above other windows with Keep on Top, can be dragged by every edge, and
 //! hides at the screen's edge (`ui::miniedge`). Wayland does not: there it is
 //! a normal window whose right and bottom edges can be dragged, and Keep on
-//! Top… opens the desktop's window menu, where Always on Top may be offered
-//! (docs/ui.md, "Allowed differences").
+//! Top…, beside Close and in its menu, opens the desktop's window menu, where
+//! Always on Top may be offered (docs/ui.md, "Allowed differences"). A desktop
+//! without such a menu has neither (`logic::miniwindow::on_top`).
 //!
 //! With Open When the Window Is Closed, closing the main window while
 //! music plays hides it and leaves the mini player (`window.rs`); closing
@@ -31,7 +32,7 @@ use gtk::{gdk, gio, glib};
 use jf_core::{Command, MiniPlayerLayout, MiniPlayerShape, MiniPlayerSize, MiniWindow, WindowRect};
 
 use crate::logic::format;
-use crate::logic::miniwindow::{Edge, row_inset, still_there};
+use crate::logic::miniwindow::{Edge, OnTop, on_top, row_inset, still_there};
 use crate::ui::convert;
 use crate::ui::i18n::tr;
 use crate::ui::lyricsbar::{LyricsBarView, Mode};
@@ -49,6 +50,12 @@ use crate::ui::{keys, window, x11};
 const SETTLED: Duration = Duration::from_millis(250);
 /// How often the app looks whether the button that moves the window is up.
 const WATCH: Duration = Duration::from_millis(60);
+/// How often, and how many times, the app looks whether the pointer is back on
+/// the window once its menu is gone.
+const MENU_WATCH: (Duration, u32) = (Duration::from_millis(30), 10);
+/// How far above the pointer the menu begins where its first choice needs the
+/// pointer to stay on the window (`open_menu`): that choice is beside it then.
+const MENU_ABOVE: i32 = 22;
 
 /// The window's edge being dragged, and where that began.
 #[derive(Clone, Copy)]
@@ -172,14 +179,33 @@ pub fn open() {
     });
     let pin = buttons::icon(Circle::Small, "pin", &tr("Keep on Top…"));
     pin.set_visible(false);
-    // The desktop's window menu needs the press that asks for it.
+    // The desktop's window menu needs the press that asks for it: a finger's
+    // while it is down, a mouse button's once that is up again, or KDE would
+    // close its menu with it.
+    let pressed: Rc<RefCell<Option<gdk::Event>>> = Rc::default();
     let press = gtk::GestureClick::new();
-    press.connect_pressed(|gesture, _, _, _| {
-        if let (Some(toplevel), Some(event)) = (toplevel_of(gesture), gesture.current_event()) {
+    let down = pressed.clone();
+    press.connect_pressed(move |gesture, _, _, _| {
+        let event = gesture.current_event();
+        let finger = event
+            .as_ref()
+            .is_some_and(|e| e.event_type() == gdk::EventType::TouchBegin);
+        if !finger {
+            *down.borrow_mut() = event;
+        } else if let (Some(toplevel), Some(event)) = (toplevel_of(gesture), event) {
             toplevel.show_window_menu(event);
+            gesture.reset();
         }
     });
-    pin.add_controller(press);
+    pin.add_controller(press.clone());
+    pin.connect_clicked(move |_| {
+        if let (Some(toplevel), Some(event)) = (toplevel_of(&press), pressed.take()) {
+            toplevel.show_window_menu(event);
+        }
+        // The desktop's menu takes the pointer, and the gesture hears of no
+        // release: it would miss the next press.
+        press.reset();
+    });
     let close_button = buttons::icon(Circle::Small, "close", &tr("Close Mini Player"));
     close_button.connect_clicked(|_| close());
     for button in [&previous, &play, &next, &pin, &close_button] {
@@ -266,6 +292,15 @@ pub fn open() {
         let placed = x11::places_windows(w);
         if placed {
             w.set_opacity(0.0);
+        }
+        if let Some(surface) = w.surface() {
+            // What the desktop can do comes later (`window_menu`).
+            let opened = opened.clone();
+            surface.connect_notify_local(Some("capabilities"), move |_, _| {
+                if let Some(m) = opened.upgrade() {
+                    apply_keep_on_top(&m);
+                }
+            });
         }
         let opened = opened.clone();
         glib::idle_add_local_once(move || {
@@ -644,15 +679,15 @@ fn follow_the_pointer(m: &Rc<Mini>) {
     secondary.connect_released(move |click, _, x, y| {
         click.set_state(gtk::EventSequenceState::Claimed);
         if let Some(m) = weak_menu.upgrade() {
-            open_menu(&m, x, y);
+            open_menu(&m, x, y, click.current_event());
         }
     });
     m.view.add_controller(secondary.clone());
     let press = gtk::GestureLongPress::builder().touch_only(true).build();
     let weak_press = weak.clone();
-    press.connect_pressed(move |_, x, y| {
+    press.connect_pressed(move |press, x, y| {
         if let Some(m) = weak_press.upgrade() {
-            open_menu(&m, x, y);
+            open_menu(&m, x, y, press.last_event(press.current_sequence().as_ref()));
         }
     });
     m.view.add_controller(press.clone());
@@ -726,7 +761,7 @@ fn follow_the_keyboard(m: &Rc<Mini>) {
         match weak.upgrade() {
             Some(m) if menu => {
                 let (width, height) = (m.view.width(), m.view.height());
-                open_menu(&m, f64::from(width) / 2.0, f64::from(height) / 2.0);
+                open_menu(&m, f64::from(width) / 2.0, f64::from(height) / 2.0, None);
                 glib::Propagation::Stop
             }
             _ => glib::Propagation::Proceed,
@@ -823,13 +858,30 @@ fn watch_move(m: &Rc<Mini>) {
 }
 
 /// The window's menu: the settings of Settings › Appearance › Mini Player,
-/// Open Jellyfesh and Close Mini Player.
-fn open_menu(m: &Rc<Mini>, x: f64, y: f64) {
-    m.window
-        .insert_action_group("mini", Some(&menu_actions(x11::places_windows(&m.window))));
-    let menu = gtk::PopoverMenu::from_model(Some(&menu_model(x11::places_windows(&m.window))));
+/// Open Jellyfesh and Close Mini Player. `press` is what asked for it, none
+/// from the keyboard.
+fn open_menu(m: &Rc<Mini>, x: f64, y: f64, press: Option<gdk::Event>) {
+    let top = keeps_on_top(m);
+    let actions = menu_actions(top);
+    if top == OnTop::Desktop {
+        // The desktop needs the press that asks for its menu.
+        let ask = gio::SimpleAction::new("desktop-menu", None);
+        ask.set_enabled(press.is_some());
+        let weak = Rc::downgrade(m);
+        ask.connect_activate(move |_, _| {
+            if let (Some(m), Some(press)) = (weak.upgrade(), press.clone()) {
+                ask_the_desktop(&m, press);
+            }
+        });
+        actions.add_action(&ask);
+    }
+    m.window.insert_action_group("mini", Some(&actions));
+    let menu = gtk::PopoverMenu::from_model(Some(&menu_model(top)));
     crate::ui::style::animate_popup(&menu);
     menu.set_parent(&m.view);
+    if top == OnTop::Desktop {
+        menu.set_offset(0, -MENU_ABOVE);
+    }
     menu.set_has_arrow(false);
     menu.set_halign(gtk::Align::Start);
     menu.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
@@ -880,7 +932,7 @@ pub fn sizes() -> [(MiniPlayerSize, &'static str, String); 4] {
     ]
 }
 
-fn menu_model(on_x11: bool) -> gio::Menu {
+fn menu_model(top: OnTop) -> gio::Menu {
     let set = app().settings.borrow().mini_player;
     let choices = |action: &str, items: Vec<(&'static str, String)>| {
         let menu = gio::Menu::new();
@@ -919,22 +971,32 @@ fn menu_model(on_x11: bool) -> gio::Menu {
         ),
     );
     let ways = gio::Menu::new();
-    ways.append(Some(&tr("Keep on Top")), Some("mini.keep-on-top"));
+    if top == OnTop::App {
+        ways.append(Some(&tr("Keep on Top")), Some("mini.keep-on-top"));
+    }
     ways.append(Some(&tr("Show Lyrics Line")), Some("mini.lyrics-line"));
-    if on_x11 {
+    if top == OnTop::App {
         ways.append(Some(&tr("Hide at the Screen’s Edge")), Some("mini.hide-at-edge"));
     }
     let end = gio::Menu::new();
     end.append(Some(&tr("Open Jellyfesh")), Some("mini.open"));
     end.append(Some(&tr("Close Mini Player")), Some("mini.close"));
     let menu = gio::Menu::new();
+    if top == OnTop::Desktop {
+        // First, beside the pointer: GNOME opens its menu only while that is on
+        // the window, and most of this one lies outside it.
+        let ask = gio::Menu::new();
+        ask.append(Some(&tr("Keep on Top…")), Some("mini.desktop-menu"));
+        menu.append_section(None, &ask);
+    }
     for section in [looks, ways, end] {
         menu.append_section(None, &section);
     }
     menu
 }
 
-fn menu_actions(on_x11: bool) -> gio::SimpleActionGroup {
+fn menu_actions(top: OnTop) -> gio::SimpleActionGroup {
+    let on_x11 = top == OnTop::App;
     let set = app().settings.borrow().mini_player;
     let pro = app().pro.borrow().active;
     let group = gio::SimpleActionGroup::new();
@@ -1028,12 +1090,53 @@ pub fn choose_layout(mini: &mut jf_core::MiniPlayerSettings, layout: MiniPlayerL
     mini.layout = layout;
 }
 
-/// Keep on Top: above other windows on X11; on Wayland Keep on Top… shows
-/// while the setting is on.
+/// Keep on Top: above other windows on X11; on Wayland Keep on Top… stands
+/// beside Close where the desktop has a menu for it.
 fn apply_keep_on_top(m: &Mini) {
     let on = try_app().is_some_and(|a| a.settings.borrow().mini_player.keep_on_top);
-    let placed = x11::keep_above(&m.window, on);
-    m.view.show_pin(on && !placed);
+    x11::keep_above(&m.window, on);
+    m.view.show_pin(keeps_on_top(m) == OnTop::Desktop);
+}
+
+fn keeps_on_top(m: &Mini) -> OnTop {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    on_top(x11::places_windows(&m.window), window_menu(&m.window), &desktop)
+}
+
+/// Whether the desktop has a window menu, where GTK knows (4.20 and later; the
+/// bindings are 4.14's).
+fn window_menu(window: &gtk::Window) -> Option<bool> {
+    let surface = window.surface()?;
+    surface.find_property("capabilities")?;
+    has_flag(&surface.property_value("capabilities"), "window-menu")
+}
+
+/// Whether the flags in `value` have the one of this name.
+fn has_flag(value: &glib::Value, name: &str) -> Option<bool> {
+    Some(glib::FlagsClass::with_type(value.type_())?.is_set_by_nick(value, name))
+}
+
+/// Opens the desktop's window menu where this window's own was asked for with
+/// `press`. This window's is gone first: GNOME opens its menu only while the
+/// pointer is on the window itself, KDE in any case.
+fn ask_the_desktop(m: &Rc<Mini>, press: gdk::Event) {
+    let weak = Rc::downgrade(m);
+    let (every, times) = MENU_WATCH;
+    let looked = Cell::new(0);
+    glib::timeout_add_local(every, move || {
+        let Some(m) = weak.upgrade() else {
+            return glib::ControlFlow::Break;
+        };
+        looked.set(looked.get() + 1);
+        let back = m.pointed.get() && !m.menu_open.get();
+        if !back && looked.get() < times {
+            return glib::ControlFlow::Continue;
+        }
+        if let Some(toplevel) = m.window.surface().and_downcast::<gdk::Toplevel>() {
+            toplevel.show_window_menu(&press);
+        }
+        glib::ControlFlow::Break
+    });
 }
 
 pub fn close() {
@@ -1068,5 +1171,19 @@ fn set_action_state(open: bool) {
             .and_downcast::<gio::SimpleAction>()
     {
         action.set_state(&open.to_variant());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flag_is_read_by_its_name() {
+        // As a window's `capabilities` are, which GTK here does not have yet.
+        let state = (gdk::ToplevelState::FOCUSED | gdk::ToplevelState::TILED).to_value();
+        assert_eq!(has_flag(&state, "focused"), Some(true));
+        assert_eq!(has_flag(&state, "minimized"), Some(false));
+        assert_eq!(has_flag(&1.to_value(), "focused"), None);
     }
 }
