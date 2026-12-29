@@ -175,7 +175,7 @@ public class SourceBrowseTests
     public async Task Search_names_the_other_sources_that_have_an_item()
     {
         var h = Harness(out var sub);
-        var search = h.App.CreateSearch();
+        var search = h.App.Search;
         search.Activate();
         search.Query = "harbour";
         await search.SubmitCommand.ExecuteAsync(null);

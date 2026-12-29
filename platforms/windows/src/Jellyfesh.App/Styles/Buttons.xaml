@@ -19,8 +19,9 @@
                                       next; JfBarToggleCircleStyle: shuffle and repeat)
       JfStageCircleStyle      40 16   in Now Playing's top bar: Veil (JfStageToggleCircleStyle)
       JfCoverCircleStyle      40 16   play on a cover: Mist glass (JfCoverSmallCircleStyle, 28 13: More)
-      JfPageCircleStyle       36 15   beside a page's pills: the Mist surface (Refresh, More; the title
-                                      bar's Back, whose style WinUI names TitleBarBackButtonStyle)
+      JfPageCircleStyle       36 15   beside a page's pills: the Mist surface (More; the title bar's Back
+                                      and Refresh)
+      JfPlaceActionStyle      36 15   beside the places in the top bar and in the icon rail (Open Files…)
       JfHeartCircleStyle      32 13   the heart in rows and in the player bar
       JfSmallTransportStyle   32 13   the mini player's previous and next
       JfSmallCircleStyle      28 13   in rows, cards and notices, and what closes a small window
@@ -545,16 +546,12 @@
         <Setter Property="BorderThickness" Value="1" />
     </Style>
 
-    <!-- The title bar's Back: WinUI's TitleBar looks its button's style up by this name. -->
-    <Style x:Key="TitleBarBackButtonStyle" TargetType="Button" BasedOn="{StaticResource JfPageCircleStyle}">
-        <Setter Property="Margin" Value="8,0,0,0" />
-        <Setter Property="ContentTemplate">
-            <Setter.Value>
-                <DataTemplate>
-                    <controls:StrokeIcon Data="{StaticResource IconBack}" />
-                </DataTemplate>
-            </Setter.Value>
-        </Setter>
+    <!-- Open Files…, Back and Refresh in the top bar, Open Files… in the icon rail: beside the places (Styles/Places.xaml), on the same glass and without a surface of their own. -->
+    <Style x:Key="JfPlaceActionStyle" TargetType="Button" BasedOn="{StaticResource JfBarCircleStyle}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="controls:StrokeIcon.Drawing" Value="15" />
     </Style>
 
     <Style x:Key="JfHeartCircleStyle" TargetType="Button" BasedOn="{StaticResource JfBarCircleStyle}">

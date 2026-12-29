@@ -89,7 +89,7 @@ public sealed partial class SongRow : Grid
             return;
         }
 
-        var columns = SongRowColumns.For(ActualWidth, ShowsAlbum, phone: !AppHost.Metrics.Layout.Sidebar);
+        var columns = SongRowColumns.For(ActualWidth, ShowsAlbum, phone: AppHost.Metrics.Layout.Phone);
         if (!force && columns == _shown)
         {
             return;

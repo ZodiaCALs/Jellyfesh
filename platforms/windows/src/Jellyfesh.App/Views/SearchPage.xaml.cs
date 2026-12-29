@@ -19,7 +19,7 @@ public sealed partial class SearchPage : JfPage
 
     public SearchPage()
     {
-        ViewModel = AppHost.App.CreateSearch();
+        ViewModel = AppHost.App.Search;
         PageModel = ViewModel;
         InitializeComponent();
         _menu = new TrackMenu(AppHost.Services).Flyout;
@@ -33,10 +33,14 @@ public sealed partial class SearchPage : JfPage
 
     public SearchViewModel ViewModel { get; }
 
+    /// <summary>The focus in the page's field (the top bar has its own: AppHost.Window.ShowSearch).</summary>
     public void FocusBox()
     {
-        Box.Focus(FocusState.Programmatic);
-        Box.SelectAll();
+        if (Layout.OwnSearchField)
+        {
+            Box.Focus(FocusState.Programmatic);
+            Box.SelectAll();
+        }
     }
 
     private void OnBoxKeyDown(object sender, KeyRoutedEventArgs e)

@@ -14,11 +14,18 @@ public sealed partial class HomePage : JfPage
         ViewModel = AppHost.App.CreateHome();
         PageModel = ViewModel;
         InitializeComponent();
-        Lists.Attach(AddedShelf, 168, menu: new CollectionMenu(AppHost.Services, o => o is AlbumItem a ? new Collection.Album(a.Id) : null, goToArtist: true).Flyout);
+        var albums = new CollectionMenu(AppHost.Services, o => o is AlbumItem a ? new Collection.Album(a.Id) : null, goToArtist: true).Flyout;
+        Lists.Attach(AddedShelf, 168, menu: albums);
+        Lists.Attach(AddedColumns, 44, menu: albums);
         var songs = new TrackMenu(AppHost.Services).Flyout;
-        foreach (var list in new[] { PlayedList, MostList, FavouritesList })
+        foreach (var list in new ListViewBase[] { PlayedList, MostList, FavouritesList })
         {
             Lists.Attach(list, 40, menu: songs);
+        }
+
+        foreach (var columns in new[] { PlayedColumns, MostColumns, FavouritesColumns })
+        {
+            Lists.Attach(columns, 44, menu: songs);
         }
 
         ViewModel.SectionsChanged += OrderSections;
@@ -30,7 +37,7 @@ public sealed partial class HomePage : JfPage
         Loaded += (_, _) => ShowForYou();
     }
 
-    private void ShowForYou() => ViewModel.ShowsForYou = !AppHost.Metrics.Layout.Sidebar;
+    private void ShowForYou() => ViewModel.ShowsForYou = AppHost.Metrics.Layout.Phone;
 
     /// <summary>Home's sections in the look's order (ADR-0020); the ones it leaves out are collapsed by their bindings.</summary>
     private void OrderSections()

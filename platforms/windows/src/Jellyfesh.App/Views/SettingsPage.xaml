@@ -284,7 +284,7 @@
                     <ColumnDefinition Width="*" MaxWidth="704" />
                 </Grid.ColumnDefinitions>
 
-                <!-- ===== Appearance: Theme, Accent Colour, Transparency, Now Playing Backdrop, Lyrics, App Icon =====
+                <!-- ===== Appearance: Theme, Accent Colour, Transparency, Layout, Now Playing Backdrop, Lyrics, App Icon =====
                      Grouped cards after Windows Settings; every look is tried on the whole app at once and kept with
                      the bar's Keep (ADR-0046); Reduce Motion and Transparency, Desktop Lyrics, the mini player and
                      the app icon apply at once and the core keeps them. -->
@@ -449,6 +449,46 @@
                             </Grid>
                             <TextBlock x:Uid="Appearance_PanelMaterialSolidOnly" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers stay solid while transparency is reduced." TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(ViewModel.PanelMaterialSolidOnly), Mode=OneWay}" />
                             <controls:SwitchRow x:Uid="Appearance_ReduceEffects" Label="Reduce Motion and Transparency" Hint="Solid surfaces instead of glass, and short fades instead of movement." IsOn="{x:Bind ViewModel.ReduceEffects, Mode=TwoWay}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Layout (v0.1.2, ADR-0050): where the places are in a wide window, and Home as shelves or as columns of small rows. -->
+                    <Border x:Name="LayoutGroup" Style="{StaticResource SettingsGroup}">
+                        <StackPanel Spacing="16">
+                            <TextBlock x:Uid="Appearance_Layout" Style="{StaticResource CardHeading}" Text="Layout" />
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_Navigation" Style="{StaticResource RowTitle}" Text="Navigation" />
+                                    <TextBlock x:Uid="Appearance_NavigationHint" Style="{StaticResource JfSecondaryBodyText}" Text="Where the places are in a wide window." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfChoiceGroupStyle}">
+                                    <StackPanel x:Uid="Appearance_NavigationChoice" AutomationProperties.Name="Navigation" Orientation="Horizontal">
+                                        <controls:PictureTile x:Name="NavigationSidebar" x:Uid="Appearance_NavigationSidebar" Checked="OnNavigationChecked" GroupName="Navigation" Label="Sidebar" Picture="Sidebar" />
+                                        <controls:PictureTile x:Name="NavigationTopBar" x:Uid="Appearance_NavigationTopBar" Checked="OnNavigationChecked" GroupName="Navigation" Label="Top Bar" Picture="TopBar" />
+                                        <controls:PictureTile x:Name="NavigationRail" x:Uid="Appearance_NavigationRail" Checked="OnNavigationChecked" GroupName="Navigation" Label="Icon Rail" Picture="Rail" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Appearance_HomeLayout" Style="{StaticResource RowTitle}" Text="Home" />
+                                    <TextBlock x:Uid="Appearance_HomeLayoutHint" Style="{StaticResource JfSecondaryBodyText}" Text="Compact shows more of your music at once." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Border Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfSegmentTrackStyle}">
+                                    <StackPanel x:Uid="Appearance_HomeLayoutChoice" AutomationProperties.Name="Home" Orientation="Horizontal">
+                                        <RadioButton x:Name="HomeShelves" x:Uid="Appearance_HomeShelves" Checked="OnHomeLayoutChecked" Content="Shelves" GroupName="HomeLayout" Style="{StaticResource JfSegmentStyle}" />
+                                        <RadioButton x:Name="HomeCompact" x:Uid="Appearance_HomeCompact" Checked="OnHomeLayoutChecked" Content="Compact" GroupName="HomeLayout" Style="{StaticResource JfSegmentStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </StackPanel>
                     </Border>
 

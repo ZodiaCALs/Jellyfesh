@@ -10,7 +10,7 @@
     xmlns:shell="using:Jellyfesh.App.Shell"
     NavigationCacheMode="Enabled">
 
-    <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
+    <Grid Padding="{x:Bind Layout.ListPagePadding, Mode=OneWay}" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -19,7 +19,7 @@
             x:Name="SongList"
             x:Uid="Songs_List"
             Grid.RowSpan="2"
-            Padding="{x:Bind Layout.EndPadding, Mode=OneWay}"
+            Padding="{x:Bind Layout.ListPadding, Mode=OneWay}"
             AutomationProperties.Name="Songs"
             IsItemClickEnabled="True"
             ItemClick="OnSongClick"

@@ -260,6 +260,21 @@
   <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
     <value>アプリ全体のガラスの見た目です。標準は Misty のガラスで、ほかのスタイルはぼかし、色合い、彩度を変えます。</value>
   </data>
+  <data name="Appearance_HomeCompact.Content" xml:space="preserve">
+    <value>コンパクト</value>
+  </data>
+  <data name="Appearance_HomeLayout.Text" xml:space="preserve">
+    <value>ホーム</value>
+  </data>
+  <data name="Appearance_HomeLayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ホーム</value>
+  </data>
+  <data name="Appearance_HomeLayoutHint.Text" xml:space="preserve">
+    <value>「コンパクト」にすると、一度により多くの音楽を表示します。</value>
+  </data>
+  <data name="Appearance_HomeShelves.Content" xml:space="preserve">
+    <value>シェルフ</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>色相</value>
   </data>
@@ -283,6 +298,9 @@
   </data>
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>「自動」はライトの外観で「アイス」、ダークで「スチール」を使います。タスクバーにピン留めしたアイコンは、エクスプローラーが更新されるまで古いままのことがあります。</value>
+  </data>
+  <data name="Appearance_Layout.Text" xml:space="preserve">
+    <value>レイアウト</value>
   </data>
   <data name="Appearance_Light.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>ライト</value>
@@ -367,6 +385,24 @@
   </data>
   <data name="Appearance_ModeHint.Text" xml:space="preserve">
     <value>ライト、ダーク、または Windows と同じ。</value>
+  </data>
+  <data name="Appearance_Navigation.Text" xml:space="preserve">
+    <value>ナビゲーション</value>
+  </data>
+  <data name="Appearance_NavigationChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ナビゲーション</value>
+  </data>
+  <data name="Appearance_NavigationHint.Text" xml:space="preserve">
+    <value>広いウインドウで、各画面への入口を置く場所です。</value>
+  </data>
+  <data name="Appearance_NavigationRail.Label" xml:space="preserve">
+    <value>アイコンレール</value>
+  </data>
+  <data name="Appearance_NavigationSidebar.Label" xml:space="preserve">
+    <value>サイドバー</value>
+  </data>
+  <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
+    <value>トップバー</value>
   </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>パネルの素材</value>
@@ -1383,6 +1419,21 @@
   </data>
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>ウェルカムガイド…</value>
+  </data>
+  <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ライブラリの項目</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>戻る</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>戻る</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>ファイルを開く…</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>ファイルを開く…</value>
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>このままにする</value>

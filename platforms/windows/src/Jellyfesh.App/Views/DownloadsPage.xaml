@@ -16,8 +16,8 @@
     xmlns:vm="using:Jellyfesh.ViewModels"
     NavigationCacheMode="Enabled">
 
-    <ScrollViewer Padding="{x:Bind Layout.PagePadding, Mode=OneWay}">
-        <StackPanel Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="24">
+    <ScrollViewer>
+        <StackPanel Padding="{x:Bind Layout.ScrollPadding, Mode=OneWay}" Spacing="24">
             <StackPanel Spacing="4">
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>

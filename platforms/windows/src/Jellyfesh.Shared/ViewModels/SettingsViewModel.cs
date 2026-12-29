@@ -174,6 +174,14 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     private PanelMaterial _panelMaterial;
 
+    /// <summary>Settings › Appearance › Layout › Navigation (ADR-0050): where the places are in a wide window.</summary>
+    [ObservableProperty]
+    private Navigation _navigation;
+
+    /// <summary>Settings › Appearance › Layout › Home (ADR-0050).</summary>
+    [ObservableProperty]
+    private HomeLayout _homeLayout;
+
     /// <summary>Settings › Appearance › Transparency › Glass Style (ADR-0039, Jellyfesh Pro): its index in <see cref="GlassStyles.All"/>.</summary>
     [ObservableProperty]
     private int _glassStyleIndex;
@@ -605,6 +613,10 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnPanelMaterialChanged(PanelMaterial value) => TryLooks(s => s with { PanelMaterial = value });
 
+    partial void OnNavigationChanged(Navigation value) => TryLooks(s => s with { Navigation = value });
+
+    partial void OnHomeLayoutChanged(HomeLayout value) => TryLooks(s => s with { HomeLayout = value });
+
     partial void OnLyricsSizeIndexChanged(int value) => TryLooks(s => s with
     {
         LyricsSize = value switch
@@ -1014,6 +1026,8 @@ public sealed partial class SettingsViewModel : PageViewModel
             GlassStyleIndex = Math.Max(0, GlassStyles.All.ToList().IndexOf(s.GlassStyle));
             FluidMotionIndex = Math.Max(0, FluidMotions.All.ToList().IndexOf(s.FluidMotion));
             PanelMaterial = s.PanelMaterial;
+            Navigation = s.Navigation;
+            HomeLayout = s.HomeLayout;
             HueFromArtwork = s.HueSource is HueSource.Artwork;
             var lookEchoes = Environment.TickCount64 - _lastLookEditMs <= EchoGuard.TotalMilliseconds;
             if (s.HueSource is HueSource.Fixed f && !lookEchoes)

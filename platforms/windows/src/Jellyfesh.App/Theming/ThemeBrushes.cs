@@ -35,7 +35,6 @@ internal static class ThemeBrushes
     private static readonly SolidColorBrush VeilSurface = new();
     private static readonly AcrylicBrush Panel = new();
     private static PanelMaterial _panelMaterial = PanelMaterial.Solid;
-    private static readonly LinearGradientBrush ContentFade = new() { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1) };
     private static ThemePalette _current = FallbackTheme.Value.Light;
     private static ThemePalette? _from;
     private static ThemePalette? _to;
@@ -143,11 +142,6 @@ internal static class ThemeBrushes
         resources["SystemControlFocusVisualSecondaryBrush"] = Solid["JfSky"];
         // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
         ApplyPanel();
-
-        // Content fades out just above the floating player bar and mini player (Luminous).
-        ContentFade.GradientStops.Add(new GradientStop { Offset = 0 });
-        ContentFade.GradientStops.Add(new GradientStop { Offset = 1 });
-        resources["JfContentFade"] = ContentFade;
 
         // The Luminous field: four large glows at the theme hue over the sky, as strong as
         // field.aurora-strength (Jellyfesh.Drawing.AuroraField, shared with the tests).
@@ -323,16 +317,13 @@ internal static class ThemeBrushes
     private static void ApplySurfaces()
     {
         if (!Solid.TryGetValue("JfTintMist", out var mist) || !Solid.TryGetValue("JfTintVeil", out var veil)
-            || !Solid.TryGetValue("JfCloud", out var cloud) || !Solid.TryGetValue("JfSky", out var sky))
+            || !Solid.TryGetValue("JfCloud", out var cloud))
         {
             return; // during Install
         }
 
         MistSurface.Color = Surface(mist.Color, cloud.Color);
         VeilSurface.Color = Surface(veil.Color, cloud.Color);
-        var c = sky.Color;
-        ContentFade.GradientStops[0].Color = Color.FromArgb(0, c.R, c.G, c.B);
-        ContentFade.GradientStops[1].Color = Color.FromArgb(178, c.R, c.G, c.B);
     }
 
     /// <summary>A grade's tint at its glass alpha, for a surface without a live blur; solid Cloud when glass is off or opaque.</summary>

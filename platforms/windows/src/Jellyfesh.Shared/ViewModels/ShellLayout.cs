@@ -3,28 +3,62 @@ using Jellyfesh.Drawing;
 
 namespace Jellyfesh.ViewModels;
 
+/// <summary>Where the window has its places (docs/ui.md, "Navigation").</summary>
+public enum ShellPlaces
+{
+    /// <summary>The phone tabs under the pages: up to 760 epx, whatever Settings says.</summary>
+    Tabs,
+
+    /// <summary>The floating sidebar panel beside them.</summary>
+    Sidebar,
+
+    /// <summary>The panel narrowed to icons (Icon Rail).</summary>
+    Rail,
+
+    /// <summary>The floating bar above them, with the search field, in the title bar's place.</summary>
+    TopBar,
+}
+
 /// <summary>
 /// The one layout of every app (ADR-0023, docs/ui.md "Navigation"), with Jellyfesh Web's measures
-/// (platforms/web/src/App.svelte): the floating sidebar panel from 761 epx wide and the phone tabs
-/// below; the player bar from 900 epx (for the look's Bar style) and the capsule below; how far the
+/// (platforms/web/src/App.svelte): from 761 epx wide the places where Settings › Appearance › Layout has
+/// them (ADR-0050), and the phone tabs below; the player bar from 900 epx (for the look's Bar style) and the capsule below; how far the
 /// floating capsules reach up from the window's bottom, so that a page's last row scrolls clear of
 /// them and the content fades out just above them; and the content's gutters and title size. Pure:
 /// the window gives it its width and draws what it says.
 /// </summary>
-/// <param name="Sidebar">The floating sidebar panel; otherwise the phone tabs.</param>
+/// <param name="Places">Where the places are.</param>
 /// <param name="Bar">The full player bar; otherwise the capsule.</param>
 /// <param name="VolumeLine">The bar's volume line; narrower bars keep only the mute button (Ctrl+Up and Ctrl+Down still work).</param>
 /// <param name="Gutter">The content's side padding (layout.gutter-fluid wide, s4 on phones).</param>
-/// <param name="Top">The content's top padding below the title bar.</param>
+/// <param name="Top">The content's top padding below the title bar, or below the top bar.</param>
 /// <param name="Floor">How far the floating capsules (the player, the phone tabs) reach up from the bottom.</param>
 /// <param name="TitleSize">The page titles: type.text-h1 from 900 epx, type.text-h2 below.</param>
-public sealed record ShellLayout(bool Sidebar, bool Bar, bool VolumeLine, double Gutter, double Top, double Floor, double TitleSize)
+public sealed record ShellLayout(ShellPlaces Places, bool Bar, bool VolumeLine, double Gutter, double Top, double Floor, double TitleSize)
 {
-    /// <summary>The sidebar panel from this window width (effective pixels); the phone tabs below it.</summary>
-    public const double SidebarMinWidth = 761;
+    /// <summary>The wide layouts from this window width (effective pixels); the phone tabs below it.</summary>
+    public const double WideMinWidth = 761;
+
+    /// <summary>The narrowest and the lowest window: the phone layout and Now Playing still fit.</summary>
+    public const double LeastWidth = 400;
+
+    /// <inheritdoc cref="LeastWidth"/>
+    public const double LeastHeight = 540;
 
     /// <summary>The sidebar's column: the panel, 12 epx (s3) from the window's edge.</summary>
     public const double SidebarColumn = 248;
+
+    /// <summary>The icon rail's column: the same panel, 68 wide.</summary>
+    public const double RailColumn = 80;
+
+    /// <summary>The title bar's row, as high as Windows' taller caption buttons.</summary>
+    public const double TitleBar = 48;
+
+    /// <summary>The top bar, 12 epx (s3) from the window's edges.</summary>
+    public const double TopBarHeight = 56;
+
+    /// <summary>The pages come out from under what is above them in a fade this high (the web's 16 px).</summary>
+    public const double TopFade = 16;
 
     /// <summary>The bar keeps its volume line in windows wider than this (the web's 1040 px).</summary>
     public const double VolumeLineMinWidth = 1041;
@@ -72,32 +106,49 @@ public sealed record ShellLayout(bool Sidebar, bool Bar, bool VolumeLine, double
     /// <param name="width">The window's width in effective pixels.</param>
     /// <param name="hasTrack">Something is playing or paused: the player floats at the bottom.</param>
     /// <param name="style">The look's style for the bottom player (ADR-0020).</param>
-    public static ShellLayout For(double width, bool hasTrack, MiniPlayerStyle style)
+    /// <param name="navigation">Settings › Appearance › Layout › Navigation.</param>
+    public static ShellLayout For(double width, bool hasTrack, MiniPlayerStyle style, Navigation navigation = Navigation.Sidebar)
     {
-        var sidebar = width >= SidebarMinWidth;
+        var wide = width >= WideMinWidth;
         var bar = LookRules.ShowsPlayerBar(style, SeekGeometry.UsesPlayerBar(width));
-        var floor = sidebar
+        var floor = wide
             ? (hasTrack ? SeekGeometry.BarHeight + S4 : 0)
             : TabsHeight + S6 + (hasTrack ? S3 + CapsuleHeight : 0);
         return new ShellLayout(
-            sidebar,
+            !wide ? ShellPlaces.Tabs : navigation switch
+            {
+                Navigation.TopBar => ShellPlaces.TopBar,
+                Navigation.Rail => ShellPlaces.Rail,
+                _ => ShellPlaces.Sidebar,
+            },
             bar,
             VolumeLine: width >= VolumeLineMinWidth,
-            Gutter: sidebar ? Math.Clamp(width * 0.04, GutterMin, GutterMax) : S4,
-            Top: sidebar ? 24 : S4,
+            Gutter: wide ? Math.Clamp(width * 0.04, GutterMin, GutterMax) : S4,
+            Top: wide ? 24 : S4,
             Floor: floor,
             TitleSize: SeekGeometry.UsesPlayerBar(width) ? TitleWide : TitleNarrow);
     }
 
-    /// <summary>The room below a page's last row: the floor, the fade above it and a margin (s7 wide, s4 on phones).</summary>
-    public double BottomPadding => Floor + Fade + (Sidebar ? S7 : S4);
+    /// <summary>The phone layout: the tabs, one column, tighter margins.</summary>
+    public bool Phone => Places == ShellPlaces.Tabs;
 
-    /// <summary>The fade over the content's bottom: the floor and the fade above it; none without a floor.</summary>
-    public double FadeHeight => Floor <= 0 ? 0 : Floor + Fade + 8;
+    /// <summary>What the panel beside the pages takes of the window's width.</summary>
+    public double Column => Places switch
+    {
+        ShellPlaces.Sidebar => SidebarColumn,
+        ShellPlaces.Rail => RailColumn,
+        _ => 0,
+    };
+
+    /// <summary>What is above the pages: the title bar, or the top bar in its place.</summary>
+    public double Strip => Places == ShellPlaces.TopBar ? S3 + TopBarHeight : TitleBar;
+
+    /// <summary>The room below a page's last row: the floor, the fade above it and a margin (s7 wide, s4 on phones).</summary>
+    public double BottomPadding => Floor + Fade + (Phone ? S4 : S7);
 
     /// <summary>The bottom player's distance from the window's bottom: above the phone tabs on phones.</summary>
-    public double DockBottom => Sidebar ? S4 : TabsHeight + S6 + S3;
+    public double DockBottom => Phone ? TabsHeight + S6 + S3 : S4;
 
     /// <summary>The bottom player's side margins: the content's gutters wide, the tabs' margins on phones.</summary>
-    public double DockSide => Sidebar ? Gutter : PhoneMargin;
+    public double DockSide => Phone ? PhoneMargin : Gutter;
 }

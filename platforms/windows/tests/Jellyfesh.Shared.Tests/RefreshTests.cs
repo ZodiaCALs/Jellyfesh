@@ -87,7 +87,7 @@ public class RefreshTests
 
         // Downloads, and Search with no words, have nothing to reload.
         Assert.False(h.App.CreateDownloads().CanRefresh);
-        Assert.False(h.App.CreateSearch().CanRefresh);
+        Assert.False(h.App.Search.CanRefresh);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class RefreshTests
     public async Task Search_keeps_its_results_until_each_source_answers_the_refresh()
     {
         using var h = Harness(Plugin("org.a"), Plugin("org.b"));
-        var page = h.App.CreateSearch();
+        var page = h.App.Search;
         page.Activate();
         page.Query = "tide";
         await page.SubmitCommand.ExecuteAsync(null);

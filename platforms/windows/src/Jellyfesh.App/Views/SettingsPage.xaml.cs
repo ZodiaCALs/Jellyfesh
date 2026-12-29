@@ -247,6 +247,11 @@ public sealed partial class SettingsPage : JfPage
             LyricsLarge.IsChecked = ViewModel.LyricsSizeIndex == 2;
             LyricsStart.IsChecked = ViewModel.LyricsAlignIndex == 0;
             LyricsCentre.IsChecked = ViewModel.LyricsAlignIndex == 1;
+            NavigationSidebar.IsChecked = ViewModel.Navigation == Core.Navigation.Sidebar;
+            NavigationTopBar.IsChecked = ViewModel.Navigation == Core.Navigation.TopBar;
+            NavigationRail.IsChecked = ViewModel.Navigation == Core.Navigation.Rail;
+            HomeShelves.IsChecked = ViewModel.HomeLayout == Core.HomeLayout.Shelves;
+            HomeCompact.IsChecked = ViewModel.HomeLayout == Core.HomeLayout.Compact;
             PanelSolid.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Solid;
             PanelFrosted.IsChecked = ViewModel.PanelMaterial == PanelMaterial.Frosted;
             ExploreFamiliar.IsChecked = ViewModel.RadioExplore == global::Jellyfesh.Core.RadioExplore.Familiar;
@@ -279,7 +284,8 @@ public sealed partial class SettingsPage : JfPage
             or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
             or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
             or nameof(SettingsViewModel.RadioExplore) or nameof(SettingsViewModel.ReplayGainIndex)
-            or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex))
+            or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex)
+            or nameof(SettingsViewModel.Navigation) or nameof(SettingsViewModel.HomeLayout))
         {
             SyncChoices();
         }
@@ -327,6 +333,22 @@ public sealed partial class SettingsPage : JfPage
         if (!_syncing)
         {
             ViewModel.PanelMaterial = ReferenceEquals(sender, PanelFrosted) ? PanelMaterial.Frosted : PanelMaterial.Solid;
+        }
+    }
+
+    private void OnNavigationChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.Navigation = ReferenceEquals(sender, NavigationTopBar) ? Core.Navigation.TopBar : ReferenceEquals(sender, NavigationRail) ? Core.Navigation.Rail : Core.Navigation.Sidebar;
+        }
+    }
+
+    private void OnHomeLayoutChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.HomeLayout = ReferenceEquals(sender, HomeCompact) ? Core.HomeLayout.Compact : Core.HomeLayout.Shelves;
         }
     }
 

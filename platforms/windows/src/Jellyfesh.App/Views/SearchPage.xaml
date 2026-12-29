@@ -47,8 +47,8 @@
         </Grid.RowDefinitions>
         <StackPanel Spacing="12">
             <TextBlock x:Uid="Search_Title" AutomationProperties.HeadingLevel="Level1" FontSize="{x:Bind Layout.TitleSize, Mode=OneWay}" Style="{StaticResource JfLargeTitleText}" Text="Search" />
-            <!-- The field: a pill 48 epx high, as wide as the reading measure (layout.reading). -->
-            <Grid>
+            <!-- The field: a pill 48 epx high, as wide as the reading measure (layout.reading). While the top bar shows, its field stands for Search. -->
+            <Grid Visibility="{x:Bind shell:Bind.Visible(Layout.OwnSearchField), Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="704" />
                 </Grid.ColumnDefinitions>

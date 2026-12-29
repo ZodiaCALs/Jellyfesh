@@ -12,7 +12,7 @@
     xmlns:views="using:Jellyfesh.App.Views"
     NavigationCacheMode="Enabled">
 
-    <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
+    <Grid Padding="{x:Bind Layout.ListPagePadding, Mode=OneWay}" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -21,7 +21,7 @@
             x:Name="PlaylistGrid"
             x:Uid="Playlists_Grid"
             Grid.RowSpan="2"
-            Padding="{x:Bind Layout.EndPadding, Mode=OneWay}"
+            Padding="{x:Bind Layout.ListPadding, Mode=OneWay}"
             AutomationProperties.Name="Playlists"
             IsItemClickEnabled="True"
             ItemClick="OnPlaylistClick"

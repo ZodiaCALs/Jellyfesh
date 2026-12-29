@@ -1,8 +1,9 @@
 namespace Jellyfesh.Drawing;
 
 /// <summary>
-/// The rows of the sidebar (docs/ui.md, "Navigation"): the library's places, a separator, Search and
-/// Sources, and Open Files… and Settings at the foot, each as far from the next as the others. In a
+/// The rows of the sidebar (docs/ui.md, "Navigation"), or the circles of the icon rail: the library's
+/// places, a separator, Search and Sources, and Open Files… and Settings at the foot, each as far from
+/// the next as the others. In a
 /// window too low for them they all get lower alike, down to <see cref="LeastHeight"/>, so that every
 /// place stays in sight; lower still the places scroll, and what shows of them ends with a whole row.
 /// Every length is a whole number of the display's pixels, so that the layout rounds none of them.
@@ -18,6 +19,9 @@ public readonly record struct SidebarRows(double Height, double Gap, double Sepa
     /// <summary>A row with room for it (the web's 42 px, 3 apart, 8 around the separator).</summary>
     public const double FullHeight = 42;
 
+    /// <summary>A circle of the icon rail with room for it.</summary>
+    public const double RailHeight = 44;
+
     /// <summary>A row in a low window: still taller than its icon and its words at the largest text.</summary>
     public const double LeastHeight = 34;
 
@@ -31,14 +35,15 @@ public readonly record struct SidebarRows(double Height, double Gap, double Sepa
     /// <param name="others">The places below it.</param>
     /// <param name="foot">The rows at the foot.</param>
     /// <param name="scale">The display's scale (1.5 for 150 %).</param>
-    public static SidebarRows For(double room, int library, int others, int foot, double scale = 1)
+    /// <param name="tallest">A row's height with room for it: <see cref="FullHeight"/>, or <see cref="RailHeight"/>.</param>
+    public static SidebarRows For(double room, int library, int others, int foot, double scale = 1, double tallest = FullHeight)
     {
         double Whole(double length) => Math.Round(length * scale, MidpointRounding.AwayFromZero) / scale;
         double Down(double length) => Math.Floor((length * scale) + 0.001) / scale;
 
         var places = library + others;
         var separator = library > 0 && others > 0;
-        var (full, gap, hairline, wide, narrow) = (Whole(FullHeight), Whole(FullGap), Whole(1), Whole(FullSeparator), Whole(LeastSeparator));
+        var (full, gap, hairline, wide, narrow) = (Whole(tallest), Whole(FullGap), Whole(1), Whole(FullSeparator), Whole(LeastSeparator));
         var least = Math.Ceiling(LeastHeight * scale) / scale;
 
         // The first `shown` places, and the foot with the gap above it.

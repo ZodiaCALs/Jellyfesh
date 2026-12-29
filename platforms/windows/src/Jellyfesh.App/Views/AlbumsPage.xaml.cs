@@ -43,7 +43,7 @@ public sealed partial class AlbumsPage : JfPage
     {
         // The grid reaches the spacing beyond the content on its trailing side (its negative margin).
         var width = e.NewSize.Width + AlbumGrid.Margin.Right - AlbumGrid.Padding.Left - AlbumGrid.Padding.Right;
-        var grid = CoverGrid.For(width, phone: !AppHost.Metrics.Layout.Sidebar);
+        var grid = CoverGrid.For(width, phone: AppHost.Metrics.Layout.Phone);
         if (grid == _grid && AlbumGrid.Margin.Right == -grid.Spacing)
         {
             return;

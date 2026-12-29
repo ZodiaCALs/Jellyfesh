@@ -260,6 +260,21 @@
   <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
     <value>整个应用中玻璃的外观：标准是 Misty 的玻璃，其他样式会改变模糊、色调和色彩。</value>
   </data>
+  <data name="Appearance_HomeCompact.Content" xml:space="preserve">
+    <value>紧凑</value>
+  </data>
+  <data name="Appearance_HomeLayout.Text" xml:space="preserve">
+    <value>首页</value>
+  </data>
+  <data name="Appearance_HomeLayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>首页</value>
+  </data>
+  <data name="Appearance_HomeLayoutHint.Text" xml:space="preserve">
+    <value>“紧凑”一次显示更多音乐。</value>
+  </data>
+  <data name="Appearance_HomeShelves.Content" xml:space="preserve">
+    <value>横排封面</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>色相</value>
   </data>
@@ -283,6 +298,9 @@
   </data>
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>“自动”在浅色外观下使用“冰”，在深色外观下使用“钢”。固定到任务栏的图标可能要等资源管理器刷新后才会更新。</value>
+  </data>
+  <data name="Appearance_Layout.Text" xml:space="preserve">
+    <value>布局</value>
   </data>
   <data name="Appearance_Light.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>浅色</value>
@@ -367,6 +385,24 @@
   </data>
   <data name="Appearance_ModeHint.Text" xml:space="preserve">
     <value>浅色、深色，或与 Windows 相同。</value>
+  </data>
+  <data name="Appearance_Navigation.Text" xml:space="preserve">
+    <value>导航</value>
+  </data>
+  <data name="Appearance_NavigationChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>导航</value>
+  </data>
+  <data name="Appearance_NavigationHint.Text" xml:space="preserve">
+    <value>宽窗口中各页面入口的位置。</value>
+  </data>
+  <data name="Appearance_NavigationRail.Label" xml:space="preserve">
+    <value>图标栏</value>
+  </data>
+  <data name="Appearance_NavigationSidebar.Label" xml:space="preserve">
+    <value>边栏</value>
+  </data>
+  <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
+    <value>顶栏</value>
   </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>面板材质</value>
@@ -1383,6 +1419,21 @@
   </data>
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>欢迎指南…</value>
+  </data>
+  <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>资料库分区</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>打开文件…</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>打开文件…</value>
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>保留</value>

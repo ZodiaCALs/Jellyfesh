@@ -14,7 +14,9 @@ using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -94,6 +96,13 @@ public sealed partial class MainWindow : Window
     private bool _nowPlayingOpen;
     private ShellLayout _layout = ShellLayout.Initial;
     private bool _layoutApplied;
+
+    /// <summary>The top bar once Settings has asked for it (ADR-0050), and what in the title bar takes the pointer.</summary>
+    private TopBar? _bar;
+    private TitleRegions? _regions;
+
+    /// <summary>The pages' fades at their top and bottom.</summary>
+    private readonly EdgeFade? _pageEdges;
 
     private bool _compact;
     private bool? _miniOnTop; // the mini player's presenter: the compact overlay (Keep on Top) or not
@@ -214,7 +223,13 @@ public sealed partial class MainWindow : Window
         {
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall; // its buttons as high as ours beside them
+            _regions = new TitleRegions(AppWindow.Id, Root, TitleParts);
         });
+        NowPlaying.TopInset = ShellLayout.TitleBar;
+        _pageEdges = EdgeFade.TryCreate(PageEdges, Field);
+        PageEdges.Loaded += (_, _) => FadePages();
+        PageEdges.SizeChanged += (_, _) => FadePages();
         _hwnd = WindowNative.GetWindowHandle(this);
         Optional("placing the window", PlaceWindow);
         ContentFrame.NavigationFailed += OnNavigationFailed;
@@ -297,7 +312,13 @@ public sealed partial class MainWindow : Window
         }
 
         Root.Loaded += (_, _) => Startup.Step("the window's content is loaded");
-        Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) => LayOutPlaces(); // another display, another scale
+        Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) =>
+        {
+            // Another display, another scale.
+            LimitSize();
+            LayOutPlaces();
+            ApplyTitleBar();
+        };
         Root.LayoutUpdated += OnFirstLayout;
         CompositionTarget.Rendering += OnFirstFrame;
         Startup.Step("the main window is built");
@@ -481,10 +502,17 @@ public sealed partial class MainWindow : Window
         return cards;
     }
 
-    /// <summary>Opens the search page with its box focused (Ctrl+E).</summary>
+    /// <summary>The Search key: the top bar's field while it has one, else the search page with its box focused.</summary>
     public void ShowSearch()
     {
         ExitCompact();
+        if (_bar is { HasField: true } bar && _layout.Places == ShellPlaces.TopBar)
+        {
+            CloseNowPlaying();
+            bar.FocusField();
+            return;
+        }
+
         SelectSection("search");
         if (ContentFrame.Content is SearchPage search)
         {
@@ -657,9 +685,13 @@ public sealed partial class MainWindow : Window
     /// <summary>The window's width picks the layout: the sidebar or the phone tabs, the player bar or the capsule.</summary>
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (ShellLayout.For(e.NewSize.Width, _vm.Player.HasTrack, _vm.Look.MiniPlayer) != _layout)
+        if (LayoutFor(e.NewSize.Width) != _layout)
         {
             UpdateActivity();
+        }
+        else
+        {
+            ApplyTitleBar(); // the room between its ends
         }
     }
 
@@ -672,6 +704,18 @@ public sealed partial class MainWindow : Window
         var height = (int)Math.Min(860 * scale, area.Height * 0.92);
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(
             area.X + ((area.Width - width) / 2), area.Y + ((area.Height - height) / 2), width, height));
+        LimitSize();
+    }
+
+    /// <summary>No smaller than the phone layout and Now Playing need (ShellLayout), in the display's pixels.</summary>
+    private void LimitSize()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            var scale = Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
+            presenter.PreferredMinimumWidth = (int)(ShellLayout.LeastWidth * scale);
+            presenter.PreferredMinimumHeight = (int)(ShellLayout.LeastHeight * scale);
+        }
     }
 
     /// <summary>
@@ -777,8 +821,13 @@ public sealed partial class MainWindow : Window
         await SmokeTest.FramesAsync(2);
     }
 
+    /// <summary>The top bar while it stands in the title bar's place, and the place shown, for the smoke test.</summary>
+    internal TopBar? ShownTopBar => BarShows ? _bar : null;
+
+    internal string? Section => _section;
+
     /// <summary>Whether the window shows the phone layout (the smoke test checks it got there).</summary>
-    internal bool UsesPhoneLayout => !_layout.Sidebar;
+    internal bool UsesPhoneLayout => _layout.Phone;
 
     // ---- what draws while it can be seen (Still mode) ----
 
@@ -798,7 +847,6 @@ public sealed partial class MainWindow : Window
         var bar = floating && ShowsBar;
         Mini.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
         Bar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
-        ContentFade.Visibility = _layout.FadeHeight > 0 ? Visibility.Visible : Visibility.Collapsed;
         player.Progress.IsActive = _visible && _nowPlayingOpen && !_compact;
         player.BarProgress.IsActive = _visible && bar;
         player.MiniProgress.IsActive = _visible && (mini || _compact);
@@ -839,13 +887,17 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(AppViewModel.IsScanning) or nameof(AppViewModel.ScanText))
         {
-            ScanPanel.Visibility = _vm.IsScanning ? Visibility.Visible : Visibility.Collapsed;
-            ScanText.Text = _vm.ScanText;
+            ShowScan();
             LayOutPlaces();
         }
         else if (e.PropertyName == nameof(AppViewModel.Settings))
         {
             SyncDesktopLyrics();
+            if (LayoutFor(Root.ActualWidth) != _layout)
+            {
+                UpdateActivity(); // Settings › Appearance › Layout › Navigation
+            }
+
             if (_compact)
             {
                 Optional("the mini player's Keep on Top", ApplyMiniPresenter);
@@ -886,12 +938,13 @@ public sealed partial class MainWindow : Window
                 item.FontFamily = face;
             }
 
+            _bar?.NamesChanged(face);
             NowPlaying.FontFamily = face;
             Bar.FontFamily = face;
             Mini.FontFamily = face;
         }
 
-        Field.Opacity = LookRules.AuroraOpacity(look);
+        Glows.Opacity = LookRules.AuroraOpacity(look);
         UpdateActivity(); // the mini-player style: the bar, a compact bar or the floating capsule
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(look, _vm.Settings.Transparency));
         ThemeBrushes.SetGlassStyle(look.Recipe);
@@ -967,8 +1020,12 @@ public sealed partial class MainWindow : Window
         {
             // The theme changes with every song's cover; the icons only when another is chosen.
             _appliedIcon = _vm.AppIcon;
-            Optional("the title bar's icon", () => TitleIcon.ImageSource = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 32)));
+            Optional("the title bar's icon", () => TitleIcon.Source = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 32)));
             Optional("the sidebar's icon", () => BrandIcon.Source = new BitmapImage(AppAssets.IconPng(_vm.AppIcon, 64)));
+            if (_bar is { } bar)
+            {
+                Optional("the top bar's icon", () => bar.MarkIcon = AppAssets.IconPng(_vm.AppIcon, 64));
+            }
         }
 
         Optional("the caption buttons' colours", () => ApplyCaptionButtons(dark));
@@ -1059,30 +1116,93 @@ public sealed partial class MainWindow : Window
             _libraryTabs[tag] = item;
         }
 
+        _bar?.Build(look, MakeBarPlace);
         MarkPlace(_section);
-        LayOutPlaces();
+        ShapePanel();
     }
 
     private void OnSidebarSizeChanged(object sender, SizeChangedEventArgs e) => LayOutPlaces();
 
     /// <summary>
-    /// The sidebar's rows for the room there is (Drawing.SidebarRows): the places, the separator, and
+    /// The panel as the sidebar or as the icon rail (ADR-0050): the same places in the same order, as rows
+    /// with their names or as circles that say them in a tooltip and to screen readers.
+    /// </summary>
+    private void ShapePanel()
+    {
+        var rail = _layout.Places == ShellPlaces.Rail;
+        WordmarkName.Visibility = Bind.Visible(!rail);
+        Wordmark.Padding = rail ? new Thickness(6, 0, 6, 14) : new Thickness(10, 0, 10, 24);
+        PanelBody.Padding = rail ? new Thickness(12, 16, 12, 12) : new Thickness(12, 20, 12, 12);
+        OpenFilesButton.Visibility = Bind.Visible(!rail);
+        RailOpenFilesButton.Visibility = Bind.Visible(rail);
+        ScanPanel.Padding = rail ? new Thickness(0, 10, 0, 6) : new Thickness(12, 8, 12, 4);
+        ShowScan();
+        var style = (Style)Application.Current.Resources[rail ? "JfPlaceCircleStyle" : "JfSidebarItemStyle"];
+        foreach (var item in Places.Children.Concat(Foot.Children).OfType<SidebarItem>())
+        {
+            if (ReferenceEquals(item.Style, style))
+            {
+                continue;
+            }
+
+            item.ClearValue(FrameworkElement.WidthProperty);
+            item.ClearValue(FrameworkElement.HeightProperty);
+            item.ClearValue(FrameworkElement.MinHeightProperty);
+            item.Style = style;
+            ToolTipService.SetToolTip(item, rail ? new ToolTip { Content = item.Label, Placement = PlacementMode.Right } : null);
+        }
+
+        LayOutPlaces();
+    }
+
+    /// <summary>While the library is scanned: a bar with how far it is, and in the icon rail and the top bar a ring that says it.</summary>
+    private void ShowScan()
+    {
+        var rail = _layout.Places == ShellPlaces.Rail;
+        ScanPanel.Visibility = Bind.Visible(_vm.IsScanning);
+        ScanText.Text = _vm.ScanText;
+        ScanText.Visibility = ScanBar.Visibility = Bind.Visible(!rail);
+        ScanRing.Visibility = Bind.Visible(rail);
+        ScanRing.IsActive = rail && _vm.IsScanning;
+        ToolTipService.SetToolTip(ScanRing, _vm.ScanText);
+        AutomationProperties.SetName(ScanRing, _vm.ScanText);
+        _bar?.ShowScan(_vm.IsScanning, _vm.ScanText);
+    }
+
+    /// <summary>
+    /// The panel's rows for the room there is (Drawing.SidebarRows): the places, the separator, and
     /// Open Files… and Settings at the foot, one distance apart, lower in a low window.
     /// </summary>
     private void LayOutPlaces()
     {
+        var rail = _layout.Places == ShellPlaces.Rail;
         var room = SidebarBody.ActualHeight - (_vm.IsScanning ? ScanPanel.ActualHeight : 0);
         var places = Places.Children.OfType<SidebarItem>().ToList();
+        var foot = Foot.Children.OfType<Control>().Where(row => row.Visibility == Visibility.Visible).ToList();
         var library = places.Count(p => LookRules.IsLibraryTag(p.Place));
-        var rows = SidebarRows.For(room > 0 ? room : double.PositiveInfinity, library, places.Count - library, Foot.Children.Count, Root.XamlRoot?.RasterizationScale ?? 1);
-        foreach (var row in places.Cast<Control>().Concat(Foot.Children.OfType<Control>()))
+        var rows = SidebarRows.For(
+            room > 0 ? room : double.PositiveInfinity,
+            library,
+            places.Count - library,
+            foot.Count,
+            Root.XamlRoot?.RasterizationScale ?? 1,
+            rail ? SidebarRows.RailHeight : SidebarRows.FullHeight);
+        foreach (var row in places.Cast<Control>().Concat(foot))
         {
-            row.MinHeight = rows.Height;
+            if (rail)
+            {
+                row.Width = row.Height = rows.Height;
+            }
+            else
+            {
+                row.MinHeight = rows.Height;
+            }
         }
 
         foreach (var separator in Places.Children.OfType<Border>())
         {
-            separator.Margin = new Thickness(12, rows.SeparatorMargin, 12, rows.SeparatorMargin);
+            var side = rail ? 8 : 12;
+            separator.Margin = new Thickness(side, rows.SeparatorMargin, side, rows.SeparatorMargin);
         }
 
         Places.Spacing = rows.Gap;
@@ -1091,7 +1211,12 @@ public sealed partial class MainWindow : Window
         Foot.Margin = new Thickness(0, rows.Gap, 0, 0);
     }
 
-    /// <summary>A place in one of the three looks; choosing it opens its page.</summary>
+    /// <summary>The string key of a place's name.</summary>
+    internal static string PlaceName(string tag) => PlaceLooks[tag].Label;
+
+    private SidebarItem MakeBarPlace(string tag, string style) => MakePlace(tag, style, "Bar");
+
+    /// <summary>A place in one of its looks; choosing it opens its page.</summary>
     private SidebarItem MakePlace(string tag, string style, string group)
     {
         var (label, glyph) = PlaceLooks[tag];
@@ -1154,6 +1279,7 @@ public sealed partial class MainWindow : Window
         }
 
         _settingsItem.IsChecked = tag == "settings";
+        _bar?.Show(tag);
         var tab = tag is null ? null : LookRules.PhoneTab(tag);
         foreach (var (place, item) in _tabs)
         {
@@ -1170,41 +1296,147 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The Library tab's switcher shows above the library's pages in the phone layout.</summary>
     private void UpdateLibrarySwitcher() =>
-        LibrarySwitcher.Visibility = !_layout.Sidebar && _section is { } tag && _libraryTabs.ContainsKey(tag)
+        LibrarySwitcher.Visibility = _layout.Phone && _section is { } tag && _libraryTabs.ContainsKey(tag)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+    /// <summary>The window's layout as its width, the look and Settings › Appearance › Layout have it.</summary>
+    private ShellLayout LayoutFor(double width) =>
+        ShellLayout.For(width > 0 ? width : 1280, _vm.Player.HasTrack, _vm.Look.MiniPlayer, _vm.Settings.Navigation);
+
     /// <summary>
-    /// The layout for the window's width (ShellLayout, Jellyfesh Web's measures): the sidebar or the
-    /// phone tabs, where the bottom player floats, the fade above it, and the pages' measures. The
-    /// title bar names Jellyfesh only in the phone layout; the sidebar's wordmark does otherwise.
+    /// The layout for the window's width (ShellLayout, Jellyfesh Web's measures): where the places are,
+    /// where the bottom player floats, the fades above it and at the pages' top, and the pages' measures.
+    /// The title bar names Jellyfesh only in the phone layout; the panel's mark does otherwise.
     /// </summary>
     private void ApplyLayout()
     {
-        var width = Root.ActualWidth > 0 ? Root.ActualWidth : 1280;
-        var layout = ShellLayout.For(width, _vm.Player.HasTrack, _vm.Look.MiniPlayer);
-        var sidebarChanged = layout.Sidebar != _layout.Sidebar || !_layoutApplied;
+        var width = Root.ActualWidth;
+        var layout = LayoutFor(width);
+        var placesChanged = layout.Places != _layout.Places || !_layoutApplied;
         _layout = layout;
         _layoutApplied = true;
-        if (sidebarChanged)
+        if (placesChanged)
         {
-            SidebarColumn.Width = new GridLength(layout.Sidebar ? ShellLayout.SidebarColumn : 0);
-            Sidebar.Visibility = layout.Sidebar ? Visibility.Visible : Visibility.Collapsed;
-            Tabs.Visibility = layout.Sidebar ? Visibility.Collapsed : Visibility.Visible;
-            Optional("the title bar's name", () =>
+            SidebarColumn.Width = new GridLength(layout.Column);
+            Sidebar.Visibility = Bind.Visible(layout.Column > 0);
+            Tabs.Visibility = Bind.Visible(layout.Phone);
+            TitleName.Visibility = Bind.Visible(layout.Phone);
+            ShellGrid.Margin = new Thickness(0, layout.Strip, 0, 0);
+            if (layout.Column > 0)
             {
-                AppTitleBar.Title = layout.Sidebar ? string.Empty : "Jellyfesh";
-                AppTitleBar.IconSource = layout.Sidebar ? null : TitleIcon;
-            });
+                ShapePanel();
+            }
         }
 
+        ApplyTitleBar();
         Dock.Margin = new Thickness(layout.DockSide, 0, layout.DockSide, layout.DockBottom);
-        Mini.Place(_vm.Look.MiniPlayer, width - (layout.Sidebar ? ShellLayout.SidebarColumn : 0) - (2 * layout.DockSide));
-        ContentFade.Height = Math.Max(1, layout.FadeHeight);
+        Mini.Place(_vm.Look.MiniPlayer, (width > 0 ? width : 1280) - layout.Column - (2 * layout.DockSide));
+        FadePages();
         Bar.ShowsVolumeLine = layout.VolumeLine;
         UpdateLibrarySwitcher();
-        AppHost.Metrics.Set(layout);
+        AppHost.Metrics.Set(layout, searchInBar: layout.Places == ShellPlaces.TopBar && _bar is { HasField: true });
     }
+
+    /// <summary>The pages come out from under what is above them, and are gone behind the player and the tabs.</summary>
+    private void FadePages() =>
+        _pageEdges?.Update(new EdgeBand(0, ShellLayout.TopFade), _layout.Floor > 0 ? new EdgeBand(_layout.Floor, ShellLayout.Fade) : default);
+
+    // ---- the title bar, and the top bar in its place (ADR-0050) ----
+
+    /// <summary>The top bar stands in the title bar's place, unless Now Playing or the mini player covers it.</summary>
+    private bool BarShows => _layout.Places == ShellPlaces.TopBar && !_nowPlayingOpen && !_compact;
+
+    /// <summary>
+    /// The title bar, or the top bar in its place: how high the strip is that moves the window, how much
+    /// room Windows' caption buttons take at its end, and where the notices stand.
+    /// </summary>
+    private void ApplyTitleBar()
+    {
+        if (_layout.Places == ShellPlaces.TopBar && _bar is null)
+        {
+            _bar = Optional("the top bar", MakeBar);
+        }
+
+        var bar = BarShows && _bar is not null;
+        BarHost.Visibility = Bind.Visible(_layout.Places == ShellPlaces.TopBar && !_compact);
+        TitleBarRow.Visibility = Bind.Visible(!bar);
+        AppTitleBar.Height = bar ? _layout.Strip : ShellLayout.TitleBar;
+        var caption = CaptionRoom();
+        CaptionColumn.Width = new GridLength(caption);
+        BarHost.Margin = new Thickness(ShellLayout.S3, ShellLayout.S3, caption + 8, 0);
+        PlaceNotices(bar, caption);
+        _regions?.Changed();
+    }
+
+    private TopBar MakeBar()
+    {
+        var bar = new TopBar();
+        bar.NamesChanged(new FontFamily(LookRules.FontFamily(_vm.Look)));
+        bar.Build(_vm.Look, MakeBarPlace);
+        bar.MarkIcon = AppAssets.IconPng(_vm.AppIcon, 64);
+        bar.Show(_section);
+        bar.ShowScan(_vm.IsScanning, _vm.ScanText);
+        bar.BackRequested += GoBack;
+        bar.RefreshRequested += RefreshShownPage;
+        bar.OpenFilesRequested += () => _vm.OpenFilesCommand.Execute(null);
+        bar.SearchRequested += () =>
+        {
+            if (_section != "search")
+            {
+                SelectSection("search");
+            }
+        };
+        bar.SearchLeft += () =>
+        {
+            // Out of the field, and back to the page under Search's results.
+            (ContentFrame.Content as Control)?.Focus(FocusState.Programmatic);
+            if (_section == "search")
+            {
+                GoBack();
+            }
+        };
+        bar.PartsMoved += () => _regions?.Changed();
+        BarHost.Content = bar;
+        ShowBack();
+        ShowRefresh();
+        return bar;
+    }
+
+    /// <summary>What Windows' caption buttons take at the title bar's end, in epx.</summary>
+    private double CaptionRoom()
+    {
+        var room = 138.0;
+        Optional("the caption buttons' room", () =>
+        {
+            var scale = Root.XamlRoot?.RasterizationScale ?? Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
+            if (AppWindow.TitleBar.RightInset is > 0 and var inset)
+            {
+                room = Math.Ceiling(inset / scale);
+            }
+        });
+        return room;
+    }
+
+    /// <summary>What in the title bar takes the pointer itself.</summary>
+    private IEnumerable<FrameworkElement> TitleParts() =>
+        [.. BarShows && _bar is { } bar ? bar.Parts : [BackButton, RefreshButton], Notice, GatheringNotice];
+
+    /// <summary>
+    /// The notices in the middle of the title bar, between the buttons at its ends, so that they cover no
+    /// title and no button; under the top bar, and in a window with no room between those buttons under them.
+    /// </summary>
+    private void PlaceNotices(bool bar, double caption)
+    {
+        var width = Root.ActualWidth;
+        var start = _layout.Phone ? 150 : 56;
+        var end = caption + 60;
+        var (left, right) = _layout.Phone ? (start, end) : (Math.Max(start, end), Math.Max(start, end));
+        var below = bar || width - left - right < 240;
+        Notices.Margin = below ? new Thickness(16, (bar ? _layout.Strip : ShellLayout.TitleBar) + ShellLayout.S3, 16, 0) : new Thickness(left, 5, right, 0);
+    }
+
+    private void OnNoticesSizeChanged(object sender, SizeChangedEventArgs e) => _regions?.Changed();
 
     private void OnNavigated(object sender, NavigationEventArgs e)
     {
@@ -1271,10 +1503,13 @@ public sealed partial class MainWindow : Window
     {
         var model = _refreshModel;
         var busy = model is { IsRefreshing: true };
-        RefreshButton.Visibility = model is { CanRefresh: true } && !_nowPlayingOpen ? Visibility.Visible : Visibility.Collapsed;
-        RefreshIcon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
-        RefreshRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        var there = model is { CanRefresh: true };
+        RefreshButton.Visibility = Bind.Visible(there && !_nowPlayingOpen);
+        RefreshIcon.Visibility = Bind.Visible(!busy);
+        RefreshRing.Visibility = Bind.Visible(busy);
         RefreshRing.IsActive = busy;
+        _bar?.ShowRefresh(there, busy);
+        _regions?.Changed();
     }
 
     /// <summary>The page under Now Playing and the mini player is not the one in view: it is left as it is.</summary>
@@ -1307,10 +1542,20 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// The title bar's back button goes back through the pages, and is there while there is one to go
-    /// back to. Now Playing has a button of its own that closes it (Library), so the title bar's hides
-    /// over it; Esc, Alt+Left, the keyboard's and the mouse's Back still close it.
+    /// back to (the top bar's is dimmed until then). Now Playing has a button of its own that closes it
+    /// (Library), so the title bar's hides over it; Esc, Alt+Left, the keyboard's and the mouse's Back
+    /// still close it.
     /// </summary>
-    private void ShowBack() => AppTitleBar.IsBackButtonVisible = ContentFrame.CanGoBack && !_nowPlayingOpen;
+    private void ShowBack()
+    {
+        BackButton.Visibility = Bind.Visible(ContentFrame.CanGoBack && !_nowPlayingOpen);
+        if (_bar is { } bar)
+        {
+            bar.CanGoBack = ContentFrame.CanGoBack;
+        }
+
+        _regions?.Changed();
+    }
 
     private void GoBack()
     {
@@ -1339,10 +1584,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnBackRequested(TitleBar sender, object args) => GoBack();
-
-    /// <summary>Now Playing reaches under the title bar: its stage starts below it.</summary>
-    private void OnTitleBarSizeChanged(object sender, SizeChangedEventArgs e) => NowPlaying.TopInset = e.NewSize.Height;
+    private void OnBackClick(object sender, RoutedEventArgs e) => GoBack();
 
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {

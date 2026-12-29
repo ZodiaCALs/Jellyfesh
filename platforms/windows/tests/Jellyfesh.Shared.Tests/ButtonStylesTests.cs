@@ -61,6 +61,7 @@ public class ButtonStylesTests
     [InlineData("JfStageToggleCircleStyle", 40, 16)]
     [InlineData("JfCoverCircleStyle", 40, 16)]
     [InlineData("JfPageCircleStyle", 36, 15)]
+    [InlineData("JfPlaceActionStyle", 36, 15)]
     [InlineData("JfHeartCircleStyle", 32, 13)]
     [InlineData("JfSmallTransportStyle", 32, 13)]
     [InlineData("JfSmallCircleStyle", 28, 13)]

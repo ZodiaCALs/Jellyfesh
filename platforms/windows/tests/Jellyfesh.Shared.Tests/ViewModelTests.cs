@@ -591,7 +591,7 @@ public class ViewModelTests
         var jelly = Plugin("org.jelly", PluginBadge.Official) with { Name = "Jelly", Enabled = true, Searchable = true };
         h.Core.State = CoreSnapshot.Initial with { Sources = new SourcesState(1, [sub, jelly], [], false) };
         h.Started();
-        var search = h.App.CreateSearch();
+        var search = h.App.Search;
         search.Activate();
         search.Query = "harbour";
         await search.SubmitCommand.ExecuteAsync(null);

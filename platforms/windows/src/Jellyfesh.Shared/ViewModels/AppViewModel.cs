@@ -19,6 +19,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     private bool _lyricsHidden;
     private bool _disposed;
 
+    private SearchViewModel? _search;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MiniPlayer))]
     private AppSettings _settings = AppSettings.Default;
@@ -205,7 +207,8 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     public DownloadsViewModel CreateDownloads() => new(Services);
 
-    public SearchViewModel CreateSearch() => new(Services);
+    /// <summary>Search, one for the app: its page shows it, and while the top bar shows the bar's field has its words.</summary>
+    public SearchViewModel Search => _search ??= new SearchViewModel(Services);
 
     public SourcesViewModel CreateSources() => new(Services);
 

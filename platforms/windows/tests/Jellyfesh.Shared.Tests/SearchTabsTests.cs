@@ -189,7 +189,7 @@ public class SearchTabsTests
 
     private static async Task<SearchViewModel> SearchAsync(AppHarness h, string query)
     {
-        var search = h.App.CreateSearch();
+        var search = h.App.Search;
         search.Activate();
         search.Query = query;
         await search.SubmitCommand.ExecuteAsync(null);

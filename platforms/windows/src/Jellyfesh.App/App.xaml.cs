@@ -74,6 +74,8 @@ public partial class App : Application
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Styles/Controls.xaml") });
             Startup.Step("Styles/Buttons.xaml");
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Styles/Buttons.xaml") });
+            Startup.Step("Styles/Places.xaml");
+            Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Styles/Places.xaml") });
             Startup.Step("Styles/Dialogs.xaml");
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Styles/Dialogs.xaml") });
             Startup.Step("Styles/Templates.xaml");

@@ -140,6 +140,40 @@
         </Grid>
     </DataTemplate>
 
+    <!--
+        Home's Compact layout (ADR-0050): a card as a small row, a 44 epx cover, the title over the artist,
+        and a song's length at the end, where More comes while the row is pointed at, so nothing moves. Under
+        the pointer the row has the song rows' fill, 12 short of the next column.
+    -->
+    <DataTemplate x:Key="CompactSongTemplate" x:DataType="vm:TrackItem">
+        <controls:CompactRow Opacity="{x:Bind shell:Bind.Dim(IsMissing), Mode=OneWay}" Current="{x:Bind IsCurrent, Mode=OneWay}" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
+            <Border Width="44" Height="44" CornerRadius="{th:Token Key=Artwork.RadiusList, Kind=Corner}" Background="{ThemeResource JfFill}">
+                <Image controls:Artwork.DecodeSize="88" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+            </Border>
+            <controls:RowPlayGlyph Width="44" Height="44" IsPlayable="{x:Bind IsPlayable, Mode=OneWay}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Foreground="{x:Bind shell:Bind.CurrentRowInk(IsCurrent), Mode=OneWay}" Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
+            </StackPanel>
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource JfRowTimeText}" Text="{x:Bind Duration, Mode=OneWay}" />
+            <controls:RowMoreButton Grid.Column="2" HorizontalAlignment="Right" />
+        </controls:CompactRow>
+    </DataTemplate>
+
+    <DataTemplate x:Key="CompactAlbumTemplate" x:DataType="vm:AlbumItem">
+        <controls:CompactRow AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
+            <Border Width="44" Height="44" CornerRadius="{th:Token Key=Artwork.RadiusList, Kind=Corner}" Background="{ThemeResource JfFill}">
+                <Image controls:Artwork.DecodeSize="88" controls:Artwork.Uri="{x:Bind ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+            </Border>
+            <controls:RowPlayButton Width="44" Height="44" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Style="{StaticResource JfListTitleText}" Text="{x:Bind Title, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource JfListSecondaryText}" Text="{x:Bind Subtitle, Mode=OneWay}" />
+            </StackPanel>
+            <controls:RowMoreButton Grid.Column="2" HorizontalAlignment="Right" />
+        </controls:CompactRow>
+    </DataTemplate>
+
     <!-- Artists have no images in this release: a monogram on accent-soft (COL-06). -->
     <DataTemplate x:Key="ArtistTileTemplate" x:DataType="vm:ArtistItem">
         <StackPanel Width="136" Spacing="8" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">

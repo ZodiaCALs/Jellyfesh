@@ -934,6 +934,63 @@
         <Setter Property="Margin" Value="0,0,12,16" />
     </Style>
 
+    <!--
+        Home's Compact layout (ADR-0050; Controls/CompactShelf): small rows in columns, filled column by
+        column, with the song rows' fill under the pointer in the corners of the card they are on.
+    -->
+    <Style x:Key="JfCompactRowStyle" TargetType="GridViewItem">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+
+    <Style x:Key="JfCompactShelfStyle" TargetType="GridView">
+        <Setter Property="Margin" Value="0,0,-12,0" />
+        <Setter Property="SelectionMode" Value="None" />
+        <Setter Property="IsItemClickEnabled" Value="True" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource JfCompactRowStyle}" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid ItemHeight="56" ItemWidth="272" MaximumRowsOrColumns="4" Orientation="Vertical" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerTransitions">
+            <Setter.Value>
+                <TransitionCollection />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Play over a small row's whole cover, white on the scrim (Controls/RowPlayButton). -->
+    <Style x:Key="JfCoverShadeStyle" TargetType="Button">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="{ThemeResource JfScrim}" />
+        <Setter Property="Foreground" Value="{ThemeResource JfOnAccent}" />
+        <Setter Property="CornerRadius" Value="{th:Token Key=Artwork.RadiusList, Kind=Corner}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Album tiles lift themselves on hover (Controls/AlbumTile): no system hover fill behind them. -->
     <Style x:Key="JfLiftTileStyle" TargetType="GridViewItem" BasedOn="{StaticResource JfGridTileStyle}">
         <Setter Property="Background" Value="Transparent" />

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jellyfesh.Collections;
 using Jellyfesh.Core;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 
 namespace Jellyfesh.ViewModels;
@@ -324,8 +325,16 @@ public static class TrackPlaces
 /// </summary>
 public sealed partial class HomeViewModel(ShellServices services) : PageViewModel(services)
 {
-    private const uint SectionSize = 12;
+    /// <summary>How many albums or songs a shelf has; the Compact layout shows as many as its columns hold.</summary>
+    private uint SectionSize => IsCompact ? CompactGrid.Most : 12;
+
     private ulong? _songs;
+
+    /// <summary>Settings › Appearance › Layout › Home: Compact (ADR-0050), every section as columns of small rows.</summary>
+    public bool IsCompact => S.Hub.State.Settings.HomeLayout == HomeLayout.Compact;
+
+    /// <summary>The layout the sections were read for.</summary>
+    private bool _readCompact;
 
     /// <summary>Refresh (ADR-0044): the sections read again; on phones, where Home shows For You, its shelves too.</summary>
     protected override RefreshPage? RefreshTarget => new RefreshPage.Home(ShowsForYou);
@@ -350,6 +359,7 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
 
     protected override void OnActivated()
     {
+        FollowLayout();
         if (ShowsForYou)
         {
             ForYou.Activate();
@@ -357,6 +367,15 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
     }
 
     protected override void OnNotification(CoreEvent e) => ForYou.OnNotification(e);
+
+    /// <summary>The other layout was chosen: its columns hold more than a shelf, so the sections are read again.</summary>
+    private void FollowLayout()
+    {
+        if (IsCompact != _readCompact)
+        {
+            _ = LoadAsync();
+        }
+    }
 
     partial void OnShowsForYouChanged(bool value)
     {
@@ -421,6 +440,8 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
     protected override async Task LoadCoreAsync()
     {
         var l = S.L;
+        _readCompact = IsCompact;
+        OnPropertyChanged(nameof(IsCompact));
         var statsQuery = Section(c => c.Stats());
         var addedQuery = Section(c => c.AlbumsSorted(AlbumSort.Added, true, 0, SectionSize));
         var playedQuery = Section(c => c.RecentlyPlayed(SectionSize));
@@ -464,6 +485,11 @@ public sealed partial class HomeViewModel(ShellServices services) : PageViewMode
         if (changes.HasFlag(SliceChange.Sources))
         {
             UpdateWelcome(state.Sources); // signing in to a source ends the welcome
+        }
+
+        if (changes.HasFlag(SliceChange.Settings))
+        {
+            FollowLayout();
         }
 
         if (changes.HasFlag(SliceChange.Look))

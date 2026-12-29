@@ -260,6 +260,21 @@
   <data name="Appearance_GlassStyleHint.Text" xml:space="preserve">
     <value>How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour.</value>
   </data>
+  <data name="Appearance_HomeCompact.Content" xml:space="preserve">
+    <value>Compact</value>
+  </data>
+  <data name="Appearance_HomeLayout.Text" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Appearance_HomeLayoutChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Appearance_HomeLayoutHint.Text" xml:space="preserve">
+    <value>Compact shows more of your music at once.</value>
+  </data>
+  <data name="Appearance_HomeShelves.Content" xml:space="preserve">
+    <value>Shelves</value>
+  </data>
   <data name="Appearance_Hue.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Hue</value>
   </data>
@@ -283,6 +298,9 @@
   </data>
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>Automatic uses Ice in light appearance and Steel in dark. A taskbar pin may keep the old icon until Explorer refreshes.</value>
+  </data>
+  <data name="Appearance_Layout.Text" xml:space="preserve">
+    <value>Layout</value>
   </data>
   <data name="Appearance_Light.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Light</value>
@@ -367,6 +385,24 @@
   </data>
   <data name="Appearance_ModeHint.Text" xml:space="preserve">
     <value>Light, dark, or the same as Windows.</value>
+  </data>
+  <data name="Appearance_Navigation.Text" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="Appearance_NavigationChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="Appearance_NavigationHint.Text" xml:space="preserve">
+    <value>Where the places are in a wide window.</value>
+  </data>
+  <data name="Appearance_NavigationRail.Label" xml:space="preserve">
+    <value>Icon Rail</value>
+  </data>
+  <data name="Appearance_NavigationSidebar.Label" xml:space="preserve">
+    <value>Sidebar</value>
+  </data>
+  <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
+    <value>Top Bar</value>
   </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>Panel Material</value>
@@ -1383,6 +1419,21 @@
   </data>
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>Welcome Guide…</value>
+  </data>
+  <data name="Sidebar_Bar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Library Sections</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="TitleBar_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Open Files…</value>
+  </data>
+  <data name="TopBar_OpenFiles.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open Files…</value>
   </data>
   <data name="Trial_Keep.Content" xml:space="preserve">
     <value>Keep</value>
