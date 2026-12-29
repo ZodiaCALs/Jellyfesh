@@ -14,12 +14,11 @@
 //! so either may be the one on screen.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::glib;
-use jf_core::{Command, CommandId, ItemKind, SearchGroup, SearchScope, SourceItem};
+use jf_core::{Command, ItemKind, SearchGroup, SearchScope};
 
 use crate::logic::nav::Section as Place;
 use crate::logic::search::{LIBRARY, SearchState, Section, Tab};
@@ -126,13 +125,8 @@ pub fn focus() {
     }
 }
 
-/// The favourite state of the library's songs, by kind and id, and the
-/// search they belong to.
-type Extra = (CommandId, ExtraMap);
-
 struct Search {
     state: RefCell<SearchState>,
-    extra: RefCell<Extra>,
     /// The tabs row and the tabs it shows.
     tabs_holder: gtk::Box,
     tabs_shown: RefCell<Vec<Tab>>,
@@ -200,7 +194,6 @@ pub fn page() -> adw::NavigationPage {
 
     let search = Rc::new(Search {
         state: RefCell::new(SearchState::new()),
-        extra: RefCell::new((CommandId(0), HashMap::new())),
         tabs_holder,
         tabs_shown: RefCell::new(Vec::new()),
         tab_buttons: RefCell::new(Vec::new()),
@@ -261,9 +254,6 @@ pub fn page() -> adw::NavigationPage {
             Change::Search(update) => {
                 if search.state.borrow_mut().apply(update) {
                     render(&search);
-                    if update.source == LIBRARY {
-                        enrich(&search, update.request);
-                    }
                 }
             }
             // Show More's answer, or why it failed.
@@ -274,48 +264,6 @@ pub fn page() -> adw::NavigationPage {
     });
     keep_alive(&page, search);
     page
-}
-
-/// The core's search results carry no favourite state for library songs
-/// (their covers come with them): look it up on the query thread, then
-/// redraw.
-fn enrich(search: &Rc<Search>, request: CommandId) {
-    let items: Vec<SourceItem> = search
-        .state
-        .borrow()
-        .section(LIBRARY)
-        .map(|s| {
-            let mut all = s.items.clone();
-            all.extend(s.groups.iter().flat_map(|g| g.items.iter().cloned()));
-            all
-        })
-        .unwrap_or_default();
-    let weak = Rc::downgrade(search);
-    glib::spawn_future_local(async move {
-        let extra = app()
-            .query(move |core| {
-                let mut found = HashMap::new();
-                for item in &items {
-                    let key = (item.kind, item.id.clone());
-                    if found.contains_key(&key) {
-                        continue;
-                    }
-                    if item.kind != ItemKind::Track {
-                        continue;
-                    }
-                    let id: i64 = item.id.parse().unwrap_or(0);
-                    let favorite = core.is_favorite(&jf_core::TrackRef::Library(id)).unwrap_or(false);
-                    found.insert(key, favorite);
-                }
-                found
-            })
-            .await;
-        let (Some(search), Some(extra)) = (weak.upgrade(), extra) else {
-            return;
-        };
-        search.extra.replace((request, extra));
-        render(&search);
-    });
 }
 
 fn source_name(id: &str) -> String {
@@ -413,10 +361,8 @@ fn render(search: &Rc<Search>) {
         return;
     }
     search.stack.set_visible_child_name("results");
-    let extra = search.extra.borrow();
-    let library_extra = (state.request() == Some(extra.0)).then_some(&extra.1);
     match state.tab() {
-        Tab::All => render_all(search, &state, library_extra),
+        Tab::All => render_all(search, &state),
         Tab::Library => {
             let groups = state
                 .section(LIBRARY)
@@ -426,7 +372,7 @@ fn render(search: &Rc<Search>) {
                 search.results.append(&quiet_line(&tr("No Results")));
             }
             for group in &groups {
-                render_group(&search.results, group, library_extra);
+                render_group(&search.results, group);
             }
         }
         Tab::Source(source) => render_source_tab(search, &state, &source),
@@ -435,7 +381,7 @@ fn render(search: &Rc<Search>) {
 
 /// All: the library, From Your Sources, then a link to each source whose
 /// terms keep its results apart.
-fn render_all(search: &Rc<Search>, state: &SearchState, library_extra: Option<&ExtraMap>) {
+fn render_all(search: &Rc<Search>, state: &SearchState) {
     // Nothing found, but a failure to show: No Results, then why.
     if state.found_nothing() {
         search.results.append(&quiet_line(&tr("No Results")));
@@ -443,7 +389,7 @@ fn render_all(search: &Rc<Search>, state: &SearchState, library_extra: Option<&E
     if let Some(library) = state.section(LIBRARY) {
         error_line(&search.results, library.error.as_deref());
         for kind in library.kinds() {
-            render_group(&search.results, &rows_of(library, kind), library_extra);
+            render_group(&search.results, &rows_of(library, kind));
         }
     }
     let merged = state.merged_sources();
@@ -458,7 +404,7 @@ fn render_all(search: &Rc<Search>, state: &SearchState, library_extra: Option<&E
         search.results.append(&h);
         error_line(&search.results, section.error.as_deref());
         for kind in section.kinds() {
-            render_group(&search.results, &rows_of(section, kind), None);
+            render_group(&search.results, &rows_of(section, kind));
         }
     }
     let separate = state.separate_sources();
@@ -509,7 +455,7 @@ fn render_source_tab(search: &Rc<Search>, state: &SearchState, source: &str) {
     }
     error_line(&search.results, section.error.as_deref());
     for group in section.tab_groups() {
-        render_group(&search.results, &group, None);
+        render_group(&search.results, &group);
         let kind = group.kind;
         if state.is_loading_more(source, kind) {
             let spinner = gtk::Spinner::builder()
@@ -538,8 +484,6 @@ fn render_source_tab(search: &Rc<Search>, state: &SearchState, source: &str) {
         error_line(&search.results, state.more_error(source, kind));
     }
 }
-
-type ExtraMap = HashMap<(ItemKind, String), bool>;
 
 /// A section's rows of one kind, as a group (no Show More).
 fn rows_of(section: &Section, kind: ItemKind) -> SearchGroup {
@@ -571,23 +515,15 @@ fn error_line(into: &gtk::Box, error: Option<&str>) {
 
 /// One kind of results: songs as rows, albums as cards, artists and
 /// playlists as rows that open their pages.
-pub(crate) fn render_group(into: &gtk::Box, group: &SearchGroup, extra: Option<&ExtraMap>) {
+pub(crate) fn render_group(into: &gtk::Box, group: &SearchGroup) {
     if group.items.is_empty() {
         return;
     }
-    // The hearts found for library songs.
-    let looked_up = |item: &SourceItem| {
-        let mut data = convert::source_item(item);
-        if let Some(favorite) = extra.and_then(|e| e.get(&(item.kind, item.id.clone()))) {
-            data.favorite = *favorite;
-        }
-        data
-    };
     let sub = gtk::Label::new(Some(&kind_title(group.kind)));
     sub.set_xalign(0.0);
     sub.add_css_class("kind-heading");
     into.append(&sub);
-    let items: Vec<ItemData> = group.items.iter().map(looked_up).collect();
+    let items: Vec<ItemData> = group.items.iter().map(convert::source_item).collect();
     match group.kind {
         ItemKind::Track => {
             // Plays from the row (with the group's playable songs), or opens

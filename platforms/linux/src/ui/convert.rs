@@ -8,6 +8,7 @@ use jf_core::{
 use crate::logic::format;
 use crate::ui::i18n::{tr, trc, trf, trn};
 use crate::ui::models::{ItemData, Kind, SongNames};
+use crate::ui::rowhearts;
 use crate::ui::thumbs::ArtKey;
 
 pub fn unknown_artist() -> String {
@@ -231,6 +232,9 @@ pub fn source_item(s: &SourceItem) -> ItemData {
         artist: matches!(kind, Kind::Track | Kind::Album)
             .then(|| s.subtitle.clone())
             .flatten(),
+        // Neither a search nor a source says whether a song is a favourite.
+        favorite: rowhearts::known(s.track.as_ref()),
+        asks_heart: s.kind == ItemKind::Track,
         playable: s.playable,
         source: Some(Box::new(s.clone())),
         downloaded: s.downloaded,

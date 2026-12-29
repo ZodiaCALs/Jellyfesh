@@ -43,6 +43,7 @@ use crate::logic::rows::{
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
 use crate::ui::models::{Item, ItemData, Kind, SongNames};
+use crate::ui::rowhearts;
 use crate::ui::state::{Change, app, try_app};
 use crate::ui::widgets::art::Art;
 use crate::ui::widgets::buttons::{self, Circle};
@@ -520,6 +521,7 @@ impl ListRow {
         ));
         *self.imp().item.borrow_mut() = Some((item.clone(), id));
         self.update();
+        rowhearts::ask(item);
     }
 
     pub fn unbind(&self) {
@@ -893,12 +895,13 @@ pub fn item_kind(data: &ItemData) -> jf_core::ItemKind {
 }
 
 thread_local! {
-    /// Every list row, to mark the playing one when playback changes.
+    /// Every list row, to mark the playing one when playback changes and to
+    /// ask for the hearts again when the library does.
     static ROWS: RefCell<Vec<glib::WeakRef<ListRow>>> = const { RefCell::new(Vec::new()) };
     static LISTENING: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Keeps `row` in the list of rows that follow playback.
+/// Keeps `row` in the list of rows that follow playback and favourites.
 fn register(row: &ListRow) {
     ROWS.with(|rows| {
         let mut rows = rows.borrow_mut();
@@ -911,13 +914,18 @@ fn register(row: &ListRow) {
     if !LISTENING.with(|l| l.replace(true)) {
         app().listen(|change| {
             let layout = matches!(change, Change::Layout);
-            if layout || matches!(change, Change::NowPlaying | Change::Playback | Change::Remote) {
+            let library = matches!(change, Change::Library);
+            if layout || library || matches!(change, Change::NowPlaying | Change::Playback | Change::Remote) {
                 let rows: Vec<ListRow> =
                     ROWS.with(|r| r.borrow().iter().filter_map(|w| w.upgrade()).collect());
                 for row in rows {
                     // Phones leave out the length and the links.
                     if layout {
                         row.update();
+                    } else if library {
+                        if let Some(item) = row.item() {
+                            rowhearts::ask(&item);
+                        }
                     } else {
                         row.update_playing();
                     }

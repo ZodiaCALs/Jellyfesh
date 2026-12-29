@@ -58,6 +58,9 @@ pub struct ItemData {
     pub artist: Option<String>,
     pub uid: u64,
     pub favorite: bool,
+    /// Its list does not say whether the song is a favourite: its row asks
+    /// the core (`rowhearts.rs`).
+    pub asks_heart: bool,
     /// False for missing files and items a source will not play here.
     pub playable: bool,
     pub source: Option<Box<SourceItem>>,
@@ -128,6 +131,20 @@ impl Item {
     pub fn set_data(&self, data: Option<ItemData>) {
         *self.imp().data.borrow_mut() = data;
         self.emit_by_name::<()>("changed", &[]);
+    }
+
+    /// Whether the item's song is a favourite, once known. Without a change
+    /// nothing is told, so its row is not drawn again.
+    pub fn set_favorite(&self, track: &TrackRef, favorite: bool) {
+        let changed = match self.imp().data.borrow_mut().as_mut() {
+            Some(d) if d.track.as_ref() == Some(track) => {
+                std::mem::replace(&mut d.favorite, favorite) != favorite
+            }
+            _ => false,
+        };
+        if changed {
+            self.emit_by_name::<()>("changed", &[]);
+        }
     }
 
     /// Calls `f` whenever the data changes.
