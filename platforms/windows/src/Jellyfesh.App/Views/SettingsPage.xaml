@@ -1075,10 +1075,11 @@
                             <TextBlock x:Uid="Downloads_Quality" Style="{StaticResource CardHeading}" Text="Quality" />
                             <RadioButtons x:Uid="Downloads_QualityChoice" AutomationProperties.Name="Quality" SelectedIndex="{x:Bind ViewModel.Downloads.QualityIndex, Mode=TwoWay}">
                                 <RadioButton x:Uid="Downloads_OriginalChoice" AutomationProperties.Name="Original">
-                                    <StackPanel Spacing="2">
+                                    <!-- Beside the name where it fits: WinUI makes every choice as high as the highest. -->
+                                    <controls:WrapPanel LineSpacing="2" Spacing="8">
                                         <TextBlock x:Uid="Downloads_Original" Style="{StaticResource JfBodyText}" Text="Original" />
-                                        <TextBlock x:Uid="Downloads_OriginalHint" Style="{StaticResource JfSecondaryBodyText}" Text="The file exactly as your server keeps it." TextWrapping="Wrap" />
-                                    </StackPanel>
+                                        <TextBlock x:Uid="Downloads_OriginalHint" Margin="0,1,0,0" Style="{StaticResource JfSecondaryBodyText}" Text="The file exactly as your server keeps it." TextWrapping="Wrap" />
+                                    </controls:WrapPanel>
                                 </RadioButton>
                                 <RadioButton x:Uid="Downloads_High" Content="High" />
                                 <RadioButton x:Uid="Downloads_Normal" Content="Normal" />
