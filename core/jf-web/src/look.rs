@@ -124,7 +124,7 @@ impl LookSnapshot {
 /// schema as the package wrote it and its settings.
 pub fn font_family(schema: &str, settings: &serde_json::Value) -> Option<String> {
     let schema =
-        jf_plugin_model::schema::SettingsSchema::parse_with(schema, jf_plugin_model::schema::Profile::V1_6)
+        jf_plugin_model::schema::SettingsSchema::parse_with(schema, jf_plugin_model::schema::Profile::LATEST)
             .ok()?;
     schema.font_family(settings)
 }
@@ -390,5 +390,14 @@ mod tests {
             None
         );
         assert_eq!(font_family("{}", &serde_json::json!({})), None);
+        // Beside shortcut keys (plugin API 1.7), as Customize has it.
+        let schema = r#"{"type": "object", "properties": {
+            "typeface": {"type": "string", "format": "font",
+                "oneOf": [{"const": "system", "title": "System"}], "default": "system"},
+            "shortcut_mute": {"type": "string", "format": "shortcut", "x-jf-command": "mute", "default": ""}}}"#;
+        assert_eq!(
+            font_family(schema, &serde_json::json!({"typeface": "Inter"})).as_deref(),
+            Some("Inter")
+        );
     }
 }

@@ -96,6 +96,11 @@ describe('the page’s keys', () => {
     expect(caps(page, 'shuffle')).toEqual([]);
     expect(commandOf(page, press('s', 'KeyS', 'c'))).toBeUndefined();
     expect(pluginInputs(jf, SCHEMA, { corners: 2 })).toEqual({ font: null, shortcuts: {} });
+    // Beside the font Typeface names, which is read from the same settings.
+    expect(pluginInputs(jf, SCHEMA, { typeface: 'Avenir Next', shortcut_like: 'Ctrl+Shift+K' })).toEqual({
+      font: 'Avenir Next',
+      shortcuts: { like: 'Ctrl+Shift+K' },
+    });
     expect(JSON.parse(lookInputs(settings(), true, null, undefined, true))).toMatchObject({ mac: true, shortcuts: {}, font_family: null });
   });
 });
