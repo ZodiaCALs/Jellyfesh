@@ -199,5 +199,11 @@ struct ScreenshotScene {
             model.handle([.sources(PluginGuideSample.sources)])
             model.pluginGuide.show()
         },
+        // Cards on a sheet: a quiet fill with a soft edge.
+        ScreenshotScene(name: "get-info-sheet-light", inOwnWindow: true) { model, sample, _ in
+            // A scene is set up twice in the app's own window: the second request would be another sheet.
+            guard model.router.infoRequest == nil else { return }
+            model.router.infoRequest = InfoRequest.song(TrackItem(song: sample.songs[1], favorite: false), sourceName: nil)
+        },
     ]
 }

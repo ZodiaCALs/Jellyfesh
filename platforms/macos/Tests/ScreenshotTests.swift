@@ -281,6 +281,7 @@ final class ScreenshotTests: XCTestCase {
         props?.pointedLyric = nil
         props?.locale = Locale(identifier: "en")
         if model.pluginGuide.shown { model.pluginGuide.close(settings: model.settings) }
+        model.router.infoRequest = nil
         model.router.showNowPlaying(false, reduceMotion: true)
         model.search.text = ""
         model.search.clear()
