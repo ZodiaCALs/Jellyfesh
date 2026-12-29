@@ -739,6 +739,8 @@
                             <GridView
                                 x:Name="IconGrid"
                                 x:Uid="Appearance_IconChoice"
+                                Margin="-4,-4,0,0"
+                                Padding="4,4,0,10"
                                 AutomationProperties.Name="App Icon"
                                 ItemsSource="{x:Bind ViewModel.Icons}"
                                 SelectionChanged="OnIconChanged"

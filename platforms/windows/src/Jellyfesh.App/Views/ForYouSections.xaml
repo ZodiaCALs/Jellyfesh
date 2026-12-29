@@ -71,27 +71,14 @@
                         </StackPanel>
                         <!-- Its items: one line of covers that scrolls sideways, as on Discover. -->
                         <GridView
-                            Height="232"
                             AutomationProperties.Name="{x:Bind Title}"
-                            IsItemClickEnabled="True"
                             ItemClick="OnItemClick"
-                            ItemContainerStyle="{StaticResource JfGridTileStyle}"
                             ItemTemplateSelector="{StaticResource Tiles}"
                             ItemsSource="{x:Bind Shelf.Items}"
                             Loaded="OnListLoaded"
-                            ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                            ScrollViewer.HorizontalScrollMode="Enabled"
-                            ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                            ScrollViewer.VerticalScrollMode="Disabled"
-                            SelectionMode="None"
+                            Style="{StaticResource JfShelfStyle}"
                             Tag="{x:Bind}"
-                            Visibility="{x:Bind shell:Bind.Visible(HasItems)}">
-                            <GridView.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <ItemsStackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </GridView.ItemsPanel>
-                        </GridView>
+                            Visibility="{x:Bind shell:Bind.Visible(HasItems)}" />
                     </StackPanel>
                 </DataTemplate>
             </ItemsRepeater.ItemTemplate>

@@ -53,24 +53,12 @@
                     <GridView
                         x:Name="AlbumShelf"
                         x:Uid="Artist_AlbumList"
-                        Height="252"
+                        Height="256"
                         AutomationProperties.Name="Albums"
-                        IsItemClickEnabled="True"
                         ItemClick="OnAlbumClick"
-                        ItemContainerStyle="{StaticResource JfGridTileStyle}"
                         ItemTemplate="{StaticResource AlbumTileTemplate}"
                         ItemsSource="{x:Bind ViewModel.Albums}"
-                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                        ScrollViewer.HorizontalScrollMode="Enabled"
-                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                        ScrollViewer.VerticalScrollMode="Disabled"
-                        SelectionMode="None">
-                        <GridView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsStackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </GridView.ItemsPanel>
-                    </GridView>
+                        Style="{StaticResource JfShelfStyle}" />
                 </StackPanel>
                 <TextBlock x:Uid="Artist_SongsHeading" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Songs" />
             </StackPanel>

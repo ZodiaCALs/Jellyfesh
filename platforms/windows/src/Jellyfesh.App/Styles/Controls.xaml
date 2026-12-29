@@ -942,8 +942,42 @@
     </Style>
 
     <!--
+        A shelf: one line of covers that scrolls sideways inside a page (Home, For You, Discover, an artist's
+        albums). It begins 4 before and above its covers, so that the keyboard's ring, which goes 3 around one,
+        shows whole at the first.
+    -->
+    <Style x:Key="JfShelfStyle" TargetType="GridView">
+        <Setter Property="Height" Value="236" />
+        <Setter Property="Margin" Value="-4,-4,0,0" />
+        <Setter Property="Padding" Value="4,4,0,10" />
+        <Setter Property="SelectionMode" Value="None" />
+        <Setter Property="IsItemClickEnabled" Value="True" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource JfGridTileStyle}" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Enabled" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <!-- No theme transitions of the rows' own: they show with the page (below, ADR-0045). -->
+        <Setter Property="ItemContainerTransitions">
+            <Setter.Value>
+                <TransitionCollection>
+                    <ReorderThemeTransition />
+                </TransitionCollection>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
         Home's Compact layout (ADR-0050; Controls/CompactShelf): small rows in columns, filled column by
-        column, with the song rows' fill under the pointer in the corners of the card they are on.
+        column, with the song rows' fill under the pointer in the corners of the card they are on, and
+        their ring inside the row (a tile's is around it, where the shelf's edge would cut it).
     -->
     <Style x:Key="JfCompactRowStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
         <Setter Property="Margin" Value="0" />
@@ -952,6 +986,7 @@
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualMargin" Value="1" />
     </Style>
 
     <!-- Padding 0: WinUI's grids keep 10 below, which is a row less here. -->
@@ -1011,7 +1046,7 @@
         theme transitions of its own: each slid in as it first appeared, after the page's own rise, and
         faded in again as its content arrived, so a page settled long after it showed. Rows still make
         room while one is dragged to a new place (the queue, a playlist). A list with a style of its
-        own (ShelfStyle, InlineListStyle) sets the same. Not BasedOn a named default style: like those,
+        own (JfShelfStyle, InlineListStyle) sets the same. Not BasedOn a named default style: like those,
         these set one property, and the rest comes from the control's own default style.
     -->
     <Style TargetType="ListView">

@@ -2,6 +2,7 @@ using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using VirtualKey = Windows.System.VirtualKey;
 
@@ -56,12 +57,14 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         await shapes.CheckAsync(window, "Compact Home");
         CheckCompactHome();
         await shots.CaptureAsync(window, "home-compact");
+        await RingAsync("home-compact-focus");
         window.ResizeForSmokeTest(600, 860);
         await Task.Delay(1500);
         CheckCompactHome();
         await shots.CaptureAsync(window, "home-compact-phone");
         window.ResizeForSmokeTest(1280, 860);
         await SetAsync(s => s with { HomeLayout = HomeLayout.Shelves });
+        await RingAsync("home-focus");
 
         await ListNoticesAsync();
 
@@ -94,6 +97,20 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         await shots.CaptureAsync(window, "list-rest-phone");
         list.CloseCommand.Execute(null);
         window.ResizeForSmokeTest(1280, 860);
+    }
+
+    /// <summary>The keyboard on the first cover or row of Home: the ring around it shows whole.</summary>
+    private async Task RingAsync(string name)
+    {
+        if (shots.ForWords || window.ShownPage is not JfPage home)
+        {
+            return;
+        }
+
+        Visuals.All<GridViewItem>(home).First(entry => entry is { ActualWidth: > 0, ActualHeight: > 0 }).Focus(FocusState.Keyboard);
+        await SmokeTest.FramesAsync(2);
+        await shots.CaptureAsync(window, name);
+        home.TakeFocus();
     }
 
     /// <summary>Every entry a section of Compact Home holds shows: none stands below its section or beside it.</summary>

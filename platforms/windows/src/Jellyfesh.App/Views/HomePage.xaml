@@ -15,35 +15,6 @@
     xmlns:views="using:Jellyfesh.App.Views"
     NavigationCacheMode="Enabled">
 
-    <Page.Resources>
-        <!-- A row of album tiles that scrolls sideways inside the page. -->
-        <Style x:Key="ShelfStyle" TargetType="GridView">
-            <Setter Property="Height" Value="232" />
-            <Setter Property="SelectionMode" Value="None" />
-            <Setter Property="IsItemClickEnabled" Value="True" />
-            <Setter Property="ItemContainerStyle" Value="{StaticResource JfGridTileStyle}" />
-            <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Enabled" />
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
-            <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="ItemsPanel">
-                <Setter.Value>
-                    <ItemsPanelTemplate>
-                        <ItemsStackPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </Setter.Value>
-            </Setter>
-            <!-- No theme transitions of the rows' own: they show with the page (Styles/Controls.xaml, ADR-0045). -->
-            <Setter Property="ItemContainerTransitions">
-                <Setter.Value>
-                    <TransitionCollection>
-                        <ReorderThemeTransition />
-                    </TransitionCollection>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Page.Resources>
-
     <ScrollViewer>
         <StackPanel x:Name="SectionsPanel" Padding="{x:Bind Layout.ScrollPadding, Mode=OneWay}" Spacing="28">
             <StackPanel Spacing="4">
@@ -72,7 +43,7 @@
 
             <StackPanel x:Name="RecentlyAddedSection" Spacing="8" Visibility="{x:Bind shell:Bind.VisibleIfAnyAnd(ViewModel.RecentlyAdded.Count, ViewModel.ShowsRecentlyAdded), Mode=OneWay}">
                 <TextBlock x:Uid="Home_RecentlyAdded" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Recently Added" />
-                <GridView x:Name="AddedShelf" x:Uid="Home_RecentlyAddedList" Height="252" AutomationProperties.Name="Recently Added" ItemClick="OnAlbumClick" ItemTemplate="{StaticResource AlbumTileTemplate}" ItemsSource="{x:Bind ViewModel.RecentlyAdded}" Style="{StaticResource ShelfStyle}" Visibility="{x:Bind shell:Bind.Collapsed(ViewModel.IsCompact), Mode=OneWay}" />
+                <GridView x:Name="AddedShelf" x:Uid="Home_RecentlyAddedList" Height="256" AutomationProperties.Name="Recently Added" ItemClick="OnAlbumClick" ItemTemplate="{StaticResource AlbumTileTemplate}" ItemsSource="{x:Bind ViewModel.RecentlyAdded}" Style="{StaticResource JfShelfStyle}" Visibility="{x:Bind shell:Bind.Collapsed(ViewModel.IsCompact), Mode=OneWay}" />
                 <Border Padding="8" Style="{StaticResource JfCardStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsCompact), Mode=OneWay}">
                     <controls:CompactShelf x:Name="AddedColumns" x:Uid="Home_RecentlyAddedList" AutomationProperties.Name="Recently Added" ItemClick="OnAlbumClick" ItemTemplate="{StaticResource CompactAlbumTemplate}" Source="{x:Bind ViewModel.RecentlyAdded}" />
                 </Border>
