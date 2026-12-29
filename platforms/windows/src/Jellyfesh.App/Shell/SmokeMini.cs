@@ -2,7 +2,6 @@ using Jellyfesh.App.Platform;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Input;
 
 namespace Jellyfesh.App.Shell;
 
@@ -32,7 +31,7 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         {
             if (SmokeDesktop.IsThere)
             {
-                await ProbeAsync(mini);
+                await SmokeProbe.MiniAsync(mini);
             }
 
             await PicturesAsync(mini);
@@ -53,40 +52,6 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         window.ExitCompact();
         await SmokeTest.UntilAsync(() => window.MiniPlayerShown is null && window.IsShownForSmokeTest, "the app's window comes back");
         await SmokeTest.FramesAsync(3);
-    }
-
-    /// <summary>For the log: whether the pointer reaches the window, and what is there, as it is and with one thing after another changed.</summary>
-    private static async Task ProbeAsync(MiniPlayerWindow mini)
-    {
-        var seen = 0;
-        mini.View.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler((_, _) => seen++), true);
-        mini.View.AddHandler(UIElement.PointerEnteredEvent, new PointerEventHandler((_, _) => seen++), true);
-        async Task TryAsync(string what)
-        {
-            SmokeDesktop.Park();
-            await Task.Delay(300);
-            seen = 0;
-            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.6, 0.3);
-            await SmokeDesktop.PointAtAsync(mini.Handle, mini.View, 0.65, 0.4);
-            AppLog.Write($"smoke test: the mini player {what}: {seen} pointer events; {SmokeDesktop.UnderPointer()}");
-            SmokeDesktop.Park();
-        }
-
-        AppLog.Write($"smoke test: the mini player's window: {SmokeDesktop.Inside(mini.Handle)}");
-        await TryAsync("as it is");
-        Win32.SetForegroundWindow(mini.Handle);
-        await TryAsync("in front");
-        var style = Win32.GetWindowLongPtr(mini.Handle, Win32.GWL_EXSTYLE);
-        Win32.SetWindowLongPtr(mini.Handle, Win32.GWL_EXSTYLE, style & ~0x08000000);
-        await TryAsync("that may be activated");
-        mini.Activate();
-        await TryAsync("activated");
-        var backdrop = mini.SystemBackdrop;
-        mini.SystemBackdrop = null;
-        await TryAsync("not clear");
-        mini.SystemBackdrop = backdrop;
-        Win32.SetWindowLongPtr(mini.Handle, Win32.GWL_EXSTYLE, style);
-        await TryAsync("as it was");
     }
 
     private async Task PicturesAsync(MiniPlayerWindow mini)
