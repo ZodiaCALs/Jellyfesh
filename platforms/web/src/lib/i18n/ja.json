@@ -712,5 +712,19 @@
   "Bar": "バー",
   "mini|Size": "サイズ",
   "Drag the mini player’s edge for any other size.": "ミニプレーヤーの端をドラッグすると、好きな大きさにできます。",
-  "Open Jellyfesh": "Jellyfesh を開く"
+  "Open Jellyfesh": "Jellyfesh を開く",
+  "Press the keys…": "キーを押してください…",
+  "No Key": "キーなし",
+  "Replace": "置き換える",
+  "{keys} is used for {command}.": "{keys} は「{command}」に使われています。",
+  "Jellyfesh can’t use this key.": "このキーは使えません。",
+  "{keys} is for editing text.": "{keys} は文字の編集に使うキーです。",
+  "{keys} is for moving around in Jellyfesh.": "{keys} は Jellyfesh の操作に使うキーです。",
+  "Your system uses {keys}.": "{keys} はシステムが使うキーです。",
+  "Your browser uses {keys}.": "{keys} はブラウザが使うキーです。",
+  "Jellyfesh uses {keys} for something else.": "{keys} は Jellyfesh のほかの操作に使われています。",
+  "Stop": "停止",
+  "shortcut|Add to Favourites": "お気に入りに追加",
+  "Changes the shortcut key.": "ショートカットキーを変更します。",
+  "Esc cancels, {backspace} removes the key.": "Esc でキャンセル、{backspace} でキーをなしにします。"
 }

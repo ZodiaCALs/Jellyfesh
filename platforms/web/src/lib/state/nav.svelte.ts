@@ -75,7 +75,7 @@ export class Nav {
   info = $state.raw<{ plugin: string; item: Item } | null>(null);
   /** For each page, the card that opened the page above it, and the one after that card. */
   private returns = new WeakMap<Route, { key: string; nth: number; next: string | null }>();
-  /** The Refresh of the page on screen (ADR-0044), which Shift+R presses; its button sets it. */
+  /** The Refresh of the page on screen (ADR-0044), which its shortcut key presses; its button sets it. */
   private refresher: (() => void) | null = null;
   /** The browser is going back to the results (openSearch). */
   private returning = false;
@@ -88,9 +88,10 @@ export class Nav {
     };
   }
 
-  /** Shift+R: presses the Refresh of the page on screen, if it has one. */
-  refreshPage() {
+  /** Refresh's key: presses the Refresh of the page on screen; false where it has none. */
+  refreshPage(): boolean {
     this.refresher?.();
+    return this.refresher !== null;
   }
 
   constructor() {

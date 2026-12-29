@@ -29,8 +29,10 @@
   import TopBar from './components/TopBar.svelte';
   import { type App as AppState, provideApp } from './lib/app';
   import { t } from './lib/i18n/index.svelte';
+  import { repeats, runCommand } from './lib/commands';
+  import type { ShortcutCommand } from './lib/core/types';
+  import { followLayout, MAC, pressedKey } from './lib/keys';
   import { bottomPlayer } from './lib/look';
-  import { toggleTranslations } from './lib/nowPlaying';
   import { hasSearch, libraryPlaces, phoneTabs, placesAt } from './lib/places';
   import { LIBRARY_PLACES, type Tab } from './lib/state/nav.svelte';
   import { sheets } from './lib/state/sheets.svelte';
@@ -135,14 +137,15 @@
    *  field, or Search's page, whose own field takes the focus. */
   let searching = $state(false);
   $effect(() => {
-    if (!searching || nav.nowPlaying) return;
+    if (!searching) return;
+    if (nav.nowPlaying) {
+      nav.closeNowPlaying();
+      return;
+    }
     searching = false;
     if (searchInBar) void topBar?.focusSearch();
     else nav.switchTab('search');
   });
-
-  /** macOS keeps ⌘M for minimising, so the mini player is ⌥⌘M there (docs/ui.md, Keyboard). */
-  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
   /** A menu or other popover that is open: Esc closes it and nothing else. */
   function popoverOpen(): boolean {
@@ -153,77 +156,33 @@
     }
   }
 
+  // The shortcut keys (docs/shortcut-keys.md, ADR-0052): the look has them, the core says which command a
+  // press is for, and the page carries it out.
+  followLayout();
+  const shortcuts = $derived(JSON.stringify(app.look.value.shortcuts));
+
+  /** Whether the control with the focus takes this key: Space presses it, an arrow with Shift moves a
+   *  slider, a character is for a list that searches as one types. Keys with Ctrl, Alt or ⌘ are the page's. */
+  function controlTakes(event: KeyboardEvent): boolean {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    const element = event.target as HTMLElement;
+    if (event.key === ' ') return element.closest('button, a, [role="slider"], [role="switch"], summary') !== null;
+    if (event.shiftKey && event.key.startsWith('Arrow')) return element.closest('[role="slider"], input') !== null;
+    // Esc: a menu took it (and closed), or an open one is about to close with it.
+    if (event.key === 'Escape') return event.defaultPrevented || popoverOpen();
+    return event.defaultPrevented;
+  }
+
   function key(event: KeyboardEvent) {
-    const mod = event.ctrlKey || event.metaKey;
-    if (event.key === 'Escape') {
-      // A menu took it (and closed), or a popover is about to close with it.
-      if (event.defaultPrevented || popoverOpen()) return;
-      if (nav.nowPlaying) {
-        nav.closeNowPlaying();
-        event.preventDefault();
-      } else if (nav.stack.length > 1 && !document.querySelector('dialog[open]')) {
-        nav.back();
-        event.preventDefault();
-      }
-      return;
-    }
-    if (typing(event.target)) return;
-    if (event.key === ' ' && !mod && !event.shiftKey) {
-      const element = event.target as HTMLElement;
-      if (element.closest('button, a, [role="slider"], [role="switch"], summary')) return;
-      player.toggle();
-      event.preventDefault();
-      return;
-    }
-    // Show Translations: T, while the song playing has a translation (ADR-0038 §2; browsers keep
-    // Ctrl+T and Ctrl+Shift+T for their tabs).
-    if (event.code === 'KeyT' && !mod && !event.altKey && !event.shiftKey) {
-      if (toggleTranslations(app)) event.preventDefault();
-      return;
-    }
-    // Refresh (ADR-0044): Shift+R presses the page's Refresh. Ctrl+R is Repeat here, and the
-    // browser keeps its own reload (F5, Ctrl+Shift+R).
-    if (event.shiftKey && !mod && !event.altKey && event.code === 'KeyR') {
-      nav.refreshPage();
-      event.preventDefault();
-      return;
-    }
-    if (event.shiftKey && !mod && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
-      if ((event.target as HTMLElement).closest('[role="slider"], input')) return;
-      player.seek(player.positionMs + (event.key === 'ArrowRight' ? 5000 : -5000));
-      event.preventDefault();
-      return;
-    }
-    // Open Mini Player: Ctrl+M (⌥⌘M on macOS), where the browser has picture-in-picture windows.
-    if (mod && event.code === 'KeyM' && !event.shiftKey && event.altKey === MAC) {
-      if (app.miniPlayer.supported) void app.miniPlayer.toggle();
-      event.preventDefault();
-      return;
-    }
-    if (!mod || event.altKey) return;
-    const actions: Record<string, () => void> = {
-      ArrowRight: () => player.next(),
-      ArrowLeft: () => player.previous(),
-      ArrowUp: () => player.stepVolume(1),
-      ArrowDown: () => player.stepVolume(-1),
-      s: () => player.setShuffle(!player.queue.shuffle),
-      r: () => player.cycleRepeat(),
-      p: () => (nav.nowPlaying ? nav.closeNowPlaying() : nav.openNowPlaying()),
-      l: () => nav.openNowPlaying('lyrics'),
-      u: () => nav.openNowPlaying('queue'),
-      f: () => {
-        nav.closeNowPlaying();
-        searching = true;
-      },
-      ',': () => {
-        nav.closeNowPlaying();
-        nav.switchTab('settings');
-      },
-    };
-    const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-    if (!action) return;
-    action();
-    event.preventDefault();
+    if (event.isComposing || controlTakes(event)) return;
+    const press = pressedKey(app.jf, event, MAC);
+    const command = app.jf.shortcut_for(shortcuts, press, typing(event.target)) as ShortcutCommand | undefined;
+    if (!command) return;
+    // Held down, most commands act once; the page takes the key all the same.
+    const done =
+      (event.repeat && !repeats(command)) ||
+      runCommand(app, command, { search: () => (searching = true), covered: document.querySelector('dialog[open]') !== null });
+    if (done) event.preventDefault();
   }
 </script>
 

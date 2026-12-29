@@ -512,8 +512,9 @@ export interface SettingSpec {
   description?: string;
   default?: unknown;
   enum?: string[];
-  /** Profile 1.2: `color` is `#RRGGBB` (a colour well); profile 1.6: `font`, a font picker (ADR-0039). */
-  format?: 'uri' | 'email' | 'color' | 'font';
+  /** Profile 1.2: `color` is `#RRGGBB` (a colour well); profile 1.6: `font`, a font picker (ADR-0039);
+   *  profile 1.7: `shortcut`, the key of the command `x-jf-command` names (ADR-0052). */
+  format?: 'uri' | 'email' | 'color' | 'font' | 'shortcut';
   minLength?: number;
   maxLength?: number;
   minimum?: number;
@@ -527,7 +528,88 @@ export interface SettingSpec {
   uniqueItems?: boolean;
   /** Profile 1.2: consecutive settings with the same group share a heading. */
   'x-jf-group'?: string;
+  /** Profile 1.7, with `format: shortcut`: the command whose key it is. */
+  'x-jf-command'?: string;
 }
+
+// ---- shortcut keys (jf_plugin_model::shortcuts; ADR-0052) ---------------------------------------
+
+/** What a key can do (`ShortcutCommand`; the web has no Downloads). */
+export type ShortcutCommand =
+  | 'play_pause'
+  | 'stop'
+  | 'next'
+  | 'previous'
+  | 'skip_forward'
+  | 'skip_back'
+  | 'volume_up'
+  | 'volume_down'
+  | 'mute'
+  | 'shuffle'
+  | 'repeat'
+  | 'like'
+  | 'now_playing'
+  | 'lyrics'
+  | 'queue'
+  | 'translations'
+  | 'desktop_lyrics'
+  | 'mini_player'
+  | 'refresh'
+  | 'home'
+  | 'for_you'
+  | 'albums'
+  | 'artists'
+  | 'songs'
+  | 'playlists'
+  | 'favourites'
+  | 'search'
+  | 'sources'
+  | 'settings'
+  | 'back';
+
+export interface ShortcutChord {
+  /** The text that is stored (`Ctrl+Shift+K`); never shown. */
+  text: string;
+  /** The key caps to show, in order; only `Space` is a word to translate. */
+  caps: string[];
+  ctrl: boolean;
+  cmd: boolean;
+  alt: boolean;
+  shift: boolean;
+  key: string;
+  while_typing: boolean;
+}
+
+/** A command and the keys it has now: the one to show first; none when it has none. */
+export interface Shortcut {
+  command: ShortcutCommand;
+  group: 'playback' | 'view' | 'go';
+  chords: ShortcutChord[];
+  /** They are not the page's own. */
+  changed: boolean;
+}
+
+/** A shortcut setting's row in its plugin's form. */
+export interface ShortcutRow {
+  setting: string;
+  shortcut: Shortcut;
+}
+
+/** A setting to change, and its new value. */
+export interface ShortcutChange {
+  setting: string;
+  value: string;
+}
+
+export type ShortcutRefusal = 'unknown_key' | 'text_editing' | 'navigation' | 'system' | 'browser' | 'app';
+
+/** What comes of a key pressed in a row, or of Use Default. */
+export type ShortcutAnswer =
+  | { type: 'waiting' }
+  | { type: 'cancelled' }
+  | { type: 'done'; changes: ShortcutChange[] }
+  | { type: 'in_use'; chord: ShortcutChord; by: ShortcutCommand; changes: ShortcutChange[] }
+  | { type: 'refused'; chord: ShortcutChord | null; reason: ShortcutRefusal };
 
 export interface SettingsSchema {
   title?: string;

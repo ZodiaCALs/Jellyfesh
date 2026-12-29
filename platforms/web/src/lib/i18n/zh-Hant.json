@@ -712,5 +712,19 @@
   "Bar": "橫條",
   "mini|Size": "大小",
   "Drag the mini player’s edge for any other size.": "拖曳迷你播放器的邊緣即可調成其他大小。",
-  "Open Jellyfesh": "開啟 Jellyfesh"
+  "Open Jellyfesh": "開啟 Jellyfesh",
+  "Press the keys…": "請按下按鍵…",
+  "No Key": "無按鍵",
+  "Replace": "取代",
+  "{keys} is used for {command}.": "{keys} 已用於「{command}」。",
+  "Jellyfesh can’t use this key.": "無法使用此按鍵。",
+  "{keys} is for editing text.": "{keys} 用於編輯文字。",
+  "{keys} is for moving around in Jellyfesh.": "{keys} 用於在 Jellyfesh 中瀏覽。",
+  "Your system uses {keys}.": "{keys} 已被系統使用。",
+  "Your browser uses {keys}.": "{keys} 已被瀏覽器使用。",
+  "Jellyfesh uses {keys} for something else.": "Jellyfesh 已將 {keys} 用於其他操作。",
+  "Stop": "停止",
+  "shortcut|Add to Favourites": "加入最愛",
+  "Changes the shortcut key.": "更改快捷鍵。",
+  "Esc cancels, {backspace} removes the key.": "按 Esc 取消，按 {backspace} 移除按鍵。"
 }

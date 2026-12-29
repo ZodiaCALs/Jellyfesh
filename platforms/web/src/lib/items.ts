@@ -499,17 +499,23 @@ export function nowPlayingMenu(app: App, row: Row | null, toast: (text: string) 
   }
   // At the end, as in the apps: the setting as a check item.
   if (row && app.desktopLyrics.supported) {
-    const on = app.settings.value.desktop_lyrics;
     menu.push({
       label: t('Desktop Lyrics'),
-      checked: on && app.desktopLyrics.shown,
-      action: () => {
-        if (on && !app.desktopLyrics.shown) void app.desktopLyrics.show();
-        else app.settings.update((d) => (d.desktop_lyrics = !on));
-      },
+      checked: app.settings.value.desktop_lyrics && app.desktopLyrics.shown,
+      action: () => void toggleDesktopLyrics(app),
     });
   }
   return menu;
+}
+
+/** Desktop Lyrics on or off, from a click or a key (the browser's rule for its window); shows the window
+ *  when the setting is on without it. False where the browser has no such windows. */
+export function toggleDesktopLyrics(app: App): boolean {
+  if (!app.desktopLyrics.supported) return false;
+  const on = app.settings.value.desktop_lyrics;
+  if (on && !app.desktopLyrics.shown) void app.desktopLyrics.show();
+  else app.settings.update((d) => (d.desktop_lyrics = !on));
+  return true;
 }
 
 /** Every song in a container (first pages), for Play, Shuffle, Add to Playlist… and the queue commands. */
