@@ -74,8 +74,9 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <ScrollViewer x:Name="PlacesView" VerticalAlignment="Top" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-                            <StackPanel x:Name="Places" x:Uid="Sidebar_Places" AutomationProperties.Name="Library Sections" />
+                        <!-- 3 larger all round than the places: the ring around one, which goes that far, shows whole. -->
+                        <ScrollViewer x:Name="PlacesView" Margin="-3" VerticalAlignment="Top" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="Places" x:Uid="Sidebar_Places" Margin="3" AutomationProperties.Name="Library Sections" />
                         </ScrollViewer>
                         <StackPanel x:Name="ScanPanel" Grid.Row="1" Padding="12,8,12,4" SizeChanged="OnSidebarSizeChanged" Spacing="6" Visibility="Collapsed">
                             <ProgressBar x:Name="ScanBar" IsIndeterminate="True" />

@@ -1339,7 +1339,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         }
 
         Places.Spacing = rows.Gap;
-        PlacesView.Height = rows.ListHeight;
+        PlacesView.Height = rows.ListHeight + Places.Margin.Top + Places.Margin.Bottom;
         Foot.Spacing = rows.Gap;
         Foot.Margin = new Thickness(0, rows.Gap, 0, 0);
     }
