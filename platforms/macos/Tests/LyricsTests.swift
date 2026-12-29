@@ -122,13 +122,16 @@ final class LyricPlaceTests: XCTestCase {
             }
         }
         let cases = try XCTUnwrap(json("tests/contract/lyrics-cursor.json")["cases"] as? [[String: Any]])
-        for name in ["lrc/basic", "lrc/enhanced_words", "lrc/pauses"] {
+        // With the length its song has in the contract (core/jf-lyrics/tests/contract.rs), if any.
+        let songs: [(name: String, endMs: UInt32?)] = [("lrc/basic", nil), ("lrc/enhanced_words", nil),
+                                                       ("lrc/pauses", 45_000)]
+        for (name, endMs) in songs {
             let document = try json("core/jf-lyrics/tests/golden/\(name).json")
             let lines = try XCTUnwrap(document["lines"] as? [[String: Any]]).map {
                 Fixture.line($0["text"] as? String ?? "", ms($0["start_ms"]), ms($0["end_ms"]),
                              words: words($0["words"]), background: words($0["background"]))
             }
-            let timeline = TimedLyrics(lines).timeline
+            let timeline = TimedLyrics(lines, endMs: endMs).timeline
             let recorded = try XCTUnwrap(cases.first { $0["name"] as? String == "\(name).lrc" })
             for query in try XCTUnwrap(recorded["queries"] as? [[String: Any]]) {
                 let t = try XCTUnwrap(ms(query["t"]))
