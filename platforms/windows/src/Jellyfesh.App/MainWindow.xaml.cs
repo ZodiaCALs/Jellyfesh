@@ -224,7 +224,7 @@ public sealed partial class MainWindow : Window
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall; // its buttons as high as ours beside them
-            _regions = new TitleRegions(AppWindow.Id, Root, TitleParts);
+            _regions = new TitleRegions(this, Root, TitleParts);
         });
         NowPlaying.TopInset = ShellLayout.TitleBar;
         _pageEdges = EdgeFade.TryCreate(PageEdges, Field);

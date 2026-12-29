@@ -1,4 +1,3 @@
-using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -24,12 +23,15 @@ internal sealed class TitleRegions
     /// <param name="window">The window whose title bar it is.</param>
     /// <param name="root">The window's content.</param>
     /// <param name="elements">Everything that takes the pointer in the title bar when it shows.</param>
-    public TitleRegions(WindowId window, FrameworkElement root, Func<IEnumerable<FrameworkElement>> elements)
+    public TitleRegions(Window window, FrameworkElement root, Func<IEnumerable<FrameworkElement>> elements)
     {
-        _source = InputNonClientPointerSource.GetForWindowId(window);
+        _source = InputNonClientPointerSource.GetForWindowId(window.AppWindow.Id);
         _root = root;
         _elements = elements;
         root.LayoutUpdated += OnLayoutUpdated;
+
+        // Closing lays the content out once more, when the window has no regions any longer.
+        window.Closed += (_, _) => root.LayoutUpdated -= OnLayoutUpdated;
     }
 
     /// <summary>One of the elements may have moved, come or gone: the regions follow after the next layout.</summary>
