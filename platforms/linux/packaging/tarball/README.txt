@@ -52,7 +52,8 @@ Privacy
 No account, no analytics, no tracking: your library, settings and sign-ins stay
 on this device.
 A Pro code is checked against a public list on GitHub. The check sends no code
-and nothing that identifies you; without a code, nothing is downloaded.
+and nothing that identifies you; without a code, nothing is downloaded. If the
+code signs devices in, Jellyfesh asks you first.
 This copy of Jellyfesh checks GitHub for a newer version once a day while Check
 for Updates Automatically is on.
 
@@ -118,7 +119,8 @@ App Store 版と Google Play 版の Jellyfesh では、Pro はそれぞれのス
 アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情
 報はこのデバイスに保存されます。
 Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識
-別する情報も送信しません。コードがなければ、何もダウンロードされません。
+別する情報も送信しません。コードがなければ、何もダウンロードされません。コード
+がデバイスでのサインインを必要とする場合は、先に確認します。
 この Jellyfesh は、「アップデートを自動的に確認」がオンのとき、1 日に 1 回
 GitHub で新しいバージョンを確認します。
 
@@ -180,7 +182,8 @@ App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不
 无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备
 上。
 Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能
-识别你的信息；没有激活码时，不会下载任何内容。
+识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，
+Jellyfesh 会先询问你。
 开启“自动检查更新”时，此 Jellyfesh 每天向 GitHub 检查一次是否有新版本。
 
 法律信息
@@ -240,7 +243,8 @@ App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不
 無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置
 上。
 Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能
-識別你的資訊；沒有啟用碼時，不會下載任何內容。
+識別你的資訊；沒有啟用碼時，不會下載任何內容。如果啟用碼需要在裝置上登入，
+Jellyfesh 會先詢問你。
 開啟「自動檢查更新」時，此 Jellyfesh 每天向 GitHub 檢查一次是否有新版本。
 
 法律資訊

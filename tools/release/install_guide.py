@@ -70,7 +70,8 @@ COMMON = {
         "privacy": "No account, no analytics, no tracking: your library, settings and sign-ins stay on this "
                    "device.",
         "privacy_code": "A Pro code is checked against a public list on GitHub. The check sends no code and "
-                        "nothing that identifies you; without a code, nothing is downloaded.",
+                        "nothing that identifies you; without a code, nothing is downloaded. If the code "
+                        "signs devices in, Jellyfesh asks you first.",
         "privacy_server": "If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro "
                           "server, which keeps its details and your IP address to enforce the code’s device "
                           "limit. Without a code, nothing is downloaded.",
@@ -97,7 +98,7 @@ COMMON = {
         "privacy_h": "プライバシー",
         "privacy": "アカウントも、解析も、トラッキングもありません。ライブラリ、設定、サインイン情報はこのデバイスに保存されます。",
         "privacy_code": "Pro のコードは GitHub 上の公開一覧と照合されます。確認ではコードも、あなたを識別する情報も送信しません。"
-                        "コードがなければ、何もダウンロードされません。",
+                        "コードがなければ、何もダウンロードされません。コードがデバイスでのサインインを必要とする場合は、先に確認します。",
         "privacy_server": "Jellyfesh Pro のコードを入力すると、このデバイスは Jellyfesh Pro サーバーにサインインし、サーバーはコードのデバイス上限を守るため、デバイスの情報と IP アドレスを保存します。コードがなければ、何もダウンロードされません。",
         "privacy_updates": "この Jellyfesh は、「アップデートを自動的に確認」がオンのとき、1 日に 1 回 GitHub で新しいバージョンを確認します。",
         "legal_h": "法的情報",
@@ -119,7 +120,8 @@ COMMON = {
         "pro_stores": "App Store 和 Google Play 版的 Jellyfesh 在各自的商店中出售 Pro，不接受激活码。",
         "privacy_h": "隐私",
         "privacy": "无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。",
-        "privacy_code": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。",
+        "privacy_code": "Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。"
+                        "如果激活码需要在设备上登录，Jellyfesh 会先询问你。",
         "privacy_server": "如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。",
         "privacy_updates": "开启“自动检查更新”时，此 Jellyfesh 每天向 GitHub 检查一次是否有新版本。",
         "legal_h": "法律信息",
@@ -141,7 +143,8 @@ COMMON = {
         "pro_stores": "App Store 和 Google Play 版的 Jellyfesh 在各自的商店中販售 Pro，不接受啟用碼。",
         "privacy_h": "隱私",
         "privacy": "無需帳號，沒有統計分析，也沒有追蹤：你的資料庫、設定和登入資訊都儲存在此裝置上。",
-        "privacy_code": "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。",
+        "privacy_code": "Pro 啟用碼會與 GitHub 上的公開清單核對。檢查時不會傳送啟用碼，也不會傳送任何能識別你的資訊；沒有啟用碼時，不會下載任何內容。"
+                        "如果啟用碼需要在裝置上登入，Jellyfesh 會先詢問你。",
         "privacy_server": "如果你輸入 Jellyfesh Pro 啟用碼，此裝置會登入 Jellyfesh Pro 伺服器，伺服器會儲存裝置資訊和你的 IP 位址，以執行啟用碼的裝置上限。沒有啟用碼時，不會下載任何內容。",
         "privacy_updates": "開啟「自動檢查更新」時，此 Jellyfesh 每天向 GitHub 檢查一次是否有新版本。",
         "legal_h": "法律資訊",
