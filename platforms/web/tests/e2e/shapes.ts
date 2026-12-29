@@ -117,6 +117,18 @@ export async function audit(page: Page, { corners = 1 }: { corners?: number } = 
           }
           return words.trim();
         };
+        /** How many lines its words take. */
+        const linesOf = (element: Element) => {
+          const walker = root.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          const tops = new Set<number>();
+          while (walker.nextNode()) {
+            if (walker.currentNode.parentElement!.closest('.sr-only, svg')) continue;
+            const range = root.createRange();
+            range.selectNodeContents(walker.currentNode);
+            for (const box of range.getClientRects()) if (box.width > 1) tops.add(Math.round(box.top));
+          }
+          return tops.size;
+        };
         /** Every corner as it is drawn: the lengths, scaled down together until they fit. */
         const cornersOf = (element: Element) => {
           const { width, height } = element.getBoundingClientRect();
@@ -175,8 +187,8 @@ export async function audit(page: Page, { corners = 1 }: { corners?: number } = 
           if (finger && (height < 43.5 || width < 43.5)) wrong(button, `44 px under a finger, not ${shape(button)}`);
           if (kind.height === 0) continue;
           const wanted = finger ? Math.max(kind.height, 44) : kind.height;
-          const lines = kind.words ? Math.round((height - 4) / (px(style.fontSize) * 1.2)) : 1;
-          if (!near(height, wanted) && !(height > wanted && lines > 2)) wrong(button, `${wanted} px high, not ${height.toFixed(1)}`);
+          // Words that need two lines (large text in a narrow window) make it higher.
+          if (!near(height, wanted) && !(height > wanted && kind.words && linesOf(button) > 1)) wrong(button, `${wanted} px high, not ${height.toFixed(1)}`);
           if (!words) {
             const icon = button.querySelector(':scope > svg')?.getBoundingClientRect();
             const size = (finger && kind.touchIcon) || kind.icon;
