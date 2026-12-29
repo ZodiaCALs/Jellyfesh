@@ -92,18 +92,21 @@ async function clickToClose(mini: Page, button: Locator) {
 test('opens as the card, each part as large as the core says', async () => {
   const mini = await openMini();
   expect(await askedFor()).toEqual({ width: 340, height: 122 });
-  await expect.poll(() => box(mini, '.cover')).toEqual({ x: 14, y: 14, width: 84, height: 84 });
+  const says = await page.evaluate(() => (globalThis as any).jellyfesh.look.value.mini_window as Record<string, number>);
+  const { padding, cover } = says;
+  expect([padding, cover]).toEqual([14, 84]);
+  await expect.poll(() => box(mini, '.cover')).toEqual({ x: padding, y: padding, width: cover, height: cover });
   const play = await box(mini, '.play-button');
-  expect([play.width, play.height]).toEqual([34, 34]);
+  expect([play.width, play.height]).toEqual([says.play, says.play]);
   // The lines at the cover's top, the buttons at its foot.
-  expect((await box(mini, '.title')).y).toBe(14);
-  expect(play.y + play.height).toBe(14 + 84);
+  expect((await box(mini, '.title')).y).toBe(padding);
+  expect(play.y + play.height).toBe(padding + cover);
   for (const name of ['Previous', 'Next']) {
     const skip = (await mini.getByRole('button', { name }).boundingBox())!;
-    expect([skip.width, skip.height]).toEqual([32, 32]);
+    expect([skip.width, skip.height]).toEqual([says.skip, says.skip]);
   }
   const close = (await mini.getByRole('button', { name: 'Close Mini Player' }).boundingBox())!;
-  expect([close.width, close.height]).toEqual([22, 22]);
+  expect([close.width, close.height]).toEqual([says.close, says.close]);
   await expect(mini.locator('.title')).toHaveText('Morning Harbour');
   await expect(mini.locator('.artist')).toHaveText('Glass Harbour');
   await expect(mini.locator('.lyric')).toContainText(LINE);
